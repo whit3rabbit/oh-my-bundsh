@@ -1,0 +1,16 @@
+{
+  "name": "oh-my-bundsh",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": { "bun": ">=1.5.0" },
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "bundsh": "./packages/launcher/src/cli.ts",
+    "typecheck": "bun check",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0"
+  }
+}

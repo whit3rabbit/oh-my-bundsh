@@ -1,0 +1,22 @@
+{
+  "repository": "whit3rabbit/dsh-bun",
+  "tag": "v0.4.0-alpha.1-bun1.5.0-r2-privacy",
+  "platforms": {
+    "darwin-arm64": {
+      "dsh": { "asset": "dsh-bun-aarch64-apple-darwin", "sha256": "81ab2c6effac11adc38b1918347cf5614389ea6da7942e3c7139e04e3f28239c" },
+      "rg": { "asset": "rg-aarch64-apple-darwin", "sha256": "6ef40346bf31fcce79d9614c7745c198542925a0c7d4911e1ffe794c53392ac1" }
+    },
+    "darwin-x64": {
+      "dsh": { "asset": "dsh-bun-x86_64-apple-darwin", "sha256": "bc844973728dbe281f26c69272a4a486fd566e007f931785daea9efafc33cc22" },
+      "rg": { "asset": "rg-x86_64-apple-darwin", "sha256": "f999495980a5e6f1e7d26461ef5768b4013a62df610ed7d77a8b2de247a5b228" }
+    },
+    "linux-x64": {
+      "dsh": { "asset": "dsh-bun-x86_64-unknown-linux-gnu", "sha256": "8cf4e8e274e16bb09b44d5c983936d3b90c6ac494497036b60b5c5e70106d53e" },
+      "rg": { "asset": "rg-x86_64-unknown-linux-gnu", "sha256": "193906679498de4d939345b937fa24e0e69a03c244bd70c859f5e41232713f21" }
+    },
+    "win32-x64": {
+      "dsh": { "asset": "dsh-bun-x86_64-pc-windows-msvc.exe", "sha256": "3733aa77c293aed4bcd30e16ab62d0ae7427f5d519c139e0c4b70c9428000d02" },
+      "rg": { "asset": "rg-x86_64-pc-windows-msvc.exe", "sha256": "f9dde63498b3193f098355dbec97af99dc4f6b8fa0df5ed04114a03012c042cb" }
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "oh-my-bundsh",
+      "devDependencies": {
+        "@types/bun": "^1.5.0",
+      },
+    },
+    "packages/banner": {
+      "name": "@bundsh/banner",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.2.2-alpha.3",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.2.2-alpha.3",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+      ],
+    },
+    "packages/bundle": {
+      "name": "@bundsh/bundle",
+      "version": "0.0.1",
+      "dependencies": {
+        "@bundsh/banner": "workspace:*",
+      },
+    },
+    "packages/launcher": {
+      "name": "bundsh",
+      "version": "0.0.1",
+      "bin": {
+        "bundsh": "src/cli.ts",
+      },
+      "dependencies": {
+        "@bundsh/bundle": "workspace:*",
+      },
+    },
+  },
+  "packages": {
+    "@bundsh/banner": ["@bundsh/banner@workspace:packages/banner"],
+
+    "@bundsh/bundle": ["@bundsh/bundle@workspace:packages/bundle"],
+
+    "@deepseek-ai/cordis": ["@deepseek-ai/cordis@4.2.2-alpha.3", "", { "dependencies": { "@deepseek-ai/cosmokit": "~1.10.2-alpha.3", "@standard-schema/spec": "^1.1.0" }, "peerDependencies": { "@deepseek-ai/cordis-plugin-include": "~1.2.2-alpha.3", "@deepseek-ai/cordis-plugin-loader": "~1.2.2-alpha.3" }, "optionalPeers": ["@deepseek-ai/cordis-plugin-include", "@deepseek-ai/cordis-plugin-loader"], "bin": { "cordis": "bin.js" } }, "sha512-sSjAVubo2gqPDszt521WYtiahBV1WZ9gbm3uxukouxOjCKaJBnlOAwF0x/Q5q7tgSXjvRhKF6RWQhPJUyLMDag=="],
+
+    "@deepseek-ai/cosmokit": ["@deepseek-ai/cosmokit@1.10.2-alpha.3", "", {}, "sha512-1TTZYYiFA+nDKH7974poZbjcih2Lp2Slih5yQLY04z2ggbGVmpq9QOw/AFUdq50LjWylLKFD3+RtZs/Vg5fHAw=="],
+
+    "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
+
+    "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
+
+    "@types/node": ["@types/node@26.6.12", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg=="],
+
+    "bun-types": ["bun-types@1.5.0", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
+
+    "bundsh": ["bundsh@workspace:packages/launcher"],
+
+    "undici-types": ["undici-types@8.9.0", "", {}, "sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg=="],
+  }
+}

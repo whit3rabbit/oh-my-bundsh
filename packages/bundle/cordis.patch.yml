@@ -1,0 +1,5 @@
+# Plugins that are on by default. This layer loads after dsh-bun's privacy layer, so it can undo it:
+# insert new rows only, and never target an id that dsh-bun owns. tests/smoke.test.ts enforces this.
+- insert:
+    - id: bundsh-banner
+      name: '@bundsh/banner'

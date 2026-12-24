@@ -1,0 +1,3 @@
+[install]
+# Bun otherwise fetches missing packages from npm while running source.
+auto = "disable"
