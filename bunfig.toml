@@ -1,3 +1,7 @@
 [install]
 # Bun otherwise fetches missing packages from npm while running source.
 auto = "disable"
+
+[test]
+# The engine submodule has thousands of its own tests.
+root = "tests"

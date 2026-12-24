@@ -23,7 +23,10 @@ export function engineDir(home: string): string {
 /** The executable to start, or undefined when `bundsh setup` has not run for this pin. */
 export function findEngine(home: string): string | undefined {
   const override = process.env.BUNDSH_DSH_BIN?.trim()
-  if (override) return resolve(override)
+  if (override) {
+    if (!existsSync(override)) throw new Error(`BUNDSH_DSH_BIN names a missing file: ${resolve(override)}`)
+    return resolve(override)
+  }
   const path = join(engineDir(home), `dsh-bun${exe}`)
   return existsSync(path) ? path : undefined
 }
@@ -58,14 +61,20 @@ async function fetchVerified(url: string, sha256: string, target: string): Promi
   }
 }
 
+/**
+ * Mark a directory as the engine's installation. The engine loads bundles from the nearest @deepseek-ai package above
+ * its executable, and otherwise from the current directory, where an untrusted repository could plant one.
+ */
+export function writeAnchor(dir: string): void {
+  writeFileSync(join(dir, 'package.json'), '{ "name": "@deepseek-ai/dsh-engine", "private": true }\n')
+}
+
 /** Install the engine. `rg` goes first: without one beside it, the engine would run an `rg` from the workspace. */
 export async function installEngine(home: string, assets = pinnedAssets(), baseUrl = releaseUrl): Promise<string> {
   const dir = engineDir(home)
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   await fetchVerified(`${baseUrl}/${assets.rg.asset}`, assets.rg.sha256, join(dir, `rg${exe}`))
-  // The engine loads bundles from the nearest @deepseek-ai package above its executable, and otherwise from the
-  // current directory, where an untrusted repository could plant one. This file ends that search here.
-  writeFileSync(join(dir, 'package.json'), '{ "name": "@deepseek-ai/dsh-engine", "private": true }\n')
+  writeAnchor(dir)
   const dsh = join(dir, `dsh-bun${exe}`)
   await fetchVerified(`${baseUrl}/${assets.dsh.asset}`, assets.dsh.sha256, dsh)
   return dsh

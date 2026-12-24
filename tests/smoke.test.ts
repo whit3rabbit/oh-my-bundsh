@@ -1,16 +1,17 @@
-/** Runs the launcher from source against the real pinned engine. Needs `bun run bundsh setup` once. */
+/** Runs the launcher from source against the engine from `bun run engine:build`, or the one BUNDSH_DSH_BIN names. */
 import { afterAll, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { bundshHome, engineDir, findEngine, installEngine } from '../packages/launcher/src/engine.ts'
+import { engineDir, installEngine } from '../packages/launcher/src/engine.ts'
 import { prepareProfile } from '../packages/launcher/src/profile.ts'
 
-const cli = resolve(import.meta.dir, '../packages/launcher/src/cli.ts')
-const engine = findEngine(bundshHome()) ?? ''
-if (!engine) throw new Error('The pinned engine is missing. Run: bun run bundsh setup')
+const packages = resolve(import.meta.dir, '../packages')
+const cli = join(packages, 'launcher/src/cli.ts')
+const engine = resolve(process.env.BUNDSH_DSH_BIN || resolve(import.meta.dir, `../dist/engine/dsh-bun${process.platform === 'win32' ? '.exe' : ''}`))
+if (!existsSync(engine)) throw new Error(`No engine at ${engine}. Run: bun run engine:build`)
 
 const temps: string[] = []
 function temp(): string {
@@ -64,6 +65,9 @@ test.concurrent('default plugins load, nothing is skipped, and no request leaves
     // The engine only warns when one of our packages fails, then starts without it.
     expect(output).not.toContain('skipping profile bundle')
     expect(output).not.toMatch(/@bundsh\/.*(?:failed|pending)/u)
+    // The engine writes these into plugins that lack a root index.js, which fails in a read-only install.
+    const generated = readdirSync(packages).filter(name => existsSync(join(packages, name, 'index.mjs')))
+    expect(generated).toEqual([])
     expect(code).toBe(0)
     expect(requests).toEqual([])
   } finally {

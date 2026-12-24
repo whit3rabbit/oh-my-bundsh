@@ -1,0 +1,5 @@
+[submodule "upstream/dsh-bun"]
+	path = upstream/dsh-bun
+	url = https://github.com/whit3rabbit/dsh-bun.git
+	branch = privacy
+	shallow = true

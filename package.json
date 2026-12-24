@@ -6,7 +6,9 @@
   "engines": { "bun": ">=1.5.0" },
   "workspaces": ["packages/*"],
   "scripts": {
-    "bundsh": "./packages/launcher/src/cli.ts",
+    "bundsh": "BUNDSH_DSH_BIN=${BUNDSH_DSH_BIN:-$PWD/dist/engine/dsh-bun} ./packages/launcher/src/cli.ts",
+    "engine:build": "bun scripts/engine.ts build",
+    "engine:update": "bun scripts/engine.ts update",
     "typecheck": "bun check",
     "test": "bun test"
   },

@@ -14,15 +14,22 @@ You need [Bun](https://bun.sh) 1.5 or newer.
 git clone https://github.com/whit3rabbit/oh-my-bundsh.git
 cd oh-my-bundsh
 bun install
-bun run bundsh setup
+bun run engine:build
 bun run bundsh
 ```
 
-`setup` downloads about 300 MB from the pinned dsh-bun release and checks each file's SHA-256. Then open the printed URL and add a provider in **Settings > Models**.
+`engine:build` fetches the dsh-bun submodule and compiles it. Allow about 4 GB of disk space. Then open the printed URL and add a provider in **Settings > Models**.
+
+To skip the build, use the last dsh-bun release instead. It is a 300 MB download, checked by SHA-256, and it lacks terminals, image attachments and Office previews:
+
+```sh
+./packages/launcher/src/cli.ts setup
+./packages/launcher/src/cli.ts
+```
 
 | Command | What it does |
 | --- | --- |
-| `bundsh setup` | Download and verify the engine |
+| `bundsh setup` | Download and verify the released engine |
 | `bundsh` | Start the Web UI. `bundsh --help` lists its options |
 | `bundsh plugin add <package>` | Add your own plugin |
 | `bundsh help` | Show the launcher's commands and settings |
@@ -42,15 +49,14 @@ These go online when you use them: `bundsh setup`, `bundsh plugin`, your model p
 | Project | Role |
 | --- | --- |
 | [deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) | The original agent harness |
-| [dsh-bun](https://github.com/whit3rabbit/dsh-bun) | Bun port. Its `privacy` branch is our engine, and core changes go there |
+| [dsh-bun](https://github.com/whit3rabbit/dsh-bun) | Bun port. Its `privacy` branch is our engine, included as a submodule. Core changes go there |
 | oh-my-bundsh | Launcher and default plugins |
 
 ## Known limits
 
 - The interface is the Web UI. There is no terminal UI yet.
-- Terminals, image attachments and Office previews do not work. dsh-bun's single executable leaves out the native modules they need.
 - The dsh-bun desktop app does not load these plugins.
-- Tested on Apple silicon only. Intel Mac, Linux x64 and Windows x64 are pinned but untested. ARM Linux has no executable.
+- Tested on Apple silicon only. Releases for Intel Mac, Linux x64 and Windows x64 are pinned but untested. ARM Linux has no release executable.
 - On macOS, startup prints a warning that the `cua-macos` computer-use helper is missing. It comes from the engine and is harmless.
 
 ## License

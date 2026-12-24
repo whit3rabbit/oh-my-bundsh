@@ -1,3 +1,2 @@
-const _mod = await import("./src/index.ts");
-export default _mod.default ?? _mod;
-export * from "./src/index.ts";
+// The engine writes index.js and index.mjs into any plugin whose main export is another file.
+export * from './src/index.ts'

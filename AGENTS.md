@@ -1,17 +1,19 @@
 # AGENTS.md
 
-Oh My BunDSH is a launcher plus default plugins on top of a pinned release of `whit3rabbit/dsh-bun` (branch `privacy`). This repository holds no harness code.
+Oh My BunDSH is a launcher plus default plugins on top of `whit3rabbit/dsh-bun` (branch `privacy`), which is a Git submodule. This repository holds no harness code of its own.
 
 ## Where a change goes
 
 - **Adds something the harness can do** (tool, command, service): a plugin here, in `packages/<name>`.
-- **Changes how the harness works** (agent loop, tool selection, context, streaming, boot, Web UI, desktop): `dsh-bun`. Release it, then bump the pin here. Do not copy or patch engine code here.
+- **Changes how the harness works** (agent loop, tool selection, context, streaming, boot, Web UI, desktop): `dsh-bun`. Land it there, then run `engine:update` here. Do not edit `upstream/` or keep patches for it: when a plugin needs something the engine lacks, add an extension point to `dsh-bun`.
 
 ## Map
 
 | Path | npm name | Role |
 | --- | --- | --- |
-| `packages/launcher` | `bundsh` | The command. `upstream.json` pins the engine tag and file hashes |
+| `upstream/dsh-bun` | | The engine: shallow submodule, read-only here. It has its own `AGENTS.md` |
+| `scripts/engine.ts` | | Builds the submodule into `dist/engine` and updates it |
+| `packages/launcher` | `bundsh` | The command. `upstream.json` pins the release that `bundsh setup` downloads |
 | `packages/bundle` | `@bundsh/bundle` | `cordis.patch.yml` lists the plugins that are on by default |
 | `packages/banner` | `@bundsh/banner` | Smallest working plugin. Copy it to start a new one |
 | `tests/smoke.test.ts` | | Runs the launcher against the real engine |
@@ -20,19 +22,21 @@ Oh My BunDSH is a launcher plus default plugins on top of a pinned release of `w
 
 ```sh
 bun install
-bun run bundsh setup   # once per pin, about 300 MB
+bun run engine:build    # compile the submodule into dist/engine, about 4 GB with its dependencies
+bun run bundsh          # start with that engine
 bun run typecheck
-bun test               # about 15 seconds
+bun test                # about 15 seconds, needs the built engine
 ```
 
-To test an unreleased engine, build it in `dsh-bun` and set `BUNDSH_DSH_BIN=/path/to/dsh-bun/dist/dsh-bun`.
+Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from your own `dsh-bun` checkout.
 
 ## Rules
 
 - **Privacy:** no telemetry, and no network request until the user invokes a feature that needs one. Never download plugins, models or language servers at startup.
 - **Our bundle loads after the engine's privacy layer, so it can undo it.** Only insert rows, with ids that start with `bundsh-`. Never target an id the engine owns. If a feature needs that, raise it with the user.
-- **The working directory is untrusted.** Keep the flags on the first line of `cli.ts`, the `package.json` that `setup` writes beside the engine, and `rg` beside the engine. Each stops a repository from running its own code at launch.
+- **The working directory is untrusted.** Keep the flags on the first line of `cli.ts`, the `package.json` that `writeAnchor()` puts beside the engine, and `rg` beside the engine. Each stops a repository from running its own code at launch.
 - **`bundsh setup` is the only launcher command that downloads**, and it must check the hash before a file is moved into place.
+- **A plugin's main export is a root `index.js`** that re-exports `src/`. Otherwise the engine writes that file into the package at startup, which edits this checkout and fails in a read-only install.
 - **Plugins must not bundle `@deepseek-ai/*`.** Make them optional peers. The engine supplies the running copy, and a second copy breaks service identity.
 - Packages ship TypeScript source. There is no build step, and never minify: the engine reads parameter names from function source.
 
@@ -44,10 +48,16 @@ To test an unreleased engine, build it in `dsh-bun` and set `BUNDSH_DSH_BIN=/pat
 
 For third-party code, check the license first. Keep its license file and copyright notice in the package, and record the source URL and commit in its README.
 
-## Bump the engine
+## Update the engine
 
-1. Pick a release tag that ends in `-privacy`. Tags without it enable DeepSeek services.
-2. Update `tag` and every `sha256` in `upstream.json`. List them with
-   `gh release view <tag> -R whit3rabbit/dsh-bun --json assets --jq '.assets[] | "\(.name) \(.digest)"'`.
-3. If the DSH version changed, update `engines.dsh` and the `@deepseek-ai/*` versions in each plugin. The engine skips a bundle whose range does not match and only prints a warning.
-4. Run setup and the tests.
+1. `bun run engine:update` moves the submodule to the newest `privacy` commit. Plain `git submodule update --remote` fails in a shallow clone.
+2. If the DSH version changed, update `engines.dsh` and the `@deepseek-ai/*` versions in each plugin. The engine skips a bundle whose range does not match and only prints a warning.
+3. `bun run engine:build && bun test`, then commit the new submodule pointer.
+
+The release that `bundsh setup` downloads is separate. To move it, pick a tag that ends in `-privacy` (others enable DeepSeek services) and copy the new tag and hashes into `upstream.json`:
+
+```sh
+gh release view <tag> -R whit3rabbit/dsh-bun --json assets --jq '.assets[] | "\(.name) \(.digest)"'
+```
+
+Then test it: run `bundsh setup`, and run `bun test` with `BUNDSH_DSH_BIN` set to the path it prints.
