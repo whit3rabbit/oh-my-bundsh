@@ -69,8 +69,13 @@ export function defaultServers(state: string, path: string): Record<string, Serv
           '.ts': 'typescript', '.mts': 'typescript', '.cts': 'typescript', '.tsx': 'typescriptreact',
           '.js': 'javascript', '.mjs': 'javascript', '.cjs': 'javascript', '.jsx': 'javascriptreact',
         },
-        // Otherwise it runs `npm install` to fetch type definitions for JavaScript projects.
-        configuration: { disableAutomaticTypeAcquisition: true, tsserver: { automaticTypeAcquisition: { enabled: false } } },
+        configuration: {
+          // Otherwise it runs `npm install` to fetch type definitions for JavaScript projects.
+          disableAutomaticTypeAcquisition: true, tsserver: { automaticTypeAcquisition: { enabled: false } },
+          // Without it, renaming `size` turns `{ size }` into `{ length }`, which renames the property too. rename.ts
+          // removes the aliases that this leaves at imports.
+          preferences: { useAliasesForRenames: true },
+        },
       },
     },
     ...pyright === undefined ? {} : {

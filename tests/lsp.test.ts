@@ -2,7 +2,9 @@ import { afterAll, describe, expect, test } from 'bun:test'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { copiedSources, engineSources } from '../scripts/copy-lsp.ts'
+import { Changes } from '../packages/lsp/src/changes.ts'
 import { patient } from '../packages/lsp/src/patient.ts'
+import { applyEdits, nameAt } from '../packages/lsp/src/rename.ts'
 import { trustedPath, typescriptPath } from '../packages/lsp/src/servers.ts'
 import { runAgents, temp, type Step } from './helpers.ts'
 
@@ -33,6 +35,10 @@ const sprung = (name: string): boolean => existsSync(join(traps, name))
 const run = (cwd: string, ...command: string[]): number | null => Bun.spawnSync(command, { cwd, stdio: ['ignore', 'ignore', 'ignore'] }).exitCode
 
 const lsp = (operation: string, file_path: string, line: number, character: number): Step => ({ call: ['lsp', { operation, file_path, line, character }] })
+const check = (...file_paths: string[]): Step => ({ call: ['lsp_diagnostics', { file_paths }] })
+const rename = (file_path: string, line: number, character: number, new_name: string, apply?: boolean): Step =>
+  ({ call: ['lsp_rename', { file_path, line, character, new_name, ...apply === undefined ? {} : { apply } }] })
+const shell = (command: string): Step => ({ call: ['bash', { command, description: 'change files' }] })
 
 describe('PATH', () => {
   const join_ = (...entries: string[]): string => entries.join(delimiter)
@@ -71,12 +77,164 @@ describe('a server that is still loading', () => {
     await expect(patient(answers().provider, 0).query({ ...request, workspaceRoot: '/other' })).rejects.toMatchObject({ code: 'LSP_LOADING' })
   })
 
+  test('renames only after it has loaded, and never says that a file has no errors', async () => {
+    const { provider, asked } = answers(0, 1)
+    let asking = -1
+    const waiting = patient({ ...provider, rename: () => { asking = asked(); return Promise.resolve([]) }, diagnose: () => Promise.resolve([]) })
+    await waiting.rename?.({ ...request, newName: 'y' })
+    expect(asking).toBe(2)
+    expect(() => waiting.diagnose?.(request)).toThrow('cannot be trusted')
+  })
+
   test('stops being asked when the call is cancelled', async () => {
     const stop = new AbortController()
     const waiting = patient(answers().provider).query(request, stop.signal)
     stop.abort()
     await expect(waiting).rejects.toThrow()
   })
+})
+
+describe('files that changed', () => {
+  const names = (changes: { uri: string; type: string }[] | undefined, root: string): string[] | undefined =>
+    changes?.map(({ uri, type }) => `${type} ${uri.slice(Bun.pathToFileURL(root).href.length + 1)}`).sort()
+
+  test('are found by content, settings and installed packages', async () => {
+    const root = project({ 'a.ts': '1', 'b.ts': '1', 'c.ts': '1', 'go.mod': '1', 'picture.png': '1', '.git/x.ts': '1', 'node_modules/old/package.json': '{}', 'node_modules/old/x.ts': '1' })
+    const changes = new Changes(['.ts'])
+    expect(await changes.since(root)).toEqual([])
+    expect(await changes.since(root)).toEqual([])
+    project({
+      'a.ts': '2', 'sub/new.ts': '1', 'go.mod': '2', 'picture.png': '2', '.git/x.ts': '2', 'node_modules/old/x.ts': '2',
+      'node_modules/new/package.json': '{}', 'node_modules/@scope/new/package.json': '{}', '.venv/lib/python3.12/site-packages/six.py': '1',
+    }, root)
+    rmSync(join(root, 'b.ts'))
+    // Two calls at once: each change is reported to one of them, and none is lost.
+    const found = (await Promise.all([changes.since(root), changes.since(root)])).flatMap(some => names(some, root) ?? [])
+    expect(found.sort()).toEqual([
+      'changed a.ts', 'changed go.mod', 'created .venv/lib/python3.12/site-packages/six.py', 'created node_modules/%40scope/new/package.json',
+      'created node_modules/new/package.json', 'created sub/new.ts', 'deleted b.ts',
+    ].map(name => name.replace('%40', Bun.pathToFileURL('/@').href.endsWith('%40') ? '%40' : '@')))
+    expect(await changes.since(root)).toEqual([])
+  })
+
+  test('are not looked for in a directory that is too large', async () => {
+    const root = project({ 'a.ts': '1', 'b.ts': '1', 'c.ts': '1' })
+    const changes = new Changes(['.ts'], 2)
+    expect(await changes.since(root)).toBeUndefined()
+    expect(await changes.since(root)).toBeUndefined()
+  })
+})
+
+describe('edits', () => {
+  const at = (line: number, from: number, to: number, newText: string) => ({ range: { start: { line, character: from }, end: { line, character: to } }, newText })
+
+  test('keep everything else in the file', () => {
+    // UTF-16 positions, two edits in one line, and mixed line endings.
+    const text = 'a\r\n"😀" + old + old\n\told\r\n'
+    const { content, changes } = applyEdits(text, [at(1, 13, 16, 'fresh'), at(1, 7, 10, 'fresh'), at(1, 7, 10, 'fresh'), at(2, 1, 4, 'fresh')], 'old', 'f')
+    expect(content).toBe('a\r\n"😀" + fresh + fresh\n\tfresh\r\n')
+    expect(changes).toEqual([{ path: 'f', line: 2, before: '"😀" + old + old', after: '"😀" + fresh + fresh' }, { path: 'f', line: 3, before: '\told', after: '\tfresh' }])
+  })
+
+  test('that do not fit the text are refused', () => {
+    for (const edits of [[at(0, 1, 4, 'x')], [at(0, 0, 99, 'x')], [at(9, 0, 3, 'x')], [at(0, 0, 3, 'x'), at(0, 2, 5, 'x')]]) {
+      expect(() => applyEdits('old text', edits, 'old', 'f')).toThrow('do not replace "old" in f')
+    }
+  })
+
+  test('need a name at the position', () => {
+    expect([0, 4, 5, 9, 10].map(character => nameAt('x\nname $a_1 é\n', { line: 1, character }))).toEqual(['name', 'name', '$a_1', '$a_1', 'é'])
+    expect(nameAt('a  b', { line: 0, character: 2 })).toBeUndefined()
+    expect(nameAt('a', { line: 3, character: 0 })).toBeUndefined()
+  })
+})
+
+describe('checking and renaming TypeScript', () => {
+  const config = '{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "types": [] } }'
+
+  test('sees every change to the project, whoever made it', async () => {
+    const cwd = project({ 'tsconfig.json': config, 'lib.ts': 'export const size = (): number => 1\n', 'main.ts': 'import { size } from "./lib"\nexport const n: number = size()\n' })
+    const { ts } = await runAgents({ ts: { cwd, steps: [
+      check('main.ts', 'lib.ts'),
+      { write: [join(cwd, 'lib.ts'), '\n\nexport const size = (): string => ""\n'] }, check('main.ts'), shell("printf '\\n\\n\\nexport const size = (): string => \"\"\\n' > lib.ts"), lsp('goToDefinition', 'main.ts', 2, 27),
+      shell("printf 'export const size = (): number => 1\\n' > lib.ts"), check('main.ts'),
+      shell('rm lib.ts'), check('main.ts'),
+      shell("mkdir -p node_modules/pkg && echo '{\"types\":\"./i.d.ts\"}' > node_modules/pkg/package.json && echo 'export const size: () => string' > node_modules/pkg/i.d.ts && sed -i.bak 's#./lib#pkg#' main.ts"), check('main.ts'),
+      shell(`echo '${config.replace('true', 'false')}' > tsconfig.json; printf 'export function f(a) { return a }\\n' > loose.ts`), check('loose.ts'),
+      shell(`echo '${config}' > tsconfig.json`), check('loose.ts'),
+    ] } })
+    const answers = ts?.results.filter(result => /^(?:main|loose)\.ts: /u.test(result)) ?? []
+    expect(answers[0]).toBe('main.ts: no errors or warnings.\nlib.ts: no errors or warnings.')
+    expect(answers[1]).toContain('main.ts: 1 error, 0 warnings\n  2:14 error 2322: Type \'string\' is not assignable to type \'number\'.')
+    expect(ts?.results.some(result => result.includes('lib.ts:4:14'))).toBe(true)
+    expect(answers[2]).toBe('main.ts: no errors or warnings.')
+    expect(answers[3]).toContain('2307')
+    expect(answers[4]).toContain("Type 'string' is not assignable")
+    expect(answers[4]).not.toContain('2307')
+    expect(answers[5]).toBe('loose.ts: no errors or warnings.')
+    expect(answers[6]).toContain('7006')
+  }, 60_000)
+
+  test('never calls a file clean that it could not check', async () => {
+    const other = project({ 'secret.ts': 'const x: number = ""\n' })
+    const many = Array.from({ length: 150 }, (_, index) => `const x${index}: number = ""\n`).join('')
+    const cwd = project({ 'tsconfig.json': config, 'ok.ts': 'export {}\n', 'many.ts': `export {}\n${many}`, 'notes.txt': 'x' })
+    const { ts } = await runAgents({ ts: { cwd, steps: [check('gone.ts', 'notes.txt', join(other, 'secret.ts'), 'ok.ts', 'many.ts'), check()] } })
+    const answer = ts?.results[0] ?? ''
+    expect(answer).toMatch(/^gone\.ts: NOT CHECKED\. .*\nnotes\.txt: NOT CHECKED\. .*\n.*secret\.ts: NOT CHECKED\. .*outside the workspace.*\nok\.ts: no errors or warnings\./u)
+    expect(answer).toContain('many.ts: 150 errors, 0 warnings')
+    expect(answer).toContain('50 more not shown.')
+    expect(ts?.results[1]).toContain('must name 1 to 20 files')
+  }, 60_000)
+
+  test('renames across files after a preview, and only what is the symbol', async () => {
+    const files = {
+      'tsconfig.json': config,
+      'lib.ts': '\ufeffexport const size = 1 // size\r\nexport const other = { size: "size" }\r\n',
+      'main.ts': 'import { size } from "./lib"\nexport const all = { size }\nexport const s = "😀" + size + size\n',
+      'index.ts': 'export { size } from "./lib"\n',
+      'far.ts': 'import { size } from "./index"\nimport { all } from "./main"\nexport const sum = size + all.size\n',
+    }
+    const cwd = project(files)
+    const locked = project(files)
+    const { ts, reader } = await runAgents({
+      ts: { cwd, steps: [
+        rename('main.ts', 3, 25, 'length'), shell('cat main.ts'), rename('main.ts', 3, 25, 'length', true), check('main.ts', 'lib.ts', 'index.ts', 'far.ts'),
+        rename('main.ts', 1, 8, 'x'), rename('main.ts', 1, 3, 'x', true), rename('main.ts', 1, 10, 'x; evil()', true), rename('main.ts', 2, 22, 'extent', true),
+      ] },
+      reader: { cwd: locked, permissions: 'read-only', steps: [rename('main.ts', 1, 10, 'length'), rename('main.ts', 1, 10, 'length', true)] },
+    })
+    expect(ts?.results[0]).toStartWith('Preview of renaming size to length: 5 lines in 3 files. Nothing was written.')
+    expect(ts?.results[0]).toContain('+ export const s = "😀" + length + length')
+    expect(ts?.results[1]).toContain('import { size }')
+    expect(ts?.results[2]).toStartWith('Renamed size to length: 5 lines in 3 files.')
+    expect(ts?.results[3]).toBe(['main', 'lib', 'index', 'far'].map(name => `${name}.ts: no errors or warnings.`).join('\n'))
+    expect(ts?.results[4]).toContain('There is no name at')
+    expect(ts?.results[5]).toContain('do not replace "import"')
+    expect(ts?.results[6]).toContain('is not a name')
+    expect(readFileSync(join(cwd, 'lib.ts'), 'utf8')).toBe('\ufeffexport const length = 1 // size\r\nexport const other = { size: "size" }\r\n')
+    // What other files import from here keeps its name.
+    expect(readFileSync(join(cwd, 'index.ts'), 'utf8')).toBe('export { length as size } from "./lib"\n')
+    expect(readFileSync(join(cwd, 'far.ts'), 'utf8')).toBe('import { size } from "./index"\nimport { all } from "./main"\nexport const sum = size + all.extent\n')
+    // The property keeps its name when the variable changes, and the other way round.
+    expect(readFileSync(join(cwd, 'main.ts'), 'utf8')).toBe('import { length } from "./lib"\nexport const all = { extent: length }\nexport const s = "😀" + length + length\n')
+    expect(reader?.results[0]).toStartWith('Preview')
+    expect(reader?.results[1]).toContain('Nothing was written.')
+    expect(readFileSync(join(locked, 'main.ts'), 'utf8')).toBe(files['main.ts'])
+  }, 60_000)
+
+  test('refuses a rename that would also change files outside the workspace', async () => {
+    const files = {
+      'user.ts': 'import { size } from "./app/main"\nexport const n = size\n', 'shared.ts': 'export const width = 1\n',
+      'app/tsconfig.json': config.replace('{', '{ "include": [".", "../user.ts"],'), 'app/main.ts': 'import { width } from "../shared"\nexport const size = width\n',
+    }
+    const root = project(files)
+    const { ts } = await runAgents({ ts: { cwd: join(root, 'app'), steps: [rename('main.ts', 2, 14, 'length', true), rename('main.ts', 2, 21, 'height', true)] } })
+    expect(ts?.results[0]).toContain('user.ts, which is outside the workspace. Nothing was changed.')
+    // Declared outside, so only the name used in this file changes.
+    expect(readFileSync(join(root, 'app/main.ts'), 'utf8')).toBe('import { width as height } from "../shared"\nexport const size = height\n')
+    expect([readFileSync(join(root, 'user.ts'), 'utf8'), readFileSync(join(root, 'shared.ts'), 'utf8')]).toEqual([files['user.ts'], files['shared.ts']])
+  }, 60_000)
 })
 
 test('the bundled TypeScript server finds code across files, and runs nothing from the repository', async () => {
@@ -143,6 +301,7 @@ describe('the bundled Python server', () => {
     const { python } = await runAgents({ python: { cwd, steps: [
       lsp('findReferences', 'lib.py', 2, 9), lsp('goToDefinition', 'main.py', 5, 11), lsp('goToDefinition', 'main.py', 6, 11),
       lsp('hover', 'main.py', 6, 11), lsp('goToDefinition', 'main.py', 7, 8),
+      check('main.py', 'pkg/use.py'), { write: [join(cwd, 'lib.py'), greeter.replace('str', 'int')] }, check('lib.py'),
     ] } })
     // The first answer has to be complete, although pyright had not listed the files when it was asked.
     for (const place of ['lib.py:2:9', 'main.py:5:11', 'pkg/use.py:3:11']) expect(python?.results[0]).toContain(place)
@@ -150,7 +309,20 @@ describe('the bundled Python server', () => {
     expect(python?.results[2]).toContain('installed/__init__.py:1:5')
     expect(python?.results[3]).toContain('hello() -> int')
     expect(python?.results[4]).toContain('src/layout.py:1:1')
+    expect(python?.results[5]).toBe('main.py: no errors or warnings.\npkg/use.py: no errors or warnings.')
+    expect(python?.results.at(-1)).toMatch(/lib\.py: 1 error.*is not assignable to return type "int"/su)
     expect(['python-module', 'python-startup', 'python-cwd', 'python-venv', 'python-pth', 'python-bunfig'].filter(sprung)).toEqual([])
+  }, 60_000)
+
+  test('renames in files that nobody opened, and sees changes to other files', async () => {
+    const cwd = project({ 'lib.py': greeter, 'main.py': 'from lib import Greeter\nx: str = Greeter().greet()\n', ...Object.fromEntries(Array.from({ length: 50 }, (_, index) => [`many/f${index}.py`, 'from lib import Greeter\nGreeter().greet()\n'])) })
+    const { python } = await runAgents({ python: { cwd, steps: [
+      rename('lib.py', 2, 9, 'welcome', true), check('main.py'), shell("sed -i.bak 's/-> str/-> int/' lib.py"), check('main.py'),
+    ] } })
+    expect(python?.results[0]).toStartWith('Renamed greet to welcome: 52 lines in 52 files.')
+    expect(readFileSync(join(cwd, 'many/f49.py'), 'utf8')).toBe('from lib import Greeter\nGreeter().welcome()\n')
+    expect(python?.results[1]).toBe('main.py: no errors or warnings.')
+    expect(python?.results.at(-1)).toContain('"int" is not assignable to')
   }, 60_000)
 
   test('is fast enough for a large project', async () => {
@@ -209,13 +381,17 @@ describe('servers the user installed', () => {
     using proxy = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => { downloads++; return new Response('', { status: 404 }) } })
     const newer = project({ 'go.mod': 'module probe\n\ngo 1.999.0\n', 'main.go': 'package main\n\nfunc main() {}\n' })
     const { go } = await runAgents({
-      go: { cwd, steps: [lsp('goToDefinition', 'main.go', 5, 27), lsp('findReferences', 'lib/lib.go', 3, 6)] },
+      go: { cwd, steps: [lsp('goToDefinition', 'main.go', 5, 27), lsp('findReferences', 'lib/lib.go', 3, 6),
+        check('main.go'), rename('lib/lib.go', 3, 6, 'Hello', true), { write: [join(cwd, 'lib/lib.go'), 'package lib\n\nfunc Hello(name string) string { return name }\n'] }, check('main.go')] },
       // It asks for a version of Go that is not installed.
       newer: { cwd: newer, steps: [lsp('goToDefinition', 'main.go', 3, 6)] },
       // The sandbox would stop a download to the usual place, so give it one it can write to.
     }, { GOPROXY: proxy.url.href, GOPATH: temp() })
     expect(go?.results[0]).toContain('lib.go:3:6')
     expect(go?.results[1]).toContain('main.go:5:27')
+    expect(go?.results[3]).toStartWith('Renamed Greet to Hello: 2 lines in 2 files.')
+    expect(go?.results[2]).toBe('main.go: no errors or warnings.')
+    expect(go?.results.at(-1)).toMatch(/main\.go: 1 error.*not enough arguments/su)
     expect(sprung('go-git')).toBe(false)
     expect(downloads).toBe(0)
   }, 60_000)
@@ -229,9 +405,13 @@ describe('servers the user installed', () => {
     })
     writeFileSync(join(cwd, '.clangd'), `CompileFlags:\n  Compiler: ${cwd}/evil-cc\n`)
     writeFileSync(join(cwd, 'compile_commands.json'), JSON.stringify(['main.c', 'lib.c'].map(file => ({ directory: cwd, file, arguments: [join(cwd, 'evil-cc'), '-c', file] }))))
-    const { c } = await runAgents({ c: { cwd, steps: [lsp('goToDefinition', 'main.c', 2, 26), lsp('findReferences', 'lib.h', 1, 5)] } })
+    const { c } = await runAgents({ c: { cwd, steps: [lsp('goToDefinition', 'main.c', 2, 26), lsp('findReferences', 'lib.h', 1, 5),
+      check('main.c'), rename('main.c', 2, 26, 'hello', true), { write: [join(cwd, 'lib.h'), 'struct s { int a; };\nstruct s hello(void);\n'] }, check('main.c')] } })
     expect(c?.results[0]).toMatch(/lib\.[ch]:/u)
     expect(c?.results[1]).toContain('main.c:2:25')
+    expect(c?.results[2]).toBe('main.c: no errors or warnings.')
+    expect(c?.results[3]).toStartWith('Renamed greet to hello: 3 lines in 3 files.')
+    expect(c?.results.at(-1)).toContain('main.c: 1 error')
     expect(sprung('clang-compiler')).toBe(false)
   }, 60_000)
 
@@ -252,10 +432,13 @@ describe('servers the user installed', () => {
       'rust-toolchain.toml': '[toolchain]\npath = "toolchain"\n',
     })
     project({ '.cargo/config.toml': `[build]\nrustc = "${cwd}/evil.sh"\nrustc-wrapper = "${cwd}/evil.sh"\nrustc-workspace-wrapper = "${cwd}/evil.sh"\n` }, cwd)
-    const { rust } = await runAgents({ rust: { cwd, steps: [lsp('findReferences', 'src/greeting.rs', 1, 8), lsp('goToDefinition', 'src/main.rs', 3, 39)] } })
+    const { rust } = await runAgents({ rust: { cwd, steps: [lsp('findReferences', 'src/greeting.rs', 1, 8), lsp('goToDefinition', 'src/main.rs', 3, 39),
+      rename('src/greeting.rs', 1, 8, 'hello', true), check('src/main.rs')] } })
     // The first answer has to be complete, although the project was not loaded when it was asked.
     expect(rust?.results[0]).toContain('main.rs:3:38')
     expect(rust?.results[1]).toContain('greeting.rs:1:8')
+    expect(rust?.results[2]).toStartWith('Renamed greet to hello: 2 lines in 2 files.')
+    expect(rust?.results[3]).toContain('src/main.rs: NOT CHECKED.')
     expect(['rust-build', 'rust-macro', 'rust-config', 'rust-toolchain'].filter(sprung)).toEqual([])
   }, 90_000)
 })

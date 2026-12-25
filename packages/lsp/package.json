@@ -1,7 +1,7 @@
 {
   "name": "@bundsh/lsp",
   "version": "0.0.1",
-  "description": "lsp: jump to definitions, references and implementations with real language servers",
+  "description": "lsp, lsp_diagnostics, lsp_rename: navigate, check and rename code with real language servers",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -42,6 +42,7 @@
     "@deepseek-ai/dsh-fs": "^0.4.0-alpha.1",
     "@deepseek-ai/dsh-llm": "^0.4.0-alpha.1",
     "@deepseek-ai/dsh-sandbox": "^0.4.0-alpha.1",
+    "@deepseek-ai/dsh-sandbox-policy": "^0.4.0-alpha.1",
     "@deepseek-ai/dsh-subprocess": "^0.4.0-alpha.1",
     "@deepseek-ai/dsh-system-prompt": "^0.4.0-alpha.1",
     "@deepseek-ai/dsh-timeout": "^0.4.0-alpha.1",
@@ -67,6 +68,9 @@
       "optional": true
     },
     "@deepseek-ai/dsh-sandbox": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-sandbox-policy": {
       "optional": true
     },
     "@deepseek-ai/dsh-subprocess": {
@@ -98,6 +102,7 @@
     "@deepseek-ai/dsh-fs": "0.4.0-alpha.1",
     "@deepseek-ai/dsh-llm": "0.4.0-alpha.1",
     "@deepseek-ai/dsh-sandbox": "0.4.0-alpha.1",
+    "@deepseek-ai/dsh-sandbox-policy": "0.4.0-alpha.1",
     "@deepseek-ai/dsh-subprocess": "0.4.0-alpha.1",
     "@deepseek-ai/dsh-system-prompt": "0.4.0-alpha.1",
     "@deepseek-ai/dsh-timeout": "0.4.0-alpha.1",

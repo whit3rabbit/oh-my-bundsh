@@ -1,6 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises'
-import type { Context } from '@deepseek-ai/cordis'
-import { Lsp, LspError, type LspProvider, type LspQueryResult } from './engine/lsp/index.ts'
+import { LspError, type LspProvider, type LspQueryResult } from './engine/lsp/index.ts'
 
 /** Less than the 60 seconds the engine gives the tool. */
 const LOADING_MS = 20_000
@@ -12,7 +11,7 @@ const RETRY_MS = 300
  */
 export function patient(provider: LspProvider, loadingMs = LOADING_MS): LspProvider {
   const loaded = new Set<string>()
-  return {
+  const waiting: LspProvider = {
     id: provider.id,
     extensionToLanguage: provider.extensionToLanguage,
     async query(request, signal) {
@@ -33,19 +32,17 @@ export function patient(provider: LspProvider, loadingMs = LOADING_MS): LspProvi
         await sleep(RETRY_MS, undefined, { signal })
       }
     },
+    async rename(request, signal) {
+      if (!provider.rename) throw new LspError(`${provider.id} cannot rename`, 'LSP_UNSUPPORTED_OPERATION')
+      // Edits from a project that is half loaded would miss some uses. Its references are the sign that it is loaded.
+      await waiting.query({ ...request, operation: 'findReferences' }, signal)
+      return await provider.rename(request, signal)
+    },
+    diagnose() {
+      // No problems and not loaded yet look the same, and nothing in a clean file would ever tell them apart.
+      throw new LspError('This language server does not say when it has loaded the project, so its "no errors" cannot be trusted. Run the project\'s own check instead, such as cargo check.', 'LSP_UNSUPPORTED_OPERATION')
+    },
+    filesChanged: (workspaceRoot, changes, signal) => provider.filesChanged?.(workspaceRoot, changes, signal) ?? Promise.resolve(),
   }
-}
-
-/** The engine's `ctx.lsp`, with patience for the servers that need it. */
-export class PatientLsp extends Lsp {
-  private readonly slow: ReadonlySet<string>
-
-  constructor(ctx: Context, config: { slow: string[] }) {
-    super(ctx)
-    this.slow = new Set(config.slow)
-  }
-
-  override registerProvider(provider: LspProvider): () => void {
-    return super.registerProvider(this.slow.has(provider.id) ? patient(provider) : provider)
-  }
+  return waiting
 }

@@ -72,7 +72,7 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 
 - **The directory bundsh starts in** may be a hostile repository. Nothing in it may run at launch.
 - **Release downloads** are trusted only after their SHA-256 matches the hash in `upstream.json`.
-- **Language servers** read the repository and may run code from it, so the `lsp` plugin starts each one in the engine's sandbox, with settings that turn such code off. The sandbox limits writing, not reading or the network.
+- **Language servers** read the repository and may run code from it, so the `lsp` plugin starts each one in the engine's sandbox, with settings that turn such code off. The sandbox limits writing, not reading or the network. A server only proposes the edits of a rename; the plugin checks them and writes through the engine, under the session's permissions.
 - **Debuggers** run the repository's code by design, so the `debug` plugin gives them the session's own sandbox policy, the same as the shell tool. It ends the program when that policy changes, and cannot attach to a process it did not start.
 - **Plugins run inside the engine with the user's full permissions.** There is no sandbox between them and the engine, so adding a default plugin means trusting its author.
 

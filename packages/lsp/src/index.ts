@@ -1,6 +1,7 @@
 /**
- * The `lsp` tool. The tool and the protocol client are the engine's own packages, which its executable leaves out.
- * This plugin decides which language servers there are, how they are found, and what they may do.
+ * The `lsp`, `lsp_diagnostics` and `lsp_rename` tools. The first tool and the protocol client are the engine's own
+ * packages, which its executable leaves out. This plugin adds the other two, and decides which language servers there
+ * are, how they are found, and what they may do.
  */
 import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -12,8 +13,10 @@ import type {} from '@deepseek-ai/dsh-system-prompt'
 import * as stdio from './engine/lsp-stdio/index.ts'
 import * as tool from './engine/tool-lsp/index.ts'
 import z from '@deepseek-ai/schemastery'
-import { PatientLsp } from './patient.ts'
+import { registerDiagnostics } from './diagnostics.ts'
+import { registerRename } from './rename.ts'
 import { defaultServers, trustedPath, type Server } from './servers.ts'
+import { FreshLsp } from './service.ts'
 
 export const name = 'bundsh-lsp'
 
@@ -74,12 +77,19 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   // The model should not see a tool that can only fail.
   if (Object.keys(ready).length === 0) return
 
-  ctx.plugin(PatientLsp, { slow: Object.keys(ready).filter(id => servers[id]?.emptyWhileLoading) })
+  const extensions = (ids: string[]): string[] => ids.flatMap(id => Object.keys(ready[id]?.extensionToLanguage ?? {})).sort()
+  const slow = Object.keys(ready).filter(id => servers[id]?.emptyWhileLoading)
+  const quick = Object.keys(ready).filter(id => !slow.includes(id))
+  ctx.plugin(FreshLsp, { slow, extensions: extensions(Object.keys(ready)) })
   ctx.plugin(stdio, { servers: ready })
   ctx.plugin(tool, {})
   ctx.systemPrompt.section({
     name: 'bundsh:lsp',
     order: ctx.systemPrompt.getSectionOrder('TOOL_LSP'),
-    text: `lsp works only for files that end in ${Object.values(ready).flatMap(server => Object.keys(server.extensionToLanguage)).sort().join(', ')}. For other files use grep. References can be incomplete in a project without its usual configuration file, such as tsconfig.json, go.mod or compile_commands.json.`,
+    text: `lsp works only for files that end in ${extensions(Object.keys(ready)).join(', ')}. For other files use grep. References can be incomplete in a project without its usual configuration file, such as tsconfig.json, go.mod or compile_commands.json.`,
+  })
+  ctx.inject(['lsp'], (inner) => {
+    if (quick.length > 0) registerDiagnostics(inner, extensions(quick).join(', '))
+    registerRename(inner, extensions(Object.keys(ready)).join(', '))
   })
 }

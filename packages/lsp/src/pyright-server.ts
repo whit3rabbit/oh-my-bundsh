@@ -1,5 +1,5 @@
 /**
- * Starts pyright, and makes "find references" wait until pyright has listed the project's files. It lists them on a
+ * Starts pyright, and makes "find references" and "rename" wait until pyright has listed the project's files. It lists them on a
  * timer after it starts and answers from those it has so far, so an early answer looks complete but is not.
  * argv: the path of pyright's own start file, then its arguments.
  */
@@ -28,7 +28,7 @@ const held: Buffer[] = []
 
 const input = new PassThrough()
 const receive = messages((message, raw) => {
-  if (!listed && message.method === 'textDocument/references') held.push(raw)
+  if (!listed && (message.method === 'textDocument/references' || message.method === 'textDocument/rename')) held.push(raw)
   else input.write(raw)
 })
 process.stdin.on('data', receive).on('end', () => input.end())
