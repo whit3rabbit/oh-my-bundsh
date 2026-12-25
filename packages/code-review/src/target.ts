@@ -1,0 +1,122 @@
+/**
+ * Decides what to review: from the text after /review, or by asking.
+ * Derived from https://github.com/MichengAI/dsh-code-review (Apache-2.0), whose requests follow OpenAI Codex.
+ * Copyright 2026 MichengAI contributors. Copyright OpenAI.
+ */
+import type { Context } from '@deepseek-ai/cordis'
+import type { Agent } from '@deepseek-ai/dsh-agent'
+import type {} from '@deepseek-ai/dsh-subprocess'
+import type { AskUserQuestionItem } from '@deepseek-ai/dsh-user-questions'
+
+export interface Target {
+  /** For the report's title. */
+  label: string
+  /** The reviewer's task. It reads the diff itself. */
+  prompt: string
+}
+
+const UNCOMMITTED = 'Uncommitted changes'
+const BRANCH = 'Changes against a base branch'
+const COMMIT = 'One commit'
+const CUSTOM = 'Something else'
+
+const MAX_CHOICES = 30
+
+const custom = (prompt: string): Target => ({ label: 'your request', prompt })
+
+export async function chooseTarget(ctx: Context, agent: Agent, input: string, signal: AbortSignal): Promise<Target> {
+  if (ctx.workingDirectory.host(agent.session) !== undefined) throw new Error('/review works on this machine only, and this session runs on a remote host.')
+  if (input !== '') return custom(input)
+
+  const ask = async (question: Omit<AskUserQuestionItem, 'id'>): Promise<string> => {
+    const { answers } = await ctx.userQuestions.ask({ agent, signal, questions: [{ id: 'review', header: 'Code review', ...question }] })
+    const answer = answers[0]?.custom?.trim() || answers[0]?.selected[0]
+    if (!answer) throw new Error('Nothing was chosen.')
+    return answer
+  }
+
+  const scope = await ask({ question: 'What should be reviewed?', options: [
+    { label: UNCOMMITTED, description: 'Staged, unstaged and untracked files' },
+    { label: BRANCH, description: 'Everything since this branch left the base' },
+    { label: COMMIT },
+    { label: CUSTOM, description: 'Describe it yourself' },
+  ] })
+  if (scope === UNCOMMITTED) {
+    return { label: 'uncommitted changes', prompt: 'Review the current code changes (staged, unstaged, and untracked files) and provide prioritized findings.' }
+  }
+  if (scope === CUSTOM) return custom(await ask({ question: 'What should the reviewer look at?' }))
+  // Typed instead of picked.
+  if (scope !== BRANCH && scope !== COMMIT) return custom(scope)
+
+  const git = await openGit(ctx, agent, signal)
+  if (scope === COMMIT) {
+    const commits = await git.recentCommits()
+    const answer = await ask({ question: 'Which commit? You can also type one.', options: commits.map(({ label }) => ({ label })) })
+    const picked = commits.find(({ label }) => label === answer)
+    const sha = picked?.sha ?? await git.commit(answer)
+    if (sha === undefined) throw new Error(`Git knows no commit "${answer}".`)
+    return {
+      label: `commit ${sha.slice(0, 10)}`,
+      prompt: `Review the code changes introduced by commit ${sha}${picked ? ` ("${picked.subject}")` : ''}. Provide prioritized, actionable findings.`,
+    }
+  }
+  const base = await ask({ question: 'Which base branch? You can also type one.', options: (await git.branches()).map(label => ({ label })) })
+  const mergeBase = await git.mergeBase(base)
+  return {
+    label: `changes against ${base}`,
+    prompt: `Review the code changes against the base branch '${base}'. The merge base commit for this comparison is ${mergeBase}. Run \`git diff ${mergeBase}\` to inspect the changes relative to ${base}. Provide prioritized, actionable findings.`,
+  }
+}
+
+interface Git {
+  branches(): Promise<string[]>
+  recentCommits(): Promise<{ label: string; sha: string; subject: string }[]>
+  commit(ref: string): Promise<string | undefined>
+  mergeBase(ref: string): Promise<string>
+}
+
+/**
+ * The few questions the menus need. These run outside the sandbox in a repository that may be hostile, and its
+ * .git/config can name programs. So only commands that do not run any are used, and git may not fetch, which would.
+ */
+async function openGit(ctx: Context, agent: Agent, signal: AbortSignal): Promise<Git> {
+  const cwd = await ctx.workingDirectory.ensure(agent, signal)
+  const executable = await ctx.subprocess.resolveExecutable('git', undefined, signal)
+  /** Output lines, or undefined when git refuses. */
+  const run = async (...args: string[]): Promise<string[] | undefined> => {
+    const handle = ctx.subprocess.spawn({
+      argv: [executable, '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args],
+      cwd, signal, graceMs: 1000,
+      env: { GIT_ALLOW_PROTOCOL: 'none', GIT_NO_LAZY_FETCH: '1', GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' },
+      stdio: { stdin: 'ignore', stdout: { maxBytes: 1024 * 1024 }, stderr: { maxBytes: 4096 } },
+    })
+    const { exitCode } = await handle.done
+    signal.throwIfAborted()
+    return exitCode === 0 ? (handle.collected.stdout?.readFrom(0).text ?? '').split('\n').filter(line => line !== '') : undefined
+  }
+  const commit = async (ref: string): Promise<string | undefined> => (await run('rev-parse', '--verify', '--quiet', '--end-of-options', `${ref}^{commit}`))?.[0]
+  const head = await commit('HEAD')
+  if (head === undefined) throw new Error('This folder is not a Git repository with at least one commit.')
+  return {
+    commit,
+    branches: async () => (await run('for-each-ref', `--count=${MAX_CHOICES}`, '--sort=-committerdate', '--format=%(refname:short)', 'refs/heads') ?? []),
+    async recentCommits() {
+      const lines = await run('rev-list', `--max-count=${MAX_CHOICES}`, '--format=%H %s', head) ?? []
+      // rev-list prints a "commit <sha>" line before each formatted one.
+      return lines.filter((_, index) => index % 2 === 1).map((line) => {
+        const [sha, subject] = [line.slice(0, line.indexOf(' ')), line.slice(line.indexOf(' ') + 1)]
+        return { sha, subject, label: `${sha.slice(0, 10)} ${subject}` }
+      })
+    },
+    async mergeBase(ref) {
+      let base = await commit(ref)
+      if (base === undefined) throw new Error(`Git knows no branch "${ref}".`)
+      // Like Codex: if the local base branch is behind the one it tracks, compare with that one.
+      const upstream = await commit(`${ref}@{upstream}`)
+      if (upstream !== undefined && Number((await run('rev-list', '--count', `${base}..${upstream}`))?.[0]) > 0) base = upstream
+      const merged = (await run('merge-base', head, base))?.[0]
+      if (merged === undefined) throw new Error(`This branch and "${ref}" have no common commit.`)
+      return merged
+    },
+  }
+}

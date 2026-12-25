@@ -5,3 +5,5 @@
       name: '@bundsh/banner'
     - id: bundsh-tool-ast
       name: '@bundsh/tool-ast'
+    - id: bundsh-code-review
+      name: '@bundsh/code-review'

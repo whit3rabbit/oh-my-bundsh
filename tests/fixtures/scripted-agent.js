@@ -1,14 +1,15 @@
 /**
  * Test plugin: runs agents in the real engine with a model that follows a script.
- * Each scenario gets its own agent with the Web UI's standard preset. Its steps are tool calls, or file writes that
- * stand for the user changing a file in between. The outcome goes to the file named by config.output.
+ * Each scenario gets its own agent with the Web UI's standard preset, unless it names another. Its steps are tool calls, answers, or file writes
+ * that stand for the user changing a file in between. Child agents follow `child` instead.
+ * With `commands`, the user types slash commands, not a message. The outcome goes to the file named by config.output.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { LlmAdapter, createUserMessage } from '@deepseek-ai/dsh-llm'
 
 export const name = 'scripted-agent'
-export const inject = ['llm', 'agents', 'agentPresets', 'permissionPresets', 'fs', 'tools', 'workingDirectory']
+export const inject = ['llm', 'agents', 'agentPresets', 'permissionPresets', 'fs', 'tools', 'workingDirectory', 'commands', 'subagents']
 
 function* reply(block, reason) {
   yield { type: 'block-start', index: 0, blockType: block.type }
@@ -16,9 +17,12 @@ function* reply(block, reason) {
   yield { type: 'finish', reason: { kind: reason } }
 }
 
+const textOf = message => message.content.filter(block => block.type === 'text').map(block => block.text).join('\n')
+
 class Script extends LlmAdapter {
-  scenario
-  outcome
+  /** The scenario's agent and its children: the steps left, and what each saw. */
+  root
+  child
   calls = 0
 
   resolveModel(provider, model) {
@@ -27,18 +31,25 @@ class Script extends LlmAdapter {
 
   async* stream(options) {
     if (options.purpose !== undefined) return yield* reply({ type: 'text', text: 'Title' }, 'stop')
-    this.outcome.tools = options.tools.map(tool => tool.name)
+    const { steps, outcome } = options.sessionId === this.root.id ? this.root : this.child
+    if (outcome === this.child.outcome) this.child.id = options.sessionId
+    outcome.tools = options.tools.map(tool => tool.name)
+    outcome.system = options.messages.filter(message => message.role === 'system').map(textOf).join('\n')
     const last = options.messages.at(-1)
     if (last?.role === 'tool' || options.messages.findLast(message => message.role !== 'user' && message.role !== 'system')?.role === 'tool') {
-      const result = options.messages.findLast(message => message.role === 'tool')
-      this.outcome.results.push(result.content.filter(block => block.type === 'text').map(block => block.text).join('\n'))
+      outcome.results.push(textOf(options.messages.findLast(message => message.role === 'tool')))
+    } else {
+      // The engine adds messages of its own to a turn, such as the time.
+      outcome.heard.push(textOf(options.messages.findLast(message => message.role === 'user' && !textOf(message).startsWith('<system-reminder>'))))
     }
-    for (let step; (step = this.scenario.steps.shift());) {
+    for (let step; (step = steps.shift());) {
       if (step.write) {
         mkdirSync(dirname(step.write[0]), { recursive: true })
         writeFileSync(...step.write)
         continue
       }
+      if (step.say !== undefined) return yield* reply({ type: 'text', text: step.say }, 'stop')
+      if (step.hang) await new Promise((_, reject) => { options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true }) })
       const id = `call-${++this.calls}`
       return yield* reply({ type: 'tool-call', id, name: step.call[0], arguments: JSON.stringify(step.call[1]) }, 'tool-calls')
     }
@@ -58,24 +69,64 @@ export function apply(ctx, config) {
     await ctx.get('loader')?.await()
     const outcomes = {}
     for (const [id, scenario] of Object.entries(JSON.parse(readFileSync(config.scenarios, 'utf8')))) {
-      script.scenario = scenario
-      script.outcome = outcomes[id] = { tools: [], results: [], cards: [] }
+      const blank = () => ({ tools: [], results: [], cards: [], heard: [], system: '' })
+      const outcome = outcomes[id] = { ...blank(), child: blank(), replies: [], asked: [] }
+      script.root = { id: `scripted-${id}`, steps: scenario.steps ?? [], outcome }
+      script.child = { steps: scenario.child ?? [], outcome: outcome.child }
       const { agent, dispose } = await ctx.agents.create({
         sessionId: `scripted-${id}`,
         meta: { cwd: scenario.cwd },
         agentOptions: { provider: 'scripted', model: 'scripted' },
-        setup: agentCtx => ctx.agentPresets.mount(agentCtx, 'standard').then(() => undefined),
+        setup: agentCtx => ctx.agentPresets.mount(agentCtx, scenario.preset ?? 'standard').then(() => undefined),
       })
       const stop = ctx.on('session/event', (session, event) => {
-        if (session === agent.session && event.type === 'tool/result') script.outcome.cards.push(event.data)
+        if (session === agent.session && event.type === 'tool/result') outcome.cards.push(event.data)
       })
+      const answers = [...scenario.answers ?? []]
+      const stopAnswering = ctx.on('user-questions/request', async ({ questions }) => {
+        outcome.asked.push(...questions.map(({ question, options }) => ({ question, options: (options ?? []).map(({ label }) => label) })))
+        return {
+          answers: questions.map(({ id, options }) => {
+            const answer = answers.shift()
+            return options?.some(({ label }) => label === answer) ? { id, selected: [answer] } : { id, selected: [], custom: answer }
+          }),
+        }
+      }, { prepend: true })
       await agent.whenIdle()
       if (scenario.permissions) ctx.permissionPresets.set(agent.session, scenario.permissions)
-      agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Go' }], source: { kind: 'user' } }))
+      if (scenario.commands) await type(agent, scenario.commands, outcome)
+      else agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Go' }], source: { kind: 'user' } }))
       await agent.whenIdle()
       stop()
+      stopAnswering()
       await dispose?.()
     }
     return outcomes
+  }
+
+  async function type(agent, commands, outcome) {
+    const wait = async (done, problem) => {
+      for (const deadline = Date.now() + 20_000; !done();) {
+        if (Date.now() > deadline) throw new Error(`${problem}: ${JSON.stringify(outcome)}`)
+        await new Promise(resolve => { setTimeout(resolve, 10) })
+      }
+    }
+    let heard = 0
+    for (const command of commands) {
+      if (command.reopen) {
+        script.child.steps.push(...command.reopen)
+        await ctx.subagents.sendMessage(agent, script.child.id, [{ type: 'text', text: 'One more thing' }], { signal: new AbortController().signal })
+        await wait(() => script.child.steps.length === 0, 'The child did not finish')
+        continue
+      }
+      if (command.until) {
+        await wait(() => command.until === 'child' ? outcome.child.heard.length > 0 : outcome.heard.length > heard, `Nothing reached the ${command.until}`)
+        heard = outcome.heard.length
+        await (command.until === 'agent' && agent.whenIdle())
+        continue
+      }
+      const execution = await ctx.commands.execute(agent, command, [], new AbortController().signal)
+      outcome.replies.push(execution?.result ?? { kind: 'unknown' })
+    }
   }
 }

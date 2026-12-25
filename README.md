@@ -4,7 +4,7 @@ A coding agent with useful plugins already turned on, private by default. Built 
 
 It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/tree/privacy) and adds its own plugins. You choose the model provider. No DeepSeek account is needed.
 
-> **Early.** The launcher works and the first plugin is in. Nothing is on npm yet.
+> **Early.** The launcher and the first plugins work. Nothing is on npm yet.
 
 ## Run it
 
@@ -46,6 +46,7 @@ All of them are on from the first start. `bundsh setup` asks no questions.
 
 | Plugin | Adds |
 | --- | --- |
+| [code-review](packages/code-review/README.md) | `/review`: a separate agent that cannot change files reviews your changes |
 | [tool-ast](packages/tool-ast/README.md) | `ast_grep` and `ast_edit`: search and rewrite code by syntax instead of text |
 
 To turn one off, then restart `bundsh`. From a clone, write `bun run bundsh` instead of `bundsh`:
@@ -79,4 +80,4 @@ These go online when you use them: `bundsh setup`, `bundsh plugin`, your model p
 
 ## License
 
-[MIT](LICENSE). The engine and its dependencies have [their own notices](https://github.com/whit3rabbit/dsh-bun/blob/privacy/THIRD_PARTY_NOTICES.md). This is an unofficial community project, not affiliated with DeepSeek.
+[MIT](LICENSE), except [code-review](packages/code-review/README.md#origin), which is Apache-2.0. The engine and its dependencies have [their own notices](https://github.com/whit3rabbit/dsh-bun/blob/privacy/THIRD_PARTY_NOTICES.md). This is an unofficial community project, not affiliated with DeepSeek.

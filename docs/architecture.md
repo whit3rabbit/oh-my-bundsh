@@ -61,6 +61,7 @@ The two pins move separately, because a commit exists before its release does. P
 ```text
 engine/<tag>/       dsh-bun, rg, and a package.json that marks the installation
 profiles/bundsh/    package.json (which bundles load), cordis.patch.yml (the user's changes), node_modules (links and the user's own plugins)
+code-review/        the last report of each session, written by the code-review plugin
 everything else     written by the engine: settings, sessions, credentials
 ```
 

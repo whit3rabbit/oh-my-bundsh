@@ -12,6 +12,7 @@
   "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
   "dependencies": {
     "@bundsh/banner": "workspace:*",
+    "@bundsh/code-review": "workspace:*",
     "@bundsh/tool-ast": "workspace:*"
   }
 }

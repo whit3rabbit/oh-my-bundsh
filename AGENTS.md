@@ -18,11 +18,12 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/launcher` | `bundsh` | The command. `upstream.json` pins the release that `bundsh setup` downloads |
 | `packages/bundle` | `@bundsh/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
 | `packages/banner` | `@bundsh/banner` | Smallest working plugin. Copy it to start a new one |
+| `packages/code-review` | `@bundsh/code-review` | `/review`, derived from a third-party plugin (Apache-2.0). Its reviewer must stay unable to write |
 | `packages/tool-ast` | `@bundsh/tool-ast` | `ast_grep` and `ast_edit`, derived from a third-party plugin |
 | `tests/smoke.test.ts` | | Runs the launcher against the real engine |
 | `tests/plugins.test.ts` | | The rules every plugin must meet. Covers a new package without a change |
 | `tests/<name>.test.ts` | | What one plugin does. Every plugin must have one |
-| `tests/helpers.ts` | | `launch()` starts the Web UI. `runAgents()` runs an agent in it with a scripted model; use it to test any tool |
+| `tests/helpers.ts` | | `launch()` starts the Web UI. `runAgents()` runs an agent in it with a scripted model; use it to test any tool, slash command or child agent |
 
 ## Commands
 

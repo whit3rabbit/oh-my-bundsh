@@ -66,9 +66,30 @@ export async function bundsh(env: Record<string, string | undefined>, ...args: s
   return { code, stdout, stderr }
 }
 
-export interface Outcome { tools: string[]; results: string[]; cards: unknown[] }
-export type Step = { call: [string, Record<string, unknown>] } | { write: [string, string] }
-export interface Scenario { cwd: string; permissions?: string; steps: Step[] }
+/** What one agent's model was offered and given. `heard` holds the user messages that started a turn. */
+export interface Seen { tools: string[]; results: string[]; cards: unknown[]; heard: string[]; system: string }
+export interface Outcome extends Seen {
+  child: Seen
+  /** Results of the slash commands. */
+  replies: { kind: string; text?: string }[]
+  asked: { question: string; options: string[] }[]
+}
+export type Step = { call: [string, Record<string, unknown>] } | { write: [string, string] } | { say: string } | { hang: true }
+export interface Scenario {
+  cwd: string
+  preset?: string
+  permissions?: string
+  steps?: Step[]
+  /** What child agents do. */
+  child?: Step[]
+  /**
+   * Slash commands to type instead of a message. `until` waits for a message to reach the agent, or for its child to
+   * start. `reopen` wakes the finished child again and gives it more steps, which must end with `say`.
+   */
+  commands?: (string | { until: 'agent' | 'child' } | { reopen: Step[] })[]
+  /** Answers to the questions the user is asked, in order: an option's label, or text to type. */
+  answers?: string[]
+}
 
 /** Start the Web UI once and let one agent after another work in it, each with a scripted model instead of a real one. */
 export async function runAgents(scenarios: Record<string, Scenario>, extra: Record<string, string> = {}, rows: object[] = []): Promise<Record<string, Outcome>> {
