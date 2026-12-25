@@ -20,7 +20,7 @@ bun run bundsh
 
 `engine:build` fetches the dsh-bun submodule and compiles it. Allow about 4 GB of disk space. Then open the printed URL and add a provider in **Settings > Models**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted service.
 
-To skip the build, use the last dsh-bun release instead. It is a 300 MB download, checked by SHA-256, and it lacks terminals, image attachments and Office previews:
+To skip the build, use the last dsh-bun release instead. It is a download of about 130 MB, checked by SHA-256, and it lacks only Office previews. It runs on macOS, Linux with glibc (both x64 and ARM) and Windows x64:
 
 ```sh
 ./packages/launcher/src/cli.ts setup
@@ -29,7 +29,7 @@ To skip the build, use the last dsh-bun release instead. It is a 300 MB download
 
 | Command | What it does |
 | --- | --- |
-| `bundsh setup` | Download and verify the released engine |
+| `bundsh setup` | Download and verify the released engine. Does nothing if you have it. Run it again when `bundsh` asks for a newer one |
 | `bundsh` | Start the Web UI. `bundsh --help` lists its options |
 | `bundsh plugin list` | Show the included plugins and whether each is on |
 | `bundsh plugin enable <name>`, `disable <name>` | Turn an included plugin on or off |
@@ -48,7 +48,7 @@ All of them are on from the first start, except `worktree`. `bundsh setup` asks 
 | --- | --- |
 | [code-review](packages/code-review/README.md) | `/review`: a separate agent that cannot change files reviews your changes |
 | [debug](packages/debug/README.md) | `debug`: run a program in a real debugger, in the sandbox. For Python, Go, JavaScript, Ruby and compiled programs, once you have installed a debugger for them |
-| [ghostty](packages/ghostty/README.md) | Draws the shell tabs in the right sidebar with Ghostty's terminal emulator. Needs the built engine, because the downloaded one has no terminals |
+| [ghostty](packages/ghostty/README.md) | Draws the shell tabs in the right sidebar with Ghostty's terminal emulator |
 | [herdr](packages/herdr/README.md) | Shows in [Herdr](https://herdr.dev) whether bundsh is idle, working or waiting for you, and takes messages from you and other agents there. Does nothing elsewhere |
 | [lsp](packages/lsp/README.md) | `lsp`, `lsp_diagnostics` and `lsp_rename`: jump to definitions and references, find type errors, and rename a symbol everywhere. TypeScript and Python work at once; Go, C, C++ and Rust need their language server installed |
 | [providers](packages/providers/README.md) | About 90 local servers, gateways and hosted services to pick by name on the Models page |

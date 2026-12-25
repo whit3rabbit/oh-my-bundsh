@@ -51,7 +51,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Privacy:** no telemetry, and no network request until the user invokes a feature that needs one. Never download plugins, models or language servers at startup.
 - **Our bundle loads after the engine's privacy layer, so it can undo it.** Only insert rows, with ids that start with `bundsh-`. Never target an id the engine owns. If a feature needs that, raise it with the user.
 - **The working directory is untrusted.** Keep the flags on the first line of `cli.ts`, the `package.json` that `writeAnchor()` puts beside the engine, and `rg` beside the engine. The flags stop Bun from loading a repository's `.env` and `bunfig.toml`. The other two are a second line of defense: engines before `r3` loaded bundles and `rg` from the working directory.
-- **`bundsh setup` is the only launcher command that downloads**, and it must check the hash before a file is moved into place.
+- **`bundsh setup` is the only launcher command that downloads**, and it must check the hash before it unpacks anything.
 - **A plugin's main export is a root `index.js`** that re-exports `src/`. Otherwise the engine writes that file into the package at startup, which edits this checkout and fails in a read-only install.
 - **Plugins must not bundle `@deepseek-ai/*`.** Make them optional peers. The engine supplies the running copy, and a second copy breaks service identity.
 - **An executable a plugin needs** comes from a pinned dependency without install scripts, which Bun blocks. Never run one from `PATH` or from the repository, and never let it read the repository's configuration if that can load code. Two exceptions take programs that the user installed from `PATH`, without the entries a repository can fill, and confine them with `ctx.sandbox`. A language server (`packages/lsp`) also needs a test that shows it runs nothing a hostile repository plants. A debugger (`packages/debug`) runs the repository's code by design, so it starts only when the agent asks, with the session's own sandbox policy (`ctx.sandboxPolicy`), which is none under full access.
@@ -75,10 +75,10 @@ For third-party code, check the license first. Keep its license file and copyrig
 2. If the DSH version changed, update `engines.dsh` and the `@deepseek-ai/*` versions in each plugin. The engine skips a bundle whose range does not match and only prints a warning.
 3. `bun run engine:build && bun scripts/build-ghostty.ts && bun test`, then commit the new submodule pointer. If the test says that the engine's terminal changed, carry the change over to `packages/ghostty/src/client` and update the hash in the test.
 
-The release that `bundsh setup` downloads is separate. Releases before `r3` can run code from the working directory, so never go back to one. To move it, pick a tag that ends in `-privacy` (others enable DeepSeek services). A release is public before its macOS files are uploaded, so check that all eight files are there. Then copy the new tag and hashes into `upstream.json`:
+The release that `bundsh setup` downloads is separate. Releases before `r3` can run code from the working directory, so never go back to one. To move it, pick a tag that ends in `-privacy` (others enable DeepSeek services). A release is public before all its files are uploaded, so check that the five `dsh-runtime-*.tar.gz` archives are there. Releases before `r7` lack the one for Windows. Then copy the new tag and hashes into `upstream.json`:
 
 ```sh
-gh release view <tag> -R whit3rabbit/dsh-bun --json assets --jq '.assets[] | "\(.name) \(.digest)"'
+gh release view <tag> -R whit3rabbit/dsh-bun --json assets --jq '.assets[] | select(.name | test("^dsh-runtime.*gz$")) | "\(.name) \(.digest)"'
 ```
 
 Then test it: run `./packages/launcher/src/cli.ts setup` with `BUNDSH_HOME` set to an empty directory, and run `bun test` with `BUNDSH_DSH_BIN` set to the path it prints.

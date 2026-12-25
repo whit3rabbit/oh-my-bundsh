@@ -18,7 +18,7 @@ Dependencies point one way: launcher to bundle to plugins. A plugin never import
 ## What happens at start
 
 1. `cli.ts` starts under Bun with `.env` and `bunfig.toml` loading turned off.
-2. `findEngine()` picks the executable: `BUNDSH_DSH_BIN` if set, otherwise the pinned release in the state directory. If neither exists it says to run `bundsh setup`. It never downloads by itself.
+2. `findEngine()` picks the executable: `BUNDSH_DSH_BIN` if set, otherwise the pinned release in the state directory. If neither exists it says to run `bundsh setup`, and whether that installs or updates. It never downloads by itself.
 3. `prepareProfile()` writes the `bundsh` profile if there is none, then links the bundle and its direct dependencies into the profile.
 4. The engine starts as a child process with `DSH_HOME` set to the state directory and `--profile bundsh`.
 5. The engine applies its configuration layers and loads the plugins they name.
@@ -54,7 +54,7 @@ Run `bun run bundsh --dump-config` to see the result, with the source of each pa
 | Made by | `bun run engine:build` | `bundsh setup` |
 | Lives in | `dist/engine` | `engine/<tag>` in the state directory |
 | Used by | `bun run bundsh`, `bun test` | `bundsh` |
-| Native modules | Yes | No, so no terminals, image attachments or Office previews |
+| Lacks | Nothing | Office previews |
 
 The two pins move separately, because a commit exists before its release does. Plugins must work with both.
 
@@ -63,7 +63,7 @@ The two pins move separately, because a commit exists before its release does. P
 `~/.bundsh`, or `BUNDSH_HOME`. It is never `~/.dsh`, so a separate DSH install keeps its own sessions and keys.
 
 ```text
-engine/<tag>/       dsh-bun, rg, and a package.json that marks the installation
+engine/<tag>/       dsh, rg, their native modules, and a package.json that marks the installation
 profiles/bundsh/    package.json (which bundles load), cordis.patch.yml (the user's changes), node_modules (links and the user's own plugins)
 code-review/        the last report of each session, written by the code-review plugin
 lsp/<server>/       the only place, besides the temporary directory, that a language server may write to
@@ -75,7 +75,7 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 ## Trust boundaries
 
 - **The directory bundsh starts in** may be a hostile repository. Nothing in it may run at launch.
-- **Release downloads** are trusted only after their SHA-256 matches the hash in `upstream.json`.
+- **Release downloads** are unpacked only after their SHA-256 matches the hash in `upstream.json`.
 - **Language servers** read the repository and may run code from it, so the `lsp` plugin starts each one in the engine's sandbox, with settings that turn such code off. The sandbox limits writing, not reading or the network. A server only proposes the edits of a rename; the plugin checks them and writes through the engine, under the session's permissions.
 - **Debuggers** run the repository's code by design, so the `debug` plugin gives them the session's own sandbox policy, the same as the shell tool. It ends the program when that policy changes, and cannot attach to a process it did not start.
 - **Git worktrees** are created with the session's own sandbox policy, and without the repository's hooks and filters. The `worktree` plugin turns off the engine's cleanup of archived sessions, because that runs Git with those filters and without a sandbox.
