@@ -2,6 +2,8 @@
 
 Oh My BunDSH is a launcher plus default plugins on top of `whit3rabbit/dsh-bun` (branch `privacy`), which is a Git submodule. This repository holds no harness code of its own.
 
+Read [docs/architecture.md](docs/architecture.md) before you add a package, or change what the launcher, bundle or profile is responsible for. Update it in the same commit when one of those changes.
+
 ## Where a change goes
 
 - **Adds something the harness can do** (tool, command, service): a plugin here, in `packages/<name>`.
@@ -14,7 +16,7 @@ Oh My BunDSH is a launcher plus default plugins on top of `whit3rabbit/dsh-bun` 
 | `upstream/dsh-bun` | | The engine: shallow submodule, read-only here. It has its own `AGENTS.md` |
 | `scripts/engine.ts` | | Builds the submodule into `dist/engine` and updates it |
 | `packages/launcher` | `bundsh` | The command. `upstream.json` pins the release that `bundsh setup` downloads |
-| `packages/bundle` | `@bundsh/bundle` | `cordis.patch.yml` lists the plugins that are on by default |
+| `packages/bundle` | `@bundsh/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
 | `packages/banner` | `@bundsh/banner` | Smallest working plugin. Copy it to start a new one |
 | `tests/smoke.test.ts` | | Runs the launcher against the real engine |
 
@@ -32,9 +34,10 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 ## Rules
 
+- **Dependencies point one way:** launcher to bundle to plugins. Plugins never import each other; they share engine services through `inject`.
 - **Privacy:** no telemetry, and no network request until the user invokes a feature that needs one. Never download plugins, models or language servers at startup.
 - **Our bundle loads after the engine's privacy layer, so it can undo it.** Only insert rows, with ids that start with `bundsh-`. Never target an id the engine owns. If a feature needs that, raise it with the user.
-- **The working directory is untrusted.** Keep the flags on the first line of `cli.ts`, the `package.json` that `writeAnchor()` puts beside the engine, and `rg` beside the engine. Each stops a repository from running its own code at launch.
+- **The working directory is untrusted.** Keep the flags on the first line of `cli.ts`, the `package.json` that `writeAnchor()` puts beside the engine, and `rg` beside the engine. The flags stop Bun from loading a repository's `.env` and `bunfig.toml`. The other two are a second line of defense: engines before `r3` loaded bundles and `rg` from the working directory.
 - **`bundsh setup` is the only launcher command that downloads**, and it must check the hash before a file is moved into place.
 - **A plugin's main export is a root `index.js`** that re-exports `src/`. Otherwise the engine writes that file into the package at startup, which edits this checkout and fails in a read-only install.
 - **Plugins must not bundle `@deepseek-ai/*`.** Make them optional peers. The engine supplies the running copy, and a second copy breaks service identity.
@@ -54,10 +57,10 @@ For third-party code, check the license first. Keep its license file and copyrig
 2. If the DSH version changed, update `engines.dsh` and the `@deepseek-ai/*` versions in each plugin. The engine skips a bundle whose range does not match and only prints a warning.
 3. `bun run engine:build && bun test`, then commit the new submodule pointer.
 
-The release that `bundsh setup` downloads is separate. To move it, pick a tag that ends in `-privacy` (others enable DeepSeek services) and copy the new tag and hashes into `upstream.json`:
+The release that `bundsh setup` downloads is separate. Releases before `r3` can run code from the working directory, so never go back to one. To move it, pick a tag that ends in `-privacy` (others enable DeepSeek services). A release is public before its macOS files are uploaded, so check that all eight files are there. Then copy the new tag and hashes into `upstream.json`:
 
 ```sh
 gh release view <tag> -R whit3rabbit/dsh-bun --json assets --jq '.assets[] | "\(.name) \(.digest)"'
 ```
 
-Then test it: run `bundsh setup`, and run `bun test` with `BUNDSH_DSH_BIN` set to the path it prints.
+Then test it: run `./packages/launcher/src/cli.ts setup` with `BUNDSH_HOME` set to an empty directory, and run `bun test` with `BUNDSH_DSH_BIN` set to the path it prints.

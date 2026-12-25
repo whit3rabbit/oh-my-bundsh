@@ -52,6 +52,8 @@ These go online when you use them: `bundsh setup`, `bundsh plugin`, your model p
 | [dsh-bun](https://github.com/whit3rabbit/dsh-bun) | Bun port. Its `privacy` branch is our engine, included as a submodule. Core changes go there |
 | oh-my-bundsh | Launcher and default plugins |
 
+[Architecture](docs/architecture.md) explains the layers, what happens at start, and where state lives.
+
 ## Known limits
 
 - The interface is the Web UI. There is no terminal UI yet.

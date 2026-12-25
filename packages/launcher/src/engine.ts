@@ -62,14 +62,15 @@ async function fetchVerified(url: string, sha256: string, target: string): Promi
 }
 
 /**
- * Mark a directory as the engine's installation. The engine loads bundles from the nearest @deepseek-ai package above
- * its executable, and otherwise from the current directory, where an untrusted repository could plant one.
+ * Mark a directory as the engine's installation. The engine loads bundles from the nearest @deepseek-ai package at or
+ * above its executable. Without this file, engines before r3 fell back to the current directory, where an untrusted
+ * repository could plant one.
  */
 export function writeAnchor(dir: string): void {
   writeFileSync(join(dir, 'package.json'), '{ "name": "@deepseek-ai/dsh-engine", "private": true }\n')
 }
 
-/** Install the engine. `rg` goes first: without one beside it, the engine would run an `rg` from the workspace. */
+/** Install the engine. `rg` goes first, so an interrupted setup never leaves an engine that starts without file search. */
 export async function installEngine(home: string, assets = pinnedAssets(), baseUrl = releaseUrl): Promise<string> {
   const dir = engineDir(home)
   mkdirSync(dir, { recursive: true, mode: 0o700 })

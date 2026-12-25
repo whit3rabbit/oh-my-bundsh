@@ -1,0 +1,80 @@
+# Architecture
+
+Oh My BunDSH adds a command and a set of default plugins to an engine it does not own. The engine, [dsh-bun](https://github.com/whit3rabbit/dsh-bun/tree/privacy), runs the agent, the tools and the Web UI. This repository decides which engine starts, where its state lives, and which extra plugins it loads.
+
+## Layers
+
+| Layer | Path | Owns | Does not own |
+| --- | --- | --- | --- |
+| Launcher | `packages/launcher` | The `bundsh` command, installing the engine, the state directory, the profile | Agent features |
+| Bundle | `packages/bundle` | The list of plugins that are on by default, and their settings | Code |
+| Plugins | every other `packages/<name>` | One feature each | How they are installed or turned on |
+| Engine | `upstream/dsh-bun` | Everything else | Anything specific to bundsh |
+
+Dependencies point one way: launcher to bundle to plugins. A plugin never imports the launcher, the bundle or another plugin. Plugins that must work together do it through engine services (`inject`), so each can be turned off alone.
+
+`scripts/` and `tests/` serve this repository and are never published.
+
+## What happens at start
+
+1. `cli.ts` starts under Bun with `.env` and `bunfig.toml` loading turned off.
+2. `findEngine()` picks the executable: `BUNDSH_DSH_BIN` if set, otherwise the pinned release in the state directory. If neither exists it says to run `bundsh setup`. It never downloads by itself.
+3. `prepareProfile()` writes the `bundsh` profile if there is none, then links the bundle and its direct dependencies into the profile.
+4. The engine starts as a child process with `DSH_HOME` set to the state directory and `--profile bundsh`.
+5. The engine applies its configuration layers and loads the plugins they name.
+
+The launcher and the engine share no memory and no modules. Their whole interface is the command line, `DSH_HOME` and the profile directory.
+
+## Configuration layers
+
+The engine builds one list of plugin rows. A later layer can change what an earlier one set:
+
+1. `@deepseek-ai/dsh-base`, ending with its privacy patch
+2. `@deepseek-ai/dsh-web-app`, ending with its privacy patch
+3. `@bundsh/bundle`
+4. The user's profile patch, `profiles/bundsh/cordis.patch.yml`
+5. The user's patch for all profiles, `cordis.patch.yml` in the state directory
+6. `--patch` files on the command line
+
+Layer 3 comes after both privacy patches, so a careless row could turn a disabled service back on. That is why the bundle may only insert rows whose ids start with `bundsh-`. Users come after us and can change or disable anything.
+
+Run `bun run bundsh --dump-config` to see the result, with the source of each part.
+
+## The engine comes from two places
+
+| | Built | Released |
+| --- | --- | --- |
+| Chosen by | The submodule commit | `packages/launcher/upstream.json` |
+| Made by | `bun run engine:build` | `bundsh setup` |
+| Lives in | `dist/engine` | `engine/<tag>` in the state directory |
+| Used by | `bun run bundsh`, `bun test` | `bundsh` |
+| Native modules | Yes | No, so no terminals, image attachments or Office previews |
+
+The two pins move separately, because a commit exists before its release does. Plugins must work with both.
+
+## State directory
+
+`~/.bundsh`, or `BUNDSH_HOME`. It is never `~/.dsh`, so a separate DSH install keeps its own sessions and keys.
+
+```text
+engine/<tag>/       dsh-bun, rg, and a package.json that marks the installation
+profiles/bundsh/    package.json (which bundles load), node_modules (links and the user's own plugins)
+everything else     written by the engine: settings, sessions, credentials
+```
+
+The launcher writes the profile's `package.json` once and then leaves it alone. It refreshes its own links at every start, and never replaces a real directory the user installed under the same name.
+
+## Trust boundaries
+
+- **The directory bundsh starts in** may be a hostile repository. Nothing in it may run at launch.
+- **Release downloads** are trusted only after their SHA-256 matches the hash in `upstream.json`.
+- **Plugins run inside the engine with the user's full permissions.** There is no sandbox between them and the engine, so adding a default plugin means trusting its author.
+
+## Decisions
+
+| Decision | Reason | Cost |
+| --- | --- | --- |
+| Engine as a submodule, not a copy | Upstream changes arrive by moving a pointer | Core changes land in another repository first |
+| Plugins in a bundle, not engine edits | Works with an unmodified engine | The dsh-bun desktop app does not load them |
+| Own profile and state directory | Cannot damage an existing DSH install | Settings are not shared with it |
+| TypeScript source, no build step | Bun runs it directly, and the engine reads parameter names from the source | Needs Bun 1.5 or newer |
