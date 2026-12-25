@@ -62,6 +62,7 @@ The two pins move separately, because a commit exists before its release does. P
 engine/<tag>/       dsh-bun, rg, and a package.json that marks the installation
 profiles/bundsh/    package.json (which bundles load), cordis.patch.yml (the user's changes), node_modules (links and the user's own plugins)
 code-review/        the last report of each session, written by the code-review plugin
+lsp/<server>/       the only place, besides the temporary directory, that a language server may write to
 everything else     written by the engine: settings, sessions, credentials
 ```
 
@@ -71,6 +72,7 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 
 - **The directory bundsh starts in** may be a hostile repository. Nothing in it may run at launch.
 - **Release downloads** are trusted only after their SHA-256 matches the hash in `upstream.json`.
+- **Language servers** read the repository and may run code from it, so the `lsp` plugin starts each one in the engine's sandbox, with settings that turn such code off. The sandbox limits writing, not reading or the network.
 - **Plugins run inside the engine with the user's full permissions.** There is no sandbox between them and the engine, so adding a default plugin means trusting its author.
 
 ## Decisions
@@ -80,5 +82,6 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 | Engine as a submodule, not a copy | Upstream changes arrive by moving a pointer | Core changes land in another repository first |
 | Plugins in a bundle, not engine edits | Works with an unmodified engine | The dsh-bun desktop app does not load them |
 | Everything on by default, no questions in setup | One command gives a working agent, as in oh-my-pi | People must find `bundsh plugin list` to choose |
+| The engine's language server packages are copied into a plugin | The engine leaves them out of its executable and cannot import them by name | A script must run after each engine update; a test checks it |
 | Own profile and state directory | Cannot damage an existing DSH install | Settings are not shared with it |
 | TypeScript source, no build step | Bun runs it directly, and the engine reads parameter names from the source | Needs Bun 1.5 or newer |

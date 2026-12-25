@@ -7,3 +7,5 @@
       name: '@bundsh/tool-ast'
     - id: bundsh-code-review
       name: '@bundsh/code-review'
+    - id: bundsh-lsp
+      name: '@bundsh/lsp'

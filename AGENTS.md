@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Oh My BunDSH is a launcher plus default plugins on top of `whit3rabbit/dsh-bun` (branch `privacy`), which is a Git submodule. This repository holds no harness code of its own.
+Oh My BunDSH is a launcher plus default plugins on top of `whit3rabbit/dsh-bun` (branch `privacy`), which is a Git submodule. This repository holds no harness code of its own, except the copy in `packages/lsp/src/engine`, which a script writes.
 
 Read [docs/architecture.md](docs/architecture.md) before you add a package, or change what the launcher, bundle or profile is responsible for. Update it in the same commit when one of those changes.
 
@@ -19,6 +19,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/bundle` | `@bundsh/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
 | `packages/banner` | `@bundsh/banner` | Smallest working plugin. Copy it to start a new one |
 | `packages/code-review` | `@bundsh/code-review` | `/review`, derived from a third-party plugin (Apache-2.0). Its reviewer must stay unable to write |
+| `packages/lsp` | `@bundsh/lsp` | `lsp`: code navigation. `src/engine` is copied from the submodule by `scripts/copy-lsp.ts`; never edit it |
 | `packages/tool-ast` | `@bundsh/tool-ast` | `ast_grep` and `ast_edit`, derived from a third-party plugin |
 | `tests/smoke.test.ts` | | Runs the launcher against the real engine |
 | `tests/plugins.test.ts` | | The rules every plugin must meet. Covers a new package without a change |
@@ -46,7 +47,8 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **`bundsh setup` is the only launcher command that downloads**, and it must check the hash before a file is moved into place.
 - **A plugin's main export is a root `index.js`** that re-exports `src/`. Otherwise the engine writes that file into the package at startup, which edits this checkout and fails in a read-only install.
 - **Plugins must not bundle `@deepseek-ai/*`.** Make them optional peers. The engine supplies the running copy, and a second copy breaks service identity.
-- **An executable a plugin needs** comes from a pinned dependency without install scripts, which Bun blocks. Never run one from `PATH` or from the repository, and never let it read the repository's configuration if that can load code.
+- **An executable a plugin needs** comes from a pinned dependency without install scripts, which Bun blocks. Never run one from `PATH` or from the repository, and never let it read the repository's configuration if that can load code. The one exception is a language server the user installed: `packages/lsp` may take it from `PATH`, but only confined by `ctx.sandbox`, and only after a test shows that it runs nothing a hostile repository plants.
+- **A plugin cannot import an npm package by name**, only `@deepseek-ai/*` packages that are in the engine. The compiled engine does not read the `package.json` of an import, so it finds only packages with a root `index.js`.
 - Packages ship TypeScript source. There is no build step, and never minify: the engine reads parameter names from function source.
 
 ## Add a plugin
@@ -62,7 +64,7 @@ For third-party code, check the license first. Keep its license file and copyrig
 
 ## Update the engine
 
-1. `bun run engine:update` moves the submodule to the newest `privacy` commit. Plain `git submodule update --remote` fails in a shallow clone.
+1. `bun run engine:update` moves the submodule to the newest `privacy` commit. Plain `git submodule update --remote` fails in a shallow clone. Then run `bun scripts/copy-lsp.ts`.
 2. If the DSH version changed, update `engines.dsh` and the `@deepseek-ai/*` versions in each plugin. The engine skips a bundle whose range does not match and only prints a warning.
 3. `bun run engine:build && bun test`, then commit the new submodule pointer.
 

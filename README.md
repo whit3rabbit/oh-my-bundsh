@@ -47,6 +47,7 @@ All of them are on from the first start. `bundsh setup` asks no questions.
 | Plugin | Adds |
 | --- | --- |
 | [code-review](packages/code-review/README.md) | `/review`: a separate agent that cannot change files reviews your changes |
+| [lsp](packages/lsp/README.md) | `lsp`: jump to definitions, references and implementations. TypeScript works at once; Go, C, C++ and Rust need their language server installed |
 | [tool-ast](packages/tool-ast/README.md) | `ast_grep` and `ast_edit`: search and rewrite code by syntax instead of text |
 
 To turn one off, then restart `bundsh`. From a clone, write `bun run bundsh` instead of `bundsh`:

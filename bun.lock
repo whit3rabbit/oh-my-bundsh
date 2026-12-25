@@ -27,6 +27,7 @@
       "dependencies": {
         "@bundsh/banner": "workspace:*",
         "@bundsh/code-review": "workspace:*",
+        "@bundsh/lsp": "workspace:*",
         "@bundsh/tool-ast": "workspace:*",
       },
     },
@@ -94,6 +95,63 @@
       "dependencies": {
         "@bundsh/bundle": "workspace:*",
       },
+    },
+    "packages/lsp": {
+      "name": "@bundsh/lsp",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.2.2-alpha.3",
+        "@deepseek-ai/dsh-brand": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-error": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-fs": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-llm": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-sandbox": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-subprocess": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-system-prompt": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-timeout": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-tools": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-util-values": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-working-directory": "0.4.0-alpha.1",
+        "@deepseek-ai/schemastery": "3.20.2-alpha.3",
+      },
+      "optionalDependencies": {
+        "@typescript/typescript-darwin-arm64": "7.1.2",
+        "@typescript/typescript-darwin-x64": "7.1.2",
+        "@typescript/typescript-linux-arm64": "7.1.2",
+        "@typescript/typescript-linux-x64": "7.1.2",
+        "@typescript/typescript-win32-arm64": "7.1.2",
+        "@typescript/typescript-win32-x64": "7.1.2",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.2.2-alpha.3",
+        "@deepseek-ai/dsh-brand": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-error": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-fs": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-llm": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-sandbox": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-subprocess": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-system-prompt": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-timeout": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-tools": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-util-values": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-working-directory": "^0.4.0-alpha.1",
+        "@deepseek-ai/schemastery": "~3.20.2-alpha.3",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+        "@deepseek-ai/dsh-brand",
+        "@deepseek-ai/dsh-error",
+        "@deepseek-ai/dsh-fs",
+        "@deepseek-ai/dsh-llm",
+        "@deepseek-ai/dsh-sandbox",
+        "@deepseek-ai/dsh-subprocess",
+        "@deepseek-ai/dsh-system-prompt",
+        "@deepseek-ai/dsh-timeout",
+        "@deepseek-ai/dsh-tools",
+        "@deepseek-ai/dsh-util-values",
+        "@deepseek-ai/dsh-working-directory",
+        "@deepseek-ai/schemastery",
+      ],
     },
     "packages/tool-ast": {
       "name": "@bundsh/tool-ast",
@@ -165,6 +223,8 @@
     "@bundsh/bundle": ["@bundsh/bundle@workspace:packages/bundle"],
 
     "@bundsh/code-review": ["@bundsh/code-review@workspace:packages/code-review"],
+
+    "@bundsh/lsp": ["@bundsh/lsp@workspace:packages/lsp"],
 
     "@bundsh/tool-ast": ["@bundsh/tool-ast@workspace:packages/tool-ast"],
 
@@ -239,6 +299,18 @@
     "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 
     "@types/node": ["@types/node@26.6.12", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg=="],
+
+    "@typescript/typescript-darwin-arm64": ["@typescript/typescript-darwin-arm64@7.1.2", "", { "os": "darwin", "cpu": "arm64" }, "sha512-ROVgh8dtipoZEPF/9iT0KXjmSYYqEvJkE0lZ04hCOXuJM7aaZk/cqorkjTTxTg5flNNmgTkinIMKLso7xsqQAA=="],
+
+    "@typescript/typescript-darwin-x64": ["@typescript/typescript-darwin-x64@7.1.2", "", { "os": "darwin", "cpu": "x64" }, "sha512-M6lYqP/RRk/R7qhC1/1w529Ta9j+xPmPC07VVqJffPRDcSeV6gapFu3z6kpjv8pt5D3ukjjonG7OZ+6laa4A9Q=="],
+
+    "@typescript/typescript-linux-arm64": ["@typescript/typescript-linux-arm64@7.1.2", "", { "os": "linux", "cpu": "arm64" }, "sha512-zq0kYEeJC23DfgGqh8muxOJEAhNxbWpsHpjz1iSex7sO7mX5tGZsLPmIGQO7IkJPQYNLxSQRX4FHpvH094uT1w=="],
+
+    "@typescript/typescript-linux-x64": ["@typescript/typescript-linux-x64@7.1.2", "", { "os": "linux", "cpu": "x64" }, "sha512-LSv/JtN5OWFCbptROBUlqgGaYF1f7oF8jDCvrZiGIUQJZZEfCWI6QPVzV3L/o8at0PavPSzrjVhfUPdpJvg0cg=="],
+
+    "@typescript/typescript-win32-arm64": ["@typescript/typescript-win32-arm64@7.1.2", "", { "os": "win32", "cpu": "arm64" }, "sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA=="],
+
+    "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.1.2", "", { "os": "win32", "cpu": "x64" }, "sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ=="],
 
     "bun-types": ["bun-types@1.5.0", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
 
