@@ -13,3 +13,5 @@
       name: '@bundsh/debug'
     - id: bundsh-providers
       name: '@bundsh/providers'
+    - id: bundsh-herdr
+      name: '@bundsh/herdr'

@@ -1,0 +1,87 @@
+/** Messages typed or pasted into the terminal, by the user or by another agent, go to one session of the Web UI. */
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import type { Context } from '@deepseek-ai/cordis'
+import { Keyboard, START, STOP, printable } from './keyboard.ts'
+
+/** The parts of two engine services used here. Their packages would add some 60 dependencies for the sake of these types. */
+declare module '@deepseek-ai/cordis' {
+  interface Context {
+    sessionController: {
+      create(request: { cwd: string }): Promise<{ sessionId: string }>
+      prompt(request: { sessionId: string; requestId: string; mode: 'queue'; content: { type: 'text'; text: string }[] }, signal: AbortSignal): Promise<unknown>
+    }
+    workspaceRegistry: { archivedSessionIds: readonly string[] }
+  }
+}
+
+/** Whether this terminal is ours to read. The system would suspend bundsh for changing its settings after `bundsh &`. */
+export function ownsTerminal(): boolean {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) return false
+  if (process.platform === 'win32') return true
+  if (process.platform === 'linux') {
+    // After the command's name, which may contain anything: state, parent, process group, session, terminal, its foreground group.
+    const fields = readFileSync('/proc/self/stat', 'utf8').split(') ').at(-1)?.split(' ')
+    return fields?.[2] === fields?.[5]
+  }
+  return Bun.spawnSync(['/bin/ps', '-o', 'stat=', '-p', String(process.pid)]).stdout.includes('+')
+}
+
+/** Needs `sessionController` and `workspaceRegistry`. */
+export function openInbox(ctx: Context): void {
+  const { stdin, stdout } = process
+  /** Created with the first message, and again when the user archived or deleted it. */
+  let session: string | undefined
+  const say = (text: string): void => { stdout.write(`${printable(text)}\n`) }
+
+  async function deliver(text: string): Promise<void> {
+    if (session && ctx.workspaceRegistry.archivedSessionIds.includes(session)) session = undefined
+    try {
+      session ??= (await ctx.sessionController.create({ cwd: process.cwd() })).sessionId
+      // `queue`: a message that arrives during a turn starts the next one.
+      await ctx.sessionController.prompt({
+        sessionId: session, requestId: randomUUID(), mode: 'queue', content: [{ type: 'text', text }],
+      }, new AbortController().signal)
+    } catch (error) {
+      session = undefined
+      say(`Not delivered: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+
+  // Messages can arrive while the engine still starts.
+  let delivering = new Promise<void>((resolve) => {
+    const ready = ctx.get('appReady')
+    if (ready) ctx.effect(() => ready.onReady(resolve), 'bundsh-herdr.ready')
+    else resolve()
+  })
+  void delivering.then(() => { say('Type a message here to work in a new session. Other agents in Herdr can do the same.') })
+
+  const keyboard = new Keyboard({
+    submit: (message) => { delivering = delivering.then(() => deliver(message)) },
+    echo: (text) => { stdout.write(text) },
+    interrupt: () => { process.kill(process.pid, 'SIGINT') },
+  })
+
+  ctx.on('session/event', ({ id }, event) => {
+    if (id !== session) return
+    if (event.type === 'assistant/message') {
+      const text = event.data.message.content.flatMap(block => block.type === 'text' ? [block.text] : []).join('\n').trim()
+      if (text) say(text)
+    } else if (event.type === 'turn/end' && event.data.reason.kind === 'error') {
+      say(`The turn failed: ${event.data.reason.error.message}`)
+    }
+  })
+  ctx.on('agent/paused', ({ agent }) => {
+    if (agent.id === session) say('Waiting for an answer in the Web UI.')
+  })
+
+  ctx.effect(() => {
+    const read = (chunk: string): void => { keyboard.feed(chunk) }
+    stdin.setEncoding('utf8').setRawMode(true).on('data', read)
+    stdout.write(START)
+    return () => {
+      stdin.off('data', read).setRawMode(false).pause()
+      stdout.write(STOP)
+    }
+  }, 'bundsh-herdr.inbox')
+}

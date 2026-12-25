@@ -28,6 +28,7 @@
         "@bundsh/banner": "workspace:*",
         "@bundsh/code-review": "workspace:*",
         "@bundsh/debug": "workspace:*",
+        "@bundsh/herdr": "workspace:*",
         "@bundsh/lsp": "workspace:*",
         "@bundsh/providers": "workspace:*",
         "@bundsh/tool-ast": "workspace:*",
@@ -123,6 +124,25 @@
         "@deepseek-ai/dsh-tools",
         "@deepseek-ai/dsh-working-directory",
         "@deepseek-ai/schemastery",
+      ],
+    },
+    "packages/herdr": {
+      "name": "@bundsh/herdr",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.2.2-alpha.3",
+        "@deepseek-ai/dsh-agent": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-cmdline": "0.4.0-alpha.1",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.2.2-alpha.3",
+        "@deepseek-ai/dsh-agent": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-cmdline": "^0.4.0-alpha.1",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+        "@deepseek-ai/dsh-agent",
+        "@deepseek-ai/dsh-cmdline",
       ],
     },
     "packages/launcher": {
@@ -281,6 +301,8 @@
 
     "@bundsh/debug": ["@bundsh/debug@workspace:packages/debug"],
 
+    "@bundsh/herdr": ["@bundsh/herdr@workspace:packages/herdr"],
+
     "@bundsh/lsp": ["@bundsh/lsp@workspace:packages/lsp"],
 
     "@bundsh/providers": ["@bundsh/providers@workspace:packages/providers"],
@@ -288,6 +310,8 @@
     "@bundsh/tool-ast": ["@bundsh/tool-ast@workspace:packages/tool-ast"],
 
     "@deepseek-ai/cordis": ["@deepseek-ai/cordis@4.2.2-alpha.3", "", { "dependencies": { "@deepseek-ai/cosmokit": "~1.10.2-alpha.3", "@standard-schema/spec": "^1.1.0" }, "peerDependencies": { "@deepseek-ai/cordis-plugin-include": "~1.2.2-alpha.3", "@deepseek-ai/cordis-plugin-loader": "~1.2.2-alpha.3" }, "optionalPeers": ["@deepseek-ai/cordis-plugin-include", "@deepseek-ai/cordis-plugin-loader"], "bin": { "cordis": "bin.js" } }, "sha512-sSjAVubo2gqPDszt521WYtiahBV1WZ9gbm3uxukouxOjCKaJBnlOAwF0x/Q5q7tgSXjvRhKF6RWQhPJUyLMDag=="],
+
+    "@deepseek-ai/cordis-plugin-loader": ["@deepseek-ai/cordis-plugin-loader@1.2.2-alpha.3", "", { "dependencies": { "@deepseek-ai/cosmokit": "~1.10.2-alpha.3", "@deepseek-ai/schemastery": "~3.20.2-alpha.3" }, "peerDependencies": { "@deepseek-ai/cordis": "~4.2.2-alpha.3", "node-addon-require-builtin": "^0.1.10" }, "optionalPeers": ["node-addon-require-builtin"] }, "sha512-NzMQ/gotd4niseER7XFDES4eKBVj0l8a6nP4tYW3rHMfVT5QEvjGrU4sryDQKm2MkGgvVoLGeC/VjPQ6Cbv7Gw=="],
 
     "@deepseek-ai/cosmokit": ["@deepseek-ai/cosmokit@1.10.2-alpha.3", "", {}, "sha512-1TTZYYiFA+nDKH7974poZbjcih2Lp2Slih5yQLY04z2ggbGVmpq9QOw/AFUdq50LjWylLKFD3+RtZs/Vg5fHAw=="],
 
@@ -298,6 +322,8 @@
     "@deepseek-ai/dsh-brand": ["@deepseek-ai/dsh-brand@0.4.0-alpha.1", "", { "peerDependencies": { "@deepseek-ai/cordis": "~4.2.2-alpha.3" } }, "sha512-ZMFRnCsUE1JiwkxPzCuqwgLyl1K6OwLbHMUv+pv2zlxx/e+fTW5o0Vdj486bzKBcHt5UTibJk2Z68tf9o+aGJg=="],
 
     "@deepseek-ai/dsh-chunked-list": ["@deepseek-ai/dsh-chunked-list@0.4.0-alpha.1", "", { "dependencies": { "zod": "4.6.6" }, "peerDependencies": { "@deepseek-ai/cordis": "~4.2.2-alpha.3" } }, "sha512-t7UBHHQGTwGgmeHlP8uA24jXbnpCGDL93ObDfJz1ZNi6dY20X7c65JEi5ewz6ph9feLUeibVWSZdjlXFN+Equw=="],
+
+    "@deepseek-ai/dsh-cmdline": ["@deepseek-ai/dsh-cmdline@0.4.0-alpha.1", "", { "peerDependencies": { "@deepseek-ai/cordis": "~4.2.2-alpha.3", "@deepseek-ai/cordis-plugin-loader": "~1.2.2-alpha.3" } }, "sha512-346I8tWYUWReawXKk2S6JbPXTuFX3OIdxEnjXlA4b1zlt0FXirjVjOSLaadn6xhbD6WGmTY4klqXYyzZ2T/1WQ=="],
 
     "@deepseek-ai/dsh-commands": ["@deepseek-ai/dsh-commands@0.4.0-alpha.1", "", { "dependencies": { "@deepseek-ai/dsh-brand": "0.4.0-alpha.1", "@deepseek-ai/dsh-util-crypto": "0.4.0-alpha.1", "zod": "4.6.6" }, "peerDependencies": { "@deepseek-ai/cordis": "~4.2.2-alpha.3", "@deepseek-ai/dsh-agent": "0.4.0-alpha.1", "@deepseek-ai/dsh-attachment": "0.4.0-alpha.1", "@deepseek-ai/dsh-llm": "0.4.0-alpha.1", "@deepseek-ai/dsh-scope": "0.4.0-alpha.1", "@deepseek-ai/dsh-session": "0.4.0-alpha.1", "@deepseek-ai/dsh-typert-protocol": "0.4.0-alpha.1" } }, "sha512-JMcCOSvSxcA0Yp0tlIV+h7302bKp2m0jCn5EJZOi4DeqdjT/Px2HRmTWET0+JHy5QqvIOjztmKabN0mZh+FZgA=="],
 
