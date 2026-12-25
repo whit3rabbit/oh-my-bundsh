@@ -21,6 +21,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/code-review` | `@bundsh/code-review` | `/review`, derived from a third-party plugin (Apache-2.0). Its reviewer must stay unable to write |
 | `packages/debug` | `@bundsh/debug` | `debug`: runs programs in a debugger, derived from a third-party plugin. It must never do more than the shell tool may |
 | `packages/lsp` | `@bundsh/lsp` | `lsp`: code navigation. `src/engine` is copied from the submodule by `scripts/copy-lsp.ts`; never edit it |
+| `packages/providers` | `@bundsh/providers` | The list the Models page offers, from oh-my-pi. It must contact nothing, and label every provider the engine hides. After an edit, run `bun scripts/check-providers.ts`, which contacts them all |
 | `packages/tool-ast` | `@bundsh/tool-ast` | `ast_grep` and `ast_edit`, derived from a third-party plugin |
 | `tests/smoke.test.ts` | | Runs the launcher against the real engine |
 | `tests/plugins.test.ts` | | The rules every plugin must meet. Covers a new package without a change |

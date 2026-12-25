@@ -29,6 +29,7 @@
         "@bundsh/code-review": "workspace:*",
         "@bundsh/debug": "workspace:*",
         "@bundsh/lsp": "workspace:*",
+        "@bundsh/providers": "workspace:*",
         "@bundsh/tool-ast": "workspace:*",
       },
     },
@@ -194,6 +195,19 @@
         "@deepseek-ai/schemastery",
       ],
     },
+    "packages/providers": {
+      "name": "@bundsh/providers",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.2.2-alpha.3",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.2.2-alpha.3",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+      ],
+    },
     "packages/tool-ast": {
       "name": "@bundsh/tool-ast",
       "version": "0.0.1",
@@ -268,6 +282,8 @@
     "@bundsh/debug": ["@bundsh/debug@workspace:packages/debug"],
 
     "@bundsh/lsp": ["@bundsh/lsp@workspace:packages/lsp"],
+
+    "@bundsh/providers": ["@bundsh/providers@workspace:packages/providers"],
 
     "@bundsh/tool-ast": ["@bundsh/tool-ast@workspace:packages/tool-ast"],
 
