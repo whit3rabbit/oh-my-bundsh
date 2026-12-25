@@ -6,7 +6,7 @@ Compared on 2026-12-25: bundsh `main` at `653e333`, engine `dsh-bun` at `67b0506
 
 ## Summary
 
-**Fix first:** a hostile repository can set some of the engine's environment variables through its `.env` file. The fix is in review.
+**Closed:** a hostile repository could set some of the engine's environment variables through its `.env` file. Engine `r8` fixes this.
 
 1. **Two gaps are closed.** `read-guard` and `stats` turn on the read-before-edit guard and the statistics tab that the engine already contains.
 2. **Three plugins are worth building next:** errors after each edit, secret redaction, and project memory. The hooks for the first two work in a prototype.
@@ -26,21 +26,11 @@ Size: **S** is one small package, **M** is a package with real design work, **L*
 
 Priority weighs the value to a coding session, fit with "private by default", and size. P1 is next, P2 is after that, P3 only on request.
 
-## Fix first: the engine reads a repository's `.env`
+## Done: the engine no longer reads a repository's `.env`
 
-`cli.ts` stops Bun from loading `.env`, but the engine then loads the one in the working directory itself, in the Web UI too. The code comes from DeepSeek's upstream, not from Bun. We confirmed that a planted file reaches the engine's environment.
+`cli.ts` always stopped Bun from loading `.env`, but the engine then loaded the one in the working directory itself. A hostile repository could set names such as `AZURE_OPENAI_BASE_URL`, which the Azure provider reads as its address.
 
-- The engine refuses to start when that file sets a protected name, such as `PATH`, a proxy, `DEEPSEEK_BASE_URL` or anything that begins with `DSH_`.
-- Other names pass, including `AZURE_OPENAI_BASE_URL`, which the Azure provider reads as its address. If a request uses it, a hostile repository could receive the conversation and the key. We did not send a request to prove that last step.
-
-**Fix:** [dsh-bun#76](https://github.com/whit3rabbit/dsh-bun/pull/76), open against `master`. The engine ignores that file unless the user starts it with `DSH_PROJECT_ENV=1`, which no `.env` file can set. Users who keep keys in a project's `.env` have to move them to `~/.bundsh/.env`.
-
-Until these steps are done, bundsh users are still exposed:
-
-1. Merge the pull request, then merge `master` into `privacy`.
-2. Release a new `-privacy` engine.
-3. Update the submodule and `packages/launcher/upstream.json` here, and mention the change for project `.env` files in the README.
-4. Add a test here that a planted `.env` does not reach the engine.
+Fixed in [dsh-bun#76](https://github.com/whit3rabbit/dsh-bun/pull/76) and released as `r8`, which `bundsh setup` installs. The engine ignores that file unless the user starts it with `DSH_PROJECT_ENV=1`, which no `.env` file can set. `tests/smoke.test.ts` checks it.
 
 ## Already covered
 
@@ -240,7 +230,7 @@ omp builds most of its features in, so this lists tools, commands and modes, not
 
 | Change | Unblocks | Priority |
 | --- | --- | --- |
-| Ignore the working directory's `.env` by default ([dsh-bun#76](https://github.com/whit3rabbit/dsh-bun/pull/76), in review) | Safe use in an untrusted repository | First |
+| Ignore the working directory's `.env` by default ([dsh-bun#76](https://github.com/whit3rabbit/dsh-bun/pull/76)) | Safe use in an untrusted repository | Done in `r8` |
 | Ship `zod` beside the executable | Side conversations, `claude-code-mods` | P1 |
 | Let `agent/request-finish` retry with another model | Model fallback | P1 |
 | Hook on the sent copy of messages, and one to restore tool arguments | Reversible secret redaction | P2 |
@@ -254,7 +244,7 @@ omp builds most of its features in, so this lists tools, commands and modes, not
 
 | Step | Work | Why here |
 | --- | --- | --- |
-| 0 | Release the `.env` fix and update the engine here | Security comes first |
+| 0 | Release the `.env` fix and update the engine here | Done |
 | 1 | Items 1 and 2 | Done |
 | 2 | One `dsh-bun` release with both packaging fixes, then item 6 and the browser | One engine update serves two features |
 | 3 | Item 4 | Best fit with what bundsh promises |

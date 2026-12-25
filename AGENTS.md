@@ -79,7 +79,7 @@ For third-party code, check the license first. Keep its license file and copyrig
 2. If the DSH version changed, update `engines.dsh` and the `@deepseek-ai/*` versions in each plugin. The engine skips a bundle whose range does not match and only prints a warning.
 3. `bun run engine:build && bun scripts/build-ghostty.ts && bun test`, then commit the new submodule pointer. If the test says that the engine's terminal changed, carry the change over to `packages/ghostty/src/client` and update the hash in the test.
 
-The release that `bundsh setup` downloads is separate. Releases before `r3` can run code from the working directory, so never go back to one. To move it, pick a tag that ends in `-privacy` (others enable DeepSeek services). A release is public before all its files are uploaded, so check that the five `dsh-runtime-*.tar.gz` archives are there. Releases before `r7` lack the one for Windows. Then copy the new tag and hashes into `upstream.json`:
+The release that `bundsh setup` downloads is separate. Releases before `r8` read the working directory's `.env`, and those before `r3` can run code from there, so never go back to one. To move it, pick a tag that ends in `-privacy` (others enable DeepSeek services). A release is public before all its files are uploaded, so check that the five `dsh-runtime-*.tar.gz` archives are there. Releases before `r7` lack the one for Windows. Then copy the new tag and hashes into `upstream.json`:
 
 ```sh
 gh release view <tag> -R whit3rabbit/dsh-bun --json assets --jq '.assets[] | select(.name | test("^dsh-runtime.*gz$")) | "\(.name) \(.digest)"'
