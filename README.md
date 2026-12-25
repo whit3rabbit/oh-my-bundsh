@@ -51,6 +51,7 @@ All of them are on from the first start. `bundsh setup` asks no questions.
 | [herdr](packages/herdr/README.md) | Shows in [Herdr](https://herdr.dev) whether bundsh is idle, working or waiting for you, and takes messages from you and other agents there. Does nothing elsewhere |
 | [lsp](packages/lsp/README.md) | `lsp`, `lsp_diagnostics` and `lsp_rename`: jump to definitions and references, find type errors, and rename a symbol everywhere. TypeScript and Python work at once; Go, C, C++ and Rust need their language server installed |
 | [providers](packages/providers/README.md) | About 90 local servers, gateways and hosted services to pick by name on the Models page |
+| [schema-compat](packages/schema-compat/README.md) | Adapts tool schemas to what Kimi, Gemini, OpenAI and local servers accept, so that one MCP tool cannot fail every request |
 | [tool-ast](packages/tool-ast/README.md) | `ast_grep` and `ast_edit`: search and rewrite code by syntax instead of text |
 
 To turn one off, then restart `bundsh`. From a clone, write `bun run bundsh` instead of `bundsh`:

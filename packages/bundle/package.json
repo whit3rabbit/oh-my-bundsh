@@ -17,6 +17,7 @@
     "@bundsh/herdr": "workspace:*",
     "@bundsh/lsp": "workspace:*",
     "@bundsh/providers": "workspace:*",
+    "@bundsh/schema-compat": "workspace:*",
     "@bundsh/tool-ast": "workspace:*"
   }
 }
