@@ -160,10 +160,14 @@ It must be off until the user configures it: a silent switch from a local to a h
 | Stream rules (omp TTSR) | No rule that stops a reply when it matches a pattern | Plugin | M | Works in a prototype: wrap `llm/stream`, end the reply, then `agent.steer()` a reminder. It checked each finished text block. Stopping in the middle of a block is not tried |
 | PDF, SQLite, archives, notebooks | `read` takes text only | Plugin | M | Parse in a sandboxed process, because the files may be hostile. Begin with PDF |
 | Shell command rules | No "always ask before `git push`" | Plugin | S | `tools/pre-execute` can deny or ask. Only tighten: never let a rule skip an approval |
-| GitHub and GitLab | No structured PR, issue and CI tool | Plugin | M | The agent can already run `gh` in the shell. Begin with `/review <PR>`. Needs a new exception to our rule on `PATH` programs |
+| GitHub and GitLab | No structured PR, issue and CI tool | Engine, then a review | M | `dsh-bun` has a forge bundle for change requests, checks and diffs, which uses the signed-in `gh`. Our build leaves it out because it contacts other services. Look at shipping it switched off before we write our own. The agent can already run `gh` in the shell |
 | `/commit` | No split into atomic commits | Plugin | M | A marketplace plugin already covers a plain `/commit` |
 | Spending limit | No cost shown, no budget | Plugin (tokens), Engine (money) | S to M | `agent/pre-step` can stop a turn: a prototype with a limit of two steps did. The engine discards the catalog's prices |
 | Claude Code agents | `marketplace` skips a plugin's agents | Plugin, unproven | M | Convert them to the engine's presets |
+| Model handoff (omp `/prewalk`) | A strong model cannot plan and then pass the work to a cheaper one | Unproven | M | Could cut cost. Related to model fallback. Only between models the user chose, so that a local session never moves to a hosted model unasked |
+| Session handoff (omp `/handoff`) | No way to continue long work in a clean session with a summary | Plugin, unproven | S | Reuse the summary of `compact` |
+| Checkpoint and rewind for the agent | A dead end stays in the context | Unproven | M | The agent marks a point, explores, then keeps only a report. Not the same as conversation rewind, which is for the user |
+| Fix all errors (omp `/cleanse`) | No command that finds every error and shares the fixes among subagents | Plugin, unproven | M | Builds on `lsp`. Better after isolated subagents |
 
 ## P3: only on request
 
@@ -176,6 +180,13 @@ It must be off until the user configures it: a silent switch from a local to a h
 | Security scan | A skill plus `code-review` gives much of it |
 | Image generation, text to speech | Rarely needed for code, and each contacts another service |
 | Desktop control | The engine has it, but its signed macOS helper is missing from our build. A `dsh-bun` packaging task |
+| Model presets, automatic thinking level | Convenience. The model and thinking level can be changed by hand |
+| Rules from a complaint (omp `/omfg`), ready-made Go, Rust and TypeScript rules | Need stream rules first |
+| SSH hosts and remote files | `dsh-bun` has packages for it. Needs a security review |
+| Agent-written skills (omp `learn`, `manage_skill`) | The agent would change its own instructions, so the user must approve each change. Project memory comes first |
+| Saved secrets for the agent (omp `/secrets`) | Secret redaction comes first |
+| Provider usage limits (omp `/usage`) | Each provider reports them differently, and asking contacts the provider |
+| Dropping tool output by hand (omp `/shake`) | The engine already trims old output when the context fills |
 
 ## Not planned
 
@@ -187,6 +198,60 @@ It must be off until the user configures it: a silent switch from a local to a h
 | In-process shell and search in Rust | Replaces parts of the engine for speed, and bypasses its sandbox design |
 | Disassemblers, benchmarks, voice mode, themes | Outside the purpose of bundsh |
 | Credential broker | Meant for teams that share accounts |
+| Vibe mode, magic keywords, precise mode | Extra modes on top of subagents, thinking levels and goals |
+| `/ratchet`, `/dose`, `/sampling`, `/force` | Experimental, or model tuning that few sessions need |
+| Typing predictions, hotkeys, the `/git` screen | Parts of a terminal program |
+
+## Every omp feature
+
+omp builds most of its features in, so this lists tools, commands and modes, not plugins. It comes from omp's source: 30 built-in tools and about 90 slash commands. Commands that only move around the interface are left out. "Engine" is `dsh-bun`. We compared by reading, and tested only what "How this was checked" names.
+
+### Tools
+
+| omp | Covered? | By what, or where above |
+| --- | --- | --- |
+| `read`, `write`, `edit`, `bash`, `grep`, `glob` | Yes | Engine |
+| `read` for PDF, SQLite, archives, notebooks | No | P2 |
+| Hashline edits | No | P1, the read-before-edit guard instead |
+| `ast_grep`, `ast_edit`, `lsp`, `debug` | Yes | `tool-ast`, `lsp`, `debug` |
+| Errors after each edit | No | P1 |
+| `task`, `wait`, `todo`, `ask` | Yes | Engine |
+| Isolated subagents | No | P2 |
+| `web_search` | Yes, with fewer providers | Engine. Keyed providers are P3 |
+| `eval` (Python and JavaScript) | Partly | Engine has TypeScript, off. Python is P3 |
+| `find` (search by meaning) | No | P3 |
+| `github`, `gitlab` | No, but the engine's source has a bundle | P2 |
+| Browser | No | P2 |
+| `computer` | Partly | P3 |
+| `security_scan` | No | P3 |
+| `retain`, `recall`, `reflect`, `memory_edit` | No | P1, a simpler version |
+| `learn`, `manage_skill` | No | P3 |
+| `checkpoint`, `rewind`, `context_notes`, `new_context` | No | P2 |
+| Images, text to speech | No | P3 |
+| Disassemblers | No | Not planned |
+
+### Commands and modes
+
+| omp | Covered? | By what, or where above |
+| --- | --- | --- |
+| `/plan`, `/goal`, `/schedule`, `/jobs`, `/fork`, `/export`, `/queue` | Yes | Engine |
+| `/model`, `/mcp`, `/login`, `/settings`, `/add-dir` | Yes | Engine, in the Web UI |
+| `/review`, `/compact`, `/marketplace`, `/skills`, hooks | Yes | `code-review`, `compact`, `marketplace` |
+| `/wt` | Yes, off | `worktree` |
+| `/btw`, `/tan` | No | P1 |
+| `/stats`, `/usage` | Partly | P1. Provider limits are P3 |
+| `/branch`, `/tree` | Partly | Engine has forks. Rewind is P2 |
+| Model fallback, secret redaction | No | P1 |
+| `/advisor`, `/commit`, stream rules | No | P2 |
+| `/prewalk`, `/handoff`, `/cleanse` | No | P2 |
+| `/shake` | Partly | P3 |
+| `/modelpreset`, automatic thinking level, `/omfg`, `/secrets` | No | P3 |
+| `/ssh`, remote files | No, but the engine's source has packages | P3 |
+| One-shot, ACP | Partly | P1 |
+| RPC, SDK | The engine has its own | Not exposed by our launcher |
+| `/vibe`, magic keywords, `/precise`, `/ratchet`, `/dose`, `/sampling`, `/force` | No | Not planned |
+| `/collab`, `/share`, autoresearch, `/live` voice | No | Not planned |
+| Terminal UI, themes, hotkeys, `/git` screen, typing predictions | No | Not planned |
 
 ## Changes needed in dsh-bun
 
