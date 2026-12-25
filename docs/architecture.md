@@ -6,7 +6,7 @@ Oh My BunDSH adds a command and a set of default plugins to an engine it does no
 
 | Layer | Path | Owns | Does not own |
 | --- | --- | --- | --- |
-| Launcher | `packages/launcher` | The `bundsh` command, installing the engine, the state directory, the profile | Agent features |
+| Launcher | `packages/launcher` | The `bundsh` command, installing the engine, the state directory, the profile, turning plugins on and off | Agent features |
 | Bundle | `packages/bundle` | The list of plugins that are on by default, and their settings | Code |
 | Plugins | every other `packages/<name>` | One feature each | How they are installed or turned on |
 | Engine | `upstream/dsh-bun` | Everything else | Anything specific to bundsh |
@@ -38,6 +38,8 @@ The engine builds one list of plugin rows. A later layer can change what an earl
 
 Layer 3 comes after both privacy patches, so a careless row could turn a disabled service back on. That is why the bundle may only insert rows whose ids start with `bundsh-`. Users come after us and can change or disable anything.
 
+`bundsh plugin enable` and `disable` write one entry to layer 4, holding only `id` and `disabled`, and remove it when the bundle's default already gives that state. They then read the result back from the engine. If another entry of the user's decides, they restore the file and say so. A change applies at the next start, because the engine's live reload does not work under Bun.
+
 Run `bun run bundsh --dump-config` to see the result, with the source of each part.
 
 ## The engine comes from two places
@@ -58,7 +60,7 @@ The two pins move separately, because a commit exists before its release does. P
 
 ```text
 engine/<tag>/       dsh-bun, rg, and a package.json that marks the installation
-profiles/bundsh/    package.json (which bundles load), node_modules (links and the user's own plugins)
+profiles/bundsh/    package.json (which bundles load), cordis.patch.yml (the user's changes), node_modules (links and the user's own plugins)
 everything else     written by the engine: settings, sessions, credentials
 ```
 
@@ -76,5 +78,6 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 | --- | --- | --- |
 | Engine as a submodule, not a copy | Upstream changes arrive by moving a pointer | Core changes land in another repository first |
 | Plugins in a bundle, not engine edits | Works with an unmodified engine | The dsh-bun desktop app does not load them |
+| Everything on by default, no questions in setup | One command gives a working agent, as in oh-my-pi | People must find `bundsh plugin list` to choose |
 | Own profile and state directory | Cannot damage an existing DSH install | Settings are not shared with it |
 | TypeScript source, no build step | Bun runs it directly, and the engine reads parameter names from the source | Needs Bun 1.5 or newer |

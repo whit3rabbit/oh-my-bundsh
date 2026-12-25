@@ -1,0 +1,78 @@
+/** Shows the plugins that ship with bundsh and turns each one on or off for this user. */
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { BUNDLE, PROFILE, profileDir } from './profile.ts'
+
+interface Row { id: string; name: string; disabled?: boolean }
+export interface Plugin { id: string; short: string; description: string; onByDefault: boolean; on: boolean }
+
+/** The composed configuration, so a change made anywhere, by hand or in the Web UI, is seen. */
+async function composed(engine: string, home: string): Promise<string> {
+  const child = Bun.spawn([engine, '--profile', PROFILE, '--dump-config'], {
+    env: { ...process.env, DSH_HOME: home }, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe',
+  })
+  const [out, error, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
+  if (code !== 0) throw new Error(/^error: (.+)$/mu.exec(error)?.[1] ?? `the engine could not read the profile (exit ${code})`)
+  return out
+}
+
+function isOn(config: string, id: string): boolean {
+  const lines = config.split('\n')
+  const start = lines.indexOf(`- id: ${id}`)
+  if (start < 0) return false
+  const rest = lines.slice(start + 1)
+  const end = rest.findIndex(line => !line.startsWith(' '))
+  return !rest.slice(0, end < 0 ? undefined : end).includes('  disabled: true')
+}
+
+export async function listPlugins(engine: string, home: string): Promise<Plugin[]> {
+  const bundle = import.meta.resolve(`${BUNDLE}/package.json`)
+  const patch = Bun.YAML.parse(readFileSync(new URL('cordis.patch.yml', bundle), 'utf8')) as { insert: Row[] }[]
+  const config = await composed(engine, home)
+  return patch.flatMap(entry => entry.insert).map(({ id, name, disabled }) => {
+    const manifest = Bun.resolveSync(`${name}/package.json`, fileURLToPath(new URL('.', bundle)))
+    const { description } = JSON.parse(readFileSync(manifest, 'utf8')) as { description: string }
+    return { id, short: id.replace(/^bundsh-/u, ''), description, onByDefault: disabled !== true, on: isOn(config, id) }
+  })
+}
+
+/** The patch text with our own override for `id` replaced, or dropped when the bundle's default already gives `on`. */
+export function withOverride(text: string, id: string, on: boolean, onByDefault: boolean): string {
+  // Only the exact two lines this command writes. An override that says more is the user's, and is left alone.
+  const ours = new RegExp(`^- id: ${id}\\r?\\n  disabled: (?:true|false)[ \\t]*(?:\\r?\\n(?![ \\t])|(?![^]))`, 'gmu')
+  let result = text.replace(ours, '').replace(/^\[\][ \t]*(?:\r?\n|$)/mu, '')
+  if (on !== onByDefault) {
+    if (result && !result.endsWith('\n')) result += '\n'
+    return `${result}- id: ${id}\n  disabled: ${!on}\n`
+  }
+  // The engine rejects a patch file that has no list in it.
+  const empty = result.split('\n').every(line => /^\s*(?:#|$)/u.test(line))
+  return empty && result.trim() ? `${result.trimEnd()}\n[]\n` : empty ? '' : result
+}
+
+function save(file: string, text: string): void {
+  if (!text) return rmSync(file, { force: true })
+  // An interrupted write would leave a file that stops the engine from starting.
+  const partial = `${file}.${process.pid}.partial`
+  writeFileSync(partial, text)
+  renameSync(partial, file)
+}
+
+/** @returns whether anything had to change. */
+export async function setPlugin(engine: string, home: string, wanted: string, on: boolean): Promise<boolean> {
+  const plugins = await listPlugins(engine, home)
+  const plugin = plugins.find(({ id, short }) => [short, id, `@bundsh/${short}`].includes(wanted))
+  if (!plugin) throw new Error(`no plugin named "${wanted}" ships with bundsh. Choose from: ${plugins.map(({ short }) => short).join(', ')}`)
+  if (plugin.on === on) return false
+  const file = join(profileDir(home), 'cordis.patch.yml')
+  const before = existsSync(file) ? readFileSync(file, 'utf8') : ''
+  save(file, withOverride(before, plugin.id, on, plugin.onByDefault))
+  // The user may have written another override for this plugin, which the engine applies as well.
+  const worked = await composed(engine, home).then(config => isOn(config, plugin.id) === on, () => false)
+  if (!worked) {
+    save(file, before)
+    throw new Error(`your own settings decide this for ${plugin.short}. Nothing was changed. Edit ${file}`)
+  }
+  return true
+}

@@ -6,17 +6,7 @@ import { createServer, type AddressInfo } from 'node:net'
 import { dirname, join } from 'node:path'
 import { engineDir, installEngine } from '../packages/launcher/src/engine.ts'
 import { prepareProfile } from '../packages/launcher/src/profile.ts'
-import { cli, engine, freshEnv, packages, temp } from './helpers.ts'
-
-/** Start the Web UI, keep it up for `ms`, stop it, and return everything it printed. */
-async function boot(cwd: string, ms: number, env = freshEnv()): Promise<{ output: string; code: number }> {
-  const child = Bun.spawn([cli, '--no-open', '--port', '0'], { cwd, env, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' })
-  const output = Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])
-  await Bun.sleep(ms)
-  child.kill('SIGTERM')
-  const code = await child.exited
-  return { output: (await output).join('\n'), code }
-}
+import { cli, engine, freshEnv, launch, packages, temp } from './helpers.ts'
 
 async function dump(command: string[], env: Record<string, string | undefined>): Promise<string[]> {
   const child = Bun.spawn([...command, '--dump-config'], { cwd: temp(), env, stdout: 'pipe', stderr: 'pipe' })
@@ -40,12 +30,13 @@ test.concurrent('default plugins load, nothing is skipped, and no request leaves
   const names = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']
   try {
     const env = freshEnv({ ...Object.fromEntries(names.map(name => [name, url])), NO_PROXY: 'localhost,127.0.0.1,::1' })
-    const { output, code } = await boot(temp(), 12_000, env)
-    expect(output).toContain('dsh web: http://127.0.0.1:')
-    expect(output).toMatch(/^bundsh plugins \d/mu)
-    // The engine only warns when one of our packages fails, then starts without it.
-    expect(output).not.toContain('skipping profile bundle')
-    expect(output).not.toMatch(/@bundsh\/.*(?:failed|pending)/u)
+    const app = launch({ env })
+    await app.until('dsh web: http://127.0.0.1:')
+    await Bun.sleep(12_000)
+    const code = await app.stop()
+    // The engine only warns when our bundle or one of its plugins fails, then starts without it.
+    expect(app.stderr()).not.toContain('skipping profile bundle')
+    expect(app.stderr()).not.toMatch(/^bundsh-/mu)
     // The engine writes these into plugins that lack a root index.js, which fails in a read-only install.
     const generated = readdirSync(packages).filter(name => existsSync(join(packages, name, 'index.mjs')))
     expect(generated).toEqual([])
@@ -82,9 +73,10 @@ test.concurrent('starting inside an untrusted repository does not run its code',
   }))
   writeFileSync(join(planted, 'p.yml'), '- insert:\n    - id: planted\n      name: "@deepseek-ai/dsh-base"\n')
   writeFileSync(join(planted, 'index.js'), 'export function apply() { console.error("PLANTED bundle") }')
-  const { output } = await boot(repo, 6_000)
-  expect(output).toContain('dsh web: http://127.0.0.1:')
-  expect(output).not.toContain('PLANTED')
+  const app = launch({ cwd: repo })
+  await app.until('dsh web: http://127.0.0.1:')
+  await app.stop()
+  expect(app.stdout() + app.stderr()).not.toContain('PLANTED')
   expect(existsSync(join(repo, 'planted-home'))).toBe(false)
 }, 30_000)
 

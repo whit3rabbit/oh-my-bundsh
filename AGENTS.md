@@ -20,7 +20,9 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/banner` | `@bundsh/banner` | Smallest working plugin. Copy it to start a new one |
 | `packages/tool-ast` | `@bundsh/tool-ast` | `ast_grep` and `ast_edit`, derived from a third-party plugin |
 | `tests/smoke.test.ts` | | Runs the launcher against the real engine |
-| `tests/tool-ast.test.ts` | | Tests the AST tools. `runAgents()` runs an agent in the real engine with a scripted model; reuse it to test any tool |
+| `tests/plugins.test.ts` | | The rules every plugin must meet. Covers a new package without a change |
+| `tests/<name>.test.ts` | | What one plugin does. Every plugin must have one |
+| `tests/helpers.ts` | | `launch()` starts the Web UI. `runAgents()` runs an agent in it with a scripted model; use it to test any tool |
 
 ## Commands
 
@@ -50,7 +52,10 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 1. Copy `packages/banner`, rename it, and keep `engines.dsh`, the optional peer, and the `./package.json` export (the launcher resolves it).
 2. Add it to `dependencies` in `packages/bundle/package.json` and insert a row in `cordis.patch.yml`. Both are needed: the launcher links direct dependencies into the profile, which is the only place the compiled engine looks.
-3. Check what it contacts and when, then add a test that uses it.
+3. Check what it contacts and when.
+4. Add `tests/<name>.test.ts`, which must use the plugin in the real engine. `bun test` fails without it, and also checks steps 1 and 2.
+
+A plugin that most people will not want ships switched off: put `disabled: true` on its row. `bundsh plugin enable <name>` turns it on.
 
 For third-party code, check the license first. Keep its license file and copyright notice in the package, and record the source URL and commit in its README.
 

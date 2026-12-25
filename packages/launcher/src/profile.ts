@@ -4,7 +4,11 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const PROFILE = 'bundsh'
-const BUNDLE = '@bundsh/bundle'
+export const BUNDLE = '@bundsh/bundle'
+
+export function profileDir(home: string): string {
+  return join(home, 'profiles', PROFILE)
+}
 
 /** Link one package into the profile, unless the user installed a real copy there. */
 function link(modules: string, name: string, target: string): void {
@@ -18,7 +22,7 @@ function link(modules: string, name: string, target: string): void {
 
 /** Create the profile once, then only refresh the links to the packages this launcher was installed with. */
 export function prepareProfile(home: string): void {
-  const dir = join(home, 'profiles', PROFILE)
+  const dir = profileDir(home)
   const manifest = join(dir, 'package.json')
   mkdirSync(home, { recursive: true, mode: 0o700 })
   mkdirSync(dir, { recursive: true })
@@ -34,4 +38,9 @@ export function prepareProfile(home: string): void {
   for (const name of Object.keys(dependencies)) {
     link(modules, name, dirname(Bun.resolveSync(`${name}/package.json`, bundleDir)))
   }
+}
+
+export function hasOwnPlugins(home: string): boolean {
+  const { dependencies = {} } = JSON.parse(readFileSync(join(profileDir(home), 'package.json'), 'utf8')) as { dependencies?: object }
+  return Object.keys(dependencies).length > 0
 }

@@ -2,13 +2,17 @@
 // Those flags matter: Bun otherwise loads .env and bunfig.toml from the current directory, so starting
 // bundsh inside an untrusted repository would run that repository's code.
 import { bundshHome, findEngine, installEngine, releaseUrl } from './engine.ts'
-import { PROFILE, prepareProfile } from './profile.ts'
+import { listPlugins, setPlugin } from './plugins.ts'
+import { hasOwnPlugins, PROFILE, prepareProfile } from './profile.ts'
 
 const HELP = `Usage:
-  bundsh setup            download and verify the pinned dsh-bun engine
-  bundsh [args...]        start the agent's Web UI (bundsh --help lists its options)
-  bundsh plugin <args>    manage your own plugins, for example: bundsh plugin add <package>
-  bundsh help             show this text
+  bundsh setup                    download and verify the pinned dsh-bun engine
+  bundsh [args...]                start the agent's Web UI (bundsh --help lists its options)
+  bundsh plugin list              show the plugins that ship with bundsh
+  bundsh plugin enable <name>     turn one of them on
+  bundsh plugin disable <name>    turn one of them off
+  bundsh plugin <args>            manage your own plugins, for example: bundsh plugin add <package>
+  bundsh help                     show this text
 
 Environment:
   BUNDSH_HOME      state directory (default ~/.bundsh)
@@ -25,6 +29,24 @@ async function start(engine: string, home: string, args: string[]): Promise<numb
   for (const signal of ['SIGTERM', 'SIGHUP'] as const) process.on(signal, () => { child.kill(signal) })
   // Bun reports a child killed by a signal as 128 plus the signal number.
   return child.exited
+}
+
+/** The plugin commands for what ships with bundsh. Undefined means the engine handles the command. */
+async function plugin(engine: string, home: string, [command, name, ...rest]: string[]): Promise<number | undefined> {
+  if (command === 'list' && name === undefined) {
+    const plugins = await listPlugins(engine, home)
+    const width = Math.max(...plugins.map(({ short }) => short.length))
+    for (const { short, on, description } of plugins) console.log(`${on ? 'on ' : 'off'}  ${short.padEnd(width)}  ${description}`)
+    // Plugins the user added follow, listed by the engine's package manager. It fails when there are none.
+    return hasOwnPlugins(home) ? undefined : 0
+  }
+  if (command !== 'enable' && command !== 'disable') return undefined
+  if (name === undefined || rest.length > 0) throw new Error(`usage: bundsh plugin ${command} <name>`)
+  const changed = await setPlugin(engine, home, name, command === 'enable')
+  const state = command === 'enable' ? 'on' : 'off'
+  // Under Bun the engine does not reload its configuration while it runs.
+  console.log(changed ? `${name} is now ${state}. Restart bundsh if it is running.` : `${name} is already ${state}`)
+  return 0
 }
 
 async function main(args: string[]): Promise<number> {
@@ -44,9 +66,8 @@ async function main(args: string[]): Promise<number> {
     return 1
   }
   prepareProfile(home)
-  return args[0] === 'plugin'
-    ? start(engine, home, ['plugin', '--profile', PROFILE, ...args.slice(1)])
-    : start(engine, home, ['--profile', PROFILE, ...args])
+  if (args[0] !== 'plugin') return start(engine, home, ['--profile', PROFILE, ...args])
+  return await plugin(engine, home, args.slice(1)) ?? start(engine, home, ['plugin', '--profile', PROFILE, ...args.slice(1)])
 }
 
 try {

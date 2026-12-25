@@ -1,38 +1,9 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { astGrepPath, buildArgv, clip, keepFirst, parseMatches } from '../packages/tool-ast/src/core.ts'
 import { applyRewrites } from '../packages/tool-ast/src/edit.ts'
-import { cli, freshEnv, packages, temp } from './helpers.ts'
-
-interface Outcome { tools: string[]; results: string[]; cards: unknown[] }
-type Step = { call: [string, Record<string, unknown>] } | { write: [string, string] }
-interface Scenario { cwd: string; permissions?: string; steps: Step[] }
-
-/** Start the Web UI once and let one scripted agent after another work in it. */
-async function runAgents(scenarios: Record<string, Scenario>, extra: Record<string, string> = {}, rows: object[] = []): Promise<Record<string, Outcome>> {
-  const env = freshEnv(extra)
-  const home = env.BUNDSH_HOME as string
-  const plugin = join(home, 'profiles/bundsh/node_modules/@fixture/scripted-agent')
-  mkdirSync(plugin, { recursive: true })
-  copyFileSync(join(import.meta.dir, 'fixtures/scripted-agent.js'), join(plugin, 'index.js'))
-  writeFileSync(join(plugin, 'package.json'), '{ "name": "@fixture/scripted-agent", "version": "0.0.0", "type": "module", "main": "./index.js" }')
-  const files = temp()
-  const [input, output, patch] = [join(files, 'in.json'), join(files, 'out.json'), join(files, 'patch.yml')]
-  writeFileSync(input, JSON.stringify(scenarios))
-  writeFileSync(patch, JSON.stringify([...rows, { insert: [{ id: 'scripted-agent', name: '@fixture/scripted-agent', config: { scenarios: input, output } }] }]))
-  const child = Bun.spawn([cli, '--patch', patch, '--no-open', '--port', '0'], { cwd: temp(), env, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' })
-  const log = Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])
-  const deadline = Date.now() + 60_000
-  while (!existsSync(output) && Date.now() < deadline && child.exitCode === null) await Bun.sleep(50)
-  child.kill('SIGTERM')
-  await child.exited
-  if (!existsSync(output)) throw new Error(`The scripted agents did not finish:\n${(await log).join('\n').replace(/token=\S+/gu, 'token=…')}`)
-  const outcomes = JSON.parse(readFileSync(output, 'utf8')) as Record<string, Outcome> & { error?: string }
-  if (outcomes.error) throw new Error(outcomes.error as string)
-  return outcomes
-}
-
+import { packages, runAgents, temp, type Outcome, type Step } from './helpers.ts'
 
 /** Run the packaged ast-grep the way the plugin does. */
 function matches(cwd: string, pat: string, rewrite: string, path = '.'): ReturnType<typeof parseMatches> {

@@ -31,6 +31,8 @@ To skip the build, use the last dsh-bun release instead. It is a 300 MB download
 | --- | --- |
 | `bundsh setup` | Download and verify the released engine |
 | `bundsh` | Start the Web UI. `bundsh --help` lists its options |
+| `bundsh plugin list` | Show the included plugins and whether each is on |
+| `bundsh plugin enable <name>`, `disable <name>` | Turn an included plugin on or off |
 | `bundsh plugin add <package>` | Add your own plugin |
 | `bundsh help` | Show the launcher's commands and settings |
 
@@ -40,15 +42,16 @@ The agent can run commands and read your files. Read the engine's [safety notes]
 
 ## Included plugins
 
+All of them are on from the first start. `bundsh setup` asks no questions.
+
 | Plugin | Adds |
 | --- | --- |
 | [tool-ast](packages/tool-ast/README.md) | `ast_grep` and `ast_edit`: search and rewrite code by syntax instead of text |
 
-To turn one off, add its row to `~/.bundsh/profiles/bundsh/cordis.patch.yml`:
+To turn one off, then restart `bundsh`. From a clone, write `bun run bundsh` instead of `bundsh`:
 
-```yaml
-- id: bundsh-tool-ast
-  disabled: true
+```sh
+bundsh plugin disable tool-ast
 ```
 
 ## Network use

@@ -1,6 +1,6 @@
-/** The engine under test: the one from `bun run engine:build`, or the one BUNDSH_DSH_BIN names. */
+/** What every plugin's test uses. The engine under test is the one from `bun run engine:build`, or the one BUNDSH_DSH_BIN names. */
 import { afterAll } from 'bun:test'
-import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -21,4 +21,73 @@ afterAll(() => { for (const dir of temps.splice(0)) rmSync(dir, { recursive: tru
 export function freshEnv(extra: Record<string, string> = {}): Record<string, string | undefined> {
   const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:DSH_|BUNDSH_|DEEPSEEK_|no_proxy$)/iu.test(key)))
   return { ...inherited, BUNDSH_HOME: temp(), BUNDSH_DSH_BIN: engine, ...extra }
+}
+
+export interface App {
+  stdout(): string
+  stderr(): string
+  /** Wait until it has printed `text`, or fail with what it did print. */
+  until(text: string): Promise<void>
+  stop(): Promise<number>
+}
+
+/** Start the Web UI through the launcher. It is ready, with every plugin activated or reported, at `dsh web:`. */
+export function launch({ env = freshEnv(), cwd = temp(), args = [] as string[] } = {}): App {
+  const child = Bun.spawn([cli, ...args, '--no-open', '--port', '0'], { cwd, env, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' })
+  const text = { stdout: '', stderr: '' }
+  const read = Promise.all((['stdout', 'stderr'] as const).map(async (name) => {
+    const decoder = new TextDecoder()
+    for await (const chunk of child[name]) text[name] += decoder.decode(chunk, { stream: true })
+  }))
+  const all = (): string => `${text.stdout}\n${text.stderr}`
+  return {
+    stdout: () => text.stdout,
+    stderr: () => text.stderr,
+    async until(wanted) {
+      const deadline = Date.now() + 40_000
+      while (!all().includes(wanted)) {
+        if (child.exitCode !== null || Date.now() > deadline) throw new Error(`Never printed "${wanted}":\n${all().replace(/token=\S+/gu, 'token=…')}`)
+        await Bun.sleep(25)
+      }
+    },
+    async stop() {
+      child.kill('SIGTERM')
+      const code = await child.exited
+      await read
+      return code
+    },
+  }
+}
+
+/** Run a launcher command that ends by itself. */
+export async function bundsh(env: Record<string, string | undefined>, ...args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
+  const child = Bun.spawn([cli, ...args], { cwd: temp(), env, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' })
+  const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
+  return { code, stdout, stderr }
+}
+
+export interface Outcome { tools: string[]; results: string[]; cards: unknown[] }
+export type Step = { call: [string, Record<string, unknown>] } | { write: [string, string] }
+export interface Scenario { cwd: string; permissions?: string; steps: Step[] }
+
+/** Start the Web UI once and let one agent after another work in it, each with a scripted model instead of a real one. */
+export async function runAgents(scenarios: Record<string, Scenario>, extra: Record<string, string> = {}, rows: object[] = []): Promise<Record<string, Outcome>> {
+  const env = freshEnv(extra)
+  const plugin = join(env.BUNDSH_HOME as string, 'profiles/bundsh/node_modules/@fixture/scripted-agent')
+  mkdirSync(plugin, { recursive: true })
+  copyFileSync(join(import.meta.dir, 'fixtures/scripted-agent.js'), join(plugin, 'index.js'))
+  writeFileSync(join(plugin, 'package.json'), '{ "name": "@fixture/scripted-agent", "version": "0.0.0", "type": "module", "main": "./index.js" }')
+  const files = temp()
+  const [input, output, patch] = [join(files, 'in.json'), join(files, 'out.json'), join(files, 'patch.yml')]
+  writeFileSync(input, JSON.stringify(scenarios))
+  writeFileSync(patch, JSON.stringify([...rows, { insert: [{ id: 'scripted-agent', name: '@fixture/scripted-agent', config: { scenarios: input, output } }] }]))
+  const app = launch({ env, args: ['--patch', patch] })
+  try {
+    await app.until('scripted agents finished')
+  } finally {
+    await app.stop()
+  }
+  const outcomes = JSON.parse(readFileSync(output, 'utf8')) as Record<string, Outcome> & { error?: string }
+  if (outcomes.error) throw new Error(outcomes.error as string)
+  return outcomes
 }

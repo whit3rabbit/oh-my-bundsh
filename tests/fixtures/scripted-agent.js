@@ -3,7 +3,7 @@
  * Each scenario gets its own agent with the Web UI's standard preset. Its steps are tool calls, or file writes that
  * stand for the user changing a file in between. The outcome goes to the file named by config.output.
  */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { LlmAdapter, createUserMessage } from '@deepseek-ai/dsh-llm'
 
@@ -50,8 +50,8 @@ export function apply(ctx, config) {
   const script = new Script()
   ctx.llm.registerAdapter(['scripted'], script)
   void run().catch(error => ({ error: String(error?.stack ?? error) })).then((outcomes) => {
-    writeFileSync(`${config.output}.partial`, JSON.stringify(outcomes))
-    renameSync(`${config.output}.partial`, config.output)
+    writeFileSync(config.output, JSON.stringify(outcomes))
+    process.stderr.write('scripted agents finished\n')
   })
 
   async function run() {
