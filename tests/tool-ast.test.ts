@@ -77,7 +77,6 @@ describe('in a real agent', () => {
     edit: files(temp(), { 'src/a.ts': 'foo(1, 2)\n', 'src/b.ts': 'foo(3, 4)\n', 'src/c.py': 'foo(5, 6)\n', 'bin/run.ts': '#!/usr/bin/env bun\nfoo(7, 8)\n' }),
     errors: files(temp(), { 'a.ts': 'foo(1, 2)\n', '-U/b.ts': 'foo(3, 4)\n' }),
     readonly: files(temp(), { 'a.ts': 'foo(1, 2)\n' }),
-    policy: files(temp(), { 'read.ts': 'foo(1, 2)\n', 'unread.ts': 'foo(1, 2)\n', 'changed.ts': 'foo(1, 2)\n' }),
   }
   const partial = files(temp(), { 'a.ts': 'foo(1, 2)\n', 'locked/b.ts': 'foo(3, 4)\n', 'c.ts': 'bar(1)\n', 'd.ts': 'bar(2)\n', 'e.ts': 'bar(3)\n' })
   const planted = temp()
@@ -91,7 +90,7 @@ describe('in a real agent', () => {
     const path = { PATH: `${planted}${delimiter}${process.env.PATH ?? ''}` }
     const edit = (args: object): Step => ({ call: ['ast_edit', { ...SWAP, ...args }] })
     chmodSync(join(partial, 'locked'), 0o555)
-    const [main, policy, limited] = await Promise.all([
+    const [main, limited] = await Promise.all([
       runAgents({
         hostile: { cwd: dirs.hostile, steps: [
           { call: ['ast_grep', { pat: 'console.log($$$ARGS)' }] },
@@ -117,17 +116,6 @@ describe('in a real agent', () => {
         readonly: { cwd: dirs.readonly, permissions: 'read-only', steps: [edit({ path: 'a.ts' }), edit({ path: 'a.ts', apply: true })] },
       }, path),
       runAgents({
-        policy: { cwd: dirs.policy, steps: [
-          edit({ path: 'unread.ts', apply: true }),
-          { call: ['read', { file_path: 'read.ts' }] },
-          edit({ path: 'read.ts;unread.ts', apply: true }),
-          edit({ path: 'read.ts', apply: true }),
-          { call: ['read', { file_path: 'changed.ts' }] },
-          { write: [join(dirs.policy, 'changed.ts'), 'foo(1, 2) // mine\n'] },
-          edit({ path: 'changed.ts', apply: true }),
-        ] },
-      }, path, [{ id: 'fs-observation-policy', disabled: false }]),
-      runAgents({
         partial: { cwd: partial, steps: [
           edit({ path: '.', apply: true }),
           { call: ['ast_edit', { pat: 'bar($A)', rewrite: 'baz($A)', path: '.', apply: true }] },
@@ -136,7 +124,7 @@ describe('in a real agent', () => {
       }, path, [{ id: 'bundsh-tool-ast', config: { maxFiles: 2, maxMatches: 1 } }]),
     ])
     chmodSync(join(partial, 'locked'), 0o755)
-    out = { ...main, ...policy, ...limited }
+    out = { ...main, ...limited }
   }, 90_000)
 
   test('the standard preset offers both tools', () => {
@@ -199,15 +187,5 @@ describe('in a real agent', () => {
     expect(preview).toStartWith('Preview of 1 replacement')
     expect(applied).toContain('[sandbox: file access denied under read-only mode]\nNothing was written.')
     expect(read(dirs.readonly, 'a.ts')).toBe('foo(1, 2)\n')
-  })
-
-  test('the read-before-edit policy applies when the user turns it on', () => {
-    const [unread, , mixed, allowed, , changed] = results('policy')
-    expect(unread).toContain('requires reading')
-    expect(mixed).toContain('requires reading')
-    expect(allowed).toStartWith('Applied 1 replacement')
-    expect(changed).toContain('Nothing was written.')
-    expect([read(dirs.policy, 'unread.ts'), read(dirs.policy, 'read.ts'), read(dirs.policy, 'changed.ts')])
-      .toEqual(['foo(1, 2)\n', 'foo(2, 1)\n', 'foo(1, 2) // mine\n'])
   })
 })

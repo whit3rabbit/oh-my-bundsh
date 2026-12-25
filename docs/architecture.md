@@ -92,7 +92,8 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 | --- | --- | --- |
 | Engine as a submodule, not a copy | Upstream changes arrive by moving a pointer | Core changes land in another repository first |
 | Plugins in a bundle, not engine edits | Works with an unmodified engine | The dsh-bun desktop app does not load them |
-| Session search and worktrees load the engine's own packages, which are in its executable | No copy to keep up to date, and our settings and fixes still apply | They are experimental, and clash with the same switches on the engine's Plugins page |
+| Session search, worktrees, the read guard and the Statistics tab load the engine's own packages, which are in its executable | No copy to keep up to date, and our settings and fixes still apply | All but the read guard are experimental, and session search and worktrees clash with the same switches on the engine's Plugins page |
+| An engine package that needs none of our code still gets a package here, not a bare row in the bundle | `bundsh plugin` reads descriptions from there, and fails on a row without one | A few files for each |
 | Everything on by default, except what changes where the agent works; no questions in setup | One command gives a working agent, as in oh-my-pi | People must find `bundsh plugin list` to choose |
 | The engine's language server packages are copied into a plugin | The engine leaves them out of its executable and cannot import them by name | A script must run after each engine update; a test checks it |
 | Debuggers are found on `PATH`, not included | There is one for each language, and most belong to a toolchain the user has | The `debug` tool is missing until one is installed |

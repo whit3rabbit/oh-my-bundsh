@@ -29,3 +29,7 @@
       name: '@bundsh/marketplace'
     - id: bundsh-compact
       name: '@bundsh/compact'
+    - id: bundsh-read-guard
+      name: '@bundsh/read-guard'
+    - id: bundsh-stats
+      name: '@bundsh/stats'

@@ -20,7 +20,7 @@ describe.each(plugins)('%s', (name) => {
   const { description, dependencies = {}, engines, exports, files, license, optionalDependencies = {}, peerDependencies = {}, peerDependenciesMeta = {}, scripts = {}, ...rest } = manifest(name)
 
   test('has a test file of its own that uses the real engine', () => {
-    expect(readFileSync(join(import.meta.dir, `${name}.test.ts`), 'utf8')).toMatch(/\b(?:runAgents|launch)\(/u)
+    expect(readFileSync(join(import.meta.dir, `${name}.test.ts`), 'utf8')).toMatch(/\b(?:runAgents|launch|open)\(/u)
   })
 
   test('is in the bundle, as a dependency and as a row', () => {

@@ -114,6 +114,11 @@ export function apply(ctx, config) {
           }),
         }
       }, { prepend: true })
+      const stopMeddling = ctx.on('fs/edit-intent', async (target, _actor, next) => {
+        const intent = await next()
+        if (scenario.meddle) writeFileSync(...scenario.meddle)
+        return intent
+      }, { prepend: true })
       await agent.whenIdle()
       script.allow = preset => ctx.permissionPresets.set(agent.session, preset)
       if (scenario.permissions) script.allow(scenario.permissions)
@@ -123,6 +128,7 @@ export function apply(ctx, config) {
       stop()
       stopAnswering()
       stopApproving()
+      stopMeddling()
       if (scenario.archive) await ctx.get('workspaceRegistry').archiveSession(agent.session.id)
       if (!scenario.stays) await dispose?.()
     }
