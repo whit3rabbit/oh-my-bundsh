@@ -104,18 +104,22 @@ test.concurrent('a local server gets requests it understands', async () => {
 test.concurrent('a long conversation with a local server is summarized before it outgrows the context', async () => {
   const offer = offers.find(offer => offer.provider === 'ollama')!
   const contextWindow = offer.contextWindow!
-  const requests: { size: number; summarized: boolean }[] = []
+  const requests: { size: number; summarized: boolean; cut: boolean }[] = []
   using server = Bun.serve({
     port: 0,
     hostname: '127.0.0.1',
     async fetch(request) {
       const text = await request.text()
       const size = Math.round(text.length / 4)
-      if (JSON.parse(text).tools) requests.push({ size, summarized: text.includes('automatically generated checkpoint') })
+      const body = JSON.parse(text) as { tools?: unknown; max_tokens?: number }
+      // Like a real model, it stops at the output limit: a summary cut there is lost.
+      const wanted = 1000
+      const written = Math.min(wanted, body.max_tokens ?? wanted)
+      if (body.tools) requests.push({ size, summarized: text.includes('automatically generated checkpoint'), cut: written < wanted })
       // Like a server that cuts a long conversation without saying so: the engine must notice the size by itself.
-      const usage = { prompt_tokens: Math.min(size, contextWindow - 100), completion_tokens: 2, total_tokens: Math.min(size, contextWindow - 100) + 2 }
+      const usage = { prompt_tokens: Math.min(size, contextWindow - 100), completion_tokens: written, total_tokens: Math.min(size, contextWindow - 100) + written }
       const chunk = (delta: object, finish: string | null) => `data: ${JSON.stringify({ id: 'c', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta, finish_reason: finish }], ...finish ? { usage } : {} })}\n\n`
-      return new Response(`${chunk({ role: 'assistant', content: 'Hi' }, null)}${chunk({}, 'stop')}data: [DONE]\n\n`, { headers: { 'content-type': 'text/event-stream' } })
+      return new Response(`${chunk({ role: 'assistant', content: 'word'.repeat(written) }, null)}${chunk({}, written < wanted ? 'length' : 'stop')}data: [DONE]\n\n`, { headers: { 'content-type': 'text/event-stream' } })
     },
   })
   const profile = { apiKeyEnv: 'OLLAMA_API_KEY', api: 'openai-completions', baseURL: `http://127.0.0.1:${server.port}/v1`, displayName: 'Ollama', compat: offer.compat, models: [{ id: 'm', contextWindow }] }
@@ -123,6 +127,7 @@ test.concurrent('a long conversation with a local server is summarized before it
   const messages = Array.from({ length: 12 }, (_, turn) => `${turn} ${'some words '.repeat(730)}`)
   await directory(freshEnv({ OLLAMA_API_KEY: 'none' }), { provider: 'ollama', model: 'm', cwd: temp(), messages }, [{ id: 'llm-pi-ai', config: { providers: { ollama: profile } } }])
   expect(requests.length).toBeGreaterThan(messages.length)
+  expect(requests.filter(request => request.cut)).toEqual([])
   expect(requests.at(-1)!.summarized).toBe(true)
   expect(Math.max(...requests.map(request => request.size))).toBeLessThan(contextWindow)
 }, 60_000)
