@@ -88,5 +88,6 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 | The engine's language server packages are copied into a plugin | The engine leaves them out of its executable and cannot import them by name | A script must run after each engine update; a test checks it |
 | Debuggers are found on `PATH`, not included | There is one for each language, and most belong to a toolchain the user has | The `debug` tool is missing until one is installed |
 | Providers are a list in a plugin; the page and the protocols are the engine's | A new provider is one line here and needs no engine release | The list goes stale, and only a manual check notices |
+| Tool schemas are adapted by a plugin, through an engine event that only sees the sent copy | Rules change with each provider and need no engine release. Validation and session logs keep the original | Which rules an endpoint gets is a guess from its model name, protocol and address |
 | Own profile and state directory | Cannot damage an existing DSH install | Settings are not shared with it |
 | TypeScript source, no build step | Bun runs it directly, and the engine reads parameter names from the source | Needs Bun 1.5 or newer |

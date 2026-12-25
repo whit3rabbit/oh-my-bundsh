@@ -15,3 +15,5 @@
       name: '@bundsh/providers'
     - id: bundsh-herdr
       name: '@bundsh/herdr'
+    - id: bundsh-schema-compat
+      name: '@bundsh/schema-compat'
