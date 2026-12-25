@@ -17,3 +17,7 @@
       name: '@bundsh/herdr'
     - id: bundsh-schema-compat
       name: '@bundsh/schema-compat'
+    - id: bundsh-marketplace
+      name: '@bundsh/marketplace'
+    - id: bundsh-compact
+      name: '@bundsh/compact'

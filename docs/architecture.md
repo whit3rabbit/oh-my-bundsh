@@ -64,7 +64,10 @@ The two pins move separately, because a commit exists before its release does. P
 engine/<tag>/       dsh-bun, rg, and a package.json that marks the installation
 profiles/bundsh/    package.json (which bundles load), cordis.patch.yml (the user's changes), node_modules (links and the user's own plugins)
 code-review/        the last report of each session, written by the code-review plugin
+compact.json        /autocompact settings (enabled, window, pct, mode), written by the compact plugin
 lsp/<server>/       the only place, besides the temporary directory, that a language server may write to
+marketplace/        installed Claude Code plugins, their catalogs, data and state.json, written by the marketplace plugin
+skills/             the user's skills. The marketplace plugin adds some, and changes only those it recorded
 everything else     written by the engine: settings, sessions, credentials
 ```
 
@@ -76,6 +79,7 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 - **Release downloads** are trusted only after their SHA-256 matches the hash in `upstream.json`.
 - **Language servers** read the repository and may run code from it, so the `lsp` plugin starts each one in the engine's sandbox, with settings that turn such code off. The sandbox limits writing, not reading or the network. A server only proposes the edits of a rename; the plugin checks them and writes through the engine, under the session's permissions.
 - **Debuggers** run the repository's code by design, so the `debug` plugin gives them the session's own sandbox policy, the same as the shell tool. It ends the program when that policy changes, and cannot attach to a process it did not start.
+- **Claude Code plugins** from a marketplace are files from strangers. Downloading runs nothing. Their MCP servers and hooks run only after the user has seen each command and allowed that exact version; a changed file asks again. Hooks get the session's own sandbox policy. MCP servers get none, as those that a user adds in the settings. Their skills are text for the model, so what they ask for goes through the usual tools and approvals.
 - **Plugins run inside the engine with the user's full permissions.** There is no sandbox between them and the engine, so adding a default plugin means trusting its author.
 
 ## Decisions
@@ -89,5 +93,8 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 | Debuggers are found on `PATH`, not included | There is one for each language, and most belong to a toolchain the user has | The `debug` tool is missing until one is installed |
 | Providers are a list in a plugin; the page and the protocols are the engine's | A new provider is one line here and needs no engine release | The list goes stale, and only a manual check notices |
 | Tool schemas are adapted by a plugin, through an engine event that only sees the sent copy | Rules change with each provider and need no engine release. Validation and session logs keep the original | Which rules an endpoint gets is a guess from its model name, protocol and address |
+| Marketplaces are a plugin with slash commands, and no tool | The engine's own plugin index holds DSH packages, not Claude Code's format. Without a tool, a prompt injection cannot install code | The agent cannot install a skill when asked to; the user types the command |
+| The engine's hook protocol is copied, and its bridge rewritten | The executable has neither, and the bridge does not know Claude Code's tool names | A script must run after each engine update; a test checks it |
+| `@bundsh/compact` shadows `/compact` per agent and clamps below stock `compaction-basic` | Presets mount stock `compaction-basic`, and our bundle may not override engine-owned rows | Higher thresholds and `off`/`auto` suppression wait for a `compaction/before-auto` hook in `dsh-bun` |
 | Own profile and state directory | Cannot damage an existing DSH install | Settings are not shared with it |
 | TypeScript source, no build step | Bun runs it directly, and the engine reads parameter names from the source | Needs Bun 1.5 or newer |

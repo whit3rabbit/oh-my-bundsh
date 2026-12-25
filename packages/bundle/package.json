@@ -13,9 +13,11 @@
   "dependencies": {
     "@bundsh/banner": "workspace:*",
     "@bundsh/code-review": "workspace:*",
+    "@bundsh/compact": "workspace:*",
     "@bundsh/debug": "workspace:*",
     "@bundsh/herdr": "workspace:*",
     "@bundsh/lsp": "workspace:*",
+    "@bundsh/marketplace": "workspace:*",
     "@bundsh/providers": "workspace:*",
     "@bundsh/schema-compat": "workspace:*",
     "@bundsh/tool-ast": "workspace:*"
