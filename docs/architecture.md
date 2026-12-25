@@ -40,7 +40,7 @@ Layer 3 comes after both privacy patches, so a careless row could turn a disable
 
 One plugin does show something the privacy layer hides: `providers` lists the 17 China-based providers again, each with a label. It does this through the engine's `ctx.piAiProviders.offer()`, not by changing the engine's `excludedCatalogProviders`. An offer is only a suggestion on the Models page. Nothing is contacted until the user picks a provider and enters a key for it.
 
-`bundsh plugin enable` and `disable` write one entry to layer 4, holding only `id` and `disabled`, and remove it when the bundle's default already gives that state. They then read the result back from the engine. If another entry of the user's decides, they restore the file and say so. A change applies at the next start, because the engine's live reload does not work under Bun.
+`bundsh plugin enable` and `disable` write one entry to layer 4, holding only `id` and `disabled`, and remove it when the bundle's default already gives that state. They then read the result back from the engine. If another entry of the user's decides, they restore the file and say so. A running `bundsh` applies the change at once, except with releases up to `r3`, whose live reload does not work under Bun. The launcher cannot tell which one is running, so it always advises a restart.
 
 Run `bun run bundsh --dump-config` to see the result, with the source of each part.
 
