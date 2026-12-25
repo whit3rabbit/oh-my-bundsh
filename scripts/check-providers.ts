@@ -1,0 +1,51 @@
+/**
+ * Ask every hosted address in `packages/providers/src/offers.ts` whether it exists. Run by hand, never by the tests: it
+ * contacts about 60 companies. It sends no key, so a pass means that the endpoint is there, not that a chat works.
+ */
+import { offers, type Offer } from '../packages/providers/src/offers.ts'
+
+const PATHS = { 'openai-completions': '/chat/completions', 'openai-responses': '/responses', 'anthropic-messages': '/v1/messages' }
+
+/** The status, or why there was none. Some services look for the model before the key; their 404 about it counts as a refusal. */
+async function status(url: string, init: RequestInit = {}): Promise<number | string> {
+  try {
+    const response = await fetch(url, { ...init, signal: AbortSignal.timeout(15_000), headers: { 'user-agent': 'agent-client/1.0', ...init.headers } })
+    const body = await response.text()
+    return response.status === 404 && init.method === 'POST' && /^\s*\{.*model/isu.test(body) ? 401 : response.status
+  } catch (error) {
+    return error instanceof Error ? (error as Error & { code?: string }).code ?? error.name : String(error)
+  }
+}
+
+const REQUEST = { method: 'POST', body: JSON.stringify({ model: 'check', messages: [], input: [] }), headers: { 'content-type': 'application/json' } }
+
+/** Without a key an endpoint that exists refuses the request. 404 and 405 mean that the path is wrong, 5xx and no answer that it is down. */
+const refused = (answer: number | string): boolean => typeof answer === 'number' && answer < 500 && answer !== 404 && answer !== 405
+
+async function check({ provider, api, baseURL, keyURL, group }: Offer): Promise<string[]> {
+  const problems: string[] = []
+  const notes: string[] = []
+  if (api && baseURL && group !== 'local' && !baseURL.includes('127.0.0.1')) {
+    const chat = await status(baseURL + PATHS[api], REQUEST)
+    if (!refused(chat)) problems.push(`${baseURL}${PATHS[api]} answered ${chat}`)
+    const models = await status(`${baseURL}${api === 'anthropic-messages' ? '/v1' : ''}/models`)
+    // Only Fetch models depends on this one, and model ids can be typed.
+    if (!refused(models)) notes.push(`no model list: ${models}`)
+  }
+  if (keyURL) {
+    const page = await status(keyURL)
+    // Many sites refuse a client that is not a browser, which still shows that the page's host is right.
+    if (typeof page === 'string' || page === 404 || page === 410) problems.push(`${keyURL} answered ${page}`)
+  }
+  return [...problems.map(text => `FAIL ${provider}: ${text}`), ...notes.map(text => `note ${provider}: ${text}`)]
+}
+
+const queue = [...offers]
+const lines: string[] = []
+await Promise.all(Array.from({ length: 12 }, async () => {
+  for (let offer = queue.shift(); offer; offer = queue.shift()) lines.push(...await check(offer))
+}))
+console.log(lines.sort().join('\n'))
+const failures = lines.filter(line => line.startsWith('FAIL')).length
+console.log(`${offers.length} providers, ${failures} problems`)
+process.exitCode = failures ? 1 : 0
