@@ -89,6 +89,21 @@ function control(child: Bun.Subprocess, text: { stdout: string; stderr: string }
   }
 }
 
+/** Open the Web UI as a browser does: the printed address trades its token for a cookie. */
+export async function open(env: Record<string, string | undefined>, use: (page: string, get: (path: string) => Promise<Response>) => Promise<void>): Promise<void> {
+  const app = launch({ env })
+  try {
+    await app.until('dsh web: http')
+    const url = /dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())?.[1] as string
+    const login = await fetch(url, { redirect: 'manual' })
+    const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+    const get = (path: string): Promise<Response> => fetch(new URL(path, url), { headers: { cookie } })
+    await use(await (await get('/')).text(), get)
+  } finally {
+    await app.stop()
+  }
+}
+
 /** Run a launcher command that ends by itself. */
 export async function bundsh(env: Record<string, string | undefined>, ...args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   const child = Bun.spawn([cli, ...args], { cwd: temp(), env, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' })
@@ -125,6 +140,8 @@ export interface Scenario {
   answers?: string[]
   /** Allow, once, every command the user is asked to approve. */
   approve?: boolean
+  /** Another program writes this file, with this text, after a tool has read it and right before the tool writes. */
+  meddle?: [string, string]
   /** How long the user takes for each answer or approval, in milliseconds. */
   thinks?: number
 }

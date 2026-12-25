@@ -19,6 +19,8 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 | Code intelligence | Definitions, references, type errors and renames from real language servers, and search and rewrite by syntax | [lsp](packages/lsp), [tool-ast](packages/tool-ast) |
 | Debugger | The agent sets breakpoints, steps and reads variables | [debug](packages/debug) |
 | Code review | `/review` by a separate agent that cannot change files | [code-review](packages/code-review) |
+| Protection from stale edits | The agent must read a file before it changes it, and again if the file changed since | [read-guard](packages/read-guard) |
+| Statistics | Tokens, cache hits and time of each turn and step, in a tab beside the chat | [stats](packages/stats) |
 | Session search | The agent looks up what was done in earlier sessions of the same directory | [session-search](packages/session-search) |
 | Long conversations | Structured summaries, on request or before the context fills | [compact](packages/compact) |
 | MCP tools with any model | Tool schemas adapted to what each provider accepts | [schema-compat](packages/schema-compat) |
@@ -76,8 +78,10 @@ All of them are on from the first start, except `worktree`. `bundsh setup` asks 
 | [lsp](packages/lsp) | `lsp`, `lsp_diagnostics`, `lsp_rename` | Jumps to definitions and references, finds type errors, and renames a symbol everywhere. TypeScript and Python work at once; Go, C, C++ and Rust need their language server installed |
 | [marketplace](packages/marketplace) | `/marketplace`, `/skills` | Installs Claude Code plugins and skills from Git repositories, and switches any skill off. You approve MCP servers and hooks before they run |
 | [providers](packages/providers) | None | About 90 local servers, gateways and hosted services to pick by name on the Models page |
+| [read-guard](packages/read-guard) | None | The agent cannot overwrite a file it has not read, or one that changed since |
 | [schema-compat](packages/schema-compat) | None | Adapts tool schemas to what Kimi, Gemini, OpenAI and local servers accept, so that one MCP tool cannot fail every request |
 | [session-search](packages/session-search) | `session_search` and four more | The agent finds what was done in earlier sessions of the same directory. What it finds goes to your current model provider |
+| [stats](packages/stats) | None | A Statistics tab with the tokens, cache hits and time of each turn and step |
 | [tool-ast](packages/tool-ast) | `ast_grep`, `ast_edit` | Searches and rewrites code by syntax instead of text |
 | [worktree](packages/worktree) | `enter_worktree`, `exit_worktree` | **Off.** The agent works on its own branch in a separate checkout. Turn it on with `bundsh plugin enable worktree` |
 

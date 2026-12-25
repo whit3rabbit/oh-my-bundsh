@@ -8,7 +8,7 @@ Compared on 2026-12-25: bundsh `main` at `653e333`, engine `dsh-bun` at `67b0506
 
 **Fix first:** a hostile repository can set some of the engine's environment variables through its `.env` file. The fix is in review.
 
-1. **Two gaps are nearly free.** The engine already contains a read-before-edit guard and a statistics tab, and both work in the compiled engine.
+1. **Two gaps are closed.** `read-guard` and `stats` turn on the read-before-edit guard and the statistics tab that the engine already contains.
 2. **Three plugins are worth building next:** errors after each edit, secret redaction, and project memory. The hooks for the first two work in a prototype.
 3. **Two features need only packaging fixes in `dsh-bun`:** side conversations and the browser. Two need real engine work: model fallback and conversation rewind.
 4. **One-shot use (`bundsh run "..."`) should need only launcher work.** Our tools are available in it. Saved keys are not yet.
@@ -53,6 +53,7 @@ Do not build these again.
 | `/compact` and automatic compaction | `compact` |
 | Marketplace, skills, hooks | `marketplace` |
 | Session search, worktrees | `session-search`, `worktree` (off) |
+| Protection from stale edits, statistics of a session | `read-guard`, `stats` |
 | Provider catalog, schema normalizing | `providers`, `schema-compat` |
 | Subagents, messages between agents, task lists, plan mode, goals, schedules, background jobs | Engine, on by default |
 | `/export`, forks, image input, thinking levels, same-model retry, sign-in for some subscriptions | Engine |
@@ -65,8 +66,6 @@ Leave the last row off. Automatic review runs a call with full access once a mod
 
 | # | Item | Gap | Feasibility | Size |
 | --- | --- | --- | --- | --- |
-| 1 | Read-before-edit guard | An agent can overwrite a file it has not read, or one that changed since. omp solves this with hashline anchors | Ready, plus a fix in two plugins | S |
-| 2 | Statistics tab | No view of tokens, cache hits and time for each turn | Ready | S |
 | 3 | Errors after each edit | The agent sees type errors only when it asks | Plugin, in `lsp` | M |
 | 4 | Secret redaction | Keys in files and command output go to the model provider | Plugin (one way), Engine (reversible) | M |
 | 5 | Project memory | Nothing carries over between sessions except what `session-search` finds | Plugin | M |
@@ -74,26 +73,10 @@ Leave the last row off. Automatic review runs a call with full access once a mod
 | 7 | One-shot use | No `bundsh run "..."` for scripts and CI | Launcher | M |
 | 8 | Model fallback | When a provider is down or out of quota, the turn fails after retries | Engine | M |
 
-### 1. Read-before-edit guard
+Items 1 and 2, the read-before-edit guard and the statistics tab, are done. The other numbers stay as they were.
 
-`fs-observation-policy` refuses an edit to a file the agent has not read, or that changed since, and tells it to read again. Mount it under a `bundsh-` id, because the engine owns the disabled row.
-
-| Case | Result with the guard on |
-| --- | --- |
-| `write` or `edit` on an unread file | Refused. Works after a `read` |
-| `edit` after a shell command changed the file | Refused until the file is read again. This is correct, but costs a step after each formatter run |
-| `edit` after `ast_edit` changed the file | Works |
-| `ast_edit` or `lsp_rename` on an unread file | **Refused. Fix this first** |
-
-- **The fix:** a rename across 30 files would need 30 reads. Both tools read each file themselves, so they can emit `fs/observed` with that version before they ask for `fs/edit-intent`. Today they emit it only after the edit. Not tried yet.
 - **Why not hashline:** it replaces the engine's edit tool and its prompts for every model. The guard gives most of the safety.
-- **Done when:** a test covers the four rows above, with the last one allowed.
-
-### 2. Statistics tab
-
-`dsh-experimental-client-ui-stats` adds a Statistics tab beside Chat and Trajectory: context, output, cache hits, first token, speed, and model and tool time for each step. It adds no tool or prompt text. It shows tokens, not money.
-
-- **Done when:** a test finds the tab's plugin in the running Web UI, and someone has seen token numbers from a real provider. Our scripted model reports none, so those columns were empty.
+- **Still open for `stats`:** nobody has seen token numbers from a real provider in the tab, only made-up ones from a test model. It does not cover money or totals across sessions.
 
 ### 3. Errors after each edit
 
@@ -212,7 +195,7 @@ omp builds most of its features in, so this lists tools, commands and modes, not
 | --- | --- | --- |
 | `read`, `write`, `edit`, `bash`, `grep`, `glob` | Yes | Engine |
 | `read` for PDF, SQLite, archives, notebooks | No | P2 |
-| Hashline edits | No | P1, the read-before-edit guard instead |
+| Hashline edits | No | Not planned. `read-guard` instead |
 | `ast_grep`, `ast_edit`, `lsp`, `debug` | Yes | `tool-ast`, `lsp`, `debug` |
 | Errors after each edit | No | P1 |
 | `task`, `wait`, `todo`, `ask` | Yes | Engine |
@@ -239,7 +222,7 @@ omp builds most of its features in, so this lists tools, commands and modes, not
 | `/review`, `/compact`, `/marketplace`, `/skills`, hooks | Yes | `code-review`, `compact`, `marketplace` |
 | `/wt` | Yes, off | `worktree` |
 | `/btw`, `/tan` | No | P1 |
-| `/stats`, `/usage` | Partly | P1. Provider limits are P3 |
+| `/stats`, `/usage` | Partly | `stats`, for one session. Provider limits are P3 |
 | `/branch`, `/tree` | Partly | Engine has forks. Rewind is P2 |
 | Model fallback, secret redaction | No | P1 |
 | `/advisor`, `/commit`, stream rules | No | P2 |
@@ -272,7 +255,7 @@ omp builds most of its features in, so this lists tools, commands and modes, not
 | Step | Work | Why here |
 | --- | --- | --- |
 | 0 | Release the `.env` fix and update the engine here | Security comes first |
-| 1 | Items 1 and 2 | Small, and proven apart from the fix in `ast_edit` and `lsp_rename` |
+| 1 | Items 1 and 2 | Done |
 | 2 | One `dsh-bun` release with both packaging fixes, then item 6 and the browser | One engine update serves two features |
 | 3 | Item 4 | Best fit with what bundsh promises |
 | 4 | Item 3 | Builds on `lsp` |
@@ -284,7 +267,7 @@ Every plugin follows the steps in [AGENTS.md](AGENTS.md), including a test in th
 
 ## How this was checked
 
-- **Tested** in the locally built engine on Apple silicon, with a scripted model and temporary state: the guard, the statistics tab, one-shot use, and prototypes for notes after an edit, redaction of tool results, stream rules and a step limit. The prototypes were small and are not in this repository.
+- **Tested** in the locally built engine on Apple silicon, with a scripted model and temporary state: one-shot use, and prototypes for notes after an edit, redaction of tool results, stream rules and a step limit. The prototypes were small and are not in this repository.
 - **Tested in a changed copy of the engine:** side conversations (only that it loads and its button appears) and the browser (opening and reading one page).
 - **Read in the source only:** model fallback, rewind, and the other hooks named above.
 - **Not checked:** omp's behavior, real model providers, Linux and Windows, the released r7 engine, redaction of typed messages, and anything marked "unproven".
