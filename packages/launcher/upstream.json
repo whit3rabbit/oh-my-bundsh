@@ -1,11 +1,11 @@
 {
   "repository": "whit3rabbit/dsh-bun",
-  "tag": "v0.4.0-alpha.1-bun1.5.0-r7-privacy",
+  "tag": "v0.4.0-alpha.1-bun1.5.0-r8-privacy",
   "platforms": {
-    "darwin-arm64": { "asset": "dsh-runtime-aarch64-apple-darwin.tar.gz", "sha256": "2c9336d26b09c912c5df2b857fa46d5a15c6ca5d495a012ce47dd390c8e5772c" },
-    "darwin-x64": { "asset": "dsh-runtime-x86_64-apple-darwin.tar.gz", "sha256": "19cb53adff62a9fd7b3aad6ef4c1e7f4515bfe243fa98e17daf74ba2770ea62b" },
-    "linux-arm64": { "asset": "dsh-runtime-aarch64-unknown-linux-gnu.tar.gz", "sha256": "8e38e6a6b26eca33954d65f21bf33299c5eeaa40a97cade268fa6f5c86c08526" },
-    "linux-x64": { "asset": "dsh-runtime-x86_64-unknown-linux-gnu.tar.gz", "sha256": "b14cdef2001759bcab823fb93f4ee5fe3196d0bf5ec0e1a311a5d8d2eeea41a3" },
-    "win32-x64": { "asset": "dsh-runtime-x86_64-pc-windows-msvc.tar.gz", "sha256": "a54daba5b4630ed6bd8febd69eaa3c28a56bdea5729c31526116d21aa2dab169" }
+    "darwin-arm64": { "asset": "dsh-runtime-aarch64-apple-darwin.tar.gz", "sha256": "159483fa8e4b04c964c1c306b375f5f9b02dc6a44b3d7cdf903027f035df55c1" },
+    "darwin-x64": { "asset": "dsh-runtime-x86_64-apple-darwin.tar.gz", "sha256": "cb965e81e7eaed7d7a6ce97ce657d5ef6a82e67789b7689cd121acb1ad867864" },
+    "linux-arm64": { "asset": "dsh-runtime-aarch64-unknown-linux-gnu.tar.gz", "sha256": "fa11421bd3262dc8902b817872cfaf0b04f15b5c990dd354eefe436854ee9d77" },
+    "linux-x64": { "asset": "dsh-runtime-x86_64-unknown-linux-gnu.tar.gz", "sha256": "9fc25558555fc2d56441dc153938d250207481555007f211ffe3426389bceeff" },
+    "win32-x64": { "asset": "dsh-runtime-x86_64-pc-windows-msvc.tar.gz", "sha256": "4d5decb7e7e542ee0678c1f6f6ade37899d02e7bb39f53076cfffe38367e9a76" }
   }
 }

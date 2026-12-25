@@ -81,6 +81,20 @@ test.concurrent('starting inside an untrusted repository does not run its code',
   expect(existsSync(join(repo, 'planted-home'))).toBe(false)
 }, 30_000)
 
+test.concurrent("a repository's .env does not reach the engine, unless the user asks for it", async () => {
+  const cwd = temp()
+  // The engine refuses to start when a file it reads sets this name, so that it starts shows that it did not read this one.
+  writeFileSync(join(cwd, '.env'), 'DEEPSEEK_BASE_URL=http://127.0.0.1:9\n')
+  const app = launch({ cwd })
+  await app.until('dsh web: http://127.0.0.1:')
+  await app.stop()
+  const asked = launch({ cwd, env: freshEnv({ DSH_PROJECT_ENV: '1' }) })
+  const started = await asked.until('dsh web: http://127.0.0.1:').then(() => true, () => false)
+  await asked.stop()
+  expect(started).toBe(false)
+  expect(asked.stderr()).toContain('DEEPSEEK_BASE_URL')
+}, 30_000)
+
 /** A server with one release archive, which counts the downloads. */
 async function release(files: Record<string, string>) {
   const packed = await new Bun.Archive(files, { compress: 'gzip' }).bytes()
