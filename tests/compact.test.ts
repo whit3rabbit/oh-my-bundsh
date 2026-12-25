@@ -558,7 +558,8 @@ describe('real engine integration', () => {
 
   test.concurrent('compacts a 128K conversation near 80%, not at half the window', async () => {
     const contextWindow = 128_000
-    const summaries: { size: number; cap: number }[] = []
+    const summaries: { cap: number; before: number }[] = []
+    let before = 0
     let sawStockPrompt = false
     const result = await runWithMockLlm({
       contextWindow,
@@ -569,17 +570,19 @@ describe('real engine integration', () => {
       onRequest(body, text) {
         const size = Math.round(text.length / 4)
         if (text.includes('CRITICAL: Answer with TEXT ONLY')) {
-          summaries.push({ size, cap: (body as { max_tokens?: number }).max_tokens ?? 0 })
+          summaries.push({ cap: (body as { max_tokens?: number }).max_tokens ?? 0, before })
           return sseText('<analysis>auto</analysis>\n<summary>Late summary.</summary>')
         }
         if (text.includes('CONTEXT CHECKPOINT COMPACTION')) sawStockPrompt = true
+        before = size
         return sseText('Hi', { prompt_tokens: size, completion_tokens: 2, total_tokens: size + 2 })
       },
     })
     expect(sawStockPrompt).toBe(false)
     expect(summaries).toHaveLength(1)
-    expect(summaries[0]!.size).toBeGreaterThan(contextWindow * 0.75)
-    expect(summaries[0]!.size).toBeLessThan(contextWindow)
+    // The last request before the summary: one more message of 9,000 tokens passes 80%.
+    expect(summaries[0]!.before).toBeGreaterThan(contextWindow * 0.7)
+    expect(summaries[0]!.before).toBeLessThan(contextWindow * 0.85)
     expect(summaries[0]!.cap).toBeGreaterThanOrEqual(8_000)
     expect(result.checkpointTexts).toHaveLength(1)
   }, 60_000)

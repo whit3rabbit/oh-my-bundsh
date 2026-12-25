@@ -1,5 +1,5 @@
 /**
- * Threshold budgets (modeled on Claude Code) and per-session circuit breaker /
+ * Threshold budgets (the engine's by default, modeled on Claude Code for a configured window) and per-session circuit breaker /
  * thrashing guard rails.
  */
 import type { ResolvedSettings } from './settings.ts'
@@ -13,6 +13,9 @@ export const THRASH_LIMIT = 3
 export const THRASH_TURN_WINDOW = 3
 export const MAX_REACTIVE_RETAIN_TOKENS = 24_000
 export const MAX_QUOTE_TOKENS = 32_768
+/** The defaults of `@deepseek-ai/dsh-compaction-basic`, which exports neither. */
+export const STOCK_THRESHOLD_RATIO = 0.8
+export const STOCK_MAX_THRESHOLD_TOKENS = 400_000
 
 export interface BudgetInput {
   modelContextWindow: number
@@ -29,13 +32,13 @@ export interface CompactBudgets {
   outputReserve: number
   /** window - outputReserve. */
   effectiveWindow: number
-  /** Unclamped Claude-style auto-compact trigger. */
+  /** Claude-style trigger, used when a window or a percentage is configured. */
   claudeThreshold: number
-  /** Stock compaction-basic trigger threshold, or Infinity if stock cannot compute one. */
+  /** Stock compaction-basic trigger threshold with its default settings. */
   stockThreshold: number
-  /** Active threshold after optional clamping to stay ahead of stock compaction-basic. */
+  /** Active threshold: the stock one by default, and one token ahead of it at most while the engine compacts too. */
   threshold: number
-  /** True when clamped to stay ahead of stock compaction-basic. */
+  /** True when a configured window or percentage asks for more than the engine allows. */
   clampedByEngine: boolean
   /** Warning line threshold. */
   warnThreshold: number
@@ -49,11 +52,8 @@ export interface CompactBudgets {
   quoteTokens: number
 }
 
-export function stockBasicThreshold(modelContextWindow: number, reservedOutputTokens: number): number {
-  const stockHeadroom = modelContextWindow >= 128_000 ? 65_536 : Math.floor(modelContextWindow / 8)
-  const stockPressure = modelContextWindow - reservedOutputTokens - stockHeadroom
-  if (stockPressure <= 0) return Number.POSITIVE_INFINITY
-  return Math.floor(Math.min(modelContextWindow * 0.8, stockPressure))
+export function stockBasicThreshold(modelContextWindow: number): number {
+  return Math.floor(Math.min(modelContextWindow * STOCK_THRESHOLD_RATIO, STOCK_MAX_THRESHOLD_TOKENS))
 }
 
 export function computeBudgets({
@@ -93,16 +93,15 @@ export function computeBudgets({
     )
   }
 
-  const stockThreshold = stockBasicThreshold(modelContextWindow, reservedOutputTokens)
+  const stockThreshold = stockBasicThreshold(modelContextWindow)
   const shouldClamp = clampToStockBasic
     && settings.autoCompactEnabled
     && !settings.compactDisabled
     && !reactiveOnly
-    && Number.isFinite(stockThreshold)
-  const threshold = shouldClamp
-    ? Math.min(claudeThreshold, Math.max(1, stockThreshold - 1))
-    : claudeThreshold
-  const clampedByEngine = threshold < claudeThreshold
+  const configured = typeof settings.autoCompactWindow === 'number' || settings.autoCompactPct !== undefined
+  const wanted = configured ? claudeThreshold : stockThreshold
+  const threshold = shouldClamp ? Math.min(wanted, Math.max(1, stockThreshold - 1)) : wanted
+  const clampedByEngine = configured && threshold < wanted
 
   const warnThreshold = Math.max(1, threshold - warnLead)
   const blockThreshold = Math.max(threshold, effectiveWindow - blockLead)
