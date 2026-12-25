@@ -1,0 +1,209 @@
+/**
+ * Threshold budgets (modeled on Claude Code) and per-session circuit breaker /
+ * thrashing guard rails.
+ */
+import type { ResolvedSettings } from './settings.ts'
+
+export const MAX_OUTPUT_RESERVE = 20_000
+export const COMPACT_BUFFER_TOKENS = 13_000
+export const WARNING_LEAD_TOKENS = 20_000
+export const BLOCK_LEAD_TOKENS = 3_000
+export const CIRCUIT_BREAKER_LIMIT = 3
+export const THRASH_LIMIT = 3
+export const THRASH_TURN_WINDOW = 3
+export const MAX_REACTIVE_RETAIN_TOKENS = 24_000
+export const MAX_QUOTE_TOKENS = 32_768
+
+export interface BudgetInput {
+  modelContextWindow: number
+  reservedOutputTokens: number
+  settings: ResolvedSettings
+  /** When true (engines without compaction/before-auto), fire 1 token before stock compaction-basic. */
+  clampToStockBasic: boolean
+}
+
+export interface CompactBudgets {
+  /** Window used for threshold calculation (clamped to modelContextWindow). */
+  window: number
+  /** Output tokens reserved out of window. */
+  outputReserve: number
+  /** window - outputReserve. */
+  effectiveWindow: number
+  /** Unclamped Claude-style auto-compact trigger. */
+  claudeThreshold: number
+  /** Stock compaction-basic trigger threshold, or Infinity if stock cannot compute one. */
+  stockThreshold: number
+  /** Active threshold after optional clamping to stay ahead of stock compaction-basic. */
+  threshold: number
+  /** True when clamped to stay ahead of stock compaction-basic. */
+  clampedByEngine: boolean
+  /** Warning line threshold. */
+  warnThreshold: number
+  /** Hard block threshold near the end of the effective window. */
+  blockThreshold: number
+  /** True when autoCompactWindow === 'auto' (reactive overflow-only mode). */
+  reactiveOnly: boolean
+  /** Newest tokens kept intact after the checkpoint in reactive mode. */
+  retainTokens: number
+  /** Recent dialogue quoted as text inside the checkpoint in full mode. */
+  quoteTokens: number
+}
+
+export function stockBasicThreshold(modelContextWindow: number, reservedOutputTokens: number): number {
+  const stockHeadroom = modelContextWindow >= 128_000 ? 65_536 : Math.floor(modelContextWindow / 8)
+  const stockPressure = modelContextWindow - reservedOutputTokens - stockHeadroom
+  if (stockPressure <= 0) return Number.POSITIVE_INFINITY
+  return Math.floor(Math.min(modelContextWindow * 0.8, stockPressure))
+}
+
+export function computeBudgets({
+  modelContextWindow,
+  reservedOutputTokens,
+  settings,
+  clampToStockBasic,
+}: BudgetInput): CompactBudgets {
+  const reactiveOnly = settings.autoCompactWindow === 'auto'
+  const window = typeof settings.autoCompactWindow === 'number'
+    ? Math.min(settings.autoCompactWindow, modelContextWindow)
+    : modelContextWindow
+
+  const outputReserve = window >= 100_000
+    ? Math.min(reservedOutputTokens > 0 ? reservedOutputTokens : MAX_OUTPUT_RESERVE, MAX_OUTPUT_RESERVE)
+    : Math.min(
+      reservedOutputTokens > 0 ? reservedOutputTokens : Math.floor(window * 0.15),
+      Math.floor(window * 0.25),
+    )
+
+  const effectiveWindow = Math.max(1, window - outputReserve)
+  const buffer = window >= 100_000
+    ? COMPACT_BUFFER_TOKENS
+    : Math.min(COMPACT_BUFFER_TOKENS, Math.floor(effectiveWindow * 0.15))
+  const warnLead = window >= 100_000
+    ? WARNING_LEAD_TOKENS
+    : Math.min(WARNING_LEAD_TOKENS, Math.floor(effectiveWindow * 0.15))
+  const blockLead = window >= 100_000
+    ? BLOCK_LEAD_TOKENS
+    : Math.min(BLOCK_LEAD_TOKENS, Math.floor(effectiveWindow * 0.05))
+
+  let claudeThreshold = Math.max(1, effectiveWindow - buffer)
+  if (settings.autoCompactPct !== undefined) {
+    claudeThreshold = Math.min(
+      claudeThreshold,
+      Math.max(1, Math.floor(effectiveWindow * (settings.autoCompactPct / 100))),
+    )
+  }
+
+  const stockThreshold = stockBasicThreshold(modelContextWindow, reservedOutputTokens)
+  const shouldClamp = clampToStockBasic
+    && settings.autoCompactEnabled
+    && !settings.compactDisabled
+    && !reactiveOnly
+    && Number.isFinite(stockThreshold)
+  const threshold = shouldClamp
+    ? Math.min(claudeThreshold, Math.max(1, stockThreshold - 1))
+    : claudeThreshold
+  const clampedByEngine = threshold < claudeThreshold
+
+  const warnThreshold = Math.max(1, threshold - warnLead)
+  const blockThreshold = Math.max(threshold, effectiveWindow - blockLead)
+  const retainTokens = settings.mode === 'reactive'
+    ? Math.min(MAX_REACTIVE_RETAIN_TOKENS, Math.floor(threshold * 0.15))
+    : 0
+  const quoteTokens = settings.mode === 'full'
+    ? Math.min(MAX_QUOTE_TOKENS, Math.floor(window * 0.16))
+    : 0
+
+  return {
+    window,
+    outputReserve,
+    effectiveWindow,
+    claudeThreshold,
+    stockThreshold,
+    threshold,
+    clampedByEngine,
+    warnThreshold,
+    blockThreshold,
+    reactiveOnly,
+    retainTokens,
+    quoteTokens,
+  }
+}
+
+export type PauseReason = 'circuit-breaker' | 'thrashing'
+
+interface GuardState {
+  target: string
+  failures: number
+  lastAutoTurn?: number
+  rapidRefills: number
+  thrashing: boolean
+}
+
+/**
+ * Tracks consecutive compaction failures (circuit breaker) and rapid refills
+ * (thrashing guard) per agent and routed model target.
+ */
+export class SessionGuard<K extends object = object> {
+  private readonly states = new WeakMap<K, GuardState>()
+
+  private state(key: K, target: string): GuardState {
+    const existing = this.states.get(key)
+    if (existing && existing.target === target) return existing
+    const fresh: GuardState = { target, failures: 0, rapidRefills: 0, thrashing: false }
+    this.states.set(key, fresh)
+    return fresh
+  }
+
+  isPaused(key: K, target: string): PauseReason | null {
+    const current = this.states.get(key)
+    if (!current || current.target !== target) return null
+    if (current.failures >= CIRCUIT_BREAKER_LIMIT) return 'circuit-breaker'
+    if (current.thrashing) return 'thrashing'
+    return null
+  }
+
+  getStatus(key: K, target: string): { failures: number; rapidRefills: number; paused: PauseReason | null } {
+    const current = this.states.get(key)
+    if (!current || current.target !== target) return { failures: 0, rapidRefills: 0, paused: null }
+    return {
+      failures: current.failures,
+      rapidRefills: current.rapidRefills,
+      paused: this.isPaused(key, target),
+    }
+  }
+
+  /** Record an automatic failure. `tooLarge` trips the circuit breaker immediately. Returns true if newly paused. */
+  recordFailure(key: K, target: string, tooLarge = false): boolean {
+    const s = this.state(key, target)
+    const wasPaused = s.failures >= CIRCUIT_BREAKER_LIMIT
+    s.failures = tooLarge ? CIRCUIT_BREAKER_LIMIT : s.failures + 1
+    return !wasPaused && s.failures >= CIRCUIT_BREAKER_LIMIT
+  }
+
+  /**
+   * Record a successful compaction. Manual compaction resets both counters.
+   * Returns true if auto-compaction newly entered the thrashing state.
+   */
+  recordSuccess(key: K, target: string, trigger: 'manual' | 'auto' | 'overflow', turn: number): boolean {
+    if (trigger === 'manual') {
+      this.states.delete(key)
+      return false
+    }
+    const s = this.state(key, target)
+    s.failures = 0
+    if (trigger !== 'auto') return false
+    const wasThrashing = s.thrashing
+    if (s.lastAutoTurn !== undefined && turn - s.lastAutoTurn <= THRASH_TURN_WINDOW) {
+      s.rapidRefills += 1
+    } else {
+      s.rapidRefills = 0
+    }
+    s.lastAutoTurn = turn
+    if (s.rapidRefills >= THRASH_LIMIT) s.thrashing = true
+    return !wasThrashing && s.thrashing
+  }
+
+  reset(key: K): void {
+    this.states.delete(key)
+  }
+}

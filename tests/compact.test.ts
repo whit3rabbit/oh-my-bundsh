@@ -1,0 +1,566 @@
+import { describe, expect, test } from 'bun:test'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import {
+  buildCompactPrompt,
+  CHECKPOINT_PREAMBLE,
+  CIRCUIT_BREAKER_LIMIT,
+  computeBudgets,
+  extractSummary,
+  frameCheckpoint,
+  hasToolCalls,
+  SessionGuard,
+  SettingsStore,
+  stockBasicThreshold,
+  STRIPPED_SYSTEM_PROMPT,
+  parsePctArg,
+  parseWindowArg,
+} from '../packages/compact/src/index.ts'
+import { readPlugin } from '../packages/marketplace/src/plugin.ts'
+import { freshEnv, launch, temp } from './helpers.ts'
+
+describe('prompt & summary extraction', () => {
+  test('includes all 9 sections, custom instructions, and hook instructions', () => {
+    const prompt = buildCompactPrompt({
+      customInstructions: 'Focus on auth migration',
+      hookInstructions: 'Preserve SQL schema versions',
+    })
+    expect(prompt).toContain('CRITICAL: Answer with TEXT ONLY. Do NOT call any tools.')
+    expect(prompt).toContain('1. Primary Request and Intent:')
+    expect(prompt).toContain('6. All user messages:')
+    expect(prompt).toContain('9. Optional Next Step:')
+    expect(prompt).toContain('## Compact Instructions\nFocus on auth migration')
+    expect(prompt).toContain('Additional Instructions:\nPreserve SQL schema versions')
+  })
+
+  test('strips <analysis> and picks the last <summary> block', () => {
+    const extracted = extractSummary([
+      {
+        type: 'text',
+        text: '<example><summary>Example placeholder</summary></example>\n<analysis>Internal reasoning scratchpad</analysis>\n<summary>Real summary content</summary>',
+      },
+    ])
+    expect(extracted).toEqual({
+      summary: 'Real summary content',
+      analysis: 'Internal reasoning scratchpad',
+      structured: true,
+    })
+  })
+
+  test('falls back to plain text when <summary> is absent', () => {
+    const extracted = extractSummary([{ type: 'text', text: '<analysis>thought</analysis>\nPlain summary body' }])
+    expect(extracted).toEqual({ summary: 'Plain summary body', analysis: 'thought', structured: false })
+  })
+
+  test('returns null on empty text and rejects images', () => {
+    expect(extractSummary([{ type: 'text', text: '   ' }])).toBeNull()
+    expect(() => extractSummary([{ type: 'image', attachment: { id: 'img', mimeType: 'image/png' } as never }])).toThrow()
+    expect(hasToolCalls([{ type: 'tool-call', id: '1' as never, name: 'bash', arguments: '{}' }])).toBe(true)
+    expect(hasToolCalls([{ type: 'text', text: 'ok' }])).toBe(false)
+  })
+
+  test('frameCheckpoint preserves the compatibility phrase', () => {
+    const blocks = frameCheckpoint('Summary text', '[User] Hello')
+    expect(blocks[0]?.type).toBe('text')
+    if (blocks[0]?.type === 'text') {
+      expect(blocks[0].text).toContain('automatically generated checkpoint')
+      expect(blocks[0].text).toContain(CHECKPOINT_PREAMBLE)
+      expect(blocks[0].text).toContain('<compacted-summary>\nSummary text\n</compacted-summary>')
+      expect(blocks[0].text).toContain('<recent-messages>\n[User] Hello\n</recent-messages>')
+    }
+  })
+})
+
+describe('settings & env precedence', () => {
+  test('parses window and percentage arguments', () => {
+    expect(parseWindowArg('auto')).toBe('auto')
+    expect(parseWindowArg('200k')).toBe(200_000)
+    expect(parseWindowArg('1m')).toBe(1_000_000)
+    expect(parseWindowArg('1.5M')).toBe(1_500_000)
+    expect(parseWindowArg('32768')).toBe(32_768)
+    expect(parseWindowArg('500')).toBeUndefined()
+    expect(parseWindowArg('nope')).toBeUndefined()
+
+    expect(parsePctArg('75%')).toBe(75)
+    expect(parsePctArg('50')).toBe(50)
+    expect(parsePctArg('5%')).toBeUndefined()
+    expect(parsePctArg('100%')).toBeUndefined()
+  })
+
+  test('persists atomically, tolerates corrupt JSON, and honors env overrides', async () => {
+    const home = temp()
+    const warnings: string[] = []
+    const store = new SettingsStore(home, msg => warnings.push(msg))
+    expect(store.read()).toEqual({})
+
+    await store.update({ autoCompactWindow: 200_000, autoCompactPct: 70, mode: 'full' })
+    expect(store.read()).toEqual({ autoCompactWindow: 200_000, autoCompactPct: 70, mode: 'full' })
+
+    const resolved = store.resolve({
+      CLAUDE_CODE_AUTO_COMPACT_WINDOW: '500k',
+      CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: '60',
+      DISABLE_AUTO_COMPACT: '1',
+    })
+    expect(resolved.autoCompactEnabled).toBe(false)
+    expect(resolved.compactDisabled).toBe(false)
+    expect(resolved.autoCompactWindow).toBe(500_000)
+    expect(resolved.autoCompactPct).toBe(60)
+    expect(resolved.sources).toEqual({
+      enabled: 'DISABLE_AUTO_COMPACT',
+      window: 'CLAUDE_CODE_AUTO_COMPACT_WINDOW',
+      pct: 'CLAUDE_AUTOCOMPACT_PCT_OVERRIDE',
+    })
+
+    const disabled = store.resolve({ DISABLE_COMPACT: 'true' })
+    expect(disabled.compactDisabled).toBe(true)
+    expect(disabled.autoCompactEnabled).toBe(false)
+
+    await store.reset()
+    expect(store.read()).toEqual({})
+
+    writeFileSync(store.file, '{not json')
+    expect(store.read()).toEqual({})
+    expect(warnings.length).toBe(1)
+  })
+})
+
+describe('policy budgets & guard rails', () => {
+  test('matches Claude Code 200k/20k thresholds when unclamped', () => {
+    const budgets = computeBudgets({
+      modelContextWindow: 200_000,
+      reservedOutputTokens: 20_000,
+      settings: {
+        compactDisabled: false,
+        autoCompactEnabled: true,
+        mode: 'reactive',
+        sources: { enabled: 'default', window: 'model', pct: 'default' },
+      },
+      clampToStockBasic: false,
+    })
+    expect(budgets.effectiveWindow).toBe(180_000)
+    expect(budgets.threshold).toBe(167_000)
+    expect(budgets.warnThreshold).toBe(147_000)
+    expect(budgets.blockThreshold).toBe(177_000)
+    expect(budgets.clampedByEngine).toBe(false)
+    expect(budgets.retainTokens).toBeGreaterThan(0)
+    expect(budgets.quoteTokens).toBe(0)
+  })
+
+  test('clamps below stock compaction-basic when engine handoff hook is absent', () => {
+    const stock = stockBasicThreshold(200_000, 20_000)
+    expect(stock).toBe(114_464)
+    const budgets = computeBudgets({
+      modelContextWindow: 200_000,
+      reservedOutputTokens: 20_000,
+      settings: {
+        compactDisabled: false,
+        autoCompactEnabled: true,
+        mode: 'reactive',
+        sources: { enabled: 'default', window: 'model', pct: 'default' },
+      },
+      clampToStockBasic: true,
+    })
+    expect(budgets.threshold).toBe(114_463)
+    expect(budgets.claudeThreshold).toBe(167_000)
+    expect(budgets.clampedByEngine).toBe(true)
+  })
+
+  test('supports auto window (overflow-only) and pct override', () => {
+    const auto = computeBudgets({
+      modelContextWindow: 200_000,
+      reservedOutputTokens: 20_000,
+      settings: {
+        compactDisabled: false,
+        autoCompactEnabled: true,
+        autoCompactWindow: 'auto',
+        mode: 'reactive',
+        sources: { enabled: 'default', window: 'settings', pct: 'default' },
+      },
+      clampToStockBasic: true,
+    })
+    expect(auto.reactiveOnly).toBe(true)
+    expect(auto.clampedByEngine).toBe(false)
+
+    const pct = computeBudgets({
+      modelContextWindow: 200_000,
+      reservedOutputTokens: 20_000,
+      settings: {
+        compactDisabled: false,
+        autoCompactEnabled: true,
+        autoCompactPct: 50,
+        mode: 'full',
+        sources: { enabled: 'default', window: 'model', pct: 'settings' },
+      },
+      clampToStockBasic: false,
+    })
+    expect(pct.threshold).toBe(90_000)
+    expect(pct.quoteTokens).toBeGreaterThan(0)
+    expect(pct.retainTokens).toBe(0)
+  })
+
+  test('scales budgets sensibly for 32k small-context models', () => {
+    const budgets = computeBudgets({
+      modelContextWindow: 32_768,
+      reservedOutputTokens: 4_096,
+      settings: {
+        compactDisabled: false,
+        autoCompactEnabled: true,
+        mode: 'reactive',
+        sources: { enabled: 'default', window: 'model', pct: 'default' },
+      },
+      clampToStockBasic: true,
+    })
+    expect(budgets.threshold).toBeGreaterThan(10_000)
+    expect(budgets.threshold).toBeLessThan(32_768)
+    expect(budgets.warnThreshold).toBeLessThan(budgets.threshold)
+  })
+
+  test('circuit breaker opens after 3 failures or 1 too-large failure, and resets on manual/model switch', () => {
+    const guard = new SessionGuard()
+    const key = {}
+    expect(guard.recordFailure(key, 'p/m')).toBe(false)
+    expect(guard.recordFailure(key, 'p/m')).toBe(false)
+    expect(guard.isPaused(key, 'p/m')).toBeNull()
+    expect(guard.recordFailure(key, 'p/m')).toBe(true)
+    expect(guard.isPaused(key, 'p/m')).toBe('circuit-breaker')
+    expect(guard.isPaused(key, 'p/other')).toBeNull()
+    expect(CIRCUIT_BREAKER_LIMIT).toBe(3)
+
+    // Manual success resets.
+    guard.recordSuccess(key, 'p/m', 'manual', 0)
+    expect(guard.isPaused(key, 'p/m')).toBeNull()
+
+    // tooLarge opens immediately.
+    expect(guard.recordFailure(key, 'p/m', true)).toBe(true)
+    expect(guard.isPaused(key, 'p/m')).toBe('circuit-breaker')
+  })
+
+  test('thrashing guard trips after 3 consecutive rapid refills within 3 turns', () => {
+    const guard = new SessionGuard()
+    const key = {}
+    expect(guard.recordSuccess(key, 'p/m', 'auto', 1)).toBe(false)
+    expect(guard.recordSuccess(key, 'p/m', 'auto', 3)).toBe(false)
+    expect(guard.recordSuccess(key, 'p/m', 'auto', 6)).toBe(false)
+    expect(guard.recordSuccess(key, 'p/m', 'auto', 8)).toBe(true)
+    expect(guard.isPaused(key, 'p/m')).toBe('thrashing')
+
+    guard.recordSuccess(key, 'p/m', 'manual', 9)
+    expect(guard.isPaused(key, 'p/m')).toBeNull()
+  })
+})
+
+test('marketplace recognizes PreCompact and PostCompact hooks', () => {
+  const dir = temp()
+  mkdirSync(join(dir, 'hooks'), { recursive: true })
+  writeFileSync(join(dir, 'hooks/hooks.json'), JSON.stringify({
+    hooks: {
+      PreCompact: [{ matcher: 'manual', hooks: [{ type: 'command', command: 'echo PRE' }] }],
+      PostCompact: [{ matcher: 'auto', hooks: [{ type: 'command', command: 'cat > /dev/null' }] }],
+    },
+  }))
+  const plugin = readPlugin('c@m', dir, temp(), {})
+  expect(plugin.hooks.map(h => [h.event, h.matcher])).toEqual([
+    ['PreCompact', 'manual'],
+    ['PostCompact', 'auto'],
+  ])
+  expect(plugin.leftOut).toEqual([])
+})
+
+interface CompactRunResult {
+  manualReplies: { kind: string; text?: string }[]
+  autoReplies: { kind: string; text?: string }[]
+  checkpointTexts: string[]
+  hookLog: { event: string; trigger: string; customInstructions?: string; summary?: string }[]
+  error?: string
+}
+
+/** Run the real engine with a local OpenAI-compatible mock server and a fixture driver. */
+async function runWithMockLlm(options: {
+  contextWindow?: number
+  env?: Record<string, string>
+  script: (driver: { cwd: string }) => Record<string, unknown>
+  onRequest: (body: { messages: { role: string; content: unknown }[]; tools?: unknown[] }, text: string) => Response
+}): Promise<CompactRunResult> {
+  using server = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    async fetch(request) {
+      const text = await request.text()
+      const body = JSON.parse(text) as { messages: { role: string; content: unknown }[]; tools?: unknown[] }
+      return options.onRequest(body, text)
+    },
+  })
+  const env = freshEnv({ MOCK_COMPACT_KEY: 'none', ...options.env })
+  const plugin = join(env.BUNDSH_HOME as string, 'profiles/bundsh/node_modules/@fixture/compact-driver')
+  mkdirSync(plugin, { recursive: true })
+  writeFileSync(join(plugin, 'package.json'), '{ "name": "@fixture/compact-driver", "version": "0.0.0", "type": "module", "main": "./index.js" }')
+  writeFileSync(join(plugin, 'index.js'), `
+import { writeFileSync } from 'node:fs'
+import { createUserMessage } from '@deepseek-ai/dsh-llm'
+export const name = 'compact-driver'
+export const inject = ['agents', 'agentPresets', 'commands', 'llm']
+export function apply(ctx, config) {
+  const hookLog = []
+  ctx.on('bundsh-compact/pre-compact', async (payload, next) => {
+    hookLog.push({ event: 'PreCompact', trigger: payload.trigger, customInstructions: payload.customInstructions })
+    if (config.blockPreCompact) return { blocked: true, reason: 'Hook refused', additionalInstructions: [] }
+    const out = await next()
+    return { additionalInstructions: [...(config.hookInstructions ? [config.hookInstructions] : []), ...out.additionalInstructions] }
+  })
+  ctx.on('bundsh-compact/post-compact', async (payload) => {
+    hookLog.push({ event: 'PostCompact', trigger: payload.trigger, summary: payload.summary })
+  })
+  void run().catch(err => ({ error: String(err?.stack ?? err) })).then(result => {
+    writeFileSync(config.output, JSON.stringify(result))
+    process.stderr.write('compact driver done\\n')
+  })
+  async function run() {
+    await ctx.get('loader')?.await()
+    const { agent, dispose } = await ctx.agents.create({
+      sessionId: 'compact-test-session',
+      meta: { cwd: config.cwd },
+      agentOptions: { provider: 'mockcompact', model: 'm' },
+      setup: agentCtx => ctx.agentPresets.mount(agentCtx, 'standard').then(() => undefined),
+    })
+    await agent.whenIdle()
+    const autoReplies = []
+    for (const cmd of config.autoCommands ?? []) {
+      const exec = await ctx.commands.execute(agent, cmd, [], new AbortController().signal)
+      autoReplies.push(exec?.result ?? { kind: 'unknown' })
+    }
+    for (const msg of config.messages ?? []) {
+      agent.followup(createUserMessage({ content: [{ type: 'text', text: msg }], source: { kind: 'user' } }))
+      await agent.whenIdle()
+    }
+    const manualReplies = []
+    for (const cmd of config.manualCommands ?? []) {
+      const exec = await ctx.commands.execute(agent, cmd, [], new AbortController().signal)
+      manualReplies.push(exec?.result ?? { kind: 'unknown' })
+    }
+    const checkpointTexts = []
+    for (let i = 0; i < agent.session.seq; i++) {
+      const ev = agent.session.eventAt(i)
+      if (ev?.type === 'user/message' && ev.data.source?.kind === 'compact-checkpoint') {
+        checkpointTexts.push(ev.data.content.filter(b => b.type === 'text').map(b => b.text).join('\\n'))
+      }
+    }
+    await dispose?.()
+    return { manualReplies, autoReplies, checkpointTexts, hookLog }
+  }
+}
+`)
+  const files = temp()
+  const cwd = temp()
+  const output = join(files, 'out.json')
+  const patch = join(files, 'patch.yml')
+  const profile = {
+    apiKeyEnv: 'MOCK_COMPACT_KEY',
+    api: 'openai-completions',
+    baseURL: `http://127.0.0.1:${server.port}/v1`,
+    displayName: 'Mock Compact',
+    compat: { supportsStore: false, maxTokensField: 'max_tokens' },
+    models: [{ id: 'm', contextWindow: options.contextWindow ?? 200_000 }],
+  }
+  const driverConfig = { cwd, output, ...options.script({ cwd }) }
+  writeFileSync(patch, JSON.stringify([
+    { id: 'llm-pi-ai', config: { providers: { mockcompact: profile } } },
+    { insert: [{ id: 'compact-driver', name: '@fixture/compact-driver', config: driverConfig }] },
+  ]))
+  const app = launch({ env, args: ['--patch', patch] })
+  try {
+    await app.until('compact driver done')
+  } finally {
+    await app.stop()
+  }
+  expect(app.stderr()).not.toMatch(/^bundsh-/mu)
+  expect(existsSync(output)).toBe(true)
+  const result = JSON.parse(readFileSync(output, 'utf8')) as CompactRunResult
+  if (result.error) throw new Error(result.error)
+  return result
+}
+
+function sseText(content: string, usage?: { prompt_tokens: number; completion_tokens: number; total_tokens: number }): Response {
+  const chunk = (delta: object, finish: string | null) =>
+    `data: ${JSON.stringify({ id: 'c', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta, finish_reason: finish }], ...(finish && usage ? { usage } : {}) })}\n\n`
+  return new Response(`${chunk({ role: 'assistant', content }, null)}${chunk({}, 'stop')}data: [DONE]\n\n`, {
+    headers: { 'content-type': 'text/event-stream' },
+  })
+}
+
+function sseToolCall(name: string, args: string): Response {
+  const chunk = (delta: object, finish: string | null) =>
+    `data: ${JSON.stringify({ id: 'c', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`
+  return new Response(
+    `${chunk({ role: 'assistant', tool_calls: [{ index: 0, id: 'tc-1', type: 'function', function: { name, arguments: args } }] }, null)}${chunk({}, 'tool_calls')}data: [DONE]\n\n`,
+    { headers: { 'content-type': 'text/event-stream' } },
+  )
+}
+
+describe('real engine integration', () => {
+  test.concurrent('/compact shadows preset command, passes custom & hook instructions, strips <analysis>, and fires Pre/PostCompact', async () => {
+    const compactPrompts: string[] = []
+    const result = await runWithMockLlm({
+      script: () => ({
+        messages: ['Hello, help me migrate auth to JWT.'],
+        manualCommands: ['/compact Focus on auth migration'],
+        hookInstructions: 'Keep migration step order verbatim',
+      }),
+      onRequest(body, text) {
+        if (text.includes('CRITICAL: Answer with TEXT ONLY')) {
+          compactPrompts.push(text)
+          return sseText('<analysis>Secret internal scratchpad</analysis>\n<summary>1. Primary Request and Intent:\nMigrate auth to JWT.</summary>')
+        }
+        return sseText(`Assistant reply acknowledging conversation (${body.messages.length} msgs)`)
+      },
+    })
+
+    expect(result.manualReplies[0]?.kind).toBe('success')
+    expect(result.manualReplies[0]?.text).toContain('Compacted')
+    expect(compactPrompts.length).toBe(1)
+    expect(compactPrompts[0]).toContain('## Compact Instructions\\nFocus on auth migration')
+    expect(compactPrompts[0]).toContain('Additional Instructions:\\nKeep migration step order verbatim')
+
+    expect(result.checkpointTexts.length).toBe(1)
+    expect(result.checkpointTexts[0]).toContain('automatically generated checkpoint')
+    expect(result.checkpointTexts[0]).toContain('Migrate auth to JWT.')
+    expect(result.checkpointTexts[0]).not.toContain('Secret internal scratchpad')
+
+    expect(result.hookLog).toEqual([
+      { event: 'PreCompact', trigger: 'manual', customInstructions: 'Focus on auth migration' },
+      { event: 'PostCompact', trigger: 'manual', summary: '1. Primary Request and Intent:\nMigrate auth to JWT.' },
+    ])
+  }, 60_000)
+
+  test.concurrent('PreCompact hook can block /compact before writing a checkpoint', async () => {
+    const result = await runWithMockLlm({
+      script: () => ({
+        messages: ['Keep this history'],
+        manualCommands: ['/compact'],
+        blockPreCompact: true,
+      }),
+      onRequest: () => sseText('Sure'),
+    })
+    expect(result.manualReplies[0]?.kind).toBe('error')
+    expect(result.manualReplies[0]?.text).toContain('Compaction blocked by PreCompact hook: Hook refused')
+    expect(result.checkpointTexts).toEqual([])
+    expect(result.hookLog).toEqual([{ event: 'PreCompact', trigger: 'manual', customInstructions: undefined }])
+  }, 60_000)
+
+  test.concurrent('falls back to stripped call when cache-prefix attempt returns a tool call, and retries missing <summary>', async () => {
+    const compactCalls: { hasTools: boolean; system: string; text: string }[] = []
+    let callIndex = 0
+    const result = await runWithMockLlm({
+      script: () => ({
+        messages: ['Long discussion about database indexes.'],
+        manualCommands: ['/compact'],
+      }),
+      onRequest(body, text) {
+        if (text.includes('CRITICAL: Answer with TEXT ONLY')) {
+          callIndex += 1
+          const system = body.messages.filter(m => m.role === 'system').map(m => String(m.content)).join('\n')
+          compactCalls.push({ hasTools: Boolean(body.tools && body.tools.length > 0), system, text })
+          if (callIndex === 1) return sseToolCall('read', '{"file_path":"README.md"}')
+          if (callIndex === 2) return sseText('Unstructured plain draft summary about indexes.')
+          return sseText('<analysis>reformatted</analysis>\n<summary>Structured summary about database indexes.</summary>')
+        }
+        return sseText('OK')
+      },
+    })
+
+    expect(result.manualReplies[0]?.kind).toBe('success')
+    expect(compactCalls.length).toBe(3)
+    expect(compactCalls[0]?.hasTools).toBe(true)
+    expect(compactCalls[1]?.hasTools).toBe(false)
+    expect(compactCalls[1]?.system).toBe(STRIPPED_SYSTEM_PROMPT)
+    expect(compactCalls[2]?.hasTools).toBe(false)
+    expect(result.checkpointTexts[0]).toContain('Structured summary about database indexes.')
+  }, 60_000)
+
+  test.concurrent('/autocompact configures status, window, pct, mode, off, on, and reset', async () => {
+    const result = await runWithMockLlm({
+      script: () => ({
+        autoCommands: [
+          '/autocompact',
+          '/autocompact 200k',
+          '/autocompact 75%',
+          '/autocompact mode full',
+          '/autocompact off',
+          '/autocompact on',
+          '/autocompact auto',
+          '/autocompact mode reactive',
+          '/autocompact reset',
+          '/autocompact bogus',
+        ],
+      }),
+      onRequest: () => sseText('Hi'),
+    })
+    const replies = result.autoReplies
+    expect(replies[0]?.text).toContain('Auto-compact: on')
+    expect(replies[1]?.text).toContain('200,000')
+    expect(replies[2]?.text).toContain('75%')
+    expect(replies[3]?.text).toContain('Mode: full')
+    expect(replies[4]?.text).toContain('Auto-compact: off')
+    expect(replies[5]?.text).toContain('Auto-compact: on')
+    expect(replies[6]?.text).toContain('auto (settings)')
+    expect(replies[7]?.text).toContain('Mode: reactive')
+    expect(replies[8]?.text).toContain('Reset compaction settings.')
+    expect(replies[9]?.kind).toBe('error')
+  }, 60_000)
+
+  test.concurrent('proactive auto-compact fires via @bundsh/compact ahead of stock compaction-basic', async () => {
+    const contextWindow = 32_768
+    let sawBundshPrompt = false
+    let sawStockPrompt = false
+    const result = await runWithMockLlm({
+      contextWindow,
+      script: () => ({
+        messages: Array.from({ length: 12 }, (_, turn) => `${turn} ${'some words '.repeat(730)}`),
+      }),
+      onRequest(_body, text) {
+        if (text.includes('CRITICAL: Answer with TEXT ONLY')) {
+          sawBundshPrompt = true
+          return sseText('<analysis>auto</analysis>\n<summary>Auto compacted summary.</summary>')
+        }
+        if (text.includes('CONTEXT CHECKPOINT COMPACTION')) {
+          sawStockPrompt = true
+          return sseText('Stock summary')
+        }
+        const size = Math.round(text.length / 4)
+        const prompt_tokens = Math.min(size, contextWindow - 100)
+        return sseText('Hi', { prompt_tokens, completion_tokens: 2, total_tokens: prompt_tokens + 2 })
+      },
+    })
+    expect(sawBundshPrompt).toBe(true)
+    expect(sawStockPrompt).toBe(false)
+    expect(result.checkpointTexts.some(t => t.includes('Auto compacted summary.'))).toBe(true)
+    expect(result.hookLog.some(h => h.event === 'PreCompact' && h.trigger === 'auto')).toBe(true)
+    expect(result.hookLog.some(h => h.event === 'PostCompact' && h.trigger === 'auto')).toBe(true)
+  }, 60_000)
+
+  test.concurrent('overflow recovery compacts and retries via @bundsh/compact', async () => {
+    let overflowSent = false
+    let compactedForOverflow = false
+    const result = await runWithMockLlm({
+      script: () => ({
+        messages: ['First message', 'Second message that overflows'],
+      }),
+      onRequest(_body, text) {
+        if (text.includes('CRITICAL: Answer with TEXT ONLY')) {
+          compactedForOverflow = true
+          return sseText('<analysis>overflow</analysis>\n<summary>Overflow recovery summary.</summary>')
+        }
+        if (text.includes('Second message that overflows') && !overflowSent) {
+          overflowSent = true
+          return new Response(JSON.stringify({
+            error: { message: 'This model maximum context length is exceeded.', type: 'invalid_request_error', code: 'context_length_exceeded' },
+          }), { status: 400, headers: { 'content-type': 'application/json' } })
+        }
+        return sseText('Recovered reply')
+      },
+    })
+    expect(overflowSent).toBe(true)
+    expect(compactedForOverflow).toBe(true)
+    expect(result.checkpointTexts.some(t => t.includes('Overflow recovery summary.'))).toBe(true)
+    expect(result.hookLog.some(h => h.event === 'PreCompact' && h.trigger === 'overflow')).toBe(true)
+  }, 60_000)
+})

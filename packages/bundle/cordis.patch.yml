@@ -23,3 +23,7 @@
     - id: bundsh-worktree
       name: '@bundsh/worktree'
       disabled: true
+    - id: bundsh-marketplace
+      name: '@bundsh/marketplace'
+    - id: bundsh-compact
+      name: '@bundsh/compact'

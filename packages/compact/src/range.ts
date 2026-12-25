@@ -1,0 +1,409 @@
+/**
+ * Surface range selection (reactive tail retention with full-summary fallback),
+ * tool-call/result balancing, replay reconstruction, tool-result shortening,
+ * and recent-dialogue quoting.
+ */
+import {
+  isCompactCheckpointSource,
+  ManualCompactionError,
+  toolPairingBalancedAfter,
+  toolPairingBalancedBefore,
+} from '@deepseek-ai/dsh-compaction'
+import {
+  freezeMessage,
+  type ContentBlock,
+  type Message,
+  type ToolResultMessage,
+  type ToolSchema,
+} from '@deepseek-ai/dsh-llm'
+import {
+  SessionSeq,
+  type EpochHeader,
+  type Session,
+  type SessionEvent,
+} from '@deepseek-ai/dsh-session'
+import type { TokenMeasurement } from '@deepseek-ai/dsh-token-meter'
+
+export interface ToolResultLimits {
+  readonly thresholdChars: number
+  readonly headChars: number
+  readonly tailChars: number
+}
+
+export const DEFAULT_TOOL_RESULT_LIMITS: ToolResultLimits = {
+  thresholdChars: 2048,
+  headChars: 1536,
+  tailChars: 448,
+}
+
+const CHARS_PER_TOKEN = 4
+const BLOCK_OVERHEAD = 4
+const ROLE_OVERHEAD = 4
+const PRUNE_MARKER = '\n\n[... tool result middle pruned ...]\n\n'
+
+export const OMISSION_NOTE_TEXT = '[... earlier messages omitted ...]'
+export const OMISSION_NOTE_TOKENS = Math.ceil(OMISSION_NOTE_TEXT.length / CHARS_PER_TOKEN) + BLOCK_OVERHEAD + ROLE_OVERHEAD
+
+export function estimateTextTokens(text: string): number {
+  return Math.ceil(text.length / CHARS_PER_TOKEN) + BLOCK_OVERHEAD + ROLE_OVERHEAD
+}
+
+export function estimateToolsTokens(header: EpochHeader | undefined): number {
+  if (header?.tools === undefined || header.tools.length === 0) return 0
+  return Math.ceil(JSON.stringify(header.tools).length / CHARS_PER_TOKEN) + BLOCK_OVERHEAD
+}
+
+export interface CompactionEntryState {
+  readonly openTurn: number | null
+  readonly unmatchedCompactionStart: SessionEvent<'compaction/start'> | undefined
+  readonly latestEndSeedSeq: SessionSeq | undefined
+}
+
+export interface SurfaceRangeSelection {
+  readonly start: SessionSeq
+  readonly end: SessionSeq
+  readonly startIdx: number
+  readonly endIdx: number
+  readonly shadowedSeqs: readonly SessionSeq[]
+  readonly tokens: number
+  readonly strategy: 'reactive' | 'full'
+}
+
+export function surfaceEvent(session: Session, seq: SessionSeq): SessionEvent {
+  return session.eventAt(seq)!
+}
+
+export function systemHead(session: Session, headSeq: SessionSeq): SessionEvent<'system/message'> | undefined {
+  const head = surfaceEvent(session, headSeq)
+  return head.type === 'system/message' ? head : undefined
+}
+
+function isAssistantReply(session: Session, event: SessionEvent): boolean {
+  return event.type === 'assistant/message' && session.deriveEventMessage(event) !== null
+}
+
+function unreadStepIndex(session: Session, surfaceNodes: readonly SessionSeq[]): number | undefined {
+  const assistantIdx = surfaceNodes.findLastIndex(seq => isAssistantReply(session, surfaceEvent(session, seq)))
+  const resultIdx = surfaceNodes.findLastIndex(seq => surfaceEvent(session, seq).type === 'tool/result')
+  if (assistantIdx < 0 || resultIdx < assistantIdx) return undefined
+  return toolPairingBalancedAfter(session, surfaceNodes[resultIdx]!) ? assistantIdx : undefined
+}
+
+export function inspectCompactionEntryState(session: Session): CompactionEntryState {
+  let openTurn: number | null = null
+  let openTurnStateKnown = false
+  let unmatchedCompactionStart: SessionEvent<'compaction/start'> | undefined
+  let compactionEntryStateKnown = false
+  let latestEndSeedSeq: SessionSeq | undefined
+  for (let seq = session.seq - 1; seq >= 0; seq -= 1) {
+    const event = session.eventAt(SessionSeq(seq))!
+    if (latestEndSeedSeq === undefined && event.type === 'session/end-seed') {
+      latestEndSeedSeq = event.seq
+    }
+    if (!compactionEntryStateKnown) {
+      if (event.type === 'compaction/start') {
+        unmatchedCompactionStart = event
+        compactionEntryStateKnown = true
+      } else if (event.type === 'compaction/end') {
+        compactionEntryStateKnown = true
+      }
+    }
+    if (!openTurnStateKnown) {
+      if (event.type === 'turn/start') {
+        openTurn = event.data.turn
+        openTurnStateKnown = true
+      } else if (event.type === 'turn/end') {
+        openTurnStateKnown = true
+      }
+    }
+    if (openTurnStateKnown && compactionEntryStateKnown && latestEndSeedSeq !== undefined) break
+  }
+  return { openTurn, unmatchedCompactionStart, latestEndSeedSeq }
+}
+
+export function assertNoActiveCompaction(session: Session, stage: string): void {
+  const { unmatchedCompactionStart, latestEndSeedSeq } = inspectCompactionEntryState(session)
+  if (unmatchedCompactionStart === undefined
+    || (latestEndSeedSeq !== undefined && latestEndSeedSeq > unmatchedCompactionStart.seq)) {
+    return
+  }
+  throw new ManualCompactionError(
+    'busy',
+    `${stage}: compaction already in progress; the session compaction lock is already active`,
+  )
+}
+
+export function validateSurfaceRegion(session: Session, start: SessionSeq, end: SessionSeq): Omit<SurfaceRangeSelection, 'tokens' | 'strategy'> {
+  const nodes = session.surface.nodes
+  const startIdx = nodes.indexOf(start)
+  const endIdx = nodes.indexOf(end)
+  if (startIdx === -1) throw new Error(`compact: start seq ${start} not found in surface`)
+  if (endIdx === -1) throw new Error(`compact: end seq ${end} not found in surface`)
+  if (startIdx > endIdx) {
+    throw new Error(`compact: start seq ${start} (position ${startIdx}) is after end seq ${end} (position ${endIdx})`)
+  }
+  if (startIdx === 0 && systemHead(session, nodes[0]!) !== undefined) {
+    throw new Error('compact: the selected range includes the protected initial system message')
+  }
+  if (!toolPairingBalancedBefore(session, nodes[startIdx]!)) {
+    throw new Error(`compact: start seq ${start} is not a balanced boundary`)
+  }
+  if (!toolPairingBalancedAfter(session, nodes[endIdx]!)) {
+    throw new Error(`compact: end seq ${end} is not a balanced boundary`)
+  }
+  return { start, end, startIdx, endIdx, shadowedSeqs: nodes.slice(startIdx, endIdx + 1) }
+}
+
+function selectWithRetain(
+  session: Session,
+  measurement: TokenMeasurement,
+  retainTokens: number,
+  keepUnread: boolean,
+): Omit<SurfaceRangeSelection, 'strategy'> | null {
+  const pricedNodes = measurement.nodes
+  if (pricedNodes.length === 0) return null
+
+  const surfaceNodes = session.surface.nodes
+  if (surfaceNodes.length !== pricedNodes.length
+    || surfaceNodes.some((seq, index) => seq !== pricedNodes[index]?.seq)) {
+    throw new Error('compact: token-meter surface does not match the current session surface')
+  }
+  const firstIdx = systemHead(session, surfaceNodes[0]!) === undefined ? 0 : 1
+  const unreadIdx = keepUnread ? unreadStepIndex(session, surfaceNodes) : undefined
+  let keepFromIdx = surfaceNodes.length
+  let retained = 0
+  while (keepFromIdx > firstIdx && (keepFromIdx > (unreadIdx ?? surfaceNodes.length) || retained < retainTokens)) {
+    keepFromIdx -= 1
+    retained += pricedNodes[keepFromIdx]!.tokens
+  }
+  while (keepFromIdx > firstIdx) {
+    const seq = surfaceNodes[keepFromIdx - 1]!
+    const event = surfaceEvent(session, seq)
+    const answered = isAssistantReply(session, event) || event.type === 'tool/result'
+      || (keepFromIdx === unreadIdx && !(event.type === 'user/message' && isCompactCheckpointSource(event.data.source)))
+    if (answered && toolPairingBalancedAfter(session, seq)) break
+    keepFromIdx -= 1
+  }
+  if (keepFromIdx <= firstIdx) return null
+
+  const start = surfaceNodes[firstIdx]!
+  const end = surfaceNodes[keepFromIdx - 1]!
+  const startIdx = firstIdx
+  const endIdx = keepFromIdx - 1
+  const shadowedSeqs = surfaceNodes.slice(startIdx, endIdx + 1)
+  const tokens = pricedNodes.slice(startIdx, endIdx + 1).reduce((total, node) => total + node.tokens, 0)
+  return { start, end, startIdx, endIdx, shadowedSeqs, tokens }
+}
+
+/**
+ * Select a balanced surface span to compact.
+ * When reactive tail retention leaves nothing older to summarize, falls back
+ * to full-summary mode (retainTokens = 0) so oversized single-turn sessions
+ * can still compact.
+ */
+export function selectCompactRange(
+  session: Session,
+  measurement: TokenMeasurement,
+  options: { retainTokens: number; keepUnread: boolean },
+): SurfaceRangeSelection | null {
+  if (options.retainTokens > 0) {
+    const reactive = selectWithRetain(session, measurement, options.retainTokens, options.keepUnread)
+    if (reactive !== null) return { ...reactive, strategy: 'reactive' }
+  }
+  const full = selectWithRetain(session, measurement, 0, options.keepUnread)
+  if (full === null) return null
+  return { ...full, strategy: 'full' }
+}
+
+export function buildReplayInput(
+  session: Session,
+  shadowedSeqs: readonly SessionSeq[],
+  shortened?: ReadonlyMap<SessionSeq, ToolResultMessage>,
+): { readonly tools?: readonly ToolSchema[]; readonly messages: readonly Message[] } {
+  const header = session.requestHeader()
+  const firstSeq = session.surface.nodes[0]
+  const head = firstSeq === undefined ? undefined : systemHead(session, firstSeq)
+  const system = head === undefined ? null : session.deriveEventMessage(head)
+  const regionMessages = shadowedSeqs
+    .map(seq => shortened?.get(seq) ?? session.deriveEventMessage(session.eventAt(seq)!))
+    .filter((message): message is Message => message !== null)
+  return {
+    ...(header?.tools === undefined ? {} : { tools: header.tools }),
+    messages: system === null ? regionMessages : [system, ...regionMessages],
+  }
+}
+
+export function isCheckpointSeq(session: Session, seq: SessionSeq): boolean {
+  const event = surfaceEvent(session, seq)
+  return event.type === 'user/message' && isCompactCheckpointSource(event.data.source)
+}
+
+export function oldestToOmit(
+  session: Session,
+  selectedNodes: TokenMeasurement['nodes'],
+  nodeTokens: readonly number[],
+  fixedTokens: number,
+  inputScale: number,
+  limitTokens: number,
+): SessionSeq[] | undefined {
+  if (selectedNodes.length === 0) return undefined
+  const first = selectedNodes[0]!
+  const lead = isCheckpointSeq(session, first.seq) ? 1 : 0
+  let keptTokens = lead === 0 ? OMISSION_NOTE_TOKENS : (nodeTokens[0] ?? 0)
+  let keepFrom: number | undefined
+  for (let index = selectedNodes.length - 1; index >= lead; index -= 1) {
+    keptTokens += nodeTokens[index] ?? 0
+    if (Math.ceil(inputScale * (fixedTokens + keptTokens)) > limitTokens) break
+    if (index === lead || toolPairingBalancedAfter(session, selectedNodes[index - 1]!.seq)) {
+      keepFrom = index
+    }
+  }
+  if (keepFrom === undefined || keepFrom === lead) return undefined
+  return selectedNodes.slice(lead, keepFrom).map(node => node.seq)
+}
+
+export function cutMiddleText(text: string, limits: ToolResultLimits): string {
+  if (text.length <= limits.thresholdChars) return text
+  const points = Array.from(text)
+  if (points.length <= limits.thresholdChars) return text
+  const head = points.slice(0, limits.headChars).join('')
+  const tail = points.slice(points.length - limits.tailChars).join('')
+  return `${head}\n[... ${points.length - limits.headChars - limits.tailChars} characters omitted ...]\n${tail}`
+}
+
+/**
+ * Self-contained Unicode-code-point middle pruner for tool-result blocks.
+ * Used for shrinking oversized summary requests even when no preset pruner exists.
+ */
+export function shortenToolResult(blocks: readonly ContentBlock[], limits: ToolResultLimits): ContentBlock[] | null {
+  let totalChars = 0
+  for (const block of blocks) {
+    if (block.type === 'text') totalChars += Array.from(block.text).length
+  }
+  if (totalChars <= limits.thresholdChars) return null
+
+  const removedStart = limits.headChars
+  const removedEnd = totalChars - limits.tailChars
+  if (removedEnd <= removedStart) return null
+
+  const pruned: ContentBlock[] = []
+  let consumed = 0
+  let markerInserted = false
+  for (const block of blocks) {
+    if (block.type !== 'text') {
+      pruned.push(block)
+      continue
+    }
+    const points = Array.from(block.text)
+    const blockStart = consumed
+    const blockEnd = blockStart + points.length
+    const headEnd = Math.min(points.length, Math.max(0, removedStart - blockStart))
+    const tailStart = Math.min(points.length, Math.max(0, removedEnd - blockStart))
+    const intersects = blockStart < removedEnd && blockEnd > removedStart
+    const marker = intersects && !markerInserted ? PRUNE_MARKER : ''
+    if (marker.length > 0) markerInserted = true
+    const text = points.slice(0, headEnd).join('') + marker + points.slice(tailStart).join('')
+    if (text.length > 0) pruned.push({ ...block, text })
+    consumed = blockEnd
+  }
+  return markerInserted ? pruned : null
+}
+
+export function shortenedResultMessage(
+  session: Session,
+  seq: SessionSeq,
+  limits: ToolResultLimits,
+): ToolResultMessage | undefined {
+  const event = surfaceEvent(session, seq)
+  const message = event.type === 'tool/result' ? session.deriveEventMessage(event) : null
+  if (message?.role !== 'tool') return undefined
+  const content = shortenToolResult(message.content, limits)
+  return content === null ? undefined : freezeMessage<ToolResultMessage>({ ...message, content })
+}
+
+const DIALOGUE_SOURCE_KINDS: ReadonlySet<string> = new Set([
+  'user',
+  'user-question-reply',
+  'im',
+  'agent-message',
+  'team-message',
+  'goal',
+  'schedule',
+  'webhook',
+])
+
+export type FileTextFn = (ref: Extract<ContentBlock, { type: 'file' }>['attachment']) => string
+
+function contentText(content: readonly ContentBlock[], fileText: FileTextFn): string {
+  const parts: string[] = []
+  for (const block of content) {
+    switch (block.type) {
+      case 'text':
+        parts.push(block.text)
+        break
+      case 'image':
+        parts.push(block.attachment.name === undefined ? '[image]' : `[image: ${block.attachment.name}]`)
+        break
+      case 'file':
+        parts.push(fileText(block.attachment))
+        break
+      default:
+        break
+    }
+  }
+  return parts.join('\n').trim()
+}
+
+/**
+ * Quote the newest dialogue and tool exchanges of a replaced span as plain text.
+ * Used when full-summary mode replaces all answered turns without keeping a live tail.
+ */
+export function quoteRecentDialogue(
+  messages: readonly Message[],
+  budgetTokens: number,
+  price: (message: Message) => number,
+  fileText: FileTextFn,
+  limits: ToolResultLimits,
+): string | undefined {
+  if (budgetTokens <= 0) return undefined
+  const kept: string[] = []
+  const results = new Map<string, ToolResultMessage>()
+  let usedTokens = 0
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]!
+    if (message.role === 'tool') {
+      results.set(message.toolCallId, message)
+      continue
+    }
+    const entries: string[] = []
+    if (message.role === 'user') {
+      if (DIALOGUE_SOURCE_KINDS.has(message.source.kind)) {
+        const text = contentText(message.content, fileText)
+        if (text.length > 0) entries.push(`[User] ${text}`)
+      }
+    } else if (message.role === 'assistant') {
+      const text = message.content
+        .filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
+        .map(block => block.text)
+        .join('\n')
+        .trim()
+      if (text.length > 0) entries.push(`[Assistant] ${text}`)
+      for (const block of message.content) {
+        if (block.type !== 'tool-call') continue
+        const result = results.get(block.id)
+        if (result?.isError === true) continue
+        entries.push(`[Tool call] ${block.name}(${cutMiddleText(block.arguments, limits)})`)
+        if (result !== undefined) {
+          entries.push(`[Tool result] ${cutMiddleText(contentText(result.content, fileText), limits)}`.trimEnd())
+        }
+      }
+      results.clear()
+    }
+    if (entries.length === 0) continue
+    const recorded = entries.join('\n')
+    usedTokens += price({ ...message, content: [{ type: 'text', text: recorded }] })
+    if (usedTokens > budgetTokens) break
+    kept.push(recorded)
+  }
+  return kept.length === 0 ? undefined : kept.reverse().join('\n\n')
+}
