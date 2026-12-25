@@ -20,8 +20,10 @@
     "@bundsh/lsp": "workspace:*",
     "@bundsh/marketplace": "workspace:*",
     "@bundsh/providers": "workspace:*",
+    "@bundsh/read-guard": "workspace:*",
     "@bundsh/schema-compat": "workspace:*",
     "@bundsh/session-search": "workspace:*",
+    "@bundsh/stats": "workspace:*",
     "@bundsh/tool-ast": "workspace:*",
     "@bundsh/worktree": "workspace:*"
   }

@@ -5,28 +5,13 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { keyOwner } from '../packages/ghostty/src/client/keys.ts'
 import { buildClient, copiedSources, engineSources } from '../scripts/build-ghostty.ts'
-import { bundsh, freshEnv, launch, packages, temp } from './helpers.ts'
+import { bundsh, freshEnv, open, packages, temp } from './helpers.ts'
 
 const lib = join(packages, 'ghostty/lib')
 const chunk = readFileSync(join(lib, 'client.terminal.js'), 'utf8')
 /** Only that package has this dependency. */
 const { createCoreRuntime } = await import(Bun.resolveSync('@gespenst/core/headless', join(packages, 'ghostty'))) as
   typeof import('../packages/ghostty/node_modules/@gespenst/core/dist/core/index.js')
-
-/** Open the Web UI as a browser does: the printed address trades its token for a cookie. */
-async function open(env: Record<string, string | undefined>, use: (page: string, get: (path: string) => Promise<Response>) => Promise<void>): Promise<void> {
-  const app = launch({ env })
-  try {
-    await app.until('dsh web: http')
-    const url = /dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())?.[1] as string
-    const login = await fetch(url, { redirect: 'manual' })
-    const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
-    const get = (path: string): Promise<Response> => fetch(new URL(path, url), { headers: { cookie } })
-    await use(await (await get('/')).text(), get)
-  } finally {
-    await app.stop()
-  }
-}
 
 describe('in the real engine', () => {
   test.concurrent('the page loads the plugin, and the engine serves both of its files', async () => {

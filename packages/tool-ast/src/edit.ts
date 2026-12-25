@@ -83,15 +83,21 @@ export function registerEdit(ctx: Context, limits: Limits): void {
       const result = applyRewrites(before, found, path)
       nested += result.nested
       if (result.content.equals(before)) continue
-      // When the user turns on the engine's read-before-edit policy, this refuses a file the model has not read, and
-      // names the version it read, so the write fails if the file changed since.
-      const intent = apply ? await ctx.waterfall('fs/edit-intent', target, exec, () => undefined) : undefined
       plans.push({
-        target, path, version: intent?.version ?? info.version, content: result.content,
+        target, path, version: info.version, content: result.content,
         changes: result.applied.map(({ line, text, rewrite }) => ({
           path, line, before: clip(text, limits.maxTextBytes), after: clip(rewrite?.text ?? '', limits.maxTextBytes),
         })),
       })
+    }
+    // Only now, so that a plan that failed marks nothing as read. The read-guard plugin refuses a file that nobody has
+    // read in this session. This tool has just read it, and the write fails if the file has changed since.
+    if (apply) {
+      for (const file of plans) {
+        ctx.emit('fs/observed', file.target, { kind: 'present', version: file.version }, exec)
+        const intent = await ctx.waterfall('fs/edit-intent', file.target, exec, () => undefined)
+        file.version = intent?.version ?? file.version
+      }
     }
     return { plans, nested }
   }
