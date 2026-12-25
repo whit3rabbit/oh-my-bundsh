@@ -17,3 +17,9 @@
       name: '@bundsh/herdr'
     - id: bundsh-schema-compat
       name: '@bundsh/schema-compat'
+    - id: bundsh-session-search
+      name: '@bundsh/session-search'
+    # Off, because most people do not want an agent that changes the directory it works in.
+    - id: bundsh-worktree
+      name: '@bundsh/worktree'
+      disabled: true

@@ -76,6 +76,8 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 - **Release downloads** are trusted only after their SHA-256 matches the hash in `upstream.json`.
 - **Language servers** read the repository and may run code from it, so the `lsp` plugin starts each one in the engine's sandbox, with settings that turn such code off. The sandbox limits writing, not reading or the network. A server only proposes the edits of a rename; the plugin checks them and writes through the engine, under the session's permissions.
 - **Debuggers** run the repository's code by design, so the `debug` plugin gives them the session's own sandbox policy, the same as the shell tool. It ends the program when that policy changes, and cannot attach to a process it did not start.
+- **Git worktrees** are created with the session's own sandbox policy, and without the repository's hooks and filters. The `worktree` plugin turns off the engine's cleanup of archived sessions, because that runs Git with those filters and without a sandbox.
+- **Earlier sessions** can hold text that was meant for another model provider. The `session-search` tools show a session only sessions that were started in the same directory.
 - **Plugins run inside the engine with the user's full permissions.** There is no sandbox between them and the engine, so adding a default plugin means trusting its author.
 
 ## Decisions
@@ -84,7 +86,8 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 | --- | --- | --- |
 | Engine as a submodule, not a copy | Upstream changes arrive by moving a pointer | Core changes land in another repository first |
 | Plugins in a bundle, not engine edits | Works with an unmodified engine | The dsh-bun desktop app does not load them |
-| Everything on by default, no questions in setup | One command gives a working agent, as in oh-my-pi | People must find `bundsh plugin list` to choose |
+| Session search and worktrees load the engine's own packages, which are in its executable | No copy to keep up to date, and our settings and fixes still apply | They are experimental, and clash with the same switches on the engine's Plugins page |
+| Everything on by default, except what changes where the agent works; no questions in setup | One command gives a working agent, as in oh-my-pi | People must find `bundsh plugin list` to choose |
 | The engine's language server packages are copied into a plugin | The engine leaves them out of its executable and cannot import them by name | A script must run after each engine update; a test checks it |
 | Debuggers are found on `PATH`, not included | There is one for each language, and most belong to a toolchain the user has | The `debug` tool is missing until one is installed |
 | Providers are a list in a plugin; the page and the protocols are the engine's | A new provider is one line here and needs no engine release | The list goes stale, and only a manual check notices |

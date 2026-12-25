@@ -18,6 +18,8 @@
     "@bundsh/lsp": "workspace:*",
     "@bundsh/providers": "workspace:*",
     "@bundsh/schema-compat": "workspace:*",
-    "@bundsh/tool-ast": "workspace:*"
+    "@bundsh/session-search": "workspace:*",
+    "@bundsh/tool-ast": "workspace:*",
+    "@bundsh/worktree": "workspace:*"
   }
 }

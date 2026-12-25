@@ -24,7 +24,9 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/lsp` | `@bundsh/lsp` | `lsp`, `lsp_diagnostics` and `lsp_rename`: code navigation, errors and renames. `src/engine` is copied from the submodule by `scripts/copy-lsp.ts`; never edit it |
 | `packages/providers` | `@bundsh/providers` | The list the Models page offers, from oh-my-pi. It must contact nothing, and label every provider the engine hides. After an edit, run `bun scripts/check-providers.ts`, which contacts them all |
 | `packages/schema-compat` | `@bundsh/schema-compat` | Adapts the sent copy of tool schemas to each endpoint. A rewrite may accept more than the original, never less, and must not edit its input |
+| `packages/session-search` | `@bundsh/session-search` | Turns on the engine's session search. `search.ts` keeps its index to the searched directory and past damaged sessions |
 | `packages/tool-ast` | `@bundsh/tool-ast` | `ast_grep` and `ast_edit`, derived from a third-party plugin |
+| `packages/worktree` | `@bundsh/worktree` | Turns on the engine's worktree tools, off by default. Keep `retainOnArchive`: the engine's cleanup runs the repository's Git filters outside the sandbox |
 | `tests/smoke.test.ts` | | Runs the launcher against the real engine |
 | `tests/plugins.test.ts` | | The rules every plugin must meet. Covers a new package without a change |
 | `tests/<name>.test.ts` | | What one plugin does. Every plugin must have one |

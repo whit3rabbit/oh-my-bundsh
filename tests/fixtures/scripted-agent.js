@@ -123,6 +123,7 @@ export function apply(ctx, config) {
       stop()
       stopAnswering()
       stopApproving()
+      if (scenario.archive) await ctx.get('workspaceRegistry').archiveSession(agent.session.id)
       if (!scenario.stays) await dispose?.()
     }
     return outcomes

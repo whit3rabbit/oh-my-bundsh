@@ -109,6 +109,8 @@ export interface Scenario {
   cwd: string
   /** The agent is still open when bundsh ends. */
   stays?: boolean
+  /** The user archives the session once it is done. */
+  archive?: boolean
   preset?: string
   permissions?: string
   steps?: Step[]
