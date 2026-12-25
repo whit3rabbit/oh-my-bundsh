@@ -1,0 +1,3 @@
+# Always passed with --config. Otherwise ast-grep reads the sgconfig.yml of the repository it searches,
+# and that file can name native libraries to load.
+ruleDirs: []

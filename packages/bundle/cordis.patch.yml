@@ -3,3 +3,5 @@
 - insert:
     - id: bundsh-banner
       name: '@bundsh/banner'
+    - id: bundsh-tool-ast
+      name: '@bundsh/tool-ast'

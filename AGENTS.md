@@ -18,7 +18,9 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/launcher` | `bundsh` | The command. `upstream.json` pins the release that `bundsh setup` downloads |
 | `packages/bundle` | `@bundsh/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
 | `packages/banner` | `@bundsh/banner` | Smallest working plugin. Copy it to start a new one |
+| `packages/tool-ast` | `@bundsh/tool-ast` | `ast_grep` and `ast_edit`, derived from a third-party plugin |
 | `tests/smoke.test.ts` | | Runs the launcher against the real engine |
+| `tests/tool-ast.test.ts` | | Tests the AST tools. `runAgents()` runs an agent in the real engine with a scripted model; reuse it to test any tool |
 
 ## Commands
 
@@ -41,6 +43,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **`bundsh setup` is the only launcher command that downloads**, and it must check the hash before a file is moved into place.
 - **A plugin's main export is a root `index.js`** that re-exports `src/`. Otherwise the engine writes that file into the package at startup, which edits this checkout and fails in a read-only install.
 - **Plugins must not bundle `@deepseek-ai/*`.** Make them optional peers. The engine supplies the running copy, and a second copy breaks service identity.
+- **An executable a plugin needs** comes from a pinned dependency without install scripts, which Bun blocks. Never run one from `PATH` or from the repository, and never let it read the repository's configuration if that can load code.
 - Packages ship TypeScript source. There is no build step, and never minify: the engine reads parameter names from function source.
 
 ## Add a plugin

@@ -1,31 +1,12 @@
-/** Runs the launcher from source against the engine from `bun run engine:build`, or the one BUNDSH_DSH_BIN names. */
-import { afterAll, expect, test } from 'bun:test'
+/** Runs the launcher from source against the real engine. */
+import { expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
-import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
 import { engineDir, installEngine } from '../packages/launcher/src/engine.ts'
 import { prepareProfile } from '../packages/launcher/src/profile.ts'
-
-const packages = resolve(import.meta.dir, '../packages')
-const cli = join(packages, 'launcher/src/cli.ts')
-const engine = resolve(process.env.BUNDSH_DSH_BIN || resolve(import.meta.dir, `../dist/engine/dsh-bun${process.platform === 'win32' ? '.exe' : ''}`))
-if (!existsSync(engine)) throw new Error(`No engine at ${engine}. Run: bun run engine:build`)
-
-const temps: string[] = []
-function temp(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'bundsh-test-'))
-  temps.push(dir)
-  return dir
-}
-afterAll(() => { for (const dir of temps) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) })
-
-/** A user who has never run bundsh, without the tester's own harness settings. */
-function freshEnv(extra: Record<string, string> = {}): Record<string, string | undefined> {
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:DSH_|BUNDSH_|DEEPSEEK_|no_proxy$)/iu.test(key)))
-  return { ...inherited, BUNDSH_HOME: temp(), BUNDSH_DSH_BIN: engine, ...extra }
-}
+import { cli, engine, freshEnv, packages, temp } from './helpers.ts'
 
 /** Start the Web UI, keep it up for `ms`, stop it, and return everything it printed. */
 async function boot(cwd: string, ms: number, env = freshEnv()): Promise<{ output: string; code: number }> {

@@ -10,5 +10,8 @@
   "files": ["cordis.patch.yml"],
   "engines": { "dsh": "^0.4.0-alpha.1" },
   "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
-  "dependencies": { "@bundsh/banner": "workspace:*" }
+  "dependencies": {
+    "@bundsh/banner": "workspace:*",
+    "@bundsh/tool-ast": "workspace:*"
+  }
 }

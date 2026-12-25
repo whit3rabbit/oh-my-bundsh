@@ -4,7 +4,7 @@ A coding agent with useful plugins already turned on, private by default. Built 
 
 It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/tree/privacy) and adds its own plugins. You choose the model provider. No DeepSeek account is needed.
 
-> **Early foundation.** The launcher works. The only bundled plugin so far prints a version line. Nothing is on npm yet.
+> **Early.** The launcher works and the first plugin is in. Nothing is on npm yet.
 
 ## Run it
 
@@ -37,6 +37,19 @@ To skip the build, use the last dsh-bun release instead. It is a 300 MB download
 Sessions, settings and keys stay in `~/.bundsh`, separate from any `~/.dsh`. Set `BUNDSH_HOME` to move them.
 
 The agent can run commands and read your files. Read the engine's [safety notes](https://github.com/whit3rabbit/dsh-bun/blob/privacy/SAFETY.md) first.
+
+## Included plugins
+
+| Plugin | Adds |
+| --- | --- |
+| [tool-ast](packages/tool-ast/README.md) | `ast_grep` and `ast_edit`: search and rewrite code by syntax instead of text |
+
+To turn one off, add its row to `~/.bundsh/profiles/bundsh/cordis.patch.yml`:
+
+```yaml
+- id: bundsh-tool-ast
+  disabled: true
+```
 
 ## Network use
 
