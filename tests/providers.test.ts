@@ -8,7 +8,7 @@ interface Entry { provider: string; displayName: string; declared?: boolean; off
 interface Result { supported: boolean; directory: Entry[] }
 
 /** Start the Web UI with the fixture that reads the provider directory. */
-async function directory(env = freshEnv(), ask?: { provider: string; model: string; cwd: string }, rows: object[] = []): Promise<Result> {
+async function directory(env = freshEnv(), ask?: { provider: string; model: string; cwd: string; messages?: string[] }, rows: object[] = []): Promise<Result> {
   const plugin = join(env.BUNDSH_HOME as string, 'profiles/bundsh/node_modules/@fixture/provider-directory')
   mkdirSync(plugin, { recursive: true })
   copyFileSync(join(import.meta.dir, 'fixtures/provider-directory.js'), join(plugin, 'index.js'))
@@ -99,4 +99,30 @@ test.concurrent('a local server gets requests it understands', async () => {
   expect(body.messages.map(message => message.role)).not.toContain('developer')
   // OpenAI's own fields, which strict servers refuse.
   for (const field of ['store', 'max_completion_tokens', 'reasoning_effort']) expect(body).not.toHaveProperty(field)
+}, 60_000)
+
+test.concurrent('a long conversation with a local server is summarized before it outgrows the context', async () => {
+  const offer = offers.find(offer => offer.provider === 'ollama')!
+  const contextWindow = offer.contextWindow!
+  const requests: { size: number; summarized: boolean }[] = []
+  using server = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    async fetch(request) {
+      const text = await request.text()
+      const size = Math.round(text.length / 4)
+      if (JSON.parse(text).tools) requests.push({ size, summarized: text.includes('automatically generated checkpoint') })
+      // Like a server that cuts a long conversation without saying so: the engine must notice the size by itself.
+      const usage = { prompt_tokens: Math.min(size, contextWindow - 100), completion_tokens: 2, total_tokens: Math.min(size, contextWindow - 100) + 2 }
+      const chunk = (delta: object, finish: string | null) => `data: ${JSON.stringify({ id: 'c', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta, finish_reason: finish }], ...finish ? { usage } : {} })}\n\n`
+      return new Response(`${chunk({ role: 'assistant', content: 'Hi' }, null)}${chunk({}, 'stop')}data: [DONE]\n\n`, { headers: { 'content-type': 'text/event-stream' } })
+    },
+  })
+  const profile = { apiKeyEnv: 'OLLAMA_API_KEY', api: 'openai-completions', baseURL: `http://127.0.0.1:${server.port}/v1`, displayName: 'Ollama', compat: offer.compat, models: [{ id: 'm', contextWindow }] }
+  // About 2,000 tokens each, which together exceed the context.
+  const messages = Array.from({ length: 12 }, (_, turn) => `${turn} ${'some words '.repeat(730)}`)
+  await directory(freshEnv({ OLLAMA_API_KEY: 'none' }), { provider: 'ollama', model: 'm', cwd: temp(), messages }, [{ id: 'llm-pi-ai', config: { providers: { ollama: profile } } }])
+  expect(requests.length).toBeGreaterThan(messages.length)
+  expect(requests.at(-1)!.summarized).toBe(true)
+  expect(Math.max(...requests.map(request => request.size))).toBeLessThan(contextWindow)
 }, 60_000)

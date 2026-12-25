@@ -1,6 +1,6 @@
 /**
  * Test plugin: writes what the Models page can list to `config.output`. With `config.ask`, an agent of the Web UI's
- * standard preset first sends one message to that provider and model.
+ * standard preset first sends `messages`, or one greeting, to that provider and model.
  */
 import { writeFileSync } from 'node:fs'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
@@ -23,8 +23,10 @@ export function apply(ctx, { ask, output }) {
         setup: agentCtx => ctx.agentPresets.mount(agentCtx, 'standard').then(() => undefined),
       })
       await agent.whenIdle()
-      agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Hello' }], source: { kind: 'user' } }))
-      await agent.whenIdle()
+      for (const text of ask.messages ?? ['Hello']) {
+        agent.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } }))
+        await agent.whenIdle()
+      }
       await dispose?.()
     }
     return { supported: 'offer' in ctx.piAiProviders, directory: ctx.llm.listConfigurableProviders() }

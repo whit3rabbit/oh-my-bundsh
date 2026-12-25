@@ -24,7 +24,7 @@ const china = { label: 'China-based company' }
 /** A server on this machine. The user changes the address when theirs runs elsewhere. */
 const local = (provider: string, displayName: string, address: string, more: Partial<Offer> = {}): Offer => ({
   provider, displayName, group: 'local', api: 'openai-completions', baseURL: `http://127.0.0.1:${address}`, keyless: true,
-  // Servers load models with far less context than the model supports, and cut or refuse what exceeds it. Too low only compacts early.
+  // Servers load models with far less context than the model supports, and cut or refuse what exceeds it. When this is too low, the agent only compacts early.
   contextWindow: 32_768,
   // Not every server knows OpenAI's newer names.
   compat: { supportsStore: false, maxTokensField: 'max_tokens' },

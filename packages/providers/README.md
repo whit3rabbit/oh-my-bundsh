@@ -15,7 +15,7 @@ For a server that is not in the list, use **OpenAI-compatible (Chat Completions)
 - The plugin contacts nothing, stores nothing and adds no model. It only suggests what to fill in. The page contacts a server when you select **Fetch models**.
 - Local servers are not searched for. Each entry has the server's default address on this machine; change it if yours differs.
 - **Load local models with a context of at least 32K tokens.** The first message of a new session is about 15,000 tokens before you add anything, so a server set to 4K or 8K cannot run the agent.
-- The form uses the context size that the server reports, or 32,768 tokens. Check that it is the size the server loaded the model with. If the number is too high, the server cuts or refuses long conversations.
+- The form uses the context size that the server reports, or 32,768 tokens. Check that it is the size the server loaded the model with. The agent summarizes a conversation before it reaches this number. If the number is too high, the server cuts or refuses long conversations before that. If it is too low, the agent only summarizes sooner.
 - OpenRouter's model list is fetched live. Other services that the engine ships use the list built into the engine.
 - Entries labeled "China-based company" are hidden by the engine's privacy settings, or would be. The label says where the company is based, not where its servers are.
 
