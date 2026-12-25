@@ -107,7 +107,7 @@ These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplac
 
 - The interface is the Web UI. There is no terminal UI yet.
 - The dsh-bun desktop app does not load these plugins.
-- Tested on Apple silicon only. Releases for Intel Mac, Linux x64 and Windows x64 are pinned but untested. ARM Linux has no release executable.
+- Tested on Apple silicon only. `bundsh setup` also has downloads for Intel Mac, Linux (x64 and ARM) and Windows x64, but they are untested.
 - On macOS, startup prints a warning that the `cua-macos` computer-use helper is missing. It comes from the engine and is harmless.
 
 ## License
