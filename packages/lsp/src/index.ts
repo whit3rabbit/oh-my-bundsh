@@ -41,9 +41,9 @@ export const Config: z<Partial<Config>, Config> = z.object({
 
 export async function apply(ctx: Context, config: Config): Promise<void> {
   const state = join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'lsp')
-  const servers = { ...defaultServers(state), ...config.servers }
-  for (const server of config.disable) delete servers[server]
   const PATH = trustedPath(process.env.PATH ?? '', process.cwd())
+  const servers = { ...defaultServers(state, PATH), ...config.servers }
+  for (const server of config.disable) delete servers[server]
 
   // Extensions belong to one server each. The user's own servers take theirs from the default ones.
   const claimed = new Set(Object.values(config.servers).flatMap(server => Object.keys(server.extensions)))

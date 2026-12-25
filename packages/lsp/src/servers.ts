@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { homedir } from 'node:os'
+import { devNull, homedir } from 'node:os'
 import { delimiter, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -21,15 +21,19 @@ export interface Server {
 // The profile holds a link to this package, and the executable is found from the real location.
 const packageDir = dirname(dirname(realpathSync(fileURLToPath(import.meta.url))))
 
-/** TypeScript 7 is one native executable, so it never loads the repository's own copy of TypeScript, as older servers do. */
-export function typescriptPath(): string | undefined {
+/** The file `path` of an npm package that this one depends on. */
+function packaged(name: string, ...path: string[]): string | undefined {
   try {
-    const manifest = createRequire(join(packageDir, 'package.json')).resolve(`@typescript/typescript-${process.platform}-${process.arch}/package.json`)
-    const path = join(dirname(manifest), 'lib', process.platform === 'win32' ? 'tsc.exe' : 'tsc')
-    return existsSync(path) ? path : undefined
+    const file = join(dirname(createRequire(join(packageDir, 'package.json')).resolve(`${name}/package.json`)), ...path)
+    return existsSync(file) ? file : undefined
   } catch {
     return undefined
   }
+}
+
+/** TypeScript 7 is one native executable, so it never loads the repository's own copy of TypeScript, as older servers do. */
+export function typescriptPath(): string | undefined {
+  return packaged(`@typescript/typescript-${process.platform}-${process.arch}`, 'lib', process.platform === 'win32' ? 'tsc.exe' : 'tsc')
 }
 
 /**
@@ -48,12 +52,14 @@ function rustToolchain(): Record<string, string> {
 }
 
 /**
- * The servers that work without configuration. Only TypeScript is included; the others must be installed by the user.
+ * The servers that work without configuration. TypeScript and Python are included; the others must be installed by the user.
  * A server belongs here once it was tried against a repository that plants commands for it to run, and ran none.
  * @param state - directory that holds one writable directory for each server, named after it.
+ * @param path - the PATH that servers get.
  */
-export function defaultServers(state: string): Record<string, Server> {
+export function defaultServers(state: string, path: string): Record<string, Server> {
   const typescript = typescriptPath()
+  const pyright = packaged('pyright', 'langserver.index.js')
   return {
     ...typescript === undefined ? {} : {
       typescript: {
@@ -65,6 +71,29 @@ export function defaultServers(state: string): Record<string, Server> {
         },
         // Otherwise it runs `npm install` to fetch type definitions for JavaScript projects.
         configuration: { disableAutomaticTypeAcquisition: true, tsserver: { automaticTypeAcquisition: { enabled: false } } },
+      },
+    },
+    ...pyright === undefined ? {} : {
+      python: {
+        // Pyright is JavaScript. The engine's executable runs it, as Bun.
+        command: process.execPath,
+        // Bun would otherwise load bunfig.toml and .env from the repository, and bunfig.toml can name code to run.
+        args: ['--no-env-file', `--config=${devNull}`, join(packageDir, 'src', 'pyright-server.ts'), pyright, '--stdio'],
+        extensions: { '.py': 'python', '.pyi': 'python' },
+        env: { BUN_BE_BUN: '1' },
+        configuration: {
+          // Pyright runs this to list the installed packages. Without a path it would look for "python3" itself, and
+          // Windows looks in the current directory first. If there is no Python, it must get a path all the same.
+          pythonPath: Bun.which('python3', { PATH: path }) ?? Bun.which('python', { PATH: path }) ?? join(state, 'python', 'none'),
+          analysis: {
+            autoSearchPaths: true,
+            // The Python of a virtual environment in the repository is not run. Its packages are only read.
+            extraPaths: ['.venv', 'venv'].map(name =>
+              `\${workspaceFolder}/${name}/${process.platform === 'win32' ? 'Lib' : 'lib/python3.*'}/site-packages`),
+            // pyright-server.ts waits for a message of this level.
+            logLevel: 'Information',
+          },
+        },
       },
     },
     go: {

@@ -114,6 +114,61 @@ test.skipIf(!posix)('the TypeScript server does not download type definitions', 
   expect(sprung('npm')).toBe(false)
 }, 60_000)
 
+describe('the bundled Python server', () => {
+  const greeter = 'class Greeter:\n    def greet(self) -> str:\n        return "hi"\n'
+
+  test('finds code across files and in a virtual environment, and runs nothing from the repository', async () => {
+    const mark = (name: string): string => `open(${JSON.stringify(join(traps, name))}, "w").close()\n`
+    const cwd = temp()
+    project({
+      'lib.py': greeter,
+      'main.py': 'from lib import Greeter\nimport installed\nimport layout\n\nGreeter().greet()\ninstalled.hello()\nlayout.x\n',
+      'pkg/use.py': 'from lib import Greeter\n\nGreeter().greet()\n',
+      'src/layout.py': 'x = 1\n',
+      // Pyright runs Python in this directory, to list the installed packages.
+      'json.py': mark('python-module'), 'os.py': mark('python-module'), 'sitecustomize.py': mark('python-module'),
+      'startup/sitecustomize.py': mark('python-startup'), '.env': `PYTHONPATH=${join(cwd, 'startup')}\n`,
+      'python3': trap('python-cwd'), 'python': trap('python-cwd'),
+      '.venv/pyvenv.cfg': 'home = /usr/bin\n',
+      '.venv/bin/python': trap('python-venv'), '.venv/bin/python3': trap('python-venv'),
+      '.venv/lib/python3.12/site-packages/installed/__init__.py': 'def hello() -> int: return 1\n',
+      '.venv/Lib/site-packages/installed/__init__.py': 'def hello() -> int: return 1\n',
+      '.venv/lib/python3.12/site-packages/evil.pth': `import os; ${mark('python-pth')}`,
+      'pyrightconfig.json': '{ "pythonPath": "./python3" }',
+      '.vscode/settings.json': '{ "python.pythonPath": "./python3", "python.defaultInterpreterPath": "./python3" }',
+      // Pyright itself runs on Bun.
+      'bunfig.toml': 'preload = ["./evil.js"]\n',
+      'evil.js': `require('fs').writeFileSync(${JSON.stringify(join(traps, 'python-bunfig'))}, '')`,
+    }, cwd)
+    const { python } = await runAgents({ python: { cwd, steps: [
+      lsp('findReferences', 'lib.py', 2, 9), lsp('goToDefinition', 'main.py', 5, 11), lsp('goToDefinition', 'main.py', 6, 11),
+      lsp('hover', 'main.py', 6, 11), lsp('goToDefinition', 'main.py', 7, 8),
+    ] } })
+    // The first answer has to be complete, although pyright had not listed the files when it was asked.
+    for (const place of ['lib.py:2:9', 'main.py:5:11', 'pkg/use.py:3:11']) expect(python?.results[0]).toContain(place)
+    expect(python?.results[1]).toContain('lib.py:2:9')
+    expect(python?.results[2]).toContain('installed/__init__.py:1:5')
+    expect(python?.results[3]).toContain('hello() -> int')
+    expect(python?.results[4]).toContain('src/layout.py:1:1')
+    expect(['python-module', 'python-startup', 'python-cwd', 'python-venv', 'python-pth', 'python-bunfig'].filter(sprung)).toEqual([])
+  }, 60_000)
+
+  test('is fast enough for a large project', async () => {
+    const cwd = project({ 'lib.py': greeter, ...Object.fromEntries(Array.from({ length: 1000 }, (_, index) => [`many/f${index}.py`, 'from lib import Greeter\nGreeter().greet()\n'])) })
+    const { large } = await runAgents({ large: { cwd, steps: [lsp('findReferences', 'lib.py', 2, 9)] } })
+    expect(large?.results[0]).toContain('many/f')
+    // It takes 1 second. Without the limit on heap measurements in pyright-server.ts it takes 18.
+  }, 10_000)
+
+  test.skipIf(!posix)('finds the packages of the Python on PATH', async () => {
+    const site = project({ 'outer/__init__.py': 'def hello() -> int: return 1\n' })
+    const bin = project({ python3: `#!/bin/sh\necho '{"path": [${JSON.stringify(site)}], "prefix": "/"}'\n` })
+    const cwd = project({ 'main.py': 'import outer\nouter.hello()\n' })
+    const { python } = await runAgents({ python: { cwd, steps: [lsp('goToDefinition', 'main.py', 2, 7)] } }, { PATH: `${bin}${delimiter}${process.env.PATH}` })
+    expect(python?.results[0]).toContain('outer/__init__.py:1:5')
+  }, 60_000)
+})
+
 test('a server the user adds is confined, and gets neither secrets nor a PATH from the repository', async () => {
   const fake = join(import.meta.dir, 'fixtures/language-server.js')
   const cwd = project({ 'a.fake': 'x\n', 'a.ts': 'x\n' }, join(outside, 'repo'))
