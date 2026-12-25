@@ -1,0 +1,43 @@
+# @bundsh/ghostty
+
+Draws the shell tabs of the right sidebar with [Ghostty](https://ghostty.org)'s terminal emulator instead of xterm.js. It runs in the browser, through [gespenst](https://github.com/tobilg/gespenst).
+
+Only the drawing changes. The engine still starts and keeps the shells, so your login shell stays the default, the arrow beside **New terminal** still offers the others (`bash`, `zsh`, `fish` and so on), and a page reload finds the same shell again.
+
+The terminal, about 1.8 MB, or 0.6 MB as it is sent, comes from bundsh itself when you open the first shell tab. It contacts nothing else. If it cannot start, the tabs go back to xterm.js, your shells keep running, and the browser's console says why.
+
+To go back to xterm.js yourself, run `bundsh plugin disable ghostty` and restart `bundsh`.
+
+Needs an engine with terminals. The one that `bundsh setup` downloads has none.
+
+## Different from xterm.js
+
+- Shift+Enter sends its own code (`ESC [27;2;13~`), as the Ghostty app does. Programs that know it start a new line. A plain `zsh` or `bash` prompt may show part of the code instead of running the command.
+- The right-click menu has no **Copy** for terminal text. Use the keyboard.
+- A window that only watches a terminal follows a changed font size once you take control there.
+- The cursor does not adapt its color to the character under it.
+- Slightly fewer lines of scrollback are kept than configured.
+
+Only tested in Chromium on macOS. Japanese input and dead keys were tested with simulated events, not with a real input method.
+
+## Change it
+
+Browsers cannot load TypeScript, so this package also holds what they load, in `lib`. After a change here, or after an engine update, run this and commit the result:
+
+```sh
+bun scripts/build-ghostty.ts
+```
+
+It needs the engine's dependencies, which `bun run engine:build` installs. A test fails when `lib` is out of date.
+
+| Path | What it is |
+| --- | --- |
+| `src/client/terminal.tsx`, `index.ts` | Follow the engine's files of the same name. A test fails when those change, so that you can carry the change over |
+| `src/client/emulator.ts`, `keys.ts` | Correct where gespenst differs from xterm.js: sizes, shortcuts, copying, input methods |
+| `src/engine` | Copied from the engine. Never edit it |
+| `lib` | Built. Never edit it |
+
+## Origin
+
+- `src/engine`, and the files that follow the engine's, come from `packages/client/ui-sidebar-terminal` of [dsh-bun](https://github.com/whit3rabbit/dsh-bun), under [its MIT license](src/engine/LICENSE), at the commit that `upstream/dsh-bun` points to.
+- `lib/client.terminal.js` contains gespenst 0.2.0, Ghostty and xterm.js's fit addon, all MIT. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) has their commits and licenses.

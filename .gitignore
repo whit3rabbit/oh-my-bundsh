@@ -8,6 +8,9 @@ coverage/
 *.tsbuildinfo
 .cache/
 
+# A link that the engine adds at startup for the export `./client`
+packages/ghostty/client.js
+
 # Local engine downloads and harness state. A misplaced BUNDSH_HOME can hold keys and sessions.
 .bundsh/
 .dsh/

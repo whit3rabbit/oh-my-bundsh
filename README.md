@@ -48,6 +48,7 @@ All of them are on from the first start, except `worktree`. `bundsh setup` asks 
 | --- | --- |
 | [code-review](packages/code-review/README.md) | `/review`: a separate agent that cannot change files reviews your changes |
 | [debug](packages/debug/README.md) | `debug`: run a program in a real debugger, in the sandbox. For Python, Go, JavaScript, Ruby and compiled programs, once you have installed a debugger for them |
+| [ghostty](packages/ghostty/README.md) | Draws the shell tabs in the right sidebar with Ghostty's terminal emulator. Needs the built engine, because the downloaded one has no terminals |
 | [herdr](packages/herdr/README.md) | Shows in [Herdr](https://herdr.dev) whether bundsh is idle, working or waiting for you, and takes messages from you and other agents there. Does nothing elsewhere |
 | [lsp](packages/lsp/README.md) | `lsp`, `lsp_diagnostics` and `lsp_rename`: jump to definitions and references, find type errors, and rename a symbol everywhere. TypeScript and Python work at once; Go, C, C++ and Rust need their language server installed |
 | [providers](packages/providers/README.md) | About 90 local servers, gateways and hosted services to pick by name on the Models page |

@@ -42,6 +42,8 @@ One plugin does show something the privacy layer hides: `providers` lists the 17
 
 `bundsh plugin enable` and `disable` write one entry to layer 4, holding only `id` and `disabled`, and remove it when the bundle's default already gives that state. They then read the result back from the engine. If another entry of the user's decides, they restore the file and say so. A running `bundsh` applies the change at once, except with releases up to `r3`, whose live reload does not work under Bun. The launcher cannot tell which one is running, so it always advises a restart.
 
+The `ghostty` plugin takes the place of something the engine shows, the sidebar's terminal, also without touching the engine's row. Both stay loaded. The Web UI prefers a plugin's kind of tab to its own of the same name, and returns to its own when ours leaves, which ours does by itself if it cannot start.
+
 Run `bun run bundsh --dump-config` to see the result, with the source of each part.
 
 ## The engine comes from two places
@@ -93,4 +95,5 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 | Providers are a list in a plugin; the page and the protocols are the engine's | A new provider is one line here and needs no engine release | The list goes stale, and only a manual check notices |
 | Tool schemas are adapted by a plugin, through an engine event that only sees the sent copy | Rules change with each provider and need no engine release. Validation and session logs keep the original | Which rules an endpoint gets is a guess from its model name, protocol and address |
 | Own profile and state directory | Cannot damage an existing DSH install | Settings are not shared with it |
-| TypeScript source, no build step | Bun runs it directly, and the engine reads parameter names from the source | Needs Bun 1.5 or newer |
+| Shell tabs are drawn by Ghostty, through gespenst, in a plugin | Terminal behavior as in a real terminal app, without an engine change | gespenst is young and has one author. We carry a changed copy of the engine's terminal view, and a build of 1.8 MB that is committed |
+| TypeScript source, no build step | Bun runs it directly, and the engine reads parameter names from the source | Needs Bun 1.5 or newer. Browser code, in `ghostty`, still has to be built |

@@ -28,6 +28,7 @@
         "@bundsh/banner": "workspace:*",
         "@bundsh/code-review": "workspace:*",
         "@bundsh/debug": "workspace:*",
+        "@bundsh/ghostty": "workspace:*",
         "@bundsh/herdr": "workspace:*",
         "@bundsh/lsp": "workspace:*",
         "@bundsh/providers": "workspace:*",
@@ -127,6 +128,22 @@
         "@deepseek-ai/dsh-tools",
         "@deepseek-ai/dsh-working-directory",
         "@deepseek-ai/schemastery",
+      ],
+    },
+    "packages/ghostty": {
+      "name": "@bundsh/ghostty",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.2.2-alpha.3",
+        "@gespenst/core": "0.2.0",
+        "@gespenst/xterm": "0.2.0",
+        "@xterm/addon-fit": "0.11.0",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.2.2-alpha.3",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
       ],
     },
     "packages/herdr": {
@@ -364,6 +381,8 @@
 
     "@bundsh/debug": ["@bundsh/debug@workspace:packages/debug"],
 
+    "@bundsh/ghostty": ["@bundsh/ghostty@workspace:packages/ghostty"],
+
     "@bundsh/herdr": ["@bundsh/herdr@workspace:packages/herdr"],
 
     "@bundsh/lsp": ["@bundsh/lsp@workspace:packages/lsp"],
@@ -512,6 +531,10 @@
 
     "@eslint-community/regexpp": ["@eslint-community/regexpp@4.12.4", "", {}, "sha512-1qH3WeISXHFS8P3QI0lntHlMrlfTh1OarxlRbPNDEkSCqoyXC3apBE7MDyRKOL8HpuW48aQtff30wvEFww/4ww=="],
 
+    "@gespenst/core": ["@gespenst/core@0.2.0", "", {}, "sha512-jya8ug60fdzv3n7vzrFT0zVIa7ftsqLtHlJri5F41+kqxHDTQJWo3QOjS9VMtVcFQ2xAdSyGfj4AaYmz3PyuGg=="],
+
+    "@gespenst/xterm": ["@gespenst/xterm@0.2.0", "", { "dependencies": { "@gespenst/core": "^0.2.0" } }, "sha512-ozfFF9BYrvnHw2KcCnTE6W9sJF1d8lDyrOC31VZGELIZgIwDscWi3GsNoLumvXaTs5iYZcJGgkKnU6aseqfF+Q=="],
+
     "@js-temporal/polyfill": ["@js-temporal/polyfill@0.5.1", "", { "dependencies": { "jsbi": "^4.3.0" } }, "sha512-hloP58zRVCRSpgDxmqCWJNlizAlUgJFqG2ypq79DCvyv9tHjRYMDOcPFjzfl/A1/YxDvRCZz8wvZvmapQnKwFQ=="],
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
@@ -531,6 +554,8 @@
     "@typescript/typescript-win32-arm64": ["@typescript/typescript-win32-arm64@7.1.2", "", { "os": "win32", "cpu": "arm64" }, "sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA=="],
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.1.2", "", { "os": "win32", "cpu": "x64" }, "sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ=="],
+
+    "@xterm/addon-fit": ["@xterm/addon-fit@0.11.0", "", {}, "sha512-jYcgT6xtVYhnhgxh3QgYDnnNMYTcf8ElbxxFzX0IZo+vabQqSPAjC3c1wJrKB5E19VwQei89QCiZZP86DCPF7g=="],
 
     "ajv": ["ajv@8.20.0", "", { "dependencies": { "fast-deep-equal": "^3.1.3", "fast-uri": "^3.0.1", "json-schema-traverse": "^1.0.0", "require-from-string": "^2.0.2" } }, "sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA=="],
 
