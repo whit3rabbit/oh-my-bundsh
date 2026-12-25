@@ -1,7 +1,7 @@
 /**
  * Test plugin: runs agents in the real engine with a model that follows a script.
  * Each scenario gets its own agent with the Web UI's standard preset, unless it names another. Its steps are tool calls, answers, or file writes
- * that stand for the user changing a file in between. Child agents follow `child` instead.
+ * and permission changes that stand for what the user does in between. Child agents follow `child` instead.
  * With `commands`, the user types slash commands, not a message. The outcome goes to the file named by config.output.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -46,6 +46,10 @@ class Script extends LlmAdapter {
       if (step.write) {
         mkdirSync(dirname(step.write[0]), { recursive: true })
         writeFileSync(...step.write)
+        continue
+      }
+      if (step.permissions) {
+        this.allow(step.permissions)
         continue
       }
       if (step.say !== undefined) return yield* reply({ type: 'text', text: step.say }, 'stop')
@@ -93,13 +97,14 @@ export function apply(ctx, config) {
         }
       }, { prepend: true })
       await agent.whenIdle()
-      if (scenario.permissions) ctx.permissionPresets.set(agent.session, scenario.permissions)
+      script.allow = preset => ctx.permissionPresets.set(agent.session, preset)
+      if (scenario.permissions) script.allow(scenario.permissions)
       if (scenario.commands) await type(agent, scenario.commands, outcome)
       else agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Go' }], source: { kind: 'user' } }))
       await agent.whenIdle()
       stop()
       stopAnswering()
-      await dispose?.()
+      if (!scenario.stays) await dispose?.()
     }
     return outcomes
   }

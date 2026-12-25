@@ -74,9 +74,11 @@ export interface Outcome extends Seen {
   replies: { kind: string; text?: string }[]
   asked: { question: string; options: string[] }[]
 }
-export type Step = { call: [string, Record<string, unknown>] } | { write: [string, string] } | { say: string } | { hang: true }
+export type Step = { call: [string, Record<string, unknown>] } | { write: [string, string] } | { say: string } | { hang: true } | { permissions: string }
 export interface Scenario {
   cwd: string
+  /** The agent is still open when bundsh ends. */
+  stays?: boolean
   preset?: string
   permissions?: string
   steps?: Step[]

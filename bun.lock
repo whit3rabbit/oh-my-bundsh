@@ -27,6 +27,7 @@
       "dependencies": {
         "@bundsh/banner": "workspace:*",
         "@bundsh/code-review": "workspace:*",
+        "@bundsh/debug": "workspace:*",
         "@bundsh/lsp": "workspace:*",
         "@bundsh/tool-ast": "workspace:*",
       },
@@ -82,6 +83,43 @@
         "@deepseek-ai/dsh-system-prompt",
         "@deepseek-ai/dsh-tools",
         "@deepseek-ai/dsh-user-questions",
+        "@deepseek-ai/dsh-working-directory",
+        "@deepseek-ai/schemastery",
+      ],
+    },
+    "packages/debug": {
+      "name": "@bundsh/debug",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.2.2-alpha.3",
+        "@deepseek-ai/dsh-agent": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-llm": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-sandbox": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-sandbox-policy": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-subprocess": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-tools": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-working-directory": "0.4.0-alpha.1",
+        "@deepseek-ai/schemastery": "3.20.2-alpha.3",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.2.2-alpha.3",
+        "@deepseek-ai/dsh-agent": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-llm": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-sandbox": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-sandbox-policy": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-subprocess": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-tools": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-working-directory": "^0.4.0-alpha.1",
+        "@deepseek-ai/schemastery": "~3.20.2-alpha.3",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+        "@deepseek-ai/dsh-agent",
+        "@deepseek-ai/dsh-llm",
+        "@deepseek-ai/dsh-sandbox",
+        "@deepseek-ai/dsh-sandbox-policy",
+        "@deepseek-ai/dsh-subprocess",
+        "@deepseek-ai/dsh-tools",
         "@deepseek-ai/dsh-working-directory",
         "@deepseek-ai/schemastery",
       ],
@@ -226,6 +264,8 @@
     "@bundsh/bundle": ["@bundsh/bundle@workspace:packages/bundle"],
 
     "@bundsh/code-review": ["@bundsh/code-review@workspace:packages/code-review"],
+
+    "@bundsh/debug": ["@bundsh/debug@workspace:packages/debug"],
 
     "@bundsh/lsp": ["@bundsh/lsp@workspace:packages/lsp"],
 

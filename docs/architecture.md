@@ -73,6 +73,7 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 - **The directory bundsh starts in** may be a hostile repository. Nothing in it may run at launch.
 - **Release downloads** are trusted only after their SHA-256 matches the hash in `upstream.json`.
 - **Language servers** read the repository and may run code from it, so the `lsp` plugin starts each one in the engine's sandbox, with settings that turn such code off. The sandbox limits writing, not reading or the network.
+- **Debuggers** run the repository's code by design, so the `debug` plugin gives them the session's own sandbox policy, the same as the shell tool. It ends the program when that policy changes, and cannot attach to a process it did not start.
 - **Plugins run inside the engine with the user's full permissions.** There is no sandbox between them and the engine, so adding a default plugin means trusting its author.
 
 ## Decisions
@@ -83,5 +84,6 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 | Plugins in a bundle, not engine edits | Works with an unmodified engine | The dsh-bun desktop app does not load them |
 | Everything on by default, no questions in setup | One command gives a working agent, as in oh-my-pi | People must find `bundsh plugin list` to choose |
 | The engine's language server packages are copied into a plugin | The engine leaves them out of its executable and cannot import them by name | A script must run after each engine update; a test checks it |
+| Debuggers are found on `PATH`, not included | There is one for each language, and most belong to a toolchain the user has | The `debug` tool is missing until one is installed |
 | Own profile and state directory | Cannot damage an existing DSH install | Settings are not shared with it |
 | TypeScript source, no build step | Bun runs it directly, and the engine reads parameter names from the source | Needs Bun 1.5 or newer |

@@ -13,6 +13,7 @@
   "dependencies": {
     "@bundsh/banner": "workspace:*",
     "@bundsh/code-review": "workspace:*",
+    "@bundsh/debug": "workspace:*",
     "@bundsh/lsp": "workspace:*",
     "@bundsh/tool-ast": "workspace:*"
   }
