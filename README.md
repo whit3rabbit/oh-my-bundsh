@@ -18,7 +18,7 @@ bun run engine:build
 bun run bundsh
 ```
 
-`engine:build` fetches the dsh-bun submodule and compiles it. Allow about 4 GB of disk space. Then open the printed URL and add a provider in **Settings > Models**.
+`engine:build` fetches the dsh-bun submodule and compiles it. Allow about 4 GB of disk space. Then open the printed URL and add a provider in **Settings > Models**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted service.
 
 To skip the build, use the last dsh-bun release instead. It is a 300 MB download, checked by SHA-256, and it lacks terminals, image attachments and Office previews:
 
@@ -48,7 +48,9 @@ All of them are on from the first start. `bundsh setup` asks no questions.
 | --- | --- |
 | [code-review](packages/code-review/README.md) | `/review`: a separate agent that cannot change files reviews your changes |
 | [debug](packages/debug/README.md) | `debug`: run a program in a real debugger, in the sandbox. For Python, Go, JavaScript, Ruby and compiled programs, once you have installed a debugger for them |
+| [herdr](packages/herdr/README.md) | Shows in [Herdr](https://herdr.dev) whether bundsh is idle, working or waiting for you, and takes messages from you and other agents there. Does nothing elsewhere |
 | [lsp](packages/lsp/README.md) | `lsp`, `lsp_diagnostics` and `lsp_rename`: jump to definitions and references, find type errors, and rename a symbol everywhere. TypeScript and Python work at once; Go, C, C++ and Rust need their language server installed |
+| [providers](packages/providers/README.md) | About 90 local servers, gateways and hosted services to pick by name on the Models page |
 | [tool-ast](packages/tool-ast/README.md) | `ast_grep` and `ast_edit`: search and rewrite code by syntax instead of text |
 
 To turn one off, then restart `bundsh`. From a clone, write `bun run bundsh` instead of `bundsh`:

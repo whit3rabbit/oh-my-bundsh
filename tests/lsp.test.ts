@@ -223,6 +223,26 @@ describe('checking and renaming TypeScript', () => {
     expect(readFileSync(join(locked, 'main.ts'), 'utf8')).toBe(files['main.ts'])
   }, 60_000)
 
+  test('says what was written when a rename fails halfway', async () => {
+    const cwd = project({ 'tsconfig.json': config, 'lib.ts': 'export const size = 1\n', 'locked/main.ts': 'import { size } from "../lib"\nexport const n = size\n' })
+    chmodSync(join(cwd, 'locked'), 0o555)
+    try {
+      const { ts } = await runAgents({ ts: { cwd, steps: [rename('lib.ts', 1, 14, 'length', true)] } })
+      const answer = ts?.results[0] ?? ''
+      expect(answer).toStartWith('Error: ')
+      expect(answer).toContain('locked/main.ts: ')
+      expect(answer).toContain(readFileSync(join(cwd, 'lib.ts'), 'utf8').includes('length') ? 'Already written: lib.ts.' : 'Nothing was written.')
+      expect(readFileSync(join(cwd, 'locked/main.ts'), 'utf8')).toContain('import { size }')
+    } finally { chmodSync(join(cwd, 'locked'), 0o755) }
+  }, 60_000)
+
+  test('checks the types in JavaScript only when the file or project asks for it', async () => {
+    const wrong = '/** @type {number} */\nexport const n = ""\n'
+    const cwd = project({ 'package.json': '{ "type": "module" }', 'plain.js': wrong, 'checked.js': `// @ts-check\n${wrong}` })
+    const { js } = await runAgents({ js: { cwd, steps: [check('plain.js', 'checked.js')] } })
+    expect(js?.results[0]).toMatch(/^plain\.js: no errors or warnings\.\nchecked\.js: 1 error, 0 warnings\n  3:14 error 2322/u)
+  }, 60_000)
+
   test('refuses a rename that would also change files outside the workspace', async () => {
     const files = {
       'user.ts': 'import { size } from "./app/main"\nexport const n = size\n', 'shared.ts': 'export const width = 1\n',

@@ -14,7 +14,9 @@
     "@bundsh/banner": "workspace:*",
     "@bundsh/code-review": "workspace:*",
     "@bundsh/debug": "workspace:*",
+    "@bundsh/herdr": "workspace:*",
     "@bundsh/lsp": "workspace:*",
+    "@bundsh/providers": "workspace:*",
     "@bundsh/tool-ast": "workspace:*"
   }
 }

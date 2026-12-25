@@ -38,6 +38,8 @@ The engine builds one list of plugin rows. A later layer can change what an earl
 
 Layer 3 comes after both privacy patches, so a careless row could turn a disabled service back on. That is why the bundle may only insert rows whose ids start with `bundsh-`. Users come after us and can change or disable anything.
 
+One plugin does show something the privacy layer hides: `providers` lists the 17 China-based providers again, each with a label. It does this through the engine's `ctx.piAiProviders.offer()`, not by changing the engine's `excludedCatalogProviders`. An offer is only a suggestion on the Models page. Nothing is contacted until the user picks a provider and enters a key for it.
+
 `bundsh plugin enable` and `disable` write one entry to layer 4, holding only `id` and `disabled`, and remove it when the bundle's default already gives that state. They then read the result back from the engine. If another entry of the user's decides, they restore the file and say so. A change applies at the next start, because the engine's live reload does not work under Bun.
 
 Run `bun run bundsh --dump-config` to see the result, with the source of each part.
@@ -85,5 +87,6 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 | Everything on by default, no questions in setup | One command gives a working agent, as in oh-my-pi | People must find `bundsh plugin list` to choose |
 | The engine's language server packages are copied into a plugin | The engine leaves them out of its executable and cannot import them by name | A script must run after each engine update; a test checks it |
 | Debuggers are found on `PATH`, not included | There is one for each language, and most belong to a toolchain the user has | The `debug` tool is missing until one is installed |
+| Providers are a list in a plugin; the page and the protocols are the engine's | A new provider is one line here and needs no engine release | The list goes stale, and only a manual check notices |
 | Own profile and state directory | Cannot damage an existing DSH install | Settings are not shared with it |
 | TypeScript source, no build step | Bun runs it directly, and the engine reads parameter names from the source | Needs Bun 1.5 or newer |

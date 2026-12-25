@@ -1,0 +1,43 @@
+export type State = 'idle' | 'working' | 'blocked'
+
+/** A Herdr that shows our state. Undefined takes it away. Resolves to whether it arrived, and never rejects. */
+export type Display = (state: State | undefined) => Promise<boolean>
+
+/**
+ * Herdr notifies the user when an agent becomes idle or blocked. This skips the moment between a child agent's end and
+ * its parent's next turn, and questions that a plugin answers at once.
+ */
+const SETTLE_MS = 100
+
+/** Sends the latest state to one display, in the background. */
+export class Reporter {
+  private wanted: State | undefined
+  private shown: State | undefined
+  private timer: ReturnType<typeof setTimeout> | undefined
+  private sending = Promise.resolve()
+  private released = false
+
+  constructor(private readonly display: Display) {}
+
+  /** Never throws and never waits. */
+  report(state: State): void {
+    if (this.released || state === this.wanted) return
+    this.wanted = state
+    clearTimeout(this.timer)
+    this.timer = setTimeout(() => { this.sending = this.sending.then(() => this.send()) }, SETTLE_MS)
+  }
+
+  /** Takes a few seconds at most, when Herdr does not answer. */
+  async release(): Promise<void> {
+    this.released = true
+    clearTimeout(this.timer)
+    await this.sending
+    await this.display(undefined)
+  }
+
+  private async send(): Promise<void> {
+    const state = this.wanted
+    if (this.released || state === this.shown) return
+    if (await this.display(state) || await this.display(state)) this.shown = state
+  }
+}
