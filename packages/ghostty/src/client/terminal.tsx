@@ -1,0 +1,234 @@
+/**
+ * Sidebar terminal screen and connection recovery: the engine's `ui-sidebar-terminal/src/client/terminal.tsx`, with gespenst in
+ * place of xterm.js. gespenst starts asynchronously, so all that needs a measured cell or the input element waits for it.
+ */
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { Terminal } from '@gespenst/xterm'
+import { FitAddon } from '@xterm/addon-fit'
+import { Button, IconPlusOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { TerminalViewState, TerminalView } from '@deepseek-ai/dsh-api-terminal-controller/client'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { ThemeSnapshot } from '@deepseek-ai/dsh-client-ui-theme/client'
+import type {} from '../engine/locales.ts'
+import '@gespenst/core/style.css'
+import css from '../engine/terminal.module.css'
+import { TerminalTheme } from '../engine/terminal-theme.ts'
+import { TerminalHandBack } from '../engine/TerminalHandBack.tsx'
+import { observeImeCommits } from '../engine/terminal-ime.ts'
+import { createTerminal, keepSize, setLabel, shareInput } from './emulator.ts'
+import emulatorCss from './emulator.module.css'
+import type { GhosttyInjected } from './index.ts'
+
+/** Standard sidebar owner share plus terminal model and localized copy. */
+export type TerminalBodyProps = PropsRuntime<'sidebar.right.pane.tab'> & PropsLocale<'sidebarTerminal'> & InjectFace<GhosttyInjected>
+
+/**
+ * Render the retained terminal with the application theme.
+ * @param props - sidebar occurrence, model lookup and translated copy.
+ * @returns the terminal screen and any pending or exceptional state.
+ */
+export function TerminalBody({ useTabInfo, useTerminal, useTheme, view, failed, t }: TerminalBodyProps): ReactNode {
+  const { tab } = useTabInfo()
+  const theme = useTheme(value => value)
+  const model = view(tab.id)
+  const state = useTerminal(tab.id)
+  useEffect(() => model.mount(), [model])
+  const openTerminalTab = useCallback(() => {
+    tab.actions.openTab('terminal', { replaceTab: true })
+  }, [tab.actions])
+  const connectTerminal = useCallback(() => { model.connect() }, [model])
+  const refreshTerminal = useCallback((): void => { void model.refresh() }, [model])
+  if (state === undefined) return null
+  const newTerminal = <Button variant="primary" size={state.issue === 'missingTerminal' ? 'md' : 'sm'}
+    icon={<span className={css.actionIcon} aria-hidden="true"><IconPlusOutlineRegular /></span>}
+    onClick={openTerminalTab}>
+    {t('new')}
+  </Button>
+  if (state.issue === 'missingTerminal') return <section className={css.root} data-sidebar-terminal>
+    <div className={css.empty}>
+      <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <rect x="3" y="5" width="22" height="19" rx="3" fill="#17191d" />
+        <path d="m8 10 4 4-4 4M15 18h5" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <p className={css.emptyMessage} role="alert">{t('missingTerminal')}</p>
+      {newTerminal}
+    </div>
+  </section>
+  const error = state.phase === 'disconnected' ? undefined : state.issue === undefined ? state.error ?? state.info?.error : t(state.issue)
+  let status: string | undefined
+  if (state.phase === 'idle' || state.phase === 'loading') status = t('loading')
+  else if (state.phase === 'creating' || state.phase === 'connecting' || state.phase === 'disconnected') status = t(state.phase)
+  else if (state.info?.state === 'exited') status = t('exited', { code: String(state.info.exitCode ?? '—') })
+  else if (state.info?.state === 'failed') status = t('unavailable')
+  else if (state.phase === 'closed') status = t('closed')
+  const ended = state.info?.state === 'exited' || state.phase === 'closed'
+  const retry = !ended && (state.phase === 'failed' || state.phase === 'disconnected')
+  const readOnly = state.phase === 'connected' && state.info?.state === 'running' && !state.writable
+  // An Agent terminal the person took over can go back to its Agent until that Agent gives the terminal up.
+  const returnable = state.phase === 'connected' && state.info?.state === 'running' && state.info.origin === 'agent'
+    && state.info.control === 'user' && state.info.agentReleased !== true
+  let retryKey: 'reconnect' | 'retry' = 'retry'
+  if (state.phase === 'disconnected') retryKey = 'reconnect'
+  return (
+    <section className={css.root} data-sidebar-terminal>
+      {(status !== undefined || retry || readOnly) && <div className={css.status} role="status">
+        {status}
+        {readOnly && <>{t('readonly')} <Button variant="outline" size="sm" onClick={connectTerminal}>{t('control')}</Button></>}
+        {retry && (state.info === undefined
+          ? <Button variant="outline" size="sm" onClick={refreshTerminal}>{t(retryKey)}</Button>
+          : <Button variant="outline" size="sm" onClick={connectTerminal}>{t('reconnect')}</Button>)}
+        {ended && newTerminal}
+      </div>}
+      {returnable && <TerminalHandBack model={model} t={t} />}
+      {state.info !== undefined && <TerminalScreen state={state} model={model} visible={tab.visible} label={t('title')} theme={theme} failed={failed} />}
+      {error !== undefined && <p className={css.error} role="alert">{t('failed', { message: error })}</p>}
+    </section>
+  )
+}
+
+/**
+ * xterm.js reports the person's input and terminal-protocol replies through the same data event, so input that
+ * follows a person's gesture within this window counts as typed; IME commits arrive in a later task. Scrolling is
+ * not a gesture: xterm turns the wheel into arrow keys on the alternate screen, and reading must not take over.
+ */
+const TYPED_INPUT_WINDOW_MS = 250
+const INPUT_GESTURES = ['keydown', 'beforeinput', 'paste', 'compositionend', 'drop', 'pointerdown', 'touchstart'] as const
+/** Focus-in and focus-out reports (DECSET 1004) that xterm.js sends when a click focuses the screen. */
+const FOCUS_REPORTS = new Set(['\x1b[I', '\x1b[O'])
+
+function TerminalScreen({ state, model, visible, label, theme, failed }: {
+  state: TerminalViewState
+  model: TerminalView
+  visible: boolean
+  label: string
+  theme: ThemeSnapshot
+  failed: (error: unknown) => void
+}): ReactNode {
+  const element = useRef<HTMLDivElement>(null)
+  const terminal = useRef<Terminal>(undefined)
+  const layout = useRef<() => void>(undefined)
+  const colors = useRef<TerminalTheme>(undefined)
+  const lastRevision = useRef(0)
+  /** The terminal that has started and is in the page. */
+  const [started, setStarted] = useState<Terminal>()
+  const fontFamily = terminalFontFamily(theme.fontFamilies.terminal)
+  const fontSize = theme.fontSizes.terminal
+  const current = useRef({ state, visible, fontFamily, fontSize, label, failed })
+  current.current = { state, visible, fontFamily, fontSize, label, failed }
+
+  useLayoutEffect(() => {
+    const node = element.current!
+    let measured = { fontFamily: current.current.fontFamily, fontSize: current.current.fontSize, ratio: devicePixelRatio }
+    const xterm = createTerminal({
+      minimumContrastRatio: 4.5, cursorBlink: true, fontSize: measured.fontSize, fontFamily: measured.fontFamily,
+      // gespenst makes rows exactly this high, where xterm.js asks the font: this gives the same 15px at the default 13px.
+      lineHeight: 1.15,
+      scrollback: current.current.state.environment?.scrollback ?? 0,
+    })
+    const addon = new FitAddon()
+    xterm.loadAddon(addon)
+    setLabel(xterm, current.current.label)
+    const starting = Promise.all([keepSize(xterm), xterm.ready])
+    xterm.open(node)
+    const palette = new TerminalTheme(xterm)
+    colors.current = palette
+    terminal.current = xterm
+    lastRevision.current = 0
+    const releaseInput = shareInput(xterm, node)
+    let gestureAt = Number.NEGATIVE_INFINITY
+    const gesture = (): void => { gestureAt = performance.now() }
+    for (const type of INPUT_GESTURES) node.addEventListener(type, gesture, { capture: true, passive: true })
+    const input = xterm.onData((data) => {
+      model.write(data, performance.now() - gestureAt < TYPED_INPUT_WINDOW_MS && !FOCUS_REPORTS.has(data))
+    })
+    const ime = observeImeCommits(xterm, node)
+
+    let disposed = false
+    let native: Awaited<Terminal['native']> | undefined
+    const place = (): void => {
+      const { state: live, visible: shown, fontFamily, fontSize } = current.current
+      // Before the start, gespenst reports a made-up cell size, which would give the shell a wrong grid.
+      if (native === undefined) return
+      if (!live.writable) {
+        if (live.info !== undefined) xterm.resize(live.info.cols, live.info.rows)
+        return
+      }
+      if (!shown || node.clientWidth === 0 || node.clientHeight === 0) return
+      if (measured.fontFamily !== fontFamily || measured.fontSize !== fontSize || measured.ratio !== devicePixelRatio) {
+        // gespenst measures its cells again only when it is given a font, and then reports `font`, which leads back here.
+        measured = { fontFamily, fontSize, ratio: devicePixelRatio }
+        xterm.options = { fontFamily, fontSize }
+        return
+      }
+      fitScreen(xterm, addon, live, model)
+    }
+    layout.current = place
+    const selectAll = (): void => { xterm.selectAll() }
+    starting.then(([emulator]) => {
+      if (disposed) return
+      native = emulator
+      native.on('font', place)
+      const inputElement = native.element.querySelector('textarea')
+      inputElement?.setAttribute('data-terminal-input', '')
+      inputElement?.addEventListener('dsh-terminal-select-all', selectAll)
+      setStarted(xterm)
+    }).catch((error: unknown) => { if (!disposed) current.current.failed(error) })
+    const observer = new ResizeObserver(place)
+    observer.observe(node)
+    return () => {
+      disposed = true
+      releaseInput()
+      ime.dispose()
+      observer.disconnect()
+      for (const type of INPUT_GESTURES) node.removeEventListener(type, gesture, { capture: true })
+      input.dispose()
+      palette.dispose()
+      xterm.dispose()
+      terminal.current = undefined
+      layout.current = undefined
+    }
+  }, [model])
+
+  useLayoutEffect(() => {
+    const style = getComputedStyle(element.current!)
+    colors.current!.update(style.backgroundColor, style.color)
+  }, [theme, model])
+
+  useLayoutEffect(() => {
+    const xterm = terminal.current!
+    const render = state.render
+    if (render === undefined || render.revision <= lastRevision.current) return
+    lastRevision.current = render.revision
+    if (render.frame.type === 'snapshot') {
+      xterm.reset()
+      xterm.resize(render.frame.info.cols, render.frame.info.rows)
+    }
+    xterm.write(render.frame.type === 'snapshot' ? render.frame.screen : render.frame.data, () => { model.acknowledge(render.revision) })
+  }, [state.render, model])
+
+  useLayoutEffect(() => {
+    terminal.current!.options.disableStdin = !state.writable
+    layout.current!()
+  }, [started, visible, state.writable, state.info?.cols, state.info?.rows, fontFamily, fontSize, model])
+  useEffect(() => { setLabel(terminal.current!, label) }, [label])
+  useEffect(() => { if (started !== undefined && visible && state.writable) terminal.current!.focus() }, [started, visible, state.writable])
+  return <div className={`${css.screen} ${emulatorCss.terminal}`} ref={element} />
+}
+
+/** Built-in terminal stack placed after the user's normalized list. */
+const TERMINAL_FONT_STACK = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+
+function terminalFontFamily(list: string): string {
+  return list === '' ? TERMINAL_FONT_STACK : `${list}, ${TERMINAL_FONT_STACK}`
+}
+
+function fitScreen(xterm: Terminal, fit: FitAddon, state: TerminalViewState, model: TerminalView): void {
+  const dimensions = fit.proposeDimensions()
+  const environment = state.environment
+  if (dimensions === undefined || environment === undefined) return
+  const cols = Math.min(dimensions.cols, environment.maxCols)
+  const rows = Math.min(dimensions.rows, environment.maxRows)
+  if (cols < 2 || rows < 1) return
+  xterm.resize(cols, rows)
+  model.resize(cols, rows)
+}

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Oh My BunDSH is a launcher plus default plugins on top of `whit3rabbit/dsh-bun` (branch `privacy`), which is a Git submodule. This repository holds no harness code of its own, except the copies in `packages/lsp/src/engine` and `packages/marketplace/src/engine`, which scripts write.
+Oh My BunDSH is a launcher plus default plugins on top of `whit3rabbit/dsh-bun` (branch `privacy`), which is a Git submodule. This repository holds no harness code of its own, except the copies in `packages/ghostty/src/engine`, `packages/lsp/src/engine` and `packages/marketplace/src/engine`, which scripts write.
 
 Read [docs/architecture.md](docs/architecture.md) before you add a package, or change what the launcher, bundle or profile is responsible for. Update it in the same commit when one of those changes.
 
@@ -21,6 +21,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/code-review` | `@bundsh/code-review` | `/review`, derived from a third-party plugin (Apache-2.0). Its reviewer must stay unable to write |
 | `packages/compact` | `@bundsh/compact` | `/compact [instructions]` and `/autocompact`: structured 9-section summarization, reactive tail retention, circuit breaker/thrashing guard rails, and `PreCompact`/`PostCompact` events |
 | `packages/debug` | `@bundsh/debug` | `debug`: runs programs in a debugger, derived from a third-party plugin. It must never do more than the shell tool may |
+| `packages/ghostty` | `@bundsh/ghostty` | Draws the sidebar's shell tabs with Ghostty, in the browser. `lib` and `src/engine` are written by `scripts/build-ghostty.ts`; never edit them. If it cannot start, the engine's own terminal must take over |
 | `packages/herdr` | `@bundsh/herdr` | Reports idle, working or blocked to the Herdr terminal program (local socket) and desktop app (OSC 7501), and turns text typed into that terminal into a session's messages. Derived from a third-party plugin |
 | `packages/lsp` | `@bundsh/lsp` | `lsp`, `lsp_diagnostics` and `lsp_rename`: code navigation, errors and renames. `src/engine` is copied from the submodule by `scripts/copy-lsp.ts`; never edit it |
 | `packages/marketplace` | `@bundsh/marketplace` | `/marketplace` and `/skills`: Claude Code plugins and skills from Git. The model must never get a tool for it, and no program of a plugin may run before the user allowed that exact version. `src/engine` is copied by `scripts/copy-hooks.ts`; never edit it |
@@ -57,7 +58,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Plugins must not bundle `@deepseek-ai/*`.** Make them optional peers. The engine supplies the running copy, and a second copy breaks service identity.
 - **An executable a plugin needs** comes from a pinned dependency without install scripts, which Bun blocks. Never run one from `PATH` or from the repository, and never let it read the repository's configuration if that can load code. Three exceptions take programs that the user installed from `PATH`, without the entries a repository can fill. The first two confine them with `ctx.sandbox`. A language server (`packages/lsp`) also needs a test that shows it runs nothing a hostile repository plants. A debugger (`packages/debug`) runs the repository's code by design, so it starts only when the agent asks, with the session's own sandbox policy (`ctx.sandboxPolicy`), which is none under full access. The marketplace (`packages/marketplace`) runs `git` in a folder of its own, without a checkout, and starts the MCP servers that the user allowed, without a sandbox.
 - **A plugin cannot import an npm package by name**, only `@deepseek-ai/*` packages that are in the engine. The compiled engine does not read the `package.json` of an import, so it finds only packages with a root `index.js`.
-- Packages ship TypeScript source. There is no build step, and never minify: the engine reads parameter names from function source.
+- Packages ship TypeScript source. There is no build step, and never minify: the engine reads parameter names from function source. The one exception is code for the browser, which cannot load TypeScript: `packages/ghostty` commits its build in `lib`. Run `bun scripts/build-ghostty.ts` after a change there.
 
 ## Add a plugin
 
@@ -74,7 +75,7 @@ For third-party code, check the license first. Keep its license file and copyrig
 
 1. `bun run engine:update` moves the submodule to the newest `privacy` commit. Plain `git submodule update --remote` fails in a shallow clone. Then run `bun scripts/copy-lsp.ts` and `bun scripts/copy-hooks.ts`.
 2. If the DSH version changed, update `engines.dsh` and the `@deepseek-ai/*` versions in each plugin. The engine skips a bundle whose range does not match and only prints a warning.
-3. `bun run engine:build && bun test`, then commit the new submodule pointer.
+3. `bun run engine:build && bun scripts/build-ghostty.ts && bun test`, then commit the new submodule pointer. If the test says that the engine's terminal changed, carry the change over to `packages/ghostty/src/client` and update the hash in the test.
 
 The release that `bundsh setup` downloads is separate. Releases before `r3` can run code from the working directory, so never go back to one. To move it, pick a tag that ends in `-privacy` (others enable DeepSeek services). A release is public before its macOS files are uploaded, so check that all eight files are there. Then copy the new tag and hashes into `upstream.json`:
 

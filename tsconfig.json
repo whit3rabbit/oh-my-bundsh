@@ -11,5 +11,7 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["packages/*/src", "scripts", "tests"]
+  "include": ["packages/*/src", "scripts", "tests"],
+  // Code for the browser, which has its own tsconfig.json.
+  "exclude": ["packages/ghostty/src/client", "packages/ghostty/src/engine"]
 }
