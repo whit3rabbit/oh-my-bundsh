@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/ohmybundsh.svg" alt="Oh My BunDSH logo: a smiling whale with a fork and knife behind a steamed bun" width="300">
+</p>
+
 # Oh My BunDSH
 
 A coding agent with useful plugins already turned on, private by default. Built on DeepSeek Harness and Bun.
@@ -5,6 +9,23 @@ A coding agent with useful plugins already turned on, private by default. Built 
 It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/tree/privacy) and adds its own plugins. You choose the model provider. No DeepSeek account is needed.
 
 > **Early.** The launcher and the first plugins work. Nothing is on npm yet.
+
+## Features
+
+| Feature | What you get | From |
+| --- | --- | --- |
+| Model providers | Pick from about 90 local servers, gateways and hosted services, such as Ollama, LM Studio, OpenRouter, OpenAI and Anthropic | [providers](packages/providers) |
+| Marketplace | Install Claude Code plugins and skills from Git repositories | [marketplace](packages/marketplace) |
+| Code intelligence | Definitions, references, type errors and renames from real language servers, and search and rewrite by syntax | [lsp](packages/lsp), [tool-ast](packages/tool-ast) |
+| Debugger | The agent sets breakpoints, steps and reads variables | [debug](packages/debug) |
+| Code review | `/review` by a separate agent that cannot change files | [code-review](packages/code-review) |
+| Session search | The agent looks up what was done in earlier sessions of the same directory | [session-search](packages/session-search) |
+| Long conversations | Structured summaries, on request or before the context fills | [compact](packages/compact) |
+| MCP tools with any model | Tool schemas adapted to what each provider accepts | [schema-compat](packages/schema-compat) |
+| Herdr | Status and messages in the Herdr terminal program and desktop app | [herdr](packages/herdr) |
+| Ghostty terminal | Shell tabs in the Web UI's sidebar, drawn by Ghostty's emulator. Not in the engine that `bundsh setup` downloads | [ghostty](packages/ghostty) |
+| Open in your own apps | Open a session's folder in Ghostty, iTerm2, Warp, kitty, VS Code, Cursor, Zed and others that you have installed | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/host/open-in-app/README.md) |
+| Private by default | No telemetry and no DeepSeek account. Web search without a key | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) |
 
 ## Run it
 
@@ -42,22 +63,23 @@ The agent can run commands and read your files. Read the engine's [safety notes]
 
 ## Included plugins
 
-All of them are on from the first start, except `worktree`. `bundsh setup` asks no questions.
+All of them are on from the first start, except `worktree`. `bundsh setup` asks no questions. Names that start with `/` are commands you type; the others are tools the agent uses.
 
-| Plugin | Adds |
-| --- | --- |
-| [code-review](packages/code-review/README.md) | `/review`: a separate agent that cannot change files reviews your changes |
-| [compact](packages/compact/README.md) | `/compact [instructions]` and `/autocompact`: structured 9-section conversation compaction, reactive tail retention, guard rails, and `PreCompact`/`PostCompact` hooks |
-| [debug](packages/debug/README.md) | `debug`: run a program in a real debugger, in the sandbox. For Python, Go, JavaScript, Ruby and compiled programs, once you have installed a debugger for them |
-| [ghostty](packages/ghostty/README.md) | Draws the shell tabs in the right sidebar with Ghostty's terminal emulator. Needs the built engine, because the downloaded one has no terminals |
-| [herdr](packages/herdr/README.md) | Shows in [Herdr](https://herdr.dev) whether bundsh is idle, working or waiting for you, and takes messages from you and other agents there. Does nothing elsewhere |
-| [lsp](packages/lsp/README.md) | `lsp`, `lsp_diagnostics` and `lsp_rename`: jump to definitions and references, find type errors, and rename a symbol everywhere. TypeScript and Python work at once; Go, C, C++ and Rust need their language server installed |
-| [marketplace](packages/marketplace/README.md) | `/marketplace` and `/skills`: install Claude Code plugins and skills from Git repositories, and switch any skill off. You approve MCP servers and hooks before they run |
-| [providers](packages/providers/README.md) | About 90 local servers, gateways and hosted services to pick by name on the Models page |
-| [schema-compat](packages/schema-compat/README.md) | Adapts tool schemas to what Kimi, Gemini, OpenAI and local servers accept, so that one MCP tool cannot fail every request |
-| [session-search](packages/session-search/README.md) | `session_search`: the agent finds what was done in earlier sessions of the same directory. What it finds goes to your current model provider |
-| [tool-ast](packages/tool-ast/README.md) | `ast_grep` and `ast_edit`: search and rewrite code by syntax instead of text |
-| [worktree](packages/worktree/README.md) | **Off.** `enter_worktree` and `exit_worktree`: the agent works on its own branch in a separate checkout |
+| Plugin | Commands and tools | What it adds |
+| --- | --- | --- |
+| [banner](packages/banner) | None | Prints the plugin version at startup. The smallest working plugin, to copy for your own |
+| [code-review](packages/code-review) | `/review`, `/review-status`, `/review-cancel` | A separate agent that cannot change files reviews your changes in the background |
+| [compact](packages/compact) | `/compact [instructions]`, `/autocompact` | Structured 9-section summaries of long conversations. Keeps the newest turns intact, stops after repeated failures, and runs `PreCompact` and `PostCompact` hooks |
+| [debug](packages/debug) | `debug` | Runs a program in a real debugger, in the sandbox. For Python, Go, JavaScript, Ruby and compiled programs, once you have installed a debugger for them |
+| [ghostty](packages/ghostty) | None | Draws the shell tabs in the right sidebar with [Ghostty](https://ghostty.org)'s terminal emulator. Needs the built engine, because the downloaded one has no terminals |
+| [herdr](packages/herdr) | None | Shows in [Herdr](https://herdr.dev) whether bundsh is idle, working or waiting for you, and takes messages from you and other agents there. Does nothing elsewhere |
+| [lsp](packages/lsp) | `lsp`, `lsp_diagnostics`, `lsp_rename` | Jumps to definitions and references, finds type errors, and renames a symbol everywhere. TypeScript and Python work at once; Go, C, C++ and Rust need their language server installed |
+| [marketplace](packages/marketplace) | `/marketplace`, `/skills` | Installs Claude Code plugins and skills from Git repositories, and switches any skill off. You approve MCP servers and hooks before they run |
+| [providers](packages/providers) | None | About 90 local servers, gateways and hosted services to pick by name on the Models page |
+| [schema-compat](packages/schema-compat) | None | Adapts tool schemas to what Kimi, Gemini, OpenAI and local servers accept, so that one MCP tool cannot fail every request |
+| [session-search](packages/session-search) | `session_search` and four more | The agent finds what was done in earlier sessions of the same directory. What it finds goes to your current model provider |
+| [tool-ast](packages/tool-ast) | `ast_grep`, `ast_edit` | Searches and rewrites code by syntax instead of text |
+| [worktree](packages/worktree) | `enter_worktree`, `exit_worktree` | **Off.** The agent works on its own branch in a separate checkout. Turn it on with `bundsh plugin enable worktree` |
 
 To turn one off, then restart `bundsh`. From a clone, write `bun run bundsh` instead of `bundsh`:
 
