@@ -17,9 +17,9 @@ export function temp(): string {
 }
 afterAll(() => { for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) })
 
-/** A user who has never run bundsh, without the tester's own harness settings. */
+/** A user who has never run bundsh, without the tester's own harness settings. Also without their Herdr pane, which bundsh would report to. */
 export function freshEnv(extra: Record<string, string> = {}): Record<string, string | undefined> {
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:DSH_|BUNDSH_|DEEPSEEK_|no_proxy$)/iu.test(key)))
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:DSH_|BUNDSH_|DEEPSEEK_|HERDR_|no_proxy$)/iu.test(key)))
   return { ...inherited, BUNDSH_HOME: temp(), BUNDSH_DSH_BIN: engine, ...extra }
 }
 
@@ -89,6 +89,10 @@ export interface Scenario {
   commands?: (string | { until: 'agent' | 'child' } | { reopen: Step[] })[]
   /** Answers to the questions the user is asked, in order: an option's label, or text to type. */
   answers?: string[]
+  /** Allow, once, every command the user is asked to approve. */
+  approve?: boolean
+  /** How long the user takes for each answer or approval, in milliseconds. */
+  thinks?: number
 }
 
 /** Start the Web UI once and let one agent after another work in it, each with a scripted model instead of a real one. */

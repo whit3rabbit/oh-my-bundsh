@@ -83,8 +83,15 @@ export function apply(ctx, config) {
         if (session === agent.session && event.type === 'tool/result') outcome.cards.push(event.data)
       })
       const answers = [...scenario.answers ?? []]
+      const think = () => new Promise(resolve => { setTimeout(resolve, scenario.thinks ?? 0) })
+      const stopApproving = ctx.on('approval/request', async (request, next) => {
+        if (!scenario.approve) return next()
+        await think()
+        return 'allowed-once'
+      }, { prepend: true })
       const stopAnswering = ctx.on('user-questions/request', async ({ questions }) => {
         outcome.asked.push(...questions.map(({ question, options }) => ({ question, options: (options ?? []).map(({ label }) => label) })))
+        await think()
         return {
           answers: questions.map(({ id, options }) => {
             const answer = answers.shift()
@@ -99,6 +106,7 @@ export function apply(ctx, config) {
       await agent.whenIdle()
       stop()
       stopAnswering()
+      stopApproving()
       await dispose?.()
     }
     return outcomes

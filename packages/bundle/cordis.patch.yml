@@ -9,3 +9,5 @@
       name: '@bundsh/code-review'
     - id: bundsh-lsp
       name: '@bundsh/lsp'
+    - id: bundsh-herdr
+      name: '@bundsh/herdr'
