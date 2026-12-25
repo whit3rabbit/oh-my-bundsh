@@ -1,0 +1,229 @@
+import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { createServer, type Server, type Socket } from 'node:net'
+import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
+import { engineDir } from '../packages/launcher/src/engine.ts'
+import { Keyboard } from '../packages/herdr/src/keyboard.ts'
+import { cli, engine, freshEnv, launch, launchInTerminal, runAgents, scripted, temp, type Outcome } from './helpers.ts'
+
+interface Request { method: string; params: { pane_id: string; source: string; agent: string; seq: number; state?: string; resume_argv?: string[] } }
+
+/** Stands in for Herdr's server. `answer` replaces the usual reply. */
+async function herdr(answer = (socket: Socket, _count: number): void => { socket.end('{"id":"","result":{"type":"ok"}}\n') }) {
+  const path = process.platform === 'win32' ? `bundsh-test-${crypto.randomUUID()}` : join(temp(), 'herdr.sock')
+  const requests: Request[] = []
+  let count = 0
+  const server: Server = createServer((socket) => {
+    let text = ''
+    socket.on('error', () => {})
+    socket.on('data', (chunk) => {
+      text += String(chunk)
+      if (!text.endsWith('\n')) return
+      requests.push(JSON.parse(text) as Request)
+      answer(socket, ++count)
+    })
+  })
+  await new Promise<void>(resolve => { server.listen(process.platform === 'win32' ? `\\\\.\\pipe\\${path}` : path, resolve) })
+  servers.push(server)
+  return {
+    env: { HERDR_ENV: '1', HERDR_PANE_ID: 'w1:p1', HERDR_SOCKET_PATH: path },
+    requests,
+    states: () => requests.map(({ method, params }) => params.state ?? method),
+    /** From the first agent on. Whether `idle` is sent before it depends on how long the other plugins take to start. */
+    statesOfAgents(): string[] {
+      const states = this.states()
+      return states[0] === 'idle' ? states.slice(1) : states
+    },
+  }
+}
+const servers: Server[] = []
+afterAll(() => { for (const server of servers) server.close() })
+
+const RELEASE = 'pane.release_agent'
+const pause = (seconds: number): [string, Record<string, unknown>] => ['bash', { command: `sleep ${seconds}`, description: 'Wait' }]
+
+async function start(env: Record<string, string | undefined>, args: string[] = []): Promise<void> {
+  const app = launch({ env, args })
+  await app.until('dsh web:')
+  await Bun.sleep(300)
+  expect(await app.stop()).toBe(0)
+  expect(app.stderr()).not.toMatch(/^bundsh-/mu)
+}
+
+test.concurrent('claims its pane before there is a session, and gives it back at the end', async () => {
+  const pane = await herdr()
+  await start(freshEnv(pane.env))
+  expect(pane.states()).toEqual(['idle', RELEASE])
+  for (const { params } of pane.requests) expect(params).toMatchObject({ pane_id: 'w1:p1', source: 'bundsh', agent: 'bundsh' })
+  // Herdr would ignore a second bundsh in the same pane if its numbers started lower.
+  await start(freshEnv(pane.env))
+  const numbers = pane.requests.map(({ params }) => params.seq)
+  expect(numbers).toHaveLength(4)
+  expect(numbers).toEqual([...new Set(numbers)].sort((a, b) => a - b))
+}, 60_000)
+
+test.concurrent('contacts nothing outside a Herdr pane', async () => {
+  const pane = await herdr()
+  await start(freshEnv({ ...pane.env, HERDR_ENV: '' }))
+  await start(freshEnv({ ...pane.env, HERDR_PANE_ID: '' }))
+  expect(pane.requests).toEqual([])
+}, 60_000)
+
+test.concurrent('starts and stops as usual when Herdr is gone, hangs or fails once', async () => {
+  await start(freshEnv({ HERDR_ENV: '1', HERDR_PANE_ID: 'w1:p1', HERDR_SOCKET_PATH: join(temp(), 'none.sock') }))
+  await start(freshEnv((await herdr(() => {})).env))
+  const flaky = await herdr((socket, count) => { socket.end(count === 1 ? '' : '{"id":"","result":{"type":"ok"}}\n') })
+  await start(freshEnv(flaky.env))
+  expect(flaky.states()).toEqual(['idle', 'idle', RELEASE])
+}, 60_000)
+
+test.concurrent.skipIf(process.platform === 'win32')('tells Herdr how to start it again only if that opens the same bundsh', async () => {
+  const [home, bin] = [temp(), temp()]
+  for (const state of ['.bundsh', 'other']) {
+    const installed = engineDir(join(home, state))
+    mkdirSync(installed, { recursive: true })
+    symlinkSync(engine, join(installed, 'dsh-bun'))
+  }
+  const command = join(bin, 'bundsh')
+  writeFileSync(command, '')
+  chmodSync(command, 0o755)
+  const resume = async (extra: Record<string, string>, args: string[] = []): Promise<unknown> => {
+    const pane = await herdr()
+    await start(freshEnv({ ...pane.env, HOME: home, PATH: `${bin}${delimiter}${process.env.PATH}`, BUNDSH_HOME: '', BUNDSH_DSH_BIN: '', ...extra }), args)
+    expect(pane.states()).toEqual(['idle', RELEASE])
+    return pane.requests[0]?.params.resume_argv
+  }
+  expect(await resume({}, ['--public-url', 'http://localhost/a'])).toEqual(['bundsh', '--public-url', 'http://localhost/a', '--no-open', '--port', '0'])
+  // Herdr refuses an apostrophe, and the state with it.
+  expect(await resume({}, ['--public-url', "http://localhost/it's"])).toBeUndefined()
+  expect(await resume({ BUNDSH_HOME: join(home, 'other') })).toBeUndefined()
+  expect(await resume({ BUNDSH_DSH_BIN: engine })).toBeUndefined()
+}, 60_000)
+
+test.concurrent('shows working, and blocked while the user has to answer or approve', async () => {
+  const ask = (id: string): [string, Record<string, unknown>] => ['ask_user_question', { questions: [{ id, header: 'Pick', question: 'Which?', options: [{ label: 'A', description: 'a' }, { label: 'B', description: 'b' }] }] }]
+  const pane = await herdr()
+  const outcomes: Record<string, Outcome> = await runAgents({
+    question: { cwd: temp(), thinks: 400, answers: ['A'], steps: [{ call: pause(0.4) }, { call: ask('one') }, { call: pause(0.4) }, { say: 'Done' }] },
+    approval: { cwd: temp(), thinks: 400, approve: true, steps: [{ call: pause(0.4) }, { call: ['bash', { command: 'sleep 0.4', description: 'Wait', sandbox_permissions: 'danger-full-access', justification: 'Test' }] }, { say: 'Done' }] },
+    instant: { cwd: temp(), answers: ['B'], steps: [{ call: pause(0.4) }, { call: ask('two') }, { call: pause(0.4) }, { say: 'Done' }] },
+  }, pane.env)
+  expect(outcomes.question?.asked).toHaveLength(1)
+  expect(outcomes.instant?.asked).toHaveLength(1)
+  // Nobody waited for the instant answer, and the user is not told that bundsh is ready between two sessions.
+  expect(pane.statesOfAgents()).toEqual(['working', 'blocked', 'working', 'blocked', 'working', RELEASE])
+}, 60_000)
+
+test.concurrent('keeps showing working while only a child agent is busy, until its parent has replied', async () => {
+  const pane = await herdr()
+  const { review } = await runAgents({
+    review: {
+      cwd: temp(),
+      commands: ['/review Look at it', { until: 'child' }, { until: 'agent' }],
+      child: [{ call: pause(1) }, { say: 'Looks good' }],
+      steps: [{ call: pause(0.4) }, { say: 'Done' }],
+    },
+  }, pane.env)
+  expect(review?.child.results).toHaveLength(1)
+  expect(review?.results).toHaveLength(1)
+  expect(pane.statesOfAgents()).toEqual(['working', RELEASE])
+}, 60_000)
+
+/** A terminal whose sessions repeat what they are told. */
+function inTerminal(env: Record<string, string>, cwd = temp(), model = 'scripted') {
+  const fresh = freshEnv(env)
+  const { args } = scripted(fresh, {}, [{ id: 'agent-default-model', config: { provider: model, model } }])
+  return launchInTerminal({ env: fresh, cwd, args })
+}
+/** The states that the desktop app read from the terminal's output. */
+const programStatus = (output: string): string[] => [...output.matchAll(/\u001B\]7501;state=(\w+):app=bundsh\u001B\\/gu)].map(([, state]) => state as string)
+const HINT = 'Type a message here'
+
+test.concurrent.skipIf(process.platform === 'win32')('works on what is typed into its terminal, and replies there', async () => {
+  const [pane, cwd] = [await herdr(), temp()]
+  const app = inTerminal({ ...pane.env, HC_TERMINAL_ID: 't1' }, cwd)
+  await app.until(HINT)
+  await app.until('state=idle')
+  // Both Herdrs send a message as a paste, then Enter.
+  app.type('\u001B[200~<hc from="t2">Two\nlines</hc>\u001B[201~')
+  app.type('\r')
+  await app.until('You said <hc from="t2">Two\r\nlines</hc>')
+  // The second message arrives while the first is worked on. Each gets its own turn, in the same session.
+  app.type(`${JSON.stringify(pause(1))}\r`)
+  await Bun.sleep(400)
+  app.type('where\r')
+  await app.until('You said where')
+  app.type(`${JSON.stringify(['bash', { command: 'pwd > place', description: 'Look' }])}\r`)
+  await app.until('You said ["bash",{"command":"pwd')
+  expect(await Bun.file(join(cwd, 'place')).text()).toBe(`${cwd}\n`)
+  app.type(`${JSON.stringify(['ask_user_question', { questions: [{ id: 'a', header: 'Pick', question: 'Which?', options: [{ label: 'A', description: 'a' }, { label: 'B', description: 'b' }] }] }])}\r`)
+  await app.until('Waiting for an answer in the Web UI.')
+  await Bun.sleep(300)
+  // Ctrl+C has to work although bundsh reads the keys itself.
+  app.type('\u0003')
+  expect(await app.exited).toBe(130)
+  expect(app.restored()).toBe(true)
+  const states = programStatus(app.stdout())
+  expect(states[0]).toBe('idle')
+  expect(states.slice(-3)).toEqual(['working', 'blocked', 'clear'])
+  expect(pane.states()).toEqual([...states.slice(0, -1), RELEASE])
+}, 60_000)
+
+test.concurrent.skipIf(process.platform === 'win32')('says so in the terminal when a message cannot be worked on', async () => {
+  const app = inTerminal({ HC_TERMINAL_ID: 't1' }, temp(), '')
+  await app.until(HINT)
+  app.type('Hello\r')
+  await app.until('The turn failed:')
+  expect(await app.stop()).toBe(0)
+  expect(app.restored()).toBe(true)
+}, 60_000)
+
+test.concurrent.skipIf(process.platform === 'win32')('leaves the terminal alone outside Herdr, in the background and when it is piped', async () => {
+  const usual = inTerminal({})
+  await usual.until('dsh web:')
+  usual.type('Hello\r')
+  await Bun.sleep(500)
+  expect(await usual.stop()).toBe(0)
+  expect(usual.stdout()).not.toMatch(/You said|7501|2004|Type a message/u)
+
+  // The system suspends a background process that changes the settings of the terminal. Only an interactive shell starts a real one.
+  const env = freshEnv({ HC_TERMINAL_ID: 't1' })
+  let output = ''
+  const shell = Bun.spawn(['/bin/bash', '--norc', '--noprofile', '-ic', `${cli} --no-open --port 0 & child=$!; read stop; kill $child; wait $child; echo "ended $?"`], {
+    cwd: temp(), env, terminal: { data: (_, data) => { output += new TextDecoder().decode(data) } },
+  })
+  for (const deadline = Date.now() + 20_000; !output.includes('dsh web:') && Date.now() < deadline;) await Bun.sleep(25)
+  await Bun.sleep(300)
+  shell.terminal?.write('\n')
+  await shell.exited
+  expect(output).toContain('ended 0')
+  expect(output).not.toContain(HINT)
+  expect(programStatus(output)).toEqual(['idle', 'clear'])
+
+  const piped = launch({ env: freshEnv({ HC_TERMINAL_ID: 't1' }) })
+  await piped.until('dsh web:')
+  await Bun.sleep(300)
+  expect(await piped.stop()).toBe(0)
+  expect(piped.stdout()).not.toContain('\u001B')
+}, 60_000)
+
+test('reads keys and pastes however they are cut up, and shows no control characters', () => {
+  const read = (...chunks: string[]) => {
+    const seen = { messages: [] as string[], echo: '', interrupts: 0 }
+    const keyboard = new Keyboard({
+      submit: (message) => { seen.messages.push(message) },
+      echo: (text) => { seen.echo += text },
+      interrupt: () => { seen.interrupts++ },
+    })
+    for (const chunk of chunks) keyboard.feed(chunk)
+    return seen
+  }
+  const paste = '\u001B[200~a\r\nb\rc\u001B]0;title\u0007\u001B[201~\r'
+  expect(read(paste)).toEqual({ messages: ['a\nb\nc\u001B]0;title\u0007'], echo: 'a\nb\nc]0;title\n', interrupts: 0 })
+  expect(read(...paste).messages).toEqual(read(paste).messages)
+  expect(read('one\rtwo\r', '\r', '  \r').messages).toEqual(['one', 'two'])
+  expect(read('né\u{1F600}\u007F\u007Fo\r').messages).toEqual(['no'])
+  // Arrows, Alt+x, a function key and Escape before a key are not text.
+  expect(read('a\u001B[D\u001B[1;5C\u001Bx\u001BOP\u001B\u001B[Ab\r').messages).toEqual(['ab'])
+  expect(read('a\u0003').interrupts).toBe(1)
+})

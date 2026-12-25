@@ -20,6 +20,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/banner` | `@bundsh/banner` | Smallest working plugin. Copy it to start a new one |
 | `packages/code-review` | `@bundsh/code-review` | `/review`, derived from a third-party plugin (Apache-2.0). Its reviewer must stay unable to write |
 | `packages/debug` | `@bundsh/debug` | `debug`: runs programs in a debugger, derived from a third-party plugin. It must never do more than the shell tool may |
+| `packages/herdr` | `@bundsh/herdr` | Reports idle, working or blocked to the Herdr terminal program (local socket) and desktop app (OSC 7501), and turns text typed into that terminal into a session's messages. Derived from a third-party plugin |
 | `packages/lsp` | `@bundsh/lsp` | `lsp`: code navigation. `src/engine` is copied from the submodule by `scripts/copy-lsp.ts`; never edit it |
 | `packages/tool-ast` | `@bundsh/tool-ast` | `ast_grep` and `ast_edit`, derived from a third-party plugin |
 | `tests/smoke.test.ts` | | Runs the launcher against the real engine |

@@ -11,3 +11,5 @@
       name: '@bundsh/lsp'
     - id: bundsh-debug
       name: '@bundsh/debug'
+    - id: bundsh-herdr
+      name: '@bundsh/herdr'

@@ -17,9 +17,9 @@ export function temp(): string {
 }
 afterAll(() => { for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) })
 
-/** A user who has never run bundsh, without the tester's own harness settings. */
+/** A user who has never run bundsh, without the tester's own harness settings. Also without their Herdr terminal, which bundsh would report to. */
 export function freshEnv(extra: Record<string, string> = {}): Record<string, string | undefined> {
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:DSH_|BUNDSH_|DEEPSEEK_|no_proxy$)/iu.test(key)))
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:DSH_|BUNDSH_|DEEPSEEK_|HERDR_|HC_|no_proxy$)/iu.test(key)))
   return { ...inherited, BUNDSH_HOME: temp(), BUNDSH_DSH_BIN: engine, ...extra }
 }
 
@@ -31,6 +31,15 @@ export interface App {
   stop(): Promise<number>
 }
 
+/** What a person has: a real terminal instead of pipes. `stdout` holds everything it was sent. */
+export interface TerminalApp extends App {
+  type(keys: string): void
+  /** Resolves when bundsh ended by itself. */
+  exited: Promise<number>
+  /** Whether the terminal again takes lines and shows them, as a shell expects. */
+  restored(): boolean
+}
+
 /** Start the Web UI through the launcher. It is ready, with every plugin activated or reported, at `dsh web:`. */
 export function launch({ env = freshEnv(), cwd = temp(), args = [] as string[] } = {}): App {
   const child = Bun.spawn([cli, ...args, '--no-open', '--port', '0'], { cwd, env, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' })
@@ -39,6 +48,27 @@ export function launch({ env = freshEnv(), cwd = temp(), args = [] as string[] }
     const decoder = new TextDecoder()
     for await (const chunk of child[name]) text[name] += decoder.decode(chunk, { stream: true })
   }))
+  return control(child, text, read)
+}
+
+/** Like `launch`, in a terminal. Windows has none here. */
+export function launchInTerminal({ env = freshEnv(), cwd = temp(), args = [] as string[] } = {}): TerminalApp {
+  const text = { stdout: '', stderr: '' }
+  const decoder = new TextDecoder()
+  const child = Bun.spawn([cli, ...args, '--no-open', '--port', '0'], {
+    cwd, env, terminal: { cols: 200, rows: 50, data: (_, data) => { text.stdout += decoder.decode(data, { stream: true }) } },
+  })
+  const terminal = child.terminal as Bun.Terminal
+  const usual = terminal.localFlags
+  return {
+    ...control(child, text),
+    type: (keys) => { terminal.write(keys) },
+    exited: child.exited,
+    restored: () => terminal.localFlags === usual,
+  }
+}
+
+function control(child: Bun.Subprocess, text: { stdout: string; stderr: string }, read?: Promise<unknown>): App {
   const all = (): string => `${text.stdout}\n${text.stderr}`
   return {
     stdout: () => text.stdout,
@@ -91,11 +121,14 @@ export interface Scenario {
   commands?: (string | { until: 'agent' | 'child' } | { reopen: Step[] })[]
   /** Answers to the questions the user is asked, in order: an option's label, or text to type. */
   answers?: string[]
+  /** Allow, once, every command the user is asked to approve. */
+  approve?: boolean
+  /** How long the user takes for each answer or approval, in milliseconds. */
+  thinks?: number
 }
 
-/** Start the Web UI once and let one agent after another work in it, each with a scripted model instead of a real one. */
-export async function runAgents(scenarios: Record<string, Scenario>, extra: Record<string, string> = {}, rows: object[] = []): Promise<Record<string, Outcome>> {
-  const env = freshEnv(extra)
+/** Install the plugin that runs `scenarios` with a scripted model. Returns the arguments that turn it on, and its output file. */
+export function scripted(env: Record<string, string | undefined>, scenarios: Record<string, Scenario>, rows: object[] = []): { args: string[]; output: string } {
   const plugin = join(env.BUNDSH_HOME as string, 'profiles/bundsh/node_modules/@fixture/scripted-agent')
   mkdirSync(plugin, { recursive: true })
   copyFileSync(join(import.meta.dir, 'fixtures/scripted-agent.js'), join(plugin, 'index.js'))
@@ -104,7 +137,14 @@ export async function runAgents(scenarios: Record<string, Scenario>, extra: Reco
   const [input, output, patch] = [join(files, 'in.json'), join(files, 'out.json'), join(files, 'patch.yml')]
   writeFileSync(input, JSON.stringify(scenarios))
   writeFileSync(patch, JSON.stringify([...rows, { insert: [{ id: 'scripted-agent', name: '@fixture/scripted-agent', config: { scenarios: input, output } }] }]))
-  const app = launch({ env, args: ['--patch', patch] })
+  return { args: ['--patch', patch], output }
+}
+
+/** Start the Web UI once and let one agent after another work in it, each with a scripted model instead of a real one. */
+export async function runAgents(scenarios: Record<string, Scenario>, extra: Record<string, string> = {}, rows: object[] = []): Promise<Record<string, Outcome>> {
+  const env = freshEnv(extra)
+  const { args, output } = scripted(env, scenarios, rows)
+  const app = launch({ env, args })
   try {
     await app.until('scripted agents finished')
   } finally {
