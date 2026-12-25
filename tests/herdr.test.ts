@@ -82,7 +82,7 @@ test.concurrent.skipIf(process.platform === 'win32')('tells Herdr how to start i
   for (const state of ['.bundsh', 'other']) {
     const installed = engineDir(join(home, state))
     mkdirSync(installed, { recursive: true })
-    symlinkSync(engine, join(installed, 'dsh-bun'))
+    symlinkSync(engine, join(installed, 'dsh'))
   }
   const command = join(bin, 'bundsh')
   writeFileSync(command, '')

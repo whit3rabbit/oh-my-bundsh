@@ -1,7 +1,7 @@
 #!/usr/bin/env -S bun --no-env-file --config=/dev/null
 // Those flags matter: Bun otherwise loads .env and bunfig.toml from the current directory, so starting
 // bundsh inside an untrusted repository would run that repository's code.
-import { bundshHome, findEngine, installEngine, releaseUrl } from './engine.ts'
+import { bundshHome, findEngine, hasOtherEngine, installedEngine, installEngine, releaseUrl } from './engine.ts'
 import { listPlugins, setPlugin } from './plugins.ts'
 import { hasOwnPlugins, PROFILE, prepareProfile } from './profile.ts'
 
@@ -18,6 +18,29 @@ Environment:
   BUNDSH_HOME      state directory (default ~/.bundsh)
   BUNDSH_DSH_BIN   use this dsh-bun executable instead of the pinned one
 `
+
+/** Install the pinned engine. Safe to repeat: it downloads nothing when that release is there. */
+async function setup(home: string): Promise<void> {
+  const installed = installedEngine(home)
+  if (installed) {
+    console.error(`Already installed: ${installed}`)
+    return
+  }
+  console.error(`Downloading ${releaseUrl}`)
+  // Ctrl+C, also when pressed twice, would otherwise end this process before it deletes the partial download.
+  const stop = new AbortController()
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { stop.abort(new Error('setup was stopped')) })
+  let shown = ''
+  const engine = await installEngine(home, {
+    signal: stop.signal,
+    onProgress: (received, total) => {
+      if (!process.stderr.isTTY) return
+      const text = `${Math.floor(received / 1e6)}${total ? ` of ${Math.ceil(total / 1e6)}` : ''} MB`
+      if (text !== shown) process.stderr.write(`\r${shown = text}`)
+    },
+  }).finally(() => { if (shown) process.stderr.write('\n') })
+  console.error(`Installed ${engine}`)
+}
 
 async function start(engine: string, home: string, args: string[]): Promise<number> {
   const child = Bun.spawn([engine, ...args], {
@@ -56,13 +79,12 @@ async function main(args: string[]): Promise<number> {
     return 0
   }
   if (args[0] === 'setup') {
-    console.error(`Downloading from ${releaseUrl} (about 300 MB)`)
-    console.error(`Installed ${await installEngine(home)}`)
+    await setup(home)
     return 0
   }
   const engine = findEngine(home)
   if (!engine) {
-    console.error('The dsh-bun engine is not installed. Run: bundsh setup')
+    console.error(hasOtherEngine(home) ? 'This bundsh needs a newer engine. Run: bundsh setup' : 'The dsh-bun engine is not installed. Run: bundsh setup')
     return 1
   }
   prepareProfile(home)

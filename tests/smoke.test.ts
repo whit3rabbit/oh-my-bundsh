@@ -1,11 +1,12 @@
 /** Runs the launcher from source against the real engine. */
-import { expect, test } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
 import { dirname, join } from 'node:path'
-import { engineDir, installEngine } from '../packages/launcher/src/engine.ts'
+import { engineDir, installedEngine, installEngine } from '../packages/launcher/src/engine.ts'
 import { prepareProfile } from '../packages/launcher/src/profile.ts'
+import upstream from '../packages/launcher/upstream.json' with { type: 'json' }
 import { cli, engine, freshEnv, launch, packages, temp } from './helpers.ts'
 
 async function dump(command: string[], env: Record<string, string | undefined>): Promise<string[]> {
@@ -80,20 +81,87 @@ test.concurrent('starting inside an untrusted repository does not run its code',
   expect(existsSync(join(repo, 'planted-home'))).toBe(false)
 }, 30_000)
 
-test('setup installs only files whose hash matches', async () => {
-  using server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: request => new Response(new URL(request.url).pathname) })
-  const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex')
-  const rg = { asset: 'rg', sha256: sha256('/rg') }
-  const base = server.url.origin
+/** A server with one release archive, which counts the downloads. */
+async function release(files: Record<string, string>) {
+  const packed = await new Bun.Archive(files, { compress: 'gzip' }).bytes()
+  let downloads = 0
+  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => { downloads++; return new Response(packed) } })
+  return {
+    asset: { asset: 'engine.tar.gz', sha256: createHash('sha256').update(packed).digest('hex') },
+    base: server.url.origin,
+    size: packed.length,
+    downloads: () => downloads,
+    [Symbol.dispose]: () => { void server.stop(true) },
+  }
+}
 
-  const good = temp()
-  const dsh = await installEngine(good, { rg, dsh: { asset: 'dsh', sha256: sha256('/dsh') } }, base)
-  expect(readFileSync(dsh, 'utf8')).toBe('/dsh')
-  expect(JSON.parse(readFileSync(join(dirname(dsh), 'package.json'), 'utf8')).name).toStartWith('@deepseek-ai/')
+describe('setup', () => {
+  const exe = process.platform === 'win32' ? '.exe' : ''
+  const complete = { [`dsh${exe}`]: 'engine', [`rg${exe}`]: 'search', 'node_modules/node-pty/index.js': 'terminals' }
 
-  const bad = temp()
-  await expect(installEngine(bad, { rg, dsh: { asset: 'dsh', sha256: sha256('other') } }, base)).rejects.toThrow('expected')
-  expect(readdirSync(engineDir(bad)).filter(file => file.includes('dsh'))).toEqual([])
+  test('installs the complete engine, reports progress, and downloads it once', async () => {
+    using server = await release(complete)
+    const home = temp()
+    const progress: number[][] = []
+    const options = { asset: server.asset, baseUrl: server.base, onProgress: (done: number, total?: number) => { progress.push([done, total ?? 0]) } }
+    const dsh = await installEngine(home, options)
+    expect(dsh).toBe(installedEngine(home)!)
+    expect(readFileSync(dsh, 'utf8')).toBe('engine')
+    expect(readFileSync(join(dirname(dsh), 'node_modules/node-pty/index.js'), 'utf8')).toBe('terminals')
+    expect(JSON.parse(readFileSync(join(dirname(dsh), 'package.json'), 'utf8')).name).toStartWith('@deepseek-ai/')
+    expect(progress.at(-1)).toEqual([server.size, server.size])
+    expect(await installEngine(home, options)).toBe(dsh)
+    expect(server.downloads()).toBe(1)
+  })
+
+  test('leaves nothing behind when the hash is wrong, the archive is incomplete or the user stops it', async () => {
+    using good = await release(complete)
+    using partial = await release({ [`dsh${exe}`]: 'engine' })
+    const stopped = new AbortController()
+    for (const [options, message] of [
+      [{ asset: { ...good.asset, sha256: '0'.repeat(64) }, baseUrl: good.base }, 'expected'],
+      [{ asset: partial.asset, baseUrl: partial.base }, `lacks rg${exe}`],
+      [{ asset: good.asset, baseUrl: good.base, signal: stopped.signal, onProgress: () => { stopped.abort(new Error('stopped')) } }, 'stopped'],
+    ] as const) {
+      const home = temp()
+      await expect(installEngine(home, options)).rejects.toThrow(message)
+      expect(readdirSync(dirname(engineDir(home)))).toEqual([])
+    }
+  })
+
+  test('replaces an engine without its modules, which earlier versions installed, and keeps other releases', async () => {
+    using server = await release(complete)
+    const home = temp()
+    const other = join(dirname(engineDir(home)), 'v0-older')
+    for (const dir of [engineDir(home), other]) {
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, `dsh-bun${exe}`), 'old')
+    }
+    expect(installedEngine(home)).toBeUndefined()
+    await installEngine(home, { asset: server.asset, baseUrl: server.base })
+    expect(readdirSync(engineDir(home)).sort()).toEqual([`dsh${exe}`, 'node_modules', 'package.json', `rg${exe}`])
+    expect(readdirSync(other)).toEqual([`dsh-bun${exe}`])
+  })
+
+  test('is asked for by name: once to install, later to update', async () => {
+    const home = temp()
+    const start = async (): Promise<string> => {
+      const child = Bun.spawn([cli], { cwd: temp(), env: { ...freshEnv({ BUNDSH_HOME: home }), BUNDSH_DSH_BIN: undefined }, stdout: 'ignore', stderr: 'pipe' })
+      const text = await new Response(child.stderr).text()
+      expect(await child.exited).toBe(1)
+      return text
+    }
+    expect(await start()).toContain('not installed. Run: bundsh setup')
+    mkdirSync(join(dirname(engineDir(home)), 'v0-older'), { recursive: true })
+    expect(await start()).toContain('needs a newer engine. Run: bundsh setup')
+  })
+
+  test('has a pinned archive for every platform of the engine', () => {
+    for (const key of ['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'win32-x64'] as const) {
+      expect(upstream.platforms[key].asset).toMatch(/^dsh-runtime-.+\.tar\.gz$/u)
+      expect(upstream.platforms[key].sha256).toMatch(/^[0-9a-f]{64}$/u)
+    }
+  })
 })
 
 test('a second start keeps the changes a user made to the profile', () => {

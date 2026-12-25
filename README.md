@@ -23,7 +23,7 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 | Long conversations | Structured summaries, on request or before the context fills | [compact](packages/compact) |
 | MCP tools with any model | Tool schemas adapted to what each provider accepts | [schema-compat](packages/schema-compat) |
 | Herdr | Status and messages in the Herdr terminal program and desktop app | [herdr](packages/herdr) |
-| Ghostty terminal | Shell tabs in the Web UI's sidebar, drawn by Ghostty's emulator. Not in the engine that `bundsh setup` downloads | [ghostty](packages/ghostty) |
+| Ghostty terminal | Shell tabs in the Web UI's sidebar, drawn by Ghostty's emulator | [ghostty](packages/ghostty) |
 | Open in your own apps | Open a session's folder in Ghostty, iTerm2, Warp, kitty, VS Code, Cursor, Zed and others that you have installed | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/host/open-in-app/README.md) |
 | Private by default | No telemetry and no DeepSeek account. Web search without a key | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) |
 
@@ -41,7 +41,7 @@ bun run bundsh
 
 `engine:build` fetches the dsh-bun submodule and compiles it. Allow about 4 GB of disk space. Then open the printed URL and add a provider in **Settings > Models**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted service.
 
-To skip the build, use the last dsh-bun release instead. It is a 300 MB download, checked by SHA-256, and it lacks terminals, image attachments and Office previews:
+To skip the build, use the last dsh-bun release instead. It is a download of about 130 MB, checked by SHA-256, and it lacks only Office previews. It runs on macOS, Linux with glibc (both x64 and ARM) and Windows x64:
 
 ```sh
 ./packages/launcher/src/cli.ts setup
@@ -50,7 +50,7 @@ To skip the build, use the last dsh-bun release instead. It is a 300 MB download
 
 | Command | What it does |
 | --- | --- |
-| `bundsh setup` | Download and verify the released engine |
+| `bundsh setup` | Download and verify the released engine. Does nothing if you have it. Run it again when `bundsh` asks for a newer one |
 | `bundsh` | Start the Web UI. `bundsh --help` lists its options |
 | `bundsh plugin list` | Show the included plugins and whether each is on |
 | `bundsh plugin enable <name>`, `disable <name>` | Turn an included plugin on or off |
@@ -71,7 +71,7 @@ All of them are on from the first start, except `worktree`. `bundsh setup` asks 
 | [code-review](packages/code-review) | `/review`, `/review-status`, `/review-cancel` | A separate agent that cannot change files reviews your changes in the background |
 | [compact](packages/compact) | `/compact [instructions]`, `/autocompact` | Structured 9-section summaries of long conversations. Keeps the newest turns intact, stops after repeated failures, and runs `PreCompact` and `PostCompact` hooks |
 | [debug](packages/debug) | `debug` | Runs a program in a real debugger, in the sandbox. For Python, Go, JavaScript, Ruby and compiled programs, once you have installed a debugger for them |
-| [ghostty](packages/ghostty) | None | Draws the shell tabs in the right sidebar with [Ghostty](https://ghostty.org)'s terminal emulator. Needs the built engine, because the downloaded one has no terminals |
+| [ghostty](packages/ghostty) | None | Draws the shell tabs in the right sidebar with [Ghostty](https://ghostty.org)'s terminal emulator |
 | [herdr](packages/herdr) | None | Shows in [Herdr](https://herdr.dev) whether bundsh is idle, working or waiting for you, and takes messages from you and other agents there. Does nothing elsewhere |
 | [lsp](packages/lsp) | `lsp`, `lsp_diagnostics`, `lsp_rename` | Jumps to definitions and references, finds type errors, and renames a symbol everywhere. TypeScript and Python work at once; Go, C, C++ and Rust need their language server installed |
 | [marketplace](packages/marketplace) | `/marketplace`, `/skills` | Installs Claude Code plugins and skills from Git repositories, and switches any skill off. You approve MCP servers and hooks before they run |

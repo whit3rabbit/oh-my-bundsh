@@ -8,8 +8,6 @@ The terminal, about 1.8 MB, or 0.6 MB as it is sent, comes from bundsh itself wh
 
 To go back to xterm.js yourself, run `bundsh plugin disable ghostty` and restart `bundsh`.
 
-Needs an engine with terminals. The one that `bundsh setup` downloads has none.
-
 ## Different from xterm.js
 
 - Shift+Enter sends its own code (`ESC [27;2;13~`), as the Ghostty app does. Programs that know it start a new line. A plain `zsh` or `bash` prompt may show part of the code instead of running the command.
