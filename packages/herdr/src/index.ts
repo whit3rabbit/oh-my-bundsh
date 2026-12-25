@@ -1,27 +1,37 @@
 /**
- * Tells Herdr (https://herdr.dev) whether bundsh is idle, working or waiting for the user.
+ * Tells Herdr (https://herdr.dev) whether bundsh is idle, working or waiting for the user, and takes messages in its terminal.
  * Derived from https://github.com/TheRealHaoLiu/dsh-herdr (MIT). Changed: see README.md.
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, AgentPauseId } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-cmdline'
-import { Pane } from './pane.ts'
+import { desktopTerminal, herdrPane } from './displays.ts'
+import { openInbox, ownsTerminal } from './inbox.ts'
+import { Reporter } from './reporter.ts'
 
 export const name = 'bundsh-herdr'
 
 export const inject = ['agents']
 
 export function apply(ctx: Context): void {
-  // Herdr sets these in every pane it opens. Anywhere else this plugin does nothing.
-  const { HERDR_ENV, HERDR_PANE_ID, HERDR_SOCKET_PATH } = process.env
-  if (HERDR_ENV !== '1' || !HERDR_PANE_ID || !HERDR_SOCKET_PATH) return
+  // Herdr sets these in every terminal it opens. Anywhere else this plugin does nothing.
+  const { HERDR_ENV, HERDR_PANE_ID, HERDR_SOCKET_PATH, HC_TERMINAL_ID } = process.env
+  const reporters: Reporter[] = []
+  if (HERDR_ENV === '1' && HERDR_PANE_ID && HERDR_SOCKET_PATH) {
+    reporters.push(new Reporter(herdrPane(HERDR_SOCKET_PATH, HERDR_PANE_ID, resumeCommand(ctx.get('cmdlineArgs')?.get() ?? []))))
+  }
+  if (HC_TERMINAL_ID && process.stdout.isTTY) reporters.push(new Reporter(desktopTerminal()))
+  if (reporters.length === 0) return
 
-  const pane = new Pane(HERDR_SOCKET_PATH, HERDR_PANE_ID, resumeCommand(ctx.get('cmdlineArgs')?.get() ?? []))
+  // Before the first state, which tells other agents that they can send messages.
+  if (ownsTerminal()) ctx.inject(['sessionController', 'workspaceRegistry'], openInbox)
+
   /** Approvals and questions that wait for the user. */
   const waits = new Map<AgentPauseId, Agent>()
-  // One pane stands for every session of the Web UI, child agents included, so the state is that of all agents together.
+  // One terminal stands for every session of the Web UI, child agents included, so the state is that of all agents together.
   const update = (): void => {
-    pane.report(waits.size > 0 ? 'blocked' : ctx.agents.list().some(agent => agent.status === 'running') ? 'working' : 'idle')
+    const state = waits.size > 0 ? 'blocked' : ctx.agents.list().some(agent => agent.status === 'running') ? 'working' : 'idle'
+    for (const reporter of reporters) reporter.report(state)
   }
 
   ctx.on('agent/status', update)
@@ -37,7 +47,7 @@ export function apply(ctx: Context): void {
     for (const [id, waiting] of waits) if (waiting === agent) waits.delete(id)
     update()
   })
-  ctx.effect(() => () => pane.release(), 'bundsh-herdr.release')
+  ctx.effect(() => async () => { await Promise.all(reporters.map(reporter => reporter.release())) }, 'bundsh-herdr.release')
   update()
 }
 

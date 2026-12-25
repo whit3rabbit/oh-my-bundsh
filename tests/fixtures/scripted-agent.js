@@ -2,6 +2,7 @@
  * Test plugin: runs agents in the real engine with a model that follows a script.
  * Each scenario gets its own agent with the Web UI's standard preset, unless it names another. Its steps are tool calls, answers, or file writes
  * that stand for the user changing a file in between. Child agents follow `child` instead.
+ * A session that no scenario started, because there is none, repeats each message, or makes the tool call that it holds.
  * With `commands`, the user types slash commands, not a message. The outcome goes to the file named by config.output.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -29,8 +30,18 @@ class Script extends LlmAdapter {
     return Promise.resolve({ provider, id: model, name: model, context: { contextWindow: 1_000_000 }, inputModalities: ['text'] })
   }
 
+  * obey(messages) {
+    const said = message => message.role === 'user' && !textOf(message).startsWith('<system-reminder>')
+    const heard = textOf(messages.findLast(said))
+    const answered = messages.findLastIndex(message => message.role === 'tool') > messages.findLastIndex(said)
+    if (answered || !heard.startsWith('[')) return yield* reply({ type: 'text', text: `You said ${heard}` }, 'stop')
+    const [tool, input] = JSON.parse(heard)
+    yield* reply({ type: 'tool-call', id: `call-${++this.calls}`, name: tool, arguments: JSON.stringify(input) }, 'tool-calls')
+  }
+
   async* stream(options) {
     if (options.purpose !== undefined) return yield* reply({ type: 'text', text: 'Title' }, 'stop')
+    if (!this.root) return yield* this.obey(options.messages)
     const { steps, outcome } = options.sessionId === this.root.id ? this.root : this.child
     if (outcome === this.child.outcome) this.child.id = options.sessionId
     outcome.tools = options.tools.map(tool => tool.name)

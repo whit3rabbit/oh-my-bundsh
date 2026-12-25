@@ -47,7 +47,7 @@ All of them are on from the first start. `bundsh setup` asks no questions.
 | Plugin | Adds |
 | --- | --- |
 | [code-review](packages/code-review/README.md) | `/review`: a separate agent that cannot change files reviews your changes |
-| [herdr](packages/herdr/README.md) | Shows in [Herdr](https://herdr.dev) whether bundsh is idle, working or waiting for you. Does nothing elsewhere |
+| [herdr](packages/herdr/README.md) | Shows in [Herdr](https://herdr.dev) whether bundsh is idle, working or waiting for you, and takes messages from you and other agents there. Does nothing elsewhere |
 | [lsp](packages/lsp/README.md) | `lsp`: jump to definitions, references and implementations. TypeScript and Python work at once; Go, C, C++ and Rust need their language server installed |
 | [tool-ast](packages/tool-ast/README.md) | `ast_grep` and `ast_edit`: search and rewrite code by syntax instead of text |
 

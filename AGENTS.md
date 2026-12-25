@@ -19,7 +19,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/bundle` | `@bundsh/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
 | `packages/banner` | `@bundsh/banner` | Smallest working plugin. Copy it to start a new one |
 | `packages/code-review` | `@bundsh/code-review` | `/review`, derived from a third-party plugin (Apache-2.0). Its reviewer must stay unable to write |
-| `packages/herdr` | `@bundsh/herdr` | Reports idle, working or blocked to a Herdr pane, over its local socket. Derived from a third-party plugin |
+| `packages/herdr` | `@bundsh/herdr` | Reports idle, working or blocked to the Herdr terminal program (local socket) and desktop app (OSC 7501), and turns text typed into that terminal into a session's messages. Derived from a third-party plugin |
 | `packages/lsp` | `@bundsh/lsp` | `lsp`: code navigation. `src/engine` is copied from the submodule by `scripts/copy-lsp.ts`; never edit it |
 | `packages/tool-ast` | `@bundsh/tool-ast` | `ast_grep` and `ast_edit`, derived from a third-party plugin |
 | `tests/smoke.test.ts` | | Runs the launcher against the real engine |

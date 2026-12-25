@@ -1,0 +1,78 @@
+/**
+ * Turns what arrives on a terminal in raw mode into messages. Raw mode, because a terminal otherwise cuts lines at about
+ * 1000 bytes and would make a message of every line. Both Herdrs mark a paste as one piece when the program asks for it.
+ */
+export const START = '\u001B[?2004h'
+export const STOP = '\u001B[?2004l'
+
+const PASTE_START = '\u001B[200~'
+const PASTE_END = '\u001B[201~'
+/** A key sequence, one control character, or text. An unfinished sequence matches nothing and waits for its rest. */
+const KEY = /\u001B\[[0-?]*[ -/]*[@-~]|\u001BO.|\u001B[^[O\u001B]|\u001B(?=\u001B)|[\0-\u001A\u001C-\u001F\u007F]|[^\0-\u001F\u007F]+/uy
+
+export interface KeyboardEvents {
+  submit(message: string): void
+  /** Show this on the terminal. */
+  echo(text: string): void
+  /** Ctrl+C, which no longer sends a signal by itself. */
+  interrupt(): void
+}
+
+export class Keyboard {
+  private draft = ''
+  private unread = ''
+  private pasting = false
+
+  constructor(private readonly on: KeyboardEvents) {}
+
+  feed(chunk: string): void {
+    this.unread += chunk
+    while (this.pasting ? this.paste() : this.key()) { /* until nothing complete is left */ }
+  }
+
+  private paste(): boolean {
+    const end = this.unread.indexOf(PASTE_END)
+    if (end < 0) return false
+    this.type(this.unread.slice(0, end).replaceAll(/\r\n?/gu, '\n'))
+    this.unread = this.unread.slice(end + PASTE_END.length)
+    this.pasting = false
+    return true
+  }
+
+  private key(): boolean {
+    KEY.lastIndex = 0
+    const key = KEY.exec(this.unread)?.[0]
+    if (key === undefined) return false
+    this.unread = this.unread.slice(key.length)
+    if (key === PASTE_START) this.pasting = true
+    else if (key === '\r' || key === '\n') this.submit()
+    else if (key === '\u0003') this.on.interrupt()
+    else if (key === '\u007F' || key === '\b') this.erase()
+    else if (!/^[\0-\u001F]/u.test(key)) this.type(key)
+    return true
+  }
+
+  private type(text: string): void {
+    this.draft += text
+    this.on.echo(printable(text))
+  }
+
+  private erase(): void {
+    const characters = [...this.draft]
+    if (characters.pop() === undefined) return
+    this.draft = characters.join('')
+    this.on.echo('\b \b')
+  }
+
+  private submit(): void {
+    const message = this.draft.trim()
+    this.draft = ''
+    this.on.echo('\n')
+    if (message) this.on.submit(message)
+  }
+}
+
+/** Without control characters, with which a message or a model could change the terminal or report a false state. */
+export function printable(text: string): string {
+  return text.replaceAll(/[\0-\u0008\u000B-\u001F\u007F-\u009F]/gu, '')
+}

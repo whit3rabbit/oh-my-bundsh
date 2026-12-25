@@ -3,7 +3,8 @@ import { createServer, type Server, type Socket } from 'node:net'
 import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { engineDir } from '../packages/launcher/src/engine.ts'
-import { engine, freshEnv, launch, runAgents, temp, type Outcome } from './helpers.ts'
+import { Keyboard } from '../packages/herdr/src/keyboard.ts'
+import { cli, engine, freshEnv, launch, launchInTerminal, runAgents, scripted, temp, type Outcome } from './helpers.ts'
 
 interface Request { method: string; params: { pane_id: string; source: string; agent: string; seq: number; state?: string; resume_argv?: string[] } }
 
@@ -122,3 +123,102 @@ test.concurrent('keeps showing working while only a child agent is busy, until i
   expect(review?.results).toHaveLength(1)
   expect(pane.states()).toEqual(['working', RELEASE])
 }, 60_000)
+
+/** A terminal whose sessions repeat what they are told. */
+function inTerminal(env: Record<string, string>, cwd = temp(), model = 'scripted') {
+  const fresh = freshEnv(env)
+  const { args } = scripted(fresh, {}, [{ id: 'agent-default-model', config: { provider: model, model } }])
+  return launchInTerminal({ env: fresh, cwd, args })
+}
+/** The states that the desktop app read from the terminal's output. */
+const programStatus = (output: string): string[] => [...output.matchAll(/\u001B\]7501;state=(\w+):app=bundsh\u001B\\/gu)].map(([, state]) => state as string)
+const HINT = 'Type a message here'
+
+test.concurrent.skipIf(process.platform === 'win32')('works on what is typed into its terminal, and replies there', async () => {
+  const [pane, cwd] = [await herdr(), temp()]
+  const app = inTerminal({ ...pane.env, HC_TERMINAL_ID: 't1' }, cwd)
+  await app.until(HINT)
+  await app.until('state=idle')
+  // Both Herdrs send a message as a paste, then Enter.
+  app.type('\u001B[200~<hc from="t2">Two\nlines</hc>\u001B[201~')
+  app.type('\r')
+  await app.until('You said <hc from="t2">Two\r\nlines</hc>')
+  // The second message arrives while the first is worked on. Each gets its own turn, in the same session.
+  app.type(`${JSON.stringify(pause(1))}\r`)
+  await Bun.sleep(400)
+  app.type('where\r')
+  await app.until('You said where')
+  app.type(`${JSON.stringify(['bash', { command: 'pwd > place', description: 'Look' }])}\r`)
+  await app.until('You said ["bash",{"command":"pwd')
+  expect(await Bun.file(join(cwd, 'place')).text()).toBe(`${cwd}\n`)
+  app.type(`${JSON.stringify(['ask_user_question', { questions: [{ id: 'a', header: 'Pick', question: 'Which?', options: [{ label: 'A', description: 'a' }, { label: 'B', description: 'b' }] }] }])}\r`)
+  await app.until('Waiting for an answer in the Web UI.')
+  await Bun.sleep(300)
+  // Ctrl+C has to work although bundsh reads the keys itself.
+  app.type('\u0003')
+  expect(await app.exited).toBe(130)
+  expect(app.restored()).toBe(true)
+  const states = programStatus(app.stdout())
+  expect(states[0]).toBe('idle')
+  expect(states.slice(-3)).toEqual(['working', 'blocked', 'clear'])
+  expect(pane.states()).toEqual([...states.slice(0, -1), RELEASE])
+}, 60_000)
+
+test.concurrent.skipIf(process.platform === 'win32')('says so in the terminal when a message cannot be worked on', async () => {
+  const app = inTerminal({ HC_TERMINAL_ID: 't1' }, temp(), '')
+  await app.until(HINT)
+  app.type('Hello\r')
+  await app.until('The turn failed:')
+  expect(await app.stop()).toBe(0)
+  expect(app.restored()).toBe(true)
+}, 60_000)
+
+test.concurrent.skipIf(process.platform === 'win32')('leaves the terminal alone outside Herdr, in the background and when it is piped', async () => {
+  const usual = inTerminal({})
+  await usual.until('dsh web:')
+  usual.type('Hello\r')
+  await Bun.sleep(500)
+  expect(await usual.stop()).toBe(0)
+  expect(usual.stdout()).not.toMatch(/You said|7501|2004|Type a message/u)
+
+  // The system suspends a background process that changes the settings of the terminal. Only an interactive shell starts a real one.
+  const env = freshEnv({ HC_TERMINAL_ID: 't1' })
+  let output = ''
+  const shell = Bun.spawn(['/bin/bash', '--norc', '--noprofile', '-ic', `${cli} --no-open --port 0 & child=$!; read stop; kill $child; wait $child; echo "ended $?"`], {
+    cwd: temp(), env, terminal: { data: (_, data) => { output += new TextDecoder().decode(data) } },
+  })
+  for (const deadline = Date.now() + 20_000; !output.includes('dsh web:') && Date.now() < deadline;) await Bun.sleep(25)
+  await Bun.sleep(300)
+  shell.terminal?.write('\n')
+  await shell.exited
+  expect(output).toContain('ended 0')
+  expect(output).not.toContain(HINT)
+  expect(programStatus(output)).toEqual(['idle', 'clear'])
+
+  const piped = launch({ env: freshEnv({ HC_TERMINAL_ID: 't1' }) })
+  await piped.until('dsh web:')
+  await Bun.sleep(300)
+  expect(await piped.stop()).toBe(0)
+  expect(piped.stdout()).not.toContain('\u001B')
+}, 60_000)
+
+test('reads keys and pastes however they are cut up, and shows no control characters', () => {
+  const read = (...chunks: string[]) => {
+    const seen = { messages: [] as string[], echo: '', interrupts: 0 }
+    const keyboard = new Keyboard({
+      submit: (message) => { seen.messages.push(message) },
+      echo: (text) => { seen.echo += text },
+      interrupt: () => { seen.interrupts++ },
+    })
+    for (const chunk of chunks) keyboard.feed(chunk)
+    return seen
+  }
+  const paste = '\u001B[200~a\r\nb\rc\u001B]0;title\u0007\u001B[201~\r'
+  expect(read(paste)).toEqual({ messages: ['a\nb\nc\u001B]0;title\u0007'], echo: 'a\nb\nc]0;title\n', interrupts: 0 })
+  expect(read(...paste).messages).toEqual(read(paste).messages)
+  expect(read('one\rtwo\r', '\r', '  \r').messages).toEqual(['one', 'two'])
+  expect(read('né\u{1F600}\u007F\u007Fo\r').messages).toEqual(['no'])
+  // Arrows, Alt+x, a function key and Escape before a key are not text.
+  expect(read('a\u001B[D\u001B[1;5C\u001Bx\u001BOP\u001B\u001B[Ab\r').messages).toEqual(['ab'])
+  expect(read('a\u0003').interrupts).toBe(1)
+})
