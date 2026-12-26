@@ -13,5 +13,5 @@
   },
   "include": ["packages/*/src", "scripts", "tests"],
   // Code for the browser, which has its own tsconfig.json.
-  "exclude": ["packages/ghostty/src/client", "packages/ghostty/src/engine"]
+  "exclude": ["packages/ghostty/src/client", "packages/ghostty/src/engine", "packages/skills-manager/src/client"]
 }

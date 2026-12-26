@@ -70,6 +70,7 @@ compact.json        /autocompact settings (enabled, window, pct, mode), written 
 lsp/<server>/       the only place, besides the temporary directory, that a language server may write to
 marketplace/        installed Claude Code plugins, their catalogs, data and state.json, written by the marketplace plugin
 skills/             the user's skills. The marketplace plugin adds some, and changes only those it recorded
+skills-manager/     state.json (disabled skills/sources, entry placement) and trash/, written by the skills-manager plugin
 everything else     written by the engine: settings, sessions, credentials
 ```
 
@@ -100,6 +101,7 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 | Providers are a list in a plugin; the page and the protocols are the engine's | A new provider is one line here and needs no engine release | The list goes stale, and only a manual check notices |
 | Tool schemas are adapted by a plugin, through an engine event that only sees the sent copy | Rules change with each provider and need no engine release. Validation and session logs keep the original | Which rules an endpoint gets is a guess from its model name, protocol and address |
 | Marketplaces are a plugin with slash commands, and no tool | The engine's own plugin index holds DSH packages, not Claude Code's format. Without a tool, a prompt injection cannot install code | The agent cannot install a skill when asked to; the user types the command |
+| `@bundsh/skills-manager` talks to `@bundsh/marketplace` through an optional Cordis service (`bundshMarketplace`) | Plugins never import each other and each must work alone. Sharing the service keeps `/skills disable` and the Web UI in sync with no agent tool | Two small state files when `@bundsh/marketplace` is off; browser half commits `lib/client.js` built by `Bun.build` |
 | The engine's hook protocol is copied, and its bridge rewritten | The executable has neither, and the bridge does not know Claude Code's tool names | A script must run after each engine update; a test checks it |
 | `@bundsh/compact` shadows `/compact` per agent and clamps below stock `compaction-basic` | Presets mount stock `compaction-basic`, and our bundle may not override engine-owned rows | Higher thresholds and `off`/`auto` suppression wait for a `compaction/before-auto` hook in `dsh-bun` |
 | Own profile and state directory | Cannot damage an existing DSH install | Settings are not shared with it |
