@@ -58,8 +58,8 @@ const curatedOffers: readonly Offer[] = [
   shipped('openrouter', 'OpenRouter', 'https://openrouter.ai/settings/keys', { ...relay, label: 'has free models' }),
   shipped('vercel-ai-gateway', 'Vercel AI Gateway', 'https://vercel.com/ai-gateway', relay),
   shipped('huggingface', 'Hugging Face Inference', 'https://huggingface.co/settings/tokens', relay),
-  // Free models are served only to OpenCode's own app. See README.md.
-  shipped('opencode', 'OpenCode Zen', 'https://opencode.ai/auth', { ...relay, label: 'free models are for OpenCode only' }),
+  // The engine's list for Zen includes its free models, but OpenCode serves those only to its own app.
+  shipped('opencode', 'OpenCode Zen', 'https://opencode.ai/auth', { ...relay, label: 'paid models only, free ones need the OpenCode app' }),
   shipped('opencode-go', 'OpenCode Go', 'https://opencode.ai/auth', { ...relay, label: 'subscription' }),
   shipped('radius', 'Radius', 'https://radius.pi.dev', relay),
   gateway('aimlapi', 'AIML API', 'https://api.aimlapi.com/v1', 'https://aimlapi.com/app/keys'),
