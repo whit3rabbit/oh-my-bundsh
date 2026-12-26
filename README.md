@@ -48,7 +48,7 @@ bun run engine:build
 bun run bundsh
 ```
 
-`engine:build` fetches the dsh-bun submodule and compiles it. Allow about 4 GB of disk space. Then open the printed URL and add a provider in **Settings > Models**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted service.
+`engine:build` fetches the dsh-bun submodule and compiles it. Allow about 4 GB of disk space. Then open the printed URL and add a provider in **Settings > Models**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted service. Some are free: see [Start for free](packages/providers/README.md#start-for-free).
 
 To skip the build, use the last dsh-bun release instead. It is a download of about 130 MB, checked by SHA-256, and it lacks only Office previews. It runs on macOS, Linux with glibc (both x64 and ARM) and Windows x64:
 

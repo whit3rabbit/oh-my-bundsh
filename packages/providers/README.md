@@ -10,6 +10,34 @@ Lists model servers and services by name on the Models page (**Settings > Models
 
 For a server that is not in the list, use **OpenAI-compatible (Chat Completions)**, which the form opens on.
 
+## Start for free
+
+Checked on 2026-12-26. Free offers change often, so follow the links for the current terms.
+
+1. **On your own machine:** Ollama, LM Studio or llama.cpp with an open-weight model. No account and no limits, and nothing leaves your machine.
+2. **Hosted, with a key from a free account:** OpenRouter, Kilo Gateway or Google Gemini. On the first two choose models that end in `:free`. Many are open-weight, such as GLM, Nemotron and Gemma. Kilo's `kilo-auto/free` picks a free model for you.
+3. **With an account you pay for:** OpenCode Go or Zen, see below, or any other service in the list.
+
+| Service | Free limit | Your prompts |
+| --- | --- | --- |
+| [Kilo Gateway](https://kilo.ai/docs/gateway/usage-and-billing) | Per account. The number is not published | Automatic selection may use providers that [log prompts and use them](https://kilo.ai/docs/gateway/models-and-providers) to improve their services |
+| [OpenRouter](https://openrouter.ai/docs/api/reference/limits) | 20 requests a minute and 50 a day, or 1,000 a day once you have bought 10 credits | Its [FAQ](https://openrouter.ai/docs/faq) states no separate rule for free models. Check each model's provider |
+| [Google Gemini](https://aistudio.google.com/docs/pricing) | Differs by model | Used to improve Google's products for most free models |
+
+- **Do not use a free hosted model for private code.**
+- The agent sends a request for each step, so 50 requests are a few tasks.
+- Kilo also serves its free models without a key, but the engine here cannot use that yet: it always sends one, and Kilo refuses a made-up key. The fix is [dsh-bun#89](https://github.com/whit3rabbit/dsh-bun/pull/89).
+- None of these was tested with a real key. We could not find out whether each account needs a payment card.
+- Groq is not listed here: the one limit its documentation showed us, 8,000 tokens a minute, is less than the first message of a session.
+
+## OpenCode
+
+Zen (pay for what you use) and Go (subscription) are both in the list. Create a key on the page the form links to, paste it, and choose models.
+
+- **Zen's free models do not work here**, though the form lists them (`big-pickle` and names that end in `-free`). OpenCode [serves them only to its own app](https://opencode.ai/docs/zen/). Some plugins get them by posing as that app; this one does not. If you leave every model unchecked, they also appear in the model menu.
+- **Not tested with a real account.** A test with a local server shows that the key and OpenCode's session header are sent.
+- Go [asks other clients](https://opencode.ai/docs/go/) to send a name of their own. The engine sends `agent-client/<version>` to every service, which says nothing about you. We do not know if Go ever objects to it.
+
 ## Behavior
 
 - The plugin contacts nothing, stores nothing and adds no model. It only suggests what to fill in. The page contacts a server when you select **Fetch models**.

@@ -139,6 +139,7 @@ It must be off until the user configures it: a silent switch from a local to a h
 | Model handoff (omp `/prewalk`) | A strong model cannot plan and then pass the work to a cheaper one | Unproven | M | Could cut cost. Related to model fallback. Only between models the user chose, so that a local session never moves to a hosted model unasked |
 | Session handoff (omp `/handoff`) | No way to continue long work in a clean session with a summary | Plugin, unproven | S | Reuse the summary of `compact` |
 | Checkpoint and rewind for the agent | A dead end stays in the context | Unproven | M | The agent marks a point, explores, then keeps only a report. Not the same as conversation rewind, which is for the user |
+| OpenCode as a helper agent | OpenCode's free models work only in its own app | Plugin, unproven | M | Off by default. Hand a task to the user's installed OpenCode through `opencode acp`, which it documents for other clients. A helper agent, not a model in the menu, because OpenCode runs its own tools. **Solve first:** a repository's `opencode.json` can load plugins and MCP servers, and we found no documented setting against it, so a sandboxed prototype must show that a hostile repository runs nothing. The engine's `dsh-subagent-acp` is not in the compiled engine and starts its child without a sandbox. Whether the free models work this way is not documented |
 | Fix all errors (omp `/cleanse`) | No command that finds every error and shares the fixes among subagents | Plugin, unproven | M | Builds on `lsp`. Better after isolated subagents |
 
 ## P3: only on request
@@ -169,6 +170,7 @@ It must be off until the user configures it: a silent switch from a local to a h
 | Autoresearch | Runs `git reset --hard` and `git clean` without a person watching |
 | In-process shell and search in Rust | Replaces parts of the engine for speed, and bypasses its sandbox design |
 | Disassemblers, benchmarks, voice mode, themes | Outside the purpose of bundsh |
+| Posing as the OpenCode app to use its free models | OpenCode limits them to its own app. Plugins that do this send its name, session ids and a shared key |
 | Credential broker | Meant for teams that share accounts |
 | Vibe mode, magic keywords, precise mode | Extra modes on top of subagents, thinking levels and goals |
 | `/ratchet`, `/dose`, `/sampling`, `/force` | Experimental, or model tuning that few sessions need |
@@ -236,6 +238,9 @@ omp builds most of its features in, so this lists tools, commands and modes, not
 | Create `rewind` sessions, with a control in the Web UI | Conversation rewind | P2 |
 | Keep model prices from the catalog | Spending limit in money | P2 |
 | `compaction/before-auto` event | Turning automatic compaction fully off in `compact` | P2 |
+| Send no key to an endpoint saved without one ([dsh-bun#89](https://github.com/whit3rabbit/dsh-bun/pull/89), open). Until then the Models page stores `none`, and `Bearer none` goes out | Kilo's free models without an account. Kilo answers 401 to `Bearer none` and 200 without the header (tested 2026-12-26). After the engine update, set `keyless` on its offer, keep the warning about logging in its label, let the test allow it, and update the `keyless` rule in `AGENTS.md` | P2 |
+| Leave Zen's free models out of the `opencode` list | The model menu offers models that OpenCode refuses to other clients | P3 |
+| Decide on a user agent for OpenCode Go, which asks for a client's own name | Go without the risk of being taken for abuse. A privacy tradeoff: the engine's `agent-client` is neutral on purpose | P3 |
 
 
 ## Suggested order

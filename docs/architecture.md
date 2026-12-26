@@ -38,7 +38,7 @@ The engine builds one list of plugin rows. A later layer can change what an earl
 
 Layer 3 comes after both privacy patches, so a careless row could turn a disabled service back on. That is why the bundle may only insert rows whose ids start with `bundsh-`. Users come after us and can change or disable anything.
 
-One plugin does show something the privacy layer hides: `providers` lists the 17 China-based providers again, each with a label. It does this through the engine's `ctx.piAiProviders.offer()`, not by changing the engine's `excludedCatalogProviders`. An offer is only a suggestion on the Models page. Nothing is contacted until the user picks a provider and enters a key for it.
+One plugin does show something the privacy layer hides: `providers` lists the 17 China-based providers again, each with a label. It does this through the engine's `ctx.piAiProviders.offer()`, not by changing the engine's `excludedCatalogProviders`. An offer is only a suggestion on the Models page. Nothing is contacted until the user picks a provider and fetches its models or uses it. An offer marked `keyless` lets the user leave the key empty; whether a request then carries no key at all is up to the engine.
 
 `bundsh plugin enable` and `disable` write one entry to layer 4, holding only `id` and `disabled`, and remove it when the bundle's default already gives that state. They then read the result back from the engine. If another entry of the user's decides, they restore the file and say so. A running `bundsh` applies the change at once, except with releases up to `r3`, whose live reload does not work under Bun. The launcher cannot tell which one is running, so it always advises a restart.
 
