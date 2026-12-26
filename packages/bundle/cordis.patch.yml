@@ -33,3 +33,5 @@
       name: '@bundsh/read-guard'
     - id: bundsh-stats
       name: '@bundsh/stats'
+    - id: bundsh-thinking
+      name: '@bundsh/thinking'

@@ -30,6 +30,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/schema-compat` | `@bundsh/schema-compat` | Adapts the sent copy of tool schemas to each endpoint. A rewrite may accept more than the original, never less, and must not edit its input |
 | `packages/session-search` | `@bundsh/session-search` | Turns on the engine's session search. `search.ts` keeps its index to the searched directory and past damaged sessions |
 | `packages/stats` | `@bundsh/stats` | Turns on the engine's Statistics tab. It makes a loader entry, because the engine serves the browser half of a package only for one |
+| `packages/thinking` | `@bundsh/thinking` | `/effort`, an inline composer effort control (`conversation.input.right`), and `Ctrl+Shift+E` to cycle thinking effort without shadowing `ModelSelect`. `lib` is written by `scripts/build-thinking.ts`; never edit it |
 | `packages/tool-ast` | `@bundsh/tool-ast` | `ast_grep` and `ast_edit`, derived from a third-party plugin |
 | `packages/worktree` | `@bundsh/worktree` | Turns on the engine's worktree tools, off by default. Keep `retainOnArchive`: the engine's cleanup runs the repository's Git filters outside the sandbox |
 | `tests/smoke.test.ts` | | Runs the launcher against the real engine |
@@ -60,7 +61,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Plugins must not bundle `@deepseek-ai/*`.** Make them optional peers. The engine supplies the running copy, and a second copy breaks service identity.
 - **An executable a plugin needs** comes from a pinned dependency without install scripts, which Bun blocks. Never run one from `PATH` or from the repository, and never let it read the repository's configuration if that can load code. Three exceptions take programs that the user installed from `PATH`, without the entries a repository can fill. The first two confine them with `ctx.sandbox`. A language server (`packages/lsp`) also needs a test that shows it runs nothing a hostile repository plants. A debugger (`packages/debug`) runs the repository's code by design, so it starts only when the agent asks, with the session's own sandbox policy (`ctx.sandboxPolicy`), which is none under full access. The marketplace (`packages/marketplace`) runs `git` in a folder of its own, without a checkout, and starts the MCP servers that the user allowed, without a sandbox.
 - **A plugin cannot import an npm package by name**, only `@deepseek-ai/*` packages that are in the engine. The compiled engine does not read the `package.json` of an import, so it finds only packages with a root `index.js`.
-- Packages ship TypeScript source. There is no build step, and never minify: the engine reads parameter names from function source. The one exception is code for the browser, which cannot load TypeScript: `packages/ghostty` commits its build in `lib`. Run `bun scripts/build-ghostty.ts` after a change there.
+- Packages ship TypeScript source. There is no build step, and never minify: the engine reads parameter names from function source. The exception is code for the browser, which cannot load TypeScript: `packages/ghostty` and `packages/thinking` commit their builds in `lib`. Run `bun scripts/build-ghostty.ts` or `bun scripts/build-thinking.ts` after a change there.
 
 ## Add a plugin
 
@@ -77,7 +78,7 @@ For third-party code, check the license first. Keep its license file and copyrig
 
 1. `bun run engine:update` moves the submodule to the newest `privacy` commit. Plain `git submodule update --remote` fails in a shallow clone. Then run `bun scripts/copy-lsp.ts` and `bun scripts/copy-hooks.ts`.
 2. If the DSH version changed, update `engines.dsh` and the `@deepseek-ai/*` versions in each plugin. The engine skips a bundle whose range does not match and only prints a warning.
-3. `bun run engine:build && bun scripts/build-ghostty.ts && bun test`, then commit the new submodule pointer. If the test says that the engine's terminal changed, carry the change over to `packages/ghostty/src/client` and update the hash in the test.
+3. `bun run engine:build && bun scripts/build-ghostty.ts && bun scripts/build-thinking.ts && bun test`, then commit the new submodule pointer. If the test says that the engine's terminal changed, carry the change over to `packages/ghostty/src/client` and update the hash in the test.
 
 The release that `bundsh setup` downloads is separate. Releases before `r8` read the working directory's `.env`, and those before `r3` can run code from there, so never go back to one. To move it, pick a tag that ends in `-privacy` (others enable DeepSeek services). A release is public before all its files are uploaded, so check that the five `dsh-runtime-*.tar.gz` archives are there. Releases before `r7` lack the one for Windows. Then copy the new tag and hashes into `upstream.json`:
 
