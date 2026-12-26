@@ -34,12 +34,14 @@
         "@bundsh/herdr": "workspace:*",
         "@bundsh/lsp": "workspace:*",
         "@bundsh/marketplace": "workspace:*",
+        "@bundsh/model-switch": "workspace:*",
         "@bundsh/providers": "workspace:*",
         "@bundsh/read-guard": "workspace:*",
         "@bundsh/schema-compat": "workspace:*",
         "@bundsh/session-search": "workspace:*",
         "@bundsh/sidebar": "workspace:*",
         "@bundsh/stats": "workspace:*",
+        "@bundsh/thinking": "workspace:*",
         "@bundsh/tool-ast": "workspace:*",
         "@bundsh/worktree": "workspace:*",
       },
@@ -409,6 +411,37 @@
         "@deepseek-ai/schemastery",
       ],
     },
+    "packages/model-switch": {
+      "name": "@bundsh/model-switch",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.2.2-alpha.3",
+        "@deepseek-ai/dsh-agent": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-brand": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-llm": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-session": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-subagent": "0.4.0-alpha.1",
+        "@deepseek-ai/schemastery": "3.20.2-alpha.3",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.2.2-alpha.3",
+        "@deepseek-ai/dsh-agent": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-brand": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-llm": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-session": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-subagent": "^0.4.0-alpha.1",
+        "@deepseek-ai/schemastery": "~3.20.2-alpha.3",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+        "@deepseek-ai/dsh-agent",
+        "@deepseek-ai/dsh-brand",
+        "@deepseek-ai/dsh-llm",
+        "@deepseek-ai/dsh-session",
+        "@deepseek-ai/dsh-subagent",
+        "@deepseek-ai/schemastery",
+      ],
+    },
     "packages/providers": {
       "name": "@bundsh/providers",
       "version": "0.0.1",
@@ -601,6 +634,34 @@
         "@deepseek-ai/cordis",
       ],
     },
+    "packages/thinking": {
+      "name": "@bundsh/thinking",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.2.2-alpha.3",
+        "@deepseek-ai/dsh-agent": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-agent-default-model": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-brand": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-commands": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-llm": "0.4.0-alpha.1",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.2.2-alpha.3",
+        "@deepseek-ai/dsh-agent": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-agent-default-model": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-brand": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-commands": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-llm": "^0.4.0-alpha.1",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+        "@deepseek-ai/dsh-agent",
+        "@deepseek-ai/dsh-agent-default-model",
+        "@deepseek-ai/dsh-brand",
+        "@deepseek-ai/dsh-commands",
+        "@deepseek-ai/dsh-llm",
+      ],
+    },
     "packages/tool-ast": {
       "name": "@bundsh/tool-ast",
       "version": "0.0.1",
@@ -709,6 +770,8 @@
 
     "@bundsh/marketplace": ["@bundsh/marketplace@workspace:packages/marketplace"],
 
+    "@bundsh/model-switch": ["@bundsh/model-switch@workspace:packages/model-switch"],
+
     "@bundsh/providers": ["@bundsh/providers@workspace:packages/providers"],
 
     "@bundsh/read-guard": ["@bundsh/read-guard@workspace:packages/read-guard"],
@@ -720,6 +783,8 @@
     "@bundsh/sidebar": ["@bundsh/sidebar@workspace:packages/sidebar"],
 
     "@bundsh/stats": ["@bundsh/stats@workspace:packages/stats"],
+
+    "@bundsh/thinking": ["@bundsh/thinking@workspace:packages/thinking"],
 
     "@bundsh/tool-ast": ["@bundsh/tool-ast@workspace:packages/tool-ast"],
 
@@ -784,6 +849,8 @@
     "@deepseek-ai/cosmokit": ["@deepseek-ai/cosmokit@1.10.2-alpha.3", "", {}, "sha512-1TTZYYiFA+nDKH7974poZbjcih2Lp2Slih5yQLY04z2ggbGVmpq9QOw/AFUdq50LjWylLKFD3+RtZs/Vg5fHAw=="],
 
     "@deepseek-ai/dsh-agent": ["@deepseek-ai/dsh-agent@0.4.0-alpha.1", "", { "dependencies": { "@deepseek-ai/dsh-brand": "0.4.0-alpha.1", "zod": "4.6.6" }, "peerDependencies": { "@deepseek-ai/cordis": "~4.2.2-alpha.3", "@deepseek-ai/dsh-llm": "0.4.0-alpha.1", "@deepseek-ai/dsh-scope": "0.4.0-alpha.1", "@deepseek-ai/dsh-session": "0.4.0-alpha.1", "@deepseek-ai/dsh-session-data": "0.4.0-alpha.1", "@deepseek-ai/dsh-session-projection": "0.4.0-alpha.1", "@deepseek-ai/dsh-system-prompt": "0.4.0-alpha.1", "@deepseek-ai/dsh-typert-protocol": "0.4.0-alpha.1", "@deepseek-ai/dsh-util-values": "0.4.0-alpha.1", "@deepseek-ai/dsh-workspace": "0.4.0-alpha.1" }, "optionalPeers": ["@deepseek-ai/dsh-workspace"] }, "sha512-qpr3xUtDAlGl3ZA1sIDiCDVuVaYJKg3P8lP4NtsC+QK8RwVL4ZGlUHQJctoGLpog1rO5iJPrqSSaqEoyCx/L8g=="],
+
+    "@deepseek-ai/dsh-agent-default-model": ["@deepseek-ai/dsh-agent-default-model@0.4.0-alpha.1", "", { "dependencies": { "@deepseek-ai/dsh-brand": "0.4.0-alpha.1", "@deepseek-ai/dsh-config-editor": "0.4.0-alpha.1", "@deepseek-ai/schemastery": "~3.20.2-alpha.3" }, "peerDependencies": { "@deepseek-ai/cordis": "~4.2.2-alpha.3", "@deepseek-ai/dsh-agent": "0.4.0-alpha.1", "@deepseek-ai/dsh-llm": "0.4.0-alpha.1" } }, "sha512-Nxtu1sy8nuniVuVOFu2jJM51w0Df/BNDGVqCHZRls+7UUk3c9WftFs9ffW19ziaQ0v7fAL2kwL7c6GA403lYNw=="],
 
     "@deepseek-ai/dsh-agent-preset-registry": ["@deepseek-ai/dsh-agent-preset-registry@0.4.0-alpha.1", "", { "dependencies": { "@deepseek-ai/dsh-app-boot": "0.4.0-alpha.1", "@deepseek-ai/schemastery": "~3.20.2-alpha.3", "zod": "4.6.6" }, "peerDependencies": { "@deepseek-ai/cordis": "~4.2.2-alpha.3", "@deepseek-ai/cordis-plugin-include": "~1.2.2-alpha.3", "@deepseek-ai/cordis-plugin-loader": "~1.2.2-alpha.3", "@deepseek-ai/dsh-agent": "0.4.0-alpha.1", "@deepseek-ai/dsh-scope": "0.4.0-alpha.1", "@deepseek-ai/dsh-session": "0.4.0-alpha.1", "@deepseek-ai/dsh-session-projection": "0.4.0-alpha.1", "@deepseek-ai/dsh-settings": "0.4.0-alpha.1", "@deepseek-ai/dsh-system-prompt": "0.4.0-alpha.1", "@deepseek-ai/dsh-tools": "0.4.0-alpha.1", "@deepseek-ai/dsh-typert-protocol": "0.4.0-alpha.1" } }, "sha512-zEMpG00bkwM4FVPOGhZCcjT1zPlRZIVDoqcIQYEbOdULEtQGytrsTUHVbd/6z/62D+R8fO/t2BIl9ovL1KutfA=="],
 
