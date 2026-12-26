@@ -25,6 +25,7 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 | Session search | The agent looks up what was done in earlier sessions of the same directory | [session-search](packages/session-search) |
 | Long conversations | Structured summaries, on request or before the context fills | [compact](packages/compact) |
 | MCP tools with any model | Tool schemas adapted to what each provider accepts | [schema-compat](packages/schema-compat) |
+| Browser | The agent opens and uses web pages in your installed Chrome, Edge, Brave or Chromium, and you watch and can take over in the sidebar. It asks before it opens a site that is not on your computer | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) |
 | Herdr | Status and messages in the Herdr terminal program and desktop app | [herdr](packages/herdr) |
 | Ghostty terminal | Shell tabs in the Web UI's sidebar, drawn by Ghostty's emulator | [ghostty](packages/ghostty) |
 | Open in your own apps | Open a session's folder in Ghostty, iTerm2, Warp, kitty, VS Code, Cursor, Zed and others that you have installed | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/host/open-in-app/README.md) |
@@ -73,6 +74,7 @@ All of them are on from the first start, except `worktree`. `bundsh setup` asks 
 | Plugin | Commands and tools | What it adds |
 | --- | --- | --- |
 | [banner](packages/banner) | None | Prints the plugin version at startup. The smallest working plugin, to copy for your own |
+| `browser`, from the [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) | 14 tools that start with `browser_` | Opens, reads and operates web pages in a fresh browser without your sign-ins. No browser is included: without an installed one, the agent gets no such tools. They add about 1,900 tokens to each request |
 | [code-review](packages/code-review) | `/review`, `/review-status`, `/review-cancel` | A separate agent that cannot change files reviews your changes in the background |
 | [compact](packages/compact) | `/compact [instructions]`, `/autocompact` | Structured 9-section summaries of long conversations. Keeps the newest turns intact, stops after repeated failures, and runs `PreCompact` and `PostCompact` hooks |
 | [debug](packages/debug) | `debug` | Runs a program in a real debugger, in the sandbox. For Python, Go, JavaScript, Ruby and compiled programs, once you have installed a debugger for them |
@@ -99,7 +101,7 @@ bundsh plugin disable tool-ast
 
 Starting `bundsh` makes no outside requests in our test, which watches the first 12 seconds through a recording proxy. The proxy cannot see a connection that ignores proxy settings.
 
-These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, your model provider, web search and web fetch. An MCP server that you allowed, or added yourself, starts with `bundsh` and may go online then. The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.
+These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, your model provider, web search and web fetch, and sites you let the agent's browser open. Once you allow one public site, its pages can load from, and send to, any public address. An MCP server that you allowed, or added yourself, starts with `bundsh` and may go online then. The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.
 
 ## How it fits together
 

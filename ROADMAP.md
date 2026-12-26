@@ -10,7 +10,7 @@ Compared on 2026-12-25: bundsh `main` at `653e333`, engine `dsh-bun` at `67b0506
 
 1. **Two gaps are closed.** `read-guard` and `stats` turn on the read-before-edit guard and the statistics tab that the engine already contains.
 2. **Three plugins are worth building next:** errors after each edit, secret redaction, and project memory. The hooks for the first two work in a prototype.
-3. **Two features need only packaging fixes in `dsh-bun`:** side conversations and the browser. Two need real engine work: model fallback and conversation rewind.
+3. **Side conversations need only a packaging fix in `dsh-bun`.** The browser is done, with the engine's own add-on. Two features need real engine work: model fallback and conversation rewind.
 4. **One-shot use (`bundsh run "..."`) should need only launcher work.** Our tools are available in it. Saved keys are not yet.
 5. **No terminal UI.** The Web UI with Ghostty terminals covers it.
 
@@ -127,7 +127,6 @@ It must be off until the user configures it: a silent switch from a local to a h
 | Item | Gap | Feasibility | Size | Notes |
 | --- | --- | --- | --- | --- |
 | Conversation rewind | No return to an earlier message in place. Forks exist | Engine | M | The session format defines a `rewind` child, but we found nothing that creates one. Restoring files as well would go beyond omp |
-| Browser | The agent cannot operate a web page | Engine | S | Two packaging faults, see below. With both fixed in a copy of the engine, the agent opened and read a page in the installed Chrome. Off by default. It writes snapshots to `.playwright-mcp` in the project, so move those |
 | Isolated subagents | Parallel agents edit the same files | Plugin | M | A child can start in another directory, but the stock tool does not offer it. Combine with `ctx.worktrees`. Merging back is the hard part |
 | Advisor | No second model watching the main one | Plugin | M | Reuse the read-only limits of `code-review`, and `agent.steer()` for its notes. Off by default: it adds cost and sends the session to another model |
 | Stream rules (omp TTSR) | No rule that stops a reply when it matches a pattern | Plugin | M | Works in a prototype: wrap `llm/stream`, end the reply, then `agent.steer()` a reminder. It checked each finished text block. Stopping in the middle of a block is not tried |
@@ -194,7 +193,7 @@ omp builds most of its features in, so this lists tools, commands and modes, not
 | `eval` (Python and JavaScript) | Partly | Engine has TypeScript, off. Python is P3 |
 | `find` (search by meaning) | No | P3 |
 | `github`, `gitlab` | No, but the engine's source has a bundle | P2 |
-| Browser | No | P2 |
+| Browser | Yes | Engine |
 | `computer` | Partly | P3 |
 | `security_scan` | No | P3 |
 | `retain`, `recall`, `reflect`, `memory_edit` | No | P1, a simpler version |
@@ -234,7 +233,6 @@ omp builds most of its features in, so this lists tools, commands and modes, not
 | Ship `zod` beside the executable | Side conversations, `claude-code-mods` | P1 |
 | Let `agent/request-finish` retry with another model | Model fallback | P1 |
 | Hook on the sent copy of messages, and one to restore tool arguments | Reversible secret redaction | P2 |
-| Ship `@playwright/mcp`, and start it with `BUN_BE_BUN=1`, `--no-env-file` and `--config=/dev/null` | Browser. The package starts its server with `process.execPath`, which is `dsh-bun` itself in the compiled engine. The two flags keep Bun from loading the repository's `.env` and `bunfig.toml` | P2 |
 | Create `rewind` sessions, with a control in the Web UI | Conversation rewind | P2 |
 | Keep model prices from the catalog | Spending limit in money | P2 |
 | `compaction/before-auto` event | Turning automatic compaction fully off in `compact` | P2 |
@@ -246,7 +244,7 @@ omp builds most of its features in, so this lists tools, commands and modes, not
 | --- | --- | --- |
 | 0 | Release the `.env` fix and update the engine here | Done |
 | 1 | Items 1 and 2 | Done |
-| 2 | One `dsh-bun` release with both packaging fixes, then item 6 and the browser | One engine update serves two features |
+| 2 | A `dsh-bun` release with the packaging fix, then item 6 | Small |
 | 3 | Item 4 | Best fit with what bundsh promises |
 | 4 | Item 3 | Builds on `lsp` |
 | 5 | Item 7 | Needs the decision about saved keys |
@@ -258,6 +256,6 @@ Every plugin follows the steps in [AGENTS.md](AGENTS.md), including a test in th
 ## How this was checked
 
 - **Tested** in the locally built engine on Apple silicon, with a scripted model and temporary state: one-shot use, and prototypes for notes after an edit, redaction of tool results, stream rules and a step limit. The prototypes were small and are not in this repository.
-- **Tested in a changed copy of the engine:** side conversations (only that it loads and its button appears) and the browser (opening and reading one page).
+- **Tested in a changed copy of the engine:** side conversations (only that it loads and its button appears).
 - **Read in the source only:** model fallback, rewind, and the other hooks named above.
 - **Not checked:** omp's behavior, real model providers, Linux and Windows, the released r7 engine, redaction of typed messages, and anything marked "unproven".

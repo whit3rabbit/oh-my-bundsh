@@ -1,0 +1,44 @@
+/** The engine's browser add-on, which bundsh switches on. */
+import { expect, test } from 'bun:test'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { bundsh, freshEnv, runAgents, temp } from './helpers.ts'
+
+const BUNDLE = '@deepseek-ai/dsh-browser-bundle'
+const OURS = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@bundsh/bundle']
+
+test.concurrent('opens a local page, and asks before it opens another site', async () => {
+  using site = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response('<title>Shop</title><p>fresh pears', { headers: { 'content-type': 'text/html' } }) })
+  const outcomes = await runAgents({ buyer: { cwd: temp(), answers: ['Deny'], steps: [
+    { call: ['browser_navigate', { url: `http://localhost:${site.port}/` }] },
+    { call: ['browser_get_page_text', { tabId: 't1' }] },
+    { call: ['browser_navigate', { url: 'https://example.com/' }] },
+    { call: ['browser_request_access', { url: 'https://example.com/', reason: 'to compare prices' }] },
+  ] } })
+  const [opened, text, refused, asked] = outcomes.buyer?.results ?? []
+  expect(opened).toContain('Shop')
+  expect(text).toContain('fresh pears')
+  expect(refused).toContain('Call browser_request_access')
+  expect(outcomes.buyer?.asked).toHaveLength(1)
+  expect(outcomes.buyer?.asked[0]?.question).toContain('example.com')
+  expect(asked).toMatch(/refused|not allow/iu)
+}, 60_000)
+
+test.concurrent('is added once to an existing profile, and stays off when turned off', async () => {
+  const env = freshEnv()
+  const dir = join(env.BUNDSH_HOME as string, 'profiles/bundsh')
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, 'package.json')
+  const bundles = (): string[] => (JSON.parse(readFileSync(file, 'utf8')) as { dsh: { profile: { bundles: string[] } } }).dsh.profile.bundles
+  writeFileSync(file, JSON.stringify({ name: 'dsh-profile-bundsh', private: true, dependencies: { mine: '1.0.0' }, dsh: { profile: { bundles: OURS } } }))
+  writeFileSync(join(dir, 'cordis.patch.yml'), '# mine\n[]\n')
+
+  expect((await bundsh(env, 'plugin', 'disable', 'browser')).stdout).toContain('browser is now off')
+  expect(readFileSync(join(dir, 'cordis.patch.yml'), 'utf8')).toBe('# mine\n- id: browser-cdp\n  config:\n    localOnly: false\n')
+  expect(bundles()).toEqual(OURS)
+  expect((await bundsh(env, 'plugin', 'disable', 'browser')).stdout).toContain('already off')
+  expect(bundles()).toEqual(OURS)
+  expect((await bundsh(env, 'plugin', 'enable', 'browser')).stdout).toContain('browser is now on')
+  expect(bundles()).toEqual([...OURS, BUNDLE])
+  expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ dependencies: { mine: '1.0.0' } })
+}, 60_000)

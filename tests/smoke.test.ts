@@ -58,7 +58,8 @@ test.concurrent('our bundle only adds rows after the stock privacy configuration
   expect(added[0]).toBe('# == @bundsh/bundle')
   const ids = added.flatMap(line => /^- id: (.+)$/u.exec(line)?.[1] ?? [])
   expect(ids.length).toBeGreaterThan(0)
-  expect(ids.filter(id => !id.startsWith('bundsh-'))).toEqual([])
+  // The engine's own browser add-on, which the profile switches on.
+  expect(ids.filter(id => !id.startsWith('bundsh-'))).toEqual(['browser-use', 'browser-cdp', 'ui-browser-cdp'])
 }, 30_000)
 
 test.concurrent('starting inside an untrusted repository does not run its code', async () => {

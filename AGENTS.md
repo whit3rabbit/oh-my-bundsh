@@ -15,7 +15,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | --- | --- | --- |
 | `upstream/dsh-bun` | | The engine: shallow submodule, read-only here. It has its own `AGENTS.md` |
 | `scripts/engine.ts` | | Builds the submodule into `dist/engine` and updates it |
-| `packages/launcher` | `bundsh` | The command. `upstream.json` pins the release that `bundsh setup` downloads |
+| `packages/launcher` | `bundsh` | The command. `profile.ts` also switches on the engine's browser add-on, once for each profile. `upstream.json` pins the release that `bundsh setup` downloads |
 | `packages/bundle` | `@bundsh/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
 | `packages/banner` | `@bundsh/banner` | Smallest working plugin. Copy it to start a new one |
 | `packages/code-review` | `@bundsh/code-review` | `/review`, derived from a third-party plugin (Apache-2.0). Its reviewer must stay unable to write |
