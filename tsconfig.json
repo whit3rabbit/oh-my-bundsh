@@ -9,9 +9,12 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    // Tests import the host half of packages/sidebar, whose types reach into its browser half.
+    "jsx": "react-jsx"
   },
+  "files": ["packages/sidebar/src/client/css-modules.d.ts"],
   "include": ["packages/*/src", "scripts", "tests"],
   // Code for the browser, which has its own tsconfig.json.
-  "exclude": ["packages/ghostty/src/client", "packages/ghostty/src/engine"]
+  "exclude": ["packages/ghostty/src/client", "packages/ghostty/src/engine", "packages/sidebar/src"]
 }

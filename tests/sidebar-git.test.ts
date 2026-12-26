@@ -1,0 +1,264 @@
+import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import * as git from '../packages/sidebar/src/host/git/git.ts'
+import { gitGraph, gitHistory } from '../packages/sidebar/src/host/git/git-graph.ts'
+import { useSandbox } from '../packages/sidebar/src/host/git/guard.ts'
+
+// Everything here is configuration that a repository, or an agent that may write to one, can plant. No operation of
+// the panel may run it. The sandbox is a stand-in that confines nothing, so what these tests show is that Git never
+// starts the program, not that a sandbox contained it. tests/sidebar.test.ts uses the real one.
+const confined: { mode: string, workspaceRoot: string, additionalWritableRoots?: readonly string[] }[] = []
+useSandbox({ confine: async (argv, policy) => { confined.push(policy); return { argv: [...argv] } } })
+
+const home = realpathSync(mkdtempSync(join(tmpdir(), 'bundsh-sidebar-git-')))
+afterAll(() => rmSync(home, { recursive: true, force: true }))
+let count = 0
+let work = ''
+let ran = ''
+
+const sh = (name: string): string => `sh -c 'echo ${name} >> ${ran}; cat'`
+const canaries = (): string[] => existsSync(ran) ? [...new Set(readFileSync(ran, 'utf8').trim().split('\n'))] : []
+const raw = (cwd: string, ...args: string[]): string => {
+  const { exitCode, stdout, stderr } = Bun.spawnSync(['git', '-C', cwd, ...args])
+  if (exitCode !== 0) throw new Error(`git ${args.join(' ')}: ${stderr}`)
+  return stdout.toString().trim()
+}
+const script = (file: string, name: string): void => {
+  writeFileSync(file, `#!/bin/sh\necho ${name} >> ${ran}\n`)
+  chmodSync(file, 0o755)
+}
+const repository = (path: string): void => {
+  mkdirSync(path, { recursive: true })
+  raw(path, 'init', '-q', '-b', 'main')
+  raw(path, 'config', 'user.email', 'test@example.invalid')
+  raw(path, 'config', 'user.name', 'Test')
+  raw(path, 'config', 'commit.gpgSign', 'false')
+  writeFileSync(join(path, 'a.txt'), 'one\n')
+  writeFileSync(join(path, '.gitattributes'), '*.txt filter=x diff=x merge=x\n')
+  raw(path, 'add', '.')
+  raw(path, 'commit', '-qm', 'first')
+}
+
+beforeEach(() => {
+  work = join(home, String(++count))
+  ran = `${work}.ran`
+  confined.length = 0
+  repository(work)
+})
+
+const plant = {
+  'core.fsmonitor': () => raw(work, 'config', 'core.fsmonitor', sh('fsmonitor')),
+  'filter clean': () => raw(work, 'config', 'filter.x.clean', sh('clean')),
+  'filter process': () => { raw(work, 'config', 'filter.x.process', sh('process')); raw(work, 'config', 'filter.x.required', 'true') },
+  'filter from an included file': () => {
+    writeFileSync(join(work, 'planted'), `[filter "x"]\n\tclean = "${sh('included')}"\n`)
+    raw(work, 'config', 'include.path', '../planted')
+  },
+  'worktree configuration': () => { raw(work, 'config', 'extensions.worktreeConfig', 'true'); raw(work, 'config', '--worktree', 'filter.x.clean', sh('worktree')) },
+  'textconv': () => raw(work, 'config', 'diff.x.textconv', sh('textconv')),
+  'diff.external': () => raw(work, 'config', 'diff.external', sh('external')),
+  'diff command': () => raw(work, 'config', 'diff.x.command', sh('command')),
+  'pager': () => { raw(work, 'config', 'core.pager', sh('pager')); raw(work, 'config', 'pager.log', sh('pager')) },
+  'signature program': () => { raw(work, 'config', 'log.showSignature', 'true'); raw(work, 'config', 'gpg.program', sh('gpg')) },
+  'submodule': () => {
+    const inner = `${work}-inner`
+    repository(inner)
+    raw(work, '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', inner, 'sub')
+    raw(work, 'commit', '-qm', 'submodule')
+    raw(join(work, 'sub'), 'config', 'filter.x.clean', sh('submodule'))
+    raw(join(work, 'sub'), 'config', 'core.fsmonitor', sh('submodule'))
+    writeFileSync(join(work, 'sub/a.txt'), 'two\n')
+  },
+} satisfies Record<string, () => unknown>
+
+describe('nothing a repository configures runs when the panel reads it:', () => {
+  for (const [name, plantIt] of Object.entries(plant)) {
+    test(name, async () => {
+      plantIt()
+      writeFileSync(join(work, 'a.txt'), 'two\n')
+      const head = raw(work, 'rev-parse', 'HEAD')
+      rmSync(ran, { force: true })
+      const status = await git.status(work)
+      expect(status.entries.map(entry => entry.path)).toContain('a.txt')
+      expect(await git.diff(work, 'a.txt', false)).toContain('+two')
+      expect(await git.diffHead(work, 'a.txt')).toContain('+two')
+      expect(await git.commitDiff(work, head)).toContain('diff --git')
+      expect(await git.show(work, 'HEAD', 'a.txt')).toBe('one\n')
+      expect(await git.blame(work, 'a.txt', 1, 1)).toHaveLength(1)
+      expect((await git.log(work, 10, 0)).length).toBeGreaterThan(0)
+      expect((await gitGraph(work, {})).entries.length).toBeGreaterThan(0)
+      await gitHistory(work, {})
+      await git.commitInfo(work, head)
+      await git.branches(work)
+      await git.worktrees(work)
+      await git.repositories(work)
+      expect(canaries()).toEqual([])
+      expect(new Set(confined.map(policy => policy.mode))).toEqual(new Set(['read-only']))
+    })
+  }
+})
+
+const branch = (): void => {
+  raw(work, 'switch', '-qc', 'other')
+  writeFileSync(join(work, 'b.txt'), 'b\n')
+  raw(work, 'add', '.')
+  raw(work, 'commit', '-qm', 'second')
+  raw(work, 'switch', '-q', 'main')
+}
+
+describe('writing', () => {
+  test('stages, commits, discards, switches, reverts and picks, and may write to that repository only', async () => {
+    branch()
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    confined.length = 0
+    await git.stage(work, 'a.txt')
+    expect(raw(work, 'diff', '--cached', '--name-only')).toBe('a.txt')
+    await git.unstage(work, 'a.txt')
+    expect(raw(work, 'diff', '--cached', '--name-only')).toBe('')
+    await git.discard(work, 'a.txt')
+    expect(readFileSync(join(work, 'a.txt'), 'utf8')).toBe('one\n')
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    await git.stage(work, undefined)
+    await git.commit(work, 'from the panel')
+    expect(raw(work, 'log', '-1', '--format=%s')).toBe('from the panel')
+    await git.revert(work, raw(work, 'rev-parse', 'HEAD'))
+    expect(readFileSync(join(work, 'a.txt'), 'utf8')).toBe('one\n')
+    await git.cherryPick(work, raw(work, 'rev-parse', 'other'))
+    expect(existsSync(join(work, 'b.txt'))).toBe(true)
+    await git.checkout(work, 'other')
+    expect(raw(work, 'branch', '--show-current')).toBe('other')
+    const writes = confined.filter(policy => policy.mode !== 'read-only')
+    expect(writes).toHaveLength(8)
+    for (const policy of writes) expect(policy).toEqual({ mode: 'workspace-write', workspaceRoot: work, additionalWritableRoots: [] })
+  })
+
+  test('a linked worktree may also write to the Git directory it shares', async () => {
+    const linked = `${work}-linked`
+    raw(work, 'worktree', 'add', '-q', '-b', 'linked', linked)
+    writeFileSync(join(linked, 'a.txt'), 'two\n')
+    await git.stage(linked, undefined)
+    expect(confined.at(-1)).toEqual({ mode: 'workspace-write', workspaceRoot: linked, additionalWritableRoots: [join(work, '.git')] })
+  })
+
+  // Without its filter Git would store the wrong content, such as the plain text of a file that git-crypt protects.
+  test('stops where the repository has a filter of its own, instead of storing unfiltered files', async () => {
+    branch()
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    raw(work, 'config', 'filter.x.clean', sh('clean'))
+    raw(work, 'config', 'filter.x.smudge', sh('smudge'))
+    const head = raw(work, 'rev-parse', 'other')
+    rmSync(ran, { force: true })
+    for (const write of [
+      () => git.stage(work, undefined), () => git.discard(work, 'a.txt'), () => git.commit(work, 'x'), () => git.checkout(work, 'other'),
+      () => git.revert(work, head), () => git.cherryPick(work, head), () => git.pull(work),
+    ]) await expect(write()).rejects.toThrow(/filter\.x\.clean.*terminal/s)
+    expect(canaries()).toEqual([])
+  })
+
+  test('runs no monitor, checkout hook or configured hook', async () => {
+    branch()
+    raw(work, 'config', 'core.fsmonitor', sh('fsmonitor'))
+    for (const hook of ['post-checkout', 'post-commit', 'post-index-change', 'reference-transaction']) script(join(work, '.git/hooks', hook), hook)
+    raw(work, 'config', 'hook.planted.command', `echo configured >> ${ran}`)
+    for (const event of ['post-checkout', 'post-commit', 'post-index-change', 'reference-transaction']) raw(work, 'config', '--add', 'hook.planted.event', event)
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    rmSync(ran, { force: true })
+    await git.stage(work, undefined)
+    await git.commit(work, 'quiet')
+    await git.checkout(work, 'other')
+    expect(canaries()).toEqual([])
+  })
+
+  // Skipping them silently would hide that the repository's own checks did not run.
+  test('stops where a hook would have checked the commit', async () => {
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    await git.stage(work, undefined)
+    script(join(work, '.git/hooks/pre-commit'), 'pre-commit')
+    await expect(git.commit(work, 'x')).rejects.toThrow(/pre-commit.*terminal/s)
+    rmSync(join(work, '.git/hooks/pre-commit'))
+    mkdirSync(join(work, '.husky'))
+    script(join(work, '.husky/commit-msg'), 'husky')
+    raw(work, 'config', 'core.hooksPath', '.husky')
+    await expect(git.commit(work, 'x')).rejects.toThrow(/commit-msg.*terminal/s)
+    raw(work, 'config', '--unset', 'core.hooksPath')
+    raw(work, 'config', 'hook.lint.command', `echo lint >> ${ran}`)
+    raw(work, 'config', 'hook.lint.event', 'pre-commit')
+    await expect(git.commit(work, 'x')).rejects.toThrow(/pre-commit.*terminal/s)
+    raw(work, 'config', '--remove-section', 'hook.lint')
+    raw(work, 'config', 'gpg.program', sh('gpg'))
+    raw(work, 'config', 'commit.gpgSign', 'true')
+    await expect(git.commit(work, 'x')).rejects.toThrow(/gpg\.program.*terminal/s)
+    expect(canaries()).toEqual([])
+  })
+
+  test('pushes and pulls, but not with a program that the repository names', async () => {
+    const shared = `${work}-shared`
+    raw(home, 'init', '-q', '--bare', '-b', 'main', `${shared}/r.git`)
+    const port = 20_000 + Math.floor(Math.random() * 20_000)
+    const daemon = Bun.spawn(['git', 'daemon', '--reuseaddr', '--listen=127.0.0.1', `--port=${port}`, '--export-all', '--enable=receive-pack', `--base-path=${shared}`, shared], { stdout: 'ignore', stderr: 'ignore' })
+    try {
+      const url = `git://127.0.0.1:${port}/r.git`
+      for (let tries = 0; Bun.spawnSync(['git', 'ls-remote', url]).exitCode !== 0; tries++) {
+        if (tries > 50) throw new Error('git daemon did not start')
+        await Bun.sleep(50)
+      }
+      raw(work, 'remote', 'add', 'origin', url)
+      await git.publish(work)
+      const other = `${work}-clone`
+      raw(home, 'clone', '-q', url, other)
+      writeFileSync(join(work, 'a.txt'), 'two\n')
+      raw(work, 'commit', '-qam', 'more')
+      await git.push(work)
+      await git.pull(other)
+      expect(readFileSync(join(other, 'a.txt'), 'utf8')).toBe('two\n')
+
+      for (const [key, value] of [
+        ['core.sshCommand', sh('ssh')], ['credential.helper', `!${sh('helper')}`], ['credential.https://example.invalid.helper', `!${sh('helper')}`],
+        ['core.gitProxy', sh('proxy')], ['core.askPass', sh('askpass')], ['remote.origin.uploadpack', sh('uploadpack')],
+        ['remote.origin.receivepack', sh('receivepack')], ['remote.origin.vcs', 'planted'], ['protocol.ext.allow', 'always'], ['protocol.allow', 'always'],
+      ] as const) {
+        raw(work, 'config', key, value)
+        await expect(git.push(work)).rejects.toThrow(/terminal/)
+        await expect(git.pull(work)).rejects.toThrow(/terminal/)
+        raw(work, 'config', '--unset', key)
+      }
+      script(join(work, '.git/hooks/pre-push'), 'pre-push')
+      await expect(git.push(work)).rejects.toThrow(/pre-push.*terminal/s)
+      rmSync(join(work, '.git/hooks/pre-push'))
+
+      // A push into a folder runs the hooks of the repository in that folder, which a repository can carry with it.
+      script(join(shared, 'r.git/hooks/pre-receive'), 'receive')
+      raw(work, 'remote', 'set-url', 'origin', join(shared, 'r.git'))
+      raw(work, 'commit', '-q', '--allow-empty', '-m', 'third')
+      await expect(git.push(work)).rejects.toThrow(/transport 'file' not allowed/)
+      expect(canaries()).toEqual([])
+    } finally {
+      daemon.kill()
+      await daemon.exited
+    }
+  })
+})
+
+test('a git that the repository puts on PATH is not used', async () => {
+  const PATH = process.env.PATH
+  mkdirSync(join(work, 'bin'))
+  script(join(work, 'bin/git'), 'planted git')
+  process.env.PATH = `${join(work, 'bin')}:${PATH}`
+  try {
+    expect((await git.status(work)).isRepo).toBe(true)
+  } finally {
+    process.env.PATH = PATH
+  }
+  expect(canaries()).toEqual([])
+})
+
+test('a filter whose name cannot be passed on stops the read', async () => {
+  raw(work, 'config', 'filter.a=b.clean', sh('clean'))
+  writeFileSync(join(work, '.gitattributes'), '*.txt filter=a=b\n')
+  writeFileSync(join(work, 'a.txt'), 'two\n')
+  await git.status(work).catch(() => {})
+  await git.diff(work, 'a.txt', false).catch(() => {})
+  expect(canaries()).toEqual([])
+})
