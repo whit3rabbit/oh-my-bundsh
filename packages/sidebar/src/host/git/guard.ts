@@ -38,7 +38,7 @@ export interface GitLaunch {
 }
 
 /** Commands that only look at refs and objects, so no filter, hook or monitor is involved. */
-const PLAIN = new Set(['rev-parse', 'symbolic-ref', 'for-each-ref', 'remote', 'worktree', 'tag', 'shortlog', 'config', 'log', 'show'])
+const PLAIN = new Set(['rev-parse', 'symbolic-ref', 'for-each-ref', 'remote', 'worktree', 'tag', 'shortlog', 'config', 'log', 'show', 'ls-files'])
 const READS = new Set([...PLAIN, 'status', 'diff', 'blame'])
 
 const NO_DIFF_PROGRAMS = ['--no-ext-diff', '--no-textconv', '--ignore-submodules=dirty']
@@ -56,6 +56,8 @@ const FIXED = [
   'core.hooksPath=/dev/null',
   'log.showSignature=false',
   'diff.ignoreSubmodules=dirty',
+  // `diff` would run `git diff` in the submodule.
+  'diff.submodule=short',
   'submodule.recurse=false',
   'fetch.recurseSubmodules=false',
   'push.recurseSubmodules=no',
@@ -71,25 +73,35 @@ const CLEARED = [
   'GIT_ATTR_SOURCE', 'GIT_EXTERNAL_DIFF',
 ]
 
-/** Keys of the repository that name a program, by what a command does. */
-const CONTENT = /^(?:filter\..+\.(?:clean|smudge|process)|merge\..+\.driver)$/su
-const COMMIT = /^(?:gpg\.(?:.+\.)?(?:program|defaultkeycommand)|trailer\..+\.(?:cmd|command))$/su
-const NETWORK = /^(?:core\.(?:sshcommand|gitproxy|askpass|alternaterefscommand)|credential\.(?:.+\.)?helper|remote\..+\.(?:vcs|uploadpack|receivepack)|protocol\.(?:.+\.)?allow)$/su
+/**
+ * Keys of the repository that name a program, by what a command does. The name in the middle may be empty (`.*`).
+ * Git LFS lowercases its keys, so for those the case does not matter.
+ */
+const CONTENT = /^(?:filter\..*\.(?:clean|smudge|process)|merge\..*\.driver)$/su
+const LFS_EXTENSION = /^lfs\.extension\..*\.(?:clean|smudge)$/isu
+const LFS_TRANSFER = /^lfs\.customtransfer\..*\.(?:path|args)$/isu
+const COMMIT = /^(?:gpg\.(?:.*\.)?(?:program|defaultkeycommand)|trailer\..*\.(?:cmd|command))$/su
+const NETWORK = /^(?:core\.(?:sshcommand|gitproxy|askpass|alternaterefscommand)|credential\.(?:.*\.)?helper|remote\..*\.(?:vcs|uploadpack|receivepack)|protocol\.(?:.*\.)?allow)$/su
+/** What makes a clone partial, so that Git fetches missing files whenever a command needs them. */
+const PARTIAL = /^(?:remote\..*\.(?:promisor|partialclonefilter)|extensions\.partialclone)$/su
+const STORE = [CONTENT, LFS_EXTENSION]
+const CHECK_OUT = [...STORE, LFS_TRANSFER]
 const COMMIT_HOOKS = ['pre-commit', 'prepare-commit-msg', 'commit-msg']
 
 /** What makes a write stop. A command that is not listed here is refused, so that a new one gets a decision. */
 const WRITES: Record<string, { keys: readonly RegExp[], hooks: readonly string[] }> = {
   'init': { keys: [], hooks: [] },
-  'add': { keys: [CONTENT], hooks: [] },
-  'reset': { keys: [CONTENT], hooks: [] },
-  'checkout': { keys: [CONTENT], hooks: [] },
-  'switch': { keys: [CONTENT], hooks: [] },
-  'commit': { keys: [CONTENT, COMMIT], hooks: COMMIT_HOOKS },
-  'revert': { keys: [CONTENT, COMMIT], hooks: COMMIT_HOOKS },
-  'cherry-pick': { keys: [CONTENT, COMMIT], hooks: COMMIT_HOOKS },
+  'add': { keys: STORE, hooks: [] },
+  'update-index': { keys: STORE, hooks: [] },
+  'reset': { keys: STORE, hooks: [] },
+  'checkout': { keys: CHECK_OUT, hooks: [] },
+  'switch': { keys: CHECK_OUT, hooks: [] },
+  'commit': { keys: [...STORE, COMMIT], hooks: COMMIT_HOOKS },
+  'revert': { keys: [...CHECK_OUT, COMMIT], hooks: COMMIT_HOOKS },
+  'cherry-pick': { keys: [...CHECK_OUT, COMMIT], hooks: COMMIT_HOOKS },
   // `pre-push` is also how Git LFS uploads, so a push without it would publish pointers to files nobody has.
   'push': { keys: [COMMIT, NETWORK], hooks: ['pre-push'] },
-  'pull': { keys: [CONTENT, COMMIT, NETWORK], hooks: ['pre-merge-commit', ...COMMIT_HOOKS] },
+  'pull': { keys: [...CHECK_OUT, COMMIT, NETWORK], hooks: ['pre-merge-commit', ...COMMIT_HOOKS] },
 }
 
 interface Setting { key: string, value: string, own: boolean }
@@ -157,10 +169,12 @@ function refuse(what: string, command: string): never {
 /** `-c` overrides that switch off what the settings name. */
 function switchedOff(found: readonly Setting[]): string[] {
   const off = new Set<string>()
+  // Git LFS would run the extensions that the repository adds to it.
+  const extended = found.some(({ key, own }) => own && LFS_EXTENSION.test(key))
   for (const { key, own } of found) {
-    // Git LFS and the like, set up by the user for all repositories, stay on.
-    const filter = own ? /^(filter\..+)\.(?:clean|smudge|process|required)$/su.exec(key)?.[1] : undefined
-    const hook = /^(hook\..+)\.(?:command|event)$/su.exec(key)?.[1]
+    // Git LFS and the like, set up by the user for all repositories, otherwise stay on.
+    const filter = own || extended ? /^(filter\..*)\.(?:clean|smudge|process|required)$/su.exec(key)?.[1] : undefined
+    const hook = /^(hook\..*)\.(?:command|event)$/su.exec(key)?.[1]
     for (const name of [filter, hook]) {
       // Git ends the key of `-c` at the first `=`, so such a name would switch off nothing.
       if (name !== undefined && /[=\n\uFFFD]/u.test(name))
@@ -174,10 +188,32 @@ function switchedOff(found: readonly Setting[]): string[] {
   return [...off]
 }
 
+/**
+ * `-c` overrides that put the user's own connection programs in the place of the repository's. Git itself does not
+ * connect in the commands that get these, but Git LFS does, to download the files of another commit.
+ */
+function ownConnection(found: readonly Setting[]): string[] {
+  const planted = (pattern: RegExp): boolean => found.some(({ key, own }) => own && pattern.test(key))
+  const mine = (key: string, fallback: string): string => found.findLast(entry => !entry.own && entry.key === key)?.value ?? fallback
+  const overrides: string[] = []
+  if (planted(/^core\.sshcommand$/u))
+    overrides.push(`core.sshCommand=${mine('core.sshcommand', 'ssh')}`)
+  if (planted(/^core\.askpass$/u))
+    overrides.push(`core.askPass=${mine('core.askpass', '')}`)
+  const helper = /^credential\.(?:.*\.)?helper$/su
+  if (planted(helper)) {
+    // An empty helper drops all before it. A key with `=` cannot be passed on, so that helper stays off.
+    overrides.push('credential.helper=')
+    for (const { key, value, own } of found)
+      if (!own && helper.test(key) && !key.includes('=')) overrides.push(`${key}=${value}`)
+  }
+  return overrides
+}
+
 async function hookOf(git: string, cwd: string, env: NodeJS.ProcessEnv, names: readonly string[], found: readonly Setting[]): Promise<string | undefined> {
   if (names.length === 0)
     return undefined
-  const configured = found.find(({ key, value }) => /^hook\..+\.event$/su.test(key) && names.includes(value))
+  const configured = found.find(({ key, value }) => /^hook\..*\.event$/su.test(key) && names.includes(value))
   if (configured !== undefined)
     return configured.value
   // Without our own core.hooksPath, to learn where Git would look. `rev-parse` runs no hook.
@@ -227,12 +263,19 @@ export async function guardedGit(cwd: string, args: readonly string[]): Promise<
   if (!PLAIN.has(command) && command !== 'init') {
     const found = await settings(git, cwd, env)
     if (write !== undefined) {
-      const named = found.find(({ key, own }) => own && write.keys.some(pattern => pattern.test(key)))
+      const partial = found.some(({ key }) => PARTIAL.test(key))
+      const keys = partial ? [...write.keys, NETWORK] : write.keys
+      const named = found.find(({ key, own }) => own && keys.some(pattern => pattern.test(key)))
       if (named !== undefined)
         refuse(`sets ${named.key}`, command)
       const hook = await hookOf(git, cwd, env, write.hooks, found)
       if (hook !== undefined)
         refuse(`has a ${hook} hook`, command)
+      if (!keys.includes(NETWORK)) {
+        overrides.push(...ownConnection(found))
+        // In case the repository turns into a partial clone after this check.
+        env.GIT_NO_LAZY_FETCH = '1'
+      }
     }
     overrides.push(...switchedOff(found))
   }

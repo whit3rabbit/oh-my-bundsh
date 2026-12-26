@@ -1,5 +1,5 @@
-import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as git from '../packages/sidebar/src/host/git/git.ts'
@@ -57,6 +57,11 @@ const plant = {
     raw(work, 'config', 'include.path', '../planted')
   },
   'worktree configuration': () => { raw(work, 'config', 'extensions.worktreeConfig', 'true'); raw(work, 'config', '--worktree', 'filter.x.clean', sh('worktree')) },
+  // `git config` refuses an empty name, but Git reads it from the file, and `filter=` in .gitattributes selects it.
+  'filter with an empty name': () => {
+    writeFileSync(join(work, '.gitattributes'), '*.txt filter=\n')
+    appendFileSync(join(work, '.git/config'), `[filter ""]\n\tclean = "${sh('unnamed')}"\n`)
+  },
   'textconv': () => raw(work, 'config', 'diff.x.textconv', sh('textconv')),
   'diff.external': () => raw(work, 'config', 'diff.external', sh('external')),
   'diff command': () => raw(work, 'config', 'diff.x.command', sh('command')),
@@ -98,6 +103,21 @@ describe('nothing a repository configures runs when the panel reads it:', () => 
       expect(new Set(confined.map(policy => policy.mode))).toEqual(new Set(['read-only']))
     })
   }
+})
+
+// With `diff.submodule=diff`, Git shows a moved submodule by running `git diff` in it, with its configuration.
+test('a diff does not go into a submodule that moved to another commit', async () => {
+  plant.submodule()
+  const sub = join(work, 'sub')
+  raw(sub, '-c', 'filter.x.clean=', '-c', 'core.fsmonitor=', '-c', 'user.name=T', '-c', 'user.email=t@example.invalid', 'commit', '-qam', 'moved')
+  raw(sub, 'config', 'diff.external', sh('submodule external'))
+  raw(work, 'config', 'diff.submodule', 'diff')
+  rmSync(ran, { force: true })
+  expect(await git.diff(work, undefined, false)).toContain('+Subproject commit')
+  await git.stage(work, 'sub')
+  await git.commit(work, 'move')
+  expect(await git.commitDiff(work, 'HEAD')).toContain('+Subproject commit')
+  expect(canaries()).toEqual([])
 })
 
 const branch = (): void => {
@@ -157,8 +177,59 @@ describe('writing', () => {
     expect(canaries()).toEqual([])
   })
 
+  test('stops at a filter or merge driver with an empty name', async () => {
+    branch()
+    const config = readFileSync(join(work, '.git/config'), 'utf8')
+    const head = raw(work, 'rev-parse', 'other')
+    for (const [section, key] of [['filter', 'clean'], ['merge', 'driver']] as const) {
+      writeFileSync(join(work, '.git/config'), `${config}[${section} ""]\n\t${key} = "${sh(section)}"\n`)
+      await expect(git.cherryPick(work, head)).rejects.toThrow(new RegExp(`${section}\\.\\.${key}.*terminal`, 's'))
+    }
+    expect(canaries()).toEqual([])
+  })
+
+  // `git add` runs `git status` in every submodule it looks at, with the configuration of that repository.
+  test('stages a submodule that moved, without going into it', async () => {
+    plant.submodule()
+    const sub = join(work, 'sub')
+    const nested = join(work, 'folder/nested')
+    raw(work, '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', `${work}-inner`, 'folder/nested')
+    raw(work, 'commit', '-qm', 'nested')
+    raw(nested, 'config', 'filter.x.clean', sh('nested'))
+    writeFileSync(join(nested, 'a.txt'), 'two\n')
+    // Not in the index yet, so Git has nothing to compare it with.
+    repository(join(work, 'embedded'))
+    raw(join(work, 'embedded'), 'config', 'filter.x.clean', sh('embedded'))
+    writeFileSync(join(work, 'embedded/a.txt'), 'two\n')
+    const move = (): string => {
+      raw(sub, '-c', 'user.name=T', '-c', 'user.email=t@example.invalid', '-c', 'filter.x.clean=', '-c', 'core.fsmonitor=', 'commit', '-q', '--allow-empty', '-m', 'moved')
+      rmSync(ran, { force: true })
+      return raw(sub, 'rev-parse', 'HEAD')
+    }
+    const staged = (): string => raw(work, 'ls-files', '-s', 'sub')
+
+    let head = move()
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    writeFileSync(join(work, 'folder/new.txt'), 'new\n')
+    await git.stage(work, 'folder')
+    expect(raw(work, 'diff', '--cached', '--name-only')).toBe('folder/new.txt')
+    await git.stage(work, undefined)
+    expect(staged()).toContain(head)
+    expect(raw(work, '-c', 'core.fsmonitor=', 'diff', '--cached', '--name-only').split('\n')).toEqual(['a.txt', 'embedded', 'folder/new.txt', 'sub'])
+    expect(canaries()).toEqual([])
+    head = move()
+    await git.stage(work, 'sub')
+    expect(staged()).toContain(head)
+    expect(canaries()).toEqual([])
+
+    rmSync(sub, { recursive: true })
+    await git.stage(work, undefined)
+    expect(staged()).toBe('')
+  })
+
   test('runs no monitor, checkout hook or configured hook', async () => {
     branch()
+    appendFileSync(join(work, '.git/config'), `[hook ""]\n\tcommand = "echo unnamed >> ${ran}"\n\tevent = post-commit\n\tevent = post-index-change\n`)
     raw(work, 'config', 'core.fsmonitor', sh('fsmonitor'))
     for (const hook of ['post-checkout', 'post-commit', 'post-index-change', 'reference-transaction']) script(join(work, '.git/hooks', hook), hook)
     raw(work, 'config', 'hook.planted.command', `echo configured >> ${ran}`)
@@ -187,6 +258,10 @@ describe('writing', () => {
     raw(work, 'config', 'hook.lint.event', 'pre-commit')
     await expect(git.commit(work, 'x')).rejects.toThrow(/pre-commit.*terminal/s)
     raw(work, 'config', '--remove-section', 'hook.lint')
+    const config = readFileSync(join(work, '.git/config'), 'utf8')
+    writeFileSync(join(work, '.git/config'), `${config}[hook ""]\n\tcommand = "echo unnamed >> ${ran}"\n\tevent = pre-commit\n`)
+    await expect(git.commit(work, 'x')).rejects.toThrow(/pre-commit.*terminal/s)
+    writeFileSync(join(work, '.git/config'), config)
     raw(work, 'config', 'gpg.program', sh('gpg'))
     raw(work, 'config', 'commit.gpgSign', 'true')
     await expect(git.commit(work, 'x')).rejects.toThrow(/gpg\.program.*terminal/s)
@@ -224,6 +299,14 @@ describe('writing', () => {
         await expect(git.pull(work)).rejects.toThrow(/terminal/)
         raw(work, 'config', '--unset', key)
       }
+      const config = readFileSync(join(work, '.git/config'), 'utf8')
+      writeFileSync(join(work, '.git/config'), `${config}[credential ""]\n\thelper = "!${sh('unnamed helper')}"\n`)
+      await expect(git.push(work)).rejects.toThrow(/terminal/)
+      // A remote may have the name of an option. `--dry-run` shows it without a program: Git would push nothing.
+      writeFileSync(join(work, '.git/config'), `${config.replace('[remote "origin"]', '[remote "--dry-run"]')}[remote "HEAD"]\n\turl = ${url}\n`)
+      await git.publish(work)
+      expect(raw(work, 'config', 'branch.main.remote')).toBe('--dry-run')
+      writeFileSync(join(work, '.git/config'), config)
       script(join(work, '.git/hooks/pre-push'), 'pre-push')
       await expect(git.push(work)).rejects.toThrow(/pre-push.*terminal/s)
       rmSync(join(work, '.git/hooks/pre-push'))
@@ -238,6 +321,92 @@ describe('writing', () => {
       daemon.kill()
       await daemon.exited
     }
+  })
+})
+
+// Git fetches what such a clone left out when a command needs it, over the connection that the repository describes.
+describe('in a clone that left files out', () => {
+  let origin = ''
+  beforeEach(() => {
+    branch()
+    origin = work
+    work = `${origin}-partial`
+    raw(origin, 'config', 'uploadpack.allowFilter', 'true')
+    raw(home, 'clone', '-q', '--filter=blob:none', `file://${origin}`, work)
+    raw(work, 'branch', '-q', 'other', 'origin/other')
+    rmSync(ran, { force: true })
+  })
+
+  test('switching fetches them', async () => {
+    await git.checkout(work, 'other')
+    expect(readFileSync(join(work, 'b.txt'), 'utf8')).toBe('b\n')
+  })
+
+  test('switching stops where the repository names a program for the connection', async () => {
+    raw(work, 'remote', 'set-url', 'origin', 'ssh://example.invalid/x.git')
+    raw(work, 'config', 'core.sshCommand', sh('ssh'))
+    await expect(git.checkout(work, 'other')).rejects.toThrow(/core\.sshcommand.*terminal/s)
+    expect(raw(work, 'branch', '--show-current')).toBe('main')
+    expect(canaries()).toEqual([])
+  })
+})
+
+// A stand-in for Git LFS, which not every computer has. Like the real one, it takes its programs from Git's settings.
+describe('with Git LFS set up by the user', () => {
+  const GLOBAL = process.env.GIT_CONFIG_GLOBAL
+  const lfs = (file: string): void => {
+    writeFileSync(file, `#!/bin/sh
+case $1 in
+  clean) extension=$(git config lfs.extension.x.clean) && sh -c "$extension" && exit; cat ;;
+  smudge) for key in core.sshCommand lfs.customtransfer.x.path; do program=$(git config $key) && sh -c "$program" < /dev/null; done
+    printf 'protocol=https\\nhost=example.invalid\\n\\n' | git credential fill > /dev/null; cat ;;
+esac
+`)
+    chmodSync(file, 0o755)
+  }
+  beforeEach(() => {
+    const program = join(home, 'git-lfs-stand-in')
+    lfs(program)
+    writeFileSync(join(home, 'gitconfig'), `[filter "lfs"]\n\tclean = ${program} clean\n\tsmudge = ${program} smudge\n\trequired = true\n[credential]\n\thelper = "!echo mine >> ${ran}; :"\n`)
+    process.env.GIT_CONFIG_GLOBAL = join(home, 'gitconfig')
+    writeFileSync(join(work, '.gitattributes'), '*.txt filter=lfs\n')
+    raw(work, 'commit', '-qam', 'lfs')
+    branch()
+    rmSync(ran, { force: true })
+  })
+  afterEach(() => {
+    if (GLOBAL === undefined) delete process.env.GIT_CONFIG_GLOBAL
+    else process.env.GIT_CONFIG_GLOBAL = GLOBAL
+  })
+
+  test('its extensions do not run', async () => {
+    raw(work, 'config', 'lfs.extension.x.clean', sh('extension'))
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    expect((await git.status(work)).entries.map(entry => entry.path)).toContain('a.txt')
+    expect(await git.diff(work, 'a.txt', false)).toContain('+two')
+    for (const write of [() => git.stage(work, undefined), () => git.checkout(work, 'other')])
+      await expect(write()).rejects.toThrow(/lfs\.extension\.x\.clean.*terminal/s)
+    expect(canaries()).toEqual([])
+  })
+
+  test('its transfer programs do not run, and staging still works', async () => {
+    raw(work, 'config', 'lfs.customtransfer.x.path', sh('transfer'))
+    await expect(git.checkout(work, 'other')).rejects.toThrow(/lfs\.customtransfer\.x\.path.*terminal/s)
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    await git.stage(work, undefined)
+    expect(canaries()).toEqual([])
+  })
+
+  test('its downloads use the connection of the user, not that of the repository', async () => {
+    raw(work, 'config', 'core.sshCommand', sh('ssh'))
+    raw(work, 'config', 'core.askPass', sh('askpass'))
+    raw(work, 'config', 'credential.helper', `!${sh('helper')}`)
+    raw(work, 'config', 'credential.https://example.invalid.helper', `!${sh('helper')}`)
+    rmSync(ran, { force: true })
+    // `ssh` without arguments only prints how to use it.
+    await git.checkout(work, 'other')
+    expect(raw(work, 'branch', '--show-current')).toBe('other')
+    expect(canaries()).toEqual(['mine'])
   })
 })
 

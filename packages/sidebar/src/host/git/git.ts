@@ -13,7 +13,7 @@ import { spawn } from 'node:child_process'
  * Commits use the user's git global identity untouched (never sets
  * user.name/user.email).
  */
-import { readdir, realpath } from 'node:fs/promises'
+import { lstat, readdir, realpath } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { resolveMsysDrivePath } from '../session-path.ts'
 import { guardedGit } from './guard.ts'
@@ -1497,16 +1497,63 @@ export async function diffHead(cwd: string, path: string | undefined, selected?:
   }
 }
 
-/** Stage paths (all when path is undefined). */
-export async function stage(cwd: string, path: string | undefined, selected?: string): Promise<void> {
-  await runGit(await repoRoot(cwd, selected), [
+/** The index of a large repository, of which {@link submodules} keeps a few lines. */
+const INDEX_LIST_MAX_BYTES = 64 * 1024 * 1024
+
+/** Submodules at or below `path` (all when undefined) that are checked out, relative to `root`. */
+async function submodules(root: string, path: string | undefined): Promise<string[]> {
+  const listed = await runGit(root, [
     ...literalPathspec(path),
-    'add',
-    '-A',
+    'ls-files',
+    '--stage',
+    '-z',
     ...(path !== undefined
       ? ['--', path]
       : []),
-  ])
+  ], undefined, { maxBytes: INDEX_LIST_MAX_BYTES })
+  const found = new Set<string>()
+  for (const entry of listed.split('\0')) {
+    const name = entry.startsWith('160000 ')
+      ? entry.slice(entry.indexOf('\t') + 1)
+      : undefined
+    if (name !== undefined && await lstat(join(root, name, '.git')).then(() => true, () => false))
+      found.add(name)
+  }
+  return [...found]
+}
+
+/**
+ * Stage paths (all when path is undefined).
+ *
+ * `git add` runs `git status` in each submodule it looks at, with the filters which that repository configures. So it
+ * gets all but the submodules, and `update-index`, which only reads their HEAD, records the commit they are at.
+ */
+export async function stage(cwd: string, path: string | undefined, selected?: string): Promise<void> {
+  const root = await repoRoot(cwd, selected)
+  const inner = await submodules(root, path)
+  if (inner.length === 0) {
+    await runGit(root, [
+      ...literalPathspec(path),
+      'add',
+      '-A',
+      ...(path !== undefined
+        ? ['--', path]
+        : []),
+    ])
+    return
+  }
+  if (path === undefined || !inner.includes(path.replace(/\/$/u, ''))) {
+    await runGit(root, [
+      'add',
+      '-A',
+      '--',
+      path === undefined
+        ? '.'
+        : `:(literal)${path}`,
+      ...inner.map(name => `:(exclude,literal)${name}`),
+    ])
+  }
+  await runGit(root, ['update-index', '--add', '--', ...inner])
 }
 
 /** Unstage paths (all when path is undefined). */
@@ -1695,6 +1742,8 @@ export async function publish(cwd: string, selected?: string): Promise<void> {
   await runGit(root, [
     'push',
     '--set-upstream',
+    // The repository chooses the name, which may look like an option.
+    '--',
     remote,
     'HEAD',
   ])
