@@ -157,6 +157,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
           models: asModels(ownedProfile?.models ?? profile.models),
           headers: asHeaders(ownedProfile?.headers ?? profile.headers),
           keyRef,
+          keyless: profile.keyless === true,
           key: keyRef ? keyStates[keyRef] : undefined,
           removable: Boolean(ownedObj && Object.hasOwn(ownedObj, dir.provider) && !(inheritedObj && Object.hasOwn(inheritedObj, dir.provider))),
           error: dir.error,

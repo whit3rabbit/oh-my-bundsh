@@ -27,7 +27,7 @@ const REQUEST = { method: 'POST', body: JSON.stringify({ model: 'check', message
 /** Without a key an endpoint that exists refuses the request. 404 and 405 mean that the path is wrong, 5xx and no answer that it is down. */
 const refused = (answer: number | string): boolean => typeof answer === 'number' && answer < 500 && answer !== 404 && answer !== 405
 
-async function check({ provider, api, baseURL, keyURL, group }: Offer): Promise<string[]> {
+async function check({ provider, api, baseURL, keyURL, keyless, group }: Offer): Promise<string[]> {
   const problems: string[] = []
   const notes: string[] = []
   if (api && baseURL && group !== 'local' && !baseURL.includes('127.0.0.1')) {
@@ -40,6 +40,11 @@ async function check({ provider, api, baseURL, keyURL, group }: Offer): Promise<
     const models = await status(`${baseURL}${api === 'anthropic-messages' ? '/v1' : ''}/models`)
     // Only Fetch models depends on this one, and model ids can be typed.
     if (!refused(models)) notes.push(`no model list: ${models}`)
+    // A free offer can end without notice, and then the entry must ask for a key again.
+    if (keyless) {
+      const list = await fetch(`${baseURL}/models`, { signal: AbortSignal.timeout(15_000) }).then(response => response.text(), String)
+      if (!/"id":\s*"[^"]*free"/u.test(list)) problems.push(`${baseURL}/models lists no free model`)
+    }
   }
   if (keyURL) {
     const page = await status(keyURL)

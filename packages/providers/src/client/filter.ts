@@ -40,7 +40,6 @@ export interface EditableModel {
 export const ENDPOINTS_NS = 'llm-pi-ai'
 export const DEFAULT_MODEL_NS = 'agent-default-model'
 export const UNKNOWN_CONTEXT_WINDOW = 128_000
-export const NO_KEY_PLACEHOLDER = 'none'
 
 export const COMPATIBLE_APIS: readonly { readonly id: ProviderApi; readonly label: string; readonly hint: string }[] = [
   { id: 'openai-completions', label: 'OpenAI-compatible (Chat Completions)', hint: 'Base URL ending with /v1, e.g. http://127.0.0.1:11434/v1' },
@@ -246,13 +245,27 @@ export function recordFromHeaders(rows: readonly HeaderRow[]): {
   return { record: Object.keys(out).length > 0 ? out : undefined }
 }
 
+/** How an endpoint signs in: with a stored key, or without any. The engine refuses a profile that says both. */
+export type EndpointSignIn = { readonly keyRef: string; readonly wasKeyless: boolean } | 'keyless'
+
+function signInOps(signIn: EndpointSignIn | undefined, at: (field: string) => readonly string[]): SettingsPathOp[] {
+  if (signIn === undefined) return []
+  if (signIn === 'keyless') return [{ op: 'unset', path: at('apiKeyEnv') }, { op: 'set', path: at('keyless'), value: true }]
+  return [
+    { op: 'set', path: at('apiKeyEnv'), value: signIn.keyRef },
+    // Written as false, because removing it could uncover a true from the deployment's own configuration.
+    ...(signIn.wasKeyless ? [{ op: 'set' as const, path: at('keyless'), value: false }] : []),
+  ]
+}
+
 export function buildEndpointOps(params: {
   id: string
   isCatalog: boolean
   api: string
   baseURL: string
   displayName: string
-  keyRef: string | undefined
+  /** Undefined leaves the stored sign-in as it is. */
+  signIn: EndpointSignIn | undefined
   compat: Readonly<Record<string, string | number | boolean>> | undefined
   headers: Readonly<Record<string, string>> | undefined
   clearHeaders: boolean
@@ -277,8 +290,7 @@ export function buildEndpointOps(params: {
     return entry
   })
 
-  const ops: SettingsPathOp[] = []
-  if (params.keyRef !== undefined) ops.push(setOrUnset('apiKeyEnv', params.keyRef))
+  const ops: SettingsPathOp[] = signInOps(params.signIn, at)
   if (!params.isCatalog && params.api) ops.push(setOrUnset('api', params.api))
   if (params.compat !== undefined) ops.push(setOrUnset('compat', { ...params.compat }))
   if (params.headers !== undefined) ops.push(setOrUnset('headers', { ...params.headers }))

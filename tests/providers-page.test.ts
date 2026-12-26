@@ -8,7 +8,7 @@ import { packages } from './helpers.ts'
 
 interface Op { op: 'set' | 'unset'; path: string[]; value?: unknown }
 type Component = (props: Record<string, unknown>) => unknown
-interface Profile { baseURL: string; models: { id: string; contextWindow?: number; maxTokens?: number }[] }
+interface Profile { apiKeyEnv?: string; keyless?: boolean; baseURL: string; models: { id: string; contextWindow?: number; maxTokens?: number }[] }
 
 const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/package.json'))('jsdom')
 // The sidebar has a React with a matching React DOM.
@@ -97,6 +97,9 @@ function engine() {
           if (op === 'set') target[path.at(-1)!] = value
           else delete target[path.at(-1)!]
         }
+        for (const [id, profile] of Object.entries(settings['llm-pi-ai']!.providers as Record<string, Profile>)) {
+          if (profile.keyless && profile.apiKeyEnv) return { ok: false, error: { message: `provider "${id}" sets both keyless and apiKeyEnv` } }
+        }
         return ok(view())
       }),
     },
@@ -173,8 +176,36 @@ test('says when the provider was saved but the default model was not', async () 
   expect(ollama().models).toHaveLength(1)
 })
 
+test('a provider without a key is saved as such, and can get a key later', async () => {
+  await openOllama()
+  await choose('model-a');
+  (await button('Save')).click()
+  await saved()
+  // Not a made-up key, which hosted services refuse.
+  expect(keys).toEqual({})
+  expect([ollama().keyless, ollama().apiKeyEnv]).toEqual([true, undefined])
+  await until(() => card('Ollama')?.textContent?.includes('Configured') && all('.bpv-banner-ok').length > 0)
+  card('Ollama')!.click()
+  type(await until(() => all<HTMLInputElement>('#bpv-key')[0]), 'secret-key');
+  (await button('Save')).click()
+  await until(() => keys.OLLAMA_API_KEY && (ollama().apiKeyEnv ?? (errors().length > 0 && Promise.reject(new Error(errors().join())))))
+  expect(keys).toEqual({ OLLAMA_API_KEY: 'secret-key' })
+  expect([ollama().keyless, ollama().apiKeyEnv]).toEqual([false, 'OLLAMA_API_KEY'])
+})
+
+test('a new provider uses a key that is already stored for it', async () => {
+  keys.OLLAMA_API_KEY = 'stored-key'
+  await openOllama()
+  await choose('model-a');
+  (await button('Save')).click()
+  await saved()
+  expect(keys).toEqual({ OLLAMA_API_KEY: 'stored-key' })
+  expect([ollama().keyless, ollama().apiKeyEnv]).toEqual([undefined, 'OLLAMA_API_KEY'])
+})
+
 test('removing a provider removes its settings and its key', async () => {
   await openOllama()
+  type(all<HTMLInputElement>('#bpv-key')[0]!, 'secret-key')
   await choose('model-a');
   (await button('Save')).click()
   await saved()
@@ -199,5 +230,5 @@ test('only an offer of free models is marked as free', async () => {
     return found
   }
   expect(await chips('opencode', 'OpenCode Zen')).toEqual({ 'paid models only': '', 'free ones need the OpenCode app': 'bpv-badge-warn' })
-  expect(await chips('kilo', 'Kilo Gateway')).toEqual({ 'has free models': 'bpv-badge-free', 'prompts may be logged': 'bpv-badge-warn' })
+  expect(await chips('kilo', 'Kilo Gateway')).toEqual({ 'free models without a key': 'bpv-badge-free', 'prompts may be logged': 'bpv-badge-warn' })
 })

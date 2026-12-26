@@ -20,7 +20,6 @@ import {
   hostOf,
   httpUrl,
   keyRefFor,
-  NO_KEY_PLACEHOLDER,
   normalizeBaseURL,
   parseTokens,
   recordFromHeaders,
@@ -29,6 +28,7 @@ import {
   UNKNOWN_CONTEXT_WINDOW,
   validateApiKey,
   type EditableModel,
+  type EndpointSignIn,
   type HeaderRow,
 } from './filter.ts'
 import { ProviderIcon } from './ProviderIcon.tsx'
@@ -41,6 +41,7 @@ export interface ExistingEndpoint {
   readonly models: readonly EditableModel[]
   readonly headers?: Readonly<Record<string, string>>
   readonly keyRef?: string
+  readonly keyless?: boolean
   readonly key?: CredentialInfo
   readonly removable: boolean
   readonly error?: string
@@ -283,17 +284,18 @@ export function ProviderSetupView({
       const isAlreadySaved = Boolean(existing)
       const keyRef = existing?.keyRef ?? keyRefFor(targetId)
       const trimmedKey = apiKey.trim()
-      const recordedRef = isAlreadySaved && !trimmedKey ? existing?.keyRef : keyRef
+      let signIn: EndpointSignIn | undefined
 
       if (trimmedKey) {
         const stored = await remote.credentials.set(keyRef, trimmedKey)
         if (!stored.ok) throw new Error(stored.error.message)
-      } else if (!isAlreadySaved && entry?.keyless) {
+        // An earlier, half-finished save of a new provider may have recorded that it needs no key.
+        signIn = { keyRef, wasKeyless: existing ? existing.keyless === true : storedId !== undefined }
+      } else if (!isAlreadySaved) {
+        // A key that the reference already holds is used.
         const desc = await remote.credentials.describe([keyRef])
-        if (!desc.ok || desc.value[keyRef]?.configured === false) {
-          const stored = await remote.credentials.set(keyRef, NO_KEY_PLACEHOLDER)
-          if (!stored.ok) throw new Error(stored.error.message)
-        }
+        const held = !desc.ok || desc.value[keyRef]?.configured !== false
+        signIn = held ? { keyRef, wasKeyless: storedId !== undefined } : 'keyless'
       }
 
       const compat = !isAlreadySaved
@@ -306,7 +308,7 @@ export function ProviderSetupView({
         api,
         baseURL,
         displayName,
-        keyRef: recordedRef,
+        signIn,
         compat,
         headers: parsedHeaders.record,
         clearHeaders: Boolean(existing?.headers && !parsedHeaders.record),
@@ -463,19 +465,21 @@ export function ProviderSetupView({
               existing?.key?.configured
                 ? 'Stored — leave blank to keep existing key'
                 : entry?.keyless
-                  ? 'Optional for local server'
+                  ? 'Optional'
                   : 'Paste API key'
             }
             value={apiKey}
             onChange={e => setApiKey(e.target.value)}
           />
           <p className="bpv-hint">
-            {existing?.keyRef === undefined && existing
+            {existing?.keyless
+              ? 'This provider is used without a key. Enter one if it needs it.'
+              : existing?.keyRef === undefined && existing
               ? 'This endpoint does not reference a stored key.'
               : existing?.key?.configured
                 ? `Stored under ${existing.keyRef}. Enter a new value to replace it.`
                 : entry?.keyless
-                  ? 'Leave empty if your local server requires no key (stores placeholder "none").'
+                  ? 'Leave empty to use it without a key.'
                   : 'Stored securely in the harness credential store.'}
           </p>
         </div>
