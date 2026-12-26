@@ -327,7 +327,7 @@ describe.skipIf(!posix)('programs of a plugin', () => {
 
       // A new process starts them by itself.
       const second = await run({
-        wait: type('/marketplace installed'),
+        wait: { cwd: temp(), commands: [{ until: 'servers' }] },
         parent: { cwd: temp(), steps: [{ call: ['subagent', { description: 'Try', prompt: 'Try it' }] }, { call: ['wait_agent', {}] }], child: [bash('echo forbidden')] },
         busy: work(), state: type('/marketplace installed'),
       })
@@ -360,7 +360,7 @@ describe.skipIf(!posix)('programs of a plugin', () => {
       const third = await run({
         upgrade: { cwd: temp(), commands: ['/marketplace upgrade'], answers: ['Cancel'] },
         kept: { ...work(), steps: [bash('echo forbidden')] },
-        accept: { cwd: temp(), commands: ['/marketplace upgrade', '/marketplace upgrade'], answers: ['Everything'] },
+        accept: { cwd: temp(), commands: ['/marketplace upgrade', '/marketplace upgrade', { until: 'servers' }], answers: ['Everything'] },
         changed: { ...work(), steps: [bash('echo forbidden')] },
         off: type('/marketplace uninstall demo'),
         gone: { ...work(), steps: [bash('echo forbidden')] },
