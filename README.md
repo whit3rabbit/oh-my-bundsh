@@ -42,13 +42,15 @@ The agent can run commands and read your files. Read the engine's [safety notes]
 
 ## Included plugins
 
-All of them are on from the first start. `bundsh setup` asks no questions.
+All of them except `auto` are on from the first start. `bundsh setup` asks no questions.
 
 | Plugin | Adds |
 | --- | --- |
+| [auto](packages/auto/README.md) | `/auto`: a small model on your own GPU judges every tool call. It asks before one destroys something, and approves harmless requests to leave the sandbox. Off, and experimental. `bundsh plugin enable auto` turns it on |
 | [code-review](packages/code-review/README.md) | `/review`: a separate agent that cannot change files reviews your changes |
 | [compact](packages/compact/README.md) | `/compact [instructions]` and `/autocompact`: structured 9-section conversation compaction, reactive tail retention, guard rails, and `PreCompact`/`PostCompact` hooks |
 | [debug](packages/debug/README.md) | `debug`: run a program in a real debugger, in the sandbox. For Python, Go, JavaScript, Ruby and compiled programs, once you have installed a debugger for them |
+| [gallery](packages/gallery/README.md) | Shows all of these on the **Plugins** page of the Web UI, each with an explanation, a picture and a switch |
 | [herdr](packages/herdr/README.md) | Shows in [Herdr](https://herdr.dev) whether bundsh is idle, working or waiting for you, and takes messages from you and other agents there. Does nothing elsewhere |
 | [lsp](packages/lsp/README.md) | `lsp`, `lsp_diagnostics` and `lsp_rename`: jump to definitions and references, find type errors, and rename a symbol everywhere. TypeScript and Python work at once; Go, C, C++ and Rust need their language server installed |
 | [marketplace](packages/marketplace/README.md) | `/marketplace` and `/skills`: install Claude Code plugins and skills from Git repositories, and switch any skill off. You approve MCP servers and hooks before they run |
@@ -56,7 +58,9 @@ All of them are on from the first start. `bundsh setup` asks no questions.
 | [schema-compat](packages/schema-compat/README.md) | Adapts tool schemas to what Kimi, Gemini, OpenAI and local servers accept, so that one MCP tool cannot fail every request |
 | [tool-ast](packages/tool-ast/README.md) | `ast_grep` and `ast_edit`: search and rewrite code by syntax instead of text |
 
-To turn one off, then restart `bundsh`. From a clone, write `bun run bundsh` instead of `bundsh`:
+To turn one on or off, open **Plugins** in the Web UI and use its switch under **Oh My BunDSH**. It applies at once.
+
+Or do it in a terminal, then restart `bundsh`. From a clone, write `bun run bundsh` instead of `bundsh`:
 
 ```sh
 bundsh plugin disable tool-ast
@@ -66,7 +70,7 @@ bundsh plugin disable tool-ast
 
 Starting `bundsh` makes no outside requests in our test, which watches the first 12 seconds through a recording proxy. The proxy cannot see a connection that ignores proxy settings.
 
-These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, your model provider, web search and web fetch. An MCP server that you allowed, or added yourself, starts with `bundsh` and may go online then. The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.
+These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, `/auto setup`, your model provider, web search and web fetch. An MCP server that you allowed, or added yourself, starts with `bundsh` and may go online then. The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.
 
 ## How it fits together
 

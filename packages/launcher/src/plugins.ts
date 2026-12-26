@@ -37,11 +37,26 @@ export async function listPlugins(engine: string, home: string): Promise<Plugin[
   })
 }
 
+/**
+ * The Plugins page of the Web UI writes its switches into an empty file as one list on a line. Give each its own two
+ * lines, which this command can edit. A list that holds more, or a comment, stays as it is.
+ */
+function separateLines(text: string): string {
+  const list = /^(?:[ \t]*(?:#.*)?\r?\n)*(?=\[)/u.exec(text)?.[0].length
+  if (list === undefined || text.includes('#', list)) return text
+  let rows: unknown
+  try { rows = Bun.YAML.parse(text) } catch { return text }
+  const isSwitch = (row: unknown): row is Row => typeof row === 'object' && row !== null && Object.keys(row).length === 2
+    && 'id' in row && /^[a-z][\w-]*$/u.test(String(row.id)) && 'disabled' in row && typeof row.disabled === 'boolean'
+  if (!Array.isArray(rows) || rows.length === 0 || !rows.every(isSwitch)) return text
+  return text.slice(0, list) + rows.map(({ id, disabled }) => `- id: ${id}\n  disabled: ${disabled}\n`).join('')
+}
+
 /** The patch text with our own override for `id` replaced, or dropped when the bundle's default already gives `on`. */
 export function withOverride(text: string, id: string, on: boolean, onByDefault: boolean): string {
   // Only the exact two lines this command writes. An override that says more is the user's, and is left alone.
   const ours = new RegExp(`^- id: ${id}\\r?\\n  disabled: (?:true|false)[ \\t]*(?:\\r?\\n(?![ \\t])|(?![^]))`, 'gmu')
-  let result = text.replace(ours, '').replace(/^\[\][ \t]*(?:\r?\n|$)/mu, '')
+  let result = separateLines(text).replace(ours, '').replace(/^\[\][ \t]*(?:\r?\n|$)/mu, '')
   if (on !== onByDefault) {
     if (result && !result.endsWith('\n')) result += '\n'
     return `${result}- id: ${id}\n  disabled: ${!on}\n`

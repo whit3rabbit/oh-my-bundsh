@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <style>
+    text { font: 14px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: #1f2a44 }
+    .h { font: 27px Georgia, "Times New Roman", serif }
+    .b { font-weight: 600 }
+    .s { font-size: 13px; fill: #7b86a0 }
+    .c { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
+    .w { fill: #fff } .a { fill: #4d6bfe } .g { fill: #1f8a5b } .r { fill: #c2453d } .o { fill: #a8701a }
+    .card { fill: #fff; stroke: #dfe5f3 } .soft { fill: #eef1fb } .line { stroke: #dfe5f3 } .arrow { stroke: #9aa6c4; stroke-width: 1.6; fill: none }
+  </style>
+  <rect width="640" height="360" fill="#f5f7fc"/>
+  <text x="32" y="84" class="h">Pick a model by name</text>
+  <text x="32" y="112" class="s">About 90 services and local servers, ready to choose</text>
+  <rect x="32.5" y="146.5" width="250" height="166" rx="12" class="card"/>
+  <text x="50" y="174" class="s">Add endpoint</text>
+  <rect x="42" y="184" width="230" height="28" rx="8" class="soft"/>
+  <circle cx="60" cy="198" r="6" fill="#4d6bfe"/>
+  <text x="76" y="203" class="b">Ollama</text>
+  <text x="262" y="203" class="s" text-anchor="end">this computer</text>
+  <circle cx="60" cy="229" r="6" fill="#58cdbb"/>
+  <text x="76" y="234">LM Studio</text>
+  <text x="262" y="234" class="s" text-anchor="end">this computer</text>
+  <circle cx="60" cy="260" r="6" fill="#8a7dfa"/>
+  <text x="76" y="265">OpenRouter</text>
+  <text x="262" y="265" class="s" text-anchor="end">gateway</text>
+  <circle cx="60" cy="291" r="6" fill="#e0a030"/>
+  <text x="76" y="296">OpenAI</text>
+  <text x="262" y="296" class="s" text-anchor="end">hosted</text>
+  <path class="arrow" d="M294 229H324M318 224L324 229L318 234"/>
+  <rect x="336.5" y="146.5" width="272" height="166" rx="12" class="card"/>
+  <text x="354" y="174" class="s">Filled in for you</text>
+  <text x="354" y="204" class="s">Name</text>
+  <text x="420" y="204">Ollama</text>
+  <path class="line" d="M354 216L590 216"/>
+  <text x="354" y="238" class="s">Address</text>
+  <text x="420" y="238" class="c">localhost:11434</text>
+  <path class="line" d="M354 250L590 250"/>
+  <text x="354" y="272" class="s">Key</text>
+  <text x="420" y="272">not needed</text>
+  <path d="M354 293L358 297L365 288" stroke="#1f8a5b" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="374" y="298" class="g">Ready to pick a model</text>
+</svg>

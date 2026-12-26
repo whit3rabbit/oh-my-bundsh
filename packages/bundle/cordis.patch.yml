@@ -21,3 +21,9 @@
       name: '@bundsh/marketplace'
     - id: bundsh-compact
       name: '@bundsh/compact'
+    - id: bundsh-gallery
+      name: '@bundsh/gallery'
+    # Opt-in: it needs a GPU, an open browser page and a download of about 280 MB.
+    - id: bundsh-auto
+      name: '@bundsh/auto'
+      disabled: true

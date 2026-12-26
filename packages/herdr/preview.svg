@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <style>
+    text { font: 14px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: #1f2a44 }
+    .h { font: 27px Georgia, "Times New Roman", serif }
+    .b { font-weight: 600 }
+    .s { font-size: 13px; fill: #7b86a0 }
+    .c { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
+    .w { fill: #fff } .a { fill: #4d6bfe } .g { fill: #1f8a5b } .r { fill: #c2453d } .o { fill: #a8701a }
+    .card { fill: #fff; stroke: #dfe5f3 } .soft { fill: #eef1fb } .line { stroke: #dfe5f3 } .arrow { stroke: #9aa6c4; stroke-width: 1.6; fill: none }
+  </style>
+  <rect width="640" height="360" fill="#f5f7fc"/>
+  <text x="32" y="84" class="h">See when your agent needs you</text>
+  <text x="32" y="112" class="s">Herdr shows what bundsh is doing, next to your other agents</text>
+  <rect x="32.5" y="146.5" width="264" height="166" rx="12" class="card"/>
+  <text x="50" y="174" class="s">Agents in Herdr</text>
+  <rect x="42" y="186" width="244" height="36" rx="8" class="soft"/>
+  <circle cx="60" cy="204" r="6" fill="#e0a030"/>
+  <text x="76" y="209" class="b">bundsh</text>
+  <text x="276" y="209" class="o" text-anchor="end">waiting for you</text>
+  <circle cx="60" cy="244" r="6" fill="#4d6bfe"/>
+  <text x="76" y="249">tests</text>
+  <text x="276" y="249" class="a" text-anchor="end">working</text>
+  <circle cx="60" cy="284" r="6" fill="#2fae76"/>
+  <text x="76" y="289">docs</text>
+  <text x="276" y="289" class="g" text-anchor="end">done</text>
+  <path class="arrow" d="M306 229H334M328 224L334 229L328 234"/>
+  <rect x="346" y="146" width="262" height="166" rx="12" fill="#1b2338"/>
+  <text x="364" y="174" class="" style="fill:#93a0c2;font-size:13px">Type to it right there</text>
+  <path d="M346 186H608" stroke="#303b58"/>
+  <text x="364" y="214" class="c w">Review the last commit</text>
+  <text x="364" y="244" class="c" style="fill:#93a0c2">Working on it…</text>
+  <rect x="364" y="264" width="9" height="18" rx="1" fill="#7ac2ff"/>
+</svg>

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Marketplace",
+    "description": "Adds plugins and skills made for Claude Code from Git. Type /marketplace or /skills in a chat. Programs that come with a plugin run only after you allow them."
+  }
+}

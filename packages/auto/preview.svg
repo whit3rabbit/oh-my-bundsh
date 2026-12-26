@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <style>
+    text { font: 14px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: #1f2a44 }
+    .h { font: 27px Georgia, "Times New Roman", serif }
+    .b { font-weight: 600 }
+    .s { font-size: 13px; fill: #7b86a0 }
+    .c { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
+    .w { fill: #fff } .a { fill: #4d6bfe } .g { fill: #1f8a5b } .r { fill: #c2453d } .o { fill: #a8701a }
+    .card { fill: #fff; stroke: #dfe5f3 } .soft { fill: #eef1fb } .line { stroke: #dfe5f3 } .arrow { stroke: #9aa6c4; stroke-width: 1.6; fill: none }
+  </style>
+  <rect width="640" height="360" fill="#f5f7fc"/>
+  <text x="32" y="84" class="h">A second look at every action</text>
+  <text x="32" y="112" class="s">A small model on your own computer decides when to ask you</text>
+  <rect x="32.5" y="146.5" width="226" height="166" rx="12" class="card"/>
+  <text x="50" y="174" class="s">The agent wants to run</text>
+  <rect x="50" y="186" width="190" height="30" rx="8" class="soft"/>
+  <text x="62" y="206" class="c">npm test</text>
+  <rect x="50" y="226" width="190" height="30" rx="8" class="soft"/>
+  <text x="62" y="246" class="c">ls ../shared</text>
+  <rect x="50" y="266" width="190" height="30" rx="8" class="soft"/>
+  <text x="62" y="286" class="c">rm -rf src</text>
+  <path class="arrow" d="M270 229H300M294 224L300 229L294 234"/>
+  <rect x="312.5" y="146.5" width="296" height="166" rx="12" class="card"/>
+  <text x="330" y="174" class="s">What happens</text>
+  <path d="M332 201L336 205L343 196" stroke="#1f8a5b" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="354" y="206">Runs</text>
+  <text x="590" y="206" class="s" text-anchor="end">harmless</text>
+  <path d="M332 241L336 245L343 236" stroke="#1f8a5b" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="354" y="246">Approved for you</text>
+  <text x="590" y="246" class="s" text-anchor="end">harmless</text>
+  <rect x="322" y="266" width="276" height="30" rx="8" fill="#fdf3e1"/>
+  <circle cx="337" cy="281" r="5" fill="#e0a030"/>
+  <text x="354" y="286" class="b">Asks you first</text>
+  <text x="590" y="286" class="o" text-anchor="end">risky</text>
+</svg>

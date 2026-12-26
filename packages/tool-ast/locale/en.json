@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Structural search",
+    "description": "Lets the agent find and change code by its structure instead of plain text, so one edit can update every matching call. It can preview the changes before it writes them."
+  }
+}

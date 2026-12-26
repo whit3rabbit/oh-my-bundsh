@@ -103,8 +103,10 @@ export interface Outcome extends Seen {
   /** Results of the slash commands. */
   replies: { kind: string; text?: string }[]
   asked: { question: string; options: string[] }[]
+  /** What the user was asked to approve, with `approve` or `refuse`. */
+  approvals: { toolName: string; reason?: string; result: string }[]
 }
-export type Step = { call: [string, Record<string, unknown>] } | { write: [string, string] } | { say: string } | { hang: true } | { permissions: string }
+export type Step = { call: [string, Record<string, unknown>]; id?: string } | { write: [string, string] } | { say: string } | { hang: true } | { permissions: string }
 export interface Scenario {
   cwd: string
   /** The agent is still open when bundsh ends. */
@@ -123,6 +125,8 @@ export interface Scenario {
   answers?: string[]
   /** Allow, once, every command the user is asked to approve. */
   approve?: boolean
+  /** Refuse them instead, unless a plugin answers first. */
+  refuse?: boolean
   /** How long the user takes for each answer or approval, in milliseconds. */
   thinks?: number
 }

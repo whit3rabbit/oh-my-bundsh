@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Plugin gallery",
+    "description": "Shows this list, with a picture and a switch for each plugin. Turning it off hides the list, not the plugins. To bring it back, run bundsh plugin enable gallery in a terminal."
+  }
+}

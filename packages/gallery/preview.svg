@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <style>
+    text { font: 14px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: #1f2a44 }
+    .h { font: 27px Georgia, "Times New Roman", serif }
+    .b { font-weight: 600 }
+    .s { font-size: 13px; fill: #7b86a0 }
+    .c { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
+    .w { fill: #fff } .a { fill: #4d6bfe } .g { fill: #1f8a5b } .r { fill: #c2453d } .o { fill: #a8701a }
+    .card { fill: #fff; stroke: #dfe5f3 } .soft { fill: #eef1fb } .line { stroke: #dfe5f3 } .arrow { stroke: #9aa6c4; stroke-width: 1.6; fill: none }
+  </style>
+  <rect width="640" height="360" fill="#f5f7fc"/>
+  <text x="32" y="84" class="h">Every plugin at a glance</text>
+  <text x="32" y="112" class="s">See what each one does and switch it on or off</text>
+  <rect x="32.5" y="146.5" width="252" height="166" rx="12" class="card"/>
+  <rect x="48" y="160" width="26" height="26" rx="7" fill="#6f9bff"/>
+  <text x="86" y="178">Code review</text>
+  <rect x="234" y="163" width="34" height="20" rx="10" fill="#4d6bfe"/><circle cx="258" cy="173" r="7" fill="#fff"/>
+  <rect x="48" y="197" width="26" height="26" rx="7" fill="#58cdbb"/>
+  <text x="86" y="215">Debugger</text>
+  <rect x="234" y="200" width="34" height="20" rx="10" fill="#4d6bfe"/><circle cx="258" cy="210" r="7" fill="#fff"/>
+  <rect x="48" y="234" width="26" height="26" rx="7" fill="#c5cde0"/>
+  <text x="86" y="252" class="s">Auto mode</text>
+  <rect x="234" y="237" width="34" height="20" rx="10" fill="#c5cde0"/><circle cx="244" cy="247" r="7" fill="#fff"/>
+  <rect x="48" y="271" width="26" height="26" rx="7" fill="#8a7dfa"/>
+  <text x="86" y="289">Compact</text>
+  <rect x="234" y="274" width="34" height="20" rx="10" fill="#4d6bfe"/><circle cx="258" cy="284" r="7" fill="#fff"/>
+  <path class="arrow" d="M296 229H326M320 224L326 229L320 234"/>
+  <rect x="338.5" y="146.5" width="270" height="166" rx="12" class="card"/>
+  <rect x="354" y="162" width="34" height="34" rx="9" fill="#6f9bff"/>
+  <text x="400" y="178" class="b">Code review</text>
+  <text x="400" y="196" class="g">On</text>
+  <rect x="354" y="210" width="238" height="54" rx="8" class="soft"/>
+  <rect x="366" y="222" width="150" height="8" rx="4" fill="#cfd8f3"/>
+  <rect x="366" y="236" width="210" height="8" rx="4" fill="#dde4f7"/>
+  <rect x="366" y="250" width="120" height="6" rx="3" fill="#dde4f7"/>
+  <rect x="354" y="274" width="84" height="28" rx="7" fill="#1f2a44"/><text x="396.0" y="293" class="w b" text-anchor="middle">Turn off</text>
+</svg>

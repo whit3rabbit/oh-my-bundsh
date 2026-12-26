@@ -8,6 +8,37 @@
         "@types/bun": "^1.5.0",
       },
     },
+    "packages/auto": {
+      "name": "@bundsh/auto",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.2.2-alpha.3",
+        "@deepseek-ai/dsh-agent": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-commands": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-session": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-tools": "0.4.0-alpha.1",
+        "@deepseek-ai/dsh-user-approval": "0.4.0-alpha.1",
+        "@deepseek-ai/schemastery": "3.20.2-alpha.3",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.2.2-alpha.3",
+        "@deepseek-ai/dsh-agent": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-commands": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-session": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-tools": "^0.4.0-alpha.1",
+        "@deepseek-ai/dsh-user-approval": "^0.4.0-alpha.1",
+        "@deepseek-ai/schemastery": "~3.20.2-alpha.3",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+        "@deepseek-ai/dsh-agent",
+        "@deepseek-ai/dsh-commands",
+        "@deepseek-ai/dsh-session",
+        "@deepseek-ai/dsh-tools",
+        "@deepseek-ai/dsh-user-approval",
+        "@deepseek-ai/schemastery",
+      ],
+    },
     "packages/banner": {
       "name": "@bundsh/banner",
       "version": "0.0.1",
@@ -25,10 +56,12 @@
       "name": "@bundsh/bundle",
       "version": "0.0.1",
       "dependencies": {
+        "@bundsh/auto": "workspace:*",
         "@bundsh/banner": "workspace:*",
         "@bundsh/code-review": "workspace:*",
         "@bundsh/compact": "workspace:*",
         "@bundsh/debug": "workspace:*",
+        "@bundsh/gallery": "workspace:*",
         "@bundsh/herdr": "workspace:*",
         "@bundsh/lsp": "workspace:*",
         "@bundsh/marketplace": "workspace:*",
@@ -173,6 +206,19 @@
         "@deepseek-ai/dsh-tools",
         "@deepseek-ai/dsh-working-directory",
         "@deepseek-ai/schemastery",
+      ],
+    },
+    "packages/gallery": {
+      "name": "@bundsh/gallery",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.2.2-alpha.3",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.2.2-alpha.3",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
       ],
     },
     "packages/herdr": {
@@ -422,6 +468,8 @@
 
     "@ast-grep/cli-win32-x64-msvc": ["@ast-grep/cli-win32-x64-msvc@0.51.4", "", { "os": "win32", "cpu": "x64" }, "sha512-knC9sUiwNvWTRNCGuJUMN0Is4Yr2c8r5nysV7T+2epex6GQFI0Bmpm/7p8N05LbzIYmkfby/DP05QdzyqCkaYA=="],
 
+    "@bundsh/auto": ["@bundsh/auto@workspace:packages/auto"],
+
     "@bundsh/banner": ["@bundsh/banner@workspace:packages/banner"],
 
     "@bundsh/bundle": ["@bundsh/bundle@workspace:packages/bundle"],
@@ -431,6 +479,8 @@
     "@bundsh/compact": ["@bundsh/compact@workspace:packages/compact"],
 
     "@bundsh/debug": ["@bundsh/debug@workspace:packages/debug"],
+
+    "@bundsh/gallery": ["@bundsh/gallery@workspace:packages/gallery"],
 
     "@bundsh/herdr": ["@bundsh/herdr@workspace:packages/herdr"],
 

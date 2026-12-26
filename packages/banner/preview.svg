@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <style>
+    text { font: 14px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: #1f2a44 }
+    .h { font: 27px Georgia, "Times New Roman", serif }
+    .b { font-weight: 600 }
+    .s { font-size: 13px; fill: #7b86a0 }
+    .c { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
+    .w { fill: #fff } .a { fill: #4d6bfe } .g { fill: #1f8a5b } .r { fill: #c2453d } .o { fill: #a8701a }
+    .card { fill: #fff; stroke: #dfe5f3 } .soft { fill: #eef1fb } .line { stroke: #dfe5f3 } .arrow { stroke: #9aa6c4; stroke-width: 1.6; fill: none }
+  </style>
+  <rect width="640" height="360" fill="#f5f7fc"/>
+  <text x="32" y="84" class="h">A hello when bundsh starts</text>
+  <text x="32" y="112" class="s">One line in the terminal shows which version you run</text>
+  <rect x="32" y="146" width="576" height="166" rx="12" fill="#1b2338"/>
+  <circle cx="54" cy="168" r="5" fill="#ff6b61"/>
+  <circle cx="72" cy="168" r="5" fill="#f5bf4f"/>
+  <circle cx="90" cy="168" r="5" fill="#61c554"/>
+  <path d="M32 188H608" stroke="#303b58"/>
+  <g transform="translate(20 0)"><text x="36" y="218" class="c w">$ bundsh</text>
+  <rect x="28" y="232" width="544" height="30" rx="6" fill="#2c3a63"/>
+  <text x="36" y="252" class="c w">bundsh plugins 0.0.1</text>
+  <text x="36" y="286" class="c" style="fill:#93a0c2">dsh web: http://127.0.0.1:3000</text></g>
+</svg>

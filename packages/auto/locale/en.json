@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Auto mode",
+    "description": "A small AI model on your own graphics card checks every action before it runs. It asks you about risky ones and approves harmless ones. Experimental. After you turn it on, type /auto setup in a chat to download the model (278 MB)."
+  }
+}

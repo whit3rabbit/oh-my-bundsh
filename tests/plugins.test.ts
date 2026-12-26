@@ -6,7 +6,7 @@ import { withOverride } from '../packages/launcher/src/plugins.ts'
 import { bundsh, freshEnv, launch, packages } from './helpers.ts'
 
 interface Manifest {
-  name: string; description?: string; license?: string; files: string[]
+  name: string; description?: string; icon?: string; license?: string; files: string[]
   engines: Record<string, string>; exports: Record<string, string>; scripts?: Record<string, string>
   dependencies?: Record<string, string>; optionalDependencies?: Record<string, string>
   peerDependencies?: Record<string, string>; peerDependenciesMeta?: Record<string, { optional?: boolean }>
@@ -17,7 +17,7 @@ const rows = (Bun.YAML.parse(readFileSync(join(packages, 'bundle/cordis.patch.ym
 const plugins = readdirSync(packages).filter(name => !['launcher', 'bundle'].includes(name) && existsSync(join(packages, name, 'package.json')))
 
 describe.each(plugins)('%s', (name) => {
-  const { description, dependencies = {}, engines, exports, files, license, optionalDependencies = {}, peerDependencies = {}, peerDependenciesMeta = {}, scripts = {}, ...rest } = manifest(name)
+  const { description, dependencies = {}, engines, exports, files, icon, license, optionalDependencies = {}, peerDependencies = {}, peerDependenciesMeta = {}, scripts = {}, ...rest } = manifest(name)
 
   test('has a test file of its own that uses the real engine', () => {
     expect(readFileSync(join(import.meta.dir, `${name}.test.ts`), 'utf8')).toMatch(/\b(?:runAgents|launch)\(/u)
@@ -38,6 +38,24 @@ describe.each(plugins)('%s', (name) => {
     expect(license).toBeTruthy()
     // The engine skips a package whose range does not match, with only a warning.
     expect(engines.dsh).toBe(bundle.engines.dsh as string)
+  })
+
+  test('has a title, a short explanation, an icon and a picture for the Plugins page, all in the package', () => {
+    expect(icon).toBe('./icon.svg')
+    expect(exports).toMatchObject({ './locale/*.json': './locale/*.json' })
+    expect(files).toEqual(expect.arrayContaining(['icon.svg', 'preview.svg', 'locale']))
+    const { meta } = JSON.parse(readFileSync(join(packages, name, 'locale/en.json'), 'utf8')) as { meta: { title: string; description: string } }
+    // The list cuts off a longer title.
+    expect(meta.title).toMatch(/^[A-Z].{2,19}$/u)
+    expect(meta.description).toMatch(/^[A-Z][^\n]{40,240}\.$/u)
+    for (const file of ['icon.svg', 'preview.svg']) {
+      const svg = readFileSync(join(packages, name, file), 'utf8')
+      expect(svg).toStartWith('<svg xmlns="http://www.w3.org/2000/svg"')
+      // Showing a picture must contact nobody and run nothing. The namespace above is a name, and words on the picture load nothing.
+      expect(svg.replace('http://www.w3.org/2000/svg', '').replaceAll(/>[^<]*<\/text>/gu, '')).not.toMatch(/\/\/|href|data:|@import|@font-face|url\((?!#)|<(?:script|image|foreignObject|use|iframe|!)|\son\w+\s*=/iu)
+      expect(svg.length).toBeLessThan(10_000)
+    }
+    expect(readFileSync(join(packages, name, 'preview.svg'), 'utf8')).toContain(' width="640" height="360" viewBox="0 0 640 360"')
   })
 
   test('takes engine packages from the running engine and installs nothing by script', () => {
@@ -82,6 +100,15 @@ describe('turning a plugin on or off', () => {
     expect(withOverride(off, 'bundsh-a', true, true)).toBe('')
     expect(withOverride(`# mine\n${off}`, 'bundsh-a', true, true)).toBe('# mine\n[]\n')
     expect(withOverride('# mine\n[]\n', 'bundsh-a', false, true)).toBe(`# mine\n${off}`)
+  })
+
+  test('undoes a switch from the Plugins page, which writes one list on a line into an empty file', () => {
+    const page = '[ { id: bundsh-a, disabled: true }, { id: llm, disabled: false } ]\n'
+    expect(withOverride(page, 'bundsh-a', true, true)).toBe('- id: llm\n  disabled: false\n')
+    expect(withOverride(`# mine\n${page}`, 'bundsh-b', false, true)).toBe(`# mine\n${off}- id: llm\n  disabled: false\n- id: bundsh-b\n  disabled: true\n`)
+    // Rewriting a list that says more could lose something.
+    const more = '[ { id: bundsh-a, disabled: true, config: {} } ]\n'
+    expect(withOverride(more, 'bundsh-a', true, true)).toBe(more)
   })
 
   test('can turn on a plugin that ships switched off', () => {
