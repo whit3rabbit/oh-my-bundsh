@@ -1,95 +1,229 @@
 /**
- * The `lsp`, `lsp_diagnostics` and `lsp_rename` tools. The first tool and the protocol client are the engine's own
- * packages, which its executable leaves out. This plugin adds the other two, and decides which language servers there
- * are, how they are found, and what they may do.
+ * The `lsp`, `lsp_diagnostics` and `lsp_rename` tools plus the `/lsp` command. The first tool and the protocol
+ * client are the engine's own packages, which its executable leaves out. This plugin adds the other two, loads
+ * user config files from `DSH_HOME`, confines every server in the sandbox with writable XDG directories, and
+ * supports live reload via `/lsp reload`.
  */
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-commands'
 import type {} from '@deepseek-ai/dsh-sandbox'
 import type {} from '@deepseek-ai/dsh-subprocess'
 import type {} from '@deepseek-ai/dsh-system-prompt'
+import z from '@deepseek-ai/schemastery'
+import { describeUnavailable, registerLspCommand } from './commands.ts'
+import {
+  loadUserConfigLayers,
+  resolveServerConfigs,
+  type ConfigLayer,
+  type RawServerConfig,
+  type ServerRecord,
+} from './config.ts'
+import { registerDiagnostics } from './diagnostics.ts'
 import * as stdio from './engine/lsp-stdio/index.ts'
 import * as tool from './engine/tool-lsp/index.ts'
-import z from '@deepseek-ai/schemastery'
-import { registerDiagnostics } from './diagnostics.ts'
 import { registerRename } from './rename.ts'
-import { defaultServers, trustedPath, type Server } from './servers.ts'
+import { defaultDeniedReadPaths, defaultServers, trustedPath } from './servers.ts'
 import { FreshLsp } from './service.ts'
 
 export const name = 'bundsh-lsp'
 
-export const inject = ['fs', 'sandbox', 'subprocess', 'systemPrompt', 'tools', 'workingDirectory']
+export const inject = ['commands', 'fs', 'sandbox', 'subprocess', 'systemPrompt', 'tools', 'workingDirectory']
 
 export interface Config {
-  /** Servers to add. One with the name of a default server replaces it. */
-  servers: Record<string, Server>
-  /** Names of default servers to leave out. */
+  /** Servers to add or partially override (merged onto built-in defaults). */
+  servers: Record<string, RawServerConfig>
+  /** Names of servers (or built-in aliases) to leave out. */
   disable: string[]
 }
 
 export const Config: z<Partial<Config>, Config> = z.object({
   servers: z.dict(z.object({
-    command: z.string().required(),
-    args: z.array(String).default([]),
-    extensions: z.dict(String).required(),
-    env: z.dict(String).default({}),
+    command: z.string(),
+    args: z.array(String),
+    extensions: z.dict(String),
+    extensionToLanguage: z.dict(String),
+    fileTypes: z.array(String),
+    languageId: z.string(),
+    env: z.dict(String),
     initializationOptions: z.any(),
+    initOptions: z.any(),
     configuration: z.any(),
-    emptyWhileLoading: z.boolean().default(false),
+    settings: z.any(),
+    emptyWhileLoading: z.boolean(),
+    disabled: z.boolean(),
+    rootMarkers: z.array(String),
+    network: z.union(['none', 'inherit'] as const),
   })).default({}),
   disable: z.array(String).default([]),
 })
 
 export async function apply(ctx: Context, config: Config): Promise<void> {
-  const state = join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'lsp')
-  const PATH = trustedPath(process.env.PATH ?? '', process.cwd())
-  const servers = { ...defaultServers(state, PATH), ...config.servers }
-  for (const server of config.disable) delete servers[server]
+  const dshHome = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+  const state = join(dshHome, 'lsp')
+  const freshLsp = new FreshLsp(ctx, { slow: [], extensions: [] })
+  let currentRecords: ServerRecord[] = []
+  let activeFork: ReturnType<Context['plugin']> | undefined
+  let reloadQueue: Promise<readonly ServerRecord[]> = Promise.resolve([])
 
-  // Extensions belong to one server each. The user's own servers take theirs from the default ones.
-  const claimed = new Set(Object.values(config.servers).flatMap(server => Object.keys(server.extensions)))
-  const ready: Record<string, stdio.LspLocalServerConfig> = {}
-  await Promise.all(Object.entries(servers).map(async ([id, server]) => {
-    const env = { PATH, ...server.env }
-    const extensions = config.servers[id] ? server.extensions
-      : Object.fromEntries(Object.entries(server.extensions).filter(([extension]) => !claimed.has(extension)))
-    if (Object.keys(extensions).length === 0) return
-    let executable: string
-    try {
-      executable = await ctx.subprocess.resolveExecutable(server.command, env)
-    } catch {
-      if (config.servers[id]) ctx.logger.warn(`${id}: ${server.command} is not installed`)
-      return
+  async function mountRuntime(): Promise<readonly ServerRecord[]> {
+    const warn = (message: string): void => {
+      ctx.logger.warn(`bundsh-lsp: ${message}`)
     }
-    // A server reads a repository that may be hostile, so it can write only to its own directory and the temporary
-    // one. The engine's client starts whatever it is given, so give it the confined command.
-    const directory = join(state, id)
-    mkdirSync(directory, { recursive: true })
-    const { argv: [command, ...args] } = await ctx.sandbox.confine(
-      [executable, ...server.args ?? []], { mode: 'workspace-write', workspaceRoot: directory })
-    ready[id] = {
-      command: command as string, args, env, extensionToLanguage: extensions,
-      initializationOptions: server.initializationOptions ?? null, configuration: server.configuration ?? null,
-    }
-  }))
-  // The model should not see a tool that can only fail.
-  if (Object.keys(ready).length === 0) return
+    const PATH = trustedPath(process.env.PATH ?? '', process.cwd())
+    const userLayers = loadUserConfigLayers(dshHome, warn)
+    const layers: ConfigLayer[] = [
+      ...userLayers,
+      ...Object.keys(config.servers).length > 0 || config.disable.length > 0
+        ? [{ source: 'patch' as const, servers: config.servers, disable: config.disable }]
+        : [],
+    ]
+    const records = resolveServerConfigs(defaultServers(state, PATH), layers, warn)
+    const pending = records.filter(record => record.status === 'pending' && record.server !== undefined)
+    const resolved: Array<{ record: ServerRecord; executable: string }> = []
 
-  const extensions = (ids: string[]): string[] => ids.flatMap(id => Object.keys(ready[id]?.extensionToLanguage ?? {})).sort()
-  const slow = Object.keys(ready).filter(id => servers[id]?.emptyWhileLoading)
-  const quick = Object.keys(ready).filter(id => !slow.includes(id))
-  ctx.plugin(FreshLsp, { slow, extensions: extensions(Object.keys(ready)) })
-  ctx.plugin(stdio, { servers: ready })
-  ctx.plugin(tool, {})
-  ctx.systemPrompt.section({
-    name: 'bundsh:lsp',
-    order: ctx.systemPrompt.getSectionOrder('TOOL_LSP'),
-    text: `lsp works only for files that end in ${extensions(Object.keys(ready)).join(', ')}. For other files use grep. References can be incomplete in a project without its usual configuration file, such as tsconfig.json, go.mod or compile_commands.json.`,
+    await Promise.all(pending.map(async (record) => {
+      const server = record.server!
+      const env = { PATH, ...server.env }
+      try {
+        const executable = await ctx.subprocess.resolveExecutable(server.command, env)
+        record.resolvedCommand = executable
+        resolved.push({ record, executable })
+      } catch {
+        record.status = 'missing'
+        record.reason = `"${server.command}" not found on PATH`
+        if (record.userConfigured) warn(`${record.id}: ${server.command} is not installed`)
+      }
+    }))
+
+    // Higher-precedence layers and user-configured servers claim extensions first so ties never hit LSP_CONFLICT.
+    resolved.sort((a, b) =>
+      (b.record.priority - a.record.priority)
+      || (Number(b.record.userConfigured) - Number(a.record.userConfigured)),
+    )
+    const claimed = new Map<string, string>()
+    const ready: Record<string, stdio.LspLocalServerConfig> = {}
+    const slow: string[] = []
+    const quick: string[] = []
+
+    await Promise.all(resolved.map(async ({ record, executable }) => {
+      const server = record.server!
+      const activeExtensions: Record<string, string> = {}
+      const losers: string[] = []
+      for (const [ext, lang] of Object.entries(server.extensions)) {
+        const owner = claimed.get(ext)
+        if (owner === undefined) {
+          claimed.set(ext, record.id)
+          activeExtensions[ext] = lang
+        } else {
+          losers.push(owner)
+        }
+      }
+      if (Object.keys(activeExtensions).length === 0) {
+        record.status = 'overridden'
+        record.reason = `extensions claimed by ${[...new Set(losers)].sort().join(', ')}`
+        return
+      }
+      record.status = 'active'
+      record.activeExtensions = activeExtensions
+
+      // A server reads a repository that may be hostile, so it can write only to its own directory and the temporary
+      // one. Give every confined server writable XDG cache/data/state dirs inside that directory.
+      const directory = join(state, record.id)
+      const cacheDir = join(directory, 'cache')
+      const dataDir = join(directory, 'data')
+      const stateDir = join(directory, 'state')
+      mkdirSync(cacheDir, { recursive: true })
+      mkdirSync(dataDir, { recursive: true })
+      mkdirSync(stateDir, { recursive: true })
+      if (server.sandboxFiles) {
+        for (const [relPath, content] of Object.entries(server.sandboxFiles)) {
+          const target = join(directory, relPath)
+          mkdirSync(dirname(target), { recursive: true })
+          writeFileSync(target, content)
+        }
+      }
+      const env = {
+        PATH,
+        XDG_CACHE_HOME: cacheDir,
+        XDG_DATA_HOME: dataDir,
+        XDG_STATE_HOME: stateDir,
+        ...server.env,
+      }
+      const policy: Parameters<typeof ctx.sandbox.confine>[1] & { network?: 'none' | 'inherit'; denyReadPaths?: readonly string[] } = {
+        mode: 'workspace-write',
+        workspaceRoot: directory,
+        network: server.network ?? 'none',
+        denyReadPaths: defaultDeniedReadPaths(dshHome),
+      }
+      const { argv: [command, ...args] } = await ctx.sandbox.confine(
+        [executable, ...server.args ?? []],
+        policy,
+      )
+      ready[record.id] = {
+        command: command as string,
+        args,
+        env,
+        extensionToLanguage: activeExtensions,
+        initializationOptions: server.initializationOptions ?? null,
+        configuration: server.configuration ?? null,
+      }
+      if (server.emptyWhileLoading) slow.push(record.id)
+      else quick.push(record.id)
+    }))
+
+    // Dispose the previous runtime fork before mounting the new one so providers and tools re-register cleanly.
+    const previous = activeFork
+    activeFork = undefined
+    if (previous !== undefined) await previous.dispose()
+
+    currentRecords = records
+    const extensionsOf = (ids: readonly string[]): string[] =>
+      ids.flatMap(id => Object.keys(ready[id]?.extensionToLanguage ?? {})).sort()
+    const allExtensions = extensionsOf(Object.keys(ready))
+    freshLsp.configure({
+      slow,
+      extensions: allExtensions,
+      unavailableReason: filePath => describeUnavailable(currentRecords, filePath),
+    })
+
+    if (Object.keys(ready).length > 0) {
+      const fork = ctx.plugin((inner) => {
+        inner.plugin(stdio, { servers: ready })
+        inner.plugin(tool, {})
+        inner.systemPrompt.section({
+          name: 'bundsh:lsp',
+          order: inner.systemPrompt.getSectionOrder('TOOL_LSP'),
+          text: `lsp works only for files that end in ${allExtensions.join(', ')}. For other files use grep. References can be incomplete in a project without its usual configuration file, such as tsconfig.json, go.mod or compile_commands.json.`,
+        })
+        if (quick.length > 0) registerDiagnostics(inner, extensionsOf(quick).join(', '))
+        registerRename(inner, allExtensions.join(', '))
+      })
+      activeFork = fork
+      await fork.await()
+    }
+    return currentRecords
+  }
+
+  function reload(): Promise<readonly ServerRecord[]> {
+    const next = reloadQueue.then(mountRuntime, mountRuntime)
+    reloadQueue = next
+    return next
+  }
+
+  ctx.effect(() => () => {
+    const fork = activeFork
+    activeFork = undefined
+    if (fork !== undefined) return fork.dispose()
+  }, 'bundsh-lsp.runtime')
+
+  registerLspCommand(ctx, {
+    dshHome,
+    records: () => currentRecords,
+    reload,
   })
-  ctx.inject(['lsp'], (inner) => {
-    if (quick.length > 0) registerDiagnostics(inner, extensions(quick).join(', '))
-    registerRename(inner, extensions(Object.keys(ready)).join(', '))
-  })
+
+  await reload()
 }

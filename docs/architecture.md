@@ -67,7 +67,8 @@ engine/<tag>/       dsh-bun, rg, and a package.json that marks the installation
 profiles/bundsh/    package.json (which bundles load), cordis.patch.yml (the user's changes), node_modules (links and the user's own plugins)
 code-review/        the last report of each session, written by the code-review plugin
 compact.json        /autocompact settings (enabled, window, pct, mode), written by the compact plugin
-lsp/<server>/       the only place, besides the temporary directory, that a language server may write to
+lsp.{json,yaml,yml} optional user language server config (and hidden .lsp.* variants), read by the lsp plugin
+lsp/<server>/       the only place, besides the temporary directory, that a language server may write to (cache/, data/, state/)
 marketplace/        installed Claude Code plugins, their catalogs, data and state.json, written by the marketplace plugin
 skills/             the user's skills. The marketplace plugin adds some, and changes only those it recorded
 everything else     written by the engine: settings, sessions, credentials
