@@ -1,5 +1,5 @@
 /**
- * Threshold budgets (modeled on Claude Code) and per-session circuit breaker /
+ * Threshold budgets (the engine's by default, modeled on Claude Code for a configured window) and per-session circuit breaker /
  * thrashing guard rails.
  */
 import type { ResolvedSettings } from './settings.ts'
@@ -10,9 +10,12 @@ export const WARNING_LEAD_TOKENS = 20_000
 export const BLOCK_LEAD_TOKENS = 3_000
 export const CIRCUIT_BREAKER_LIMIT = 3
 export const THRASH_LIMIT = 3
-export const THRASH_TURN_WINDOW = 3
+export const THRASH_STEP_WINDOW = 3
 export const MAX_REACTIVE_RETAIN_TOKENS = 24_000
 export const MAX_QUOTE_TOKENS = 32_768
+/** The defaults of `@deepseek-ai/dsh-compaction-basic`, which exports neither. */
+export const STOCK_THRESHOLD_RATIO = 0.8
+export const STOCK_MAX_THRESHOLD_TOKENS = 400_000
 
 export interface BudgetInput {
   modelContextWindow: number
@@ -29,13 +32,13 @@ export interface CompactBudgets {
   outputReserve: number
   /** window - outputReserve. */
   effectiveWindow: number
-  /** Unclamped Claude-style auto-compact trigger. */
+  /** Claude-style trigger, used when a window or a percentage is configured. */
   claudeThreshold: number
-  /** Stock compaction-basic trigger threshold, or Infinity if stock cannot compute one. */
+  /** Stock compaction-basic trigger threshold with its default settings. */
   stockThreshold: number
-  /** Active threshold after optional clamping to stay ahead of stock compaction-basic. */
+  /** Active threshold: the stock one by default, and one token ahead of it at most while the engine compacts too. */
   threshold: number
-  /** True when clamped to stay ahead of stock compaction-basic. */
+  /** True when a configured window or percentage asks for more than the engine allows. */
   clampedByEngine: boolean
   /** Warning line threshold. */
   warnThreshold: number
@@ -49,11 +52,8 @@ export interface CompactBudgets {
   quoteTokens: number
 }
 
-export function stockBasicThreshold(modelContextWindow: number, reservedOutputTokens: number): number {
-  const stockHeadroom = modelContextWindow >= 128_000 ? 65_536 : Math.floor(modelContextWindow / 8)
-  const stockPressure = modelContextWindow - reservedOutputTokens - stockHeadroom
-  if (stockPressure <= 0) return Number.POSITIVE_INFINITY
-  return Math.floor(Math.min(modelContextWindow * 0.8, stockPressure))
+export function stockBasicThreshold(modelContextWindow: number): number {
+  return Math.floor(Math.min(modelContextWindow * STOCK_THRESHOLD_RATIO, STOCK_MAX_THRESHOLD_TOKENS))
 }
 
 export function computeBudgets({
@@ -93,16 +93,15 @@ export function computeBudgets({
     )
   }
 
-  const stockThreshold = stockBasicThreshold(modelContextWindow, reservedOutputTokens)
+  const stockThreshold = stockBasicThreshold(modelContextWindow)
   const shouldClamp = clampToStockBasic
     && settings.autoCompactEnabled
     && !settings.compactDisabled
     && !reactiveOnly
-    && Number.isFinite(stockThreshold)
-  const threshold = shouldClamp
-    ? Math.min(claudeThreshold, Math.max(1, stockThreshold - 1))
-    : claudeThreshold
-  const clampedByEngine = threshold < claudeThreshold
+  const configured = typeof settings.autoCompactWindow === 'number' || settings.autoCompactPct !== undefined
+  const wanted = configured ? claudeThreshold : stockThreshold
+  const threshold = shouldClamp ? Math.min(wanted, Math.max(1, stockThreshold - 1)) : wanted
+  const clampedByEngine = configured && threshold < wanted
 
   const warnThreshold = Math.max(1, threshold - warnLead)
   const blockThreshold = Math.max(threshold, effectiveWindow - blockLead)
@@ -134,7 +133,7 @@ export type PauseReason = 'circuit-breaker' | 'thrashing'
 interface GuardState {
   target: string
   failures: number
-  lastAutoTurn?: number
+  lastAutoStep?: number
   rapidRefills: number
   thrashing: boolean
 }
@@ -182,9 +181,11 @@ export class SessionGuard<K extends object = object> {
 
   /**
    * Record a successful compaction. Manual compaction resets both counters.
+   * `step` counts the model's replies in the session. User turns would not do: one turn can hold hundreds of replies,
+   * and a context that fills every 20 of them is not thrashing.
    * Returns true if auto-compaction newly entered the thrashing state.
    */
-  recordSuccess(key: K, target: string, trigger: 'manual' | 'auto' | 'overflow', turn: number): boolean {
+  recordSuccess(key: K, target: string, trigger: 'manual' | 'auto' | 'overflow', step: number): boolean {
     if (trigger === 'manual') {
       this.states.delete(key)
       return false
@@ -193,12 +194,12 @@ export class SessionGuard<K extends object = object> {
     s.failures = 0
     if (trigger !== 'auto') return false
     const wasThrashing = s.thrashing
-    if (s.lastAutoTurn !== undefined && turn - s.lastAutoTurn <= THRASH_TURN_WINDOW) {
+    if (s.lastAutoStep !== undefined && step - s.lastAutoStep <= THRASH_STEP_WINDOW) {
       s.rapidRefills += 1
     } else {
       s.rapidRefills = 0
     }
-    s.lastAutoTurn = turn
+    s.lastAutoStep = step
     if (s.rapidRefills >= THRASH_LIMIT) s.thrashing = true
     return !wasThrashing && s.thrashing
   }

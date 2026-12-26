@@ -1,8 +1,8 @@
 /** Shows the plugins that ship with bundsh and turns each one on or off for this user. */
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BUNDLE, PROFILE, profileDir } from './profile.ts'
+import { BROWSER_ROW, BUNDLE, PROFILE, profileDir, save as write, setBrowser } from './profile.ts'
 
 interface Row { id: string; name: string; disabled?: boolean }
 export interface Plugin { id: string; short: string; description: string; onByDefault: boolean; on: boolean }
@@ -30,11 +30,13 @@ export async function listPlugins(engine: string, home: string): Promise<Plugin[
   const bundle = import.meta.resolve(`${BUNDLE}/package.json`)
   const patch = Bun.YAML.parse(readFileSync(new URL('cordis.patch.yml', bundle), 'utf8')) as { insert: Row[] }[]
   const config = await composed(engine, home)
-  return patch.flatMap(entry => entry.insert).map(({ id, name, disabled }) => {
+  const plugins = patch.flatMap(entry => entry.insert).map(({ id, name, disabled }) => {
     const manifest = Bun.resolveSync(`${name}/package.json`, fileURLToPath(new URL('.', bundle)))
     const { description } = JSON.parse(readFileSync(manifest, 'utf8')) as { description: string }
     return { id, short: id.replace(/^bundsh-/u, ''), description, onByDefault: disabled !== true, on: isOn(config, id) }
   })
+  const browser = { id: BROWSER_ROW, short: 'browser', description: 'The agent opens and uses web pages in your installed Chrome, Edge, Brave or Chromium', onByDefault: true, on: isOn(config, BROWSER_ROW) }
+  return [...plugins, browser].sort((a, b) => a.short < b.short ? -1 : 1)
 }
 
 /**
@@ -67,11 +69,8 @@ export function withOverride(text: string, id: string, on: boolean, onByDefault:
 }
 
 function save(file: string, text: string): void {
-  if (!text) return rmSync(file, { force: true })
-  // An interrupted write would leave a file that stops the engine from starting.
-  const partial = `${file}.${process.pid}.partial`
-  writeFileSync(partial, text)
-  renameSync(partial, file)
+  if (text) write(file, text)
+  else rmSync(file, { force: true })
 }
 
 /** @returns whether anything had to change. */
@@ -80,6 +79,12 @@ export async function setPlugin(engine: string, home: string, wanted: string, on
   const plugin = plugins.find(({ id, short }) => [short, id, `@bundsh/${short}`].includes(wanted))
   if (!plugin) throw new Error(`no plugin named "${wanted}" ships with bundsh. Choose from: ${plugins.map(({ short }) => short).join(', ')}`)
   if (plugin.on === on) return false
+  if (plugin.id === BROWSER_ROW) {
+    setBrowser(home, on)
+    if (await composed(engine, home).then(config => isOn(config, plugin.id)) === on) return true
+    setBrowser(home, !on)
+    throw new Error(`your own settings decide this for browser. Nothing was changed. Edit ${join(profileDir(home), 'cordis.patch.yml')}`)
+  }
   const file = join(profileDir(home), 'cordis.patch.yml')
   const before = existsSync(file) ? readFileSync(file, 'utf8') : ''
   save(file, withOverride(before, plugin.id, on, plugin.onByDefault))

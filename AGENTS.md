@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Oh My BunDSH is a launcher plus default plugins on top of `whit3rabbit/dsh-bun` (branch `privacy`), which is a Git submodule. This repository holds no harness code of its own, except the copies in `packages/lsp/src/engine` and `packages/marketplace/src/engine`, which scripts write.
+Oh My BunDSH is a launcher plus default plugins on top of `whit3rabbit/dsh-bun` (branch `privacy`), which is a Git submodule. This repository holds no harness code of its own, except the copies in `packages/ghostty/src/engine`, `packages/lsp/src/engine` and `packages/marketplace/src/engine`, which scripts write.
 
 Read [docs/architecture.md](docs/architecture.md) before you add a package, or change what the launcher, bundle or profile is responsible for. Update it in the same commit when one of those changes.
 
@@ -15,20 +15,30 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | --- | --- | --- |
 | `upstream/dsh-bun` | | The engine: shallow submodule, read-only here. It has its own `AGENTS.md` |
 | `scripts/engine.ts` | | Builds the submodule into `dist/engine` and updates it |
-| `packages/launcher` | `bundsh` | The command. `upstream.json` pins the release that `bundsh setup` downloads |
+| `packages/launcher` | `bundsh` | The command. `profile.ts` also gives each profile two defaults once: the engine's browser on, its Computer Use off. `upstream.json` pins the release that `bundsh setup` downloads |
 | `packages/bundle` | `@bundsh/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
 | `packages/auto` | `@bundsh/auto` | `/auto`: a local model scores every tool call in the open Web UI (WebGPU). Off by default. It is the only plugin that may approve something for the user, and only as `src/policy.ts` says. The page reports a number and never decides. `/auto setup` is its only download |
 | `packages/banner` | `@bundsh/banner` | Smallest working plugin. Copy it to start a new one |
 | `packages/code-review` | `@bundsh/code-review` | `/review`, derived from a third-party plugin (Apache-2.0). Its reviewer must stay unable to write |
 | `packages/compact` | `@bundsh/compact` | `/compact [instructions]` and `/autocompact`: structured 9-section summarization, reactive tail retention, circuit breaker/thrashing guard rails, and `PreCompact`/`PostCompact` events |
 | `packages/debug` | `@bundsh/debug` | `debug`: runs programs in a debugger, derived from a third-party plugin. It must never do more than the shell tool may |
+| `packages/dispatch` | `@bundsh/dispatch` | `dispatch_task`, `dispatch_code_task` (both support `fork: true`), `read_transcript`, `interrupt_agent`, `talk_to_session`, `list_sessions`, `talk-to-session` skill, and `/team`, `/agents`, `/talk`, `/fork`. A read-only task must keep its limits whatever its sandbox mode becomes. A model may read only its subagent tree, sessions the user `@`-mentioned and sessions started in the same directory, and may never make a session with wider permissions act without the user's approval |
 | `packages/gallery` | `@bundsh/gallery` | The "Oh My BunDSH" group on the Plugins page: a switch, an explanation and a picture for each plugin. The engine reads the texts and icons from each package and does the switching. Its pictures must come from the packages, never from an address |
+| `packages/ghostty` | `@bundsh/ghostty` | Draws the sidebar's shell tabs with Ghostty, in the browser. `lib` and `src/engine` are written by `scripts/build-ghostty.ts`; never edit them. If it cannot start, the engine's own terminal must take over |
 | `packages/herdr` | `@bundsh/herdr` | Reports idle, working or blocked to the Herdr terminal program (local socket) and desktop app (OSC 7501), and turns text typed into that terminal into a session's messages. Derived from a third-party plugin |
 | `packages/lsp` | `@bundsh/lsp` | `lsp`, `lsp_diagnostics` and `lsp_rename`: code navigation, errors and renames. `src/engine` is copied from the submodule by `scripts/copy-lsp.ts`; never edit it |
 | `packages/marketplace` | `@bundsh/marketplace` | `/marketplace` and `/skills`: Claude Code plugins and skills from Git. The model must never get a tool for it, and no program of a plugin may run before the user allowed that exact version. `src/engine` is copied by `scripts/copy-hooks.ts`; never edit it |
+| `packages/model-switch` | `@bundsh/model-switch` | Settings page (**Model switch**), plan-review model picker, and subagent header badge for main, subagent, planning (`/plan`), plan execution, and auxiliary model selection. Derived from `dsh-model-switch` (MIT). Browser bundle in `lib` is built by `scripts/build-model-switch.ts` |
 | `packages/providers` | `@bundsh/providers` | The list the Models page offers, from oh-my-pi. It must contact nothing, and label every provider the engine hides. After an edit, run `bun scripts/check-providers.ts`, which contacts them all |
+| `packages/read-guard` | `@bundsh/read-guard` | Turns on the engine's read-before-edit policy. A tool that reads and writes files itself must emit `fs/observed` with the version it read, then ask `fs/edit-intent`, or it is refused on unread files |
 | `packages/schema-compat` | `@bundsh/schema-compat` | Adapts the sent copy of tool schemas to each endpoint. A rewrite may accept more than the original, never less, and must not edit its input |
+| `packages/session-search` | `@bundsh/session-search` | Turns on the engine's session search. `search.ts` keeps its index to the searched directory and past damaged sessions |
+| `packages/sidebar` | `@bundsh/sidebar` | Files, editor, Git, tasks and terminals beside the chat, derived from a third-party plugin. Every Git command must go through `guardedGit()`, so that nothing a repository names can run. `lib` is written by `scripts/build-sidebar.ts`; never edit it |
+| `packages/skills-manager` | `@bundsh/skills-manager` | Web UI (sidebar + Settings) to browse, toggle, create, import, and trash local, project, external-agent, and marketplace skills. Integrates with `@bundsh/marketplace` through an optional Cordis service (`bundshMarketplace`). Browser build in `lib` is written by `scripts/build-skills-manager.ts`; never edit it |
+| `packages/stats` | `@bundsh/stats` | Turns on the engine's Statistics tab. It makes a loader entry, because the engine serves the browser half of a package only for one |
+| `packages/thinking` | `@bundsh/thinking` | `/effort`, an inline composer effort control (`conversation.input.right`), and a shortcut to cycle thinking effort, without shadowing `ModelSelect`. `lib` is written by `scripts/build-thinking.ts`; never edit it |
 | `packages/tool-ast` | `@bundsh/tool-ast` | `ast_grep` and `ast_edit`, derived from a third-party plugin |
+| `packages/worktree` | `@bundsh/worktree` | Turns on the engine's worktree tools, off by default. Keep `retainOnArchive`: the engine's cleanup runs the repository's Git filters outside the sandbox |
 | `tests/smoke.test.ts` | | Runs the launcher against the real engine |
 | `tests/plugins.test.ts` | | The rules every plugin must meet. Covers a new package without a change |
 | `tests/<name>.test.ts` | | What one plugin does. Every plugin must have one |
@@ -50,14 +60,14 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 - **Dependencies point one way:** launcher to bundle to plugins. Plugins never import each other; they share engine services through `inject`.
 - **Privacy:** no telemetry, and no network request until the user invokes a feature that needs one. Never download plugins, models or language servers at startup. The one thing that may go online at startup is an MCP server that the user allowed.
-- **Our bundle loads after the engine's privacy layer, so it can undo it.** Only insert rows, with ids that start with `bundsh-`. Never target an id the engine owns. If a feature needs that, raise it with the user.
+- **Our bundle loads after the engine's privacy layer, so it can undo it.** Only insert rows, with ids that start with `bundsh-`. Never target an id the engine owns. The only exceptions are the two defaults in `profile.ts`, which are written to the user's own settings. If a feature needs that, raise it with the user.
 - **The working directory is untrusted.** Keep the flags on the first line of `cli.ts`, the `package.json` that `writeAnchor()` puts beside the engine, and `rg` beside the engine. The flags stop Bun from loading a repository's `.env` and `bunfig.toml`. The other two are a second line of defense: engines before `r3` loaded bundles and `rg` from the working directory.
-- **`bundsh setup` is the only launcher command that downloads**, and it must check the hash before a file is moved into place.
+- **`bundsh setup` is the only launcher command that downloads**, and it must check the hash before it unpacks anything.
 - **A plugin's main export is a root `index.js`** that re-exports `src/`. Otherwise the engine writes that file into the package at startup, which edits this checkout and fails in a read-only install.
 - **Plugins must not bundle `@deepseek-ai/*`.** Make them optional peers. The engine supplies the running copy, and a second copy breaks service identity.
-- **An executable a plugin needs** comes from a pinned dependency without install scripts, which Bun blocks. Never run one from `PATH` or from the repository, and never let it read the repository's configuration if that can load code. Three exceptions take programs that the user installed from `PATH`, without the entries a repository can fill. The first two confine them with `ctx.sandbox`. A language server (`packages/lsp`) also needs a test that shows it runs nothing a hostile repository plants. A debugger (`packages/debug`) runs the repository's code by design, so it starts only when the agent asks, with the session's own sandbox policy (`ctx.sandboxPolicy`), which is none under full access. The marketplace (`packages/marketplace`) runs `git` in a folder of its own, without a checkout, and starts the MCP servers that the user allowed, without a sandbox.
+- **An executable a plugin needs** comes from a pinned dependency without install scripts, which Bun blocks. Never run one from `PATH` or from the repository, and never let it read the repository's configuration if that can load code. Four exceptions take programs that the user installed from `PATH`, without the entries a repository can fill. The first two confine them with `ctx.sandbox`. A language server (`packages/lsp`) also needs a test that shows it runs nothing a hostile repository plants. A debugger (`packages/debug`) runs the repository's code by design, so it starts only when the agent asks, with the session's own sandbox policy (`ctx.sandboxPolicy`), which is none under full access. The marketplace (`packages/marketplace`) runs `git` in a folder of its own, without a checkout, and starts the MCP servers that the user allowed, without a sandbox. The sidebar (`packages/sidebar`) runs `git` in the repository, in the sandbox and with every program that the repository's configuration names switched off or refused; it runs `rg`, `fd`, `zip`, `tar` and the system's opener without a sandbox.
 - **A plugin cannot import an npm package by name**, only `@deepseek-ai/*` packages that are in the engine. The compiled engine does not read the `package.json` of an import, so it finds only packages with a root `index.js`.
-- Packages ship TypeScript source. There is no build step, and never minify: the engine reads parameter names from function source.
+- Packages ship TypeScript source. There is no build step, and never minify: the engine reads parameter names from function source. The one exception is code for the browser, which cannot load TypeScript: `packages/ghostty`, `packages/model-switch`, `packages/sidebar`, `packages/skills-manager` and `packages/thinking` commit their builds in `lib`. Run the package's `bun scripts/build-<name>.ts` after a change there.
 
 ## Add a plugin
 
@@ -75,12 +85,12 @@ For third-party code, check the license first. Keep its license file and copyrig
 
 1. `bun run engine:update` moves the submodule to the newest `privacy` commit. Plain `git submodule update --remote` fails in a shallow clone. Then run `bun scripts/copy-lsp.ts` and `bun scripts/copy-hooks.ts`.
 2. If the DSH version changed, update `engines.dsh` and the `@deepseek-ai/*` versions in each plugin. The engine skips a bundle whose range does not match and only prints a warning.
-3. `bun run engine:build && bun test`, then commit the new submodule pointer.
+3. `bun run engine:build && bun scripts/build-ghostty.ts && bun scripts/build-model-switch.ts && bun scripts/build-sidebar.ts && bun scripts/build-skills-manager.ts && bun scripts/build-thinking.ts && bun test`, then commit the new submodule pointer. If the test says that the engine's terminal changed, carry the change over to `packages/ghostty/src/client` and update the hash in the test.
 
-The release that `bundsh setup` downloads is separate. Releases before `r3` can run code from the working directory, so never go back to one. To move it, pick a tag that ends in `-privacy` (others enable DeepSeek services). A release is public before its macOS files are uploaded, so check that all eight files are there. Then copy the new tag and hashes into `upstream.json`:
+The release that `bundsh setup` downloads is separate. Releases before `r8` read the working directory's `.env`, and those before `r3` can run code from there, so never go back to one. To move it, pick a tag that ends in `-privacy` (others enable DeepSeek services). A release is public before all its files are uploaded, so check that the five `dsh-runtime-*.tar.gz` archives are there. Releases before `r7` lack the one for Windows. Then copy the new tag and hashes into `upstream.json`:
 
 ```sh
-gh release view <tag> -R whit3rabbit/dsh-bun --json assets --jq '.assets[] | "\(.name) \(.digest)"'
+gh release view <tag> -R whit3rabbit/dsh-bun --json assets --jq '.assets[] | select(.name | test("^dsh-runtime.*gz$")) | "\(.name) \(.digest)"'
 ```
 
 Then test it: run `./packages/launcher/src/cli.ts setup` with `BUNDSH_HOME` set to an empty directory, and run `bun test` with `BUNDSH_DSH_BIN` set to the path it prints.

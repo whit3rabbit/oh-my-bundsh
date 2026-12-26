@@ -47,6 +47,13 @@ describe('prompt & summary extraction', () => {
     })
   })
 
+  // The summary quotes code, and Markdown on GitHub is full of <summary> tags.
+  test('keeps a summary whole that has <summary> tags inside', () => {
+    const body = 'Never touch .env\n<details><summary>Usage</summary>a</details>\n<details><summary>More</summary>b</details>\nNext step'
+    for (const before of ['', '<analysis>thought</analysis>\n', '<summary>example</summary>\n<analysis>about <summary>tags</summary></analysis>\n'])
+      expect(extractSummary([{ type: 'text', text: `${before}<summary>${body}</summary>` }])).toMatchObject({ summary: body, structured: true })
+  })
+
   test('falls back to plain text when <summary> is absent', () => {
     const extracted = extractSummary([{ type: 'text', text: '<analysis>thought</analysis>\nPlain summary body' }])
     expect(extracted).toEqual({ summary: 'Plain summary body', analysis: 'thought', structured: false })
@@ -125,15 +132,16 @@ describe('settings & env precedence', () => {
 })
 
 describe('policy budgets & guard rails', () => {
-  test('matches Claude Code 200k/20k thresholds when unclamped', () => {
+  test('matches Claude Code 200k/20k thresholds for a configured window when unclamped', () => {
     const budgets = computeBudgets({
       modelContextWindow: 200_000,
       reservedOutputTokens: 20_000,
       settings: {
         compactDisabled: false,
         autoCompactEnabled: true,
+        autoCompactWindow: 200_000,
         mode: 'reactive',
-        sources: { enabled: 'default', window: 'model', pct: 'default' },
+        sources: { enabled: 'default', window: 'settings', pct: 'default' },
       },
       clampToStockBasic: false,
     })
@@ -146,23 +154,40 @@ describe('policy budgets & guard rails', () => {
     expect(budgets.quoteTokens).toBe(0)
   })
 
-  test('clamps below stock compaction-basic when engine handoff hook is absent', () => {
-    const stock = stockBasicThreshold(200_000, 20_000)
-    expect(stock).toBe(114_464)
-    const budgets = computeBudgets({
-      modelContextWindow: 200_000,
-      reservedOutputTokens: 20_000,
-      settings: {
-        compactDisabled: false,
-        autoCompactEnabled: true,
-        mode: 'reactive',
-        sources: { enabled: 'default', window: 'model', pct: 'default' },
-      },
-      clampToStockBasic: true,
-    })
-    expect(budgets.threshold).toBe(114_463)
-    expect(budgets.claudeThreshold).toBe(167_000)
-    expect(budgets.clampedByEngine).toBe(true)
+  test('compacts at 80% of the window, at most 400K, whatever output limit is saved', () => {
+    const settings = {
+      compactDisabled: false,
+      autoCompactEnabled: true,
+      mode: 'reactive' as const,
+      sources: { enabled: 'default', window: 'model', pct: 'default' },
+    }
+    for (const [modelContextWindow, engine] of [
+      [32_768, 26_214], [128_000, 102_400], [200_000, 160_000], [500_000, 400_000], [1_000_000, 400_000],
+    ] as const) {
+      expect(stockBasicThreshold(modelContextWindow)).toBe(engine)
+      for (const reservedOutputTokens of [0, 20_000, 128_000]) {
+        const input = { modelContextWindow, reservedOutputTokens, settings }
+        // One token before the engine's own compaction, which would act otherwise.
+        expect(computeBudgets({ ...input, clampToStockBasic: true })).toMatchObject({ threshold: engine - 1, clampedByEngine: false })
+        expect(computeBudgets({ ...input, clampToStockBasic: false }).threshold).toBe(engine)
+      }
+    }
+  })
+
+  test('a configured window or percentage still cannot pass the engine threshold', () => {
+    const settings = {
+      compactDisabled: false,
+      autoCompactEnabled: true,
+      mode: 'reactive' as const,
+      sources: { enabled: 'default', window: 'settings', pct: 'settings' },
+    }
+    const input = { modelContextWindow: 1_000_000, reservedOutputTokens: 20_000 }
+    expect(computeBudgets({ ...input, settings: { ...settings, autoCompactWindow: 1_000_000 }, clampToStockBasic: true }))
+      .toMatchObject({ threshold: 399_999, claudeThreshold: 967_000, clampedByEngine: true })
+    expect(computeBudgets({ ...input, settings: { ...settings, autoCompactWindow: 200_000 }, clampToStockBasic: true }))
+      .toMatchObject({ threshold: 167_000, clampedByEngine: false })
+    expect(computeBudgets({ ...input, settings: { ...settings, autoCompactPct: 20 }, clampToStockBasic: true }))
+      .toMatchObject({ threshold: 196_000, clampedByEngine: false })
   })
 
   test('supports auto window (overflow-only) and pct override', () => {
@@ -235,7 +260,7 @@ describe('policy budgets & guard rails', () => {
     expect(guard.isPaused(key, 'p/m')).toBe('circuit-breaker')
   })
 
-  test('thrashing guard trips after 3 consecutive rapid refills within 3 turns', () => {
+  test('thrashing guard trips after 3 consecutive rapid refills within 3 model replies', () => {
     const guard = new SessionGuard()
     const key = {}
     expect(guard.recordSuccess(key, 'p/m', 'auto', 1)).toBe(false)
@@ -290,7 +315,8 @@ async function runWithMockLlm(options: {
       return options.onRequest(body, text)
     },
   })
-  const env = freshEnv({ MOCK_COMPACT_KEY: 'none', ...options.env })
+  // The skills in the real home directory would fill part of the small context windows used here.
+  const env = freshEnv({ HOME: temp(), MOCK_COMPACT_KEY: 'none', ...options.env })
   const plugin = join(env.BUNDSH_HOME as string, 'profiles/bundsh/node_modules/@fixture/compact-driver')
   mkdirSync(plugin, { recursive: true })
   writeFileSync(join(plugin, 'package.json'), '{ "name": "@fixture/compact-driver", "version": "0.0.0", "type": "module", "main": "./index.js" }')
@@ -387,11 +413,11 @@ function sseText(content: string, usage?: { prompt_tokens: number; completion_to
   })
 }
 
-function sseToolCall(name: string, args: string): Response {
+function sseToolCall(name: string, args: string, id = 'tc-1'): Response {
   const chunk = (delta: object, finish: string | null) =>
     `data: ${JSON.stringify({ id: 'c', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`
   return new Response(
-    `${chunk({ role: 'assistant', tool_calls: [{ index: 0, id: 'tc-1', type: 'function', function: { name, arguments: args } }] }, null)}${chunk({}, 'tool_calls')}data: [DONE]\n\n`,
+    `${chunk({ role: 'assistant', tool_calls: [{ index: 0, id, type: 'function', function: { name, arguments: args } }] }, null)}${chunk({}, 'tool_calls')}data: [DONE]\n\n`,
     { headers: { 'content-type': 'text/event-stream' } },
   )
 }
@@ -476,6 +502,51 @@ describe('real engine integration', () => {
     expect(result.checkpointTexts[0]).toContain('Structured summary about database indexes.')
   }, 60_000)
 
+  test.concurrent('keeps a draft without tags when the retry has none either', async () => {
+    let calls = 0
+    const result = await runWithMockLlm({
+      script: () => ({ messages: ['Never touch .env.'], manualCommands: ['/compact'] }),
+      onRequest(_body, text) {
+        if (!text.includes('CRITICAL: Answer with TEXT ONLY') && !text.includes('Draft summary:')) return sseText('OK')
+        calls += 1
+        return sseText(calls === 1 ? 'GOOD DRAFT: never touch .env.' : 'Understood. Please send the conversation to summarize.')
+      },
+    })
+    expect(calls).toBe(2)
+    expect(result.checkpointTexts[0]).toContain('GOOD DRAFT: never touch .env.')
+    expect(result.checkpointTexts[0]).not.toContain('Please send the conversation')
+  }, 60_000)
+
+  test.concurrent('one long turn that compacts many times is not thrashing', async () => {
+    const contextWindow = 32_768
+    let summaries = 0
+    let sawStockPrompt = false
+    await runWithMockLlm({
+      contextWindow,
+      script: ({ cwd }) => {
+        writeFileSync(join(cwd, 'big.txt'), 'some words '.repeat(400))
+        return { messages: ['Read the file many times.'] }
+      },
+      onRequest: (() => {
+        let calls = 0
+        return (_body: unknown, text: string) => {
+          if (text.includes('CRITICAL: Answer with TEXT ONLY')) {
+            summaries += 1
+            return sseText('<analysis>auto</analysis>\n<summary>Still reading.</summary>')
+          }
+          if (text.includes('CONTEXT CHECKPOINT COMPACTION')) {
+            sawStockPrompt = true
+            return sseText('Stock summary')
+          }
+          calls += 1
+          return summaries >= 6 || calls > 200 ? sseText('Done') : sseToolCall('read', '{"file_path":"big.txt"}', `tc-${calls}`)
+        }
+      })(),
+    })
+    expect(sawStockPrompt).toBe(false)
+    expect(summaries).toBeGreaterThanOrEqual(6)
+  }, 60_000)
+
   test.concurrent('/autocompact configures status, window, pct, mode, off, on, and reset', async () => {
     const result = await runWithMockLlm({
       script: () => ({
@@ -514,7 +585,8 @@ describe('real engine integration', () => {
     const result = await runWithMockLlm({
       contextWindow,
       script: () => ({
-        messages: Array.from({ length: 12 }, (_, turn) => `${turn} ${'some words '.repeat(730)}`),
+        // 6 turns cross the 32k threshold without hitting 4 rapid refills (which legitimately trip the thrashing guard).
+        messages: Array.from({ length: 6 }, (_, turn) => `${turn} ${'some words '.repeat(730)}`),
       }),
       onRequest(_body, text) {
         if (text.includes('CRITICAL: Answer with TEXT ONLY')) {
@@ -535,6 +607,38 @@ describe('real engine integration', () => {
     expect(result.checkpointTexts.some(t => t.includes('Auto compacted summary.'))).toBe(true)
     expect(result.hookLog.some(h => h.event === 'PreCompact' && h.trigger === 'auto')).toBe(true)
     expect(result.hookLog.some(h => h.event === 'PostCompact' && h.trigger === 'auto')).toBe(true)
+  }, 60_000)
+
+  test.concurrent('compacts a 128K conversation near 80%, not at half the window', async () => {
+    const contextWindow = 128_000
+    const summaries: { cap: number; before: number }[] = []
+    let before = 0
+    let sawStockPrompt = false
+    const result = await runWithMockLlm({
+      contextWindow,
+      script: () => ({
+        // About 9,100 tokens each: the tenth passes 80%.
+        messages: Array.from({ length: 11 }, (_, turn) => `${turn} ${'some words '.repeat(3300)}`),
+      }),
+      onRequest(body, text) {
+        const size = Math.round(text.length / 4)
+        if (text.includes('CRITICAL: Answer with TEXT ONLY')) {
+          summaries.push({ cap: (body as { max_tokens?: number }).max_tokens ?? 0, before })
+          return sseText('<analysis>auto</analysis>\n<summary>Late summary.</summary>')
+        }
+        if (text.includes('CONTEXT CHECKPOINT COMPACTION')) sawStockPrompt = true
+        before = size
+        return sseText('Hi', { prompt_tokens: size, completion_tokens: 2, total_tokens: size + 2 })
+      },
+    })
+    expect(sawStockPrompt).toBe(false)
+    expect(summaries).toHaveLength(1)
+    // The last request before the summary is the first one that passes 80%, by less than one message. Where in that range
+    // it lands depends on the size of the tool definitions, which every new plugin changes.
+    expect(summaries[0]!.before).toBeGreaterThanOrEqual(contextWindow * 0.8)
+    expect(summaries[0]!.before).toBeLessThan(contextWindow * 0.8 + 9_200)
+    expect(summaries[0]!.cap).toBeGreaterThanOrEqual(8_000)
+    expect(result.checkpointTexts).toHaveLength(1)
   }, 60_000)
 
   test.concurrent('overflow recovery compacts and retries via @bundsh/compact', async () => {

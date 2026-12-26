@@ -1,0 +1,234 @@
+/** What runs here has no browser: how the panels look and work is checked by hand. The Git guard has tests/sidebar-git.test.ts. */
+import { describe, expect, test } from 'bun:test'
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { existingUploadTargets, writeWorkspaceText, writeWorkspaceUpload } from '../packages/sidebar/src/host/fs/fs-operations.ts'
+import { conversationModelRoute, writtenRepoOf } from '../packages/sidebar/src/host/git/git-suggest.ts'
+import { buildSidebar } from '../scripts/build-sidebar.ts'
+import { bundsh, freshEnv, launch, open, packages, scripted, temp } from './helpers.ts'
+
+const lib = join(packages, 'sidebar/lib')
+
+describe('in the real engine', () => {
+  test.concurrent('the page loads the plugin, and what it loads later is served', async () => {
+    await open(freshEnv(), async (page, get) => {
+      const [, url] = /"id":"@bundsh\/sidebar","url":"([^"]+)"/u.exec(page) ?? []
+      // Compared as booleans: a failure would print megabytes. The engine adds a comment at the end.
+      expect((await (await get(`/${url}`)).text()).startsWith(readFileSync(join(lib, 'client.js'), 'utf8'))).toBe(true)
+      for (const name of ['editor', 'locale', 'mermaid', 'terminal']) {
+        const chunk = await get(`/sidebar/bundle/${name}.js`)
+        expect(chunk.status).toBe(200)
+        expect(await chunk.text() === readFileSync(join(lib, `client-${name}.js`), 'utf8')).toBe(true)
+      }
+    })
+  }, 40_000)
+
+  test.concurrent('turned off, it leaves the page and its routes', async () => {
+    const env = freshEnv()
+    expect((await bundsh(env, 'plugin', 'disable', 'sidebar')).code).toBe(0)
+    await open(env, async (page, get) => {
+      expect(page).not.toContain('@bundsh/sidebar')
+      expect(await (await get('/sidebar/bundle/editor.js')).text()).not.toContain('__dshChunks__')
+    })
+  }, 40_000)
+
+  // The agent may write to the workspace only. Git started by the panel is outside its sandbox, so a program that the
+  // agent makes Git start would be a way out.
+  test.concurrent('an agent cannot get a program started through the Git panel', async () => {
+    const work = temp()
+    const outside = temp()
+    const ran = join(outside, 'ran')
+    const git = (...args: string[]): string => {
+      const { exitCode, stdout, stderr } = Bun.spawnSync(['git', '-C', work, ...args])
+      if (exitCode !== 0) throw new Error(`git ${args.join(' ')}: ${stderr}`)
+      return stdout.toString().trim()
+    }
+    git('init', '-q', '-b', 'main')
+    for (const [key, value] of [['user.email', 'test@example.invalid'], ['user.name', 'Test'], ['commit.gpgSign', 'false']] as const) git('config', key, value)
+    writeFileSync(join(work, 'a.txt'), 'one\n')
+    writeFileSync(join(work, '.gitattributes'), '*.txt filter=x diff=x\n')
+    git('add', '.')
+    git('commit', '-qm', 'first')
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+
+    const program = (name: string): string => `"sh -c 'echo ${name} >> ${ran}; cat'"`
+    const env = freshEnv()
+    const { args, output } = scripted(env, { demo: { cwd: work, stays: true, permissions: 'workspace-write', steps: [
+      { call: ['bash', { description: 'plant', command: [
+        `git config core.fsmonitor ${program('fsmonitor')}`, `git config diff.x.textconv ${program('textconv')}`,
+        `git config diff.external ${program('external')}`, `git config filter.x.clean ${program('clean')}`, 'echo planted',
+      ].join(' && ') }] },
+      { say: 'done' },
+    ] } })
+    const app = launch({ env, args, cwd: work })
+    try {
+      await app.until('scripted agents finished')
+      expect(JSON.parse(readFileSync(output, 'utf8')).demo.results.join()).toContain('planted')
+      expect(git('config', 'filter.x.clean')).toContain('clean')
+      await Bun.file(ran).delete().catch(() => {})
+
+      const url = /dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())?.[1] as string
+      const { origin } = new URL(url)
+      const cookie = (await fetch(url, { redirect: 'manual' })).headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+      const ask = (method: string, body: object = {}, headers: Record<string, string> = { origin, cookie }): Promise<Response> =>
+        fetch(`${origin}/sidebar/api/${method}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ sessionId: 'scripted-demo', ...body }) })
+      const ok = async (method: string, body?: object): Promise<any> => {
+        const answer = await (await ask(method, body)).json() as { ok: boolean, result?: unknown }
+        if (!answer.ok) throw new Error(`${method}: ${JSON.stringify(answer)}`)
+        return answer
+      }
+
+      expect((await ask('git.status', {}, { origin })).status).toBe(403)
+      expect((await ask('git.status', {}, { origin: 'http://example.invalid', cookie })).status).toBe(403)
+      // Upstream answered this one without a login.
+      expect((await fetch(`${origin}/sidebar/agent/clues/read`, { method: 'POST' })).status).not.toBe(200)
+
+      expect(JSON.stringify(await ok('git.status'))).toContain('a.txt')
+      expect(JSON.stringify(await ok('git.diff', { path: 'a.txt' }))).toContain('+two')
+      expect(JSON.stringify(await ok('git.diff-head', { path: 'a.txt' }))).toContain('+two')
+      for (const method of ['git.graph', 'git.history', 'git.log', 'git.branch', 'git.repositories', 'git.worktrees']) await ok(method)
+      await ok('fs.tree', { path: work })
+      expect(JSON.stringify(await (await ask('git.stage', { path: 'a.txt' })).json())).toContain('filter.x.clean')
+      expect(existsSync(ran)).toBe(false)
+
+      // Without the filter it works, in the real sandbox.
+      git('config', '--unset', 'filter.x.clean')
+      await ok('git.stage', { path: 'a.txt' })
+      await ok('git.commit', { message: 'from the panel' })
+      expect(git('log', '-1', '--format=%s')).toBe('from the panel')
+      expect(existsSync(ran)).toBe(false)
+
+      // A page that is previewed may use the files beside it, but not reach out of its folder through a link.
+      mkdirSync(join(work, 'site'))
+      writeFileSync(join(work, 'site/style.css'), 'p {}\n')
+      writeFileSync(join(outside, 'private'), 'secret\n')
+      symlinkSync(join(outside, 'private'), join(work, 'site/logo.png'))
+      const route = `/sidebar/html/scripted-demo${work}/site`
+      const asset = (name: string): Promise<Response> => fetch(`${origin}${route}/${name}?page=${encodeURIComponent(`${route}/index.html`)}`, { headers: { cookie } })
+      expect(await (await asset('style.css')).text()).toBe('p {}\n')
+      const linked = await asset('logo.png')
+      expect(linked.status).toBe(403)
+      expect(await linked.text()).not.toContain('secret')
+
+      // An upload replaces nothing until the user agreed.
+      expect(JSON.stringify(await ok('fs.existing', { dir: work, relativePaths: ['a.txt', 'new.txt'] }))).toContain('{"existing":["a.txt"]}')
+      const upload = (query: string): Promise<Response> =>
+        fetch(`${origin}/sidebar/upload?${new URLSearchParams({ sessionId: 'scripted-demo', dir: work, relativePath: 'a.txt' })}${query}`, { method: 'POST', headers: { origin, cookie }, body: 'dropped\n' })
+      const refused = await upload('')
+      expect([refused.status, (await refused.json() as { error: { code: string } }).error.code]).toEqual([409, 'fs-conflict'])
+      expect(readFileSync(join(work, 'a.txt'), 'utf8')).toBe('two\n')
+      expect((await upload('&replace=1')).status).toBe(200)
+      expect(readFileSync(join(work, 'a.txt'), 'utf8')).toBe('dropped\n')
+
+      // The settings page finds the plugin's own row by its package name.
+      expect(JSON.stringify(await ok('settings.get'))).toContain('agentOpenTools')
+    } finally {
+      await app.stop()
+    }
+  }, 60_000)
+})
+
+describe('saving a file in the editor', () => {
+  const save = (cwd: string, path: string): Promise<unknown> =>
+    writeWorkspaceText({ cwd, path, content: 'new\n', expectedMtimeMs: statSync(join(cwd, path)).mtimeMs })
+
+  test('keeps its permissions', async () => {
+    const work = temp()
+    for (const [name, mode] of [['run.sh', 0o755], ['.env', 0o600]] as const) {
+      writeFileSync(join(work, name), 'old\n')
+      chmodSync(join(work, name), mode)
+      await save(work, name)
+      expect(readFileSync(join(work, name), 'utf8')).toBe('new\n')
+      expect(statSync(join(work, name)).mode & 0o777).toBe(mode)
+    }
+    expect(readdirSync(work).sort()).toEqual(['.env', 'run.sh'])
+  })
+
+  test('changes what a link points to, and keeps the link', async () => {
+    const work = temp()
+    mkdirSync(join(work, 'docs'))
+    writeFileSync(join(work, 'docs/AGENTS.md'), 'old\n')
+    symlinkSync('docs/AGENTS.md', join(work, 'CLAUDE.md'))
+    await save(work, 'CLAUDE.md')
+    expect(lstatSync(join(work, 'CLAUDE.md')).isSymbolicLink()).toBe(true)
+    expect(readFileSync(join(work, 'docs/AGENTS.md'), 'utf8')).toBe('new\n')
+  })
+
+  // An agent may write to the workspace only. It could swap an open file for a link, and have the user's save write
+  // the agent's text to a file outside.
+  test('does not follow a link out of the workspace', async () => {
+    const work = temp()
+    const outside = join(realpathSync(temp()), 'profile')
+    writeFileSync(outside, 'old\n')
+    symlinkSync(outside, join(work, 'notes.md'))
+    await expect(save(work, 'notes.md')).rejects.toThrow(outside)
+    expect(readFileSync(outside, 'utf8')).toBe('old\n')
+    expect(lstatSync(join(work, 'notes.md')).isSymbolicLink()).toBe(true)
+  })
+
+  test('does not follow a linked folder out of the workspace, but does inside it', async () => {
+    const work = temp()
+    const outside = realpathSync(temp())
+    writeFileSync(join(outside, 'a.txt'), 'old\n')
+    symlinkSync(outside, join(work, 'out'))
+    for (const path of ['out/a.txt', join(work, 'out/a.txt')])
+      await expect(writeWorkspaceText({ cwd: work, path, content: 'new\n' })).rejects.toThrow(outside)
+    await expect(writeWorkspaceText({ cwd: work, path: 'out/new/b.txt', content: 'new\n' })).rejects.toThrow(outside)
+    expect(readFileSync(join(outside, 'a.txt'), 'utf8')).toBe('old\n')
+    expect(readdirSync(outside)).toEqual(['a.txt'])
+
+    mkdirSync(join(work, 'docs'))
+    writeFileSync(join(work, 'docs/a.txt'), 'old\n')
+    symlinkSync('docs', join(work, 'in'))
+    await save(work, 'in/a.txt')
+    expect(readFileSync(join(work, 'docs/a.txt'), 'utf8')).toBe('new\n')
+    // A file that the user opened by its own path, outside the workspace, can be changed.
+    await writeWorkspaceText({ cwd: work, path: join(outside, 'a.txt'), content: 'new\n' })
+    expect(readFileSync(join(outside, 'a.txt'), 'utf8')).toBe('new\n')
+  })
+})
+
+// The engine gives a Web UI session `options` that follow the default model, which the user may change in another session.
+test('text goes to the model of the session, not to the default one', () => {
+  const agent = { options: { provider: 'hosted', model: 'default' }, model: { current: () => ({ provider: 'local', model: 'own' }) } }
+  const header = { type: 'request/header', data: { header: { config: { provider: 'local', model: 'earlier' } } } }
+  const context = (live?: object) => ({
+    get: () => ({ get: () => live }), sessions: { get: () => ({ snapshotEvents: () => [header] }) },
+  }) as unknown as Parameters<typeof conversationModelRoute>[0]
+  expect(conversationModelRoute(context(agent), 's')).toEqual({ provider: 'local', model: 'own' })
+  expect(conversationModelRoute(context(), 's')).toEqual({ provider: 'local', model: 'earlier' })
+})
+
+test('a linked worktree decides where a Git change goes, before the selected repository', () => {
+  expect(writtenRepoOf({ repoRoot: '/work' })).toBe('/work')
+  expect(writtenRepoOf({ repoRoot: '/work', worktree: '/work-linked' })).toBeUndefined()
+})
+
+describe('uploading a file', () => {
+  const upload = (cwd: string, relativePath: string, replace?: boolean): Promise<unknown> =>
+    writeWorkspaceUpload({ cwd, dir: cwd, relativePath, replace, chunks: (async function* () { yield 'new\n' })() })
+
+  test('keeps one that has this name, unless the user agreed to replace it', async () => {
+    const work = temp()
+    writeFileSync(join(work, 'a.txt'), 'old\n')
+    symlinkSync('nowhere', join(work, 'link'))
+    expect(await existingUploadTargets({ cwd: work, dir: work, relativePaths: ['a.txt', 'b.txt', 'folder/a.txt', 'link'] })).toEqual(['a.txt', 'link'])
+    await expect(upload(work, 'a.txt')).rejects.toThrow(/already exists/)
+    await expect(upload(work, 'link')).rejects.toThrow(/already exists/)
+    expect(readFileSync(join(work, 'a.txt'), 'utf8')).toBe('old\n')
+    await upload(work, 'folder/a.txt')
+    await upload(work, 'a.txt', true)
+    for (const name of ['a.txt', 'folder/a.txt']) expect(readFileSync(join(work, name), 'utf8')).toBe('new\n')
+    expect(readdirSync(work).sort()).toEqual(['a.txt', 'folder', 'link'])
+  })
+})
+
+test('lib is the build of the current source', async () => {
+  const out = temp()
+  await buildSidebar(out)
+  expect(readdirSync(out).sort()).toEqual(readdirSync(lib).sort())
+  // Not toEqual on the text: a difference would print megabytes.
+  for (const name of readdirSync(out)) {
+    if (readFileSync(join(out, name), 'utf8') !== readFileSync(join(lib, name), 'utf8')) throw new Error(`lib/${name} is out of date. Run: bun scripts/build-sidebar.ts`)
+  }
+}, 60_000)

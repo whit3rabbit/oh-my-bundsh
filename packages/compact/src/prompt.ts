@@ -173,6 +173,17 @@ function lastTagMatch(text: string, tag: string): string | undefined {
 }
 
 /**
+ * The body of the summary. A conversation about HTML or Markdown puts `<summary>` tags inside it, so it runs from the
+ * tag that opens it to the last one that closes. The first tag after the analysis opens it: before that, a model may
+ * repeat the example from the prompt.
+ */
+function summaryBody(text: string): string | undefined {
+  const afterAnalysis = /<\/analysis>\s*(?=<summary>)/iu.exec(text)
+  const from = afterAnalysis === null ? text : text.slice(afterAnalysis.index + afterAnalysis[0].length)
+  return /<summary>([\s\S]*)<\/summary>/iu.exec(from)?.[1]?.trim() || undefined
+}
+
+/**
  * Extract the structured <summary> (and optional <analysis>) from model output.
  * Throws UNSUPPORTED_CONTENT if the model returned images.
  */
@@ -188,7 +199,7 @@ export function extractSummary(blocks: readonly ContentBlock[]): ExtractedSummar
   if (!text) return null
 
   const analysis = lastTagMatch(text, 'analysis')
-  const summary = lastTagMatch(text, 'summary')
+  const summary = summaryBody(text)
   if (summary) {
     return {
       summary,

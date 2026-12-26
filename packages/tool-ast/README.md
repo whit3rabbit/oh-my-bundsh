@@ -9,7 +9,7 @@ Two tools that work on code by syntax instead of text, using [ast-grep](https://
 
 - Both run on this machine only. A call that targets a remote execution host is refused.
 - ast-grep never reads the `sgconfig.yml` of the project, because that file can name native libraries to load. Custom languages therefore do not work.
-- ast-grep only proposes changes. Files are written through the engine, so its sandbox applies. If you turn on the engine's `fs-observation-policy`, files the agent has not read are refused.
+- ast-grep only proposes changes. Files are written through the engine, so its sandbox applies. With `read-guard` on, it still changes files the agent has not read, because it reads them itself. A file that changes before it is written is refused.
 - All files are checked before the first is written. If a write still fails, the error names the files already written.
 - A match inside another match is left out of the edit and reported.
 
@@ -33,4 +33,4 @@ It comes from the npm package for your platform (`@ast-grep/cli-<platform>`, abo
 
 Derived from [hy-sde/dsh-tool-ast](https://github.com/hy-sde/dsh-tool-ast) at commit `fd7c28f83a22ff3fef4eba15d1312b410aff40cb`, itself a port of [oh-my-pi](https://github.com/can1357/oh-my-pi). Both are MIT. See [LICENSE](LICENSE) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), which are the original files.
 
-Changed here: DSH 0.4 APIs, ast-grep 0.51.4 instead of 0.45.1, the project's configuration is ignored, paths that start with a dash are safe, rewrites work on bytes (a BOM is kept), nested matches no longer corrupt the file, previews show each change, ast-grep's warnings reach the model, and editing a file no longer marks it as read.
+Changed here: DSH 0.4 APIs, ast-grep 0.51.4 instead of 0.45.1, the project's configuration is ignored, paths that start with a dash are safe, rewrites work on bytes (a BOM is kept), nested matches no longer corrupt the file, previews show each change, ast-grep's warnings reach the model, and a preview does not mark a file as read.

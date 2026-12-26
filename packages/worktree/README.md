@@ -1,0 +1,43 @@
+# @bundsh/worktree
+
+Lets the agent work in a separate checkout of your repository (a Git worktree) on a branch of its own, while your files stay as they are.
+
+It is off by default. To turn it on, run this and restart `bundsh`:
+
+```sh
+bundsh plugin enable worktree
+```
+
+| Tool | What it does |
+| --- | --- |
+| `enter_worktree` | Moves the session into the worktree with the given name. Creates it, with a new branch, if there is none |
+| `exit_worktree` | Moves the session back. The worktree and its branch stay |
+
+You need `git` and `node` on your `PATH`. Worktrees are created in `.agents/worktrees` in your repository, which Git ignores.
+
+The tools are the engine's own ([dsh-experimental-tool-worktree](https://github.com/whit3rabbit/dsh-bun/tree/privacy/packages/experimental/tool-worktree)), which it marks as experimental and ships switched off.
+
+## Worktrees are never removed for you
+
+The engine can remove a worktree when you archive the session that made it. We turned that off. It runs Git outside the sandbox, and Git then runs filters from the repository's configuration, which the agent and the code it runs can change. In our test, that let a confined agent write outside its directory.
+
+To remove a worktree yourself:
+
+```sh
+git worktree remove .agents/worktrees/<name>
+```
+
+**Do not turn on "Git worktrees" on the engine's Plugins page instead.** It has the same tools, but with the cleanup on. With both on, bundsh prints that `bundsh-worktree` did not start, and you get the engine's version.
+
+## Safety
+
+- Creating a worktree has the same limits as the shell tool. A read-only session cannot do it.
+- Hooks, file monitors and filters that the repository configures are not run when a worktree is created. The tests plant them and check.
+- A session in a worktree may write to the repository's `.git` directory, as it may from the main checkout. Otherwise it could not commit.
+
+## Limits
+
+- Changes that you have not committed are not in the new worktree. Neither are dependencies such as `node_modules`, nor submodules.
+- Files in Git LFS stay placeholders, because filters are off.
+- On Windows, the agent cannot commit in a worktree without your approval or full access.
+- The tools do not merge. Ask the agent to, or do it yourself.

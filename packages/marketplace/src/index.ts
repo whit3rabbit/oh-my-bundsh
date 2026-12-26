@@ -8,6 +8,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-commands'
 import z from '@deepseek-ai/schemastery'
+import { createMarketplaceBridge } from './bridge.ts'
 import { runHooks } from './hooks.ts'
 import { registerMarketplaceCommand } from './marketplace.ts'
 import { Servers } from './mcp.ts'
@@ -31,6 +32,7 @@ export async function apply(ctx: Context, { archives }: Config): Promise<void> {
   const store = new Store(process.env.DSH_HOME ?? join(homedir(), '.dsh'))
   const skills = new Skills(ctx)
   const servers = new Servers(ctx)
+  const listeners = new Set<() => void>()
   /** Those whose hooks and MCP servers the user allowed. */
   let allowed: Plugin[] = []
 
@@ -49,9 +51,18 @@ export async function apply(ctx: Context, { archives }: Config): Promise<void> {
     }
     skills.update(plugins, state.disabledSkills)
     await servers.sync(allowed)
+    for (const listener of listeners) {
+      try { listener() } catch { /* listener failure must not break marketplace refresh */ }
+    }
   }
 
   const shared: Shared = { ctx, store, archives, refresh }
+  const onChange = (listener: () => void): (() => void) => {
+    listeners.add(listener)
+    return () => { listeners.delete(listener) }
+  }
+  const bridge = createMarketplaceBridge(shared, skills, servers, onChange)
+  ctx.provide('bundshMarketplace' as never, bridge as never)
   registerMarketplaceCommand(shared, skills, servers)
   registerSkillsCommand(shared, skills, process.env.DSH_AGENTS_HOME ?? join(homedir(), '.agents'))
   runHooks(ctx, () => allowed)

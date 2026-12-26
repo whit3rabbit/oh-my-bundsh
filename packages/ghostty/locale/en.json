@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Ghostty terminal",
+    "description": "Draws the shell tabs beside the chat with the Ghostty terminal, so that programs look as they do in a real terminal app. If it cannot start, the usual terminal takes over."
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Separate checkout",
+    "description": "Lets the agent work in a second copy of your project on its own branch, while your files stay as they are. It does not remove these copies by itself."
+  }
+}

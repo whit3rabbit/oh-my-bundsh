@@ -58,7 +58,6 @@ Nothing is downloaded or updated until you type a command.
 
 ## Limits
 
-- With the r5 engine that `bundsh setup` downloads, the Web UI does not show what a slash command answers in a session without any message. The command does run. Send a message first, and the answers appear. Engines built from this repository show them.
 - Installs are for you, not for one project. A project cannot bring plugins of its own.
 - MCP servers start in the plugin's folder, and one serves every session. A server that expects to start in your project does not work.
 - MCP servers that need you to sign in on a web page do not connect. Those that take a token do.

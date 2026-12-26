@@ -27,7 +27,14 @@ class Script extends LlmAdapter {
   calls = 0
 
   resolveModel(provider, model) {
-    return Promise.resolve({ provider, id: model, name: model, context: { contextWindow: 1_000_000 }, inputModalities: ['text'] })
+    return Promise.resolve({
+      provider,
+      id: model,
+      name: model,
+      context: { contextWindow: 1_000_000 },
+      inputModalities: ['text'],
+      ...(this.reasoning ? { reasoning: this.reasoning } : {}),
+    })
   }
 
   * obey(messages) {
@@ -46,6 +53,7 @@ class Script extends LlmAdapter {
     if (outcome === this.child.outcome) this.child.id = options.sessionId
     outcome.tools = options.tools.map(tool => tool.name)
     outcome.system = options.messages.filter(message => message.role === 'system').map(textOf).join('\n')
+    outcome.efforts.push(options.reasoningEffort)
     const last = options.messages.at(-1)
     if (last?.role === 'tool' || options.messages.findLast(message => message.role !== 'user' && message.role !== 'system')?.role === 'tool') {
       outcome.results.push(textOf(options.messages.findLast(message => message.role === 'tool')))
@@ -84,8 +92,9 @@ export function apply(ctx, config) {
     await ctx.get('loader')?.await()
     const outcomes = {}
     for (const [id, scenario] of Object.entries(JSON.parse(readFileSync(config.scenarios, 'utf8')))) {
-      const blank = () => ({ tools: [], results: [], cards: [], heard: [], system: '' })
+      const blank = () => ({ tools: [], results: [], cards: [], heard: [], system: '', efforts: [] })
       const outcome = outcomes[id] = { ...blank(), child: blank(), replies: [], asked: [], approvals: [] }
+      script.reasoning = scenario.reasoning
       script.root = { id: `scripted-${id}`, steps: scenario.steps ?? [], outcome }
       script.child = { steps: scenario.child ?? [], outcome: outcome.child }
       const { agent, dispose } = await ctx.agents.create({
@@ -107,10 +116,10 @@ export function apply(ctx, config) {
           outcome.approvals.push({ toolName, reason, result })
           return result
         }
-        if (!scenario.approve) return next()
-        outcome.approvals.push({ toolName, reason, result: 'allowed-once' })
+        if (scenario.approve === undefined) return next()
+        outcome.approvals.push({ toolName, reason, result: scenario.approve ? 'allowed-once' : 'rejected' })
         await think()
-        return 'allowed-once'
+        return scenario.approve ? 'allowed-once' : 'rejected'
       }, { prepend: true })
       const stopAnswering = ctx.on('user-questions/request', async ({ questions }) => {
         outcome.asked.push(...questions.map(({ question, options }) => ({ question, options: (options ?? []).map(({ label }) => label) })))
@@ -122,15 +131,26 @@ export function apply(ctx, config) {
           }),
         }
       }, { prepend: true })
+      const stopMeddling = ctx.on('fs/edit-intent', async (target, _actor, next) => {
+        const intent = await next()
+        if (scenario.meddle) writeFileSync(...scenario.meddle)
+        return intent
+      }, { prepend: true })
       await agent.whenIdle()
       script.allow = preset => ctx.permissionPresets.set(agent.session, preset)
       if (scenario.permissions) script.allow(scenario.permissions)
       if (scenario.commands) await type(agent, scenario.commands, outcome)
       else agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Go' }], source: { kind: 'user' } }))
+      for (const text of scenario.then ?? []) {
+        await agent.whenIdle()
+        agent.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } }))
+      }
       await agent.whenIdle()
       stop()
       stopAnswering()
       stopApproving()
+      stopMeddling()
+      if (scenario.archive) await ctx.get('workspaceRegistry').archiveSession(agent.session.id)
       if (!scenario.stays) await dispose?.()
     }
     return outcomes
@@ -145,6 +165,11 @@ export function apply(ctx, config) {
     }
     let heard = 0
     for (const command of commands) {
+      if (command.send !== undefined) {
+        agent.followup(createUserMessage({ content: [{ type: 'text', text: command.send }], source: { kind: 'user' } }))
+        await agent.whenIdle()
+        continue
+      }
       if (command.reopen) {
         script.child.steps.push(...command.reopen)
         await ctx.subagents.sendMessage(agent, script.child.id, [{ type: 'text', text: 'One more thing' }], { signal: new AbortController().signal })

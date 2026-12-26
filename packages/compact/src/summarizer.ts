@@ -33,7 +33,6 @@ import { estimateTextTokens, OMISSION_NOTE_TEXT } from './range.ts'
 
 const MARGIN_TOKENS = 32_768
 const MARGIN_ROOM_SHARE = 4
-const FIXED_DEFAULTS_MIN_WINDOW = 128_000
 const DEFAULT_MAX_TOKENS = 65_536
 const DEFAULT_MIN_SUMMARY_TOKENS = 16_384
 
@@ -163,7 +162,7 @@ function finishError(finish: FinishReason): Error | undefined {
 
 function resolveRouteBudgets(config: SummaryConfig, contextWindow: number | undefined): { maxTokens: number; minSummaryTokens: number } {
   const baseMax = config.maxTokens ?? DEFAULT_MAX_TOKENS
-  const scaledMin = contextWindow !== undefined && contextWindow < FIXED_DEFAULTS_MIN_WINDOW
+  const scaledMin = contextWindow !== undefined
     ? Math.min(DEFAULT_MIN_SUMMARY_TOKENS, Math.ceil(contextWindow / 16))
     : DEFAULT_MIN_SUMMARY_TOKENS
   const minSummaryTokens = Math.min(config.minSummaryTokens ?? scaledMin, baseMax)
@@ -276,12 +275,11 @@ async function summarizeOnRoute(
         ],
       })
       const retryExtracted = hasToolCalls(retry.blocks) ? null : extractSummary(retry.blocks)
-      if (retryExtracted !== null) {
-        if (retryExtracted.structured || retryExtracted.summary.trim().length > 0) {
-          chosen = retryExtracted
-          chosenRaw = retry.blocks
-          chosenUsage = retry.usage ?? chosenUsage
-        }
+      // Without the tags, the reply may be a question or an apology. The draft is worth more.
+      if (retryExtracted?.structured) {
+        chosen = retryExtracted
+        chosenRaw = retry.blocks
+        chosenUsage = retry.usage ?? chosenUsage
       }
     } catch (error) {
       if (signal?.aborted) throw error

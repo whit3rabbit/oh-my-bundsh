@@ -1,22 +1,11 @@
 {
   "repository": "whit3rabbit/dsh-bun",
-  "tag": "v0.4.0-alpha.1-bun1.5.0-r5-privacy",
+  "tag": "v0.4.0-alpha.1-bun1.5.0-r9-privacy",
   "platforms": {
-    "darwin-arm64": {
-      "dsh": { "asset": "dsh-bun-aarch64-apple-darwin", "sha256": "61c92381c1adaa8b91b7674a21ee465b2a834d7f7d7a26070fc6707842711ad1" },
-      "rg": { "asset": "rg-aarch64-apple-darwin", "sha256": "6ef40346bf31fcce79d9614c7745c198542925a0c7d4911e1ffe794c53392ac1" }
-    },
-    "darwin-x64": {
-      "dsh": { "asset": "dsh-bun-x86_64-apple-darwin", "sha256": "ff7accd85c4b7b63cc348bbd653b97530c9336be08ad133788e3ebe358e4288f" },
-      "rg": { "asset": "rg-x86_64-apple-darwin", "sha256": "f999495980a5e6f1e7d26461ef5768b4013a62df610ed7d77a8b2de247a5b228" }
-    },
-    "linux-x64": {
-      "dsh": { "asset": "dsh-bun-x86_64-unknown-linux-gnu", "sha256": "8a3d840028326f5315dbe2ed56892f7d72e5e2f645411a2b2fd06f526f7e79a4" },
-      "rg": { "asset": "rg-x86_64-unknown-linux-gnu", "sha256": "193906679498de4d939345b937fa24e0e69a03c244bd70c859f5e41232713f21" }
-    },
-    "win32-x64": {
-      "dsh": { "asset": "dsh-bun-x86_64-pc-windows-msvc.exe", "sha256": "8047a8831d4466eea26f2bf179db90ab9adf974221a159142d8d972a6423ae68" },
-      "rg": { "asset": "rg-x86_64-pc-windows-msvc.exe", "sha256": "f9dde63498b3193f098355dbec97af99dc4f6b8fa0df5ed04114a03012c042cb" }
-    }
+    "darwin-arm64": { "asset": "dsh-runtime-aarch64-apple-darwin.tar.gz", "sha256": "05f12c0ba16c7643e2d63c73d4311b354024d8fba19c79a1f22f16f477b5af13" },
+    "darwin-x64": { "asset": "dsh-runtime-x86_64-apple-darwin.tar.gz", "sha256": "8eec05dd958641641d1cace1188be84667b4f0a94b5720f46aa916b569d0e38c" },
+    "linux-arm64": { "asset": "dsh-runtime-aarch64-unknown-linux-gnu.tar.gz", "sha256": "80b3a52b40aa3c56806b7a928ee9ed60052c3cae39197a99a19f1b93a6b56fba" },
+    "linux-x64": { "asset": "dsh-runtime-x86_64-unknown-linux-gnu.tar.gz", "sha256": "6648ec8b93fb6b20fed1d6a9546a829e1488c07d01832c1f876b93c0d5fe476a" },
+    "win32-x64": { "asset": "dsh-runtime-x86_64-pc-windows-msvc.tar.gz", "sha256": "87f8a1470d7bb5b92b9d881571623bab0caaff3d7e900915d39f010c505eb8cf" }
   }
 }

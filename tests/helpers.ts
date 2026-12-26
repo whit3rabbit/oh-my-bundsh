@@ -89,6 +89,21 @@ function control(child: Bun.Subprocess, text: { stdout: string; stderr: string }
   }
 }
 
+/** Open the Web UI as a browser does: the printed address trades its token for a cookie. */
+export async function open(env: Record<string, string | undefined>, use: (page: string, get: (path: string) => Promise<Response>) => Promise<void>): Promise<void> {
+  const app = launch({ env })
+  try {
+    await app.until('dsh web: http')
+    const url = /dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())?.[1] as string
+    const login = await fetch(url, { redirect: 'manual' })
+    const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+    const get = (path: string): Promise<Response> => fetch(new URL(path, url), { headers: { cookie } })
+    await use(await (await get('/')).text(), get)
+  } finally {
+    await app.stop()
+  }
+}
+
 /** Run a launcher command that ends by itself. */
 export async function bundsh(env: Record<string, string | undefined>, ...args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   const child = Bun.spawn([cli, ...args], { cwd: temp(), env, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' })
@@ -97,7 +112,7 @@ export async function bundsh(env: Record<string, string | undefined>, ...args: s
 }
 
 /** What one agent's model was offered and given. `heard` holds the user messages that started a turn. */
-export interface Seen { tools: string[]; results: string[]; cards: unknown[]; heard: string[]; system: string }
+export interface Seen { tools: string[]; results: string[]; cards: unknown[]; heard: string[]; system: string; efforts?: (string | undefined)[] }
 export interface Outcome extends Seen {
   child: Seen
   /** Results of the slash commands. */
@@ -111,22 +126,31 @@ export interface Scenario {
   cwd: string
   /** The agent is still open when bundsh ends. */
   stays?: boolean
+  /** The user archives the session once it is done. */
+  archive?: boolean
   preset?: string
   permissions?: string
+  /** Optional reasoning efforts advertised by the scripted model. */
+  reasoning?: { readonly efforts: readonly { readonly id: string; readonly name: string; readonly description?: string }[]; readonly defaultEffort?: string }
   steps?: Step[]
+  /** What the user writes next, each time the agent is done. */
+  then?: string[]
   /** What child agents do. */
   child?: Step[]
   /**
    * Slash commands to type instead of a message. `until` waits for a message to reach the agent, or for its child to
    * start. `reopen` wakes the finished child again and gives it more steps, which must end with `say`.
+   * `send` sends a user message and waits for the agent to become idle.
    */
-  commands?: (string | { until: 'agent' | 'child' } | { reopen: Step[] })[]
+  commands?: (string | { until: 'agent' | 'child' } | { reopen: Step[] } | { send: string })[]
   /** Answers to the questions the user is asked, in order: an option's label, or text to type. */
   answers?: string[]
-  /** Allow, once, every command the user is asked to approve. */
+  /** Allow (once) or reject every request to the user for approval. Without it, a request waits for an answer in the Web UI. */
   approve?: boolean
   /** Refuse them instead, unless a plugin answers first. */
   refuse?: boolean
+  /** Another program writes this file, with this text, after a tool has read it and right before the tool writes. */
+  meddle?: [string, string]
   /** How long the user takes for each answer or approval, in milliseconds. */
   thinks?: number
 }

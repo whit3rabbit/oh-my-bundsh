@@ -1,0 +1,33 @@
+{
+  "name": "@bundsh/ghostty",
+  "version": "0.0.1",
+  "description": "Draws the shell tabs of the right sidebar with Ghostty's terminal emulator",
+  "icon": "./icon.svg",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/ghostty" },
+  "publishConfig": { "access": "public" },
+  "type": "module",
+  "exports": { ".": "./index.js", "./client": "./lib/client.js", "./locale/*.json": "./locale/*.json", "./package.json": "./package.json" },
+  "files": ["index.js", "icon.svg", "preview.svg", "locale", "src", "lib", "THIRD-PARTY-NOTICES.md"],
+  "engines": { "bun": ">=1.5.0", "dsh": "^0.4.0-alpha.1" },
+  "dsh": {
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-api-terminal-controller",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-sidebar-terminal",
+        "@deepseek-ai/dsh-client-ui-theme",
+        "@deepseek-ai/dsh-client-shortcuts"
+      ],
+      "platform": "web"
+    }
+  },
+  "peerDependencies": { "@deepseek-ai/cordis": "~4.2.2-alpha.3" },
+  "peerDependenciesMeta": { "@deepseek-ai/cordis": { "optional": true } },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.2.2-alpha.3",
+    "@gespenst/core": "0.2.0",
+    "@gespenst/xterm": "0.2.0",
+    "@xterm/addon-fit": "0.11.0"
+  }
+}

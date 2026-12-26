@@ -18,8 +18,8 @@ Dependencies point one way: launcher to bundle to plugins. A plugin never import
 ## What happens at start
 
 1. `cli.ts` starts under Bun with `.env` and `bunfig.toml` loading turned off.
-2. `findEngine()` picks the executable: `BUNDSH_DSH_BIN` if set, otherwise the pinned release in the state directory. If neither exists it says to run `bundsh setup`. It never downloads by itself.
-3. `prepareProfile()` writes the `bundsh` profile if there is none, then links the bundle and its direct dependencies into the profile.
+2. `findEngine()` picks the executable: `BUNDSH_DSH_BIN` if set, otherwise the pinned release in the state directory. If neither exists it says to run `bundsh setup`, and whether that installs or updates. It never downloads by itself.
+3. `prepareProfile()` writes the `bundsh` profile if there is none, then links the bundle and its direct dependencies into the profile. To a profile that loads our bundle it gives two defaults once: the engine's browser add-on is on, and its Computer Use is off. It records them under `bundsh` in the profile's `package.json`.
 4. The engine starts as a child process with `DSH_HOME` set to the state directory and `--profile bundsh`.
 5. The engine applies its configuration layers and loads the plugins they name.
 
@@ -31,7 +31,7 @@ The engine builds one list of plugin rows. A later layer can change what an earl
 
 1. `@deepseek-ai/dsh-base`, ending with its privacy patch
 2. `@deepseek-ai/dsh-web-app`, ending with its privacy patch
-3. `@bundsh/bundle`
+3. `@bundsh/bundle`, then the engine's browser add-on
 4. The user's profile patch, `profiles/bundsh/cordis.patch.yml`
 5. The user's patch for all profiles, `cordis.patch.yml` in the state directory
 6. `--patch` files on the command line
@@ -41,6 +41,10 @@ Layer 3 comes after both privacy patches, so a careless row could turn a disable
 One plugin does show something the privacy layer hides: `providers` lists the 17 China-based providers again, each with a label. It does this through the engine's `ctx.piAiProviders.offer()`, not by changing the engine's `excludedCatalogProviders`. An offer is only a suggestion on the Models page. Nothing is contacted until the user picks a provider and enters a key for it.
 
 `bundsh plugin enable` and `disable` write one entry to layer 4, holding only `id` and `disabled`, and remove it when the bundle's default already gives that state. They then read the result back from the engine. The Plugins page of the Web UI writes the same entry to the same file, but into an empty file as one list on a line. The launcher splits such a list into lines before it edits it, so either side can undo the other. If another entry of the user's decides, they restore the file and say so. A running `bundsh` applies the change at once, except with releases up to `r3`, whose live reload does not work under Bun. The launcher cannot tell which one is running, so it always advises a restart.
+
+The browser is the exception: `bundsh plugin enable browser` and `disable browser` edit the profile's list of bundles, as the engine's Plugins page does. The launcher writes one setting for it to layer 4, `localOnly: false`, so that the agent may ask for sites that are not on this computer.
+
+The `ghostty` plugin takes the place of something the engine shows, the sidebar's terminal, also without touching the engine's row. Both stay loaded. The Web UI prefers a plugin's kind of tab to its own of the same name, and returns to its own when ours leaves, which ours does by itself if it cannot start.
 
 Run `bun run bundsh --dump-config` to see the result, with the source of each part.
 
@@ -52,7 +56,7 @@ Run `bun run bundsh --dump-config` to see the result, with the source of each pa
 | Made by | `bun run engine:build` | `bundsh setup` |
 | Lives in | `dist/engine` | `engine/<tag>` in the state directory |
 | Used by | `bun run bundsh`, `bun test` | `bundsh` |
-| Native modules | Yes | No, so no terminals, image attachments or Office previews |
+| Lacks | Nothing | Office previews |
 
 The two pins move separately, because a commit exists before its release does. Plugins must work with both.
 
@@ -61,25 +65,30 @@ The two pins move separately, because a commit exists before its release does. P
 `~/.bundsh`, or `BUNDSH_HOME`. It is never `~/.dsh`, so a separate DSH install keeps its own sessions and keys.
 
 ```text
-engine/<tag>/       dsh-bun, rg, and a package.json that marks the installation
+engine/<tag>/       dsh, rg, their native modules, and a package.json that marks the installation
 profiles/bundsh/    package.json (which bundles load), cordis.patch.yml (the user's changes), node_modules (links and the user's own plugins)
 auto/               the local model, whether auto mode is on, and a log of scores without commands, written by the auto plugin
 code-review/        the last report of each session, written by the code-review plugin
 compact.json        /autocompact settings (enabled, window, pct, mode), written by the compact plugin
-lsp/<server>/       the only place, besides the temporary directory, that a language server may write to
+lsp.{json,yaml,yml} optional user language server config (and hidden .lsp.* variants), read by the lsp plugin
+lsp/<server>/       the only place, besides the temporary directory, that a language server may write to (cache/, data/, state/)
 marketplace/        installed Claude Code plugins, their catalogs, data and state.json, written by the marketplace plugin
 skills/             the user's skills. The marketplace plugin adds some, and changes only those it recorded
+skills-manager/     state.json (disabled skills/sources, entry placement) and trash/, written by the skills-manager plugin
 everything else     written by the engine: settings, sessions, credentials
 ```
 
-The launcher writes the profile's `package.json` once and then leaves it alone. It refreshes its own links at every start, and never replaces a real directory the user installed under the same name.
+The launcher writes the profile's `package.json` once, gives it those two defaults once, and then changes it only for `bundsh plugin enable browser` and `disable browser`. It refreshes its own links at every start, and never replaces a real directory the user installed under the same name.
 
 ## Trust boundaries
 
 - **The directory bundsh starts in** may be a hostile repository. Nothing in it may run at launch.
-- **Release downloads** are trusted only after their SHA-256 matches the hash in `upstream.json`.
+- **Release downloads** are unpacked only after their SHA-256 matches the hash in `upstream.json`.
 - **Language servers** read the repository and may run code from it, so the `lsp` plugin starts each one in the engine's sandbox, with settings that turn such code off. The sandbox limits writing, not reading or the network. A server only proposes the edits of a rename; the plugin checks them and writes through the engine, under the session's permissions.
 - **Debuggers** run the repository's code by design, so the `debug` plugin gives them the session's own sandbox policy, the same as the shell tool. It ends the program when that policy changes, and cannot attach to a process it did not start.
+- **Git worktrees** are created with the session's own sandbox policy, and without the repository's hooks and filters. The `worktree` plugin turns off the engine's cleanup of archived sessions, because that runs Git with those filters and without a sandbox.
+- **Earlier sessions** can hold text that was meant for another model provider. The `session-search` tools show a session only sessions that were started in the same directory.
+- **Dispatched tasks and cross-session messages** in `dispatch` enforce fail-closed boundaries: `dispatch_task` children run with `sandbox/mode: read-only`, an explicit tool allowlist, and a runtime tool guard. The allowlist and guard follow from the task's own label, so they return on every cold resume, also after the user changed the sandbox mode; `dispatch_code_task` isolates changes in a Git worktree on the child agent only when `@bundsh/worktree` is enabled and the checkout can have one; `read_transcript` and `talk_to_session` allow only the caller's own subagent tree, sessions explicitly `@`-referenced by the user, or unarchived non-subagent sessions that started in the same directory. Reading is not enough to give orders: a model's message to an ordinary session needs the user's approval, unless the user mentioned that session and its sandbox is no wider than the caller's. Otherwise a confined agent could have a full-access session do what its own sandbox denies. `/talk` is typed by the user and needs none.
 - **Claude Code plugins** from a marketplace are files from strangers. Downloading runs nothing. Their MCP servers and hooks run only after the user has seen each command and allowed that exact version; a changed file asks again. Hooks get the session's own sandbox policy. MCP servers get none, as those that a user adds in the settings. Their skills are text for the model, so what they ask for goes through the usual tools and approvals.
 - **The page that runs the auto mode model** reports one number for each call. The engine decides what it means, takes it only from the signed-in owner, for one call and within 3 seconds, and falls back to asking. Calls and history are untrusted text that may try to fool the model, so the sandbox stays on, and a call that names the state directory is never approved. The model files include scripts that run in the Web UI, so their hashes are checked each time they are served.
 - **Plugins run inside the engine with the user's full permissions.** There is no sandbox between them and the engine, so adding a default plugin means trusting its author.
@@ -90,18 +99,26 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 | --- | --- | --- |
 | Engine as a submodule, not a copy | Upstream changes arrive by moving a pointer | Core changes land in another repository first |
 | Plugins in a bundle, not engine edits | Works with an unmodified engine | The dsh-bun desktop app does not load them |
-| Everything on by default, no questions in setup | One command gives a working agent, as in oh-my-pi | People must find `bundsh plugin list` to choose |
+| Session search, worktrees, the read guard and the Statistics tab load the engine's own packages, which are in its executable | No copy to keep up to date, and our settings and fixes still apply | All but the read guard are experimental, and session search and worktrees clash with the same switches on the engine's Plugins page |
+| The browser is the engine's add-on, switched on in the profile, not a package here | Its settings page works only with the engine's own row, and a second copy would clash with the switch on the Plugins page | The launcher edits the profile's list of bundles, and `bundsh plugin` handles it separately |
+| An engine package that needs none of our code still gets a package here, not a bare row in the bundle | `bundsh plugin` reads descriptions from there, and fails on a row without one | A few files for each |
+| Everything on by default, except what changes where the agent works or approves for the user; no questions in setup | One command gives a working agent, as in oh-my-pi | People must find `bundsh plugin list` to choose |
 | The engine's language server packages are copied into a plugin | The engine leaves them out of its executable and cannot import them by name | A script must run after each engine update; a test checks it |
 | Debuggers are found on `PATH`, not included | There is one for each language, and most belong to a toolchain the user has | The `debug` tool is missing until one is installed |
 | Providers are a list in a plugin; the page and the protocols are the engine's | A new provider is one line here and needs no engine release | The list goes stale, and only a manual check notices |
+| Model routing (`@bundsh/model-switch`) is its own plugin, not part of `@bundsh/providers` | `@bundsh/providers` stays pure catalog data with no browser bundle or runtime hooks, and users can disable either independently. The engine's privacy Models page (`ui-settings-endpoints`) has no extension slot | Adds a second settings section (**Model switch**) and a committed browser bundle in `lib` |
 | Tool schemas are adapted by a plugin, through an engine event that only sees the sent copy | Rules change with each provider and need no engine release. Validation and session logs keep the original | Which rules an endpoint gets is a guess from its model name, protocol and address |
 | Marketplaces are a plugin with slash commands, and no tool | The engine's own plugin index holds DSH packages, not Claude Code's format. Without a tool, a prompt injection cannot install code | The agent cannot install a skill when asked to; the user types the command |
+| `@bundsh/skills-manager` talks to `@bundsh/marketplace` through an optional Cordis service (`bundshMarketplace`) | Plugins never import each other and each must work alone. Sharing the service keeps `/skills disable` and the Web UI in sync with no agent tool | Two small state files when `@bundsh/marketplace` is off; browser half commits `lib/client.js` built by `Bun.build` |
 | The engine's hook protocol is copied, and its bridge rewritten | The executable has neither, and the bridge does not know Claude Code's tool names | A script must run after each engine update; a test checks it |
 | `@bundsh/compact` shadows `/compact` per agent and clamps below stock `compaction-basic` | Presets mount stock `compaction-basic`, and our bundle may not override engine-owned rows | Higher thresholds and `off`/`auto` suppression wait for a `compaction/before-auto` hook in `dsh-bun` |
+| `@bundsh/dispatch` extends `ctx.subagents` with non-colliding host tools and uses `ctx.get('worktrees')` opportunistically | Reuses the engine's broker, sandbox, and UI without overriding presets or pulling `@bundsh/worktree` on by default | Built-in `subagent-settled` notice still fires if a parent finishes waiting inside `read_transcript`; the plugin adds a notice of its own only for a parent that was closed since the task began; worktree isolation requires `bundsh plugin enable worktree` |
 | The auto mode model runs in the open Web UI | Bun has no WebGPU, and its CPU runtime took 2.8 seconds for a call. Without a page, an approval waits for a person anyway | No protection while no page is open, except for patterns of destructive commands |
 | Auto mode is off by default | It is the only plugin that approves for the user, and needs a GPU and a download | People have to find it |
 | Auto mode asks only when the model and a pattern agree | The model alone interrupted 49 of 88 harmless calls in a real session | Other risks run, such as `curl ... \| sh` inside the sandbox, although the model sees them |
 | The Plugins page shows our plugins through a plugin (`gallery`) | The engine lists only bundles that it ships or that the user installed. Posing as installed would add an Uninstall button that cannot work | The group is missing when the gallery is off, or in an engine without `pluginSections`. `bundsh plugin` still works |
 | Titles, explanations, icons and pictures live in each package | The engine reads them without starting the plugin, so one that is off is explained too, and nothing is downloaded | Every plugin needs artwork; a test checks it |
 | Own profile and state directory | Cannot damage an existing DSH install | Settings are not shared with it |
-| TypeScript source, no build step | Bun runs it directly, and the engine reads parameter names from the source | Needs Bun 1.5 or newer |
+| Shell tabs are drawn by Ghostty, through gespenst, in a plugin | Terminal behavior as in a real terminal app, without an engine change | gespenst is young and has one author. We carry a changed copy of the engine's terminal view, and a build of 1.8 MB that is committed |
+| The sidebar's panels are a changed copy of a third-party plugin, not a dependency | The original ran programs that a repository's Git configuration names, outside the sandbox | We carry about 330 source files and take over upstream fixes by hand. Its build of about 10 MB is committed |
+| TypeScript source, no build step | Bun runs it directly, and the engine reads parameter names from the source | Needs Bun 1.5 or newer. Browser code (listed in AGENTS.md) still has to be built |

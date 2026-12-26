@@ -11,16 +11,38 @@
       name: '@bundsh/lsp'
     - id: bundsh-debug
       name: '@bundsh/debug'
+    - id: bundsh-dispatch
+      name: '@bundsh/dispatch'
     - id: bundsh-providers
       name: '@bundsh/providers'
+    - id: bundsh-model-switch
+      name: '@bundsh/model-switch'
+    - id: bundsh-ghostty
+      name: '@bundsh/ghostty'
     - id: bundsh-herdr
       name: '@bundsh/herdr'
     - id: bundsh-schema-compat
       name: '@bundsh/schema-compat'
+    - id: bundsh-session-search
+      name: '@bundsh/session-search'
+    # Off, because most people do not want an agent that changes the directory it works in.
+    - id: bundsh-worktree
+      name: '@bundsh/worktree'
+      disabled: true
     - id: bundsh-marketplace
       name: '@bundsh/marketplace'
+    - id: bundsh-skills-manager
+      name: '@bundsh/skills-manager'
     - id: bundsh-compact
       name: '@bundsh/compact'
+    - id: bundsh-read-guard
+      name: '@bundsh/read-guard'
+    - id: bundsh-stats
+      name: '@bundsh/stats'
+    - id: bundsh-sidebar
+      name: '@bundsh/sidebar'
+    - id: bundsh-thinking
+      name: '@bundsh/thinking'
     - id: bundsh-gallery
       name: '@bundsh/gallery'
     # Opt-in: it needs a GPU, an open browser page and a download of about 280 MB.

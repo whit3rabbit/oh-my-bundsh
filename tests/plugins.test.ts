@@ -20,7 +20,7 @@ describe.each(plugins)('%s', (name) => {
   const { description, dependencies = {}, engines, exports, files, icon, license, optionalDependencies = {}, peerDependencies = {}, peerDependenciesMeta = {}, scripts = {}, ...rest } = manifest(name)
 
   test('has a test file of its own that uses the real engine', () => {
-    expect(readFileSync(join(import.meta.dir, `${name}.test.ts`), 'utf8')).toMatch(/\b(?:runAgents|launch)\(/u)
+    expect(readFileSync(join(import.meta.dir, `${name}.test.ts`), 'utf8')).toMatch(/\b(?:runAgents|launch|open)\(/u)
   })
 
   test('is in the bundle, as a dependency and as a row', () => {
@@ -50,7 +50,7 @@ describe.each(plugins)('%s', (name) => {
     expect(meta.description).toMatch(/^[A-Z][^\n]{40,240}\.$/u)
     for (const file of ['icon.svg', 'preview.svg']) {
       const svg = readFileSync(join(packages, name, file), 'utf8')
-      expect(svg).toStartWith('<svg xmlns="http://www.w3.org/2000/svg"')
+      expect(svg).toMatch(/^<svg [^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/u)
       // Showing a picture must contact nobody and run nothing. The namespace above is a name, and words on the picture load nothing.
       expect(svg.replace('http://www.w3.org/2000/svg', '').replaceAll(/>[^<]*<\/text>/gu, '')).not.toMatch(/\/\/|href|data:|@import|@font-face|url\((?!#)|<(?:script|image|foreignObject|use|iframe|!)|\son\w+\s*=/iu)
       expect(svg.length).toBeLessThan(10_000)
@@ -67,7 +67,7 @@ describe.each(plugins)('%s', (name) => {
 
   test.concurrent('starts in the real engine with every other plugin off', async () => {
     const env = freshEnv()
-    for (const other of plugins.filter(plugin => plugin !== name)) await bundsh(env, 'plugin', 'disable', other)
+    for (const other of [...plugins.filter(plugin => plugin !== name), 'browser']) await bundsh(env, 'plugin', 'disable', other)
     await bundsh(env, 'plugin', 'enable', name)
     const { stdout } = await bundsh(env, 'plugin', 'list')
     expect(stdout.split('\n').flatMap(line => /^on +(\S+)/u.exec(line)?.[1] ?? [])).toEqual([name])

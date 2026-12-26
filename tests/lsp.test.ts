@@ -2,10 +2,20 @@ import { afterAll, describe, expect, test } from 'bun:test'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { copiedSources, engineSources } from '../scripts/copy-lsp.ts'
+import { describeUnavailable } from '../packages/lsp/src/commands.ts'
+import {
+  hasRootMarkers,
+  loadUserConfigLayers,
+  mergePlainObjects,
+  normalizeExtensions,
+  normalizeFileConfig,
+  resolveServerConfigs,
+} from '../packages/lsp/src/config.ts'
 import { Changes } from '../packages/lsp/src/changes.ts'
+import { Config } from '../packages/lsp/src/index.ts'
 import { patient } from '../packages/lsp/src/patient.ts'
 import { applyEdits, nameAt } from '../packages/lsp/src/rename.ts'
-import { trustedPath, typescriptPath } from '../packages/lsp/src/servers.ts'
+import { defaultDeniedReadPaths, defaultServers, trustedPath, typescriptPath } from '../packages/lsp/src/servers.ts'
 import { runAgents, temp, type Step } from './helpers.ts'
 
 type Provider = Parameters<typeof patient>[0]
@@ -369,7 +379,7 @@ test('a server the user adds is confined, and gets neither secrets nor a PATH fr
     lsp('hover', 'a.fake', 1, 1), lsp('goToDefinition', 'a.fake', 1, 1), lsp('goToDefinition', 'a.ts', 1, 1),
   ] } }, { BUNDSH_HOME: state, PROBE_API_KEY: 'secret', PATH: `${process.env.PATH}${delimiter}/x/node_modules/.bin` }, [{ id: 'bundsh-lsp', config: { servers: {
     fake: {
-      command: process.execPath, args: [fake, '2', join(cwd, 'a.fake'), join(outside, 'new'), join(state, 'lsp/fake/cache')],
+      command: process.execPath, args: [fake, '2', join(cwd, 'a.fake'), join(outside, 'new'), join(state, 'lsp/fake/cache/ok')],
       extensions: { '.fake': 'fake', '.ts': 'typescript' }, emptyWhileLoading: true,
     },
     missing: { command: 'bundsh-no-such-server', extensions: { '.missing': 'missing' } },
@@ -469,4 +479,347 @@ test('the copied engine packages match the submodule (if not, run `bun scripts/c
 
 test('TypeScript is installed for this platform', () => {
   expect(typescriptPath()).toBeTruthy()
+})
+
+describe('layered LSP config', () => {
+  test('loads JSON and YAML user configs in precedence order, supporting wrapped and flat forms', () => {
+    const home = temp()
+    const warnings: string[] = []
+    // .lsp.yml (lowest) -> lsp.yml -> .lsp.yaml -> lsp.yaml -> .lsp.json -> lsp.json (highest)
+    writeFileSync(join(home, '.lsp.yml'), 'custom:\n  command: from-dot-yml\n  fileTypes: [".xyz"]\n')
+    writeFileSync(join(home, 'lsp.yaml'), 'servers:\n  custom:\n    args: ["--yaml"]\nflat-ignored: true\nsibling:\n  command: should-be-ignored\n  fileTypes: [".ign"]\n')
+    writeFileSync(join(home, '.lsp.json'), JSON.stringify({
+      servers: {
+        custom: { command: 'from-dot-json' },
+      },
+      disable: ['gopls'],
+    }))
+    writeFileSync(join(home, 'lsp.json'), JSON.stringify({
+      servers: {
+        custom: { args: ['--json'] },
+        bad: { command: 'no-ext' },
+      },
+    }))
+    writeFileSync(join(home, 'lsp.yml'), '{not: valid: yaml: [')
+
+    const layers = loadUserConfigLayers(home, message => warnings.push(message))
+    expect(warnings.some(message => message.includes('lsp.yml'))).toBe(true)
+    const defaults = defaultServers(join(home, 'lsp'), '')
+    const records = resolveServerConfigs(defaults, layers, message => warnings.push(message))
+    const byId = new Map(records.map(record => [record.id, record]))
+
+    // Wrapped form ignores sibling server entries.
+    expect(byId.has('sibling')).toBe(false)
+    // Precedence + shallow merge across layers.
+    expect(byId.get('custom')?.server).toMatchObject({
+      command: 'from-dot-json',
+      args: ['--json'],
+      extensions: { '.xyz': 'xyz' },
+    })
+    // Alias resolution in `disable`.
+    expect(byId.get('go')).toMatchObject({ status: 'disabled', reason: 'disabled by config' })
+    // Invalid new server warns and is recorded as invalid without throwing.
+    expect(byId.get('bad')?.status).toBe('invalid')
+  })
+
+  test('merges built-in overrides at every level so sibling safety settings survive', () => {
+    const home = temp()
+    const defaults = defaultServers(join(home, 'lsp'), '')
+    const records = resolveServerConfigs(defaults, [{
+      source: 'file',
+      servers: {
+        'rust-analyzer': {
+          env: { EXTRA_FLAG: '1' },
+          initOptions: { checkOnSave: true, cargo: { features: 'all' } },
+        },
+        ty: { disabled: false },
+        lua: { args: ['--custom'] },
+      },
+      disable: [],
+    }], () => {})
+    const byId = new Map(records.map(record => [record.id, record]))
+    const rust = byId.get('rust')!.server!
+    expect(rust.env).toMatchObject({
+      EXTRA_FLAG: '1',
+      RUSTC_WRAPPER: '',
+      CARGO_NET_OFFLINE: 'true',
+      RUSTUP_AUTO_INSTALL: '0',
+    })
+    expect(rust.initializationOptions).toMatchObject({
+      checkOnSave: true,
+      cargo: { features: 'all', buildScripts: { enable: false } },
+      procMacro: { enable: false },
+    })
+    // Opt-in preset enables with `disabled: false`, stays disabled when only args are overridden.
+    expect(byId.get('ty')?.status).toBe('pending')
+    expect(byId.get('lua')?.status).toBe('disabled')
+    expect(byId.get('lua')?.reason).toBe('disabled by default (enable in lsp.json)')
+  })
+
+  test('the row in cordis.patch.yml changes only what it names', () => {
+    const { servers } = Config({ servers: {
+      markdown: { env: { EXTRA_FLAG: '1' } },
+      lua: { args: [], disabled: false },
+      mine: { command: 'my-lsp', extensionToLanguage: { '.xyz': 'xyz' } },
+      pyright: { command: 'my-pyright', fileTypes: ['.pyw'] },
+    } })
+    const records = resolveServerConfigs(defaultServers('/tmp/lsp', ''), [{ source: 'patch', servers, disable: ['pyright', 'gopls'] }], () => {})
+    const byId = new Map(records.map(record => [record.id, record]))
+    expect(byId.get('markdown')?.server).toMatchObject({ args: ['server'], rootMarkers: ['.marksman.toml', '.git'], env: { EXTRA_FLAG: '1' } })
+    expect(byId.get('lua')?.server?.args).toEqual([])
+    expect(byId.get('mine')).toMatchObject({ status: 'pending', server: { args: [], extensions: { '.xyz': 'xyz' } } })
+    // The user has a server with the name of an alias, so that one is meant, not the built-in one.
+    expect(byId.get('pyright')?.status).toBe('disabled')
+    expect(byId.get('python')?.status).toBe('pending')
+    expect(byId.get('go')?.status).toBe('disabled')
+  })
+
+  test('normalizes extensionToLanguage, fileTypes, languageId, and flat vs wrapped config shapes', () => {
+    expect(normalizeExtensions({ extensionToLanguage: { TS: 'typescript', '.bad/ext': 'nope', '.ok': 'okay' } }))
+      .toEqual({ '.ts': 'typescript', '.ok': 'okay' })
+    expect(normalizeExtensions({ fileTypes: ['.zig', 'Dockerfile', 'foo/bar'] }))
+      .toEqual({ '.zig': 'zig', '.dockerfile': 'dockerfile' })
+    expect(normalizeExtensions({ fileTypes: ['.xyz'], languageId: 'custom-xyz' }))
+      .toEqual({ '.xyz': 'custom-xyz' })
+    expect(normalizeFileConfig({ idleTimeoutMs: 1000, disable: ['go'], my: { command: 'x', fileTypes: ['.x'] } }))
+      .toEqual({ disable: ['go'], servers: { my: { command: 'x', fileTypes: ['.x'] } } })
+    expect(mergePlainObjects({ a: 1, b: 2 }, { b: 3, c: 4 })).toEqual({ a: 1, b: 3, c: 4 })
+    expect(mergePlainObjects({ a: 1 }, null)).toBeNull()
+    expect(mergePlainObjects({ a: { on: false, list: [1] }, b: 1 }, { a: { x: 2, list: [3] } })).toEqual({ a: { on: false, list: [3], x: 2 }, b: 1 })
+  })
+
+  test('checks rootMarkers one level deep including globs without recursing', () => {
+    const root = project({ 'app.cabal': '', 'nested/only-here.toml': '' })
+    expect(hasRootMarkers(root, ['*.cabal'])).toBe(true)
+    expect(hasRootMarkers(root, ['*.toml'])).toBe(false)
+    expect(hasRootMarkers(root, ['missing.json', 'app.cabal'])).toBe(true)
+  })
+
+  test('explains unavailable extensions accurately', () => {
+    const records = resolveServerConfigs(defaultServers('/tmp/lsp', ''), [{
+      source: 'file',
+      servers: { go: { disabled: true } },
+      disable: [],
+    }], () => {})
+    const zig = records.find(record => record.id === 'zig')!
+    zig.status = 'missing'
+    zig.reason = '"zls" not found on PATH'
+    expect(describeUnavailable(records, 'main.go')).toBe('go: disabled by config')
+    expect(describeUnavailable(records, 'main.zig')).toBe('zig: "zls" not found on PATH')
+    expect(describeUnavailable(records, 'init.lua')).toBe('lua: disabled by default (enable in lsp.json)')
+    expect(describeUnavailable(records, 'notes.unknown')).toBeUndefined()
+  })
+})
+
+describe('user config files, XDG confinement, and /lsp command in the real engine', () => {
+  test('loads lsp.yaml and lsp.json, sets writable XDG dirs, and reports unavailable reasons', async () => {
+    const fake = join(import.meta.dir, 'fixtures/language-server.js')
+    const cwd = project({ 'a.fake': 'x\n', 'main.go': 'package main\n' }, join(outside, 'repo-config'))
+    const state = temp()
+    writeFileSync(join(state, 'lsp.yaml'), [
+      'servers:',
+      '  fake:',
+      `    command: ${JSON.stringify(process.execPath)}`,
+      `    args: ${JSON.stringify([fake, '0', join(cwd, 'a.fake'), join(state, 'lsp/fake/cache/ok')])}`,
+      '    fileTypes: [".fake"]',
+      '    languageId: fake',
+      '  go:',
+      '    disabled: true',
+    ].join('\n'))
+    const { cfg } = await runAgents({
+      cfg: {
+        cwd,
+        steps: [lsp('hover', 'a.fake', 1, 1), lsp('hover', 'main.go', 1, 1)],
+      },
+    }, { BUNDSH_HOME: state })
+    const info = JSON.parse(/\{.*\}/u.exec(cfg?.results[0] ?? '')?.[0] ?? '{}') as {
+      writes: string[]
+      xdgCache: string | null
+      xdgData: string | null
+      xdgState: string | null
+    }
+    expect(info.writes.map(result => result === 'written')).toEqual([false, true])
+    expect(info.xdgCache).toBe(join(state, 'lsp/fake/cache'))
+    expect(info.xdgData).toBe(join(state, 'lsp/fake/data'))
+    expect(info.xdgState).toBe(join(state, 'lsp/fake/state'))
+    expect(cfg?.results[1]).toContain('go: disabled by config')
+  }, 60_000)
+
+  test('/lsp status, /lsp check, and /lsp reload pick up new config without restart', async () => {
+    const fake = join(import.meta.dir, 'fixtures/language-server.js')
+    const cwd = project({ 'a.fake': 'x\n' }, join(outside, 'repo-reload'))
+    const state = temp()
+    const newConfig = JSON.stringify({
+      servers: {
+        fake: {
+          command: process.execPath,
+          args: [fake, '0'],
+          extensions: { '.fake': 'fake' },
+        },
+      },
+    })
+    const { before, reload, after } = await runAgents({
+      before: {
+        cwd,
+        steps: [
+          lsp('hover', 'a.fake', 1, 1),
+          { write: [join(state, 'lsp.json'), newConfig] },
+        ],
+      },
+      reload: {
+        cwd,
+        commands: ['/lsp status', '/lsp check a.fake', '/lsp reload', '/lsp check a.fake', '/lsp status'],
+      },
+      after: {
+        cwd,
+        steps: [lsp('hover', 'a.fake', 1, 1)],
+      },
+    }, { BUNDSH_HOME: state })
+    expect(before?.results[0]).toContain('no LSP provider handles')
+    expect(reload?.replies[0]?.text).toContain('Active language servers')
+    expect(reload?.replies[1]?.text).toContain('no language server configured for .fake')
+    expect(reload?.replies[2]?.text).toContain('Reloaded LSP config.')
+    expect(reload?.replies[2]?.text).toContain('fake')
+    expect(reload?.replies[3]?.text).toContain('handled by fake')
+    expect(reload?.replies[4]?.text).toContain('fake (file):')
+    expect(after?.results[0]).toContain('"writes"')
+  }, 60_000)
+
+  test.skipIf(!Bun.which('ruff'))('enabling opt-in ruff preset overrides .py without conflict', async () => {
+    const cwd = project({ 'main.py': 'import os\nx = 1\n' })
+    const state = temp()
+    writeFileSync(join(state, 'lsp.json'), JSON.stringify({ servers: { ruff: { disabled: false } } }))
+    const { py } = await runAgents({
+      py: {
+        cwd,
+        commands: ['/lsp status', '/lsp check main.py'],
+      },
+    }, { BUNDSH_HOME: state })
+    expect(py?.replies[0]?.text).toContain('python: extensions claimed by ruff')
+    expect(py?.replies[1]?.text).toContain('handled by ruff')
+  }, 60_000)
+
+  test('includes all 54 stdio LSP presets with 43 opt-in', () => {
+    const defaults = defaultServers('/tmp/lsp', '')
+    expect(Object.keys(defaults).length).toBe(54)
+    for (const id of ['ruby-lsp', 'sourcekit-lsp', 'jdtls', 'hls', 'elixirls', 'omnisharp', 'tlaplus', 'typescript-language-server', 'biome', 'eslint']) {
+      expect(defaults[id]?.disabledByDefault).toBe(true)
+    }
+    expect(Object.values(defaults).filter(server => server.disabledByDefault === true).length).toBe(43)
+  })
+
+  test('lists default denied credential paths and preserves per-server network overrides', () => {
+    const denied = defaultDeniedReadPaths('/state', '/home/me')
+    expect(denied).toContain('/home/me/.ssh')
+    expect(denied).toContain('/home/me/.aws')
+    expect(denied).toContain('/state/.credentials.yaml')
+    expect(denied).toContain('/state/credentials.json')
+    expect(denied).not.toContain('/home/me')
+
+    const records = resolveServerConfigs(defaultServers('/tmp/lsp', ''), [{
+      source: 'file',
+      servers: {
+        go: { network: 'inherit' },
+        custom: { command: 'my-lsp', fileTypes: ['.xyz'], network: 'none' },
+      },
+      disable: [],
+    }], () => {})
+    const byId = new Map(records.map(record => [record.id, record]))
+    expect(byId.get('go')?.server?.network).toBe('inherit')
+    expect(byId.get('custom')?.server?.network).toBe('none')
+  })
+})
+
+describe('opt-in servers installed on this machine', () => {
+  test.skipIf(!Bun.which('ruff'))('ruff diagnostics', async () => {
+    const cwd = project({ 'main.py': 'import os\nx = 1\n' })
+    const state = temp()
+    writeFileSync(join(state, 'lsp.json'), JSON.stringify({ servers: { ruff: { disabled: false } } }))
+    const { ruff } = await runAgents({
+      ruff: {
+        cwd,
+        steps: [
+          check('main.py'),
+          { write: [join(cwd, 'main.py'), 'x = 1\n'] },
+          check('main.py'),
+        ],
+      },
+    }, { BUNDSH_HOME: state })
+    expect(ruff?.results[0]).toContain('F401')
+    expect(ruff?.results[1]).toBe('main.py: no errors or warnings.')
+  }, 60_000)
+
+  test.skipIf(!Bun.which('deno'))('denols navigation, diagnostics, and rename', async () => {
+    const cwd = project({
+      'deno.json': '{}',
+      'lib.ts': 'export function greet(): string { return "hi" }\n',
+      'main.ts': 'import { greet } from "./lib.ts"\nexport const n: number = greet()\n',
+    }, join(outside, 'repo-deno'))
+    const state = temp()
+    writeFileSync(join(state, 'lsp.json'), JSON.stringify({ servers: { denols: { disabled: false } } }))
+    const { deno } = await runAgents({
+      deno: {
+        cwd,
+        steps: [
+          lsp('goToDefinition', 'main.ts', 2, 26),
+          lsp('findReferences', 'lib.ts', 1, 17),
+          check('main.ts'),
+          rename('lib.ts', 1, 17, 'hello', true),
+        ],
+      },
+    }, { BUNDSH_HOME: state })
+    expect(deno?.results[0]).toContain('lib.ts:1:17')
+    expect(deno?.results[1]).toContain('main.ts:2:26')
+    expect(deno?.results[2]).toContain('main.ts: 1 error')
+    expect(deno?.results[3]).toStartWith('Renamed greet to hello:')
+    expect(readFileSync(join(cwd, 'lib.ts'), 'utf8')).toContain('export function hello()')
+    expect(readFileSync(join(cwd, 'main.ts'), 'utf8')).toContain('hello()')
+  }, 60_000)
+
+  test.skipIf(!Bun.which('ruby-lsp'))('ruby-lsp navigates without executing a hostile Gemfile', async () => {
+    const cwd = project({
+      Gemfile: `File.write(${JSON.stringify(join(traps, 'ruby-gemfile'))}, "ran")\nsource "https://rubygems.org"\n`,
+      'main.rb': 'class Greeter\n  def greet\n    "hi"\n  end\nend\n\nGreeter.new.greet\n',
+    })
+    const state = temp()
+    writeFileSync(join(state, 'lsp.json'), JSON.stringify({ servers: { 'ruby-lsp': { disabled: false } } }))
+    const { ruby } = await runAgents({
+      ruby: {
+        cwd,
+        steps: [
+          lsp('goToDefinition', 'main.rb', 7, 1),
+          lsp('goToDefinition', 'main.rb', 7, 13),
+          lsp('hover', 'main.rb', 7, 1),
+        ],
+      },
+    }, { BUNDSH_HOME: state })
+    expect(ruby?.results[0]).toContain('main.rb:1:')
+    expect(ruby?.results[1]).toContain('main.rb:2:')
+    expect(ruby?.results[2]).toContain('Greeter')
+    expect(sprung('ruby-gemfile')).toBe(false)
+  }, 60_000)
+
+  test.skipIf(!Bun.which('sourcekit-lsp'))('sourcekit-lsp navigates standalone Swift files', async () => {
+    const cwd = project({
+      'main.swift': 'func greet() -> Int { return 1 }\nlet answer = greet()\n',
+    })
+    const state = temp()
+    writeFileSync(join(state, 'lsp.json'), JSON.stringify({ servers: { 'sourcekit-lsp': { disabled: false } } }))
+    const { swift } = await runAgents({
+      swift: {
+        cwd,
+        steps: [
+          lsp('goToDefinition', 'main.swift', 2, 14),
+          lsp('hover', 'main.swift', 2, 14),
+        ],
+      },
+    }, { BUNDSH_HOME: state })
+    if (process.platform === 'darwin') {
+      // macOS Seatbelt blocks XPC mach-lookup for sourcekitd.framework.
+      expect(swift?.results[0]).toContain('SOURCEKITD FATAL ERROR')
+    } else {
+      expect(swift?.results[0]).toContain('main.swift:1:6')
+      expect(swift?.results[1]).toMatch(/greet|Int/u)
+    }
+  }, 60_000)
 })
