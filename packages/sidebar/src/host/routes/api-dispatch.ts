@@ -55,6 +55,7 @@ import {
   resolveGitPath,
   resolveStatusPath,
   selectedRepoOf,
+  writtenRepoOf,
   streamCommitMessage,
 } from '../git/git-suggest.ts'
 import * as git from '../git/git.ts'
@@ -418,7 +419,7 @@ export function buildApi(
       const path = record.path === undefined
         ? undefined
         : requireString(payload, 'path')
-      await git.stage(cwd, path, selectedRepoOf(payload))
+      await git.stage(cwd, path, writtenRepoOf(payload))
       return { ok: true }
     },
     'git.unstage': async (payload) => {
@@ -427,13 +428,13 @@ export function buildApi(
       const path = record.path === undefined
         ? undefined
         : requireString(payload, 'path')
-      await git.unstage(cwd, path, selectedRepoOf(payload))
+      await git.unstage(cwd, path, writtenRepoOf(payload))
       return { ok: true }
     },
     'git.commit': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
       const message = requireString(payload, 'message')
-      await git.commit(cwd, message, selectedRepoOf(payload))
+      await git.commit(cwd, message, writtenRepoOf(payload))
       return { ok: true }
     },
     // Ship a commit without leaving the panel. Both target the selected
@@ -442,12 +443,12 @@ export function buildApi(
     // branch (pull is --ff-only) is the user's to resolve in a terminal.
     'git.push': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
-      await git.push(cwd, selectedRepoOf(payload))
+      await git.push(cwd, writtenRepoOf(payload))
       return { ok: true }
     },
     'git.pull': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
-      await git.pull(cwd, selectedRepoOf(payload))
+      await git.pull(cwd, writtenRepoOf(payload))
       return { ok: true }
     },
     'git.branch': async (payload) => {
@@ -460,12 +461,12 @@ export function buildApi(
     },
     'git.publish': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
-      await git.publish(cwd, selectedRepoOf(payload))
+      await git.publish(cwd, writtenRepoOf(payload))
       return { ok: true }
     },
     'git.checkout': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
-      await git.checkout(cwd, requireString(payload, 'branch'), selectedRepoOf(payload))
+      await git.checkout(cwd, requireString(payload, 'branch'), writtenRepoOf(payload))
       return { ok: true }
     },
     'git.graph': async (payload, signal) => {
@@ -519,18 +520,18 @@ export function buildApi(
     },
     'git.discard': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
-      const repoRoot = selectedRepoOf(payload)
+      const repoRoot = writtenRepoOf(payload)
       await git.discard(cwd, await resolveStatusPath(cwd, requireString(payload, 'path'), repoRoot), repoRoot)
       return { ok: true }
     },
     'git.revert': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
-      await git.revert(cwd, requireString(payload, 'hash'), selectedRepoOf(payload))
+      await git.revert(cwd, requireString(payload, 'hash'), writtenRepoOf(payload))
       return { ok: true }
     },
     'git.cherry-pick': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
-      await git.cherryPick(cwd, requireString(payload, 'hash'), selectedRepoOf(payload))
+      await git.cherryPick(cwd, requireString(payload, 'hash'), writtenRepoOf(payload))
       return { ok: true }
     },
     'git.show': async (payload) => {

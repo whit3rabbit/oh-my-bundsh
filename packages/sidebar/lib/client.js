@@ -14352,6 +14352,10 @@ window.__ModuleLoader__.load({
 				clearDerived();
 				refresh(false);
 			};
+			const strayRoot = repoRoot !== void 0 && statusWorktree === void 0 && status.snapshot?.root !== void 0 && !sameRepoRoot(repoRoot, status.snapshot.root) ? status.snapshot.root : void 0;
+			(0, react.useEffect)(() => {
+				if (strayRoot !== void 0) chooseRepo(strayRoot);
+			}, [strayRoot]);
 			const checkout = async (branch) => {
 				if (branch === (snapshot?.branch ?? "") || actionLock.current !== null) return;
 				const lock = Symbol();

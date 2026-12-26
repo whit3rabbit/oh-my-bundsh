@@ -291,10 +291,13 @@ export function normalizeExtensions(raw: RawServerConfig): Record<string, string
   return undefined
 }
 
-/** Shallow-merge two plain objects so overriding one key does not silently drop sibling safety settings. */
+/** Merge plain objects at every level, so that overriding one key does not silently drop the safety settings beside it. */
 export function mergePlainObjects(base: unknown, override: unknown): unknown {
   if (override === undefined) return base
-  if (isPlainObject(base) && isPlainObject(override)) return { ...base, ...override }
+  if (isPlainObject(base) && isPlainObject(override)) {
+    return Object.fromEntries(Object.entries({ ...base, ...override }).map(([key, value]) =>
+      [key, Object.hasOwn(base, key) && Object.hasOwn(override, key) ? mergePlainObjects(base[key], value) : value]))
+  }
   return override
 }
 

@@ -4,6 +4,7 @@
  * with `aionui-panel`, and gates the model-facing `sidebar_open` tool on the
  * `agentOpenTools` preference.
  */
+import type {} from '@deepseek-ai/dsh-settings'
 import type { Context } from '../shared/context-types.ts'
 import type { SidebarPrefs } from './config.ts'
 import type { AgentOpenRegistry } from './routes/agent-opens.ts'

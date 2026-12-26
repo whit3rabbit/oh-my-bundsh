@@ -1,5 +1,5 @@
 /** The `bundsh` profile: dsh-bun's Web profile plus our bundle. */
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -25,9 +25,28 @@ function link(modules: string, name: string, target: string): void {
   const path = join(modules, name)
   const existing = lstatSync(path, { throwIfNoEntry: false })
   if (existing && !existing.isSymbolicLink()) return
+  if (pointsTo(path, target)) return
   mkdirSync(dirname(path), { recursive: true })
-  rmSync(path, { force: true })
-  symlinkSync(target, path, 'junction')
+  // Renamed into place, because another bundsh may start, or run, with the same profile.
+  const partial = `${path}.${process.pid}.partial`
+  rmSync(partial, { force: true })
+  symlinkSync(target, partial, 'junction')
+  try {
+    // Windows does not rename over a junction.
+    if (process.platform === 'win32') rmSync(path, { force: true })
+    renameSync(partial, path)
+  } catch (error) {
+    rmSync(partial, { force: true })
+    if (!pointsTo(path, target)) throw error
+  }
+}
+
+function pointsTo(path: string, target: string): boolean {
+  try {
+    return realpathSync(path) === realpathSync(target)
+  } catch {
+    return false
+  }
 }
 
 export function save(file: string, text: string): void {
@@ -91,7 +110,7 @@ export function prepareProfile(home: string): void {
   mkdirSync(dir, { recursive: true })
   if (!existsSync(manifest)) {
     const bundles = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE]
-    writeFileSync(manifest, `${JSON.stringify({ name: 'dsh-profile-bundsh', private: true, dsh: { profile: { bundles } } }, undefined, 2)}\n`)
+    save(manifest, `${JSON.stringify({ name: 'dsh-profile-bundsh', private: true, dsh: { profile: { bundles } } }, undefined, 2)}\n`)
   }
   presetEngine(home)
   const modules = join(dir, 'node_modules')

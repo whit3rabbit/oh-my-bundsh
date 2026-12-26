@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { existingUploadTargets, writeWorkspaceText, writeWorkspaceUpload } from '../packages/sidebar/src/host/fs/fs-operations.ts'
+import { conversationModelRoute, writtenRepoOf } from '../packages/sidebar/src/host/git/git-suggest.ts'
 import { buildSidebar } from '../scripts/build-sidebar.ts'
 import { bundsh, freshEnv, launch, open, packages, scripted, temp } from './helpers.ts'
 
@@ -164,6 +165,43 @@ describe('saving a file in the editor', () => {
     expect(readFileSync(outside, 'utf8')).toBe('old\n')
     expect(lstatSync(join(work, 'notes.md')).isSymbolicLink()).toBe(true)
   })
+
+  test('does not follow a linked folder out of the workspace, but does inside it', async () => {
+    const work = temp()
+    const outside = realpathSync(temp())
+    writeFileSync(join(outside, 'a.txt'), 'old\n')
+    symlinkSync(outside, join(work, 'out'))
+    for (const path of ['out/a.txt', join(work, 'out/a.txt')])
+      await expect(writeWorkspaceText({ cwd: work, path, content: 'new\n' })).rejects.toThrow(outside)
+    await expect(writeWorkspaceText({ cwd: work, path: 'out/new/b.txt', content: 'new\n' })).rejects.toThrow(outside)
+    expect(readFileSync(join(outside, 'a.txt'), 'utf8')).toBe('old\n')
+    expect(readdirSync(outside)).toEqual(['a.txt'])
+
+    mkdirSync(join(work, 'docs'))
+    writeFileSync(join(work, 'docs/a.txt'), 'old\n')
+    symlinkSync('docs', join(work, 'in'))
+    await save(work, 'in/a.txt')
+    expect(readFileSync(join(work, 'docs/a.txt'), 'utf8')).toBe('new\n')
+    // A file that the user opened by its own path, outside the workspace, can be changed.
+    await writeWorkspaceText({ cwd: work, path: join(outside, 'a.txt'), content: 'new\n' })
+    expect(readFileSync(join(outside, 'a.txt'), 'utf8')).toBe('new\n')
+  })
+})
+
+// The engine gives a Web UI session `options` that follow the default model, which the user may change in another session.
+test('text goes to the model of the session, not to the default one', () => {
+  const agent = { options: { provider: 'hosted', model: 'default' }, model: { current: () => ({ provider: 'local', model: 'own' }) } }
+  const header = { type: 'request/header', data: { header: { config: { provider: 'local', model: 'earlier' } } } }
+  const context = (live?: object) => ({
+    get: () => ({ get: () => live }), sessions: { get: () => ({ snapshotEvents: () => [header] }) },
+  }) as unknown as Parameters<typeof conversationModelRoute>[0]
+  expect(conversationModelRoute(context(agent), 's')).toEqual({ provider: 'local', model: 'own' })
+  expect(conversationModelRoute(context(), 's')).toEqual({ provider: 'local', model: 'earlier' })
+})
+
+test('a linked worktree decides where a Git change goes, before the selected repository', () => {
+  expect(writtenRepoOf({ repoRoot: '/work' })).toBe('/work')
+  expect(writtenRepoOf({ repoRoot: '/work', worktree: '/work-linked' })).toBeUndefined()
 })
 
 describe('uploading a file', () => {

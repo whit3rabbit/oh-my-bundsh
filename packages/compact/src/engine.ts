@@ -118,6 +118,14 @@ function lastAnsweredRoute(session: Session): SummaryRoute | undefined {
   return undefined
 }
 
+function modelSteps(session: Session): number {
+  let steps = 0
+  for (let seq = 0; seq < session.seq; seq += 1) {
+    if (session.eventAt(seq as SessionSeq)?.type === 'assistant/message') steps += 1
+  }
+  return steps
+}
+
 function conversationTarget(agent: Agent): SummaryRoute | undefined {
   return lastAnsweredRoute(agent.session) ?? routedTarget(agent.session) ?? completeRoute(agent.options)
 }
@@ -372,11 +380,10 @@ export class SmartCompactionEngine {
       throw error
     }
 
-    const turn = inspectCompactionEntryState(agent.session).openTurn ?? 0
-    const thrashing = this.guard.recordSuccess(agent, targetKey, 'auto', turn)
+    const thrashing = this.guard.recordSuccess(agent, targetKey, 'auto', modelSteps(agent.session))
     if (thrashing) {
       this.ctx.logger.warn(
-        'compact: Autocompact is thrashing (3 compactions in a row refilled within 3 turns); '
+        'compact: Autocompact is thrashing (3 compactions in a row refilled within 3 model replies); '
         + 'pausing automatic summaries until /compact or model switch',
       )
     }
@@ -437,7 +444,7 @@ export class SmartCompactionEngine {
           toolResultLimits: this.toolResultLimits,
         }, signal)
         const targetKey = `${target.provider}/${target.model}`
-        this.guard.recordSuccess(agent, targetKey, 'overflow', inspectCompactionEntryState(agent.session).openTurn ?? 0)
+        this.guard.recordSuccess(agent, targetKey, 'overflow', modelSteps(agent.session))
         this.logResult(outcome.result, 'context overflow recovery')
         await this.firePostCompact(agent, 'overflow', outcome.summaryText, signal)
         return true

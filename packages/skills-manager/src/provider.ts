@@ -1,13 +1,52 @@
 /** Global external-agent skill provider and agent-scoped shadow provider for disabled skills/sources. */
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { SkillCandidate, SkillProviderControl } from '@deepseek-ai/dsh-skill'
-import { parseFrontmatter, readScannedSkill, scanDisabledNativeSkillNames, scanExternalSkillsForCwd, type RootSpec } from './discovery.ts'
+import type { SkillCandidate, SkillDefinition, SkillProviderControl } from '@deepseek-ai/dsh-skill'
+import { parseFrontmatter, readServedSkill, replaceDisabledNativeSkills, scanExternalSkillsForCwd, type RawDiscovered, type RootSpec } from './discovery.ts'
 import type { ManagerStore } from './store.ts'
 import type { MarketplaceBridge } from './types.ts'
 
 const EXTERNAL_PROVIDER = 'bundsh-skills-manager-external'
 const SHADOW_PROVIDER = 'bundsh-skills-manager-off'
+
+function candidateOf(item: RawDiscovered, provider: string): SkillCandidate {
+  return {
+    name: item.name,
+    description: item.description,
+    ...item.whenToUse !== undefined && { whenToUse: item.whenToUse },
+    path: item.path,
+    invocation: { modelInvocable: item.modelInvocable, userInvocable: item.userInvocable },
+    source: 'custom',
+    provider,
+    resourceBase: { kind: 'directory', path: item.folder },
+    rank: item.root.rank,
+    locator: { path: item.path, folder: item.folder, root: item.root },
+  }
+}
+
+function definitionOf(candidate: SkillCandidate): SkillDefinition | undefined {
+  const loc = candidate.locator as { path?: string; folder: string; root: RootSpec } | undefined
+  if (!loc?.path) return undefined
+  try {
+    const raw = readServedSkill(loc.root, loc.path)
+    if (raw === undefined) return undefined
+    const parsed = parseFrontmatter(raw)
+    return {
+      name: candidate.name,
+      description: candidate.description,
+      ...candidate.whenToUse !== undefined && { whenToUse: candidate.whenToUse },
+      path: loc.path,
+      invocation: candidate.invocation,
+      source: candidate.source,
+      provider: candidate.provider,
+      resourceBase: { kind: 'directory', path: loc.folder },
+      content: parsed.body.trim(),
+      metadata: parsed.data,
+    }
+  } catch {
+    return undefined
+  }
+}
 
 export class SkillsManagerProvider {
   private externalControl: SkillProviderControl | undefined
@@ -28,42 +67,9 @@ export class SkillsManagerProvider {
           const discovered = scanExternalSkillsForCwd(cwd, disabledSources)
           return Promise.resolve(discovered
             .filter(item => !item.error)
-            .map((item): SkillCandidate => ({
-              name: item.name,
-              description: item.description,
-              ...item.whenToUse !== undefined && { whenToUse: item.whenToUse },
-              path: item.path,
-              invocation: { modelInvocable: item.modelInvocable, userInvocable: item.userInvocable },
-              source: 'custom',
-              provider: EXTERNAL_PROVIDER,
-              resourceBase: { kind: 'directory', path: item.folder },
-              rank: item.root.rank,
-              locator: { path: item.path, folder: item.folder, root: item.root },
-            })))
+            .map(item => candidateOf(item, EXTERNAL_PROVIDER)))
         },
-        get: (candidate) => {
-          const loc = candidate.locator as { path: string; folder: string; root: RootSpec } | undefined
-          if (!loc?.path) return Promise.resolve(undefined)
-          try {
-            const raw = readScannedSkill(loc.root, loc.path)
-            if (raw === undefined) return Promise.resolve(undefined)
-            const parsed = parseFrontmatter(raw)
-            return Promise.resolve({
-              name: candidate.name,
-              description: candidate.description,
-              ...candidate.whenToUse !== undefined && { whenToUse: candidate.whenToUse },
-              path: loc.path,
-              invocation: candidate.invocation,
-              source: candidate.source,
-              provider: EXTERNAL_PROVIDER,
-              resourceBase: { kind: 'directory', path: loc.folder },
-              content: parsed.body.trim(),
-              metadata: parsed.data,
-            })
-          } catch {
-            return Promise.resolve(undefined)
-          }
-        },
+        get: candidate => Promise.resolve(definitionOf(candidate)),
       }
     }), 'bundsh-skills-manager: external provider')
 
@@ -96,18 +102,22 @@ export class SkillsManagerProvider {
       own = control
       return {
         name: SHADOW_PROVIDER,
-        list: ({ cwd }) => {
+        list: ({ cwd, hostIsOnlyMachine }) => {
           const state = this.store.read()
           const hidden = new Set<string>(state.disabledSkills)
           // When marketplace bridge is absent, shadow disabled skills directly here.
-          // Even when bridge is present, also hide any native source disabled as a whole.
+          // Even when bridge is present, a source that is off as a whole is handled here.
+          const served: SkillCandidate[] = []
           const disabledSources = new Set(state.disabledSources)
           if (disabledSources.size > 0) {
-            for (const name of scanDisabledNativeSkillNames(cwd, disabledSources)) {
-              hidden.add(name)
+            for (const [name, item] of replaceDisabledNativeSkills(cwd, disabledSources)) {
+              if (hidden.has(name)) continue
+              // Its own rank, so that the marketplace's entry for a skill that is off, at 0, still wins.
+              if (item && !hostIsOnlyMachine) served.push(candidateOf(item, SHADOW_PROVIDER))
+              else hidden.add(name)
             }
           }
-          return Promise.resolve([...hidden].map((name): SkillCandidate => ({
+          return Promise.resolve([...served, ...[...hidden].map((name): SkillCandidate => ({
             name,
             description: 'Disabled in Skills Manager',
             invocation: { modelInvocable: false, userInvocable: false },
@@ -115,9 +125,9 @@ export class SkillsManagerProvider {
             provider: SHADOW_PROVIDER,
             rank: 0,
             locator: name,
-          })))
+          }))])
         },
-        get: () => Promise.resolve(undefined),
+        get: candidate => Promise.resolve(definitionOf(candidate)),
       }
     })
     if (!own) {

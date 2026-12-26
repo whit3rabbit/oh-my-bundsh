@@ -275,12 +275,11 @@ async function summarizeOnRoute(
         ],
       })
       const retryExtracted = hasToolCalls(retry.blocks) ? null : extractSummary(retry.blocks)
-      if (retryExtracted !== null) {
-        if (retryExtracted.structured || retryExtracted.summary.trim().length > 0) {
-          chosen = retryExtracted
-          chosenRaw = retry.blocks
-          chosenUsage = retry.usage ?? chosenUsage
-        }
+      // Without the tags, the reply may be a question or an apology. The draft is worth more.
+      if (retryExtracted?.structured) {
+        chosen = retryExtracted
+        chosenRaw = retry.blocks
+        chosenUsage = retry.usage ?? chosenUsage
       }
     } catch (error) {
       if (signal?.aborted) throw error

@@ -192,7 +192,7 @@ function firstLineSummary(body: string): string {
   return body.split('\n').map(line => line.replace(/^#+\s*/u, '').trim()).find(line => line !== '')?.slice(0, 200) ?? ''
 }
 
-interface RawDiscovered {
+export interface RawDiscovered {
   name: string
   declaredName?: string
   description: string
@@ -362,21 +362,37 @@ export function scanExternalSkillsForCwd(cwd: string | undefined, disabledSource
   return results
 }
 
-export function scanDisabledNativeSkillNames(cwd: string | undefined, disabledSources: Set<string>): string[] {
-  const names = new Set<string>()
-  const enabledNames = new Set<string>()
-  const checkRoots: RootSpec[] = [...globalRoots().filter(r => !r.external)]
-  if (cwd) checkRoots.push(...projectRoots(findProjectRoot(cwd)).filter(r => !r.external))
-  for (const root of checkRoots) {
-    const entries = scanNativeRoot(root)
-    if (disabledSources.has(root.key)) {
-      for (const item of entries) if (!item.error) names.add(item.name)
-    } else {
-      for (const item of entries) if (!item.error) enabledNames.add(item.name)
+/**
+ * Read a skill from one of the engine's own folders, or an external one. The engine follows links in its folders, except
+ * that a repository's skill must not lead out of the repository here.
+ */
+export function readServedSkill(root: RootSpec, path: string): string | undefined {
+  if (root.external) return readScannedSkill(root, path)
+  if (root.boundary !== undefined && !staysInside(root.boundary, path)) return undefined
+  return readFileSync(path, 'utf8')
+}
+
+/**
+ * What each name that a switched-off engine folder holds stands for instead: the best copy from a source that is on, or
+ * nothing. The engine knows nothing of the switch and would go on using the copy that is off, so both need an entry.
+ */
+export function replaceDisabledNativeSkills(cwd: string | undefined, disabledSources: Set<string>): Map<string, RawDiscovered | undefined> {
+  const roots = [...globalRoots(), ...cwd ? projectRoots(findProjectRoot(cwd)) : []].sort((a, b) => a.rank - b.rank)
+  const replaced = new Map<string, RawDiscovered | undefined>()
+  for (const root of roots) {
+    if (root.external || !disabledSources.has(root.key)) continue
+    for (const item of scanNativeRoot(root)) if (!item.error) replaced.set(item.name, undefined)
+  }
+  if (replaced.size === 0) return replaced
+  for (const root of roots) {
+    if (disabledSources.has(root.key)) continue
+    for (const item of root.external ? scanExternalRoot(root) : scanNativeRoot(root)) {
+      if (item.error || !replaced.has(item.name) || replaced.get(item.name)) continue
+      if (!root.external && root.boundary !== undefined && !staysInside(root.boundary, item.path)) continue
+      replaced.set(item.name, item)
     }
   }
-  // Only hide skills whose native source is disabled and not provided by an enabled native source.
-  return [...names].filter(name => !enabledNames.has(name))
+  return replaced
 }
 
 export function buildStateView(
