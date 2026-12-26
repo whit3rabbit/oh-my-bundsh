@@ -30,7 +30,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/providers` | `@bundsh/providers` | Searchable, local-first provider catalog (**Settings → Providers**, registered via `settings.section` + `settings.section.icon`) with 344 verified providers (19 local servers first), 73 vendored offline SVG icons, custom headers (`llm-pi-ai/request-headers`), and Models page offers, built from oh-my-pi and OmniRoute `release/v3.8.57`. Serves authenticated local routes (`/api/bundsh-providers/catalog`, `/api/bundsh-providers/icons/<slug>.svg`). It must contact nothing at startup, and label every provider the engine hides. Mark a provider `keyless` only if it runs on the user's machine: engines without [dsh-bun#89](https://github.com/whit3rabbit/dsh-bun/pull/89) send the key `none`, which a hosted service refuses. Browser build in `lib` is written by `scripts/build-providers.ts`; never edit it. Generated OmniRoute data in `src/omniroute.generated.ts` and `assets/icons/` is written by `scripts/sync-omniroute-providers.ts`. After an edit, run `bun scripts/check-providers.ts`, which contacts them all |
 | `packages/read-guard` | `@bundsh/read-guard` | Turns on the engine's read-before-edit policy. A tool that reads and writes files itself must emit `fs/observed` with the version it read, then ask `fs/edit-intent`, or it is refused on unread files |
 | `packages/schema-compat` | `@bundsh/schema-compat` | Adapts the sent copy of tool schemas to each endpoint. A rewrite may accept more than the original, never less, and must not edit its input |
-| `packages/session-search` | `@bundsh/session-search` | Turns on the engine's session search. `search.ts` keeps its index to the searched directory and past damaged sessions |
+| `packages/session-search` | `@bundsh/session-search` | Turns on the engine's session search. `search.ts` makes a search wait for the engine's index, which answers from a part of it otherwise |
 | `packages/sidebar` | `@bundsh/sidebar` | Files, editor, Git, tasks and terminals beside the chat, derived from a third-party plugin. Every Git command must go through `guardedGit()`, so that nothing a repository names can run. `lib` is written by `scripts/build-sidebar.ts`; never edit it |
 | `packages/skills-manager` | `@bundsh/skills-manager` | Web UI (sidebar + Settings) to browse, toggle, create, import, and trash local, project, external-agent, and marketplace skills. Integrates with `@bundsh/marketplace` through an optional Cordis service (`bundshMarketplace`). Browser build in `lib` is written by `scripts/build-skills-manager.ts`; never edit it |
 | `packages/stats` | `@bundsh/stats` | Turns on the engine's Statistics tab. It makes a loader entry, because the engine serves the browser half of a package only for one |
@@ -49,10 +49,19 @@ bun install
 bun run engine:build    # compile the submodule into dist/engine, about 4 GB with its dependencies
 bun run bundsh          # start with that engine
 bun run typecheck
-bun test                # about 15 seconds, needs the built engine
+bun test                # some minutes, needs the built engine. Run files in parallel parts to save time
 ```
 
 Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from your own `dsh-bun` checkout.
+
+## Gotchas
+
+- **A new worktree has an empty submodule.** Run `git submodule update --init --depth 1` and `bun run engine:build` in it first. Without them the type check reports missing modules in `packages/ghostty`, and the tests that compare copied files with the submodule fail.
+- **Do not run the tests from a checkout under `/tmp`.** The engine's sandbox lets every program write there, so tests in `lsp`, `debug` and `marketplace` that expect a refused write fail. Nothing is wrong with the sandbox then.
+- **Two branches that merge cleanly can still break each other.** When several pull requests are open, merge them in a scratch checkout and run the tests there. New rules in `tests/plugins.test.ts` apply to packages that another branch adds or changes.
+- **A pattern that runs on a tool call must take linear time.** A call can hold a whole file, and matching blocks the engine for every session. Two "anything, then" parts in one regular expression took 18 seconds on a line of 20 KB. Look for the parts one after another instead, and test with a line of 200 KB.
+- **`keyless` and `apiKeyEnv` exclude each other** in a provider's profile, from [dsh-bun#89](https://github.com/whit3rabbit/dsh-bun/pull/89) on. Code that saves a profile must write both fields, as `signInEdits()` in the engine's `ui-settings-endpoints` does. A placeholder key such as `none` is sent as it is, and hosted services refuse it.
+- **A script must not contain a path of your computer.** This repository is public. Take the path as an argument.
 
 ## Rules
 
