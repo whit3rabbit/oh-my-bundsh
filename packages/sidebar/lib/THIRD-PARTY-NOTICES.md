@@ -2352,7 +2352,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~
 
-## dompurify 3.4.14
+## dompurify 3.5.0
 
 License: (MPL-2.0 OR Apache-2.0)
 
