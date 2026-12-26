@@ -19,7 +19,18 @@ const writes = paths.map((path) => {
 
 function answer({ method }) {
   if (method === 'initialize') return { capabilities: { textDocumentSync: 1, hoverProvider: true, definitionProvider: true } }
-  if (method === 'textDocument/hover') return { contents: JSON.stringify({ writes, path: process.env.PATH, secret: process.env.PROBE_API_KEY ?? null }) }
+  if (method === 'textDocument/hover') {
+    return {
+      contents: JSON.stringify({
+        writes,
+        path: process.env.PATH,
+        secret: process.env.PROBE_API_KEY ?? null,
+        xdgCache: process.env.XDG_CACHE_HOME ?? null,
+        xdgData: process.env.XDG_DATA_HOME ?? null,
+        xdgState: process.env.XDG_STATE_HOME ?? null,
+      }),
+    }
+  }
   if (method === 'textDocument/definition') {
     return left-- > 0 ? [] : [{ uri: 'file:///found', range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } } }]
   }

@@ -18,6 +18,7 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 | Marketplace | Install Claude Code plugins and skills from Git repositories | [marketplace](packages/marketplace) |
 | Code intelligence | Definitions, references, type errors and renames from real language servers, and search and rewrite by syntax | [lsp](packages/lsp), [tool-ast](packages/tool-ast) |
 | Debugger | The agent sets breakpoints, steps and reads variables | [debug](packages/debug) |
+| Subagents and sessions | The agent hands research or code tasks to agents of its own, and can read and message your other sessions. `/fork` starts a task that knows the conversation so far | [dispatch](packages/dispatch) |
 | Code review | `/review` by a separate agent that cannot change files | [code-review](packages/code-review) |
 | Protection from stale edits | The agent must read a file before it changes it, and again if the file changed since | [read-guard](packages/read-guard) |
 | Statistics | Tokens, cache hits and time of each turn and step, in a tab beside the chat | [stats](packages/stats) |
@@ -25,6 +26,7 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 | Long conversations | Structured summaries, on request or before the context fills | [compact](packages/compact) |
 | MCP tools with any model | Tool schemas adapted to what each provider accepts | [schema-compat](packages/schema-compat) |
 | Herdr | Status and messages in the Herdr terminal program and desktop app | [herdr](packages/herdr) |
+| Files, editor and Git | Browse and edit the workspace, see diffs and history, commit, and follow child agents, in panels beside and below the chat | [sidebar](packages/sidebar) |
 | Ghostty terminal | Shell tabs in the Web UI's sidebar, drawn by Ghostty's emulator | [ghostty](packages/ghostty) |
 | Open in your own apps | Open a session's folder in Ghostty, iTerm2, Warp, kitty, VS Code, Cursor, Zed and others that you have installed | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/host/open-in-app/README.md) |
 | Private by default | No telemetry and no DeepSeek account. Web search without a key | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) |
@@ -75,6 +77,7 @@ All of them are on from the first start, except `worktree`. `bundsh setup` asks 
 | [code-review](packages/code-review) | `/review`, `/review-status`, `/review-cancel` | A separate agent that cannot change files reviews your changes in the background |
 | [compact](packages/compact) | `/compact [instructions]`, `/autocompact` | Structured 9-section summaries of long conversations. Keeps the newest turns intact, stops after repeated failures, and runs `PreCompact` and `PostCompact` hooks |
 | [debug](packages/debug) | `debug` | Runs a program in a real debugger, in the sandbox. For Python, Go, JavaScript, Ruby and compiled programs, once you have installed a debugger for them |
+| [dispatch](packages/dispatch) | `/fork`, `/talk`, `/team`, `/agents`, `dispatch_task`, `dispatch_code_task`, `read_transcript`, `interrupt_agent`, `talk_to_session`, `list_sessions` | Background tasks, read-only or for code, and messages between sessions. The agent asks you before it messages a session that you did not mention, or one with wider permissions. What it reads in another session goes to your current model provider |
 | [ghostty](packages/ghostty) | None | Draws the shell tabs in the right sidebar with [Ghostty](https://ghostty.org)'s terminal emulator |
 | [herdr](packages/herdr) | None | Shows in [Herdr](https://herdr.dev) whether bundsh is idle, working or waiting for you, and takes messages from you and other agents there. Does nothing elsewhere |
 | [lsp](packages/lsp) | `lsp`, `lsp_diagnostics`, `lsp_rename` | Jumps to definitions and references, finds type errors, and renames a symbol everywhere. TypeScript and Python work at once; Go, C, C++ and Rust need their language server installed |
@@ -83,6 +86,7 @@ All of them are on from the first start, except `worktree`. `bundsh setup` asks 
 | [read-guard](packages/read-guard) | None | The agent cannot overwrite a file it has not read, or one that changed since |
 | [schema-compat](packages/schema-compat) | None | Adapts tool schemas to what Kimi, Gemini, OpenAI and local servers accept, so that one MCP tool cannot fail every request |
 | [session-search](packages/session-search) | `session_search` and four more | The agent finds what was done in earlier sessions of the same directory. What it finds goes to your current model provider |
+| [sidebar](packages/sidebar) | `sidebar_open`, off until you turn it on | Files, an editor, Git, tasks and terminals in the right sidebar and a panel below the chat. Runs no program that a repository names |
 | [stats](packages/stats) | None | A Statistics tab with the tokens, cache hits and time of each turn and step |
 | [tool-ast](packages/tool-ast) | `ast_grep`, `ast_edit` | Searches and rewrites code by syntax instead of text |
 | [worktree](packages/worktree) | `enter_worktree`, `exit_worktree` | **Off.** The agent works on its own branch in a separate checkout. Turn it on with `bundsh plugin enable worktree` |
@@ -97,7 +101,7 @@ bundsh plugin disable tool-ast
 
 Starting `bundsh` makes no outside requests in our test, which watches the first 12 seconds through a recording proxy. The proxy cannot see a connection that ignores proxy settings.
 
-These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, your model provider, web search and web fetch. An MCP server that you allowed, or added yourself, starts with `bundsh` and may go online then. The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.
+These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, your model provider, a push or pull in the Git tab, web content in a file preview, web search and web fetch. An MCP server that you allowed, or added yourself, starts with `bundsh` and may go online then. The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.
 
 ## How it fits together
 

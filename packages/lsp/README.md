@@ -1,49 +1,105 @@
 # @bundsh/lsp
 
-Three tools that use a real language server:
+Three tools and a slash command that use real language servers:
 
 - `lsp`: where a symbol is defined, implemented or used, and what its type is.
 - `lsp_diagnostics`: the errors and warnings in up to 20 files, such as type errors. It runs nothing. Not for Rust, see [Limits](#limits).
 - `lsp_rename`: renames a symbol and every use of it. It shows the changes, and writes them only when the agent repeats the call with `apply: true`.
+- `/lsp`: inspect active and unavailable servers (`/lsp status`), check which server handles a file (`/lsp check <file>`), or reload config and binaries without restarting (`/lsp reload`).
 
 Before each question the plugin looks for files that changed since the last one and tells the servers. Most servers do not notice changes by themselves, and would answer from the old code.
 
 ## Languages
 
-| Language | Server | You install |
-| --- | --- | --- |
-| TypeScript, JavaScript | TypeScript 7 | Nothing, it is included (about 30 MB) |
-| Python | [Pyright](https://github.com/microsoft/pyright) | Nothing, it is included (about 20 MB) |
-| Go | `gopls` | `gopls` and Go |
-| C, C++, Objective-C | `clangd` | `clangd` |
-| Rust | `rust-analyzer` | `rust-analyzer` and Cargo |
+| Language | Server | Default | You install |
+| --- | --- | --- | --- |
+| TypeScript, JavaScript | TypeScript 7 | On | Nothing, it is included (about 30 MB) |
+| Python | [Pyright](https://github.com/microsoft/pyright) | On | Nothing, it is included (about 20 MB) |
+| Go | `gopls` | On | `gopls` and Go |
+| C, C++, Objective-C | `clangd` | On | `clangd` |
+| Rust | `rust-analyzer` | On | `rust-analyzer` and Cargo |
+| Zig | `zls` | On | `zls` |
+| Markdown | `marksman` | On | `marksman` |
+| Gleam | `gleam lsp` | On | `gleam` |
+| Odin | `ols` | On | `ols` |
+| Terraform | `terraform-ls` | On | `terraform-ls` |
+| Nix | `nil` | On | `nil` |
 
-The others are used when they are on your `PATH` at startup. A server starts at the first question about one of its files.
+All 43 opt-in presets ship disabled by default (`disabledByDefault: true`); install the binary and set `disabled: false` in `lsp.json` to enable one:
 
-To add another language, put its server under `config` for the `bundsh-lsp` row in your profile's `cordis.patch.yml`:
+| Category | Presets |
+| --- | --- |
+| TypeScript / JS / Web | `typescript-language-server`, `denols` (`DENO_DIR` confined, update check off), `biome`, `eslint`, `vscode-html-language-server`, `vscode-css-language-server`, `vscode-json-language-server`, `tailwindcss`, `svelte`, `vue-language-server`, `astro`, `emmet-language-server`, `graphql`, `prismals` |
+| Python | `ty`, `basedpyright`, `ruff` (`RUFF_CACHE_DIR` confined), `pylsp` |
+| JVM / Systems / Functional | `jdtls` (`-data` confined), `kotlin-lsp`, `metals` (`isHttpEnabled: false`), `hls`, `ocamllsp`, `elixirls` (`fetchDeps: false`), `expert`, `erlangls`, `omnisharp`, `dartls`, `sourcekit-lsp` (`--scratch-path` and `--generated-files-path` confined), `nixd`, `tlaplus` |
+| Ruby / PHP | `ruby-lsp` (uses an empty sandbox `Gemfile` inside `~/.bundsh/lsp/ruby-lsp/` so it indexes workspace `.rb` files without running the repository's `Gemfile` or contacting `rubygems.org`), `solargraph`, `rubocop`, `intelephense`, `phpactor` |
+| Scripting / Config / Docs | `lua` (`lua-language-server`), `yaml` (`yaml-language-server`), `bash` (`bash-language-server`), `docker` (`docker-langserver`), `helm-ls`, `texlab`, `vimls` |
 
-```yaml
-- id: bundsh-lsp
-  config:
-    servers:
-      zig:
-        command: zls
-        extensions: { '.zig': zig }
-    disable: [clang]
+That covers all 54 stdio LSP presets from `oh-my-pi` (11 on by default + 43 opt-in; `swiftlint` is omitted because it is a JSON CLI linter rather than an LSP server).
+
+Servers that are on by default activate automatically when found on your `PATH` (at startup or on `/lsp reload`). Missing default binaries stay quiet until you run `/lsp status` or ask about one of their files. A server process starts lazily on the first question about one of its files.
+
+## Configuration
+
+User config files are loaded from `$DSH_HOME` (`~/.bundsh` by default), in ascending precedence:
+
+`.lsp.yml` → `lsp.yml` → `.lsp.yaml` → `lsp.yaml` → `.lsp.json` → `lsp.json` → `cordis.patch.yml` (`bundsh-lsp` row)
+
+Both wrapped (`{ servers: { ... }, disable: [...] }`) and flat (`{ my-server: { ... } }`) JSON/YAML shapes are accepted. Overrides **shallow-merge** onto built-in defaults (including `env`, `initializationOptions`/`initOptions`, and `configuration`/`settings`), so tweaking one field does not wipe out sibling safety settings like Rust's `cargo.buildScripts.enable: false` or `RUSTC_WRAPPER=""`.
+
+Example `~/.bundsh/lsp.json`:
+
+```json
+{
+  "servers": {
+    "ruff": { "disabled": false },
+    "clang": { "disabled": true },
+    "my-lsp": {
+      "command": "my-lsp-server",
+      "args": ["--stdio"],
+      "fileTypes": [".xyz"],
+      "rootMarkers": [".xyz-project", ".git"]
+    }
+  }
+}
 ```
 
-`extensions` maps a file ending to the server's name for the language. `env`, `initializationOptions` and `configuration` are passed to the server. Set `emptyWhileLoading: true` if it answers "nothing found" until it has loaded the project. We have not tested any server that is missing from the table, `zls` included.
+Example `~/.bundsh/lsp.yaml` (flat form):
+
+```yaml
+zls:
+  args: ["--enable-debug-log"]
+rust-analyzer:
+  initOptions:
+    checkOnSave: false
+```
+
+Compatible field aliases accepted:
+
+- `extensions` or `extensionToLanguage` (extension → languageId map), or `fileTypes` (array of extensions) with optional `languageId`
+- `initializationOptions` or `initOptions`
+- `configuration` or `settings`
+- `disabled: true` / `disabled: false` (in addition to top-level `disable: [...]`)
+- `rootMarkers` (files or one-level globs like `*.cabal`, shown in `/lsp status` and `/lsp check`)
+- `emptyWhileLoading: true` if a server answers "nothing found" until it finishes loading
+- `network: 'none' | 'inherit'` (defaults to `'none'`; engines that support `SandboxPolicy.network` block outbound network access while keeping Unix sockets usable, and `inherit` opts a server out)
+- Built-in aliases such as `rust-analyzer` → `rust`, `gopls` → `go`, `pyright` → `python`, `typescript-native` → `typescript`, `zls` → `zig`
+
+You can also still configure the `bundsh-lsp` row in your profile's `cordis.patch.yml`; it takes highest precedence over user config files.
+
+When a file has no active server, `lsp` errors include the reason when a configured server owns that extension (for example `"zls" not found on PATH`, `disabled by config`, or `disabled by default (enable in lsp.json)`).
 
 ## Safety
 
 Many servers run code from the project they read, and the project may be hostile.
 
-- Every server, including your own, runs in the engine's sandbox. It can write only to its own directory in `~/.bundsh/lsp` and to the temporary directory, not to the project. For a rename it only proposes edits. The sandbox does not stop it from reading your files or using the network.
+- Every server, including your own, runs in the engine's sandbox. It can write only to its own directory in `~/.bundsh/lsp/<id>` (with `XDG_CACHE_HOME`, `XDG_DATA_HOME`, and `XDG_STATE_HOME` pointed at `cache/`, `data/`, and `state/` inside it) and to the temporary directory, not to the project. For a rename it only proposes edits. On `dsh-bun` releases that support `SandboxPolicy.network` and `denyReadPaths`, servers also run with `network: 'none'` (overridable per server with `network: 'inherit'`) and cannot read common credential paths (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.config/gcloud`, `~/.azure`, `~/.config/gh`, `~/.docker/config.json`, `~/.netrc`, `~/.npmrc`, `~/.pypirc`, and `$DSH_HOME/.credentials.yaml` / `credentials*`). Older engines enforce writes only, and Landlock/Windows report `partial` for those fields.
+- User LSP config files are read only from `$DSH_HOME` (`~/.bundsh`), never from untrusted repositories or `~/lsp.*`.
 - The included settings turn off what we found to run project code or download files: build scripts, procedural macros and project-chosen compilers in Rust, new Go versions, type definitions for JavaScript, and the Python of a virtual environment in the project. The tests plant such commands in a project and check that none runs.
 - Pyright runs the `python3` on your `PATH`, in the project directory, to list your installed packages.
 - `lsp_rename` writes through the engine, under the session's permissions. It refuses the whole rename if a use is outside the project, or if an edit would replace anything but the old name.
 - Servers are never taken from the project, nor from any `node_modules/.bin`.
-- Adding a server yourself means trusting it with the projects you open. Some run project code by design: `ruby-lsp` loads the `Gemfile`, and `sourcekit-lsp` runs `Package.swift`.
+- Adding or enabling a server yourself means trusting it with the projects you open. Some run project code by design: `ruby-lsp` loads the `Gemfile`, and `sourcekit-lsp` runs `Package.swift`.
 
 ## Limits
 
@@ -57,6 +113,7 @@ Many servers run code from the project they read, and the project may be hostile
 - References can be incomplete without `tsconfig.json`, `jsconfig.json`, `go.mod` or `compile_commands.json`.
 - Python packages are found in `.venv` and `venv` in the project, and in the Python on your `PATH`. For a virtual environment with another name, set `venvPath` and `venv` in `pyrightconfig.json`.
 - Go modules that are not downloaded yet stay unknown.
+- On macOS, `sourcekit-lsp` relies on `sourcekitd.framework` XPC, which macOS Seatbelt blocks inside `ctx.sandbox.confine` (`SOURCEKITD FATAL ERROR: Service is invalid`). On Linux it uses in-process `libsourcekitdInProc.so`.
 - The project is the directory the session works in. One server handles each file ending.
 
 ## Origin
