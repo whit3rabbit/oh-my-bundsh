@@ -30,7 +30,7 @@ Priority weighs the value to a coding session, fit with "private by default", an
 
 `cli.ts` always stopped Bun from loading `.env`, but the engine then loaded the one in the working directory itself. A hostile repository could set names such as `AZURE_OPENAI_BASE_URL`, which the Azure provider reads as its address.
 
-Fixed in [dsh-bun#76](https://github.com/whit3rabbit/dsh-bun/pull/76) and released as `r8`, which `bundsh setup` installs. The engine ignores that file unless the user starts it with `DSH_PROJECT_ENV=1`, which no `.env` file can set. `tests/smoke.test.ts` checks it.
+Fixed in [dsh-bun#76](https://github.com/whit3rabbit/dsh-bun/pull/76) and released in `r8`. The engine ignores that file unless the user starts it with `DSH_PROJECT_ENV=1`, which no `.env` file can set. `tests/smoke.test.ts` checks it.
 
 ## Already covered
 
