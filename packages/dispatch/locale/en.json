@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Background tasks",
+    "description": "Lets the agent hand work to helpers that run in the background, and send messages between your chats. Type /fork to start a helper from this chat, or /agents to see who is working."
+  }
+}

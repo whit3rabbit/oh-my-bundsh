@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Read before editing",
+    "description": "Stops the agent from overwriting a file that it has not read, or that you changed since it did. The agent reads the file and tries again, so you have nothing to do."
+  }
+}

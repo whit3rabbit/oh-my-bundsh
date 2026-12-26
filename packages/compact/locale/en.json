@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Compact",
+    "description": "Shortens a long conversation to a summary, so that the agent does not run out of room. Type /compact to do it now, or /autocompact to choose when it happens by itself."
+  }
+}

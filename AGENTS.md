@@ -17,11 +17,13 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `scripts/engine.ts` | | Builds the submodule into `dist/engine` and updates it |
 | `packages/launcher` | `bundsh` | The command. `profile.ts` also gives each profile two defaults once: the engine's browser on, its Computer Use off. `upstream.json` pins the engine release for npm and for `bundsh setup`. `bin/bundsh.cjs` is what npm runs, under Node. `uninstall.ts` may delete only what it can show to be ours |
 | `packages/bundle` | `@bundsh/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
+| `packages/auto` | `@bundsh/auto` | `/auto`: a local model scores every tool call in the open Web UI (WebGPU). Off by default. It may only ask, never approve: the model cannot see what a script does, and text in a file can pose as the user. The page reports a number and never decides. `/auto setup` is its only download |
 | `packages/banner` | `@bundsh/banner` | Smallest working plugin. Copy it to start a new one |
 | `packages/code-review` | `@bundsh/code-review` | `/review`, derived from a third-party plugin (Apache-2.0). Its reviewer must stay unable to write |
 | `packages/compact` | `@bundsh/compact` | `/compact [instructions]` and `/autocompact`: structured 9-section summarization, reactive tail retention, circuit breaker/thrashing guard rails, and `PreCompact`/`PostCompact` events |
 | `packages/debug` | `@bundsh/debug` | `debug`: runs programs in a debugger, derived from a third-party plugin. It must never do more than the shell tool may |
 | `packages/dispatch` | `@bundsh/dispatch` | `dispatch_task`, `dispatch_code_task` (both support `fork: true`), `read_transcript`, `interrupt_agent`, `talk_to_session`, `list_sessions`, `talk-to-session` skill, and `/team`, `/agents`, `/talk`, `/fork`. A read-only task must keep its limits whatever its sandbox mode becomes. A model may read only its subagent tree, sessions the user `@`-mentioned and sessions started in the same directory, and may never make a session with wider permissions act without the user's approval |
+| `packages/gallery` | `@bundsh/gallery` | The "Oh My BunDSH" group on the Plugins page: a switch, an explanation and a picture for each plugin. The engine reads the texts and icons from each package and does the switching. Its pictures must come from the packages, never from an address |
 | `packages/ghostty` | `@bundsh/ghostty` | Draws the sidebar's shell tabs with Ghostty, in the browser. `lib` and `src/engine` are written by `scripts/build-ghostty.ts`; never edit them. If it cannot start, the engine's own terminal must take over |
 | `packages/herdr` | `@bundsh/herdr` | Reports idle, working or blocked to the Herdr terminal program (local socket) and desktop app (OSC 7501), and turns text typed into that terminal into a session's messages. Derived from a third-party plugin |
 | `packages/lsp` | `@bundsh/lsp` | `lsp`, `lsp_diagnostics` and `lsp_rename`: code navigation, errors and renames. `src/engine` is copied from the submodule by `scripts/copy-lsp.ts`; never edit it |
@@ -88,8 +90,9 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 1. Copy `packages/banner`, rename it, and keep `engines.dsh`, the optional peer, and the `./package.json` export (the launcher resolves it).
 2. Add it to `dependencies` in `packages/bundle/package.json` and insert a row in `cordis.patch.yml`. Both are needed: the launcher links direct dependencies into the profile, which is the only place the compiled engine looks.
-3. Check what it contacts and when.
-4. Add `tests/<name>.test.ts`, which must use the plugin in the real engine. `bun test` fails without it, and also checks steps 1 and 2.
+3. Write its page: a title of at most 20 characters and a plain explanation in `locale/en.json`, `icon.svg`, and a 640x360 `preview.svg`. Name them in `package.json` as banner does. An SVG may not load anything. `description` in `package.json` is what `bundsh plugin list` shows.
+4. Check what it contacts and when.
+5. Add `tests/<name>.test.ts`, which must use the plugin in the real engine. `bun test` fails without it, and also checks steps 1 to 3.
 
 A plugin that most people will not want ships switched off: put `disabled: true` on its row. `bundsh plugin enable <name>` turns it on.
 

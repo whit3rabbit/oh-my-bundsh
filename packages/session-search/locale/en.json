@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Search past chats",
+    "description": "Lets the agent look up what you did in earlier chats in the same folder. Ask how you fixed something last week. What it finds goes to the model you use now."
+  }
+}

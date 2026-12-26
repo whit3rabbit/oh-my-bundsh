@@ -11,11 +11,13 @@
   "engines": { "dsh": "^0.4.0-rc.1" },
   "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
   "dependencies": {
+    "@bundsh/auto": "workspace:*",
     "@bundsh/banner": "workspace:*",
     "@bundsh/code-review": "workspace:*",
     "@bundsh/compact": "workspace:*",
     "@bundsh/debug": "workspace:*",
     "@bundsh/dispatch": "workspace:*",
+    "@bundsh/gallery": "workspace:*",
     "@bundsh/ghostty": "workspace:*",
     "@bundsh/herdr": "workspace:*",
     "@bundsh/lsp": "workspace:*",

@@ -73,7 +73,7 @@ class Script extends LlmAdapter {
       }
       if (step.say !== undefined) return yield* reply({ type: 'text', text: step.say }, 'stop')
       if (step.hang) await new Promise((_, reject) => { options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true }) })
-      const id = `call-${++this.calls}`
+      const id = step.id ?? `call-${++this.calls}`
       return yield* reply({ type: 'tool-call', id, name: step.call[0], arguments: JSON.stringify(step.call[1]) }, 'tool-calls')
     }
     yield* reply({ type: 'text', text: 'Done' }, 'stop')
@@ -93,7 +93,7 @@ export function apply(ctx, config) {
     const outcomes = {}
     for (const [id, scenario] of Object.entries(JSON.parse(readFileSync(config.scenarios, 'utf8')))) {
       const blank = () => ({ tools: [], results: [], cards: [], heard: [], system: '', efforts: [] })
-      const outcome = outcomes[id] = { ...blank(), child: blank(), replies: [], asked: [] }
+      const outcome = outcomes[id] = { ...blank(), child: blank(), replies: [], asked: [], approvals: [] }
       script.reasoning = scenario.reasoning
       script.root = { id: `scripted-${id}`, steps: scenario.steps ?? [], outcome }
       script.child = { steps: scenario.child ?? [], outcome: outcome.child }
@@ -109,7 +109,15 @@ export function apply(ctx, config) {
       const answers = [...scenario.answers ?? []]
       const think = () => new Promise(resolve => { setTimeout(resolve, scenario.thinks ?? 0) })
       const stopApproving = ctx.on('approval/request', async (request, next) => {
+        const { toolName, reason } = request
+        if (scenario.refuse) {
+          // The Web UI waits for a person as long as it takes, so only a plugin answers within a second.
+          const result = await Promise.race([next(), new Promise((resolve) => { setTimeout(resolve, 1_000, 'rejected') })])
+          outcome.approvals.push({ toolName, reason, result })
+          return result
+        }
         if (scenario.approve === undefined) return next()
+        outcome.approvals.push({ toolName, reason, result: scenario.approve ? 'allowed-once' : 'rejected' })
         await think()
         return scenario.approve ? 'allowed-once' : 'rejected'
       }, { prepend: true })

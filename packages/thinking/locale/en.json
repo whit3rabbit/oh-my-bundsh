@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Thinking effort",
+    "description": "Adds a slider beside the model name that sets how long the model thinks before it answers. Less is faster, more helps with hard problems. Or type /effort. Hidden for models without it."
+  }
+}

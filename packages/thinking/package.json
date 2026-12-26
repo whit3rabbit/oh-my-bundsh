@@ -2,12 +2,13 @@
   "name": "@bundsh/thinking",
   "version": "0.0.1",
   "description": "Quick thinking-effort switching via /effort, an inline composer control, and a keyboard shortcut",
+  "icon": "./icon.svg",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/thinking" },
   "publishConfig": { "access": "public" },
   "type": "module",
-  "exports": { ".": "./index.js", "./client": "./lib/client.js", "./package.json": "./package.json" },
-  "files": ["index.js", "src", "lib", "THIRD-PARTY-NOTICES.md"],
+  "exports": { ".": "./index.js", "./client": "./lib/client.js", "./locale/*.json": "./locale/*.json", "./package.json": "./package.json" },
+  "files": ["index.js", "icon.svg", "preview.svg", "locale", "src", "lib", "THIRD-PARTY-NOTICES.md"],
   "engines": { "bun": ">=1.5.0", "dsh": "^0.4.0-rc.1" },
   "dsh": {
     "client": {

@@ -118,8 +118,10 @@ export interface Outcome extends Seen {
   /** Results of the slash commands. */
   replies: { kind: string; text?: string }[]
   asked: { question: string; options: string[] }[]
+  /** What the user was asked to approve, with `approve` or `refuse`. */
+  approvals: { toolName: string; reason?: string; result: string }[]
 }
-export type Step = { call: [string, Record<string, unknown>] } | { write: [string, string] } | { say: string } | { hang: true } | { permissions: string }
+export type Step = { call: [string, Record<string, unknown>]; id?: string } | { write: [string, string] } | { say: string } | { hang: true } | { permissions: string }
 export interface Scenario {
   cwd: string
   /** The agent is still open when bundsh ends. */
@@ -145,6 +147,8 @@ export interface Scenario {
   answers?: string[]
   /** Allow (once) or reject every request to the user for approval. Without it, a request waits for an answer in the Web UI. */
   approve?: boolean
+  /** Refuse them instead, unless a plugin answers first. */
+  refuse?: boolean
   /** Another program writes this file, with this text, after a tool has read it and right before the tool writes. */
   meddle?: [string, string]
   /** How long the user takes for each answer or approval, in milliseconds. */
