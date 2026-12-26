@@ -8,7 +8,7 @@
   "type": "module",
   "exports": { ".": "./index.js", "./client": "./lib/client.js", "./package.json": "./package.json" },
   "files": ["index.js", "src", "lib", "THIRD-PARTY-NOTICES.md"],
-  "engines": { "bun": ">=1.5.0", "dsh": "^0.4.0-alpha.2" },
+  "engines": { "bun": ">=1.5.0", "dsh": "^0.4.0-rc.1" },
   "dsh": {
     "client": {
       "inject": [
@@ -21,10 +21,10 @@
       "platform": "web"
     }
   },
-  "peerDependencies": { "@deepseek-ai/cordis": "~4.2.2-alpha.3" },
+  "peerDependencies": { "@deepseek-ai/cordis": "~4.3.0" },
   "peerDependenciesMeta": { "@deepseek-ai/cordis": { "optional": true } },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.2.2-alpha.3",
+    "@deepseek-ai/cordis": "4.3.0",
     "@gespenst/core": "0.2.0",
     "@gespenst/xterm": "0.2.0",
     "@xterm/addon-fit": "0.11.0"

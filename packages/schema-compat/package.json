@@ -8,17 +8,17 @@
   "type": "module",
   "exports": { ".": "./index.js", "./package.json": "./package.json" },
   "files": ["index.js", "src"],
-  "engines": { "bun": ">=1.5.0", "dsh": "^0.4.0-alpha.2" },
+  "engines": { "bun": ">=1.5.0", "dsh": "^0.4.0-rc.1" },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.2.2-alpha.3",
-    "@deepseek-ai/schemastery": "~3.20.2-alpha.3"
+    "@deepseek-ai/cordis": "~4.3.0",
+    "@deepseek-ai/schemastery": "~3.21.0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": { "optional": true },
     "@deepseek-ai/schemastery": { "optional": true }
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.2.2-alpha.3",
-    "@deepseek-ai/schemastery": "3.20.2-alpha.3"
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/schemastery": "3.21.0"
   }
 }
