@@ -1,17 +1,18 @@
 import type { ReactNode } from 'react'
+import type { FetchInlineResource } from './html-preview-inline.ts'
 /**
  * The HTML preview iframe shared by the editor's html viewer and the changes
- * tab. In a normal web deployment it is the historical route-src frame. In the
- * desktop shell with the sandbox ON it must be self-contained: the shell
- * rejects every `dsh-app:` request from an opaque-origin subframe (#1143),
- * so the trusted top frame fetches the document and its local resources,
- * rewrites them through `html-preview-inline.ts`, and frames the result as a
- * sandboxed `blob:` document. The sandbox attribute never gains
- * `allow-same-origin`.
+ * tab. The frame must be self-contained: it is sandboxed, so the engine refuses
+ * its requests for its own CSS and images (see `html-preview-inline.ts`). So
+ * the trusted top frame fetches the document and its local resources, rewrites
+ * them, and frames the result as a sandboxed `blob:` document. The sandbox
+ * attribute never gains `allow-same-origin`.
  */
 import { useEffect, useState } from 'react'
-import { hostHttpBase, isDesktopShell } from '../shell/desktop-env.ts'
-import { inlineHtmlDocument } from './html-preview-inline.ts'
+import { HTML_ROUTE_PREFIX } from '../../shared/html-route.ts'
+import { hostHttpBase } from '../shell/desktop-env.ts'
+import { hostRouteUrl } from '../shell/host-route-url.ts'
+import { inlineableMedia, inlineHtmlDocument } from './html-preview-inline.ts'
 import { HTML_IFRAME_SANDBOX } from './html-preview.ts'
 
 /** One preview frame; `src` is the route URL of the saved HTML file. */
@@ -24,32 +25,44 @@ export interface HtmlPreviewFrameProps {
   baseUrl?: string
 }
 
-/** Fetch one same-origin resource for the inliner. */
-async function fetchInlineResource(url: string, signal: AbortSignal): Promise<{ bytes: Uint8Array, mediaType: string } | undefined> {
-  const response = await fetch(url, { credentials: 'same-origin', cache: 'no-cache', signal })
-  if (!response.ok)
-    return undefined
-  const mediaType = (response.headers.get('content-type') ?? '').split(';')[0]?.trim() || 'application/octet-stream'
-  return {
-    bytes: new Uint8Array(await response.arrayBuffer()),
-    mediaType,
+/** How much one preview may load. All of it is held in memory, in the page of the app. */
+const INLINE_MAX_BYTES = 64 * 1024 * 1024
+
+/** Fetch the same-origin resources of one document for the inliner, as far as the budget goes. */
+function resourceFetcher(page: string, signal: AbortSignal): FetchInlineResource {
+  let left = INLINE_MAX_BYTES
+  return async (href) => {
+    const url = new URL(href)
+    // With it the route refuses a file that is outside the folder of the page.
+    url.searchParams.set('page', page)
+    const response = await fetch(url, { credentials: 'same-origin', cache: 'no-cache', signal })
+    const mediaType = (response.headers.get('content-type') ?? '').split(';')[0]?.trim() ?? ''
+    const size = Number(response.headers.get('content-length') ?? 0)
+    if (!response.ok || !inlineableMedia(mediaType) || size > left) {
+      await response.body?.cancel()
+      return undefined
+    }
+    left -= size
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    // A proxy that compresses leaves the size out, or gives the smaller one.
+    left -= Math.max(0, bytes.length - size)
+    return { bytes, mediaType }
   }
 }
 
 /**
- * Render the HTML preview. Browser: route-src iframe. Desktop: fetch the saved document and its local
- * assets from the top frame, then frame an inlined blob. A fetch failure falls
+ * Render the HTML preview: fetch the saved document and its local assets from
+ * the top frame, then frame an inlined blob. A fetch failure falls
  * back to route-src rather than inventing a new error surface.
  */
 export function HtmlPreviewFrame(props: HtmlPreviewFrameProps): ReactNode {
   const { src, title, className } = props
   const baseUrl = props.baseUrl ?? hostHttpBase()
-  const inline = isDesktopShell(baseUrl)
   const [blobUrl, setBlobUrl] = useState<string | undefined>(undefined)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
-    if (!inline || src === '') {
+    if (src === '') {
       setBlobUrl(undefined)
       setFailed(false)
       return
@@ -70,7 +83,9 @@ export function HtmlPreviewFrame(props: HtmlPreviewFrameProps): ReactNode {
         if (!response.ok)
           throw new Error(`html preview fetch failed: ${response.status}`)
         const source = await response.text()
-        const inlined = await inlineHtmlDocument(source, documentUrl, url => fetchInlineResource(url, controller.signal))
+        const routePrefix = hostRouteUrl(HTML_ROUTE_PREFIX, baseUrl).pathname
+        const page = HTML_ROUTE_PREFIX + new URL(documentUrl).pathname.slice(routePrefix.length)
+        const inlined = await inlineHtmlDocument(source, documentUrl, resourceFetcher(page, controller.signal), routePrefix)
         if (cancelled || controller.signal.aborted)
           return
         objectUrl = URL.createObjectURL(new Blob([inlined], { type: 'text/html;charset=utf-8' }))
@@ -88,15 +103,12 @@ export function HtmlPreviewFrame(props: HtmlPreviewFrameProps): ReactNode {
       if (objectUrl !== undefined)
         URL.revokeObjectURL(objectUrl)
     }
-  }, [inline, src, baseUrl])
+  }, [src, baseUrl])
 
-  const frameSrc = inline
-    ? (failed ? src : blobUrl)
-    : src
   return (
     <iframe
       className={className}
-      src={frameSrc}
+      src={failed ? src : blobUrl}
       sandbox={HTML_IFRAME_SANDBOX}
       referrerPolicy="no-referrer"
       allow=""

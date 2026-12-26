@@ -20886,6 +20886,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		uploadFailedUnknown: "未知错误",
 		uploadTooLarge: "文件过大，超出上传上限",
 		uploadCancelled: "上传已取消",
+		uploadReplaceConfirm: "此处已有 {count} 个同名文件：\n\n{names}\n\n要替换吗？选择“取消”将保留现有文件。",
 		settingsNav: "侧边卡片",
 		settingsDone: "完成",
 		settingsOpenToolsTitle: "为模型注入侧边栏打开工具",
@@ -21688,6 +21689,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		uploadFailedUnknown: "Unknown error",
 		uploadTooLarge: "File too large (over the upload limit)",
 		uploadCancelled: "Upload cancelled",
+		uploadReplaceConfirm: "{count} file(s) already exist here:\n\n{names}\n\nReplace them? Cancel keeps the existing ones.",
 		settingsNav: "Side card",
 		settingsDone: "Done",
 		settingsOpenToolsTitle: "Inject the sidebar-open tool for the model",
@@ -22289,21 +22291,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (typeof base === "string" && base !== "") return base;
 		return hostTransportBase();
 	}
-	/**
-	* Whether the page is the official desktop shell, whose custom `dsh-app:`
-	* scheme makes sandboxed subframe requests a special case (see
-	* `html-preview-inline.ts`). A normal web deployment (http/https, including a
-	* reverse-proxied one) keeps the route-src iframe behavior.
-	* @param baseUrl - The page base; defaults to {@link hostHttpBase()}.
-	* @returns true for a `dsh-app:` page.
-	*/
-	function isDesktopShell(baseUrl = hostHttpBase()) {
-		try {
-			return new URL(baseUrl).protocol === "dsh-app:";
-		} catch {
-			return false;
-		}
-	}
 	//#endregion
 	//#region src/client/shell/host-route-url.ts
 	/**
@@ -22400,7 +22387,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	/**
 	* Resolve one host route the browser will NAVIGATE to — a download anchor, a
-	* `window.open` target, a preview iframe — on the channel when this page rides
+	* `window.open` target — on the channel when this page rides
 	* one.
 	*
 	* Deliberately separate from {@link hostRouteUrl}: a fetched route must stay on
@@ -22412,7 +22399,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	* so naming the channel in the URL is the only way it arrives, authenticated by
 	* the pairing cookie it carries.
 	* @param path - The route, with or without a leading slash
-	* (`sidebar/file?sessionId=…&download=1`, `sidebar/html/s/ws/index.html`).
+	* (`sidebar/file?sessionId=…&download=1`).
 	* @param baseUrl - Override for the shared transport base.
 	* @returns The absolute route URL, channel-prefixed when the channel is
 	* installed (never doubled).
@@ -22509,12 +22496,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	* code, exactly like every `/sidebar/api` call. An aborted `signal` rejects
 	* with the DOMException as-is (the caller decides whether that is an error).
 	*/
-	async function fetchUpload(scope, dir, relativePath, body, signal) {
+	async function fetchUpload(scope, dir, relativePath, body, replace, signal) {
 		const params = new URLSearchParams({
 			sessionId: scope.sessionId,
 			dir,
 			relativePath
 		});
+		if (replace) params.set("replace", "1");
 		if (scope.cwd !== void 0 && scope.cwd !== "") params.set("cwd", scope.cwd);
 		let response;
 		try {
@@ -22716,9 +22704,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		})),
 		/**
 		* Upload one file's raw bytes into `dir` (keeps the folder tree via
-		*  `relativePath`); the host streams it under the session workspace.
+		*  `relativePath`); the host streams it under the session workspace. A file
+		*  that exists refuses with code `fs-conflict` unless `replace` is set.
 		*/
-		uploadFile: (scope, dir, relativePath, body, signal) => fetchUpload(scope, dir, relativePath, body, signal),
+		uploadFile: (scope, dir, relativePath, body, replace, signal) => fetchUpload(scope, dir, relativePath, body, replace, signal),
+		/** Which of these paths below `dir` exist, at most `UPLOAD_CHECK_MAX_PATHS` at once. */
+		fsExisting: (scope, dir, relativePaths) => call$1("fs.existing", scopePayload(scope, {
+			dir,
+			relativePaths
+		})),
 		gitWorktrees: (scope, signal) => call$1("git.worktrees", scopePayload(scope, {}), signal),
 		gitInit: (scope) => call$1("git.init", scopePayload(scope, {})),
 		gitStatus: (scope, worktree, signal) => call$1("git.status", gitPayload(scope, worktree, {}), signal),
@@ -22884,7 +22878,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	* client-side platform signal is needed.
 	*/
 	function htmlUrl(scope, path) {
-		return hostNavigationUrl(encodeHtmlUrl(scope.sessionId, resolveSidebarPath(scope.cwd, path))).href;
+		return hostRouteUrl(encodeHtmlUrl(scope.sessionId, resolveSidebarPath(scope.cwd, path))).href;
 	}
 	//#endregion
 	//#region src/client/shell/breakpoints.ts
@@ -27042,34 +27036,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	//#endregion
 	//#region src/client/editor/html-preview-inline.ts
 	/**
-	* Desktop-shell HTML preview inlining.
-	*
-	* The shell only injects its `x-dsh-desktop-renderer` header for a subframe
-	* whose origin is literally `dsh-app://app`; a sandboxed HTML preview frame is
-	* an opaque origin, so both the document navigation and every resource it
-	* requests from `dsh-app:` are rejected by the shell before they reach the
-	* plugin's routes (#1143). The sanctioned shape (the host's own document
-	* preview uses it) is a self-contained document in a sandboxed `blob:` frame:
-	* the trusted top frame fetches the HTML and its local resources through the
-	* plugin routes, rewrites them to `data:` URLs / inline style and script
-	* blocks, and the frame then needs no `dsh-app:` request at all.
-	*
-	* This module is pure on purpose (no fetch, no React): the caller supplies
-	* `fetchResource`, so the resolution and rewriting rules are unit-testable and
-	* the component owns transport, aborting and object-URL lifetime.
-	*
-	* Only resources inside the previewed file's own folder are inlined: the top
-	* frame fetches with the GUI's own credentials and the bytes end up readable
-	* by the page's scripts, so it must never fetch more than the page could load
-	* as a plain folder of files (see {@link insidePreviewFolder}). External
-	* http(s) URLs, `data:`, `blob:` and `file:` are left exactly as authored; an
-	* out-of-folder or failed local fetch also leaves the authored reference (the
-	* page still renders, the one resource may not). The returned document is
-	* always UTF-8 and keeps the route's `object-src 'none'` defense as a meta
-	* CSP; the iframe sandbox attribute remains the primary boundary (no
-	* `allow-same-origin` is ever added).
-	*/
-	/**
 	* Same protocol, credentials, host and port — `URL.origin` is `null` for
 	*  custom schemes such as `dsh-app:`, so it cannot be used here.
 	*/
@@ -27096,6 +27062,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (!sameOrigin(url, base)) return void 0;
 		return url;
 	}
+	/** Whether a page may be given a resource of this type, which the route tells by the file's extension. */
+	function inlineableMedia(mediaType) {
+		return /^(?:text\/(?:css|javascript)$|(?:image|font|audio|video)\/)/.test(mediaType);
+	}
 	/**
 	* Whether a resolved resource URL lies inside the previewed file's own folder:
 	* same origin, the document is a `/sidebar/html/<session>/...` route, and the
@@ -27109,9 +27079,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	* authored `<base>`, so a page cannot widen it.
 	* @param resourceUrl - The absolute resource URL about to be fetched.
 	* @param documentUrl - The previewed file's absolute route URL.
+	* @param routePrefix - Path of the html route on this page, which is below the
+	*  origin root when a reverse proxy serves the app from a directory.
 	* @returns true only for a file at or below the document's folder.
 	*/
-	function insidePreviewFolder(resourceUrl, documentUrl) {
+	function insidePreviewFolder(resourceUrl, documentUrl, routePrefix) {
 		let resource;
 		let page;
 		try {
@@ -27121,9 +27093,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return false;
 		}
 		if (!sameOrigin(resource, page)) return false;
-		if (!page.pathname.startsWith("/sidebar/html/")) return false;
+		if (!page.pathname.startsWith(routePrefix)) return false;
 		const folder = page.pathname.slice(0, page.pathname.lastIndexOf("/") + 1);
-		if (folder.indexOf("/", 14) <= 14) return false;
+		if (folder.indexOf("/", routePrefix.length) <= routePrefix.length) return false;
 		if (!resource.pathname.startsWith(folder)) return false;
 		const rest = resource.pathname.slice(folder.length);
 		if (rest === "") return false;
@@ -27285,11 +27257,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (url === void 0) return;
 		const resource = await cache.get(url.href);
 		if (resource === void 0) return;
-		script.removeAttribute("src");
 		script.removeAttribute("integrity");
 		script.removeAttribute("crossorigin");
-		script.removeAttribute("async");
-		script.removeAttribute("defer");
+		if ((script.hasAttribute("defer") || script.hasAttribute("async")) && script.getAttribute("type") !== "module") {
+			script.setAttribute("src", dataUrlOf(resource));
+			return;
+		}
+		script.removeAttribute("src");
 		script.textContent = decodeText(resource.bytes).replace(/<\/script/gi, "<\\/script");
 	}
 	/** Whether a `link` element is a stylesheet. */
@@ -27302,9 +27276,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	* @param documentUrl - The file's absolute route URL (the base for relatives).
 	* @param fetchResource - Resource fetcher (injected; may fail); only called
 	*  for URLs inside the document's own folder.
+	* @param routePrefix - See {@link insidePreviewFolder}.
 	* @returns The rewritten, UTF-8, self-contained HTML.
 	*/
-	async function inlineHtmlDocument(html, documentUrl, fetchResource) {
+	async function inlineHtmlDocument(html, documentUrl, fetchResource, routePrefix) {
 		const doc = new DOMParser().parseFromString(html, "text/html");
 		const baseElement = doc.querySelector("base[href]");
 		let baseUrl = documentUrl;
@@ -27313,7 +27288,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			baseUrl = new URL(authoredBase, documentUrl).href;
 		} catch {}
 		baseElement?.removeAttribute("href");
-		const cache = new ResourceCache((url) => insidePreviewFolder(url, documentUrl) ? fetchResource(url) : Promise.resolve(void 0));
+		const cache = new ResourceCache((url) => insidePreviewFolder(url, documentUrl, routePrefix) ? fetchResource(url) : Promise.resolve(void 0));
 		const tasks = [];
 		for (const link of [...doc.querySelectorAll("link")]) if (isStylesheet(link)) tasks.push(inlineStylesheet(link, baseUrl, cache));
 		for (const script of [...doc.querySelectorAll("script[src]")]) tasks.push(inlineScript(script, baseUrl, cache));
@@ -27375,41 +27350,52 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	//#region src/client/editor/html-preview-frame.tsx
 	/**
 	* The HTML preview iframe shared by the editor's html viewer and the changes
-	* tab. In a normal web deployment it is the historical route-src frame. In the
-	* desktop shell with the sandbox ON it must be self-contained: the shell
-	* rejects every `dsh-app:` request from an opaque-origin subframe (#1143),
-	* so the trusted top frame fetches the document and its local resources,
-	* rewrites them through `html-preview-inline.ts`, and frames the result as a
-	* sandboxed `blob:` document. The sandbox attribute never gains
-	* `allow-same-origin`.
+	* tab. The frame must be self-contained: it is sandboxed, so the engine refuses
+	* its requests for its own CSS and images (see `html-preview-inline.ts`). So
+	* the trusted top frame fetches the document and its local resources, rewrites
+	* them, and frames the result as a sandboxed `blob:` document. The sandbox
+	* attribute never gains `allow-same-origin`.
 	*/
-	/** Fetch one same-origin resource for the inliner. */
-	async function fetchInlineResource(url, signal) {
-		const response = await fetch(url, {
-			credentials: "same-origin",
-			cache: "no-cache",
-			signal
-		});
-		if (!response.ok) return void 0;
-		const mediaType = (response.headers.get("content-type") ?? "").split(";")[0]?.trim() || "application/octet-stream";
-		return {
-			bytes: new Uint8Array(await response.arrayBuffer()),
-			mediaType
+	/** How much one preview may load. All of it is held in memory, in the page of the app. */
+	const INLINE_MAX_BYTES = 67108864;
+	/** Fetch the same-origin resources of one document for the inliner, as far as the budget goes. */
+	function resourceFetcher(page, signal) {
+		let left = INLINE_MAX_BYTES;
+		return async (href) => {
+			const url = new URL(href);
+			url.searchParams.set("page", page);
+			const response = await fetch(url, {
+				credentials: "same-origin",
+				cache: "no-cache",
+				signal
+			});
+			const mediaType = (response.headers.get("content-type") ?? "").split(";")[0]?.trim() ?? "";
+			const size = Number(response.headers.get("content-length") ?? 0);
+			if (!response.ok || !inlineableMedia(mediaType) || size > left) {
+				await response.body?.cancel();
+				return;
+			}
+			left -= size;
+			const bytes = new Uint8Array(await response.arrayBuffer());
+			left -= Math.max(0, bytes.length - size);
+			return {
+				bytes,
+				mediaType
+			};
 		};
 	}
 	/**
-	* Render the HTML preview. Browser: route-src iframe. Desktop: fetch the saved document and its local
-	* assets from the top frame, then frame an inlined blob. A fetch failure falls
+	* Render the HTML preview: fetch the saved document and its local assets from
+	* the top frame, then frame an inlined blob. A fetch failure falls
 	* back to route-src rather than inventing a new error surface.
 	*/
 	function HtmlPreviewFrame(props) {
 		const { src, title, className } = props;
 		const baseUrl = props.baseUrl ?? hostHttpBase();
-		const inline = isDesktopShell(baseUrl);
 		const [blobUrl, setBlobUrl] = (0, react.useState)(void 0);
 		const [failed, setFailed] = (0, react.useState)(false);
 		(0, react.useEffect)(() => {
-			if (!inline || src === "") {
+			if (src === "") {
 				setBlobUrl(void 0);
 				setFailed(false);
 				return;
@@ -27428,7 +27414,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 						signal: controller.signal
 					});
 					if (!response.ok) throw new Error(`html preview fetch failed: ${response.status}`);
-					const inlined = await inlineHtmlDocument(await response.text(), documentUrl, (url) => fetchInlineResource(url, controller.signal));
+					const source = await response.text();
+					const routePrefix = hostRouteUrl(HTML_ROUTE_PREFIX, baseUrl).pathname;
+					const inlined = await inlineHtmlDocument(source, documentUrl, resourceFetcher(HTML_ROUTE_PREFIX + new URL(documentUrl).pathname.slice(routePrefix.length), controller.signal), routePrefix);
 					if (cancelled || controller.signal.aborted) return;
 					objectUrl = URL.createObjectURL(new Blob([inlined], { type: "text/html;charset=utf-8" }));
 					setBlobUrl(objectUrl);
@@ -27442,14 +27430,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				controller.abort();
 				if (objectUrl !== void 0) URL.revokeObjectURL(objectUrl);
 			};
-		}, [
-			inline,
-			src,
-			baseUrl
-		]);
+		}, [src, baseUrl]);
 		return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("iframe", {
 			className,
-			src: inline ? failed ? src : blobUrl : src,
+			src: failed ? src : blobUrl,
 			sandbox: HTML_IFRAME_SANDBOX,
 			referrerPolicy: "no-referrer",
 			allow: "",
@@ -54513,6 +54497,778 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		};
 	}
 	//#endregion
+	//#region src/client/editor/markdown-images.ts
+	/**
+	* True for a destination that is a remote URL — an absolute `scheme:` URL
+	* that is not a Windows drive path (`C:\...`). http/https/data/mailto etc.
+	* all match here.
+	*/
+	function isRemoteUrl(dest) {
+		return /^[a-z][a-z0-9+.-]*:/i.test(dest) && !/^[A-Z]:[\\/]/i.test(dest);
+	}
+	/**
+	* A `data:` image the renderer's vocabulary may show. Markdown-syntax
+	* destinations never render a bare `data:` URL (the shared renderer only
+	* shows absolute http(s) unless the owner's `pathImages` vouches for the
+	* target), but the vocabulary itself accepts `data:`. Local previews may
+	* therefore pass an image data URI through, which is also how a pasted
+	* screenshot survives a self-contained document. Only `data:image/` is
+	* admitted: `data:text/html` and friends stay inert alt text.
+	* @param destination - One authored image destination.
+	* @returns The trimmed data URI, or undefined when it is not an image data URI.
+	*/
+	function imageDataUrl(destination) {
+		const trimmed = destination.trim();
+		return /^data:image\//i.test(trimmed) ? trimmed : void 0;
+	}
+	/**
+	* The local path of an authored `file:` URL, or undefined when the
+	* destination is not a well-formed file URL. This is how a Markdown file can
+	* name a local image with the browser's own file-URL spelling
+	* (`file:///C:/pics/a.png`, `file:///home/me/a.png`) without the preview ever
+	* handing the `file:` scheme to the renderer: the path goes through the same
+	* session media route as every other local image. VSCode's Markdown preview
+	* does the equivalent through its webview resource provider.
+	*
+	* A non-empty host is a UNC path (`file://server/share/a.png` ->
+	* `//server/share/a.png`); `localhost` is the local machine. Query and hash
+	* are not part of a local filename and are dropped.
+	* @param destination - One authored image destination.
+	* @returns The local path, or undefined when this is not a file URL.
+	*/
+	function fileUrlToLocalPath(destination) {
+		const trimmed = destination.trim();
+		if (!/^file:/i.test(trimmed)) return void 0;
+		let url;
+		try {
+			url = new URL(trimmed);
+		} catch {
+			return;
+		}
+		if (url.protocol !== "file:" || url.username !== "" || url.password !== "") return void 0;
+		let pathname;
+		try {
+			pathname = decodeURIComponent(url.pathname);
+		} catch {
+			return;
+		}
+		if (pathname === "" || pathname === "/" || pathname.includes("\0")) return void 0;
+		const host = url.hostname;
+		if (host !== "" && host.toLowerCase() !== "localhost") {
+			if (/^[A-Z]:$/i.test(host)) return normalizeLocalPath(`${host}${pathname}`);
+			return `//${host}${pathname}`;
+		}
+		const local = /^\/[A-Z]:[\\/]/i.test(pathname) ? pathname.slice(1) : pathname;
+		return local.startsWith("//") ? local : normalizeLocalPath(local);
+	}
+	/**
+	* Collapse `.`/`..` segments of an absolute local path, preserving its root
+	* (POSIX `/`), its Windows drive (`C:\`), or its UNC `\\server\share`
+	* prefix. The host's `requireAbsolute` (`path.resolve`) normalizes anyway,
+	* but producing a canonical path here keeps the media URLs clean.
+	* Shared with the markdown navigation resolver (`markdown-navigation.ts`),
+	* which canonicalizes a claimed link target the same way. Image destinations
+	* may still be workspace-relative: preserve their leading parents until the
+	* workspace root is known, without changing navigation's absolute-path default.
+	*/
+	function normalizeLocalPath(path, preserveRelativeParents = false) {
+		const drive = /^([A-Z]:)[\\/]/i.exec(path)?.[1];
+		const rooted = drive !== void 0 || path.startsWith("/") || path.startsWith("\\");
+		const parts = (drive !== void 0 ? path.slice(drive.length) : path).split(/[\\/]+/).filter((segment) => segment !== "" && segment !== ".");
+		const out = [];
+		for (const part of parts) {
+			if (part === "..") {
+				if (out.length > 0 && out[out.length - 1] !== "..") out.pop();
+				else if (preserveRelativeParents && !rooted) out.push(part);
+				continue;
+			}
+			out.push(part);
+		}
+		if (drive !== void 0) return `${drive}\\${out.join("\\")}`;
+		const separator = path.startsWith("\\") ? "\\" : "/";
+		return `${path.startsWith("/") ? "/" : path.startsWith("\\") ? "\\\\" : ""}${out.join(separator)}`;
+	}
+	/**
+	* The absolute spelling of one target for routes that require it (the desktop
+	* shell's host `api/file`): a relative target joins the session workspace
+	* root. Returns undefined when the target is relative and no root is known —
+	* the caller then falls back to alt text instead of an absolute-path 400.
+	* @param target - A target produced by {@link markdownImageTarget}.
+	* @param cwd - The session workspace root, when known.
+	* @returns The absolute target, or undefined.
+	*/
+	function absoluteTarget(target, cwd) {
+		if (isAbsolutePath$1(target)) return target;
+		if (cwd === void 0 || cwd === "") return void 0;
+		return normalizeLocalPath(`${cwd.replace(/[\\/]+$/, "")}/${target}`);
+	}
+	/**
+	* Percent-decode one authored destination exactly once (the renderer hands
+	* the rewrite hook the spelling the author wrote). A malformed escape is
+	* refused rather than thrown.
+	* @param value - The authored destination.
+	* @returns The decoded destination, or undefined for a malformed escape.
+	*/
+	function decodeDestination(value) {
+		try {
+			return decodeURIComponent(value);
+		} catch {
+			return;
+		}
+	}
+	/**
+	* The absolute local target of one markdown destination, or undefined when
+	* the destination is not a local path this vocabulary serves. Relative
+	* destinations resolve against the opened file's own directory; remote URLs,
+	* `#`-anchors, empty destinations and queries are refused (the renderer keeps
+	* its alt-text fallback for those).
+	* The result may still be RELATIVE when the opened file's path is relative
+	* (an editor tab opened from a chat address can carry a workspace-relative
+	* path). The plugin media route accepts that together with `cwd`; the desktop
+	* shell's host file route does not — see {@link absoluteTarget}.
+	* @param destination - One decoded image destination.
+	* @param filePath - The path of the opened `.md` file.
+	* @returns The normalized target path, or undefined.
+	*/
+	function markdownImageTarget(destination, filePath) {
+		const dest = destination.trim();
+		if (dest === "" || dest.startsWith("#") || isRemoteUrl(dest)) return void 0;
+		if (dest.includes("?") || /^[\\/]{2}/.test(dest)) return void 0;
+		const slash = Math.max(filePath.lastIndexOf("/"), filePath.lastIndexOf("\\"));
+		const directory = slash === -1 ? "" : filePath.slice(0, slash + 1);
+		return normalizeLocalPath(isAbsolutePath$1(dest) ? dest : directory + dest, true);
+	}
+	/**
+	* Absolute URL of the plugin's session media route for one local image,
+	* resolved against the page base (browser deployments).
+	* @param target - Local image path (absolute, or relative to `scope.cwd` when
+	* the opened file itself carries a workspace-relative path).
+	* @param scope - The session scope (sessionId + cwd) for the media route.
+	* @param baseUrl - The page base (`hostHttpBase()`); injected for pure tests.
+	* @returns The absolute media URL.
+	*/
+	function markdownMediaUrl(target, scope, baseUrl) {
+		const params = new URLSearchParams({
+			sessionId: scope.sessionId,
+			path: target
+		});
+		if (scope.cwd !== void 0 && scope.cwd !== "") params.set("cwd", scope.cwd);
+		return hostRouteUrl(`sidebar/file?${params.toString()}`, baseUrl).href;
+	}
+	/**
+	* Absolute URL of the Host's authenticated file route on the page base — the
+	* only local-file image shape the desktop shell page can display (see the
+	* module comment).
+	* @param target - Absolute local path of the image.
+	* @param baseUrl - The page base (`dsh-app://app/`); injected for pure tests.
+	* @returns The absolute file URL.
+	*/
+	function desktopFileUrl(target, baseUrl) {
+		return hostRouteUrl(`api/file?${new URLSearchParams({ path: target }).toString()}`, baseUrl).href;
+	}
+	/**
+	* Build the `pathImages` vocabulary for one markdown surface: `MarkdownText`
+	* asks it for an authored local image destination and gets back a displayable
+	* absolute URL on the page base, so the same code works in a browser and in
+	* the desktop shell. An authored `data:image/` URI is passed through as-is;
+	* every other `data:` payload stays rejected.
+	* @param scope - The session scope (sessionId + cwd) for the plugin media route.
+	* @param filePath - The path of the opened `.md` file (may be workspace-relative).
+	* @param baseUrl - The page base; defaults to `hostHttpBase()`.
+	* @returns The owner's local-path image vocabulary.
+	*/
+	function createMarkdownPathImages(scope, filePath, baseUrl = hostHttpBase()) {
+		let desktop = false;
+		try {
+			desktop = new URL(baseUrl).protocol === "dsh-app:";
+		} catch {}
+		return { resolve: (destination) => {
+			const dataUrl = imageDataUrl(destination);
+			if (dataUrl !== void 0) return dataUrl;
+			const filePathFromUrl = fileUrlToLocalPath(destination);
+			if (filePathFromUrl !== void 0) {
+				if (!desktop && scope !== void 0) return markdownMediaUrl(filePathFromUrl, scope, baseUrl);
+				return desktopFileUrl(filePathFromUrl, baseUrl);
+			}
+			const decoded = decodeDestination(destination);
+			if (decoded === void 0) return void 0;
+			const target = markdownImageTarget(decoded, filePath);
+			if (target === void 0) return void 0;
+			if (!desktop && scope !== void 0) return markdownMediaUrl(target, scope, baseUrl);
+			const absolute = absoluteTarget(target, scope?.cwd);
+			return absolute === void 0 ? void 0 : desktopFileUrl(absolute, baseUrl);
+		} };
+	}
+	/**
+	* Resolve one raw-HTML media destination to a displayable URL: local
+	* (relative or absolute) paths become absolute page-base `/sidebar/file` URLs,
+	* while remote URLs, `#`-anchors and empty destinations are returned
+	* untouched. Used by the preview's raw-HTML sanitizer (`markdown-html.tsx`),
+	* whose `<img src>` renders as plain DOM; markdown-syntax images go through
+	* {@link createMarkdownPathImages} instead.
+	* @param dest - One `src`/`poster` value from the sanitized HTML.
+	* @param scope - The session scope (sessionId + cwd) for the media route.
+	* @param filePath - The path of the opened `.md` file (may be workspace-relative).
+	* @param baseUrl - The page base (`hostHttpBase()`); injected for pure tests.
+	* @returns The rewritten source (untouched for remote/anchor/empty values).
+	*/
+	function resolveLocalMediaDest(dest, scope, filePath, baseUrl) {
+		const trimmed = dest.trim();
+		if (trimmed === "" || trimmed.startsWith("#")) return dest;
+		const filePathFromUrl = fileUrlToLocalPath(trimmed);
+		if (filePathFromUrl !== void 0) return markdownMediaUrl(filePathFromUrl, scope, baseUrl);
+		if (isRemoteUrl(trimmed)) return dest;
+		const decoded = decodeDestination(trimmed);
+		if (decoded === void 0) return dest;
+		const target = markdownImageTarget(decoded, filePath);
+		if (target === void 0) return dest;
+		return markdownMediaUrl(target, scope, baseUrl);
+	}
+	//#endregion
+	//#region src/client/editor/markdown-labels.tsx
+	/**
+	* How many distinct label sets the identity cache keeps. The plugin renders
+	* one label set per locale revision (one per official host language,
+	* and one per mounted view), so this is far above the real cardinality; the
+	* bound only keeps a pathological caller from growing the map forever.
+	*/
+	const LABELS_CACHE_CAP = 32;
+	/**
+	* Identity-stable nested label objects, keyed by the five label VALUES.
+	*
+	* A `Map` (not a `WeakMap`) on purpose: callers build their `MarkdownCopyLabels`
+	* bag inline on every render, so object identity is worthless as a key —
+	* only the rendered strings are. Every entry is a pure function of its key,
+	* so eviction costs a rebuild, never a wrong label.
+	*/
+	const labelsCache = /* @__PURE__ */ new Map();
+	/** The nested host `labels` for one label-value set, shared across renders. */
+	function cachedLabels(labels) {
+		const key = JSON.stringify([
+			labels.copyLabel,
+			labels.copiedLabel,
+			labels.codeLabel,
+			labels.wrapLabel,
+			labels.unwrapLabel
+		]);
+		const cached = labelsCache.get(key);
+		if (cached !== void 0) return cached;
+		const built = {
+			code: {
+				copyLabel: labels.copyLabel,
+				copiedLabel: labels.copiedLabel,
+				toolbarLabels: {
+					codeLabel: labels.codeLabel,
+					wrapLabel: labels.wrapLabel,
+					unwrapLabel: labels.unwrapLabel
+				}
+			},
+			footnotes: ""
+		};
+		if (labelsCache.size >= LABELS_CACHE_CAP) {
+			const oldest = labelsCache.keys().next();
+			if (oldest.done !== true) labelsCache.delete(oldest.value);
+		}
+		labelsCache.set(key, built);
+		return built;
+	}
+	/**
+	* MarkdownText props carrying the nested chrome labels, an optional page-base
+	*  image resolver, and — for a surface whose transcript knows which files the
+	*  thread produced — the inline-code file-mention vocabulary (`MarkdownText`
+	*  links a token only through it; omitting it leaves every token inert code).
+	*  The resolver's IDENTITY is a render-cache key inside `MarkdownText`, so
+	*  callers memoize it per vocabulary CONTENT instead of rebuilding it on every
+	*  render.
+	*/
+	function markdownTextProps(text, labels, pathImages, fileMentions) {
+		return {
+			text,
+			pathImages,
+			labels: cachedLabels(labels),
+			...fileMentions === void 0 ? {} : { fileMentions }
+		};
+	}
+	//#endregion
+	//#region src/client/editor/markdown-navigation.ts
+	/**
+	* Cross-file / anchor navigation for the markdown the PLUGIN draws (the editor
+	* preview, the side-chat transcript, the changes reading pane, a task note).
+	*
+	* THE HOST CONTRACT this module works against (DSH 0.2.0-rc.1,
+	* `@deepseek-ai/dsh-client-ui-primitives`): `MarkdownText` renders a local
+	* destination as a clickable file link ONLY when a surrounding
+	* `MarkdownDelegateProvider` supplies `openFile` — otherwise the link is plain
+	* text, and there is no `a[href]` for a click listener to intercept. Worse for
+	* us, its `parseFileLink` accepts a fragment ONLY in the line grammar
+	* (`#L24` / `#L24-L30`); a heading fragment (`./other.md#标题`) makes the whole
+	* destination invalid, so the link would render as inert prose. That is why
+	* this module owns a SOURCE rewrite as well as a DOM pass. Markdown images
+	* take the vocabulary route instead (the owning surface's `pathImages`, see
+	* `markdown-images.ts`), which is why the source rewrite below skips a
+	* reference definition an image uses:
+	*
+	* - {@link rewriteLocalMarkdownLinks} (source, before rendering): a claimed
+	*   link's non-line fragment is carried past the host parser as `%23` (an
+	*   encoded `#`, decoded back by the host into the path it hands `openFile`);
+	*   a local destination the plugin does NOT claim gets a `?` appended, which
+	*   `parseFileLink` refuses — the link keeps rendering as plain text instead of
+	*   becoming a file-mention button that would do nothing.
+	* - {@link markdownAnchorTarget} (pure judge): turns either shape back into
+	*   "same document fragment" / "file to open" / "not ours".
+	* - {@link assignHeadingIds} + {@link hideEmptyAnchors} (DOM, after rendering):
+	*   GitHub-style heading slugs (the renderer ships bare `h1..h6`), and the
+	*   explicit `<a id="x"></a>` anchors collapsed without losing their id.
+	*
+	* Relative targets resolve against the RENDERED DOCUMENT's own directory (a
+	* link in `/ws/docs/README.md` is relative to `/ws/docs`), falling back to the
+	* session cwd for prose surfaces that render no file at all.
+	*
+	* Cross-file fragments travel through {@link rememberMarkdownAnchor}: the click
+	* happens on the SOURCE document's surface while the jump belongs to the TARGET
+	* document, which does not exist yet — so the fragment is parked by session +
+	* absolute path and taken by the target's own surface once it mounts. The
+	* host's routing is untouched.
+	*
+	* KNOWN NARROW EDGES (deliberate, recorded rather than fixed — neither one
+	* corrupts anything):
+	* - A destination containing an ESCAPED parenthesis (`[x](./a\(1\).md)`) or a
+	*   single-quoted title (`[x](./a.md 'title')`) does not match the link grammar
+	*   below, so {@link rewriteLocalMarkdownLinks} never claims it. It keeps
+	*   rendering as plain text — exactly what it did before this feature existed,
+	*   i.e. no regression, but also no jump.
+	* - A `#L24` line destination belongs to the host's own grammar: the renderer
+	*   leaves the destination alone and hands the number over as `options.line`,
+	*   so the surface forwards it as the open's landing line (see
+	*   {@link lineOfHostFragment}) — it is NOT a heading anchor and never parks.
+	*/
+	/** Vertical breathing room above a jumped-to heading (px). */
+	const SCROLL_TOP_PADDING = 8;
+	/**
+	* How long a parked cross-file fragment stays eligible (ms). A click whose
+	*  open never lands must not make an unrelated later open of the same file
+	*  jump; the newest click for a key always replaces the previous one.
+	*/
+	const PENDING_TTL_MS = 15e3;
+	/**
+	* The fragment separator this module writes into a source destination
+	*  (`%23` = an encoded `#`) so a heading fragment survives the host's parser.
+	*/
+	const ENCODED_HASH = "%23";
+	/** A URL scheme (`https:`, `mailto:`, `data:`). */
+	const SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
+	/** A Windows drive prefix: `C:\x.md` matches {@link SCHEME_RE} but is a path. */
+	const DRIVE_RE = /^[A-Z]:[\\/]/i;
+	/**
+	* The extensions a markdown link may claim (this batch claims markdown only —
+	*  a `.txt`/`.png`/`.ts` link keeps the browser's own behavior).
+	*/
+	const MARKDOWN_EXT_RE = /\.(?:md|markdown)$/i;
+	/** The host's own fragment grammar for a line destination (`#L24`, `#L24-L30`). */
+	const HOST_LINE_FRAGMENT_RE = /^L[1-9]\d*(?:-L[1-9]\d*)?$/;
+	/** Whether a fragment is the host's line destination rather than an anchor. */
+	function isHostLineFragment(fragment) {
+		return HOST_LINE_FRAGMENT_RE.test(fragment);
+	}
+	/**
+	* The FIRST line a host line fragment names (`L24` → 24, `L24-L30` → 24), or
+	* undefined when the fragment is a heading anchor.
+	*
+	* The host hands the same number over as `MarkdownDelegate.openFile`'s
+	* `options.line`, so this is the fallback for a caller that only has the
+	* destination (and the single place that knows the grammar — the editor has
+	* one caret, so a range contributes its start).
+	*/
+	function lineOfHostFragment(fragment) {
+		if (!isHostLineFragment(fragment)) return void 0;
+		const line = Number.parseInt(fragment.slice(1).split("-", 1)[0] ?? "", 10);
+		return Number.isSafeInteger(line) && line > 0 ? line : void 0;
+	}
+	/** Percent-decode one URL piece, tolerating a malformed escape (a literal `%`). */
+	function decodePercent(value) {
+		try {
+			return decodeURIComponent(value);
+		} catch {
+			return value;
+		}
+	}
+	/** The directory part of a path, trailing separator included (`''` when none). */
+	function directoryOf(path) {
+		const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+		return at === -1 ? "" : path.slice(0, at + 1);
+	}
+	/** Join a directory and a relative path with `/` (normalized by the caller). */
+	function joinPath(directory, relative) {
+		if (directory === "") return relative;
+		return `${directory.replace(/[\\/]+$/, "")}/${relative}`;
+	}
+	/**
+	* Find a destination's fragment separator — a literal `#` (as authored, or as
+	* the host hands a decoded destination back to `openFile`) or the encoded
+	* `%23` this module writes into the source. Returns null when there is none.
+	*/
+	function separatorOf(destination) {
+		const literal = destination.indexOf("#");
+		const encoded = destination.indexOf(ENCODED_HASH);
+		if (literal === -1 && encoded === -1) return null;
+		if (literal === -1) return {
+			at: encoded,
+			length: 3
+		};
+		if (encoded === -1 || literal < encoded) return {
+			at: literal,
+			length: 1
+		};
+		return {
+			at: encoded,
+			length: 3
+		};
+	}
+	/**
+	* The characters GitHub's heading slug DROPS beyond punctuation and symbols:
+	* pictographs (every emoji), the variation selectors that follow a good many of
+	* them (`🖼️` is U+1F5BC + U+FE0F — GitHub's own pipeline renders an emoji as an
+	* `<img>`, so neither character reaches the slug text), regional-indicator pairs
+	* (flag emoji, which are `\p{So}` but outside `Extended_Pictographic`), and the
+	* control/format/unassigned characters. Combining marks are deliberately NOT
+	* here — `\p{M}` survives, as it does on GitHub.
+	*/
+	const DROPPED_EXTRA_RE = /[\p{Extended_Pictographic}\u{1F000}-\u{1FAFF}\u{FE00}-\u{FE0F}\p{C}]/gu;
+	/**
+	* The GitHub heading slug of one heading's text — the id GitHub itself would
+	* give that heading, so the anchors a README's table of contents carries
+	* resolve. GitHub's slugger (`github-slugger`) lower-cases ASCII, drops
+	* punctuation and symbols, and turns EACH space into its own `-`; it does not
+	* trim and does not collapse runs, which is why `## 🛠️ Development & Build`
+	* has the id `-development--build` (the leading dash is the space the emoji
+	* left behind, the double dash is the removed `&`). Letters, digits and
+	* combining marks of ANY script survive, so a Chinese heading keeps its own
+	* text as its id.
+	*
+	* The one deliberate difference from `github-slugger` is where the emoji are
+	* removed: GitHub strips them while rendering the heading (to `<img>`), before
+	* the slugger ever sees the text, so a slugger run on plain text would keep
+	* `🚀` and produce `🚀-安装` instead of GitHub's real `-安装`. This function
+	* drops them here, in the same pass, which yields GitHub's actual ids.
+	* @param text - the heading's rendered text.
+	* @returns the slug (`''` for a heading with no letters or digits at all).
+	*/
+	function githubHeadingSlug(text) {
+		return text.toLowerCase().replace(DROPPED_EXTRA_RE, "").replace(/[^\p{L}\p{N}\p{M} _-]/gu, "").replace(/ /g, "-");
+	}
+	/**
+	* Give every heading under `root` a slug `id`, in document order, `-1`/`-2`
+	* suffixed on repeats. Authored ids are kept AND reserved first, so a generated
+	* slug can never collide with an explicit anchor later in the document; a
+	* heading whose text carries no letters or digits is left alone (an empty id
+	* resolves nothing). Idempotent: a second pass over the same tree — the
+	* mutation re-runs the surface installer depends on — changes nothing.
+	* @param root - the surface container (React owns the tree; ids live outside
+	*   React's props, so React never removes them).
+	*/
+	function assignHeadingIds(root) {
+		const headings = [...root.querySelectorAll("h1, h2, h3, h4, h5, h6")];
+		const taken = /* @__PURE__ */ new Set();
+		for (const heading of headings) if (heading.id !== "") taken.add(heading.id);
+		for (const heading of headings) {
+			if (heading.id !== "") continue;
+			const base = githubHeadingSlug(heading.textContent ?? "");
+			if (base === "") continue;
+			let id = base;
+			for (let suffix = 1; taken.has(id); suffix += 1) id = `${base}-${suffix}`;
+			heading.id = id;
+			taken.add(id);
+		}
+	}
+	/**
+	* Collapse the explicit anchors GitHub-style READMEs carry (`<a id="x"></a>`):
+	* an `<a>` with an id, no child elements and no text is marked `hidden` — out
+	* of the way visually, still in the DOM, so `#x` deep links (and the jump
+	* helper below) still resolve. Anchors with any content are untouched.
+	* @param root - the surface container.
+	*/
+	function hideEmptyAnchors(root) {
+		for (const anchor of root.querySelectorAll("a[id]")) {
+			if (anchor.children.length > 0) continue;
+			if ((anchor.textContent ?? "").trim() !== "") continue;
+			anchor.hidden = true;
+		}
+	}
+	/** One post-render pass: heading ids plus empty-anchor collapsing. */
+	function prepareMarkdownAnchors(root) {
+		assignHeadingIds(root);
+		hideEmptyAnchors(root);
+	}
+	/**
+	* The pure link judge: what a destination inside a plugin markdown surface
+	* means, or null to leave it entirely alone.
+	*
+	* Fed either shape the pipeline produces — a destination as authored (the
+	* source rewriter's input) or the decoded destination the host hands
+	* `openFile` (where this module's `%23` has already become a `#`).
+	* @param destination - the link destination (a raw `href`-style string).
+	* @param docPath - the absolute path of the markdown document being rendered;
+	*   relative targets resolve against its directory. Absent for prose surfaces.
+	* @param cwd - the session workspace root, the base for prose surfaces.
+	* @param allLocalFiles - claim source files too, accepting only empty or line fragments.
+	* @returns the resolved target, or null for every link the plugin does not own.
+	*/
+	function markdownAnchorTarget(destination, docPath, cwd, allLocalFiles = false) {
+		const raw = destination.trim();
+		if (raw === "") return null;
+		const separator = separatorOf(raw);
+		const pathPart = separator === null ? raw : raw.slice(0, separator.at);
+		const fragment = separator === null ? "" : decodePercent(raw.slice(separator.at + separator.length));
+		if (pathPart === "") return {
+			kind: "same-page",
+			fragment
+		};
+		if (SCHEME_RE.test(pathPart) && !DRIVE_RE.test(pathPart)) return null;
+		if (pathPart.startsWith("//")) return null;
+		if (pathPart.includes("?")) return null;
+		const path = decodePercent(pathPart);
+		if (!MARKDOWN_EXT_RE.test(path) && (!allLocalFiles || fragment !== "" && !isHostLineFragment(fragment))) return null;
+		return {
+			kind: "file",
+			path: resolveTargetPath(path, docPath, cwd),
+			fragment
+		};
+	}
+	/**
+	* Resolve a claimed markdown destination against the document that authored it.
+	* Absolute paths (POSIX, drive, UNC) are normalized in place; a relative path
+	* joins the document's own directory (or the session cwd); with neither base
+	* known the relative spelling is handed on untouched for the opener to resolve
+	* against the session cwd.
+	*/
+	function resolveTargetPath(path, docPath, cwd) {
+		if (isAbsolutePath$1(path)) return normalizeLocalPath(path);
+		const directory = docPath !== void 0 && docPath !== "" ? directoryOf(docPath) : cwd ?? "";
+		if (directory === "") return path.replace(/^(?:\.\/)+/, "").replace(/\\/g, "/");
+		return normalizeLocalPath(joinPath(directory, path));
+	}
+	/**
+	* Whether a destination's path part is a LOCAL path the host would otherwise
+	* turn into a clickable file link (once a surface provides `openFile`). Remote
+	* URLs, scheme-relative URLs and anything already carrying a query (which
+	* `parseFileLink` refuses on its own) are excluded.
+	*/
+	function isLocalDestination(pathPart) {
+		if (pathPart === "" || pathPart.includes("?")) return false;
+		if (pathPart.startsWith("//")) return false;
+		if (SCHEME_RE.test(pathPart) && !DRIVE_RE.test(pathPart)) return false;
+		return true;
+	}
+	/**
+	* A local path as a MARKDOWN destination. Markdown treats a backslash before
+	* ASCII punctuation as an escape, so `C:\ws\_analysis\r.md` parses to
+	* `C:\ws_analysis\r.md` — one separator gone, and the file cannot be found
+	* (issue #1037). Emitting forward slashes keeps every separator, and Windows
+	* accepts both spellings for the real open. A UNC prefix stays untouched:
+	* `\\server\share` must not become the scheme-relative `//server/share`.
+	*/
+	function markdownPathOf(path) {
+		if (path.startsWith("\\\\")) return path;
+		return path.replace(/\\/g, "/");
+	}
+	/**
+	* Rewrite ONE destination for the host renderer (see the module comment).
+	* Idempotent: an already-rewritten `%23` destination, a line destination and a
+	* fragment-less link all come back untouched.
+	*/
+	function rewriteDestination(destination, docPath, cwd, allLocalFiles = false) {
+		const separator = separatorOf(destination);
+		const pathPart = separator === null ? destination : destination.slice(0, separator.at);
+		const fragment = separator === null ? "" : destination.slice(separator.at + separator.length);
+		if (markdownAnchorTarget(destination, docPath, cwd, allLocalFiles) === null) {
+			if (!isLocalDestination(pathPart)) return destination;
+			const rest = separator === null ? "" : destination.slice(separator.at);
+			return `${markdownPathOf(pathPart)}?${rest}`;
+		}
+		if (separator === null) return markdownPathOf(pathPart);
+		if (separator.length === 3) return destination;
+		if (isHostLineFragment(fragment)) return `${markdownPathOf(pathPart)}${destination.slice(separator.at)}`;
+		return `${markdownPathOf(pathPart)}${ENCODED_HASH}${fragment.replace(/\?/g, "%3F")}`;
+	}
+	/**
+	* Make the host renderer able to SERVE the local links of one markdown text:
+	* a claimed `.md`/`.markdown` destination gets its heading fragment carried as
+	* `%23`. Other local destinations stay inert unless `allLocalFiles` opts the
+	* surface into opening source files as well.
+	*
+	* Code regions are masked first (see `maskCodeRegions` — fenced blocks opened
+	* by ``` ``` ``` OR `~~~`, and inline code spans), so documentation that
+	* demonstrates `[x](./a.md#标题)` is not mutated. Image destinations are left
+	* to the renderer's local-image vocabulary (`pathImages`), so
+	* a reference definition an IMAGE uses is skipped here as well — neutering it
+	* would take the image away from that vocabulary. A definition used only by
+	* links is still pinned inert like any other unclaimed local destination.
+	* @param text - the markdown source about to be rendered.
+	* @param docPath - the rendered document's absolute path (relative-link base).
+	* @param cwd - the session workspace root, the base for prose surfaces.
+	* @returns the markdown with local link destinations rewritten in place.
+	*/
+	function rewriteLocalMarkdownLinks(text, docPath, cwd, allLocalFiles = false) {
+		const { masked, restore } = maskCodeRegions(text);
+		/**
+		* Reference labels image syntax resolves through, so those definitions are
+		*  left for the renderer's `pathImages` vocabulary instead of being pinned
+		*  inert. The label grammar image syntax uses: full `![alt][id]`,
+		*  collapsed `![][id]` and the shortcut `![alt]` (which resolves to the
+		*  label text itself). Code regions are already masked, so an example inside
+		*  a fence is never harvested.
+		*/
+		const imageLabels = /* @__PURE__ */ new Set();
+		{
+			const labelRe = /!\[([^\]]*)\](?:\[((?:[^\][]|\[[^\]]*\])*)\])?/g;
+			let match;
+			while ((match = labelRe.exec(masked)) !== null) {
+				const alt = match[1] ?? "";
+				const ref = match[2];
+				imageLabels.add((ref !== void 0 && ref !== "" ? ref : alt).toLowerCase());
+			}
+		}
+		return restore(masked.replace(/(?<!!)\[((?:[^[\]]|\[[^\]]*\])*)\]\((<[^<>\n]*>|[^)\s]+)((?:\s+"[^"]*")?)\)/g, (_match, label, destination, title) => {
+			const bracketed = destination.startsWith("<") && destination.endsWith(">");
+			const rewritten = rewriteDestination(bracketed ? destination.slice(1, -1) : destination, docPath, cwd, allLocalFiles);
+			return `[${label}](${bracketed ? `<${rewritten}>` : rewritten}${title})`;
+		}).replace(/^(\s*\[([^\]]+)\]:\s*)(<[^>]+>|\S+)/gm, (match, head, label, destination) => {
+			if (imageLabels.has(label.toLowerCase())) return match;
+			const bracketed = destination.startsWith("<") && destination.endsWith(">");
+			const rewritten = rewriteDestination(bracketed ? destination.slice(1, -1) : destination, docPath, cwd, allLocalFiles);
+			return `${head}${bracketed ? `<${rewritten}>` : rewritten}`;
+		}));
+	}
+	/**
+	* The element a fragment names, or null. Both the fragment as written and its
+	* slug form are tried, so `#Some Heading` and `#some-heading` both land. The
+	* scan is a linear walk over `[id]` rather than a selector: ids come from
+	* arbitrary markdown text and need no CSS escaping this way.
+	* @param root - the surface container.
+	* @param fragment - the percent-decoded fragment.
+	*/
+	function findAnchorTarget(root, fragment) {
+		const wanted = /* @__PURE__ */ new Set([fragment, githubHeadingSlug(fragment)]);
+		wanted.delete("");
+		if (wanted.size === 0) return null;
+		for (const element of root.querySelectorAll("[id]")) if (wanted.has(element.id)) return element;
+		return null;
+	}
+	/** Whether an element can scroll its own content right now. */
+	function isScrollable(element) {
+		const overflowY = window.getComputedStyle(element).overflowY;
+		return (overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay") && element.scrollHeight > element.clientHeight;
+	}
+	/**
+	* The scroller a jump writes to: the nearest scrollable ancestor of the surface
+	* container — the preview's own scroll box — falling back to the container
+	* itself. Never `window.scrollTo` (nor `scrollIntoView`, which walks every
+	* scrollable ancestor and would drag the whole sidebar).
+	*/
+	function scrollHostFor(container) {
+		for (let node = container; node !== null; node = node.parentElement) if (isScrollable(node)) return node;
+		return container;
+	}
+	/**
+	* A `hidden` element has no layout box, so measuring it would report the
+	* viewport origin: resolve a hidden explicit anchor through its nearest visible
+	* ancestor, which is exactly where the id sits in the flow.
+	*/
+	function visibleAncestorOf(target) {
+		let node = target;
+		while (node.hidden && node.parentElement !== null) node = node.parentElement;
+		return node;
+	}
+	/**
+	* Scroll one element to the top of the surface's own scroller (the measured box
+	* of `container`, so nothing outside it moves).
+	* @param container - the surface container.
+	* @param target - the element to reveal.
+	*/
+	function scrollAnchorIntoView(container, target) {
+		const scroller = scrollHostFor(container);
+		const offset = visibleAncestorOf(target).getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+		scroller.scrollTop = Math.max(0, offset - SCROLL_TOP_PADDING);
+	}
+	/**
+	* Land `fragment` inside `container`: open a collapsed `<details>` ancestor
+	* (the same courtesy the preview's own outline pays) and scroll the surface's
+	* own scroller. A missing target is a silent no-op — a stale link must neither
+	* throw nor move the reader.
+	* @returns whether the document actually carries the fragment.
+	*/
+	function jumpToFragment(container, fragment) {
+		if (fragment === "") {
+			scrollHostFor(container).scrollTop = 0;
+			return true;
+		}
+		const target = findAnchorTarget(container, fragment);
+		if (target === null) return false;
+		target.closest("details:not([open])")?.setAttribute("open", "");
+		scrollAnchorIntoView(container, target);
+		return true;
+	}
+	/** The pending cross-file fragments, keyed by session + absolute target path. */
+	const pendingAnchors = /* @__PURE__ */ new Map();
+	/**
+	* The lookup key of one document: session + its path, separator- and
+	*  traversal-normalized so the two spellings a surface and the editor hold
+	*  (`/p/a.md` vs `\p\a.md`, cwd-relative vs absolute) meet.
+	*/
+	function anchorKey(sessionId, cwd, path) {
+		return `${sessionId}::${normalizeLocalPath(isAbsolutePath$1(path) ? path : joinPath(cwd ?? "", path)).replace(/\\/g, "/")}`;
+	}
+	/**
+	* Drop every parked fragment whose TTL ran out.
+	*
+	* The TTL is already honoured when a fragment is TAKEN, but a fragment parked
+	* for a document the reader never opens is never taken — it would sit in the
+	* map for the page's lifetime (since v0.25 every visited native tab body stays
+	* mounted, and every cross-file link click parks one entry). Sweeping on WRITE
+	* is what bounds it: a write is the only event that can add an entry.
+	*
+	* @returns how many expired entries were dropped.
+	*/
+	function sweepPendingAnchors() {
+		const now = Date.now();
+		let dropped = 0;
+		for (const [key, entry] of pendingAnchors) {
+			if (now - entry.at <= PENDING_TTL_MS) continue;
+			pendingAnchors.delete(key);
+			dropped += 1;
+		}
+		return dropped;
+	}
+	/**
+	* Park the fragment a cross-file link wants to land on, for the target
+	* document's own surface to take once it mounts.
+	* @param sessionId - the session both documents live in.
+	* @param cwd - that session's workspace root (path resolution).
+	* @param path - the target file (absolute, or cwd-relative).
+	* @param fragment - the decoded fragment (`''` parks nothing).
+	*/
+	function rememberMarkdownAnchor(sessionId, cwd, path, fragment) {
+		if (fragment === "") return;
+		sweepPendingAnchors();
+		pendingAnchors.set(anchorKey(sessionId, cwd, path), {
+			fragment,
+			at: Date.now()
+		});
+	}
+	/**
+	* Take (and clear) the fragment parked for one document. The entry is always
+	* consumed — a surface that takes it and finds no such heading does not leave
+	* it behind for a later, unrelated open.
+	* @returns the fragment, or null when nothing (fresh) is parked.
+	*/
+	function takeMarkdownAnchor(sessionId, cwd, path) {
+		const key = anchorKey(sessionId, cwd, path);
+		const entry = pendingAnchors.get(key);
+		if (entry === void 0) return null;
+		pendingAnchors.delete(key);
+		return Date.now() - entry.at > PENDING_TTL_MS ? null : entry.fragment;
+	}
+	//#endregion
 	//#region ../../node_modules/.bun/dompurify@3.5.0/node_modules/dompurify/dist/purify.es.mjs
 	/*! @license DOMPurify 3.5.0 | (c) Cure53 and other contributors | Released under the Apache license 2.0 and Mozilla Public License 2.0 | github.com/cure53/DOMPurify/blob/3.5.0/LICENSE */
 	function _OverloadYield(e, d) {
@@ -57121,776 +57877,46 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	var purify_default = createDOMPurify();
 	//#endregion
-	//#region src/client/editor/markdown-images.ts
+	//#region src/client/editor/markdown-sanitize.ts
+	/** What the raw HTML of a Markdown file may contain. The file may come from anyone, and it renders in the app's own page. */
 	/**
-	* True for a destination that is a remote URL — an absolute `scheme:` URL
-	* that is not a Windows drive path (`C:\...`). http/https/data/mailto etc.
-	* all match here.
+	* Explicit denylist on top of DOMPurify's defaults: no active content, no
+	*  form chrome, no document-level elements inside a preview.
 	*/
-	function isRemoteUrl(dest) {
-		return /^[a-z][a-z0-9+.-]*:/i.test(dest) && !/^[A-Z]:[\\/]/i.test(dest);
-	}
+	const PURIFY_FORBID_TAGS = [
+		"script",
+		"style",
+		"iframe",
+		"object",
+		"embed",
+		"form",
+		"input",
+		"button",
+		"select",
+		"textarea",
+		"meta",
+		"link",
+		"base",
+		"frame",
+		"frameset",
+		"applet"
+	];
 	/**
-	* A `data:` image the renderer's vocabulary may show. Markdown-syntax
-	* destinations never render a bare `data:` URL (the shared renderer only
-	* shows absolute http(s) unless the owner's `pathImages` vouches for the
-	* target), but the vocabulary itself accepts `data:`. Local previews may
-	* therefore pass an image data URI through, which is also how a pasted
-	* screenshot survives a self-contained document. Only `data:image/` is
-	* admitted: `data:text/html` and friends stay inert alt text.
-	* @param destination - One authored image destination.
-	* @returns The trimmed data URI, or undefined when it is not an image data URI.
+	* `style` can lay an element over the whole app, and `class` can do the same
+	* with the app's own style sheets. A file has no style sheet here, so neither
+	* has another use. GitHub drops both as well.
 	*/
-	function imageDataUrl(destination) {
-		const trimmed = destination.trim();
-		return /^data:image\//i.test(trimmed) ? trimmed : void 0;
-	}
-	/**
-	* The local path of an authored `file:` URL, or undefined when the
-	* destination is not a well-formed file URL. This is how a Markdown file can
-	* name a local image with the browser's own file-URL spelling
-	* (`file:///C:/pics/a.png`, `file:///home/me/a.png`) without the preview ever
-	* handing the `file:` scheme to the renderer: the path goes through the same
-	* session media route as every other local image. VSCode's Markdown preview
-	* does the equivalent through its webview resource provider.
-	*
-	* A non-empty host is a UNC path (`file://server/share/a.png` ->
-	* `//server/share/a.png`); `localhost` is the local machine. Query and hash
-	* are not part of a local filename and are dropped.
-	* @param destination - One authored image destination.
-	* @returns The local path, or undefined when this is not a file URL.
-	*/
-	function fileUrlToLocalPath(destination) {
-		const trimmed = destination.trim();
-		if (!/^file:/i.test(trimmed)) return void 0;
-		let url;
-		try {
-			url = new URL(trimmed);
-		} catch {
-			return;
-		}
-		if (url.protocol !== "file:" || url.username !== "" || url.password !== "") return void 0;
-		let pathname;
-		try {
-			pathname = decodeURIComponent(url.pathname);
-		} catch {
-			return;
-		}
-		if (pathname === "" || pathname === "/" || pathname.includes("\0")) return void 0;
-		const host = url.hostname;
-		if (host !== "" && host.toLowerCase() !== "localhost") {
-			if (/^[A-Z]:$/i.test(host)) return normalizeLocalPath(`${host}${pathname}`);
-			return `//${host}${pathname}`;
-		}
-		const local = /^\/[A-Z]:[\\/]/i.test(pathname) ? pathname.slice(1) : pathname;
-		return local.startsWith("//") ? local : normalizeLocalPath(local);
-	}
-	/**
-	* Collapse `.`/`..` segments of an absolute local path, preserving its root
-	* (POSIX `/`), its Windows drive (`C:\`), or its UNC `\\server\share`
-	* prefix. The host's `requireAbsolute` (`path.resolve`) normalizes anyway,
-	* but producing a canonical path here keeps the media URLs clean.
-	* Shared with the markdown navigation resolver (`markdown-navigation.ts`),
-	* which canonicalizes a claimed link target the same way. Image destinations
-	* may still be workspace-relative: preserve their leading parents until the
-	* workspace root is known, without changing navigation's absolute-path default.
-	*/
-	function normalizeLocalPath(path, preserveRelativeParents = false) {
-		const drive = /^([A-Z]:)[\\/]/i.exec(path)?.[1];
-		const rooted = drive !== void 0 || path.startsWith("/") || path.startsWith("\\");
-		const parts = (drive !== void 0 ? path.slice(drive.length) : path).split(/[\\/]+/).filter((segment) => segment !== "" && segment !== ".");
-		const out = [];
-		for (const part of parts) {
-			if (part === "..") {
-				if (out.length > 0 && out[out.length - 1] !== "..") out.pop();
-				else if (preserveRelativeParents && !rooted) out.push(part);
-				continue;
-			}
-			out.push(part);
-		}
-		if (drive !== void 0) return `${drive}\\${out.join("\\")}`;
-		const separator = path.startsWith("\\") ? "\\" : "/";
-		return `${path.startsWith("/") ? "/" : path.startsWith("\\") ? "\\\\" : ""}${out.join(separator)}`;
-	}
-	/**
-	* The absolute spelling of one target for routes that require it (the desktop
-	* shell's host `api/file`): a relative target joins the session workspace
-	* root. Returns undefined when the target is relative and no root is known —
-	* the caller then falls back to alt text instead of an absolute-path 400.
-	* @param target - A target produced by {@link markdownImageTarget}.
-	* @param cwd - The session workspace root, when known.
-	* @returns The absolute target, or undefined.
-	*/
-	function absoluteTarget(target, cwd) {
-		if (isAbsolutePath$1(target)) return target;
-		if (cwd === void 0 || cwd === "") return void 0;
-		return normalizeLocalPath(`${cwd.replace(/[\\/]+$/, "")}/${target}`);
-	}
-	/**
-	* Percent-decode one authored destination exactly once (the renderer hands
-	* the rewrite hook the spelling the author wrote). A malformed escape is
-	* refused rather than thrown.
-	* @param value - The authored destination.
-	* @returns The decoded destination, or undefined for a malformed escape.
-	*/
-	function decodeDestination(value) {
-		try {
-			return decodeURIComponent(value);
-		} catch {
-			return;
-		}
-	}
-	/**
-	* The absolute local target of one markdown destination, or undefined when
-	* the destination is not a local path this vocabulary serves. Relative
-	* destinations resolve against the opened file's own directory; remote URLs,
-	* `#`-anchors, empty destinations and queries are refused (the renderer keeps
-	* its alt-text fallback for those).
-	* The result may still be RELATIVE when the opened file's path is relative
-	* (an editor tab opened from a chat address can carry a workspace-relative
-	* path). The plugin media route accepts that together with `cwd`; the desktop
-	* shell's host file route does not — see {@link absoluteTarget}.
-	* @param destination - One decoded image destination.
-	* @param filePath - The path of the opened `.md` file.
-	* @returns The normalized target path, or undefined.
-	*/
-	function markdownImageTarget(destination, filePath) {
-		const dest = destination.trim();
-		if (dest === "" || dest.startsWith("#") || isRemoteUrl(dest)) return void 0;
-		if (dest.includes("?") || /^[\\/]{2}/.test(dest)) return void 0;
-		const slash = Math.max(filePath.lastIndexOf("/"), filePath.lastIndexOf("\\"));
-		const directory = slash === -1 ? "" : filePath.slice(0, slash + 1);
-		return normalizeLocalPath(isAbsolutePath$1(dest) ? dest : directory + dest, true);
-	}
-	/**
-	* Absolute URL of the plugin's session media route for one local image,
-	* resolved against the page base (browser deployments).
-	* @param target - Local image path (absolute, or relative to `scope.cwd` when
-	* the opened file itself carries a workspace-relative path).
-	* @param scope - The session scope (sessionId + cwd) for the media route.
-	* @param baseUrl - The page base (`hostHttpBase()`); injected for pure tests.
-	* @returns The absolute media URL.
-	*/
-	function markdownMediaUrl(target, scope, baseUrl) {
-		const params = new URLSearchParams({
-			sessionId: scope.sessionId,
-			path: target
+	const PURIFY_FORBID_ATTR = [
+		"srcdoc",
+		"formaction",
+		"style",
+		"class"
+	];
+	function sanitizeMarkdownHtml(source) {
+		return purify_default.sanitize(source, {
+			FORBID_TAGS: PURIFY_FORBID_TAGS,
+			FORBID_ATTR: PURIFY_FORBID_ATTR
 		});
-		if (scope.cwd !== void 0 && scope.cwd !== "") params.set("cwd", scope.cwd);
-		return hostRouteUrl(`sidebar/file?${params.toString()}`, baseUrl).href;
-	}
-	/**
-	* Absolute URL of the Host's authenticated file route on the page base — the
-	* only local-file image shape the desktop shell page can display (see the
-	* module comment).
-	* @param target - Absolute local path of the image.
-	* @param baseUrl - The page base (`dsh-app://app/`); injected for pure tests.
-	* @returns The absolute file URL.
-	*/
-	function desktopFileUrl(target, baseUrl) {
-		return hostRouteUrl(`api/file?${new URLSearchParams({ path: target }).toString()}`, baseUrl).href;
-	}
-	/**
-	* Build the `pathImages` vocabulary for one markdown surface: `MarkdownText`
-	* asks it for an authored local image destination and gets back a displayable
-	* absolute URL on the page base, so the same code works in a browser and in
-	* the desktop shell. An authored `data:image/` URI is passed through as-is;
-	* every other `data:` payload stays rejected.
-	* @param scope - The session scope (sessionId + cwd) for the plugin media route.
-	* @param filePath - The path of the opened `.md` file (may be workspace-relative).
-	* @param baseUrl - The page base; defaults to `hostHttpBase()`.
-	* @returns The owner's local-path image vocabulary.
-	*/
-	function createMarkdownPathImages(scope, filePath, baseUrl = hostHttpBase()) {
-		let desktop = false;
-		try {
-			desktop = new URL(baseUrl).protocol === "dsh-app:";
-		} catch {}
-		return { resolve: (destination) => {
-			const dataUrl = imageDataUrl(destination);
-			if (dataUrl !== void 0) return dataUrl;
-			const filePathFromUrl = fileUrlToLocalPath(destination);
-			if (filePathFromUrl !== void 0) {
-				if (!desktop && scope !== void 0) return markdownMediaUrl(filePathFromUrl, scope, baseUrl);
-				return desktopFileUrl(filePathFromUrl, baseUrl);
-			}
-			const decoded = decodeDestination(destination);
-			if (decoded === void 0) return void 0;
-			const target = markdownImageTarget(decoded, filePath);
-			if (target === void 0) return void 0;
-			if (!desktop && scope !== void 0) return markdownMediaUrl(target, scope, baseUrl);
-			const absolute = absoluteTarget(target, scope?.cwd);
-			return absolute === void 0 ? void 0 : desktopFileUrl(absolute, baseUrl);
-		} };
-	}
-	/**
-	* Resolve one raw-HTML media destination to a displayable URL: local
-	* (relative or absolute) paths become absolute page-base `/sidebar/file` URLs,
-	* while remote URLs, `#`-anchors and empty destinations are returned
-	* untouched. Used by the preview's raw-HTML sanitizer (`markdown-html.tsx`),
-	* whose `<img src>` renders as plain DOM; markdown-syntax images go through
-	* {@link createMarkdownPathImages} instead.
-	* @param dest - One `src`/`poster` value from the sanitized HTML.
-	* @param scope - The session scope (sessionId + cwd) for the media route.
-	* @param filePath - The path of the opened `.md` file (may be workspace-relative).
-	* @param baseUrl - The page base (`hostHttpBase()`); injected for pure tests.
-	* @returns The rewritten source (untouched for remote/anchor/empty values).
-	*/
-	function resolveLocalMediaDest(dest, scope, filePath, baseUrl) {
-		const trimmed = dest.trim();
-		if (trimmed === "" || trimmed.startsWith("#")) return dest;
-		const filePathFromUrl = fileUrlToLocalPath(trimmed);
-		if (filePathFromUrl !== void 0) return markdownMediaUrl(filePathFromUrl, scope, baseUrl);
-		if (isRemoteUrl(trimmed)) return dest;
-		const decoded = decodeDestination(trimmed);
-		if (decoded === void 0) return dest;
-		const target = markdownImageTarget(decoded, filePath);
-		if (target === void 0) return dest;
-		return markdownMediaUrl(target, scope, baseUrl);
-	}
-	//#endregion
-	//#region src/client/editor/markdown-labels.tsx
-	/**
-	* How many distinct label sets the identity cache keeps. The plugin renders
-	* one label set per locale revision (one per official host language,
-	* and one per mounted view), so this is far above the real cardinality; the
-	* bound only keeps a pathological caller from growing the map forever.
-	*/
-	const LABELS_CACHE_CAP = 32;
-	/**
-	* Identity-stable nested label objects, keyed by the five label VALUES.
-	*
-	* A `Map` (not a `WeakMap`) on purpose: callers build their `MarkdownCopyLabels`
-	* bag inline on every render, so object identity is worthless as a key —
-	* only the rendered strings are. Every entry is a pure function of its key,
-	* so eviction costs a rebuild, never a wrong label.
-	*/
-	const labelsCache = /* @__PURE__ */ new Map();
-	/** The nested host `labels` for one label-value set, shared across renders. */
-	function cachedLabels(labels) {
-		const key = JSON.stringify([
-			labels.copyLabel,
-			labels.copiedLabel,
-			labels.codeLabel,
-			labels.wrapLabel,
-			labels.unwrapLabel
-		]);
-		const cached = labelsCache.get(key);
-		if (cached !== void 0) return cached;
-		const built = {
-			code: {
-				copyLabel: labels.copyLabel,
-				copiedLabel: labels.copiedLabel,
-				toolbarLabels: {
-					codeLabel: labels.codeLabel,
-					wrapLabel: labels.wrapLabel,
-					unwrapLabel: labels.unwrapLabel
-				}
-			},
-			footnotes: ""
-		};
-		if (labelsCache.size >= LABELS_CACHE_CAP) {
-			const oldest = labelsCache.keys().next();
-			if (oldest.done !== true) labelsCache.delete(oldest.value);
-		}
-		labelsCache.set(key, built);
-		return built;
-	}
-	/**
-	* MarkdownText props carrying the nested chrome labels, an optional page-base
-	*  image resolver, and — for a surface whose transcript knows which files the
-	*  thread produced — the inline-code file-mention vocabulary (`MarkdownText`
-	*  links a token only through it; omitting it leaves every token inert code).
-	*  The resolver's IDENTITY is a render-cache key inside `MarkdownText`, so
-	*  callers memoize it per vocabulary CONTENT instead of rebuilding it on every
-	*  render.
-	*/
-	function markdownTextProps(text, labels, pathImages, fileMentions) {
-		return {
-			text,
-			pathImages,
-			labels: cachedLabels(labels),
-			...fileMentions === void 0 ? {} : { fileMentions }
-		};
-	}
-	//#endregion
-	//#region src/client/editor/markdown-navigation.ts
-	/**
-	* Cross-file / anchor navigation for the markdown the PLUGIN draws (the editor
-	* preview, the side-chat transcript, the changes reading pane, a task note).
-	*
-	* THE HOST CONTRACT this module works against (DSH 0.2.0-rc.1,
-	* `@deepseek-ai/dsh-client-ui-primitives`): `MarkdownText` renders a local
-	* destination as a clickable file link ONLY when a surrounding
-	* `MarkdownDelegateProvider` supplies `openFile` — otherwise the link is plain
-	* text, and there is no `a[href]` for a click listener to intercept. Worse for
-	* us, its `parseFileLink` accepts a fragment ONLY in the line grammar
-	* (`#L24` / `#L24-L30`); a heading fragment (`./other.md#标题`) makes the whole
-	* destination invalid, so the link would render as inert prose. That is why
-	* this module owns a SOURCE rewrite as well as a DOM pass. Markdown images
-	* take the vocabulary route instead (the owning surface's `pathImages`, see
-	* `markdown-images.ts`), which is why the source rewrite below skips a
-	* reference definition an image uses:
-	*
-	* - {@link rewriteLocalMarkdownLinks} (source, before rendering): a claimed
-	*   link's non-line fragment is carried past the host parser as `%23` (an
-	*   encoded `#`, decoded back by the host into the path it hands `openFile`);
-	*   a local destination the plugin does NOT claim gets a `?` appended, which
-	*   `parseFileLink` refuses — the link keeps rendering as plain text instead of
-	*   becoming a file-mention button that would do nothing.
-	* - {@link markdownAnchorTarget} (pure judge): turns either shape back into
-	*   "same document fragment" / "file to open" / "not ours".
-	* - {@link assignHeadingIds} + {@link hideEmptyAnchors} (DOM, after rendering):
-	*   GitHub-style heading slugs (the renderer ships bare `h1..h6`), and the
-	*   explicit `<a id="x"></a>` anchors collapsed without losing their id.
-	*
-	* Relative targets resolve against the RENDERED DOCUMENT's own directory (a
-	* link in `/ws/docs/README.md` is relative to `/ws/docs`), falling back to the
-	* session cwd for prose surfaces that render no file at all.
-	*
-	* Cross-file fragments travel through {@link rememberMarkdownAnchor}: the click
-	* happens on the SOURCE document's surface while the jump belongs to the TARGET
-	* document, which does not exist yet — so the fragment is parked by session +
-	* absolute path and taken by the target's own surface once it mounts. The
-	* host's routing is untouched.
-	*
-	* KNOWN NARROW EDGES (deliberate, recorded rather than fixed — neither one
-	* corrupts anything):
-	* - A destination containing an ESCAPED parenthesis (`[x](./a\(1\).md)`) or a
-	*   single-quoted title (`[x](./a.md 'title')`) does not match the link grammar
-	*   below, so {@link rewriteLocalMarkdownLinks} never claims it. It keeps
-	*   rendering as plain text — exactly what it did before this feature existed,
-	*   i.e. no regression, but also no jump.
-	* - A `#L24` line destination belongs to the host's own grammar: the renderer
-	*   leaves the destination alone and hands the number over as `options.line`,
-	*   so the surface forwards it as the open's landing line (see
-	*   {@link lineOfHostFragment}) — it is NOT a heading anchor and never parks.
-	*/
-	/** Vertical breathing room above a jumped-to heading (px). */
-	const SCROLL_TOP_PADDING = 8;
-	/**
-	* How long a parked cross-file fragment stays eligible (ms). A click whose
-	*  open never lands must not make an unrelated later open of the same file
-	*  jump; the newest click for a key always replaces the previous one.
-	*/
-	const PENDING_TTL_MS = 15e3;
-	/**
-	* The fragment separator this module writes into a source destination
-	*  (`%23` = an encoded `#`) so a heading fragment survives the host's parser.
-	*/
-	const ENCODED_HASH = "%23";
-	/** A URL scheme (`https:`, `mailto:`, `data:`). */
-	const SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
-	/** A Windows drive prefix: `C:\x.md` matches {@link SCHEME_RE} but is a path. */
-	const DRIVE_RE = /^[A-Z]:[\\/]/i;
-	/**
-	* The extensions a markdown link may claim (this batch claims markdown only —
-	*  a `.txt`/`.png`/`.ts` link keeps the browser's own behavior).
-	*/
-	const MARKDOWN_EXT_RE = /\.(?:md|markdown)$/i;
-	/** The host's own fragment grammar for a line destination (`#L24`, `#L24-L30`). */
-	const HOST_LINE_FRAGMENT_RE = /^L[1-9]\d*(?:-L[1-9]\d*)?$/;
-	/** Whether a fragment is the host's line destination rather than an anchor. */
-	function isHostLineFragment(fragment) {
-		return HOST_LINE_FRAGMENT_RE.test(fragment);
-	}
-	/**
-	* The FIRST line a host line fragment names (`L24` → 24, `L24-L30` → 24), or
-	* undefined when the fragment is a heading anchor.
-	*
-	* The host hands the same number over as `MarkdownDelegate.openFile`'s
-	* `options.line`, so this is the fallback for a caller that only has the
-	* destination (and the single place that knows the grammar — the editor has
-	* one caret, so a range contributes its start).
-	*/
-	function lineOfHostFragment(fragment) {
-		if (!isHostLineFragment(fragment)) return void 0;
-		const line = Number.parseInt(fragment.slice(1).split("-", 1)[0] ?? "", 10);
-		return Number.isSafeInteger(line) && line > 0 ? line : void 0;
-	}
-	/** Percent-decode one URL piece, tolerating a malformed escape (a literal `%`). */
-	function decodePercent(value) {
-		try {
-			return decodeURIComponent(value);
-		} catch {
-			return value;
-		}
-	}
-	/** The directory part of a path, trailing separator included (`''` when none). */
-	function directoryOf(path) {
-		const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
-		return at === -1 ? "" : path.slice(0, at + 1);
-	}
-	/** Join a directory and a relative path with `/` (normalized by the caller). */
-	function joinPath(directory, relative) {
-		if (directory === "") return relative;
-		return `${directory.replace(/[\\/]+$/, "")}/${relative}`;
-	}
-	/**
-	* Find a destination's fragment separator — a literal `#` (as authored, or as
-	* the host hands a decoded destination back to `openFile`) or the encoded
-	* `%23` this module writes into the source. Returns null when there is none.
-	*/
-	function separatorOf(destination) {
-		const literal = destination.indexOf("#");
-		const encoded = destination.indexOf(ENCODED_HASH);
-		if (literal === -1 && encoded === -1) return null;
-		if (literal === -1) return {
-			at: encoded,
-			length: 3
-		};
-		if (encoded === -1 || literal < encoded) return {
-			at: literal,
-			length: 1
-		};
-		return {
-			at: encoded,
-			length: 3
-		};
-	}
-	/**
-	* The characters GitHub's heading slug DROPS beyond punctuation and symbols:
-	* pictographs (every emoji), the variation selectors that follow a good many of
-	* them (`🖼️` is U+1F5BC + U+FE0F — GitHub's own pipeline renders an emoji as an
-	* `<img>`, so neither character reaches the slug text), regional-indicator pairs
-	* (flag emoji, which are `\p{So}` but outside `Extended_Pictographic`), and the
-	* control/format/unassigned characters. Combining marks are deliberately NOT
-	* here — `\p{M}` survives, as it does on GitHub.
-	*/
-	const DROPPED_EXTRA_RE = /[\p{Extended_Pictographic}\u{1F000}-\u{1FAFF}\u{FE00}-\u{FE0F}\p{C}]/gu;
-	/**
-	* The GitHub heading slug of one heading's text — the id GitHub itself would
-	* give that heading, so the anchors a README's table of contents carries
-	* resolve. GitHub's slugger (`github-slugger`) lower-cases ASCII, drops
-	* punctuation and symbols, and turns EACH space into its own `-`; it does not
-	* trim and does not collapse runs, which is why `## 🛠️ Development & Build`
-	* has the id `-development--build` (the leading dash is the space the emoji
-	* left behind, the double dash is the removed `&`). Letters, digits and
-	* combining marks of ANY script survive, so a Chinese heading keeps its own
-	* text as its id.
-	*
-	* The one deliberate difference from `github-slugger` is where the emoji are
-	* removed: GitHub strips them while rendering the heading (to `<img>`), before
-	* the slugger ever sees the text, so a slugger run on plain text would keep
-	* `🚀` and produce `🚀-安装` instead of GitHub's real `-安装`. This function
-	* drops them here, in the same pass, which yields GitHub's actual ids.
-	* @param text - the heading's rendered text.
-	* @returns the slug (`''` for a heading with no letters or digits at all).
-	*/
-	function githubHeadingSlug(text) {
-		return text.toLowerCase().replace(DROPPED_EXTRA_RE, "").replace(/[^\p{L}\p{N}\p{M} _-]/gu, "").replace(/ /g, "-");
-	}
-	/**
-	* Give every heading under `root` a slug `id`, in document order, `-1`/`-2`
-	* suffixed on repeats. Authored ids are kept AND reserved first, so a generated
-	* slug can never collide with an explicit anchor later in the document; a
-	* heading whose text carries no letters or digits is left alone (an empty id
-	* resolves nothing). Idempotent: a second pass over the same tree — the
-	* mutation re-runs the surface installer depends on — changes nothing.
-	* @param root - the surface container (React owns the tree; ids live outside
-	*   React's props, so React never removes them).
-	*/
-	function assignHeadingIds(root) {
-		const headings = [...root.querySelectorAll("h1, h2, h3, h4, h5, h6")];
-		const taken = /* @__PURE__ */ new Set();
-		for (const heading of headings) if (heading.id !== "") taken.add(heading.id);
-		for (const heading of headings) {
-			if (heading.id !== "") continue;
-			const base = githubHeadingSlug(heading.textContent ?? "");
-			if (base === "") continue;
-			let id = base;
-			for (let suffix = 1; taken.has(id); suffix += 1) id = `${base}-${suffix}`;
-			heading.id = id;
-			taken.add(id);
-		}
-	}
-	/**
-	* Collapse the explicit anchors GitHub-style READMEs carry (`<a id="x"></a>`):
-	* an `<a>` with an id, no child elements and no text is marked `hidden` — out
-	* of the way visually, still in the DOM, so `#x` deep links (and the jump
-	* helper below) still resolve. Anchors with any content are untouched.
-	* @param root - the surface container.
-	*/
-	function hideEmptyAnchors(root) {
-		for (const anchor of root.querySelectorAll("a[id]")) {
-			if (anchor.children.length > 0) continue;
-			if ((anchor.textContent ?? "").trim() !== "") continue;
-			anchor.hidden = true;
-		}
-	}
-	/** One post-render pass: heading ids plus empty-anchor collapsing. */
-	function prepareMarkdownAnchors(root) {
-		assignHeadingIds(root);
-		hideEmptyAnchors(root);
-	}
-	/**
-	* The pure link judge: what a destination inside a plugin markdown surface
-	* means, or null to leave it entirely alone.
-	*
-	* Fed either shape the pipeline produces — a destination as authored (the
-	* source rewriter's input) or the decoded destination the host hands
-	* `openFile` (where this module's `%23` has already become a `#`).
-	* @param destination - the link destination (a raw `href`-style string).
-	* @param docPath - the absolute path of the markdown document being rendered;
-	*   relative targets resolve against its directory. Absent for prose surfaces.
-	* @param cwd - the session workspace root, the base for prose surfaces.
-	* @param allLocalFiles - claim source files too, accepting only empty or line fragments.
-	* @returns the resolved target, or null for every link the plugin does not own.
-	*/
-	function markdownAnchorTarget(destination, docPath, cwd, allLocalFiles = false) {
-		const raw = destination.trim();
-		if (raw === "") return null;
-		const separator = separatorOf(raw);
-		const pathPart = separator === null ? raw : raw.slice(0, separator.at);
-		const fragment = separator === null ? "" : decodePercent(raw.slice(separator.at + separator.length));
-		if (pathPart === "") return {
-			kind: "same-page",
-			fragment
-		};
-		if (SCHEME_RE.test(pathPart) && !DRIVE_RE.test(pathPart)) return null;
-		if (pathPart.startsWith("//")) return null;
-		if (pathPart.includes("?")) return null;
-		const path = decodePercent(pathPart);
-		if (!MARKDOWN_EXT_RE.test(path) && (!allLocalFiles || fragment !== "" && !isHostLineFragment(fragment))) return null;
-		return {
-			kind: "file",
-			path: resolveTargetPath(path, docPath, cwd),
-			fragment
-		};
-	}
-	/**
-	* Resolve a claimed markdown destination against the document that authored it.
-	* Absolute paths (POSIX, drive, UNC) are normalized in place; a relative path
-	* joins the document's own directory (or the session cwd); with neither base
-	* known the relative spelling is handed on untouched for the opener to resolve
-	* against the session cwd.
-	*/
-	function resolveTargetPath(path, docPath, cwd) {
-		if (isAbsolutePath$1(path)) return normalizeLocalPath(path);
-		const directory = docPath !== void 0 && docPath !== "" ? directoryOf(docPath) : cwd ?? "";
-		if (directory === "") return path.replace(/^(?:\.\/)+/, "").replace(/\\/g, "/");
-		return normalizeLocalPath(joinPath(directory, path));
-	}
-	/**
-	* Whether a destination's path part is a LOCAL path the host would otherwise
-	* turn into a clickable file link (once a surface provides `openFile`). Remote
-	* URLs, scheme-relative URLs and anything already carrying a query (which
-	* `parseFileLink` refuses on its own) are excluded.
-	*/
-	function isLocalDestination(pathPart) {
-		if (pathPart === "" || pathPart.includes("?")) return false;
-		if (pathPart.startsWith("//")) return false;
-		if (SCHEME_RE.test(pathPart) && !DRIVE_RE.test(pathPart)) return false;
-		return true;
-	}
-	/**
-	* A local path as a MARKDOWN destination. Markdown treats a backslash before
-	* ASCII punctuation as an escape, so `C:\ws\_analysis\r.md` parses to
-	* `C:\ws_analysis\r.md` — one separator gone, and the file cannot be found
-	* (issue #1037). Emitting forward slashes keeps every separator, and Windows
-	* accepts both spellings for the real open. A UNC prefix stays untouched:
-	* `\\server\share` must not become the scheme-relative `//server/share`.
-	*/
-	function markdownPathOf(path) {
-		if (path.startsWith("\\\\")) return path;
-		return path.replace(/\\/g, "/");
-	}
-	/**
-	* Rewrite ONE destination for the host renderer (see the module comment).
-	* Idempotent: an already-rewritten `%23` destination, a line destination and a
-	* fragment-less link all come back untouched.
-	*/
-	function rewriteDestination(destination, docPath, cwd, allLocalFiles = false) {
-		const separator = separatorOf(destination);
-		const pathPart = separator === null ? destination : destination.slice(0, separator.at);
-		const fragment = separator === null ? "" : destination.slice(separator.at + separator.length);
-		if (markdownAnchorTarget(destination, docPath, cwd, allLocalFiles) === null) {
-			if (!isLocalDestination(pathPart)) return destination;
-			const rest = separator === null ? "" : destination.slice(separator.at);
-			return `${markdownPathOf(pathPart)}?${rest}`;
-		}
-		if (separator === null) return markdownPathOf(pathPart);
-		if (separator.length === 3) return destination;
-		if (isHostLineFragment(fragment)) return `${markdownPathOf(pathPart)}${destination.slice(separator.at)}`;
-		return `${markdownPathOf(pathPart)}${ENCODED_HASH}${fragment.replace(/\?/g, "%3F")}`;
-	}
-	/**
-	* Make the host renderer able to SERVE the local links of one markdown text:
-	* a claimed `.md`/`.markdown` destination gets its heading fragment carried as
-	* `%23`. Other local destinations stay inert unless `allLocalFiles` opts the
-	* surface into opening source files as well.
-	*
-	* Code regions are masked first (see `maskCodeRegions` — fenced blocks opened
-	* by ``` ``` ``` OR `~~~`, and inline code spans), so documentation that
-	* demonstrates `[x](./a.md#标题)` is not mutated. Image destinations are left
-	* to the renderer's local-image vocabulary (`pathImages`), so
-	* a reference definition an IMAGE uses is skipped here as well — neutering it
-	* would take the image away from that vocabulary. A definition used only by
-	* links is still pinned inert like any other unclaimed local destination.
-	* @param text - the markdown source about to be rendered.
-	* @param docPath - the rendered document's absolute path (relative-link base).
-	* @param cwd - the session workspace root, the base for prose surfaces.
-	* @returns the markdown with local link destinations rewritten in place.
-	*/
-	function rewriteLocalMarkdownLinks(text, docPath, cwd, allLocalFiles = false) {
-		const { masked, restore } = maskCodeRegions(text);
-		/**
-		* Reference labels image syntax resolves through, so those definitions are
-		*  left for the renderer's `pathImages` vocabulary instead of being pinned
-		*  inert. The label grammar image syntax uses: full `![alt][id]`,
-		*  collapsed `![][id]` and the shortcut `![alt]` (which resolves to the
-		*  label text itself). Code regions are already masked, so an example inside
-		*  a fence is never harvested.
-		*/
-		const imageLabels = /* @__PURE__ */ new Set();
-		{
-			const labelRe = /!\[([^\]]*)\](?:\[((?:[^\][]|\[[^\]]*\])*)\])?/g;
-			let match;
-			while ((match = labelRe.exec(masked)) !== null) {
-				const alt = match[1] ?? "";
-				const ref = match[2];
-				imageLabels.add((ref !== void 0 && ref !== "" ? ref : alt).toLowerCase());
-			}
-		}
-		return restore(masked.replace(/(?<!!)\[((?:[^[\]]|\[[^\]]*\])*)\]\((<[^<>\n]*>|[^)\s]+)((?:\s+"[^"]*")?)\)/g, (_match, label, destination, title) => {
-			const bracketed = destination.startsWith("<") && destination.endsWith(">");
-			const rewritten = rewriteDestination(bracketed ? destination.slice(1, -1) : destination, docPath, cwd, allLocalFiles);
-			return `[${label}](${bracketed ? `<${rewritten}>` : rewritten}${title})`;
-		}).replace(/^(\s*\[([^\]]+)\]:\s*)(<[^>]+>|\S+)/gm, (match, head, label, destination) => {
-			if (imageLabels.has(label.toLowerCase())) return match;
-			const bracketed = destination.startsWith("<") && destination.endsWith(">");
-			const rewritten = rewriteDestination(bracketed ? destination.slice(1, -1) : destination, docPath, cwd, allLocalFiles);
-			return `${head}${bracketed ? `<${rewritten}>` : rewritten}`;
-		}));
-	}
-	/**
-	* The element a fragment names, or null. Both the fragment as written and its
-	* slug form are tried, so `#Some Heading` and `#some-heading` both land. The
-	* scan is a linear walk over `[id]` rather than a selector: ids come from
-	* arbitrary markdown text and need no CSS escaping this way.
-	* @param root - the surface container.
-	* @param fragment - the percent-decoded fragment.
-	*/
-	function findAnchorTarget(root, fragment) {
-		const wanted = /* @__PURE__ */ new Set([fragment, githubHeadingSlug(fragment)]);
-		wanted.delete("");
-		if (wanted.size === 0) return null;
-		for (const element of root.querySelectorAll("[id]")) if (wanted.has(element.id)) return element;
-		return null;
-	}
-	/** Whether an element can scroll its own content right now. */
-	function isScrollable(element) {
-		const overflowY = window.getComputedStyle(element).overflowY;
-		return (overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay") && element.scrollHeight > element.clientHeight;
-	}
-	/**
-	* The scroller a jump writes to: the nearest scrollable ancestor of the surface
-	* container — the preview's own scroll box — falling back to the container
-	* itself. Never `window.scrollTo` (nor `scrollIntoView`, which walks every
-	* scrollable ancestor and would drag the whole sidebar).
-	*/
-	function scrollHostFor(container) {
-		for (let node = container; node !== null; node = node.parentElement) if (isScrollable(node)) return node;
-		return container;
-	}
-	/**
-	* A `hidden` element has no layout box, so measuring it would report the
-	* viewport origin: resolve a hidden explicit anchor through its nearest visible
-	* ancestor, which is exactly where the id sits in the flow.
-	*/
-	function visibleAncestorOf(target) {
-		let node = target;
-		while (node.hidden && node.parentElement !== null) node = node.parentElement;
-		return node;
-	}
-	/**
-	* Scroll one element to the top of the surface's own scroller (the measured box
-	* of `container`, so nothing outside it moves).
-	* @param container - the surface container.
-	* @param target - the element to reveal.
-	*/
-	function scrollAnchorIntoView(container, target) {
-		const scroller = scrollHostFor(container);
-		const offset = visibleAncestorOf(target).getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
-		scroller.scrollTop = Math.max(0, offset - SCROLL_TOP_PADDING);
-	}
-	/**
-	* Land `fragment` inside `container`: open a collapsed `<details>` ancestor
-	* (the same courtesy the preview's own outline pays) and scroll the surface's
-	* own scroller. A missing target is a silent no-op — a stale link must neither
-	* throw nor move the reader.
-	* @returns whether the document actually carries the fragment.
-	*/
-	function jumpToFragment(container, fragment) {
-		if (fragment === "") {
-			scrollHostFor(container).scrollTop = 0;
-			return true;
-		}
-		const target = findAnchorTarget(container, fragment);
-		if (target === null) return false;
-		target.closest("details:not([open])")?.setAttribute("open", "");
-		scrollAnchorIntoView(container, target);
-		return true;
-	}
-	/** The pending cross-file fragments, keyed by session + absolute target path. */
-	const pendingAnchors = /* @__PURE__ */ new Map();
-	/**
-	* The lookup key of one document: session + its path, separator- and
-	*  traversal-normalized so the two spellings a surface and the editor hold
-	*  (`/p/a.md` vs `\p\a.md`, cwd-relative vs absolute) meet.
-	*/
-	function anchorKey(sessionId, cwd, path) {
-		return `${sessionId}::${normalizeLocalPath(isAbsolutePath$1(path) ? path : joinPath(cwd ?? "", path)).replace(/\\/g, "/")}`;
-	}
-	/**
-	* Drop every parked fragment whose TTL ran out.
-	*
-	* The TTL is already honoured when a fragment is TAKEN, but a fragment parked
-	* for a document the reader never opens is never taken — it would sit in the
-	* map for the page's lifetime (since v0.25 every visited native tab body stays
-	* mounted, and every cross-file link click parks one entry). Sweeping on WRITE
-	* is what bounds it: a write is the only event that can add an entry.
-	*
-	* @returns how many expired entries were dropped.
-	*/
-	function sweepPendingAnchors() {
-		const now = Date.now();
-		let dropped = 0;
-		for (const [key, entry] of pendingAnchors) {
-			if (now - entry.at <= PENDING_TTL_MS) continue;
-			pendingAnchors.delete(key);
-			dropped += 1;
-		}
-		return dropped;
-	}
-	/**
-	* Park the fragment a cross-file link wants to land on, for the target
-	* document's own surface to take once it mounts.
-	* @param sessionId - the session both documents live in.
-	* @param cwd - that session's workspace root (path resolution).
-	* @param path - the target file (absolute, or cwd-relative).
-	* @param fragment - the decoded fragment (`''` parks nothing).
-	*/
-	function rememberMarkdownAnchor(sessionId, cwd, path, fragment) {
-		if (fragment === "") return;
-		sweepPendingAnchors();
-		pendingAnchors.set(anchorKey(sessionId, cwd, path), {
-			fragment,
-			at: Date.now()
-		});
-	}
-	/**
-	* Take (and clear) the fragment parked for one document. The entry is always
-	* consumed — a surface that takes it and finds no such heading does not leave
-	* it behind for a later, unrelated open.
-	* @returns the fragment, or null when nothing (fresh) is parked.
-	*/
-	function takeMarkdownAnchor(sessionId, cwd, path) {
-		const key = anchorKey(sessionId, cwd, path);
-		const entry = pendingAnchors.get(key);
-		if (entry === void 0) return null;
-		pendingAnchors.delete(key);
-		return Date.now() - entry.at > PENDING_TTL_MS ? null : entry.fragment;
 	}
 	//#endregion
 	//#region src/client/shell/styles.ts
@@ -58222,29 +58248,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	*/
 	const ORPHAN_CLOSE_TAG_RE = /^<\/[a-z][a-z0-9-]*\s*>$/i;
 	/**
-	* Explicit denylist on top of DOMPurify's defaults: no active content, no
-	*  form chrome, no document-level elements inside a preview.
-	*/
-	const PURIFY_FORBID_TAGS = [
-		"script",
-		"style",
-		"iframe",
-		"object",
-		"embed",
-		"form",
-		"input",
-		"button",
-		"select",
-		"textarea",
-		"meta",
-		"link",
-		"base",
-		"frame",
-		"frameset",
-		"applet"
-	];
-	const PURIFY_FORBID_ATTR = ["srcdoc", "formaction"];
-	/**
 	* Post-sanitize hardening on a detached element tree: anchors open in a new
 	* tab (never navigate the GUI), and local media sources go through the media
 	* route so they render instead of being dropped by protocol allowlists.
@@ -58282,10 +58285,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	/** Sanitize one balanced HTML span into markup for dangerouslySetInnerHTML. */
 	function sanitizeHtmlBlock(source, media) {
 		const holder = document.createElement("div");
-		holder.innerHTML = purify_default.sanitize(rewriteFileUrlMedia(source, media), {
-			FORBID_TAGS: PURIFY_FORBID_TAGS,
-			FORBID_ATTR: PURIFY_FORBID_ATTR
-		});
+		holder.innerHTML = sanitizeMarkdownHtml(rewriteFileUrlMedia(source, media));
 		postProcessSanitized(holder, media);
 		return holder.innerHTML;
 	}
@@ -58298,10 +58298,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	*/
 	function sanitizeInlineHtml(text, media) {
 		const holder = document.createElement("span");
-		holder.innerHTML = purify_default.sanitize(rewriteFileUrlMedia(text, media), {
-			FORBID_TAGS: PURIFY_FORBID_TAGS,
-			FORBID_ATTR: PURIFY_FORBID_ATTR
-		});
+		holder.innerHTML = sanitizeMarkdownHtml(rewriteFileUrlMedia(text, media));
 		if (holder.firstElementChild === null) return null;
 		postProcessSanitized(holder, media);
 		return holder.innerHTML;
@@ -58327,10 +58324,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	* then treats the wrapper as transparent.
 	*/
 	function sanitizeTagProps(tag, attrs) {
-		const probe = purify_default.sanitize(`<${tag}${attrs}></${tag}>`, {
-			FORBID_TAGS: PURIFY_FORBID_TAGS,
-			FORBID_ATTR: PURIFY_FORBID_ATTR
-		});
+		const probe = sanitizeMarkdownHtml(`<${tag}${attrs}></${tag}>`);
 		const holder = document.createElement("div");
 		holder.innerHTML = probe;
 		const element = holder.firstElementChild;

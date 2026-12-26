@@ -7,12 +7,14 @@
  * give another result than Git in a terminal. As a second line of defense, for what a configuration change between
  * our check and the command or a future Git feature could still start, both run in the engine's sandbox: reads may
  * write nothing, and writes only to the repository.
+ *
+ * The same agent can also make a folder point at another repository of the user. A write stops there too.
  */
 import type { SandboxExecutionPolicy, SandboxPolicy } from '@deepseek-ai/dsh-sandbox'
 import { execFile } from 'node:child_process'
 import { constants } from 'node:fs'
-import { access, realpath } from 'node:fs/promises'
-import { isAbsolute, relative, resolve, sep } from 'node:path'
+import { access, lstat, readFile, realpath } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { trustedPath, trustedProgram } from '../trusted-path.ts'
 
 /** The parts of the engine's sandbox used here. */
@@ -231,12 +233,51 @@ function inside(parent: string, child: string): boolean {
   return between === '' || (between !== '..' && !between.startsWith(`..${sep}`) && !isAbsolute(between))
 }
 
+/** Where the files and the Git directory of a repository really are. `common` differs from `own` in a linked worktree. */
+interface Layout { files: string, own: string, common: string }
+
+async function layoutOf(git: string, cwd: string, env: NodeJS.ProcessEnv): Promise<Layout> {
+  const lines = (await ask(git, cwd, ['rev-parse', '--show-toplevel', '--git-dir', '--git-common-dir'], env)).trim().split(/\r?\n/)
+  const [files, own, common] = await Promise.all([0, 1, 2].map(index => realpath(resolve(cwd, lines[index] ?? ''))))
+  return { files: files as string, own: own as string, common: common as string }
+}
+
+/**
+ * Whether the Git directory belongs to this folder. A `.git` file or link, `commondir` and `core.worktree` can each name
+ * a repository or folder elsewhere, and all of them are in the workspace, where an agent may write. So a Git directory
+ * that is not simply in the folder must itself name the folder, as Git makes it do for a linked worktree and a submodule.
+ */
+async function belongs(cwd: string, { files, own, common }: Layout, found: readonly Setting[]): Promise<boolean> {
+  // Every write starts at the top. A folder above would be one that `core.worktree` names.
+  if (files !== await realpath(cwd))
+    return false
+  const entry = join(files, '.git')
+  if (own !== common) {
+    const back = resolve(own, (await readFile(join(own, 'gitdir'), 'utf8').catch(() => '')).trim())
+    return dirname(own) === join(common, 'worktrees') && basename(back) === '.git' && await realpath(dirname(back)).catch(() => '') === files
+  }
+  if (own === entry && (await lstat(entry)).isDirectory())
+    return true
+  const named = found.findLast(({ key, own: local }) => local && key === 'core.worktree')?.value
+  return named !== undefined && await realpath(resolve(own, named)).catch(() => '') === files
+}
+
+/** Whether `other` is a checkout of the repository in `cwd`, which the list of worktrees in `cwd` claims. */
+export async function sameRepository(cwd: string, other: string): Promise<boolean> {
+  const git = trustedProgram('git', cwd)
+  if (git === undefined)
+    return false
+  const [here, there] = await Promise.all([cwd, other].map(folder => layoutOf(git, folder, environment(folder))))
+  return here?.common === there?.common
+}
+
 /** The repository, and the Git directory that a linked worktree or submodule keeps elsewhere. */
-async function writable(git: string, cwd: string, env: NodeJS.ProcessEnv): Promise<SandboxPolicy> {
+async function writable(git: string, cwd: string, env: NodeJS.ProcessEnv, found: readonly Setting[]): Promise<SandboxPolicy> {
   const workspaceRoot = await realpath(cwd)
-  const directories = (await ask(git, cwd, ['rev-parse', '--git-dir', '--git-common-dir'], env)).trim().split(/\r?\n/)
-  const roots = new Set<string>()
-  for (const directory of directories) roots.add(await realpath(resolve(cwd, directory)))
+  const layout = await layoutOf(git, cwd, env)
+  if (!await belongs(cwd, layout, found))
+    throw new GitRefusedError(`Git was not started: "${cwd}" is set up to use the Git directory "${layout.own}" with the files in "${layout.files}", and that repository does not name this folder as its own. Use Git in a terminal if that is what you want.`)
+  const roots = new Set([layout.own, layout.common])
   const outside = [...roots].filter(root => !inside(workspaceRoot, root))
   return { mode: 'workspace-write', workspaceRoot, additionalWritableRoots: outside.filter(root => !outside.some(other => other !== root && inside(other, root))) }
 }
@@ -260,8 +301,9 @@ export async function guardedGit(cwd: string, args: readonly string[]): Promise<
   if (!read && write === undefined)
     throw new GitRefusedError(`git ${command} is not a command of the sidebar`)
   const overrides = [...FIXED, 'color.ui=false', 'core.quotePath=false']
+  let found: Setting[] = []
   if (!PLAIN.has(command) && command !== 'init') {
-    const found = await settings(git, cwd, env)
+    found = await settings(git, cwd, env)
     if (write !== undefined) {
       const partial = found.some(({ key }) => PARTIAL.test(key))
       const keys = partial ? [...write.keys, NETWORK] : write.keys
@@ -287,6 +329,6 @@ export async function guardedGit(cwd: string, args: readonly string[]): Promise<
     overrides.push('protocol.file.allow=never')
   const policy: SandboxPolicy = read || command === 'init'
     ? { mode: read ? 'read-only' : 'workspace-write', workspaceRoot: read ? cwd : await realpath(cwd) }
-    : await writable(git, cwd, env)
+    : await writable(git, cwd, env, found)
   return confined([git, ...prefix(cwd, overrides), ...args.slice(0, at + 1), ...FLAGS[command] ?? [], ...args.slice(at + 1)], policy, env)
 }

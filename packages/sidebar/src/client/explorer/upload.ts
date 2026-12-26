@@ -1,5 +1,6 @@
 import type { CopyKey } from '../locales/index.ts'
 import type { SessionScope } from '../shell/api.ts'
+import { UPLOAD_CHECK_MAX_PATHS } from '../../shared/fs-batch.ts'
 /**
  * File-upload plumbing for the files window: turn a file picker or a drag-drop
  * into per-file raw-byte uploads through the sidebar's `/sidebar/upload` route.
@@ -23,6 +24,8 @@ import { isAbsolutePath } from './paths.ts'
 export interface UploadItem {
   file: File
   relativePath: string
+  /** The user agreed to replace the file that has this name. */
+  replace?: boolean
 }
 
 /** One settled upload. */
@@ -143,6 +146,36 @@ export function uploadHintText(
     : t('uploadProgress', { done, total, name: current })
 }
 
+/** How many names the question lists before it only counts. */
+const ASK_NAMES_MAX = 5
+
+/**
+ * Ask before an upload replaces files. Yes replaces all of them; no leaves them
+ * out and keeps the rest of the upload. Without `confirm` nothing is replaced.
+ */
+export async function settleExisting(
+  scope: SessionScope,
+  dir: string,
+  items: UploadItem[],
+  t: (key: CopyKey, params?: Record<string, string | number>) => string,
+): Promise<UploadItem[]> {
+  const existing = new Set<string>()
+  for (let at = 0; at < items.length; at += UPLOAD_CHECK_MAX_PATHS) {
+    const part = items.slice(at, at + UPLOAD_CHECK_MAX_PATHS).map(item => item.relativePath)
+    for (const path of (await api.fsExisting(scope, dir, part)).existing) existing.add(path)
+  }
+  if (existing.size === 0)
+    return items
+  const names = [...existing].slice(0, ASK_NAMES_MAX)
+  if (existing.size > names.length)
+    names.push('…')
+  const replace = typeof window.confirm === 'function'
+    && window.confirm(t('uploadReplaceConfirm', { count: existing.size, names: names.join('\n') }))
+  return replace
+    ? items.map(item => existing.has(item.relativePath) ? { ...item, replace: true } : item)
+    : items.filter(item => !existing.has(item.relativePath))
+}
+
 /**
  * Upload every item into `dir` (absolute, inside the session workspace),
  * sequentially, reporting progress as `(done, total, currentRelativePath)`.
@@ -163,7 +196,7 @@ export async function uploadToDir(
       break
     onProgress?.(done, items.length, item.relativePath)
     try {
-      const res = await api.uploadFile(scope, dir, item.relativePath, item.file, signal)
+      const res = await api.uploadFile(scope, dir, item.relativePath, item.file, item.replace === true, signal)
       results.push({ relativePath: item.relativePath, ok: true, path: res.path })
     }
     catch (error) {

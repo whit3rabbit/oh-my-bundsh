@@ -12,8 +12,8 @@ import type { ApiMethod } from './api-dispatch.ts'
  * `/sidebar/archive`, `/sidebar/file`, `/sidebar/html`,
  * `/sidebar/ws/agent-opens`, and `/sidebar/ws/fs-watch`.
  */
-import { stat } from 'node:fs/promises'
-import { basename, extname } from 'node:path'
+import { realpath, stat } from 'node:fs/promises'
+import { basename, dirname, extname } from 'node:path'
 import { WebSocket, WebSocketServer } from 'ws'
 import { WRITE_BODY_GUARD_BYTES } from '../../shared/editor-limits.ts'
 import { decodeHtmlUrl } from '../../shared/html-route.ts'
@@ -21,7 +21,7 @@ import { respondArchiveDownload } from '../archive/archive-route.ts'
 import { registerBundleRoute } from '../bundle-route.ts'
 import { activeWorktreeRootOf } from '../fs/active-worktree.ts'
 import { byteRangeOf, streamFileToResponse } from '../fs/file-stream.ts'
-import { writeWorkspaceText, writeWorkspaceUpload } from '../fs/fs-operations.ts'
+import { isWithin, writeWorkspaceText, writeWorkspaceUpload } from '../fs/fs-operations.ts'
 import { fileReadError } from '../fs/fs-read-error.ts'
 import { createDirectoryWatchers } from '../fs/fs-watch.ts'
 import { resolveTarget } from '../fs/path-security.ts'
@@ -215,6 +215,7 @@ export function registerSidebarRoutes({
           dir,
           relativePath,
           chunks: req,
+          replace: url.searchParams.get('replace') === '1',
         })
         writeOk(res, { path, size })
       }
@@ -452,6 +453,15 @@ export function registerSidebarRoutes({
         const info = await statFileForRoute(absolute)
         if (!info.isFile()) {
           throw new SidebarError('fs-error', 'not a file', 400)
+        }
+        // The app loads this for a page, whose scripts will be able to read it. A repository can carry a link that is
+        // named like an image and leads to a private file.
+        const page = url.searchParams.get('page')
+        if (page !== null) {
+          const opened = decodeHtmlUrl(page)
+          const folder = opened.ok ? await realpath(dirname(resolveTarget(cwd, opened.ref.path))).catch(() => undefined) : undefined
+          if (folder === undefined || !isWithin(folder, await realpath(absolute)))
+            throw new SidebarError('forbidden', 'outside the folder of the page', 403)
         }
         const type = mediaTypeForPath(absolute)
         // Streamed for the same reason as the media route: the previewed page

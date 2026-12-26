@@ -107,7 +107,7 @@ function diffOf(op: FileOp, prior: string | undefined): readonly DiffRow[] {
 }
 
 /**
- * The render view of one html op target: the route-src iframe. Extracted
+ * The render view of one html op target. Extracted
  *  (and exported) so the always-sandboxed contract is pinned directly by the
  *  sandbox spec.
  */

@@ -1,11 +1,10 @@
 /**
- * Desktop-shell HTML preview inlining.
+ * HTML preview inlining.
  *
- * The shell only injects its `x-dsh-desktop-renderer` header for a subframe
- * whose origin is literally `dsh-app://app`; a sandboxed HTML preview frame is
- * an opaque origin, so both the document navigation and every resource it
- * requests from `dsh-app:` are rejected by the shell before they reach the
- * plugin's routes (#1143). The sanctioned shape (the host's own document
+ * A sandboxed HTML preview frame is an opaque origin, so the browser marks
+ * every request it makes for its own CSS, scripts and images as cross-site,
+ * and the engine refuses those. (The desktop shell rejects them even earlier,
+ * the document included, #1143.) The sanctioned shape (the host's own document
  * preview uses it) is a self-contained document in a sandboxed `blob:` frame:
  * the trusted top frame fetches the HTML and its local resources through the
  * plugin routes, rewrites them to `data:` URLs / inline style and script
@@ -18,7 +17,9 @@
  * Only resources inside the previewed file's own folder are inlined: the top
  * frame fetches with the GUI's own credentials and the bytes end up readable
  * by the page's scripts, so it must never fetch more than the page could load
- * as a plain folder of files (see {@link insidePreviewFolder}). External
+ * as a plain folder of files (see {@link insidePreviewFolder}), and only what a
+ * page shows or runs, not data such as `.env` ({@link inlineableMedia}). The
+ * route refuses links that lead out of the folder. External
  * http(s) URLs, `data:`, `blob:` and `file:` are left exactly as authored; an
  * out-of-folder or failed local fetch also leaves the authored reference (the
  * page still renders, the one resource may not). The returned document is
@@ -26,8 +27,6 @@
  * CSP; the iframe sandbox attribute remains the primary boundary (no
  * `allow-same-origin` is ever added).
  */
-import { HTML_ROUTE_PREFIX } from '../../shared/html-route.ts'
-
 /** One fetched local resource, already in memory. */
 export interface InlineResource {
   readonly bytes: Uint8Array
@@ -79,6 +78,11 @@ export function inlineableUrl(reference: string, baseUrl: string): URL | undefin
   return url
 }
 
+/** Whether a page may be given a resource of this type, which the route tells by the file's extension. */
+export function inlineableMedia(mediaType: string): boolean {
+  return /^(?:text\/(?:css|javascript)$|(?:image|font|audio|video)\/)/.test(mediaType)
+}
+
 /**
  * Whether a resolved resource URL lies inside the previewed file's own folder:
  * same origin, the document is a `/sidebar/html/<session>/...` route, and the
@@ -92,9 +96,11 @@ export function inlineableUrl(reference: string, baseUrl: string): URL | undefin
  * authored `<base>`, so a page cannot widen it.
  * @param resourceUrl - The absolute resource URL about to be fetched.
  * @param documentUrl - The previewed file's absolute route URL.
+ * @param routePrefix - Path of the html route on this page, which is below the
+ *  origin root when a reverse proxy serves the app from a directory.
  * @returns true only for a file at or below the document's folder.
  */
-export function insidePreviewFolder(resourceUrl: string, documentUrl: string): boolean {
+export function insidePreviewFolder(resourceUrl: string, documentUrl: string, routePrefix: string): boolean {
   let resource: URL
   let page: URL
   try {
@@ -108,16 +114,13 @@ export function insidePreviewFolder(resourceUrl: string, documentUrl: string): b
     return false
   // The document must BE an html route, with the prefix at the start of the
   // path (the same contract as decodeHtmlUrl), not merely contain one later.
-  // Inlining only runs in the desktop shell, whose page is `dsh-app://app/`, so
-  // its routes sit at the origin root; a reverse-proxied web deployment (the
-  // one place a directory prefix exists) keeps the route-src iframe instead.
-  if (!page.pathname.startsWith(HTML_ROUTE_PREFIX))
+  if (!page.pathname.startsWith(routePrefix))
     return false
   const folder = page.pathname.slice(0, page.pathname.lastIndexOf('/') + 1)
   // Fail closed unless the session segment is non-empty and the folder
   // extends past `/sidebar/html/<session>`.
-  const sessionEnd = folder.indexOf('/', HTML_ROUTE_PREFIX.length)
-  if (sessionEnd <= HTML_ROUTE_PREFIX.length)
+  const sessionEnd = folder.indexOf('/', routePrefix.length)
+  if (sessionEnd <= routePrefix.length)
     return false
   if (!resource.pathname.startsWith(folder))
     return false
@@ -325,11 +328,14 @@ async function inlineScript(script: Element, baseUrl: string, cache: ResourceCac
   const resource = await cache.get(url.href)
   if (resource === undefined)
     return
-  script.removeAttribute('src')
   script.removeAttribute('integrity')
   script.removeAttribute('crossorigin')
-  script.removeAttribute('async')
-  script.removeAttribute('defer')
+  // These run after the document is there, which only a script with a `src` can.
+  if ((script.hasAttribute('defer') || script.hasAttribute('async')) && script.getAttribute('type') !== 'module') {
+    script.setAttribute('src', dataUrlOf(resource))
+    return
+  }
+  script.removeAttribute('src')
   script.textContent = decodeText(resource.bytes).replace(/<\/script/gi, '<\\/script')
 }
 
@@ -345,12 +351,14 @@ function isStylesheet(link: Element): boolean {
  * @param documentUrl - The file's absolute route URL (the base for relatives).
  * @param fetchResource - Resource fetcher (injected; may fail); only called
  *  for URLs inside the document's own folder.
+ * @param routePrefix - See {@link insidePreviewFolder}.
  * @returns The rewritten, UTF-8, self-contained HTML.
  */
 export async function inlineHtmlDocument(
   html: string,
   documentUrl: string,
   fetchResource: FetchInlineResource,
+  routePrefix: string,
 ): Promise<string> {
   const doc = new DOMParser().parseFromString(html, 'text/html')
   const baseElement = doc.querySelector('base[href]')
@@ -368,7 +376,7 @@ export async function inlineHtmlDocument(
 
   // Every fetch funnels through this cache: anything outside the previewed
   // file's folder resolves to "not inlined" without a request.
-  const cache = new ResourceCache(url => (insidePreviewFolder(url, documentUrl)
+  const cache = new ResourceCache(url => (insidePreviewFolder(url, documentUrl, routePrefix)
     ? fetchResource(url)
     : Promise.resolve(undefined)))
   const tasks: Promise<void>[] = []

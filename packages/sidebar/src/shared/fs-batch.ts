@@ -9,6 +9,9 @@
  */
 export const FS_TREES_MAX_PATHS = 64
 
+/** Row bound of one `fs.existing` request. A dropped folder may hold more, so the client splits on it. */
+export const UPLOAD_CHECK_MAX_PATHS = 1_000
+
 /**
  * Host directory listing lifetime. A reconnect may have missed invalidations
  * during the outage, so its catch-up read must outlive a pre-reconnect entry.
