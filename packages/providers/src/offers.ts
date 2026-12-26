@@ -76,8 +76,8 @@ export const offers: readonly Offer[] = [
   gateway('charm-hyper', 'Charm Hyper', 'https://hyper.charm.land/v1', 'https://hyper.charm.land/'),
   gateway('cline-pass', 'ClinePass', 'https://api.cline.bot/api/v1', 'https://app.cline.bot/dashboard/account'),
   gateway('commandcode', 'Command Code', 'https://api.commandcode.ai/provider/v1', 'https://commandcode.ai/studio'),
-  // Its free models also work without a key, but not with the placeholder that the page stores for an empty one. So this is not `keyless`.
-  gateway('kilo', 'Kilo Gateway', 'https://api.kilo.ai/api/gateway', 'https://app.kilo.ai', { label: 'has free models, prompts may be logged' }),
+  // The only hosted entry that works without a key, and only for its free models. The label must keep its warning: no account stands between the user and a service that may log.
+  gateway('kilo', 'Kilo Gateway', 'https://api.kilo.ai/api/gateway', 'https://app.kilo.ai', { keyless: true, label: 'free models without a key, prompts may be logged' }),
   gateway('nanogpt', 'NanoGPT', 'https://nano-gpt.com/api/v1', 'https://nano-gpt.com/api'),
   gateway('otari', 'Otari', 'https://api.otari.ai/api/v1', 'https://otari.ai/keys'),
   gateway('singularityapi-dev', 'SingularityAPI', 'https://api.singularityapi.dev/v1', 'https://app.singularityapi.dev'),
