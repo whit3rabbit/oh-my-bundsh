@@ -101,6 +101,42 @@ test.concurrent('a local server gets requests it understands', async () => {
   for (const field of ['store', 'max_completion_tokens', 'reasoning_effort']) expect(body).not.toHaveProperty(field)
 }, 60_000)
 
+/** A model server that greets, and keeps what it was sent. */
+function greeter() {
+  const requests: { path: string; headers: Headers; body: { model: string; tools?: unknown[] } }[] = []
+  const server = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    async fetch(request) {
+      requests.push({ path: new URL(request.url).pathname, headers: request.headers, body: await request.json() as typeof requests[0]['body'] })
+      const chunk = (delta: object, finish: string | null) => `data: ${JSON.stringify({ id: 'c', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`
+      return new Response(`${chunk({ role: 'assistant', content: 'Hi' }, null)}${chunk({}, 'stop')}data: [DONE]\n\n`, { headers: { 'content-type': 'text/event-stream' } })
+    },
+  })
+  return { requests, baseURL: `http://127.0.0.1:${server.port}/v1`, [Symbol.dispose]: () => { void server.stop(true) } }
+}
+
+for (const provider of ['opencode', 'opencode-go']) {
+  test.concurrent(`${provider} gets the key, one id for the session, and our own name`, async () => {
+    using server = greeter()
+    // Only the address differs from what the Models page stores, so the engine's own list and headers for OpenCode are used.
+    const profile = { apiKeyEnv: 'OPENCODE_API_KEY', baseURL: server.baseURL }
+    await directory(freshEnv({ OPENCODE_API_KEY: 'test-key' }), { provider, model: 'glm-5.3', cwd: temp(), messages: ['Hello', 'Again'] }, [{ id: 'llm-pi-ai', config: { providers: { [provider]: profile } } }])
+    const turns = server.requests.filter(request => request.body.tools)
+    expect(turns.length).toBeGreaterThanOrEqual(2)
+    for (const { path, headers, body } of turns) {
+      expect([path, body.model, headers.get('authorization')]).toEqual(['/v1/chat/completions', 'glm-5.3', 'Bearer test-key'])
+      // OpenCode keeps its free models for its own app. We must not pass for it.
+      expect(headers.get('user-agent')).toStartWith('agent-client/')
+      expect(headers.get('user-agent')).not.toMatch(/opencode/iu)
+      expect(headers.get('x-opencode-client')).toBeNull()
+    }
+    const sessions = new Set(turns.map(request => request.headers.get('x-opencode-session')))
+    expect(sessions.size).toBe(1)
+    expect([...sessions][0]).toBeTruthy()
+  }, 60_000)
+}
+
 test.concurrent('a long conversation with a local server is summarized before it outgrows the context', async () => {
   const offer = offers.find(offer => offer.provider === 'ollama')!
   const contextWindow = offer.contextWindow!
