@@ -13,6 +13,8 @@
       name: '@bundsh/debug'
     - id: bundsh-providers
       name: '@bundsh/providers'
+    - id: bundsh-model-switch
+      name: '@bundsh/model-switch'
     - id: bundsh-ghostty
       name: '@bundsh/ghostty'
     - id: bundsh-herdr
