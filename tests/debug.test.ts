@@ -183,7 +183,7 @@ describe('a scripted debugger', () => {
         start, { permissions: 'workspace-write' }, debug('evaluate', { expression: 'n' }), debug('stack'),
       ] },
     }, {}, [settings])
-    expect(confined?.results[0]).toContain('EPERM')
+    expect(confined?.results[0]).toMatch(/EPERM|EROFS/u)
     expect(existsSync(join(outside, 'confined'))).toBe(false)
     // Proof that the sandbox is what stopped it.
     expect(open?.results[0]).toContain('wrote')
@@ -202,12 +202,15 @@ describe('a scripted debugger', () => {
   }, 60_000)
 
   test.concurrent.skipIf(!posix)('leaves nothing behind', async () => {
-    const [stopped, agent, engine] = [temp(), temp(), temp()].map(dir => join(dir, 'beat')) as [string, string, string]
+    // In the workspace, because the sandbox on Linux allows writing nowhere else.
+    const [one, two] = [temp(), temp()]
+    const [stopped, agent, engine] = [join(one, 'stopped'), join(one, 'agent'), join(two, 'engine')]
+    project({ program: JSON.stringify({ beat: stopped }), next: JSON.stringify({ beat: agent }) }, one)
+    project({ program: JSON.stringify({ beat: engine }) }, two)
     const beating = (file: string): Step => shell(`[ -s '${file}' ] || echo never; a=$(wc -c < '${file}'); sleep 0.3; [ "$a" = "$(wc -c < '${file}')" ] && echo still || echo beating`)
     const { first, second } = await runAgents({
-      first: { cwd: program({ beat: stopped }), steps: [start, beating(stopped), debug('stop'), beating(stopped),
-        { write: [join(dirname(agent), 'program'), JSON.stringify({ beat: agent })] }, debug('launch', { program: join(dirname(agent), 'program') })] },
-      second: { cwd: program({ beat: engine }), stays: true, steps: [beating(agent), start, beating(engine)] },
+      first: { cwd: one, steps: [start, beating(stopped), debug('stop'), beating(stopped), debug('launch', { program: 'next' })] },
+      second: { cwd: two, stays: true, steps: [beating(agent), start, beating(engine)] },
     }, {}, [settings])
     const said = (result?: string): string | undefined => result?.trim()
     expect([1, 3].map(index => said(first?.results[index]))).toEqual(['beating', 'still'])
@@ -340,11 +343,12 @@ describe('real debuggers', () => {
   }, 60_000)
 
   test.concurrent.skipIf(!posix || !languages.native?.ready)('native: crashes, endless loops and their children', async () => {
-    const beat = join(temp(), 'beat')
-    const cwd = project({
+    const cwd = temp()
+    const beat = join(cwd, 'beat')
+    project({
       'crash.c': 'int main(void) {\n  int *p = 0;\n  return *p;\n}\n',
       'loop.c': `#include <stdlib.h>\n#include <unistd.h>\nint main(void) {\n  if (fork() == 0) for (;;) system("echo x >> '${beat}'; sleep 0.05");\n  volatile long i = 0;\n  for (;;) i++;\n}\n`,
-    })
+    }, cwd)
     for (const name of ['crash', 'loop']) expect(Bun.spawnSync(['cc', '-g', '-O0', '-o', name, `${name}.c`], { cwd }).exitCode).toBe(0)
     const { it } = await runAgents({ it: { cwd, steps: [
       debug('launch', { program: 'crash' }), debug('stop'),

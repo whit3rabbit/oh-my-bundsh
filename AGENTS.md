@@ -52,6 +52,8 @@ bun run typecheck
 bun test                # some minutes, needs the built engine. Run files in parallel parts to save time
 ```
 
+`.github/workflows/test.yml` runs the last two on Linux for every pull request. On Linux, set `TMPDIR` to a folder outside `/tmp`, which the sandbox hides, and have Chrome or Chromium installed.
+
 Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from your own `dsh-bun` checkout.
 
 ## Gotchas
