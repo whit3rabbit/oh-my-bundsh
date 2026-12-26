@@ -308,7 +308,8 @@ async function runWithMockLlm(options: {
       return options.onRequest(body, text)
     },
   })
-  const env = freshEnv({ MOCK_COMPACT_KEY: 'none', ...options.env })
+  // The skills in the real home directory would fill part of the small context windows used here.
+  const env = freshEnv({ HOME: temp(), MOCK_COMPACT_KEY: 'none', ...options.env })
   const plugin = join(env.BUNDSH_HOME as string, 'profiles/bundsh/node_modules/@fixture/compact-driver')
   mkdirSync(plugin, { recursive: true })
   writeFileSync(join(plugin, 'package.json'), '{ "name": "@fixture/compact-driver", "version": "0.0.0", "type": "module", "main": "./index.js" }')
