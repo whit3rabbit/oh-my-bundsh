@@ -27,8 +27,7 @@ Checked on 2026-12-26. Free offers change often, so follow the links for the cur
 
 - **Do not use a free hosted model for private code.**
 - The agent sends a request for each step, so 50 requests are a few tasks.
-- **Kilo without a key needs an engine with [dsh-bun#89](https://github.com/whit3rabbit/dsh-bun/pull/89).** The one that `bundsh setup` downloads does not have it yet. It sends the key `none`, which Kilo refuses, so enter a key there.
-- If you added Kilo with an empty key before that, remove it and add it again.
+- **Kilo without a key needs engine release `v0.4.0-alpha.2-bun1.5.0-r2-privacy` or newer.** Run `bundsh setup` again if yours is older: it sends the key `none`, which Kilo refuses. If you added Kilo with an empty key before that, remove it and add it again.
 - Tested on 2026-12-26: `kilo-auto/free` without a key, with one tool call. None of these was tested with a real key. We could not find out whether each account needs a payment card.
 - Groq is not listed here: the one limit its documentation showed us, 8,000 tokens a minute, is less than the first message of a session.
 

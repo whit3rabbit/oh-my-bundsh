@@ -238,7 +238,7 @@ omp builds most of its features in, so this lists tools, commands and modes, not
 | Create `rewind` sessions, with a control in the Web UI | Conversation rewind | P2 |
 | Keep model prices from the catalog | Spending limit in money | P2 |
 | `compaction/before-auto` event | Turning automatic compaction fully off in `compact` | P2 |
-| Send no key to an endpoint saved without one ([dsh-bun#89](https://github.com/whit3rabbit/dsh-bun/pull/89)) | Kilo's free models without an account | Done. `bundsh setup` needs a release made after 2026-12-26 |
+| Send no key to an endpoint saved without one ([dsh-bun#89](https://github.com/whit3rabbit/dsh-bun/pull/89)) | Kilo's free models without an account | Done in `v0.4.0-alpha.2-bun1.5.0-r2-privacy` |
 | Leave Zen's free models out of the `opencode` list | The model menu offers models that OpenCode refuses to other clients | P3 |
 | Decide on a user agent for OpenCode Go, which asks for a client's own name | Go without the risk of being taken for abuse. A privacy tradeoff: the engine's `agent-client` is neutral on purpose | P3 |
 
