@@ -11,6 +11,8 @@
       name: '@bundsh/lsp'
     - id: bundsh-debug
       name: '@bundsh/debug'
+    - id: bundsh-dispatch
+      name: '@bundsh/dispatch'
     - id: bundsh-providers
       name: '@bundsh/providers'
     - id: bundsh-ghostty
@@ -33,5 +35,7 @@
       name: '@bundsh/read-guard'
     - id: bundsh-stats
       name: '@bundsh/stats'
+    - id: bundsh-sidebar
+      name: '@bundsh/sidebar'
     - id: bundsh-thinking
       name: '@bundsh/thinking'

@@ -131,6 +131,8 @@ export interface Scenario {
   /** Optional reasoning efforts advertised by the scripted model. */
   reasoning?: { readonly efforts: readonly { readonly id: string; readonly name: string; readonly description?: string }[]; readonly defaultEffort?: string }
   steps?: Step[]
+  /** What the user writes next, each time the agent is done. */
+  then?: string[]
   /** What child agents do. */
   child?: Step[]
   /**
@@ -141,7 +143,7 @@ export interface Scenario {
   commands?: (string | { until: 'agent' | 'child' } | { reopen: Step[] } | { send: string })[]
   /** Answers to the questions the user is asked, in order: an option's label, or text to type. */
   answers?: string[]
-  /** Allow, once, every command the user is asked to approve. */
+  /** Allow (once) or reject every request to the user for approval. Without it, a request waits for an answer in the Web UI. */
   approve?: boolean
   /** Another program writes this file, with this text, after a tool has read it and right before the tool writes. */
   meddle?: [string, string]

@@ -109,9 +109,9 @@ export function apply(ctx, config) {
       const answers = [...scenario.answers ?? []]
       const think = () => new Promise(resolve => { setTimeout(resolve, scenario.thinks ?? 0) })
       const stopApproving = ctx.on('approval/request', async (request, next) => {
-        if (!scenario.approve) return next()
+        if (scenario.approve === undefined) return next()
         await think()
-        return 'allowed-once'
+        return scenario.approve ? 'allowed-once' : 'rejected'
       }, { prepend: true })
       const stopAnswering = ctx.on('user-questions/request', async ({ questions }) => {
         outcome.asked.push(...questions.map(({ question, options }) => ({ question, options: (options ?? []).map(({ label }) => label) })))
@@ -133,6 +133,10 @@ export function apply(ctx, config) {
       if (scenario.permissions) script.allow(scenario.permissions)
       if (scenario.commands) await type(agent, scenario.commands, outcome)
       else agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Go' }], source: { kind: 'user' } }))
+      for (const text of scenario.then ?? []) {
+        await agent.whenIdle()
+        agent.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } }))
+      }
       await agent.whenIdle()
       stop()
       stopAnswering()

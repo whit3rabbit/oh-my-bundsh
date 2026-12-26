@@ -38,6 +38,7 @@
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.2.2-alpha.3",
     "@deepseek-ai/dsh-brand": "^0.4.0-alpha.1",
+    "@deepseek-ai/dsh-commands": "^0.4.0-alpha.1",
     "@deepseek-ai/dsh-error": "^0.4.0-alpha.1",
     "@deepseek-ai/dsh-fs": "^0.4.0-alpha.1",
     "@deepseek-ai/dsh-llm": "^0.4.0-alpha.1",
@@ -56,6 +57,9 @@
       "optional": true
     },
     "@deepseek-ai/dsh-brand": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-commands": {
       "optional": true
     },
     "@deepseek-ai/dsh-error": {
@@ -98,6 +102,7 @@
   "devDependencies": {
     "@deepseek-ai/cordis": "4.2.2-alpha.3",
     "@deepseek-ai/dsh-brand": "0.4.0-alpha.1",
+    "@deepseek-ai/dsh-commands": "0.4.0-alpha.1",
     "@deepseek-ai/dsh-error": "0.4.0-alpha.1",
     "@deepseek-ai/dsh-fs": "0.4.0-alpha.1",
     "@deepseek-ai/dsh-llm": "0.4.0-alpha.1",

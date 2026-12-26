@@ -327,6 +327,18 @@ describe('real debuggers', () => {
     expect(existsSync(join(outside, 'venv'))).toBe(false)
   }, 60_000)
 
+  test.concurrent.skipIf(!posix || !languages.ruby?.ready)('ruby: starts without a usable irb', async () => {
+    // Gems that do not fit together have this effect. It uncovers a deadlock in the debugger, see its adapter.
+    const RUBYLIB = project({ 'irb/color.rb': 'raise LoadError\n' })
+    const cwd = project({ 'main.rb': 'n = 41\nputs n + 1\n' })
+    const { it } = await runAgents({ it: { cwd, steps: [
+      debug('launch', { program: 'main.rb', breakpoints: [{ file: 'main.rb', line: 2 }] }),
+      debug('continue'),
+    ] } }, { RUBYLIB })
+    expect(it?.results[0]).toContain('Stopped (breakpoint')
+    expect(it?.results[1]).toContain('42')
+  }, 60_000)
+
   test.concurrent.skipIf(!posix || !languages.native?.ready)('native: crashes, endless loops and their children', async () => {
     const beat = join(temp(), 'beat')
     const cwd = project({
