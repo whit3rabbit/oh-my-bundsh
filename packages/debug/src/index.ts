@@ -142,7 +142,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       await session.launch({
         adapter: adapters[kind], command: command.command, args: command.args ?? [],
         target: { program, directory, module: args.module !== undefined, args: args.args ?? [], cwd, python: kind === 'python' ? await python(ctx, cwd, workdir, PATH) : undefined },
-        env: { PATH, ...adapters[kind].env }, breakpoints: locate(args.breakpoints, workdir), signal: exec.signal,
+        env: { PATH }, breakpoints: locate(args.breakpoints, workdir), signal: exec.signal,
         confine: async (argv, temp) => policy.mode === 'danger-full-access' ? argv : (await ctx.sandbox.confine(argv, {
           ...policy, mode: 'workspace-write', additionalWritableRoots: [...policy.additionalWritableRoots ?? [], temp],
         }, exec.signal)).argv,
