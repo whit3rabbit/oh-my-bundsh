@@ -10,14 +10,14 @@
   "exports": { ".": "./index.js", "./client": "./client.js", "./locale/*.json": "./locale/*.json", "./package.json": "./package.json" },
   "files": ["index.js", "icon.svg", "preview.svg", "locale", "client.js", "src", "web"],
   "dsh": { "client": { "platform": "web", "immediately": true, "inject": [] } },
-  "engines": { "bun": ">=1.5.0", "dsh": "^0.4.0-alpha.1" },
+  "engines": { "bun": ">=1.5.0", "dsh": "^0.4.0-alpha.2" },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.2.2-alpha.3",
-    "@deepseek-ai/dsh-agent": "^0.4.0-alpha.1",
-    "@deepseek-ai/dsh-commands": "^0.4.0-alpha.1",
-    "@deepseek-ai/dsh-session": "^0.4.0-alpha.1",
-    "@deepseek-ai/dsh-tools": "^0.4.0-alpha.1",
-    "@deepseek-ai/dsh-user-approval": "^0.4.0-alpha.1",
+    "@deepseek-ai/dsh-agent": "^0.4.0-alpha.2",
+    "@deepseek-ai/dsh-commands": "^0.4.0-alpha.2",
+    "@deepseek-ai/dsh-session": "^0.4.0-alpha.2",
+    "@deepseek-ai/dsh-tools": "^0.4.0-alpha.2",
+    "@deepseek-ai/dsh-user-approval": "^0.4.0-alpha.2",
     "@deepseek-ai/schemastery": "~3.20.2-alpha.3"
   },
   "peerDependenciesMeta": {
@@ -31,11 +31,11 @@
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.2.2-alpha.3",
-    "@deepseek-ai/dsh-agent": "0.4.0-alpha.1",
-    "@deepseek-ai/dsh-commands": "0.4.0-alpha.1",
-    "@deepseek-ai/dsh-session": "0.4.0-alpha.1",
-    "@deepseek-ai/dsh-tools": "0.4.0-alpha.1",
-    "@deepseek-ai/dsh-user-approval": "0.4.0-alpha.1",
+    "@deepseek-ai/dsh-agent": "0.4.0-alpha.2",
+    "@deepseek-ai/dsh-commands": "0.4.0-alpha.2",
+    "@deepseek-ai/dsh-session": "0.4.0-alpha.2",
+    "@deepseek-ai/dsh-tools": "0.4.0-alpha.2",
+    "@deepseek-ai/dsh-user-approval": "0.4.0-alpha.2",
     "@deepseek-ai/schemastery": "3.20.2-alpha.3"
   }
 }
