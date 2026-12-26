@@ -9,7 +9,7 @@
     "bundsh": "BUNDSH_DSH_BIN=${BUNDSH_DSH_BIN:-$PWD/dist/engine/dsh-bun} ./packages/launcher/src/cli.ts",
     "engine:build": "bun scripts/engine.ts build",
     "engine:update": "bun scripts/engine.ts update",
-    "typecheck": "bun check && bun check -p packages/ghostty --no-follow-imports packages/ghostty/src/*/*.ts*",
+    "typecheck": "bun check && bun check -p packages/ghostty --no-follow-imports packages/ghostty/src/*/*.ts* && bun check -p packages/sidebar",
     "test": "bun test"
   },
   "devDependencies": {
