@@ -70,12 +70,13 @@ The agent can run commands and read your files. Read the engine's [safety notes]
 
 ## Included plugins
 
-All of them are on from the first start, except `worktree`. `bundsh setup` asks no questions. Names that start with `/` are commands you type; the others are tools the agent uses.
+All of them are on from the first start, except `worktree` and computer use. `bundsh setup` asks no questions. Names that start with `/` are commands you type; the others are tools the agent uses.
 
 | Plugin | Commands and tools | What it adds |
 | --- | --- | --- |
 | [banner](packages/banner) | None | Prints the plugin version at startup. The smallest working plugin, to copy for your own |
 | `browser`, from the [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) | 14 tools that start with `browser_` | Opens, reads and operates web pages in a fresh browser without your sign-ins. No browser is included: without an installed one, the agent gets no such tools. They add about 1,900 tokens to each request |
+| Computer use, from the [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/computer-use/cua/README.md), on macOS. **Off by default** | `cua_run_code` | Reads and operates your desktop applications, after asking about each one. Turn it on under **Plugins > Computer use**. It adds about 6,000 tokens to each request, too many for a model with a 32K context window |
 | [code-review](packages/code-review) | `/review`, `/review-status`, `/review-cancel` | A separate agent that cannot change files reviews your changes in the background |
 | [compact](packages/compact) | `/compact [instructions]`, `/autocompact` | Structured 9-section summaries of long conversations. Keeps the newest turns intact, stops after repeated failures, and runs `PreCompact` and `PostCompact` hooks |
 | [debug](packages/debug) | `debug` | Runs a program in a real debugger, in the sandbox. For Python, Go, JavaScript, Ruby and compiled programs, once you have installed a debugger for them |

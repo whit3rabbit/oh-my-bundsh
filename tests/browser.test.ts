@@ -1,4 +1,4 @@
-/** The engine's browser add-on, which bundsh switches on. */
+/** The engine's own features that bundsh gives another default: the browser is on, Computer Use is off. */
 import { expect, test } from 'bun:test'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -34,11 +34,21 @@ test.concurrent('is added once to an existing profile, and stays off when turned
   writeFileSync(join(dir, 'cordis.patch.yml'), '# mine\n[]\n')
 
   expect((await bundsh(env, 'plugin', 'disable', 'browser')).stdout).toContain('browser is now off')
-  expect(readFileSync(join(dir, 'cordis.patch.yml'), 'utf8')).toBe('# mine\n- id: browser-cdp\n  config:\n    localOnly: false\n')
+  expect(readFileSync(join(dir, 'cordis.patch.yml'), 'utf8')).toBe('# mine\n- id: browser-cdp\n  config:\n    localOnly: false\n- id: ui-cua\n  config:\n    enabled: false\n')
   expect(bundles()).toEqual(OURS)
   expect((await bundsh(env, 'plugin', 'disable', 'browser')).stdout).toContain('already off')
   expect(bundles()).toEqual(OURS)
   expect((await bundsh(env, 'plugin', 'enable', 'browser')).stdout).toContain('browser is now on')
   expect(bundles()).toEqual([...OURS, BUNDLE])
   expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ dependencies: { mine: '1.0.0' } })
+}, 60_000)
+
+test.skipIf(process.platform !== 'darwin').concurrent('Computer Use is off in a new profile, and stays on once the user turns it on', async () => {
+  const home = temp()
+  const offered = async (name: string): Promise<string[]> => (await runAgents({ [name]: { cwd: temp(), steps: [{ say: 'Hi' }] } }, { BUNDSH_HOME: home }))[name]?.tools ?? []
+  expect(await offered('first')).not.toContain('cua_run_code')
+  const patch = join(home, 'profiles/bundsh/cordis.patch.yml')
+  // What the switch on the engine's plugin page changes.
+  writeFileSync(patch, readFileSync(patch, 'utf8').replace('enabled: false', 'enabled: true'))
+  expect(await offered('second')).toContain('cua_run_code')
 }, 60_000)

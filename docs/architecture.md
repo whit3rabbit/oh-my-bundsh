@@ -19,7 +19,7 @@ Dependencies point one way: launcher to bundle to plugins. A plugin never import
 
 1. `cli.ts` starts under Bun with `.env` and `bunfig.toml` loading turned off.
 2. `findEngine()` picks the executable: `BUNDSH_DSH_BIN` if set, otherwise the pinned release in the state directory. If neither exists it says to run `bundsh setup`, and whether that installs or updates. It never downloads by itself.
-3. `prepareProfile()` writes the `bundsh` profile if there is none, then links the bundle and its direct dependencies into the profile. It adds the engine's browser add-on once to a profile that loads our bundle, and records that under `bundsh` in the profile's `package.json`.
+3. `prepareProfile()` writes the `bundsh` profile if there is none, then links the bundle and its direct dependencies into the profile. To a profile that loads our bundle it gives two defaults once: the engine's browser add-on is on, and its Computer Use is off. It records them under `bundsh` in the profile's `package.json`.
 4. The engine starts as a child process with `DSH_HOME` set to the state directory and `--profile bundsh`.
 5. The engine applies its configuration layers and loads the plugins they name.
 
@@ -76,7 +76,7 @@ skills/             the user's skills. The marketplace plugin adds some, and cha
 everything else     written by the engine: settings, sessions, credentials
 ```
 
-The launcher writes the profile's `package.json` once, adds the browser once, and then changes it only for `bundsh plugin enable browser` and `disable browser`. It refreshes its own links at every start, and never replaces a real directory the user installed under the same name.
+The launcher writes the profile's `package.json` once, gives it those two defaults once, and then changes it only for `bundsh plugin enable browser` and `disable browser`. It refreshes its own links at every start, and never replaces a real directory the user installed under the same name.
 
 ## Trust boundaries
 
