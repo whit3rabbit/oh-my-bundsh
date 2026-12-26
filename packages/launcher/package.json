@@ -6,8 +6,8 @@
   "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/launcher" },
   "publishConfig": { "access": "public" },
   "type": "module",
-  "bin": { "bundsh": "src/cli.ts" },
-  "files": ["src", "upstream.json"],
-  "engines": { "bun": ">=1.5.0" },
+  "bin": { "bundsh": "bin/bundsh.cjs" },
+  "files": ["bin", "src", "upstream.json"],
+  "engines": { "node": ">=18" },
   "dependencies": { "@bundsh/bundle": "workspace:*" }
 }

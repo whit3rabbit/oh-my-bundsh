@@ -2,11 +2,13 @@
  * Build or update the dsh-bun engine in `upstream/dsh-bun`.
  *
  * `build` compiles the checked-out commit and stages it in `dist/engine`. `update` moves the submodule to the newest
- * commit of its branch; build, test and commit the new pointer afterwards.
+ * commit of its branch; build, test and commit the new pointer afterwards. `pin` writes the newest finished release to
+ * `upstream.json`, which is what `bundsh setup` and the npm packages use, and `pin --check` fails if it is not there yet.
  */
-import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { writeAnchor } from '../packages/launcher/src/engine.ts'
+import pinned from '../packages/launcher/upstream.json' with { type: 'json' }
 
 const root = resolve(import.meta.dir, '..')
 const upstream = join(root, 'upstream/dsh-bun')
@@ -53,7 +55,40 @@ function update(): void {
   console.log(before === after ? `Already at ${after}` : `${before}\n-> ${after}\nNow run engine:build and the tests, then commit upstream/dsh-bun.`)
 }
 
-const command = process.argv[2]
-if (command === 'build') await build()
-else if (command === 'update') update()
-else throw new Error('usage: bun scripts/engine.ts <build|update>')
+export interface Release { tag_name: string; draft: boolean; published_at: string; assets: { name: string; digest: string | null }[] }
+
+/** The pin for the newest privacy release that has an archive for every platform. Others are still being uploaded. */
+export function newestPin(releases: Release[]): typeof pinned {
+  const newestFirst = releases.filter(release => release.tag_name.endsWith('-privacy') && !release.draft)
+    .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
+  for (const release of newestFirst) {
+    const platforms = Object.entries(pinned.platforms).map(([platform, { asset }]) => {
+      const digest = release.assets.find(({ name }) => name === asset)?.digest
+      return [platform, { asset, sha256: digest?.replace(/^sha256:/u, '') }] as const
+    })
+    if (platforms.every(([, { sha256 }]) => sha256)) return { ...pinned, tag: release.tag_name, platforms: Object.fromEntries(platforms) as typeof pinned.platforms }
+    console.warn(`Skipped ${release.tag_name}: it lacks an archive for ${platforms.filter(([, { sha256 }]) => !sha256).map(([platform]) => platform).join(', ')}`)
+  }
+  throw new Error(`${pinned.repository} has no finished privacy release`)
+}
+
+async function pin(check: boolean): Promise<void> {
+  // The token only raises GitHub's rate limit, which the runners share.
+  const token = process.env.GITHUB_TOKEN
+  const response = await fetch(`https://api.github.com/repos/${pinned.repository}/releases?per_page=50`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
+  if (!response.ok) throw new Error(`GitHub answered ${response.status} for the releases of ${pinned.repository}`)
+  const newest = newestPin(await response.json() as Release[])
+  if (Bun.deepEquals(newest, pinned)) return console.log(`${pinned.tag} is the newest release of ${pinned.repository}`)
+  if (check) throw new Error(`upstream.json has ${pinned.tag}, but the newest release of ${pinned.repository} is ${newest.tag}, or its files changed. Run: bun run engine:pin`)
+  const platforms = Object.entries(newest.platforms).map(([platform, value]) => `    ${JSON.stringify(platform)}: { "asset": ${JSON.stringify(value.asset)}, "sha256": ${JSON.stringify(value.sha256)} }`)
+  writeFileSync(join(root, 'packages/launcher/upstream.json'), `{\n  "repository": ${JSON.stringify(newest.repository)},\n  "tag": ${JSON.stringify(newest.tag)},\n  "platforms": {\n${platforms.join(',\n')}\n  }\n}\n`)
+  console.log(`${pinned.tag}\n-> ${newest.tag}`)
+}
+
+if (import.meta.main) {
+  const command = process.argv[2]
+  if (command === 'build') await build()
+  else if (command === 'update') update()
+  else if (command === 'pin') await pin(process.argv[3] === '--check')
+  else throw new Error('usage: bun scripts/engine.ts <build|update|pin [--check]>')
+}

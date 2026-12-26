@@ -17,8 +17,8 @@ Dependencies point one way: launcher to bundle to plugins. A plugin never import
 
 ## What happens at start
 
-1. `cli.ts` starts under Bun with `.env` and `bunfig.toml` loading turned off.
-2. `findEngine()` picks the executable: `BUNDSH_DSH_BIN` if set, otherwise the pinned release in the state directory. If neither exists it says to run `bundsh setup`, and whether that installs or updates. It never downloads by itself.
+1. In an npm install, `bin/bundsh.cjs` starts under Node. It finds the engine's package and runs `cli.ts` with it: the engine is a compiled Bun program, and acts as Bun when `BUN_BE_BUN` is set. A clone runs `cli.ts` with the user's own Bun. Either way, loading `.env` and `bunfig.toml` from the current directory is turned off.
+2. `findEngine()` picks the executable: `BUNDSH_DSH_BIN` if set, then the package that npm installed, then the pinned release in the state directory. If none exists it says to run `bundsh setup`, and whether that installs or updates. It never downloads by itself.
 3. `prepareProfile()` writes the `bundsh` profile if there is none, then links the bundle and its direct dependencies into the profile. To a profile that loads our bundle it gives two defaults once: the engine's browser add-on is on, and its Computer Use is off. It records them under `bundsh` in the profile's `package.json`.
 4. The engine starts as a child process with `DSH_HOME` set to the state directory and `--profile bundsh`.
 5. The engine applies its configuration layers and loads the plugins they name.
@@ -53,12 +53,27 @@ Run `bun run bundsh --dump-config` to see the result, with the source of each pa
 | | Built | Released |
 | --- | --- | --- |
 | Chosen by | The submodule commit | `packages/launcher/upstream.json` |
-| Made by | `bun run engine:build` | `bundsh setup` |
+| Made by | `bun run engine:build` | `scripts/pack-npm.ts` for npm, `bundsh setup` in a clone |
 | Lives in | `dist/engine` | `engine/<tag>` in the state directory |
 | Used by | `bun run bundsh`, `bun test` | `bundsh` |
 | Lacks | Nothing | Office previews |
 
 The two pins move separately, because a commit exists before its release does. Plugins must work with both.
+
+## The npm packages
+
+| Package | Holds | Version |
+| --- | --- | --- |
+| `bundsh` | The launcher, the bundle, every plugin and pyright, in its own `node_modules` | `packages/launcher/package.json` |
+| `@bundsh/engine-<platform>` | One release archive, unpacked in `engine/` | The engine's tag. Uploaded again only when it changes |
+
+`scripts/pack-npm.ts` makes them, and changes three things that work in a clone but not after an npm install:
+
+- npm drops links. The engine's few links become small files that load the same module.
+- The engine links `client.js` into plugins at startup, and says nothing when it cannot: in an installation that belongs to root, or on Windows without developer mode. The packed plugins have a copy.
+- npm does not install what a bundled package depends on, so those programs move up to `bundsh`.
+
+`scripts/check-install.mjs` installs the result without Bun and uses it. `release.yml` runs it on five systems before it publishes.
 
 ## State directory
 
@@ -102,6 +117,9 @@ The launcher writes the profile's `package.json` once, gives it those two defaul
 | Session search, worktrees, the read guard and the Statistics tab load the engine's own packages, which are in its executable | No copy to keep up to date, and our settings and fixes still apply | All but the read guard are experimental, and session search and worktrees clash with the same switches on the engine's Plugins page |
 | The browser is the engine's add-on, switched on in the profile, not a package here | Its settings page works only with the engine's own row, and a second copy would clash with the switch on the Plugins page | The launcher edits the profile's list of bundles, and `bundsh plugin` handles it separately |
 | An engine package that needs none of our code still gets a package here, not a bare row in the bundle | `bundsh plugin` reads descriptions from there, and fails on a row without one | A few files for each |
+| One npm package holds the launcher, every plugin and pyright. The engine is an optional dependency for each platform, which npm chooses by system | One command installs it, without Bun, install scripts or a later download, and only versions that were tested together | 158 MB (Mac) to 178 MB (Windows) to download. A plugin fix needs a release of everything but the engine |
+| npm publishes from CI on a version tag, without a manual approval | No token to steal, and a release cannot skip the tests | Whoever can create a `v*` tag can publish |
+| `bundsh uninstall` is a command of its own | npm runs no script when it removes a package | Users have to know it |
 | Everything on by default, except what changes where the agent works or approves for the user; no questions in setup | One command gives a working agent, as in oh-my-pi | People must find `bundsh plugin list` to choose |
 | The engine's language server packages are copied into a plugin | The engine leaves them out of its executable and cannot import them by name | A script must run after each engine update; a test checks it |
 | Debuggers are found on `PATH`, not included | There is one for each language, and most belong to a toolchain the user has | The `debug` tool is missing until one is installed |

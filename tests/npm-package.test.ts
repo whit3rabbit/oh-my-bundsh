@@ -1,0 +1,136 @@
+/** What the npm package adds to the launcher. `scripts/check-install.mjs` installs the real package. */
+import { describe, expect, test } from 'bun:test'
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { engineDir, packagedEngine } from '../packages/launcher/src/engine.ts'
+import { pluginHint } from '../packages/launcher/src/plugins.ts'
+import { prepareProfile, profileDir } from '../packages/launcher/src/profile.ts'
+import { purge, purgeable, removeInstallation } from '../packages/launcher/src/uninstall.ts'
+import upstream from '../packages/launcher/upstream.json' with { type: 'json' }
+import { newestPin, type Release } from '../scripts/engine.ts'
+import { engineVersion, replaceLinks } from '../scripts/pack-npm.ts'
+import { bundsh, freshEnv, packages, temp } from './helpers.ts'
+
+const exe = process.platform === 'win32' ? '.exe' : ''
+const platform = `${process.platform}-${process.arch}`
+
+function plant(files: Record<string, string>): string {
+  const dir = temp()
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(join(dir, name, '..'), { recursive: true })
+    writeFileSync(join(dir, name), text)
+  }
+  return dir
+}
+
+describe('the engine that npm installed', () => {
+  const engine = `node_modules/@bundsh/engine-${platform}`
+  test('is found beside bundsh, and only when it is complete', () => {
+    const dir = plant({ [`${engine}/package.json`]: '{}', [`${engine}/engine/dsh${exe}`]: '', 'src/cli.ts': '' })
+    expect(packagedEngine(join(dir, 'src'))).toBe(join(dir, engine, 'engine', `dsh${exe}`))
+    expect(packagedEngine(join(plant({ [`${engine}/package.json`]: '{}', 'src/cli.ts': '' }), 'src'))).toBeUndefined()
+    expect(packagedEngine()).toBeUndefined()
+  })
+
+  test('missing, it gives a reason and a way out instead of a stack trace', async () => {
+    // A copy, because a clone could have an engine above it.
+    const dir = plant(Object.fromEntries(['bin/bundsh.cjs', 'upstream.json'].map(name => [name, readFileSync(join(packages, 'launcher', name), 'utf8')])))
+    const child = Bun.spawn(['node', join(dir, 'bin/bundsh.cjs')], { stdout: 'pipe', stderr: 'pipe' })
+    const text = await new Response(child.stderr).text()
+    expect(await child.exited).toBe(1)
+    expect(text).toStartWith(`bundsh: npm did not install @bundsh/engine-${platform}`)
+    expect(text).toContain('--include=optional')
+  })
+
+  test('its version comes from the release, and only from a privacy release', () => {
+    expect(engineVersion('v0.4.0-alpha.2-bun1.5.0-r2-privacy')).toBe('0.4.0-alpha.2-bun1.5.0-r2')
+    expect(() => engineVersion('v0.4.0-alpha.2-bun1.5.0-r2')).toThrow('not a privacy release')
+  })
+
+  test('is pinned to the newest privacy release that has a file for every platform', () => {
+    const names = Object.values(upstream.platforms).map(({ asset }) => asset)
+    const release = (tag_name: string, day: number, assets = names, draft = false): Release =>
+      ({ tag_name, draft, published_at: `2026-12-${day}T00:00:00Z`, assets: assets.map(name => ({ name, digest: `sha256:${tag_name}/${name}` })) })
+    const pin = newestPin([
+      release('v1-privacy', 10), release('v2-privacy', 12), release('v3', 13),
+      release('v4-privacy', 14, names.slice(1)), release('v5-privacy', 15, names, true),
+    ])
+    expect(pin.tag).toBe('v2-privacy')
+    expect(pin.repository).toBe('whit3rabbit/dsh-bun')
+    expect(Object.values(pin.platforms).map(({ asset, sha256 }) => `${asset} ${sha256}`)).toEqual(names.map(name => `${name} v2-privacy/${name}`))
+    expect(() => newestPin([release('v3', 13)])).toThrow('no finished privacy release')
+  })
+
+  test.skipIf(process.platform === 'win32')('its links become files, and an unknown kind of link stops the packing', () => {
+    const dir = plant({ 'a/package.json': '{"type":"commonjs"}', 'a/lib/index.js': 'module.exports = 7', 'a/index.cjs': 'module.exports = 8' })
+    symlinkSync('lib/index.js', join(dir, 'a/lib.js'))
+    symlinkSync('index.cjs', join(dir, 'a/native.node'))
+    replaceLinks(dir)
+    expect(require(join(dir, 'a/lib.js'))).toBe(7)
+    expect(require(join(dir, 'a/native.node.js'))).toBe(8)
+    symlinkSync('lib/other.so', join(dir, 'a/other.js'))
+    expect(() => { replaceLinks(dir) }).toThrow('Cannot replace the link')
+  })
+})
+
+test('the first start says which plugins are off, and only the first', async () => {
+  const env = freshEnv()
+  expect(pluginHint()).toContain('worktree')
+  expect((await bundsh(env, '--dump-config')).stderr).toContain(pluginHint())
+  expect((await bundsh(env, '--dump-config')).stderr).not.toContain(pluginHint())
+}, 30_000)
+
+describe('uninstall', () => {
+  const banner = join(packages, 'banner/index.js')
+  function used(): string {
+    const home = join(temp(), 'state')
+    prepareProfile(home)
+    mkdirSync(engineDir(home), { recursive: true })
+    writeFileSync(join(home, '.credentials.yaml'), 'key')
+    return home
+  }
+
+  test('removes engines and links, and keeps what belongs to the user', () => {
+    const home = used()
+    const own = join(profileDir(home), 'node_modules/@bundsh/own')
+    mkdirSync(own)
+    removeInstallation(home)
+    expect(existsSync(join(home, 'engine'))).toBe(false)
+    expect(existsSync(join(profileDir(home), 'node_modules/@bundsh/banner'))).toBe(false)
+    for (const kept of [own, join(home, '.credentials.yaml'), join(profileDir(home), 'package.json'), banner]) expect(existsSync(kept)).toBe(true)
+    prepareProfile(home)
+    expect(existsSync(join(profileDir(home), 'node_modules/@bundsh/banner'))).toBe(true)
+  })
+
+  test('--purge deletes everything, also behind a link, but not the plugins the profile links to', () => {
+    const home = used()
+    const link = join(temp(), 'link')
+    symlinkSync(home, link, 'junction')
+    purge(link)
+    expect([existsSync(home), existsSync(link), existsSync(banner)]).toEqual([false, false, true])
+    purge(home)
+  })
+
+  test('--purge refuses a directory that holds something else', () => {
+    expect(() => purgeable(homedir())).toThrow('contains your home directory')
+    expect(() => purgeable('/')).toThrow('contains your home directory')
+    expect(() => purgeable(plant({ 'notes.txt': '' }))).toThrow('does not look like a bundsh directory')
+    const home = used()
+    mkdirSync(join(home, '.git'))
+    expect(() => { purge(home) }).toThrow('is a Git repository')
+    expect(existsSync(join(home, '.credentials.yaml'))).toBe(true)
+  })
+
+  test('--purge needs a confirmation', async () => {
+    const env = freshEnv()
+    prepareProfile(env.BUNDSH_HOME as string)
+    const asked = await bundsh(env, 'uninstall', '--purge')
+    expect(asked.code).toBe(1)
+    expect(asked.stderr).toContain('add --yes to confirm')
+    expect(existsSync(env.BUNDSH_HOME as string)).toBe(true)
+    expect((await bundsh(env, 'uninstall', '--purge', '--yes')).code).toBe(0)
+    expect(existsSync(env.BUNDSH_HOME as string)).toBe(false)
+    expect((await bundsh(env, 'uninstall', '--all')).code).toBe(1)
+  })
+})

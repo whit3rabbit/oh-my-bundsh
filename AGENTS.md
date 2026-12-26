@@ -15,7 +15,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | --- | --- | --- |
 | `upstream/dsh-bun` | | The engine: shallow submodule, read-only here. It has its own `AGENTS.md` |
 | `scripts/engine.ts` | | Builds the submodule into `dist/engine` and updates it |
-| `packages/launcher` | `bundsh` | The command. `profile.ts` also gives each profile two defaults once: the engine's browser on, its Computer Use off. `upstream.json` pins the release that `bundsh setup` downloads |
+| `packages/launcher` | `bundsh` | The command. `profile.ts` also gives each profile two defaults once: the engine's browser on, its Computer Use off. `upstream.json` pins the engine release for npm and for `bundsh setup`. `bin/bundsh.cjs` is what npm runs, under Node. `uninstall.ts` may delete only what it can show to be ours |
 | `packages/bundle` | `@bundsh/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
 | `packages/auto` | `@bundsh/auto` | `/auto`: a local model scores every tool call in the open Web UI (WebGPU). Off by default. It may only ask, never approve: the model cannot see what a script does, and text in a file can pose as the user. The page reports a number and never decides. `/auto setup` is its only download |
 | `packages/banner` | `@bundsh/banner` | Smallest working plugin. Copy it to start a new one |
@@ -39,6 +39,8 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/thinking` | `@bundsh/thinking` | `/effort`, an inline composer effort control (`conversation.input.right`), and a shortcut to cycle thinking effort, without shadowing `ModelSelect`. `lib` is written by `scripts/build-thinking.ts`; never edit it |
 | `packages/tool-ast` | `@bundsh/tool-ast` | `ast_grep` and `ast_edit`, derived from a third-party plugin |
 | `packages/worktree` | `@bundsh/worktree` | Turns on the engine's worktree tools, off by default. Keep `retainOnArchive`: the engine's cleanup runs the repository's Git filters outside the sandbox |
+| `scripts/pack-npm.ts` | | Makes the npm packages in `dist/npm`. Name a platform to pack only that engine |
+| `scripts/check-install.mjs` | | Installs them as a user would, without Bun, and uses them |
 | `tests/smoke.test.ts` | | Runs the launcher against the real engine |
 | `tests/plugins.test.ts` | | The rules every plugin must meet. Covers a new package without a change |
 | `tests/<name>.test.ts` | | What one plugin does. Every plugin must have one |
@@ -75,6 +77,8 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Privacy:** no telemetry, and no network request until the user invokes a feature that needs one. Never download plugins, models or language servers at startup. The one thing that may go online at startup is an MCP server that the user allowed.
 - **Our bundle loads after the engine's privacy layer, so it can undo it.** Only insert rows, with ids that start with `bundsh-`. Never target an id the engine owns. The only exceptions are the two defaults in `profile.ts`, which are written to the user's own settings. If a feature needs that, raise it with the user.
 - **The working directory is untrusted.** Keep the flags on the first line of `cli.ts`, the `package.json` that `writeAnchor()` puts beside the engine, and `rg` beside the engine. The flags stop Bun from loading a repository's `.env` and `bunfig.toml`. The other two are a second line of defense: engines before `r3` loaded bundles and `rg` from the working directory.
+- **`bin/bundsh.cjs` runs under Node, without Bun.** It must stay plain CommonJS. `cli.ts` removes `BUN_BE_BUN` before it starts anything, or the engine would start as Bun.
+- **Nothing that npm installs may need an install script.** Every dependency of a plugin is bundled or is a build for one platform (`scripts/pack-npm.ts`).
 - **`bundsh setup` is the only launcher command that downloads**, and it must check the hash before it unpacks anything.
 - **A plugin's main export is a root `index.js`** that re-exports `src/`. Otherwise the engine writes that file into the package at startup, which edits this checkout and fails in a read-only install.
 - **Plugins must not bundle `@deepseek-ai/*`.** Make them optional peers. The engine supplies the running copy, and a second copy breaks service identity.
@@ -100,10 +104,14 @@ For third-party code, check the license first. Keep its license file and copyrig
 2. If the DSH version changed, update `engines.dsh` and the `@deepseek-ai/*` versions in each plugin. The engine skips a bundle whose range does not match and only prints a warning.
 3. `bun run engine:build && bun scripts/build-ghostty.ts && bun scripts/build-model-switch.ts && bun scripts/build-providers.ts && bun scripts/build-sidebar.ts && bun scripts/build-skills-manager.ts && bun scripts/build-thinking.ts && bun test`, then commit the new submodule pointer. If the test says that the engine's terminal changed, carry the change over to `packages/ghostty/src/client` and update the hash in the test.
 
-The release that `bundsh setup` downloads is separate. Releases before `r8` read the working directory's `.env`, and those before `r3` can run code from there, so never go back to one. To move it, pick a tag that ends in `-privacy` (others enable DeepSeek services). A release is public before all its files are uploaded, so check that the five `dsh-runtime-*.tar.gz` archives are there. Releases before `r7` lack the one for Windows. Then copy the new tag and hashes into `upstream.json`:
-
-```sh
-gh release view <tag> -R whit3rabbit/dsh-bun --json assets --jq '.assets[] | select(.name | test("^dsh-runtime.*gz$")) | "\(.name) \(.digest)"'
-```
+The release that `bundsh setup` downloads is separate. Releases before `r8` read the working directory's `.env`, and those before `r3` can run code from there, so never go back to one. `bun run engine:pin` writes the newest release whose tag ends in `-privacy` (others enable DeepSeek services) to `upstream.json`, with its hashes. It skips a release that lacks an archive for a platform. A release is public while its jobs still upload and replace files, so wait until its run in `dsh-bun` has ended. The submodule should be at the commit of that tag, or the tests run with another engine than users get.
 
 Then test it: run `./packages/launcher/src/cli.ts setup` with `BUNDSH_HOME` set to an empty directory, and run `bun test` with `BUNDSH_DSH_BIN` set to the path it prints.
+
+## Release
+
+1. Raise `version` in `packages/launcher/package.json`. The plugins get the same version when they are packed.
+2. After a change to the launcher, the bundle or a plugin's `package.json`: `bun scripts/pack-npm.ts <your platform> && node scripts/check-install.mjs`.
+3. Merge, then push the tag `v<version>`. `release.yml` checks that the pinned engine is the newest release, tests, packs, installs on five systems and publishes, without asking again. A failed run can be started again: it skips what is on npm already.
+
+npm accepts a release only from `release.yml` in the environment `npm`, so do not rename either. A new engine platform needs its package on npm, with a trusted publisher, before the first release that has it. npm drops a trusted publisher that is not used within 2 days.

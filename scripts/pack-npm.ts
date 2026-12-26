@@ -1,0 +1,215 @@
+/**
+ * Make the npm packages: `bundsh`, which holds the launcher and every plugin, and one engine package for each platform.
+ *
+ * Usage: `bun scripts/pack-npm.ts [platform...]`, for example `bun scripts/pack-npm.ts darwin-arm64`. Without a platform
+ * it packs the engines of all. The files are written to `dist/npm`, with `packages.json`, which lists them in the order
+ * in which they must be published.
+ */
+import { createHash } from 'node:crypto'
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
+import { download, releaseUrl, writeAnchor } from '../packages/launcher/src/engine.ts'
+import upstream from '../packages/launcher/upstream.json' with { type: 'json' }
+
+type Dependencies = Record<string, string>
+interface Manifest {
+  name: string; version: string; repository: { type: string; url: string; directory: string }
+  files: string[]; exports?: Record<string, string>; dependencies?: Dependencies; optionalDependencies?: Dependencies; bundleDependencies?: string[]
+}
+
+const root = resolve(import.meta.dir, '..')
+const out = join(root, 'dist/npm')
+const stage = join(out, 'stage')
+const downloads = join(root, 'dist/npm-downloads')
+const platforms = Object.keys(upstream.platforms) as (keyof typeof upstream.platforms)[]
+const readJson = (file: string): Manifest => JSON.parse(readFileSync(file, 'utf8')) as Manifest
+const writeJson = (file: string, value: object): void => { writeFileSync(file, `${JSON.stringify(value, undefined, 2)}\n`) }
+const launcher = readJson(join(root, 'packages/launcher/package.json'))
+
+/** The engine's own version, so that a new bundsh with the same engine needs no new upload of it. */
+export function engineVersion(tag: string): string {
+  const version = /^v(\d+\.\d+\.\d+-.+)-privacy$/u.exec(tag)?.[1]
+  if (!version) throw new Error(`${tag} is not a privacy release`)
+  return version
+}
+
+function run(command: string[], cwd = root): string {
+  const { exitCode, stdout, stderr } = Bun.spawnSync(command, { cwd, stdout: 'pipe', stderr: 'pipe' })
+  if (exitCode !== 0) throw new Error(`${command.join(' ')} exited with ${exitCode}\n${stderr.toString()}`)
+  return stdout.toString()
+}
+
+/** Pack directories with npm, which decides what belongs in a package. Returns the file of each, in the same order. */
+function pack(directories: string[], to: string): string[] {
+  mkdirSync(to, { recursive: true })
+  const packed = JSON.parse(run(['npm', 'pack', '--json', '--ignore-scripts', '--pack-destination', to, ...directories])) as { filename: string }[]
+  // Some npm versions print `@scope/name-1.0.0.tgz` for the file `scope-name-1.0.0.tgz`.
+  return packed.map(({ filename }) => join(to, filename.replace(/^@/u, '').replace('/', '-')))
+}
+
+function unpack(file: string, to: string): void {
+  mkdirSync(to, { recursive: true })
+  run(['tar', '-xzf', file, '-C', to, '--strip-components=1'])
+}
+
+/**
+ * Copy a third-party program that `bun install` checked against bun.lock. Its own optional dependencies are left out:
+ * pyright's is fsevents, which it only needs to watch files, and which npm compiles, or fails to, on every Mac.
+ */
+function copyProgram(name: string, from: string, modules: string): string {
+  const target = join(modules, name)
+  cpSync(dirname(Bun.resolveSync(`${name}/package.json`, from)), target, { recursive: true, dereference: true, filter: path => !path.endsWith('node_modules') })
+  const manifest = readJson(join(target, 'package.json'))
+  if (Object.keys(manifest.dependencies ?? {}).length > 0) throw new Error(`${name} has dependencies, which must be bundled too`)
+  delete manifest.optionalDependencies
+  writeJson(join(target, 'package.json'), manifest)
+  return manifest.version
+}
+
+function packBundsh(): string {
+  const dir = join(stage, 'bundsh')
+  const bundle = readJson(join(root, 'packages/bundle/package.json'))
+  const plugins = Object.keys(bundle.dependencies ?? {})
+  const names = ['@bundsh/bundle', ...plugins]
+  const sources = names.map(name => join(root, 'packages', name.slice('@bundsh/'.length)))
+  const [own, ...files] = pack([join(root, 'packages/launcher'), ...sources], join(stage, 'parts')) as [string, ...string[]]
+  unpack(own, dir)
+
+  const programs: Dependencies = {}
+  const optionalDependencies: Dependencies = {}
+  for (const [index, name] of names.entries()) {
+    const target = join(dir, 'node_modules', name)
+    unpack(files[index] as string, target)
+    const manifest = readJson(join(target, 'package.json'))
+    manifest.version = launcher.version
+    if (name === bundle.name) {
+      // The launcher reads this list to link the plugins into the profile.
+      manifest.dependencies = Object.fromEntries(plugins.map(plugin => [plugin, launcher.version]))
+    } else {
+      // npm does not install what a bundled package depends on. The builds for each platform become optional dependencies
+      // of bundsh itself, and everything else is bundled as well.
+      for (const program of Object.keys(manifest.dependencies ?? {})) programs[program] = copyProgram(program, sources[index] as string, join(dir, 'node_modules'))
+      Object.assign(optionalDependencies, manifest.optionalDependencies)
+      delete manifest.dependencies
+      delete manifest.optionalDependencies
+    }
+    // The engine links this file into the package at startup. It cannot in an installation that belongs to root, or on
+    // Windows without developer mode, and then drops the plugin's part in the browser without a message.
+    const client = manifest.exports?.['./client']
+    if (client && !existsSync(join(target, 'client.js'))) {
+      copyFileSync(join(target, client), join(target, 'client.js'))
+      manifest.files.push('client.js')
+    }
+    writeJson(join(target, 'package.json'), manifest)
+  }
+  writeJson(join(dir, 'package.json'), {
+    ...launcher,
+    // Without the directory, npm resolves the README's links from the top of the repository.
+    repository: { type: launcher.repository.type, url: launcher.repository.url },
+    dependencies: { ...Object.fromEntries(names.map(name => [name, launcher.version])), ...programs },
+    optionalDependencies: { ...Object.fromEntries(platforms.map(platform => [`@bundsh/engine-${platform}`, engineVersion(upstream.tag)])), ...optionalDependencies },
+    bundleDependencies: [...names, ...Object.keys(programs)],
+  })
+  copyFileSync(join(root, 'README.md'), join(dir, 'README.md'))
+  const [file] = pack([dir], out) as [string]
+  const packed = contents(file)
+  const missing = [...listFiles(dir).keys()].filter(name => !packed.has(name))
+  if (missing.length > 0) throw new Error(`npm left files out of bundsh: ${missing.join(', ')}`)
+  return file
+}
+
+/** Files below a directory, with whether each is executable. */
+function listFiles(dir: string): Map<string, boolean> {
+  const files = new Map<string, boolean>()
+  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    const path = join(entry.parentPath, entry.name)
+    if (entry.isSymbolicLink()) throw new Error(`npm drops links: ${path}`)
+    if (entry.isFile()) files.set(relative(dir, path).replaceAll('\\', '/'), (statSync(path).mode & 0o100) !== 0)
+  }
+  return files
+}
+
+/** The same for a packed file, read back from it. */
+function contents(file: string): Map<string, boolean> {
+  const check = join(stage, 'check')
+  rmSync(check, { recursive: true, force: true })
+  unpack(file, check)
+  return listFiles(check)
+}
+
+/**
+ * npm leaves links out when it installs a package. The engine's are second names for a package's files, made because a
+ * compiled program finds a module only by its file name. A small module that loads the same file does that too.
+ */
+export function replaceLinks(modules: string): void {
+  for (const entry of readdirSync(modules, { recursive: true, withFileTypes: true })) {
+    if (!entry.isSymbolicLink()) continue
+    const link = join(entry.parentPath, entry.name)
+    const target = readlinkSync(link).replaceAll('\\', '/')
+    rmSync(link)
+    // Nothing imports libvips by this name: sharp loads the library itself, from `lib`.
+    if (/\/sharp-libvips-[^/]+\/binary\.js$/u.test(link.replaceAll('\\', '/'))) continue
+    if (!/\.(?:js|cjs|json)$/u.test(target)) throw new Error(`Cannot replace the link ${link} -> ${target}`)
+    // `require` also tries a name with `.js` added, so `sharp.node` finds `sharp.node.js`.
+    writeFileSync(link.endsWith('.js') ? link : `${link}.js`, `module.exports = require(${JSON.stringify(`./${target}`)})\n`)
+  }
+}
+
+async function packEngine(platform: keyof typeof upstream.platforms): Promise<string> {
+  const { asset, sha256 } = upstream.platforms[platform]
+  mkdirSync(downloads, { recursive: true })
+  const archive = join(downloads, `${upstream.tag}-${asset}`)
+  if (!existsSync(archive) || createHash('sha256').update(readFileSync(archive)).digest('hex') !== sha256) {
+    await download(`${releaseUrl}/${asset}`, sha256, archive, {})
+  }
+  const dir = join(stage, platform)
+  const engine = join(dir, 'engine')
+  mkdirSync(engine, { recursive: true })
+  run(['tar', '-xzf', archive, '-C', engine])
+  replaceLinks(join(engine, 'node_modules'))
+  writeAnchor(engine)
+  const [os, cpu] = platform.split('-') as [string, string]
+  const exe = os === 'win32' ? '.exe' : ''
+  for (const name of ['dsh', 'rg']) chmodSync(join(engine, `${name}${exe}`), 0o755)
+  for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) copyFileSync(join(root, 'upstream/dsh-bun', name), join(dir, name))
+  writeFileSync(join(dir, 'README.md'), `# @bundsh/engine-${platform}\n\nThe engine of [bundsh](https://www.npmjs.com/package/bundsh) for ${platform}. Install \`bundsh\`, not this package.\n\nIt holds the files of \`${asset}\` from [${upstream.repository} ${upstream.tag}](https://github.com/${upstream.repository}/releases/tag/${upstream.tag}), SHA-256 \`${sha256}\`.\n`)
+  writeJson(join(dir, 'package.json'), {
+    name: `@bundsh/engine-${platform}`,
+    version: engineVersion(upstream.tag),
+    description: `The engine of bundsh for ${platform}`,
+    license: 'MIT',
+    // npm refuses a trusted publisher whose repository differs from this one.
+    repository: { type: launcher.repository.type, url: launcher.repository.url },
+    publishConfig: { access: 'public' },
+    files: ['engine', 'THIRD_PARTY_NOTICES.md'],
+    os: [os],
+    cpu: [cpu],
+    ...os === 'linux' ? { libc: ['glibc'] } : {},
+    // Yarn would otherwise keep it in a zip file, from which nothing can start.
+    preferUnplugged: true,
+  })
+  const [file] = pack([dir], out) as [string]
+  const [expected, packed] = [listFiles(dir), contents(file)]
+  const wrong = [...new Set([...expected.keys(), ...packed.keys()])].filter(name => expected.get(name) !== packed.get(name))
+  if (wrong.length > 0) throw new Error(`The package for ${platform} differs from the release: ${wrong.join(', ')}`)
+  return file
+}
+
+if (import.meta.main) {
+  const wanted = process.argv.slice(2)
+  const unknown = wanted.filter(name => !(platforms as string[]).includes(name))
+  if (unknown.length > 0) throw new Error(`usage: bun scripts/pack-npm.ts [${platforms.join('|')}]...`)
+  rmSync(out, { recursive: true, force: true })
+  mkdirSync(stage, { recursive: true })
+  const files: string[] = []
+  for (const platform of platforms) if (wanted.length === 0 || wanted.includes(platform)) files.push(await packEngine(platform))
+  // Last, because it needs the engines: a user who installs it a moment earlier would get none.
+  files.push(packBundsh())
+  rmSync(stage, { recursive: true, force: true })
+  const packages = files.map((path) => {
+    const { name, version } = JSON.parse(run(['tar', '-xzOf', path, 'package/package.json'])) as Manifest
+    return { name, version, file: relative(dirname(path), path), megabytes: Math.round(statSync(path).size / 1e5) / 10 }
+  })
+  writeJson(join(out, 'packages.json'), packages)
+  console.table(packages)
+}

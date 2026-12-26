@@ -1,0 +1,4 @@
+# Used in place of the one in the current directory, which may belong to an untrusted repository.
+[install]
+# Bun otherwise fetches missing packages from npm while running source.
+auto = "disable"

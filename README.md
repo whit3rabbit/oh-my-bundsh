@@ -8,7 +8,7 @@ A coding agent with useful plugins already turned on, private by default. Built 
 
 It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/tree/privacy) and adds its own plugins. You choose the model provider. No DeepSeek account is needed.
 
-> **Early.** The launcher and the first plugins work. Nothing is on npm yet.
+> **Early.** Expect changes, and read [Known limits](#known-limits).
 
 ## Features
 
@@ -36,7 +36,38 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 | Open in your own apps | Open a session's folder in Ghostty, iTerm2, Warp, kitty, VS Code, Cursor, Zed and others that you have installed | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/host/open-in-app/README.md) |
 | Private by default | No telemetry and no DeepSeek account. Web search without a key | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) |
 
-## Run it
+## Install
+
+You need [Node.js](https://nodejs.org) 18 or newer, which includes npm. Nothing else: the engine, the plugins and the Bun runtime they need come with it.
+
+```sh
+npm install -g bundsh
+bundsh
+```
+
+Then open the printed URL and add a provider in **Settings > Models**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted service. Some are free: see [Start for free](packages/providers/README.md#start-for-free).
+
+To try it once without installing, run `npx bundsh`. Do that outside of projects you do not trust: `npx` prefers a program of that name that the project brings along.
+
+| System | |
+| --- | --- |
+| macOS | Apple silicon and Intel |
+| Linux with glibc, such as Debian, Ubuntu and Fedora | x64 and ARM. For sandboxed commands, a kernel with Landlock or `bwrap` |
+| Windows | x64 |
+| Alpine and others with musl, Windows on ARM | Not supported |
+
+**Update:** quit `bundsh`, then run `npm install -g bundsh@latest`. Windows cannot replace a program that runs.
+
+**Uninstall:** npm removes only the program. To delete your sessions, settings and API keys in `~/.bundsh` as well, run the first command too:
+
+```sh
+bundsh uninstall --purge
+npm uninstall -g bundsh
+```
+
+Without `--purge`, `bundsh uninstall` keeps those and removes only what `bundsh` can make again. Two things stay: macOS keeps the permissions you gave to Computer Use, and Windows keeps the sandbox's permission entries on the folders that `bundsh` worked in.
+
+### From source
 
 You need [Bun](https://bun.sh) 1.5 or newer.
 
@@ -48,9 +79,7 @@ bun run engine:build
 bun run bundsh
 ```
 
-`engine:build` fetches the dsh-bun submodule and compiles it. Allow about 4 GB of disk space. Then open the printed URL and add a provider in **Settings > Models**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted service. Some are free: see [Start for free](packages/providers/README.md#start-for-free).
-
-To skip the build, use the last dsh-bun release instead. It is a download of about 130 MB, checked by SHA-256, and it lacks only Office previews. It runs on macOS, Linux with glibc (both x64 and ARM) and Windows x64:
+`engine:build` fetches the dsh-bun submodule and compiles it. Allow about 4 GB of disk space. To skip the build, download the engine's last release instead, about 130 MB, checked by SHA-256. It lacks only Office previews:
 
 ```sh
 ./packages/launcher/src/cli.ts setup
@@ -59,11 +88,12 @@ To skip the build, use the last dsh-bun release instead. It is a download of abo
 
 | Command | What it does |
 | --- | --- |
-| `bundsh setup` | Download and verify the released engine. Does nothing if you have it. Run it again when `bundsh` asks for a newer one |
 | `bundsh` | Start the Web UI. `bundsh --help` lists its options |
 | `bundsh plugin list` | Show the included plugins and whether each is on |
 | `bundsh plugin enable <name>`, `disable <name>` | Turn an included plugin on or off |
 | `bundsh plugin add <package>` | Add your own plugin |
+| `bundsh uninstall` | Remove what `bundsh` wrote. Keeps your sessions, settings and keys, unless you add `--purge` |
+| `bundsh setup` | Download the engine. Only needed in a clone |
 | `bundsh help` | Show the launcher's commands and settings |
 
 Sessions, settings and keys stay in `~/.bundsh`, separate from any `~/.dsh`. Set `BUNDSH_HOME` to move them.
@@ -74,7 +104,7 @@ The agent can run commands and read your files. Read the engine's [safety notes]
 
 ## Included plugins
 
-All of them are on from the first start, except `auto`, `worktree` and computer use. `bundsh setup` asks no questions. Names that start with `/` are commands you type; the others are tools the agent uses.
+All of them are on from the first start, except `auto`, `worktree` and computer use. Nothing is asked during setup. Names that start with `/` are commands you type; the others are tools the agent uses.
 
 | Plugin | Commands and tools | What it adds |
 | --- | --- | --- |
@@ -131,7 +161,7 @@ These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplac
 
 - The interface is the Web UI. There is no terminal UI yet.
 - The dsh-bun desktop app does not load these plugins.
-- Tested on Apple silicon only. `bundsh setup` also has downloads for Intel Mac, Linux (x64 and ARM) and Windows x64, but they are untested.
+- Used daily on Apple silicon only. On the other systems, each release is installed, started and removed by a test, and little more.
 
 ## License
 

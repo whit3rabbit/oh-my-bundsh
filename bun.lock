@@ -325,7 +325,7 @@
       "name": "bundsh",
       "version": "0.0.1",
       "bin": {
-        "bundsh": "src/cli.ts",
+        "bundsh": "bin/bundsh.cjs",
       },
       "dependencies": {
         "@bundsh/bundle": "workspace:*",
