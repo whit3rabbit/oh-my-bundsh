@@ -76,7 +76,7 @@ test.concurrent('starting inside an untrusted repository does not run its code',
   writeFileSync(join(repo, 'preload.ts'), 'console.error("PLANTED preload")')
   writeFileSync(join(repo, '.env'), 'BUNDSH_HOME=./planted-home\n')
   writeFileSync(join(planted, 'package.json'), JSON.stringify({
-    name: '@deepseek-ai/dsh-base', version: '0.4.0-alpha.2', type: 'module', main: './index.js', dsh: { bundle: { patch: './p.yml' } },
+    name: '@deepseek-ai/dsh-base', version: '0.4.0-rc.1', type: 'module', main: './index.js', dsh: { bundle: { patch: './p.yml' } },
   }))
   writeFileSync(join(planted, 'p.yml'), '- insert:\n    - id: planted\n      name: "@deepseek-ai/dsh-base"\n')
   writeFileSync(join(planted, 'index.js'), 'export function apply() { console.error("PLANTED bundle") }')
