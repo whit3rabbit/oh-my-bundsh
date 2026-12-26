@@ -15,7 +15,10 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 | Feature | What you get | From |
 | --- | --- | --- |
 | Model providers | Pick from about 90 local servers, gateways and hosted services, such as Ollama, LM Studio, OpenRouter, OpenAI and Anthropic | [providers](packages/providers) |
+| A model for each job | Separate models for the main agent, subagents, planning, carrying out a plan, and small background tasks | [model-switch](packages/model-switch) |
+| Thinking effort | Change how long the model thinks with a slider beside the message box, `/effort` or a shortcut | [thinking](packages/thinking) |
 | Marketplace | Install Claude Code plugins and skills from Git repositories | [marketplace](packages/marketplace) |
+| Skills manager | A page to browse, create, import and switch off skills, including those of Claude Code, Codex, Cursor and others | [skills-manager](packages/skills-manager) |
 | Code intelligence | Definitions, references, type errors and renames from real language servers, and search and rewrite by syntax | [lsp](packages/lsp), [tool-ast](packages/tool-ast) |
 | Debugger | The agent sets breakpoints, steps and reads variables | [debug](packages/debug) |
 | Subagents and sessions | The agent hands research or code tasks to agents of its own, and can read and message your other sessions. `/fork` starts a task that knows the conversation so far | [dispatch](packages/dispatch) |
@@ -28,6 +31,7 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 | Browser | The agent opens and uses web pages in your installed Chrome, Edge, Brave or Chromium, and you watch and can take over in the sidebar. It asks before it opens a site that is not on your computer | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) |
 | Herdr | Status and messages in the Herdr terminal program and desktop app | [herdr](packages/herdr) |
 | Files, editor and Git | Browse and edit the workspace, see diffs and history, commit, and follow child agents, in panels beside and below the chat | [sidebar](packages/sidebar) |
+| Separate checkouts | The agent works on its own branch in a Git worktree, while your files stay as they are. Off by default | [worktree](packages/worktree) |
 | Ghostty terminal | Shell tabs in the Web UI's sidebar, drawn by Ghostty's emulator | [ghostty](packages/ghostty) |
 | Open in your own apps | Open a session's folder in Ghostty, iTerm2, Warp, kitty, VS Code, Cursor, Zed and others that you have installed | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/host/open-in-app/README.md) |
 | Private by default | No telemetry and no DeepSeek account. Web search without a key | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) |
@@ -83,14 +87,17 @@ All of them are on from the first start, except `worktree` and computer use. `bu
 | [dispatch](packages/dispatch) | `/fork`, `/talk`, `/team`, `/agents`, `dispatch_task`, `dispatch_code_task`, `read_transcript`, `interrupt_agent`, `talk_to_session`, `list_sessions` | Background tasks, read-only or for code, and messages between sessions. The agent asks you before it messages a session that you did not mention, or one with wider permissions. What it reads in another session goes to your current model provider |
 | [ghostty](packages/ghostty) | None | Draws the shell tabs in the right sidebar with [Ghostty](https://ghostty.org)'s terminal emulator |
 | [herdr](packages/herdr) | None | Shows in [Herdr](https://herdr.dev) whether bundsh is idle, working or waiting for you, and takes messages from you and other agents there. Does nothing elsewhere |
-| [lsp](packages/lsp) | `lsp`, `lsp_diagnostics`, `lsp_rename` | Jumps to definitions and references, finds type errors, and renames a symbol everywhere. TypeScript and Python work at once; Go, C, C++ and Rust need their language server installed |
+| [lsp](packages/lsp) | `/lsp`, `lsp`, `lsp_diagnostics`, `lsp_rename` | Jumps to definitions and references, finds type errors, and renames a symbol everywhere. TypeScript and Python work at once. Go, C, C++, Rust, Zig and others need their language server installed, and 43 more presets can be turned on in `~/.bundsh/lsp.json`. `/lsp` shows which servers run |
 | [marketplace](packages/marketplace) | `/marketplace`, `/skills` | Installs Claude Code plugins and skills from Git repositories, and switches any skill off. You approve MCP servers and hooks before they run |
+| [model-switch](packages/model-switch) | None | Settings for the model and thinking effort of the main agent, subagents, `/plan`, carrying out a plan, and small tasks such as session titles. Shows the model of a subagent in its header |
 | [providers](packages/providers) | None | About 90 local servers, gateways and hosted services to pick by name on the Models page |
 | [read-guard](packages/read-guard) | None | The agent cannot overwrite a file it has not read, or one that changed since |
 | [schema-compat](packages/schema-compat) | None | Adapts tool schemas to what Kimi, Gemini, OpenAI and local servers accept, so that one MCP tool cannot fail every request |
 | [session-search](packages/session-search) | `session_search` and four more | The agent finds what was done in earlier sessions of the same directory. What it finds goes to your current model provider |
 | [sidebar](packages/sidebar) | `sidebar_open`, off until you turn it on | Files, an editor, Git, tasks and terminals in the right sidebar and a panel below the chat. Runs no program that a repository names |
+| [skills-manager](packages/skills-manager) | None | A Skills page, in the sidebar and Settings, to browse, create, import, switch off and delete skills. Shows about how many tokens each one costs, finds those of other agents without changing them, and manages what `marketplace` installed |
 | [stats](packages/stats) | None | A Statistics tab with the tokens, cache hits and time of each turn and step |
+| [thinking](packages/thinking) | `/effort [level]` | A thinking-effort slider beside the model selector, and a shortcut to step through the levels: Ctrl+Shift+E, or Cmd+Shift+E in a browser on macOS. Hidden for models without such levels |
 | [tool-ast](packages/tool-ast) | `ast_grep`, `ast_edit` | Searches and rewrites code by syntax instead of text |
 | [worktree](packages/worktree) | `enter_worktree`, `exit_worktree` | **Off.** The agent works on its own branch in a separate checkout. Turn it on with `bundsh plugin enable worktree` |
 
@@ -104,7 +111,7 @@ bundsh plugin disable tool-ast
 
 Starting `bundsh` makes no outside requests in our test, which watches the first 12 seconds through a recording proxy. The proxy cannot see a connection that ignores proxy settings.
 
-These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, your model provider, a push or pull in the Git tab, web content in a file preview, web search and web fetch, and sites you let the agent's browser open. Once you allow one public site, its pages can load from, and send to, any public address. An MCP server that you allowed, or added yourself, starts with `bundsh` and may go online then. The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.
+These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, the same actions on the Marketplace tab of the Skills page, your model provider, a push or pull in the Git tab, web content in a file preview, web search and web fetch, and sites you let the agent's browser open. Once you allow one public site, its pages can load from, and send to, any public address. An MCP server that you allowed, or added yourself, starts with `bundsh` and may go online then. The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.
 
 ## How it fits together
 
@@ -121,7 +128,6 @@ These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplac
 - The interface is the Web UI. There is no terminal UI yet.
 - The dsh-bun desktop app does not load these plugins.
 - Tested on Apple silicon only. `bundsh setup` also has downloads for Intel Mac, Linux (x64 and ARM) and Windows x64, but they are untested.
-- On macOS, startup prints a warning that the `cua-macos` computer-use helper is missing. It comes from the engine and is harmless.
 
 ## License
 
