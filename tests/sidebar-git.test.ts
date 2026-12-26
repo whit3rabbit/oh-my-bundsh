@@ -415,7 +415,7 @@ describe('in a clone that left files out', () => {
 
 // A stand-in for Git LFS, which not every computer has. Like the real one, it takes its programs from Git's settings.
 describe('with Git LFS set up by the user', () => {
-  const GLOBAL = process.env.GIT_CONFIG_GLOBAL
+  const { GIT_CONFIG_GLOBAL: GLOBAL, GIT_CONFIG_NOSYSTEM: NOSYSTEM } = process.env
   const lfs = (file: string): void => {
     writeFileSync(file, `#!/bin/sh
 case $1 in
@@ -431,6 +431,8 @@ esac
     lfs(program)
     writeFileSync(join(home, 'gitconfig'), `[filter "lfs"]\n\tclean = ${program} clean\n\tsmudge = ${program} smudge\n\trequired = true\n[credential]\n\thelper = "!echo mine >> ${ran}; :"\n`)
     process.env.GIT_CONFIG_GLOBAL = join(home, 'gitconfig')
+    // A real Git LFS that is set up for the whole computer would run in place of this one.
+    process.env.GIT_CONFIG_NOSYSTEM = '1'
     writeFileSync(join(work, '.gitattributes'), '*.txt filter=lfs\n')
     raw(work, 'commit', '-qam', 'lfs')
     branch()
@@ -439,6 +441,8 @@ esac
   afterEach(() => {
     if (GLOBAL === undefined) delete process.env.GIT_CONFIG_GLOBAL
     else process.env.GIT_CONFIG_GLOBAL = GLOBAL
+    if (NOSYSTEM === undefined) delete process.env.GIT_CONFIG_NOSYSTEM
+    else process.env.GIT_CONFIG_NOSYSTEM = NOSYSTEM
   })
 
   test('its extensions do not run', async () => {
