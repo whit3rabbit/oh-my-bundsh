@@ -73,6 +73,7 @@ lsp.{json,yaml,yml} optional user language server config (and hidden .lsp.* vari
 lsp/<server>/       the only place, besides the temporary directory, that a language server may write to (cache/, data/, state/)
 marketplace/        installed Claude Code plugins, their catalogs, data and state.json, written by the marketplace plugin
 skills/             the user's skills. The marketplace plugin adds some, and changes only those it recorded
+skills-manager/     state.json (disabled skills/sources, entry placement) and trash/, written by the skills-manager plugin
 everything else     written by the engine: settings, sessions, credentials
 ```
 
@@ -106,6 +107,7 @@ The launcher writes the profile's `package.json` once, gives it those two defaul
 | Model routing (`@bundsh/model-switch`) is its own plugin, not part of `@bundsh/providers` | `@bundsh/providers` stays pure catalog data with no browser bundle or runtime hooks, and users can disable either independently. The engine's privacy Models page (`ui-settings-endpoints`) has no extension slot | Adds a second settings section (**Model switch**) and a committed browser bundle in `lib` |
 | Tool schemas are adapted by a plugin, through an engine event that only sees the sent copy | Rules change with each provider and need no engine release. Validation and session logs keep the original | Which rules an endpoint gets is a guess from its model name, protocol and address |
 | Marketplaces are a plugin with slash commands, and no tool | The engine's own plugin index holds DSH packages, not Claude Code's format. Without a tool, a prompt injection cannot install code | The agent cannot install a skill when asked to; the user types the command |
+| `@bundsh/skills-manager` talks to `@bundsh/marketplace` through an optional Cordis service (`bundshMarketplace`) | Plugins never import each other and each must work alone. Sharing the service keeps `/skills disable` and the Web UI in sync with no agent tool | Two small state files when `@bundsh/marketplace` is off; browser half commits `lib/client.js` built by `Bun.build` |
 | The engine's hook protocol is copied, and its bridge rewritten | The executable has neither, and the bridge does not know Claude Code's tool names | A script must run after each engine update; a test checks it |
 | `@bundsh/compact` shadows `/compact` per agent and clamps below stock `compaction-basic` | Presets mount stock `compaction-basic`, and our bundle may not override engine-owned rows | Higher thresholds and `off`/`auto` suppression wait for a `compaction/before-auto` hook in `dsh-bun` |
 | `@bundsh/dispatch` extends `ctx.subagents` with non-colliding host tools and uses `ctx.get('worktrees')` opportunistically | Reuses the engine's broker, sandbox, and UI without overriding presets or pulling `@bundsh/worktree` on by default | Built-in `subagent-settled` notice still fires if a parent finishes waiting inside `read_transcript`; the plugin adds a notice of its own only for a parent that was closed since the task began; worktree isolation requires `bundsh plugin enable worktree` |

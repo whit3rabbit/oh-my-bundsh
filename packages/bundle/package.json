@@ -26,6 +26,7 @@
     "@bundsh/schema-compat": "workspace:*",
     "@bundsh/session-search": "workspace:*",
     "@bundsh/sidebar": "workspace:*",
+    "@bundsh/skills-manager": "workspace:*",
     "@bundsh/stats": "workspace:*",
     "@bundsh/thinking": "workspace:*",
     "@bundsh/tool-ast": "workspace:*",
