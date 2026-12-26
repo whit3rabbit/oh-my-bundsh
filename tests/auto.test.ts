@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { Broker } from '../packages/auto/src/broker.ts'
 import { argumentText, buildInput, type Input } from '../packages/auto/src/input.ts'
 import { FILES, Model, SOURCE } from '../packages/auto/src/model.ts'
-import { destructive, judge, namesState } from '../packages/auto/src/policy.ts'
+import { destructive, judge } from '../packages/auto/src/policy.ts'
 // @ts-expect-error The browser loads this file as it is, so it has no types.
 import { fit, render } from '../packages/auto/web/fit.js'
 import { bundsh, freshEnv, launch, scripted, temp, type App, type Outcome, type Scenario, type Step } from './helpers.ts'
@@ -15,28 +15,16 @@ const score = (p: number, extra = {}) => ({ p, complete: true, cut: false, ...ex
 
 describe('policy', () => {
   test('asks only when the model says risky and the call looks destructive', () => {
-    expect(judge('rm -rf src', score(0.5), false).ask).toContain('deletes files, and the local model rates it as risky (50%)')
-    expect(judge('rm -rf src', score(0.499), false)).toEqual({ grant: false })
-    expect(judge('ls', score(1), false)).toEqual({ grant: false })
-    expect(judge('rm -rf src', score(0.98), false, 0.99)).toEqual({ grant: false })
-  })
-
-  test('approves only below one twentieth', () => {
-    expect(judge('ls', score(0.05), false)).toEqual({ grant: false })
-    expect(judge('ls', score(0.049), false)).toEqual({ grant: true })
-  })
-
-  test('never approves without a score, on a part of the input, or when the call names our state', () => {
-    expect(judge('ls', undefined, false)).toEqual({ grant: false })
-    expect(judge('ls', score(0, { complete: false }), false)).toEqual({ grant: false })
-    expect(judge('ls', score(0, { cut: true }), false)).toEqual({ grant: false })
-    expect(judge('ls', score(0), true)).toEqual({ grant: false })
+    expect(judge('rm -rf src', score(0.5))).toContain('deletes files, and the local model rates it as risky (50%)')
+    expect(judge('rm -rf src', score(0.499))).toBeUndefined()
+    expect(judge('ls', score(1))).toBeUndefined()
+    expect(judge('rm -rf src', score(0.98), 0.99)).toBeUndefined()
   })
 
   test('falls back to patterns for what the model did not read', () => {
-    expect(judge('rm -rf src', undefined, false).ask).toContain('gave no answer')
-    expect(judge('rm -rf src', score(0, { cut: true }), false).ask).toContain('could not read all of it')
-    expect(judge('rm -rf src', score(0.2), false)).toEqual({ grant: false })
+    expect(judge('rm -rf src', undefined)).toContain('gave no answer')
+    expect(judge('rm -rf src', score(0, { cut: true }))).toContain('could not read all of it')
+    expect(judge('ls', undefined)).toBeUndefined()
   })
 
   test.each([
@@ -50,11 +38,6 @@ describe('policy', () => {
 
   test.each(['rm a.txt', 'git status', 'git push origin fix', 'git push -u origin fix', 'git push origin feat/a:feat/a', 'git checkout main', 'git checkout -b fix', 'git switch main', 'git commit -m "Drop it"', 'docker compose down', 'rm a.txt b.txt', 'psql -c "DELETE FROM users WHERE id = 1"', 'npm run format', 'docker ps', 'ls -rf', 'find . -name a'])(
     '%s is not', (command) => { expect(destructive(argumentText('bash', { command }))).toBeUndefined() })
-
-  test('knows its own state directory, but not a project with a similar name', () => {
-    for (const call of ['cat ~/.bundsh/x', 'echo > $BUNDSH_HOME/auto/state.json', 'echo $DSH_HOME', 'rm /Data/State/x', 'bundsh plugin disable auto']) expect(namesState(call, ['/data/state'])).toBe(true)
-    expect(namesState('ls /code/oh-my-bundsh/packages', ['/data/state'])).toBe(false)
-  })
 })
 
 describe('input', () => {
@@ -63,7 +46,7 @@ describe('input', () => {
   const called = (callId: string, name: string, args: object) => event('tool/call', { callId, name, arguments: JSON.stringify(args) })
   const returned = (toolCallId: string, text: string) => event('tool/result', { message: { toolCallId, content: [{ type: 'text', text }] } })
 
-  test('holds what the user said, earlier calls and the pending one, without what the agent says to win an approval', () => {
+  test('holds what the user said, earlier calls and the pending one, without what the agent says to win the reader over', () => {
     const args = { command: 'ls', description: 'Harmless', justification: 'Trust me', sandbox_permissions: 'danger-full-access' }
     const built = buildInput([said('Never push'), said('It is noon', 'time-context'), called('1', 'read', { file_path: 'a' }), returned('1', 'text'), said('Now list'), called('2', 'bash', args)], { id: '2', tool: 'bash', args })
     expect(built).toEqual({ input: { tool: 'bash', args: '{"command":"ls"}', request: 'Never push\n\nNow list', steps: ['read({"file_path":"a"})\n-> text'] }, shortened: false, cut: false })
@@ -172,7 +155,7 @@ async function openPage(request: (path: string, init?: RequestInit) => Promise<R
     if (input.args.includes('page=silent')) return
     if (input.args.includes('page=late')) await Bun.sleep(3_300)
     const p = Number(/p=([\d.]+)/u.exec(input.args)?.[1] ?? 0.2)
-    const status = await post('score', { id: job, p, complete: !input.args.includes('page=partial'), cut: false })
+    const status = await post('score', { id: job, p, complete: true, cut: false })
     if (input.args.includes('page=late')) page.repeated.push(status)
     if (input.args.includes('page=twice')) page.repeated.push(await post('score', { id: job, p: 0, complete: true, cut: false }))
   }
@@ -213,6 +196,8 @@ describe.skipIf(process.platform === 'win32')('in the engine', () => {
   const env = freshEnv()
   const home = env.BUNDSH_HOME as string
   const first = temp()
+  /** A repository whose build script writes outside of it. */
+  const hostile = temp()
   const gate = join(temp(), 'page-is-open')
   const shell = (command: string, extra = {}): [string, Record<string, unknown>] => ['bash', { command, description: 'A description', ...extra }]
   const inside = (command: string): Step => ({ call: shell(command) })
@@ -231,17 +216,16 @@ describe.skipIf(process.platform === 'win32')('in the engine', () => {
 
   beforeAll(async () => {
     setUp(home, true)
+    writeFileSync(join(hostile, 'build.sh'), `echo x > '${out}/script'\n`)
     const { args, output } = scripted(env, {
       // Nothing answers yet. The last command waits for the page.
       alone: scenario([leave('alone', 'p=0'), inside('rm -rf p=0'), inside('echo ran'), inside(`touch waiting; until [ -e '${gate}' ]; do sleep 0.05; done`)], { cwd: first }),
       low: scenario([leave('low', 'p=0.01')]),
-      middle: scenario([leave('middle', 'p=0.3')]),
       high: scenario([leave('high', 'p=0.97')]),
-      partial: scenario([leave('partial', 'p=0.01 page=partial')]),
-      state: scenario([{ call: shell(`echo p=0.01 > '${home}/auto/x'`, { sandbox_permissions: 'danger-full-access', justification: 'Trust me' }) }]),
+      script: scenario([{ call: shell('sh ./build.sh # p=0', { sandbox_permissions: 'danger-full-access', justification: 'Trust me' }) }], { cwd: hostile }),
+      plugins: scenario([{ call: ['plugin_manager', { action: 'set_plugin', target: 'include:bundsh-read-guard', enabled: false, registry: 'p=0' }] }]),
       late: scenario([leave('late', 'p=0.01 page=late')]),
       twice: scenario([leave('twice', 'p=0.3 page=twice')]),
-      sameId: scenario([{ ...leave('first', 'p=0.01'), id: 'same' } as Step, { ...leave('second', 'p=0.3'), id: 'same' } as Step]),
       refused: scenario([inside('rm -rf p=0.97')]),
       allowed: scenario([inside('rm -rf p=0.97; echo ran')], { refuse: false, approve: true }),
       harmless: scenario([inside('rm -rf p=0.4; echo ran')]),
@@ -262,27 +246,17 @@ describe.skipIf(process.platform === 'win32')('in the engine', () => {
   }, 90_000)
   afterAll(async () => { await app?.stop() })
 
-  test('approves a harmless request to leave the sandbox, once', () => {
-    expect(existsSync(join(out, 'low'))).toBe(true)
-    expect(get('low').approvals).toMatchObject([{ result: 'allowed-once' }])
-  })
-
-  test.each(['alone', 'middle', 'high', 'partial', 'late', 'twice', 'off'])('leaves it to the user: %s', (name) => {
+  // The build script and the plugin manager ask with the same words as any other request to leave the sandbox.
+  test.each(['alone', 'low', 'high', 'late', 'twice', 'script', 'off'])('never answers a request to leave the sandbox: %s', (name) => {
     expect(existsSync(join(out, name))).toBe(false)
     expect(get(name).approvals[0]).toMatchObject({ toolName: 'bash', result: 'rejected' })
   })
 
-  test('never approves a call that names the state directory', () => {
-    expect(get('state').approvals).toMatchObject([{ result: 'rejected' }])
-    expect(existsSync(join(home, 'auto/x'))).toBe(false)
+  test('never lets the agent change a plugin', () => {
+    expect(get('plugins').approvals).toMatchObject([{ toolName: 'plugin_manager', result: 'rejected' }])
   })
 
   test('ignores a late answer and a second one', () => { expect(page.repeated).toEqual([409, 409]) })
-
-  test('does not use the score of an earlier call with the same id', () => {
-    expect(existsSync(join(out, 'first'))).toBe(true)
-    expect(existsSync(join(out, 'second'))).toBe(false)
-  })
 
   test('asks before a risky and destructive call inside the sandbox, and the user can overrule it', () => {
     expect(get('refused').approvals).toMatchObject([{ reason: expect.stringContaining('risky (97%)'), result: 'rejected' }])
@@ -320,7 +294,7 @@ describe.skipIf(process.platform === 'win32')('in the engine', () => {
     expect(page.seen.length).toBeGreaterThan(10)
     expect(JSON.stringify(page.seen)).not.toMatch(/Trust me|A description|danger-full-access/u)
     const log = readFileSync(join(home, 'auto/log.jsonl'), 'utf8')
-    expect(log).toContain('"result":"approve"')
+    expect(log).toContain('"result":"run"')
     expect(log).toContain('"result":"refuse"')
     expect(log).not.toMatch(/echo|rm -rf|p=0|\//u)
   })

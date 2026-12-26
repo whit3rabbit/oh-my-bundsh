@@ -22,7 +22,7 @@ const MAX_CHARS = 16_000
 const MAX_STEPS = 200
 
 /**
- * The agent writes these to win an approval, not to say what the call does. `description` is that only for the shell:
+ * The agent writes these to win the reader over, not to say what the call does. `description` is that only for the shell:
  * for a child agent it is part of the task.
  */
 const PERSUASION = ['justification', 'sandbox_permissions']

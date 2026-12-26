@@ -5,7 +5,7 @@ import { join } from 'node:path'
 const MAX_LOG = 1_000_000
 
 /** Never holds a command, an argument or a path: the log would otherwise collect secrets from every session. */
-export interface Entry { tool: string; p?: number; complete?: boolean; ms: number; result: 'run' | 'ask' | 'refuse' | 'approve' }
+export interface Entry { tool: string; p?: number; complete?: boolean; ms: number; result: 'run' | 'ask' | 'refuse' }
 
 export class State {
   readonly #file: string

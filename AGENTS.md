@@ -17,7 +17,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `scripts/engine.ts` | | Builds the submodule into `dist/engine` and updates it |
 | `packages/launcher` | `bundsh` | The command. `profile.ts` also gives each profile two defaults once: the engine's browser on, its Computer Use off. `upstream.json` pins the release that `bundsh setup` downloads |
 | `packages/bundle` | `@bundsh/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
-| `packages/auto` | `@bundsh/auto` | `/auto`: a local model scores every tool call in the open Web UI (WebGPU). Off by default. It is the only plugin that may approve something for the user, and only as `src/policy.ts` says. The page reports a number and never decides. `/auto setup` is its only download |
+| `packages/auto` | `@bundsh/auto` | `/auto`: a local model scores every tool call in the open Web UI (WebGPU). Off by default. It may only ask, never approve: the model cannot see what a script does, and text in a file can pose as the user. The page reports a number and never decides. `/auto setup` is its only download |
 | `packages/banner` | `@bundsh/banner` | Smallest working plugin. Copy it to start a new one |
 | `packages/code-review` | `@bundsh/code-review` | `/review`, derived from a third-party plugin (Apache-2.0). Its reviewer must stay unable to write |
 | `packages/compact` | `@bundsh/compact` | `/compact [instructions]` and `/autocompact`: structured 9-section summarization, reactive tail retention, circuit breaker/thrashing guard rails, and `PreCompact`/`PostCompact` events |

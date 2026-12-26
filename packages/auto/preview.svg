@@ -26,7 +26,7 @@
   <text x="354" y="206">Runs</text>
   <text x="590" y="206" class="s" text-anchor="end">harmless</text>
   <path d="M332 241L336 245L343 236" stroke="#1f8a5b" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="354" y="246">Approved for you</text>
+  <text x="354" y="246">Runs</text>
   <text x="590" y="246" class="s" text-anchor="end">harmless</text>
   <rect x="322" y="266" width="276" height="30" rx="8" fill="#fdf3e1"/>
   <circle cx="337" cy="281" r="5" fill="#e0a030"/>

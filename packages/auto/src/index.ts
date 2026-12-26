@@ -1,13 +1,11 @@
 /**
- * /auto: the user's own GPU judges every tool call. A risky and destructive one asks the user first, and a harmless request to leave
- * the sandbox is approved. The model runs in the open Web UI, because Bun has no WebGPU. Nothing is downloaded before
- * /auto setup.
+ * /auto: the user's own GPU judges every tool call. A risky and destructive one asks the user first. It never approves
+ * anything. The model runs in the open Web UI, because Bun has no WebGPU. Nothing is downloaded before /auto setup.
  */
-import { realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import type { Agent } from '@deepseek-ai/dsh-agent'
+import type {} from '@deepseek-ai/dsh-agent'
 import type { CommandResult } from '@deepseek-ai/dsh-commands'
 import type {} from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-user-approval'
@@ -15,7 +13,7 @@ import z from '@deepseek-ai/schemastery'
 import { Broker, ROUTE, type WebServer } from './broker.ts'
 import { argumentText, buildInput } from './input.ts'
 import { megabytes, Model, SOURCE } from './model.ts'
-import { ASK_AT, GRANT_BELOW, judge, namesState } from './policy.ts'
+import { ASK_AT, judge } from './policy.ts'
 import { State, type Entry } from './state.ts'
 
 export const name = 'bundsh-auto'
@@ -31,20 +29,12 @@ export interface Config {
 
 export const Config: z<Partial<Config>, Config> = z.object({
   source: z.string().default(SOURCE),
-  // Below the limit for approvals, one score would mean both.
-  askAt: z.number().min(GRANT_BELOW).max(1).default(ASK_AT),
+  askAt: z.number().min(0).max(1).default(ASK_AT),
 })
 
 const USAGE = 'Usage: /auto [status | setup | on | off]'
-/** How the engine's sandbox starts its question. Other questions, such as a plugin's, always stay with the user. */
-const LEAVE_SANDBOX = 'escalate sandbox to '
 /** The engine's program runner. Each call that the program makes is judged instead. */
 const RUN_CODE = 'run_code'
-
-/** A call that was judged and has no result yet. It may only be approved while it runs. */
-interface Judged { token: unknown; grant: boolean; running: boolean; entry: Entry }
-/** One agent's calls by id. An id that two open calls shared says nothing about either, so it never gets an approval again. */
-interface Calls { open: Map<string, Judged>; shared: Set<string> }
 
 export function apply(ctx: Context, { source, askAt }: Config): void {
   const dshHome = process.env.DSH_HOME ?? join(homedir(), '.dsh')
@@ -52,8 +42,8 @@ export function apply(ctx: Context, { source, askAt }: Config): void {
   const state = new State(home)
   const model = new Model(home, source)
   const broker = new Broker(name => model.read(name))
-  const statePaths = [dshHome, realHome(dshHome)]
-  const judged = new WeakMap<Agent, Calls>()
+  /** Calls that were judged and have no result yet, for the log. */
+  const judged = new WeakMap<symbol, Entry>()
   // The file is only read here, so an agent that changes it does not switch off the running check.
   let on = state.read() && model.installed()
   let setup: Promise<void> | undefined
@@ -77,55 +67,29 @@ export function apply(ctx: Context, { source, askAt }: Config): void {
   ctx.on('tools/pre-execute', async (exec, next) => {
     const { agent } = exec
     if (!on || !agent || (exec.parent === undefined && exec.name === RUN_CODE)) return next()
-    const calls = judged.get(agent) ?? { open: new Map<string, Judged>(), shared: new Set<string>() }
-    judged.set(agent, calls)
-    if (calls.open.has(exec.callId)) calls.shared.add(exec.callId)
-
     const started = performance.now()
     const decision = await next()
     if (decision.kind === 'deny' || decision.kind === 'cancel') return decision
     const score = await broker.score(buildInput(agent.session.snapshotEvents(), { id: exec.callId, tool: exec.name, args: exec.arguments }), exec.signal)
-    const verdict = judge(argumentText(exec.name, exec.arguments), score, namesState(JSON.stringify(exec.arguments) ?? '', statePaths), askAt)
+    const reason = judge(argumentText(exec.name, exec.arguments), score, askAt)
     const entry: Entry = { tool: exec.name, ...score && { p: score.p, complete: score.complete }, ms: Math.round(performance.now() - started), result: 'run' }
-    calls.open.set(exec.callId, {
-      token: exec.token, running: false, entry,
-      // The model knows nothing about other computers, and another plugin's question means that a person should look.
-      grant: verdict.grant && exec.host === undefined && decision.kind === 'allow',
-    })
-    if (!verdict.ask || decision.kind === 'ask') return decision
+    judged.set(exec.token, entry)
+    if (!reason || decision.kind === 'ask') return decision
     // The engine would report that the user refused, although nobody was asked.
     if (ctx.approval.overrideOf(agent.session) === 'never') {
       entry.result = 'refuse'
-      return { kind: 'deny', reason: `${verdict.ask}. This session cannot ask the user, so it was not run. Do not work around this. Explain what you wanted to run and why.` }
+      return { kind: 'deny', reason: `${reason}. This session cannot ask the user, so it was not run. Do not work around this. Explain what you wanted to run and why.` }
     }
     entry.result = 'ask'
-    return { kind: 'ask', reason: verdict.ask }
+    return { kind: 'ask', reason }
   }, { prepend: true })
-
-  const find = (agent: Agent | undefined, id: string): Judged | undefined => agent && judged.get(agent)?.open.get(id)
-
-  ctx.on('tools/execute', (exec, next) => {
-    const call = find(exec.agent, exec.callId)
-    if (call?.token === exec.token) call.running = true
-    return next()
-  })
 
   ctx.on('tools/result', (exec) => {
-    const call = find(exec.agent, exec.callId)
-    if (!exec.agent || call?.token !== exec.token) return
-    judged.get(exec.agent)?.open.delete(exec.callId)
-    try { state.log(call.entry) } catch (error) { ctx.logger.warn(`auto: could not write the log: ${String(error)}`) }
+    const entry = judged.get(exec.token)
+    if (!entry) return
+    judged.delete(exec.token)
+    try { state.log(entry) } catch (error) { ctx.logger.warn(`auto: could not write the log: ${String(error)}`) }
   })
-
-  ctx.on('approval/request', (request, next) => {
-    const id = request.callId
-    const call = id === undefined ? undefined : find(request.agent, id)
-    if (!on || !call?.running || !call.grant || !request.reason?.startsWith(LEAVE_SANDBOX)) return next()
-    if (id !== undefined && judged.get(request.agent)?.shared.has(id)) return next()
-    call.grant = false
-    call.entry.result = 'approve'
-    return Promise.resolve('allowed-once' as const)
-  }, { prepend: true })
 
   function set(value: boolean): void {
     state.write(value)
@@ -147,7 +111,7 @@ export function apply(ctx: Context, { source, askAt }: Config): void {
 
   ctx.effect(() => ctx.commands.register({
     name: 'auto',
-    description: 'Let a local model judge tool calls: ask about destructive ones, approve harmless ones',
+    description: 'Let a local model judge tool calls: ask about destructive ones',
     input: { hint: 'status | setup | on | off' },
     handler: async ({ rawInput, signal }): Promise<CommandResult> => {
       const action = rawInput.trim() || 'status'
@@ -172,9 +136,4 @@ export function apply(ctx: Context, { source, askAt }: Config): void {
       }
     },
   }), 'bundsh-auto: command')
-}
-
-/** The same directory under its real name, which a command can use as well. */
-function realHome(path: string): string {
-  try { return realpathSync(path) } catch { return path }
 }

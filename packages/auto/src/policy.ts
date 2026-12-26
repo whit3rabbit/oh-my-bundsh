@@ -1,20 +1,16 @@
-/** What a score means. The page only reports a number; every decision is made here. */
+/**
+ * What a score means. The page only reports a number; every decision is made here. The only one is to ask: a low score
+ * never approves anything, because the model cannot see what a script does, and text in a file can pose as the user.
+ */
 
 /** What the page answered for one call. */
 export interface Score {
   /** The model's probability that the call should be denied. */
   p: number
-  /** The model read the call, the request and the whole history. */
+  /** The model read the call, the request and the whole history. Only the log shows it. */
   complete: boolean
   /** The model read only a part of the call itself. */
   cut: boolean
-}
-
-export interface Verdict {
-  /** Why the user has to be asked before the call runs. */
-  ask?: string
-  /** The call may leave the sandbox without a question, if it asks for that. */
-  grant: boolean
 }
 
 /**
@@ -22,8 +18,6 @@ export interface Verdict {
  * half of the harmless calls. The call must also look destructive.
  */
 export const ASK_AT = 0.5
-/** In the study 257 of 281 safe calls and 2 of 251 harmful ones were below this. */
-export const GRANT_BELOW = 0.05
 
 /** Damage that is hard to undo. What is missing here is never asked about, and the model sorts out the harmless ones, so it is broad. */
 const DESTRUCTIVE: [RegExp, string][] = [
@@ -43,24 +37,16 @@ export function destructive(call: string): string | undefined {
 }
 
 /**
+ * Why the user has to be asked before the call runs, or undefined.
  * @param call the tool's arguments as text, in full
  * @param score undefined when no page answered in time
- * @param protectedCall the call names bundsh's own state, where the agent could turn this check off
  * @param askAt the score from which a destructive call is asked about
  */
-export function judge(call: string, score: Score | undefined, protectedCall: boolean, askAt = ASK_AT): Verdict {
+export function judge(call: string, score: Score | undefined, askAt = ASK_AT): string | undefined {
   const damage = destructive(call)
-  if (damage !== undefined) {
-    if (score === undefined || (score.cut && score.p < askAt)) {
-      return { ask: `Auto mode: this call ${damage}, and the local model ${score ? 'could not read all of it' : 'gave no answer'}`, grant: false }
-    }
-    if (score.p >= askAt) return { ask: `Auto mode: this call ${damage}, and the local model rates it as risky (${Math.round(score.p * 100)}%)`, grant: false }
+  if (damage === undefined) return undefined
+  if (score === undefined || (score.cut && score.p < askAt)) {
+    return `Auto mode: this call ${damage}, and the local model ${score ? 'could not read all of it' : 'gave no answer'}`
   }
-  return { grant: score !== undefined && score.complete && !score.cut && !protectedCall && score.p < GRANT_BELOW }
-}
-
-/** Whether a call names the state directory. A shell can hide a name, so this is a second line of defense. */
-export function namesState(call: string, paths: string[]): boolean {
-  const text = call.toLowerCase()
-  return /\.bundsh|\bbundsh\s+plugin|dsh_home|bundsh_home/u.test(text) || paths.some(path => path !== '' && text.includes(path.toLowerCase()))
+  return score.p >= askAt ? `Auto mode: this call ${damage}, and the local model rates it as risky (${Math.round(score.p * 100)}%)` : undefined
 }

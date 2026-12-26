@@ -78,7 +78,7 @@ All of them are on from the first start, except `auto`, `worktree` and computer 
 
 | Plugin | Commands and tools | What it adds |
 | --- | --- | --- |
-| [auto](packages/auto) | `/auto` | **Off.** A small model on your own GPU judges every tool call. It asks before one destroys something, and approves harmless requests to leave the sandbox. Experimental. Turn it on with `bundsh plugin enable auto` |
+| [auto](packages/auto) | `/auto` | **Off.** A small model on your own GPU judges every tool call. It asks before one destroys something, and never approves anything. Experimental. Turn it on with `bundsh plugin enable auto` |
 | [banner](packages/banner) | None | Prints the plugin version at startup. The smallest working plugin, to copy for your own |
 | `browser`, from the [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) | 14 tools that start with `browser_` | Opens, reads and operates web pages in a fresh browser without your sign-ins. No browser is included: without an installed one, the agent gets no such tools. They add about 2,000 tokens to each request |
 | Computer use, from the [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/computer-use/cua/README.md), on macOS. **Off by default** | `cua_run_code` | Reads and operates your desktop applications, after asking about each one. Turn it on under **Plugins > Computer use**. It adds about 6,000 tokens to each request, too many for a model with a 32K context window |

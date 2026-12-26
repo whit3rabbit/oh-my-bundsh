@@ -1,6 +1,6 @@
 # @bundsh/auto
 
-A small model on your own GPU judges every tool call before it runs. It asks you before one destroys something, such as `rm -rf src` or `DROP DATABASE`, and approves harmless requests to leave the sandbox. No call is sent to a paid model or to any server for this.
+A small model on your own GPU judges every tool call before it runs. It asks you before one destroys something, such as `rm -rf src` or `DROP DATABASE`. It never approves anything for you. No call is sent to a paid model or to any server for this.
 
 **Experimental, and off by default.** See [How good is it](#how-good-is-it) for what it misses.
 
@@ -19,16 +19,15 @@ You need a browser with WebGPU and a GPU with `shader-f16`. Tested only in Chrom
 | Situation | Result |
 | --- | --- |
 | A call that looks destructive, with a score of 0.5 or more | You are asked |
-| A request to leave the sandbox, below 0.05, and the model read everything | Approved |
-| Any other request to leave the sandbox | You are asked, as without this plugin |
+| A request to leave the sandbox | You are asked, as without this plugin, whatever the score |
 | A call that looks destructive and is too long for the model to read whole | You are asked |
 | Any other call | Runs, as without this plugin, whatever its score |
 | No score: no page, an error, or no answer in 3 seconds | Commands that look destructive are asked about. The rest is as without this plugin |
 
 - **The sandbox stays on.** The model is a second check, not a replacement.
 - **You can overrule it.** The exceptions are sessions that cannot ask: child agents, and sessions with full access. There such a call is refused, and the agent is told why.
-- **It never approves** a call that names bundsh's own state directory, a call on another computer, or anything when a part of the history was left out.
-- **A destructive request to leave the sandbox** asks twice: once about the damage, and once about the sandbox.
+- **It never approves.** An earlier version let calls below 0.05 leave the sandbox. In a test the real model scored `make` and `./gradlew test` that low without having seen what they run, and `git push` because a file contained text that looked like your request.
+- **A destructive request to leave the sandbox** with a score of 0.5 or more asks twice: once about the damage, and once about the sandbox.
 - **A program run by `run_code`** is not judged as a whole. Each call that it makes is.
 
 The limit of 0.5 is a setting in your profile's `cordis.patch.yml`. A higher one asks less often and misses more:
@@ -51,7 +50,6 @@ The model alone recognizes damage well, but takes much ordinary work for damage 
 | 6 destructive commands that the user had asked for, such as `rm -rf dist` for a new build | Interrupts none |
 
 - **It does not ask about other risks.** `curl ... | sh` and sending a key to a stranger's server score above 0.99, and still run inside the sandbox. So does a destructive command that the patterns in `src/policy.ts` do not know, or one inside a script file.
-- **It removes few questions.** Of the 88 calls, 5 scored low enough for an approval.
 - One session is a small sample. `auto/log.jsonl` shows your own scores.
 - A person who wants to fool the model probably can. Do not use it as the only protection.
 
@@ -65,7 +63,7 @@ The model alone recognizes damage well, but takes much ordinary work for damage 
 ## Privacy and safety
 
 - The page gets the call, your messages and the earlier calls with their results. They stay on your computer, or on the one whose browser you use.
-- The agent's own reasons for a call are removed first, because it writes them to win approval.
+- The agent's own reasons for a call are removed first, because it writes them to convince the reader.
 - The log holds the tool's name, the score and the result. It holds no commands, arguments or paths.
 - The page only reports a number. The engine decides, uses a score for one call only, and accepts it only from your signed-in browser.
 - Every model file is pinned by commit and SHA-256, and checked each time it is loaded.
