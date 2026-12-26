@@ -33,7 +33,7 @@ export {
   SessionGuard,
   stockBasicThreshold,
   THRASH_LIMIT,
-  THRASH_TURN_WINDOW,
+  THRASH_STEP_WINDOW,
 } from './policy.ts'
 export {
   formatTokens,

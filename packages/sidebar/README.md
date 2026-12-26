@@ -29,7 +29,7 @@ A repository's configuration can name programs for Git to run, and an agent may 
 
 ## What it can reach
 
-- **Your files:** like the engine's terminal, the panels can open and change any file that you can, also outside the workspace. The editor does not save through a link that leads out of the workspace, and an upload asks before it replaces files. Only a browser that is signed in to `bundsh` can ask for it. The model cannot: its one tool, `sidebar_open`, opens a tab, and is off until you turn it on.
+- **Your files:** like the engine's terminal, the panels can open and change any file that you can, also outside the workspace. The editor does not save through a link, to a file or a folder, that leads out of the workspace, and an upload asks before it replaces files. Only a browser that is signed in to `bundsh` can ask for it. The model cannot: its one tool, `sidebar_open`, opens a tab, and is off until you turn it on.
 - **The network:** nothing at startup. Git goes online when you push or pull, or when you switch to files that a partial clone or Git LFS has not downloaded yet. Translating, rewriting and suggesting a commit message send the text or the diff to your model provider. A Markdown or HTML preview loads the images it names from the web, and an HTML preview runs that page's scripts, in a frame that cannot reach `bundsh`. Those scripts can read, and send, the CSS, scripts, images, fonts and media that the page names in its own folder and below, up to 64 MB. They get nothing else, such as `.env`, and nothing through a link that leads out of that folder.
 - **Programs:** `git`, `rg`, `fd`, `zip` or `tar`, and the system's opener, from `PATH` without the entries that a repository can fill.
 

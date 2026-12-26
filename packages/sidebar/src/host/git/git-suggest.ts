@@ -31,6 +31,15 @@ export function selectedRepoOf(payload: unknown): string | undefined {
   return requireAbsolute(requireString(payload, 'repoRoot'))
 }
 
+/**
+ * The repository that a write must hit. A linked worktree names the checkout by itself, and {@link selectedRepoOf} then
+ * still holds the main one.
+ */
+export function writtenRepoOf(payload: unknown): string | undefined {
+  const { worktree } = payload as { worktree?: unknown }
+  return typeof worktree === 'string' && worktree !== '' ? undefined : selectedRepoOf(payload)
+}
+
 /** One required 1-based line number of a `git blame -L` request. */
 export function requireLineNumber(payload: unknown, key: string): number {
   const value = (payload as Record<string, unknown> | null)?.[key]
@@ -116,18 +125,20 @@ export function pinnedCommitRouteOf(getSettings: () => SidebarSettingsFace | und
 
 /**
  * The provider/model route the CURRENT conversation runs on, read without
- * spawning anything: the live agent's own options are authoritative, and a
+ * spawning anything: the live agent's own selection is authoritative, and a
  * session that has not attached yet still carries its newest `request/header`
- * event (the record the agent loop writes). Undefined while neither is
+ * event (the record the agent loop writes). Never the agent's `options`: in the
+ * Web UI those follow the default model, which another session may have changed,
+ * and the text would go to a provider that this conversation does not use. Undefined while neither is
  * available — a cold conversation with no request yet has no route to follow.
  */
 export function conversationModelRoute(ctx: Context, sessionId: string): CommitModelRoute | undefined {
-  const agents = ctx.get('agents') as { get: (id: string) => { options?: { provider?: unknown, model?: unknown } } | undefined } | undefined
-  const options = agents?.get(sessionId)?.options
-  if (options !== undefined
-    && typeof options.provider === 'string' && options.provider !== ''
-    && typeof options.model === 'string' && options.model !== '') {
-    return { provider: options.provider, model: options.model }
+  const agents = ctx.get('agents') as { get: (id: string) => { model?: { current: () => { provider?: unknown, model?: unknown } | undefined } } | undefined } | undefined
+  const selection = agents?.get(sessionId)?.model?.current()
+  if (selection !== undefined
+    && typeof selection.provider === 'string' && selection.provider !== ''
+    && typeof selection.model === 'string' && selection.model !== '') {
+    return { provider: selection.provider, model: selection.model }
   }
   const events = ctx.sessions.get(sessionId)?.snapshotEvents()
   // The newest route, through the same `request/header` reader the picker's

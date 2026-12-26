@@ -984,7 +984,10 @@ async function discoverRepoRoots(cwd: string): Promise<string[]> {
   return roots
 }
 
-/** Resolve the selected repository, defaulting to the first discovered root. */
+/**
+ * Resolve the selected repository, defaulting to the first discovered root. One that is gone also gives the first, so
+ * that the panel shows something and can correct its choice. For reading only: see {@link writeRoot}.
+ */
 export async function repoRoot(cwd: string, selected?: string): Promise<string> {
   const roots = await repoRoots(cwd)
   if (roots.length === 0)
@@ -998,6 +1001,14 @@ export async function repoRoot(cwd: string, selected?: string): Promise<string> 
       return match
   }
   return roots[0]!
+}
+
+/** Like {@link repoRoot}, but never another repository than the selected one: the change would land there. */
+async function writeRoot(cwd: string, selected?: string): Promise<string> {
+  const root = await repoRoot(cwd, selected)
+  if (selected !== undefined && pathIdentity(root) !== pathIdentity(selected))
+    throw new GitCommandError(`the selected repository "${selected}" is no longer in this workspace`, 'git-error', 'rev-parse')
+  return root
 }
 
 /** Symbolic HEAD's real branch, including an unborn branch; rejects when detached. */
@@ -1549,7 +1560,7 @@ async function submodules(root: string, path: string | undefined): Promise<strin
  * gets all but the submodules, and `update-index`, which only reads their HEAD, records the commit they are at.
  */
 export async function stage(cwd: string, path: string | undefined, selected?: string): Promise<void> {
-  const root = await repoRoot(cwd, selected)
+  const root = await writeRoot(cwd, selected)
   const inner = await submodules(root, path)
   if (inner.length === 0) {
     await runGit(root, [
@@ -1578,7 +1589,7 @@ export async function stage(cwd: string, path: string | undefined, selected?: st
 
 /** Unstage paths (all when path is undefined). */
 export async function unstage(cwd: string, path: string | undefined, selected?: string): Promise<void> {
-  await runGit(await repoRoot(cwd, selected), [
+  await runGit(await writeRoot(cwd, selected), [
     ...literalPathspec(path),
     'reset',
     '-q',
@@ -1590,7 +1601,7 @@ export async function unstage(cwd: string, path: string | undefined, selected?: 
 
 /** Commit the staged changes with a message (global identity untouched). */
 export async function commit(cwd: string, message: string, selected?: string): Promise<void> {
-  await runGit(await repoRoot(cwd, selected), ['commit', '-m', message])
+  await runGit(await writeRoot(cwd, selected), ['commit', '-m', message])
 }
 
 /** Branch names (current first). */
@@ -1622,7 +1633,7 @@ export async function branches(cwd: string, selected?: string): Promise<{ curren
  *  implements the sentinel and has no path mode, so the guard stays real.
  */
 export async function checkout(cwd: string, branch: string, selected?: string): Promise<void> {
-  await runGit(await repoRoot(cwd, selected), ['switch', '--end-of-options', branch])
+  await runGit(await writeRoot(cwd, selected), ['switch', '--end-of-options', branch])
 }
 
 /**
@@ -1707,7 +1718,7 @@ export async function commitInfo(cwd: string, hash: string, selected?: string): 
 
 /** Discard the worktree changes of one path (`git checkout -- <path>`; the index is untouched). */
 export async function discard(cwd: string, path: string, selected?: string): Promise<void> {
-  await runGit(await repoRoot(cwd, selected), [
+  await runGit(await writeRoot(cwd, selected), [
     ...literalPathspec(path),
     'checkout',
     '--',
@@ -1720,7 +1731,7 @@ export async function discard(cwd: string, path: string, selected?: string): Pro
  *  `--end-of-options` keeps a caller-supplied hash from parsing as an option.
  */
 export async function revert(cwd: string, hash: string, selected?: string): Promise<void> {
-  await runGit(await repoRoot(cwd, selected), [
+  await runGit(await writeRoot(cwd, selected), [
     'revert',
     '--no-edit',
     '--end-of-options',
@@ -1733,7 +1744,7 @@ export async function revert(cwd: string, hash: string, selected?: string): Prom
  *  `--end-of-options` keeps a caller-supplied hash from parsing as an option.
  */
 export async function cherryPick(cwd: string, hash: string, selected?: string): Promise<void> {
-  await runGit(await repoRoot(cwd, selected), ['cherry-pick', '--end-of-options', hash])
+  await runGit(await writeRoot(cwd, selected), ['cherry-pick', '--end-of-options', hash])
 }
 
 /**
@@ -1743,7 +1754,7 @@ export async function cherryPick(cwd: string, hash: string, selected?: string): 
  *  for a caller-supplied value to smuggle in as an option.
  */
 export async function push(cwd: string, selected?: string): Promise<void> {
-  await runGit(await repoRoot(cwd, selected), ['push'])
+  await runGit(await writeRoot(cwd, selected), ['push'])
 }
 
 /**
@@ -1752,7 +1763,7 @@ export async function push(cwd: string, selected?: string): Promise<void> {
  *  branch name can be parsed as a push option.
  */
 export async function publish(cwd: string, selected?: string): Promise<void> {
-  const root = await repoRoot(cwd, selected)
+  const root = await writeRoot(cwd, selected)
   const names = (await runGit(root, ['remote'])).split(/\r?\n/).map(line => line.trim()).filter(line => line !== '')
   const remote = names.includes('origin')
     ? 'origin'
@@ -1776,5 +1787,5 @@ export async function publish(cwd: string, selected?: string): Promise<void> {
  *  interactive merge, so the user resolves it in a terminal.
  */
 export async function pull(cwd: string, selected?: string): Promise<void> {
-  await runGit(await repoRoot(cwd, selected), ['pull', '--ff-only'])
+  await runGit(await writeRoot(cwd, selected), ['pull', '--ff-only'])
 }

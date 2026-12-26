@@ -29,7 +29,7 @@ By default at 80% of the model's context window, at most 400,000 tokens, which i
   3. If the reply omits `<summary>` tags, retries once asking for the XML structure (falling back to non-empty plain text so small/local models do not fail).
   4. On oversized summary input, shortens long tool results first, then drops oldest balanced messages (up to 3 times) while preserving any leading checkpoint.
 - **Reactive vs full mode**: `reactive` (default) retains the newest balanced turns intact after the checkpoint (falling back to `full` when a single turn fills the context). `full` replaces all answered history and quotes recent dialogue as text.
-- **Guard rails**: 3 consecutive failures (or 1 input-too-large failure) open a circuit breaker for the model; 3 auto-compactions in a row that each refill within 3 turns pause automatic summaries for thrashing. Running `/compact` or switching models resets both.
+- **Guard rails**: 3 consecutive failures (or 1 input-too-large failure) open a circuit breaker for the model; 3 auto-compactions in a row that each refill within 3 model replies pause automatic summaries for thrashing. Running `/compact` or switching models resets both.
 - **Hooks**: Emits decoupled Cordis events `'bundsh-compact/pre-compact'` (waterfall) and `'bundsh-compact/post-compact'` (serial). `@bundsh/marketplace` listens to these to run approved Claude Code `PreCompact` and `PostCompact` hooks.
 
 ## Engine handoff note

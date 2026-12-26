@@ -1,7 +1,7 @@
 /** Runs the launcher from source against the real engine. */
 import { describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
 import { dirname, join } from 'node:path'
 import { engineDir, installedEngine, installEngine } from '../packages/launcher/src/engine.ts'
@@ -101,6 +101,16 @@ test.concurrent("a repository's .env does not reach the engine, unless the user 
   expect(asked.stderr()).toContain('DEEPSEEK_BASE_URL')
 }, 30_000)
 
+test.concurrent('every plugin starts when the state directory is behind a link', async () => {
+  const dir = temp()
+  mkdirSync(join(dir, 'real'))
+  symlinkSync('real', join(dir, 'link'), 'junction')
+  const app = launch({ env: freshEnv({ BUNDSH_HOME: join(dir, 'link') }) })
+  await app.until('dsh web: http://127.0.0.1:')
+  await app.stop()
+  expect(app.stderr()).not.toMatch(/^bundsh-/mu)
+}, 30_000)
+
 /** A server with one release archive, which counts the downloads. */
 async function release(files: Record<string, string>) {
   const packed = await new Bun.Archive(files, { compress: 'gzip' }).bytes()
@@ -182,6 +192,31 @@ describe('setup', () => {
       expect(upstream.platforms[key].sha256).toMatch(/^[0-9a-f]{64}$/u)
     }
   })
+})
+
+test('several starts at once share a new profile', async () => {
+  const module = join(packages, 'launcher/src/profile.ts')
+  for (let round = 0; round < 5; round++) {
+    const home = temp()
+    const children = Array.from({ length: 6 }, () => Bun.spawn([process.execPath, '-e', `
+      const { prepareProfile } = await import(${JSON.stringify(module)})
+      for (let i = 0; i < 20; i++) prepareProfile(${JSON.stringify(home)})
+    `], { stdout: 'ignore', stderr: 'pipe' }))
+    expect(await Promise.all(children.map(async child => (await child.exited) === 0 ? '' : new Response(child.stderr).text()))).toEqual(Array(6).fill(''))
+    const scope = join(home, 'profiles/bundsh/node_modules/@bundsh')
+    expect(readdirSync(scope).filter(name => name.endsWith('.partial'))).toEqual([])
+    expect(realpathSync(join(scope, 'banner'))).toBe(realpathSync(join(packages, 'banner')))
+  }
+}, 30_000)
+
+test('a start replaces a link to an older installation', () => {
+  const home = temp()
+  prepareProfile(home)
+  const banner = join(home, 'profiles/bundsh/node_modules/@bundsh/banner')
+  rmSync(banner)
+  symlinkSync(temp(), banner, 'junction')
+  prepareProfile(home)
+  expect(realpathSync(banner)).toBe(realpathSync(join(packages, 'banner')))
 })
 
 test('a second start keeps the changes a user made to the profile', () => {

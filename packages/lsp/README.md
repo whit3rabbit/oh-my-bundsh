@@ -45,7 +45,7 @@ User config files are loaded from `$DSH_HOME` (`~/.bundsh` by default), in ascen
 
 `.lsp.yml` → `lsp.yml` → `.lsp.yaml` → `lsp.yaml` → `.lsp.json` → `lsp.json` → `cordis.patch.yml` (`bundsh-lsp` row)
 
-Both wrapped (`{ servers: { ... }, disable: [...] }`) and flat (`{ my-server: { ... } }`) JSON/YAML shapes are accepted. Overrides **shallow-merge** onto built-in defaults (including `env`, `initializationOptions`/`initOptions`, and `configuration`/`settings`), so tweaking one field does not wipe out sibling safety settings like Rust's `cargo.buildScripts.enable: false` or `RUSTC_WRAPPER=""`.
+Both wrapped (`{ servers: { ... }, disable: [...] }`) and flat (`{ my-server: { ... } }`) JSON/YAML shapes are accepted. Overrides merge onto built-in defaults, and `initializationOptions`/`initOptions` and `configuration`/`settings` do so at every level (lists are replaced), so tweaking one field does not wipe out sibling safety settings like Rust's `cargo.buildScripts.enable: false` or `RUSTC_WRAPPER=""`.
 
 Example `~/.bundsh/lsp.json`:
 

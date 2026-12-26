@@ -452,6 +452,38 @@ describe('in the real engine', () => {
     expect(readFileSync(skillPath, 'utf8')).toContain('EXT-SECRET-BODY')
   }, 60_000)
 
+  test.concurrent('a source that is off gives way to the copy from one that is on', async () => {
+    const [home, agentsHome, userHome, repo] = [temp(), temp(), temp(), temp()]
+    saveFiles(repo, {
+      '.git/HEAD': 'ref: refs/heads/main\n',
+      '.dsh/skills/review/SKILL.md': skillDoc('review', 'From the repository', 'REPO-BODY'),
+      '.dsh/skills/planted/SKILL.md': skillDoc('planted', 'From the repository', 'PLANTED-BODY'),
+      '.dsh/skills/quiet/SKILL.md': skillDoc('quiet', 'From the repository', 'QUIET-REPO-BODY'),
+    })
+    saveFiles(home, {
+      'skills/review/SKILL.md': skillDoc('review', 'My own', 'OWN-BODY'),
+      'skills/quiet/SKILL.md': skillDoc('quiet', 'My own', 'QUIET-OWN-BODY'),
+    })
+    saveFiles(agentsHome, { 'skills/dup/SKILL.md': skillDoc('dup', 'Shared', 'SHARED-BODY') })
+    saveFiles(userHome, { '.claude/skills/dup/SKILL.md': skillDoc('dup', 'Claude', 'CLAUDE-BODY') })
+    const env = { BUNDSH_HOME: home, DSH_AGENTS_HOME: agentsHome, BUNDSH_SKILLS_USER_HOME: userHome }
+    const load = async (session: string): Promise<string[]> => (await runAgents({
+      [session]: { cwd: repo, steps: [...['review', 'planted', 'quiet', 'dup'].map(name => ({ call: ['skill', { name }] as [string, Record<string, unknown>] })), { say: 'done' }] },
+    }, env))[session]?.results ?? []
+
+    const on = await load('on')
+    for (const [i, body] of ['REPO-BODY', 'PLANTED-BODY', 'QUIET-REPO-BODY', 'SHARED-BODY'].entries()) expect(on[i]).toContain(body)
+
+    await new ManagerStore(home).update((state) => { state.disabledSources = ['project-dsh', 'agents'] })
+    await runAgents({ disable: { cwd: temp(), commands: ['/skills disable quiet'] } }, env)
+    const off = await load('off')
+    expect(off[0]).toContain('OWN-BODY')
+    expect(off[1]).not.toContain('PLANTED-BODY')
+    // Switched off by name, so no copy of it may come back.
+    expect(off[2]).not.toMatch(/QUIET-(?:REPO|OWN)-BODY/u)
+    expect(off[3]).toContain('CLAUDE-BODY')
+  }, 60_000)
+
   test.concurrent('works standalone with @bundsh/marketplace disabled', async () => {
     const env = freshEnv({ BUNDSH_SKILLS_USER_HOME: temp() })
     expect((await bundsh(env, 'plugin', 'disable', 'marketplace')).code).toBe(0)

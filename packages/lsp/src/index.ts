@@ -4,7 +4,7 @@
  * user config files from `DSH_HOME`, confines every server in the sandbox with writable XDG directories, and
  * supports live reload via `/lsp reload`.
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
@@ -65,7 +65,10 @@ export const Config: z<Partial<Config>, Config> = z.object({
 })
 
 export async function apply(ctx: Context, config: Config): Promise<void> {
-  const dshHome = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+  const home = process.env.DSH_HOME ?? join(homedir(), '.dsh')
+  mkdirSync(home, { recursive: true })
+  // The sandbox refuses a directory whose path goes through a link.
+  const dshHome = realpathSync(home)
   const state = join(dshHome, 'lsp')
   const freshLsp = new FreshLsp(ctx, { slow: [], extensions: [] })
   let currentRecords: ServerRecord[] = []

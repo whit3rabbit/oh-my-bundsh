@@ -493,3 +493,20 @@ test('a filter whose name cannot be passed on stops the read', async () => {
   await git.diff(work, 'a.txt', false).catch(() => {})
   expect(canaries()).toEqual([])
 })
+
+test('a change never lands in another repository than the selected one', async () => {
+  const gone = join(work, 'gone')
+  writeFileSync(join(work, 'a.txt'), 'two\n')
+  const before = [raw(work, 'rev-parse', 'HEAD'), raw(work, 'status', '--short')]
+  const writes = [
+    () => git.stage(work, 'a.txt', gone), () => git.unstage(work, 'a.txt', gone), () => git.commit(work, 'x', gone),
+    () => git.discard(work, 'a.txt', gone), () => git.checkout(work, 'main', gone), () => git.revert(work, 'HEAD', gone),
+    () => git.cherryPick(work, 'HEAD', gone), () => git.push(work, gone), () => git.publish(work, gone), () => git.pull(work, gone),
+  ]
+  for (const write of writes) await expect(write()).rejects.toThrow(/no longer in this workspace/)
+  expect([raw(work, 'rev-parse', 'HEAD'), raw(work, 'status', '--short')]).toEqual(before)
+  // Reading still answers, with the root it is about, so that the panel can correct its choice.
+  expect((await git.status(work, gone)).root).toBe(work)
+  await git.stage(work, 'a.txt', work)
+  expect(raw(work, 'status', '--short')).toBe('M  a.txt')
+})

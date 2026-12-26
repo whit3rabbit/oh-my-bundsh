@@ -522,7 +522,7 @@ describe('layered LSP config', () => {
     expect(byId.get('bad')?.status).toBe('invalid')
   })
 
-  test('shallow-merges built-in overrides so sibling safety settings survive', () => {
+  test('merges built-in overrides at every level so sibling safety settings survive', () => {
     const home = temp()
     const defaults = defaultServers(join(home, 'lsp'), '')
     const records = resolveServerConfigs(defaults, [{
@@ -530,7 +530,7 @@ describe('layered LSP config', () => {
       servers: {
         'rust-analyzer': {
           env: { EXTRA_FLAG: '1' },
-          initOptions: { checkOnSave: true },
+          initOptions: { checkOnSave: true, cargo: { features: 'all' } },
         },
         ty: { disabled: false },
         lua: { args: ['--custom'] },
@@ -547,7 +547,7 @@ describe('layered LSP config', () => {
     })
     expect(rust.initializationOptions).toMatchObject({
       checkOnSave: true,
-      cargo: { buildScripts: { enable: false } },
+      cargo: { features: 'all', buildScripts: { enable: false } },
       procMacro: { enable: false },
     })
     // Opt-in preset enables with `disabled: false`, stays disabled when only args are overridden.
@@ -585,6 +585,7 @@ describe('layered LSP config', () => {
       .toEqual({ disable: ['go'], servers: { my: { command: 'x', fileTypes: ['.x'] } } })
     expect(mergePlainObjects({ a: 1, b: 2 }, { b: 3, c: 4 })).toEqual({ a: 1, b: 3, c: 4 })
     expect(mergePlainObjects({ a: 1 }, null)).toBeNull()
+    expect(mergePlainObjects({ a: { on: false, list: [1] }, b: 1 }, { a: { x: 2, list: [3] } })).toEqual({ a: { on: false, list: [3], x: 2 }, b: 1 })
   })
 
   test('checks rootMarkers one level deep including globs without recursing', () => {

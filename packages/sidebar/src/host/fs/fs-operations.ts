@@ -229,23 +229,26 @@ export function isWithin(parent: string, child: string): boolean {
   return between === '' || (between !== '..' && !between.startsWith(`..${sep}`) && !isAbsolute(between))
 }
 
+/** The real path of `path`, also when its last parts do not exist yet. */
+async function realTarget(path: string): Promise<string> {
+  const real = await realpath(path).catch(() => undefined)
+  return real ?? (dirname(path) === path ? path : join(await realTarget(dirname(path)), basename(path)))
+}
+
 /**
  * The file that a save must replace: what a link points to, so that the link stays.
  *
- * An agent that may only write to the workspace could swap an open file for a link, and have the user's save put its
- * text into a file outside. So a link in the workspace is not followed out of it.
+ * An agent that may only write to the workspace could swap an open file, or a folder above it, for a link, and have the
+ * user's save put its text into a file outside. So no link in the workspace is followed out of it.
  */
 async function saveTarget(cwd: string, absolute: string): Promise<string> {
-  const linked = await lstat(absolute).then(info => info.isSymbolicLink(), () => false)
-  if (!linked)
-    return absolute
   // A link to nothing is replaced, as there is no file to keep.
-  const target = await realpath(absolute).catch(() => undefined)
-  if (target === undefined)
-    return absolute
-  const workspace = await realpath(requireAbsolute(cwd))
-  if (isWithin(workspace, await realpath(dirname(absolute))) && !isWithin(workspace, target))
-    throw new SidebarError('fs-error', `"${absolute}" is a link to "${target}", outside the workspace. Open that file itself to change it.`, 400)
+  const target = await realTarget(absolute)
+  const root = requireAbsolute(cwd)
+  const workspace = await realpath(root)
+  const inWorkspace = isWithin(root, absolute) || isWithin(workspace, absolute) || isWithin(workspace, await realTarget(dirname(absolute)))
+  if (inWorkspace && !isWithin(workspace, target))
+    throw new SidebarError('fs-error', `"${absolute}" leads through a link to "${target}", outside the workspace. Open that file itself to change it.`, 400)
   return target
 }
 

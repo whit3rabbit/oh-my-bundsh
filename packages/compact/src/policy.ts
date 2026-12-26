@@ -10,7 +10,7 @@ export const WARNING_LEAD_TOKENS = 20_000
 export const BLOCK_LEAD_TOKENS = 3_000
 export const CIRCUIT_BREAKER_LIMIT = 3
 export const THRASH_LIMIT = 3
-export const THRASH_TURN_WINDOW = 3
+export const THRASH_STEP_WINDOW = 3
 export const MAX_REACTIVE_RETAIN_TOKENS = 24_000
 export const MAX_QUOTE_TOKENS = 32_768
 /** The defaults of `@deepseek-ai/dsh-compaction-basic`, which exports neither. */
@@ -133,7 +133,7 @@ export type PauseReason = 'circuit-breaker' | 'thrashing'
 interface GuardState {
   target: string
   failures: number
-  lastAutoTurn?: number
+  lastAutoStep?: number
   rapidRefills: number
   thrashing: boolean
 }
@@ -181,9 +181,11 @@ export class SessionGuard<K extends object = object> {
 
   /**
    * Record a successful compaction. Manual compaction resets both counters.
+   * `step` counts the model's replies in the session. User turns would not do: one turn can hold hundreds of replies,
+   * and a context that fills every 20 of them is not thrashing.
    * Returns true if auto-compaction newly entered the thrashing state.
    */
-  recordSuccess(key: K, target: string, trigger: 'manual' | 'auto' | 'overflow', turn: number): boolean {
+  recordSuccess(key: K, target: string, trigger: 'manual' | 'auto' | 'overflow', step: number): boolean {
     if (trigger === 'manual') {
       this.states.delete(key)
       return false
@@ -192,12 +194,12 @@ export class SessionGuard<K extends object = object> {
     s.failures = 0
     if (trigger !== 'auto') return false
     const wasThrashing = s.thrashing
-    if (s.lastAutoTurn !== undefined && turn - s.lastAutoTurn <= THRASH_TURN_WINDOW) {
+    if (s.lastAutoStep !== undefined && step - s.lastAutoStep <= THRASH_STEP_WINDOW) {
       s.rapidRefills += 1
     } else {
       s.rapidRefills = 0
     }
-    s.lastAutoTurn = turn
+    s.lastAutoStep = step
     if (s.rapidRefills >= THRASH_LIMIT) s.thrashing = true
     return !wasThrashing && s.thrashing
   }

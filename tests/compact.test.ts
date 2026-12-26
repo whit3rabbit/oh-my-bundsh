@@ -47,6 +47,13 @@ describe('prompt & summary extraction', () => {
     })
   })
 
+  // The summary quotes code, and Markdown on GitHub is full of <summary> tags.
+  test('keeps a summary whole that has <summary> tags inside', () => {
+    const body = 'Never touch .env\n<details><summary>Usage</summary>a</details>\n<details><summary>More</summary>b</details>\nNext step'
+    for (const before of ['', '<analysis>thought</analysis>\n', '<summary>example</summary>\n<analysis>about <summary>tags</summary></analysis>\n'])
+      expect(extractSummary([{ type: 'text', text: `${before}<summary>${body}</summary>` }])).toMatchObject({ summary: body, structured: true })
+  })
+
   test('falls back to plain text when <summary> is absent', () => {
     const extracted = extractSummary([{ type: 'text', text: '<analysis>thought</analysis>\nPlain summary body' }])
     expect(extracted).toEqual({ summary: 'Plain summary body', analysis: 'thought', structured: false })
@@ -253,7 +260,7 @@ describe('policy budgets & guard rails', () => {
     expect(guard.isPaused(key, 'p/m')).toBe('circuit-breaker')
   })
 
-  test('thrashing guard trips after 3 consecutive rapid refills within 3 turns', () => {
+  test('thrashing guard trips after 3 consecutive rapid refills within 3 model replies', () => {
     const guard = new SessionGuard()
     const key = {}
     expect(guard.recordSuccess(key, 'p/m', 'auto', 1)).toBe(false)
@@ -406,11 +413,11 @@ function sseText(content: string, usage?: { prompt_tokens: number; completion_to
   })
 }
 
-function sseToolCall(name: string, args: string): Response {
+function sseToolCall(name: string, args: string, id = 'tc-1'): Response {
   const chunk = (delta: object, finish: string | null) =>
     `data: ${JSON.stringify({ id: 'c', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`
   return new Response(
-    `${chunk({ role: 'assistant', tool_calls: [{ index: 0, id: 'tc-1', type: 'function', function: { name, arguments: args } }] }, null)}${chunk({}, 'tool_calls')}data: [DONE]\n\n`,
+    `${chunk({ role: 'assistant', tool_calls: [{ index: 0, id, type: 'function', function: { name, arguments: args } }] }, null)}${chunk({}, 'tool_calls')}data: [DONE]\n\n`,
     { headers: { 'content-type': 'text/event-stream' } },
   )
 }
@@ -493,6 +500,51 @@ describe('real engine integration', () => {
     expect(compactCalls[1]?.system).toBe(STRIPPED_SYSTEM_PROMPT)
     expect(compactCalls[2]?.hasTools).toBe(false)
     expect(result.checkpointTexts[0]).toContain('Structured summary about database indexes.')
+  }, 60_000)
+
+  test.concurrent('keeps a draft without tags when the retry has none either', async () => {
+    let calls = 0
+    const result = await runWithMockLlm({
+      script: () => ({ messages: ['Never touch .env.'], manualCommands: ['/compact'] }),
+      onRequest(_body, text) {
+        if (!text.includes('CRITICAL: Answer with TEXT ONLY') && !text.includes('Draft summary:')) return sseText('OK')
+        calls += 1
+        return sseText(calls === 1 ? 'GOOD DRAFT: never touch .env.' : 'Understood. Please send the conversation to summarize.')
+      },
+    })
+    expect(calls).toBe(2)
+    expect(result.checkpointTexts[0]).toContain('GOOD DRAFT: never touch .env.')
+    expect(result.checkpointTexts[0]).not.toContain('Please send the conversation')
+  }, 60_000)
+
+  test.concurrent('one long turn that compacts many times is not thrashing', async () => {
+    const contextWindow = 32_768
+    let summaries = 0
+    let sawStockPrompt = false
+    await runWithMockLlm({
+      contextWindow,
+      script: ({ cwd }) => {
+        writeFileSync(join(cwd, 'big.txt'), 'some words '.repeat(400))
+        return { messages: ['Read the file many times.'] }
+      },
+      onRequest: (() => {
+        let calls = 0
+        return (_body: unknown, text: string) => {
+          if (text.includes('CRITICAL: Answer with TEXT ONLY')) {
+            summaries += 1
+            return sseText('<analysis>auto</analysis>\n<summary>Still reading.</summary>')
+          }
+          if (text.includes('CONTEXT CHECKPOINT COMPACTION')) {
+            sawStockPrompt = true
+            return sseText('Stock summary')
+          }
+          calls += 1
+          return summaries >= 6 || calls > 200 ? sseText('Done') : sseToolCall('read', '{"file_path":"big.txt"}', `tc-${calls}`)
+        }
+      })(),
+    })
+    expect(sawStockPrompt).toBe(false)
+    expect(summaries).toBeGreaterThanOrEqual(6)
   }, 60_000)
 
   test.concurrent('/autocompact configures status, window, pct, mode, off, on, and reset', async () => {

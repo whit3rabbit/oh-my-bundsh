@@ -1277,6 +1277,16 @@ export function GitLens(props: GitLensProps) {
     clearDerived()
     void refresh(false)
   }
+  // The selected repository is gone and the host answered for another one. Select what is shown, because the host
+  // refuses to write to a repository that was not asked for.
+  const strayRoot = repoRoot !== undefined && statusWorktree === undefined && status.snapshot?.root !== undefined
+    && !sameRepoRoot(repoRoot, status.snapshot.root)
+    ? status.snapshot.root
+    : undefined
+  useEffect(() => {
+    if (strayRoot !== undefined)
+      chooseRepo(strayRoot)
+  }, [strayRoot])
 
   const checkout = async (branch: string): Promise<void> => {
     if (branch === (snapshot?.branch ?? '') || actionLock.current !== null)
