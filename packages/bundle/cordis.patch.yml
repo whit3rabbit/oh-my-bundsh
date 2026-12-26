@@ -31,6 +31,8 @@
       disabled: true
     - id: bundsh-marketplace
       name: '@bundsh/marketplace'
+    - id: bundsh-skills-manager
+      name: '@bundsh/skills-manager'
     - id: bundsh-compact
       name: '@bundsh/compact'
     - id: bundsh-read-guard
