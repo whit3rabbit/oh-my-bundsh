@@ -4,7 +4,12 @@
  */
 import { offers, type Offer } from '../packages/providers/src/offers.ts'
 
-const PATHS = { 'openai-completions': '/chat/completions', 'openai-responses': '/responses', 'anthropic-messages': '/v1/messages' }
+const PATHS = {
+  'openai-completions': '/chat/completions',
+  'openai-responses': '/responses',
+  'anthropic-messages': '/v1/messages',
+  'google-generative-ai': '/models',
+}
 
 /** The status, or why there was none. Some services look for the model before the key; their 404 about it counts as a refusal. */
 async function status(url: string, init: RequestInit = {}): Promise<number | string> {
@@ -26,7 +31,11 @@ async function check({ provider, api, baseURL, keyURL, group }: Offer): Promise<
   const problems: string[] = []
   const notes: string[] = []
   if (api && baseURL && group !== 'local' && !baseURL.includes('127.0.0.1')) {
-    const chat = await status(baseURL + PATHS[api], REQUEST)
+    let chat = await status(baseURL + PATHS[api], REQUEST)
+    // Some edge authorizers (e.g. Amazon Nova) return 500 without an Authorization header and 403 with an invalid one.
+    if (chat === 500) {
+      chat = await status(baseURL + PATHS[api], { ...REQUEST, headers: { ...REQUEST.headers, authorization: 'Bearer invalid-check' } })
+    }
     if (!refused(chat)) problems.push(`${baseURL}${PATHS[api]} answered ${chat}`)
     const models = await status(`${baseURL}${api === 'anthropic-messages' ? '/v1' : ''}/models`)
     // Only Fetch models depends on this one, and model ids can be typed.

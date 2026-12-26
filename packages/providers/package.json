@@ -1,15 +1,44 @@
 {
   "name": "@bundsh/providers",
   "version": "0.0.1",
-  "description": "Lists local model servers, gateways and hosted providers on the Models page",
+  "description": "Searchable local-first provider catalog, offline icons, custom headers, and Models page offers",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/providers" },
   "publishConfig": { "access": "public" },
   "type": "module",
-  "exports": { ".": "./index.js", "./package.json": "./package.json" },
-  "files": ["index.js", "src"],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "src",
+    "lib",
+    "assets"
+  ],
   "engines": { "bun": ">=1.5.0", "dsh": "^0.4.0-alpha.1" },
-  "peerDependencies": { "@deepseek-ai/cordis": "~4.2.2-alpha.3" },
-  "peerDependenciesMeta": { "@deepseek-ai/cordis": { "optional": true } },
-  "devDependencies": { "@deepseek-ai/cordis": "4.2.2-alpha.3" }
+  "dsh": {
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-primitives",
+        "@deepseek-ai/dsh-api-remotes"
+      ],
+      "platform": "web"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.2.2-alpha.3"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": { "optional": true }
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.2.2-alpha.3",
+    "@types/react": "^18.3.0",
+    "react": "^18.3.1"
+  }
 }
