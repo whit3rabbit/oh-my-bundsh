@@ -2,11 +2,18 @@ MIT License
 
 Copyright (c) 2026 Oh My BunDSH Contributors
 
-The provider names, addresses and key pages in src/offers.ts come from
+The provider names, addresses and key pages in src/catalog.ts come from
 oh-my-pi (https://github.com/can1357/oh-my-pi), under the same MIT license:
 
   Copyright (c) 2025-2026 Can Bölük
   Copyright (c) 2026 Stencil Labs, Inc.
+
+Additional provider definitions, free-tier metadata, colors, aliases, and
+vendored SVG icons in src/omniroute.generated.ts and assets/icons/ come from
+OmniRoute (https://github.com/cheaper-inference/OmniRoute), release/v3.8.57,
+under the same MIT license:
+
+  Copyright (c) 2026 Cheaper Inference - Created by Diego Souza https://github.com/diegosouzapw
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

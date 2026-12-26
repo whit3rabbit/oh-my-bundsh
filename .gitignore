@@ -11,6 +11,7 @@ coverage/
 # Links that the engine adds at startup for the export `./client`
 packages/ghostty/client.js
 packages/model-switch/client.js
+packages/providers/client.js
 packages/sidebar/client.js
 packages/skills-manager/client.js
 packages/thinking/client.js
