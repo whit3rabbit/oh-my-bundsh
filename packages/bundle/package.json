@@ -26,6 +26,7 @@
     "@bundsh/session-search": "workspace:*",
     "@bundsh/sidebar": "workspace:*",
     "@bundsh/stats": "workspace:*",
+    "@bundsh/thinking": "workspace:*",
     "@bundsh/tool-ast": "workspace:*",
     "@bundsh/worktree": "workspace:*"
   }

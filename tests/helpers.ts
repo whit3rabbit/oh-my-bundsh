@@ -112,7 +112,7 @@ export async function bundsh(env: Record<string, string | undefined>, ...args: s
 }
 
 /** What one agent's model was offered and given. `heard` holds the user messages that started a turn. */
-export interface Seen { tools: string[]; results: string[]; cards: unknown[]; heard: string[]; system: string }
+export interface Seen { tools: string[]; results: string[]; cards: unknown[]; heard: string[]; system: string; efforts?: (string | undefined)[] }
 export interface Outcome extends Seen {
   child: Seen
   /** Results of the slash commands. */
@@ -128,6 +128,8 @@ export interface Scenario {
   archive?: boolean
   preset?: string
   permissions?: string
+  /** Optional reasoning efforts advertised by the scripted model. */
+  reasoning?: { readonly efforts: readonly { readonly id: string; readonly name: string; readonly description?: string }[]; readonly defaultEffort?: string }
   steps?: Step[]
   /** What the user writes next, each time the agent is done. */
   then?: string[]
@@ -136,8 +138,9 @@ export interface Scenario {
   /**
    * Slash commands to type instead of a message. `until` waits for a message to reach the agent, or for its child to
    * start. `reopen` wakes the finished child again and gives it more steps, which must end with `say`.
+   * `send` sends a user message and waits for the agent to become idle.
    */
-  commands?: (string | { until: 'agent' | 'child' } | { reopen: Step[] })[]
+  commands?: (string | { until: 'agent' | 'child' } | { reopen: Step[] } | { send: string })[]
   /** Answers to the questions the user is asked, in order: an option's label, or text to type. */
   answers?: string[]
   /** Allow (once) or reject every request to the user for approval. Without it, a request waits for an answer in the Web UI. */

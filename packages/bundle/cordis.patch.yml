@@ -37,3 +37,5 @@
       name: '@bundsh/stats'
     - id: bundsh-sidebar
       name: '@bundsh/sidebar'
+    - id: bundsh-thinking
+      name: '@bundsh/thinking'
