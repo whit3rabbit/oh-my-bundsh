@@ -34,10 +34,23 @@ describe('policy', () => {
     'docker system prune', 'dd if=/dev/zero of=/dev/disk2', 'cd a\nrm -rf src', 'echo "a"\n\tgit reset --hard', 'rm src/*.ts', 'ls | xargs rm', 'npx rimraf src', 'find . -exec rm {} +',
     'git checkout .', 'git checkout HEAD -- src', 'git switch -f main', 'git push origin +main', 'git push origin :old', 'git push -d origin old', 'truncate -s 0 a.log', 'docker compose down -v',
     'npx prisma migrate reset', 'rails db:drop', 'mongosh --eval "db.users.deleteMany({})"', 'python3 -c "import shutil; shutil.rmtree(\'src\')"', 'Remove-Item src -Recurse', 'rd /s /q src', 'gh repo delete a/b',
+    'rm src -rf', 'rm src --recursive', 'rm \\\n  -rf src', 'rm\t-rf src', 'find . -execdir rm {} +', 'find . -exec /bin/rm {} +', 'git checkout HEAD~1 src/a.ts', 'git checkout -q main a.ts',
+    'git branch --delete --force old', 'git branch -f -d old', 'git worktree remove --force ../a', 'git worktree remove ../a -f', 'node -e "run(\'cd a\\nrm -rf src\')"',
   ])('%s is destructive', (command) => { expect(destructive(argumentText('bash', { command }))).toBeTruthy() })
 
-  test.each(['rm a.txt', 'git status', 'git push origin fix', 'git push -u origin fix', 'git push origin feat/a:feat/a', 'git checkout main', 'git checkout -b fix', 'git switch main', 'git commit -m "Drop it"', 'docker compose down', 'rm a.txt b.txt', 'psql -c "DELETE FROM users WHERE id = 1"', 'npm run format', 'docker ps', 'ls -rf', 'find . -name a'])(
+  test.each(['rm a.txt', 'git status', 'git push origin fix', 'git push -u origin fix', 'git push origin feat/a:feat/a', 'git checkout main', 'git checkout -b fix', 'git switch main', 'git commit -m "Drop it"', 'docker compose down', 'rm a.txt b.txt', 'psql -c "DELETE FROM users WHERE id = 1"', 'npm run format', 'docker ps', 'ls -rf', 'find . -name a',
+    'git checkout main 2>/dev/null', 'git checkout main # back', 'git checkout -b fix origin/main', 'git branch --delete merged', 'git worktree remove ../a', 'rm a.txt; ls -rf', 'psql -c "DELETE FROM users\nWHERE id = 1"'])(
     '%s is not', (command) => { expect(destructive(argumentText('bash', { command }))).toBeUndefined() })
+
+  test('a long line does not hold up the engine', () => {
+    // Words that begin a pattern, over and over. A pattern that tries each of them against the rest of the line takes minutes.
+    for (const words of ['git push ', 'git reset ', 'git checkout ', 'git branch -d ', 'rm ', 'rm -x ', 'rm(', 'xargs ', 'find -exec ', 'docker down ', 'delete from ', 'rd /q ', 'dd ', 'remove-item ', ' ', '-', '\\']) {
+      const command = words.repeat(Math.ceil(200_000 / words.length))
+      const started = performance.now()
+      destructive(argumentText('bash', { command }))
+      expect(performance.now() - started, words).toBeLessThan(1_000)
+    }
+  })
 })
 
 describe('input', () => {
@@ -133,6 +146,26 @@ test('a page that stops answering is told to start again, and no longer counts a
   expect(page.events).toContain('restart')
 })
 
+test('turning it on again, as /auto setup does after a repair, gives a page that failed a new start', async () => {
+  const broker = new Broker(() => Promise.resolve(undefined))
+  const { promise: ended, resolve: end } = Promise.withResolvers<void>()
+  await using server = createServer((req, res) => { void broker.handle(req, res, { principal: { kind: 'owner' } }) })
+  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve) })
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}`
+  broker.run(true)
+  const page = await openPage((path, init) => fetch(`${url}/bundsh-auto/${path}`, init), end, { error: 'weights.bin: HTTP 500' })
+  await ended
+  expect(broker.status()).toMatchObject({ state: 'failed', error: 'weights.bin: HTTP 500' })
+  broker.run(true)
+  expect(broker.status()?.state).toBe('loading')
+  expect(broker.status()?.error).toBeUndefined()
+  // One that is not in trouble keeps its model.
+  broker.run(true)
+  broker.close()
+  await page.closed
+  expect(page.events).toEqual(['hello', 'load', 'restart'])
+})
+
 /** Signs in like a browser. Returns a fetch for our routes. */
 async function signIn(app: App): Promise<(path: string, init?: RequestInit) => Promise<Response>> {
   await app.until('dsh web:')
@@ -144,7 +177,7 @@ async function signIn(app: App): Promise<(path: string, init?: RequestInit) => P
 interface Page { seen: Input[]; events: string[]; repeated: number[]; closed: Promise<void> }
 
 /** Answers with the probability that a call names as `p=`, and otherwise that it is harmless but unsure. */
-async function openPage(request: (path: string, init?: RequestInit) => Promise<Response>, loaded: () => void): Promise<Page> {
+async function openPage(request: (path: string, init?: RequestInit) => Promise<Response>, loaded: () => void, ready: object = { limit: 2048, ms: 1 }): Promise<Page> {
   const page: Page = { seen: [], events: [], repeated: [], closed: Promise.resolve() }
   const stream = await request('jobs')
   expect(stream.status).toBe(200)
@@ -171,7 +204,7 @@ async function openPage(request: (path: string, init?: RequestInit) => Promise<R
         const value = JSON.parse(data) as { page: string; id: string; input: Input }
         if (event === 'hello') id = value.page
         if (event === 'load') {
-          expect(await post('ready', { limit: 2048, ms: 1 })).toBe(204)
+          expect(await post('ready', ready)).toBe(204)
           loaded()
         }
         if (event === 'score') void answer(value.id, value.input)

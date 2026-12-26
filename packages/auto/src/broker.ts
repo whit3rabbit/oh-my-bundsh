@@ -38,6 +38,8 @@ export class Broker {
 
   /** Tell the pages to load the model, or to let go of it. */
   run(on: boolean): void {
+    // A page that failed gets a new worker, because /auto setup may just have repaired its files.
+    if (on && this.#running) for (const page of this.#pages.values()) if (page.state === 'failed') this.#restart(page)
     if (this.#running === on) return
     this.#running = on
     for (const page of this.#pages.values()) this.#announce(page)
@@ -59,8 +61,7 @@ export class Broker {
     const timer = setTimeout(() => {
       resolve(undefined)
       if (++page.missed < MAX_MISSED || page.state !== 'ready') return
-      page.state = 'loading'
-      send(page.res, 'restart', {})
+      this.#restart(page)
     }, this.answerWithin)
     const stop = (): void => { resolve(undefined) }
     signal.addEventListener('abort', stop, { once: true })
@@ -117,6 +118,13 @@ export class Broker {
     page.state = 'loading'
     delete page.error
     send(page.res, this.#running ? 'load' : 'unload', {})
+  }
+
+  /** The page replaces its worker. The new one connects again and is told to load the model. */
+  #restart(page: Page): void {
+    page.state = 'loading'
+    delete page.error
+    send(page.res, 'restart', {})
   }
 
   #drop(page?: string): void {
