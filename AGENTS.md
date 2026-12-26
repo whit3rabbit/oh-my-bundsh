@@ -29,7 +29,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/lsp` | `@bundsh/lsp` | `lsp`, `lsp_diagnostics` and `lsp_rename`: code navigation, errors and renames. `src/engine` is copied from the submodule by `scripts/copy-lsp.ts`; never edit it |
 | `packages/marketplace` | `@bundsh/marketplace` | `/marketplace` and `/skills`: Claude Code plugins and skills from Git. The model must never get a tool for it, and no program of a plugin may run before the user allowed that exact version. `src/engine` is copied by `scripts/copy-hooks.ts`; never edit it |
 | `packages/model-switch` | `@bundsh/model-switch` | Settings page (**Model switch**), plan-review model picker, and subagent header badge for main, subagent, planning (`/plan`), plan execution, and auxiliary model selection. Derived from `dsh-model-switch` (MIT). Browser bundle in `lib` is built by `scripts/build-model-switch.ts` |
-| `packages/providers` | `@bundsh/providers` | The list the Models page offers, from oh-my-pi. It must contact nothing, and label every provider the engine hides. After an edit, run `bun scripts/check-providers.ts`, which contacts them all |
+| `packages/providers` | `@bundsh/providers` | Searchable, local-first provider catalog (**Settings → Providers**, registered via `settings.section` + `settings.section.icon`) with 344 verified providers (19 local servers first), 73 vendored offline SVG icons, custom headers (`llm-pi-ai/request-headers`), and Models page offers, built from oh-my-pi and OmniRoute `release/v3.8.57`. Serves authenticated local routes (`/api/bundsh-providers/catalog`, `/api/bundsh-providers/icons/<slug>.svg`). It must contact nothing at startup, and label every provider the engine hides. A hosted provider may be `keyless` only if it answers without a key and its label warns that prompts may be logged. Browser build in `lib` is written by `scripts/build-providers.ts`; never edit it. Generated OmniRoute data in `src/omniroute.generated.ts` and `assets/icons/` is written by `scripts/sync-omniroute-providers.ts`. After an edit, run `bun scripts/check-providers.ts`, which contacts them all |
 | `packages/read-guard` | `@bundsh/read-guard` | Turns on the engine's read-before-edit policy. A tool that reads and writes files itself must emit `fs/observed` with the version it read, then ask `fs/edit-intent`, or it is refused on unread files |
 | `packages/schema-compat` | `@bundsh/schema-compat` | Adapts the sent copy of tool schemas to each endpoint. A rewrite may accept more than the original, never less, and must not edit its input |
 | `packages/session-search` | `@bundsh/session-search` | Turns on the engine's session search. `search.ts` makes a search wait for the engine's index, which answers from a part of it otherwise |
@@ -51,10 +51,21 @@ bun install
 bun run engine:build    # compile the submodule into dist/engine, about 4 GB with its dependencies
 bun run bundsh          # start with that engine
 bun run typecheck
-bun test                # about 15 seconds, needs the built engine
+bun test                # some minutes, needs the built engine. Run files in parallel parts to save time
 ```
 
 Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from your own `dsh-bun` checkout.
+
+## Gotchas
+
+- **A new worktree has an empty submodule.** Run `git submodule update --init --depth 1` and `bun run engine:build` in it first. Without them the type check reports missing modules in `packages/ghostty`, and the tests that compare copied files with the submodule fail.
+- **Do not run the tests from a checkout under `/tmp`.** The engine's sandbox lets every program write there, so tests in `lsp`, `debug` and `marketplace` that expect a refused write fail. Nothing is wrong with the sandbox then.
+- **Two branches that merge cleanly can still break each other.** When several pull requests are open, merge them in a scratch checkout and run the tests there. New rules in `tests/plugins.test.ts` apply to packages that another branch adds or changes.
+- **A pattern that runs on a tool call must take linear time.** A call can hold a whole file, and matching blocks the engine for every session. Two "anything, then" parts in one regular expression took 18 seconds on a line of 20 KB. Look for the parts one after another instead, and test with a line of 200 KB.
+- **`keyless` and `apiKeyEnv` exclude each other** in a provider's profile, from [dsh-bun#89](https://github.com/whit3rabbit/dsh-bun/pull/89) on. Code that saves a profile must write both fields, as `signInEdits()` in the engine's `ui-settings-endpoints` does. A placeholder key such as `none` is sent as it is, and hosted services refuse it.
+- **A call from the page to the engine needs every argument.** `ctx.remote.settings.mutate(ns, ops)` throws at run time: pass the revision, or `undefined` for none. Client types written by hand can hide this, and so did the providers page's.
+- **`bun test` opens only the Providers page**, in jsdom (`tests/providers-page.test.ts`, a model for others). After a change to code for the browser, use the page in the real app with an empty `BUNDSH_HOME`: save, change and remove something, and read what was written to the profile.
+- **A script must not contain a path of your computer.** This repository is public. Take the path as an argument.
 
 ## Rules
 
@@ -67,7 +78,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Plugins must not bundle `@deepseek-ai/*`.** Make them optional peers. The engine supplies the running copy, and a second copy breaks service identity.
 - **An executable a plugin needs** comes from a pinned dependency without install scripts, which Bun blocks. Never run one from `PATH` or from the repository, and never let it read the repository's configuration if that can load code. Four exceptions take programs that the user installed from `PATH`, without the entries a repository can fill. The first two confine them with `ctx.sandbox`. A language server (`packages/lsp`) also needs a test that shows it runs nothing a hostile repository plants. A debugger (`packages/debug`) runs the repository's code by design, so it starts only when the agent asks, with the session's own sandbox policy (`ctx.sandboxPolicy`), which is none under full access. The marketplace (`packages/marketplace`) runs `git` in a folder of its own, without a checkout, and starts the MCP servers that the user allowed, without a sandbox. The sidebar (`packages/sidebar`) runs `git` in the repository, in the sandbox and with every program that the repository's configuration names switched off or refused; it runs `rg`, `fd`, `zip`, `tar` and the system's opener without a sandbox.
 - **A plugin cannot import an npm package by name**, only `@deepseek-ai/*` packages that are in the engine. The compiled engine does not read the `package.json` of an import, so it finds only packages with a root `index.js`.
-- Packages ship TypeScript source. There is no build step, and never minify: the engine reads parameter names from function source. The one exception is code for the browser, which cannot load TypeScript: `packages/ghostty`, `packages/model-switch`, `packages/sidebar`, `packages/skills-manager` and `packages/thinking` commit their builds in `lib`. Run the package's `bun scripts/build-<name>.ts` after a change there.
+- Packages ship TypeScript source. There is no build step, and never minify: the engine reads parameter names from function source. The one exception is code for the browser, which cannot load TypeScript: `packages/ghostty`, `packages/model-switch`, `packages/providers`, `packages/sidebar`, `packages/skills-manager` and `packages/thinking` commit their builds in `lib`. Run the package's `bun scripts/build-<name>.ts` after a change there.
 
 ## Add a plugin
 
@@ -85,7 +96,7 @@ For third-party code, check the license first. Keep its license file and copyrig
 
 1. `bun run engine:update` moves the submodule to the newest `privacy` commit. Plain `git submodule update --remote` fails in a shallow clone. Then run `bun scripts/copy-lsp.ts` and `bun scripts/copy-hooks.ts`.
 2. If the DSH version changed, update `engines.dsh` and the `@deepseek-ai/*` versions in each plugin. The engine skips a bundle whose range does not match and only prints a warning.
-3. `bun run engine:build && bun scripts/build-ghostty.ts && bun scripts/build-model-switch.ts && bun scripts/build-sidebar.ts && bun scripts/build-skills-manager.ts && bun scripts/build-thinking.ts && bun test`, then commit the new submodule pointer. If the test says that the engine's terminal changed, carry the change over to `packages/ghostty/src/client` and update the hash in the test.
+3. `bun run engine:build && bun scripts/build-ghostty.ts && bun scripts/build-model-switch.ts && bun scripts/build-providers.ts && bun scripts/build-sidebar.ts && bun scripts/build-skills-manager.ts && bun scripts/build-thinking.ts && bun test`, then commit the new submodule pointer. If the test says that the engine's terminal changed, carry the change over to `packages/ghostty/src/client` and update the hash in the test.
 
 The release that `bundsh setup` downloads is separate. Releases before `r8` read the working directory's `.env`, and those before `r3` can run code from there, so never go back to one. To move it, pick a tag that ends in `-privacy` (others enable DeepSeek services). A release is public before all its files are uploaded, so check that the five `dsh-runtime-*.tar.gz` archives are there. Releases before `r7` lack the one for Windows. Then copy the new tag and hashes into `upstream.json`:
 

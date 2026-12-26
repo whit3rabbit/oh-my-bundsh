@@ -1,11 +1,30 @@
 import { expect, test } from 'bun:test'
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { catalog, headersByProvider } from '../packages/providers/src/catalog.ts'
+import {
+  buildEndpointOps,
+  countByTab,
+  filterProviders,
+  groupProviders,
+  headersFromRecord,
+  normalizeBaseURL,
+  parseTokens,
+  recordFromHeaders,
+  splitLabelChips,
+  validateApiKey,
+} from '../packages/providers/src/client/filter.ts'
+import { applyDefaultHeaders } from '../packages/providers/src/index.ts'
 import { offers } from '../packages/providers/src/offers.ts'
-import { bundsh, freshEnv, launch, temp } from './helpers.ts'
+import { CATALOG_ROUTE, ICONS_PREFIX } from '../packages/providers/src/routes.ts'
+import { buildClient } from '../scripts/build-providers.ts'
+import { bundsh, freshEnv, launch, open, packages, temp } from './helpers.ts'
 
 interface Entry { provider: string; displayName: string; declared?: boolean; offer?: { group: string; label?: string; baseURL?: string } }
 interface Result { supported: boolean; directory: Entry[] }
+
+const iconsDir = join(packages, 'providers/assets/icons')
+const builtClient = join(packages, 'providers/lib/client.js')
 
 /** Start the Web UI with the fixture that reads the provider directory. */
 async function directory(env = freshEnv(), ask?: { provider: string; model: string; cwd: string; messages?: string[] }, rows: object[] = []): Promise<Result> {
@@ -38,18 +57,141 @@ async function hidden(): Promise<string[]> {
 test('the list is consistent', () => {
   expect(offers.map(offer => offer.provider)).toEqual([...new Set(offers.map(offer => offer.provider))])
   expect(offers.map(offer => offer.displayName)).toEqual([...new Set(offers.map(offer => offer.displayName))])
-  for (const { provider, api, baseURL, keyURL, keyless, group } of offers) {
+  for (const { provider, api, baseURL, keyURL, keyless, label, group } of offers) {
     expect(provider).toMatch(/^[a-z][a-z0-9-]*$/u)
     expect(Boolean(api)).toBe(Boolean(baseURL))
     // A key must not travel in the clear, except to this machine.
     if (baseURL) expect(baseURL).toMatch(/^(?:https:\/\/|http:\/\/127\.0\.0\.1:)/u)
     if (group === 'local') expect(baseURL).toStartWith('http://127.0.0.1:')
-    if (keyless) expect(baseURL).toStartWith('http://127.0.0.1:')
+    // Without a key nothing else tells the user that prompts leave the machine, and what may happen to them.
+    if (keyless && !baseURL?.startsWith('http://127.0.0.1:')) {
+      expect(label, provider).toContain('logged')
+      expect(keyURL, provider).toStartWith('https://')
+    }
     // The client libraries add the rest of the path.
-    if (baseURL) expect(baseURL).not.toMatch(/\/$|\/chat\/completions$|\/messages$/u)
+    if (baseURL) expect(baseURL).not.toMatch(/\/$|\/chat\/completions$|\/messages$|\/responses$/u)
     if (group !== 'local' && !keyless) expect(keyURL).toStartWith('https://')
   }
 })
+
+test('catalog ordering, icons, referral links, and header hygiene are valid', () => {
+  // Local servers must always come first, then gateways, then hosted.
+  const order = { local: 0, gateway: 1, hosted: 2 } as const
+  for (let i = 1; i < catalog.length; i++) {
+    expect(order[catalog[i]!.group]).toBeGreaterThanOrEqual(order[catalog[i - 1]!.group])
+  }
+  const localIds = catalog.filter(e => e.group === 'local').map(e => e.provider)
+  for (const expectedLocal of ['ollama', 'lm-studio', 'llama-cpp', 'llamafile', 'oobabooga', 'gpt4all', 'triton']) {
+    expect(localIds).toContain(expectedLocal)
+  }
+
+  // Every referenced icon exists in packages/providers/assets/icons, and no orphan SVGs remain.
+  const usedIcons = new Set<string>()
+  for (const entry of catalog) {
+    if (entry.icon) {
+      usedIcons.add(`${entry.icon}.svg`)
+      expect(existsSync(join(iconsDir, `${entry.icon}.svg`)), entry.icon).toBe(true)
+    }
+    expect(entry.color).toMatch(/^#[0-9a-fA-F]{3,8}$/u)
+    expect(entry.textIcon.length).toBeGreaterThan(0)
+    // No affiliate params or OmniRoute mentions in user-facing fields.
+    expect(JSON.stringify(entry)).not.toMatch(/omniroute/iu)
+    // No proxy/spoofing headers.
+    if (entry.headers) {
+      for (const name of Object.keys(entry.headers)) {
+        expect(['user-agent', 'http-referer', 'x-title', 'x-pplx-integration', 'authorization', 'x-api-key']).not.toContain(name.toLowerCase())
+      }
+    }
+  }
+  const diskIcons = readdirSync(iconsDir).filter(f => f.endsWith('.svg')).sort()
+  expect(diskIcons).toEqual([...usedIcons].sort())
+  expect(diskIcons.length).toBeGreaterThan(50)
+})
+
+test('applyDefaultHeaders adds functional headers without overriding explicit ones', () => {
+  expect(headersByProvider.get('meldport')).toEqual({ 'X-Meldport-Funding': 'promo' })
+
+  const fresh = new Headers()
+  applyDefaultHeaders('meldport', fresh)
+  expect(fresh.get('x-meldport-funding')).toBe('promo')
+
+  const overridden = new Headers({ 'x-meldport-funding': 'paid' })
+  applyDefaultHeaders('meldport', overridden)
+  expect(overridden.get('x-meldport-funding')).toBe('paid')
+
+  const untouched = new Headers()
+  applyDefaultHeaders('openai', untouched)
+  expect([...untouched.keys()]).toEqual([])
+})
+
+test('client filter, grouping, validation, and header ops work cleanly', () => {
+  const configured = new Set(['ollama', 'openrouter'])
+  const counts = countByTab(catalog, configured)
+  expect(counts.all).toBe(catalog.length)
+  expect(counts.configured).toBe(2)
+  expect(counts.local).toBeGreaterThanOrEqual(19)
+  expect(counts.free).toBeGreaterThan(50)
+
+  const localOnly = filterProviders(catalog, { query: '', tab: 'local', configuredIds: configured })
+  expect(localOnly.every(e => e.group === 'local')).toBe(true)
+
+  const searchOllama = filterProviders(catalog, { query: 'ollama', tab: 'all', configuredIds: configured })
+  expect(searchOllama.some(e => e.provider === 'ollama')).toBe(true)
+
+  const chinaFree = filterProviders(catalog, { query: 'china', tab: 'free', configuredIds: configured })
+  expect(chinaFree.length).toBeGreaterThan(0)
+  expect(chinaFree.every(e => (e.hasFree || e.tags.includes('free')))).toBe(true)
+  expect(chinaFree.some(e => e.tags.includes('china'))).toBe(true)
+
+  const officialOnly = filterProviders(catalog, { query: '', tab: 'all', configuredIds: configured, hideUnofficial: true })
+  expect(officialOnly.length).toBeLessThan(catalog.length)
+  expect(officialOnly.every(e => !e.tags.includes('unofficial'))).toBe(true)
+  expect(splitLabelChips('has free models, unofficial/relay')).toEqual(['has free models', 'unofficial/relay'])
+  expect(splitLabelChips(undefined)).toEqual([])
+
+  const sections = groupProviders(catalog)
+  expect(sections.map(s => s.group)).toEqual(['local', 'gateway', 'hosted'])
+
+  expect(normalizeBaseURL('openai-completions', 'https://api.example.com/v1/chat/completions/')).toBe('https://api.example.com/v1')
+  expect(normalizeBaseURL('anthropic-messages', 'https://api.example.com/v1/messages')).toBe('https://api.example.com')
+  expect(normalizeBaseURL('google-generative-ai', 'https://generativelanguage.googleapis.com/v1beta/models')).toBe('https://generativelanguage.googleapis.com/v1beta')
+
+  expect(validateApiKey('', true)).toBeTruthy()
+  expect(validateApiKey('', false)).toBeUndefined()
+  expect(validateApiKey('sk-valid-key', true)).toBeUndefined()
+  expect(validateApiKey('KEY=value', true)).toBeTruthy()
+
+  expect(parseTokens('32K')).toBe(32_000)
+  expect(parseTokens('1.5M')).toBe(1_500_000)
+  expect(parseTokens('32,768')).toBe(32_768)
+  expect(Number.isNaN(parseTokens('abc'))).toBe(true)
+
+  const rows = headersFromRecord({ 'X-Custom': 'yes' })
+  expect(recordFromHeaders(rows)).toEqual({ record: { 'X-Custom': 'yes' } })
+  expect(recordFromHeaders([{ id: '1', name: 'bad header', value: 'v' }]).error).toBeTruthy()
+
+  const ops = buildEndpointOps({
+    id: 'meldport',
+    isCatalog: false,
+    api: 'openai-completions',
+    baseURL: 'https://api.meldport.com/v1/chat/completions',
+    displayName: 'Meldport',
+    signIn: { keyRef: 'MELDPORT_API_KEY', wasKeyless: false },
+    compat: { supportsStore: false },
+    headers: { 'X-Meldport-Funding': 'promo' },
+    clearHeaders: false,
+    models: [{ id: 'm1' }],
+    defaultContextWindow: 128_000,
+  })
+  expect(ops).toContainEqual({ op: 'set', path: ['providers', 'meldport', 'headers'], value: { 'X-Meldport-Funding': 'promo' } })
+  expect(ops).toContainEqual({ op: 'set', path: ['providers', 'meldport', 'baseURL'], value: 'https://api.meldport.com/v1' })
+})
+
+test('committed browser build matches src/client', async () => {
+  const out = temp()
+  const built = await buildClient(out)
+  expect(readFileSync(built, 'utf8')).toBe(readFileSync(builtClient, 'utf8'))
+}, 60_000)
 
 test.concurrent('every provider the engine hides is listed with a label', async () => {
   const ids = await hidden()
@@ -78,6 +220,39 @@ test.concurrent('the Models page can list every provider, and only while the plu
   expect(off.directory.map(entry => entry.provider)).not.toContain('ollama')
 }, 90_000)
 
+test.concurrent('serves client bundle, catalog JSON, and local SVG icons with auth checks', async () => {
+  const env = freshEnv()
+  await open(env, async (page, get) => {
+    const [, bundleUrl] = /"id":"@bundsh\/providers","url":"([^"]+)"/u.exec(page) ?? []
+    expect(bundleUrl).toBeTruthy()
+    expect(await (await get(`/${bundleUrl}`)).text()).toContain('bundsh-providers')
+
+    const catRes = await get(CATALOG_ROUTE)
+    expect(catRes.status).toBe(200)
+    const catBody = await catRes.json() as { ok: boolean; data: { provider: string }[] }
+    expect(catBody.ok).toBe(true)
+    expect(catBody.data.length).toBe(catalog.length)
+    expect(catBody.data[0]?.provider).toBe('ollama')
+
+    const iconRes = await get(`${ICONS_PREFIX}/ollama.svg`)
+    expect(iconRes.status).toBe(200)
+    expect(iconRes.headers.get('content-type')).toContain('image/svg+xml')
+    expect(iconRes.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(await iconRes.text()).toContain('<svg')
+
+    expect((await get(`${ICONS_PREFIX}/missing-provider.svg`)).status).toBe(404)
+    expect((await get(`${ICONS_PREFIX}/../package.json`)).status).toBe(404)
+
+    const unauth = await fetch(new URL(CATALOG_ROUTE, catRes.url))
+    expect([401, 403]).toContain(unauth.status)
+  })
+
+  expect((await bundsh(env, 'plugin', 'disable', 'providers')).code).toBe(0)
+  await open(env, async (page) => {
+    expect(page).not.toContain('@bundsh/providers')
+  })
+}, 60_000)
+
 test.concurrent('a local server gets requests it understands', async () => {
   const requests: { path: string; key: string | null; body: Record<string, unknown> & { messages: { role: string }[] } }[] = []
   using server = Bun.serve({
@@ -90,7 +265,7 @@ test.concurrent('a local server gets requests it understands', async () => {
     },
   })
   const { compat, contextWindow } = offers.find(offer => offer.provider === 'ollama')!
-  // What the Models page stores for this offer when the key is left empty.
+  // What the Models page stored for an empty key before the engine had `keyless`. Those profiles must keep working.
   const profile = { apiKeyEnv: 'OLLAMA_API_KEY', api: 'openai-completions', baseURL: `http://127.0.0.1:${server.port}/v1`, displayName: 'Ollama', compat, models: [{ id: 'm', contextWindow }] }
   await directory(freshEnv({ OLLAMA_API_KEY: 'none' }), { provider: 'ollama', model: 'm', cwd: temp() }, [{ id: 'llm-pi-ai', config: { providers: { ollama: profile } } }])
   const { path, key, body } = requests.find(request => request.body.tools)!
@@ -99,6 +274,54 @@ test.concurrent('a local server gets requests it understands', async () => {
   expect(body.messages.map(message => message.role)).not.toContain('developer')
   // OpenAI's own fields, which strict servers refuse.
   for (const field of ['store', 'max_completion_tokens', 'reasoning_effort']) expect(body).not.toHaveProperty(field)
+}, 60_000)
+
+/** A model server that greets, and keeps what it was sent. */
+function greeter() {
+  const requests: { path: string; headers: Headers; body: { model: string; tools?: unknown[] } }[] = []
+  const server = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    async fetch(request) {
+      requests.push({ path: new URL(request.url).pathname, headers: request.headers, body: await request.json() as typeof requests[0]['body'] })
+      const chunk = (delta: object, finish: string | null) => `data: ${JSON.stringify({ id: 'c', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`
+      return new Response(`${chunk({ role: 'assistant', content: 'Hi' }, null)}${chunk({}, 'stop')}data: [DONE]\n\n`, { headers: { 'content-type': 'text/event-stream' } })
+    },
+  })
+  return { requests, baseURL: `http://127.0.0.1:${server.port}/v1`, [Symbol.dispose]: () => { void server.stop(true) } }
+}
+
+for (const provider of ['opencode', 'opencode-go']) {
+  test.concurrent(`${provider} gets the key, one id for the session, and our own name`, async () => {
+    using server = greeter()
+    // Only the address differs from what the Models page stores, so the engine's own list and headers for OpenCode are used.
+    const profile = { apiKeyEnv: 'OPENCODE_API_KEY', baseURL: server.baseURL }
+    await directory(freshEnv({ OPENCODE_API_KEY: 'test-key' }), { provider, model: 'glm-5.3', cwd: temp(), messages: ['Hello', 'Again'] }, [{ id: 'llm-pi-ai', config: { providers: { [provider]: profile } } }])
+    const turns = server.requests.filter(request => request.body.tools)
+    expect(turns.length).toBeGreaterThanOrEqual(2)
+    for (const { path, headers, body } of turns) {
+      expect([path, body.model, headers.get('authorization')]).toEqual(['/v1/chat/completions', 'glm-5.3', 'Bearer test-key'])
+      // OpenCode keeps its free models for its own app. We must not pass for it.
+      expect(headers.get('user-agent')).toStartWith('agent-client/')
+      expect(headers.get('user-agent')).not.toMatch(/opencode/iu)
+      expect(headers.get('x-opencode-client')).toBeNull()
+    }
+    const sessions = new Set(turns.map(request => request.headers.get('x-opencode-session')))
+    expect(sessions.size).toBe(1)
+    expect([...sessions][0]).toBeTruthy()
+  }, 60_000)
+}
+
+test.concurrent('Kilo gets no key when the user has none', async () => {
+  using server = greeter()
+  const { api, displayName } = offers.find(offer => offer.provider === 'kilo')!
+  // What the Models page stores for an empty key. Kilo refuses a made-up one.
+  const profile = { keyless: true, api, baseURL: server.baseURL, displayName, models: [{ id: 'kilo-auto/free' }] }
+  // A key that belongs to another service, which must not go to Kilo.
+  await directory(freshEnv({ OPENAI_API_KEY: 'other-key' }), { provider: 'kilo', model: 'kilo-auto/free', cwd: temp() }, [{ id: 'llm-pi-ai', config: { providers: { kilo: profile } } }])
+  const { path, headers, body } = server.requests.find(request => request.body.tools)!
+  expect([path, body.model, headers.get('authorization')]).toEqual(['/v1/chat/completions', 'kilo-auto/free', null])
+  expect(JSON.stringify([...headers])).not.toContain('other-key')
 }, 60_000)
 
 test.concurrent('a long conversation with a local server is summarized before it outgrows the context', async () => {

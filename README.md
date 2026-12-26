@@ -14,7 +14,7 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 
 | Feature | What you get | From |
 | --- | --- | --- |
-| Model providers | Pick from about 90 local servers, gateways and hosted services, such as Ollama, LM Studio, OpenRouter, OpenAI and Anthropic | [providers](packages/providers) |
+| Model providers | Search more than 340 local servers, gateways and hosted services, such as Ollama, LM Studio, OpenRouter, OpenAI and Anthropic | [providers](packages/providers) |
 | A model for each job | Separate models for the main agent, subagents, planning, carrying out a plan, and small background tasks | [model-switch](packages/model-switch) |
 | Thinking effort | Change how long the model thinks with a slider beside the message box, `/effort` or a shortcut | [thinking](packages/thinking) |
 | Marketplace | Install Claude Code plugins and skills from Git repositories | [marketplace](packages/marketplace) |
@@ -48,7 +48,7 @@ bun run engine:build
 bun run bundsh
 ```
 
-`engine:build` fetches the dsh-bun submodule and compiles it. Allow about 4 GB of disk space. Then open the printed URL and add a provider in **Settings > Models**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted service.
+`engine:build` fetches the dsh-bun submodule and compiles it. Allow about 4 GB of disk space. Then open the printed URL and add a provider in **Settings > Models**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted service. Some are free: see [Start for free](packages/providers/README.md#start-for-free).
 
 To skip the build, use the last dsh-bun release instead. It is a download of about 130 MB, checked by SHA-256, and it lacks only Office previews. It runs on macOS, Linux with glibc (both x64 and ARM) and Windows x64:
 
@@ -92,7 +92,7 @@ All of them are on from the first start, except `auto`, `worktree` and computer 
 | [lsp](packages/lsp) | `/lsp`, `lsp`, `lsp_diagnostics`, `lsp_rename` | Jumps to definitions and references, finds type errors, and renames a symbol everywhere. TypeScript and Python work at once. Go, C, C++, Rust, Zig and others need their language server installed, and 43 more presets can be turned on in `~/.bundsh/lsp.json`. `/lsp` shows which servers run |
 | [marketplace](packages/marketplace) | `/marketplace`, `/skills` | Installs Claude Code plugins and skills from Git repositories, and switches any skill off. You approve MCP servers and hooks before they run |
 | [model-switch](packages/model-switch) | None | Settings for the model and thinking effort of the main agent, subagents, `/plan`, carrying out a plan, and small tasks such as session titles. Shows the model of a subagent in its header |
-| [providers](packages/providers) | None | About 90 local servers, gateways and hosted services to pick by name on the Models page |
+| [providers](packages/providers) | None | **Settings > Providers**: more than 340 local servers, gateways and hosted services to search. They are on the Models page too |
 | [read-guard](packages/read-guard) | None | The agent cannot overwrite a file it has not read, or one that changed since |
 | [schema-compat](packages/schema-compat) | None | Adapts tool schemas to what Kimi, Gemini, OpenAI and local servers accept, so that one MCP tool cannot fail every request |
 | [session-search](packages/session-search) | `session_search` and four more | The agent finds what was done in earlier sessions of the same directory. What it finds goes to your current model provider |

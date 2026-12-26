@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Model providers",
-    "description": "Adds about 90 model services and local servers to Settings > Models, with the address already filled in. It only helps you fill in the form, and contacts nobody by itself."
+    "description": "Adds a Providers page to Settings with more than 340 model services and local servers to search, each with its address already filled in. They are on the Models page too. It contacts nobody until you fetch models or send a message."
   }
 }

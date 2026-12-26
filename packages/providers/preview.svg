@@ -10,7 +10,7 @@
   </style>
   <rect width="640" height="360" fill="#f5f7fc"/>
   <text x="32" y="84" class="h">Pick a model by name</text>
-  <text x="32" y="112" class="s">About 90 services and local servers, ready to choose</text>
+  <text x="32" y="112" class="s">Over 340 services and local servers, ready to choose</text>
   <rect x="32.5" y="146.5" width="250" height="166" rx="12" class="card"/>
   <text x="50" y="174" class="s">Add endpoint</text>
   <rect x="42" y="184" width="230" height="28" rx="8" class="soft"/>

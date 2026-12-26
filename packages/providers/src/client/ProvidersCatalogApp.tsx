@@ -1,0 +1,533 @@
+/** Searchable, local-first, icon-rich Providers catalog Settings page with inline drill-down setup. */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ProviderCatalogEntry, ProviderGroup } from '../types.ts'
+import type {
+  ClientContext,
+  ClientRemote,
+  ConfigFormsDescribe,
+  ConfigurableProvider,
+  CredentialInfo,
+  DshPrimitives,
+} from './dsh-types.ts'
+import {
+  countByTab,
+  ENDPOINTS_NS,
+  filterProviders,
+  groupProviders,
+  hostOf,
+  keyRefFor,
+  type EditableModel,
+  type ProviderFilterTab,
+} from './filter.ts'
+import { ProviderIcon } from './ProviderIcon.tsx'
+import { ProviderSetupView, type ExistingEndpoint } from './ProviderSetupModal.tsx'
+
+export interface ProvidersCatalogAppProps {
+  readonly ctx: ClientContext
+  readonly ui: DshPrimitives
+  readonly remote: ClientRemote
+  readonly configForms: ConfigFormsDescribe
+}
+
+const FILTER_TABS: readonly { readonly id: ProviderFilterTab; readonly label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'local', label: 'Local' },
+  { id: 'free', label: 'Free Tier' },
+  { id: 'gateway', label: 'Gateways' },
+  { id: 'hosted', label: 'Hosted' },
+  { id: 'configured', label: 'Configured' },
+]
+
+/** In the `All` view without a search query, show all local servers and the top 12 curated gateways/hosted. */
+const ALL_TAB_GROUP_LIMIT: Readonly<Record<ProviderGroup, number | undefined>> = {
+  local: undefined,
+  gateway: 12,
+  hosted: 12,
+}
+
+function asObject(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined
+}
+
+function asString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined
+}
+
+function asHeaders(value: unknown): Record<string, string> | undefined {
+  const obj = asObject(value)
+  if (!obj) return undefined
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(obj)) {
+    if (typeof v === 'string') out[k] = v
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
+function asModels(value: unknown): EditableModel[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((item): item is EditableModel => Boolean(asString(asObject(item)?.id)))
+}
+
+function SearchIcon() {
+  return (
+    <svg className="bpv-search-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" aria-hidden="true">
+      <circle cx="7" cy="7" r="4.5" />
+      <path d="m10.5 10.5 3 3" />
+    </svg>
+  )
+}
+
+export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersCatalogAppProps) {
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const [entries, setEntries] = useState<readonly ProviderCatalogEntry[]>([])
+  const [directory, setDirectory] = useState<readonly ConfigurableProvider[]>([])
+  const [configured, setConfigured] = useState<ReadonlyMap<string, ExistingEndpoint>>(new Map())
+  const [needsDefault, setNeedsDefault] = useState<boolean>(false)
+  const [writable, setWritable] = useState<boolean>(true)
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [loadError, setLoadError] = useState<string | undefined>()
+  const [toast, setToast] = useState<string | undefined>()
+
+  const [query, setQuery] = useState<string>('')
+  const [tab, setTab] = useState<ProviderFilterTab>('all')
+  const [hideUnofficial, setHideUnofficial] = useState<boolean>(false)
+  const [expandedGroups, setExpandedGroups] = useState<Readonly<Partial<Record<ProviderGroup, boolean>>>>({})
+  const [activeTarget, setActiveTarget] = useState<
+    | { readonly kind: 'entry'; readonly entry: ProviderCatalogEntry }
+    | { readonly kind: 'custom' }
+    | { readonly kind: 'existing'; readonly existing: ExistingEndpoint }
+    | undefined
+  >()
+  const [removal, setRemoval] = useState<{ readonly existing: ExistingEndpoint; readonly busy: boolean; readonly error?: string } | undefined>()
+
+  const loadCatalog = useCallback(async (): Promise<void> => {
+    try {
+      const res = await fetch('/api/bundsh-providers/catalog', {
+        credentials: 'same-origin',
+        headers: { accept: 'application/json' },
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const body = await res.json() as { ok: boolean; data?: ProviderCatalogEntry[]; error?: string }
+      if (!body.ok || !Array.isArray(body.data)) throw new Error(body.error ?? 'Failed to load provider catalog.')
+      setEntries(body.data)
+    } catch (cause) {
+      setLoadError(cause instanceof Error ? cause.message : String(cause))
+      setStatus('error')
+    }
+  }, [])
+
+  const loadState = useCallback(async (): Promise<void> => {
+    try {
+      const [dirRes, modelCatRes] = await Promise.all([
+        remote.llm.listConfigurableProviders(),
+        remote.models.catalog(),
+        configForms.ensure(),
+      ])
+      if (!dirRes.ok) throw new Error(dirRes.error.message)
+      if (!modelCatRes.ok) throw new Error(modelCatRes.error.message)
+      const view = configForms.getSnapshot().view
+      const nsRow = view?.namespaces.find(n => n.ns === ENDPOINTS_NS)
+      const providersObj = asObject(asObject(nsRow?.value)?.providers)
+      const ownedObj = asObject(asObject(nsRow?.user)?.providers)
+      const inheritedObj = asObject(asObject(nsRow?.base)?.providers)
+
+      const saved = dirRes.value.flatMap((dir) => {
+        const profile = dir.settingsNs === ENDPOINTS_NS ? asObject(providersObj?.[dir.provider]) : undefined
+        if (!profile) return []
+        return [{ dir, profile, keyRef: asString(profile.apiKeyEnv) }]
+      })
+
+      const keyRefs = [...new Set(saved.flatMap(s => (s.keyRef ? [s.keyRef] : [])))]
+      const keyStates: Record<string, CredentialInfo> = {}
+      for (let i = 0; i < keyRefs.length; i += 64) {
+        const resp = await remote.credentials.describe(keyRefs.slice(i, i + 64))
+        if (resp.ok) Object.assign(keyStates, resp.value)
+      }
+
+      const map = new Map<string, ExistingEndpoint>()
+      for (const { dir, profile, keyRef } of saved) {
+        const ownedProfile = asObject(ownedObj?.[dir.provider])
+        map.set(dir.provider, {
+          id: dir.provider,
+          displayName: asString(profile.displayName) ?? dir.displayName,
+          api: asString(profile.api),
+          baseURL: asString(profile.baseURL) ?? '',
+          models: asModels(ownedProfile?.models ?? profile.models),
+          headers: asHeaders(ownedProfile?.headers ?? profile.headers),
+          keyRef,
+          keyless: profile.keyless === true,
+          key: keyRef ? keyStates[keyRef] : undefined,
+          removable: Boolean(ownedObj && Object.hasOwn(ownedObj, dir.provider) && !(inheritedObj && Object.hasOwn(inheritedObj, dir.provider))),
+          error: dir.error,
+          declared: dir.declared,
+          liveListing: dir.liveListing,
+        })
+      }
+
+      const { default: def, groups } = modelCatRes.value
+      const usableDefault = groups.some(g => g.id === def.provider && g.models.some(m => m.id === def.model))
+
+      setDirectory(dirRes.value)
+      setConfigured(map)
+      setNeedsDefault(!usableDefault)
+      setWritable(Boolean(view?.writable && nsRow))
+      setStatus('ready')
+      setLoadError(undefined)
+    } catch (cause) {
+      setLoadError(cause instanceof Error ? cause.message : String(cause))
+      setStatus('error')
+    }
+  }, [remote, configForms])
+
+  useEffect(() => {
+    void Promise.all([loadCatalog(), loadState()])
+  }, [loadCatalog, loadState])
+
+  useEffect(() => {
+    const refresh = (): void => { void loadState() }
+    const disposers = [
+      remote.$on('settings/document-updated', refresh),
+      remote.$on('credentials/record-updated', refresh),
+      remote.$on('credentials/reference-updated', refresh),
+      remote.$on('llm/adapters-updated', refresh),
+      ctx.on('connection/reset', refresh),
+    ]
+    return () => { for (const d of disposers) d() }
+  }, [ctx, remote, loadState])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(undefined), 3500)
+    return () => clearTimeout(timer)
+  }, [toast])
+
+  // Press `/` on the catalog view to jump directly to the search box.
+  useEffect(() => {
+    if (activeTarget) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return
+      event.preventDefault()
+      searchInputRef.current?.focus()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [activeTarget])
+
+  const configuredIds = useMemo(() => new Set(configured.keys()), [configured])
+
+  const customConfigured = useMemo(() => {
+    const catalogIds = new Set(entries.map(e => e.provider))
+    return [...configured.values()].filter(e => !catalogIds.has(e.id))
+  }, [configured, entries])
+
+  const counts = useMemo(() => countByTab(entries, configuredIds), [entries, configuredIds])
+  const filtered = useMemo(
+    () => filterProviders(entries, { query, tab, configuredIds, hideUnofficial }),
+    [entries, query, tab, configuredIds, hideUnofficial],
+  )
+  const sections = useMemo(() => groupProviders(filtered), [filtered])
+
+  const handleConfirmRemove = async (): Promise<void> => {
+    if (!removal || removal.busy) return
+    const { existing } = removal
+    setRemoval({ existing, busy: true })
+    try {
+      if (existing.keyRef === keyRefFor(existing.id) && existing.key?.configured && existing.key.writable) {
+        const res = await remote.credentials.unset(existing.keyRef)
+        if (!res.ok) throw new Error(res.error.message)
+      }
+      const res = await remote.settings.mutate(ENDPOINTS_NS, [{ op: 'unset', path: ['providers', existing.id] }], undefined)
+      if (!res.ok) throw new Error(res.error.message)
+      configForms.acceptView(res.value)
+      setRemoval(undefined)
+      setActiveTarget(undefined)
+      setToast(`${existing.displayName} removed.`)
+      await loadState()
+    } catch (cause) {
+      setRemoval({ existing, busy: false, error: cause instanceof Error ? cause.message : String(cause) })
+    }
+  }
+
+  const removalModal = removal ? (
+    <ui.Modal
+      open
+      tone="warning"
+      backdropBlur={false}
+      title={`Remove ${removal.existing.displayName}?`}
+      closeLabel="Close"
+      description="Removes this provider endpoint and deletes its stored API key if it uses the default key reference."
+      onClose={() => { if (!removal.busy) setRemoval(undefined) }}
+      footer={(
+        <div className="bpv-footer-right">
+          <ui.Button variant="outline" size="sm" disabled={removal.busy} onClick={() => setRemoval(undefined)}>
+            Cancel
+          </ui.Button>
+          <ui.Button variant="primary" size="sm" disabled={removal.busy} onClick={() => void handleConfirmRemove()}>
+            {removal.busy ? 'Removing…' : 'Remove'}
+          </ui.Button>
+        </div>
+      )}
+    >
+      {removal.error && <div className="bpv-banner bpv-banner-err">{removal.error}</div>}
+    </ui.Modal>
+  ) : null
+
+  if (activeTarget) {
+    return (
+      <>
+        <ProviderSetupView
+          ui={ui}
+          remote={remote}
+          configForms={configForms}
+          directory={directory}
+          entry={activeTarget.kind === 'entry' ? activeTarget.entry : undefined}
+          existing={
+            activeTarget.kind === 'existing'
+              ? activeTarget.existing
+              : activeTarget.kind === 'entry'
+                ? configured.get(activeTarget.entry.provider)
+                : undefined
+          }
+          needsDefault={needsDefault}
+          writable={writable}
+          modalOpen={Boolean(removal)}
+          onClose={() => setActiveTarget(undefined)}
+          onSaved={(msg) => {
+            setActiveTarget(undefined)
+            setToast(msg)
+            void loadState()
+          }}
+          onAskRemove={existing => setRemoval({ existing, busy: false })}
+        />
+        {removalModal}
+      </>
+    )
+  }
+
+  const progressive = tab === 'all' && query.trim() === ''
+
+  return (
+    <section className="bpv-root">
+      <header className="bpv-header">
+        <div className="bpv-title-block">
+          <h2 className="bpv-title">Providers</h2>
+          <p className="bpv-subtitle">
+            Local LLMs first, plus {entries.length || '300+'} API-key gateways and hosted providers with offline icons.
+            Nothing is contacted until you fetch models or send a prompt.
+          </p>
+        </div>
+        <div className="bpv-header-actions">
+          <ui.Button variant="outline" size="sm" disabled={!writable} onClick={() => setActiveTarget({ kind: 'custom' })}>
+            + Custom provider
+          </ui.Button>
+        </div>
+      </header>
+
+      {toast && <div className="bpv-banner bpv-banner-ok" role="status">{toast}</div>}
+      {loadError && (
+        <div className="bpv-banner bpv-banner-err" role="alert">
+          {loadError}
+        </div>
+      )}
+
+      <div className="bpv-toolbar">
+        <div className="bpv-search-wrap">
+          <SearchIcon />
+          <input
+            ref={searchInputRef}
+            type="text"
+            className="bpv-search"
+            placeholder="Search by name, ID, alias, domain, or tag (ollama, free, china, anthropic)…"
+            aria-label="Search providers"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && filtered.length === 1) {
+                e.preventDefault()
+                setActiveTarget({ kind: 'entry', entry: filtered[0]! })
+              } else if (e.key === 'Escape' && query) {
+                e.stopPropagation()
+                setQuery('')
+              }
+            }}
+          />
+          {query ? (
+            <button
+              type="button"
+              className="bpv-search-clear"
+              aria-label="Clear search"
+              onClick={() => { setQuery(''); searchInputRef.current?.focus() }}
+            >
+              ×
+            </button>
+          ) : (
+            <span className="bpv-search-kbd" aria-hidden="true">/</span>
+          )}
+        </div>
+        <div className="bpv-tabs" role="tablist" aria-label="Provider categories">
+          {FILTER_TABS.map(({ id, label }) => {
+            const count = counts[id]
+            const active = tab === id
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={active ? 'bpv-tab bpv-tab-active' : 'bpv-tab'}
+                onClick={() => setTab(id)}
+              >
+                <span>{label}</span>
+                <span className="bpv-tab-count">{count}</span>
+              </button>
+            )
+          })}
+          <button
+            type="button"
+            className={hideUnofficial ? 'bpv-toggle-pill bpv-toggle-pill-on' : 'bpv-toggle-pill'}
+            aria-pressed={hideUnofficial}
+            onClick={() => setHideUnofficial(v => !v)}
+          >
+            {hideUnofficial ? '✓ Official only' : 'Hide unofficial'}
+          </button>
+        </div>
+      </div>
+
+      {status === 'loading' && entries.length === 0 && (
+        <div className="bpv-empty">Loading provider catalog…</div>
+      )}
+
+      {status !== 'loading' && sections.length === 0 && (tab !== 'configured' || customConfigured.length === 0) && (
+        <div className="bpv-empty">
+          {tab === 'configured'
+            ? 'No providers configured yet. Pick a local server or API-key provider to get started.'
+            : `No providers match "${query}". Try a custom provider or clear your filters.`}
+        </div>
+      )}
+
+      <div className="bpv-sections">
+        {tab === 'configured' && customConfigured.length > 0 && (
+          <div className="bpv-section">
+            <div className="bpv-section-head">
+              <div className="bpv-section-title-row">
+                <h3 className="bpv-section-title">Custom Endpoints</h3>
+                <span className="bpv-section-count">{customConfigured.length}</span>
+              </div>
+            </div>
+            <div className="bpv-grid">
+              {customConfigured.map(item => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="bpv-card bpv-card-configured"
+                  onClick={() => setActiveTarget({ kind: 'existing', existing: item })}
+                >
+                  <div className="bpv-card-top">
+                    <ProviderIcon textIcon={item.displayName.slice(0, 2).toUpperCase()} color="#475569" />
+                    <div className="bpv-card-title-wrap">
+                      <span className="bpv-card-name">{item.displayName}</span>
+                      <span className="bpv-card-id">{item.id}</span>
+                    </div>
+                  </div>
+                  <div className="bpv-card-badges">
+                    <span className="bpv-badge bpv-badge-ok">Configured</span>
+                    {item.key?.configured === false && <span className="bpv-badge bpv-badge-warn">Key missing</span>}
+                    {item.api && <span className="bpv-badge">{item.api}</span>}
+                  </div>
+                  <div className="bpv-card-foot">
+                    <span className="bpv-card-host">{hostOf(item.baseURL) || 'custom'}</span>
+                    <span className="bpv-card-cta">Edit →</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {sections.map((section) => {
+          const limit = progressive && !expandedGroups[section.group]
+            ? ALL_TAB_GROUP_LIMIT[section.group]
+            : undefined
+          const visibleEntries = limit !== undefined && section.entries.length > limit
+            ? section.entries.slice(0, limit)
+            : section.entries
+          const hiddenCount = section.entries.length - visibleEntries.length
+          return (
+            <div key={section.group} className="bpv-section">
+              <div className="bpv-section-head">
+                <div className="bpv-section-title-row">
+                  <h3 className="bpv-section-title">{section.title}</h3>
+                  <span className="bpv-section-count">{section.entries.length}</span>
+                </div>
+                <p className="bpv-section-sub">{section.subtitle}</p>
+              </div>
+              <div className="bpv-grid">
+                {visibleEntries.map((entry) => {
+                  const saved = configured.get(entry.provider)
+                  const isChina = entry.tags.includes('china')
+                  const isFree = entry.hasFree === true || entry.tags.includes('free')
+                  const note = entry.freeNote ?? entry.authHint ?? entry.label
+                  return (
+                    <button
+                      key={entry.provider}
+                      type="button"
+                      className={saved ? 'bpv-card bpv-card-configured' : 'bpv-card'}
+                      onClick={() => setActiveTarget({ kind: 'entry', entry })}
+                    >
+                      <div className="bpv-card-top">
+                        <ProviderIcon icon={entry.icon} textIcon={entry.textIcon} color={entry.color} />
+                        <div className="bpv-card-title-wrap">
+                          <span className="bpv-card-name">{entry.displayName}</span>
+                          <span className="bpv-card-id">
+                            {entry.provider}
+                            {entry.alias ? ` · ${entry.alias}` : ''}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="bpv-card-badges">
+                        {saved && <span className="bpv-badge bpv-badge-ok">Configured</span>}
+                        {saved?.key?.configured === false && <span className="bpv-badge bpv-badge-warn">Key missing</span>}
+                        {entry.group === 'local' && <span className="bpv-badge bpv-badge-local">Local</span>}
+                        {isFree && <span className="bpv-badge bpv-badge-free">Free</span>}
+                        {isChina && <span className="bpv-badge bpv-badge-china">China-based</span>}
+                        {entry.api === 'anthropic-messages' && <span className="bpv-badge">Anthropic</span>}
+                        {entry.api === 'openai-responses' && <span className="bpv-badge">Responses</span>}
+                        {entry.api === 'google-generative-ai' && <span className="bpv-badge">Gemini</span>}
+                        {entry.headers && Object.keys(entry.headers).length > 0 && (
+                          <span className="bpv-badge">Custom headers</span>
+                        )}
+                      </div>
+                      {note && <p className="bpv-card-note">{note}</p>}
+                      <div className="bpv-card-foot">
+                        <span className="bpv-card-host">
+                          {hostOf(saved?.baseURL || entry.baseURL || entry.website || entry.keyURL || '') || (entry.shipped ? 'built-in' : '')}
+                        </span>
+                        <span className="bpv-card-cta">{saved ? 'Edit →' : 'Configure →'}</span>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+              {hiddenCount > 0 && (
+                <button
+                  type="button"
+                  className="bpv-show-more"
+                  onClick={() => setExpandedGroups(prev => ({ ...prev, [section.group]: true }))}
+                >
+                  Show all {section.entries.length} {section.group === 'gateway' ? 'gateways' : 'hosted providers'} (+{hiddenCount} more) →
+                </button>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      {removalModal}
+    </section>
+  )
+}
