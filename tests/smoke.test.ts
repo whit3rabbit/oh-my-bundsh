@@ -53,12 +53,18 @@ test.concurrent('our bundle only adds rows after the stock privacy configuration
     dump([engine, 'web'], { ...freshEnv(), DSH_HOME: temp() }),
     dump([cli], freshEnv()),
   ])
+  // The one setting of the engine's that we change there: Computer Use is off.
+  const start = ours.findIndex(line => line.endsWith('/profiles/bundsh/cordis.patch.yml'))
+  const row = ours.splice(start, 7)
+  expect([row[1], ...row.slice(4)]).toEqual(['- id: ui-cua', '  config:', '    enabled: false', '# == @deepseek-ai/dsh-web-app'])
+  ours.splice(start, 0, ...row.slice(1, 4))
   expect(ours.slice(0, stock.length)).toEqual(stock)
   const added = ours.slice(stock.length)
   expect(added[0]).toBe('# == @bundsh/bundle')
   const ids = added.flatMap(line => /^- id: (.+)$/u.exec(line)?.[1] ?? [])
   expect(ids.length).toBeGreaterThan(0)
-  expect(ids.filter(id => !id.startsWith('bundsh-'))).toEqual([])
+  // The engine's own browser add-on, which the profile switches on.
+  expect(ids.filter(id => !id.startsWith('bundsh-'))).toEqual(['browser-use', 'browser-cdp', 'ui-browser-cdp'])
 }, 30_000)
 
 test.concurrent('starting inside an untrusted repository does not run its code', async () => {

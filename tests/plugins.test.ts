@@ -49,7 +49,7 @@ describe.each(plugins)('%s', (name) => {
 
   test.concurrent('starts in the real engine with every other plugin off', async () => {
     const env = freshEnv()
-    for (const other of plugins.filter(plugin => plugin !== name)) await bundsh(env, 'plugin', 'disable', other)
+    for (const other of [...plugins.filter(plugin => plugin !== name), 'browser']) await bundsh(env, 'plugin', 'disable', other)
     await bundsh(env, 'plugin', 'enable', name)
     const { stdout } = await bundsh(env, 'plugin', 'list')
     expect(stdout.split('\n').flatMap(line => /^on +(\S+)/u.exec(line)?.[1] ?? [])).toEqual([name])

@@ -15,7 +15,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | --- | --- | --- |
 | `upstream/dsh-bun` | | The engine: shallow submodule, read-only here. It has its own `AGENTS.md` |
 | `scripts/engine.ts` | | Builds the submodule into `dist/engine` and updates it |
-| `packages/launcher` | `bundsh` | The command. `upstream.json` pins the release that `bundsh setup` downloads |
+| `packages/launcher` | `bundsh` | The command. `profile.ts` also gives each profile two defaults once: the engine's browser on, its Computer Use off. `upstream.json` pins the release that `bundsh setup` downloads |
 | `packages/bundle` | `@bundsh/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
 | `packages/banner` | `@bundsh/banner` | Smallest working plugin. Copy it to start a new one |
 | `packages/code-review` | `@bundsh/code-review` | `/review`, derived from a third-party plugin (Apache-2.0). Its reviewer must stay unable to write |
@@ -58,7 +58,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 - **Dependencies point one way:** launcher to bundle to plugins. Plugins never import each other; they share engine services through `inject`.
 - **Privacy:** no telemetry, and no network request until the user invokes a feature that needs one. Never download plugins, models or language servers at startup. The one thing that may go online at startup is an MCP server that the user allowed.
-- **Our bundle loads after the engine's privacy layer, so it can undo it.** Only insert rows, with ids that start with `bundsh-`. Never target an id the engine owns. If a feature needs that, raise it with the user.
+- **Our bundle loads after the engine's privacy layer, so it can undo it.** Only insert rows, with ids that start with `bundsh-`. Never target an id the engine owns. The only exceptions are the two defaults in `profile.ts`, which are written to the user's own settings. If a feature needs that, raise it with the user.
 - **The working directory is untrusted.** Keep the flags on the first line of `cli.ts`, the `package.json` that `writeAnchor()` puts beside the engine, and `rg` beside the engine. The flags stop Bun from loading a repository's `.env` and `bunfig.toml`. The other two are a second line of defense: engines before `r3` loaded bundles and `rg` from the working directory.
 - **`bundsh setup` is the only launcher command that downloads**, and it must check the hash before it unpacks anything.
 - **A plugin's main export is a root `index.js`** that re-exports `src/`. Otherwise the engine writes that file into the package at startup, which edits this checkout and fails in a read-only install.

@@ -19,7 +19,7 @@ Dependencies point one way: launcher to bundle to plugins. A plugin never import
 
 1. `cli.ts` starts under Bun with `.env` and `bunfig.toml` loading turned off.
 2. `findEngine()` picks the executable: `BUNDSH_DSH_BIN` if set, otherwise the pinned release in the state directory. If neither exists it says to run `bundsh setup`, and whether that installs or updates. It never downloads by itself.
-3. `prepareProfile()` writes the `bundsh` profile if there is none, then links the bundle and its direct dependencies into the profile.
+3. `prepareProfile()` writes the `bundsh` profile if there is none, then links the bundle and its direct dependencies into the profile. To a profile that loads our bundle it gives two defaults once: the engine's browser add-on is on, and its Computer Use is off. It records them under `bundsh` in the profile's `package.json`.
 4. The engine starts as a child process with `DSH_HOME` set to the state directory and `--profile bundsh`.
 5. The engine applies its configuration layers and loads the plugins they name.
 
@@ -31,7 +31,7 @@ The engine builds one list of plugin rows. A later layer can change what an earl
 
 1. `@deepseek-ai/dsh-base`, ending with its privacy patch
 2. `@deepseek-ai/dsh-web-app`, ending with its privacy patch
-3. `@bundsh/bundle`
+3. `@bundsh/bundle`, then the engine's browser add-on
 4. The user's profile patch, `profiles/bundsh/cordis.patch.yml`
 5. The user's patch for all profiles, `cordis.patch.yml` in the state directory
 6. `--patch` files on the command line
@@ -41,6 +41,8 @@ Layer 3 comes after both privacy patches, so a careless row could turn a disable
 One plugin does show something the privacy layer hides: `providers` lists the 17 China-based providers again, each with a label. It does this through the engine's `ctx.piAiProviders.offer()`, not by changing the engine's `excludedCatalogProviders`. An offer is only a suggestion on the Models page. Nothing is contacted until the user picks a provider and enters a key for it.
 
 `bundsh plugin enable` and `disable` write one entry to layer 4, holding only `id` and `disabled`, and remove it when the bundle's default already gives that state. They then read the result back from the engine. If another entry of the user's decides, they restore the file and say so. A running `bundsh` applies the change at once, except with releases up to `r3`, whose live reload does not work under Bun. The launcher cannot tell which one is running, so it always advises a restart.
+
+The browser is the exception: `bundsh plugin enable browser` and `disable browser` edit the profile's list of bundles, as the engine's Plugins page does. The launcher writes one setting for it to layer 4, `localOnly: false`, so that the agent may ask for sites that are not on this computer.
 
 The `ghostty` plugin takes the place of something the engine shows, the sidebar's terminal, also without touching the engine's row. Both stay loaded. The Web UI prefers a plugin's kind of tab to its own of the same name, and returns to its own when ours leaves, which ours does by itself if it cannot start.
 
@@ -75,7 +77,7 @@ skills-manager/     state.json (disabled skills/sources, entry placement) and tr
 everything else     written by the engine: settings, sessions, credentials
 ```
 
-The launcher writes the profile's `package.json` once and then leaves it alone. It refreshes its own links at every start, and never replaces a real directory the user installed under the same name.
+The launcher writes the profile's `package.json` once, gives it those two defaults once, and then changes it only for `bundsh plugin enable browser` and `disable browser`. It refreshes its own links at every start, and never replaces a real directory the user installed under the same name.
 
 ## Trust boundaries
 
@@ -96,6 +98,7 @@ The launcher writes the profile's `package.json` once and then leaves it alone. 
 | Engine as a submodule, not a copy | Upstream changes arrive by moving a pointer | Core changes land in another repository first |
 | Plugins in a bundle, not engine edits | Works with an unmodified engine | The dsh-bun desktop app does not load them |
 | Session search, worktrees, the read guard and the Statistics tab load the engine's own packages, which are in its executable | No copy to keep up to date, and our settings and fixes still apply | All but the read guard are experimental, and session search and worktrees clash with the same switches on the engine's Plugins page |
+| The browser is the engine's add-on, switched on in the profile, not a package here | Its settings page works only with the engine's own row, and a second copy would clash with the switch on the Plugins page | The launcher edits the profile's list of bundles, and `bundsh plugin` handles it separately |
 | An engine package that needs none of our code still gets a package here, not a bare row in the bundle | `bundsh plugin` reads descriptions from there, and fails on a row without one | A few files for each |
 | Everything on by default, except what changes where the agent works; no questions in setup | One command gives a working agent, as in oh-my-pi | People must find `bundsh plugin list` to choose |
 | The engine's language server packages are copied into a plugin | The engine leaves them out of its executable and cannot import them by name | A script must run after each engine update; a test checks it |
