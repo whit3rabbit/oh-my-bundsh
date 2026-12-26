@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Code navigation",
+    "description": "Lets the agent jump to where something is defined, find every use, spot errors and rename safely. TypeScript, JavaScript and Python work right away. Go, C, C++ and Rust need their language server installed."
+  }
+}

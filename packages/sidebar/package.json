@@ -2,6 +2,7 @@
   "name": "@bundsh/sidebar",
   "version": "0.0.1",
   "description": "Files, editor, Git, tasks and terminals in the right sidebar and a bottom panel",
+  "icon": "./icon.svg",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -15,10 +16,14 @@
   "exports": {
     ".": "./index.js",
     "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
   },
   "files": [
     "index.js",
+    "icon.svg",
+    "preview.svg",
+    "locale",
     "src",
     "lib"
   ],

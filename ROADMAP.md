@@ -39,6 +39,7 @@ Do not build these again.
 | omp feature | Here |
 | --- | --- |
 | `ast_grep`, `ast_edit`, `lsp`, `debug` | `tool-ast`, `lsp`, `debug` |
+| Automatic approval, judged by a local model | `auto` (off, experimental) |
 | `/review` | `code-review` |
 | `/compact` and automatic compaction | `compact` |
 | Marketplace, skills, hooks | `marketplace` |
@@ -131,7 +132,7 @@ It must be off until the user configures it: a silent switch from a local to a h
 | Advisor | No second model watching the main one | Plugin | M | Reuse the read-only limits of `code-review`, and `agent.steer()` for its notes. Off by default: it adds cost and sends the session to another model |
 | Stream rules (omp TTSR) | No rule that stops a reply when it matches a pattern | Plugin | M | Works in a prototype: wrap `llm/stream`, end the reply, then `agent.steer()` a reminder. It checked each finished text block. Stopping in the middle of a block is not tried |
 | PDF, SQLite, archives, notebooks | `read` takes text only | Plugin | M | Parse in a sandboxed process, because the files may be hostile. Begin with PDF |
-| Shell command rules | No "always ask before `git push`" | Plugin | S | `tools/pre-execute` can deny or ask. Only tighten: never let a rule skip an approval |
+| Shell command rules | No "always ask before `git push`" | Plugin | S | `tools/pre-execute` can deny or ask. Only tighten: never let a rule skip an approval. The one exception is `auto`, which the user has to turn on |
 | GitHub and GitLab | No structured PR, issue and CI tool | Engine, then a review | M | `dsh-bun` has a forge bundle for change requests, checks and diffs, which uses the signed-in `gh`. Our build leaves it out because it contacts other services. Look at shipping it switched off before we write our own. The agent can already run `gh` in the shell |
 | `/commit` | No split into atomic commits | Plugin | M | A marketplace plugin already covers a plain `/commit` |
 | Spending limit | No cost shown, no budget | Plugin (tokens), Engine (money) | S to M | `agent/pre-step` can stop a turn: a prototype with a limit of two steps did. The engine discards the catalog's prices |

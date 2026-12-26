@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Herdr status",
+    "description": "If you start bundsh inside Herdr, Herdr shows whether the agent is idle, working or waiting for you, and you can type messages to it there. Anywhere else this does nothing."
+  }
+}

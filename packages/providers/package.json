@@ -2,6 +2,7 @@
   "name": "@bundsh/providers",
   "version": "0.0.1",
   "description": "Searchable local-first provider catalog, offline icons, custom headers, and Models page offers",
+  "icon": "./icon.svg",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/providers" },
   "publishConfig": { "access": "public" },
@@ -9,10 +10,14 @@
   "exports": {
     ".": "./index.js",
     "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
   },
   "files": [
     "index.js",
+    "icon.svg",
+    "preview.svg",
+    "locale",
     "src",
     "lib",
     "assets"

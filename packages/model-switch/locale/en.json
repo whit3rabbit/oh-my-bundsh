@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Model for each job",
+    "description": "Lets you choose one model for chatting and others for planning, helpers and small jobs such as titles. Set them in Settings. If you choose nothing, nothing changes."
+  }
+}

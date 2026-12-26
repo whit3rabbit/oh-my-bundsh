@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Debugger",
+    "description": "Lets the agent run your program step by step, stop at any line and look at the variables to find a bug. You need a debugger for your language, such as debugpy for Python."
+  }
+}

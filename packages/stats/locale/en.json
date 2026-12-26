@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Statistics",
+    "description": "Adds a tab beside the chat that shows, for each answer, how many tokens it used and how long it took. It only reads the open chat and sends nothing anywhere."
+  }
+}

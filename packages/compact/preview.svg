@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <style>
+    text { font: 14px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: #1f2a44 }
+    .h { font: 27px Georgia, "Times New Roman", serif }
+    .b { font-weight: 600 }
+    .s { font-size: 13px; fill: #7b86a0 }
+    .c { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
+    .w { fill: #fff } .a { fill: #4d6bfe } .g { fill: #1f8a5b } .r { fill: #c2453d } .o { fill: #a8701a }
+    .card { fill: #fff; stroke: #dfe5f3 } .soft { fill: #eef1fb } .line { stroke: #dfe5f3 } .arrow { stroke: #9aa6c4; stroke-width: 1.6; fill: none }
+  </style>
+  <rect width="640" height="360" fill="#f5f7fc"/>
+  <text x="32" y="84" class="h">Long chats, made short</text>
+  <text x="32" y="112" class="s">The agent keeps what matters and gets room to work again</text>
+  <rect x="32.5" y="146.5" width="224" height="166" rx="12" class="card"/>
+  <text x="50" y="174" class="s">Conversation</text>
+  <text x="238" y="174" class="r" text-anchor="end">94% full</text>
+  <rect x="50" y="184" width="188" height="8" rx="4" fill="#eef1fb"/>
+  <rect x="50" y="184" width="177" height="8" rx="4" fill="#e0574e"/>
+  <rect x="98" y="204" width="140" height="11" rx="5.5" fill="#dbe3ff"/>
+  <rect x="50" y="221" width="140" height="11" rx="5.5" fill="#eceff7"/>
+  <rect x="98" y="238" width="140" height="11" rx="5.5" fill="#dbe3ff"/>
+  <rect x="50" y="255" width="140" height="11" rx="5.5" fill="#eceff7"/>
+  <rect x="98" y="272" width="140" height="11" rx="5.5" fill="#dbe3ff"/>
+  <rect x="50" y="289" width="140" height="11" rx="5.5" fill="#eceff7"/>
+  <path class="arrow" d="M278 235H324M318 230L324 235L318 240"/>
+  <text x="301" y="220" class="c a" text-anchor="middle">/compact</text>
+  <rect x="346.5" y="146.5" width="262" height="166" rx="12" class="card"/>
+  <text x="364" y="174" class="s">Summary</text>
+  <text x="590" y="174" class="g" text-anchor="end">12% full</text>
+  <rect x="364" y="184" width="226" height="8" rx="4" fill="#eef1fb"/>
+  <rect x="364" y="184" width="27" height="8" rx="4" fill="#2fae76"/>
+  <path d="M366 215L370 219L377 210" stroke="#1f8a5b" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="388" y="220">What you asked for</text>
+  <path d="M366 243L370 247L377 238" stroke="#1f8a5b" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="388" y="248">Files that changed</text>
+  <path d="M366 271L370 275L377 266" stroke="#1f8a5b" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="388" y="276">What to do next</text>
+  <rect x="364" y="290" width="226" height="10" rx="5" fill="#eceff7"/>
+</svg>

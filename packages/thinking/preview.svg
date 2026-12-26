@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <style>
+    text { font: 14px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: #1f2a44 }
+    .h { font: 27px Georgia, "Times New Roman", serif }
+    .b { font-weight: 600 }
+    .s { font-size: 13px; fill: #7b86a0 }
+    .c { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
+    .w { fill: #fff } .a { fill: #4d6bfe } .g { fill: #1f8a5b } .r { fill: #c2453d } .o { fill: #a8701a }
+    .card { fill: #fff; stroke: #dfe5f3 } .soft { fill: #eef1fb } .line { stroke: #dfe5f3 } .arrow { stroke: #9aa6c4; stroke-width: 1.6; fill: none }
+  </style>
+  <rect width="640" height="360" fill="#f5f7fc"/>
+  <text x="32" y="84" class="h">Think fast or think hard</text>
+  <text x="32" y="112" class="s">You decide how long the model thinks before it answers</text>
+  <rect x="32.5" y="146.5" width="576" height="166" rx="12" class="card"/>
+  <text x="56" y="178" class="b">Thinking effort</text>
+  <text x="584" y="178" class="a b" text-anchor="end">High</text>
+  <rect x="56" y="206" width="528" height="14" rx="7" fill="#eef1fb"/>
+  <rect x="56" y="206" width="396" height="14" rx="7" fill="#4d6bfe"/>
+  <circle cx="64" cy="213" r="3" fill="#fff"/>
+  <circle cx="192" cy="213" r="3" fill="#fff"/>
+  <circle cx="320" cy="213" r="3" fill="#fff"/>
+  <circle cx="448" cy="213" r="3" fill="#fff"/>
+  <circle cx="576" cy="213" r="3" fill="#c5cde0"/>
+  <circle cx="448" cy="213" r="13" fill="#fff" stroke="#4d6bfe" stroke-width="3"/>
+  <text x="56" y="250" class="s">Off</text>
+  <text x="192" y="250" class="s" text-anchor="middle">Low</text>
+  <text x="320" y="250" class="s" text-anchor="middle">Medium</text>
+  <text x="448" y="250" class="a b" text-anchor="middle">High</text>
+  <text x="584" y="250" class="s" text-anchor="end">Max</text>
+  <path class="line" d="M56 268L584 268"/>
+  <text x="56" y="295" class="s">Quick answers</text>
+  <text x="584" y="295" class="s" text-anchor="end">Hard problems</text>
+</svg>

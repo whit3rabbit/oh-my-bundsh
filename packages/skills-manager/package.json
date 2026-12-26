@@ -2,6 +2,7 @@
   "name": "@bundsh/skills-manager",
   "version": "0.0.1",
   "description": "Web UI to browse, toggle, create, import, and manage local, project, external-agent, and marketplace skills",
+  "icon": "./icon.svg",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -15,10 +16,14 @@
   "exports": {
     ".": "./index.js",
     "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
   },
   "files": [
     "index.js",
+    "icon.svg",
+    "preview.svg",
+    "locale",
     "src",
     "lib"
   ],

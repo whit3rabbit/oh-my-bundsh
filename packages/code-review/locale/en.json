@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Code review",
+    "description": "Type /review to have a second agent read your changes and report problems. It cannot edit your files, and nothing gets fixed until you ask."
+  }
+}

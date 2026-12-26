@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Skills page",
+    "description": "Adds a page where you see every skill the agent can use, switch each one on or off, and create or import your own. Deleted skills go to a trash first."
+  }
+}

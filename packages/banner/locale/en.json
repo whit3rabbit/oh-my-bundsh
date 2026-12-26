@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Startup banner",
+    "description": "Prints the plugin version in the terminal when bundsh starts. It does nothing else, so it is safe to turn off."
+  }
+}

@@ -2,6 +2,7 @@
   "name": "@bundsh/debug",
   "version": "0.0.1",
   "description": "debug: run a program in a real debugger, inside the sandbox",
+  "icon": "./icon.svg",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -14,10 +15,14 @@
   "type": "module",
   "exports": {
     ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
   },
   "files": [
     "index.js",
+    "icon.svg",
+    "preview.svg",
+    "locale",
     "src",
     "THIRD-PARTY-NOTICES.md"
   ],

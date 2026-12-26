@@ -2,6 +2,7 @@
   "name": "@bundsh/lsp",
   "version": "0.0.1",
   "description": "lsp, lsp_diagnostics, lsp_rename: navigate, check and rename code with real language servers",
+  "icon": "./icon.svg",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -14,10 +15,14 @@
   "type": "module",
   "exports": {
     ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
   },
   "files": [
     "index.js",
+    "icon.svg",
+    "preview.svg",
+    "locale",
     "src"
   ],
   "engines": {
