@@ -5,7 +5,7 @@ Lists model servers and services by name on the Models page (**Settings > Models
 | Group | Providers | You enter |
 | --- | --- | --- |
 | Local servers | Ollama, LM Studio, llama.cpp, vLLM and 11 more | Models |
-| Gateways | OpenRouter, Vercel AI Gateway, LiteLLM and others | A key, except for a gateway you run yourself |
+| Gateways | OpenRouter, Vercel AI Gateway, LiteLLM and others | A key, except for a gateway you run yourself and Kilo's free models |
 | Hosted | OpenAI, Anthropic, Groq, DeepInfra, Mistral and others | A key |
 
 For a server that is not in the list, use **OpenAI-compatible (Chat Completions)**, which the form opens on.
@@ -15,19 +15,20 @@ For a server that is not in the list, use **OpenAI-compatible (Chat Completions)
 Checked on 2026-12-26. Free offers change often, so follow the links for the current terms.
 
 1. **On your own machine:** Ollama, LM Studio or llama.cpp with an open-weight model. No account and no limits, and nothing leaves your machine.
-2. **Hosted, with a key from a free account:** OpenRouter, Kilo Gateway or Google Gemini. On the first two choose models that end in `:free`. Many are open-weight, such as GLM, Nemotron and Gemma. Kilo's `kilo-auto/free` picks a free model for you.
-3. **With an account you pay for:** OpenCode Go or Zen, see below, or any other service in the list.
+2. **Hosted, without an account:** Kilo Gateway. Leave the key empty and choose `kilo-auto/free`, which picks a free model for you, or a model that ends in `:free`. Kilo's other models need a key.
+3. **Hosted, with a key from a free account:** OpenRouter or Google Gemini. On OpenRouter choose models that end in `:free`. Many are open-weight, such as GLM, Nemotron and Gemma.
+4. **With an account you pay for:** OpenCode Go or Zen, see below, or any other service in the list.
 
 | Service | Free limit | Your prompts |
 | --- | --- | --- |
-| [Kilo Gateway](https://kilo.ai/docs/gateway/usage-and-billing) | Per account. The number is not published | Automatic selection may use providers that [log prompts and use them](https://kilo.ai/docs/gateway/models-and-providers) to improve their services |
+| [Kilo Gateway](https://kilo.ai/docs/gateway/usage-and-billing) | Not published | Automatic selection may use providers that [log prompts and use them](https://kilo.ai/docs/gateway/models-and-providers) to improve their services |
 | [OpenRouter](https://openrouter.ai/docs/api/reference/limits) | 20 requests a minute and 50 a day, or 1,000 a day once you have bought 10 credits | Its [FAQ](https://openrouter.ai/docs/faq) states no separate rule for free models. Check each model's provider |
 | [Google Gemini](https://aistudio.google.com/docs/pricing) | Differs by model | Used to improve Google's products for most free models |
 
 - **Do not use a free hosted model for private code.**
 - The agent sends a request for each step, so 50 requests are a few tasks.
-- Kilo also serves its free models without a key, but the engine here cannot use that yet: it always sends one, and Kilo refuses a made-up key. The fix is [dsh-bun#89](https://github.com/whit3rabbit/dsh-bun/pull/89).
-- None of these was tested with a real key. We could not find out whether each account needs a payment card.
+- **Kilo without a key needs engine release `v0.4.0-alpha.2-bun1.5.0-r2-privacy` or newer.** Run `bundsh setup` again if yours is older: it sends the key `none`, which Kilo refuses. If you added Kilo with an empty key before that, remove it and add it again.
+- Tested on 2026-12-26: `kilo-auto/free` without a key, with one tool call. None of these was tested with a real key. We could not find out whether each account needs a payment card.
 - Groq is not listed here: the one limit its documentation showed us, 8,000 tokens a minute, is less than the first message of a session.
 
 ## OpenCode

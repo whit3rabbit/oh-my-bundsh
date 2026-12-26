@@ -38,13 +38,17 @@ async function hidden(): Promise<string[]> {
 test('the list is consistent', () => {
   expect(offers.map(offer => offer.provider)).toEqual([...new Set(offers.map(offer => offer.provider))])
   expect(offers.map(offer => offer.displayName)).toEqual([...new Set(offers.map(offer => offer.displayName))])
-  for (const { provider, api, baseURL, keyURL, keyless, group } of offers) {
+  for (const { provider, api, baseURL, keyURL, keyless, label, group } of offers) {
     expect(provider).toMatch(/^[a-z][a-z0-9-]*$/u)
     expect(Boolean(api)).toBe(Boolean(baseURL))
     // A key must not travel in the clear, except to this machine.
     if (baseURL) expect(baseURL).toMatch(/^(?:https:\/\/|http:\/\/127\.0\.0\.1:)/u)
     if (group === 'local') expect(baseURL).toStartWith('http://127.0.0.1:')
-    if (keyless) expect(baseURL).toStartWith('http://127.0.0.1:')
+    // Without a key nothing else tells the user that prompts leave the machine, and what may happen to them.
+    if (keyless && !baseURL?.startsWith('http://127.0.0.1:')) {
+      expect(label, provider).toContain('logged')
+      expect(keyURL, provider).toStartWith('https://')
+    }
     // The client libraries add the rest of the path.
     if (baseURL) expect(baseURL).not.toMatch(/\/$|\/chat\/completions$|\/messages$/u)
     if (group !== 'local' && !keyless) expect(keyURL).toStartWith('https://')
@@ -90,7 +94,7 @@ test.concurrent('a local server gets requests it understands', async () => {
     },
   })
   const { compat, contextWindow } = offers.find(offer => offer.provider === 'ollama')!
-  // What the Models page stores for this offer when the key is left empty.
+  // What the Models page stored for an empty key before the engine had `keyless`. Those profiles must keep working.
   const profile = { apiKeyEnv: 'OLLAMA_API_KEY', api: 'openai-completions', baseURL: `http://127.0.0.1:${server.port}/v1`, displayName: 'Ollama', compat, models: [{ id: 'm', contextWindow }] }
   await directory(freshEnv({ OLLAMA_API_KEY: 'none' }), { provider: 'ollama', model: 'm', cwd: temp() }, [{ id: 'llm-pi-ai', config: { providers: { ollama: profile } } }])
   const { path, key, body } = requests.find(request => request.body.tools)!
@@ -136,6 +140,18 @@ for (const provider of ['opencode', 'opencode-go']) {
     expect([...sessions][0]).toBeTruthy()
   }, 60_000)
 }
+
+test.concurrent('Kilo gets no key when the user has none', async () => {
+  using server = greeter()
+  const { api, displayName } = offers.find(offer => offer.provider === 'kilo')!
+  // What the Models page stores for an empty key. Kilo refuses a made-up one.
+  const profile = { keyless: true, api, baseURL: server.baseURL, displayName, models: [{ id: 'kilo-auto/free' }] }
+  // A key that belongs to another service, which must not go to Kilo.
+  await directory(freshEnv({ OPENAI_API_KEY: 'other-key' }), { provider: 'kilo', model: 'kilo-auto/free', cwd: temp() }, [{ id: 'llm-pi-ai', config: { providers: { kilo: profile } } }])
+  const { path, headers, body } = server.requests.find(request => request.body.tools)!
+  expect([path, body.model, headers.get('authorization')]).toEqual(['/v1/chat/completions', 'kilo-auto/free', null])
+  expect(JSON.stringify([...headers])).not.toContain('other-key')
+}, 60_000)
 
 test.concurrent('a long conversation with a local server is summarized before it outgrows the context', async () => {
   const offer = offers.find(offer => offer.provider === 'ollama')!
