@@ -374,6 +374,45 @@ describe.skipIf(!posix)('programs of a plugin', () => {
       expect(third.gone?.tools).not.toContain(tool)
     } finally { rmSync(outside, { recursive: true, force: true }) }
   }, 120_000)
+
+  const serverPlugin = (start: string): Record<string, string> => ({
+    '.claude-plugin/marketplace.json': catalog('local', [{ name: 'demo', source: './demo' }]),
+    'demo/.mcp.json': programs['.mcp.json'], 'demo/server.js': fixtureServer,
+    'demo/server.sh': programs['server.sh'].replace('\n', `\n${start}\n`),
+  })
+
+  test.concurrent('are ready when the command that started them answers', async () => {
+    const folder = temp()
+    save(folder, serverPlugin('sleep 2'))
+    const { run } = world({ FIXTURE_SECRET: 'from-env' })
+    const tool = 'mcp__demo-fixture__where'
+    const use = (): Scenario => ({ cwd: temp(), steps: [{ say: 'Done' }] })
+    const { before, upgrade, after, off, on } = await run({
+      install: { cwd: temp(), commands: [`/marketplace add ${folder}`, '/marketplace install demo'], answers: ['Everything'] },
+      before: use(),
+      change: { cwd: temp(), steps: [{ write: [join(folder, 'demo/new.txt'), 'x'] }, { say: 'Done' }] },
+      upgrade: { cwd: temp(), commands: ['/marketplace upgrade'], answers: ['Everything'] },
+      after: use(),
+      disable: type('/marketplace disable demo'),
+      off: use(),
+      enable: type('/marketplace enable demo'),
+      on: use(),
+    })
+    expect(before?.tools).toContain(tool)
+    expect(texts(upgrade)[0]).toContain('Upgraded demo@local')
+    expect(after?.tools).toContain(tool)
+    expect(off?.tools).not.toContain(tool)
+    expect(on?.tools).toContain(tool)
+  }, 60_000)
+
+  test.concurrent('do not keep a command waiting when they never answer', async () => {
+    const folder = temp()
+    save(folder, serverPlugin('exec sleep 300'))
+    const { run } = world({ FIXTURE_SECRET: 'from-env' })
+    const { install } = await run({ install: { cwd: temp(), commands: [`/marketplace add ${folder}`, '/marketplace install demo', '/marketplace installed'], answers: ['Everything'] } })
+    expect(texts(install)[1]).toContain('Installed demo@local')
+    expect(texts(install)[2]).toContain('MCP server fixture: connecting')
+  }, 60_000)
 })
 
 describe('/skills', () => {

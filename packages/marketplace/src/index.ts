@@ -36,7 +36,8 @@ export async function apply(ctx: Context, { archives }: Config): Promise<void> {
   /** Those whose hooks and MCP servers the user allowed. */
   let allowed: Plugin[] = []
 
-  async function refresh(): Promise<void> {
+  /** Returns the servers that it started. */
+  async function load(): Promise<string[]> {
     const state = store.read()
     const plugins: Plugin[] = []
     allowed = []
@@ -50,11 +51,15 @@ export async function apply(ctx: Context, { archives }: Config): Promise<void> {
       } catch (error) { ctx.logger.warn(`marketplace: ${id}: ${String(error)}`) }
     }
     skills.update(plugins, state.disabledSkills)
-    await servers.sync(allowed)
+    const started = await servers.sync(allowed)
     for (const listener of listeners) {
       try { listener() } catch { /* listener failure must not break marketplace refresh */ }
     }
+    return started
   }
+
+  // The next message may already need the tools of a new server.
+  const refresh = async (): Promise<void> => servers.settled(await load())
 
   const shared: Shared = { ctx, store, archives, refresh }
   const onChange = (listener: () => void): (() => void) => {
@@ -66,5 +71,6 @@ export async function apply(ctx: Context, { archives }: Config): Promise<void> {
   registerMarketplaceCommand(shared, skills, servers)
   registerSkillsCommand(shared, skills, process.env.DSH_AGENTS_HOME ?? join(homedir(), '.agents'))
   runHooks(ctx, () => allowed)
-  try { await refresh() } catch (error) { ctx.logger.warn(`marketplace: ${String(error)}`) }
+  // Without waiting for the servers, which would hold up the start of bundsh.
+  try { await load() } catch (error) { ctx.logger.warn(`marketplace: ${String(error)}`) }
 }
