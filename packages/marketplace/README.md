@@ -20,7 +20,7 @@ Installs plugins made for Claude Code, and manages skills. Two slash commands, f
 | `/marketplace enable <plugin>`, `disable <plugin>` | Turn a plugin on or off without deleting it |
 | `/marketplace installed` | What is installed, and the state of its MCP servers |
 
-A source is `owner/repo`, an `https://` or SSH Git URL, or a folder that starts with `./`, `~/` or `/`. Add `#name` for a branch, tag or commit. A catalog can also be the `https://` URL of a `marketplace.json`. Changes apply at once. If the `/` menu does not show a new skill, open a new session.
+A source is `owner/repo`, an `https://` or SSH Git URL, or a folder that starts with `./`, `~/` or `/`. Add `#name` for a branch, tag or commit. A catalog can also be the `https://` URL of a `marketplace.json`. Changes apply at once: a command answers when the MCP servers that it started are connected, or after 10 seconds. If the `/` menu does not show a new skill, open a new session.
 
 ## Skills
 
