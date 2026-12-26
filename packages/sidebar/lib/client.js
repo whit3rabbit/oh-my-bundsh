@@ -733,6 +733,7 @@ window.__ModuleLoader__.load({
 			uploadFailedUnknown: "未知错误",
 			uploadTooLarge: "文件过大，超出上传上限",
 			uploadCancelled: "上传已取消",
+			uploadReplaceConfirm: "此处已有 {count} 个同名文件：\n\n{names}\n\n要替换吗？选择“取消”将保留现有文件。",
 			settingsNav: "侧边卡片",
 			settingsDone: "完成",
 			settingsOpenToolsTitle: "为模型注入侧边栏打开工具",
@@ -1535,6 +1536,7 @@ window.__ModuleLoader__.load({
 			uploadFailedUnknown: "Unknown error",
 			uploadTooLarge: "File too large (over the upload limit)",
 			uploadCancelled: "Upload cancelled",
+			uploadReplaceConfirm: "{count} file(s) already exist here:\n\n{names}\n\nReplace them? Cancel keeps the existing ones.",
 			settingsNav: "Side card",
 			settingsDone: "Done",
 			settingsOpenToolsTitle: "Inject the sidebar-open tool for the model",
@@ -2269,21 +2271,6 @@ window.__ModuleLoader__.load({
 			if (typeof base === "string" && base !== "") return base;
 			return hostTransportBase();
 		}
-		/**
-		* Whether the page is the official desktop shell, whose custom `dsh-app:`
-		* scheme makes sandboxed subframe requests a special case (see
-		* `html-preview-inline.ts`). A normal web deployment (http/https, including a
-		* reverse-proxied one) keeps the route-src iframe behavior.
-		* @param baseUrl - The page base; defaults to {@link hostHttpBase()}.
-		* @returns true for a `dsh-app:` page.
-		*/
-		function isDesktopShell(baseUrl = hostHttpBase()) {
-			try {
-				return new URL(baseUrl).protocol === "dsh-app:";
-			} catch {
-				return false;
-			}
-		}
 		//#endregion
 		//#region src/client/shell/host-route-url.ts
 		/**
@@ -2380,7 +2367,7 @@ window.__ModuleLoader__.load({
 		}
 		/**
 		* Resolve one host route the browser will NAVIGATE to — a download anchor, a
-		* `window.open` target, a preview iframe — on the channel when this page rides
+		* `window.open` target — on the channel when this page rides
 		* one.
 		*
 		* Deliberately separate from {@link hostRouteUrl}: a fetched route must stay on
@@ -2392,7 +2379,7 @@ window.__ModuleLoader__.load({
 		* so naming the channel in the URL is the only way it arrives, authenticated by
 		* the pairing cookie it carries.
 		* @param path - The route, with or without a leading slash
-		* (`sidebar/file?sessionId=…&download=1`, `sidebar/html/s/ws/index.html`).
+		* (`sidebar/file?sessionId=…&download=1`).
 		* @param baseUrl - Override for the shared transport base.
 		* @returns The absolute route URL, channel-prefixed when the channel is
 		* installed (never doubled).
@@ -2504,12 +2491,13 @@ window.__ModuleLoader__.load({
 		* code, exactly like every `/sidebar/api` call. An aborted `signal` rejects
 		* with the DOMException as-is (the caller decides whether that is an error).
 		*/
-		async function fetchUpload(scope, dir, relativePath, body, signal) {
+		async function fetchUpload(scope, dir, relativePath, body, replace, signal) {
 			const params = new URLSearchParams({
 				sessionId: scope.sessionId,
 				dir,
 				relativePath
 			});
+			if (replace) params.set("replace", "1");
 			if (scope.cwd !== void 0 && scope.cwd !== "") params.set("cwd", scope.cwd);
 			let response;
 			try {
@@ -2711,9 +2699,15 @@ window.__ModuleLoader__.load({
 			})),
 			/**
 			* Upload one file's raw bytes into `dir` (keeps the folder tree via
-			*  `relativePath`); the host streams it under the session workspace.
+			*  `relativePath`); the host streams it under the session workspace. A file
+			*  that exists refuses with code `fs-conflict` unless `replace` is set.
 			*/
-			uploadFile: (scope, dir, relativePath, body, signal) => fetchUpload(scope, dir, relativePath, body, signal),
+			uploadFile: (scope, dir, relativePath, body, replace, signal) => fetchUpload(scope, dir, relativePath, body, replace, signal),
+			/** Which of these paths below `dir` exist, at most `UPLOAD_CHECK_MAX_PATHS` at once. */
+			fsExisting: (scope, dir, relativePaths) => call("fs.existing", scopePayload(scope, {
+				dir,
+				relativePaths
+			})),
 			gitWorktrees: (scope, signal) => call("git.worktrees", scopePayload(scope, {}), signal),
 			gitInit: (scope) => call("git.init", scopePayload(scope, {})),
 			gitStatus: (scope, worktree, signal) => call("git.status", gitPayload(scope, worktree, {}), signal),
@@ -2933,7 +2927,7 @@ window.__ModuleLoader__.load({
 		* client-side platform signal is needed.
 		*/
 		function htmlUrl(scope, path) {
-			return hostNavigationUrl(encodeHtmlUrl(scope.sessionId, resolveSidebarPath(scope.cwd, path))).href;
+			return hostRouteUrl(encodeHtmlUrl(scope.sessionId, resolveSidebarPath(scope.cwd, path))).href;
 		}
 		/**
 		* Read one session's blank phase. Blank sessions do not render the host's
@@ -8126,34 +8120,6 @@ window.__ModuleLoader__.load({
 		//#endregion
 		//#region src/client/editor/html-preview-inline.ts
 		/**
-		* Desktop-shell HTML preview inlining.
-		*
-		* The shell only injects its `x-dsh-desktop-renderer` header for a subframe
-		* whose origin is literally `dsh-app://app`; a sandboxed HTML preview frame is
-		* an opaque origin, so both the document navigation and every resource it
-		* requests from `dsh-app:` are rejected by the shell before they reach the
-		* plugin's routes (#1143). The sanctioned shape (the host's own document
-		* preview uses it) is a self-contained document in a sandboxed `blob:` frame:
-		* the trusted top frame fetches the HTML and its local resources through the
-		* plugin routes, rewrites them to `data:` URLs / inline style and script
-		* blocks, and the frame then needs no `dsh-app:` request at all.
-		*
-		* This module is pure on purpose (no fetch, no React): the caller supplies
-		* `fetchResource`, so the resolution and rewriting rules are unit-testable and
-		* the component owns transport, aborting and object-URL lifetime.
-		*
-		* Only resources inside the previewed file's own folder are inlined: the top
-		* frame fetches with the GUI's own credentials and the bytes end up readable
-		* by the page's scripts, so it must never fetch more than the page could load
-		* as a plain folder of files (see {@link insidePreviewFolder}). External
-		* http(s) URLs, `data:`, `blob:` and `file:` are left exactly as authored; an
-		* out-of-folder or failed local fetch also leaves the authored reference (the
-		* page still renders, the one resource may not). The returned document is
-		* always UTF-8 and keeps the route's `object-src 'none'` defense as a meta
-		* CSP; the iframe sandbox attribute remains the primary boundary (no
-		* `allow-same-origin` is ever added).
-		*/
-		/**
 		* Same protocol, credentials, host and port — `URL.origin` is `null` for
 		*  custom schemes such as `dsh-app:`, so it cannot be used here.
 		*/
@@ -8180,6 +8146,10 @@ window.__ModuleLoader__.load({
 			if (!sameOrigin(url, base)) return void 0;
 			return url;
 		}
+		/** Whether a page may be given a resource of this type, which the route tells by the file's extension. */
+		function inlineableMedia(mediaType) {
+			return /^(?:text\/(?:css|javascript)$|(?:image|font|audio|video)\/)/.test(mediaType);
+		}
 		/**
 		* Whether a resolved resource URL lies inside the previewed file's own folder:
 		* same origin, the document is a `/sidebar/html/<session>/...` route, and the
@@ -8193,9 +8163,11 @@ window.__ModuleLoader__.load({
 		* authored `<base>`, so a page cannot widen it.
 		* @param resourceUrl - The absolute resource URL about to be fetched.
 		* @param documentUrl - The previewed file's absolute route URL.
+		* @param routePrefix - Path of the html route on this page, which is below the
+		*  origin root when a reverse proxy serves the app from a directory.
 		* @returns true only for a file at or below the document's folder.
 		*/
-		function insidePreviewFolder(resourceUrl, documentUrl) {
+		function insidePreviewFolder(resourceUrl, documentUrl, routePrefix) {
 			let resource;
 			let page;
 			try {
@@ -8205,9 +8177,9 @@ window.__ModuleLoader__.load({
 				return false;
 			}
 			if (!sameOrigin(resource, page)) return false;
-			if (!page.pathname.startsWith("/sidebar/html/")) return false;
+			if (!page.pathname.startsWith(routePrefix)) return false;
 			const folder = page.pathname.slice(0, page.pathname.lastIndexOf("/") + 1);
-			if (folder.indexOf("/", 14) <= 14) return false;
+			if (folder.indexOf("/", routePrefix.length) <= routePrefix.length) return false;
 			if (!resource.pathname.startsWith(folder)) return false;
 			const rest = resource.pathname.slice(folder.length);
 			if (rest === "") return false;
@@ -8369,11 +8341,13 @@ window.__ModuleLoader__.load({
 			if (url === void 0) return;
 			const resource = await cache.get(url.href);
 			if (resource === void 0) return;
-			script.removeAttribute("src");
 			script.removeAttribute("integrity");
 			script.removeAttribute("crossorigin");
-			script.removeAttribute("async");
-			script.removeAttribute("defer");
+			if ((script.hasAttribute("defer") || script.hasAttribute("async")) && script.getAttribute("type") !== "module") {
+				script.setAttribute("src", dataUrlOf(resource));
+				return;
+			}
+			script.removeAttribute("src");
 			script.textContent = decodeText(resource.bytes).replace(/<\/script/gi, "<\\/script");
 		}
 		/** Whether a `link` element is a stylesheet. */
@@ -8386,9 +8360,10 @@ window.__ModuleLoader__.load({
 		* @param documentUrl - The file's absolute route URL (the base for relatives).
 		* @param fetchResource - Resource fetcher (injected; may fail); only called
 		*  for URLs inside the document's own folder.
+		* @param routePrefix - See {@link insidePreviewFolder}.
 		* @returns The rewritten, UTF-8, self-contained HTML.
 		*/
-		async function inlineHtmlDocument(html, documentUrl, fetchResource) {
+		async function inlineHtmlDocument(html, documentUrl, fetchResource, routePrefix) {
 			const doc = new DOMParser().parseFromString(html, "text/html");
 			const baseElement = doc.querySelector("base[href]");
 			let baseUrl = documentUrl;
@@ -8397,7 +8372,7 @@ window.__ModuleLoader__.load({
 				baseUrl = new URL(authoredBase, documentUrl).href;
 			} catch {}
 			baseElement?.removeAttribute("href");
-			const cache = new ResourceCache((url) => insidePreviewFolder(url, documentUrl) ? fetchResource(url) : Promise.resolve(void 0));
+			const cache = new ResourceCache((url) => insidePreviewFolder(url, documentUrl, routePrefix) ? fetchResource(url) : Promise.resolve(void 0));
 			const tasks = [];
 			for (const link of [...doc.querySelectorAll("link")]) if (isStylesheet(link)) tasks.push(inlineStylesheet(link, baseUrl, cache));
 			for (const script of [...doc.querySelectorAll("script[src]")]) tasks.push(inlineScript(script, baseUrl, cache));
@@ -8459,41 +8434,52 @@ window.__ModuleLoader__.load({
 		//#region src/client/editor/html-preview-frame.tsx
 		/**
 		* The HTML preview iframe shared by the editor's html viewer and the changes
-		* tab. In a normal web deployment it is the historical route-src frame. In the
-		* desktop shell with the sandbox ON it must be self-contained: the shell
-		* rejects every `dsh-app:` request from an opaque-origin subframe (#1143),
-		* so the trusted top frame fetches the document and its local resources,
-		* rewrites them through `html-preview-inline.ts`, and frames the result as a
-		* sandboxed `blob:` document. The sandbox attribute never gains
-		* `allow-same-origin`.
+		* tab. The frame must be self-contained: it is sandboxed, so the engine refuses
+		* its requests for its own CSS and images (see `html-preview-inline.ts`). So
+		* the trusted top frame fetches the document and its local resources, rewrites
+		* them, and frames the result as a sandboxed `blob:` document. The sandbox
+		* attribute never gains `allow-same-origin`.
 		*/
-		/** Fetch one same-origin resource for the inliner. */
-		async function fetchInlineResource(url, signal) {
-			const response = await fetch(url, {
-				credentials: "same-origin",
-				cache: "no-cache",
-				signal
-			});
-			if (!response.ok) return void 0;
-			const mediaType = (response.headers.get("content-type") ?? "").split(";")[0]?.trim() || "application/octet-stream";
-			return {
-				bytes: new Uint8Array(await response.arrayBuffer()),
-				mediaType
+		/** How much one preview may load. All of it is held in memory, in the page of the app. */
+		const INLINE_MAX_BYTES = 67108864;
+		/** Fetch the same-origin resources of one document for the inliner, as far as the budget goes. */
+		function resourceFetcher(page, signal) {
+			let left = INLINE_MAX_BYTES;
+			return async (href) => {
+				const url = new URL(href);
+				url.searchParams.set("page", page);
+				const response = await fetch(url, {
+					credentials: "same-origin",
+					cache: "no-cache",
+					signal
+				});
+				const mediaType = (response.headers.get("content-type") ?? "").split(";")[0]?.trim() ?? "";
+				const size = Number(response.headers.get("content-length") ?? 0);
+				if (!response.ok || !inlineableMedia(mediaType) || size > left) {
+					await response.body?.cancel();
+					return;
+				}
+				left -= size;
+				const bytes = new Uint8Array(await response.arrayBuffer());
+				left -= Math.max(0, bytes.length - size);
+				return {
+					bytes,
+					mediaType
+				};
 			};
 		}
 		/**
-		* Render the HTML preview. Browser: route-src iframe. Desktop: fetch the saved document and its local
-		* assets from the top frame, then frame an inlined blob. A fetch failure falls
+		* Render the HTML preview: fetch the saved document and its local assets from
+		* the top frame, then frame an inlined blob. A fetch failure falls
 		* back to route-src rather than inventing a new error surface.
 		*/
 		function HtmlPreviewFrame(props) {
 			const { src, title, className } = props;
 			const baseUrl = props.baseUrl ?? hostHttpBase();
-			const inline = isDesktopShell(baseUrl);
 			const [blobUrl, setBlobUrl] = (0, react.useState)(void 0);
 			const [failed, setFailed] = (0, react.useState)(false);
 			(0, react.useEffect)(() => {
-				if (!inline || src === "") {
+				if (src === "") {
 					setBlobUrl(void 0);
 					setFailed(false);
 					return;
@@ -8512,7 +8498,9 @@ window.__ModuleLoader__.load({
 							signal: controller.signal
 						});
 						if (!response.ok) throw new Error(`html preview fetch failed: ${response.status}`);
-						const inlined = await inlineHtmlDocument(await response.text(), documentUrl, (url) => fetchInlineResource(url, controller.signal));
+						const source = await response.text();
+						const routePrefix = hostRouteUrl(HTML_ROUTE_PREFIX, baseUrl).pathname;
+						const inlined = await inlineHtmlDocument(source, documentUrl, resourceFetcher(HTML_ROUTE_PREFIX + new URL(documentUrl).pathname.slice(routePrefix.length), controller.signal), routePrefix);
 						if (cancelled || controller.signal.aborted) return;
 						objectUrl = URL.createObjectURL(new Blob([inlined], { type: "text/html;charset=utf-8" }));
 						setBlobUrl(objectUrl);
@@ -8526,14 +8514,10 @@ window.__ModuleLoader__.load({
 					controller.abort();
 					if (objectUrl !== void 0) URL.revokeObjectURL(objectUrl);
 				};
-			}, [
-				inline,
-				src,
-				baseUrl
-			]);
+			}, [src, baseUrl]);
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("iframe", {
 				className,
-				src: inline ? failed ? src : blobUrl : src,
+				src: failed ? src : blobUrl,
 				sandbox: HTML_IFRAME_SANDBOX,
 				referrerPolicy: "no-referrer",
 				allow: "",
@@ -11348,7 +11332,7 @@ window.__ModuleLoader__.load({
 			return [];
 		}
 		/**
-		* The render view of one html op target: the route-src iframe. Extracted
+		* The render view of one html op target. Extracted
 		*  (and exported) so the always-sandboxed contract is pinned directly by the
 		*  sandbox spec.
 		*/
@@ -16139,6 +16123,8 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/shared/fs-batch.ts
+		/** Row bound of one `fs.existing` request. A dropped folder may hold more, so the client splits on it. */
+		const UPLOAD_CHECK_MAX_PATHS = 1e3;
 		/**
 		* Host directory listing lifetime. A reconnect may have missed invalidations
 		* during the outage, so its catch-up read must outlive a pre-reconnect entry.
@@ -16837,6 +16823,29 @@ window.__ModuleLoader__.load({
 				name: current
 			});
 		}
+		/** How many names the question lists before it only counts. */
+		const ASK_NAMES_MAX = 5;
+		/**
+		* Ask before an upload replaces files. Yes replaces all of them; no leaves them
+		* out and keeps the rest of the upload. Without `confirm` nothing is replaced.
+		*/
+		async function settleExisting(scope, dir, items, t) {
+			const existing = /* @__PURE__ */ new Set();
+			for (let at = 0; at < items.length; at += UPLOAD_CHECK_MAX_PATHS) {
+				const part = items.slice(at, at + UPLOAD_CHECK_MAX_PATHS).map((item) => item.relativePath);
+				for (const path of (await api.fsExisting(scope, dir, part)).existing) existing.add(path);
+			}
+			if (existing.size === 0) return items;
+			const names = [...existing].slice(0, ASK_NAMES_MAX);
+			if (existing.size > names.length) names.push("…");
+			return typeof window.confirm === "function" && window.confirm(t("uploadReplaceConfirm", {
+				count: existing.size,
+				names: names.join("\n")
+			})) ? items.map((item) => existing.has(item.relativePath) ? {
+				...item,
+				replace: true
+			} : item) : items.filter((item) => !existing.has(item.relativePath));
+		}
 		/**
 		* Upload every item into `dir` (absolute, inside the session workspace),
 		* sequentially, reporting progress as `(done, total, currentRelativePath)`.
@@ -16850,7 +16859,7 @@ window.__ModuleLoader__.load({
 				if (signal?.aborted) break;
 				onProgress?.(done, items.length, item.relativePath);
 				try {
-					const res = await api.uploadFile(scope, dir, item.relativePath, item.file, signal);
+					const res = await api.uploadFile(scope, dir, item.relativePath, item.file, item.replace === true, signal);
 					results.push({
 						relativePath: item.relativePath,
 						ok: true,
@@ -21309,9 +21318,32 @@ window.__ModuleLoader__.load({
 			const cancelledRef = (0, react.useRef)(false);
 			const fileInputRef = (0, react.useRef)(null);
 			const folderInputRef = (0, react.useRef)(null);
+			/** True from a request until its upload starts or is dropped (no second request in between). */
+			const askingRef = (0, react.useRef)(false);
+			/** Ask about files that exist, then start one upload session into `dir`. */
+			const requestUpload = (dir, items) => {
+				if (items.length === 0 || cwd === void 0 || upload !== null || askingRef.current) return;
+				askingRef.current = true;
+				settleExisting({
+					sessionId,
+					cwd
+				}, dir, items, t).then((settled) => {
+					if (settled.length > 0) {
+						startUpload(dir, settled);
+						return;
+					}
+					setUploadStatus(t("uploadCancelled"));
+					setUploadFailed(true);
+				}, (failure) => {
+					setUploadStatus(t("uploadFailed", { error: failure instanceof Error ? failure.message : String(failure) }));
+					setUploadFailed(true);
+				}).finally(() => {
+					askingRef.current = false;
+				});
+			};
 			/** Start one upload session into `dir` (absolute, inside the workspace). */
 			const startUpload = (dir, items) => {
-				if (items.length === 0 || cwd === void 0 || upload !== null) return;
+				if (cwd === void 0) return;
 				cancelledRef.current = false;
 				const controller = new AbortController();
 				setUploadFailed(false);
@@ -21598,7 +21630,7 @@ window.__ModuleLoader__.load({
 								multiple: true,
 								hidden: true,
 								onChange: (event) => {
-									if (cwd !== void 0) startUpload(cwd, uploadItemsFromFiles(event.target.files ?? []));
+									if (cwd !== void 0) requestUpload(cwd, uploadItemsFromFiles(event.target.files ?? []));
 									event.target.value = "";
 								}
 							}),
@@ -21609,7 +21641,7 @@ window.__ModuleLoader__.load({
 								...folderInputProps,
 								hidden: true,
 								onChange: (event) => {
-									if (cwd !== void 0) startUpload(cwd, uploadItemsFromFiles(event.target.files ?? []));
+									if (cwd !== void 0) requestUpload(cwd, uploadItemsFromFiles(event.target.files ?? []));
 									event.target.value = "";
 								}
 							})
@@ -21686,7 +21718,7 @@ window.__ModuleLoader__.load({
 						onPathRenamed,
 						onPathDeleted,
 						refreshTick,
-						onUploadRequest: startUpload,
+						onUploadRequest: requestUpload,
 						busy,
 						hidden: searching,
 						visible: visible !== false,

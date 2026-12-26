@@ -318,9 +318,12 @@ async function fetchUpload<T>(
   dir: string,
   relativePath: string,
   body: Blob,
+  replace: boolean,
   signal?: AbortSignal,
 ): Promise<T> {
   const params = new URLSearchParams({ sessionId: scope.sessionId, dir, relativePath })
+  if (replace)
+    params.set('replace', '1')
   if (scope.cwd !== undefined && scope.cwd !== '')
     params.set('cwd', scope.cwd)
   let response: Response
@@ -564,10 +567,14 @@ export const api = {
     call<{ path: string }>('fs.createFile', scopePayload(scope, { path, name })),
   /**
    * Upload one file's raw bytes into `dir` (keeps the folder tree via
-   *  `relativePath`); the host streams it under the session workspace.
+   *  `relativePath`); the host streams it under the session workspace. A file
+   *  that exists refuses with code `fs-conflict` unless `replace` is set.
    */
-  uploadFile: (scope: SessionScope, dir: string, relativePath: string, body: Blob, signal?: AbortSignal) =>
-    fetchUpload<{ path: string, size: number }>(scope, dir, relativePath, body, signal),
+  uploadFile: (scope: SessionScope, dir: string, relativePath: string, body: Blob, replace: boolean, signal?: AbortSignal) =>
+    fetchUpload<{ path: string, size: number }>(scope, dir, relativePath, body, replace, signal),
+  /** Which of these paths below `dir` exist, at most `UPLOAD_CHECK_MAX_PATHS` at once. */
+  fsExisting: (scope: SessionScope, dir: string, relativePaths: string[]) =>
+    call<{ existing: string[] }>('fs.existing', scopePayload(scope, { dir, relativePaths })),
   gitWorktrees: (scope: SessionScope, signal?: AbortSignal) =>
     call<GitWorktree[]>('git.worktrees', scopePayload(scope, {}), signal),
   gitInit: (scope: SessionScope) =>
@@ -848,7 +855,7 @@ function fileUrl(scope: SessionScope, path: string, download: boolean, resolve: 
  * client-side platform signal is needed.
  */
 export function htmlUrl(scope: SessionScope, path: string): string {
-  return hostNavigationUrl(encodeHtmlUrl(scope.sessionId, resolveSidebarPath(scope.cwd, path))).href
+  return hostRouteUrl(encodeHtmlUrl(scope.sessionId, resolveSidebarPath(scope.cwd, path))).href
 }
 
 /** One session-phase read: whether the session is still blank (no messages). */

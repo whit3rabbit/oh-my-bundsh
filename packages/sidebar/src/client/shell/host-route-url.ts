@@ -107,7 +107,7 @@ export function hostRouteUrl(path: string, baseUrl: string = hostHttpBase()): UR
 
 /**
  * Resolve one host route the browser will NAVIGATE to — a download anchor, a
- * `window.open` target, a preview iframe — on the channel when this page rides
+ * `window.open` target — on the channel when this page rides
  * one.
  *
  * Deliberately separate from {@link hostRouteUrl}: a fetched route must stay on
@@ -119,7 +119,7 @@ export function hostRouteUrl(path: string, baseUrl: string = hostHttpBase()): UR
  * so naming the channel in the URL is the only way it arrives, authenticated by
  * the pairing cookie it carries.
  * @param path - The route, with or without a leading slash
- * (`sidebar/file?sessionId=…&download=1`, `sidebar/html/s/ws/index.html`).
+ * (`sidebar/file?sessionId=…&download=1`).
  * @param baseUrl - Override for the shared transport base.
  * @returns The absolute route URL, channel-prefixed when the channel is
  * installed (never doubled).

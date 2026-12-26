@@ -16,7 +16,7 @@ import { spawn } from 'node:child_process'
 import { lstat, readdir, realpath } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { resolveMsysDrivePath } from '../session-path.ts'
-import { guardedGit } from './guard.ts'
+import { guardedGit, sameRepository } from './guard.ts'
 
 export type { GitCommitInfo, GitRepository, GitRepositoryHead }
 
@@ -876,10 +876,29 @@ export async function init(cwd: string): Promise<void> {
   repoRootsCache.delete(cwd)
 }
 
-/** The repository top level containing `cwd` (`git rev-parse --show-toplevel`). */
+/** The closest folder from `cwd` up that has a `.git`, as a real path. */
+async function closestGit(cwd: string): Promise<string | undefined> {
+  for (let folder = await realpath(cwd); ; folder = dirname(folder)) {
+    if (await lstat(join(folder, '.git')).then(() => true, () => false))
+      return folder
+    if (dirname(folder) === folder)
+      return undefined
+  }
+}
+
+/**
+ * The repository top level containing `cwd` (`git rev-parse --show-toplevel`).
+ *
+ * `core.worktree` can name any folder, and Git started there would use whatever repository that folder has. So then
+ * this is the folder with the `.git`, where the guard sees the difference and refuses to write.
+ */
 async function directRepoRoot(cwd: string): Promise<string> {
   const out = await runGit(cwd, ['rev-parse', '--show-toplevel'], DISCOVERY_TIMEOUT_MS)
-  return gitPathToHost(out.trim(), cwd)
+  const reported = gitPathToHost(out.trim(), cwd)
+  const closest = await closestGit(cwd)
+  return closest === undefined || pathIdentity(await realpath(reported).catch(() => reported)) === pathIdentity(closest)
+    ? reported
+    : closest
 }
 
 /**
@@ -1434,7 +1453,8 @@ export async function resolveWorktree(cwd: string, requested?: string): Promise<
     return cwd
   const identity = pathIdentity(requested)
   const match = (await listedWorktrees(cwd)).find(entry => pathIdentity(entry.path) === identity)
-  if (match === undefined) {
+  // An agent may be able to write to that list, so the target must also share the Git directory.
+  if (match === undefined || !await sameRepository(cwd, match.path).catch(() => false)) {
     throw new GitCommandError(`unknown linked worktree: ${requested}`, 'git-worktree', 'worktree list')
   }
   return match.path

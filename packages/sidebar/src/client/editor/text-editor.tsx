@@ -1556,11 +1556,8 @@ export function TextEditor(props: FileViewerProps) {
       )}
       {html && mode === 'preview' && (
         <>
-          {/* Route-src on a normal web page; in the desktop shell with the
-              sandbox ON the frame is a self-contained sandboxed blob (the
-              shell rejects an opaque subframe's dsh-app requests — see
-              HtmlPreviewFrame / html-preview-inline.ts). The preview
-              shows the SAVED file; the draft is only visible in edit mode. */}
+          {/* A self-contained sandboxed blob (see HtmlPreviewFrame /
+              html-preview-inline.ts). The preview shows the SAVED file; the draft is only visible in edit mode. */}
           <HtmlPreviewFrame
             className={css.editorHtml}
             src={htmlUrl(scope, path)}

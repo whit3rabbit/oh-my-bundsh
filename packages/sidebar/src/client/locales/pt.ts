@@ -373,6 +373,7 @@ export const pt: Record<string, string> = {
   uploadFailedUnknown: 'Erro desconhecido',
   uploadTooLarge: 'Arquivo grande demais (acima do limite de envio)',
   uploadCancelled: 'Envio cancelado',
+  uploadReplaceConfirm: '{count} arquivo(s) já existem aqui:\n\n{names}\n\nSubstituir? “Cancelar” mantém os existentes.',
   settingsNav: 'Cartão lateral',
   settingsDone: 'Concluído',
   settingsOpenToolsTitle: 'Injetar a ferramenta de abertura na barra lateral para o modelo',

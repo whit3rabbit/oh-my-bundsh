@@ -19,11 +19,12 @@ import type { SidebarWorkflowRoutes } from './workflow-routes.ts'
 import { realpath } from 'node:fs/promises'
 import { isAbsolute, sep } from 'node:path'
 import { SettingsConflictError } from '@deepseek-ai/dsh-settings'
-import { FS_TREES_MAX_PATHS } from '../../shared/fs-batch.ts'
+import { FS_TREES_MAX_PATHS, UPLOAD_CHECK_MAX_PATHS } from '../../shared/fs-batch.ts'
 import { activeWorktreeRootOf } from '../fs/active-worktree.ts'
 import { compileExcludePatterns } from '../fs/exclude-patterns.ts'
 import {
   createWorkspaceFile,
+  existingUploadTargets,
   mkdirWorkspaceEntry,
   removeWorkspaceEntry,
   renameWorkspaceEntry,
@@ -354,6 +355,14 @@ export function buildApi(
         path: requireString(payload, 'path'),
         name: requireString(payload, 'name'),
       })
+    },
+    // Asked before an upload, which replaces nothing without the user's yes.
+    'fs.existing': async (payload) => {
+      const { cwd } = await cwdOf(payload)
+      const given = (payload as { relativePaths?: unknown } | null)?.relativePaths
+      if (!Array.isArray(given) || given.length > UPLOAD_CHECK_MAX_PATHS || !given.every(path => typeof path === 'string'))
+        throw new SidebarError('bad-request', `relativePaths must be an array of at most ${UPLOAD_CHECK_MAX_PATHS} paths`)
+      return { existing: await existingUploadTargets({ cwd, dir: requireString(payload, 'dir'), relativePaths: given }) }
     },
     // The tree row's delete (permanent — the host has no trash): recursive
     // for directories, unlinks a symlink row without touching its target.
