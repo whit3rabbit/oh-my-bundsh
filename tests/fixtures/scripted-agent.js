@@ -176,6 +176,11 @@ export function apply(ctx, config) {
         await wait(() => script.child.steps.length === 0, 'The child did not finish')
         continue
       }
+      if (command.until === 'servers') {
+        const servers = () => ctx.get('mcpManager').list()
+        await wait(() => servers().length > 0 && servers().every(({ status }) => status?.state === 'connected'), 'The MCP servers did not connect')
+        continue
+      }
       if (command.until) {
         await wait(() => command.until === 'child' ? outcome.child.heard.length > 0 : outcome.heard.length > heard, `Nothing reached the ${command.until}`)
         heard = outcome.heard.length

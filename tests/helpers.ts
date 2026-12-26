@@ -139,10 +139,10 @@ export interface Scenario {
   child?: Step[]
   /**
    * Slash commands to type instead of a message. `until` waits for a message to reach the agent, or for its child to
-   * start. `reopen` wakes the finished child again and gives it more steps, which must end with `say`.
+   * start, or for the MCP servers, which connect in the background. `reopen` wakes the finished child again and gives it more steps, which must end with `say`.
    * `send` sends a user message and waits for the agent to become idle.
    */
-  commands?: (string | { until: 'agent' | 'child' } | { reopen: Step[] } | { send: string })[]
+  commands?: (string | { until: 'agent' | 'child' | 'servers' } | { reopen: Step[] } | { send: string })[]
   /** Answers to the questions the user is asked, in order: an option's label, or text to type. */
   answers?: string[]
   /** Allow (once) or reject every request to the user for approval. Without it, a request waits for an answer in the Web UI. */
