@@ -1,5 +1,5 @@
 /** The `bundsh` profile: dsh-bun's Web profile plus our bundle. */
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -102,13 +102,17 @@ function presetEngine(home: string): void {
   }
 }
 
-/** Create the profile once and give it our defaults once, then only refresh the links to the packages this launcher was installed with. */
-export function prepareProfile(home: string): void {
+/**
+ * Create the profile once and give it our defaults once, then only refresh the links to the packages this launcher was installed with.
+ * @returns whether the profile is new.
+ */
+export function prepareProfile(home: string): boolean {
   const dir = profileDir(home)
   const manifest = join(dir, 'package.json')
   mkdirSync(home, { recursive: true, mode: 0o700 })
   mkdirSync(dir, { recursive: true })
-  if (!existsSync(manifest)) {
+  const isNew = !existsSync(manifest)
+  if (isNew) {
     const bundles = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE]
     save(manifest, `${JSON.stringify({ name: 'dsh-profile-bundsh', private: true, dsh: { profile: { bundles } } }, undefined, 2)}\n`)
   }
@@ -121,6 +125,18 @@ export function prepareProfile(home: string): void {
   for (const name of Object.keys(dependencies)) {
     link(modules, name, dirname(Bun.resolveSync(`${name}/package.json`, bundleDir)))
   }
+  return isNew
+}
+
+/** Remove the links that `prepareProfile` made, but no package that the user installed there. */
+export function unlinkPackages(home: string): void {
+  const scope = join(profileDir(home), 'node_modules', dirname(BUNDLE))
+  if (!existsSync(scope)) return
+  for (const name of readdirSync(scope)) {
+    const path = join(scope, name)
+    if (lstatSync(path).isSymbolicLink()) unlinkSync(path)
+  }
+  if (readdirSync(scope).length === 0) rmdirSync(scope)
 }
 
 export function hasOwnPlugins(home: string): boolean {

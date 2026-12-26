@@ -1,17 +1,24 @@
 #!/usr/bin/env -S bun --no-env-file --config=/dev/null
 // Those flags matter: Bun otherwise loads .env and bunfig.toml from the current directory, so starting
 // bundsh inside an untrusted repository would run that repository's code.
-import { bundshHome, findEngine, hasOtherEngine, installedEngine, installEngine, releaseUrl } from './engine.ts'
-import { listPlugins, setPlugin } from './plugins.ts'
+import { existsSync } from 'node:fs'
+import { bundshHome, findEngine, hasOtherEngine, installedEngine, installEngine, packagedEngine, releaseUrl } from './engine.ts'
+import { listPlugins, pluginHint, setPlugin } from './plugins.ts'
 import { hasOwnPlugins, PROFILE, prepareProfile } from './profile.ts'
+import { purge, purgeable, removeInstallation } from './uninstall.ts'
+
+// bin/bundsh.cjs sets it to run this file. Inherited, it would start the engine as Bun instead of as the agent.
+delete process.env.BUN_BE_BUN
 
 const HELP = `Usage:
-  bundsh setup                    download and verify the pinned dsh-bun engine
+  bundsh setup                    download the engine, only needed in a clone: npm installs it with bundsh
   bundsh [args...]                start the agent's Web UI (bundsh --help lists its options)
   bundsh plugin list              show the plugins that ship with bundsh
   bundsh plugin enable <name>     turn one of them on
   bundsh plugin disable <name>    turn one of them off
   bundsh plugin <args>            manage your own plugins, for example: bundsh plugin add <package>
+  bundsh uninstall [--purge]      remove what bundsh wrote to this computer. Keeps your sessions, settings and
+                                  keys, unless you add --purge
   bundsh help                     show this text
 
 Environment:
@@ -21,7 +28,7 @@ Environment:
 
 /** Install the pinned engine. Safe to repeat: it downloads nothing when that release is there. */
 async function setup(home: string): Promise<void> {
-  const installed = installedEngine(home)
+  const installed = packagedEngine() ?? installedEngine(home)
   if (installed) {
     console.error(`Already installed: ${installed}`)
     return
@@ -72,6 +79,36 @@ async function plugin(engine: string, home: string, [command, name, ...rest]: st
   return 0
 }
 
+/** What stays behind, because it is not in our directory. */
+const LEFT_BEHIND: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: 'If you used Computer Use, macOS keeps its permissions. Remove them in System Settings > Privacy & Security.',
+  win32: 'The sandbox leaves its permission entries on the folders that bundsh worked in.',
+}
+
+function uninstall(home: string, options: string[]): void {
+  const unknown = options.find(option => !['--purge', '--yes'].includes(option))
+  if (unknown !== undefined) throw new Error('usage: bundsh uninstall [--purge [--yes]]')
+  if (options.includes('--purge')) {
+    const entries = purgeable(home)
+    if (entries.length > 0) {
+      console.error(`This deletes ${home} for good, with your sessions, settings, API keys and own skills:\n  ${entries.join('\n  ')}\nQuit bundsh first if it is running.`)
+      if (!options.includes('--yes')) {
+        if (!process.stdin.isTTY) throw new Error('add --yes to confirm. Nothing was deleted')
+        if (prompt('Type "delete" to confirm:') !== 'delete') throw new Error('nothing was deleted')
+      }
+      purge(home)
+    }
+    console.error(`Deleted ${home}`)
+  } else {
+    removeInstallation(home)
+    if (existsSync(home)) console.error(`Your sessions, settings and keys are still in ${home}. To delete them too: bundsh uninstall --purge`)
+  }
+  const left = LEFT_BEHIND[process.platform]
+  if (left) console.error(left)
+  // Not done here: this program runs from that package, and Windows does not delete a program that runs.
+  if (packagedEngine()) console.error('To remove the program: npm uninstall -g bundsh')
+}
+
 async function main(args: string[]): Promise<number> {
   const home = bundshHome()
   if (args[0] === 'help') {
@@ -82,12 +119,17 @@ async function main(args: string[]): Promise<number> {
     await setup(home)
     return 0
   }
+  if (args[0] === 'uninstall') {
+    uninstall(home, args.slice(1))
+    return 0
+  }
   const engine = findEngine(home)
   if (!engine) {
     console.error(hasOtherEngine(home) ? 'This bundsh needs a newer engine. Run: bundsh setup' : 'The dsh-bun engine is not installed. Run: bundsh setup')
     return 1
   }
-  prepareProfile(home)
+  const isNew = prepareProfile(home)
+  if (isNew && args[0] !== 'plugin') console.error(pluginHint())
   if (args[0] !== 'plugin') return start(engine, home, ['--profile', PROFILE, ...args])
   return await plugin(engine, home, args.slice(1)) ?? start(engine, home, ['plugin', '--profile', PROFILE, ...args.slice(1)])
 }

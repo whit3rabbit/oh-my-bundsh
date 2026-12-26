@@ -26,14 +26,24 @@ export function engineDir(home: string): string {
   return join(home, 'engine', upstream.tag)
 }
 
-/** The executable to start, or undefined when `bundsh setup` has not run for this pin. */
+/** The engine that npm installed with bundsh. A clone has none, and uses `bundsh setup` or its own build. */
+export function packagedEngine(from = import.meta.dir): string | undefined {
+  try {
+    const path = join(dirname(Bun.resolveSync(`@bundsh/engine-${process.platform}-${process.arch}/package.json`, from)), 'engine', `dsh${exe}`)
+    return existsSync(path) ? path : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** The executable to start, or undefined when npm installed none and `bundsh setup` has not run for this pin. */
 export function findEngine(home: string): string | undefined {
   const override = process.env.BUNDSH_DSH_BIN?.trim()
   if (override) {
     if (!existsSync(override)) throw new Error(`BUNDSH_DSH_BIN names a missing file: ${resolve(override)}`)
     return resolve(override)
   }
-  return installedEngine(home)
+  return packagedEngine() ?? installedEngine(home)
 }
 
 /** The pinned release, if it is complete. Earlier versions installed it as `dsh-bun`, without its native modules. */
@@ -56,7 +66,7 @@ function pinnedAsset(): Asset {
 }
 
 /** Download one file. Throws, and leaves the deletion to the caller, unless its hash matches. */
-async function download(url: string, sha256: string, target: string, { signal, onProgress }: InstallOptions): Promise<void> {
+export async function download(url: string, sha256: string, target: string, { signal, onProgress }: InstallOptions): Promise<void> {
   const response = await fetch(url, { signal })
   if (!response.ok || !response.body) throw new Error(`${url} answered HTTP ${response.status}`)
   const total = Number(response.headers.get('content-length')) || undefined

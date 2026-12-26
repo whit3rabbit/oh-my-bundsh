@@ -26,14 +26,29 @@ function isOn(config: string, id: string): boolean {
   return !rest.slice(0, end < 0 ? undefined : end).includes('  disabled: true')
 }
 
-export async function listPlugins(engine: string, home: string): Promise<Plugin[]> {
-  const bundle = import.meta.resolve(`${BUNDLE}/package.json`)
+const bundle = import.meta.resolve(`${BUNDLE}/package.json`)
+
+/** The plugins that ship with bundsh, as the bundle lists them. */
+function shipped(): Row[] {
   const patch = Bun.YAML.parse(readFileSync(new URL('cordis.patch.yml', bundle), 'utf8')) as { insert: Row[] }[]
+  return patch.flatMap(entry => entry.insert)
+}
+
+const shortName = (id: string): string => id.replace(/^bundsh-/u, '')
+
+/** Shown at the first start, because setup asks nothing. */
+export function pluginHint(): string {
+  const off = shipped().filter(({ disabled }) => disabled).map(({ id }) => shortName(id))
+  const which = off.length > 0 ? `All plugins except ${off.join(' and ')} are on.` : 'All plugins are on.'
+  return `${which} To change that, open Plugins in the Web UI, or run: bundsh plugin list`
+}
+
+export async function listPlugins(engine: string, home: string): Promise<Plugin[]> {
   const config = await composed(engine, home)
-  const plugins = patch.flatMap(entry => entry.insert).map(({ id, name, disabled }) => {
+  const plugins = shipped().map(({ id, name, disabled }) => {
     const manifest = Bun.resolveSync(`${name}/package.json`, fileURLToPath(new URL('.', bundle)))
     const { description } = JSON.parse(readFileSync(manifest, 'utf8')) as { description: string }
-    return { id, short: id.replace(/^bundsh-/u, ''), description, onByDefault: disabled !== true, on: isOn(config, id) }
+    return { id, short: shortName(id), description, onByDefault: disabled !== true, on: isOn(config, id) }
   })
   const browser = { id: BROWSER_ROW, short: 'browser', description: 'The agent opens and uses web pages in your installed Chrome, Edge, Brave or Chromium', onByDefault: true, on: isOn(config, BROWSER_ROW) }
   return [...plugins, browser].sort((a, b) => a.short < b.short ? -1 : 1)
