@@ -2,12 +2,13 @@
  * Ancestor-only `interrupt_agent` tool and cold-parent completion notification queue.
  */
 import type { Context } from '@deepseek-ai/cordis'
-import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
+import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-subagent'
 import { defineTool, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import { getWorkspaceRegistry, type DispatchConfig } from './services.ts'
+import { truncate } from './text.ts'
 
 interface QueuedNotice {
   readonly childId: SessionId
@@ -20,11 +21,31 @@ const MAX_TRACKED_PARENTS = 64
 
 export function registerControlTools(ctx: Context, config: DispatchConfig): void {
   const pendingNotifications = new Map<SessionId, QueuedNotice[]>()
+  /** The root that owns each run. A session that was closed and opened again is a new Agent, which the engine does not notify. */
+  const owners = new Map<string, Agent>()
+
+  const rootOf = (agent: Agent | undefined): Agent | undefined => {
+    try {
+      return agent && ctx.subagents.rootOf(agent)
+    } catch {
+      return undefined
+    }
+  }
+
+  ctx.on('subagent/start', (info) => {
+    // An external child has no Agent here, but its parent does.
+    const owner = rootOf(ctx.agents.get(info.id)) ?? rootOf(ctx.agents.get(info.parentSessionId))
+    if (owner !== undefined) owners.set(info.runId, owner)
+  }, { global: true })
 
   ctx.on('subagent/end', (info) => {
-    // Skip aborted runs (commonly caused by parent teardown/archive) and live parents (already notified by dsh-subagent).
+    const owner = owners.get(info.runId)
+    owners.delete(info.runId)
+    // Aborted runs commonly end because the parent was closed or archived.
     if (info.stopReason === 'aborted') return
-    if (ctx.agents.get(info.parentSessionId) !== undefined) return
+    // dsh-subagent has already told a parent that is still in the tree that started the run.
+    const parent = ctx.agents.get(info.parentSessionId)
+    if (parent !== undefined && (owner === undefined || rootOf(parent) === owner)) return
     if (getWorkspaceRegistry(ctx)?.archivedSessionIds.includes(info.parentSessionId) === true) {
       pendingNotifications.delete(info.parentSessionId)
       return
@@ -33,7 +54,7 @@ export function registerControlTools(ctx: Context, config: DispatchConfig): void
       .flatMap(block => block.type === 'text' && block.text.length > 0 ? [block.text] : [])
       .join('\n')
       .trim()
-    const preview = text.length > PREVIEW_CAP ? `${text.slice(0, PREVIEW_CAP - 3)}...` : text
+    const preview = truncate(text, PREVIEW_CAP)
     let queue = pendingNotifications.get(info.parentSessionId)
     if (queue) {
       // Refresh LRU insertion order.
@@ -62,7 +83,7 @@ export function registerControlTools(ctx: Context, config: DispatchConfig): void
     pendingNotifications.delete(agent.id)
     const notices = queued.map((notice) => {
       const body = [
-        `While this session was offline, subagent "${notice.childId}" ended with status "${notice.stopReason}".`,
+        `After this session was closed, subagent "${notice.childId}" ended with status "${notice.stopReason}".`,
         ...notice.preview.length > 0 ? [`Preview: ${notice.preview}`] : [],
         `Call read_transcript({ agent: "${notice.childId}" }) to inspect its full outcome.`,
       ].join('\n')
@@ -89,6 +110,7 @@ export function registerControlTools(ctx: Context, config: DispatchConfig): void
 
   ctx.effect(() => () => {
     pendingNotifications.clear()
+    owners.clear()
   }, 'bundsh-dispatch.pending-notices')
 
   ctx.tools.register(defineTool({

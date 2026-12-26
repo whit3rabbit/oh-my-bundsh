@@ -11,7 +11,7 @@ import type {} from '@deepseek-ai/dsh-session-projection'
 import type {} from '@deepseek-ai/dsh-shell'
 import type {} from '@deepseek-ai/dsh-subagent'
 import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
-import { getSubagentModelSelection, getWorktrees, type CreatedWorktreeInfo } from './services.ts'
+import { getSubagentModelSelection, getWorktrees, type CreatedWorktreeInfo, type WorktreesServiceLike } from './services.ts'
 
 /** Marks a read-only dispatched task in its durable subagent descriptor label. */
 export const TASK_LABEL_PREFIX = '[dispatch:ro] '
@@ -40,6 +40,12 @@ export const READ_ONLY_TOOLS: readonly string[] = [
   'team_task_update',
 ]
 
+/**
+ * What a read-only task may call. `run_code` is the only tool that a session with the `ptc` preset offers, and its
+ * programs reach other tools through the same guard and run in the same sandbox.
+ */
+const isAllowedForReadOnly = (name: string): boolean => name === 'run_code' || READ_ONLY_TOOLS.includes(name)
+
 const WORKTREE_MISSING_MESSAGE
   = 'Git worktree isolation requires the worktree plugin. Run `bundsh plugin enable worktree` (and restart), or pass worktree: false to run in the shared workspace.'
 
@@ -61,13 +67,46 @@ function readOnlySet(ctx: Context): Set<SessionId> {
   return set
 }
 
-/** Whether `agent` is a read-only child started by `dispatch_task` (new or cold-resumed). */
+/**
+ * Whether `agent` is a read-only child started by `dispatch_task` (new or cold-resumed). The sandbox mode does not
+ * count: the user can change it, and that must not give the child its other tools back. A session that the user forks
+ * from such a child inherits the label but is an ordinary session, not a subagent.
+ */
 export function isReadOnlyTaskAgent(ctx: Context, agent: Agent): boolean {
   if (readOnlySet(ctx).has(agent.id)) return true
+  if (agent.session.header.origin !== 'subagent') return false
   const label = ctx.sessionProjections.getProjections(agent.session, ['subagent']).values.subagent?.label
-  if (typeof label !== 'string' || !label.startsWith(TASK_LABEL_PREFIX)) return false
-  return ctx.sandboxPolicy.overrideOf(agent.session) === 'read-only'
+  return typeof label === 'string' && label.startsWith(TASK_LABEL_PREFIX)
 }
+
+/** The engine starts a fork from the last completed turn and, without one, silently gives the child an empty session. */
+async function assertForkable(parent: Agent): Promise<void> {
+  const events = await parent.session.readEvents()
+  if (events.some(event => event.type === 'turn/end')) return
+  throw new Error('This session has no completed turn yet, so a fork would inherit nothing. No task was started. Start it without a fork, and put everything it needs in the prompt.')
+}
+
+/** Why a worktree cannot be created from the parent's directory, or undefined when it can. */
+async function worktreeObstacle(worktrees: WorktreesServiceLike, parent: Agent, signal: AbortSignal): Promise<string | undefined> {
+  try {
+    const source = await worktrees.inspectSource(parent.session, signal)
+    if (source === undefined) return 'this directory is not in a Git checkout'
+    if (source.commit === null) return 'the repository has no commit yet'
+    if (source.blocker === 'read-only') return 'this session may not write files'
+    if (source.blocker !== null) return 'the root of the Git checkout is outside this session\'s workspace'
+    return undefined
+  } catch {
+    signal.throwIfAborted()
+    return 'Git could not read this checkout'
+  }
+}
+
+const UNCOMMITTED = 'Uncommitted changes in this checkout are not in the worktree.'
+
+/** Tells the child what its parent may not know: the files it sees are not the ones the parent works on. */
+const worktreeNotice = (base: string | undefined): string =>
+  `You work in a new Git worktree that starts from ${base ?? 'the last commit'}. Uncommitted changes in your parent's checkout are not in it. `
+  + 'If a file does not match what the task says, report that to your parent instead of redoing its changes.'
 
 interface ModelArgs {
   provider?: string
@@ -122,7 +161,7 @@ function resolveChildModelOptions(ctx: Context, parent: Agent, args: ModelArgs, 
 
 const forkParameter = {
   type: 'boolean' as const,
-  description: 'When true, fork this session through its last completed turn (excludes the current in-flight turn) for shared context and KV-cache reuse, and report back automatically when finished.',
+  description: 'When true, fork this session through its last completed turn for shared context. The current turn is not included, and a session without a completed turn cannot be forked.',
 }
 
 export interface StartTaskRequest extends ModelArgs {
@@ -156,6 +195,8 @@ export interface StartCodeTaskResult {
     readonly branch: string
     readonly baseCommit: string
   }
+  /** What the caller should know about where the task works. */
+  readonly note?: string
 }
 
 export interface DispatchSpawner {
@@ -194,7 +235,7 @@ export function registerSpawnTools(ctx: Context): DispatchSpawner {
       if (isNewReadOnly) agent.session.append('sandbox/mode', { mode: 'read-only', source: 'delegation' })
       const { tools } = agent.ctx
       tools.restrict({ allow: READ_ONLY_TOOLS.filter(name => tools.getRegistration(name, agent) !== undefined) })
-      tools.guard(({ name }) => READ_ONLY_TOOLS.includes(name) ? undefined : `Read-only dispatch task may not use ${name}.`)
+      tools.guard(({ name }) => isAllowedForReadOnly(name) ? undefined : `Read-only dispatch task may not use ${name}.`)
     }
 
     const worktreeRequest = pendingWorktrees.get(agent.id)
@@ -228,6 +269,7 @@ export function registerSpawnTools(ctx: Context): DispatchSpawner {
       if (args.prompt.trim().length === 0) throw new ToolArgsError(['prompt must be non-empty'])
       const fork = args.fork === true
       const agentOptions = resolveChildModelOptions(ctx, parent, args, fork)
+      if (fork) await assertForkable(parent)
       const maxDepth = ctx.subagents.resolveMaxDepth()
       const childId = SessionId(randomUUID())
       newReadOnly.add(childId)
@@ -261,11 +303,20 @@ export function registerSpawnTools(ctx: Context): DispatchSpawner {
         throw new ToolArgsError(['branch_name and base_branch cannot be used when worktree is false'])
       }
       const worktrees = getWorktrees(ctx)
-      const useWorktree = args.worktree ?? (hasWorktreeOptions || worktrees !== undefined)
+      let useWorktree = args.worktree ?? hasWorktreeOptions
       if (useWorktree && worktrees === undefined) throw new Error(WORKTREE_MISSING_MESSAGE)
 
       const fork = args.fork === true
       const agentOptions = resolveChildModelOptions(ctx, parent, args, fork)
+      if (fork) await assertForkable(parent)
+      let note: string | undefined
+      // Nobody asked for a worktree, so a directory that cannot have one must not stop the task.
+      if (args.worktree === undefined && !hasWorktreeOptions && worktrees !== undefined) {
+        const obstacle = await worktreeObstacle(worktrees, parent, signal)
+        useWorktree = obstacle === undefined
+        if (obstacle !== undefined) note = `It has no worktree of its own, because ${obstacle}.`
+      }
+      if (useWorktree) note = UNCOMMITTED
       const maxDepth = ctx.subagents.resolveMaxDepth()
       const childId = SessionId(randomUUID())
       let createdWorktree: CreatedWorktreeInfo | undefined
@@ -283,7 +334,10 @@ export function registerSpawnTools(ctx: Context): DispatchSpawner {
           label: title,
           childId,
           ...args.name === undefined ? {} : { name: args.name },
-          prompt: [{ type: 'text', text: args.prompt }],
+          prompt: [
+            { type: 'text', text: args.prompt },
+            ...useWorktree ? [{ type: 'text' as const, text: worktreeNotice(args.base_branch) }] : [],
+          ],
           parent,
           signal,
           delivery: 'parent',
@@ -302,6 +356,7 @@ export function registerSpawnTools(ctx: Context): DispatchSpawner {
               baseCommit: createdWorktree.baseCommit,
             },
           },
+          ...note === undefined ? {} : { note },
         }
       } finally {
         pendingWorktrees.delete(childId)
@@ -316,7 +371,7 @@ export function registerSpawnTools(ctx: Context): DispatchSpawner {
       'Start an isolated read-only subagent for non-code work: research, analysis, planning, or summarizing. '
       + 'It cannot edit files or spawn nested subagents even when the parent has full access. '
       + 'Set fork: true to seed it with this conversation\'s completed turns (excluding the current in-flight turn). '
-      + 'Returns immediately; you will be notified when it finishes, or call read_transcript to wait or check progress.',
+      + 'Returns immediately. Its result arrives by itself: when nothing else is left to do, end your turn instead of waiting for it.',
     parameters: {
       title: {
         type: 'string',
@@ -361,9 +416,10 @@ export function registerSpawnTools(ctx: Context): DispatchSpawner {
     host: 'independent',
     description:
       'Start a coding subagent against the workspace, optionally inside an isolated Git worktree so edits do not disturb the parent checkout. '
+      + 'A worktree does not contain uncommitted changes: commit them first, or pass worktree: false, when the task depends on them. '
       + 'Prefer this over dispatch_task for editing a repository, running tests, or fixing a bug. '
       + 'Set fork: true to seed it with this conversation\'s completed turns (excluding the current in-flight turn). '
-      + 'Returns immediately; you will be notified when it finishes, or call read_transcript to wait or check progress.',
+      + 'Returns immediately. Its result arrives by itself: when nothing else is left to do, end your turn instead of waiting for it.',
     parameters: {
       title: {
         type: 'string',
@@ -379,7 +435,7 @@ export function registerSpawnTools(ctx: Context): DispatchSpawner {
       fork: forkParameter,
       worktree: {
         type: 'boolean',
-        description: 'Run the child in an isolated Git worktree without moving the parent session. Defaults to true when the worktree plugin is enabled.',
+        description: 'Run the child in an isolated Git worktree without moving the parent session. The worktree starts from a commit: uncommitted changes stay behind. Defaults to true when the worktree plugin is enabled and this checkout can have one.',
       },
       base_branch: {
         type: 'string',
@@ -409,13 +465,14 @@ export function registerSpawnTools(ctx: Context): DispatchSpawner {
               baseCommit: { type: 'string', required: true },
             },
           },
+          note: { type: 'string' },
         },
       },
       render: (_args, value) => [{
         type: 'text',
-        text: value.worktree
-          ? `started${value.forked ? ' forked' : ''} code task ${value.name} (sessionId: ${value.sessionId}, branch: ${value.worktree.branch}, worktree: ${value.worktree.path})`
-          : `started${value.forked ? ' forked' : ''} code task ${value.name} (sessionId: ${value.sessionId}, shared workspace)`,
+        text: `started${value.forked ? ' forked' : ''} code task ${value.name} (sessionId: ${value.sessionId}, `
+          + (value.worktree ? `branch: ${value.worktree.branch}, worktree: ${value.worktree.path})` : 'shared workspace)')
+          + (value.note ? `. ${value.note}` : ''),
       }],
     },
     async execute(args, exec) {

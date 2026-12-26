@@ -10,6 +10,7 @@ import {
   type SessionReferenceTracker,
 } from './sessions.ts'
 import type { DispatchSpawner } from './spawn.ts'
+import { truncate } from './text.ts'
 
 export interface ParsedForkArgs {
   readonly readOnly: boolean
@@ -103,8 +104,7 @@ export function parseForkArgs(rawInput: string): ParsedForkArgs | { readonly err
 }
 
 function deriveForkTitle(prompt: string): string {
-  const words = prompt.replace(/\s+/gu, ' ').trim().split(' ').slice(0, 5).join(' ')
-  return words.length <= 40 ? words : `${words.slice(0, 37)}...`
+  return truncate(prompt.replace(/\s+/gu, ' ').trim().split(' ').slice(0, 5).join(' '), 40)
 }
 
 /** Split `/talk` input into `<target>` and `<message>`, preserving `@[label with spaces](dsh-session:...)`. */
@@ -196,7 +196,7 @@ export function registerCommands(ctx: Context, tracker: SessionReferenceTracker,
         const resolved = await resolveAuthorizedSession(ctx, tracker, agent, parsed.target, signal, {
           allowExplicitMention: mention !== undefined,
         })
-        const receipt = await deliverToAuthorizedSession(ctx, agent, resolved, parsed.message, signal)
+        const receipt = await deliverToAuthorizedSession(ctx, agent, resolved, parsed.message, signal, { kind: 'user' })
         if (mention !== undefined) tracker.record(agent.id, mention.sessionId, mention.label)
         return {
           kind: 'success',
@@ -245,7 +245,7 @@ export function registerCommands(ctx: Context, tracker: SessionReferenceTracker,
           : 'shared workspace'
         return {
           kind: 'success',
-          text: `Forked code task ${started.name} (sessionId: ${started.sessionId}, ${location}). It will report back here when finished.`,
+          text: `Forked code task ${started.name} (sessionId: ${started.sessionId}, ${location}). ${started.note ? `${started.note} ` : ''}It will report back here when finished.`,
         }
       } catch (error) {
         return { kind: 'error', text: error instanceof Error ? error.message : String(error) }
