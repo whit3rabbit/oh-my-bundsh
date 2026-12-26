@@ -8,12 +8,12 @@
   "type": "module",
   "exports": { ".": "./index.js", "./client": "./lib/client.js", "./package.json": "./package.json" },
   "files": ["index.js", "src", "lib", "THIRD-PARTY-NOTICES.md"],
-  "engines": { "bun": ">=1.5.0", "dsh": "^0.4.0-alpha.1" },
+  "engines": { "bun": ">=1.5.0", "dsh": "^0.4.0-alpha.2" },
   "dsh": {
     "client": {
       "inject": [
         "@deepseek-ai/dsh-client-ui-model-selection",
-        "@deepseek-ai/dsh-client-ui-commands",
+        "@deepseek-ai/dsh-client-commands",
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-shortcuts"
       ],
@@ -22,11 +22,11 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.2.2-alpha.3",
-    "@deepseek-ai/dsh-agent": "^0.4.0-alpha.1",
-    "@deepseek-ai/dsh-agent-default-model": "^0.4.0-alpha.1",
-    "@deepseek-ai/dsh-brand": "^0.4.0-alpha.1",
-    "@deepseek-ai/dsh-commands": "^0.4.0-alpha.1",
-    "@deepseek-ai/dsh-llm": "^0.4.0-alpha.1"
+    "@deepseek-ai/dsh-agent": "^0.4.0-alpha.2",
+    "@deepseek-ai/dsh-agent-default-model": "^0.4.0-alpha.2",
+    "@deepseek-ai/dsh-brand": "^0.4.0-alpha.2",
+    "@deepseek-ai/dsh-commands": "^0.4.0-alpha.2",
+    "@deepseek-ai/dsh-llm": "^0.4.0-alpha.2"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": { "optional": true },
@@ -38,10 +38,10 @@
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.2.2-alpha.3",
-    "@deepseek-ai/dsh-agent": "0.4.0-alpha.1",
-    "@deepseek-ai/dsh-agent-default-model": "0.4.0-alpha.1",
-    "@deepseek-ai/dsh-brand": "0.4.0-alpha.1",
-    "@deepseek-ai/dsh-commands": "0.4.0-alpha.1",
-    "@deepseek-ai/dsh-llm": "0.4.0-alpha.1"
+    "@deepseek-ai/dsh-agent": "0.4.0-alpha.2",
+    "@deepseek-ai/dsh-agent-default-model": "0.4.0-alpha.2",
+    "@deepseek-ai/dsh-brand": "0.4.0-alpha.2",
+    "@deepseek-ai/dsh-commands": "0.4.0-alpha.2",
+    "@deepseek-ai/dsh-llm": "0.4.0-alpha.2"
   }
 }

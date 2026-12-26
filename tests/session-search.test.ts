@@ -74,6 +74,6 @@ test('leaves out sessions that are damaged or gone, instead of failing', async (
   const { asks } = JSON.parse(readFileSync(output, 'utf8')) as Record<string, Outcome>
   expect(found(asks?.results[0])).toEqual(['old', ...copies].sort())
   expect(found(asks?.results[2])).toEqual(['old', ...copies.filter(name => name !== 'copy3')].sort())
-  // Says so once, and does not even read the other directory.
-  expect(app.stderr().match(/^bundsh-session-search: session \S+ cannot be read/gmu)).toEqual(['bundsh-session-search: session scripted-damaged cannot be read'])
+  // The agent learns that something is missing, instead of taking the list for complete.
+  expect(asks?.results[0]).toContain('Some matches may be missing')
 }, 60_000)
