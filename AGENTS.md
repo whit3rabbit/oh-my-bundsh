@@ -32,7 +32,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/session-search` | `@bundsh/session-search` | Turns on the engine's session search. `search.ts` keeps its index to the searched directory and past damaged sessions |
 | `packages/sidebar` | `@bundsh/sidebar` | Files, editor, Git, tasks and terminals beside the chat, derived from a third-party plugin. Every Git command must go through `guardedGit()`, so that nothing a repository names can run. `lib` is written by `scripts/build-sidebar.ts`; never edit it |
 | `packages/stats` | `@bundsh/stats` | Turns on the engine's Statistics tab. It makes a loader entry, because the engine serves the browser half of a package only for one |
-| `packages/thinking` | `@bundsh/thinking` | `/effort`, an inline composer effort control (`conversation.input.right`), and `Ctrl+Shift+E` to cycle thinking effort without shadowing `ModelSelect`. `lib` is written by `scripts/build-thinking.ts`; never edit it |
+| `packages/thinking` | `@bundsh/thinking` | `/effort`, an inline composer effort control (`conversation.input.right`), and a shortcut to cycle thinking effort, without shadowing `ModelSelect`. `lib` is written by `scripts/build-thinking.ts`; never edit it |
 | `packages/tool-ast` | `@bundsh/tool-ast` | `ast_grep` and `ast_edit`, derived from a third-party plugin |
 | `packages/worktree` | `@bundsh/worktree` | Turns on the engine's worktree tools, off by default. Keep `retainOnArchive`: the engine's cleanup runs the repository's Git filters outside the sandbox |
 | `tests/smoke.test.ts` | | Runs the launcher against the real engine |

@@ -2,7 +2,7 @@
  * Client entry for `@bundsh/thinking`:
  * 1. Decorates bare `/effort` with a `popupSelect` picker over `ctx.modelDirectories`.
  * 2. Adds a 1-click inline effort control to `conversation.input.right`.
- * 3. Registers `Ctrl+Shift+E` (`thinking.cycle`) to cycle thinking effort.
+ * 3. Registers the shortcut `thinking.cycle`, `Ctrl+Shift+E` by default (`Cmd+Shift+E` in a browser on macOS), to cycle thinking effort.
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
@@ -15,7 +15,10 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { buildEffortChoices, cycleEffortChoice, effectiveEffortOf } from '../effort.ts'
+import { cycleDefaults } from './shortcut.ts'
 import { EffortControl, findCurrentModel, type EffortControlInjected } from './EffortControl.tsx'
+
+const CYCLE = 'thinking.cycle' as ShortcutCommandId
 
 export const inject = ['slots', 'commandUi', 'modelDirectories', 'sessions', 'shortcuts']
 
@@ -83,6 +86,12 @@ export function apply(ctx: Context): void {
       return {
         available,
         directory: directory.store,
+        shortcuts: ctx.shortcuts.catalog,
+        shortcutKeys: () => {
+          const keys = ctx.shortcuts.catalog.getSnapshot().find(entry => entry.id === CYCLE)?.keys ?? []
+          // Only the keycaps for Windows come with their separators.
+          return keys.join(ctx.shortcuts.platform === 'linux' ? '+' : '')
+        },
         load: () => {
           if (available) directory.load().catch(() => {})
         },
@@ -94,16 +103,10 @@ export function apply(ctx: Context): void {
   }, EffortControl))
 
   ctx.effect(() => ctx.shortcuts.register({
-    id: 'thinking.cycle' as ShortcutCommandId,
+    id: CYCLE,
     label: () => 'Cycle thinking effort',
     aliases: ['thinking effort', 'reasoning effort', 'effort'],
-    defaults: {
-      'desktop:macos': { code: 'KeyE', modifiers: ['control', 'shift'] },
-      'desktop:windows': { code: 'KeyE', modifiers: ['control', 'shift'] },
-      'desktop:linux': { code: 'KeyE', modifiers: ['control', 'shift'] },
-      'web:macos': { code: 'KeyE', modifiers: ['control', 'shift'] },
-      'web:windows': { code: 'KeyE', modifiers: ['control', 'shift'] },
-    },
+    defaults: cycleDefaults,
     regions: ['page', 'editable'],
     modals: [],
     resolve: ({ target }) => {

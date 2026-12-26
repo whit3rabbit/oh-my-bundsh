@@ -6,7 +6,7 @@ Quick thinking-effort switching right from the chat composer, without shadowing 
 
 - **`/effort [level | default | next | prev]`**: Host slash command to inspect or change the current model's thinking effort level. Running bare `/effort` in the Web UI opens an inline popup picker for the active model's advertised levels.
 - **Inline composer control (`conversation.input.right`)**: A compact Codex-style thinking-effort slider popover beside the model selector with magnetic detents, damped drag glide, clickable scale ticks, a per-tier color palette (light/dark tuned), Max-tier flow animation, and `prefers-reduced-motion` support. Shift+click cycles to the next level immediately. Hidden when the active model does not advertise reasoning efforts.
-- **Keyboard shortcut (`Ctrl+Shift+E`)**: Cycles through the active model's thinking effort levels (`thinking.cycle`). Rebindable in Settings → Shortcuts.
+- **Keyboard shortcut (`Ctrl+Shift+E`, or `Cmd+Shift+E` in a browser on macOS)**: Cycles through the active model's thinking effort levels (`thinking.cycle`). Rebindable in Settings → Shortcuts. In a browser on Linux the engine allows no such default, so set one there.
 
 ## How it works
 

@@ -19,6 +19,7 @@ import {
   tierLightInk,
   tierMid,
 } from '../packages/thinking/src/client/tiers.ts'
+import { cycleDefaults } from '../packages/thinking/src/client/shortcut.ts'
 import { buildClient } from '../scripts/build-thinking.ts'
 import { bundsh, freshEnv, open, packages, runAgents, temp } from './helpers.ts'
 
@@ -113,6 +114,20 @@ describe('tier palette and detent helpers', () => {
     expect(indexFromPos(0.5, 5)).toBe(2)
     expect(indexFromPos(1.5, 4)).toBe(3)
   })
+})
+
+// The engine throws on a default that it refuses, on any platform, and then nothing of the browser half works.
+test('the engine accepts the default shortcut on every platform', async () => {
+  // Through a variable: the submodule has its own type check.
+  const source = join(import.meta.dir, '../upstream/dsh-bun/packages/client/shortcuts/src')
+  const { isWebBindingAllowed, normalizeBinding } = await import(join(source, 'binding.ts'))
+  const { bindingIssue } = await import(join(source, 'configuration.ts'))
+  for (const [profile, binding] of Object.entries(cycleDefaults)) {
+    const [runtime, platform] = profile.split(':')
+    const keys = normalizeBinding(binding, platform)
+    expect([profile, bindingIssue(keys, runtime, platform)]).toEqual([profile, null])
+    if (runtime === 'web') expect([profile, isWebBindingAllowed(keys, platform)]).toEqual([profile, true])
+  }
 })
 
 describe('in the real engine', () => {

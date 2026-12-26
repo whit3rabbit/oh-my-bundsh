@@ -43,6 +43,9 @@ import css from './EffortControl.module.css'
 export interface EffortControlInjected {
   readonly available: boolean
   readonly directory: SnapshotStore<ModelDirectoryState>
+  readonly shortcuts: Pick<SnapshotStore<unknown>, 'subscribe'>
+  /** The keys that cycle the effort now, or '' when they are unbound. The user can change them. */
+  readonly shortcutKeys: () => string
   readonly load: () => void
   readonly select: (selection: ModelSelection) => Promise<RemoteResult<void> | undefined>
 }
@@ -81,6 +84,8 @@ function tierVarsFor(t: number): CSSProperties {
 export function EffortControl({
   available,
   directory,
+  shortcuts,
+  shortcutKeys,
   load,
   select,
   useDocumentPortal,
@@ -89,6 +94,7 @@ export function EffortControl({
     fn => directory.subscribe(fn),
     () => directory.getSnapshot(),
   )
+  const keys = useSyncExternalStore(fn => shortcuts.subscribe(fn), shortcutKeys)
   const Portal = useDocumentPortal()
   const [open, setOpen] = useState(false)
   const [previewIndex, setPreviewIndex] = useState<number | null>(null)
@@ -97,6 +103,9 @@ export function EffortControl({
   const [selectionFocus, setSelectionFocus] = useState(false)
   const [toast, setToast] = useState<{ seq: number; text: string } | null>(null)
   const toastSeq = useRef(0)
+  const commitSeq = useRef(0)
+  /** The preview is newer than anything sent, so a reply to an earlier commit must not clear it. */
+  const uncommitted = useRef(false)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
@@ -116,11 +125,12 @@ export function EffortControl({
   const dismissToast = useCallback((): void => { setToast(null) }, [])
 
   useEffect(() => {
-    setPreviewIndex(null)
+    if (state.pending === null && !uncommitted.current) setPreviewIndex(null)
   }, [effective, currentKey])
 
   useEffect(() => {
     if (!open) {
+      uncommitted.current = false
       setPreviewIndex(null)
       setDragPos(null)
       return
@@ -149,12 +159,16 @@ export function EffortControl({
 
   if (!available || current === null || choices.length === 0) return null
 
-  const selectedIndex = Math.max(0, choices.findIndex(choice => choice.effort === effective))
+  const matchIndex = choices.findIndex(choice => choice.effort === effective)
+  const selectedIndex = Math.max(0, matchIndex)
   const valueIndex = Math.max(0, Math.min(previewIndex ?? selectedIndex, choices.length - 1))
   const valueT = choices.length > 1 ? valueIndex / (choices.length - 1) : 0
   const pos = dragPos ?? valueT
   const activeChoice = choices[valueIndex]
-  const displayLabel = activeChoice?.label ?? effortLabelOf(choices, effective)
+  // An effort that is not on the scale (hidden, or gone from the catalog) must not read as the first one.
+  const displayLabel = previewIndex === null && matchIndex < 0
+    ? effortLabelOf(choices, effective)
+    : activeChoice?.label ?? effortLabelOf(choices, effective)
   const tierVars = tierVarsFor(valueT)
   const busy = state.pending !== null || state.status === 'selecting' || submitting
   const isMax = dragPos === null && choices.length > 1 && valueIndex === choices.length - 1
@@ -167,10 +181,13 @@ export function EffortControl({
   const commitIndex = (index: number): void => {
     const choice = choices[index]
     if (choice === undefined) return
-    if (choice.effort === effective) {
+    uncommitted.current = false
+    // While another effort is on its way, the current one still has to be sent to win over it.
+    if (choice.effort === effective && !busy) {
       setPreviewIndex(null)
       return
     }
+    const seq = ++commitSeq.current
     setPreviewIndex(index)
     setSubmitting(true)
     const selection: ModelSelection = {
@@ -180,6 +197,7 @@ export function EffortControl({
     }
     void select(selection)
       .then((result) => {
+        if (seq !== commitSeq.current) return
         if (result === undefined) {
           setPreviewIndex(null)
           return
@@ -194,10 +212,10 @@ export function EffortControl({
         }
       })
       .catch(() => {
-        setPreviewIndex(null)
+        if (seq === commitSeq.current) setPreviewIndex(null)
       })
       .finally(() => {
-        setSubmitting(false)
+        if (seq === commitSeq.current) setSubmitting(false)
       })
   }
 
@@ -232,7 +250,8 @@ export function EffortControl({
   }
 
   const onRangePointerDown = (event: PointerEvent<HTMLInputElement>): void => {
-    if (busy || choices.length <= 1) return
+    if (choices.length <= 1) return
+    uncommitted.current = true
     try { event.currentTarget.setPointerCapture?.(event.pointerId) } catch { /* pointer already released */ }
     const nextPos = posFromPointer(event.clientX) ?? valueT
     setDragPos(nextPos)
@@ -256,6 +275,7 @@ export function EffortControl({
   }
 
   const onRangePointerCancel = (): void => {
+    uncommitted.current = false
     setDragPos(null)
     setPreviewIndex(null)
   }
@@ -272,6 +292,15 @@ export function EffortControl({
     if (rootRef.current?.contains(event.relatedTarget) === true
       || menuRef.current?.contains(event.relatedTarget) === true) return
     close()
+  }
+
+  /**
+   * WebKit does not focus a button on click, and a press on plain popover content focuses the body.
+   * Either one would close the popover through onBlur, before the click lands.
+   */
+  const onMouseDown = (event: MouseEvent<HTMLDivElement>): void => {
+    const target = event.target as Partial<Element>
+    if (open && target.closest?.('input') == null) event.preventDefault()
   }
 
   const showEndsOnly = choices.length > 6
@@ -292,8 +321,9 @@ export function EffortControl({
       className={css.root}
       onKeyDown={onKeyDown}
       onBlur={onBlur}
+      onMouseDown={onMouseDown}
     >
-      <Tooltip label="Thinking effort (Shift+click or Ctrl+Shift+E to cycle)" side="top" delayMs={500} portal>
+      <Tooltip label={`Thinking effort (Shift+click${keys === '' ? '' : ` or ${keys}`} to cycle)`} side="top" delayMs={500} portal>
         <button
           ref={triggerRef}
           type="button"
@@ -340,7 +370,7 @@ export function EffortControl({
               ref={sliderWrapRef}
               className={css.slider}
               data-dragging={dragPos !== null ? '' : undefined}
-              data-disabled={busy || choices.length <= 1 ? '' : undefined}
+              data-disabled={choices.length <= 1 ? '' : undefined}
               data-max={isMax ? '' : undefined}
               style={{ '--bundsh-effort-pos': pos } as CSSProperties}
             >
@@ -375,8 +405,9 @@ export function EffortControl({
                 step={1}
                 value={valueIndex}
                 aria-valuetext={displayLabel}
-                disabled={busy || choices.length <= 1}
+                disabled={choices.length <= 1}
                 onChange={(event) => {
+                  uncommitted.current = true
                   setPreviewIndex(Number(event.currentTarget.value))
                 }}
                 onPointerDown={onRangePointerDown}
@@ -391,6 +422,8 @@ export function EffortControl({
                     || event.key === 'ArrowDown'
                     || event.key === 'Home'
                     || event.key === 'End'
+                    || event.key === 'PageUp'
+                    || event.key === 'PageDown'
                   ) {
                     commitIndex(Number(event.currentTarget.value))
                   }
@@ -410,7 +443,7 @@ export function EffortControl({
                     data-current={index === valueIndex ? '' : undefined}
                     data-edge={edge}
                     style={{ '--bundsh-tick': tickT } as CSSProperties}
-                    disabled={busy || choices.length <= 1}
+                    disabled={choices.length <= 1}
                     onClick={() => { commitIndex(index) }}
                   >
                     {choice.label}
