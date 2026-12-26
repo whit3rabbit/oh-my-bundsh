@@ -12,6 +12,7 @@ import {
   resolveServerConfigs,
 } from '../packages/lsp/src/config.ts'
 import { Changes } from '../packages/lsp/src/changes.ts'
+import { Config } from '../packages/lsp/src/index.ts'
 import { patient } from '../packages/lsp/src/patient.ts'
 import { applyEdits, nameAt } from '../packages/lsp/src/rename.ts'
 import { defaultDeniedReadPaths, defaultServers, trustedPath, typescriptPath } from '../packages/lsp/src/servers.ts'
@@ -553,6 +554,24 @@ describe('layered LSP config', () => {
     expect(byId.get('ty')?.status).toBe('pending')
     expect(byId.get('lua')?.status).toBe('disabled')
     expect(byId.get('lua')?.reason).toBe('disabled by default (enable in lsp.json)')
+  })
+
+  test('the row in cordis.patch.yml changes only what it names', () => {
+    const { servers } = Config({ servers: {
+      markdown: { env: { EXTRA_FLAG: '1' } },
+      lua: { args: [], disabled: false },
+      mine: { command: 'my-lsp', extensionToLanguage: { '.xyz': 'xyz' } },
+      pyright: { command: 'my-pyright', fileTypes: ['.pyw'] },
+    } })
+    const records = resolveServerConfigs(defaultServers('/tmp/lsp', ''), [{ source: 'patch', servers, disable: ['pyright', 'gopls'] }], () => {})
+    const byId = new Map(records.map(record => [record.id, record]))
+    expect(byId.get('markdown')?.server).toMatchObject({ args: ['server'], rootMarkers: ['.marksman.toml', '.git'], env: { EXTRA_FLAG: '1' } })
+    expect(byId.get('lua')?.server?.args).toEqual([])
+    expect(byId.get('mine')).toMatchObject({ status: 'pending', server: { args: [], extensions: { '.xyz': 'xyz' } } })
+    // The user has a server with the name of an alias, so that one is meant, not the built-in one.
+    expect(byId.get('pyright')?.status).toBe('disabled')
+    expect(byId.get('python')?.status).toBe('pending')
+    expect(byId.get('go')?.status).toBe('disabled')
   })
 
   test('normalizes extensionToLanguage, fileTypes, languageId, and flat vs wrapped config shapes', () => {

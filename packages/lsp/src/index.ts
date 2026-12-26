@@ -39,22 +39,26 @@ export interface Config {
   disable: string[]
 }
 
+// Lists and maps are empty by default, which would replace the arguments of a built-in server that the user only enables.
+const strings = z.array(String).default(undefined as never)
+const stringMap = z.dict(String).default(undefined as never)
+
 export const Config: z<Partial<Config>, Config> = z.object({
   servers: z.dict(z.object({
     command: z.string(),
-    args: z.array(String),
-    extensions: z.dict(String),
-    extensionToLanguage: z.dict(String),
-    fileTypes: z.array(String),
+    args: strings,
+    extensions: stringMap,
+    extensionToLanguage: stringMap,
+    fileTypes: strings,
     languageId: z.string(),
-    env: z.dict(String),
+    env: stringMap,
     initializationOptions: z.any(),
     initOptions: z.any(),
     configuration: z.any(),
     settings: z.any(),
     emptyWhileLoading: z.boolean(),
     disabled: z.boolean(),
-    rootMarkers: z.array(String),
+    rootMarkers: strings,
     network: z.union(['none', 'inherit'] as const),
   })).default({}),
   disable: z.array(String).default([]),
@@ -82,27 +86,24 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     ]
     const records = resolveServerConfigs(defaultServers(state, PATH), layers, warn)
     const pending = records.filter(record => record.status === 'pending' && record.server !== undefined)
-    const resolved: Array<{ record: ServerRecord; executable: string }> = []
-
-    await Promise.all(pending.map(async (record) => {
+    const found = await Promise.all(pending.map(async (record) => {
       const server = record.server!
       const env = { PATH, ...server.env }
       try {
         const executable = await ctx.subprocess.resolveExecutable(server.command, env)
         record.resolvedCommand = executable
-        resolved.push({ record, executable })
+        return [{ record, executable }]
       } catch {
         record.status = 'missing'
         record.reason = `"${server.command}" not found on PATH`
         if (record.userConfigured) warn(`${record.id}: ${server.command} is not installed`)
+        return []
       }
     }))
 
-    // Higher-precedence layers and user-configured servers claim extensions first so ties never hit LSP_CONFLICT.
-    resolved.sort((a, b) =>
-      (b.record.priority - a.record.priority)
-      || (Number(b.record.userConfigured) - Number(a.record.userConfigured)),
-    )
+    // Higher-precedence layers claim extensions first so ties never hit LSP_CONFLICT. Within a layer the order of the
+    // records decides, not which executable was found first, so the same configuration always gives the same servers.
+    const resolved = found.flat().sort((a, b) => b.record.priority - a.record.priority)
     const claimed = new Map<string, string>()
     const ready: Record<string, stdio.LspLocalServerConfig> = {}
     const slow: string[] = []

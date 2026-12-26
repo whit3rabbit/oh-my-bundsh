@@ -447,7 +447,8 @@ export function resolveServerConfigs(
     }
 
     for (const disabledId of layer.disable) {
-      const id = BUILTIN_ALIASES[disabledId] ?? disabledId
+      // A server of the user can have the name of an alias.
+      const id = records.has(disabledId) ? disabledId : BUILTIN_ALIASES[disabledId] ?? disabledId
       const existing = records.get(id)
       if (!existing) continue
       records.set(id, {
