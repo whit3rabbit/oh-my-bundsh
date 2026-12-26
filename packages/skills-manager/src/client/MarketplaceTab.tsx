@@ -278,13 +278,12 @@ export function MarketplaceTab({
               onChange={setPluginFilter}
             />
           </div>
-          <ui.SearchField
-            className="bsm-search"
+          <input
+            type="search"
+            className="bsm-input bsm-search"
             placeholder="Search plugins across catalogs…"
             value={search}
-            onChange={setSearch}
-            clearLabel="Clear search"
-            onClear={() => setSearch('')}
+            onChange={e => setSearch(e.target.value)}
             aria-label="Search plugins"
           />
           <div className="bsm-group">

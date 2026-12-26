@@ -307,13 +307,12 @@ export function SkillsManagerApp({
               )}
 
               <div className="bsm-toolbar">
-                <ui.SearchField
-                  className="bsm-search"
+                <input
+                  type="search"
+                  className="bsm-input bsm-search"
                   placeholder="Search skills by name, description, or source…"
                   value={search}
-                  onChange={setSearch}
-                  clearLabel="Clear search"
-                  onClear={() => setSearch('')}
+                  onChange={e => setSearch(e.target.value)}
                   aria-label="Search skills"
                 />
                 <ui.SegmentedControl

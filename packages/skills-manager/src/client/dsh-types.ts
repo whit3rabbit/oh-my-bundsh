@@ -1,5 +1,5 @@
 /** Self-contained client types for @bundsh/skills-manager so it builds without upstream/dsh-bun initialized. */
-import type { ComponentType, ReactNode, Ref } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 
 export interface SlotRegistration {
   name: string
@@ -92,16 +92,6 @@ export interface DshPrimitives {
     label: string
     disabled?: boolean
     className?: string
-  }>
-  SearchField: ComponentType<{
-    inputRef?: Ref<HTMLInputElement>
-    className?: string
-    placeholder: string
-    value: string
-    onChange: (value: string) => void
-    clearLabel?: string
-    onClear: () => void
-    'aria-label'?: string
   }>
   Tag: ComponentType<{
     tone?: 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'outline' | string

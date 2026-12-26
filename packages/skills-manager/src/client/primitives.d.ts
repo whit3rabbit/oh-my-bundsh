@@ -4,7 +4,6 @@ declare module '@deepseek-ai/dsh-client-ui-primitives' {
   export const Modal: unknown
   export const SegmentedTabs: unknown
   export const SegmentedControl: unknown
-  export const SearchField: unknown
   export const Tag: unknown
   export const Checkbox: unknown
 }

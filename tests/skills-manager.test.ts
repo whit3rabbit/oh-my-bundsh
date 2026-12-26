@@ -290,6 +290,16 @@ describe('folders that do not look as expected', () => {
 })
 
 describe('committed client build', () => {
+  // The types of these components are written by hand, and an unknown one leaves the whole panel blank.
+  test('every shared component it uses is one that the engine exports', () => {
+    const folder = join(packages, 'skills-manager/src/client')
+    const used = new Set(readdirSync(folder).flatMap(file => [...readFileSync(join(folder, file), 'utf8').matchAll(/<ui\.(\w+)/gu)].map(m => m[1]!)))
+    const index = readFileSync(join(packages, '../upstream/dsh-bun/packages/client/ui-primitives/src/client/index.ts'), 'utf8')
+    const exported = new Set([...index.matchAll(/^export \{([^}]*)\}/gmu)].flatMap(m => m[1]!.split(',').map(name => name.trim())))
+    expect(used.size).toBeGreaterThan(3)
+    expect([...used].filter(name => !exported.has(name))).toEqual([])
+  })
+
   test('packages/skills-manager/lib/client.js matches current source', async () => {
     const out = temp()
     const built = await buildClient(out)
