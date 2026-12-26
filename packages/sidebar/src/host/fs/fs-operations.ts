@@ -23,8 +23,8 @@
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createWriteStream } from 'node:fs'
-import { access, lstat, mkdir, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { access, chmod, lstat, mkdir, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { SidebarError } from '../wire.ts'
 import { invalidateDirectoryCache, requireAbsolute } from './fs-tree.ts'
 import { resolveTarget } from './path-security.ts'
@@ -206,6 +206,32 @@ export interface WorkspaceWriteInput {
   expectedMtimeMs?: number
 }
 
+/** Whether `child` is `parent` or below it. Both must be real paths. */
+function isWithin(parent: string, child: string): boolean {
+  const between = relative(parent, child)
+  return between === '' || (between !== '..' && !between.startsWith(`..${sep}`) && !isAbsolute(between))
+}
+
+/**
+ * The file that a save must replace: what a link points to, so that the link stays.
+ *
+ * An agent that may only write to the workspace could swap an open file for a link, and have the user's save put its
+ * text into a file outside. So a link in the workspace is not followed out of it.
+ */
+async function saveTarget(cwd: string, absolute: string): Promise<string> {
+  const linked = await lstat(absolute).then(info => info.isSymbolicLink(), () => false)
+  if (!linked)
+    return absolute
+  // A link to nothing is replaced, as there is no file to keep.
+  const target = await realpath(absolute).catch(() => undefined)
+  if (target === undefined)
+    return absolute
+  const workspace = await realpath(requireAbsolute(cwd))
+  if (isWithin(workspace, await realpath(dirname(absolute))) && !isWithin(workspace, target))
+    throw new SidebarError('fs-error', `"${absolute}" is a link to "${target}", outside the workspace. Open that file itself to change it.`, 400)
+  return target
+}
+
 /**
  * Write one editor document to disk, preserving the file's own byte encoding
  * and line ending.
@@ -220,7 +246,8 @@ export interface WorkspaceWriteInput {
  *   encoding instead of being rewritten as UTF-8 (#523).
  *
  * The write is atomic (uniquely named temp sibling + rename) and the temp file
- * is removed on every failure path.
+ * is removed on every failure path. A rename replaces the file, so its
+ * permissions are copied first, and a link is resolved ({@link saveTarget}).
  *
  * @throws {SidebarError} fs-conflict (409) when `expectedMtimeMs` no longer
  *  matches the file OR the file is no longer there at all, fs-error when the
@@ -248,15 +275,19 @@ export async function writeWorkspaceText(input: WorkspaceWriteInput): Promise<{ 
       throw new SidebarError('fs-conflict', `"${absolute}" ${why}`, 409)
     }
   }
+  const target = await saveTarget(cwd, absolute)
+  const mode = await stat(target).then(info => info.mode & 0o777, () => undefined)
   // Per-request temp name (same pattern as writeWorkspaceUpload): a
   // pid-suffixed name is shared by every concurrent save to the same path,
   // letting two writers interleave into one temp file — and the failure-path
   // rm could delete the other writer's in-flight temp.
-  const tmp = join(dirname(absolute), `.${basename(absolute)}.dsh-sidebar-tmp-${randomUUID()}.tmp`)
+  const tmp = join(dirname(target), `.${basename(target)}.dsh-sidebar-tmp-${randomUUID()}.tmp`)
   try {
-    await mkdir(dirname(absolute), { recursive: true })
-    await writeFile(tmp, encodeText(restoreEol(content, eol), encoding), { flag: 'wx' })
-    await rename(tmp, absolute)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(tmp, encodeText(restoreEol(content, eol), encoding), { flag: 'wx', ...(mode !== undefined ? { mode: 0o600 } : {}) })
+    if (mode !== undefined)
+      await chmod(tmp, mode)
+    await rename(tmp, target)
   }
   catch (error) {
     await rm(tmp, { force: true }).catch(() => {})
@@ -265,6 +296,7 @@ export async function writeWorkspaceText(input: WorkspaceWriteInput): Promise<{ 
       : String(error)}`, 400)
   }
   invalidateDirectoryCache(dirname(absolute))
+  invalidateDirectoryCache(dirname(target))
   // The fresh baseline the client adopts after a successful save.
   const mtimeMs = await stat(absolute).then(info => info.mtimeMs).catch(() => undefined)
   return {

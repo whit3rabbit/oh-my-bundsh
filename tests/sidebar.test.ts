@@ -1,7 +1,8 @@
 /** What runs here has no browser: how the panels look and work is checked by hand. The Git guard has tests/sidebar-git.test.ts. */
 import { describe, expect, test } from 'bun:test'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { writeWorkspaceText } from '../packages/sidebar/src/host/fs/fs-operations.ts'
 import { buildSidebar } from '../scripts/build-sidebar.ts'
 import { bundsh, freshEnv, launch, open, packages, scripted, temp } from './helpers.ts'
 
@@ -102,6 +103,45 @@ describe('in the real engine', () => {
       await app.stop()
     }
   }, 60_000)
+})
+
+describe('saving a file in the editor', () => {
+  const save = (cwd: string, path: string): Promise<unknown> =>
+    writeWorkspaceText({ cwd, path, content: 'new\n', expectedMtimeMs: statSync(join(cwd, path)).mtimeMs })
+
+  test('keeps its permissions', async () => {
+    const work = temp()
+    for (const [name, mode] of [['run.sh', 0o755], ['.env', 0o600]] as const) {
+      writeFileSync(join(work, name), 'old\n')
+      chmodSync(join(work, name), mode)
+      await save(work, name)
+      expect(readFileSync(join(work, name), 'utf8')).toBe('new\n')
+      expect(statSync(join(work, name)).mode & 0o777).toBe(mode)
+    }
+    expect(readdirSync(work).sort()).toEqual(['.env', 'run.sh'])
+  })
+
+  test('changes what a link points to, and keeps the link', async () => {
+    const work = temp()
+    mkdirSync(join(work, 'docs'))
+    writeFileSync(join(work, 'docs/AGENTS.md'), 'old\n')
+    symlinkSync('docs/AGENTS.md', join(work, 'CLAUDE.md'))
+    await save(work, 'CLAUDE.md')
+    expect(lstatSync(join(work, 'CLAUDE.md')).isSymbolicLink()).toBe(true)
+    expect(readFileSync(join(work, 'docs/AGENTS.md'), 'utf8')).toBe('new\n')
+  })
+
+  // An agent may write to the workspace only. It could swap an open file for a link, and have the user's save write
+  // the agent's text to a file outside.
+  test('does not follow a link out of the workspace', async () => {
+    const work = temp()
+    const outside = join(realpathSync(temp()), 'profile')
+    writeFileSync(outside, 'old\n')
+    symlinkSync(outside, join(work, 'notes.md'))
+    await expect(save(work, 'notes.md')).rejects.toThrow(outside)
+    expect(readFileSync(outside, 'utf8')).toBe('old\n')
+    expect(lstatSync(join(work, 'notes.md')).isSymbolicLink()).toBe(true)
+  })
 })
 
 test('lib is the build of the current source', async () => {
