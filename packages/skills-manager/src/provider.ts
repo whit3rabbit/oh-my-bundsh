@@ -1,9 +1,8 @@
 /** Global external-agent skill provider and agent-scoped shadow provider for disabled skills/sources. */
-import { readFileSync } from 'node:fs'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SkillCandidate, SkillProviderControl } from '@deepseek-ai/dsh-skill'
-import { parseFrontmatter, scanDisabledNativeSkillNames, scanExternalSkillsForCwd } from './discovery.ts'
+import { parseFrontmatter, readScannedSkill, scanDisabledNativeSkillNames, scanExternalSkillsForCwd, type RootSpec } from './discovery.ts'
 import type { ManagerStore } from './store.ts'
 import type { MarketplaceBridge } from './types.ts'
 
@@ -39,14 +38,15 @@ export class SkillsManagerProvider {
               provider: EXTERNAL_PROVIDER,
               resourceBase: { kind: 'directory', path: item.folder },
               rank: item.root.rank,
-              locator: { path: item.path, folder: item.folder, rootKey: item.root.key, cwd },
+              locator: { path: item.path, folder: item.folder, root: item.root },
             })))
         },
         get: (candidate) => {
-          const loc = candidate.locator as { path: string; folder: string } | undefined
+          const loc = candidate.locator as { path: string; folder: string; root: RootSpec } | undefined
           if (!loc?.path) return Promise.resolve(undefined)
           try {
-            const raw = readFileSync(loc.path, 'utf8')
+            const raw = readScannedSkill(loc.root, loc.path)
+            if (raw === undefined) return Promise.resolve(undefined)
             const parsed = parseFrontmatter(raw)
             return Promise.resolve({
               name: candidate.name,

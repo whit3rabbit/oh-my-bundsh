@@ -1,10 +1,13 @@
 /** Modals for skill details, creation, import, plugin approval, and Git skill selection. */
 import { useState, type ChangeEvent, type DragEvent } from 'react'
-import type { PluginPreview, SkillDetail, UploadFilePayload, WorkspaceInfo } from '../types.ts'
+import type { PluginPreview, SkillDetail, SkillItem, UploadFilePayload, WorkspaceInfo } from '../types.ts'
 import { apiPost, fileToBase64 } from './api.ts'
 import type { DshPrimitives } from './dsh-types.ts'
 
 const KEBAB_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+/** The host refuses the rest: a single file has no folder to move, and the marketplace removes what it installed. */
+export const canTrash = (item: SkillItem): boolean => item.writable && item.kind === 'bundle' && !item.provenance
 
 export function SkillDetailModal({
   ui,
@@ -37,7 +40,7 @@ export function SkillDetailModal({
       className="bsm-modal-wide"
       footer={(
         <div className="bsm-modal-footer">
-          {detail.writable && (
+          {canTrash(detail) && (
             <ui.Button variant="danger" onClick={() => onTrash(detail)}>Move to Trash</ui.Button>
           )}
           <ui.Button variant="secondary" onClick={copyBody}>{copied ? 'Copied' : 'Copy body'}</ui.Button>
@@ -76,7 +79,6 @@ export function SkillDetailModal({
 
 export function CreateSkillModal({
   ui,
-  open,
   workspaces,
   defaultRootKey,
   defaultWorkspace,
@@ -84,7 +86,6 @@ export function CreateSkillModal({
   onCreated,
 }: {
   ui: DshPrimitives
-  open: boolean
   workspaces: WorkspaceInfo[]
   defaultRootKey: 'dsh' | 'project-dsh'
   defaultWorkspace?: string
@@ -100,8 +101,6 @@ export function CreateSkillModal({
   const [userInvocable, setUserInvocable] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-
-  if (!open) return null
 
   const validName = name.trim() === '' || KEBAB_RE.test(name.trim())
 
@@ -215,7 +214,6 @@ export function CreateSkillModal({
 
 export function ImportSkillModal({
   ui,
-  open,
   workspaces,
   defaultRootKey,
   defaultWorkspace,
@@ -223,7 +221,6 @@ export function ImportSkillModal({
   onImported,
 }: {
   ui: DshPrimitives
-  open: boolean
   workspaces: WorkspaceInfo[]
   defaultRootKey: 'dsh' | 'project-dsh'
   defaultWorkspace?: string
@@ -237,8 +234,6 @@ export function ImportSkillModal({
   const [files, setFiles] = useState<File[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-
-  if (!open) return null
 
   const onFileChange = (e: ChangeEvent<HTMLInputElement>): void => {
     setError(null)
@@ -419,12 +414,10 @@ export function PluginApprovalModal({
 
 export function AddRepoSkillsModal({
   ui,
-  open,
   onClose,
   onDone,
 }: {
   ui: DshPrimitives
-  open: boolean
   onClose: () => void
   onDone: (message: string) => void
 }) {
@@ -433,8 +426,6 @@ export function AddRepoSkillsModal({
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-
-  if (!open) return null
 
   const toggle = (name: string): void => {
     setSelected((prev) => {

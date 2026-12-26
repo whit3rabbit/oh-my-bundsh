@@ -8,7 +8,7 @@ A Bun-native, English Web UI for browsing, toggling, creating, importing, and or
 - **External agent discovery (read-only)**: Finds skills from Claude Code (`~/.claude/skills`), Codex, Cursor, Gemini, Google Antigravity, OpenCode, GitHub Copilot, Windsurf, and Roo Code (plus project equivalents) without modifying any third-party files.
 - **Non-destructive toggling**: Enables or disables individual skills or entire source directories through an agent-scoped shadow provider (`bundsh-skills-manager-off`).
 - **Prompt cost estimates**: Displays approximate description token counts per skill and active system-prompt totals in the summary bar, with body token breakdown in the detail modal.
-- **Create, import & safe trash**: Create skills or import a `SKILL.md` file, folder, or `.zip` archive (zero-dependency reader built on `node:zlib` with size, symlink, and traversal limits) into `~/.bundsh/skills` or a registered workspace's `.dsh/skills`. Soft-deleted skills move to Trash and can be restored or permanently removed.
+- **Create, import & safe trash**: Create skills or import a `SKILL.md` file, folder, or `.zip` archive (zero-dependency reader built on `node:zlib` with size, symlink, and traversal limits) into `~/.bundsh/skills` or a registered workspace's `.dsh/skills`. Soft-deleted skills move to Trash and can be restored or permanently removed. Skills that `@bundsh/marketplace` installed are removed on the **Marketplace** tab instead.
 - **Optional `@bundsh/marketplace` bridge**: When both plugins are enabled, they communicate over the `bundshMarketplace` Cordis service so global skill toggles stay synchronized with `/skills disable` and `/skills enable`, and the **Marketplace** tab lets you manage catalogs, install/upgrade plugins (with explicit program approval), and add/update/remove Git-installed skills. Both plugins work cleanly when the other is disabled.
 
 ## Safety & privacy
@@ -16,7 +16,7 @@ A Bun-native, English Web UI for browsing, toggling, creating, importing, and or
 - **User-only**: Registers no agent tool, so prompt injections cannot create, delete, or install skills.
 - **No startup network calls**: Nothing is fetched until you click an action in the Marketplace tab.
 - **Authenticated mutations**: Every `POST` endpoint under `/api/bundsh-skills-manager/*` runs behind the engine's `connection.fetch` owner gate and requires `x-bundsh-skills-manager: 1`, same-origin `Origin` (when sent), and `application/json`.
-- **Workspace allowlist**: Project writes are allowed only inside registered DSH workspaces.
+- **Workspace allowlist**: Project writes are allowed only inside registered DSH workspaces, also after links are followed. A project's `.claude/skills` and the like are ignored when they are links that leave the project.
 - **TOCTOU-safe plugin approval**: Installing or upgrading a marketplace plugin with MCP servers or hooks requires previewing its exact digest and explicitly choosing **Allow everything** or **Skills & commands only**.
 
 ## State files

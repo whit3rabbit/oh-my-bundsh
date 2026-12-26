@@ -4,9 +4,12 @@ import type { Context } from '@deepseek-ai/cordis'
 import {
   buildStateView,
   createSkill,
+  globalRoots,
   importSkillUpload,
+  projectRoots,
   readSkillDetail,
   restoreTrashSkill,
+  type SkillRef,
   trashSkill,
 } from './discovery.ts'
 import type { SkillsManagerProvider } from './provider.ts'
@@ -195,9 +198,9 @@ export function registerRoutes(
         const rejected = validateMutation(req)
         if (rejected) return rejected
         return handle(async () => {
-          const body = await readJson<{ rootKey?: string; name?: string; workspace?: string }>(req)
+          const body = await readJson<Partial<SkillRef>>(req)
           if (!body.rootKey || !body.name) throw new Error('rootKey and name are required.')
-          return readSkillDetail(store, { rootKey: body.rootKey, name: body.name, workspace: body.workspace }, allowedWorkspaces(), getBridge())
+          return readSkillDetail(store, { ...body, rootKey: body.rootKey, name: body.name }, allowedWorkspaces(), getBridge())
         })
       },
     },
@@ -224,6 +227,8 @@ export function registerRoutes(
         return handle(async () => {
           const body = await readJson<{ rootKey?: string; enabled?: boolean }>(req)
           if (!body.rootKey || typeof body.enabled !== 'boolean') throw new Error('rootKey and enabled (boolean) are required.')
+          // Marketplace plugins have their own switches, and nothing would act on this one.
+          if (![...globalRoots(), ...projectRoots('/')].some(root => root.key === body.rootKey)) throw new Error(`Unknown skill source "${body.rootKey}".`)
           await store.update((state) => {
             state.disabledSources = body.enabled
               ? state.disabledSources.filter(item => item !== body.rootKey)
@@ -273,9 +278,9 @@ export function registerRoutes(
         const rejected = validateMutation(req)
         if (rejected) return rejected
         return handle(async () => {
-          const body = await readJson<{ rootKey?: string; name?: string; workspace?: string }>(req)
+          const body = await readJson<Partial<SkillRef>>(req)
           if (!body.rootKey || !body.name) throw new Error('rootKey and name are required.')
-          const item = await trashSkill(store, { rootKey: body.rootKey, name: body.name, workspace: body.workspace }, allowedWorkspaces())
+          const item = await trashSkill(store, { ...body, rootKey: body.rootKey, name: body.name }, allowedWorkspaces(), getBridge())
           provider.invalidate()
           return item
         })

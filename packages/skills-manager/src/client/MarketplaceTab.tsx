@@ -399,16 +399,17 @@ export function MarketplaceTab({
         onClose={() => setPreview(null)}
         onDecide={confirmInstall}
       />
-      <AddRepoSkillsModal
-        ui={ui}
-        open={showAddSkills}
-        onClose={() => setShowAddSkills(false)}
-        onDone={(msg) => {
-          onNotice(msg, true)
-          void load()
-          onMutated()
-        }}
-      />
+      {showAddSkills && (
+        <AddRepoSkillsModal
+          ui={ui}
+          onClose={() => setShowAddSkills(false)}
+          onDone={(msg) => {
+            onNotice(msg, true)
+            void load()
+            onMutated()
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -4,7 +4,7 @@ import type { EntryLocation, ManagerStateView, SkillDetail, SkillItem, TrashItem
 import { apiGet, apiPost } from './api.ts'
 import type { DshPrimitives } from './dsh-types.ts'
 import { MarketplaceTab } from './MarketplaceTab.tsx'
-import { CreateSkillModal, ImportSkillModal, SkillDetailModal } from './Modals.tsx'
+import { canTrash, CreateSkillModal, ImportSkillModal, SkillDetailModal } from './Modals.tsx'
 import { ensureStyles } from './styles.ts'
 
 type TabKey = 'global' | 'project' | 'marketplace' | 'trash'
@@ -109,6 +109,7 @@ export function SkillsManagerApp({
       const data = await apiPost<SkillDetail>('/detail', {
         rootKey: item.rootKey,
         name: item.name,
+        id: item.id,
         ...(item.scope === 'project' && state?.workspace ? { workspace: state.workspace } : {}),
       })
       setDetail(data)
@@ -123,6 +124,7 @@ export function SkillsManagerApp({
       await apiPost('/trash', {
         rootKey: item.rootKey,
         name: item.name,
+        id: item.id,
         ...(item.scope === 'project' && state?.workspace ? { workspace: state.workspace } : {}),
       })
       setDetail(null)
@@ -346,12 +348,15 @@ export function SkillsManagerApp({
                             <span className="bsm-group-path">{root.path}</span>
                           </button>
                           <div className="bsm-group-meta">
-                            <ui.Switch
-                              checked={root.enabled}
-                              disabled={busyKey !== null}
-                              label={`Toggle ${root.label}`}
-                              onChange={next => void toggleSource(root.key, root.label, next)}
-                            />
+                            {/* Marketplace plugins are switched one by one, on their own tab. */}
+                            {root.key !== 'marketplace' && (
+                              <ui.Switch
+                                checked={root.enabled}
+                                disabled={busyKey !== null}
+                                label={`Toggle ${root.label}`}
+                                onChange={next => void toggleSource(root.key, root.label, next)}
+                              />
+                            )}
                           </div>
                         </div>
                         {!isCollapsed && (
@@ -384,7 +389,7 @@ export function SkillsManagerApp({
                                   <ui.Button variant="ghost" size="sm" onClick={() => void openDetail(item)}>
                                     Details
                                   </ui.Button>
-                                  {item.writable && (
+                                  {canTrash(item) && (
                                     <ui.Button
                                       variant="ghost"
                                       size="sm"
@@ -424,30 +429,33 @@ export function SkillsManagerApp({
         onClose={() => setDetail(null)}
         onTrash={item => void moveToTrash(item)}
       />
-      <CreateSkillModal
-        ui={ui}
-        open={showCreate}
-        workspaces={workspaces}
-        defaultRootKey={tab === 'project' && workspaces.length > 0 ? 'project-dsh' : 'dsh'}
-        defaultWorkspace={workspace || state?.workspace}
-        onClose={() => setShowCreate(false)}
-        onCreated={(name) => {
-          notify(`Created skill "${name}".`, true)
-          void loadState(tab)
-        }}
-      />
-      <ImportSkillModal
-        ui={ui}
-        open={showImport}
-        workspaces={workspaces}
-        defaultRootKey={tab === 'project' && workspaces.length > 0 ? 'project-dsh' : 'dsh'}
-        defaultWorkspace={workspace || state?.workspace}
-        onClose={() => setShowImport(false)}
-        onImported={(name) => {
-          notify(`Imported skill "${name}".`, true)
-          void loadState(tab)
-        }}
-      />
+      {/* Mounted only while open: each takes its start values from the current tab. */}
+      {showCreate && (
+        <CreateSkillModal
+          ui={ui}
+          workspaces={workspaces}
+          defaultRootKey={tab === 'project' && workspaces.length > 0 ? 'project-dsh' : 'dsh'}
+          defaultWorkspace={workspace || state?.workspace}
+          onClose={() => setShowCreate(false)}
+          onCreated={(name) => {
+            notify(`Created skill "${name}".`, true)
+            void loadState(tab)
+          }}
+        />
+      )}
+      {showImport && (
+        <ImportSkillModal
+          ui={ui}
+          workspaces={workspaces}
+          defaultRootKey={tab === 'project' && workspaces.length > 0 ? 'project-dsh' : 'dsh'}
+          defaultWorkspace={workspace || state?.workspace}
+          onClose={() => setShowImport(false)}
+          onImported={(name) => {
+            notify(`Imported skill "${name}".`, true)
+            void loadState(tab)
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -1,5 +1,6 @@
 /** Skill discovery, validation, shadowing, creation, import, detail, and trash operations. */
 import {
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -41,10 +42,14 @@ export interface RootSpec {
   rank: number
   writable: boolean
   external: boolean
+  /** The workspace of a project root. A repository can hold links, so writes and reads check that they stay in here. */
+  boundary?: string
 }
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.DS_Store'])
 const MAX_EXTERNAL_DEPTH = 3
+const MAX_LISTED_FILES = 200
+const MAX_LISTED_ENTRIES = 5000
 const MAX_IMPORT_FILES = 1000
 const MAX_IMPORT_TOTAL_BYTES = 64 * 1024 * 1024
 const MAX_SINGLE_FILE_BYTES = 32 * 1024 * 1024
@@ -86,7 +91,7 @@ export function projectRoots(workspacePath: string): RootSpec[] {
     { key: 'project-opencode', label: 'Project OpenCode', path: join(root, '.opencode', 'skills'), scope: 'project', rank: 250, writable: false, external: true },
     { key: 'project-windsurf', label: 'Project Windsurf', path: join(root, '.windsurf', 'skills'), scope: 'project', rank: 260, writable: false, external: true },
     { key: 'project-roo', label: 'Project Roo Code', path: join(root, '.roo', 'skills'), scope: 'project', rank: 270, writable: false, external: true },
-  ]
+  ].map((spec): RootSpec => ({ ...spec, scope: 'project', boundary: root }))
 }
 
 export function findProjectRoot(cwd: string): string {
@@ -206,6 +211,25 @@ function safeRealpath(path: string): string | undefined {
   try { return realpathSync(path) } catch { return undefined }
 }
 
+/** Whether `path`, or the nearest parent that exists, really is inside `boundary` once links are followed. */
+function staysInside(boundary: string, path: string): boolean {
+  let existing = path
+  // lstat, so that a dangling link counts as existing and is refused below.
+  while (!lstatSync(existing, { throwIfNoEntry: false }) && existing !== dirname(existing)) existing = dirname(existing)
+  const real = safeRealpath(existing)
+  const realBoundary = safeRealpath(boundary)
+  return real !== undefined && realBoundary !== undefined && isWithin(realBoundary, real)
+}
+
+/** Read a skill that a scan found. The file may have become a link out of its root since then. */
+export function readScannedSkill(root: RootSpec, path: string): string | undefined {
+  const realRoot = safeRealpath(root.path)
+  const real = safeRealpath(path)
+  if (!realRoot || !real || !isWithin(realRoot, real)) return undefined
+  if (root.boundary !== undefined && !staysInside(root.boundary, path)) return undefined
+  return readFileSync(real, 'utf8')
+}
+
 function scanNativeRoot(root: RootSpec): RawDiscovered[] {
   if (!statSync(root.path, { throwIfNoEntry: false })?.isDirectory()) return []
   const items: RawDiscovered[] = []
@@ -213,15 +237,18 @@ function scanNativeRoot(root: RootSpec): RawDiscovered[] {
   for (const entry of readdirSync(root.path, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     const dir = join(root.path, entry.name)
     const info = statSync(dir, { throwIfNoEntry: false })
-    if (!info?.isDirectory()) continue
-    const file = join(dir, 'SKILL.md')
+    // The engine also loads `<root>/<name>.md`.
+    const flat = info?.isFile() === true && entry.name.endsWith('.md')
+    if (!flat && !info?.isDirectory()) continue
+    const file = flat ? dir : join(dir, 'SKILL.md')
     if (!statSync(file, { throwIfNoEntry: false })?.isFile()) continue
     // Ensure symlinked entry stays readable; do not crash on dangling links.
     const realFile = safeRealpath(file)
     if (!realFile) continue
     let raw: string
     try { raw = readFileSync(file, 'utf8') } catch { continue }
-    const doc = validateSkillDoc(raw, entry.name, true)
+    const doc = validateSkillDoc(raw, flat ? entry.name.slice(0, -3) : entry.name, true)
+    if (flat && entry.name === 'README.md' && doc.error) continue
     // Native engine only reads valid SKILL.md inside root/<dir>/SKILL.md; record diagnostics for invalid ones.
     const inside = isWithin(rootReal, realFile) || lstatSync(dir).isSymbolicLink()
     if (!inside) continue
@@ -231,8 +258,8 @@ function scanNativeRoot(root: RootSpec): RawDiscovered[] {
       description: doc.description,
       ...doc.whenToUse !== undefined && { whenToUse: doc.whenToUse },
       path: file,
-      folder: dir,
-      kind: 'bundle',
+      folder: flat ? root.path : dir,
+      kind: flat ? 'flat' : 'bundle',
       modelInvocable: doc.modelInvocable,
       userInvocable: doc.userInvocable,
       ...doc.error !== undefined && { error: doc.error },
@@ -244,6 +271,8 @@ function scanNativeRoot(root: RootSpec): RawDiscovered[] {
 
 function scanExternalRoot(root: RootSpec): RawDiscovered[] {
   if (!statSync(root.path, { throwIfNoEntry: false })?.isDirectory()) return []
+  // Any Markdown file counts as a skill here, so a repository that links this folder elsewhere would send your files to the model.
+  if (root.boundary !== undefined && !staysInside(root.boundary, root.path)) return []
   const rootReal = safeRealpath(root.path) ?? resolve(root.path)
   const items: RawDiscovered[] = []
   const seenFiles = new Set<string>()
@@ -372,7 +401,8 @@ export function buildStateView(
     const found = root.external ? scanExternalRoot(root) : scanNativeRoot(root)
     if (root.key === 'dsh') {
       for (const item of found) {
-        const record = mpSkillsByName.get(item.name)
+        // The marketplace names the folder after the skill. Another folder that declares the same name is not its own.
+        const record = item.kind === 'bundle' ? mpSkillsByName.get(basename(item.folder)) : undefined
         if (record) {
           item.provenance = {
             kind: 'marketplace-skill',
@@ -480,7 +510,7 @@ export function buildStateView(
     }
     const truncated = truncateCatalogDescription(item.description)
     return {
-      id: `${item.root.key}:${item.name}:${basename(item.folder)}`,
+      id: `${item.root.key}:${item.name}:${basename(item.kind === 'flat' ? item.path : item.folder)}`,
       name: item.name,
       ...item.declaredName !== undefined && { declaredName: item.declaredName },
       description: item.description,
@@ -562,6 +592,7 @@ export function resolveTargetRoot(
     const spec = projectRoots(resolved).find(r => r.key === rootKey)
     if (!spec) throw new Error(`Unknown project skill root "${rootKey}".`)
     if (requireWritable && !spec.writable) throw new Error(`${spec.label} is read-only.`)
+    if (requireWritable && !staysInside(resolved, spec.path)) throw new Error(`${spec.path} is a link that leaves the workspace.`)
     return spec
   }
   const spec = globalRoots().find(r => r.key === rootKey)
@@ -570,9 +601,25 @@ export function resolveTargetRoot(
   return spec
 }
 
+/** `id` comes from the state view. It tells apart two folders of one root that declare the same name. */
+export interface SkillRef {
+  rootKey: string
+  name: string
+  id?: string
+  workspace?: string
+}
+
+function findSkill(view: ManagerStateView, params: SkillRef): SkillItem {
+  const matches = view.skills.filter(s => s.rootKey === params.rootKey && s.name === params.name && (params.id === undefined || s.id === params.id))
+  const [item] = matches
+  if (!item) throw new Error(`Skill "${params.name}" was not found in ${params.rootKey}.`)
+  if (matches.length > 1) throw new Error(`Several skills in ${params.rootKey} are named "${params.name}".`)
+  return item
+}
+
 export function readSkillDetail(
   store: ManagerStore,
-  params: { rootKey: string; name: string; workspace?: string },
+  params: SkillRef,
   allowedWorkspaces: Set<string>,
   bridge: MarketplaceBridge | undefined,
 ): SkillDetail {
@@ -581,22 +628,22 @@ export function readSkillDetail(
     throw new Error(`Workspace "${params.workspace}" is not registered in DSH.`)
   }
   const view = buildStateView(store, scope, params.workspace, [], bridge)
-  const item = view.skills.find(s => s.rootKey === params.rootKey && s.name === params.name)
-  if (!item) throw new Error(`Skill "${params.name}" was not found in ${params.rootKey}.`)
+  const item = findSkill(view, params)
   const raw = readFileSync(item.path, 'utf8')
   const parsed = parseFrontmatter(raw)
   const files: string[] = []
   if (item.kind === 'flat') {
     files.push(basename(item.path))
   } else if (statSync(item.folder, { throwIfNoEntry: false })?.isDirectory()) {
+    let seen = 0
+    // Links are listed but not followed: a repository can link a folder to itself or to `/`, and this walk blocks the host.
     const walk = (prefix: string): void => {
       for (const entry of readdirSync(join(item.folder, prefix), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+        if (files.length >= MAX_LISTED_FILES || ++seen > MAX_LISTED_ENTRIES) return
         if (SKIP_DIRS.has(entry.name)) continue
         const rel = prefix ? `${prefix}/${entry.name}` : entry.name
-        const info = statSync(join(item.folder, rel), { throwIfNoEntry: false })
-        if (!info) continue
-        if (info.isDirectory()) walk(rel)
-        else if (info.isFile()) files.push(rel)
+        if (entry.isDirectory()) walk(rel)
+        else if (entry.isFile() || entry.isSymbolicLink()) files.push(rel)
       }
     }
     walk('')
@@ -606,7 +653,7 @@ export function readSkillDetail(
     body: parsed.body.trim(),
     raw,
     frontmatter: parsed.data,
-    files: files.slice(0, 200),
+    files,
     bodyTokens: estimateTokens(parsed.body.trim()),
   }
 }
@@ -653,7 +700,9 @@ export function createSkill(
   return { name, path: file, rootKey: root.key }
 }
 
-function stripCommonTopFolder(files: Map<string, Uint8Array>): Map<string, Uint8Array> {
+function stripCommonTopFolder(uploaded: Map<string, Uint8Array>): Map<string, Uint8Array> {
+  // The Finder adds these beside the folder, which would hide that there is one top folder.
+  const files = new Map([...uploaded].filter(([path]) => !path.startsWith('__MACOSX/') && basename(path) !== '.DS_Store'))
   if (files.has('SKILL.md')) return files
   const keys = [...files.keys()]
   if (keys.length === 0) return files
@@ -729,7 +778,13 @@ export function importSkillUpload(
       mkdirSync(dirname(dest), { recursive: true })
       writeFileSync(dest, data)
     }
-    renameSync(stagedSkill, target)
+    try {
+      renameSync(stagedSkill, target)
+    } catch (error) {
+      // A workspace can be on another volume than the home folder.
+      if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error
+      cpSync(stagedSkill, target, { recursive: true })
+    }
   } finally {
     rmSync(stage, { recursive: true, force: true })
   }
@@ -739,34 +794,27 @@ export function importSkillUpload(
 
 export async function trashSkill(
   store: ManagerStore,
-  params: { rootKey: string; name: string; workspace?: string },
+  params: SkillRef,
   allowedWorkspaces: Set<string>,
+  bridge: MarketplaceBridge | undefined,
 ): Promise<TrashItem> {
   const root = resolveTargetRoot(params.rootKey, params.workspace, allowedWorkspaces, true)
-  const safeName = basename(params.name)
-  if (!safeName || safeName === '.' || safeName === '..') throw new Error('Invalid skill name.')
-  const folder = join(root.path, safeName)
-  if (!isWithin(root.path, folder)) throw new Error('Invalid skill path.')
-  const info = statSync(folder, { throwIfNoEntry: false })
-  if (!info?.isDirectory()) throw new Error(`Skill folder "${safeName}" was not found in ${root.label}.`)
-  const realRoot = safeRealpath(root.path) ?? resolve(root.path)
-  const realFolder = safeRealpath(folder)
-  if (!realFolder || !isWithin(realRoot, realFolder)) throw new Error('Refusing to move a symlinked folder outside its root.')
-  let description = ''
-  const skillFile = join(folder, 'SKILL.md')
-  if (existsSync(skillFile)) {
-    try {
-      description = validateSkillDoc(readFileSync(skillFile, 'utf8'), safeName, false).description
-    } catch { /* ignore */ }
-  }
+  // Look the folder up by scanning: it may be named differently from the skill, or like another skill.
+  const item = findSkill(buildStateView(store, root.scope, params.workspace && resolve(params.workspace), [], bridge), params)
+  if (item.kind !== 'bundle') throw new Error(`"${item.name}" is a single file. Delete ${item.path} yourself.`)
+  if (item.provenance) throw new Error(`"${item.name}" was installed from ${item.provenance.source}. Remove it on the Marketplace tab.`)
+  const { folder } = item
+  const folderName = basename(folder)
+  if (lstatSync(folder).isSymbolicLink()) throw new Error(`${folder} is a link. Delete it yourself.`)
   return store.moveToTrashAsync({
-    name: safeName,
+    // Restore puts the folder back under this name.
+    name: folderName,
     rootKey: root.key,
     rootLabel: root.label,
     scope: root.scope,
     ...root.scope === 'project' && params.workspace ? { workspace: resolve(params.workspace) } : {},
     originalPath: folder,
-    description,
+    description: item.description,
   }, folder)
 }
 

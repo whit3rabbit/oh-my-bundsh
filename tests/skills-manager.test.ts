@@ -1,16 +1,19 @@
-import { describe, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 import {
   buildStateView,
   createSkill,
   importSkillUpload,
+  readScannedSkill,
   readSkillDetail,
   restoreTrashSkill,
+  scanExternalSkillsForCwd,
   trashSkill,
 } from '../packages/skills-manager/src/discovery.ts'
 import { ManagerStore } from '../packages/skills-manager/src/store.ts'
+import type { MarketplaceBridge } from '../packages/skills-manager/src/types.ts'
 import { estimateTokens, truncateCatalogDescription } from '../packages/skills-manager/src/token-count.ts'
 import { readZip } from '../packages/skills-manager/src/zip.ts'
 import { buildClient } from '../scripts/build-skills-manager.ts'
@@ -160,7 +163,7 @@ describe('discovery, create, import, and trash', () => {
       expect(imported.name).toBe('zip-skill')
       expect(existsSync(join(dshHome, 'skills/zip-skill/SKILL.md'))).toBe(true)
 
-      const trashed = await trashSkill(store, { rootKey: 'dsh', name: 'zip-skill' }, allowed)
+      const trashed = await trashSkill(store, { rootKey: 'dsh', name: 'zip-skill' }, allowed, undefined)
       expect(existsSync(join(dshHome, 'skills/zip-skill'))).toBe(false)
       expect(store.listTrash().map(t => t.id)).toContain(trashed.id)
 
@@ -172,6 +175,117 @@ describe('discovery, create, import, and trash', () => {
       if (prev.DSH_AGENTS_HOME === undefined) delete process.env.DSH_AGENTS_HOME; else process.env.DSH_AGENTS_HOME = prev.DSH_AGENTS_HOME
       if (prev.BUNDSH_SKILLS_USER_HOME === undefined) delete process.env.BUNDSH_SKILLS_USER_HOME; else process.env.BUNDSH_SKILLS_USER_HOME = prev.BUNDSH_SKILLS_USER_HOME
     }
+  })
+})
+
+describe('folders that do not look as expected', () => {
+  const names = ['DSH_HOME', 'DSH_AGENTS_HOME', 'BUNDSH_SKILLS_USER_HOME'] as const
+  const before = names.map(name => process.env[name])
+  let home = ''
+  let workspace = ''
+  let store: ManagerStore
+  let allowed: Set<string>
+  beforeEach(() => {
+    home = temp()
+    workspace = temp()
+    ;[process.env.DSH_HOME, process.env.DSH_AGENTS_HOME, process.env.BUNDSH_SKILLS_USER_HOME] = [home, temp(), temp()]
+    store = new ManagerStore(home)
+    allowed = new Set([workspace])
+  })
+  afterEach(() => names.forEach((name, i) => {
+    if (before[i] === undefined) delete process.env[name]
+    else process.env[name] = before[i]
+  }))
+  const project = () => buildStateView(store, 'project', workspace, [], undefined).skills
+
+  test('the details of a skill do not follow links', () => {
+    saveFiles(workspace, { '.dsh/skills/looped/SKILL.md': skillDoc('looped'), '.dsh/skills/looped/a.txt': 'a' })
+    const folder = join(workspace, '.dsh/skills/looped')
+    // Two links to itself: following them doubles the work with every level.
+    symlinkSync('.', join(folder, 'loop1'))
+    symlinkSync('.', join(folder, 'loop2'))
+    symlinkSync('/', join(folder, 'root'))
+    const detail = readSkillDetail(store, { rootKey: 'project-dsh', name: 'looped', workspace }, allowed, undefined)
+    expect(detail.files.sort()).toEqual(['SKILL.md', 'a.txt', 'loop1', 'loop2', 'root'])
+  }, 5000)
+
+  test('the details list at most 200 files', () => {
+    saveFiles(home, { 'skills/big/SKILL.md': skillDoc('big'), ...Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`skills/big/${i}/f.txt`, 'x'])) })
+    expect(readSkillDetail(store, { rootKey: 'dsh', name: 'big' }, allowed, undefined).files).toHaveLength(200)
+  })
+
+  test('an archive that the Finder made can be imported', () => {
+    const zip = makeZip([
+      { name: 'mac-skill/SKILL.md', data: skillDoc('mac-skill') },
+      { name: 'mac-skill/.DS_Store', data: 'x' },
+      { name: '__MACOSX/mac-skill/._SKILL.md', data: 'x' },
+    ])
+    importSkillUpload(store, { rootKey: 'dsh', kind: 'zip', zipBase64: Buffer.from(zip).toString('base64') }, allowed)
+    expect(readdirSync(join(home, 'skills/mac-skill'))).toEqual(['SKILL.md'])
+  })
+
+  test('trash moves the folder that holds the skill, not one with the same name', async () => {
+    // `one` is declared in the folder `two`, and `two` in the folder `one`.
+    saveFiles(home, { 'skills/one/SKILL.md': skillDoc('two'), 'skills/two/SKILL.md': skillDoc('one') })
+    const item = await trashSkill(store, { rootKey: 'dsh', name: 'one' }, allowed, undefined)
+    expect(readdirSync(join(home, 'skills'))).toEqual(['one'])
+    restoreTrashSkill(store, item.id, allowed)
+    expect(readFileSync(join(home, 'skills/two/SKILL.md'), 'utf8')).toBe(skillDoc('one'))
+  })
+
+  test('two folders that declare one name are told apart by id', async () => {
+    saveFiles(home, { 'skills/a/SKILL.md': skillDoc('same'), 'skills/b/SKILL.md': skillDoc('same') })
+    await expect(trashSkill(store, { rootKey: 'dsh', name: 'same' }, allowed, undefined)).rejects.toThrow('Several skills')
+    const second = buildStateView(store, 'global', undefined, [], undefined).skills.find(s => s.folder.endsWith('b'))
+    await trashSkill(store, { rootKey: 'dsh', name: 'same', id: second?.id }, allowed, undefined)
+    expect(readdirSync(join(home, 'skills'))).toEqual(['a'])
+  })
+
+  test('trash refuses a skill that the marketplace installed', async () => {
+    saveFiles(home, { 'skills/managed/SKILL.md': skillDoc('managed'), 'skills/copy/SKILL.md': skillDoc('managed') })
+    const bridge = {
+      snapshot: () => ({ catalogs: [], plugins: [], disabledSkills: [], skills: [{ name: 'managed', source: 'o/r', path: '', commit: 'c', digest: 'd', edited: false }] }),
+    } as unknown as MarketplaceBridge
+    const [copy, managed] = buildStateView(store, 'global', undefined, [], bridge).skills
+    await expect(trashSkill(store, { rootKey: 'dsh', name: 'managed', id: managed?.id }, allowed, bridge)).rejects.toThrow('Marketplace tab')
+    await trashSkill(store, { rootKey: 'dsh', name: 'managed', id: copy?.id }, allowed, bridge)
+    expect(readdirSync(join(home, 'skills'))).toEqual(['managed'])
+  })
+
+  test('single-file skills are listed, as the engine loads them, but not trashed', async () => {
+    saveFiles(workspace, { '.dsh/skills/flat-one.md': skillDoc('flat-one'), '.dsh/skills/README.md': '# Notes' })
+    expect(project().map(s => [s.name, s.kind, s.status])).toEqual([['flat-one', 'flat', 'enabled']])
+    await expect(trashSkill(store, { rootKey: 'project-dsh', name: 'flat-one', workspace }, allowed, undefined)).rejects.toThrow('single file')
+  })
+
+  test('a repository cannot redirect writes or reads out of the workspace', () => {
+    const outside = temp()
+    saveFiles(outside, { 'private.md': '# Private notes', 'skill/SKILL.md': skillDoc('outside') })
+    symlinkSync(outside, join(workspace, '.dsh'))
+    mkdirSync(join(workspace, '.claude'))
+    symlinkSync(outside, join(workspace, '.claude/skills'))
+    const create = () => createSkill({ rootKey: 'project-dsh', workspace, name: 'x', description: 'd', body: 'b' }, allowed)
+    expect(create).toThrow('leaves the workspace')
+    expect(readdirSync(outside).sort()).toEqual(['private.md', 'skill'])
+    expect(scanExternalSkillsForCwd(workspace, new Set())).toEqual([])
+    // The same with a target that does not exist yet.
+    rmSync(join(workspace, '.dsh'))
+    symlinkSync(join(outside, 'later'), join(workspace, '.dsh'))
+    expect(create).toThrow('leaves the workspace')
+    rmSync(join(workspace, '.dsh'))
+    create()
+    expect(project().map(s => s.name)).toEqual(['x'])
+  })
+
+  test('a skill that became a link after the scan is not read', () => {
+    saveFiles(workspace, { '.claude/skills/s/SKILL.md': skillDoc('s') })
+    const [found] = scanExternalSkillsForCwd(workspace, new Set())
+    expect(readScannedSkill(found!.root, found!.path)).toContain('BODY-s')
+    const outside = join(temp(), 'secret')
+    writeFileSync(outside, 'SECRET')
+    rmSync(found!.path)
+    symlinkSync(outside, found!.path)
+    expect(readScannedSkill(found!.root, found!.path)).toBeUndefined()
   })
 })
 
@@ -275,6 +389,10 @@ describe('in the real engine', () => {
       expect((await api('/api/bundsh-skills-manager/toggle-skill', { name: 'hello', enabled: true })).status).toBe(200)
       const afterToggle = (await (await api('/api/bundsh-skills-manager/state')).json()) as { data: { marketplaceDisabledSkills: string[] } }
       expect(afterToggle.data.marketplaceDisabledSkills).not.toContain('hello')
+
+      // Only sources that this plugin acts on have a switch.
+      expect((await api('/api/bundsh-skills-manager/toggle-source', { rootKey: 'marketplace', enabled: false })).status).toBe(400)
+      expect((await api('/api/bundsh-skills-manager/toggle-source', { rootKey: 'claude', enabled: false })).status).toBe(200)
 
       // Create -> Detail -> Trash -> Restore over authenticated HTTP API.
       const created = await api('/api/bundsh-skills-manager/create', {
