@@ -70,7 +70,7 @@ export class Session {
     const argv = await confine([command, ...args, ...adapter.argv(full, socket)], temp)
     const dialled = adapter.transport === 'dials' ? await this.listen() : undefined
     const child = this.process = spawn({
-      argv, cwd: adapter.inProject ? target.cwd : temp, env: { ...env, [MARK]: temp }, graceMs: 2000,
+      argv, cwd: adapter.inProject ? target.cwd : temp, env: { ...env, ...adapter.env?.(full), [MARK]: temp }, graceMs: 2000,
       stdio: { stdin: 'pipe', stdout: 'pipe', stderr: adapter.output === 'pipes' ? 'pipe' : { maxBytes: 64 * 1024 } },
     })
     if (!child.stdin || !child.stdout) throw new DebugError('The debugger has no input or output', 'DEBUG_FAILED')
