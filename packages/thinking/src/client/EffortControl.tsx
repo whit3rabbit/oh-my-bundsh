@@ -1,10 +1,11 @@
 /**
- * Inline thinking-effort selector in `conversation.input.right`.
+ * Inline Codex-style thinking-effort slider in `conversation.input.right`.
  * Shares `ctx.modelDirectories` with built-in `/model` and `ModelSelect`.
+ * Slider visuals and detent math adapted from `dsh-model-switcher-pro` (MIT).
  */
 import {
   useCallback, useEffect, useId, useRef, useState, useSyncExternalStore,
-  type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent,
+  type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent,
 } from 'react'
 import type { ModelSelection } from '@deepseek-ai/dsh-api-remotes/client'
 import type { ModelCatalogModel } from '@deepseek-ai/dsh-api-settings-controller/types'
@@ -13,7 +14,6 @@ import type { ModelDirectoryState } from '@deepseek-ai/dsh-client-ui-model-selec
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import {
-  IconCheckOutlineRegular,
   IconChevronDownOutlineRegular,
   IconThinkOutlineRegular,
   IconWarningOutlineRegular,
@@ -27,8 +27,17 @@ import {
   cycleEffortChoice,
   effectiveEffortOf,
   effortLabelOf,
-  type EffortChoice,
 } from '../effort.ts'
+import {
+  indexFromPos,
+  magneticDetent,
+  tierAlpha,
+  tierBurst,
+  tierColor,
+  tierInk,
+  tierLightInk,
+  tierMid,
+} from './tiers.ts'
 import css from './EffortControl.module.css'
 
 export interface EffortControlInjected {
@@ -56,6 +65,19 @@ function joinClasses(...names: readonly (string | false | undefined)[]): string 
   return names.filter(Boolean).join(' ')
 }
 
+function tierVarsFor(t: number): CSSProperties {
+  const tier = tierColor(t)
+  return {
+    '--bundsh-tier': tier,
+    '--bundsh-tier-mid': tierMid(tier),
+    '--bundsh-tier-soft': tierAlpha(tier, 0.32),
+    '--bundsh-tier-glow': tierAlpha(tier, 0.55),
+    '--bundsh-tier-ink': tierInk(tier),
+    '--bundsh-tier-light-ink': tierLightInk(tier),
+    '--bundsh-burst': tierBurst(t),
+  } as CSSProperties
+}
+
 export function EffortControl({
   available,
   directory,
@@ -69,19 +91,42 @@ export function EffortControl({
   )
   const Portal = useDocumentPortal()
   const [open, setOpen] = useState(false)
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null)
+  const [dragPos, setDragPos] = useState<number | null>(null)
+  const [submitting, setSubmitting] = useState(false)
   const [selectionFocus, setSelectionFocus] = useState(false)
   const [toast, setToast] = useState<{ seq: number; text: string } | null>(null)
   const toastSeq = useRef(0)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const sliderWrapRef = useRef<HTMLDivElement | null>(null)
+  const rangeRef = useRef<HTMLInputElement | null>(null)
   const id = useId()
   const anchorStyle = {
     '--bundsh-thinking-anchor': `--bundsh-thinking-${id.replace(/[^\w-]/g, '')}`,
   } as CSSProperties
 
+  const current = state.current
+  const model = findCurrentModel(state)
+  const choices = buildEffortChoices(model?.reasoning, current?.provider)
+  const effective = effectiveEffortOf(current?.reasoningEffort, model?.reasoning)
+  const currentKey = current === null ? undefined : `${current.provider}/${current.model}`
+
   const dismissToast = useCallback((): void => { setToast(null) }, [])
+
+  useEffect(() => {
+    setPreviewIndex(null)
+  }, [effective, currentKey])
+
+  useEffect(() => {
+    if (!open) {
+      setPreviewIndex(null)
+      setDragPos(null)
+      return
+    }
+    rangeRef.current?.focus()
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -99,57 +144,82 @@ export function EffortControl({
   }, [open])
 
   useEffect(() => {
-    if (!open) return
-    const checked = menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="true"]:not([disabled])')
-    const target = checked ?? itemRefs.current.find(item => item !== null && !item.disabled)
-    ;(target ?? triggerRef.current)?.focus()
-  }, [open])
+    if (choices.length === 0) setOpen(false)
+  }, [choices.length])
 
-  const current = state.current
-  const model = findCurrentModel(state)
-  const choices = buildEffortChoices(model?.reasoning, current?.provider)
   if (!available || current === null || choices.length === 0) return null
 
-  const effective = effectiveEffortOf(current.reasoningEffort, model?.reasoning)
-  const label = effortLabelOf(choices, effective)
-  const busy = state.pending !== null
+  const selectedIndex = Math.max(0, choices.findIndex(choice => choice.effort === effective))
+  const valueIndex = Math.max(0, Math.min(previewIndex ?? selectedIndex, choices.length - 1))
+  const valueT = choices.length > 1 ? valueIndex / (choices.length - 1) : 0
+  const pos = dragPos ?? valueT
+  const activeChoice = choices[valueIndex]
+  const displayLabel = activeChoice?.label ?? effortLabelOf(choices, effective)
+  const tierVars = tierVarsFor(valueT)
+  const busy = state.pending !== null || state.status === 'selecting' || submitting
+  const isMax = dragPos === null && choices.length > 1 && valueIndex === choices.length - 1
 
   const close = (restoreFocus = false): void => {
     setOpen(false)
     if (restoreFocus) queueMicrotask(() => { triggerRef.current?.focus() })
   }
 
-  const submitChoice = (choice: EffortChoice): void => {
+  const commitIndex = (index: number): void => {
+    const choice = choices[index]
+    if (choice === undefined) return
     if (choice.effort === effective) {
-      setSelectionFocus(true)
-      close(true)
+      setPreviewIndex(null)
       return
     }
-    setSelectionFocus(true)
-    triggerRef.current?.focus()
+    setPreviewIndex(index)
+    setSubmitting(true)
     const selection: ModelSelection = {
       provider: current.provider,
       model: current.model,
       ...(choice.effort === undefined ? {} : { reasoningEffort: choice.effort }),
     }
-    void select(selection).then((result) => {
-      if (result === undefined) return
-      if (result.ok) {
-        if (rootRef.current !== null) close(true)
-        return
-      }
-      toastSeq.current += 1
-      setToast({
-        seq: toastSeq.current,
-        text: `${result.error.code}: ${result.error.message}`,
+    void select(selection)
+      .then((result) => {
+        if (result === undefined) {
+          setPreviewIndex(null)
+          return
+        }
+        if (!result.ok) {
+          setPreviewIndex(null)
+          toastSeq.current += 1
+          setToast({
+            seq: toastSeq.current,
+            text: `${result.error.code}: ${result.error.message}`,
+          })
+        }
       })
-    })
+      .catch(() => {
+        setPreviewIndex(null)
+      })
+      .finally(() => {
+        setSubmitting(false)
+      })
+  }
+
+  const posFromPointer = (clientX: number): number | null => {
+    const wrap = sliderWrapRef.current
+    if (wrap === null) return null
+    const rect = wrap.getBoundingClientRect()
+    const usable = rect.width - 24
+    if (usable <= 0) return null
+    return magneticDetent((clientX - rect.left - 12) / usable, choices.length)
   }
 
   const onTriggerClick = (event: MouseEvent<HTMLButtonElement>): void => {
     if (event.shiftKey) {
       const next = cycleEffortChoice(choices, effective, 1)
-      if (next !== undefined) submitChoice(next)
+      if (next !== undefined) {
+        const nextIndex = choices.indexOf(next)
+        if (nextIndex >= 0) {
+          setSelectionFocus(true)
+          commitIndex(nextIndex)
+        }
+      }
       return
     }
     if (open) {
@@ -161,42 +231,40 @@ export function EffortControl({
     }
   }
 
-  const moveFocus = (offset: number): void => {
-    const items = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('button[role="menuitemradio"]:not([disabled])') ?? [])
-    if (items.length === 0) return
-    const active = items.findIndex(item => item === document.activeElement)
-    const next = active === -1
-      ? (offset > 0 ? 0 : items.length - 1)
-      : (active + offset + items.length) % items.length
-    items[next]?.focus()
+  const onRangePointerDown = (event: PointerEvent<HTMLInputElement>): void => {
+    if (busy || choices.length <= 1) return
+    try { event.currentTarget.setPointerCapture?.(event.pointerId) } catch { /* pointer already released */ }
+    const nextPos = posFromPointer(event.clientX) ?? valueT
+    setDragPos(nextPos)
+    setPreviewIndex(indexFromPos(nextPos, choices.length))
+  }
+
+  const onRangePointerMove = (event: PointerEvent<HTMLInputElement>): void => {
+    if (dragPos === null) return
+    const nextPos = posFromPointer(event.clientX)
+    if (nextPos === null) return
+    setDragPos(nextPos)
+    setPreviewIndex(indexFromPos(nextPos, choices.length))
+  }
+
+  const onRangePointerUp = (event: PointerEvent<HTMLInputElement>): void => {
+    if (dragPos === null) return
+    try { event.currentTarget.releasePointerCapture?.(event.pointerId) } catch { /* pointer already released */ }
+    const finalPos = posFromPointer(event.clientX) ?? dragPos
+    setDragPos(null)
+    commitIndex(indexFromPos(finalPos, choices.length))
+  }
+
+  const onRangePointerCancel = (): void => {
+    setDragPos(null)
+    setPreviewIndex(null)
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.nativeEvent.isComposing || !open) return
-    if (event.key === 'Escape' || (event.key === 'Tab' && event.shiftKey)) {
+    if (event.key === 'Escape') {
       event.preventDefault()
       close(true)
-      return
-    }
-    if (event.key === 'Tab') {
-      const focused = document.activeElement
-      const rows = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('button[role="menuitemradio"]:not([disabled])') ?? [])
-      const row = rows.find(item => item === focused)
-      if (row !== undefined) {
-        event.preventDefault()
-        row.click()
-        return
-      }
-      if (focused === triggerRef.current) {
-        event.preventDefault()
-        const checked = menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="true"]:not([disabled])')
-        ;(checked ?? rows[0])?.focus()
-      }
-      return
-    }
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      moveFocus(event.key === 'ArrowDown' ? 1 : -1)
     }
   }
 
@@ -206,37 +274,43 @@ export function EffortControl({
     close()
   }
 
+  const showEndsOnly = choices.length > 6
+  const scaleItems = showEndsOnly
+    ? [
+        { choice: choices[0]!, index: 0, edge: 'start' as const },
+        { choice: choices[choices.length - 1]!, index: choices.length - 1, edge: 'end' as const },
+      ]
+    : choices.map((choice, index) => ({
+        choice,
+        index,
+        edge: index === 0 ? 'start' as const : index === choices.length - 1 ? 'end' as const : undefined,
+      }))
+
   return (
     <div
       ref={rootRef}
       className={css.root}
       onKeyDown={onKeyDown}
       onBlur={onBlur}
-      onMouseDown={(event) => {
-        const target = event.target as Partial<Element>
-        if (target.closest?.('button') != null
-          || (menuRef.current?.contains(event.target as Node) === true
-            && target.closest?.('a[href], input, select, textarea, [role="button"], [contenteditable], [tabindex]') === null)
-        ) event.preventDefault()
-      }}
     >
       <Tooltip label="Thinking effort (Shift+click or Ctrl+Shift+E to cycle)" side="top" delayMs={500} portal>
         <button
           ref={triggerRef}
           type="button"
           className={css.trigger}
-          style={anchorStyle}
-          aria-label={`Thinking effort: ${label}`}
-          aria-haspopup="menu"
+          style={{ ...anchorStyle, ...tierVars }}
+          aria-label={`Thinking effort: ${displayLabel}`}
+          aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls={open ? `${id}-menu` : undefined}
           aria-busy={busy}
+          data-open={open ? '' : undefined}
           data-selection-focus={selectionFocus ? '' : undefined}
           onBlur={() => { setSelectionFocus(false) }}
           onClick={onTriggerClick}
         >
           <IconThinkOutlineRegular size={14} className={css.icon} />
-          <span className={css.label}>{label}</span>
+          <span className={css.label}>{displayLabel}</span>
           {busy
             ? <StateDot state="ongoing" />
             : <IconChevronDownOutlineRegular className={joinClasses(css.chevron, open && css.chevronOpen)} />}
@@ -249,36 +323,97 @@ export function EffortControl({
             ref={menuRef}
             id={`${id}-menu`}
             className={css.menu}
-            style={anchorStyle}
-            role="menu"
+            style={{ ...anchorStyle, ...tierVars }}
+            role="dialog"
             aria-label="Thinking effort"
             aria-busy={state.status === 'loading' || busy}
           >
-            <div className={css.list}>
+            <div className={css.head}>
+              <span className={css.headMain}>
+                <IconThinkOutlineRegular size={15} className={css.headIcon} />
+                <span className={css.title}>Thinking effort</span>
+              </span>
+              <span key={displayLabel} className={css.valuePill}>{displayLabel}</span>
+            </div>
+
+            <div
+              ref={sliderWrapRef}
+              className={css.slider}
+              data-dragging={dragPos !== null ? '' : undefined}
+              data-disabled={busy || choices.length <= 1 ? '' : undefined}
+              data-max={isMax ? '' : undefined}
+              style={{ '--bundsh-effort-pos': pos } as CSSProperties}
+            >
+              <div className={css.track} aria-hidden="true" />
               {choices.map((choice, index) => {
-                const selected = choice.effort === effective
-                const isPending = state.pending !== null
-                  && state.pending.provider === current.provider
-                  && state.pending.model === current.model
-                  && state.pending.reasoningEffort === choice.effort
+                const tickT = choices.length > 1 ? index / (choices.length - 1) : 0
+                return (
+                  <span
+                    key={choice.key}
+                    className={css.tick}
+                    data-passed={index <= valueIndex ? '' : undefined}
+                    data-current={index === valueIndex ? '' : undefined}
+                    style={{
+                      '--bundsh-tick': tickT,
+                      '--bundsh-tick-color': tierColor(tickT),
+                    } as CSSProperties}
+                    aria-hidden="true"
+                  />
+                )
+              })}
+              <div className={css.thumb} aria-hidden="true">
+                <span key={valueIndex} className={css.thumbCore} />
+              </div>
+              <span key={`burst-${valueIndex}`} className={css.burst} aria-hidden="true" />
+              <input
+                ref={rangeRef}
+                type="range"
+                className={css.range}
+                aria-label="Thinking effort"
+                min={0}
+                max={Math.max(0, choices.length - 1)}
+                step={1}
+                value={valueIndex}
+                aria-valuetext={displayLabel}
+                disabled={busy || choices.length <= 1}
+                onChange={(event) => {
+                  setPreviewIndex(Number(event.currentTarget.value))
+                }}
+                onPointerDown={onRangePointerDown}
+                onPointerMove={onRangePointerMove}
+                onPointerUp={onRangePointerUp}
+                onPointerCancel={onRangePointerCancel}
+                onKeyUp={(event) => {
+                  if (
+                    event.key === 'ArrowLeft'
+                    || event.key === 'ArrowRight'
+                    || event.key === 'ArrowUp'
+                    || event.key === 'ArrowDown'
+                    || event.key === 'Home'
+                    || event.key === 'End'
+                  ) {
+                    commitIndex(Number(event.currentTarget.value))
+                  }
+                }}
+              />
+            </div>
+
+            <div className={css.scale} data-many={showEndsOnly ? '' : undefined}>
+              {scaleItems.map(({ choice, index, edge }) => {
+                const tickT = choices.length > 1 ? index / (choices.length - 1) : 0
                 return (
                   <button
-                    ref={(node) => { itemRefs.current[index] = node }}
                     key={choice.key}
                     type="button"
-                    role="menuitemradio"
-                    aria-checked={selected}
+                    className={css.scaleLabel}
                     title={choice.description}
-                    className={joinClasses(css.option, selected && css.selected)}
-                    disabled={busy}
-                    onClick={() => { submitChoice(choice) }}
+                    data-current={index === valueIndex ? '' : undefined}
+                    data-edge={edge}
+                    style={{ '--bundsh-tick': tickT } as CSSProperties}
+                    disabled={busy || choices.length <= 1}
+                    onClick={() => { commitIndex(index) }}
                   >
-                    <span className={css.optionLabel}>{choice.label}</span>
-                    <span className={css.check}>
-                      {isPending
-                        ? <StateDot state="ongoing" />
-                        : selected ? <IconCheckOutlineRegular /> : null}
-                    </span>
+                    {choice.label}
                   </button>
                 )
               })}

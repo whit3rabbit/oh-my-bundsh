@@ -9,6 +9,16 @@ import {
   parseEffortArg,
   type ReasoningSpec,
 } from '../packages/thinking/src/effort.ts'
+import {
+  indexFromPos,
+  magneticDetent,
+  tierAlpha,
+  tierBurst,
+  tierColor,
+  tierInk,
+  tierLightInk,
+  tierMid,
+} from '../packages/thinking/src/client/tiers.ts'
 import { buildClient } from '../scripts/build-thinking.ts'
 import { bundsh, freshEnv, open, packages, runAgents, temp } from './helpers.ts'
 
@@ -68,6 +78,40 @@ describe('effort helpers', () => {
     expect(parseEffortArg('HIGH', choices, 'medium', 'medium')).toMatchObject({ kind: 'select', choice: { effort: 'high' } })
     expect(parseEffortArg('Low', choices, 'medium', 'medium')).toMatchObject({ kind: 'select', choice: { effort: 'low' } })
     expect(parseEffortArg('bogus', choices, 'medium', 'medium')).toEqual({ kind: 'invalid', valid: ['low', 'medium', 'high'] })
+  })
+})
+
+describe('tier palette and detent helpers', () => {
+  test('tierColor interpolates across stops and clamps bounds', () => {
+    expect(tierColor(-0.5)).toBe('#8a93a3')
+    expect(tierColor(0)).toBe('#8a93a3')
+    expect(tierColor(0.25)).toBe('#2dd4a7')
+    expect(tierColor(0.5)).toBe('#38bdf8')
+    expect(tierColor(1)).toBe('#ff5b8c')
+    expect(tierColor(1.5)).toBe('#ff5b8c')
+    expect(tierColor(0.125)).toMatch(/^#[0-9a-f]{6}$/u)
+  })
+
+  test('tierAlpha, tierInk, tierLightInk, tierMid, and tierBurst produce expected values', () => {
+    expect(tierAlpha('#ff5b8c', 0.5)).toBe('rgba(255, 91, 140, 0.5)')
+    expect(tierInk('#5b8cff')).toMatch(/^#[0-9a-f]{6}$/u)
+    expect(tierLightInk('#5b8cff')).toMatch(/^#[0-9a-f]{6}$/u)
+    expect(tierMid('#5b8cff')).toMatch(/^#[0-9a-f]{6}$/u)
+    expect(tierInk('#5b8cff')).not.toBe(tierLightInk('#5b8cff'))
+    expect(tierBurst(0)).toBeCloseTo(0.7, 5)
+    expect(tierBurst(1)).toBeCloseTo(1.8, 5)
+    expect(tierBurst(2)).toBeCloseTo(1.8, 5)
+  })
+
+  test('magneticDetent gently pulls near stops and indexFromPos clamps', () => {
+    expect(magneticDetent(-1, 5)).toBe(0)
+    expect(magneticDetent(2, 5)).toBe(1)
+    expect(magneticDetent(0.52, 5)).toBeCloseTo(0.511, 5)
+    expect(magneticDetent(0.37, 5)).toBe(0.37)
+    expect(indexFromPos(0, 1)).toBe(0)
+    expect(indexFromPos(-0.2, 4)).toBe(0)
+    expect(indexFromPos(0.5, 5)).toBe(2)
+    expect(indexFromPos(1.5, 4)).toBe(3)
   })
 })
 
