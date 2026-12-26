@@ -50,7 +50,7 @@ export interface Adapter {
   noise?: RegExp
   /** Start it in the program's directory. Otherwise it starts in an empty one, where it finds nothing to load. */
   inProject?: boolean
-  env?: Record<string, string>
+  env?(target: Target): Record<string, string>
   /** The `evaluate` context in which an expression is code, not a command of the debugger. */
   evaluate: 'repl' | 'watch'
 }
@@ -119,7 +119,7 @@ export const adapters: Record<AdapterName, Adapter> = {
     // Go builds the module of the directory it is in.
     inProject: true,
     // No downloads of modules, or of the Go version that go.mod asks for.
-    env: { GOPROXY: 'off', GOTOOLCHAIN: 'local' },
+    env: () => ({ GOPROXY: 'off', GOTOOLCHAIN: 'local' }),
     evaluate: 'watch',
   },
   javascript: {
@@ -141,6 +141,9 @@ export const adapters: Record<AdapterName, Adapter> = {
     output: 'pipes',
     noise: /^DEBUGGER: .*\n/gmu,
     inProject: true,
+    // Without a directory for sockets it looks for one, even though it has a path. That loads `tmpdir` at a moment when
+    // loading any file is a deadlock, unless irb has loaded `tmpdir` before. Seen in 1.11.1; 1.13.3 has the same code.
+    env: ({ temp }) => ({ RUBY_DEBUG_SOCK_DIR: temp }),
     evaluate: 'watch',
   },
 }

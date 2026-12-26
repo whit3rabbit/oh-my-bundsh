@@ -564,7 +564,7 @@ describe('real engine integration', () => {
     const result = await runWithMockLlm({
       contextWindow,
       script: () => ({
-        // About 9,000 tokens each: the tenth passes 80%.
+        // About 9,100 tokens each: the tenth passes 80%.
         messages: Array.from({ length: 11 }, (_, turn) => `${turn} ${'some words '.repeat(3300)}`),
       }),
       onRequest(body, text) {
@@ -580,9 +580,10 @@ describe('real engine integration', () => {
     })
     expect(sawStockPrompt).toBe(false)
     expect(summaries).toHaveLength(1)
-    // The last request before the summary: one more message of 9,000 tokens passes 80%.
-    expect(summaries[0]!.before).toBeGreaterThan(contextWindow * 0.7)
-    expect(summaries[0]!.before).toBeLessThan(contextWindow * 0.85)
+    // The last request before the summary is the first one that passes 80%, by less than one message. Where in that range
+    // it lands depends on the size of the tool definitions, which every new plugin changes.
+    expect(summaries[0]!.before).toBeGreaterThanOrEqual(contextWindow * 0.8)
+    expect(summaries[0]!.before).toBeLessThan(contextWindow * 0.8 + 9_200)
     expect(summaries[0]!.cap).toBeGreaterThanOrEqual(8_000)
     expect(result.checkpointTexts).toHaveLength(1)
   }, 60_000)

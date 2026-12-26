@@ -1,0 +1,105 @@
+/**
+ * Client access to the local `/_dsh/bundsh-model-switch/session-labels` route.
+ * Polling runs only while at least one subagent header badge is mounted.
+ */
+
+import { PLAN_EXECUTION_ROUTE, SESSION_LABELS_ROUTE } from '../label.ts'
+import type { ModelSelectionConfig } from '../shared.ts'
+
+export type SessionLabelMap = Readonly<Record<string, string>>
+export type PlanPriorMap = Readonly<Record<string, ModelSelectionConfig>>
+
+interface Snapshot {
+  value: SessionLabelMap
+  planPrior: PlanPriorMap
+  error: string | null
+  version: number
+}
+
+interface LabelsPayload {
+  ok?: boolean
+  value?: SessionLabelMap
+  planPrior?: PlanPriorMap
+}
+
+export class SessionLabelStore {
+  private snap: Snapshot = { value: {}, planPrior: {}, error: null, version: 0 }
+  private readonly listeners = new Set<() => void>()
+  private timer: number | undefined
+  private refs = 0
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => { this.listeners.delete(listener) }
+  }
+
+  getSnapshot = (): Snapshot => this.snap
+
+  start(intervalMs = 2000): void {
+    this.refs += 1
+    if (this.refs > 1) return
+    void this.refresh()
+    this.timer = window.setInterval(() => { void this.refresh() }, intervalMs)
+  }
+
+  stop(): void {
+    this.refs = Math.max(0, this.refs - 1)
+    if (this.refs > 0 || this.timer === undefined) return
+    window.clearInterval(this.timer)
+    this.timer = undefined
+  }
+
+  async refresh(): Promise<void> {
+    try {
+      const response = await fetch(SESSION_LABELS_ROUTE, { credentials: 'same-origin' })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const body = await response.json() as LabelsPayload
+      if (body.ok !== true || body.value === undefined) {
+        throw new Error('invalid session-labels payload')
+      }
+      this.snap = {
+        value: body.value,
+        planPrior: body.planPrior ?? {},
+        error: null,
+        version: this.snap.version + 1,
+      }
+      this.emit()
+    } catch (cause: unknown) {
+      this.snap = {
+        ...this.snap,
+        error: cause instanceof Error ? cause.message : String(cause),
+        version: this.snap.version + 1,
+      }
+      this.emit()
+    }
+  }
+
+  /** One-shot lookup of the pre-plan model for a session entering execution. */
+  async fetchPlanPrior(sessionId: string): Promise<ModelSelectionConfig | undefined> {
+    try {
+      const response = await fetch(SESSION_LABELS_ROUTE, { credentials: 'same-origin' })
+      if (!response.ok) return undefined
+      const body = await response.json() as LabelsPayload
+      if (body.ok !== true) return undefined
+      return body.planPrior?.[sessionId]
+    } catch {
+      return undefined
+    }
+  }
+
+  /** Let `selection` carry out the plan under review, or take that back with `null`. */
+  async setPlanExecution(sessionId: string, selection: ModelSelectionConfig | null): Promise<void> {
+    const response = await fetch(PLAN_EXECUTION_ROUTE, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sessionId, selection }),
+    })
+    const body = await response.json().catch(() => undefined) as { ok?: boolean; error?: string } | undefined
+    if (body?.ok !== true) throw new Error(body?.error ?? `HTTP ${response.status}`)
+  }
+
+  private emit(): void {
+    for (const listener of this.listeners) listener()
+  }
+}
