@@ -11,6 +11,8 @@
       name: '@bundsh/lsp'
     - id: bundsh-debug
       name: '@bundsh/debug'
+    - id: bundsh-dispatch
+      name: '@bundsh/dispatch'
     - id: bundsh-providers
       name: '@bundsh/providers'
     - id: bundsh-ghostty

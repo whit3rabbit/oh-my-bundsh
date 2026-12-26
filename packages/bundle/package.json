@@ -15,6 +15,7 @@
     "@bundsh/code-review": "workspace:*",
     "@bundsh/compact": "workspace:*",
     "@bundsh/debug": "workspace:*",
+    "@bundsh/dispatch": "workspace:*",
     "@bundsh/ghostty": "workspace:*",
     "@bundsh/herdr": "workspace:*",
     "@bundsh/lsp": "workspace:*",
