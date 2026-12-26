@@ -68,7 +68,8 @@ export interface ClientRemote {
     unset(ref: string): Promise<RpcResult<unknown>>
   }
   settings: {
-    mutate(ns: string, ops: readonly SettingsPathOp[], revision?: number): Promise<RpcResult<SettingsDocumentView & { readonly revision?: number }>>
+    /** The engine's client counts the arguments, so pass `undefined` to write whatever the revision is. */
+    mutate(ns: string, ops: readonly SettingsPathOp[], revision: number | undefined): Promise<RpcResult<SettingsDocumentView & { readonly revision?: number }>>
   }
 }
 

@@ -240,7 +240,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
         const res = await remote.credentials.unset(existing.keyRef)
         if (!res.ok) throw new Error(res.error.message)
       }
-      const res = await remote.settings.mutate(ENDPOINTS_NS, [{ op: 'unset', path: ['providers', existing.id] }])
+      const res = await remote.settings.mutate(ENDPOINTS_NS, [{ op: 'unset', path: ['providers', existing.id] }], undefined)
       if (!res.ok) throw new Error(res.error.message)
       configForms.acceptView(res.value)
       setRemoval(undefined)

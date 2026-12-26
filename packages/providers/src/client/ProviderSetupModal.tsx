@@ -74,10 +74,9 @@ function hasReasoning(model: EditableModel): boolean {
 function chipClass(chip: string): string {
   const lower = chip.toLowerCase()
   if (lower.includes('china')) return 'bpv-badge bpv-badge-china'
+  // Before "free", because a warning can be about free models.
+  if (/unofficial|logged|training|need the opencode app/u.test(lower)) return 'bpv-badge bpv-badge-warn'
   if (lower.includes('free')) return 'bpv-badge bpv-badge-free'
-  if (lower.includes('unofficial') || lower.includes('logged') || lower.includes('training') || lower.includes('opencode only')) {
-    return 'bpv-badge bpv-badge-warn'
-  }
   return 'bpv-badge'
 }
 
@@ -244,6 +243,8 @@ export function ProviderSetupView({
   }
 
   const offeredDefaults = !fetchesLive && selectedModels.length === 0 ? listedModels : selectedModels
+  // The model may have been dropped from the list after it was chosen.
+  const offeredDefault = offeredDefaults.some(m => m.id === defaultModel) ? defaultModel : ''
 
   const handleSave = async (): Promise<void> => {
     if (!writable || saving) return
@@ -322,13 +323,15 @@ export function ProviderSetupView({
       configForms.acceptView(written.value)
       setStoredId(targetId)
 
-      const chosenDefault = defaultModel || (needsDefault ? offeredDefaults[0]?.id ?? '' : '')
+      const name = displayName.trim() || entry?.displayName || targetId
+      const chosenDefault = offeredDefault || (needsDefault ? offeredDefaults[0]?.id ?? '' : '')
       if (chosenDefault) {
-        const defRes = await remote.settings.mutate(DEFAULT_MODEL_NS, defaultModelOps(targetId, chosenDefault))
-        if (defRes.ok) configForms.acceptView(defRes.value)
+        const defRes = await remote.settings.mutate(DEFAULT_MODEL_NS, defaultModelOps(targetId, chosenDefault), undefined)
+        if (!defRes.ok) throw new Error(`${name} was saved, but the default model was not changed: ${defRes.error.message}`)
+        configForms.acceptView(defRes.value)
       }
 
-      onSaved(`${displayName.trim() || entry?.displayName || targetId} saved.`)
+      onSaved(`${name} saved.`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
       setSaving(false)
@@ -558,7 +561,7 @@ export function ProviderSetupView({
                             className="bpv-input bpv-model-num"
                             placeholder="128K"
                             defaultValue={formatTokensShort(selectedItem.contextWindow)}
-                            onBlur={(e) => {
+                            onChange={(e) => {
                               const parsed = parseTokens(e.target.value)
                               updateModel(model.id, { contextWindow: parsed })
                             }}
@@ -570,7 +573,7 @@ export function ProviderSetupView({
                             className="bpv-input bpv-model-num"
                             placeholder="auto"
                             defaultValue={formatTokensShort(selectedItem.maxTokens)}
-                            onBlur={(e) => {
+                            onChange={(e) => {
                               const parsed = parseTokens(e.target.value)
                               updateModel(model.id, { maxTokens: parsed })
                             }}
@@ -678,7 +681,7 @@ export function ProviderSetupView({
             <select
               id="bpv-default"
               className="bpv-select"
-              value={defaultModel}
+              value={offeredDefault}
               disabled={saving}
               onChange={e => setDefaultModel(e.target.value)}
             >
