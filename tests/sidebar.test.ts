@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test'
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { writeWorkspaceText } from '../packages/sidebar/src/host/fs/fs-operations.ts'
+import { existingUploadTargets, writeWorkspaceText, writeWorkspaceUpload } from '../packages/sidebar/src/host/fs/fs-operations.ts'
 import { buildSidebar } from '../scripts/build-sidebar.ts'
 import { bundsh, freshEnv, launch, open, packages, scripted, temp } from './helpers.ts'
 
@@ -97,6 +97,28 @@ describe('in the real engine', () => {
       expect(git('log', '-1', '--format=%s')).toBe('from the panel')
       expect(existsSync(ran)).toBe(false)
 
+      // A page that is previewed may use the files beside it, but not reach out of its folder through a link.
+      mkdirSync(join(work, 'site'))
+      writeFileSync(join(work, 'site/style.css'), 'p {}\n')
+      writeFileSync(join(outside, 'private'), 'secret\n')
+      symlinkSync(join(outside, 'private'), join(work, 'site/logo.png'))
+      const route = `/sidebar/html/scripted-demo${work}/site`
+      const asset = (name: string): Promise<Response> => fetch(`${origin}${route}/${name}?page=${encodeURIComponent(`${route}/index.html`)}`, { headers: { cookie } })
+      expect(await (await asset('style.css')).text()).toBe('p {}\n')
+      const linked = await asset('logo.png')
+      expect(linked.status).toBe(403)
+      expect(await linked.text()).not.toContain('secret')
+
+      // An upload replaces nothing until the user agreed.
+      expect(JSON.stringify(await ok('fs.existing', { dir: work, relativePaths: ['a.txt', 'new.txt'] }))).toContain('{"existing":["a.txt"]}')
+      const upload = (query: string): Promise<Response> =>
+        fetch(`${origin}/sidebar/upload?${new URLSearchParams({ sessionId: 'scripted-demo', dir: work, relativePath: 'a.txt' })}${query}`, { method: 'POST', headers: { origin, cookie }, body: 'dropped\n' })
+      const refused = await upload('')
+      expect([refused.status, (await refused.json() as { error: { code: string } }).error.code]).toEqual([409, 'fs-conflict'])
+      expect(readFileSync(join(work, 'a.txt'), 'utf8')).toBe('two\n')
+      expect((await upload('&replace=1')).status).toBe(200)
+      expect(readFileSync(join(work, 'a.txt'), 'utf8')).toBe('dropped\n')
+
       // The settings page finds the plugin's own row by its package name.
       expect(JSON.stringify(await ok('settings.get'))).toContain('agentOpenTools')
     } finally {
@@ -141,6 +163,25 @@ describe('saving a file in the editor', () => {
     await expect(save(work, 'notes.md')).rejects.toThrow(outside)
     expect(readFileSync(outside, 'utf8')).toBe('old\n')
     expect(lstatSync(join(work, 'notes.md')).isSymbolicLink()).toBe(true)
+  })
+})
+
+describe('uploading a file', () => {
+  const upload = (cwd: string, relativePath: string, replace?: boolean): Promise<unknown> =>
+    writeWorkspaceUpload({ cwd, dir: cwd, relativePath, replace, chunks: (async function* () { yield 'new\n' })() })
+
+  test('keeps one that has this name, unless the user agreed to replace it', async () => {
+    const work = temp()
+    writeFileSync(join(work, 'a.txt'), 'old\n')
+    symlinkSync('nowhere', join(work, 'link'))
+    expect(await existingUploadTargets({ cwd: work, dir: work, relativePaths: ['a.txt', 'b.txt', 'folder/a.txt', 'link'] })).toEqual(['a.txt', 'link'])
+    await expect(upload(work, 'a.txt')).rejects.toThrow(/already exists/)
+    await expect(upload(work, 'link')).rejects.toThrow(/already exists/)
+    expect(readFileSync(join(work, 'a.txt'), 'utf8')).toBe('old\n')
+    await upload(work, 'folder/a.txt')
+    await upload(work, 'a.txt', true)
+    for (const name of ['a.txt', 'folder/a.txt']) expect(readFileSync(join(work, name), 'utf8')).toBe('new\n')
+    expect(readdirSync(work).sort()).toEqual(['a.txt', 'folder', 'link'])
   })
 })
 

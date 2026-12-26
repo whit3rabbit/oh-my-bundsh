@@ -45,6 +45,7 @@ import { FileTree } from './file-tree.tsx'
 import { isWithinWorkspace, resolveSidebarPath } from './paths.ts'
 import { UploadOverlay } from './upload-overlay.tsx'
 import {
+  settleExisting,
   summarizeResults,
   UPLOAD_HINT_MS,
   uploadHintText,
@@ -232,9 +233,30 @@ export function TreePanel(props: {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const folderInputRef = useRef<HTMLInputElement>(null)
 
+  /** True from a request until its upload starts or is dropped (no second request in between). */
+  const askingRef = useRef(false)
+
+  /** Ask about files that exist, then start one upload session into `dir`. */
+  const requestUpload = (dir: string, items: UploadItem[]): void => {
+    if (items.length === 0 || cwd === undefined || upload !== null || askingRef.current)
+      return
+    askingRef.current = true
+    void settleExisting({ sessionId, cwd }, dir, items, t).then((settled) => {
+      if (settled.length > 0) {
+        startUpload(dir, settled)
+        return
+      }
+      setUploadStatus(t('uploadCancelled'))
+      setUploadFailed(true)
+    }, (failure: unknown) => {
+      setUploadStatus(t('uploadFailed', { error: failure instanceof Error ? failure.message : String(failure) }))
+      setUploadFailed(true)
+    }).finally(() => { askingRef.current = false })
+  }
+
   /** Start one upload session into `dir` (absolute, inside the workspace). */
   const startUpload = (dir: string, items: UploadItem[]): void => {
-    if (items.length === 0 || cwd === undefined || upload !== null)
+    if (cwd === undefined)
       return
     cancelledRef.current = false
     const controller = new AbortController()
@@ -578,7 +600,7 @@ export function TreePanel(props: {
           hidden
           onChange={(event) => {
             if (cwd !== undefined)
-              startUpload(cwd, uploadItemsFromFiles(event.target.files ?? []))
+              requestUpload(cwd, uploadItemsFromFiles(event.target.files ?? []))
             event.target.value = ''
           }}
         />
@@ -590,7 +612,7 @@ export function TreePanel(props: {
           hidden
           onChange={(event) => {
             if (cwd !== undefined)
-              startUpload(cwd, uploadItemsFromFiles(event.target.files ?? []))
+              requestUpload(cwd, uploadItemsFromFiles(event.target.files ?? []))
             event.target.value = ''
           }}
         />
@@ -671,7 +693,7 @@ export function TreePanel(props: {
         onPathRenamed={onPathRenamed}
         onPathDeleted={onPathDeleted}
         refreshTick={refreshTick}
-        onUploadRequest={startUpload}
+        onUploadRequest={requestUpload}
         busy={busy}
         hidden={searching}
         visible={visible !== false}

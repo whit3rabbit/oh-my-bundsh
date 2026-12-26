@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as git from '../packages/sidebar/src/host/git/git.ts'
@@ -320,6 +320,68 @@ describe('writing', () => {
     } finally {
       daemon.kill()
       await daemon.exited
+    }
+  })
+})
+
+// All of this is in the workspace, where an agent may write, and each makes Git work on something outside of it.
+describe('a folder that points at another repository', () => {
+  let other = ''
+  beforeEach(() => {
+    other = `${work}-other`
+    repository(other)
+    writeFileSync(join(other, 'a.txt'), 'unsaved work\n')
+  })
+  const nested = (): string => join(work, 'nested')
+  const pointers: Record<string, () => string> = {
+    'a .git file': () => { rmSync(join(work, '.git'), { recursive: true }); writeFileSync(join(work, '.git'), `gitdir: ${other}/.git\n`); return work },
+    'a .git file in a subfolder': () => { mkdirSync(nested()); writeFileSync(join(nested(), '.git'), `gitdir: ${other}/.git\n`); return nested() },
+    'a .git file for a linked worktree of the other': () => {
+      raw(other, 'worktree', 'add', '-q', '-b', 'linked', `${other}-linked`)
+      mkdirSync(nested())
+      writeFileSync(join(nested(), '.git'), `gitdir: ${other}/.git/worktrees/${other.split('/').at(-1)}-linked\n`)
+      return nested()
+    },
+    'a .git link': () => { rmSync(join(work, '.git'), { recursive: true }); symlinkSync(join(other, '.git'), join(work, '.git')); return work },
+    'commondir': () => { writeFileSync(join(work, '.git/commondir'), `${other}/.git\n`); return work },
+    'core.worktree': () => { raw(work, 'config', 'core.worktree', other); return work },
+    'core.worktree in a subfolder': () => { repository(nested()); raw(nested(), 'config', 'core.worktree', other); return nested() },
+    'core.worktree that names a parent folder': () => { repository(nested()); raw(nested(), 'config', 'core.worktree', work); return nested() },
+  }
+  for (const [name, point] of Object.entries(pointers)) {
+    test(`is not written to: ${name}`, async () => {
+      const selected = point()
+      writeFileSync(join(selected, 'planted.txt'), 'planted\n')
+      const before = [raw(other, 'for-each-ref'), raw(other, 'ls-files', '-s'), raw(other, 'status', '--short')]
+      confined.length = 0
+      for (const write of [() => git.discard(work, 'a.txt', selected), () => git.stage(work, undefined, selected), () => git.commit(work, 'x', selected), () => git.checkout(work, 'main', selected)])
+        await expect(write()).rejects.toThrow(/does not name this folder as its own/)
+      expect([raw(other, 'for-each-ref'), raw(other, 'ls-files', '-s'), raw(other, 'status', '--short')]).toEqual(before)
+      expect(readFileSync(join(other, 'a.txt'), 'utf8')).toBe('unsaved work\n')
+      expect(confined.map(policy => policy.mode)).not.toContain('workspace-write')
+    })
+  }
+
+  test('is not accepted as a worktree of this one', async () => {
+    raw(work, 'worktree', 'add', '-q', '-b', 'linked', `${work}-linked`)
+    expect(await git.resolveWorktree(work, `${work}-linked`)).toBe(`${work}-linked`)
+    writeFileSync(join(work, `.git/worktrees/${work.split('/').at(-1)}-linked/gitdir`), `${other}/.git\n`)
+    expect((await git.worktrees(work)).map(entry => entry.path)).toContain(other)
+    await expect(git.resolveWorktree(work, other)).rejects.toThrow(/unknown linked worktree/)
+  })
+
+  test('is written to where Git itself made it: a submodule, a worktree of one, and a worktree with relative paths', async () => {
+    plant.submodule()
+    const sub = join(work, 'sub')
+    for (const key of ['filter.x.clean', 'core.fsmonitor']) raw(sub, 'config', '--unset', key)
+    for (const [key, value] of [['user.email', 'test@example.invalid'], ['user.name', 'Test'], ['commit.gpgSign', 'false']] as const) raw(sub, 'config', key, value)
+    raw(sub, 'worktree', 'add', '-q', '-b', 'linked', `${work}-of-sub`)
+    raw(work, '-c', 'worktree.useRelativePaths=true', 'worktree', 'add', '-q', '-b', 'relative', `${work}-relative`)
+    for (const folder of [sub, `${work}-of-sub`, `${work}-relative`]) {
+      writeFileSync(join(folder, 'a.txt'), 'three\n')
+      await git.stage(folder, undefined)
+      await git.commit(folder, 'from the panel')
+      expect(raw(folder, 'log', '-1', '--format=%s')).toBe('from the panel')
     }
   })
 })

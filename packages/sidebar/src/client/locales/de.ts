@@ -376,6 +376,7 @@ export const de: Record<string, string> = {
   uploadFailedUnknown: 'Unbekannter Fehler',
   uploadTooLarge: 'Datei zu groß (über dem Upload-Limit)',
   uploadCancelled: 'Upload abgebrochen',
+  uploadReplaceConfirm: '{count} Datei(en) existieren hier bereits:\n\n{names}\n\nErsetzen? Mit „Abbrechen“ bleiben sie erhalten.',
   settingsNav: 'Seitenkarte',
   settingsDone: 'Fertig',
   settingsOpenToolsTitle: 'Seitenleisten-Öffnungswerkzeug für das Modell bereitstellen',

@@ -382,6 +382,7 @@ export const fr: Record<string, string> = {
   uploadFailedUnknown: 'Erreur inconnue',
   uploadTooLarge: 'Fichier trop volumineux, limite d’import dépassée',
   uploadCancelled: 'Import annulé',
+  uploadReplaceConfirm: '{count} fichier(s) existent déjà ici :\n\n{names}\n\nLes remplacer ? « Annuler » les conserve.',
   settingsNav: 'Carte latérale',
   settingsDone: 'Terminé',
   settingsOpenToolsTitle: 'Injecter l\'outil d\'ouverture latérale pour le modèle',

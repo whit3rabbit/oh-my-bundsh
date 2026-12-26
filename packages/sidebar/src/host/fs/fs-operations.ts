@@ -51,6 +51,8 @@ export interface WorkspaceUploadInput {
   relativePath: string
   /** The request body stream (raw bytes). */
   chunks: AsyncIterable<string | Uint8Array>
+  /** The user agreed to replace a file of this name. Without it, one that exists is kept. */
+  replace?: boolean
 }
 
 /**
@@ -115,6 +117,28 @@ async function renameIntoPlace(from: string, to: string): Promise<void> {
   }
 }
 
+/** Where one upload lands. The shape is checked before anything is joined. */
+function uploadTarget(cwd: string, dir: string, relativePath: string): string {
+  // The shared resolution contract: an absolute `dir` normalizes, a
+  // session-relative one joins the cwd, `~` expands against the home (#713).
+  const base = resolveTarget(cwd, dir)
+  if (relativePath === '' || relativePath.startsWith('/') || relativePath.startsWith('\\')) {
+    throw new SidebarError('bad-request', 'relativePath must stay below the upload directory', 400)
+  }
+  const segments = relativePath.split(/[\\/]/)
+  if (segments.some(part => part === '' || part === '.' || part === '..')) {
+    throw new SidebarError('bad-request', 'relativePath must stay below the upload directory', 400)
+  }
+  return join(base, ...segments)
+}
+
+/** Which of these uploads would meet a file that exists, so that the user can be asked before anything is sent. */
+export async function existingUploadTargets(input: { cwd: string, dir: string, relativePaths: readonly string[] }): Promise<string[]> {
+  const { cwd, dir, relativePaths } = input
+  const taken = await Promise.all(relativePaths.map(async path => pathTaken(uploadTarget(cwd, dir, path))))
+  return relativePaths.filter((_, index) => taken[index])
+}
+
 /**
  * Stream `chunks` into `dir/relativePath` atomically: a uniquely named temp
  * sibling receives the bytes, then is renamed over the target. The parent
@@ -132,18 +156,8 @@ async function renameIntoPlace(from: string, to: string): Promise<void> {
  * always removed on failure.
  */
 export async function writeWorkspaceUpload(input: WorkspaceUploadInput): Promise<{ path: string, size: number }> {
-  const { cwd, dir, relativePath, chunks } = input
-  // The shared resolution contract: an absolute `dir` normalizes, a
-  // session-relative one joins the cwd, `~` expands against the home (#713).
-  const base = resolveTarget(cwd, dir)
-  if (relativePath === '' || relativePath.startsWith('/') || relativePath.startsWith('\\')) {
-    throw new SidebarError('bad-request', 'relativePath must stay below the upload directory', 400)
-  }
-  const segments = relativePath.split(/[\\/]/)
-  if (segments.some(part => part === '' || part === '.' || part === '..')) {
-    throw new SidebarError('bad-request', 'relativePath must stay below the upload directory', 400)
-  }
-  const target = join(base, ...segments)
+  const { cwd, dir, relativePath, chunks, replace } = input
+  const target = uploadTarget(cwd, dir, relativePath)
   const safeTarget = resolveTarget(cwd, target)
   const tmp = join(dirname(safeTarget), `.${basename(safeTarget)}.dsh-upload-${randomUUID()}.tmp`)
   await mkdir(dirname(safeTarget), { recursive: true })
@@ -170,6 +184,9 @@ export async function writeWorkspaceUpload(input: WorkspaceUploadInput): Promise
     })
     if (streamError !== undefined)
       throw streamError
+    // Only now: a refusal before the body is read would reach the browser as a broken connection.
+    if (replace !== true && await pathTaken(safeTarget))
+      throw new SidebarError('fs-conflict', `"${relativePath}" already exists`, 409)
     await renameIntoPlace(tmp, safeTarget)
     const info = await stat(safeTarget)
     // The target's level (and, for a new folder, its parent) is now stale.
@@ -207,7 +224,7 @@ export interface WorkspaceWriteInput {
 }
 
 /** Whether `child` is `parent` or below it. Both must be real paths. */
-function isWithin(parent: string, child: string): boolean {
+export function isWithin(parent: string, child: string): boolean {
   const between = relative(parent, child)
   return between === '' || (between !== '..' && !between.startsWith(`..${sep}`) && !isAbsolute(between))
 }
@@ -385,6 +402,11 @@ async function isWorkspaceRoot(target: string, root: string): Promise<boolean> {
   catch {
     return sameSpelling(target, root)
   }
+}
+
+/** Whether something has this name, a link to nothing included. */
+async function pathTaken(target: string): Promise<boolean> {
+  return lstat(target).then(() => true, () => false)
 }
 
 /** Whether a path exists (ENOENT → false; other failures propagate). */

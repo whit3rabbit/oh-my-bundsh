@@ -381,6 +381,7 @@ export const es: Record<string, string> = {
   uploadFailedUnknown: 'Error desconocido',
   uploadTooLarge: 'El archivo es demasiado grande (supera el límite de subida)',
   uploadCancelled: 'Subida cancelada',
+  uploadReplaceConfirm: 'Ya existen {count} archivo(s) aquí:\n\n{names}\n\n¿Reemplazarlos? Con «Cancelar» se conservan.',
   settingsNav: 'Tarjeta lateral',
   settingsDone: 'Hecho',
   settingsOpenToolsTitle: 'Inyectar la herramienta de apertura de la barra lateral para el modelo',

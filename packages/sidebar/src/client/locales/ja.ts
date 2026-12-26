@@ -390,6 +390,7 @@ export const ja: Record<string, string> = {
   uploadFailedUnknown: '不明なエラー',
   uploadTooLarge: 'ファイルが大きすぎます（アップロード上限超過）',
   uploadCancelled: 'アップロードはキャンセルされました',
+  uploadReplaceConfirm: '{count} 個のファイルが既に存在します:\n\n{names}\n\n置き換えますか？「キャンセル」を選ぶと既存のファイルを残します。',
   settingsNav: 'サイドカード',
   settingsDone: '完了',
   settingsOpenToolsTitle: 'モデルにサイドバー開くツールを注入',

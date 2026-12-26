@@ -386,6 +386,7 @@ export const ru: Record<string, string> = {
   uploadFailedUnknown: 'Неизвестная ошибка',
   uploadTooLarge: 'Файл слишком велик — превышен лимит загрузки',
   uploadCancelled: 'Загрузка отменена',
+  uploadReplaceConfirm: 'Здесь уже есть файлы ({count}):\n\n{names}\n\nЗаменить их? «Отмена» сохранит существующие.',
 
   settingsNav: 'Боковая карточка',
   settingsDone: 'Готово',

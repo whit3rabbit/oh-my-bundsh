@@ -4,7 +4,6 @@ import type { SessionScope } from '../shell/api.ts'
 import type { AnalyzedMarkdownHtml } from './markdown-html-parser.ts'
 import type { MarkdownCopyLabels } from './markdown-labels.tsx'
 import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import DOMPurify from 'dompurify'
 /**
  * The markdown preview's raw-HTML renderer. `markdown-html-parser.ts` lifts HTML
  * runs out of the markdown stream; this module renders them as sanitized DOM
@@ -33,6 +32,7 @@ import {
 import { resolveLocalMediaDest } from './markdown-images.ts'
 import { markdownTextProps } from './markdown-labels.tsx'
 import { rewriteLocalMarkdownLinks } from './markdown-navigation.ts'
+import { sanitizeMarkdownHtml } from './markdown-sanitize.ts'
 import { splitMermaidBlocks } from './mermaid-blocks.ts'
 import { LazyMermaidMarkdown } from './mermaid-lazy.tsx'
 import css from './preview.module.css'
@@ -67,30 +67,6 @@ const TAGLIKE_TEXT_RE = /<\/?[a-z][a-z0-9-]*[\s/>]/i
  * text a reader should see, so the pass deletes it instead of printing it.
  */
 const ORPHAN_CLOSE_TAG_RE = /^<\/[a-z][a-z0-9-]*\s*>$/i
-
-/**
- * Explicit denylist on top of DOMPurify's defaults: no active content, no
- *  form chrome, no document-level elements inside a preview.
- */
-const PURIFY_FORBID_TAGS = [
-  'script',
-  'style',
-  'iframe',
-  'object',
-  'embed',
-  'form',
-  'input',
-  'button',
-  'select',
-  'textarea',
-  'meta',
-  'link',
-  'base',
-  'frame',
-  'frameset',
-  'applet',
-]
-const PURIFY_FORBID_ATTR = ['srcdoc', 'formaction']
 
 /**
  * Post-sanitize hardening on a detached element tree: anchors open in a new
@@ -137,10 +113,7 @@ function rewriteFileUrlMedia(source: string, media: MarkdownHtmlMedia): string {
 /** Sanitize one balanced HTML span into markup for dangerouslySetInnerHTML. */
 function sanitizeHtmlBlock(source: string, media: MarkdownHtmlMedia): string {
   const holder = document.createElement('div')
-  holder.innerHTML = DOMPurify.sanitize(rewriteFileUrlMedia(source, media), {
-    FORBID_TAGS: PURIFY_FORBID_TAGS,
-    FORBID_ATTR: PURIFY_FORBID_ATTR,
-  })
+  holder.innerHTML = sanitizeMarkdownHtml(rewriteFileUrlMedia(source, media))
   postProcessSanitized(holder, media)
   return holder.innerHTML
 }
@@ -154,10 +127,7 @@ function sanitizeHtmlBlock(source: string, media: MarkdownHtmlMedia): string {
  */
 function sanitizeInlineHtml(text: string, media: MarkdownHtmlMedia): string | null {
   const holder = document.createElement('span')
-  holder.innerHTML = DOMPurify.sanitize(rewriteFileUrlMedia(text, media), {
-    FORBID_TAGS: PURIFY_FORBID_TAGS,
-    FORBID_ATTR: PURIFY_FORBID_ATTR,
-  })
+  holder.innerHTML = sanitizeMarkdownHtml(rewriteFileUrlMedia(text, media))
   if (holder.firstElementChild === null)
     return null
   postProcessSanitized(holder, media)
@@ -192,10 +162,7 @@ function propsFromElement(element: Element): Record<string, string> {
  * then treats the wrapper as transparent.
  */
 function sanitizeTagProps(tag: string, attrs: string): Record<string, string> | null {
-  const probe = DOMPurify.sanitize(`<${tag}${attrs}></${tag}>`, {
-    FORBID_TAGS: PURIFY_FORBID_TAGS,
-    FORBID_ATTR: PURIFY_FORBID_ATTR,
-  })
+  const probe = sanitizeMarkdownHtml(`<${tag}${attrs}></${tag}>`)
   const holder = document.createElement('div')
   holder.innerHTML = probe
   const element = holder.firstElementChild
