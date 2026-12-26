@@ -32,7 +32,6 @@ export const en = {
   loadError: 'Failed to load models',
   saveError: 'Failed to save',
   unavailable: 'Settings are unavailable or the connection is offline.',
-  restoreError: 'Failed to restore the main-session model',
   planHeader: 'Plan awaiting review',
   planDiscuss: 'Discuss in chat',
   planDecline: 'Decline',

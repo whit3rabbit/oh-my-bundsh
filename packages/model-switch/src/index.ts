@@ -11,9 +11,8 @@ import {
   MODEL_SWITCH_SETTINGS_NAMESPACE,
 } from './config.ts'
 import { mergeAgentOptions } from './merge.ts'
-import { installPlanModelRouting } from './plan-routing.ts'
+import { installPlanExecutionHttp, installPlanModelRouting, PlanExecutions } from './plan-routing.ts'
 import {
-  effortFromSelection,
   installSessionLabelTracking,
   installSessionLabelsHttp,
   PlanPriorRegistry,
@@ -28,7 +27,6 @@ import {
 
 export {
   resolveCustomSelection,
-  resolvePlanExecuteSelection,
   sameModelSelection,
 } from './shared.ts'
 export type { Config as ModelSwitchConfig, ModelSelectionConfig, RouteSwitchConfig } from './shared.ts'
@@ -115,13 +113,14 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
   const labels = new SessionLabelRegistry()
   const planPriors = new PlanPriorRegistry()
   installSessionLabelsHttp(ctx, labels, planPriors)
-  installSessionLabelTracking(ctx, labels, () => (
-    effortFromSelection(resolveCustomSelection(current().subagent))
-  ))
+  installSessionLabelTracking(ctx, labels)
+  const executions = new PlanExecutions(ctx, planPriors)
+  installPlanExecutionHttp(ctx, executions)
   installPlanModelRouting(
     ctx,
     () => resolveCustomSelection(current().planning),
     planPriors,
+    executions,
   )
 
   const runtime = ctx.subagents as unknown as SubagentRuntimeLike

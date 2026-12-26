@@ -87,16 +87,6 @@ export function resolveCustomSelection(route: RouteSwitchConfig | undefined): Mo
   return normalizeSelection(route.selection)
 }
 
-/** Effective selection for plan execution: panel override > settings custom > undefined. */
-export function resolvePlanExecuteSelection(
-  settings: Config | undefined,
-  panelOverride: ModelSelectionConfig | undefined,
-): ModelSelectionConfig | undefined {
-  const override = normalizeSelection(panelOverride)
-  if (override !== undefined) return override
-  return resolveCustomSelection(settings?.planExecute)
-}
-
 /** Compare two selections by provider, model, and optional reasoning effort. */
 export function sameModelSelection(
   a: ModelSelectionConfig | undefined,

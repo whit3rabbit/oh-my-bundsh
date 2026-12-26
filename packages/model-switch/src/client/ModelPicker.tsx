@@ -4,7 +4,7 @@
 
 import {
   useEffect, useId, useMemo, useRef, useState,
-  type FocusEvent, type KeyboardEvent,
+  type FocusEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent,
 } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-api-remotes/client'
 import type { ModelSelectionConfig } from '../shared.ts'
@@ -212,6 +212,14 @@ export function ModelPicker({
     close()
   }
 
+  /**
+   * WebKit does not focus a button on click, and a press on plain menu content focuses the body.
+   * Either one would close the menu through onBlur, before the click lands.
+   */
+  const onMouseDown = (event: ReactMouseEvent<HTMLDivElement>): void => {
+    if (open && (event.target as Partial<Element>).closest?.('input') == null) event.preventDefault()
+  }
+
   const chooseModel = (provider: string, model: string): void => {
     const row = choices.find(choice => choice.provider === provider && choice.model === model)
     const defaultEffort = row?.reasoning?.defaultEffort
@@ -254,9 +262,10 @@ export function ModelPicker({
   return (
     <div
       ref={rootRef}
-      className={[css.root, className].filter(Boolean).join(' ')}
+      className={[css.root, placement === 'top' && css.rootTop, className].filter(Boolean).join(' ')}
       onKeyDown={onRootKeyDown}
       onBlur={onBlur}
+      onMouseDown={onMouseDown}
     >
       <button
         ref={triggerRef}

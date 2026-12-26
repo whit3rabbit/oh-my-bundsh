@@ -3,7 +3,7 @@
  */
 
 import { useMemo } from 'react'
-import type { ClientRemote, SessionId } from '@deepseek-ai/dsh-api-remotes/client'
+import type { SessionId } from '@deepseek-ai/dsh-api-remotes/client'
 import type { ComposerChainProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ConfigStore } from './config-store.ts'
@@ -16,10 +16,8 @@ import type { SessionLabelStore } from './session-label-store.ts'
 export interface PlanReviewComposerInjected {
   store: ConfigStore
   labels: SessionLabelStore
-  remote: ClientRemote
   access: ModelCatalogAccess
   t: (key: LocaleKey) => string
-  isSessionRunning: (sessionId: SessionId) => boolean
 }
 
 export type PlanReviewComposerProps =
@@ -35,15 +33,13 @@ export function selectPlanReview({ pendingInteraction }: ComposerChainProps): Pe
 }
 
 export function PlanReviewComposer(props: PlanReviewComposerProps) {
-  const { matched, store, labels, remote, access, t, isSessionRunning } = props
+  const { matched, store, labels, access, t } = props
   const review = useMemo(() => planReviewOf(matched.questions), [matched])
   if (
     store === undefined
     || labels === undefined
-    || remote === undefined
     || access === undefined
     || t === undefined
-    || isSessionRunning === undefined
     || review === undefined
   ) {
     return null
@@ -54,10 +50,8 @@ export function PlanReviewComposer(props: PlanReviewComposerProps) {
       review={review}
       store={store}
       labels={labels}
-      remote={remote}
       access={access}
       t={t}
-      isSessionRunning={isSessionRunning}
     />
   )
 }

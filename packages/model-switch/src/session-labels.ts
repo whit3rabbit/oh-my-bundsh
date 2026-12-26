@@ -5,9 +5,9 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
-import type { Agent } from '@deepseek-ai/dsh-agent'
+import type { Agent, ModelSelection } from '@deepseek-ai/dsh-agent'
 import { formatModelLabel, SESSION_LABELS_ROUTE, type ModelLabelParts } from './label.ts'
-import type { ModelSelectionConfig } from './shared.ts'
+import { sameModelSelection, type ModelSelectionConfig } from './shared.ts'
 
 interface WebRouteHost {
   register(route: {
@@ -26,6 +26,19 @@ interface LlmInfoHost {
       defaultEffort?: string
     }
   }>
+}
+
+export function toSelectionConfig(selection: Readonly<ModelSelection> | undefined): ModelSelectionConfig | undefined {
+  if (selection === undefined || selection.provider.length === 0 || selection.model.length === 0) {
+    return undefined
+  }
+  return {
+    provider: selection.provider,
+    model: selection.model,
+    ...(selection.reasoningEffort !== undefined
+      ? { reasoningEffort: String(selection.reasoningEffort) }
+      : {}),
+  }
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -93,10 +106,11 @@ export class PlanPriorRegistry {
     this.entries.delete(sessionId)
   }
 
-  priorSnapshot(): Record<string, ModelSelectionConfig> {
+  /** Leaves out a session whose user chose another model since. */
+  priorSnapshot(currentOf: (sessionId: string) => ModelSelectionConfig | undefined): Record<string, ModelSelectionConfig> {
     const out: Record<string, ModelSelectionConfig> = {}
     for (const [sessionId, entry] of this.entries) {
-      out[sessionId] = entry.prior
+      if (sameModelSelection(currentOf(sessionId), entry.applied)) out[sessionId] = entry.prior
     }
     return out
   }
@@ -150,16 +164,10 @@ export async function resolveAgentLabel(
 export function installSessionLabelTracking(
   ctx: Context,
   registry: SessionLabelRegistry,
-  currentEffort: () => string | undefined,
 ): void {
   const refresh = (agent: Agent, explicitEffort?: string): void => {
     const sessionId = String(agent.session.header.id)
-    const fallbackEffort = explicitEffort ?? (
-      agent.model?.current()?.reasoningEffort !== undefined
-        ? String(agent.model.current()!.reasoningEffort)
-        : currentEffort()
-    )
-    void resolveAgentLabel(ctx, agent, fallbackEffort).then((label) => {
+    void resolveAgentLabel(ctx, agent, explicitEffort).then((label) => {
       if (label !== undefined) registry.set(sessionId, label)
     })
   }
@@ -192,6 +200,8 @@ export function installSessionLabelsHttp(
   registry: SessionLabelRegistry,
   planPriors: PlanPriorRegistry,
 ): void {
+  const currentOf = (sessionId: string): ModelSelectionConfig | undefined =>
+    toSelectionConfig(ctx.get('agents')?.list().find(({ session }) => String(session.id) === sessionId)?.model.current())
   let registered = false
   const mount = (web: WebRouteHost): void => {
     if (registered) return
@@ -208,7 +218,7 @@ export function installSessionLabelsHttp(
         sendJson(res, 200, {
           ok: true,
           value: registry.snapshot(),
-          planPrior: planPriors.priorSnapshot(),
+          planPrior: planPriors.priorSnapshot(currentOf),
         })
       },
     }), 'bundsh-model-switch: session-labels route')
@@ -222,12 +232,4 @@ export function installSessionLabelsHttp(
   ctx.inject(['webServer'], (webCtx) => {
     mount((webCtx as Context & { webServer: WebRouteHost }).webServer)
   })
-}
-
-/** Extract a non-empty reasoning effort id from a selection config. */
-export function effortFromSelection(
-  selection: ModelSelectionConfig | undefined,
-): string | undefined {
-  const effort = selection?.reasoningEffort
-  return effort !== undefined && effort.length > 0 ? effort : undefined
 }

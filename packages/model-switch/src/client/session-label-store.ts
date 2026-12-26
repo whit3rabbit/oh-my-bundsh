@@ -3,7 +3,7 @@
  * Polling runs only while at least one subagent header badge is mounted.
  */
 
-import { SESSION_LABELS_ROUTE } from '../label.ts'
+import { PLAN_EXECUTION_ROUTE, SESSION_LABELS_ROUTE } from '../label.ts'
 import type { ModelSelectionConfig } from '../shared.ts'
 
 export type SessionLabelMap = Readonly<Record<string, string>>
@@ -85,6 +85,18 @@ export class SessionLabelStore {
     } catch {
       return undefined
     }
+  }
+
+  /** Let `selection` carry out the plan under review, or take that back with `null`. */
+  async setPlanExecution(sessionId: string, selection: ModelSelectionConfig | null): Promise<void> {
+    const response = await fetch(PLAN_EXECUTION_ROUTE, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sessionId, selection }),
+    })
+    const body = await response.json().catch(() => undefined) as { ok?: boolean; error?: string } | undefined
+    if (body?.ok !== true) throw new Error(body?.error ?? `HTTP ${response.status}`)
   }
 
   private emit(): void {

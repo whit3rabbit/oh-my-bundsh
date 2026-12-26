@@ -3,16 +3,11 @@
  */
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { ClientRemote, SessionId } from '@deepseek-ai/dsh-api-remotes/client'
-import {
-  resolveCustomSelection,
-  resolvePlanExecuteSelection,
-  type ModelSelectionConfig,
-} from '../shared.ts'
+import type { SessionId } from '@deepseek-ai/dsh-api-remotes/client'
+import { resolveCustomSelection, type ModelSelectionConfig } from '../shared.ts'
 import type { ConfigStore } from './config-store.ts'
 import type { LocaleKey } from './locales.ts'
 import { ModelPicker, type ModelCatalogAccess } from './ModelPicker.tsx'
-import { executeWithTemporaryModel } from './plan-execution.ts'
 import { PlanMarkdown } from './PlanMarkdown.tsx'
 import type { PendingQuestionLike, PlanReview } from './plan-review.ts'
 import type { SessionLabelStore } from './session-label-store.ts'
@@ -24,51 +19,16 @@ export interface PlanReviewPanelProps {
   review: PlanReview
   store: ConfigStore
   labels: SessionLabelStore
-  remote: ClientRemote
   access: ModelCatalogAccess
   t: (key: LocaleKey) => string
-  isSessionRunning: (sessionId: SessionId) => boolean
 }
 
 function tooltip(description: string | undefined): { title?: string } {
   return description === undefined ? {} : { title: description }
 }
 
-async function selectModel(
-  remote: ClientRemote,
-  sessionId: SessionId,
-  selection: ModelSelectionConfig,
-): Promise<void> {
-  const result = await remote.session.selectModel({
-    sessionId,
-    provider: selection.provider,
-    model: selection.model,
-    ...(selection.reasoningEffort === undefined
-      ? {}
-      : { reasoningEffort: selection.reasoningEffort }),
-  })
-  if (!result.ok) {
-    throw new Error(`${result.error.code}: ${result.error.message}`)
-  }
-}
-
-async function waitSessionIdle(
-  sessionId: SessionId,
-  isSessionRunning: (sessionId: SessionId) => boolean,
-): Promise<void> {
-  const sleep = (ms: number) => new Promise<void>(resolve => { window.setTimeout(resolve, ms) })
-  const start = Date.now()
-  while (!isSessionRunning(sessionId) && Date.now() - start < 2_000) {
-    await sleep(100)
-  }
-  const busySince = Date.now()
-  while (isSessionRunning(sessionId) && Date.now() - busySince < 10 * 60_000) {
-    await sleep(250)
-  }
-}
-
 export function PlanReviewPanel({
-  pending, review, store, labels, remote, access, t, isSessionRunning,
+  pending, review, store, labels, access, t,
 }: PlanReviewPanelProps) {
   const snap = useSyncExternalStore(
     listener => store.subscribe(listener),
@@ -93,9 +53,18 @@ export function PlanReviewPanel({
 
   useEffect(() => {
     if (!settingsReady || pickerReady) return
-    setPanelSelection(settingsSelection)
-    setPickerReady(true)
-  }, [settingsReady, settingsSelection, pickerReady])
+    let cancelled = false
+    void (async () => {
+      // Without a saved choice, the plan is carried out by the model from before planning.
+      const selection = settingsSelection
+        ?? await labels.fetchPlanPrior(pending.sessionId)
+        ?? access.currentSelection(pending.sessionId)
+      if (cancelled) return
+      setPanelSelection(selection)
+      setPickerReady(true)
+    })()
+    return () => { cancelled = true }
+  }, [settingsReady, settingsSelection, pickerReady, labels, access, pending.sessionId])
 
   const settle = (send: () => Promise<void>): void => {
     setBusy(true)
@@ -117,32 +86,14 @@ export function PlanReviewPanel({
 
   const approve = (): void => {
     settle(async () => {
-      const prior = await labels.fetchPlanPrior(pending.sessionId)
-      const live = access.currentSelection(pending.sessionId)
-      const fallback = (await access.loadCatalog()).default
-      const current = live ?? fallback
-      const restoreTo = prior ?? current
-      const effective = resolvePlanExecuteSelection(snap.value, panelSelection) ?? restoreTo
-
-      if (effective === undefined) {
+      if (panelSelection === undefined) return sendAnswer(review.approve.label)
+      await labels.setPlanExecution(pending.sessionId, panelSelection)
+      try {
         await sendAnswer(review.approve.label)
-        return
+      } catch (cause) {
+        await labels.setPlanExecution(pending.sessionId, null).catch(() => {})
+        throw cause
       }
-
-      await executeWithTemporaryModel({
-        current,
-        restoreTo,
-        selected: effective,
-        setModel: selection => selectModel(remote, pending.sessionId, selection),
-        waitUntilIdle: () => waitSessionIdle(pending.sessionId, isSessionRunning),
-        execute: () => sendAnswer(review.approve.label),
-        onRestoreError: (cause) => {
-          console.warn('bundsh-model-switch: failed to restore main session model after plan execution', cause)
-          if (!mountedRef.current) return
-          const detail = cause instanceof Error ? cause.message : String(cause)
-          setError(`${t('restoreError')}: ${detail}`)
-        },
-      })
     })
   }
 

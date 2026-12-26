@@ -5,6 +5,9 @@
 /** Local HTTP endpoint exposing subagent labels and pre-plan models. */
 export const SESSION_LABELS_ROUTE = '/_dsh/bundsh-model-switch/session-labels'
 
+/** Local endpoint that switches a session to the model that carries out its plan. */
+export const PLAN_EXECUTION_ROUTE = '/api/bundsh-model-switch/plan-execution'
+
 export interface ModelLabelParts {
   modelName: string
   contextWindow?: number

@@ -3,16 +3,14 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } fro
 import { join } from 'node:path'
 import { ConfigStore, type ConfigSettingsRemote } from '../packages/model-switch/src/client/config-store.ts'
 import { filterModelGroups } from '../packages/model-switch/src/client/picker-filter.ts'
-import { executeWithTemporaryModel } from '../packages/model-switch/src/client/plan-execution.ts'
 import { isQuestionCarrier, planReviewOf } from '../packages/model-switch/src/client/plan-review.ts'
-import { formatContextWindow, formatModelLabel, SESSION_LABELS_ROUTE } from '../packages/model-switch/src/label.ts'
+import { formatContextWindow, formatModelLabel, PLAN_EXECUTION_ROUTE, SESSION_LABELS_ROUTE } from '../packages/model-switch/src/label.ts'
 import { mergeAgentOptions } from '../packages/model-switch/src/merge.ts'
 import {
   AUXILIARY_NS,
   DEFAULT_MODEL_NS,
   MODEL_SWITCH_NS,
   resolveCustomSelection,
-  resolvePlanExecuteSelection,
   resolveRuntimeConfig,
   sameModelSelection,
 } from '../packages/model-switch/src/shared.ts'
@@ -35,16 +33,6 @@ describe('shared config helpers', () => {
     })
     expect(resolveCustomSelection(resolved.planning)).toBeUndefined()
     expect(resolveCustomSelection(resolved.planExecute)).toBeUndefined()
-  })
-
-  test('panel override takes priority over saved plan execution route', () => {
-    const settings = {
-      planExecute: { mode: 'custom' as const, selection: { provider: 'a', model: 'm1' } },
-    }
-    expect(resolvePlanExecuteSelection(settings, { provider: 'b', model: 'm2', reasoningEffort: 'low' }))
-      .toEqual({ provider: 'b', model: 'm2', reasoningEffort: 'low' })
-    expect(resolvePlanExecuteSelection(settings, undefined))
-      .toEqual({ provider: 'a', model: 'm1' })
   })
 
   test('sameModelSelection compares provider, model, and effort', () => {
@@ -90,7 +78,7 @@ describe('labels and picker helpers', () => {
   })
 })
 
-describe('plan review narrowing and execution', () => {
+describe('plan review narrowing', () => {
   test('narrows valid plan review carriers and ignores generic questions', () => {
     const carrier = {
       kind: 'plan-review',
@@ -114,72 +102,6 @@ describe('plan review narrowing and execution', () => {
       decline: { label: 'Keep planning' },
     })
     expect(planReviewOf([{ id: 'q', question: 'Pick one', options: [{ label: 'A' }] }])).toBeUndefined()
-  })
-
-  test('switches and restores main model, including planning -> main handoff', async () => {
-    const log: string[] = []
-    const main = { provider: 'p', model: 'main' }
-    const planning = { provider: 'p', model: 'plan' }
-    const exec = { provider: 'p', model: 'exec' }
-
-    // Normal switch: main -> exec -> main
-    await executeWithTemporaryModel({
-      current: main,
-      selected: exec,
-      setModel: async s => { log.push(`set:${s.model}`) },
-      waitUntilIdle: async () => { log.push('idle') },
-      execute: async () => { log.push('exec') },
-      onRestoreError: () => { throw new Error('unexpected') },
-    })
-    expect(log).toEqual(['set:exec', 'exec', 'idle', 'set:main'])
-
-    // Planning -> follow main: switches before exec, no extra restore
-    log.length = 0
-    await executeWithTemporaryModel({
-      current: planning,
-      restoreTo: main,
-      selected: main,
-      setModel: async s => { log.push(`set:${s.model}`) },
-      waitUntilIdle: async () => { log.push('idle') },
-      execute: async () => { log.push('exec') },
-      onRestoreError: () => { throw new Error('unexpected') },
-    })
-    expect(log).toEqual(['set:main', 'exec'])
-
-    // Planning -> custom exec -> restore main
-    log.length = 0
-    await executeWithTemporaryModel({
-      current: planning,
-      restoreTo: main,
-      selected: exec,
-      setModel: async s => { log.push(`set:${s.model}`) },
-      waitUntilIdle: async () => { log.push('idle') },
-      execute: async () => { log.push('exec') },
-      onRestoreError: () => { throw new Error('unexpected') },
-    })
-    expect(log).toEqual(['set:exec', 'exec', 'idle', 'set:main'])
-
-    // Missing current refuses
-    await expect(executeWithTemporaryModel({
-      current: undefined,
-      selected: exec,
-      setModel: async () => {},
-      waitUntilIdle: async () => {},
-      execute: async () => {},
-      onRestoreError: () => {},
-    })).rejects.toThrow('Cannot determine')
-
-    // Restore error invokes callback
-    let restoreErr: unknown
-    await executeWithTemporaryModel({
-      current: main,
-      selected: exec,
-      setModel: async (s) => { if (s.model === 'main') throw new Error('boom') },
-      waitUntilIdle: async () => {},
-      execute: async () => {},
-      onRestoreError: (cause) => { restoreErr = cause },
-    })
-    expect((restoreErr as Error).message).toBe('boom')
   })
 })
 
@@ -302,11 +224,32 @@ describe('in the real engine', () => {
           planning: { mode: 'custom', selection: { provider: 'probe', model: 'plan-custom' } },
         },
       },
-      { insert: [{ id: 'model-switch-probe', name: '@fixture/model-switch-probe', config: { cwd: temp(), output } }] },
+      { insert: [{ id: 'model-switch-probe', name: '@fixture/model-switch-probe', config: { cwd: temp(), output, answers: files } }] },
     ]))
 
     const app = launch({ env, args: ['--patch', patch] })
     try {
+      await app.until('dsh web: http')
+      const url = /dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())?.[1] as string
+      const login = await fetch(url, { redirect: 'manual' })
+      const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+      const post = (body: unknown, headers: Record<string, string> = { cookie }): Promise<Response> => fetch(new URL(PLAN_EXECUTION_ROUTE, url), {
+        method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body),
+      })
+      // What the review panel does: name the model, then answer the review.
+      const approveWith = async (sessionId: string, model: string): Promise<void> => {
+        await app.until(`probe asks about ${sessionId}`)
+        expect((await post({ sessionId, selection: { provider: 'probe', model } }, {})).status).toBe(401)
+        expect((await post({ sessionId, selection: { provider: 'nobody', model } })).status).toBe(400)
+        // An answer that did not arrive: the session goes on planning with its model.
+        expect((await post({ sessionId, selection: { provider: 'probe', model: 'lost' } })).status).toBe(200)
+        expect((await post({ sessionId, selection: null })).status).toBe(200)
+        expect(await (await post({ sessionId, selection: { provider: 'probe', model } })).json()).toEqual({ ok: true })
+        writeFileSync(join(files, sessionId), '')
+      }
+      await approveWith('probe-other', 'exec-custom')
+      await approveWith('probe-same', 'plan-custom')
+      await approveWith('probe-picked', 'exec-custom')
       await app.until('model-switch probe finished')
     } finally {
       await app.stop()
@@ -318,6 +261,7 @@ describe('in the real engine', () => {
       settingsNamespaces: string[]
       defaultChildId: string
       explicitChildId: string
+      defaultModel: unknown
       calls: { sessionId: string; provider: string; model: string; reasoningEffort?: string }[]
     }
     if (result.error) throw new Error(result.error)
@@ -333,5 +277,14 @@ describe('in the real engine', () => {
 
     const mainCalls = result.calls.filter(c => c.sessionId === 'probe-main')
     expect(mainCalls.map(c => c.model)).toEqual(['plan-custom', 'main-model'])
+
+    // The planning turn, the two steps that carry out the plan, and the next message.
+    const modelsOf = (id: string): string[] => result.calls.filter(c => c.sessionId === id).map(c => c.model)
+    expect(modelsOf('probe-other')).toEqual(['plan-custom', 'exec-custom', 'exec-custom', 'main-model'])
+    expect(modelsOf('probe-same')).toEqual(['plan-custom', 'plan-custom', 'plan-custom', 'main-model'])
+    // The user picked a model while the plan was carried out.
+    expect(modelsOf('probe-picked')).toEqual(['plan-custom', 'exec-custom', 'picked', 'picked'])
+    // A model for one plan never becomes the default of new sessions.
+    expect(JSON.stringify(result.defaultModel ?? null)).not.toContain('custom')
   }, 60_000)
 })

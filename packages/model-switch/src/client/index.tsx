@@ -41,7 +41,6 @@ interface RemoteModelsHost {
 }
 
 interface SessionsListSnapshot {
-  byId: Record<string, { running?: boolean } | undefined>
   projectionsBySession?: Record<string, {
     values?: {
       modelSelection?: {
@@ -132,12 +131,8 @@ export function apply(ctx: Context): void {
   const planInject = (): PlanReviewComposerInjected => ({
     store,
     labels,
-    remote,
     access,
     t,
-    isSessionRunning: (sessionId: SessionId) => (
-      sessions.list.getSnapshot().byId[sessionId]?.running === true
-    ),
   })
 
   ctx.slots.inject('conversation.composer', () => ctx.slots.register({

@@ -2,11 +2,18 @@
  * Test fixture plugin: records the exact provider/model/reasoningEffort seen on
  * each LLM request for subagent routing and planning mode transitions.
  */
-import { writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { LlmAdapter, createUserMessage } from '@deepseek-ai/dsh-llm'
 
 export const name = 'model-switch-probe'
 export const inject = ['llm', 'agents', 'agentPresets', 'subagents', 'commands']
+
+function* call(name, input) {
+  yield { type: 'block-start', index: 0, blockType: 'tool-call' }
+  yield { type: 'block-end', index: 0, block: { type: 'tool-call', id: `call-${name}`, name, arguments: JSON.stringify(input) } }
+  yield { type: 'finish', reason: { kind: 'tool-calls' } }
+}
 
 function* reply(text) {
   yield { type: 'block-start', index: 0, blockType: 'text' }
@@ -16,6 +23,8 @@ function* reply(text) {
 
 class ProbeAdapter extends LlmAdapter {
   calls = []
+  /** Sessions that plan, then carry out their plan in two steps: what each does next. */
+  planned = new Map()
 
   resolveModel(provider, model) {
     return Promise.resolve({
@@ -45,7 +54,9 @@ class ProbeAdapter extends LlmAdapter {
       model: options.model,
       reasoningEffort: options.reasoningEffort,
     })
-    yield* reply('OK')
+    const step = this.planned.get(options.sessionId)?.shift()
+    if (step === undefined) yield* reply('OK')
+    else yield* step()
   }
 }
 
@@ -59,6 +70,38 @@ export function apply(ctx, config) {
       writeFileSync(config.output, JSON.stringify(result))
       process.stderr.write('model-switch probe finished\n')
     })
+
+  /** Plan, wait until the test approves the plan, carry it out, and send one more message. */
+  async function review(sessionId) {
+    const { agent, dispose } = await ctx.agents.create({
+      sessionId,
+      meta: { cwd: config.cwd },
+      agentOptions: { provider: 'probe', model: 'main-model' },
+      setup: agentCtx => ctx.agentPresets.mount(agentCtx, 'standard').then(() => undefined),
+    })
+    adapter.planned.set(sessionId, [
+      () => call('exit_plan_mode', { plan: '# Plan' }),
+      () => {
+        if (sessionId === 'probe-picked') agent.model.select({ provider: 'probe', model: 'picked' })
+        return call('glob', { pattern: '*' })
+      },
+    ])
+    const stop = ctx.on('user-questions/request', async ({ questions }) => {
+      process.stderr.write(`probe asks about ${sessionId}\n`)
+      while (!existsSync(join(config.answers, sessionId))) await new Promise(resolve => { setTimeout(resolve, 20) })
+      return { answers: questions.map(({ id, intent }) => ({ id, selected: [intent.approve] })) }
+    }, { prepend: true })
+    const say = async (text) => {
+      agent.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } }))
+      await agent.whenIdle()
+    }
+    await agent.whenIdle()
+    await ctx.commands.execute(agent, '/plan', [], new AbortController().signal)
+    await say('make a plan')
+    await say('next')
+    stop()
+    await dispose?.()
+  }
 
   async function run() {
     await ctx.get('loader')?.await()
@@ -112,14 +155,13 @@ export function apply(ctx, config) {
       agent.followup(createUserMessage({ content: [{ type: 'text', text: 'back to main' }], source: { kind: 'user' } }))
       await agent.whenIdle()
 
-      const labelsRes = await fetch(`http://127.0.0.1:${config.port ?? ''}`)
-        .catch(() => undefined)
-      void labelsRes
+      for (const sessionId of ['probe-other', 'probe-same', 'probe-picked']) await review(sessionId)
 
       return {
         settingsNamespaces,
         defaultChildId: defaultChild.childId,
         explicitChildId: explicitChild.childId,
+        defaultModel: ctx.get('settings')?.describe({ redactSecrets: true }).find(({ ns }) => ns === 'agent-default-model')?.value,
         calls: adapter.calls,
       }
     } finally {

@@ -15,7 +15,6 @@ export {
   DEFAULT_MODEL_NS,
   AUXILIARY_NS,
   resolveCustomSelection,
-  resolvePlanExecuteSelection,
   sameModelSelection,
 } from './shared.ts'
 

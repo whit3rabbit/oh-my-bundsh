@@ -115,7 +115,6 @@
 .frame {
   display: flex;
   justify-content: center;
-  width: 100%;
   padding: 6px calc(var(--dsh-composer-side-clearance, 0px) + 16px) 10px;
 }
 
@@ -124,7 +123,6 @@
   flex-direction: column;
   width: 100%;
   max-width: var(--dsh-chat-content-width, 100%);
-  overflow: hidden;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: var(--dsw-radius-xl, 16px);
   background: var(--dsw-specific-input-major, var(--dsw-alias-bg-overlay));
@@ -143,6 +141,8 @@
   flex-shrink: 0;
   gap: 8px;
   padding: 12px 16px;
+  /* The card itself must not clip: the picker's menu opens over its edge. */
+  border-radius: calc(var(--dsw-radius-xl, 16px) - 1px) calc(var(--dsw-radius-xl, 16px) - 1px) 0 0;
   background: var(--dsw-alias-state-warn-tertiary, color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent));
   color: var(--dsw-alias-state-warn-primary, var(--dsw-alias-label-primary));
   font-size: 14px;
@@ -313,6 +313,7 @@
 }
 
 .actions {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
