@@ -79,6 +79,11 @@ describe.each(plugins)('%s', (name) => {
   }, 60_000)
 })
 
+// Not in the block above: the launcher and the bundle need one too.
+test.each(['launcher', 'bundle', ...plugins])('%s has a README with its npm name as the title', (name) => {
+  expect(readFileSync(join(packages, name, 'README.md'), 'utf8').split('\n')[0]?.replaceAll('`', '')).toBe(`# ${manifest(name).name}`)
+})
+
 test('no row in the bundle is without a package', () => {
   expect(rows.map(row => row.id).sort()).toEqual(plugins.map(name => `bundsh-${name}`).sort())
 })
