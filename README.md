@@ -12,7 +12,7 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 
 ## Features
 
-Each feature is a plugin that you can switch off. All are on from the first start, except the two marked **off**. The links explain what a plugin does, its settings and its limits.
+Each feature is a plugin that you can switch off. All are on from the first start, except those marked **off**. The links explain what a plugin does, its settings and its limits.
 
 | Plugin | What you get | Commands |
 | --- | --- | --- |
@@ -36,6 +36,7 @@ Each feature is a plugin that you can switch off. All are on from the first star
 | [herdr](packages/herdr/README.md) | Status and messages in the Herdr terminal program and desktop app. Does nothing elsewhere | |
 | [gallery](packages/gallery/README.md) | These plugins on the **Plugins** page, each with an explanation, a picture and a switch | |
 | [banner](packages/banner/README.md) | The plugin version in the terminal at startup. The smallest working plugin, to copy for your own | |
+| [pet](packages/pet/README.md) | **Off.** A small animated pet that shows when an agent works, is done, failed or needs you. Ten to choose from, and it finds those you installed with [Petdex](https://petdex.dev) | `/pet` |
 | [worktree](packages/worktree/README.md) | **Off.** The agent works on its own branch in a Git worktree, while your files stay as they are | |
 | [auto](packages/auto/README.md) | **Off, experimental.** A small model on your own GPU judges tool calls, and asks you about those that look destructive. It misses some, and never approves anything | `/auto` |
 
