@@ -28,7 +28,7 @@ The Mac was locked, so nobody watched the window. Its page is suspended in that 
 
 ## Bugs
 
-**All of these are fixed in [dsh-bun#104](https://github.com/whit3rabbit/dsh-bun/pull/104), which is in dsh-bun from `v0.4.0-rc.1-bun1.5.0-r3-privacy` on.** No published version of `bundsh` has them, because none has `bundsh desktop` yet, and the first one will use that release or a later one. The table describes the window before the fix. On macOS 13, the page is still suspended after the fix. A second window that is open at the same time has a storage of its own.
+**All of these are fixed in [dsh-bun#104](https://github.com/whit3rabbit/dsh-bun/pull/104), which is in dsh-bun from `v0.4.0-rc.1-bun1.5.0-r3-privacy` on.** No published version of `bundsh` has them: 0.0.3, the first with `bundsh desktop`, uses `r4`. The table describes the window before the fix. On macOS 13, the page is still suspended after the fix. A second window that is open at the same time has a storage of its own.
 
 The fixed window was used on the screen on 2026-12-27, with the plugins that are on by default. The dialogs open, and an unsaved draft comes back after a restart, with the sidebar and the session. A file dragged from Finder becomes an attachment, and a sidebar tab can be moved by dragging.
 

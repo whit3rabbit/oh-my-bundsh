@@ -354,7 +354,7 @@
     },
     "packages/launcher": {
       "name": "bundsh",
-      "version": "0.0.2",
+      "version": "0.0.3",
       "bin": {
         "bundsh": "bin/bundsh.cjs",
       },
