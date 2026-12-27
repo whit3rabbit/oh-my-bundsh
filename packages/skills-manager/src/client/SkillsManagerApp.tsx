@@ -302,7 +302,7 @@ export function SkillsManagerApp({
                   {summary.manualOnly > 0 && <span><strong>{summary.manualOnly}</strong> manual-only</span>}
                   {summary.disabled > 0 && <span><strong>{summary.disabled}</strong> disabled</span>}
                   {summary.shadowed > 0 && <span><strong>{summary.shadowed}</strong> shadowed</span>}
-                  {summary.invalid > 0 && <span style={{ color: 'var(--dsw-alias-state-error,#ef4444)' }}><strong>{summary.invalid}</strong> invalid</span>}
+                  {summary.invalid > 0 && <span style={{ color: 'var(--dsw-alias-state-error-primary,#ef4444)' }}><strong>{summary.invalid}</strong> invalid</span>}
                   {state?.marketplaceAvailable && <ui.Tag tone="info">Marketplace synced</ui.Tag>}
                 </div>
               )}

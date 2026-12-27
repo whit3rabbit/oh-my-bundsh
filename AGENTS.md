@@ -47,6 +47,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `sidebar` | Files, editor, Git, tasks and terminals beside the chat. Every Git command must go through `guardedGit()`, so that nothing a repository names can run |
 | `skills-manager` | Skills page: browse, toggle, create, import and trash. It reaches `marketplace` only through an optional service |
 | `stats` | Turns on the engine's Statistics tab |
+| `themes` | **Settings > Themes** and the format [`bundsh-theme/v1`](docs/themes.md). Never keep or send the text of a theme's value, only what `hex()` or `parseRadius()` wrote. It must refuse main text that cannot be read, which could hide an approval |
 | `thinking` | `/effort`, a control in the composer and a shortcut for the thinking effort |
 | `tool-ast` | `ast_grep` and `ast_edit` |
 | `worktree` | Turns on the engine's worktree tools. Off by default. Keep `retainOnArchive`: the engine's cleanup runs the repository's Git filters outside the sandbox |
@@ -79,7 +80,8 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Two branches that merge cleanly can still break each other.** With several pull requests open, merge them in a scratch checkout and run the tests there. New rules in `tests/plugins.test.ts` apply to packages that another branch adds.
 - **A pattern that runs on a tool call must take linear time.** A call can hold a whole file, and matching blocks every session. Never put two "anything, then" parts in one regular expression. Look for the parts one after another, and test with a line of 200 KB.
 - **A call from the page to the engine needs every argument.** `ctx.remote.settings.mutate(ns, ops)` throws at run time: pass the revision, or `undefined` for none. Client types written by hand can hide this.
-- **`bun test` opens only the Providers and Skills pages**, in jsdom. Copy `tests/providers-page.test.ts` for others. After a change to browser code, use the page in the real app with an empty `BUNDSH_HOME`. Save, change and remove something, then read what was written to the profile.
+- **`bun test` opens only the Providers, Skills and Themes pages**, in jsdom. Copy `tests/providers-page.test.ts` for others. After a change to browser code, use the page in the real app with an empty `BUNDSH_HOME`. Save, change and remove something, then read what was written to the profile.
+- **A misspelled color token fails silently.** `var(--dsw-alias-x,#3b82f6)` shows the fallback, and no theme reaches it. `tests/themes.test.ts` compares the names in the browser builds with the engine's.
 - **A script must not contain a path of your computer.** This repository is public. Take the path as an argument.
 
 ## Rules
@@ -109,7 +111,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `ghostty`, `model-switch`, `providers`, `sidebar`, `skills-manager`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `ghostty`, `model-switch`, `providers`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |
 | `src/engine` in `lsp` | `bun scripts/copy-lsp.ts` |
 | `src/engine` in `marketplace` | `bun scripts/copy-hooks.ts` |

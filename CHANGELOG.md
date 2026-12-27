@@ -6,6 +6,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Added
 
+- Themes: **Settings > Themes** changes the colors of the whole app. Eight are included, among them Catppuccin, Nord, Gruvbox and one with high contrast. You can import themes made for the DSH Theme plugin and others, or [make your own](docs/themes.md) from three colors. Light and dark mode still work, and nothing changes until you choose one ([#38](https://github.com/whit3rabbit/oh-my-bundsh/pull/38))
 - A small animated pet that shows when an agent works, is done, failed or needs you. It is off: turn it on with `bundsh plugin enable pet`, and choose one of ten with `/pet`. Pets that you installed with Petdex or for Codex work too ([#37](https://github.com/whit3rabbit/oh-my-bundsh/pull/37))
 - More pets, from Petdex: browse, search and download them under Settings > Pet. Nothing contacts Petdex until you choose to connect. The pet now talks in a speech bubble ([#39](https://github.com/whit3rabbit/oh-my-bundsh/pull/39))
 - On a Mac, `brew install --cask whit3rabbit/tap/bundsh` installs an app with everything in it, without Node.js. macOS blocks it until you run [one more command](README.md#homebrew-on-a-mac) ([#32](https://github.com/whit3rabbit/oh-my-bundsh/pull/32))
@@ -13,6 +14,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Fixed
 
+- The Providers and Skills pages use the app's own colors for links, focus and errors, instead of a fixed blue and red ([#38](https://github.com/whit3rabbit/oh-my-bundsh/pull/38))
 - A read-only task (`dispatch_task` or `/fork --ro`) can no longer change files through its shell after you widen the permissions of its session. `/permission` with a wider mode now fails there, and the task cannot ask for wider permissions for one command. To go on with write access, fork its session and widen the permissions of the fork ([#35](https://github.com/whit3rabbit/oh-my-bundsh/pull/35))
 - Herdr no longer shows bundsh as idle for a moment between the end of a child agent, such as the `/review` reviewer, and its parent's reply. This could happen on a slow computer ([#29](https://github.com/whit3rabbit/oh-my-bundsh/pull/29))
 - In Herdr, the terminal where bundsh runs no longer stops taking keys, Ctrl+C included, when you press Enter after Alt+[ or Alt+O. Enter and Ctrl+C also work right after Escape ([#30](https://github.com/whit3rabbit/oh-my-bundsh/pull/30))

@@ -226,7 +226,7 @@ try {
     const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
     const get = path => fetch(new URL(path, url), { headers: { cookie } })
     const page = await (await get('/')).text()
-    for (const name of ['ghostty', 'model-switch', 'providers', 'sidebar', 'skills-manager', 'thinking']) {
+    for (const name of ['ghostty', 'model-switch', 'providers', 'sidebar', 'skills-manager', 'themes', 'thinking']) {
       const path = new RegExp(`"id":"@bundsh/${name}","url":"([^"]+)"`, 'u').exec(page)?.[1]
       check(path && (await get(`/${path}`)).ok, `a read-only installation serves the browser part of ${name}`)
     }

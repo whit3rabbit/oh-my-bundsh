@@ -1,0 +1,21 @@
+{
+  "$schema": "https://raw.githubusercontent.com/whit3rabbit/oh-my-bundsh/main/packages/themes/template/schema.json",
+  "format": "bundsh-theme/v1",
+  "id": "my-theme",
+  "name": "My theme",
+  "version": "1.0.0",
+  "author": "",
+  "license": "MIT",
+  "colors": {
+    "light": {
+      "bg": "#f7f9f6",
+      "surface": "#ffffff",
+      "accent": "#2f6b45"
+    },
+    "dark": {
+      "bg": "#131814",
+      "surface": "#1c231e",
+      "accent": "#8fd0a5"
+    }
+  }
+}
