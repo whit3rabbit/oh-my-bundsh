@@ -12,29 +12,51 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 
 ## Features
 
-| Feature | What you get | From |
+Each feature is a plugin that you can switch off. All are on from the first start, except the two marked **off**. The links explain what a plugin does, its settings and its limits.
+
+| Plugin | What you get | Commands |
 | --- | --- | --- |
-| Model providers | Search more than 340 local servers, gateways and hosted services, such as Ollama, LM Studio, OpenRouter, OpenAI and Anthropic | [providers](packages/providers) |
-| A model for each job | Separate models for the main agent, subagents, planning, carrying out a plan, and small background tasks | [model-switch](packages/model-switch) |
-| Thinking effort | Change how long the model thinks with a slider beside the message box, `/effort` or a shortcut | [thinking](packages/thinking) |
-| Marketplace | Install Claude Code plugins and skills from Git repositories | [marketplace](packages/marketplace) |
-| Skills manager | A page to browse, create, import and switch off skills, including those of Claude Code, Codex, Cursor and others | [skills-manager](packages/skills-manager) |
-| Code intelligence | Definitions, references, type errors and renames from real language servers, and search and rewrite by syntax | [lsp](packages/lsp), [tool-ast](packages/tool-ast) |
-| Debugger | The agent sets breakpoints, steps and reads variables | [debug](packages/debug) |
-| Subagents and sessions | The agent hands research or code tasks to agents of its own, and can read and message your other sessions. `/fork` starts a task that knows the conversation so far | [dispatch](packages/dispatch) |
-| Code review | `/review` by a separate agent that cannot change files | [code-review](packages/code-review) |
-| Protection from stale edits | The agent must read a file before it changes it, and again if the file changed since | [read-guard](packages/read-guard) |
-| Statistics | Tokens, cache hits and time of each turn and step, in a tab beside the chat | [stats](packages/stats) |
-| Session search | The agent looks up what was done in earlier sessions of the same directory | [session-search](packages/session-search) |
-| Long conversations | Structured summaries, on request or before the context fills | [compact](packages/compact) |
-| MCP tools with any model | Tool schemas adapted to what each provider accepts | [schema-compat](packages/schema-compat) |
-| Browser | The agent opens and uses web pages in your installed Chrome, Edge, Brave or Chromium, and you watch and can take over in the sidebar. It asks before it opens a site that is not on your computer | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) |
-| Herdr | Status and messages in the Herdr terminal program and desktop app | [herdr](packages/herdr) |
-| Files, editor and Git | Browse and edit the workspace, see diffs and history, commit, and follow child agents, in panels beside and below the chat | [sidebar](packages/sidebar) |
-| Separate checkouts | The agent works on its own branch in a Git worktree, while your files stay as they are. Off by default | [worktree](packages/worktree) |
-| Ghostty terminal | Shell tabs in the Web UI's sidebar, drawn by Ghostty's emulator | [ghostty](packages/ghostty) |
-| Open in your own apps | Open a session's folder in Ghostty, iTerm2, Warp, kitty, VS Code, Cursor, Zed and others that you have installed | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/host/open-in-app/README.md) |
-| Private by default | No telemetry and no DeepSeek account. Web search without a key | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) |
+| [providers](packages/providers/README.md) | Search more than 340 local servers, gateways and hosted services, such as Ollama, LM Studio, OpenRouter, OpenAI and Anthropic | |
+| [model-switch](packages/model-switch/README.md) | Separate models for the main agent, subagents, planning, carrying out a plan, and small background tasks | |
+| [thinking](packages/thinking/README.md) | Change how long the model thinks, with a slider beside the message box, a command or a shortcut | `/effort` |
+| [marketplace](packages/marketplace/README.md) | Install Claude Code plugins and skills from Git repositories. You approve their programs before they run | `/marketplace`, `/skills` |
+| [skills-manager](packages/skills-manager/README.md) | A page to browse, create, import and switch off skills, including those of Claude Code, Codex, Cursor and others | |
+| [lsp](packages/lsp/README.md) | The agent finds definitions, references and type errors, and renames symbols, with real language servers. TypeScript, JavaScript and Python work at once | `/lsp` |
+| [tool-ast](packages/tool-ast/README.md) | The agent searches and rewrites code by syntax instead of text | |
+| [debug](packages/debug/README.md) | The agent sets breakpoints, steps and reads variables, once you have installed a debugger for your language | |
+| [dispatch](packages/dispatch/README.md) | Background tasks for research or code, a fork that knows the conversation so far, and messages between sessions | `/fork`, `/talk`, `/team`, `/agents` |
+| [code-review](packages/code-review/README.md) | A separate agent that cannot change files reviews your changes | `/review`, `/review-status`, `/review-cancel` |
+| [read-guard](packages/read-guard/README.md) | The agent must read a file before it changes it, and again if the file changed since. Shell commands are not covered | |
+| [compact](packages/compact/README.md) | Structured summaries of long conversations, on request or before the context fills | `/compact`, `/autocompact` |
+| [session-search](packages/session-search/README.md) | The agent looks up what was done in earlier sessions of the same directory | |
+| [stats](packages/stats/README.md) | Tokens, cache hits and time of each turn and step, in a tab beside the chat | |
+| [sidebar](packages/sidebar/README.md) | Files, an editor, Git, tasks and terminals, in panels beside and below the chat | |
+| [ghostty](packages/ghostty/README.md) | Shell tabs in the right sidebar, drawn by Ghostty's terminal emulator | |
+| [schema-compat](packages/schema-compat/README.md) | MCP tools work with Kimi, Gemini, OpenAI and local servers, because their schemas are adapted | |
+| [herdr](packages/herdr/README.md) | Status and messages in the Herdr terminal program and desktop app. Does nothing elsewhere | |
+| [gallery](packages/gallery/README.md) | These plugins on the **Plugins** page, each with an explanation, a picture and a switch | |
+| [banner](packages/banner/README.md) | The plugin version in the terminal at startup. The smallest working plugin, to copy for your own | |
+| [worktree](packages/worktree/README.md) | **Off.** The agent works on its own branch in a Git worktree, while your files stay as they are | |
+| [auto](packages/auto/README.md) | **Off, experimental.** A small model on your own GPU judges tool calls, and asks you about those that look destructive. It misses some, and never approves anything | `/auto` |
+
+These come with the engine:
+
+| Feature | What you get |
+| --- | --- |
+| [Browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) | The agent opens and uses web pages in your installed Chrome, Edge, Brave or Chromium, without your sign-ins. You watch and can take over in the sidebar. It asks before it opens a site that is not on your computer. Its tools add about 2,000 tokens to each request |
+| [Computer use](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/computer-use/cua/README.md), on macOS | **Off.** The agent reads and operates your desktop applications, after asking about each one. Turn it on under **Plugins > Computer use**. It adds about 6,000 tokens to each request, too many for a model with a 32K context window |
+| [Open in your own apps](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/host/open-in-app/README.md) | Open a session's folder in Ghostty, iTerm2, Warp, kitty, VS Code, Cursor, Zed and others that you have installed |
+| [Private by default](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) | No telemetry and no DeepSeek account. Web search without a key |
+
+### Turn a plugin on or off
+
+Open **Plugins** in the Web UI and use the switch under **Oh My BunDSH**. It applies at once.
+
+Or do it in a terminal, then restart `bundsh`. This works for `browser` too. From a clone, write `bun run bundsh` instead of `bundsh`:
+
+```sh
+bundsh plugin disable tool-ast
+```
 
 ## Install
 
@@ -115,45 +137,6 @@ Sessions, settings and keys stay in `~/.bundsh`, separate from any `~/.dsh`. Set
 A `.env` file in your project is not read, because a repository could use it to redirect your requests. Put keys in **Settings > Models** or in `~/.bundsh/.env`. To read a project's file anyway, start with `DSH_PROJECT_ENV=1`.
 
 The agent can run commands and read your files. Read the engine's [safety notes](https://github.com/whit3rabbit/dsh-bun/blob/privacy/SAFETY.md) first.
-
-## Included plugins
-
-All of them are on from the first start, except `auto`, `worktree` and computer use. Nothing is asked during setup. Names that start with `/` are commands you type; the others are tools the agent uses.
-
-| Plugin | Commands and tools | What it adds |
-| --- | --- | --- |
-| [auto](packages/auto) | `/auto` | **Off.** A small model on your own GPU judges every tool call. It asks before one destroys something, and never approves anything. Experimental. Turn it on with `bundsh plugin enable auto` |
-| [banner](packages/banner) | None | Prints the plugin version at startup. The smallest working plugin, to copy for your own |
-| `browser`, from the [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) | 14 tools that start with `browser_` | Opens, reads and operates web pages in a fresh browser without your sign-ins. No browser is included: without an installed one, the agent gets no such tools. They add about 2,000 tokens to each request |
-| Computer use, from the [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/computer-use/cua/README.md), on macOS. **Off by default** | `cua_run_code` | Reads and operates your desktop applications, after asking about each one. Turn it on under **Plugins > Computer use**. It adds about 6,000 tokens to each request, too many for a model with a 32K context window |
-| [code-review](packages/code-review) | `/review`, `/review-status`, `/review-cancel` | A separate agent that cannot change files reviews your changes in the background |
-| [compact](packages/compact) | `/compact [instructions]`, `/autocompact` | Structured 9-section summaries of long conversations. Keeps the newest turns intact, stops after repeated failures, and runs `PreCompact` and `PostCompact` hooks |
-| [debug](packages/debug) | `debug` | Runs a program in a real debugger, in the sandbox. For Python, Go, JavaScript, Ruby and compiled programs, once you have installed a debugger for them |
-| [dispatch](packages/dispatch) | `/fork`, `/talk`, `/team`, `/agents`, `dispatch_task`, `dispatch_code_task`, `read_transcript`, `interrupt_agent`, `talk_to_session`, `list_sessions` | Background tasks, read-only or for code, and messages between sessions. The agent asks you before it messages a session that you did not mention, or one with wider permissions. What it reads in another session goes to your current model provider |
-| [gallery](packages/gallery) | None | Shows all of these on the **Plugins** page of the Web UI, each with an explanation, a picture and a switch |
-| [ghostty](packages/ghostty) | None | Draws the shell tabs in the right sidebar with [Ghostty](https://ghostty.org)'s terminal emulator |
-| [herdr](packages/herdr) | None | Shows in [Herdr](https://herdr.dev) whether bundsh is idle, working or waiting for you, and takes messages from you and other agents there. Does nothing elsewhere |
-| [lsp](packages/lsp) | `/lsp`, `lsp`, `lsp_diagnostics`, `lsp_rename` | Jumps to definitions and references, finds type errors, and renames a symbol everywhere. TypeScript and Python work at once. Go, C, C++, Rust, Zig and others need their language server installed, and 43 more presets can be turned on in `~/.bundsh/lsp.json`. `/lsp` shows which servers run |
-| [marketplace](packages/marketplace) | `/marketplace`, `/skills` | Installs Claude Code plugins and skills from Git repositories, and switches any skill off. You approve MCP servers and hooks before they run |
-| [model-switch](packages/model-switch) | None | Settings for the model and thinking effort of the main agent, subagents, `/plan`, carrying out a plan, and small tasks such as session titles. Shows the model of a subagent in its header |
-| [providers](packages/providers) | None | **Settings > Providers**: more than 340 local servers, gateways and hosted services to search. They are on the Models page too |
-| [read-guard](packages/read-guard) | None | The agent cannot overwrite a file it has not read, or one that changed since |
-| [schema-compat](packages/schema-compat) | None | Adapts tool schemas to what Kimi, Gemini, OpenAI and local servers accept, so that one MCP tool cannot fail every request |
-| [session-search](packages/session-search) | `session_search` and four more | The agent finds what was done in earlier sessions of the same directory. What it finds goes to your current model provider |
-| [sidebar](packages/sidebar) | `sidebar_open`, off until you turn it on | Files, an editor, Git, tasks and terminals in the right sidebar and a panel below the chat. Runs no program that a repository names |
-| [skills-manager](packages/skills-manager) | None | A Skills page, in the sidebar and Settings, to browse, create, import, switch off and delete skills. Shows about how many tokens each one costs, finds those of other agents without changing them, and manages what `marketplace` installed |
-| [stats](packages/stats) | None | A Statistics tab with the tokens, cache hits and time of each turn and step |
-| [thinking](packages/thinking) | `/effort [level]` | A thinking-effort slider beside the model selector, and a shortcut to step through the levels: Ctrl+Shift+E, or Cmd+Shift+E in a browser on macOS. Hidden for models without such levels |
-| [tool-ast](packages/tool-ast) | `ast_grep`, `ast_edit` | Searches and rewrites code by syntax instead of text |
-| [worktree](packages/worktree) | `enter_worktree`, `exit_worktree` | **Off.** The agent works on its own branch in a separate checkout. Turn it on with `bundsh plugin enable worktree` |
-
-To turn one on or off, open **Plugins** in the Web UI and use its switch under **Oh My BunDSH**. It applies at once.
-
-Or do it in a terminal, then restart `bundsh`. From a clone, write `bun run bundsh` instead of `bundsh`:
-
-```sh
-bundsh plugin disable tool-ast
-```
 
 ## Network use
 

@@ -20,6 +20,8 @@ let page: Component
 let root: { render(node: unknown): void; unmount(): void }
 let plugins: { id: string; enabled: boolean; approved: boolean }[]
 let needsApproval: boolean
+/** What the engine says about an install that worked. */
+let installed: { approved: boolean; upToDate?: boolean }
 /** Ends the request that the page waits for, like a server that is connected or an install that failed. */
 let answer: (error?: string) => void
 
@@ -31,7 +33,7 @@ async function engine(url: string): Promise<Response> {
   const ok = (data: unknown) => Response.json({ ok: true, data })
   if (slow.includes(path)) {
     const error = await new Promise<string | undefined>((resolve) => { answer = resolve })
-    return error ? Response.json({ ok: false, error }, { status: 400 }) : ok({ skills: [] })
+    return error ? Response.json({ ok: false, error }, { status: 400 }) : ok({ skills: [], ...installed })
   }
   if (path === '/entry-location') return ok({ location: 'both' })
   if (path === '/trash') return ok({ items: [{ id: 't', name: 'old', description: '', rootLabel: 'Bundsh skills', originalPath: '/x', deletedAt: evening }] })
@@ -80,6 +82,7 @@ afterAll(() => {
 beforeEach(() => {
   plugins = []
   needsApproval = true
+  installed = { approved: true }
   root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
   root.render(requireReact('react').createElement(page))
 })
@@ -127,6 +130,7 @@ test('an install without programs does not promise to start any', async () => {
   await click('Install')
   await decide('Skills & commands only')
   await notice('Installing demo@local…')
+  installed = { approved: false }
   answer()
   await notice('Installed demo@local (skills & commands only).')
 })
@@ -154,6 +158,33 @@ test('an upgrade that needs no approval, and turning a plugin on, say it too', a
   await notice('Enabling demo@local and starting its programs…')
   answer()
   await notice('demo@local enabled.')
+})
+
+test('an answer about a plugin that did not change says what became of its programs', async () => {
+  plugins = [{ id: 'demo@local', enabled: true, approved: false }]
+  await click('Marketplace')
+  for (const [choice, approved, result] of [
+    ['Skills & commands only', false, 'demo@local is already up to date. Its programs are blocked.'],
+    ['Allow everything', true, 'demo@local is already up to date. Its programs are now allowed.'],
+  ] as const) {
+    await click('Upgrade')
+    await decide(choice)
+    await notice('Upgrading demo@local')
+    installed = { approved, upToDate: true }
+    answer()
+    await notice(result)
+  }
+})
+
+test('the page goes by what the engine did, not by what was asked for', async () => {
+  plugins = [{ id: 'demo@local', enabled: true, approved: false }]
+  await click('Marketplace')
+  await click('Upgrade')
+  await decide('Allow everything')
+  await notice('Upgrading demo@local')
+  installed = { approved: false }
+  answer()
+  await notice('Upgraded demo@local (skills & commands only).')
 })
 
 test('dates are those of the user, not of UTC', async () => {

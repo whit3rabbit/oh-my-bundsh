@@ -8,7 +8,7 @@ Adds a **Statistics** tab beside Chat and Trajectory. For each turn, and each st
 
 It reads the session that is open. It adds nothing to what the model sees, and contacts nothing.
 
-To turn it off, run `bundsh plugin disable stats` and restart `bundsh`.
+It is on by default. To turn it off, run `bundsh plugin disable stats` and restart `bundsh`.
 
 ## Limits
 

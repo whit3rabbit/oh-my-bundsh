@@ -1,0 +1,20 @@
+# Providers plugin
+
+What users see is in [README.md](README.md). These are the rules for changing it.
+
+- **Contact nothing at startup.** Label every provider that the engine hides.
+- **A hosted provider may be `keyless` only if** it answers without a key and its label warns that prompts may be logged.
+- **`keyless` and `apiKeyEnv` exclude each other** in a provider's profile, since [dsh-bun#89](https://github.com/whit3rabbit/dsh-bun/pull/89). Code that saves a profile must write both fields, as `signInEdits()` in the engine's `ui-settings-endpoints` does.
+- **Never save a placeholder key such as `none`.** The engine sends it as it is, and hosted services refuse it.
+- **The local servers come first** in the catalog.
+
+## Generated files
+
+Never edit these. Run the script and commit the result.
+
+| Files | Script |
+| --- | --- |
+| `lib/` | `bun scripts/build-providers.ts` |
+| `src/omniroute.generated.ts`, `assets/icons/` | `bun scripts/sync-omniroute-providers.ts --from <OmniRoute checkout>` |
+
+After a change to the catalog, run `bun scripts/check-providers.ts`. It contacts every hosted provider, which is hundreds of companies.

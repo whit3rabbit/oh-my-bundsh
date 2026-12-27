@@ -2,23 +2,27 @@
 
 Shows in [Herdr](https://herdr.dev) what bundsh is doing, and lets you and other agents send it messages there. Start `bundsh` in Herdr, and there is nothing to set up. Outside Herdr this plugin does nothing.
 
+It is on by default. To turn it off, run `bundsh plugin disable herdr` and restart `bundsh`.
+
 It works in both products with that name: the terminal program `herdr`, and the desktop app with its core `hc`.
 
 | Herdr shows | When |
 | --- | --- |
 | `idle` or `done` | No agent is running |
-| `working` | An agent is running, in any session. Child agents count, also after their parent stopped to wait |
+| `working` | An agent is running, in any session. Child agents count, also after their parent stopped to wait, and until their result has reached it |
 | `blocked` | An approval or a question waits for you in the Web UI, in any session |
 
 One terminal stands for the whole Web UI, so its state covers all sessions together. `blocked` wins over `working`.
 
-A change appears after 0.1 seconds, so that Herdr does not announce the short pauses between two turns.
+A change appears after 0.1 seconds, so that Herdr does not announce the short pauses between two turns. If the terminal program does not take a state, bundsh sends it again after 5 seconds.
 
 ## Messages
 
 Type a message in the terminal where bundsh runs and press Enter. The first one starts a new session in the folder where you started bundsh, with your default model and permissions. The replies appear in the terminal, and the whole session is in the Web UI, under Ungrouped. A message that arrives during a turn starts the next one. After you archive the session, the next message starts a new one.
 
-Approvals and questions can be answered only in the Web UI.
+A paste of several lines is one message. While you type, only Backspace edits the text: arrow keys do nothing. Ctrl+C stops bundsh as usual. If a message cannot be delivered or its turn fails, the terminal says so.
+
+Approvals and questions can be answered only in the Web UI. The terminal says when one waits.
 
 Another agent does the same with Herdr's own commands. In the terminal program:
 
@@ -45,9 +49,9 @@ hc read t1
 
 This applies to the terminal program only. Herdr 0.9.2 and later start `bundsh` again in the same pane, with the same options. Your sessions are in the Web UI as before. A turn that was running does not continue.
 
-This needs `bundsh` on your `PATH`. It is left out when `BUNDSH_HOME` or `BUNDSH_DSH_BIN` is set, because the new shell may not have them and would open other sessions. So it does not work with `bun run bundsh`. Options of the engine itself, such as `--patch`, are not repeated.
+This needs `bundsh` on your `PATH`. It is left out when `BUNDSH_HOME` or `BUNDSH_DSH_BIN` is set, because the new shell may not have them and would open other sessions. So it does not work with `bun run bundsh`. Options of the engine itself, such as `--patch`, are not repeated. The command is also left out when Herdr would refuse it: more than 64 parts, more than 8192 bytes, or an apostrophe in it.
 
-To turn it off for all agents, set `resume_agents_on_restore = false` under `[session]` in Herdr's configuration.
+To turn this restart off for all agents, set `resume_agents_on_restore = false` under `[session]` in Herdr's configuration.
 
 ## What it contacts
 
