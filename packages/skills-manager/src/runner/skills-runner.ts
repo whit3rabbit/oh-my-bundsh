@@ -89,6 +89,9 @@ function refuseOutside(request: RunnerRequest, paths: string[]): void {
   }
 }
 
+/** The library lists skills in the order of the disk, which differs between systems. */
+const byName = (a: { name: string }, b: { name: string }): number => a.name < b.name ? -1 : 1
+
 async function list({ scope, cwd }: RunnerRequest): Promise<NpxSkill[]> {
   const { skills } = await listSkills({ cwd, scope })
   const names = new Map(agents.map(({ id, name }) => [id, name]))
@@ -99,7 +102,7 @@ async function list({ scope, cwd }: RunnerRequest): Promise<NpxSkill[]> {
     path: skill.path,
     folders: [...new Set([skill.path, ...skill.targets.map(({ path }) => path)])],
     apps: skill.agents.map(id => names.get(id) ?? id),
-  }])
+  }]).sort(byName)
 }
 
 async function apps({ cwd }: RunnerRequest): Promise<NpxApp[]> {
@@ -159,8 +162,7 @@ async function add(request: RunnerRequest & { op: 'add' }): Promise<NpxAddResult
 async function preview(request: RunnerRequest & { op: 'preview' }): Promise<NpxPreview> {
   const source = await resolveSource(request.source, { cwd: request.cwd })
   try {
-    // The library lists skills in the order of the disk, which differs between systems.
-    const usable = source.skills.filter(({ name }) => NAME.test(name)).sort((a, b) => a.name < b.name ? -1 : 1)
+    const usable = source.skills.filter(({ name }) => NAME.test(name)).sort(byName)
     return {
       available: usable.map(({ name, description }) => ({ name, description })),
       unusable: source.skills.filter(skill => !usable.includes(skill)).map(({ name }) => name),

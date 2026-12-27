@@ -24795,6 +24795,7 @@ function refuseOutside(request, paths) {
       throw new Error(`${path} is a link that leaves the workspace.`);
   }
 }
+var byName = (a, b) => a.name < b.name ? -1 : 1;
 async function list({ scope, cwd }) {
   const { skills } = await listSkills({ cwd, scope });
   const names = new Map(agents2.map(({ id, name }) => [id, name]));
@@ -24805,7 +24806,7 @@ async function list({ scope, cwd }) {
     path: skill.path,
     folders: [...new Set([skill.path, ...skill.targets.map(({ path }) => path)])],
     apps: skill.agents.map((id) => names.get(id) ?? id)
-  }]);
+  }]).sort(byName);
 }
 async function apps({ cwd }) {
   const found = await detectAgents({ cwd });
@@ -24874,7 +24875,7 @@ async function add(request) {
 async function preview(request) {
   const source = await resolveSource(request.source, { cwd: request.cwd });
   try {
-    const usable = source.skills.filter(({ name }) => NAME.test(name)).sort((a, b) => a.name < b.name ? -1 : 1);
+    const usable = source.skills.filter(({ name }) => NAME.test(name)).sort(byName);
     return {
       available: usable.map(({ name, description }) => ({ name, description })),
       unusable: source.skills.filter((skill) => !usable.includes(skill)).map(({ name }) => name),
