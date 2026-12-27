@@ -8,7 +8,7 @@ import { packages } from './helpers.ts'
 
 interface Op { op: 'set' | 'unset'; path: string[]; value?: unknown }
 type Component = (props: Record<string, unknown>) => unknown
-interface Profile { apiKeyEnv?: string; keyless?: boolean; baseURL: string; models: { id: string; contextWindow?: number; maxTokens?: number }[] }
+interface Profile { apiKeyEnv?: string; keyless?: boolean; baseURL: string; models: { id: string; contextWindow?: number; maxTokens?: number; compat?: unknown }[] }
 
 const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/package.json'))('jsdom')
 // The sidebar has a React with a matching React DOM.
@@ -23,6 +23,7 @@ let root: { render(node: unknown): void; unmount(): void }
 let settings: Record<string, Record<string, any>>
 let keys: Record<string, string>
 let refuse: string | undefined
+let listing: object[]
 
 beforeAll(() => {
   window = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
@@ -56,6 +57,7 @@ beforeEach(async () => {
   settings = { 'llm-pi-ai': { providers: {} }, 'agent-default-model': {} }
   keys = {}
   refuse = undefined
+  listing = [{ id: 'model-a', contextWindow: 65_536 }, { id: 'model-b', contextWindow: 65_536 }]
   const container = window.document.body.appendChild(window.document.createElement('div'))
   root = requireReact('react-dom/client').createRoot(container)
   root.render(requireReact('react').createElement(page))
@@ -80,7 +82,7 @@ function engine() {
     $on: () => () => {},
     llm: {
       listConfigurableProviders: call(0, () => ok(catalog.map(({ provider, displayName, shipped }) => ({ provider, displayName, settingsNs: 'llm-pi-ai', declared: !shipped })))),
-      discoverModels: call(2, () => ok([{ id: 'model-a', contextWindow: 65_536 }, { id: 'model-b', contextWindow: 65_536 }])),
+      discoverModels: call(2, () => ok(listing)),
     },
     models: { catalog: call(0, () => ok({ default: { provider: '', model: '' }, groups: [] })) },
     credentials: {
@@ -231,4 +233,38 @@ test('only an offer of free models is marked as free', async () => {
   }
   expect(await chips('opencode', 'OpenCode Zen')).toEqual({ 'paid models only': '', 'free ones need the OpenCode app': 'bpv-badge-warn' })
   expect(await chips('kilo', 'Kilo Gateway')).toEqual({ 'free models without a key': 'bpv-badge-free', 'prompts may be logged': 'bpv-badge-warn' })
+})
+
+const efforts = { low: 'low', medium: 'medium', high: 'high' }
+
+test('models that are known are filled in for a hosted provider, fetched or typed', async () => {
+  keys.UMANS_API_KEY = 'stored-key'
+  listing = [{ id: 'claude-opus-5-6' }, { id: 'claude-sonnet-5-6', contextWindow: 200_000 }, { id: 'their-own' }]
+  type(all<HTMLInputElement>('.bpv-search')[0]!, 'umans');
+  (await until(() => card('Umans AI'))).click()
+  type(await until(() => all<HTMLInputElement>('#bpv-key')[0]), 'secret-key');
+  (await button('Fetch models')).click()
+  await until(() => all('.bpv-model-row').length === 3)
+  for (const { id } of listing as { id: string }[]) await choose(id)
+  type(await until(() => all<HTMLInputElement>('input[placeholder*="odel ID"]')[0]), 'claude-haiku-4-5');
+  (await button('Add')).click()
+  await until(() => all('.bpv-model-row').length === 4);
+  (await button('Save')).click()
+  await saved()
+  const known = { input: ['text', 'image'], reasoningEfforts: efforts }
+  expect(settings['llm-pi-ai']!.providers.umans.models).toEqual([
+    { id: 'claude-opus-5-6', contextWindow: 1_000_000, ...known, compat: { forceAdaptiveThinking: true } },
+    { id: 'claude-sonnet-5-6', contextWindow: 200_000, ...known, compat: { forceAdaptiveThinking: true } },
+    { id: 'their-own', contextWindow: 128_000 },
+    { id: 'claude-haiku-4-5', contextWindow: 200_000, ...known },
+  ])
+})
+
+test('a local server is not said to serve all that the model supports', async () => {
+  listing = [{ id: 'qwen3.8-27b' }, { id: 'model-b' }]
+  await openOllama()
+  await choose('qwen3.8-27b');
+  (await button('Save')).click()
+  await saved()
+  expect(ollama().models).toEqual([{ id: 'qwen3.8-27b', contextWindow: 32_768 }])
 })

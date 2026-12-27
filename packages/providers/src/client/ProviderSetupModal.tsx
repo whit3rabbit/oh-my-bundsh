@@ -19,14 +19,17 @@ import {
   headersFromRecord,
   hostOf,
   httpUrl,
+  isLoopback,
   keyRefFor,
   normalizeBaseURL,
   parseTokens,
+  REASONING_EFFORTS,
   recordFromHeaders,
   routeIdFor,
   splitLabelChips,
   UNKNOWN_CONTEXT_WINDOW,
   validateApiKey,
+  withFacts,
   type EditableModel,
   type EndpointSignIn,
   type HeaderRow,
@@ -146,6 +149,12 @@ export function ProviderSetupView({
   )
 
   const contextFallback = entry?.contextWindow ?? UNKNOWN_CONTEXT_WINDOW
+  // The engine has the facts of the models it ships. A gateway that runs here, such as LiteLLM, passes hosted models on.
+  const knowsModels = !isShipped && (entry ? entry.group !== 'local' : !isLoopback(baseURL))
+  const completed = (model: EditableModel): EditableModel => {
+    const known = knowsModels ? withFacts(model) : model
+    return isShipped ? known : { ...known, contextWindow: known.contextWindow ?? contextFallback }
+  }
 
   // Escape returns to the catalog list (unless a confirmation modal is currently open above us).
   useEffect(() => {
@@ -200,12 +209,10 @@ export function ProviderSetupView({
             id: m.id,
             ...(m.name && m.name !== m.id ? { name: m.name } : {}),
           }))
-        : answer.value.map((m: DiscoveredModel) => ({
+        : answer.value.map((m: DiscoveredModel) => completed({
             id: m.id,
             ...(m.name && m.name !== m.id ? { name: m.name } : {}),
-            ...(m.contextWindow !== undefined
-              ? { contextWindow: m.contextWindow }
-              : !isShipped ? { contextWindow: contextFallback } : {}),
+            ...(m.contextWindow !== undefined ? { contextWindow: m.contextWindow } : {}),
             ...(m.maxTokens !== undefined ? { maxTokens: m.maxTokens } : {}),
             ...(m.inputModalities && m.inputModalities.length > 0 ? { input: [...m.inputModalities] } : {}),
           }))
@@ -253,8 +260,7 @@ export function ProviderSetupView({
     const id = manualModel.trim()
     if (!id) return
     if (!selectedIds.has(id)) {
-      const entryModel: EditableModel = isShipped ? { id } : { id, contextWindow: contextFallback }
-      setSelectedModels(prev => [...prev, entryModel])
+      setSelectedModels(prev => [...prev, completed({ id })])
       if (needsDefault && !defaultModel) setDefaultModel(id)
     }
     setManualModel('')
@@ -625,7 +631,7 @@ export function ProviderSetupView({
                             type="checkbox"
                             checked={hasReasoning(selectedItem)}
                             onChange={e => updateModel(model.id, {
-                              reasoningEfforts: e.target.checked ? { low: 'low', medium: 'medium', high: 'high' } : false,
+                              reasoningEfforts: e.target.checked ? REASONING_EFFORTS : false,
                             })}
                           />{' '}
                           Reasoning

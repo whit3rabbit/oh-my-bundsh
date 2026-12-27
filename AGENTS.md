@@ -116,6 +116,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |
 | `src/engine` in `lsp` | `bun scripts/copy-lsp.ts` |
 | `src/engine` in `marketplace` | `bun scripts/copy-hooks.ts` |
+| `src/model-facts.generated.ts` in `providers` | `bun scripts/sync-model-facts.ts` |
 | `pets/whale/spritesheet.png` in `pet` | `bun scripts/draw-whale.ts` |
 
 ## Add a plugin

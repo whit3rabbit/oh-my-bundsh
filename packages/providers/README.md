@@ -16,6 +16,7 @@ It is on by default. To turn it off, run `bundsh plugin disable providers` and r
 - Filter by tab: **All**, **Local**, **Free Tier**, **Gateways**, **Hosted** and **Configured**. Local servers always come first. **All** shows 12 gateways and 12 hosted services until you search or choose **Show all**.
 - **Hide unofficial** leaves out entries that are marked as unofficial, except those you have set up.
 - Choose a provider to enter its key and models. You can also change its address and name, set the context, output limit, images and reasoning of each model, and choose the default model. The key goes to the engine's credential store.
+- **Known models are filled in:** context, images and reasoning, for hosted providers and gateways. What the provider's own list says wins, and you can change each value before you save. See [Known models](#known-models).
 - Under **Custom Headers** you can add HTTP headers that are sent with every request to that provider. They are saved in your settings as plain text, so do not put a key there.
 - For a server that is not in the list, use **+ Custom provider** (or **OpenAI-compatible (Chat Completions)** in **Settings → Models**). It also speaks OpenAI Responses, Anthropic Messages and Google Gemini.
 
@@ -58,10 +59,21 @@ Zen (pay for what you use) and Go (subscription) are both in the list. Create a 
 - Icons are files in this package, never loaded from another site. A provider without one gets its initials on a color.
 - Your prompts go to the provider that you choose, under its terms. The **Free Tier** tab and its notes are what OmniRoute states. We did not check each of them.
 
+## Known models
+
+The engine knows about 620 models, but uses that only for the company that it ships them for. On any other endpoint, `claude-opus-5-6` would get a context of 128K, no images and no reasoning. The page fills in what the engine knows, by the exact name of the model.
+
+- **Claude Opus 4.6, Sonnet 4.6 and later** also get the setting `forceAdaptiveThinking` on Anthropic-compatible endpoints. Without it the engine sends a thinking budget, which Opus 4.7 and later refuse. To repair a provider that you added before, open it and choose **Save**.
+- The context is the smallest that any host has for the model. A gateway may still allow less, so lower it if requests fail.
+- Reasoning only offers the levels. Nothing about it is sent until you choose one.
+- Not filled in: servers on this machine, which often run a model with less than it supports, the output limit, and models that are newer than the engine.
+- Models added under **Settings → Models** do not get this.
+
 ## For developers
 
 - The browser gets the list from `/api/bundsh-providers/catalog` and the icons from `/api/bundsh-providers/icons/<slug>.svg`. Both routes are local and need the page's sign-in.
 - Custom headers are stored under `providers.<id>.headers` in the `llm-pi-ai` settings. One entry comes with a header, Meldport (`X-Meldport-Funding: promo`). The form fills it in, and the plugin also adds it through `llm-pi-ai/request-headers` when the request does not set it.
+- `src/model-facts.generated.ts` comes from the model catalog of the engine's submodule. Only what all hosts agree on is in it. The form of a request, such as `thinkingFormat`, depends on the host and not on the model, so the page never guesses it from a name.
 - The conversion from OmniRoute drops headers that pose as another app or name one (`User-Agent`, `HTTP-Referer`, `X-Title`, `X-Pplx-Integration`), and referral parameters that name OmniRoute (`utm_source`, `aff` and others). No address in the list has a parameter now.
 - The list on the Models page needs an engine with `ctx.piAiProviders.offer()`. With an older one, **Settings → Providers** still works.
 
@@ -90,3 +102,4 @@ bun scripts/check-providers.ts
 
 - Base hosted names, addresses and most key pages come from [oh-my-pi](https://github.com/can1357/oh-my-pi) at commit `3766207235cff9469925705895436938820722e6` (MIT, see [LICENSE](LICENSE)).
 - Additional provider definitions, free-tier metadata, aliases, colors, and vendored SVG icons in `src/omniroute.generated.ts` and `assets/icons/` come from [OmniRoute](https://github.com/cheaper-inference/OmniRoute) `release/v3.8.57` at commit `e6471d5d364fd1bd804d94f193e7ee77696b9658` (MIT, see [LICENSE](LICENSE)).
+- The facts in `src/model-facts.generated.ts` come from the catalog of [pi-ai](https://github.com/earendil-works/pi), in the version that the engine uses (MIT).
