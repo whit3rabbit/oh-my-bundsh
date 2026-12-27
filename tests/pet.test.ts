@@ -1,11 +1,11 @@
 /** The route in the real engine, the pictures that come with it, and client.js in jsdom with a stand-in for the engine and for time. */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
-import { mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
-import { pictureOf } from '../packages/pet/src/index.ts'
+import { pictureOf } from '../packages/pet/src/picture.ts'
 import { drawWhale } from '../scripts/draw-whale.ts'
 import { bundsh, freshEnv, open, packages, temp } from './helpers.ts'
 
@@ -69,6 +69,104 @@ test('the engine lists and serves the pets on this computer, and no other file',
   })
 }, 60_000)
 
+test('Petdex is asked only while it is connected, and what it sends is not trusted', async () => {
+  const good = readFileSync(sheetOf('otto'))
+  const preview = Buffer.from(good)
+  // The size in the header of a lossless WebP: 1152x208.
+  preview.writeUInt32LE((1152 - 1 | 208 - 1 << 14 | preview.readUInt32LE(21) & 0xF0000000) >>> 0, 21)
+  const asked: string[] = []
+  const other = Bun.serve({ port: 0, fetch: ({ url }) => { asked.push(`other ${url}`); return new Response(good) } })
+  const petdex = Bun.serve({
+    port: 0,
+    fetch(request) {
+      const { pathname, origin } = new URL(request.url)
+      asked.push(pathname)
+      const entry = (slug: unknown, file: string, more = {}): object => ({ slug, displayName: `The ${String(slug)}`, kind: 'creature', submittedBy: 'Ann', spritesheetUrl: `${origin}/files/${file}`, ...more })
+      switch (pathname) {
+        case '/api/manifest': return Response.redirect(`${origin}/files/list.json`, 307)
+        case '/files/list.json': return Response.json({ pets: [
+          entry('fine', 'fine.webp', { displayName: '<b>Fine</b>' }), entry('text', 'text.webp'), entry('huge', 'huge.webp'), entry('moved', 'moved.webp'),
+          entry('elsewhere', '', { spritesheetUrl: `${other.url}fine.webp` }), entry('disguised', '', { spritesheetUrl: `${origin}/files/../../x` }), entry('../up', 'fine.webp'), entry(7, 'fine.webp'), null,
+          ...Array.from({ length: 30 }, (_, index) => entry(`more-${index}`, 'fine.webp', { displayName: undefined, submittedBy: null })),
+        ] })
+        case '/files/fine.webp': return new Response(good)
+        case '/files/text.webp': return new Response('<script>')
+        case '/files/huge.webp': return new Response(Buffer.concat([good, Buffer.alloc(8 * 1024 * 1024)]))
+        case '/files/moved.webp': return Response.redirect(`${other.url}fine.webp`, 302)
+        case '/files/pets/fine/preview.webp': return new Response(preview)
+        case '/files/pets/text/preview.webp': return new Response('<script>')
+        default: return new Response(undefined, { status: 404 })
+      }
+    },
+  })
+  const env = freshEnv(homeEnv(temp()))
+  const patch = join(temp(), 'patch.yml')
+  writeFileSync(patch, JSON.stringify([{ id: 'bundsh-pet', disabled: false, config: { petdex: petdex.url.origin, assets: `${petdex.url.origin}/files` } }]))
+  try {
+    await open(env, async (_page, get) => {
+      const post = (path: string, headers: Record<string, string> = { 'x-bundsh-pet': '1' }): Promise<Response> => get(`/bundsh-pet/online/${path}`, { method: 'POST', headers })
+      const json = async (path: string): Promise<any> => (await get(`/bundsh-pet/${path}`)).json()
+      const statusOf = async (path: string): Promise<number> => (await get(`/bundsh-pet/online/${path}`)).status
+
+      // Off until the user turns it on, and another website cannot turn it on.
+      expect(await json('online/state')).toEqual({ connected: false })
+      expect([await statusOf('search'), await statusOf('preview/fine'), (await post('install/fine')).status]).toEqual([403, 403, 403])
+      expect((await post('connect', {})).status).toBe(403)
+      expect(await statusOf('connect')).toBe(404)
+      expect(await json('online/state')).toEqual({ connected: false })
+      expect(asked).toEqual([])
+
+      expect((await post('connect')).status).toBe(200)
+      expect(asked).toEqual([])
+      const first = await json('online/search')
+      expect([first.total, first.pets.length]).toEqual([35 - 1, 24])
+      expect(first.pets.slice(0, 5).map(({ id }: { id: string }) => id)).toEqual(['fine', 'text', 'huge', 'moved', 'more-0'])
+      expect(first.pets[0]).toEqual({ id: 'fine', name: '<b>Fine</b>', kind: 'creature', by: 'Ann' })
+      expect((await json('online/search?from=24')).pets).toHaveLength(10)
+      expect((await json('online/search?q=ANN%20fine')).pets.map(({ id }: { id: string }) => id)).toEqual(['fine'])
+      // The list is asked for once, and never with the user's words.
+      expect(asked).toEqual(['/api/manifest', '/files/list.json'])
+
+      const picture = await get('/bundsh-pet/online/preview/fine')
+      expect([picture.status, picture.headers.get('content-type'), picture.headers.get('x-content-type-options')]).toEqual([200, 'image/webp', 'nosniff'])
+      expect([await statusOf('preview/text'), await statusOf('preview/moved'), await statusOf('preview/none'), await statusOf('preview/..%2fup')]).toEqual([404, 404, 404, 404])
+
+      const pets = join(env.BUNDSH_HOME!, 'pets')
+      const answers: [string, number, string][] = []
+      for (const id of ['text', 'huge', 'moved', 'elsewhere', 'disguised', 'none']) {
+        const answer = await post(`install/${id}`)
+        answers.push([id, answer.status, (await answer.json() as { error: string }).error])
+      }
+      expect(answers).toEqual([
+        ['text', 502, 'The text is not in the format of a pet.'],
+        ['huge', 502, 'Petdex sent a file that is too large.'],
+        ['moved', 502, 'Petdex answered 302.'],
+        ...['elsewhere', 'disguised', 'none'].map((id): [string, number, string] => [id, 404, 'Petdex has no such pet.']),
+      ])
+      expect(asked.filter(path => path.startsWith('other'))).toEqual([])
+      expect((await post('install/fine', {})).status).toBe(403)
+
+      expect((await post('install/fine')).status).toBe(200)
+      const mine = (await json('list')).filter(({ source }: { source: string }) => source !== 'bundled')
+      expect(mine).toEqual([{ id: 'fine', source: 'downloaded', name: '<b>Fine</b>', by: 'Ann' }])
+      expect(readdirSync(join(pets, 'fine')).sort()).toEqual(['pet.json', 'spritesheet.webp'])
+      expect(Buffer.from(await (await get('/bundsh-pet/downloaded/fine')).arrayBuffer()).equals(good)).toBe(true)
+
+      expect((await post('disconnect')).status).toBe(200)
+      asked.length = 0
+      expect([await statusOf('search'), await statusOf('preview/fine')]).toEqual([403, 403])
+      // What was downloaded stays, and can go without a connection.
+      expect((await get('/bundsh-pet/downloaded/fine')).status).toBe(200)
+      expect((await post('remove/..')).status).toBe(404)
+      expect((await post('remove/fine')).status).toBe(200)
+      expect([existsSync(join(pets, 'fine')), existsSync(pets), asked]).toEqual([false, true, []])
+    }, ['--patch', patch])
+  } finally {
+    await petdex.stop(true)
+    await other.stop(true)
+  }
+}, 60_000)
+
 describe('the pets that come with it', () => {
   /** How opaque each pixel is. Bun writes PNG files with 8 bits for each of red, green, blue and alpha. */
   async function alphaOf(file: string): Promise<(x: number, y: number) => number> {
@@ -127,7 +225,7 @@ describe('the pets that come with it', () => {
   })
 
   test('it stays small', () => {
-    expect(statSync(join(root, 'client.js')).size).toBeLessThan(15_000)
+    expect(statSync(join(root, 'client.js')).size).toBeLessThan(26_000)
     expect(bundled.reduce((sum, id) => sum + statSync(sheetOf(id)).size, 0)).toBeLessThan(100_000)
   })
 })
@@ -147,6 +245,7 @@ describe('in the page', () => {
   let opened: unknown[]
   let missing: string[]
   let still: boolean
+  let canvas: unknown
   let hidden: boolean
   let changed: () => void
   /** Pending timers and the time, in milliseconds. */
@@ -201,20 +300,23 @@ describe('in the page', () => {
     })
     Object.defineProperty(window.document, 'hidden', { get: () => hidden })
     window.HTMLElement.prototype.setPointerCapture = () => {}
+    window.HTMLCanvasElement.prototype.getContext = (() => canvas) as never
     let load: { factory(require: (name: string) => unknown): { inject: string[]; apply(ctx: unknown): void } } | undefined
     window.__ModuleLoader__ = { load: (module: typeof load) => { load = module } }
     // Its globals are those of this window, with the clock above.
     new Function('page', `with (page) {${readFileSync(join(root, 'client.js'), 'utf8')}}`)(window)
     let effect: (() => () => void) | undefined
+    // Enough for the pet. The settings page has its own test, with the real one.
     const React = {
       createElement: (type: string, props: Record<string, unknown>) => ({ type, props }),
       useRef: (current: unknown) => ({ current }),
       useEffect: (run: () => () => void) => { effect = run },
     }
-    load!.factory(name => name === 'react' ? React : undefined).apply({
+    load!.factory(name => name === 'react' ? React : {}).apply({
+      get: (name: string) => name === 'settingsNavigation' ? { open: (target: unknown) => { opened.push(target) } } : undefined,
       effect: (run: () => void) => { run() },
       slots: {
-        inject: (_name: string, add: () => void) => { add() },
+        inject: (name: string, add: () => void) => { if (name === 'shell.overlay') add() },
         register: (_slot: unknown, component: () => { type: string; props: Record<string, any> }) => {
           const { type, props } = component()
           const { ref, ...rest } = props
@@ -248,6 +350,7 @@ describe('in the page', () => {
     opened = []
     missing = []
     still = false
+    canvas = undefined
     hidden = false
   })
   afterEach(() => {
@@ -395,21 +498,31 @@ describe('in the page', () => {
   test('it cannot be lost outside a smaller window', async () => {
     await settled({ right: 5000, bottom: 5000 })
     expect([pet().style.right, pet().style.bottom]).toEqual([`${window.innerWidth - 96}px`, `${window.innerHeight - 132}px`])
-    expect(pet().dataset.side).toBe('left')
   })
 
   test('/pet chooses, hides and shows it, and the choice stays', async () => {
     await settled()
     expect(command.name).toBe('pet')
-    expect((await command.ui.options(undefined)).map(({ id, active }) => [id, active])).toEqual([['hide', undefined], ['bundled/whale', true], ['petdex/rex', false]])
+    expect((await command.ui.options(undefined)).map(({ id, active }) => [id, active])).toEqual([['hide', undefined], ['bundled/whale', true], ['petdex/rex', false], ['more', undefined]])
     command.ui.onSelect({ id: 'hide' })
     expect((await command.ui.options(undefined))[0]!.id).toBe('show')
     command.ui.onSelect({ id: 'petdex/rex' })
     await Bun.sleep(0)
     expect(pet().hidden).toBe(false)
     expect(pet().querySelector('i')!.style.backgroundImage).toContain('/bundsh-pet/petdex/rex')
-    expect((await command.ui.options(undefined)).map(({ id }) => id)).toEqual(['hide', 'petdex/rex', 'bundled/whale'])
+    expect((await command.ui.options(undefined)).map(({ id }) => id)).toEqual(['hide', 'petdex/rex', 'bundled/whale', 'more'])
     expect(JSON.parse(window.localStorage.getItem('bundsh-pet')!)).toMatchObject({ pet: 'petdex/rex', hidden: false })
+    command.ui.onSelect({ id: 'more' })
+    expect(opened).toEqual([{ section: 'bundsh-pet' }])
+  })
+
+  test('the bubble sits on the head of the pet, however much room is above it', async () => {
+    // A stand-in for the canvas, which jsdom lacks: the first 13 of 52 lines are empty.
+    const data = new Uint8ClampedArray(48 * 52 * 4)
+    data.fill(255, 48 * 13 * 4)
+    canvas = { drawImage: () => {}, getImageData: () => ({ data }) }
+    await settled()
+    expect(pet().querySelector('b')!.style.marginBottom).toBe('-26px')
   })
 
   test('the whale replaces a pet that is gone, and a stored value that is not a pet', async () => {
@@ -419,5 +532,135 @@ describe('in the page', () => {
     stop()
     await settled({ pet: '../../api' })
     expect(pet().querySelector('i')!.style.backgroundImage).toContain('/bundled/whale')
+  })
+})
+
+describe('the settings page', () => {
+  const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/package.json'))('jsdom')
+  // The sidebar has a React with a matching React DOM.
+  const requireReact = createRequire(join(packages, 'sidebar/package.json'))
+  const names = ['window', 'document', 'fetch', 'localStorage', 'HTMLElement', 'Node', 'createImageBitmap']
+  const globals = globalThis as Record<string, unknown>
+  const before = Object.fromEntries(names.map(name => [name, globals[name]]))
+
+  let window: Window & typeof globalThis
+  let root: { render(node: unknown): void; unmount(): void }
+  let asked: string[]
+  let connected: boolean
+  let refuse: string | undefined
+  let pets: { id: string; source: string; name: string; by?: string }[]
+
+  const text = (): string => window.document.body.textContent!
+  const button = (label: string): HTMLButtonElement | undefined => [...window.document.querySelectorAll('button')].find(item => (item.getAttribute('aria-label') ?? item.textContent) === label)
+  const stored = (): { pet: string } => JSON.parse(window.localStorage.getItem('bundsh-pet') ?? '{}')
+  async function until(find: () => unknown): Promise<void> {
+    for (let tries = 0; tries < 200 && !find(); tries++) await Bun.sleep(5)
+    expect(find()).toBeTruthy()
+  }
+  async function click(label: string): Promise<void> {
+    await until(() => button(label) && !button(label)!.disabled)
+    button(label)!.click()
+  }
+
+  beforeEach(async () => {
+    asked = []
+    connected = false
+    refuse = undefined
+    pets = [{ id: 'whale', source: 'bundled', name: 'Whale' }]
+    const found = Array.from({ length: 30 }, (_, index) => ({ id: `cat-${index}`, name: index ? `Cat ${index}` : '<img src=x>', kind: 'creature', by: 'Ann' }))
+    window = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
+    Object.assign(globals, {
+      window, document: window.document, localStorage: window.localStorage, HTMLElement: window.HTMLElement, Node: window.Node,
+      createImageBitmap: async () => { throw new Error('jsdom draws nothing') },
+      async fetch(path: string, { method = 'GET', headers }: { method?: string; headers?: Record<string, string> } = {}) {
+        const { pathname, searchParams } = new URL(path, 'http://127.0.0.1')
+        const [, , , action, id] = pathname.split('/')
+        if (pathname === '/bundsh-pet/list') return Response.json(pets)
+        if (!pathname.startsWith('/bundsh-pet/online/')) return new Response('')
+        asked.push(`${method} ${pathname.slice('/bundsh-pet/online/'.length)}${searchParams.size ? `?${searchParams}` : ''}`)
+        if (method === 'POST') expect(headers).toEqual({ 'x-bundsh-pet': '1' })
+        if (refuse) return Response.json({ error: refuse }, { status: 502 })
+        if (action === 'connect' || action === 'disconnect') connected = action === 'connect'
+        if (action === 'install') pets = [...pets, { id: id!, source: 'downloaded', name: 'My cat', by: 'Ann' }]
+        if (action === 'remove') pets = pets.filter(pet => pet.id !== id)
+        if (action !== 'search') return Response.json({ connected })
+        const matching = found.filter(({ name }) => name.toLowerCase().includes(searchParams.get('q')!))
+        const from = Number(searchParams.get('from'))
+        return Response.json({ total: matching.length, pets: matching.slice(from, from + 24) })
+      },
+    })
+    const React = requireReact('react')
+    const primitives = {
+      Button: ({ variant: _variant, size: _size, ...props }: Record<string, unknown>) => React.createElement('button', props),
+      Input: (props: Record<string, unknown>) => React.createElement('input', props),
+    }
+    let load: { factory(require: (name: string) => unknown): { apply(ctx: unknown): void } } | undefined
+    Object.assign(window, { __ModuleLoader__: { load: (module: typeof load) => { load = module } } })
+    new Function('window', readFileSync(join(packages, 'pet/client.js'), 'utf8'))(window)
+    let page: unknown
+    load!.factory(name => name.startsWith('@deepseek-ai/') ? primitives : requireReact(name)).apply({
+      effect: () => {}, get: () => undefined, commandUi: { register: () => {} },
+      slots: { inject: (_name: string, add: () => void) => { add() }, register: ({ name }: { name: string }, component: unknown) => { if (name === 'settings.section') page = component } },
+    })
+    root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
+    root.render(React.createElement(page))
+    await until(() => button('Connect to Petdex'))
+  })
+  afterEach(() => {
+    root.unmount()
+    for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) delete globals[name]
+      else globals[name] = value
+    }
+  })
+
+  test('nothing is loaded from Petdex before the user connects, and it can be left again', async () => {
+    await Bun.sleep(300)
+    expect(asked).toEqual(['GET state'])
+    expect(text()).toContain('Petdex sees your IP address')
+    expect(window.document.querySelector('img')).toBeNull()
+    await click('Connect to Petdex')
+    await until(() => text().includes('30 pets'))
+    expect(asked.slice(1)).toEqual(['POST connect', 'GET search?q='])
+    // A name from outside is text.
+    expect(text()).toContain('<img src=x>')
+    expect([...window.document.querySelectorAll('img')].every(image => image.getAttribute('src')!.startsWith('/bundsh-pet/online/preview/'))).toBe(true)
+    await click('Disconnect')
+    await until(() => button('Connect to Petdex'))
+    expect(window.document.querySelector('img')).toBeNull()
+  })
+
+  test('a pet is searched, downloaded, used and removed', async () => {
+    await click('Connect to Petdex')
+    await until(() => window.document.querySelectorAll('img').length === 24)
+    await click('Show more')
+    await until(() => window.document.querySelectorAll('img').length === 30)
+    const input = window.document.querySelector('input')!
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, 'cat 12')
+    input.dispatchEvent(new window.Event('input', { bubbles: true }))
+    await until(() => window.document.querySelectorAll('img').length === 1)
+    await click('Get Cat 12')
+    await until(() => button('Remove My cat'))
+    await until(() => stored().pet === 'downloaded/cat-12')
+    await until(() => !button('Get Cat 12'))
+    await click('Use Whale')
+    expect(stored().pet).toBe('bundled/whale')
+    await click('Use My cat')
+    await click('Remove My cat')
+    await until(() => !button('Remove My cat'))
+    expect(stored().pet).toBe('bundled/whale')
+  })
+
+  test('it says what went wrong, and works again', async () => {
+    await click('Connect to Petdex')
+    await until(() => button('Get Cat 1'))
+    refuse = 'Petdex could not be reached.'
+    await click('Get Cat 1')
+    await until(() => window.document.querySelector('[role=alert]')?.textContent === refuse)
+    expect(stored().pet).toBeUndefined()
+    refuse = undefined
+    await click('Get Cat 1')
+    await until(() => stored().pet === 'downloaded/cat-1')
+    expect(window.document.querySelector('[role=alert]')).toBeNull()
   })
 })
