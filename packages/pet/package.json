@@ -1,0 +1,31 @@
+{
+  "name": "@bundsh/pet",
+  "version": "0.0.1",
+  "description": "A small animated pet in the Web UI that shows when an agent works, is done, failed or needs you",
+  "icon": "./icon.svg",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/pet" },
+  "publishConfig": { "access": "public" },
+  "type": "module",
+  "exports": { ".": "./index.js", "./client": "./client.js", "./locale/*.json": "./locale/*.json", "./package.json": "./package.json" },
+  "files": ["index.js", "client.js", "src", "pets", "icon.svg", "preview.svg", "locale", "THIRD-PARTY-NOTICES.md"],
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-commands",
+        "@deepseek-ai/dsh-client-ui-primitives",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-session-status",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  },
+  "engines": { "bun": ">=1.5.0", "dsh": "^0.4.0-rc.1" },
+  "peerDependencies": { "@deepseek-ai/cordis": "~4.3.0" },
+  "peerDependenciesMeta": { "@deepseek-ai/cordis": { "optional": true } },
+  "devDependencies": { "@deepseek-ai/cordis": "4.3.0" }
+}

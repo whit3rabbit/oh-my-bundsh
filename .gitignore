@@ -15,6 +15,7 @@ packages/model-switch/client.js
 packages/providers/client.js
 packages/sidebar/client.js
 packages/skills-manager/client.js
+packages/themes/client.js
 packages/thinking/client.js
 
 # Local engine downloads and harness state. A misplaced BUNDSH_HOME can hold keys and sessions.

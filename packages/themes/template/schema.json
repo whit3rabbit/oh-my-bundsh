@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "bundsh theme",
+  "type": "object",
+  "required": [
+    "format",
+    "name",
+    "colors"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "format": {
+      "const": "bundsh-theme/v1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,47}$",
+      "description": "Importing a theme with the id of one of yours replaces it. Default: made from the name."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "version": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "author": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "license": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "colors": {
+      "type": "object",
+      "description": "Colors for light mode, dark mode or both. The engine keeps its own look in a mode that is missing.",
+      "additionalProperties": false,
+      "properties": {
+        "light": {
+          "$ref": "#/$defs/colors"
+        },
+        "dark": {
+          "$ref": "#/$defs/colors"
+        }
+      },
+      "minProperties": 1
+    },
+    "syntax": {
+      "type": "object",
+      "description": "Colors of highlighted code. The engine has defaults.",
+      "additionalProperties": false,
+      "properties": {
+        "light": {
+          "$ref": "#/$defs/syntax"
+        },
+        "dark": {
+          "$ref": "#/$defs/syntax"
+        }
+      }
+    },
+    "radius": {
+      "type": "object",
+      "description": "Corner sizes, from 0px to 32px.",
+      "additionalProperties": false,
+      "properties": {
+        "xs": {
+          "type": "string",
+          "pattern": "^\\d+(\\.\\d+)?(px)?$"
+        },
+        "sm": {
+          "type": "string",
+          "pattern": "^\\d+(\\.\\d+)?(px)?$"
+        },
+        "md": {
+          "type": "string",
+          "pattern": "^\\d+(\\.\\d+)?(px)?$"
+        },
+        "lg": {
+          "type": "string",
+          "pattern": "^\\d+(\\.\\d+)?(px)?$"
+        },
+        "xl": {
+          "type": "string",
+          "pattern": "^\\d+(\\.\\d+)?(px)?$"
+        },
+        "panel": {
+          "type": "string",
+          "pattern": "^\\d+(\\.\\d+)?(px)?$"
+        }
+      }
+    },
+    "tokens": {
+      "type": "object",
+      "description": "Single color tokens of the engine. They win over what is made from \"colors\".",
+      "additionalProperties": false,
+      "properties": {
+        "light": {
+          "$ref": "#/$defs/tokens"
+        },
+        "dark": {
+          "$ref": "#/$defs/tokens"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "color": {
+      "type": "string",
+      "description": "A CSS color, such as #1e1e2e, rgb(30 30 46) or oklch(0.24 0.03 284)."
+    },
+    "colors": {
+      "type": "object",
+      "required": [
+        "bg",
+        "surface",
+        "accent"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "bg": {
+          "$ref": "#/$defs/color",
+          "description": "The page behind everything."
+        },
+        "surface": {
+          "$ref": "#/$defs/color",
+          "description": "Panels, cards and the message box."
+        },
+        "accent": {
+          "$ref": "#/$defs/color",
+          "description": "Main buttons, links and highlights."
+        },
+        "surface-solid": {
+          "$ref": "#/$defs/color",
+          "description": "Menus and dialogs. Default: like surface."
+        },
+        "sidebar": {
+          "$ref": "#/$defs/color",
+          "description": "The left sidebar. Default: close to bg."
+        },
+        "text": {
+          "$ref": "#/$defs/color",
+          "description": "Main text. Default: near black or near white."
+        },
+        "muted": {
+          "$ref": "#/$defs/color",
+          "description": "Secondary text."
+        },
+        "border": {
+          "$ref": "#/$defs/color",
+          "description": "Lines between areas. May be see-through."
+        },
+        "hover": {
+          "$ref": "#/$defs/color",
+          "description": "Laid over a row under the pointer. May be see-through."
+        },
+        "selected": {
+          "$ref": "#/$defs/color",
+          "description": "Laid over a selected row. May be see-through."
+        },
+        "on-accent": {
+          "$ref": "#/$defs/color",
+          "description": "Text on main buttons. Default: whatever can be read on accent."
+        },
+        "focus": {
+          "$ref": "#/$defs/color",
+          "description": "Focus rings and active controls. Default: accent."
+        },
+        "success": {
+          "$ref": "#/$defs/color",
+          "description": "Success messages and added lines."
+        },
+        "warning": {
+          "$ref": "#/$defs/color",
+          "description": "Warnings."
+        },
+        "danger": {
+          "$ref": "#/$defs/color",
+          "description": "Errors and removed lines."
+        },
+        "code-bg": {
+          "$ref": "#/$defs/color",
+          "description": "Code blocks."
+        }
+      }
+    },
+    "syntax": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "constant": {
+          "$ref": "#/$defs/color"
+        },
+        "string": {
+          "$ref": "#/$defs/color"
+        },
+        "comment": {
+          "$ref": "#/$defs/color"
+        },
+        "keyword": {
+          "$ref": "#/$defs/color"
+        },
+        "parameter": {
+          "$ref": "#/$defs/color"
+        },
+        "function": {
+          "$ref": "#/$defs/color"
+        },
+        "string-expression": {
+          "$ref": "#/$defs/color"
+        },
+        "punctuation": {
+          "$ref": "#/$defs/color"
+        },
+        "link": {
+          "$ref": "#/$defs/color"
+        }
+      }
+    },
+    "tokens": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^--(dsw-(alias|specific)-[a-z0-9-]+|dsw-menu-surface-fill|shiki-token-[a-z-]+)$": {
+          "$ref": "#/$defs/color"
+        }
+      }
+    }
+  }
+}

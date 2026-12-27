@@ -1,0 +1,9 @@
+{
+  "id": "squish",
+  "displayName": "Squish",
+  "description": "Eight arms, one laptop, no clear division of labour. Wiggles all of them at once when it is pleased and blows bubbles while it thinks.",
+  "spriteVersionNumber": 1,
+  "spritesheetPath": "spritesheet.webp",
+  "author": "devkancheti4-design",
+  "license": "Apache-2.0"
+}

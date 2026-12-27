@@ -17,10 +17,11 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `scripts/engine.ts` | Builds the submodule into `dist/engine`, updates it, and pins the release |
 | `packages/launcher` | The `bundsh` command. `profile.ts` gives each profile two defaults once: the engine's browser on, its Computer Use off. `upstream.json` pins the engine release. npm runs `bin/bundsh.cjs`. `uninstall.ts` may delete only what it can show to be ours. `desktop.ts` opens dsh-bun's window around the launcher, and makes its icon. The file it writes for the window may hold only the variables it names, never a key |
 | `packages/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
-| `docs/maintaining.md` | Updating the engine, pinning its release, publishing to npm |
+| `docs/maintaining.md` | Updating the engine, pinning its release, publishing to npm and Homebrew |
 | `CHANGELOG.md` | What changed for users in each version. Add a line under "Unreleased" with every change that they notice |
 | `scripts/pack-npm.ts`, `scripts/check-install.mjs` | Make the npm packages in `dist/npm`, and install and use them as a user would, without Bun |
-| `scripts/build-icons.ts` | Makes `assets/desktop` from the SVG icon. Needs a Mac with `rsvg-convert` |
+| `scripts/pack-cask.ts` | Makes the Mac app for Homebrew from the npm packages. `packaging/homebrew/bundsh.rb` is the cask, and `homebrew.yml` publishes both |
+| `assets/desktop` | The icons of the desktop window. Replace `icon.ico` (Windows) and `icon.png` (Linux) to change them. `scripts/build-icons.ts` makes `icon.icns` (macOS) from `artwork`, in the one shape that macOS 26 does not put on a gray plate. Nothing here builds with Tauri |
 
 Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 
@@ -39,6 +40,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `lsp` | `lsp`, `lsp_diagnostics` and `lsp_rename`: code navigation, errors and renames |
 | `marketplace` | `/marketplace` and `/skills`: Claude Code plugins and skills from Git. The model must never get a tool for it, and no program of a plugin may run before the user allowed that exact version |
 | `model-switch` | Chooses the model for the main agent, subagents, planning and other work |
+| `pet` | `/pet`: an animated pet that shows the state of all sessions. Off by default. It may look and open a session, never approve. It may contact Petdex only while the user has it connected, and only from `src/petdex.ts`. Pets from there and in the user's home folder are untrusted files. A new bundled pet needs a license from its author and a row in `THIRD-PARTY-NOTICES.md` |
 | `providers` | The provider catalog and its settings page. It has its own [AGENTS.md](packages/providers/AGENTS.md) |
 | `read-guard` | Turns on the engine's read-before-edit policy |
 | `schema-compat` | Adapts the sent copy of tool schemas to each endpoint. A rewrite may accept more than the original, never less, and must not edit its input |
@@ -46,6 +48,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `sidebar` | Files, editor, Git, tasks and terminals beside the chat. Every Git command must go through `guardedGit()`, so that nothing a repository names can run |
 | `skills-manager` | Skills page: browse, toggle, create, import and trash. It reaches `marketplace` only through an optional service |
 | `stats` | Turns on the engine's Statistics tab |
+| `themes` | **Settings > Themes** and the format [`bundsh-theme/v1`](docs/themes.md). Never keep or send the text of a theme's value, only what `hex()` or `parseRadius()` wrote. It must refuse main text that cannot be read, which could hide an approval |
 | `thinking` | `/effort`, a control in the composer and a shortcut for the thinking effort |
 | `tool-ast` | `ast_grep` and `ast_edit` |
 | `worktree` | Turns on the engine's worktree tools. Off by default. Keep `retainOnArchive`: the engine's cleanup runs the repository's Git filters outside the sandbox |
@@ -78,7 +81,8 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Two branches that merge cleanly can still break each other.** With several pull requests open, merge them in a scratch checkout and run the tests there. New rules in `tests/plugins.test.ts` apply to packages that another branch adds.
 - **A pattern that runs on a tool call must take linear time.** A call can hold a whole file, and matching blocks every session. Never put two "anything, then" parts in one regular expression. Look for the parts one after another, and test with a line of 200 KB.
 - **A call from the page to the engine needs every argument.** `ctx.remote.settings.mutate(ns, ops)` throws at run time: pass the revision, or `undefined` for none. Client types written by hand can hide this.
-- **`bun test` opens only the Providers and Skills pages**, in jsdom. Copy `tests/providers-page.test.ts` for others. After a change to browser code, use the page in the real app with an empty `BUNDSH_HOME`. Save, change and remove something, then read what was written to the profile.
+- **`bun test` opens only the Providers, Skills and Themes pages**, in jsdom. Copy `tests/providers-page.test.ts` for others. After a change to browser code, use the page in the real app with an empty `BUNDSH_HOME`. Save, change and remove something, then read what was written to the profile.
+- **A misspelled color token fails silently.** `var(--dsw-alias-x,#3b82f6)` shows the fallback, and no theme reaches it. `tests/themes.test.ts` compares the names in the browser builds with the engine's.
 - **A script must not contain a path of your computer.** This repository is public. Take the path as an argument.
 
 ## Rules
@@ -108,10 +112,11 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `context`, `ghostty`, `model-switch`, `providers`, `sidebar`, `skills-manager`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `context`, `ghostty`, `model-switch`, `providers`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |
 | `src/engine` in `lsp` | `bun scripts/copy-lsp.ts` |
 | `src/engine` in `marketplace` | `bun scripts/copy-hooks.ts` |
+| `pets/whale/spritesheet.png` in `pet` | `bun scripts/draw-whale.ts` |
 
 ## Add a plugin
 

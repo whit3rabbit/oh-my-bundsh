@@ -24,6 +24,7 @@
     "@bundsh/lsp": "workspace:*",
     "@bundsh/marketplace": "workspace:*",
     "@bundsh/model-switch": "workspace:*",
+    "@bundsh/pet": "workspace:*",
     "@bundsh/providers": "workspace:*",
     "@bundsh/read-guard": "workspace:*",
     "@bundsh/schema-compat": "workspace:*",
@@ -31,6 +32,7 @@
     "@bundsh/sidebar": "workspace:*",
     "@bundsh/skills-manager": "workspace:*",
     "@bundsh/stats": "workspace:*",
+    "@bundsh/themes": "workspace:*",
     "@bundsh/thinking": "workspace:*",
     "@bundsh/tool-ast": "workspace:*",
     "@bundsh/worktree": "workspace:*"

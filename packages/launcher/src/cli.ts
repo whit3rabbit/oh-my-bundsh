@@ -129,7 +129,8 @@ function uninstall(home: string, options: string[]): void {
   const left = LEFT_BEHIND[process.platform]
   if (left) console.error(left)
   // Not done here: this program runs from that package, and Windows does not delete a program that runs.
-  if (packagedEngine()) console.error('To remove the program: npm uninstall -g bundsh')
+  // Homebrew installs all of it inside a Mac app (scripts/pack-cask.ts).
+  if (packagedEngine()) console.error(`To remove the program: ${import.meta.dir.includes('.app/Contents/Resources/') ? 'brew uninstall --cask bundsh' : 'npm uninstall -g bundsh'}`)
 }
 
 async function main(args: string[]): Promise<number> {
