@@ -17,6 +17,7 @@ import {
   groupProviders,
   hostOf,
   keyRefFor,
+  servesInFull,
   UNKNOWN_CONTEXT_WINDOW,
   type ProviderFilterTab,
 } from './filter.ts'
@@ -281,15 +282,18 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
         return next
       })
     })
-    setRefreshed(providers.map(({ id, displayName, declared }) => ({
-      id,
-      displayName,
-      // The same limits that the form gives a model without one. The engine knows those of the providers it ships.
-      contextFallback: declared === false
-        ? undefined
-        : entries.find(e => e.provider === id)?.contextWindow ?? UNKNOWN_CONTEXT_WINDOW,
-      answer: answers.get(id)!,
-    })))
+    setRefreshed(providers.map(({ id, displayName, declared, api, baseURL }) => {
+      const entry = entries.find(e => e.provider === id)
+      return {
+        id,
+        displayName,
+        // What the form gives a new model. The engine knows the models of the providers it ships.
+        newModels: declared === false
+          ? { contextFallback: undefined }
+          : { contextFallback: entry?.contextWindow ?? UNKNOWN_CONTEXT_WINDOW, known: servesInFull(entry, baseURL), api },
+        answer: answers.get(id)!,
+      }
+    }))
   }
 
   const refreshControl = (provider: ExistingEndpoint) => (

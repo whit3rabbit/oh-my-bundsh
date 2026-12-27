@@ -23,8 +23,10 @@ import {
   modelFromListing,
   normalizeBaseURL,
   parseTokens,
+  REASONING_EFFORTS,
   recordFromHeaders,
   routeIdFor,
+  servesInFull,
   splitLabelChips,
   UNKNOWN_CONTEXT_WINDOW,
   validateApiKey,
@@ -148,6 +150,8 @@ export function ProviderSetupView({
   )
 
   const contextFallback = entry?.contextWindow ?? UNKNOWN_CONTEXT_WINDOW
+  // The engine has the facts of the models it ships.
+  const knowsModels = !isShipped && servesInFull(entry, baseURL)
 
   // Escape returns to the catalog list (unless a confirmation modal is currently open above us).
   useEffect(() => {
@@ -202,7 +206,7 @@ export function ProviderSetupView({
             id: m.id,
             ...(m.name && m.name !== m.id ? { name: m.name } : {}),
           }))
-        : answer.value.map((m: DiscoveredModel) => modelFromListing(m, isShipped ? undefined : contextFallback))
+        : answer.value.map((m: DiscoveredModel) => modelFromListing(m, isShipped ? undefined : contextFallback, knowsModels))
       setListedModels(mapped)
       setListing('loaded')
     } catch (cause) {
@@ -247,8 +251,7 @@ export function ProviderSetupView({
     const id = manualModel.trim()
     if (!id) return
     if (!selectedIds.has(id)) {
-      const entryModel: EditableModel = isShipped ? { id } : { id, contextWindow: contextFallback }
-      setSelectedModels(prev => [...prev, entryModel])
+      setSelectedModels(prev => [...prev, modelFromListing({ id }, isShipped ? undefined : contextFallback, knowsModels)])
       if (needsDefault && !defaultModel) setDefaultModel(id)
     }
     setManualModel('')
@@ -620,7 +623,7 @@ export function ProviderSetupView({
                             type="checkbox"
                             checked={hasReasoning(selectedItem)}
                             onChange={e => updateModel(model.id, {
-                              reasoningEfforts: e.target.checked ? { low: 'low', medium: 'medium', high: 'high' } : false,
+                              reasoningEfforts: e.target.checked ? REASONING_EFFORTS : false,
                             })}
                           />{' '}
                           Reasoning
