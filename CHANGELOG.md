@@ -6,7 +6,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Added
 
-- A small animated pet that shows when an agent works, is done, failed or needs you. It is off: turn it on with `bundsh plugin enable pet`, and choose one of ten with `/pet`. Pets that you installed with Petdex or for Codex work too
+- A small animated pet that shows when an agent works, is done, failed or needs you. It is off: turn it on with `bundsh plugin enable pet`, and choose one of ten with `/pet`. Pets that you installed with Petdex or for Codex work too ([#37](https://github.com/whit3rabbit/oh-my-bundsh/pull/37))
 
 ### Fixed
 
