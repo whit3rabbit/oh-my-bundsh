@@ -1,14 +1,15 @@
 /**
- * Make the npm packages: `bundsh`, which holds the launcher and every plugin, and one engine package for each platform.
+ * Make the npm packages: `bundsh`, which holds the launcher and every plugin, and for each platform one with the engine
+ * and one with the desktop window, where there is one.
  *
  * Usage: `bun scripts/pack-npm.ts [platform...]`, for example `bun scripts/pack-npm.ts darwin-arm64`. Without a platform
- * it packs the engines of all. The files are written to `dist/npm`, with `packages.json`, which lists them in the order
+ * it packs those of all. The files are written to `dist/npm`, with `packages.json`, which lists them in the order
  * in which they must be published.
  */
 import { createHash } from 'node:crypto'
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
-import { download, releaseUrl, writeAnchor } from '../packages/launcher/src/engine.ts'
+import { type Asset, download, releaseUrl, writeAnchor } from '../packages/launcher/src/engine.ts'
 import upstream from '../packages/launcher/upstream.json' with { type: 'json' }
 
 type Dependencies = Record<string, string>
@@ -21,7 +22,9 @@ const root = resolve(import.meta.dir, '..')
 const out = join(root, 'dist/npm')
 const stage = join(out, 'stage')
 const downloads = join(root, 'dist/npm-downloads')
-const platforms = Object.keys(upstream.platforms) as (keyof typeof upstream.platforms)[]
+type Platform = keyof typeof upstream.platforms
+const platforms = Object.keys(upstream.platforms) as Platform[]
+const windowOf = (platform: Platform): Asset | undefined => (upstream.platforms[platform] as Asset & { desktop?: Asset }).desktop
 const readJson = (file: string): Manifest => JSON.parse(readFileSync(file, 'utf8')) as Manifest
 const writeJson = (file: string, value: object): void => { writeFileSync(file, `${JSON.stringify(value, undefined, 2)}\n`) }
 const launcher = readJson(join(root, 'packages/launcher/package.json'))
@@ -107,7 +110,11 @@ function packBundsh(): string {
     // Without the directory, npm resolves the README's links from the top of the repository.
     repository: { type: launcher.repository.type, url: launcher.repository.url },
     dependencies: { ...Object.fromEntries(names.map(name => [name, launcher.version])), ...programs },
-    optionalDependencies: { ...Object.fromEntries(platforms.map(platform => [`@bundsh/engine-${platform}`, engineVersion(upstream.tag)])), ...optionalDependencies },
+    optionalDependencies: {
+      ...Object.fromEntries(platforms.map(platform => [`@bundsh/engine-${platform}`, engineVersion(upstream.tag)])),
+      ...Object.fromEntries(platforms.filter(windowOf).map(platform => [`@bundsh/desktop-${platform}`, launcher.version])),
+      ...optionalDependencies,
+    },
     bundleDependencies: [...names, ...Object.keys(programs)],
   })
   copyFileSync(join(root, 'README.md'), join(dir, 'README.md'))
@@ -155,21 +162,51 @@ export function replaceLinks(modules: string): void {
   }
 }
 
-async function packEngine(platform: keyof typeof upstream.platforms): Promise<string> {
-  const { asset, sha256 } = upstream.platforms[platform]
+/** Download a file of the engine's release, unless it is here already. */
+async function fetchAsset({ asset, sha256 }: Asset): Promise<string> {
   mkdirSync(downloads, { recursive: true })
   const archive = join(downloads, `${upstream.tag}-${asset}`)
   if (!existsSync(archive) || createHash('sha256').update(readFileSync(archive)).digest('hex') !== sha256) {
     await download(`${releaseUrl}/${asset}`, sha256, archive, {})
   }
+  return archive
+}
+
+/** What the packages for one platform have in common. */
+function platformManifest(platform: Platform): object {
+  const [os, cpu] = platform.split('-') as [string, string]
+  return {
+    license: 'MIT',
+    // npm refuses a trusted publisher whose repository differs from this one.
+    repository: { type: launcher.repository.type, url: launcher.repository.url },
+    publishConfig: { access: 'public' },
+    os: [os],
+    cpu: [cpu],
+    ...os === 'linux' ? { libc: ['glibc'] } : {},
+    // Yarn would otherwise keep it in a zip file, from which nothing can start.
+    preferUnplugged: true,
+  }
+}
+
+/** Pack a directory and check that nothing was lost on the way. */
+function packExactly(dir: string): string {
+  const [file] = pack([dir], out) as [string]
+  const [expected, packed] = [listFiles(dir), contents(file)]
+  const wrong = [...new Set([...expected.keys(), ...packed.keys()])].filter(name => expected.get(name) !== packed.get(name))
+  if (wrong.length > 0) throw new Error(`${file} differs from what was packed: ${wrong.join(', ')}`)
+  return file
+}
+
+async function packEngine(platform: Platform): Promise<string> {
+  const { asset, sha256 } = upstream.platforms[platform]
+  const archive = await fetchAsset({ asset, sha256 })
   const dir = join(stage, platform)
   const engine = join(dir, 'engine')
   mkdirSync(engine, { recursive: true })
   run(['tar', '-xzf', archive, '-C', engine])
   replaceLinks(join(engine, 'node_modules'))
   writeAnchor(engine)
-  const [os, cpu] = platform.split('-') as [string, string]
-  const exe = os === 'win32' ? '.exe' : ''
+  const exe = platform.startsWith('win32') ? '.exe' : ''
   for (const name of ['dsh', 'rg']) chmodSync(join(engine, `${name}${exe}`), 0o755)
   for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) copyFileSync(join(root, 'upstream/dsh-bun', name), join(dir, name))
   writeFileSync(join(dir, 'README.md'), `# @bundsh/engine-${platform}\n\nThe engine of [bundsh](https://www.npmjs.com/package/bundsh) for ${platform}. Install \`bundsh\`, not this package.\n\nIt holds the files of \`${asset}\` from [${upstream.repository} ${upstream.tag}](https://github.com/${upstream.repository}/releases/tag/${upstream.tag}), SHA-256 \`${sha256}\`.\n`)
@@ -177,22 +214,59 @@ async function packEngine(platform: keyof typeof upstream.platforms): Promise<st
     name: `@bundsh/engine-${platform}`,
     version: engineVersion(upstream.tag),
     description: `The engine of bundsh for ${platform}`,
-    license: 'MIT',
-    // npm refuses a trusted publisher whose repository differs from this one.
-    repository: { type: launcher.repository.type, url: launcher.repository.url },
-    publishConfig: { access: 'public' },
+    ...platformManifest(platform),
     files: ['engine', 'THIRD_PARTY_NOTICES.md'],
-    os: [os],
-    cpu: [cpu],
-    ...os === 'linux' ? { libc: ['glibc'] } : {},
-    // Yarn would otherwise keep it in a zip file, from which nothing can start.
-    preferUnplugged: true,
   })
-  const [file] = pack([dir], out) as [string]
-  const [expected, packed] = [listFiles(dir), contents(file)]
-  const wrong = [...new Set([...expected.keys(), ...packed.keys()])].filter(name => expected.get(name) !== packed.get(name))
-  if (wrong.length > 0) throw new Error(`The package for ${platform} differs from the release: ${wrong.join(', ')}`)
-  return file
+  return packExactly(dir)
+}
+
+/**
+ * Lay out the window's package around its executable. On a Mac it is an app of our own, for the name and the icon. The
+ * app has no signature of its own, only the executable has one: npm does not mark files as downloaded, so macOS does not ask.
+ */
+export function layOutWindow(dir: string, platform: string, executable: string, version: string): void {
+  const icons = join(root, 'assets/desktop')
+  const place = (from: string, to: string, mode: number): void => {
+    mkdirSync(dirname(join(dir, to)), { recursive: true })
+    copyFileSync(from, join(dir, to))
+    chmodSync(join(dir, to), mode)
+  }
+  if (platform.startsWith('darwin')) {
+    const contents = 'Oh My BunDSH.app/Contents'
+    place(executable, `${contents}/MacOS/dsh-desktop`, 0o755)
+    place(join(icons, 'icon.icns'), `${contents}/Resources/icon.icns`, 0o644)
+    const info = {
+      CFBundleIdentifier: 'io.github.whit3rabbit.bundsh', CFBundleName: 'Oh My BunDSH', CFBundleDisplayName: 'Oh My BunDSH',
+      CFBundleExecutable: 'dsh-desktop', CFBundleIconFile: 'icon', CFBundlePackageType: 'APPL', CFBundleInfoDictionaryVersion: '6.0',
+      CFBundleShortVersionString: version, CFBundleVersion: version, LSApplicationCategoryType: 'public.app-category.developer-tools',
+    }
+    const keys = Object.entries(info).map(([key, value]) => `  <key>${key}</key><string>${value}</string>\n`).join('')
+    writeFileSync(join(dir, contents, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n${keys}  <key>NSHighResolutionCapable</key><true/>\n</dict></plist>\n`)
+  } else if (platform.startsWith('win32')) {
+    place(executable, 'dsh-desktop.exe', 0o755)
+    place(join(icons, 'icon.ico'), 'icon.ico', 0o644)
+  } else {
+    place(executable, 'dsh-desktop', 0o755)
+    place(join(icons, 'icon.png'), 'icon.png', 0o644)
+  }
+}
+
+async function packWindow(platform: Platform, desktop: Asset): Promise<string> {
+  const executable = await fetchAsset(desktop)
+  const dir = join(stage, `desktop-${platform}`)
+  layOutWindow(dir, platform, executable, launcher.version)
+  const files = readdirSync(dir)
+  copyFileSync(join(root, 'upstream/dsh-bun/LICENSE'), join(dir, 'LICENSE'))
+  writeFileSync(join(dir, 'README.md'), `# @bundsh/desktop-${platform}\n\nThe window that \`bundsh desktop\` opens on ${platform}. Install [bundsh](https://www.npmjs.com/package/bundsh), not this package.\n\nThe executable is \`${desktop.asset}\` from [${upstream.repository} ${upstream.tag}](https://github.com/${upstream.repository}/releases/tag/${upstream.tag}), SHA-256 \`${desktop.sha256}\`.\n`)
+  writeJson(join(dir, 'package.json'), {
+    name: `@bundsh/desktop-${platform}`,
+    // Not the engine's version: the app around the executable can change while the engine does not.
+    version: launcher.version,
+    description: `The desktop window of bundsh for ${platform}`,
+    ...platformManifest(platform),
+    files,
+  })
+  return packExactly(dir)
 }
 
 if (import.meta.main) {
@@ -202,8 +276,13 @@ if (import.meta.main) {
   rmSync(out, { recursive: true, force: true })
   mkdirSync(stage, { recursive: true })
   const files: string[] = []
-  for (const platform of platforms) if (wanted.length === 0 || wanted.includes(platform)) files.push(await packEngine(platform))
-  // Last, because it needs the engines: a user who installs it a moment earlier would get none.
+  for (const platform of platforms) {
+    if (wanted.length > 0 && !wanted.includes(platform)) continue
+    files.push(await packEngine(platform))
+    const desktop = windowOf(platform)
+    if (desktop) files.push(await packWindow(platform, desktop))
+  }
+  // Last, because it needs the others: a user who installs it a moment earlier would get none.
   files.push(packBundsh())
   rmSync(stage, { recursive: true, force: true })
   const packages = files.map((path) => {

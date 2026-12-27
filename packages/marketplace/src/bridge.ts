@@ -90,6 +90,7 @@ export interface MarketplaceBridge {
     skills: string[]
     programs: string[]
     leftOut: string[]
+    /** An upgrade found the files that were there. `approved` can have changed all the same. */
     upToDate?: boolean
   }>
   uninstallPlugin(id: string): Promise<void>
@@ -377,7 +378,10 @@ export function createMarketplaceBridge(
         })) as Extras
         const hash = digest(tree.files, JSON.stringify(extras))
         const before = store.read().plugins[id]
-        if (options.upgrade && before?.digest === hash) {
+        const upToDate = options.upgrade === true && before?.digest === hash
+        // The same files can still get another answer about their programs. That goes through the checks below, and
+        // writes the files again, so that what runs is what the user saw.
+        if (upToDate && (before.approved === hash) === (options.mode === 'all')) {
           await store.update((state) => { if (state.plugins[id]) state.plugins[id].commit = tree.commit })
           await shared.refresh()
           return {
@@ -432,7 +436,7 @@ export function createMarketplaceBridge(
         await shared.refresh()
         if (before && before.digest !== hash) rmSync(store.folder(id, before.digest), { recursive: true, force: true })
         const skillNames = [...skills.names()].filter(([, found]) => found.plugin.id === id).map(([name]) => name)
-        return { id, commit: tree.commit, digest: hash, approved, skills: skillNames, programs, leftOut }
+        return { id, commit: tree.commit, digest: hash, approved, skills: skillNames, programs, leftOut, ...upToDate && { upToDate } }
       })
     },
 

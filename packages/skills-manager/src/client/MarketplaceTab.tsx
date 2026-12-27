@@ -94,13 +94,16 @@ export function MarketplaceTab({
     setPreview(null)
     void run(info.id, async () => {
       announce(upgrade ? 'Upgrading' : 'Installing', info.id, mode === 'all')
-      await apiPost('/marketplace/plugin-install', {
+      const res = await apiPost<{ upToDate?: boolean; approved: boolean }>('/marketplace/plugin-install', {
         id: info.id,
         mode,
         expectedDigest: info.digest,
         upgrade,
       })
-      onNotice(`${upgrade ? 'Upgraded' : 'Installed'} ${info.id}${mode === 'text-only' ? ' (skills & commands only)' : ''}.`, true)
+      // From the answer, not from `mode`: the user must not believe that programs run, or do not, when it is not so.
+      onNotice(res.upToDate
+        ? `${info.id} is already up to date. Its programs are ${res.approved ? 'now allowed' : 'blocked'}.`
+        : `${upgrade ? 'Upgraded' : 'Installed'} ${info.id}${res.approved ? '' : ' (skills & commands only)'}.`, true)
     })
   }
 

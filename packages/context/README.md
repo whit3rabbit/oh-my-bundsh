@@ -7,6 +7,8 @@ A small gauge beside the model picker that shows how full the context is. Click 
   <img src="assets/popup-light.png" width="460" alt="The popup above the message box. 30% of a 400K context is used. A bar and a list show the share of messages, MCP tools, system tools, system prompt, MCP server instructions, skills and memory files, then the autocompact buffer and the free space. The list of MCP tools is open, with the tokens of each.">
 </picture>
 
+It is on by default. To turn it off, run `bundsh plugin disable context` and restart `bundsh`. The engine's ring then comes back.
+
 ## The popup
 
 - **The total** comes from the provider's last report, plus what was added since. The gauge is hidden until there is one.
@@ -22,14 +24,14 @@ The choice is the same setting as `/autocompact`, for all sessions, and comes fr
 - Only windows that have an effect are offered: past its own threshold the engine compacts first.
 - It cannot be changed here while `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, `DISABLE_AUTO_COMPACT` or `DISABLE_COMPACT` is set.
 
-## How it works
+## Privacy
+
+Makes no network requests, except from the page to the engine that serves it.
+
+## For developers
 
 `src/index.ts` sorts the messages of a session by the source that the engine recorded for each, and answers two routes for the signed-in owner: `GET /api/bundsh-context/usage` and `POST /api/bundsh-context/autocompact`. It sends counts and names, never the text of a message.
 
 `src/client` registers in the engine's `conversation.composer.meter` slot, which removes the ring. An engine without that slot keeps its ring, and the gauge does not appear.
 
-`lib` is written by `scripts/build-context.ts`. Do not edit it.
-
-## Privacy
-
-Makes no network requests, except from the page to the engine that serves it.
+The browser cannot load TypeScript, so its build is committed in `lib`. After a change in `src/client`, run `bun scripts/build-context.ts`.
