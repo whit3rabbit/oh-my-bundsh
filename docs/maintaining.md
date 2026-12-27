@@ -76,7 +76,59 @@ Push `v<version>` on the merge commit. No one is asked again, and npm never lets
 - **Before anything is on npm,** the tag may move to a fixed commit. After that, release a new version.
 - **`publish` gets a 404 on upload:** npm does not accept the job. Each of the ten packages needs a trusted publisher on npmjs.com. It names the repository `whit3rabbit/oh-my-bundsh`, the workflow `release.yml` and the environment `npm`, and has permission to publish. npm does not check what you enter there.
 - **`verify` fails after `publish` passed:** the version is out. npm can take more than 10 minutes to serve every package. Check that each engine's file can be downloaded, then start `verify` again.
-- **A Mac job is cancelled after 15 minutes without a step:** GitHub had no runner free. Start it again.
+- **A Mac job is cancelled after 15 minutes without a step:** GitHub had no runner free. Start it again. That can take several tries, and `macos-26` has the [same shortage](https://github.com/actions/runner-images/issues/15291) as `macos-15`. Two jobs can be done on your own Apple silicon Mac:
+  - `verify`: run `npx --yes --cache "$(mktemp -d)" bundsh@<version> help` outside the repository. If it prints the help, publish the notes. The run stays marked as failed.
+  - `homebrew.yml`: [make the cask by hand](#make-the-cask-by-hand).
+
+### Make the cask by hand
+
+For when `homebrew.yml` gets no Mac. It needs an Apple silicon Mac, a GitHub release for the version, and `gh` with write access to the tap. Run it in zsh or bash, at the top of a checkout of the tag:
+
+1. Cancel the run with `gh run cancel <id>`, so that it does not upload files at the same time.
+2. Make the app for Apple silicon. Take the Intel app from the run if its job `app (x64)` passed, because that one was tried on an Intel Mac. The run keeps it for 3 days. Otherwise make it with `bun scripts/pack-cask.ts darwin-x64 $version`, and say in the release that nobody tried it:
+
+   ```sh
+   version=0.0.3
+   bun scripts/pack-cask.ts darwin-arm64 $version
+   gh run download <id> --name app-x64 --dir dist/cask
+   ```
+
+3. Try the app from its zip file. The last command must list the plugins:
+
+   ```sh
+   check=$(mktemp -d)
+   ditto -x -k dist/cask/bundsh-$version-macos-arm64.zip "$check"
+   codesign --verify --deep --strict "$check/Oh My BunDSH.app"
+   BUNDSH_HOME="$check/state" "$check/Oh My BunDSH.app/Contents/Resources/bin/bundsh" plugin list
+   ```
+
+4. Upload both files, unless the release has them. **Never replace one that is there:** its hash may be in the tap, and two builds of the app differ.
+
+   ```sh
+   gh release upload v$version dist/cask/bundsh-$version-macos-{arm64,x64}.zip
+   ```
+
+5. Download them again, so that the hashes are those of the files that users get, and fill in the cask:
+
+   ```sh
+   published=$(mktemp -d)
+   gh release download v$version --pattern '*.zip' --dir "$published"
+   sha() { shasum -a 256 "$published/bundsh-$version-macos-$1.zip" | cut -d' ' -f1; }
+   sed -e "s/@@VERSION@@/$version/" -e "s/@@SHA_ARM@@/$(sha arm64)/" -e "s/@@SHA_INTEL@@/$(sha x64)/" packaging/homebrew/bundsh.rb > "$published/bundsh.rb"
+   ```
+
+6. Put it in the tap:
+
+   ```sh
+   gh repo clone whit3rabbit/homebrew-tap "$published/tap"
+   cp "$published/bundsh.rb" "$published/tap/Casks/bundsh.rb"
+   brew style "$published/tap/Casks/bundsh.rb"
+   git -C "$published/tap" add Casks/bundsh.rb
+   git -C "$published/tap" commit -m "Update bundsh to $version"
+   git -C "$published/tap" push
+   ```
+
+Then go on with step 3 of [After it](#after-it).
 
 ### npm's side
 
