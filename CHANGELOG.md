@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Added
+
+- A small animated pet that shows when an agent works, is done, failed or needs you. It is off: turn it on with `bundsh plugin enable pet`, and choose one of ten with `/pet`. Pets that you installed with Petdex or for Codex work too
+
 ### Fixed
 
 - Herdr no longer shows bundsh as idle for a moment between the end of a child agent, such as the `/review` reviewer, and its parent's reply. This could happen on a slow computer ([#29](https://github.com/whit3rabbit/oh-my-bundsh/pull/29))

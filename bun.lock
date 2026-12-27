@@ -68,6 +68,7 @@
         "@bundsh/lsp": "workspace:*",
         "@bundsh/marketplace": "workspace:*",
         "@bundsh/model-switch": "workspace:*",
+        "@bundsh/pet": "workspace:*",
         "@bundsh/providers": "workspace:*",
         "@bundsh/read-guard": "workspace:*",
         "@bundsh/schema-compat": "workspace:*",
@@ -492,6 +493,19 @@
         "@deepseek-ai/schemastery",
       ],
     },
+    "packages/pet": {
+      "name": "@bundsh/pet",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.3.0",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.3.0",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+      ],
+    },
     "packages/providers": {
       "name": "@bundsh/providers",
       "version": "0.0.1",
@@ -854,6 +868,8 @@
     "@bundsh/marketplace": ["@bundsh/marketplace@workspace:packages/marketplace"],
 
     "@bundsh/model-switch": ["@bundsh/model-switch@workspace:packages/model-switch"],
+
+    "@bundsh/pet": ["@bundsh/pet@workspace:packages/pet"],
 
     "@bundsh/providers": ["@bundsh/providers@workspace:packages/providers"],
 

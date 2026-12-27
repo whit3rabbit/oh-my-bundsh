@@ -1,0 +1,9 @@
+{
+  "id": "rex",
+  "displayName": "Rex",
+  "description": "A green dinosaur with two spikes and a mouthful of teeth, folded improbably behind a laptop. Celebrates by stomping hard enough to rattle the desk.",
+  "spriteVersionNumber": 1,
+  "spritesheetPath": "spritesheet.webp",
+  "author": "devkancheti4-design",
+  "license": "Apache-2.0"
+}

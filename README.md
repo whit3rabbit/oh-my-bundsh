@@ -116,7 +116,7 @@ The agent can run commands and read your files. Read the engine's [safety notes]
 
 ## Included plugins
 
-All of them are on from the first start, except `auto`, `worktree` and computer use. Nothing is asked during setup. Names that start with `/` are commands you type; the others are tools the agent uses.
+All of them are on from the first start, except `auto`, `pet`, `worktree` and computer use. Nothing is asked during setup. Names that start with `/` are commands you type; the others are tools the agent uses.
 
 | Plugin | Commands and tools | What it adds |
 | --- | --- | --- |
@@ -134,6 +134,7 @@ All of them are on from the first start, except `auto`, `worktree` and computer 
 | [lsp](packages/lsp) | `/lsp`, `lsp`, `lsp_diagnostics`, `lsp_rename` | Jumps to definitions and references, finds type errors, and renames a symbol everywhere. TypeScript and Python work at once. Go, C, C++, Rust, Zig and others need their language server installed, and 43 more presets can be turned on in `~/.bundsh/lsp.json`. `/lsp` shows which servers run |
 | [marketplace](packages/marketplace) | `/marketplace`, `/skills` | Installs Claude Code plugins and skills from Git repositories, and switches any skill off. You approve MCP servers and hooks before they run |
 | [model-switch](packages/model-switch) | None | Settings for the model and thinking effort of the main agent, subagents, `/plan`, carrying out a plan, and small tasks such as session titles. Shows the model of a subagent in its header |
+| [pet](packages/pet) | `/pet` | **Off.** A small animated pet that shows when an agent works, is done, failed or needs you. Ten to choose from, and it finds those you installed with [Petdex](https://petdex.dev). Turn it on with `bundsh plugin enable pet` |
 | [providers](packages/providers) | None | **Settings > Providers**: more than 340 local servers, gateways and hosted services to search. They are on the Models page too |
 | [read-guard](packages/read-guard) | None | The agent cannot overwrite a file it has not read, or one that changed since |
 | [schema-compat](packages/schema-compat) | None | Adapts tool schemas to what Kimi, Gemini, OpenAI and local servers accept, so that one MCP tool cannot fail every request |

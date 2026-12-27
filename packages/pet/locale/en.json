@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Pet",
+    "description": "A small animated pet that shows what your sessions are doing. It holds up a sign when an agent needs you. Type /pet to choose another one."
+  }
+}

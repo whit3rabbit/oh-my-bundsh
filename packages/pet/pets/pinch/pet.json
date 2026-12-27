@@ -1,0 +1,9 @@
+{
+  "id": "pinch",
+  "displayName": "Pinch",
+  "description": "A red crab on eye stalks who only ever approaches a problem sideways. Scuttles across the desk clicking both claws, then settles back over the keyboard.",
+  "spriteVersionNumber": 1,
+  "spritesheetPath": "spritesheet.webp",
+  "author": "devkancheti4-design",
+  "license": "Apache-2.0"
+}

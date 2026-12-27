@@ -9,7 +9,7 @@ interface Turned { application: string; enabled?: boolean; diagnostic?: string }
 interface Result { plugins: Plugin[]; switched: Record<string, [Turned, Turned]>; error?: string }
 
 const names = readdirSync(packages).filter(name => !['launcher', 'bundle'].includes(name))
-const optIn = ['auto', 'worktree']
+const optIn = ['auto', 'pet', 'worktree']
 
 describe('in the Web UI', () => {
   const env = freshEnv()
