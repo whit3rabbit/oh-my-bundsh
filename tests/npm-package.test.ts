@@ -9,7 +9,7 @@ import { prepareProfile, profileDir } from '../packages/launcher/src/profile.ts'
 import { purge, purgeable, removeInstallation } from '../packages/launcher/src/uninstall.ts'
 import upstream from '../packages/launcher/upstream.json' with { type: 'json' }
 import { newestPin, type Release } from '../scripts/engine.ts'
-import { engineVersion, replaceLinks } from '../scripts/pack-npm.ts'
+import { engineReadme, engineVersion, replaceLinks } from '../scripts/pack-npm.ts'
 import { bundsh, freshEnv, packages, temp } from './helpers.ts'
 
 const exe = process.platform === 'win32' ? '.exe' : ''
@@ -46,6 +46,14 @@ describe('the engine that npm installed', () => {
   test('its version comes from the release, and only from a privacy release', () => {
     expect(engineVersion('v0.4.0-alpha.2-bun1.5.0-r2-privacy')).toBe('0.4.0-alpha.2-bun1.5.0-r2')
     expect(() => engineVersion('v0.4.0-alpha.2-bun1.5.0-r2')).toThrow('not a privacy release')
+  })
+
+  test.each(Object.keys(upstream.platforms) as (keyof typeof upstream.platforms)[])('its page on npm for %s sends people to bundsh', (name) => {
+    const readme = engineReadme(name)
+    expect(readme).toStartWith(`# @bundsh/engine-${name}\n`)
+    expect(readme).toContain('```sh\nnpm install -g bundsh\n')
+    expect(readme).toContain(upstream.platforms[name].sha256)
+    expect(readme).not.toContain('undefined')
   })
 
   test('is pinned to the newest privacy release that has every file for every platform', () => {

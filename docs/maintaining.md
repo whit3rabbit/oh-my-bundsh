@@ -61,7 +61,12 @@ Push `v<version>` on the merge commit. No one is asked again, and npm never lets
 ### After it
 
 1. Install it from npm in an empty folder with an empty `BUNDSH_HOME`, and open the page. The `verify` job only runs `bundsh help`.
-2. Publish the notes: `gh release create v<version> --verify-tag --title "bundsh <version>" --notes-file <file>`. The pipeline does not.
+2. Publish the notes: `gh release create v<version> --verify-tag --title "bundsh <version>" --notes-file <file>`. The pipeline does not. This starts `homebrew.yml`, so do it only when `verify` has passed.
+3. When `homebrew.yml` has ended, install the cask on a Mac where `spctl --status` says that assessments are enabled, follow the README's `xattr` step, and open the app.
+
+### Homebrew
+
+[homebrew.yml](../.github/workflows/homebrew.yml) makes the Mac app from what npm serves, adds it to the GitHub release, and commits the cask to `whit3rabbit/homebrew-tap`. It needs the secret `HOMEBREW_TAP_TOKEN`: a token that may write to the tap, and to nothing else. Never use it in `release.yml`. To run it again: `gh workflow run homebrew.yml -f version=<version>`. It keeps files that the release has already.
 
 ### When it fails
 
