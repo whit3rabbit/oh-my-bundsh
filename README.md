@@ -169,13 +169,13 @@ These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplac
 | [dsh-bun](https://github.com/whit3rabbit/dsh-bun) | Bun port. Its `privacy` branch is our engine, included as a submodule. Core changes go there |
 | oh-my-bundsh | Launcher and default plugins |
 
-[Architecture](docs/architecture.md) explains the layers, what happens at start, and where state lives.
+[Architecture](docs/architecture.md) explains the layers, what happens at start, and where state lives. [The desktop window](docs/DESKTOP.md) covers `bundsh desktop`.
 
 ## Known limits
 
 - The interface is the Web UI. There is no terminal UI yet.
 - The separate dsh-bun desktop app does not load these plugins. `bundsh desktop` does.
-- In the desktop window, replies show no pictures from other sites, and on macOS files cannot be downloaded. `/auto` needs WebGPU, which the window may lack.
+- In the desktop window, replies show no pictures from other sites. [The desktop window](docs/DESKTOP.md) lists what else differs there, why, and what was tested.
 - The icon does not see API keys that are only set in your shell. Put them in **Settings > Models** or `~/.bundsh/.env`. After an update of Node, run `bundsh desktop` once to repair the icon.
 - Used daily on Apple silicon only. On the other systems, each release is installed, started and removed by a test, and little more.
 
