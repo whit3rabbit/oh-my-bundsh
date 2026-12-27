@@ -1,37 +1,109 @@
-# `@bundsh/compact`
+# @bundsh/compact
 
-Replaces the preset's argument-free `/compact` command per agent and adds `/autocompact` for structured, resilient conversation compaction modeled on Claude Code.
+Shortens a long conversation to a structured summary, so that the agent does not run out of room. Do it yourself with `/compact`, and say what the summary should focus on, or let it happen before the context is full.
 
-## Commands
+| Command | What it does |
+| --- | --- |
+| `/compact [instructions]` | Replaces the conversation so far with a summary, for example `/compact Focus on the auth migration`. Works while the agent is idle |
+| `/autocompact`, `/autocompact status` | Shows the settings, the tokens in use, when it compacts next, and whether it is paused |
+| `/autocompact on`, `off` | Turns automatic compaction by this plugin on or off. See [the limit of `off`](#off-does-not-stop-the-engine) |
+| `/autocompact <window>` | Compacts as if the model had a window of this size: `200k`, `1m` or a plain number, from 16,000 to 2,000,000 tokens |
+| `/autocompact <pct>%` | Compacts at this share of the window, less the room kept for the reply: 10% to 99% |
+| `/autocompact auto` | Compacts only when the provider refuses a request as too long. Has the same limit as `off` |
+| `/autocompact mode reactive`, `mode full` | What automatic compaction keeps, see below |
+| `/autocompact reset` | Back to the defaults |
 
-- `/compact [instructions]` — Compact older conversation history immediately, optionally appending custom focus instructions under `## Compact Instructions`.
-- `/autocompact [status | on | off | auto | <window> | <pct>% | mode reactive|full | reset]` — Inspect live token budgets, guard-rail state, and configure settings saved in `$DSH_HOME/compact.json`.
+It is on by default. To turn it off, run `bundsh plugin disable compact` and restart `bundsh`. The engine's own compaction and its `/compact`, which takes no instructions, then do the work.
 
 ## When it compacts
 
-By default at 80% of the model's context window, at most 400,000 tokens, which is the engine's own rule. A saved output limit does not change this. `/autocompact 200k` or `/autocompact 50%` compacts earlier. A larger value has no effect past the engine's threshold, because the engine then compacts first (see the handoff note).
+By default at 80% of the model's context window, at most 400,000 tokens, which is the engine's own rule. A saved output limit does not change this.
 
-## Environment overrides
+A window or a percentage can only make it compact earlier. It starts somewhat below a window that you set, because room for the reply stays free: on a model with a larger window, `200k` compacts between 167,000 and 187,000 tokens, depending on its output limit. A larger value has no effect: the plugin still compacts just before the engine would.
+
+It also compacts:
+
+- When the provider refuses a request as too long, or a reply is cut off because the context is nearly full. It then sends the request again, once. `/autocompact off` does not turn this off.
+- When you switch to a model with a window that is too small for the conversation. If that fails, the switch is refused with an error.
+
+Before an automatic summary, it cuts the middle out of long tool results, unless the session has the `minimal` or `chat` preset. If that frees enough room, there is no summary.
+
+## What stays
+
+- **`/compact`** replaces everything the model has answered with the summary alone. Tool results that it has not read yet stay.
+- **Automatic, `reactive`** (the default) keeps the newest turns as they are, after the summary: about 15% of the trigger, at most 24,000 tokens. If one turn fills the context, so that nothing older is left to summarize, it replaces everything answered.
+- **Automatic, `full`** replaces everything answered, and quotes the newest messages and tool calls as text, at most 16% of the window and 32,768 tokens.
+- After a request that was too long, or on a switch to a model with a smaller window, `reactive` does not keep the newest turns either.
+
+The summary has 9 sections: your request, technical concepts, files and code, errors and fixes, problem solving, all your messages, pending tasks, current work and the next step. The model is told to carry over security rules that you stated word for word. It is still a summary by a model, so it can miss something.
+
+## Off does not stop the engine
+
+The engine has a compactor of its own, which a plugin cannot switch off yet. This plugin stays ahead of it by compacting one token earlier. When this plugin does not compact, the engine still does at its own threshold, with its own summary and without hooks. That is so with `/autocompact off`, `/autocompact auto`, both `DISABLE_` variables, a pause, and a `PreCompact` hook that refuses an automatic summary.
+
+## Pauses
+
+Automatic summaries pause:
+
+- After 3 failures in a row, or 1 if no summary request fits the model, even a shortened one.
+- When the context fills up again within 3 replies of the model, 3 times in a row.
+
+`/compact` ends the pause. So does another model.
+
+## Settings
+
+`/autocompact` saves its settings for all sessions in `compact.json` in the state directory, `~/.bundsh` or `BUNDSH_HOME`. These environment variables win over them:
 
 | Variable | Effect |
 | --- | --- |
-| `DISABLE_COMPACT` | Disables both manual and automatic compaction |
-| `DISABLE_AUTO_COMPACT` | Disables automatic compaction only |
-| `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | Overrides the window (`auto` or token count such as `200k`, `500k`, `1m`) |
-| `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` | Lowers the proactive trigger percentage (`10`–`99`) |
+| `DISABLE_COMPACT` | `1`, `true` or `yes`: `/compact` refuses, and this plugin never compacts |
+| `DISABLE_AUTO_COMPACT` | `1`, `true` or `yes`: the same as `/autocompact off` |
+| `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | The window: `auto` or a number of tokens such as `200k` or `1m` |
+| `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` | The percentage, `10` to `99` |
 
-## How it works
+Set the rest under `config` for the `bundsh-compact` row in your profile's `cordis.patch.yml`:
 
-- **9-section structured prompt**: Asks for an `<analysis>` reasoning block followed by a `<summary>` block (9 sections, verbatim user-role messages and security constraints, verbatim next-step quote). Only `<summary>` is persisted inside `<compacted-summary>`.
-- **Resilient summarization**:
-  1. First sends a cache-reusing request sharing the live system prompt, tools, and conversation prefix.
-  2. If that emits tool calls or empty text, retries stripped with a plain-text transcript, no tools, and a dedicated summarizer system prompt.
-  3. If the reply omits `<summary>` tags, retries once asking for the XML structure (falling back to non-empty plain text so small/local models do not fail).
-  4. On oversized summary input, shortens long tool results first, then drops oldest balanced messages (up to 3 times) while preserving any leading checkpoint.
-- **Reactive vs full mode**: `reactive` (default) retains the newest balanced turns intact after the checkpoint (falling back to `full` when a single turn fills the context). `full` replaces all answered history and quotes recent dialogue as text.
-- **Guard rails**: 3 consecutive failures (or 1 input-too-large failure) open a circuit breaker for the model; 3 auto-compactions in a row that each refill within 3 model replies pause automatic summaries for thrashing. Running `/compact` or switching models resets both.
-- **Hooks**: Emits decoupled Cordis events `'bundsh-compact/pre-compact'` (waterfall) and `'bundsh-compact/post-compact'` (serial). `@bundsh/marketplace` listens to these to run approved Claude Code `PreCompact` and `PostCompact` hooks.
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `autoCompactEnabled`, `mode` | `true`, `reactive` | What applies until you use `/autocompact` |
+| `summarizationProvider`, `summarizationModel` | Unset | The model that writes the summaries. Set both |
+| `maxTokens` | `65536` | Largest summary |
+| `minSummaryTokens` | `16384`, or 1/16 of the window if that is less | Room a summary needs. With less, the request is made smaller first |
+| `maxSummaryOmissions` | `3` | How often the oldest messages are left out of a summary request that is too large |
+| `maxOverflowRetries` | `1` | How often a request that was too long is sent again |
 
-## Engine handoff note
+## Privacy
 
-On engines that mount stock `compaction-basic` inside presets without a `compaction/before-auto` handoff hook (including `r5`), `@bundsh/compact` clamps its proactive trigger to `stockThreshold - 1` so our structured engine fires before stock `compaction-basic`. It assumes that engine's default settings: with a changed `thresholdRatio`, `maxThresholdTokens` or `headroomTokens`, or on `r5`, which compacts earlier in windows from 128,000 to about 465,000 tokens and with a saved output limit, stock `compaction-basic` can act first. Once `dsh-bun` emits `'compaction/before-auto'`, this plugin listens for it, marks handoff active, lifts the clamp, and enables full `/autocompact off` and `/autocompact auto` suppression.
+A summary is a request to a model, with the conversation in it. It goes to the model that gave the last reply, and if that fails, to the one you have selected now. With `summarizationProvider` and `summarizationModel` set, it goes only there. Nothing else is contacted.
+
+The session log keeps the original messages and the raw reply of the summary model.
+
+## Limits
+
+- If the size of a model's context window is not known, the plugin compacts only after a request that was too long.
+- `Block` in `/autocompact status` is only a number. Nothing is refused there.
+
+## For developers
+
+### How a summary is made
+
+The design is modeled on compaction in Claude Code.
+
+1. The first request has the same system prompt, tools and messages as the conversation, so the provider's cache can be used. Your instructions are added under `## Compact Instructions`.
+2. If the reply calls a tool or is empty, a second request sends the conversation as plain text, without tools and with a system prompt for summaries.
+3. If the reply has no `<summary>` tags, one more request asks for them. Without them again, the plain text is used, so that small and local models do not fail.
+4. If the request is too large, long tool results are shortened first. Then the oldest messages are left out, up to 3 times. An earlier summary at the start stays.
+
+The model writes an `<analysis>` before the `<summary>`. Only the summary goes back into the conversation, inside `<compacted-summary>`. A summary that is not smaller than what it replaces is refused.
+
+### Hooks
+
+The plugin emits two Cordis events: `bundsh-compact/pre-compact` (waterfall), which can refuse or add instructions, and `bundsh-compact/post-compact` (serial), which gets the summary. The trigger is `manual`, `auto` or `overflow`. [marketplace](../marketplace) listens to them, to run the `PreCompact` and `PostCompact` hooks of Claude Code plugins that you allowed.
+
+### Handoff from the engine
+
+The engine's presets mount `compaction-basic`, and our bundle may not change rows that the engine owns. So the plugin registers its `/compact` for each agent, over the preset's, and keeps its trigger at the engine's threshold minus 1.
+
+That threshold assumes the default settings of `compaction-basic`. With a changed `thresholdRatio`, `maxThresholdTokens` or `headroomTokens`, the engine can compact first.
+
+The plugin already listens for an event `compaction/before-auto`, which `dsh-bun` does not emit yet. Once it does, the plugin takes over: larger values, `off` and `auto` then work in full.

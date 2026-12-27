@@ -1,17 +1,20 @@
 # @bundsh/tool-ast
 
-Two tools that work on code by syntax instead of text, using [ast-grep](https://ast-grep.github.io):
+Lets the agent search and rewrite code by syntax instead of text, so one edit can update every matching call. It uses [ast-grep](https://ast-grep.github.io), which is included.
 
 - `ast_grep` finds code that matches a pattern, such as `console.log($$$ARGS)`.
 - `ast_edit` rewrites every match, such as `foo($A, $B)` to `foo($B, $A)`. It previews unless the call says `apply: true`.
+
+It is on by default. To turn it off, run `bundsh plugin disable tool-ast` and restart `bundsh`.
 
 ## Behavior
 
 - Both run on this machine only. A call that targets a remote execution host is refused.
 - ast-grep never reads the `sgconfig.yml` of the project, because that file can name native libraries to load. Custom languages therefore do not work.
-- ast-grep only proposes changes. Files are written through the engine, so its sandbox applies. With `read-guard` on, it still changes files the agent has not read, because it reads them itself. A file that changes before it is written is refused.
+- ast-grep only proposes changes. Files are written through the engine, so its sandbox applies. With [read-guard](../read-guard) on, it still changes files the agent has not read, because it reads them itself. A file that changes before it is written is refused.
 - All files are checked before the first is written. If a write still fails, the error names the files already written.
 - A match inside another match is left out of the edit and reported.
+- `ast_edit` refuses to change a file larger than 10 MB.
 
 ## Settings
 
@@ -22,8 +25,8 @@ Set these under `config` for the `bundsh-tool-ast` row in your profile's `cordis
 | `maxMatches` | 100 | Matches or replacements shown for one call |
 | `maxTextBytes` | 2000 | Bytes shown of one match |
 | `maxResultBytes` | 65536 | Bytes shown for one call |
-| `maxFiles` | 200 | Files one `ast_edit` call may change |
-| `timeoutMs` | 30000 | Time for one call |
+| `maxFiles` | 200 | Files one `ast_edit` call may change. With more, it refuses the whole call, a preview too |
+| `timeoutMs` | 30000 | Time for one call, in milliseconds |
 
 ## The ast-grep executable
 

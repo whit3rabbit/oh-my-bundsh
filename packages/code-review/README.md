@@ -11,6 +11,10 @@ Reviews your code with a separate agent that cannot change files.
 
 The review runs in the background, one at a time for each session. The report arrives as a message, and your agent repeats it. Nothing is fixed until you ask.
 
+It is on by default. To turn it off, run `bundsh plugin disable code-review` and restart `bundsh`.
+
+The menus list the 30 newest branches or commits, and you can type another one. If your local base branch is behind the one it tracks, the review compares with that one.
+
 ## What the reviewer can do
 
 It starts without your conversation. It can read files, search, and run shell commands, because a review needs `git diff`.
@@ -31,9 +35,14 @@ What remains possible:
 
 ## Settings
 
-Set `model` under `config` for the `bundsh-code-review` row in your profile's `cordis.patch.yml` to review with another model of the same provider. The default is the session's model.
+To review with another model of the same provider, set `model` in your profile's `cordis.patch.yml`. The default is the session's model.
 
-Reports are saved in `code-review` in the state directory, readable only by you.
+```yaml
+- id: bundsh-code-review
+  config: { model: your-model-id }
+```
+
+The last report of each session is saved in `~/.bundsh/code-review`, readable only by you.
 
 ## Origin
 
