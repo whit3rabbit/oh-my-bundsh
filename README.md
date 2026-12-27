@@ -26,7 +26,7 @@ Each feature is a plugin that you can switch off. All are on from the first star
 | [themes](packages/themes/README.md) | Color themes for the whole app: eight to choose from, import of those made for other DSH plugins, and your own from three colors. Nothing changes until you choose one | |
 | [thinking](packages/thinking/README.md) | Change how long the model thinks, with a slider beside the message box, a command or a shortcut | `/effort` |
 | [marketplace](packages/marketplace/README.md) | Install Claude Code plugins and skills from Git repositories. You approve their programs before they run | `/marketplace`, `/skills` |
-| [skills-manager](packages/skills-manager/README.md) | A page to browse, create, import and switch off skills, including those of Claude Code, Codex, Cursor and others | |
+| [skills-manager](packages/skills-manager/README.md) | A page to browse, create, import and switch off skills, including those of Claude Code, Codex, Cursor and others, and to add and remove them as `npx skills` does | |
 | [lsp](packages/lsp/README.md) | The agent finds definitions, references and type errors, and renames symbols, with real language servers. TypeScript, JavaScript and Python work at once | `/lsp` |
 | [tool-ast](packages/tool-ast/README.md) | The agent searches and rewrites code by syntax instead of text | |
 | [debug](packages/debug/README.md) | The agent sets breakpoints, steps and reads variables, once you have installed a debugger for your language | |

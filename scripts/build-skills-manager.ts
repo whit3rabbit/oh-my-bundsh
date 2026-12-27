@@ -2,7 +2,7 @@
  * Build the browser half of `packages/skills-manager` using Bun.build (no upstream/dsh-bun needed).
  * Run after editing `packages/skills-manager/src/client/*`; tests/skills-manager.test.ts checks `lib/client.js`.
  */
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const root = resolve(import.meta.dir, '..')
@@ -51,7 +51,6 @@ export async function buildClient(outDir: string): Promise<string> {
 
 if (import.meta.main) {
   const lib = join(plugin, 'lib')
-  rmSync(lib, { recursive: true, force: true })
   const outFile = await buildClient(lib)
   console.log(`packages/skills-manager/lib/client.js  ${Bun.file(outFile).size} bytes`)
 }

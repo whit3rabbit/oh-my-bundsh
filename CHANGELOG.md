@@ -6,6 +6,8 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Added
 
+- Skills page: **Add skills** and **Remove** do what `npx skills` does, for all projects or for one, without Node.js. They use the same files, so the terminal and the page agree ([#46](https://github.com/whit3rabbit/oh-my-bundsh/pull/46))
+- Skills page: each app has an icon, and a shared skill shows which apps link to it. Skills of Kiro, Crush, Qwen Code, OpenClaw and Hermes Agent can be used too: they are off until you switch them on ([#46](https://github.com/whit3rabbit/oh-my-bundsh/pull/46))
 - Smart routes: under **Settings > Smart routes**, combine models of several providers into a route and choose it like a model. Each message goes to the level that fits it (simple, normal or hard), and the next model takes over when one fails. A label at the message box shows which model answers, and you are told when a switch loses a provider's cache. Nothing changes until you make a route ([#51](https://github.com/whit3rabbit/oh-my-bundsh/pull/51))
 - **Settings > Providers** can refresh the models of a provider that you have set up: **Refresh**, or **Refresh all** on the Configured tab. It shows new models, changed limits and missing models, and saves only what you tick. It never runs by itself ([#51](https://github.com/whit3rabbit/oh-my-bundsh/pull/51))
 - OmniRoute is in the provider list, for people who run its server ([#51](https://github.com/whit3rabbit/oh-my-bundsh/pull/51))
