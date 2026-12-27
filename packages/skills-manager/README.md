@@ -55,7 +55,7 @@ Both plugins work alone. With both on, they share what is installed and which sk
 
 - **Only you can use it.** The agent has no tool for it, so a web page cannot talk it into creating, deleting or installing a skill.
 - **Nothing goes online** until you click an action on the **Marketplace** tab.
-- **You approve programs first.** For a marketplace plugin with MCP servers or hooks, you see each command and choose **Allow everything**, **Skills & commands only** or **Cancel**. The approval holds for exactly the files you were shown: if they change before the install, it stops and asks you to look again.
+- **You approve programs first.** For a marketplace plugin with MCP servers or hooks, you see each command and choose **Allow everything**, **Skills & commands only** or **Cancel**. The approval holds for exactly the files you were shown: if they change before the install, it stops and asks you to look again. To allow the programs later, choose **Upgrade**: it asks again, also when nothing changed.
 - **A skill is instructions that your agent follows**, also one that a repository brings. The **Project** tab shows those of each workspace. Check it when you do not trust the repository.
 - **Projects:** the page writes only to workspaces that `bundsh` knows, and not through a link that leaves the workspace. A project's `.claude/skills` and the like are ignored when they are links that leave the project.
 - **Imports** may have at most 1,000 files and 64 MB unpacked. A `.zip` may have 32 MB, and other uploads about 36 MB. A `.zip` with links or with paths that leave the folder is refused.

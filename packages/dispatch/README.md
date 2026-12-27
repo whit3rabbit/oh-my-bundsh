@@ -37,7 +37,7 @@ There is also a skill, `talk-to-session`, that explains to the agent, or to you,
 
 A task from `dispatch_task` or `/fork --ro` cannot change files, start helpers of its own, ask for wider permissions, or reach sessions outside the tree of helpers that it belongs to. This holds when your session has full access, and when the task is woken later with `send_message`. If commands are not sandboxed in your setup, the task does not start.
 
-**Do not widen the task's own permissions** with `/permission` in its session. It gets no other tools then, but its shell commands follow the new mode and can write.
+**You cannot widen the task's permissions either.** `/permission` with a wider mode in its session answers with an error, because its shell commands, background jobs and programs would follow. A task that an older version let you widen is read-only again when it wakes. To let its work change files, use **Fork session** in the Web UI and widen the permissions of the fork (`/fork` in the task's session starts a task that is read-only too), or have its parent start a code task.
 
 **Read-only is about files.** The task may still use the web tools, and its commands may use the network. It can read any file that your session can read.
 
@@ -115,7 +115,7 @@ The wait ends early when a message for the waiting agent arrives. It does not st
 
 ### How the boundaries are kept
 
-- **Read-only tasks** get `sandbox/mode: read-only`, an explicit list of allowed tools, and a guard that checks each call. The list and the guard follow from the task's label, so they return each time the session is opened, and stay when the sandbox mode changes. In a session with the `ptc` preset the task gets `run_code`, whose programs have the same limits.
+- **Read-only tasks** get `sandbox/mode: read-only`, an explicit list of allowed tools, and a guard that checks each call. All three follow from the task's label, so they return each time the session is opened. A wider sandbox mode is refused before it is saved. In a session with the `ptc` preset the task gets `run_code`, whose programs have the same limits.
 - **Messages** go only through `ctx.subagents` (the same tree) or `ctx.sessionController` (other sessions).
 - **`interrupt_agent`** works only for an ancestor of the target, which `ctx.subagents.interrupt` enforces. An agent cannot stop itself, a sibling, its parent or an agent of another tree.
 - **Worktrees** are created on the task's own agent before its first step, so the session that started it never moves. The plugin does not mount the `Worktrees` service. It uses `ctx.get('worktrees')` when `@bundsh/worktree` is on.
