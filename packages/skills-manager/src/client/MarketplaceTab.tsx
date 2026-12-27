@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { MarketplaceSnapshot, PluginPreview } from '../types.ts'
 import { apiGet, apiPost } from './api.ts'
+import { localDay } from './date.ts'
 import type { DshPrimitives } from './dsh-types.ts'
 import { AddRepoSkillsModal, PluginApprovalModal } from './Modals.tsx'
 
@@ -16,7 +17,8 @@ export function MarketplaceTab({
 }: {
   ui: DshPrimitives
   onMutated: () => void
-  onNotice: (text: string, ok: boolean) => void
+  /** Without `ok`, it is not known yet: the action still runs. */
+  onNotice: (text: string, ok?: boolean) => void
 }) {
   const [data, setData] = useState<MarketplaceResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -63,6 +65,11 @@ export function MarketplaceTab({
     })
   }
 
+  /** The answer comes when the plugin's servers are connected, which can take some seconds. */
+  const announce = (doing: string, id: string, starts: boolean): void => {
+    onNotice(starts ? `${doing} ${id} and starting its programs…` : `${doing} ${id}…`)
+  }
+
   const startInstall = (id: string, upgrade = false): void => {
     void run(id, async () => {
       const info = await apiPost<PluginPreview>('/marketplace/plugin-preview', { id })
@@ -70,6 +77,7 @@ export function MarketplaceTab({
         setPreview({ data: info, upgrade })
         return
       }
+      announce(upgrade ? 'Upgrading' : 'Installing', id, info.alreadyApproved && info.programs.length > 0)
       const res = await apiPost<{ upToDate?: boolean; skills: string[] }>('/marketplace/plugin-install', {
         id,
         mode: info.alreadyApproved ? 'all' : 'text-only',
@@ -85,6 +93,7 @@ export function MarketplaceTab({
     const { data: info, upgrade } = preview
     setPreview(null)
     void run(info.id, async () => {
+      announce(upgrade ? 'Upgrading' : 'Installing', info.id, mode === 'all')
       await apiPost('/marketplace/plugin-install', {
         id: info.id,
         mode,
@@ -161,7 +170,7 @@ export function MarketplaceTab({
                     <span className="bsm-skill-name">{cat.name}</span>
                     <ui.Tag tone="neutral">{cat.plugins.length} plugins</ui.Tag>
                   </div>
-                  <div className="bsm-group-path">{cat.source} · updated {cat.updated.slice(0, 10)}</div>
+                  <div className="bsm-group-path">{cat.source} · updated {localDay(cat.updated)}</div>
                 </div>
                 <div className="bsm-row-actions">
                   <ui.Button
@@ -233,7 +242,7 @@ export function MarketplaceTab({
                     disabled={busyId !== null}
                     onClick={() => startInstall(plugin.id, true)}
                   >
-                    Upgrade
+                    {busyId === plugin.id ? 'Upgrading…' : 'Upgrade'}
                   </ui.Button>
                   <ui.Button
                     variant="ghost"
@@ -251,6 +260,7 @@ export function MarketplaceTab({
                     disabled={busyId !== null}
                     label={`Toggle ${plugin.id}`}
                     onChange={next => void run(`tog-${plugin.id}`, async () => {
+                      if (next) announce('Enabling', plugin.id, plugin.approved && plugin.programs.length > 0)
                       await apiPost('/marketplace/plugin-toggle', { id: plugin.id, enabled: next })
                       onNotice(`${plugin.id} ${next ? 'enabled' : 'disabled'}.`, true)
                     })}
@@ -306,7 +316,7 @@ export function MarketplaceTab({
                       disabled={busyId !== null}
                       onClick={() => startInstall(entry.id, Boolean(installed))}
                     >
-                      {installed ? 'Upgrade' : 'Install'}
+                      {busyId === entry.id ? (installed ? 'Upgrading…' : 'Installing…') : installed ? 'Upgrade' : 'Install'}
                     </ui.Button>
                   </div>
                 </div>

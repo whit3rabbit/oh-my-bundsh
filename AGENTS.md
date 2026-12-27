@@ -68,7 +68,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **A pattern that runs on a tool call must take linear time.** A call can hold a whole file, and matching blocks the engine for every session. Two "anything, then" parts in one regular expression took 18 seconds on a line of 20 KB. Look for the parts one after another instead, and test with a line of 200 KB.
 - **`keyless` and `apiKeyEnv` exclude each other** in a provider's profile, from [dsh-bun#89](https://github.com/whit3rabbit/dsh-bun/pull/89) on. Code that saves a profile must write both fields, as `signInEdits()` in the engine's `ui-settings-endpoints` does. A placeholder key such as `none` is sent as it is, and hosted services refuse it.
 - **A call from the page to the engine needs every argument.** `ctx.remote.settings.mutate(ns, ops)` throws at run time: pass the revision, or `undefined` for none. Client types written by hand can hide this, and so did the providers page's.
-- **`bun test` opens only the Providers page**, in jsdom (`tests/providers-page.test.ts`, a model for others). After a change to code for the browser, use the page in the real app with an empty `BUNDSH_HOME`: save, change and remove something, and read what was written to the profile.
+- **`bun test` opens only the Providers and Skills pages**, in jsdom (`tests/providers-page.test.ts` and `tests/skills-page.test.ts`, models for others). After a change to code for the browser, use the page in the real app with an empty `BUNDSH_HOME`: save, change and remove something, and read what was written to the profile.
 - **A script must not contain a path of your computer.** This repository is public. Take the path as an argument.
 
 ## Rules
