@@ -78,6 +78,10 @@ The two pins move separately, because a commit exists before its release does. P
 
 `scripts/check-install.mjs` installs the result without Bun and uses it. `release.yml` runs it on five systems before it publishes.
 
+## The Mac app for Homebrew
+
+`scripts/pack-cask.ts` runs `npm install` and puts the result in the window's app, under `Contents/Resources`, with a shell script in place of `bin/bundsh.cjs`. Homebrew moves the app to `/Applications` and links that script as `bundsh`. The app's `launch.json` finds the script through the path of the window, its parent process, because the app can be anywhere.
+
 ## State directory
 
 `~/.bundsh`, or `BUNDSH_HOME`. It is never `~/.dsh`, so a separate DSH install keeps its own sessions and keys.
@@ -125,6 +129,7 @@ The launcher writes the profile's `package.json` once, gives it those two defaul
 | npm publishes from CI on a version tag, without a manual approval | No token to steal, and a release cannot skip the tests | Whoever can create a `v*` tag can publish |
 | The desktop window starts the launcher, not the engine | One way to start, and the same profile and plugins as in the browser | The icon holds the paths of Node's packages. After an update that moves them, it works again once `bundsh desktop` has run in a terminal |
 | The icon's launch file has `PATH`, `BUNDSH_HOME` and `BUNDSH_DSH_BIN`, and no other variable | Systems start apps with a short `PATH`, and a key must not end up in a file | Keys that are only in the shell are missing when you start from the icon |
+| Homebrew gets a cask with one app that holds everything, not a formula that runs npm | One `xattr` command covers the window, the command and the engine. Homebrew lets npm install only packages that are at least a day old, and npm would leave out a new engine without a word | A download of 160 MB for each update, and macOS blocks the app until the user runs that command, because it is not signed |
 | `bundsh uninstall` is a command of its own | npm runs no script when it removes a package | Users have to know it |
 | Everything on by default, except what changes where the agent works or approves for the user; no questions in setup | One command gives a working agent, as in oh-my-pi | People must find `bundsh plugin list` to choose |
 | The engine's language server packages are copied into a plugin | The engine leaves them out of its executable and cannot import them by name | A script must run after each engine update; a test checks it |

@@ -41,7 +41,8 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/worktree` | `@bundsh/worktree` | Turns on the engine's worktree tools, off by default. Keep `retainOnArchive`: the engine's cleanup runs the repository's Git filters outside the sandbox |
 | `CHANGELOG.md` | | What changed for users in each version. Add a line under "Unreleased" with every change that they notice |
 | `scripts/pack-npm.ts` | | Makes the npm packages in `dist/npm`. Name a platform to pack only that engine |
-| `scripts/build-icons.ts` | | Makes `assets/desktop` from the SVG icon. Needs a Mac with `rsvg-convert` |
+| `scripts/pack-cask.ts` | | Makes the Mac app for Homebrew from the npm packages. `packaging/homebrew/bundsh.rb` is the cask, and `homebrew.yml` publishes both |
+| `assets/desktop` | | The icons of the desktop window. Replace `icon.ico` (Windows) and `icon.png` (Linux) to change them. `icon.icns` (macOS) is made by `scripts/build-icons.ts` from `artwork`, in the one shape that macOS 26 does not put on a gray plate. Nothing here builds with Tauri |
 | `scripts/check-install.mjs` | | Installs them as a user would, without Bun, and uses them |
 | `tests/smoke.test.ts` | | Runs the launcher against the real engine |
 | `tests/plugins.test.ts` | | The rules every plugin must meet. Covers a new package without a change |
@@ -142,7 +143,10 @@ The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.
 **After it**
 
 1. Install it from npm in an empty folder with an empty `BUNDSH_HOME`, and open the page. `verify` does not do that.
-2. Publish the notes: `gh release create v<version> --verify-tag --title "bundsh <version>" --notes-file <file>`. The pipeline does not.
+2. Publish the notes: `gh release create v<version> --verify-tag --title "bundsh <version>" --notes-file <file>`. The pipeline does not. This starts `homebrew.yml`, so do it only when `verify` has passed.
+3. When `homebrew.yml` has ended, install the cask on a Mac where `spctl --status` says that assessments are enabled, follow the README's `xattr` step, and open the app.
+
+`homebrew.yml` makes the Mac app from what npm serves, adds it to the GitHub release, and commits the cask to `whit3rabbit/homebrew-tap`. It needs the secret `HOMEBREW_TAP_TOKEN`: a token that may write to the tap, and to nothing else. Never use it in `release.yml`. To run it again: `gh workflow run homebrew.yml -f version=<version>`. It keeps files that the release has already.
 
 **When it fails**
 
