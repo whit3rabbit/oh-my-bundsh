@@ -10,10 +10,12 @@ bundsh plugin enable worktree
 
 | Tool | What it does |
 | --- | --- |
-| `enter_worktree` | Moves the session into the worktree with the given name. Creates it, with a new branch, if there is none |
+| `enter_worktree` | Moves the session into the worktree with the given name. Creates it, with a new branch, if there is none. A new one starts from your last commit, or from the local commit, branch or tag that the agent names. Nothing is fetched |
 | `exit_worktree` | Moves the session back. The worktree and its branch stay |
 
 You need `git` and `node` on your `PATH`. Worktrees are created in `.agents/worktrees` in your repository, which Git ignores.
+
+With this plugin on, `dispatch_code_task` and `/fork --worktree` of [dispatch](../dispatch) can give a background task a worktree of its own.
 
 The tools are the engine's own ([dsh-experimental-tool-worktree](https://github.com/whit3rabbit/dsh-bun/tree/privacy/packages/experimental/tool-worktree)), which it marks as experimental and ships switched off.
 

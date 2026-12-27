@@ -21,7 +21,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `CHANGELOG.md` | What changed for users in each version. Add a line under "Unreleased" with every change that they notice |
 | `scripts/pack-npm.ts`, `scripts/check-install.mjs` | Make the npm packages in `dist/npm`, and install and use them as a user would, without Bun |
 
-Every other package is a plugin, `@bundsh/<name>`. Most have a README that says how they work.
+Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 
 | Plugin | What it does, and what must stay true |
 | --- | --- |
@@ -117,7 +117,8 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 2. Add it to `dependencies` in `packages/bundle/package.json` and insert a row in `cordis.patch.yml`. Both are needed: the launcher links direct dependencies into the profile, which is the only place the compiled engine looks.
 3. Write its page: a title of at most 20 characters and a plain explanation in `locale/en.json`, `icon.svg`, and a 640x360 `preview.svg`. Name them in `package.json` as banner does. An SVG may not load anything. `description` in `package.json` is what `bundsh plugin list` shows.
 4. Check what it contacts and when.
-5. Add `tests/<name>.test.ts`, which must use the plugin in the real engine. `bun test` fails without it, and also checks steps 1 to 3.
+5. Write `README.md` in the package: what it gives the user, its commands, tools and settings, whether it is on by default, limits, what it contacts, and its origin. Add one row that links to it to the table under "Features" in the main README, and keep details out of there.
+6. Add `tests/<name>.test.ts`, which must use the plugin in the real engine. `bun test` fails without it, and also checks steps 1 to 3 and 5.
 
 A plugin that most people will not want ships switched off: put `disabled: true` on its row. `bundsh plugin enable <name>` turns it on.
 

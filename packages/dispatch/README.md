@@ -1,40 +1,122 @@
 # @bundsh/dispatch
 
-Extends `dsh-bun`'s built-in subagent broker with Claude Code–style task dispatch, blocking transcript observation, ancestor-only interruption, cold-parent notification queueing, safe `@`-referenced and same-workspace session messaging, a built-in `talk-to-session` skill, and `/fork`, `/talk`, `/team`, and `/agents` slash commands.
+Lets the agent hand work to helpers that run in the background, and lets your sessions send each other messages. A helper reports back by itself when it is done.
 
-## Tools
+| Command | What it does |
+| --- | --- |
+| `/fork [options] <prompt>` | Starts a background task that knows this conversation up to the last completed turn |
+| `/agents` | Shows how many helpers run, the limit, and the tree of helpers |
+| `/talk <target> <message>` | Sends a message to a helper, a session that you `@`-mention, or a session that started in the same directory |
+| `/team [on\|off\|status]` | Turns the engine's Agent Teams mode, a shared task board, on or off for this session and its helpers |
 
-- **`dispatch_task`**: Spawns an isolated, read-only subagent for non-code work (research, analysis, planning). Enforces `sandbox/mode: read-only`, an explicit tool allowlist, and a runtime tool guard on initial creation and on every cold resume — even when the parent runs under `danger-full-access`. Refuses to start if the shell is unsandboxed. The limits belong to the task: `/permission` with a wider mode in its session answers with an error, and the task cannot ask you for wider permissions for one command. To let its work change files, use **Fork session** in the Web UI and widen the permissions of the fork (`/fork` starts a child that is read-only too), or have its parent start a code task. Pass `fork: true` to inherit completed turns from the current session (omits `agentPreset` and inherits the parent's model route) and report back automatically. A session without a completed turn cannot be forked. In a session with the `ptc` preset the task gets `run_code`, whose programs have the same limits.
-- **`dispatch_code_task`**: Spawns a coding subagent against the workspace, optionally in an isolated Git worktree when `@bundsh/worktree` is enabled (`bundsh plugin enable worktree`). Worktree creation runs on the child agent before step 1, so the parent checkout and `cwd` never change. The worktree starts from a commit: **uncommitted changes are not in it**, and both the parent and the task are told so. Without `worktree` or branch options, a directory that cannot have a worktree (not in Git, no commit, read-only, or a subdirectory of the checkout) gets a task in the shared workspace, and the result says why. Pass `fork: true` to fork from this session's completed turns and report back automatically.
-- **`read_transcript`**: Waits up to `max_wait_seconds` (default 30, 0 to return immediately) for a running child or authorized session to go idle. The wait ends early when a message for the waiting agent arrives, and does not start when the target is itself waiting for the caller. In `auto` mode while still running, returns a compact progress summary (turn count + latest tool call or 120-char text preview) instead of dumping the raw transcript. In `full` mode or when inactive, returns bounded recent turns (excluding raw reasoning blocks) with a `[PROVENANCE: ...]` banner for forked/seeded sessions, whose inherited turns are left out unless `include_inherited` is true. Text from outside the caller's subagent tree is marked as information, not instructions.
-- **`interrupt_agent`**: Requests cancellation of a descendant's current turn (ancestor authority only, enforced by `ctx.subagents.interrupt`). Self, sibling, parent, and cross-tree requests fail closed.
-- **`talk_to_session`**: Sends a message to another agent in the caller's subagent tree, a session explicitly `@`-referenced by the user, or an unarchived non-subagent session that started in the same directory. You are asked to approve a message to a session you did not `@`-reference, or to one with wider permissions than the caller. Accepts subagent names, `@label`, `dsh-session:` URIs, `@[label](dsh-session:...)` mentions, or Session IDs. A label that two referenced sessions share is refused.
-- **`list_sessions`**: Lists unarchived non-subagent sessions that started in the same directory as the caller, plus any sessions `@`-referenced in the conversation, along with their canonical mention markup.
+`/fork` takes these options before the prompt:
 
-## Skill
+| Option | Meaning |
+| --- | --- |
+| `--ro` | A read-only task. Cannot be combined with the worktree options |
+| `--worktree` | Works in a Git worktree of its own. Without it, the task works in your files |
+| `--name <name>` | A short name for the task |
+| `--branch <branch>`, `--from <ref>` | The new branch, and where it starts. Both imply `--worktree` |
 
-Registers the built-in `talk-to-session` skill (`modelInvocable` and `userInvocable`) when `ctx.skills` is mounted, guiding models and users on `@`-mentions, `list_sessions`, `talk_to_session`, `dispatch_task`, `dispatch_code_task`, `read_transcript`, and `interrupt_agent`.
+It is on by default. To turn it off, run `bundsh plugin disable dispatch` and restart `bundsh`.
 
-## Slash commands
+## Tools of the agent
 
-- `/team [on|off|status]` — Toggle or inspect Agent Teams mode on the root session (`ctx.agentTeams`).
-- `/agents` — Show shared capacity and the current subagent tree.
-- `/talk <target> <message>` — Send a message to a subagent, `@`-mentioned session, or same-workspace session.
-- `/fork [--ro | --worktree] [--name <name>] [--branch <branch>] [--from <ref>] <prompt>` — Fork this session through its last completed turn into a background task that reports back when finished. Works in the shared workspace unless you pass `--worktree`, `--branch` or `--from`; `dispatch_code_task` prefers a worktree.
+| Tool | What it does |
+| --- | --- |
+| `dispatch_task` | Starts a read-only task: research, analysis or planning |
+| `dispatch_code_task` | Starts a task that may change files, in a Git worktree of its own if possible |
+| `read_transcript` | Waits for a helper or another session, then shows its progress or its last turns |
+| `interrupt_agent` | Asks a helper to stop its current turn |
+| `talk_to_session` | Sends a message to a helper or another session |
+| `list_sessions` | Lists the sessions that started in the same directory, and those you `@`-mentioned |
 
-## Configuration
+There is also a skill, `talk-to-session`, that explains to the agent, or to you, when to use which.
 
-| Field | Default | Meaning |
+## Read-only tasks
+
+A task from `dispatch_task` or `/fork --ro` cannot change files, start helpers of its own, ask for wider permissions, or reach sessions outside the tree of helpers that it belongs to. This holds when your session has full access, and when the task is woken later with `send_message`. If commands are not sandboxed in your setup, the task does not start.
+
+**You cannot widen the task's permissions either.** `/permission` with a wider mode in its session answers with an error, because its shell commands, background jobs and programs would follow. A task that an older version let you widen is read-only again when it wakes. To let its work change files, use **Fork session** in the Web UI and widen the permissions of the fork (`/fork` in the task's session starts a task that is read-only too), or have its parent start a code task.
+
+**Read-only is about files.** The task may still use the web tools, and its commands may use the network. It can read any file that your session can read.
+
+## Code tasks
+
+A code task has the permissions of your session, but cannot ask you for more.
+
+With [worktree](../worktree) turned on (`bundsh plugin enable worktree`, then restart), `dispatch_code_task` uses a worktree by default, so your checkout and the directory of your session stay as they are.
+
+- **Uncommitted changes are not in the worktree**, because it starts from a commit. The agent and the task are both told so.
+- Some directories cannot have a worktree: outside Git, without a commit, read-only, or a subdirectory of the checkout. The task then works in your files, and the result says why. If a worktree or a branch was asked for, it fails instead.
+- `/fork` works in your files unless you pass `--worktree`, `--branch` or `--from`.
+
+## Forks
+
+A fork, from `/fork` or from `fork: true` in either dispatch tool, inherits the completed turns of the session, not the current one. A session without a completed turn cannot be forked. A fork uses the model of your session, unless the agent names another that your settings for subagents allow.
+
+## Messages between sessions
+
+The agent may read and message these only:
+
+- Helpers in its own tree.
+- Sessions that you `@`-mentioned in the conversation. They may be from another directory.
+- Sessions that started in the same directory. Archived ones and other sessions' helpers are left out.
+
+All others are refused. A label that two mentioned sessions share is refused too.
+
+**You are asked before the agent sends a message** to a session that you did not mention, or to one with wider permissions than its own. Otherwise an agent could have another session do what its own sandbox denies. If the permissions of that session change while you decide, the message is not sent.
+
+A helper cannot ask you, and neither can a session with full access, where approvals are off. There such a message is refused. `@`-mention the session, or send the message with `/talk`, which also works when the other session has wider permissions. `/talk` is your own message and needs no approval. When you send one with an `@`-mention, that session also counts as mentioned until you close yours.
+
+## Privacy
+
+- **What `read_transcript` returns from another session goes to the model provider of the session that reads it**, which may be a different one. Reading needs no approval.
+- Text from a session outside the agent's tree is marked as information, not as instructions, because it can hold text from web pages or files of strangers.
+- The plugin contacts nothing itself. Its tasks send requests to their model, as every session does.
+
+## Limits
+
+- The engine allows 8 helpers at once in a session, and helpers cannot start helpers. Both are settings of the engine.
+- If you close a session while its helper works, the result is shown at the next turn after you open it again. This list is lost when `bundsh` stops, and leaves out tasks that were stopped.
+- `interrupt_agent` stops only that helper. What it started keeps running.
+- Messages to other sessions need the Web UI's session services.
+
+## Settings
+
+Set these under `config` for the `bundsh-dispatch` row in your profile's `cordis.patch.yml`.
+
+| Name | Default | Meaning |
 | --- | --- | --- |
-| `defaultWaitSeconds` | `30` | Default `max_wait_seconds` for `read_transcript` (`0..300`) |
-| `maxTranscriptBytes` | `24576` | UTF-8 byte cap for `read_transcript` `full` output |
-| `maxPendingNotices` | `32` | Maximum queued completion notices retained per offline parent |
+| `defaultWaitSeconds` | `30` | How long `read_transcript` waits if the agent does not say, `0` to `300` |
+| `maxTranscriptBytes` | `24576` | Largest transcript in bytes, at least `1024` |
+| `maxPendingNotices` | `32` | Results kept for each closed session, `1` to `256` |
 
-## Trust boundaries and compatibility
+## For developers
 
-- **No peer-to-peer bypass:** All messaging routes through `ctx.subagents` (same tree) or `ctx.sessionController` (explicitly `@`-referenced or started in the same directory). Cross-directory sessions that were not `@`-referenced are rejected fail-closed.
-- **No sandbox bypass:** A model cannot have a session with wider permissions act for it unless you approve that message. A subagent cannot ask you, and neither can a session with full access, where approvals are off: there the message is refused, so `@`-mention the session or use `/talk`. `/talk` is your own message and needs no approval.
-- **Your current model provider sees it:** What `read_transcript` returns from another session goes to the provider of the session that reads it, which may be a different one.
-- **Read-only tasks stay confined:** `dispatch_task` children cannot widen permissions, call mutation tools, spawn nested subagents, or reach sessions outside their subagent tree — even after being woken later with `send_message`. Neither can you widen their permissions, because their shell commands, background jobs and programs would follow. A task that an older version let you widen is read-only again when it wakes.
-- **Optional worktrees:** Does not mount `Worktrees` itself; uses `ctx.get('worktrees')` opportunistically when `@bundsh/worktree` is enabled.
-- **Herdr & Bun compatible:** Pure TypeScript using only `node:*` built-ins, Bun/Web globals, and `@deepseek-ai/*` engine modules. Does not touch `stdin` or `stdout`, leaving `@bundsh/herdr`'s raw-mode keyboard inbox and OSC 7501 status reporting untouched.
+### `read_transcript`
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `agent` | | A helper's name, an `@label`, a `dsh-session:` URI or a session ID |
+| `max_wait_seconds` | `30` | `0` to `300`. `0` returns at once |
+| `format` | `auto` | `auto` gives a short progress report while the target runs: the number of turns, and the current tool call or 120 characters of the latest text. `full` always gives the last turns |
+| `tail_turns` | `10` | `1` to `50` |
+| `include_inherited` | `false` | For a fork, also show the turns it inherited |
+
+The wait ends early when a message for the waiting agent arrives. It does not start when the target is itself waiting for the caller, or the two would block each other. A transcript has no reasoning, and long tool results are cut. That of a fork starts with a `[PROVENANCE: ...]` line.
+
+### Other arguments
+
+- `talk_to_session` takes the same forms of name as `read_transcript`, and `@[label](dsh-session:...)`.
+- Both dispatch tools take `provider` and `model` together, and `reasoning_effort`. A model is refused unless the settings for subagents allow it. With those off, only the session's current one works.
+- `dispatch_code_task` takes `worktree`, `base_branch` and `branch_name`.
+- `list_sessions` takes `limit`, 20 by default and 50 at most.
+
+### How the boundaries are kept
+
+- **Read-only tasks** get `sandbox/mode: read-only`, an explicit list of allowed tools, and a guard that checks each call. All three follow from the task's label, so they return each time the session is opened. A wider sandbox mode is refused before it is saved. In a session with the `ptc` preset the task gets `run_code`, whose programs have the same limits.
+- **Messages** go only through `ctx.subagents` (the same tree) or `ctx.sessionController` (other sessions).
+- **`interrupt_agent`** works only for an ancestor of the target, which `ctx.subagents.interrupt` enforces. An agent cannot stop itself, a sibling, its parent or an agent of another tree.
+- **Worktrees** are created on the task's own agent before its first step, so the session that started it never moves. The plugin does not mount the `Worktrees` service. It uses `ctx.get('worktrees')` when `@bundsh/worktree` is on.
+- **The terminal is left alone.** The plugin does not touch `stdin` or `stdout`, which [herdr](../herdr) uses.
