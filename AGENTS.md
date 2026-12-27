@@ -31,6 +31,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `banner` | Smallest working plugin. Copy it to start a new one |
 | `code-review` | `/review`. Its reviewer must stay unable to write |
 | `compact` | `/compact` and `/autocompact` |
+| `context` | A gauge beside the model picker, whose popup says what fills the context. Its routes send counts and names, never the text of a message. It reaches `compact` only through an optional service |
 | `debug` | Runs programs in a debugger. It must never do more than the shell tool may |
 | `dispatch` | Child agents and messages between sessions: `dispatch_task`, `/team`, `/talk`, `/fork` and more. A read-only task must keep its limits, and a model may never make a session with wider permissions act without the user's approval. See [Trust boundaries](docs/architecture.md#trust-boundaries) |
 | `gallery` | The "Oh My BunDSH" group on the Plugins page. Its pictures must come from the packages, never from an address |
@@ -95,7 +96,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Pushing a `v*` tag publishes to npm**, without another question, and a version can never be replaced. Follow [docs/maintaining.md](docs/maintaining.md#release).
 - **`bundsh setup` is the only launcher command that downloads**, and it must check the hash before it unpacks anything.
 - **A program that a plugin runs** comes from a pinned dependency. Never run one from `PATH` or the repository, and never let it read repository configuration that can load code.
-- **Only `lsp`, `debug`, `marketplace` and `sidebar` may run programs from `PATH`**, without the entries a repository can fill. Read [Trust boundaries](docs/architecture.md#trust-boundaries) before you change how they do. A new language server needs a test that shows it runs nothing a hostile repository plants.
+- **Only `lsp`, `debug`, `marketplace`, `sidebar` and `code-review` may run programs from `PATH`**, without the entries a repository can fill. Read [Trust boundaries](docs/architecture.md#trust-boundaries) before you change how they do. A new language server needs a test that shows it runs nothing a hostile repository plants.
 - **A tool that reads and writes files itself** must emit `fs/observed` with the version it read, then ask `fs/edit-intent`. Otherwise `read-guard` refuses it on unread files.
 
 ### Packaging
@@ -111,7 +112,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `ghostty`, `model-switch`, `providers`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `context`, `ghostty`, `model-switch`, `providers`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |
 | `src/engine` in `lsp` | `bun scripts/copy-lsp.ts` |
 | `src/engine` in `marketplace` | `bun scripts/copy-hooks.ts` |

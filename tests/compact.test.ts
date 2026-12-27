@@ -6,6 +6,7 @@ import {
   CHECKPOINT_PREAMBLE,
   CIRCUIT_BREAKER_LIMIT,
   computeBudgets,
+  describeAutoCompact,
   extractSummary,
   frameCheckpoint,
   hasToolCalls,
@@ -274,6 +275,42 @@ describe('policy budgets & guard rails', () => {
   })
 })
 
+describe('the limit for other plugins', () => {
+  const store = new SettingsStore(temp())
+  const describeWith = (modelContextWindow: number, saved: object = {}, env: Record<string, string> = {}, clampToStockBasic = true) => {
+    writeFileSync(store.file, JSON.stringify(saved))
+    const input = { modelContextWindow, reservedOutputTokens: 20_000, settings: store.resolve(env), clampToStockBasic }
+    return describeAutoCompact(input, computeBudgets(input))
+  }
+
+  test('offers only windows that the engine does not cut down', () => {
+    expect(describeWith(1_000_000).choices).toEqual([100_000, 200_000, 300_000, 400_000])
+    expect(describeWith(200_000).choices).toEqual([100_000])
+    expect(describeWith(32_768).choices).toEqual([])
+    expect(describeWith(200_000, {}, {}, false).choices).toEqual([100_000, 200_000])
+    // Off or on overflow only, a choice switches it on again, so the same ones are offered.
+    expect(describeWith(1_000_000, { autoCompactEnabled: false }).choices).toHaveLength(4)
+    expect(describeWith(1_000_000, { autoCompactWindow: 'auto' }).choices).toHaveLength(4)
+  })
+
+  test('says where a compaction starts', () => {
+    expect(describeWith(1_000_000)).toMatchObject({ mode: 'window', window: null, limit: 1_000_000, trigger: 399_999 })
+    expect(describeWith(1_000_000, { autoCompactWindow: 200_000 })).toMatchObject({ mode: 'window', window: 200_000, limit: 200_000, trigger: 167_000 })
+    expect(describeWith(200_000, { autoCompactWindow: 500_000 })).toMatchObject({ window: 500_000, limit: 200_000 })
+    // The engine compacts by itself then, until it can hand over.
+    expect(describeWith(1_000_000, { autoCompactEnabled: false })).toMatchObject({ mode: 'off', trigger: 400_000 })
+    expect(describeWith(1_000_000, { autoCompactWindow: 'auto' })).toMatchObject({ mode: 'overflow', window: null, trigger: 400_000 })
+    expect(describeWith(1_000_000, { autoCompactWindow: 'auto' }, {}, false)).toMatchObject({ mode: 'overflow', trigger: null })
+  })
+
+  test('names the variable that decides', () => {
+    expect(describeWith(1_000_000).lockedBy).toBeUndefined()
+    expect(describeWith(1_000_000, {}, { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '300k' })).toMatchObject({ window: 300_000, lockedBy: 'CLAUDE_CODE_AUTO_COMPACT_WINDOW' })
+    expect(describeWith(1_000_000, {}, { DISABLE_AUTO_COMPACT: '1' })).toMatchObject({ mode: 'off', lockedBy: 'DISABLE_AUTO_COMPACT' })
+    expect(describeWith(1_000_000, {}, { DISABLE_COMPACT: '1' })).toMatchObject({ mode: 'off', lockedBy: 'DISABLE_COMPACT' })
+  })
+})
+
 test('marketplace recognizes PreCompact and PostCompact hooks', () => {
   const dir = temp()
   mkdirSync(join(dir, 'hooks'), { recursive: true })
@@ -296,6 +333,7 @@ interface CompactRunResult {
   autoReplies: { kind: string; text?: string }[]
   checkpointTexts: string[]
   hookLog: { event: string; trigger: string; customInstructions?: string; summary?: string }[]
+  limits: ({ window: number | null; mode: string; lockedBy?: string } | string)[]
   error?: string
 }
 
@@ -354,6 +392,11 @@ export function apply(ctx, config) {
       const exec = await ctx.commands.execute(agent, cmd, [], new AbortController().signal)
       autoReplies.push(exec?.result ?? { kind: 'unknown' })
     }
+    const limits = []
+    for (const window of config.windows ?? []) {
+      const service = ctx.get('bundshCompact')
+      limits.push(await service.setWindow(agent.session.id, window).then(() => service.status(agent.session.id), String))
+    }
     for (const msg of config.messages ?? []) {
       agent.followup(createUserMessage({ content: [{ type: 'text', text: msg }], source: { kind: 'user' } }))
       await agent.whenIdle()
@@ -371,7 +414,7 @@ export function apply(ctx, config) {
       }
     }
     await dispose?.()
-    return { manualReplies, autoReplies, checkpointTexts, hookLog }
+    return { manualReplies, autoReplies, checkpointTexts, hookLog, limits }
   }
 }
 `)
@@ -576,6 +619,23 @@ describe('real engine integration', () => {
     expect(replies[7]?.text).toContain('Mode: reactive')
     expect(replies[8]?.text).toContain('Reset compaction settings.')
     expect(replies[9]?.kind).toBe('error')
+  }, 60_000)
+
+  test.concurrent('another plugin can choose an offered window, and only that', async () => {
+    const run = (env: Record<string, string>) => runWithMockLlm({
+      contextWindow: 1_000_000,
+      env,
+      script: () => ({ autoCommands: ['/autocompact auto', '/autocompact off'], windows: [300_000, 250_000, 900_000, null] }),
+      onRequest: () => sseText('Hi'),
+    })
+    const [free, locked] = await Promise.all([run({}), run({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: '200k' })])
+    expect(free.limits).toEqual([
+      expect.objectContaining({ mode: 'window', window: 300_000, limit: 300_000 }),
+      expect.stringContaining('no effect'),
+      expect.stringContaining('no effect'),
+      expect.objectContaining({ mode: 'window', window: null, limit: 1_000_000 }),
+    ])
+    for (const refused of locked.limits) expect(refused).toContain('CLAUDE_CODE_AUTO_COMPACT_WINDOW')
   }, 60_000)
 
   test.concurrent('proactive auto-compact fires via @bundsh/compact ahead of stock compaction-basic', async () => {

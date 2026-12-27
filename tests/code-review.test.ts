@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
 import { parseReport, renderReport } from '../packages/code-review/src/report.ts'
+import { trustedPath } from '../packages/code-review/src/target.ts'
 import { packages, runAgents, temp, type Outcome, type Scenario } from './helpers.ts'
 
 const git = (cwd: string, ...args: string[]): string => {
@@ -249,3 +250,31 @@ describe('in the engine', () => {
     expect(get('silent').heard[0]).toStartWith('## Code review did not finish')
   })
 })
+
+test.skipIf(process.platform === 'win32')('git is never looked up where a repository can put it', () => {
+  const entries = (...paths: string[]): string => paths.join(delimiter)
+  const path = entries('/usr/bin', '/started/bin', '/session', '/session/bin', '', '.', 'bin', '/x/node_modules/.bin', '/session-tools')
+  expect(trustedPath(path, ['/started', '/session'], '/home/me')).toBe(entries('/usr/bin', '/session-tools'))
+  // Started from the home directory, what the user installed there still counts.
+  expect(trustedPath(entries('/home/me/bin', '/session/bin'), ['/home/me', '/session'], '/home/me')).toBe('/home/me/bin')
+  // An empty PATH means the working directory, to the engine and to POSIX.
+  expect(trustedPath(entries('.', '/session/bin'), ['/session'], '/home/me')).toBe('/dev/null')
+})
+
+// The planted program is a shell script.
+test.skipIf(process.platform === 'win32').each([
+  ['the repository that bundsh started in', (cwd: string) => ({ start: cwd, entries: ['', '.', 'bin', join(cwd, 'bin')] })],
+  ['the repository of a session elsewhere', (cwd: string) => ({ start: temp(), entries: [join(cwd, 'bin')] })],
+])('the menus never run a git planted in %s, although it is on PATH', async (_, setup) => {
+  const { cwd, first } = repository()
+  const { start, entries } = setup(cwd)
+  const log = join(temp(), 'planted-git-ran')
+  mkdirSync(join(cwd, 'bin'))
+  // The engine itself also starts a git from PATH after each turn. Only /review sets this variable.
+  for (const directory of [cwd, join(cwd, 'bin')]) writeFileSync(join(directory, 'git'), `#!/bin/sh\n[ -z "$GIT_NO_LAZY_FETCH" ] || echo "$0 $*" >> '${log}'\nexit 1\n`, { mode: 0o755 })
+  const { review } = await runAgents({
+    review: { cwd, commands: ['/review', { until: 'agent' }], answers: ['One commit', 'main'], child: [{ say: REPORT }] },
+  }, { PATH: [...entries, process.env.PATH].join(delimiter) }, [], start)
+  expect(existsSync(log) ? readFileSync(log, 'utf8') : '').toBe('')
+  expect(review?.child.heard[0]).toContain(`commit ${first}.`)
+}, 60_000)

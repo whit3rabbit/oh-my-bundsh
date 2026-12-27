@@ -11,6 +11,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - More pets, from Petdex: browse, search and download them under Settings > Pet. Nothing contacts Petdex until you choose to connect. The pet now talks in a speech bubble ([#39](https://github.com/whit3rabbit/oh-my-bundsh/pull/39))
 - On a Mac, `brew install --cask whit3rabbit/tap/bundsh` installs an app with everything in it, without Node.js. macOS blocks it until you run [one more command](README.md#homebrew-on-a-mac) ([#32](https://github.com/whit3rabbit/oh-my-bundsh/pull/32))
 - `bundsh desktop` opens the Web UI in a window of its own, with the same plugins and settings. `bundsh desktop --install` adds an icon for it. For macOS, Windows and Linux, but not Linux on ARM. [What differs there](docs/DESKTOP.md) ([#31](https://github.com/whit3rabbit/oh-my-bundsh/pull/31))
+- A gauge beside the model selector shows how full the context is, in place of the ring below the message box. Click it to see what fills the context, from messages to MCP tools and memory files, and to choose when it is compacted
 
 ### Fixed
 
@@ -27,7 +28,9 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Herdr no longer shows bundsh as idle for a moment between the end of a child agent, such as the `/review` reviewer, and its parent's reply. This could happen on a slow computer ([#29](https://github.com/whit3rabbit/oh-my-bundsh/pull/29))
 - In Herdr, the terminal where bundsh runs no longer stops taking keys, Ctrl+C included, when you press Enter after Alt+[ or Alt+O. Enter and Ctrl+C also work right after Escape ([#30](https://github.com/whit3rabbit/oh-my-bundsh/pull/30))
 - Herdr gets the current state again after 5 seconds if it did not take it, and no longer shows an old one until the next change ([#30](https://github.com/whit3rabbit/oh-my-bundsh/pull/30))
+- The branch and commit menus of `/review` no longer run a `git` that a repository brings along. This could happen if your `PATH` had `.` or a folder inside the repository in it
 - On the Skills page, you can allow the MCP servers and hooks of a plugin that you installed with "Skills & commands only". **Upgrade** asked about them, but "Allow everything" did nothing when the plugin had not changed, and the page said that it had worked. It now says whether the programs are allowed or blocked ([#34](https://github.com/whit3rabbit/oh-my-bundsh/pull/34))
+- The engine is now `v0.4.0-rc.1-bun1.5.0-r4-privacy`. It no longer runs a `git`, a sandbox program or a browser opener that a repository brings along. This could happen if your `PATH` had `.` or a folder inside the repository in it
 
 ## [0.0.2] - 2026-12-27
 

@@ -3,6 +3,8 @@
  * Derived from https://github.com/MichengAI/dsh-code-review (Apache-2.0), whose requests follow OpenAI Codex.
  * Copyright 2026 MichengAI contributors. Copyright OpenAI.
  */
+import { devNull, homedir } from 'node:os'
+import { delimiter, isAbsolute, relative, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-subprocess'
@@ -68,6 +70,25 @@ export async function chooseTarget(ctx: Context, agent: Agent, input: string, si
   }
 }
 
+function contains(directory: string, path: string): boolean {
+  const between = relative(directory, path)
+  return between === '' || (between !== '..' && !between.startsWith(`..${sep}`) && !isAbsolute(between))
+}
+
+/**
+ * PATH without the entries a repository can fill: relative ones, those inside `directories`, and `node_modules/.bin`,
+ * which package scripts add. The same rule as in the other plugins that start programs from PATH.
+ */
+export function trustedPath(path: string, directories: string[], home = homedir()): string {
+  // In the home directory or above, everything the user installed would count as inside.
+  const repositories = directories.filter(directory => !contains(directory, home))
+  return path.split(delimiter).filter(entry => isAbsolute(entry)
+    && !repositories.some(repository => contains(repository, entry))
+    && !/[\\/]node_modules[\\/]\.bin[\\/]?$/u.test(entry)).join(delimiter)
+    // An empty PATH would mean the working directory.
+    || devNull
+}
+
 interface Git {
   branches(): Promise<string[]>
   recentCommits(): Promise<{ label: string; sha: string; subject: string }[]>
@@ -81,13 +102,15 @@ interface Git {
  */
 async function openGit(ctx: Context, agent: Agent, signal: AbortSignal): Promise<Git> {
   const cwd = await ctx.workingDirectory.ensure(agent, signal)
-  const executable = await ctx.subprocess.resolveExecutable('git', undefined, signal)
+  // A session can be in another directory than the one bundsh started in, and a repository can fill either.
+  const PATH = trustedPath(process.env.PATH ?? '', [process.cwd(), cwd])
+  const executable = await ctx.subprocess.resolveExecutable('git', { PATH }, signal)
   /** Output lines, or undefined when git refuses. */
   const run = async (...args: string[]): Promise<string[] | undefined> => {
     const handle = ctx.subprocess.spawn({
       argv: [executable, '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args],
       cwd, signal, graceMs: 1000,
-      env: { GIT_ALLOW_PROTOCOL: 'none', GIT_NO_LAZY_FETCH: '1', GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' },
+      env: { PATH, GIT_ALLOW_PROTOCOL: 'none', GIT_NO_LAZY_FETCH: '1', GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' },
       stdio: { stdin: 'ignore', stdout: { maxBytes: 1024 * 1024 }, stderr: { maxBytes: 4096 } },
     })
     const { exitCode } = await handle.done

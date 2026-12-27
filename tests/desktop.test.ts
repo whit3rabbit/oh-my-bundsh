@@ -58,7 +58,7 @@ describe.skipIf(process.platform === 'win32')('bundsh desktop', () => {
     expect(seen).toMatchObject({ flag: '--launch', title: 'Oh My BunDSH', args: ['--patch', patch], exit: 0 })
     // The engine's rule for its desktop window: the page loads nothing from other computers.
     expect(seen.policy).toContain(`default-src 'self'`)
-    expect(seen.plugins).toMatchObject(Object.fromEntries(['ghostty', 'gallery', 'model-switch', 'providers', 'sidebar', 'skills-manager', 'thinking'].map(name => [`@bundsh/${name}`, 200])))
+    expect(seen.plugins).toMatchObject(Object.fromEntries(['context', 'ghostty', 'gallery', 'model-switch', 'providers', 'sidebar', 'skills-manager', 'thinking'].map(name => [`@bundsh/${name}`, 200])))
     // The arguments are for this start only, and keys do not belong in a file.
     const text = readFileSync(launchFile(state), 'utf8')
     expect(text).not.toContain('--patch')

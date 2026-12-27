@@ -22,6 +22,7 @@ The Mac was locked, so nobody watched the window. Its page is suspended in that 
 | `banner`, `code-review`, `herdr`, `schema-compat`, `stats` | Switched on, and the engine started without an error. Not used |
 
 - **`auto` did not judge a call here**, because its model is a download of 278 MB. The page has what it needs: WebGPU with `shader-f16`.
+- **`context` was added after this and is not in the table.** Nobody has used it in the window.
 - **Agents, tools and commands run in the engine**, which is the same program as with a browser. `bun test` covers them there.
 - **Windows and Linux are not tested.** The window compiles for both. Nobody has opened it there.
 
