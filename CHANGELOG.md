@@ -6,7 +6,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Changed
 
-- The sidebar and the browser tab now say "Oh My BunDSH" instead of "DSH Local Build"
+- The sidebar and the browser tab now say "Oh My BunDSH" instead of "DSH Local Build" ([#50](https://github.com/whit3rabbit/oh-my-bundsh/pull/50))
 
 ## [0.0.3] - 2026-12-27
 
