@@ -10,6 +10,10 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 
 > **Early.** Expect changes, and read [Known limits](#known-limits).
 
+A tour of the plugins in 34 seconds, with music:
+
+https://github.com/user-attachments/assets/d2a601c5-8b6a-4982-8f58-3c4e2420e368
+
 ## Features
 
 Each feature is a plugin that you can switch off. All are on from the first start, except those marked **off**. The links explain what a plugin does, its settings and its limits.
