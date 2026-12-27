@@ -118,8 +118,9 @@ What users get, and why it is packed this way, is in [docs/architecture.md](docs
 | --- | --- | --- |
 | `bundsh`: launcher, bundle, every plugin and pyright | `packages/launcher/package.json` | Each release |
 | `@bundsh/engine-<platform>`, five of them | The engine's tag without `v` and `-privacy` | Only with a new engine |
+| `@bundsh/desktop-<platform>`, four of them | The same as `bundsh` | Each release |
 
-The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.ts` gives them the launcher's. The plugins are inside `bundsh` and are not on npm by themselves. The engines are optional dependencies, so npm picks one by system, and says nothing when it gets none.
+The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.ts` gives them the launcher's. The plugins are inside `bundsh` and are not on npm by themselves. The engines and windows are optional dependencies, so npm picks one of each by system, and says nothing when it gets none.
 
 **Before the tag**
 
@@ -147,7 +148,7 @@ The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.
 
 - **Start the failed jobs again** with `gh run rerun <id> --failed`, once the whole run has ended. `publish` skips what is on npm already. The files that `pack` made are kept for 3 days.
 - **Before anything is on npm,** the tag may move to a fixed commit. After that, release a new version.
-- **`publish` gets a 404 on upload:** npm does not accept the job. Each of the six packages needs a trusted publisher on npmjs.com with the repository `whit3rabbit/oh-my-bundsh`, the workflow `release.yml`, the environment `npm`, and permission to publish. npm does not check what you enter there.
+- **`publish` gets a 404 on upload:** npm does not accept the job. Each of the ten packages needs a trusted publisher on npmjs.com with the repository `whit3rabbit/oh-my-bundsh`, the workflow `release.yml`, the environment `npm`, and permission to publish. npm does not check what you enter there.
 - **`verify` fails after `publish` passed:** the version is out. npm took 11 minutes to serve all of 0.0.1. Check that each engine's file can be downloaded, then start `verify` again.
 - **A Mac job is cancelled after 15 minutes without a step:** GitHub had no runner free. Start it again.
 
