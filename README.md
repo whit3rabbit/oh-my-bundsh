@@ -60,6 +60,35 @@ bundsh plugin disable tool-ast
 
 ## Install
 
+On a Mac, use [Homebrew](#homebrew-on-a-mac) for an app with everything in it, or npm. On Windows and Linux, use npm.
+
+### Homebrew, on a Mac
+
+You need macOS 13 or newer, but not Node.js. It downloads about 160 MB and takes about 480 MB on disk.
+
+```sh
+brew install --cask whit3rabbit/tap/bundsh
+```
+
+This puts **Oh My BunDSH** in `/Applications` and the `bundsh` command on your `PATH`. The app is not signed by a registered Apple developer, so macOS blocks both. Allow them once after each install and each update:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/Oh My BunDSH.app"
+```
+
+That removes the mark that macOS puts on downloaded files, so it no longer checks this app. Only do it if you trust this project. If you prefer that macOS never marks the files, install with npm.
+
+Then open the app for a [window of its own](docs/DESKTOP.md), or run `bundsh` to use it in the browser. Both have the same sessions and settings. To add a provider, see [the first start](#first-start).
+
+| To | Run |
+| --- | --- |
+| Update | Quit the app, `brew upgrade --cask whit3rabbit/tap/bundsh`, then the `xattr` command again |
+| Uninstall | `brew uninstall --cask bundsh`. Your sessions, settings and API keys stay in `~/.bundsh`. To delete them too, run `bundsh uninstall --purge` first |
+
+If Homebrew says that there is already a `bundsh`, you have the one from npm. Remove it with `npm uninstall -g bundsh`. Your sessions and settings stay.
+
+### npm, on macOS, Linux and Windows
+
 You need [Node.js](https://nodejs.org) 18 or newer, which includes npm. Nothing else: the engine, the plugins and the Bun runtime they need come with it. It downloads 160 to 180 MB and takes about 450 MB on disk.
 
 ```sh
@@ -67,9 +96,11 @@ npm install -g bundsh
 bundsh
 ```
 
-Then open the printed URL and add a provider in **Settings > Models**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted service. Some are free: see [Start for free](packages/providers/README.md#start-for-free).
+### First start
 
-To try it once without installing, run `npx bundsh`. Do that outside of projects you do not trust: `npx` prefers a program of that name that the project brings along.
+Open the app or the URL that `bundsh` prints, and add a provider in **Settings > Models**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted service. Some are free: see [Start for free](packages/providers/README.md#start-for-free).
+
+To try it once without installing, with Node.js, run `npx bundsh`. Do that outside of projects you do not trust: `npx` prefers a program of that name that the project brings along.
 
 | System | |
 | --- | --- |
@@ -78,7 +109,7 @@ To try it once without installing, run `npx bundsh`. Do that outside of projects
 | Windows | x64 |
 | Alpine and others with musl, Windows on ARM | Not supported |
 
-**Update:** quit `bundsh`, then run the command below. Windows cannot replace a program that runs. The [changelog](CHANGELOG.md) says what is new. To go back, name a version, such as `bundsh@0.0.1`.
+**Update, with npm:** quit `bundsh`, then run the command below. Windows cannot replace a program that runs. The [changelog](CHANGELOG.md) says what is new. To go back, name a version, such as `bundsh@0.0.1`.
 
 ```sh
 npm install -g bundsh@latest
@@ -91,8 +122,9 @@ npm install -g bundsh@latest
 | `npm did not install @bundsh/engine-...` | npm skips the engine without a word when it cannot download it, or when optional packages are switched off. Run `npm install -g bundsh@latest --include=optional`. In the first minutes after a release, wait a little and try again |
 | `EACCES` during the install | npm may not write to its global folder. [Change the folder or use a Node version manager](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally), not `sudo` |
 | `there is no engine for ...` | Your system is not in the table above |
+| macOS says that it cannot check the app, or that it is damaged | You installed with Homebrew. Run the [`xattr` command](#homebrew-on-a-mac) |
 
-**Uninstall:** npm removes only the program. To delete your sessions, settings and API keys in `~/.bundsh` as well, run the first command too:
+**Uninstall, with npm:** npm removes only the program. To delete your sessions, settings and API keys in `~/.bundsh` as well, run the first command too:
 
 ```sh
 bundsh uninstall --purge
@@ -159,7 +191,7 @@ These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplac
 - The interface is the Web UI. There is no terminal UI yet.
 - The separate dsh-bun desktop app does not load these plugins. `bundsh desktop` does.
 - In the desktop window, replies show no pictures from other sites. [The desktop window](docs/DESKTOP.md) lists what else differs there, why, and what was tested.
-- The icon does not see API keys that are only set in your shell. Put them in **Settings > Models** or `~/.bundsh/.env`. After an update of Node, run `bundsh desktop` once to repair the icon.
+- The icon does not see API keys that are only set in your shell. Put them in **Settings > Models** or `~/.bundsh/.env`. The app from Homebrew also finds only programs that are in the system's folders or Homebrew's. For others, run `bundsh desktop` in a terminal. With npm, after an update of Node, run `bundsh desktop` once to repair the icon.
 - Used daily on Apple silicon only. On the other systems, each release is installed, started and removed by a test, and little more.
 
 ## License

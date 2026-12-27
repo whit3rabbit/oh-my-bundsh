@@ -6,6 +6,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Added
 
+- On a Mac, `brew install --cask whit3rabbit/tap/bundsh` installs an app with everything in it, without Node.js. macOS blocks it until you run [one more command](README.md#homebrew-on-a-mac) ([#32](https://github.com/whit3rabbit/oh-my-bundsh/pull/32))
 - `bundsh desktop` opens the Web UI in a window of its own, with the same plugins and settings. `bundsh desktop --install` adds an icon for it. For macOS, Windows and Linux, but not Linux on ARM. [What differs there](docs/DESKTOP.md) ([#31](https://github.com/whit3rabbit/oh-my-bundsh/pull/31))
 
 ### Fixed
