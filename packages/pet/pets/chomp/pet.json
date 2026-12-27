@@ -1,0 +1,9 @@
+{
+  "id": "chomp",
+  "displayName": "Chomp",
+  "description": "A small shark who has never once been intimidated by a stack trace. Lunges and snaps when you say hello, sleeps with its teeth showing.",
+  "spriteVersionNumber": 1,
+  "spritesheetPath": "spritesheet.webp",
+  "author": "devkancheti4-design",
+  "license": "Apache-2.0"
+}

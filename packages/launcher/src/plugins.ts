@@ -39,7 +39,7 @@ const shortName = (id: string): string => id.replace(/^bundsh-/u, '')
 /** Shown at the first start, because setup asks nothing. */
 export function pluginHint(): string {
   const off = shipped().filter(({ disabled }) => disabled).map(({ id }) => shortName(id))
-  const which = off.length > 0 ? `All plugins except ${off.join(' and ')} are on.` : 'All plugins are on.'
+  const which = off.length > 0 ? `All plugins except ${new Intl.ListFormat('en').format(off)} are on.` : 'All plugins are on.'
   return `${which} To change that, open Plugins in the Web UI, or run: bundsh plugin list`
 }
 

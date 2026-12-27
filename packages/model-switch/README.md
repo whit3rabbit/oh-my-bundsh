@@ -1,34 +1,40 @@
 # @bundsh/model-switch
 
-Choose models and reasoning effort separately for each stage of work in Oh My BunDSH:
+Choose a model and a thinking effort for each kind of work: chatting, subagents, planning, carrying out a plan, and small background tasks. If you choose nothing, nothing changes.
 
-- **Main model** — default model and reasoning effort for new sessions (`agent-default-model`).
-- **Subagent model** — fixed route applied when in-process subagents start, unless the caller explicitly specifies a route.
-- **Planning model (`/plan`)** — automatically switches the session to a chosen model when entering plan mode and restores the prior model when leaving plan mode (unless the user or plan review switched elsewhere).
-- **Plan execution model** — default model used when approving a plan in the review panel; the panel's own picker overrides the saved setting for that run, and the main model returns afterwards.
-- **Auxiliary model** — model and reasoning effort for lightweight background tasks such as session titles (`auxiliary-model`).
+Open **Settings → Model switch**:
 
-In addition, subagent session headers display a compact badge with the active model, context window, and reasoning effort (for example, `Claude Sonnet 4 200K High`).
+| Setting | Used for | If you leave it |
+| --- | --- | --- |
+| Main model | New sessions. It is the engine's own default model, so the next model you choose in a session replaces it | The model you last chose in a session |
+| Subagent model | Subagents, unless the tool call that starts one names a model or provider | The main model |
+| Planning model (`/plan`) | A session while it is in plan mode. The earlier model comes back when plan mode ends | The main model |
+| Plan execution model | Carrying out a plan that you approve. The earlier model comes back afterwards | The model from before planning |
+| Auxiliary model | Small tasks such as session titles. It is the engine's own setting | Automatic: the model of the conversation |
 
-## Why a separate plugin from `@bundsh/providers`
+- **When you review a plan,** a model menu beside **Approve** shows the model that will carry it out. What you choose there counts for that plan only.
+- **In a subagent's session,** the header shows its model, context window and thinking effort, for example `Claude Sonnet 4 200K High`.
 
-`@bundsh/providers` is a pure-data catalog offer plugin (`ctx.piAiProviders.offer()`). It carries no browser code, no persistent settings, and no runtime hooks. Keeping routing in `@bundsh/model-switch` follows the one-feature-per-plugin rule in `docs/architecture.md` so users can enable or disable either plugin independently.
+It is on by default. To turn it off, run `bundsh plugin disable model-switch` and restart `bundsh`. To add a provider, see [providers](../providers).
 
-## Building the browser bundle
+## Behavior
 
-```sh
-bun scripts/build-model-switch.ts
-```
+- **Your own choice wins.** If you choose another model or thinking effort while the session is planning or a plan runs, that one stays.
+- **Closing the browser does not matter** while a plan runs: the host switches the model and restores it. A model for one plan does not become the default for new sessions.
+- **Restarting bundsh while planning or while a plan runs loses the model to return to.** Choose it again.
+- **A tool call that names a provider or model for a subagent gets exactly that**, without the thinking effort from the settings. If it names only an effort, that effort is used with your subagent model.
+- **Subagents that run in another program** and do not accept a model from here, such as ACP, Claude Code or Codex, are left as they are. They would fail with `UNSUPPORTED_CAPABILITY` otherwise.
 
-Browsers cannot load TypeScript directly, so the compiled client bundle is committed in `lib/client.js`.
+## Privacy
 
-## Behavior notes
+The plugin sends nothing by itself, at startup or later. Each kind of work goes to the provider that you chose for it, so a plan or a session title can go to another company than the chat does.
 
-- **No telemetry or startup network requests.** The subagent label endpoint (`GET /_dsh/bundsh-model-switch/session-labels`) is local-only and polled only while viewing a subagent session.
-- **Plan execution** is switched and restored by the host, so closing the browser does not matter, and the model does not become the default for new sessions. If you choose another model while the plan runs, that one stays. Restarting bundsh while planning or while a plan runs loses the model to return to: choose it again.
-- **External subagent providers without `agentOptions` support** are passed through untouched so providers such as ACP, Claude Code, or Codex do not fail with `UNSUPPORTED_CAPABILITY`.
-- **Explicit caller routes win** for subagents: when a tool call supplies `provider` or `model`, the custom subagent default (including its `reasoningEffort`) is not merged on top.
-- **Settings namespace:** `bundsh-model-switch` (for subagent, planning, and plan execution), plus existing engine namespaces `agent-default-model` and `auxiliary-model` when present.
+## For developers
+
+- The choices for subagents, planning and plan execution are in the settings namespace `bundsh-model-switch`. The other two are the engine's namespaces `agent-default-model` and `auxiliary-model`, and each is shown only if the engine has it.
+- The page uses two local routes, and both need its sign-in. `GET /_dsh/bundsh-model-switch/session-labels` is read every 2 seconds while a subagent's session is open, and at most once when a plan review opens. `POST /api/bundsh-model-switch/plan-execution` switches the model when you approve a plan.
+- It is separate from [providers](../providers), which lists services, so that you can turn off either one.
+- The browser cannot load TypeScript, so its build is committed in `lib`. After a change in `src/client`, run `bun scripts/build-model-switch.ts`.
 
 ## Origin
 

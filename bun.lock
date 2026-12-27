@@ -68,6 +68,7 @@
         "@bundsh/lsp": "workspace:*",
         "@bundsh/marketplace": "workspace:*",
         "@bundsh/model-switch": "workspace:*",
+        "@bundsh/pet": "workspace:*",
         "@bundsh/providers": "workspace:*",
         "@bundsh/read-guard": "workspace:*",
         "@bundsh/schema-compat": "workspace:*",
@@ -75,6 +76,7 @@
         "@bundsh/sidebar": "workspace:*",
         "@bundsh/skills-manager": "workspace:*",
         "@bundsh/stats": "workspace:*",
+        "@bundsh/themes": "workspace:*",
         "@bundsh/thinking": "workspace:*",
         "@bundsh/tool-ast": "workspace:*",
         "@bundsh/worktree": "workspace:*",
@@ -492,6 +494,19 @@
         "@deepseek-ai/schemastery",
       ],
     },
+    "packages/pet": {
+      "name": "@bundsh/pet",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.3.0",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.3.0",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+      ],
+    },
     "packages/providers": {
       "name": "@bundsh/providers",
       "version": "0.0.1",
@@ -713,6 +728,24 @@
         "@deepseek-ai/cordis",
       ],
     },
+    "packages/themes": {
+      "name": "@bundsh/themes",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.3.0",
+        "@deepseek-ai/dsh-atomic-write": "0.4.0-rc.1",
+        "@types/react": "^18.3.0",
+        "react": "^18.3.1",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.3.0",
+        "@deepseek-ai/dsh-atomic-write": "^0.4.0-rc.1",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+        "@deepseek-ai/dsh-atomic-write",
+      ],
+    },
     "packages/thinking": {
       "name": "@bundsh/thinking",
       "version": "0.0.1",
@@ -855,6 +888,8 @@
 
     "@bundsh/model-switch": ["@bundsh/model-switch@workspace:packages/model-switch"],
 
+    "@bundsh/pet": ["@bundsh/pet@workspace:packages/pet"],
+
     "@bundsh/providers": ["@bundsh/providers@workspace:packages/providers"],
 
     "@bundsh/read-guard": ["@bundsh/read-guard@workspace:packages/read-guard"],
@@ -868,6 +903,8 @@
     "@bundsh/skills-manager": ["@bundsh/skills-manager@workspace:packages/skills-manager"],
 
     "@bundsh/stats": ["@bundsh/stats@workspace:packages/stats"],
+
+    "@bundsh/themes": ["@bundsh/themes@workspace:packages/themes"],
 
     "@bundsh/thinking": ["@bundsh/thinking@workspace:packages/thinking"],
 

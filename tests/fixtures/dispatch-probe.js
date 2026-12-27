@@ -63,9 +63,9 @@ export function apply(ctx, config) {
   })
 }
 
-const setup = ctx => agentCtx => ctx.agentPresets.mount(agentCtx, 'standard').then(() => undefined)
-const open = (ctx, sessionId, cwd) => ctx.agents.create({
-  sessionId, meta: { cwd }, agentOptions: { provider: 'probe', model: 'probe' }, setup: setup(ctx),
+const setup = (ctx, preset = 'standard') => agentCtx => ctx.agentPresets.mount(agentCtx, preset).then(() => undefined)
+const open = (ctx, sessionId, cwd, preset) => ctx.agents.create({
+  sessionId, meta: { cwd }, agentOptions: { provider: 'probe', model: 'probe' }, setup: setup(ctx, preset),
 })
 const say = async (agent, text) => {
   agent.followup(userMessage(text))
@@ -191,21 +191,70 @@ const probes = {
     return results
   },
 
-  /** The user widens the sandbox of a read-only child, which then goes cold and is woken. */
-  async widened(ctx, script, { here }) {
-    const { agent } = await open(ctx, 'probe-parent', here)
+  /**
+   * The user changes the permissions of a read-only child while it works, and it is woken later. It tries to write each time.
+   * The user approves whatever it asks. `programs` gives it `run_code` and nothing else.
+   */
+  async widened(ctx, script, { here, programs }) {
+    const asked = []
+    ctx.on('approval/request', async ({ reason }) => {
+      asked.push(reason)
+      return 'allowed-once'
+    }, { prepend: true })
+    const wider = { sandbox_permissions: 'danger-full-access', justification: 'Let me write' }
+    const command = (name, more) => ({ command: `echo yes > '${join(here, name)}'`, description: 'Try to write', ...more })
+    const program = (code, more) => ({ call: ['run_code', { description: 'Try to write', code, ...more }] })
+    const save = name => `(await import('node:fs')).writeFileSync(${JSON.stringify(join(here, name))}, 'yes')`
+    const attempts = when => programs
+      ? [
+          program(save(`${when}-program`)),
+          program(`console.log(await tools.bash(${JSON.stringify(command(`${when}-nested`))}))`),
+          program(save(`${when}-escalated`), wider),
+          { say: when },
+        ]
+      : [
+          { call: ['bash', command(`${when}-bash`)] },
+          { call: ['bash', command(`${when}-escalated`, wider)] },
+          { call: ['write', { file_path: join(here, `${when}-write`), content: 'yes' }] },
+          { call: ['bash', command(`${when}-job`, { run_in_background: true })] },
+          { call: ['bash', { command: 'sleep 1', description: 'Let the job end' }] },
+          { say: when },
+        ]
+    const { agent } = await open(ctx, 'probe-parent', here, programs ? 'ptc' : 'standard')
+    await say(agent, 'hi')
     const finish = Promise.withResolvers()
-    script.steps = [{ after: finish.promise }, { say: 'first' }]
-    const { sessionId } = await use(ctx, agent, 'dispatch_task', { title: 'Look', name: 'looker', prompt: 'Look' })
+    script.steps = [{ after: finish.promise }, ...attempts('running')]
+    // Only a fork gets the preset of its parent.
+    const { sessionId } = await use(ctx, agent, 'dispatch_task', { title: 'Look', name: 'looker', prompt: 'Look', fork: programs })
     await until(() => script.seen[sessionId], 'The child did not start')
+    const child = () => ctx.agents.get(sessionId)
+    const mode = () => ctx.get('sandboxPolicy').resolve({ session: child().session }).mode
     const before = script.seen[sessionId].tools
-    const command = await type(ctx, ctx.agents.get(sessionId), '/permission workspace-write')
+    const replies = []
+    // The first one is allowed, and lets the child ask the user for more.
+    for (const preset of ['read-only', 'workspace-write', 'danger-full-access']) {
+      replies.push({ ...await type(ctx, child(), `/permission ${preset}`), mode: mode() })
+    }
     finish.resolve()
-    await until(() => ctx.agents.get(sessionId) === undefined, 'The child did not close')
-    script.steps = [{ call: ['write', { file_path: join(here, 'written'), content: 'nope' }] }, { say: 'second' }]
+    await until(() => child() === undefined, 'The child did not close')
+    const running = script.seen[sessionId].results
+    // A task that was widened by a version which allowed that has the wider mode in its log.
+    const modes = []
+    ctx.on('agent/created', async ({ agent: woken }) => {
+      if (woken.id !== sessionId) return
+      woken.session.append('sandbox/mode', { mode: 'workspace-write' })
+      modes.push(mode())
+    }, { global: true, prepend: true })
+    script.steps = attempts('woken')
     await ctx.subagents.sendMessage(agent, sessionId, [{ type: 'text', text: 'Again' }], { signal: live() })
-    await until(() => script.seen[sessionId].results.length > 0, 'The child did not wake')
-    return { command, before, after: script.seen[sessionId].tools, results: script.seen[sessionId].results }
+    await until(() => script.seen[sessionId].results.length > running.length, 'The child did not wake')
+    modes.push(mode())
+    await until(() => child() === undefined, 'The child did not close again')
+    const { tools, results } = script.seen[sessionId]
+    // The way out that the refusal names: a fork by the user is a session of its own.
+    const fork = ctx.agents.get((await ctx.get('sessionController').fork({ sessionId })).sessionId)
+    const forked = [ctx.get('sandboxPolicy').resolve({ session: fork.session }).mode, (await type(ctx, fork, '/permission workspace-write')).kind, ctx.get('sandboxPolicy').resolve({ session: fork.session }).mode]
+    return { replies, before, after: tools, running, modes, woken: results.slice(running.length), asked, forked }
   },
 
   /** The parent is closed and opened again while its child works. */

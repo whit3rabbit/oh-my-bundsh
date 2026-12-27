@@ -1,14 +1,23 @@
 # @bundsh/providers
 
-Provides a searchable, local-first **Providers** catalog (**Settings → Providers**) with vendored offline SVG icons, custom headers, and category filters, and also populates the engine's Models page (**Settings → Models → Add endpoint**).
+A list of 344 local servers, gateways and hosted services to choose your model provider from, each with its address already filled in. Search it under **Settings → Providers**, or use the same list on the engine's own page: **Settings → Models → Add endpoint**.
 
 | Group | Providers | You enter |
 | --- | --- | --- |
-| Local servers | Ollama, LM Studio, llama.cpp, vLLM, Llamafile, oobabooga, GPT4All, NVIDIA Triton and 11 more | Models |
-| Gateways | OpenRouter, Vercel AI Gateway, LiteLLM, Kilo Gateway and 170+ relays | A key, except for a gateway you run yourself and Kilo's free models |
-| Hosted | OpenAI, Anthropic, Groq, DeepInfra, Mistral and 130+ inference hosts | A key |
+| Local servers (19) | Ollama, LM Studio, llama.cpp, vLLM, Llamafile, oobabooga, GPT4All, NVIDIA Triton and 11 more | Models. For TabbyAPI and Jan, a key too |
+| Gateways (175) | OpenRouter, Vercel AI Gateway, LiteLLM, Kilo Gateway and 171 more | A key, except for LiteLLM and Bifrost, which you run yourself, and Kilo's free models |
+| Hosted (150) | OpenAI, Anthropic, Groq, DeepInfra, Mistral and 145 more | A key |
 
-For a server that is not in the list, use **+ Custom provider** (or **OpenAI-compatible (Chat Completions)** in **Settings → Models**).
+It is on by default. To turn it off, run `bundsh plugin disable providers` and restart `bundsh`.
+
+## The Providers page
+
+- Search by name, ID, alias, domain, protocol or tag (`local`, `free`, `china`, `anthropic`, `responses`, `unofficial`). Press `/` to go to the search box.
+- Filter by tab: **All**, **Local**, **Free Tier**, **Gateways**, **Hosted** and **Configured**. Local servers always come first. **All** shows 12 gateways and 12 hosted services until you search or choose **Show all**.
+- **Hide unofficial** leaves out entries that are marked as unofficial, except those you have set up.
+- Choose a provider to enter its key and models. You can also change its address and name, set the context, output limit, images and reasoning of each model, and choose the default model. The key goes to the engine's credential store.
+- Under **Custom Headers** you can add HTTP headers that are sent with every request to that provider. They are saved in your settings as plain text, so do not put a key there.
+- For a server that is not in the list, use **+ Custom provider** (or **OpenAI-compatible (Chat Completions)** in **Settings → Models**). It also speaks OpenAI Responses, Anthropic Messages and Google Gemini.
 
 ## Start for free
 
@@ -28,7 +37,7 @@ Checked on 2026-12-26. Free offers change often, so follow the links for the cur
 
 - **Do not use a free hosted model for private code.**
 - The agent sends a request for each step, so 50 requests are a few tasks.
-- **Kilo without a key needs engine release `v0.4.0-alpha.2-bun1.5.0-r2-privacy` or newer.** Run `bundsh setup` again if yours is older: it sends the key `none`, which Kilo refuses. If you added Kilo with an empty key before that, remove it and add it again.
+- **If you added Kilo with an empty key before engine release `v0.4.0-alpha.2-bun1.5.0-r2-privacy`, remove it and add it again.** Older engines saved the key `none`, which Kilo refuses.
 - Tested on 2026-12-26: `kilo-auto/free` without a key, with one tool call. None of these was tested with a real key. We could not find out whether each account needs a payment card.
 - Groq is not listed here: the one limit its documentation showed us, 8,000 tokens a minute, is less than the first message of a session.
 
@@ -40,25 +49,23 @@ Zen (pay for what you use) and Go (subscription) are both in the list. Create a 
 - **Not tested with a real account.** A test with a local server shows that the key and OpenCode's session header are sent.
 - Go [asks other clients](https://opencode.ai/docs/go/) to send a name of their own. The engine sends `agent-client/<version>` to every service, which says nothing about you. We do not know if Go ever objects to it.
 
-## Searchable Providers Page & Custom Headers
-
-Open **Settings → Providers** to:
-- Search across all 350+ providers by display name, ID, alias, domain, protocol, or tag (`local`, `free`, `china`, `anthropic`, `responses`, `unofficial`).
-- Filter by category tab (**All**, **Local**, **Free Tier**, **Gateways**, **Hosted**, **Configured**) with local servers always shown first.
-- View vendored local SVG icons served from `/api/bundsh-providers/icons/<slug>.svg` (with colored monogram fallbacks). No external icon CDNs are ever contacted.
-- Configure custom HTTP headers per provider (stored under `providers.<id>.headers` in `llm-pi-ai` settings). Functional provider-specific headers such as `X-Meldport-Funding: promo` are pre-populated and also applied via `llm-pi-ai/request-headers` when not overridden.
-
 ## Behavior
 
-- The plugin contacts nothing at startup and adds no model. The page contacts a server only when you click **Fetch models** (shipped catalogs other than OpenRouter answer offline).
+- The plugin contacts nothing at startup and adds no model. The page contacts a server only when you click **Fetch models** (for the 35 services whose models the engine ships, the list is there without that, except for OpenRouter).
 - Local servers are not searched for. Each entry has the server's default address on this machine; change it if yours differs.
 - **Load local models with a context of at least 32K tokens.** The first message of a new session is about 15,000 tokens before you add anything, so a server set to 4K or 8K cannot run the agent.
-- Entries labeled "China-based company" are hidden by the engine's privacy settings, or would be. The label says where the company is based, not where its servers are.
-- Affiliate/referral parameters (`utm_source`, `aff`, etc.) and proxy/spoofing headers (`User-Agent`, `HTTP-Referer`, `X-Title`, `X-Pplx-Integration`) are stripped during conversion.
+- 62 entries are labeled "China-based company". The engine's privacy settings hide 17 of them, and this list shows them again. The label says where the company is based, not where its servers are.
+- Icons are files in this package, never loaded from another site. A provider without one gets its initials on a color.
+- Your prompts go to the provider that you choose, under its terms. The **Free Tier** tab and its notes are what OmniRoute states. We did not check each of them.
 
-It needs an engine with `ctx.piAiProviders.offer()`. With an older one it still serves the **Settings → Providers** page if `connection` is available.
+## For developers
 
-## Excluded from OmniRoute
+- The browser gets the list from `/api/bundsh-providers/catalog` and the icons from `/api/bundsh-providers/icons/<slug>.svg`. Both routes are local and need the page's sign-in.
+- Custom headers are stored under `providers.<id>.headers` in the `llm-pi-ai` settings. One entry comes with a header, Meldport (`X-Meldport-Funding: promo`). The form fills it in, and the plugin also adds it through `llm-pi-ai/request-headers` when the request does not set it.
+- The conversion from OmniRoute drops headers that pose as another app or name one (`User-Agent`, `HTTP-Referer`, `X-Title`, `X-Pplx-Integration`), and referral parameters that name OmniRoute (`utm_source`, `aff` and others). No address in the list has a parameter now.
+- The list on the Models page needs an engine with `ctx.piAiProviders.offer()`. With an older one, **Settings → Providers** still works.
+
+## What is left out of OmniRoute's list
 
 - Audio-only, image-only, embedding/rerank-only, search, cloud-agent, system, and upstream-proxy providers.
 - OAuth, web-cookie, and local CLI/browser-backed no-auth providers (saved for later).
@@ -73,7 +80,7 @@ bun scripts/sync-omniroute-providers.ts --from /path/to/omniroute
 bun scripts/build-providers.ts
 ```
 
-To verify that every hosted address in the catalog responds without a key (contacts hundreds of external companies — run by hand only):
+To check that every hosted address in the list still exists (not those that the engine ships), run the script below. It sends no key and expects to be refused, so a pass does not mean that a chat works. It also opens each key page. It contacts hundreds of companies, so run it by hand only:
 
 ```sh
 bun scripts/check-providers.ts

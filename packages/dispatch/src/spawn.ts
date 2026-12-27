@@ -5,12 +5,12 @@
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, AgentOptions } from '@deepseek-ai/dsh-agent'
-import { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId, type Session, type SessionEvent } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-sandbox-policy'
 import type {} from '@deepseek-ai/dsh-session-projection'
 import type {} from '@deepseek-ai/dsh-shell'
 import type {} from '@deepseek-ai/dsh-subagent'
-import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
+import { defineTool, ToolArgsError, ToolContextUnavailableError, type ToolExecution } from '@deepseek-ai/dsh-tools'
 import { getSubagentModelSelection, getWorktrees, type CreatedWorktreeInfo, type WorktreesServiceLike } from './services.ts'
 
 /** Marks a read-only dispatched task in its durable subagent descriptor label. */
@@ -46,6 +46,40 @@ export const READ_ONLY_TOOLS: readonly string[] = [
  */
 const isAllowedForReadOnly = (name: string): boolean => name === 'run_code' || READ_ONLY_TOOLS.includes(name)
 
+/** Tools whose programs are held back by the sandbox alone, and not by the name of the tool. */
+const COMMAND_TOOLS: readonly string[] = ['bash', 'pwsh', 'run_code']
+
+/** Why a read-only task may not make this call, or undefined when it may. */
+function readOnlyDenial(ctx: Context, agent: Agent, { name, arguments: args }: Readonly<ToolExecution>): string | undefined {
+  if (!isAllowedForReadOnly(name)) return `Read-only dispatch task may not use ${name}.`
+  // An approved request widens the sandbox for one call, without an event that `holdReadOnly` could refuse.
+  const wanted = (args as { sandbox_permissions?: unknown } | null | undefined)?.sandbox_permissions
+  if (wanted !== undefined && wanted !== 'read-only') return 'Read-only dispatch task may not ask for wider permissions.'
+  // Not reachable while `holdReadOnly` works. The engine's setup can also differ from the one the task began in.
+  if (COMMAND_TOOLS.includes(name) && (ctx.shell.sandboxMode === undefined || ctx.sandboxPolicy.resolve({ session: agent.session }).mode !== 'read-only')) {
+    return `Read-only dispatch task may not use ${name}, because commands do not run in a read-only sandbox here.`
+  }
+  return undefined
+}
+
+/**
+ * Keep the sandbox of a read-only task at read-only. Every command, job and program reads its mode from the session's
+ * last `sandbox/mode` event, so refusing a wider one covers them all, also while the task works.
+ */
+function holdReadOnly(ctx: Context, agent: Agent): void {
+  const { session } = agent
+  // A new task has the mode of its parent. A woken one can have a wider mode from a version that did not refuse it.
+  if (ctx.sandboxPolicy.overrideOf(session) !== 'read-only') session.append('sandbox/mode', { mode: 'read-only', source: 'delegation' })
+  // `session/event` comes after the event is in the log. An error here keeps it out, and reaches the user as the answer
+  // to `/permission`. The engine's terminals refuse a change of mode in the same way.
+  agent.ctx.on('internal/dispatch', (_mode, eventName, args) => {
+    if (eventName !== 'session/event') return
+    const [changed, event] = args as [Session, SessionEvent]
+    if (changed !== session || event.type !== 'sandbox/mode' || event.data.mode === 'read-only') return
+    throw new Error('This task is read-only, and its sandbox stays read-only. To change files, fork this session and widen the permissions of the fork, or have its parent start a code task.')
+  }, { global: true })
+}
+
 const WORKTREE_MISSING_MESSAGE
   = 'Git worktree isolation requires the worktree plugin. Run `bundsh plugin enable worktree` (and restart), or pass worktree: false to run in the shared workspace.'
 
@@ -69,7 +103,7 @@ function readOnlySet(ctx: Context): Set<SessionId> {
 
 /**
  * Whether `agent` is a read-only child started by `dispatch_task` (new or cold-resumed). The sandbox mode does not
- * count: the user can change it, and that must not give the child its other tools back. A session that the user forks
+ * count: a log can hold a wider one, and that must not give the child its other tools back. A session that the user forks
  * from such a child inherits the label but is an ordinary session, not a subagent.
  */
 export function isReadOnlyTaskAgent(ctx: Context, agent: Agent): boolean {
@@ -229,13 +263,12 @@ export function registerSpawnTools(ctx: Context): DispatchSpawner {
   const pendingWorktrees = new Map<SessionId, PendingWorktree>()
 
   ctx.on('agent/created', async ({ agent }) => {
-    const isNewReadOnly = newReadOnly.has(agent.id)
-    if (isNewReadOnly || isReadOnlyTaskAgent(ctx, agent)) {
-      // Re-apply restriction and guard on every cold resume so reopened read-only tasks never widen scope.
-      if (isNewReadOnly) agent.session.append('sandbox/mode', { mode: 'read-only', source: 'delegation' })
+    if (isReadOnlyTaskAgent(ctx, agent)) {
+      // Re-apply sandbox, restriction and guard on every cold resume so reopened read-only tasks never widen scope.
+      holdReadOnly(ctx, agent)
       const { tools } = agent.ctx
       tools.restrict({ allow: READ_ONLY_TOOLS.filter(name => tools.getRegistration(name, agent) !== undefined) })
-      tools.guard(({ name }) => isAllowedForReadOnly(name) ? undefined : `Read-only dispatch task may not use ${name}.`)
+      tools.guard(execution => readOnlyDenial(ctx, agent, execution))
     }
 
     const worktreeRequest = pendingWorktrees.get(agent.id)

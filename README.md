@@ -12,31 +12,84 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 
 ## Features
 
-| Feature | What you get | From |
+Each feature is a plugin that you can switch off. All are on from the first start, except those marked **off**. The links explain what a plugin does, its settings and its limits.
+
+| Plugin | What you get | Commands |
 | --- | --- | --- |
-| Model providers | Search more than 340 local servers, gateways and hosted services, such as Ollama, LM Studio, OpenRouter, OpenAI and Anthropic | [providers](packages/providers) |
-| A model for each job | Separate models for the main agent, subagents, planning, carrying out a plan, and small background tasks | [model-switch](packages/model-switch) |
-| Thinking effort | Change how long the model thinks with a slider beside the message box, `/effort` or a shortcut | [thinking](packages/thinking) |
-| Marketplace | Install Claude Code plugins and skills from Git repositories | [marketplace](packages/marketplace) |
-| Skills manager | A page to browse, create, import and switch off skills, including those of Claude Code, Codex, Cursor and others | [skills-manager](packages/skills-manager) |
-| Code intelligence | Definitions, references, type errors and renames from real language servers, and search and rewrite by syntax | [lsp](packages/lsp), [tool-ast](packages/tool-ast) |
-| Debugger | The agent sets breakpoints, steps and reads variables | [debug](packages/debug) |
-| Subagents and sessions | The agent hands research or code tasks to agents of its own, and can read and message your other sessions. `/fork` starts a task that knows the conversation so far | [dispatch](packages/dispatch) |
-| Code review | `/review` by a separate agent that cannot change files | [code-review](packages/code-review) |
-| Protection from stale edits | The agent must read a file before it changes it, and again if the file changed since | [read-guard](packages/read-guard) |
-| Statistics | Tokens, cache hits and time of each turn and step, in a tab beside the chat | [stats](packages/stats) |
-| Session search | The agent looks up what was done in earlier sessions of the same directory | [session-search](packages/session-search) |
-| Long conversations | Structured summaries, on request or before the context fills | [compact](packages/compact) |
-| MCP tools with any model | Tool schemas adapted to what each provider accepts | [schema-compat](packages/schema-compat) |
-| Browser | The agent opens and uses web pages in your installed Chrome, Edge, Brave or Chromium, and you watch and can take over in the sidebar. It asks before it opens a site that is not on your computer | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) |
-| Herdr | Status and messages in the Herdr terminal program and desktop app | [herdr](packages/herdr) |
-| Files, editor and Git | Browse and edit the workspace, see diffs and history, commit, and follow child agents, in panels beside and below the chat | [sidebar](packages/sidebar) |
-| Separate checkouts | The agent works on its own branch in a Git worktree, while your files stay as they are. Off by default | [worktree](packages/worktree) |
-| Ghostty terminal | Shell tabs in the Web UI's sidebar, drawn by Ghostty's emulator | [ghostty](packages/ghostty) |
-| Open in your own apps | Open a session's folder in Ghostty, iTerm2, Warp, kitty, VS Code, Cursor, Zed and others that you have installed | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/host/open-in-app/README.md) |
-| Private by default | No telemetry and no DeepSeek account. Web search without a key | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) |
+| [providers](packages/providers/README.md) | Search more than 340 local servers, gateways and hosted services, such as Ollama, LM Studio, OpenRouter, OpenAI and Anthropic | |
+| [model-switch](packages/model-switch/README.md) | Separate models for the main agent, subagents, planning, carrying out a plan, and small background tasks | |
+| [themes](packages/themes/README.md) | Color themes for the whole app: eight to choose from, import of those made for other DSH plugins, and your own from three colors. Nothing changes until you choose one | |
+| [thinking](packages/thinking/README.md) | Change how long the model thinks, with a slider beside the message box, a command or a shortcut | `/effort` |
+| [marketplace](packages/marketplace/README.md) | Install Claude Code plugins and skills from Git repositories. You approve their programs before they run | `/marketplace`, `/skills` |
+| [skills-manager](packages/skills-manager/README.md) | A page to browse, create, import and switch off skills, including those of Claude Code, Codex, Cursor and others | |
+| [lsp](packages/lsp/README.md) | The agent finds definitions, references and type errors, and renames symbols, with real language servers. TypeScript, JavaScript and Python work at once | `/lsp` |
+| [tool-ast](packages/tool-ast/README.md) | The agent searches and rewrites code by syntax instead of text | |
+| [debug](packages/debug/README.md) | The agent sets breakpoints, steps and reads variables, once you have installed a debugger for your language | |
+| [dispatch](packages/dispatch/README.md) | Background tasks for research or code, a fork that knows the conversation so far, and messages between sessions | `/fork`, `/talk`, `/team`, `/agents` |
+| [code-review](packages/code-review/README.md) | A separate agent that cannot change files reviews your changes | `/review`, `/review-status`, `/review-cancel` |
+| [read-guard](packages/read-guard/README.md) | The agent must read a file before it changes it, and again if the file changed since. Shell commands are not covered | |
+| [compact](packages/compact/README.md) | Structured summaries of long conversations, on request or before the context fills | `/compact`, `/autocompact` |
+| [session-search](packages/session-search/README.md) | The agent looks up what was done in earlier sessions of the same directory | |
+| [stats](packages/stats/README.md) | Tokens, cache hits and time of each turn and step, in a tab beside the chat | |
+| [sidebar](packages/sidebar/README.md) | Files, an editor, Git, tasks and terminals, in panels beside and below the chat | |
+| [ghostty](packages/ghostty/README.md) | Shell tabs in the right sidebar, drawn by Ghostty's terminal emulator | |
+| [schema-compat](packages/schema-compat/README.md) | MCP tools work with Kimi, Gemini, OpenAI and local servers, because their schemas are adapted | |
+| [herdr](packages/herdr/README.md) | Status and messages in the Herdr terminal program and desktop app. Does nothing elsewhere | |
+| [gallery](packages/gallery/README.md) | These plugins on the **Plugins** page, each with an explanation, a picture and a switch | |
+| [banner](packages/banner/README.md) | The plugin version in the terminal at startup. The smallest working plugin, to copy for your own | |
+| [pet](packages/pet/README.md) | **Off.** A small animated pet that shows when an agent works, is done, failed or needs you. Ten to choose from, and thousands more on [Petdex](https://petdex.dev) if you connect to it | `/pet`, Settings > Pet |
+| [worktree](packages/worktree/README.md) | **Off.** The agent works on its own branch in a Git worktree, while your files stay as they are | |
+| [auto](packages/auto/README.md) | **Off, experimental.** A small model on your own GPU judges tool calls, and asks you about those that look destructive. It misses some, and never approves anything | `/auto` |
+
+These come with the engine:
+
+| Feature | What you get |
+| --- | --- |
+| [Browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) | The agent opens and uses web pages in your installed Chrome, Edge, Brave or Chromium, without your sign-ins. You watch and can take over in the sidebar. It asks before it opens a site that is not on your computer. Its tools add about 2,000 tokens to each request |
+| [Computer use](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/computer-use/cua/README.md), on macOS | **Off.** The agent reads and operates your desktop applications, after asking about each one. Turn it on under **Plugins > Computer use**. It adds about 6,000 tokens to each request, too many for a model with a 32K context window |
+| [Open in your own apps](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/host/open-in-app/README.md) | Open a session's folder in Ghostty, iTerm2, Warp, kitty, VS Code, Cursor, Zed and others that you have installed |
+| [Private by default](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) | No telemetry and no DeepSeek account. Web search without a key |
+
+### Turn a plugin on or off
+
+Open **Plugins** in the Web UI and use the switch under **Oh My BunDSH**. It applies at once.
+
+Or do it in a terminal, then restart `bundsh`. This works for `browser` too. From a clone, write `bun run bundsh` instead of `bundsh`:
+
+```sh
+bundsh plugin disable tool-ast
+```
 
 ## Install
+
+On a Mac, use [Homebrew](#homebrew-on-a-mac) for an app with everything in it, or npm. On Windows and Linux, use npm.
+
+### Homebrew, on a Mac
+
+You need macOS 13 or newer, but not Node.js. It downloads about 160 MB and takes about 480 MB on disk.
+
+```sh
+brew install --cask whit3rabbit/tap/bundsh
+```
+
+This puts **Oh My BunDSH** in `/Applications` and the `bundsh` command on your `PATH`. The app is not signed by a registered Apple developer, so macOS blocks both. Allow them once after each install and each update:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/Oh My BunDSH.app"
+```
+
+That removes the mark that macOS puts on downloaded files, so it no longer checks this app. Only do it if you trust this project. If you prefer that macOS never marks the files, install with npm.
+
+Then open the app for a [window of its own](docs/DESKTOP.md), or run `bundsh` to use it in the browser. Both have the same sessions and settings. To add a provider, see [the first start](#first-start).
+
+| To | Run |
+| --- | --- |
+| Update | Quit the app, `brew upgrade --cask whit3rabbit/tap/bundsh`, then the `xattr` command again |
+| Uninstall | `brew uninstall --cask bundsh`. Your sessions, settings and API keys stay in `~/.bundsh`. To delete them too, run `bundsh uninstall --purge` first |
+
+If Homebrew says that there is already a `bundsh`, you have the one from npm. Remove it with `npm uninstall -g bundsh`. Your sessions and settings stay.
+
+### npm, on macOS, Linux and Windows
 
 You need [Node.js](https://nodejs.org) 18 or newer, which includes npm. Nothing else: the engine, the plugins and the Bun runtime they need come with it. It downloads 160 to 180 MB and takes about 450 MB on disk.
 
@@ -45,9 +98,11 @@ npm install -g bundsh
 bundsh
 ```
 
-Then open the printed URL and add a provider in **Settings > Models**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted service. Some are free: see [Start for free](packages/providers/README.md#start-for-free).
+### First start
 
-To try it once without installing, run `npx bundsh`. Do that outside of projects you do not trust: `npx` prefers a program of that name that the project brings along.
+Open the app or the URL that `bundsh` prints, and add a provider in **Settings > Models**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted service. Some are free: see [Start for free](packages/providers/README.md#start-for-free).
+
+To try it once without installing, with Node.js, run `npx bundsh`. Do that outside of projects you do not trust: `npx` prefers a program of that name that the project brings along.
 
 | System | |
 | --- | --- |
@@ -56,7 +111,7 @@ To try it once without installing, run `npx bundsh`. Do that outside of projects
 | Windows | x64 |
 | Alpine and others with musl, Windows on ARM | Not supported |
 
-**Update:** quit `bundsh`, then run the command below. Windows cannot replace a program that runs. The [changelog](CHANGELOG.md) says what is new. To go back, name a version, such as `bundsh@0.0.1`.
+**Update, with npm:** quit `bundsh`, then run the command below. Windows cannot replace a program that runs. The [changelog](CHANGELOG.md) says what is new. To go back, name a version, such as `bundsh@0.0.1`.
 
 ```sh
 npm install -g bundsh@latest
@@ -69,15 +124,16 @@ npm install -g bundsh@latest
 | `npm did not install @bundsh/engine-...` | npm skips the engine without a word when it cannot download it, or when optional packages are switched off. Run `npm install -g bundsh@latest --include=optional`. In the first minutes after a release, wait a little and try again |
 | `EACCES` during the install | npm may not write to its global folder. [Change the folder or use a Node version manager](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally), not `sudo` |
 | `there is no engine for ...` | Your system is not in the table above |
+| macOS says that it cannot check the app, or that it is damaged | You installed with Homebrew. Run the [`xattr` command](#homebrew-on-a-mac) |
 
-**Uninstall:** npm removes only the program. To delete your sessions, settings and API keys in `~/.bundsh` as well, run the first command too:
+**Uninstall, with npm:** npm removes only the program. To delete your sessions, settings and API keys in `~/.bundsh` as well, run the first command too:
 
 ```sh
 bundsh uninstall --purge
 npm uninstall -g bundsh
 ```
 
-Without `--purge`, `bundsh uninstall` keeps those and removes only what `bundsh` can make again. Two things stay: macOS keeps the permissions you gave to Computer Use, and Windows keeps the sandbox's permission entries on the folders that `bundsh` worked in.
+Without `--purge`, `bundsh uninstall` keeps those and removes only what `bundsh` can make again. These stay: the permissions you gave to Computer Use on macOS, the sandbox's permission entries on the folders that `bundsh` worked in on Windows, and the cache and cookies of the desktop window. The command prints where they are.
 
 ### From source
 
@@ -101,6 +157,8 @@ bun run bundsh
 | Command | What it does |
 | --- | --- |
 | `bundsh` | Start the Web UI. `bundsh --help` lists its options |
+| `bundsh desktop` | The same in a window of its own. On Linux it needs WebKitGTK 4.1, which npm cannot install. There is none for Linux on ARM |
+| `bundsh desktop --install` | Add an icon that opens the window, in `~/Applications`, the Start menu or the Linux app menu |
 | `bundsh plugin list` | Show the included plugins and whether each is on |
 | `bundsh plugin enable <name>`, `disable <name>` | Turn an included plugin on or off |
 | `bundsh plugin add <package>` | Add your own plugin |
@@ -113,45 +171,6 @@ Sessions, settings and keys stay in `~/.bundsh`, separate from any `~/.dsh`. Set
 A `.env` file in your project is not read, because a repository could use it to redirect your requests. Put keys in **Settings > Models** or in `~/.bundsh/.env`. To read a project's file anyway, start with `DSH_PROJECT_ENV=1`.
 
 The agent can run commands and read your files. Read the engine's [safety notes](https://github.com/whit3rabbit/dsh-bun/blob/privacy/SAFETY.md) first.
-
-## Included plugins
-
-All of them are on from the first start, except `auto`, `worktree` and computer use. Nothing is asked during setup. Names that start with `/` are commands you type; the others are tools the agent uses.
-
-| Plugin | Commands and tools | What it adds |
-| --- | --- | --- |
-| [auto](packages/auto) | `/auto` | **Off.** A small model on your own GPU judges every tool call. It asks before one destroys something, and never approves anything. Experimental. Turn it on with `bundsh plugin enable auto` |
-| [banner](packages/banner) | None | Prints the plugin version at startup. The smallest working plugin, to copy for your own |
-| `browser`, from the [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) | 14 tools that start with `browser_` | Opens, reads and operates web pages in a fresh browser without your sign-ins. No browser is included: without an installed one, the agent gets no such tools. They add about 2,000 tokens to each request |
-| Computer use, from the [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/computer-use/cua/README.md), on macOS. **Off by default** | `cua_run_code` | Reads and operates your desktop applications, after asking about each one. Turn it on under **Plugins > Computer use**. It adds about 6,000 tokens to each request, too many for a model with a 32K context window |
-| [code-review](packages/code-review) | `/review`, `/review-status`, `/review-cancel` | A separate agent that cannot change files reviews your changes in the background |
-| [compact](packages/compact) | `/compact [instructions]`, `/autocompact` | Structured 9-section summaries of long conversations. Keeps the newest turns intact, stops after repeated failures, and runs `PreCompact` and `PostCompact` hooks |
-| [debug](packages/debug) | `debug` | Runs a program in a real debugger, in the sandbox. For Python, Go, JavaScript, Ruby and compiled programs, once you have installed a debugger for them |
-| [dispatch](packages/dispatch) | `/fork`, `/talk`, `/team`, `/agents`, `dispatch_task`, `dispatch_code_task`, `read_transcript`, `interrupt_agent`, `talk_to_session`, `list_sessions` | Background tasks, read-only or for code, and messages between sessions. The agent asks you before it messages a session that you did not mention, or one with wider permissions. What it reads in another session goes to your current model provider |
-| [gallery](packages/gallery) | None | Shows all of these on the **Plugins** page of the Web UI, each with an explanation, a picture and a switch |
-| [ghostty](packages/ghostty) | None | Draws the shell tabs in the right sidebar with [Ghostty](https://ghostty.org)'s terminal emulator |
-| [herdr](packages/herdr) | None | Shows in [Herdr](https://herdr.dev) whether bundsh is idle, working or waiting for you, and takes messages from you and other agents there. Does nothing elsewhere |
-| [lsp](packages/lsp) | `/lsp`, `lsp`, `lsp_diagnostics`, `lsp_rename` | Jumps to definitions and references, finds type errors, and renames a symbol everywhere. TypeScript and Python work at once. Go, C, C++, Rust, Zig and others need their language server installed, and 43 more presets can be turned on in `~/.bundsh/lsp.json`. `/lsp` shows which servers run |
-| [marketplace](packages/marketplace) | `/marketplace`, `/skills` | Installs Claude Code plugins and skills from Git repositories, and switches any skill off. You approve MCP servers and hooks before they run |
-| [model-switch](packages/model-switch) | None | Settings for the model and thinking effort of the main agent, subagents, `/plan`, carrying out a plan, and small tasks such as session titles. Shows the model of a subagent in its header |
-| [providers](packages/providers) | None | **Settings > Providers**: more than 340 local servers, gateways and hosted services to search. They are on the Models page too |
-| [read-guard](packages/read-guard) | None | The agent cannot overwrite a file it has not read, or one that changed since |
-| [schema-compat](packages/schema-compat) | None | Adapts tool schemas to what Kimi, Gemini, OpenAI and local servers accept, so that one MCP tool cannot fail every request |
-| [session-search](packages/session-search) | `session_search` and four more | The agent finds what was done in earlier sessions of the same directory. What it finds goes to your current model provider |
-| [sidebar](packages/sidebar) | `sidebar_open`, off until you turn it on | Files, an editor, Git, tasks and terminals in the right sidebar and a panel below the chat. Runs no program that a repository names |
-| [skills-manager](packages/skills-manager) | None | A Skills page, in the sidebar and Settings, to browse, create, import, switch off and delete skills. Shows about how many tokens each one costs, finds those of other agents without changing them, and manages what `marketplace` installed |
-| [stats](packages/stats) | None | A Statistics tab with the tokens, cache hits and time of each turn and step |
-| [thinking](packages/thinking) | `/effort [level]` | A thinking-effort slider beside the model selector, and a shortcut to step through the levels: Ctrl+Shift+E, or Cmd+Shift+E in a browser on macOS. Hidden for models without such levels |
-| [tool-ast](packages/tool-ast) | `ast_grep`, `ast_edit` | Searches and rewrites code by syntax instead of text |
-| [worktree](packages/worktree) | `enter_worktree`, `exit_worktree` | **Off.** The agent works on its own branch in a separate checkout. Turn it on with `bundsh plugin enable worktree` |
-
-To turn one on or off, open **Plugins** in the Web UI and use its switch under **Oh My BunDSH**. It applies at once.
-
-Or do it in a terminal, then restart `bundsh`. From a clone, write `bun run bundsh` instead of `bundsh`:
-
-```sh
-bundsh plugin disable tool-ast
-```
 
 ## Network use
 
@@ -167,12 +186,14 @@ These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplac
 | [dsh-bun](https://github.com/whit3rabbit/dsh-bun) | Bun port. Its `privacy` branch is our engine, included as a submodule. Core changes go there |
 | oh-my-bundsh | Launcher and default plugins |
 
-[Architecture](docs/architecture.md) explains the layers, what happens at start, and where state lives.
+[Architecture](docs/architecture.md) explains the layers, what happens at start, and where state lives. [The desktop window](docs/DESKTOP.md) covers `bundsh desktop`.
 
 ## Known limits
 
 - The interface is the Web UI. There is no terminal UI yet.
-- The dsh-bun desktop app does not load these plugins.
+- The separate dsh-bun desktop app does not load these plugins. `bundsh desktop` does.
+- In the desktop window, replies show no pictures from other sites. [The desktop window](docs/DESKTOP.md) lists what else differs there, why, and what was tested.
+- The icon does not see API keys that are only set in your shell. Put them in **Settings > Models** or `~/.bundsh/.env`. The app from Homebrew also finds only programs that are in the system's folders or Homebrew's. For others, run `bundsh desktop` in a terminal. With npm, after an update of Node, run `bundsh desktop` once to repair the icon.
 - Used daily on Apple silicon only. On the other systems, each release is installed, started and removed by a test, and little more.
 
 ## License

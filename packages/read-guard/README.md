@@ -9,9 +9,9 @@ It protects work that you have not committed: without it, `write` replaces a fil
 | `write`, `edit` or `apply_patch` on a file the agent has not read | Refused. Works after a `read` |
 | The same after a command, a formatter or you changed the file | Refused until the file is read again |
 | A new file, or another edit after the agent's own | Works |
-| `ast_edit` and `lsp_rename` | Work on unread files, because they read each file themselves. Refused if a file changes before they write it |
+| `ast_edit` ([tool-ast](../tool-ast)) and `lsp_rename` ([lsp](../lsp)) | Work on unread files, because they read each file themselves. Refused if a file changes before they write it |
 
-To turn it off, run `bundsh plugin disable read-guard` and restart `bundsh`.
+It is on by default. To turn it off, run `bundsh plugin disable read-guard` and restart `bundsh`.
 
 ## Limits
 

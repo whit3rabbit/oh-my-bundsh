@@ -1,11 +1,15 @@
 {
   "repository": "whit3rabbit/dsh-bun",
-  "tag": "v0.4.0-rc.1-bun1.5.0-privacy",
+  "tag": "v0.4.0-rc.1-bun1.5.0-r3-privacy",
   "platforms": {
-    "darwin-arm64": { "asset": "dsh-runtime-aarch64-apple-darwin.tar.gz", "sha256": "cbcaf3da2418c6cc72b80937439a9ca96fd823231c02d5b4ec80be62a7e5a071" },
-    "darwin-x64": { "asset": "dsh-runtime-x86_64-apple-darwin.tar.gz", "sha256": "232e8b284d73e64a3fcda4432a22f8a6fdac14f2a17e1b31718bd094dd10d79b" },
-    "linux-arm64": { "asset": "dsh-runtime-aarch64-unknown-linux-gnu.tar.gz", "sha256": "3e988d057598ef3930aeed1ed944d41e26bb084e5c9038ab44d7bb443721104f" },
-    "linux-x64": { "asset": "dsh-runtime-x86_64-unknown-linux-gnu.tar.gz", "sha256": "5cc4fa916e02e24108bf9bf8a9399ce100cc6ac579d7e77ddc7971b00d2d89b4" },
-    "win32-x64": { "asset": "dsh-runtime-x86_64-pc-windows-msvc.tar.gz", "sha256": "e0d0a49fe8aefe5bba04f0ae6dee32f212821e73139c37a5d78c4d5bf0b57300" }
+    "darwin-arm64": { "asset": "dsh-runtime-aarch64-apple-darwin.tar.gz", "sha256": "d0ad056aecae091281a3ec2b6ca3970fc5210c0cd39ca71852dfead479619fb6",
+      "desktop": { "asset": "dsh-desktop-aarch64-apple-darwin", "sha256": "1d80b233972a8d3e4b2ae3b0cf6ac91f04f30b14eb969b9da75ab1e9988bc472" } },
+    "darwin-x64": { "asset": "dsh-runtime-x86_64-apple-darwin.tar.gz", "sha256": "6b2fc88ffff0de671826967a3db163b7a190ea657f3b1f677efbfe02fa281ee3",
+      "desktop": { "asset": "dsh-desktop-x86_64-apple-darwin", "sha256": "6ad00207102c7fd727866bdfb6fb9cbf91636142f0bd0ae35d772c141c8c71b5" } },
+    "linux-arm64": { "asset": "dsh-runtime-aarch64-unknown-linux-gnu.tar.gz", "sha256": "4a76097ee135d79bc8daa03ce7b2fdc9d91525a03eb1c113f84b6bb5caf73a2e" },
+    "linux-x64": { "asset": "dsh-runtime-x86_64-unknown-linux-gnu.tar.gz", "sha256": "fe43b013be6ac744713a14645fd86b1bc1450bd4edff2d10e940cb066ee55a52",
+      "desktop": { "asset": "dsh-desktop-x86_64-unknown-linux-gnu", "sha256": "79bc311ad4c24599d4f6d19d9daab05d323288d31a3cb5626334f2e2653dab1b" } },
+    "win32-x64": { "asset": "dsh-runtime-x86_64-pc-windows-msvc.tar.gz", "sha256": "3ac9aeac80f1993f7e7ab5222fab146dc0620b5e7d1b536304cd6fd51b8fa9c3",
+      "desktop": { "asset": "dsh-desktop-x86_64-pc-windows-msvc.exe", "sha256": "bcc6a5646b695b9bf24b4fe05b5d25a8258ad17efa0f1ca1e93e2bb4fafdbd3b" } }
   }
 }

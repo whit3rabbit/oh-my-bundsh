@@ -91,6 +91,7 @@ export interface MarketplaceBridge {
     skills: string[]
     programs: string[]
     leftOut: string[]
+    /** An upgrade found the files that were there. `approved` can have changed all the same. */
     upToDate?: boolean
   }>
   uninstallPlugin(id: string): Promise<void>
@@ -399,15 +400,10 @@ export function createMarketplaceBridge(
         })) as Extras
         const hash = digest(tree.files, JSON.stringify(extras))
         const before = store.read().plugins[id]
-        const staged = join(scratch, 'plugin')
-        mkdirSync(staged)
-        write(tree.files, staged)
-        const data = store.data(id)
-        const plugin = readPlugin(id, staged, data, extras)
-        const leftOut = [...plugin.leftOut, ...tree.links.length > 0 ? [`${tree.links.length} links left out`] : []]
-        const programs = describePrograms(plugin)
-        const approvalUnchanged = programs.length === 0 || (before?.approved === hash) === (options.mode === 'all')
-        if (options.upgrade && before?.digest === hash && approvalUnchanged) {
+        const upToDate = options.upgrade === true && before?.digest === hash
+        // The same files can still get another answer about their programs. That goes through the checks below, and
+        // writes the files again, so that what runs is what the user saw.
+        if (upToDate && (before.approved === hash) === (options.mode === 'all')) {
           await store.update((state) => { if (state.plugins[id]) state.plugins[id].commit = tree.commit })
           await shared.refresh()
           return {
@@ -421,6 +417,13 @@ export function createMarketplaceBridge(
             upToDate: true,
           }
         }
+        const staged = join(scratch, 'plugin')
+        mkdirSync(staged)
+        write(tree.files, staged)
+        const data = store.data(id)
+        const plugin = readPlugin(id, staged, data, extras)
+        const leftOut = [...plugin.leftOut, ...tree.links.length > 0 ? [`${tree.links.length} links left out`] : []]
+        const programs = describePrograms(plugin)
         if (plugin.skills.length === 0 && programs.length === 0) throw new Error(`${id} has nothing that bundsh can use.`)
 
         let approved = before?.approved === hash
@@ -455,7 +458,7 @@ export function createMarketplaceBridge(
         await shared.refresh()
         if (before && before.digest !== hash) rmSync(store.folder(id, before.digest), { recursive: true, force: true })
         const skillNames = [...skills.names()].filter(([, found]) => found.plugin.id === id).map(([name]) => name)
-        return { id, commit: tree.commit, digest: hash, approved, skills: skillNames, programs, leftOut }
+        return { id, commit: tree.commit, digest: hash, approved, skills: skillNames, programs, leftOut, ...upToDate && { upToDate } }
       })
     },
 

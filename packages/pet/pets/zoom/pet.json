@@ -1,0 +1,9 @@
+{
+  "id": "zoom",
+  "displayName": "Zoom",
+  "description": "A fox with a white muzzle and no patience for slow builds. Bolts sideways in a blur of speed lines when it wants your attention.",
+  "spriteVersionNumber": 1,
+  "spritesheetPath": "spritesheet.webp",
+  "author": "devkancheti4-design",
+  "license": "Apache-2.0"
+}

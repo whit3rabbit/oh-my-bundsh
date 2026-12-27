@@ -17,7 +17,7 @@ import type { MarketplaceBridge } from '../packages/skills-manager/src/types.ts'
 import { estimateTokens, truncateCatalogDescription } from '../packages/skills-manager/src/token-count.ts'
 import { readZip } from '../packages/skills-manager/src/zip.ts'
 import { buildClient } from '../scripts/build-skills-manager.ts'
-import { bundsh, freshEnv, launch, open, packages, runAgents, temp } from './helpers.ts'
+import { bundsh, freshEnv, launch, open, packages, runAgents, temp, type App } from './helpers.ts'
 
 const skillDoc = (name: string, desc = `Description for ${name}`, body = `BODY-${name}`): string =>
   `---\nname: ${name}\ndescription: ${desc}\n---\n${body}\n`
@@ -309,6 +309,22 @@ describe('committed client build', () => {
   }, 30_000)
 })
 
+/** The page's requests to the engine. Those with a body carry the header that proves they are from the page, unless `marker` is off. */
+async function signIn(app: App): Promise<(path: string, body?: unknown, marker?: boolean) => Promise<Response>> {
+  await app.until('dsh web: http')
+  const url = /dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())?.[1] as string
+  const login = await fetch(url, { redirect: 'manual' })
+  const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+  return (path, body, marker = true) => fetch(new URL(path, url), {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: {
+      cookie,
+      ...body === undefined ? {} : { 'content-type': 'application/json', ...marker ? { 'x-bundsh-skills-manager': '1' } : {} },
+    },
+    ...body === undefined ? {} : { body: JSON.stringify(body) },
+  })
+}
+
 describe('in the real engine', () => {
   test.concurrent('serves client bundle and enforces CSRF on mutation API', async () => {
     const userHome = temp()
@@ -341,6 +357,60 @@ describe('in the real engine', () => {
     })
   }, 40_000)
 
+  test.concurrent('an upgrade obeys the answer about programs, also when the files are the same', async () => {
+    const market = temp()
+    saveFiles(market, {
+      '.claude-plugin/marketplace.json': JSON.stringify({ name: 'm', owner: { name: 't' }, plugins: [{ name: 'demo', source: './demo' }] }),
+      'demo/skills/calm/SKILL.md': skillDoc('calm'),
+      'demo/.mcp.json': JSON.stringify({ mcpServers: { fixture: { command: process.execPath, args: ['${CLAUDE_PLUGIN_ROOT}/server.js'] } } }),
+      'demo/server.js': readFileSync(join(import.meta.dir, 'fixtures/mcp-server.js'), 'utf8'),
+    })
+    const app = launch({ env: freshEnv({ DSH_AGENTS_HOME: temp(), BUNDSH_SKILLS_USER_HOME: temp() }) })
+    try {
+      const api = await signIn(app)
+      const call = async (path: string, body?: object): Promise<any> => (await api(`/api/bundsh-skills-manager/marketplace${path}`, body)).json()
+      const id = 'demo@m'
+      const digest = async (): Promise<string> => (await call('/plugin-preview', { id })).data.digest
+      const upgrade = (mode: string, expectedDigest?: string) => call('/plugin-install', { id, mode, expectedDigest, upgrade: true })
+      const installed = async () => {
+        const { approved, servers } = (await call('')).data.plugins[0]
+        return { approved, server: servers[0].state }
+      }
+      const blocked = { approved: false, server: 'stopped' }
+      const running = { approved: true, server: 'connected' }
+
+      await call('/catalog-add', { source: market })
+      const first = await digest()
+      expect((await call('/plugin-install', { id, mode: 'text-only', expectedDigest: first })).data.approved).toBe(false)
+      expect((await upgrade('text-only', first)).data).toMatchObject({ upToDate: true, approved: false })
+      // Only what the user saw can be allowed.
+      expect((await upgrade('all')).error).toContain('changed since preview')
+      expect((await upgrade('all', 'f'.repeat(64))).error).toContain('changed since preview')
+      expect(await installed()).toEqual(blocked)
+
+      expect((await upgrade('all', first)).data).toMatchObject({ upToDate: true, approved: true })
+      expect(await installed()).toEqual(running)
+      expect((await upgrade('all', first)).data).toMatchObject({ upToDate: true, approved: true })
+      expect(await installed()).toEqual(running)
+
+      // The last answer counts: programs that were allowed stop.
+      expect((await upgrade('text-only', first)).data).toMatchObject({ upToDate: true, approved: false })
+      expect(await installed()).toEqual(blocked)
+
+      // What was allowed for one version does not reach the next.
+      await upgrade('all', first)
+      saveFiles(market, { 'demo/new.txt': 'x' })
+      expect((await upgrade('all', first)).error).toContain('changed since preview')
+      expect(await installed()).toEqual(running)
+      const second = (await upgrade('text-only', await digest())).data
+      expect(second.approved).toBe(false)
+      expect(second.upToDate).toBeUndefined()
+      expect(await installed()).toEqual(blocked)
+    } finally {
+      await app.stop()
+    }
+  }, 60_000)
+
   test.concurrent('supports authenticated CRUD routes and syncs with @bundsh/marketplace bridge', async () => {
     const userHome = temp()
     const home = temp()
@@ -364,18 +434,7 @@ describe('in the real engine', () => {
     const env = freshEnv({ BUNDSH_HOME: home, DSH_AGENTS_HOME: agentsHome, BUNDSH_SKILLS_USER_HOME: userHome })
     const app = launch({ env })
     try {
-      await app.until('dsh web: http')
-      const url = /dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())?.[1] as string
-      const login = await fetch(url, { redirect: 'manual' })
-      const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
-      const api = async (path: string, body?: unknown, marker = true): Promise<Response> => fetch(new URL(path, url), {
-        method: body === undefined ? 'GET' : 'POST',
-        headers: {
-          cookie,
-          ...body === undefined ? {} : { 'content-type': 'application/json', ...marker ? { 'x-bundsh-skills-manager': '1' } : {} },
-        },
-        ...body === undefined ? {} : { body: JSON.stringify(body) },
-      })
+      const api = await signIn(app)
 
       // Valid session cookie without CSRF marker header must still be rejected with 403.
       expect((await api('/api/bundsh-skills-manager/toggle-skill', { name: 'hello', enabled: true }, false)).status).toBe(403)

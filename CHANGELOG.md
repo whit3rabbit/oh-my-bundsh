@@ -4,6 +4,14 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Added
+
+- Themes: **Settings > Themes** changes the colors of the whole app. Eight are included, among them Catppuccin, Nord, Gruvbox and one with high contrast. You can import themes made for the DSH Theme plugin and others, or [make your own](docs/themes.md) from three colors. Light and dark mode still work, and nothing changes until you choose one ([#38](https://github.com/whit3rabbit/oh-my-bundsh/pull/38))
+- A small animated pet that shows when an agent works, is done, failed or needs you. It is off: turn it on with `bundsh plugin enable pet`, and choose one of ten with `/pet`. Pets that you installed with Petdex or for Codex work too ([#37](https://github.com/whit3rabbit/oh-my-bundsh/pull/37))
+- More pets, from Petdex: browse, search and download them under Settings > Pet. Nothing contacts Petdex until you choose to connect. The pet now talks in a speech bubble ([#39](https://github.com/whit3rabbit/oh-my-bundsh/pull/39))
+- On a Mac, `brew install --cask whit3rabbit/tap/bundsh` installs an app with everything in it, without Node.js. macOS blocks it until you run [one more command](README.md#homebrew-on-a-mac) ([#32](https://github.com/whit3rabbit/oh-my-bundsh/pull/32))
+- `bundsh desktop` opens the Web UI in a window of its own, with the same plugins and settings. `bundsh desktop --install` adds an icon for it. For macOS, Windows and Linux, but not Linux on ARM. [What differs there](docs/DESKTOP.md) ([#31](https://github.com/whit3rabbit/oh-my-bundsh/pull/31))
+
 ### Fixed
 
 - Fixed cross-session sandbox escalation in `dispatch`: a model can no longer send `talk_to_session` to an `@`-mentioned session with a different writable root or execution host without your approval
@@ -14,9 +22,12 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Fixed `code-review` (origin gating on resumed reviewers, cleanup tracking on cancel/teardown, balanced JSON report extraction, safe link rendering, CRLF handling, temp-file cleanup), `compact` (reactive-to-full fallback, circuit breaker ordering, manual busy classification, overflow pruning retention, retry `llmStreamCall` flag, cache-prefix `reasoningEffort`, `<analysis>` stripping), and `herdr` (Windows pipe double-prefix, stale retries, permanent send-chain wedge, JSON-RPC error checks, external subagent tracking, inbox disposal/TTY guards)
 - Fixed `model-switch` (clearing `reasoningEffort` via `settings.mutate`, `PlanReviewPanel` key/busy/dismiss rollback, plan re-entry prior tracking, session label cleanup and route re-registration, picker/settings race guards), `providers` (clearing `compat` on protocol change, keyless/apiKeyEnv edge cases, shipped model metadata stripping, live-shipped `discoverModels` inputs, mount-time revision capture, error isolation, custom tab counts/filtering), and `thinking` (skipping global default overwrite from subagents, exact `'auto'` effort match, preview/range/cycle/shortcut guards)
 - Fixed `schema-compat` (sibling `$ref` poisoning, `local` shapeless and `patternProperties` repair, no narrowing of pattern-only schemas, malformed `%` refs, integer float enums, `nullable` enums), `session-search` (immediate return on `settled`), `auto` (SSE keepalive leak/write-after-end, global `policy: 'never'`, bundled `git push -fu` and `git branch -df`, worker `load`/`unload` race), and `gallery` (permanent busy lock on RPC rejection)
+- The Providers and Skills pages use the app's own colors for links, focus and errors, instead of a fixed blue and red ([#38](https://github.com/whit3rabbit/oh-my-bundsh/pull/38))
+- A read-only task (`dispatch_task` or `/fork --ro`) can no longer change files through its shell after you widen the permissions of its session. `/permission` with a wider mode now fails there, and the task cannot ask for wider permissions for one command. To go on with write access, fork its session and widen the permissions of the fork ([#35](https://github.com/whit3rabbit/oh-my-bundsh/pull/35))
 - Herdr no longer shows bundsh as idle for a moment between the end of a child agent, such as the `/review` reviewer, and its parent's reply. This could happen on a slow computer ([#29](https://github.com/whit3rabbit/oh-my-bundsh/pull/29))
 - In Herdr, the terminal where bundsh runs no longer stops taking keys, Ctrl+C included, when you press Enter after Alt+[ or Alt+O. Enter and Ctrl+C also work right after Escape ([#30](https://github.com/whit3rabbit/oh-my-bundsh/pull/30))
 - Herdr gets the current state again after 5 seconds if it did not take it, and no longer shows an old one until the next change ([#30](https://github.com/whit3rabbit/oh-my-bundsh/pull/30))
+- On the Skills page, you can allow the MCP servers and hooks of a plugin that you installed with "Skills & commands only". **Upgrade** asked about them, but "Allow everything" did nothing when the plugin had not changed, and the page said that it had worked. It now says whether the programs are allowed or blocked ([#34](https://github.com/whit3rabbit/oh-my-bundsh/pull/34))
 
 ## [0.0.2] - 2026-12-27
 

@@ -1,0 +1,9 @@
+{
+  "id": "ember",
+  "displayName": "Ember",
+  "description": "A pocket dragon who codes with the laptop in its lap. It dozes off when you stop typing, rears back and breathes fire when a run goes green, and braces itself when one doesn't. Drawn pixel by pixel as a grid of letters in source, not painted.",
+  "spriteVersionNumber": 1,
+  "spritesheetPath": "spritesheet.webp",
+  "author": "devkancheti4-design",
+  "license": "Apache-2.0"
+}
