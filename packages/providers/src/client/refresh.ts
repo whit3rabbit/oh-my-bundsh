@@ -3,7 +3,7 @@
  * Kept free of React/DOM/Node imports so unit tests can exercise every rule directly.
  */
 import type { DiscoveredModel, SettingsNamespaceView, SettingsPathOp } from './dsh-types.ts'
-import { asObject, modelFromListing, normalizeBaseURL, type EditableModel } from './filter.ts'
+import { asObject, compatFor, modelFromListing, normalizeBaseURL, type EditableModel } from './filter.ts'
 
 /** Shown where a provider has no Refresh button. */
 export const ENGINE_LIST_NOTE = 'Updated with the engine'
@@ -60,11 +60,27 @@ export function discoveryRequest(provider: { readonly id: string; readonly api?:
 
 const NO_CHANGES: ModelDiff = { added: [], changed: [], missing: [] }
 
+/** How a new model is completed, so that it is saved as the form would save it. */
+export interface NewModelRules {
+  /** For a context that is neither stated nor known. */
+  readonly contextFallback: number | undefined
+  /** See `servesInFull()`. */
+  readonly known?: boolean
+  /** Undefined for a provider the engine ships, whose requests the engine shapes itself. */
+  readonly api?: string
+}
+
+function newModel(listed: DiscoveredModel, { contextFallback, known, api }: NewModelRules): EditableModel {
+  const model = modelFromListing(listed, contextFallback, known)
+  const compat = api === undefined ? undefined : compatFor(model, api)
+  return compat ? { ...model, compat } : model
+}
+
 /** An empty reply says more about the server than about its models, so it changes nothing. */
 export function diffModels(
   saved: readonly EditableModel[],
   served: readonly DiscoveredModel[],
-  contextFallback: number | undefined,
+  rules: NewModelRules,
 ): ModelDiff {
   if (served.length === 0) return NO_CHANGES
   const savedIds = new Set(saved.map(model => model.id))
@@ -81,7 +97,7 @@ export function diffModels(
     })
   })
   return {
-    added: [...servedById.values()].filter(model => !savedIds.has(model.id)).map(model => modelFromListing(model, contextFallback)),
+    added: [...servedById.values()].filter(model => !savedIds.has(model.id)).map(model => newModel(model, rules)),
     changed,
     missing: saved.filter(model => !servedById.has(model.id)),
   }

@@ -14,6 +14,7 @@ How to move to a new engine and how to publish a release. What users get, and wh
    bun scripts/build-context.ts
    bun scripts/build-ghostty.ts
    bun scripts/build-model-switch.ts
+   bun scripts/sync-model-facts.ts
    bun scripts/build-providers.ts
    bun scripts/build-sidebar.ts
    bun scripts/build-skills-manager.ts

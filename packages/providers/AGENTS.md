@@ -7,6 +7,7 @@ What users see is in [README.md](README.md). These are the rules for changing it
 - **`keyless` and `apiKeyEnv` exclude each other** in a provider's profile, since [dsh-bun#89](https://github.com/whit3rabbit/dsh-bun/pull/89). Code that saves a profile must write both fields, as `signInEdits()` in the engine's `ui-settings-endpoints` does.
 - **Never save a placeholder key such as `none`.** The engine sends it as it is, and hosted services refuse it.
 - **The local servers come first** in the catalog.
+- **Fill in what a model can do, never how a host wants to be asked.** The same model needs another `thinkingFormat` on each host. Adaptive thinking for Claude is the only exception.
 
 ## Generated files
 
@@ -15,6 +16,7 @@ Never edit these. Run the script and commit the result.
 | Files | Script |
 | --- | --- |
 | `lib/` | `bun scripts/build-providers.ts` |
+| `src/model-facts.generated.ts` | `bun scripts/sync-model-facts.ts`, after each engine update, then the build |
 | `src/omniroute.generated.ts`, `assets/icons/` | `bun scripts/sync-omniroute-providers.ts --from <OmniRoute checkout>` |
 
 After a change to the catalog, run `bun scripts/check-providers.ts`. It contacts every hosted provider, which is hundreds of companies.
