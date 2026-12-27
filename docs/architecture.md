@@ -6,7 +6,7 @@ Oh My BunDSH adds a command and a set of default plugins to an engine it does no
 
 | Layer | Path | Owns | Does not own |
 | --- | --- | --- | --- |
-| Launcher | `packages/launcher` | The `bundsh` command, installing the engine, the state directory, the profile, turning plugins on and off | Agent features |
+| Launcher | `packages/launcher` | The `bundsh` command, installing the engine, the state directory, the profile, turning plugins on and off, opening the desktop window and its icon | Agent features |
 | Bundle | `packages/bundle` | The list of plugins that are on by default, and their settings | Code |
 | Plugins | every other `packages/<name>` | One feature each | How they are installed or turned on |
 | Engine | `upstream/dsh-bun` | Everything else | Anything specific to bundsh |
@@ -22,6 +22,8 @@ Dependencies point one way: launcher to bundle to plugins. A plugin never import
 3. `prepareProfile()` writes the `bundsh` profile if there is none, then links the bundle and its direct dependencies into the profile. To a profile that loads our bundle it gives two defaults once: the engine's browser add-on is on, and its Computer Use is off. It records them under `bundsh` in the profile's `package.json`.
 4. The engine starts as a child process with `DSH_HOME` set to the state directory and `--profile bundsh`.
 5. The engine applies its configuration layers and loads the plugins they name.
+
+`bundsh desktop` opens dsh-bun's desktop window instead, which contains no engine. The window starts what a launch file names, and shows the address that this prints. We name the launcher, so all of these steps run on every start, from a terminal or from the icon. The window holds the other end of the engine's standard input, so the engine stops when the window closes or crashes.
 
 The launcher and the engine share no memory and no modules. Their whole interface is the command line, `DSH_HOME` and the profile directory.
 
@@ -66,6 +68,7 @@ The two pins move separately, because a commit exists before its release does. P
 | --- | --- | --- |
 | `bundsh` | The launcher, the bundle, every plugin and pyright, in its own `node_modules` | `packages/launcher/package.json` |
 | `@bundsh/engine-<platform>` | One release archive, unpacked in `engine/` | The engine's tag. Uploaded again only when it changes |
+| `@bundsh/desktop-<platform>` | The window from the same release, about 2 MB, and our icon. On a Mac, as an app. None for Linux on ARM | The same as `bundsh`, because our part can change while the window does not |
 
 `scripts/pack-npm.ts` makes them, and changes three things that work in a clone but not after an npm install:
 
@@ -90,6 +93,7 @@ lsp/<server>/       the only place, besides the temporary directory, that a lang
 marketplace/        installed Claude Code plugins, their catalogs, data and state.json, written by the marketplace plugin
 skills/             the user's skills. The marketplace plugin adds some, and changes only those it recorded
 skills-manager/     state.json (disabled skills/sources, entry placement) and trash/, written by the skills-manager plugin
+window/             launch.json, which tells the desktop window what to start, and the icon's picture
 everything else     written by the engine: settings, sessions, credentials
 ```
 
@@ -113,12 +117,14 @@ The launcher writes the profile's `package.json` once, gives it those two defaul
 | Decision | Reason | Cost |
 | --- | --- | --- |
 | Engine as a submodule, not a copy | Upstream changes arrive by moving a pointer | Core changes land in another repository first |
-| Plugins in a bundle, not engine edits | Works with an unmodified engine | The dsh-bun desktop app does not load them |
+| Plugins in a bundle, not engine edits | Works with an unmodified engine | The dsh-bun desktop app does not load them. `bundsh desktop` does |
 | Session search, worktrees, the read guard and the Statistics tab load the engine's own packages, which are in its executable | No copy to keep up to date, and our settings and fixes still apply | All but the read guard are experimental, and session search and worktrees clash with the same switches on the engine's Plugins page |
 | The browser is the engine's add-on, switched on in the profile, not a package here | Its settings page works only with the engine's own row, and a second copy would clash with the switch on the Plugins page | The launcher edits the profile's list of bundles, and `bundsh plugin` handles it separately |
 | An engine package that needs none of our code still gets a package here, not a bare row in the bundle | `bundsh plugin` reads descriptions from there, and fails on a row without one | A few files for each |
 | One npm package holds the launcher, every plugin and pyright. The engine is an optional dependency for each platform, which npm chooses by system | One command installs it, without Bun, install scripts or a later download, and only versions that were tested together | 158 MB (Mac) to 178 MB (Windows) to download. A plugin fix needs a release of everything but the engine |
 | npm publishes from CI on a version tag, without a manual approval | No token to steal, and a release cannot skip the tests | Whoever can create a `v*` tag can publish |
+| The desktop window starts the launcher, not the engine | One way to start, and the same profile and plugins as in the browser | The icon holds the paths of Node's packages. After an update that moves them, it works again once `bundsh desktop` has run in a terminal |
+| The icon's launch file has `PATH`, `BUNDSH_HOME` and `BUNDSH_DSH_BIN`, and no other variable | Systems start apps with a short `PATH`, and a key must not end up in a file | Keys that are only in the shell are missing when you start from the icon |
 | `bundsh uninstall` is a command of its own | npm runs no script when it removes a package | Users have to know it |
 | Everything on by default, except what changes where the agent works or approves for the user; no questions in setup | One command gives a working agent, as in oh-my-pi | People must find `bundsh plugin list` to choose |
 | The engine's language server packages are copied into a plugin | The engine leaves them out of its executable and cannot import them by name | A script must run after each engine update; a test checks it |

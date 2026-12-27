@@ -15,7 +15,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | --- | --- | --- |
 | `upstream/dsh-bun` | | The engine: shallow submodule, read-only here. It has its own `AGENTS.md` |
 | `scripts/engine.ts` | | Builds the submodule into `dist/engine` and updates it |
-| `packages/launcher` | `bundsh` | The command. `profile.ts` also gives each profile two defaults once: the engine's browser on, its Computer Use off. `upstream.json` pins the engine release for npm and for `bundsh setup`. `bin/bundsh.cjs` is what npm runs, under Node. `uninstall.ts` may delete only what it can show to be ours |
+| `packages/launcher` | `bundsh` | The command. `profile.ts` also gives each profile two defaults once: the engine's browser on, its Computer Use off. `upstream.json` pins the engine release for npm and for `bundsh setup`. `bin/bundsh.cjs` is what npm runs, under Node. `uninstall.ts` may delete only what it can show to be ours. `desktop.ts` opens dsh-bun's window around the launcher, and makes its icon. The file it writes for the window may hold only the variables it names, never a key |
 | `packages/bundle` | `@bundsh/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
 | `packages/auto` | `@bundsh/auto` | `/auto`: a local model scores every tool call in the open Web UI (WebGPU). Off by default. It may only ask, never approve: the model cannot see what a script does, and text in a file can pose as the user. The page reports a number and never decides. `/auto setup` is its only download |
 | `packages/banner` | `@bundsh/banner` | Smallest working plugin. Copy it to start a new one |
@@ -41,6 +41,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/worktree` | `@bundsh/worktree` | Turns on the engine's worktree tools, off by default. Keep `retainOnArchive`: the engine's cleanup runs the repository's Git filters outside the sandbox |
 | `CHANGELOG.md` | | What changed for users in each version. Add a line under "Unreleased" with every change that they notice |
 | `scripts/pack-npm.ts` | | Makes the npm packages in `dist/npm`. Name a platform to pack only that engine |
+| `scripts/build-icons.ts` | | Makes `assets/desktop` from the SVG icon. Needs a Mac with `rsvg-convert` |
 | `scripts/check-install.mjs` | | Installs them as a user would, without Bun, and uses them |
 | `tests/smoke.test.ts` | | Runs the launcher against the real engine |
 | `tests/plugins.test.ts` | | The rules every plugin must meet. Covers a new package without a change |
@@ -59,7 +60,7 @@ bun test                # some minutes, needs the built engine. Run files in par
 
 `.github/workflows/test.yml` runs the last two on Linux for every pull request. On Linux, set `TMPDIR` to a folder outside `/tmp`, which the sandbox hides, and have Chrome or Chromium installed.
 
-Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from your own `dsh-bun` checkout.
+Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from your own `dsh-bun` checkout. `bundsh desktop` in a clone needs `BUNDSH_DESKTOP_BIN`: the path of `dsh-desktop`, on a Mac inside the app that `scripts/pack-npm.ts` lays out if you want to use `--install`.
 
 ## Gotchas
 
@@ -105,7 +106,7 @@ For third-party code, check the license first. Keep its license file and copyrig
 2. If the DSH version changed, update `engines.dsh` and the `@deepseek-ai/*` versions in each plugin. The engine skips a bundle whose range does not match and only prints a warning.
 3. `bun run engine:build && bun scripts/build-ghostty.ts && bun scripts/build-model-switch.ts && bun scripts/build-providers.ts && bun scripts/build-sidebar.ts && bun scripts/build-skills-manager.ts && bun scripts/build-thinking.ts && bun test`, then commit the new submodule pointer. If the test says that the engine's terminal changed, carry the change over to `packages/ghostty/src/client` and update the hash in the test.
 
-The release that `bundsh setup` downloads is separate. Releases before `r8` read the working directory's `.env`, and those before `r3` can run code from there, so never go back to one. `bun run engine:pin` writes the newest release whose tag ends in `-privacy` (others enable DeepSeek services) to `upstream.json`, with its hashes. It skips a release that lacks an archive for a platform. A release is public while its jobs still upload and replace files, so wait until its run in `dsh-bun` has ended. The submodule should be at the commit of that tag, or the tests run with another engine than users get.
+The release that `bundsh setup` downloads is separate. Releases before `r8` read the working directory's `.env`, and those before `r3` can run code from there, so never go back to one. `bun run engine:pin` writes the newest release whose tag ends in `-privacy` (others enable DeepSeek services) to `upstream.json`, with its hashes. It skips a release that lacks an archive or a desktop window for a platform. A release is public while its jobs still upload and replace files, so wait until its run in `dsh-bun` has ended. The submodule should be at the commit of that tag, or the tests run with another engine than users get.
 
 Then test it: run `./packages/launcher/src/cli.ts setup` with `BUNDSH_HOME` set to an empty directory, and run `bun test` with `BUNDSH_DSH_BIN` set to the path it prints.
 
@@ -150,4 +151,4 @@ The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.
 - **`verify` fails after `publish` passed:** the version is out. npm took 11 minutes to serve all of 0.0.1. Check that each engine's file can be downloaded, then start `verify` again.
 - **A Mac job is cancelled after 15 minutes without a step:** GitHub had no runner free. Start it again.
 
-npm accepts a release only from `release.yml` in the environment `npm`, so do not rename either. A new engine platform needs its package on npm, with a trusted publisher, before the first release that has it. npm drops a trusted publisher that is not used within 2 days.
+npm accepts a release only from `release.yml` in the environment `npm`, so do not rename either. A new engine platform or desktop window needs its package on npm, with a trusted publisher, before the first release that has it. npm drops a trusted publisher that is not used within 2 days.
