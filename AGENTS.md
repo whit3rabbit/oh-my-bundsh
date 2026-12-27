@@ -17,10 +17,11 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `scripts/engine.ts` | Builds the submodule into `dist/engine`, updates it, and pins the release |
 | `packages/launcher` | The `bundsh` command. `profile.ts` gives each profile two defaults once: the engine's browser on, its Computer Use off. `upstream.json` pins the engine release. npm runs `bin/bundsh.cjs`. `uninstall.ts` may delete only what it can show to be ours. `desktop.ts` opens dsh-bun's window around the launcher, and makes its icon. The file it writes for the window may hold only the variables it names, never a key |
 | `packages/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
-| `docs/maintaining.md` | Updating the engine, pinning its release, publishing to npm |
+| `docs/maintaining.md` | Updating the engine, pinning its release, publishing to npm and Homebrew |
 | `CHANGELOG.md` | What changed for users in each version. Add a line under "Unreleased" with every change that they notice |
 | `scripts/pack-npm.ts`, `scripts/check-install.mjs` | Make the npm packages in `dist/npm`, and install and use them as a user would, without Bun |
-| `scripts/build-icons.ts` | Makes `assets/desktop` from the SVG icon. Needs a Mac with `rsvg-convert` |
+| `scripts/pack-cask.ts` | Makes the Mac app for Homebrew from the npm packages. `packaging/homebrew/bundsh.rb` is the cask, and `homebrew.yml` publishes both |
+| `assets/desktop` | The icons of the desktop window. Replace `icon.ico` (Windows) and `icon.png` (Linux) to change them. `scripts/build-icons.ts` makes `icon.icns` (macOS) from `artwork`, in the one shape that macOS 26 does not put on a gray plate. Nothing here builds with Tauri |
 
 Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 

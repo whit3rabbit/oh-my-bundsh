@@ -162,6 +162,45 @@ export function replaceLinks(modules: string): void {
   }
 }
 
+/** The page of an engine package on npm. People find it by search, so it must send them to the package to install. */
+export function engineReadme(platform: Platform): string {
+  const { asset, sha256 } = upstream.platforms[platform]
+  const system = {
+    'darwin-arm64': 'macOS on Apple silicon',
+    'darwin-x64': 'macOS on Intel',
+    'linux-arm64': 'Linux on ARM, with glibc',
+    'linux-x64': 'Linux on x64, with glibc',
+    'win32-x64': 'Windows on x64',
+  }[platform]
+  return `# @bundsh/engine-${platform}
+
+The engine of [bundsh](https://www.npmjs.com/package/bundsh), a private-by-default coding agent with a Web UI, for ${system}.
+
+**Do not install this package.** It has no command of its own. Install \`bundsh\`, and npm picks the engine for your system:
+
+\`\`\`sh
+npm install -g bundsh
+bundsh
+\`\`\`
+
+The [main README](https://github.com/whit3rabbit/oh-my-bundsh#install) has the supported systems, updates and help when it does not start.
+
+## Contents
+
+The files of \`${asset}\` from [${upstream.repository} ${upstream.tag}](https://github.com/${upstream.repository}/releases/tag/${upstream.tag}), SHA-256:
+
+\`\`\`text
+${sha256}
+\`\`\`
+
+Links in the archive are replaced by small files, because npm drops links. The version is the engine's, not that of \`bundsh\`.
+
+## License
+
+MIT. Third-party parts are listed in \`THIRD_PARTY_NOTICES.md\`.
+`
+}
+
 /** Download a file of the engine's release, unless it is here already. */
 async function fetchAsset({ asset, sha256 }: Asset): Promise<string> {
   mkdirSync(downloads, { recursive: true })
@@ -209,7 +248,7 @@ async function packEngine(platform: Platform): Promise<string> {
   const exe = platform.startsWith('win32') ? '.exe' : ''
   for (const name of ['dsh', 'rg']) chmodSync(join(engine, `${name}${exe}`), 0o755)
   for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) copyFileSync(join(root, 'upstream/dsh-bun', name), join(dir, name))
-  writeFileSync(join(dir, 'README.md'), `# @bundsh/engine-${platform}\n\nThe engine of [bundsh](https://www.npmjs.com/package/bundsh) for ${platform}. Install \`bundsh\`, not this package.\n\nIt holds the files of \`${asset}\` from [${upstream.repository} ${upstream.tag}](https://github.com/${upstream.repository}/releases/tag/${upstream.tag}), SHA-256 \`${sha256}\`.\n`)
+  writeFileSync(join(dir, 'README.md'), engineReadme(platform))
   writeJson(join(dir, 'package.json'), {
     name: `@bundsh/engine-${platform}`,
     version: engineVersion(upstream.tag),
@@ -257,7 +296,7 @@ async function packWindow(platform: Platform, desktop: Asset): Promise<string> {
   layOutWindow(dir, platform, executable, launcher.version)
   const files = readdirSync(dir)
   copyFileSync(join(root, 'upstream/dsh-bun/LICENSE'), join(dir, 'LICENSE'))
-  writeFileSync(join(dir, 'README.md'), `# @bundsh/desktop-${platform}\n\nThe window that \`bundsh desktop\` opens on ${platform}. Install [bundsh](https://www.npmjs.com/package/bundsh), not this package.\n\nThe executable is \`${desktop.asset}\` from [${upstream.repository} ${upstream.tag}](https://github.com/${upstream.repository}/releases/tag/${upstream.tag}), SHA-256 \`${desktop.sha256}\`.\n`)
+  writeFileSync(join(dir, 'README.md'), `# @bundsh/desktop-${platform}\n\nThe window that \`bundsh desktop\` opens on ${platform}. **Do not install this package.** Install [bundsh](https://www.npmjs.com/package/bundsh), and npm picks the window for your system:\n\n\`\`\`sh\nnpm install -g bundsh\nbundsh desktop\n\`\`\`\n\nThe executable is \`${desktop.asset}\` from [${upstream.repository} ${upstream.tag}](https://github.com/${upstream.repository}/releases/tag/${upstream.tag}), SHA-256 \`${desktop.sha256}\`.\n`)
   writeJson(join(dir, 'package.json'), {
     name: `@bundsh/desktop-${platform}`,
     // Not the engine's version: the app around the executable can change while the engine does not.
