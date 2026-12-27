@@ -66,7 +66,8 @@ The model alone recognizes damage well, but takes much ordinary work for damage 
 - **Length:** the model reads up to 2,048 tokens, less on a GPU that needs more than a second for that. One that needs more than a second for 512 tokens is too slow, and `/auto` says so. The oldest history is left out first. The published model stops at 512. `web/extend.js` rebuilds its position tables for more, which it was not trained on.
 - **No WebGPU in Bun.** That is why a page has to be open.
 - **A GPU that hangs:** after three calls without an answer, the page starts the model again. We saw answers stop once, and did not find out why.
-- Safari, Firefox, Windows and Linux are not tested. The desktop app does not load bundsh plugins.
+- Safari, Firefox, Windows and Linux are not tested.
+- **In the desktop window** (`bundsh desktop`), the model is not tested. Before macOS 14, the system suspends a hidden window, and `/auto` then does not judge calls until you show it again. The separate dsh-bun desktop app does not load bundsh plugins.
 
 ## Privacy and safety
 

@@ -31,7 +31,7 @@ The release that npm and `bundsh setup` use is separate from the submodule. It i
 **Never pin a release older than `v0.4.0-alpha.1-bun1.5.0-r8-privacy`.** Older ones read the working directory's `.env`, and those before `v0.4.0-alpha.1-bun1.5.0-r3-privacy` can run code from there. The `r` number starts again with each version, so compare the version first: `v0.4.0-rc.1-bun1.5.0-privacy` is newer than both.
 
 1. Wait until the release's run in `dsh-bun` has ended. A release is public while its jobs still upload and replace files.
-2. Run `bun run engine:pin`. It writes the newest release whose tag ends in `-privacy` to `upstream.json`, with its hashes. Other releases enable DeepSeek services. It skips a release that lacks an archive for a platform.
+2. Run `bun run engine:pin`. It writes the newest release whose tag ends in `-privacy` to `upstream.json`, with its hashes. Other releases enable DeepSeek services. It skips a release that lacks an archive or a desktop window for a platform.
 3. Put the submodule at the commit of that tag, or the tests run with another engine than users get.
 4. Run `./packages/launcher/src/cli.ts setup` with `BUNDSH_HOME` set to an empty directory.
 5. Run `bun test` with `BUNDSH_DSH_BIN` set to the path that `setup` prints.
@@ -42,8 +42,9 @@ The release that npm and `bundsh setup` use is separate from the submodule. It i
 | --- | --- | --- |
 | `bundsh`: launcher, bundle, every plugin and pyright | `packages/launcher/package.json` | Each release |
 | `@bundsh/engine-<platform>`, five of them | The engine's tag without `v` and `-privacy` | Only with a new engine |
+| `@bundsh/desktop-<platform>`, four of them | The same as `bundsh` | Each release |
 
-The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.ts` gives them the launcher's. The plugins are inside `bundsh` and are not on npm by themselves. The engines are optional dependencies, so npm picks one by system, and says nothing when it gets none.
+The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.ts` gives them the launcher's. The plugins are inside `bundsh` and are not on npm by themselves. The engines and windows are optional dependencies, so npm picks one of each by system, and says nothing when it gets none.
 
 ### Before the tag
 
@@ -66,10 +67,10 @@ Push `v<version>` on the merge commit. No one is asked again, and npm never lets
 
 - **Start the failed jobs again** with `gh run rerun <id> --failed`, once the whole run has ended. `publish` skips what is on npm already. The files that `pack` made are kept for 3 days.
 - **Before anything is on npm,** the tag may move to a fixed commit. After that, release a new version.
-- **`publish` gets a 404 on upload:** npm does not accept the job. Each of the six packages needs a trusted publisher on npmjs.com. It names the repository `whit3rabbit/oh-my-bundsh`, the workflow `release.yml` and the environment `npm`, and has permission to publish. npm does not check what you enter there.
+- **`publish` gets a 404 on upload:** npm does not accept the job. Each of the ten packages needs a trusted publisher on npmjs.com. It names the repository `whit3rabbit/oh-my-bundsh`, the workflow `release.yml` and the environment `npm`, and has permission to publish. npm does not check what you enter there.
 - **`verify` fails after `publish` passed:** the version is out. npm can take more than 10 minutes to serve every package. Check that each engine's file can be downloaded, then start `verify` again.
 - **A Mac job is cancelled after 15 minutes without a step:** GitHub had no runner free. Start it again.
 
 ### npm's side
 
-npm accepts a release only from `release.yml` in the environment `npm`, so do not rename either. A new engine platform needs its package on npm, with a trusted publisher, before the first release that has it. npm drops a trusted publisher that is not used within 2 days.
+npm accepts a release only from `release.yml` in the environment `npm`, so do not rename either. A new engine platform or desktop window needs its package on npm, with a trusted publisher, before the first release that has it. npm drops a trusted publisher that is not used within 2 days.
