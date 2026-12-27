@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { parseCatalog, parseSource } from '../packages/marketplace/src/catalog.ts'
 import { trustedPath } from '../packages/marketplace/src/download.ts'
 import { describePrograms, readPlugin } from '../packages/marketplace/src/plugin.ts'
 import { fenced } from '../packages/marketplace/src/shared.ts'
+import { Store } from '../packages/marketplace/src/state.ts'
 import { readTar } from '../packages/marketplace/src/tar.ts'
 import { copiedSources, engineSources } from '../scripts/copy-hooks.ts'
 import { runAgents, temp, type Outcome, type Scenario, type Step } from './helpers.ts'
@@ -281,6 +282,51 @@ describe('/marketplace', () => {
   }, 60_000)
 })
 
+describe('the old data folders of plugins', () => {
+  async function old(ids: string[], folders: string[]): Promise<{ store: Store; root: string; move: () => Promise<string[]> }> {
+    const store = new Store(temp())
+    await store.update((state) => {
+      for (const id of ids) state.plugins[id] = { commit: 'c', digest: 'd', enabled: true, extras: {}, installed: '' }
+    })
+    for (const folder of folders) {
+      mkdirSync(join(store.root, 'data', folder), { recursive: true })
+      writeFileSync(join(store.root, 'data', folder, 'file'), folder)
+    }
+    return { store, root: store.root, move: async () => {
+      const warnings: string[] = []
+      await store.moveOldData((message) => { warnings.push(message) })
+      return warnings
+    } }
+  }
+  const kept = (store: Store, id: string): string | undefined => existsSync(join(store.data(id), 'file')) ? readFileSync(join(store.data(id), 'file'), 'utf8') : undefined
+
+  test('move to the plugin that owns them, once, and leave those of others', async () => {
+    // The old folder of a@b has the name of the marketplace a-b.
+    const { store, root, move } = await old(['a@b', 'x@a-b'], ['a-b', 'x-a-b', 'gone-market'])
+    expect(await move()).toEqual([])
+    expect([kept(store, 'a@b'), kept(store, 'x@a-b')]).toEqual(['a-b', 'x-a-b'])
+    expect(readdirSync(join(root, 'data'))).toEqual(['gone-market'])
+    // Installing makes the folder, so what comes later cannot take what is left.
+    await store.update((state) => { state.plugins['gone@market'] = { ...state.plugins['a@b']! } })
+    mkdirSync(store.data('gone@market'), { recursive: true })
+    writeFileSync(join(store.data('a@b'), 'file'), 'new')
+    mkdirSync(join(root, 'data/a-b'))
+    expect(await move()).toEqual([])
+    expect([kept(store, 'a@b'), kept(store, 'gone@market')]).toEqual(['new', undefined])
+  })
+
+  test('stay where they are when two plugins shared them, also after one is gone', async () => {
+    const { store, root, move } = await old(['a-b@c', 'a@b-c'], ['a-b-c'])
+    const warnings = await move()
+    expect(warnings).toHaveLength(2)
+    expect(warnings[0]).toContain('a-b@c and a@b-c shared them')
+    await store.update((state) => { delete state.plugins['a@b-c'] })
+    expect(await move()).toEqual([])
+    expect([kept(store, 'a-b@c'), kept(store, 'a@b-c')]).toEqual([undefined, undefined])
+    expect(readFileSync(join(root, 'data/a-b-c/file'), 'utf8')).toBe('a-b-c')
+  })
+})
+
 describe.skipIf(!posix)('programs of a plugin', () => {
   const programs = {
     'skills/calm/SKILL.md': skill('calm'),
@@ -325,6 +371,11 @@ describe.skipIf(!posix)('programs of a plugin', () => {
       expect(first.quiet?.results[1]).toContain('BODY-calm')
       expect(texts(first.all)[0]).toContain('Hook on PreToolUse (Bash) runs: "${CLAUDE_PLUGIN_ROOT}"/check.sh')
 
+      // As version 0.0.2 left it.
+      mkdirSync(join(home, 'marketplace/data'))
+      renameSync(join(home, 'marketplace/plugin-data/programs/demo'), join(home, 'marketplace/data/demo-programs'))
+      writeFileSync(join(home, 'marketplace/data/demo-programs/kept'), 'old')
+
       // A new process starts them by itself.
       const second = await run({
         wait: { cwd: temp(), commands: [{ until: 'servers' }] },
@@ -333,8 +384,10 @@ describe.skipIf(!posix)('programs of a plugin', () => {
       })
       expect(texts(second.state)[0]).toContain('MCP server fixture: connected')
       const { busy } = second
+      expect(readFileSync(join(home, 'marketplace/plugin-data/programs/demo/kept'), 'utf8')).toBe('old')
+      expect(existsSync(join(home, 'marketplace/data'))).toBe(false)
       expect(second.parent?.child.results[0]).toContain('NOT-ALLOWED')
-      const children = readFileSync(join(home, 'marketplace/data/programs/demo/children'), 'utf8').trim().split('\n').map(line => JSON.parse(line) as Record<string, string>)
+      const children = readFileSync(join(home, 'marketplace/plugin-data/programs/demo/children'), 'utf8').trim().split('\n').map(line => JSON.parse(line) as Record<string, string>)
       expect(children.map(child => child.hook_event_name)).toEqual(['SubagentStart', 'SubagentStop'])
       expect(busy?.results[0]).toContain('NOT-ALLOWED in ')
       expect(busy?.results[1]).toContain('fine')
@@ -349,7 +402,7 @@ describe.skipIf(!posix)('programs of a plugin', () => {
       const logs = (readdirSync(home, { recursive: true }) as string[]).filter(file => file.includes('scripted-busy') && file.endsWith('.zstd')).map(file => Bun.zstdDecompressSync(readFileSync(join(home, file))).toString())
       expect(logs.some(log => log.includes('START-CONTEXT'))).toBe(true)
       // The hook on Write saw the engine's `write`, could write to its own folder, and nowhere else.
-      expect(readFileSync(join(home, 'marketplace/data/programs/demo/seen'), 'utf8')).toContain('"tool_name":"Write"')
+      expect(readFileSync(join(home, 'marketplace/plugin-data/programs/demo/seen'), 'utf8')).toContain('"tool_name":"Write"')
       expect(existsSync(join(outside, 'escaped'))).toBe(false)
       const { free } = await run({ free: { ...work(), permissions: 'danger-full-access' } })
       expect(free?.results[0]).toContain('NOT-ALLOWED')

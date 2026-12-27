@@ -86,7 +86,8 @@ Plugins are in `~/.bundsh/marketplace`, and skills from `/skills add` in `~/.bun
 
 - `state.json`: the catalogs, plugins and added skills, what you approved, and the names of the skills that are switched off.
 - `catalogs` and `plugins`: the downloaded files.
-- `data`: where plugins keep their own files. Uninstalling a plugin leaves its folder here.
+- `plugin-data`: where plugins keep their own files. Uninstalling a plugin leaves its folder here.
+- `data`: the same up to version 0.0.2. bundsh moves the files of installed plugins from there when it starts. It leaves those of plugins that you had uninstalled, and those that two plugins shared, because it cannot tell whose they are.
 - `tmp`: downloads in progress.
 
 ## Development
