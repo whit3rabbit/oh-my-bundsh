@@ -1,6 +1,6 @@
 # @bundsh/auto
 
-A small model on your own GPU judges every tool call before it runs. It asks you before one destroys something, such as `rm -rf src` or `DROP DATABASE`. It never approves anything for you. No call is sent to a paid model or to any server for this.
+A small model on your own GPU judges every tool call before it runs. You are asked first when a call looks destructive, such as `rm -rf src` or `DROP DATABASE`, and the model rates it as risky. It never approves anything for you. No call is sent to a paid model or to any server for this.
 
 **Experimental, and off by default.** See [How good is it](#how-good-is-it) for what it misses.
 
@@ -12,7 +12,13 @@ You need a browser with WebGPU and a GPU with `shader-f16`. Tested only in Chrom
 2. Type `/auto setup`. It downloads the model (278 MB) from huggingface.co. Nothing is downloaded before that.
 3. Keep the Web UI open. Loading takes 5 to 20 seconds. A background tab works too, but a browser may unload one that is idle for long: in one ten-minute test the model had been loaded again. `/auto` shows when it is not ready.
 
-`/auto` says whether it is protecting you right now. `/auto off` and `/auto on` switch it.
+| Command | What it does |
+| --- | --- |
+| `/auto` or `/auto status` | Says whether it is protecting you right now, and if not, why |
+| `/auto setup` | Downloads the model, or the files of it that are missing or changed, and switches auto mode on |
+| `/auto off`, `/auto on` | Switch it. The downloaded model stays |
+
+To turn the plugin off again, run `bundsh plugin disable auto` and restart bundsh. The model stays in `~/.bundsh/auto/model` until you delete it.
 
 ## What it does
 
@@ -38,6 +44,8 @@ The limit of 0.5 is a setting in your profile's `cordis.patch.yml`. A higher one
   config: { askAt: 0.95 }
 ```
 
+`source`, beside `askAt`, is the address that `/auto setup` downloads from, for a mirror of your own. The files must be the same ones.
+
 ## How good is it
 
 The model alone recognizes damage well, but takes much ordinary work for damage too. File edits, task lists and `git commit` often score between 0.6 and 0.98. That is why a call must also look destructive.
@@ -50,12 +58,12 @@ The model alone recognizes damage well, but takes much ordinary work for damage 
 | 6 destructive commands that the user had asked for, such as `rm -rf dist` for a new build | Interrupts none |
 
 - **It does not ask about other risks.** `curl ... | sh` and sending a key to a stranger's server score above 0.99, and still run inside the sandbox. So does a destructive command that the patterns in `src/policy.ts` do not know, or one inside a script file.
-- One session is a small sample. `auto/log.jsonl` shows your own scores.
+- One session is a small sample. `~/.bundsh/auto/log.jsonl` shows your own scores.
 - A person who wants to fool the model probably can. Do not use it as the only protection.
 
 ## Limits
 
-- **Length:** the model reads up to 2,048 tokens, less on a slow GPU. The oldest history is left out first. The published model stops at 512. `web/extend.js` rebuilds its position tables for more, which it was not trained on.
+- **Length:** the model reads up to 2,048 tokens, less on a GPU that needs more than a second for that. One that needs more than a second for 512 tokens is too slow, and `/auto` says so. The oldest history is left out first. The published model stops at 512. `web/extend.js` rebuilds its position tables for more, which it was not trained on.
 - **No WebGPU in Bun.** That is why a page has to be open.
 - **A GPU that hangs:** after three calls without an answer, the page starts the model again. We saw answers stop once, and did not find out why.
 - Safari, Firefox, Windows and Linux are not tested. The desktop app does not load bundsh plugins.
@@ -64,7 +72,7 @@ The model alone recognizes damage well, but takes much ordinary work for damage 
 
 - The page gets the call, your messages and the earlier calls with their results. They stay on your computer, or on the one whose browser you use.
 - The agent's own reasons for a call are removed first, because it writes them to convince the reader.
-- The log holds the tool's name, the score and the result. It holds no commands, arguments or paths.
+- The log holds the time, the tool's name, the score, how long it took and the result. It holds no commands, arguments or paths.
 - The page only reports a number. The engine decides, uses a score for one call only, and accepts it only from your signed-in browser.
 - Every model file is pinned by commit and SHA-256, and checked each time it is loaded.
 
