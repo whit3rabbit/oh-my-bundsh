@@ -20,6 +20,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - In Herdr, the terminal where bundsh runs no longer stops taking keys, Ctrl+C included, when you press Enter after Alt+[ or Alt+O. Enter and Ctrl+C also work right after Escape ([#30](https://github.com/whit3rabbit/oh-my-bundsh/pull/30))
 - Herdr gets the current state again after 5 seconds if it did not take it, and no longer shows an old one until the next change ([#30](https://github.com/whit3rabbit/oh-my-bundsh/pull/30))
 - On the Skills page, you can allow the MCP servers and hooks of a plugin that you installed with "Skills & commands only". **Upgrade** asked about them, but "Allow everything" did nothing when the plugin had not changed, and the page said that it had worked. It now says whether the programs are allowed or blocked ([#34](https://github.com/whit3rabbit/oh-my-bundsh/pull/34))
+- The engine is now `v0.4.0-rc.1-bun1.5.0-r4-privacy`. It no longer runs a `git`, a sandbox program or a browser opener that a repository brings along. This could happen if your `PATH` had `.` or a folder inside the repository in it
 
 ## [0.0.2] - 2026-12-27
 
