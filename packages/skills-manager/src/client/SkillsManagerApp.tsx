@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { EntryLocation, ManagerStateView, SkillDetail, SkillItem, TrashItem } from '../types.ts'
 import { apiGet, apiPost } from './api.ts'
+import { localDay } from './date.ts'
 import type { DshPrimitives } from './dsh-types.ts'
 import { MarketplaceTab } from './MarketplaceTab.tsx'
 import { canTrash, CreateSkillModal, ImportSkillModal, SkillDetailModal } from './Modals.tsx'
@@ -29,13 +30,13 @@ export function SkillsManagerApp({
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
-  const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null)
+  const [notice, setNotice] = useState<{ text: string; ok?: boolean } | null>(null)
   const [detail, setDetail] = useState<SkillDetail | null>(null)
   const [showCreate, setShowCreate] = useState(false)
   const [showImport, setShowImport] = useState(false)
   const [busyKey, setBusyKey] = useState<string | null>(null)
 
-  const notify = useCallback((text: string, ok: boolean) => {
+  const notify = useCallback((text: string, ok?: boolean) => {
     setNotice({ text, ok })
   }, [])
 
@@ -236,7 +237,7 @@ export function SkillsManagerApp({
       </div>
 
       {notice && (
-        <div className={`bsm-banner ${notice.ok ? 'bsm-banner-ok' : 'bsm-banner-err'}`}>
+        <div className={`bsm-banner ${notice.ok === undefined ? '' : notice.ok ? 'bsm-banner-ok' : 'bsm-banner-err'}`}>
           <span>{notice.text}</span>
           <ui.Button variant="ghost" size="sm" onClick={() => setNotice(null)}>Dismiss</ui.Button>
         </div>
@@ -257,7 +258,7 @@ export function SkillsManagerApp({
                   <div className="bsm-row-top">
                     <span className="bsm-skill-name">{item.name}</span>
                     <ui.Tag tone="neutral">{item.rootLabel}</ui.Tag>
-                    <ui.Tag tone="outline">{item.deletedAt.slice(0, 10)}</ui.Tag>
+                    <ui.Tag tone="outline">{localDay(item.deletedAt)}</ui.Tag>
                   </div>
                   <div className="bsm-skill-desc">{item.description || item.originalPath}</div>
                   <div className="bsm-group-path">{item.originalPath}</div>
