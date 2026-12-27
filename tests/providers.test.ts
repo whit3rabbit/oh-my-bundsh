@@ -14,6 +14,7 @@ import {
   splitLabelChips,
   validateApiKey,
 } from '../packages/providers/src/client/filter.ts'
+import { addedKey, applyDiff, askAll, canRefresh, changedKey, diffModels, discoveryRequest, missingKey, savedModels } from '../packages/providers/src/client/refresh.ts'
 import { applyDefaultHeaders } from '../packages/providers/src/index.ts'
 import { offers } from '../packages/providers/src/offers.ts'
 import { CATALOG_ROUTE, ICONS_PREFIX } from '../packages/providers/src/routes.ts'
@@ -94,8 +95,8 @@ test('catalog ordering, icons, referral links, and header hygiene are valid', ()
     }
     expect(entry.color).toMatch(/^#[0-9a-fA-F]{3,8}$/u)
     expect(entry.textIcon.length).toBeGreaterThan(0)
-    // No affiliate params or OmniRoute mentions in user-facing fields.
-    expect(JSON.stringify(entry)).not.toMatch(/omniroute/iu)
+    // No affiliate params or OmniRoute mentions in user-facing fields, except in the entry for its own server.
+    if (entry.provider !== 'omniroute') expect(JSON.stringify(entry)).not.toMatch(/omniroute/iu)
     // No proxy/spoofing headers.
     if (entry.headers) {
       for (const name of Object.keys(entry.headers)) {
@@ -185,6 +186,72 @@ test('client filter, grouping, validation, and header ops work cleanly', () => {
   })
   expect(ops).toContainEqual({ op: 'set', path: ['providers', 'meldport', 'headers'], value: { 'X-Meldport-Funding': 'promo' } })
   expect(ops).toContainEqual({ op: 'set', path: ['providers', 'meldport', 'baseURL'], value: 'https://api.meldport.com/v1' })
+})
+
+test('an OmniRoute server is one of the gateways the user runs', () => {
+  // The list converted from OmniRoute must not bring a second one.
+  const found = catalog.filter(entry => /omniroute/iu.test(entry.provider + entry.displayName))
+  expect(found).toMatchObject([{ provider: 'omniroute', displayName: 'OmniRoute', group: 'gateway', api: 'openai-completions', baseURL: 'http://127.0.0.1:20128/v1', keyless: true, curated: true }])
+  // Its models are not local, so it must not get the small context of a local server.
+  expect(found[0]!.contextWindow).toBeUndefined()
+})
+
+test('the README states how many providers there are', () => {
+  const readme = readFileSync(join(packages, 'providers/README.md'), 'utf8')
+  const count = (group: string) => catalog.filter(entry => entry.group === group).length
+  expect(readme).toContain(`A list of ${catalog.length} local servers`)
+  expect(readme).toContain(`| Local servers (${count('local')}) |`)
+  expect(readme).toContain(`| Gateways (${count('gateway')}) |`)
+  expect(readme).toContain(`| Hosted (${count('hosted')}) |`)
+})
+
+test('a refresh compares the saved models with the listed ones', () => {
+  const saved = [{ id: 'a', contextWindow: 8_000, compat: { x: 1 } }, { id: 'b' }, { id: 'c', maxTokens: 100 }]
+  const diff = diffModels(saved, [{ id: 'a', contextWindow: 16_000, maxTokens: 500 }, { id: 'c' }, { id: 'd', name: 'd' }, { id: 'd', name: 'again' }, { id: 'e', name: 'E', contextWindow: 1, inputModalities: ['text'] }], 32_768)
+  expect(diff).toEqual({
+    added: [{ id: 'd', contextWindow: 32_768 }, { id: 'e', name: 'E', contextWindow: 1, input: ['text'] }],
+    // A server that states no limit for `c` says nothing about the saved one.
+    changed: [{ id: 'a', field: 'contextWindow', saved: 8_000, served: 16_000 }, { id: 'a', field: 'maxTokens', saved: undefined, served: 500 }],
+    missing: [{ id: 'b' }],
+  })
+  expect(diffModels(saved, [], 32_768)).toEqual({ added: [], changed: [], missing: [] })
+  expect(diffModels([], [{ id: 'x' }], undefined).added).toEqual([{ id: 'x' }])
+
+  expect(applyDiff(saved, diff, new Set())).toEqual(saved)
+  const next = applyDiff(saved, diff, new Set([addedKey('e'), changedKey({ id: 'a', field: 'maxTokens' }), missingKey('b')]))
+  expect(next).toEqual([{ id: 'a', contextWindow: 8_000, compat: { x: 1 }, maxTokens: 500 }, { id: 'c', maxTokens: 100 }, { id: 'e', name: 'E', contextWindow: 1, input: ['text'] }])
+  expect(next[1]).toBe(saved[2]!)
+  // A key of one kind must not act as another.
+  expect(applyDiff(saved, diff, new Set([missingKey('a'), addedKey('b'), missingKey('d')]))).toEqual(saved)
+})
+
+test('a refresh reads the saved list and asks by the name of the provider', () => {
+  const row = (user: object, value: object) => ({ ns: 'llm-pi-ai', revision: 1, user: { providers: user }, value: { providers: value } })
+  // The user's own list, without what the engine fills in.
+  expect(savedModels(row({ p: { models: [{ id: 'mine' }] } }, { p: { models: [{ id: 'mine', input: [] }] } }), 'p')).toEqual([{ id: 'mine' }])
+  expect(savedModels(row({}, { p: { models: [{ id: 'deployed' }] } }), 'p')).toEqual([{ id: 'deployed' }])
+  expect(savedModels(row({}, { p: {} }), 'p')).toEqual([])
+  expect(savedModels(row({}, {}), 'p')).toBeUndefined()
+  expect(savedModels(undefined, 'p')).toBeUndefined()
+
+  expect(discoveryRequest({ id: 'p', api: 'anthropic-messages', baseURL: 'https://a.example/v1' })).toEqual({ provider: 'p', api: 'anthropic-messages', baseURL: 'https://a.example' })
+  expect(discoveryRequest({ id: 'openrouter', baseURL: '' })).toEqual({ provider: 'openrouter' })
+
+  expect([{ declared: true }, { declared: false }, { declared: false, liveListing: true }].map(canRefresh)).toEqual([true, false, true])
+})
+
+test('Refresh all asks a few servers at a time', async () => {
+  let [running, most] = [0, 0]
+  const done: number[] = []
+  await askAll([...Array(11).keys()], 4, async (item) => {
+    most = Math.max(most, ++running)
+    await Bun.sleep(item % 3)
+    running--
+    done.push(item)
+  })
+  expect(most).toBe(4)
+  expect(done.sort((a, b) => a - b)).toEqual([...Array(11).keys()])
+  await askAll([], 4, async () => { throw new Error('nothing to ask') })
 })
 
 test('committed browser build matches src/client', async () => {

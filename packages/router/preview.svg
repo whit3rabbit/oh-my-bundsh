@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <style>
+    text { font: 14px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: #1f2a44 }
+    .h { font: 27px Georgia, "Times New Roman", serif }
+    .b { font-weight: 600 }
+    .s { font-size: 13px; fill: #7b86a0 }
+    .c { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
+    .w { fill: #fff } .a { fill: #4d6bfe } .g { fill: #1f8a5b } .r { fill: #c2453d } .o { fill: #a8701a }
+    .card { fill: #fff; stroke: #dfe5f3 } .soft { fill: #eef1fb } .line { stroke: #dfe5f3 } .arrow { stroke: #9aa6c4; stroke-width: 1.6; fill: none }
+  </style>
+  <rect width="640" height="360" fill="#f5f7fc"/>
+  <text x="32" y="84" class="h">Each message to a fitting model</text>
+  <text x="32" y="112" class="s">And the next one takes over when a provider fails</text>
+  <rect x="32.5" y="206.5" width="150" height="46" rx="9" class="card"/>
+  <text x="52" y="227" class="b">Your message</text>
+  <text x="52" y="243" class="s">Everyday route</text>
+  <path d="M183 229C222 229 212 169 250 169M183 229H250M183 229C222 229 212 289 250 289" class="arrow"/>
+  <rect x="256.5" y="146.5" width="351" height="46" rx="9" class="card"/>
+  <text x="276" y="174" class="b">Simple</text>
+  <rect x="352" y="158" width="116" height="23" rx="7" class="soft"/>
+  <circle cx="367" cy="169.5" r="5" fill="#58cdbb"/>
+  <text x="380" y="174">Fast model</text>
+  <rect x="256.5" y="206.5" width="351" height="46" rx="9" class="card"/>
+  <text x="276" y="234" class="b">Normal</text>
+  <rect x="352" y="218" width="116" height="23" rx="7" class="soft"/>
+  <circle cx="367" cy="229.5" r="5" fill="#4d6bfe"/>
+  <text x="380" y="234">Main model</text>
+  <rect x="256.5" y="266.5" width="351" height="46" rx="9" class="card"/>
+  <text x="276" y="294" class="b">Hard</text>
+  <rect x="352" y="278" width="112" height="23" rx="7" class="soft"/>
+  <text x="364" y="294" class="s r">Rate limit</text>
+  <path d="M468 289.5H480M476 285.5L480 289.5L476 293.5" class="arrow"/>
+  <rect x="484" y="278" width="112" height="23" rx="7" class="soft"/>
+  <circle cx="498" cy="289.5" r="5" fill="#8a7dfa"/>
+  <text x="510" y="294">Next model</text>
+</svg>
