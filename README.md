@@ -12,7 +12,7 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 
 A tour of the plugins in 34 seconds, with music:
 
-https://github.com/user-attachments/assets/d2a601c5-8b6a-4982-8f58-3c4e2420e368
+https://github.com/user-attachments/assets/69e36aea-6bf6-47e4-b047-23a6046643c6
 
 ## Features
 
