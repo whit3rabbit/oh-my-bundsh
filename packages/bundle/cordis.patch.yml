@@ -35,6 +35,8 @@
       name: '@bundsh/skills-manager'
     - id: bundsh-compact
       name: '@bundsh/compact'
+    - id: bundsh-context
+      name: '@bundsh/context'
     - id: bundsh-read-guard
       name: '@bundsh/read-guard'
     - id: bundsh-stats

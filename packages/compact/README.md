@@ -100,6 +100,10 @@ The model writes an `<analysis>` before the `<summary>`. Only the summary goes b
 
 The plugin emits two Cordis events: `bundsh-compact/pre-compact` (waterfall), which can refuse or add instructions, and `bundsh-compact/post-compact` (serial), which gets the summary. The trigger is `manual`, `auto` or `overflow`. [marketplace](../marketplace) listens to them, to run the `PreCompact` and `PostCompact` hooks of Claude Code plugins that you allowed.
 
+### The service for other plugins
+
+The optional service `bundshCompact` tells the limit and the trigger of a session, and saves another window. [context](../context) uses it for its popup. It accepts only windows that have an effect with the session's model, and none while an environment variable decides.
+
 ### Handoff from the engine
 
 The engine's presets mount `compaction-basic`, and our bundle may not change rows that the engine owns. So the plugin registers its `/compact` for each agent, over the preset's, and keeps its trigger at the engine's threshold minus 1.

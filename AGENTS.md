@@ -31,6 +31,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `banner` | Smallest working plugin. Copy it to start a new one |
 | `code-review` | `/review`. Its reviewer must stay unable to write |
 | `compact` | `/compact` and `/autocompact` |
+| `context` | A gauge beside the model picker, whose popup says what fills the context. Its routes send counts and names, never the text of a message. It reaches `compact` only through an optional service |
 | `debug` | Runs programs in a debugger. It must never do more than the shell tool may |
 | `dispatch` | Child agents and messages between sessions: `dispatch_task`, `/team`, `/talk`, `/fork` and more. A read-only task must keep its limits, and a model may never make a session with wider permissions act without the user's approval. See [Trust boundaries](docs/architecture.md#trust-boundaries) |
 | `gallery` | The "Oh My BunDSH" group on the Plugins page. Its pictures must come from the packages, never from an address |
@@ -111,7 +112,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `ghostty`, `model-switch`, `providers`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `context`, `ghostty`, `model-switch`, `providers`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |
 | `src/engine` in `lsp` | `bun scripts/copy-lsp.ts` |
 | `src/engine` in `marketplace` | `bun scripts/copy-hooks.ts` |

@@ -29,6 +29,7 @@ Each feature is a plugin that you can switch off. All are on from the first star
 | [code-review](packages/code-review/README.md) | A separate agent that cannot change files reviews your changes | `/review`, `/review-status`, `/review-cancel` |
 | [read-guard](packages/read-guard/README.md) | The agent must read a file before it changes it, and again if the file changed since. Shell commands are not covered | |
 | [compact](packages/compact/README.md) | Structured summaries of long conversations, on request or before the context fills | `/compact`, `/autocompact` |
+| [context](packages/context/README.md) | A gauge beside the model picker. Click it to see what fills the context, and to choose when it is compacted | |
 | [session-search](packages/session-search/README.md) | The agent looks up what was done in earlier sessions of the same directory | |
 | [stats](packages/stats/README.md) | Tokens, cache hits and time of each turn and step, in a tab beside the chat | |
 | [sidebar](packages/sidebar/README.md) | Files, an editor, Git, tasks and terminals, in panels beside and below the chat | |

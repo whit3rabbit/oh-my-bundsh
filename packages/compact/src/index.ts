@@ -15,6 +15,7 @@ import type {} from '@deepseek-ai/dsh-token-meter'
 import z from '@deepseek-ai/schemastery'
 import { registerAutoCompactCommand, registerCompactCommandForAgent } from './commands.ts'
 import { SmartCompactionEngine } from './engine.ts'
+import { createCompactService } from './service.ts'
 import { SettingsStore, type CompactMode } from './settings.ts'
 
 export { SmartCompactionEngine } from './engine.ts'
@@ -42,6 +43,7 @@ export {
   parseWindowArg,
   SettingsStore,
 } from './settings.ts'
+export { describeAutoCompact, offeredWindows, type AutoCompactStatus, type CompactService } from './service.ts'
 export { serializeForStrippedFallback, SummaryTooLargeError } from './summarizer.ts'
 export type { HookTrigger, PostCompactPayload, PreCompactOutcome, PreCompactPayload } from './hooks.ts'
 
@@ -124,4 +126,5 @@ export function apply(ctx: Context, config: Config = {}): void {
   })
 
   registerAutoCompactCommand(ctx, engine)
+  ctx.provide('bundshCompact' as never, createCompactService(ctx, engine) as never)
 }
