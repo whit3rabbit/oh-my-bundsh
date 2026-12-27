@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Changed
+
+- The sidebar and the browser tab now say "Oh My BunDSH" instead of "DSH Local Build"
+
 ## [0.0.3] - 2026-12-27
 
 The first release with a desktop window. The engine is now `v0.4.0-rc.1-bun1.5.0-r4-privacy`.

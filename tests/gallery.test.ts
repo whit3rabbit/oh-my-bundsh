@@ -1,6 +1,7 @@
 /** The rules for each plugin's icon, picture and texts are in plugins.test.ts. This is what the gallery makes of them. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { type App, bundsh, freshEnv, launch, packages, temp } from './helpers.ts'
 
@@ -10,6 +11,7 @@ interface Result { plugins: Plugin[]; switched: Record<string, [Turned, Turned]>
 
 const names = readdirSync(packages).filter(name => !['launcher', 'bundle'].includes(name))
 const optIn = ['auto', 'pet', 'worktree']
+const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/package.json'))('jsdom')
 
 describe('in the Web UI', () => {
   const env = freshEnv()
@@ -90,34 +92,43 @@ describe('in the Web UI', () => {
 interface Shell { statusTag: string; notice?: { message: string }; primaryAction: { label: string; onClick(): void }; preview: { src: string } }
 interface Group { entries: { id: string; label: string; enabled: boolean; toggle: { onChange(enabled: boolean): void } }[] }
 
-/** Runs client.js with stand-ins for the engine's page. `answer` is what the engine says to a switch. */
-async function page(answer: object): Promise<{ group(): Group; detail(id: string): Shell | null; switched: unknown[]; opened: unknown[] }> {
+interface Page { group(): Group; detail(id: string): Shell | null; switched: unknown[]; opened: unknown[]; document: Document; sidebarName(): unknown; stop(): void }
+
+/** Runs client.js with stand-ins for the engine's page. `answer` is what the engine says to a switch, `engineName` what it calls itself. */
+async function page(answer: object, engineName = 'DSH Local Build'): Promise<Page> {
+  const { window } = new JSDOM(`<!doctype html><title>${engineName}</title>`)
+  const stops: ((() => void) | undefined)[] = []
+  let sidebarName!: () => unknown
   const plugins = [{ entryId: 'e1', moduleName: '@bundsh/lsp', enabled: true, meta: { title: 'Code navigation' } }, { entryId: 'e2', moduleName: '@bundsh/auto', enabled: false, meta: { title: 'Auto mode' } }, { entryId: 'e3', moduleName: '@deepseek-ai/dsh-llm', enabled: true }]
   const [switched, opened]: [unknown[], unknown[]] = [[], []]
   let source!: { getSnapshot(): Group; subscribe(listener: () => void): () => void }
   let hooks!: { gallery: { getSnapshot(): unknown } }
   let render!: (props: object) => Shell | null
   const ctx = {
-    locale: { resolveText: (text: string) => text },
+    locale: { resolveText: (text: string) => text, bind: () => (key: string) => key === 'brand.localBuild' ? engineName : key },
     remote: {
       $on: () => () => {},
       pluginManager: { listPlugins: () => Promise.resolve({ ok: true, value: plugins }), setPluginEnabled: (...args: unknown[]) => { switched.push(args); return Promise.resolve(answer) } },
     },
     on: () => {},
     get: () => ({ openSection: (...args: unknown[]) => opened.push(args) }),
-    effect: (start: () => unknown) => start(),
+    effect: (start: () => (() => void) | undefined) => { stops.push(start()) },
     inject: (_: string[], start: (scope: object) => void) => { start({ ...ctx, pluginSections: { register: (section: { source: typeof source }) => { ({ source } = section) } } }) },
     slots: {
       inject: (_: string, start: () => void) => { start() },
-      register: (options: { inject(): { hooks: typeof hooks } }, component: typeof render) => { ({ hooks } = options.inject()); render = component },
+      register: (options: { name: string; inject(): { hooks: typeof hooks } }, component: typeof render & typeof sidebarName) => {
+        if (options.name === 'sidebar.brand.name') { sidebarName = component; return }
+        ({ hooks } = options.inject())
+        render = component
+      },
     },
   }
   const load = ({ factory }: { factory(): { apply(ctx: object): void } }): void => { factory().apply(ctx) }
-  new Function('window', readFileSync(join(packages, 'gallery/client.js'), 'utf8'))({ __ModuleLoader__: { load } })
+  new Function('window', 'document', 'MutationObserver', readFileSync(join(packages, 'gallery/client.js'), 'utf8'))({ __ModuleLoader__: { load } }, window.document, window.MutationObserver)
   source.subscribe(() => {})
   await Bun.sleep(1)
   const useGallery = (read: (view: unknown) => unknown): unknown => read(hooks.gallery.getSnapshot())
-  return { group: () => source.getSnapshot(), detail: entryId => render({ entryId, useGallery, renderFactorySlot: (_: string, shell: Shell) => shell }), switched, opened }
+  return { group: () => source.getSnapshot(), detail: entryId => render({ entryId, useGallery, renderFactorySlot: (_: string, shell: Shell) => shell }), switched, opened, document: window.document, sidebarName, stop: () => { for (const stop of stops) stop?.() } }
 }
 
 describe('client.js', () => {
@@ -149,5 +160,24 @@ describe('client.js', () => {
     expect(detail('lsp')?.notice?.message).toContain(message)
     expect(detail('auto')?.notice).toBeUndefined()
     expect(opened).toEqual([['bundsh', 'lsp']])
+  })
+
+  // The second name ends ours, so replacing it without a check would never stop.
+  test.each(['DSH Local Build', 'DSH'])('names the app in the sidebar and the tab, in place of %j', async (engineName) => {
+    const { document, sidebarName, stop } = await page({ ok: true }, engineName)
+    const titled = async (title: string): Promise<string> => {
+      document.title = title
+      await Bun.sleep(1)
+      return document.title
+    }
+    expect(sidebarName()).toBe('Oh My BunDSH')
+    expect(document.title).toBe('Oh My BunDSH')
+    expect(await titled(`Fix the login — ${engineName}`)).toBe('Fix the login — Oh My BunDSH')
+    expect(await titled(engineName)).toBe('Oh My BunDSH')
+    // Only the name at the end is the engine's. The rest belongs to the session.
+    expect(await titled(`${engineName} crashes — ${engineName}`)).toBe(`${engineName} crashes — Oh My BunDSH`)
+    expect(await titled('Something else')).toBe('Something else')
+    stop()
+    expect(await titled(engineName)).toBe(engineName)
   })
 })

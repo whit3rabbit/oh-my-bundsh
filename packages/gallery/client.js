@@ -6,6 +6,7 @@ window.__ModuleLoader__.load({
   factory() {
     const SECTION = 'bundsh'
     const SCOPE = '@bundsh/'
+    const PRODUCT = 'Oh My BunDSH'
 
     function apply(ctx) {
       const listeners = new Set()
@@ -27,7 +28,7 @@ window.__ModuleLoader__.load({
         return {
           entries,
           section: {
-            label: 'Oh My BunDSH',
+            label: PRODUCT,
             entries: entries.map(plugin => ({
               id: plugin.id, label: plugin.title, enabled: plugin.enabled, iconSrc: plugin.icon,
               toggle: {
@@ -81,6 +82,21 @@ window.__ModuleLoader__.load({
         if (message) ctx.get('pluginNavigation')?.openSection(SECTION, plugin.id)
       }
 
+      /** The tab's title has no slot, so replace the engine's name each time the engine writes it. Session titles stay. */
+      function nameTab() {
+        const engineText = ctx.locale.bind('common')
+        const rename = () => {
+          // Our name may end like the engine's, and each change calls this again.
+          if (document.title.endsWith(PRODUCT)) return
+          const theirs = engineText('brand.localBuild')
+          if (document.title.endsWith(theirs)) document.title = document.title.slice(0, -theirs.length) + PRODUCT
+        }
+        const observer = new MutationObserver(rename)
+        observer.observe(document.head, { childList: true, subtree: true, characterData: true })
+        rename()
+        return () => { observer.disconnect() }
+      }
+
       const observe = read => ({
         getSnapshot: () => read(view),
         subscribe(listener) {
@@ -90,6 +106,10 @@ window.__ModuleLoader__.load({
         },
       })
       const refresh = () => { if (listeners.size > 0) void load() }
+
+      // Without these the engine calls itself "DSH Local Build", because its own name is only for DeepSeek's builds.
+      ctx.slots.inject('sidebar.brand.name', () => ctx.slots.register({ name: 'sidebar.brand.name' }, () => PRODUCT))
+      ctx.effect(nameTab, 'bundsh-gallery: tab title')
 
       ctx.effect(() => () => { closed = true }, 'bundsh-gallery: reads')
       // Somebody else can switch a plugin: another page, or `bundsh plugin` in a terminal.
