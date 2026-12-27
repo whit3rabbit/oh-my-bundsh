@@ -10,6 +10,7 @@ import { chmodSync, createReadStream, existsSync, lstatSync, mkdirSync, mkdtempS
 import { createServer } from 'node:http'
 import { homedir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { gunzipSync } from 'node:zlib'
 
 const windows = process.platform === 'win32'
@@ -24,6 +25,17 @@ const home = join(root, 'state')
 function check(ok, message) {
   if (!ok) throw new Error(message)
   console.log(`ok  ${message}`)
+}
+
+/** Windows refuses to rename a folder while any program has a file in it open, such as a virus scanner that looks at a new one. */
+async function move(from, to) {
+  for (let tries = 1; ; tries++) {
+    try { return renameSync(from, to) } catch (error) {
+      if (!windows || !['EPERM', 'EACCES', 'EBUSY'].includes(error.code) || tries === 30) throw error
+      console.log(`    ${error.code}: the folder is in use, attempt ${tries}`)
+      await sleep(500)
+    }
+  }
 }
 
 /** The manifest inside a packed file. Its name is short, so it is in the first header that has it. */
@@ -175,7 +187,7 @@ try {
 
   // As after an update that moved the installation, such as another Node version of nvm. The links must follow.
   const moved = join(root, 'npm prefix 2')
-  renameSync(prefix, moved)
+  await move(prefix, moved)
   prefix = moved
   const plugin = join(home, 'profiles/bundsh/node_modules/@check/image')
   mkdirSync(plugin, { recursive: true })
