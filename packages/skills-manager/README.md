@@ -17,7 +17,7 @@ A Bun-native, English Web UI for browsing, toggling, creating, importing, and or
 - **No startup network calls**: Nothing is fetched until you click an action in the Marketplace tab.
 - **Authenticated mutations**: Every `POST` endpoint under `/api/bundsh-skills-manager/*` runs behind the engine's `connection.fetch` owner gate and requires `x-bundsh-skills-manager: 1`, same-origin `Origin` (when sent), and `application/json`.
 - **Workspace allowlist**: Project writes are allowed only inside registered DSH workspaces, also after links are followed. A project's `.claude/skills` and the like are ignored when they are links that leave the project.
-- **TOCTOU-safe plugin approval**: Installing or upgrading a marketplace plugin with MCP servers or hooks requires previewing its exact digest and explicitly choosing **Allow everything** or **Skills & commands only**.
+- **TOCTOU-safe plugin approval**: Installing or upgrading a marketplace plugin with MCP servers or hooks requires previewing its exact digest and explicitly choosing **Allow everything** or **Skills & commands only**. To allow the programs later, choose **Upgrade**: it asks again, also when nothing changed.
 
 ## State files
 

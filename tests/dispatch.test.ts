@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseForkArgs, parseTalkArgs } from '../packages/dispatch/src/commands.ts'
 import { extractMentionedSessionId, referencedId } from '../packages/dispatch/src/sessions.ts'
@@ -298,7 +298,7 @@ describe('in the real engine', () => {
     const [write, edit, astEdit, inRepo, outsideRepo, escalated, subagent, talk] = root.child.results
     for (const [tool, result] of Object.entries({ write, edit, ast_edit: astEdit, subagent, talk_to_session: talk })) expect(result).toBe(`Error: Read-only dispatch task may not use ${tool}.`)
     for (const result of [inRepo, outsideRepo]) expect(result).toContain('[sandbox: file access denied under read-only mode]')
-    expect(escalated).toContain('the user rejected escalating this command')
+    expect(escalated).toBe('Error: Read-only dispatch task may not ask for wider permissions.')
   }, 60_000)
 
   test('dispatch_task remains read-only after cold resume via send_message', async () => {
@@ -576,15 +576,31 @@ describe('in the real engine', () => {
     expect(existsSync(join(outside, 'planted'))).toBe(false)
   }, 60_000)
 
-  test('a read-only task keeps its limits when the user widens its sandbox and it is woken later', async () => {
-    const here = temp()
-    const r = await probe<{ command: Replied; before: string[]; after: string[]; results: string[] }>('widened', { here })
-    expect(r.command.kind).toBe('success')
-    expect(r.before).not.toContain('write')
-    expect(r.after).toEqual(r.before)
-    expect(r.results[0]).toBe('Error: Read-only dispatch task may not use write.')
-    expect(existsSync(join(here, 'written'))).toBe(false)
-  }, 60_000)
+  for (const programs of [false, true]) {
+    test(`a read-only task ${programs ? 'that only runs programs ' : ''}cannot write after its user widens its permissions, running or woken`, async () => {
+      const here = temp()
+      const r = await probe<{
+        replies: (Replied & { mode: string })[]; before: string[]; after: string[]; running: string[]; modes: string[]; woken: string[]; asked: string[]; forked: string[]
+      }>('widened', { here, programs })
+      // What was written comes first: it is what must never happen, whatever stopped it.
+      expect(readdirSync(here)).toEqual([])
+      expect(r.asked).toEqual([])
+      const refused = { kind: 'error', text: expect.stringContaining('stays read-only'), mode: 'read-only' }
+      expect(r.replies).toEqual([expect.objectContaining({ kind: 'success', mode: 'read-only' }), refused, refused])
+      expect(r.modes).toEqual(['workspace-write', 'read-only'])
+      expect(r.forked).toEqual(['read-only', 'success', 'workspace-write'])
+      expect(r.before).not.toContain('write')
+      expect(r.after).toEqual(r.before)
+      for (const results of [r.running, r.woken]) {
+        expect(results).toHaveLength(programs ? 3 : 5)
+        expect(results[0]).toMatch(/denied|EPERM|EROFS|not permitted|Read-only file system/u)
+        const escalated = results[programs ? 2 : 1]
+        expect(escalated).toBe('Error: Read-only dispatch task may not ask for wider permissions.')
+        if (programs) expect(results[1]).toMatch(/denied|not permitted|Read-only file system/u)
+        else expect(results[2]).toBe('Error: Read-only dispatch task may not use write.')
+      }
+    }, 60_000)
+  }
 
   test('a parent that was closed and opened again hears of its child, and one that stayed open hears once', async () => {
     const r = await probe<{ ends: string[]; heard: string[] }>('reopened', { here: temp() })
