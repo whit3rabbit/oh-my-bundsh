@@ -43,6 +43,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `pet` | `/pet`: an animated pet that shows the state of all sessions. Off by default. It may look and open a session, never approve. It may contact Petdex only while the user has it connected, and only from `src/petdex.ts`. Pets from there and in the user's home folder are untrusted files. A new bundled pet needs a license from its author and a row in `THIRD-PARTY-NOTICES.md` |
 | `providers` | The provider catalog and its settings page. It has its own [AGENTS.md](packages/providers/AGENTS.md) |
 | `read-guard` | Turns on the engine's read-before-edit policy |
+| `router` | Smart routes: chooses a model for each message by how demanding it is, and another when one fails. It must not ask another model after a refusal, and its status must never hold the text of a message. It registers no provider until a route exists |
 | `schema-compat` | Adapts the sent copy of tool schemas to each endpoint. A rewrite may accept more than the original, never less, and must not edit its input |
 | `session-search` | Turns on the engine's session search, and makes a search wait for its index |
 | `sidebar` | Files, editor, Git, tasks and terminals beside the chat. Every Git command must go through `guardedGit()`, so that nothing a repository names can run |
@@ -83,6 +84,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **A call from the page to the engine needs every argument.** `ctx.remote.settings.mutate(ns, ops)` throws at run time: pass the revision, or `undefined` for none. Client types written by hand can hide this.
 - **`bun test` opens only the Providers, Skills and Themes pages**, in jsdom. Copy `tests/providers-page.test.ts` for others. After a change to browser code, use the page in the real app with an empty `BUNDSH_HOME`. Save, change and remove something, then read what was written to the profile.
 - **A misspelled color token fails silently.** `var(--dsw-alias-x,#3b82f6)` shows the fallback, and no theme reaches it. `tests/themes.test.ts` compares the names in the browser builds with the engine's.
+- **Green checks do not show that a new package is missing on npm.** A new `@bundsh/engine-*` or `@bundsh/desktop-*` must be [added to npm by hand](docs/maintaining.md#add-a-package-to-npm) before the tag, or the release stops half way.
 - **A script must not contain a path of your computer.** This repository is public. Take the path as an argument.
 
 ## Rules
@@ -112,7 +114,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `context`, `ghostty`, `model-switch`, `providers`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `context`, `ghostty`, `model-switch`, `providers`, `router`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |
 | `src/engine` in `lsp` | `bun scripts/copy-lsp.ts` |
 | `src/engine` in `marketplace` | `bun scripts/copy-hooks.ts` |

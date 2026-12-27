@@ -1,0 +1,26 @@
+.root {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.label {
+  max-width: 160px;
+  padding: 0 6px;
+  overflow: hidden;
+  border-radius: var(--dsw-radius-sm);
+  outline: none;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 28px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.label[data-fallback] {
+  color: var(--dsw-alias-state-warn-primary);
+}
+
+.label:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+}

@@ -22,6 +22,7 @@ Each feature is a plugin that you can switch off. All are on from the first star
 | --- | --- | --- |
 | [providers](packages/providers/README.md) | Search more than 340 local servers, gateways and hosted services, such as Ollama, LM Studio, OpenRouter, OpenAI and Anthropic | |
 | [model-switch](packages/model-switch/README.md) | Separate models for the main agent, subagents, planning, carrying out a plan, and small background tasks | |
+| [router](packages/router/README.md) | Smart routes: several models that you choose like one. Each message goes to a model that fits how demanding it is, and another takes over when one fails. Does nothing until you make a route | |
 | [themes](packages/themes/README.md) | Color themes for the whole app: eight to choose from, import of those made for other DSH plugins, and your own from three colors. Nothing changes until you choose one | |
 | [thinking](packages/thinking/README.md) | Change how long the model thinks, with a slider beside the message box, a command or a shortcut | `/effort` |
 | [marketplace](packages/marketplace/README.md) | Install Claude Code plugins and skills from Git repositories. You approve their programs before they run | `/marketplace`, `/skills` |
