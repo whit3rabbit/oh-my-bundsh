@@ -136,6 +136,19 @@ export function apply(ctx, config) {
         if (scenario.meddle) writeFileSync(...scenario.meddle)
         return intent
       }, { prepend: true })
+      const stopClosing = ctx.on('agent/created', ({ agent: child }) => {
+        // The engine waits for this when it closes the child.
+        if (scenario.closes) child.ctx.effect(() => () => new Promise((resolve) => { setTimeout(resolve, scenario.closes) }))
+      })
+      if (scenario.saves) {
+        // The same class that the plugin uses.
+        const { SavedReports } = await import(config.reports)
+        const { write } = SavedReports.prototype
+        SavedReports.prototype.write = async function (...report) {
+          await new Promise((resolve) => { setTimeout(resolve, scenario.saves) })
+          return write.apply(this, report)
+        }
+      }
       await agent.whenIdle()
       script.allow = preset => ctx.permissionPresets.set(agent.session, preset)
       if (scenario.permissions) script.allow(scenario.permissions)
@@ -150,6 +163,7 @@ export function apply(ctx, config) {
       stopAnswering()
       stopApproving()
       stopMeddling()
+      stopClosing()
       if (scenario.archive) await ctx.get('workspaceRegistry').archiveSession(agent.session.id)
       if (!scenario.stays) await dispose?.()
     }

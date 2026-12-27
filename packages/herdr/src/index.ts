@@ -5,6 +5,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, AgentPauseId } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-cmdline'
+import type {} from '@deepseek-ai/dsh-subagent'
 import { desktopTerminal, herdrPane } from './displays.ts'
 import { openInbox, ownsTerminal } from './inbox.ts'
 import { Reporter } from './reporter.ts'
@@ -28,13 +29,28 @@ export function apply(ctx: Context): void {
 
   /** Approvals and questions that wait for the user. */
   const waits = new Map<AgentPauseId, Agent>()
+  /** Child agents from their start until the engine has closed them, by run. */
+  const children = new Map<string, Agent>()
+  // The engine saves and closes a child after its last turn, and only then hands its result over. That can take longer
+  // than a reporter waits. A child with messages left is not being closed: it stays idle until something wakes it.
+  const handingOver = (child: Agent): boolean => child.inbox.nextTurn.length === 0 && child.inbox.nextStep.length === 0
+  const working = (): boolean => ctx.agents.list().some(agent => agent.status === 'running') || [...children.values()].some(handingOver)
   // One terminal stands for every session of the Web UI, child agents included, so the state is that of all agents together.
   const update = (): void => {
-    const state = waits.size > 0 ? 'blocked' : ctx.agents.list().some(agent => agent.status === 'running') ? 'working' : 'idle'
+    const state = waits.size > 0 ? 'blocked' : working() ? 'working' : 'idle'
     for (const reporter of reporters) reporter.report(state)
   }
 
   ctx.on('agent/status', update)
+  ctx.on('subagent/start', ({ id, runId }) => {
+    const child = ctx.agents.get(id)
+    if (child) children.set(runId, child)
+    update()
+  }, { global: true })
+  ctx.on('subagent/end', ({ runId }) => {
+    children.delete(runId)
+    update()
+  }, { global: true })
   ctx.on('agent/paused', ({ agent, id }) => {
     waits.set(id, agent)
     update()

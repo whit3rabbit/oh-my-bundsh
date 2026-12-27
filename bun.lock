@@ -309,16 +309,19 @@
         "@deepseek-ai/cordis": "4.3.0",
         "@deepseek-ai/dsh-agent": "0.4.0-rc.1",
         "@deepseek-ai/dsh-cmdline": "0.4.0-rc.1",
+        "@deepseek-ai/dsh-subagent": "0.4.0-rc.1",
       },
       "peerDependencies": {
         "@deepseek-ai/cordis": "~4.3.0",
         "@deepseek-ai/dsh-agent": "^0.4.0-rc.1",
         "@deepseek-ai/dsh-cmdline": "^0.4.0-rc.1",
+        "@deepseek-ai/dsh-subagent": "^0.4.0-rc.1",
       },
       "optionalPeers": [
         "@deepseek-ai/cordis",
         "@deepseek-ai/dsh-agent",
         "@deepseek-ai/dsh-cmdline",
+        "@deepseek-ai/dsh-subagent",
       ],
     },
     "packages/launcher": {
