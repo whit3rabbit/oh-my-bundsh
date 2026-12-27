@@ -16,5 +16,5 @@
   "files": ["packages/sidebar/src/client/css-modules.d.ts"],
   "include": ["packages/*/src", "scripts", "tests"],
   // Code for the browser, which has its own tsconfig.json.
-  "exclude": ["packages/context/src/client", "packages/ghostty/src/client", "packages/ghostty/src/engine", "packages/model-switch/src/client", "packages/providers/src/client", "packages/sidebar/src", "packages/skills-manager/src/client", "packages/themes/src/client", "packages/thinking/src/client"]
+  "exclude": ["packages/context/src/client", "packages/ghostty/src/client", "packages/ghostty/src/engine", "packages/model-switch/src/client", "packages/providers/src/client", "packages/router/src/client", "packages/sidebar/src", "packages/skills-manager/src/client", "packages/themes/src/client", "packages/thinking/src/client"]
 }

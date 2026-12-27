@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Added
+
+- Smart routes: under **Settings > Smart routes**, combine models of several providers into a route and choose it like a model. Each message goes to the level that fits it (simple, normal or hard), and the next model takes over when one fails. A label at the message box shows which model answers, and you are told when a switch loses a provider's cache. Nothing changes until you make a route
+
 ## [0.0.3] - 2026-12-27
 
 The first release with a desktop window. The engine is now `v0.4.0-rc.1-bun1.5.0-r4-privacy`.
