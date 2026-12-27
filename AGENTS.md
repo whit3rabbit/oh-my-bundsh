@@ -83,6 +83,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **A call from the page to the engine needs every argument.** `ctx.remote.settings.mutate(ns, ops)` throws at run time: pass the revision, or `undefined` for none. Client types written by hand can hide this.
 - **`bun test` opens only the Providers, Skills and Themes pages**, in jsdom. Copy `tests/providers-page.test.ts` for others. After a change to browser code, use the page in the real app with an empty `BUNDSH_HOME`. Save, change and remove something, then read what was written to the profile.
 - **A misspelled color token fails silently.** `var(--dsw-alias-x,#3b82f6)` shows the fallback, and no theme reaches it. `tests/themes.test.ts` compares the names in the browser builds with the engine's.
+- **Green checks do not show that a new package is missing on npm.** A new `@bundsh/engine-*` or `@bundsh/desktop-*` must be [added to npm by hand](docs/maintaining.md#add-a-package-to-npm) before the tag, or the release stops half way.
 - **A script must not contain a path of your computer.** This repository is public. Take the path as an argument.
 
 ## Rules
