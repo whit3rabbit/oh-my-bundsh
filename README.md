@@ -38,7 +38,7 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 
 ## Install
 
-You need [Node.js](https://nodejs.org) 18 or newer, which includes npm. Nothing else: the engine, the plugins and the Bun runtime they need come with it.
+You need [Node.js](https://nodejs.org) 18 or newer, which includes npm. Nothing else: the engine, the plugins and the Bun runtime they need come with it. It downloads 160 to 180 MB and takes about 450 MB on disk.
 
 ```sh
 npm install -g bundsh
@@ -56,7 +56,19 @@ To try it once without installing, run `npx bundsh`. Do that outside of projects
 | Windows | x64 |
 | Alpine and others with musl, Windows on ARM | Not supported |
 
-**Update:** quit `bundsh`, then run `npm install -g bundsh@latest`. Windows cannot replace a program that runs.
+**Update:** quit `bundsh`, then run the command below. Windows cannot replace a program that runs. The [changelog](CHANGELOG.md) says what is new. To go back, name a version, such as `bundsh@0.0.1`.
+
+```sh
+npm install -g bundsh@latest
+```
+
+**If it does not start:**
+
+| Message | What to do |
+| --- | --- |
+| `npm did not install @bundsh/engine-...` | npm skips the engine without a word when it cannot download it, or when optional packages are switched off. Run `npm install -g bundsh@latest --include=optional`. In the first minutes after a release, wait a little and try again |
+| `EACCES` during the install | npm may not write to its global folder. [Change the folder or use a Node version manager](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally), not `sudo` |
+| `there is no engine for ...` | Your system is not in the table above |
 
 **Uninstall:** npm removes only the program. To delete your sessions, settings and API keys in `~/.bundsh` as well, run the first command too:
 

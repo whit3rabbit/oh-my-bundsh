@@ -39,6 +39,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `packages/thinking` | `@bundsh/thinking` | `/effort`, an inline composer effort control (`conversation.input.right`), and a shortcut to cycle thinking effort, without shadowing `ModelSelect`. `lib` is written by `scripts/build-thinking.ts`; never edit it |
 | `packages/tool-ast` | `@bundsh/tool-ast` | `ast_grep` and `ast_edit`, derived from a third-party plugin |
 | `packages/worktree` | `@bundsh/worktree` | Turns on the engine's worktree tools, off by default. Keep `retainOnArchive`: the engine's cleanup runs the repository's Git filters outside the sandbox |
+| `CHANGELOG.md` | | What changed for users in each version. Add a line under "Unreleased" with every change that they notice |
 | `scripts/pack-npm.ts` | | Makes the npm packages in `dist/npm`. Name a platform to pack only that engine |
 | `scripts/check-install.mjs` | | Installs them as a user would, without Bun, and uses them |
 | `tests/smoke.test.ts` | | Runs the launcher against the real engine |
@@ -110,8 +111,43 @@ Then test it: run `./packages/launcher/src/cli.ts setup` with `BUNDSH_HOME` set 
 
 ## Release
 
-1. Raise `version` in `packages/launcher/package.json`. The plugins get the same version when they are packed.
-2. After a change to the launcher, the bundle or a plugin's `package.json`: `bun scripts/pack-npm.ts <your platform> && node scripts/check-install.mjs`.
-3. Merge, then push the tag `v<version>`. `release.yml` checks that the pinned engine is the newest release, tests, packs, installs on five systems and publishes, without asking again. A failed run can be started again: it skips what is on npm already.
+What users get, and why it is packed this way, is in [docs/architecture.md](docs/architecture.md#the-npm-packages). In short:
+
+| Package | Version | Uploaded |
+| --- | --- | --- |
+| `bundsh`: launcher, bundle, every plugin and pyright | `packages/launcher/package.json` | Each release |
+| `@bundsh/engine-<platform>`, five of them | The engine's tag without `v` and `-privacy` | Only with a new engine |
+
+The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.ts` gives them the launcher's. The plugins are inside `bundsh` and are not on npm by themselves. The engines are optional dependencies, so npm picks one by system, and says nothing when it gets none.
+
+**Before the tag**
+
+1. Raise `version` in `packages/launcher/package.json`, and the same line in `bun.lock`.
+2. In `CHANGELOG.md`, move what is under "Unreleased" to the new version with its date. Write what a user notices.
+3. After a change to the launcher, the bundle or a plugin's `package.json`: `bun scripts/pack-npm.ts <your platform> && node scripts/check-install.mjs`.
+4. Merge when the checks of the pull request pass. They pack and install on all five systems too, if it changes one of the paths in `release.yml`. A version change does.
+
+**The tag publishes.** Push `v<version>` on the merge commit. No one is asked again, and npm never lets a version be replaced. `release.yml` then runs:
+
+| Job | What it does |
+| --- | --- |
+| `test` | The type check and all tests, on Linux |
+| `pack` | Fails unless the tag matches the version and the pinned engine is the newest finished `-privacy` release. Makes the packages |
+| `install` | Installs, uses and removes them on five systems |
+| `publish` | Uploads what npm does not have, the engines first. It has no token: npm trusts the job itself |
+| `verify` | Runs `npx bundsh@<version> help` from npm on three systems |
+
+**After it**
+
+1. Install it from npm in an empty folder with an empty `BUNDSH_HOME`, and open the page. `verify` does not do that.
+2. Publish the notes: `gh release create v<version> --verify-tag --title "bundsh <version>" --notes-file <file>`. The pipeline does not.
+
+**When it fails**
+
+- **Start the failed jobs again** with `gh run rerun <id> --failed`, once the whole run has ended. `publish` skips what is on npm already. The files that `pack` made are kept for 3 days.
+- **Before anything is on npm,** the tag may move to a fixed commit. After that, release a new version.
+- **`publish` gets a 404 on upload:** npm does not accept the job. Each of the six packages needs a trusted publisher on npmjs.com with the repository `whit3rabbit/oh-my-bundsh`, the workflow `release.yml`, the environment `npm`, and permission to publish. npm does not check what you enter there.
+- **`verify` fails after `publish` passed:** the version is out. npm took 11 minutes to serve all of 0.0.1. Check that each engine's file can be downloaded, then start `verify` again.
+- **A Mac job is cancelled after 15 minutes without a step:** GitHub had no runner free. Start it again.
 
 npm accepts a release only from `release.yml` in the environment `npm`, so do not rename either. A new engine platform needs its package on npm, with a trusted publisher, before the first release that has it. npm drops a trusted publisher that is not used within 2 days.

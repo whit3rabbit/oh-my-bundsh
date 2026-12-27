@@ -1,0 +1,28 @@
+# Changelog
+
+What changes for people who use `bundsh`. The newest version is first, and the dates are those on npm (UTC). Changes that only matter to maintainers are in the [pull requests](https://github.com/whit3rabbit/oh-my-bundsh/pulls?q=is%3Apr+is%3Amerged).
+
+## Unreleased
+
+## [0.0.2] - 2026-12-27
+
+The engine is the same as in 0.0.1.
+
+### Fixed
+
+- The Skills page shows that it is working. Installing, upgrading or enabling a Claude Code plugin can take several seconds while its programs start, and the page looked stuck ([#26](https://github.com/whit3rabbit/oh-my-bundsh/pull/26))
+- The trash and the marketplace catalogs show dates in your own time zone. They could be one day off ([#26](https://github.com/whit3rabbit/oh-my-bundsh/pull/26))
+- The description on npm says that bundsh opens a Web UI, not a terminal interface ([#27](https://github.com/whit3rabbit/oh-my-bundsh/pull/27))
+
+## [0.0.1] - 2026-12-27
+
+The first release, with engine `v0.4.0-rc.1-bun1.5.0-privacy`.
+
+### Added
+
+- One command to install it, `npm install -g bundsh`, for macOS, Linux with glibc and Windows
+- 22 plugins, of which `auto` and `worktree` are off at first. The [README](https://github.com/whit3rabbit/oh-my-bundsh/tree/v0.0.1#included-plugins) says what each one does
+- The engine's browser, on by default, and its Computer Use on macOS, off by default
+
+[0.0.2]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.1...v0.0.2
+[0.0.1]: https://github.com/whit3rabbit/oh-my-bundsh/releases/tag/v0.0.1
