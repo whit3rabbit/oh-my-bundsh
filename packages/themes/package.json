@@ -1,0 +1,65 @@
+{
+  "name": "@bundsh/themes",
+  "version": "0.0.1",
+  "description": "Color themes for the Web UI, with a settings page to choose, import and export them",
+  "icon": "./icon.svg",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git",
+    "directory": "packages/themes"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "icon.svg",
+    "preview.svg",
+    "locale",
+    "src",
+    "lib",
+    "template",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "engines": {
+    "bun": ">=1.5.0",
+    "dsh": "^0.4.0-rc.1"
+  },
+  "dsh": {
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-primitives",
+        "@deepseek-ai/dsh-client-ui-theme"
+      ],
+      "platform": "web"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.3.0",
+    "@deepseek-ai/dsh-atomic-write": "^0.4.0-rc.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-atomic-write": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/dsh-atomic-write": "0.4.0-rc.1",
+    "@types/react": "^18.3.0",
+    "react": "^18.3.1"
+  }
+}

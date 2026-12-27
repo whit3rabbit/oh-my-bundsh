@@ -4,7 +4,13 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Added
+
+- Themes: **Settings > Themes** changes the colors of the whole app. Eight are included, among them Catppuccin, Nord, Gruvbox and one with high contrast. You can import themes made for the DSH Theme plugin and others, or [make your own](docs/themes.md) from three colors. Light and dark mode still work, and nothing changes until you choose one
+
 ### Fixed
+
+- The Providers and Skills pages use the app's own colors for links, focus and errors, instead of a fixed blue and red
 
 - Herdr no longer shows bundsh as idle for a moment between the end of a child agent, such as the `/review` reviewer, and its parent's reply. This could happen on a slow computer ([#29](https://github.com/whit3rabbit/oh-my-bundsh/pull/29))
 - In Herdr, the terminal where bundsh runs no longer stops taking keys, Ctrl+C included, when you press Enter after Alt+[ or Alt+O. Enter and Ctrl+C also work right after Escape ([#30](https://github.com/whit3rabbit/oh-my-bundsh/pull/30))

@@ -75,6 +75,7 @@
         "@bundsh/sidebar": "workspace:*",
         "@bundsh/skills-manager": "workspace:*",
         "@bundsh/stats": "workspace:*",
+        "@bundsh/themes": "workspace:*",
         "@bundsh/thinking": "workspace:*",
         "@bundsh/tool-ast": "workspace:*",
         "@bundsh/worktree": "workspace:*",
@@ -713,6 +714,24 @@
         "@deepseek-ai/cordis",
       ],
     },
+    "packages/themes": {
+      "name": "@bundsh/themes",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.3.0",
+        "@deepseek-ai/dsh-atomic-write": "0.4.0-rc.1",
+        "@types/react": "^18.3.0",
+        "react": "^18.3.1",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.3.0",
+        "@deepseek-ai/dsh-atomic-write": "^0.4.0-rc.1",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+        "@deepseek-ai/dsh-atomic-write",
+      ],
+    },
     "packages/thinking": {
       "name": "@bundsh/thinking",
       "version": "0.0.1",
@@ -868,6 +887,8 @@
     "@bundsh/skills-manager": ["@bundsh/skills-manager@workspace:packages/skills-manager"],
 
     "@bundsh/stats": ["@bundsh/stats@workspace:packages/stats"],
+
+    "@bundsh/themes": ["@bundsh/themes@workspace:packages/themes"],
 
     "@bundsh/thinking": ["@bundsh/thinking@workspace:packages/thinking"],
 

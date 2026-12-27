@@ -34,6 +34,7 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 | Separate checkouts | The agent works on its own branch in a Git worktree, while your files stay as they are. Off by default | [worktree](packages/worktree) |
 | Ghostty terminal | Shell tabs in the Web UI's sidebar, drawn by Ghostty's emulator | [ghostty](packages/ghostty) |
 | Open in your own apps | Open a session's folder in Ghostty, iTerm2, Warp, kitty, VS Code, Cursor, Zed and others that you have installed | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/host/open-in-app/README.md) |
+| Themes | Eight color themes for light and dark mode, import of those made for other DSH plugins, and [your own from three colors](docs/themes.md) | [themes](packages/themes) |
 | Private by default | No telemetry and no DeepSeek account. Web search without a key | [engine](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) |
 
 ## Install
@@ -141,6 +142,7 @@ All of them are on from the first start, except `auto`, `worktree` and computer 
 | [sidebar](packages/sidebar) | `sidebar_open`, off until you turn it on | Files, an editor, Git, tasks and terminals in the right sidebar and a panel below the chat. Runs no program that a repository names |
 | [skills-manager](packages/skills-manager) | None | A Skills page, in the sidebar and Settings, to browse, create, import, switch off and delete skills. Shows about how many tokens each one costs, finds those of other agents without changing them, and manages what `marketplace` installed |
 | [stats](packages/stats) | None | A Statistics tab with the tokens, cache hits and time of each turn and step |
+| [themes](packages/themes) | None | **Settings > Themes**: colors for the whole app. Choose one, import one from a file, or [make your own](docs/themes.md). Changes nothing until you choose one |
 | [thinking](packages/thinking) | `/effort [level]` | A thinking-effort slider beside the model selector, and a shortcut to step through the levels: Ctrl+Shift+E, or Cmd+Shift+E in a browser on macOS. Hidden for models without such levels |
 | [tool-ast](packages/tool-ast) | `ast_grep`, `ast_edit` | Searches and rewrites code by syntax instead of text |
 | [worktree](packages/worktree) | `enter_worktree`, `exit_worktree` | **Off.** The agent works on its own branch in a separate checkout. Turn it on with `bundsh plugin enable worktree` |

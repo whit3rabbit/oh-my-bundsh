@@ -30,6 +30,7 @@
     "@bundsh/sidebar": "workspace:*",
     "@bundsh/skills-manager": "workspace:*",
     "@bundsh/stats": "workspace:*",
+    "@bundsh/themes": "workspace:*",
     "@bundsh/thinking": "workspace:*",
     "@bundsh/tool-ast": "workspace:*",
     "@bundsh/worktree": "workspace:*"
