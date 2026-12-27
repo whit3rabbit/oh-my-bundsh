@@ -54,7 +54,8 @@ The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.
 2. In `CHANGELOG.md`, move what is under "Unreleased" to the new version with its date. Write what a user notices.
 3. After a change to the launcher, the bundle or a plugin's `package.json`: `bun scripts/pack-npm.ts <your platform> && node scripts/check-install.mjs`.
 4. Check that the pinned engine is the newest finished `-privacy` release: `bun scripts/engine.ts pin --check`. The release fails otherwise.
-5. Merge when the checks of the pull request pass. They pack and install on all five systems too, if it changes one of the paths in `release.yml`. A version change does.
+5. Check that every package in the table above is on npm, with `npm view <name> version`. A new one must be [added by hand](#add-a-package-to-npm) first.
+6. Merge when the checks of the pull request pass. They pack and install on all five systems too, if it changes one of the paths in `release.yml`. A version change does.
 
 ### The tag publishes
 
@@ -76,8 +77,88 @@ Push `v<version>` on the merge commit. No one is asked again, and npm never lets
 - **Before anything is on npm,** the tag may move to a fixed commit. After that, release a new version.
 - **`publish` gets a 404 on upload:** npm does not accept the job. Each of the ten packages needs a trusted publisher on npmjs.com. It names the repository `whit3rabbit/oh-my-bundsh`, the workflow `release.yml` and the environment `npm`, and has permission to publish. npm does not check what you enter there.
 - **`verify` fails after `publish` passed:** the version is out. npm can take more than 10 minutes to serve every package. Check that each engine's file can be downloaded, then start `verify` again.
-- **A Mac job is cancelled after 15 minutes without a step:** GitHub had no runner free. Start it again.
+- **A Mac job is cancelled after 15 minutes without a step:** GitHub had no runner free. Start it again. That can take several tries, and `macos-26` has the [same shortage](https://github.com/actions/runner-images/issues/15291) as `macos-15`. Two jobs can be done on your own Apple silicon Mac:
+  - `verify`: run `npx --yes --cache "$(mktemp -d)" bundsh@<version> help` outside the repository. If it prints the help, publish the notes. The run stays marked as failed.
+  - `homebrew.yml`: [make the cask by hand](#make-the-cask-by-hand).
+
+### Make the cask by hand
+
+For when `homebrew.yml` gets no Mac. It needs an Apple silicon Mac, a GitHub release for the version, and `gh` with write access to the tap. Run it in zsh or bash, at the top of a checkout of the tag:
+
+1. Cancel the run with `gh run cancel <id>`, so that it does not upload files at the same time.
+2. Make the app for Apple silicon. Take the Intel app from the run if its job `app (x64)` passed, because that one was tried on an Intel Mac. The run keeps it for 3 days. Otherwise make it with `bun scripts/pack-cask.ts darwin-x64 $version`, and say in the release that nobody tried it:
+
+   ```sh
+   version=0.0.3
+   bun scripts/pack-cask.ts darwin-arm64 $version
+   gh run download <id> --name app-x64 --dir dist/cask
+   ```
+
+3. Try the app from its zip file. The last command must list the plugins:
+
+   ```sh
+   check=$(mktemp -d)
+   ditto -x -k dist/cask/bundsh-$version-macos-arm64.zip "$check"
+   codesign --verify --deep --strict "$check/Oh My BunDSH.app"
+   BUNDSH_HOME="$check/state" "$check/Oh My BunDSH.app/Contents/Resources/bin/bundsh" plugin list
+   ```
+
+4. Upload both files, unless the release has them. **Never replace one that is there:** its hash may be in the tap, and two builds of the app differ.
+
+   ```sh
+   gh release upload v$version dist/cask/bundsh-$version-macos-{arm64,x64}.zip
+   ```
+
+5. Download them again, so that the hashes are those of the files that users get, and fill in the cask:
+
+   ```sh
+   published=$(mktemp -d)
+   gh release download v$version --pattern '*.zip' --dir "$published"
+   sha() { shasum -a 256 "$published/bundsh-$version-macos-$1.zip" | cut -d' ' -f1; }
+   sed -e "s/@@VERSION@@/$version/" -e "s/@@SHA_ARM@@/$(sha arm64)/" -e "s/@@SHA_INTEL@@/$(sha x64)/" packaging/homebrew/bundsh.rb > "$published/bundsh.rb"
+   ```
+
+6. Put it in the tap:
+
+   ```sh
+   gh repo clone whit3rabbit/homebrew-tap "$published/tap"
+   cp "$published/bundsh.rb" "$published/tap/Casks/bundsh.rb"
+   brew style "$published/tap/Casks/bundsh.rb"
+   git -C "$published/tap" add Casks/bundsh.rb
+   git -C "$published/tap" commit -m "Update bundsh to $version"
+   git -C "$published/tap" push
+   ```
+
+Then go on with step 3 of [After it](#after-it).
 
 ### npm's side
 
-npm accepts a release only from `release.yml` in the environment `npm`, so do not rename either. A new engine platform or desktop window needs its package on npm, with a trusted publisher, before the first release that has it. npm drops a trusted publisher that is not used within 2 days.
+npm accepts a release only from `release.yml` in the environment `npm`, so do not rename either. npm drops a trusted publisher that is not used within 2 days.
+
+### Add a package to npm
+
+A new engine platform or desktop window needs its package on npm, with a trusted publisher, before the first release that has it. Pull requests do not notice that it is missing: they install from the files that `pack` made. Without it, `publish` uploads the packages before it, then fails, and `bundsh` itself never comes out.
+
+Do this at most 2 days before the tag, for each new package. It needs the npm account that owns `@bundsh`, with two-factor authentication:
+
+1. Run `npm login`.
+2. In an empty folder outside the repository, write a `package.json`. npm refuses the publisher later if `repository` differs from this:
+
+   ```json
+   {
+     "name": "@bundsh/desktop-linux-arm64",
+     "version": "0.0.0",
+     "description": "Placeholder. The first release is being prepared",
+     "license": "MIT",
+     "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git" }
+   }
+   ```
+
+3. Publish it, and let `release.yml` publish the next versions. The npm that comes with Node 22 does not have `trust`, so this takes the newest:
+
+   ```sh
+   npm publish --access public
+   npx npm@latest trust github @bundsh/desktop-linux-arm64 --file release.yml --repo whit3rabbit/oh-my-bundsh --env npm --allow-publish
+   ```
+
+4. Wait until `npm view @bundsh/desktop-linux-arm64 version` answers. It can say 404 for some minutes after a publish that worked. Do not push the tag before that.

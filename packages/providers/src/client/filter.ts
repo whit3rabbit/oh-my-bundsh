@@ -5,7 +5,7 @@
 import { modelFacts } from '../model-facts.generated.ts'
 import { modelKey } from '../model-key.ts'
 import type { ProviderApi, ProviderCatalogEntry, ProviderGroup } from '../types.ts'
-import type { SettingsPathOp } from './dsh-types.ts'
+import type { DiscoveredModel, SettingsPathOp } from './dsh-types.ts'
 
 export type ProviderFilterTab = 'all' | 'local' | 'free' | 'gateway' | 'hosted' | 'configured'
 
@@ -210,6 +210,28 @@ export function formatTokensShort(count: number | undefined): string {
   return String(count)
 }
 
+export function asObject(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined
+}
+
+/**
+ * A listed model as the settings keep it. With `known`, what the server does not state comes from the model facts.
+ * Without a fallback, a limit that is still not known stays unset.
+ */
+export function modelFromListing(m: DiscoveredModel, contextFallback: number | undefined, known = false): EditableModel {
+  const stated: EditableModel = {
+    id: m.id,
+    ...(m.name && m.name !== m.id ? { name: m.name } : {}),
+    ...(m.contextWindow !== undefined ? { contextWindow: m.contextWindow } : {}),
+    ...(m.maxTokens !== undefined ? { maxTokens: m.maxTokens } : {}),
+    ...(m.inputModalities && m.inputModalities.length > 0 ? { input: [...m.inputModalities] } : {}),
+  }
+  const model = known ? withFacts(stated) : stated
+  return model.contextWindow === undefined && contextFallback !== undefined ? { ...model, contextWindow: contextFallback } : model
+}
+
 export function routeIdFor(name: string, taken: readonly string[]): string {
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-+|-+$/gu, '')
   const base = /^[a-z]/u.test(slug) ? slug : ['endpoint', slug].filter(Boolean).join('-')
@@ -286,7 +308,15 @@ export function withFacts(model: EditableModel): EditableModel {
   }
 }
 
-/** Whether the address is on this machine. A server here often runs a model with less than it supports. */
+/**
+ * Whether a server gives a model all that the model supports. One on this machine often does not. A gateway that runs
+ * here, such as LiteLLM, passes hosted models on, so the group in the catalog counts before the address.
+ */
+export function servesInFull(entry: Pick<ProviderCatalogEntry, 'group'> | undefined, baseURL: string): boolean {
+  return entry ? entry.group !== 'local' : !isLoopback(baseURL)
+}
+
+/** Whether the address is on this machine. */
 export function isLoopback(baseURL: string): boolean {
   return /^(?:localhost|.+\.localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\])$/u.test(httpUrl(baseURL)?.hostname ?? '')
 }
@@ -295,7 +325,7 @@ export function isLoopback(baseURL: string): boolean {
  * Newer Claude models refuse a thinking budget, which is what the engine sends to an endpoint it does not know. Only
  * Anthropic's protocol has this setting, and the engine refuses a profile that has it with another one.
  */
-function compatFor(model: EditableModel, api: string): EditableModel['compat'] {
+export function compatFor(model: EditableModel, api: string): EditableModel['compat'] {
   const { forceAdaptiveThinking, ...others } = model.compat ?? {}
   const adaptive = api === 'anthropic-messages'
     ? forceAdaptiveThinking ?? (factsOf(model.id)?.[1].includes('a') ? true : undefined)

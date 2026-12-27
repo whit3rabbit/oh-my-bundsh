@@ -10,17 +10,21 @@ import type {
   DshPrimitives,
 } from './dsh-types.ts'
 import {
+  asObject,
   countByTab,
   ENDPOINTS_NS,
   filterProviders,
   groupProviders,
   hostOf,
   keyRefFor,
-  type EditableModel,
+  servesInFull,
+  UNKNOWN_CONTEXT_WINDOW,
   type ProviderFilterTab,
 } from './filter.ts'
 import { ProviderIcon } from './ProviderIcon.tsx'
 import { ProviderSetupView, type ExistingEndpoint } from './ProviderSetupModal.tsx'
+import { askAll, canRefresh, discoveryRequest, ENGINE_LIST_NOTE, REFRESH_LIMIT, savedModels, type RefreshAnswer } from './refresh.ts'
+import { RefreshView, type RefreshResult } from './RefreshView.tsx'
 
 export interface ProvidersCatalogAppProps {
   readonly ctx: ClientContext
@@ -45,12 +49,6 @@ const ALL_TAB_GROUP_LIMIT: Readonly<Record<ProviderGroup, number | undefined>> =
   hosted: 12,
 }
 
-function asObject(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined
-}
-
 function asString(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
@@ -65,9 +63,23 @@ function asHeaders(value: unknown): Record<string, string> | undefined {
   return Object.keys(out).length > 0 ? out : undefined
 }
 
-function asModels(value: unknown): EditableModel[] {
-  if (!Array.isArray(value)) return []
-  return value.filter((item): item is EditableModel => Boolean(asString(asObject(item)?.id)))
+/** A server that never answers must not hold up the others. */
+const ANSWER_TIMEOUT_MS = 30_000
+
+async function askForModels(remote: ClientRemote, provider: ExistingEndpoint): Promise<RefreshAnswer> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<RefreshAnswer>((resolve) => {
+    timer = setTimeout(() => resolve({ error: `No answer after ${ANSWER_TIMEOUT_MS / 1000} seconds.` }), ANSWER_TIMEOUT_MS)
+  })
+  try {
+    const asked = remote.llm.discoverModels(ENDPOINTS_NS, discoveryRequest(provider))
+      .then((answer): RefreshAnswer => answer.ok ? { served: answer.value } : { error: answer.error.message })
+    return await Promise.race([asked, late])
+  } catch (cause) {
+    return { error: cause instanceof Error ? cause.message : String(cause) }
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 function SearchIcon() {
@@ -104,6 +116,10 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
     | undefined
   >()
   const [removal, setRemoval] = useState<{ readonly existing: ExistingEndpoint; readonly busy: boolean; readonly error?: string } | undefined>()
+
+  /** Providers whose servers have not answered yet. */
+  const [asking, setAsking] = useState<ReadonlySet<string>>(new Set())
+  const [refreshed, setRefreshed] = useState<readonly RefreshResult[] | undefined>()
 
   const loadCatalog = useCallback(async (): Promise<void> => {
     try {
@@ -161,7 +177,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
           displayName: asString(profile.displayName) ?? dir.displayName,
           api: asString(profile.api),
           baseURL: asString(profile.baseURL) ?? '',
-          models: asModels(ownedProfile?.models ?? profile.models),
+          models: savedModels(nsRow, dir.provider) ?? [],
           headers: asHeaders(ownedProfile?.headers ?? profile.headers),
           keyRef,
           keyless: profile.keyless === true,
@@ -213,7 +229,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
 
   // Press `/` on the catalog view to jump directly to the search box.
   useEffect(() => {
-    if (activeTarget) return
+    if (activeTarget || refreshed) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return
       const target = event.target as HTMLElement | null
@@ -224,7 +240,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [activeTarget])
+  }, [activeTarget, refreshed])
 
   const configuredIds = useMemo(() => new Set(configured.keys()), [configured])
 
@@ -251,6 +267,50 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
     [entries, query, tab, configuredIds, hideUnofficial],
   )
   const sections = useMemo(() => groupProviders(filtered), [filtered])
+
+  const refreshable = useMemo(() => [...configured.values()].filter(canRefresh), [configured])
+
+  const handleRefresh = async (providers: readonly ExistingEndpoint[]): Promise<void> => {
+    if (asking.size > 0) return
+    setAsking(new Set(providers.map(p => p.id)))
+    const answers = new Map<string, RefreshAnswer>()
+    await askAll(providers, REFRESH_LIMIT, async (provider) => {
+      answers.set(provider.id, await askForModels(remote, provider))
+      setAsking((prev) => {
+        const next = new Set(prev)
+        next.delete(provider.id)
+        return next
+      })
+    })
+    setRefreshed(providers.map(({ id, displayName, declared, api, baseURL }) => {
+      const entry = entries.find(e => e.provider === id)
+      return {
+        id,
+        displayName,
+        // What the form gives a new model. The engine knows the models of the providers it ships.
+        newModels: declared === false
+          ? { contextFallback: undefined }
+          : { contextFallback: entry?.contextWindow ?? UNKNOWN_CONTEXT_WINDOW, known: servesInFull(entry, baseURL), api },
+        answer: answers.get(id)!,
+      }
+    }))
+  }
+
+  const refreshControl = (provider: ExistingEndpoint) => (
+    <div className="bpv-cell-foot">
+      {canRefresh(provider) ? (
+        <ui.Button
+          variant="ghost"
+          size="sm"
+          disabled={!writable || asking.size > 0}
+          aria-label={`Refresh models of ${provider.displayName}`}
+          onClick={() => void handleRefresh([provider])}
+        >
+          {asking.has(provider.id) ? 'Refreshing…' : 'Refresh'}
+        </ui.Button>
+      ) : <span className="bpv-hint">{ENGINE_LIST_NOTE}</span>}
+    </div>
+  )
 
   const handleConfirmRemove = async (): Promise<void> => {
     if (!removal || removal.busy) return
@@ -329,6 +389,23 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
     )
   }
 
+  if (refreshed) {
+    return (
+      <RefreshView
+        ui={ui}
+        remote={remote}
+        configForms={configForms}
+        results={refreshed}
+        onClose={() => setRefreshed(undefined)}
+        onSaved={(msg) => {
+          setRefreshed(undefined)
+          setToast(msg)
+          void loadState()
+        }}
+      />
+    )
+  }
+
   const progressive = tab === 'all' && query.trim() === ''
 
   return (
@@ -338,10 +415,21 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
           <h2 className="bpv-title">Providers</h2>
           <p className="bpv-subtitle">
             Local LLMs first, plus {entries.length || '300+'} API-key gateways and hosted providers with offline icons.
-            Nothing is contacted until you fetch models or send a prompt.
+            Nothing is contacted until you fetch or refresh models, or send a prompt.
           </p>
         </div>
         <div className="bpv-header-actions">
+          {tab === 'configured' && refreshable.length > 0 && (
+            <ui.Button
+              variant="outline"
+              size="sm"
+              disabled={!writable || asking.size > 0}
+              title="Ask these servers which models they have now. Nothing is saved until you choose."
+              onClick={() => void handleRefresh(refreshable)}
+            >
+              {asking.size > 0 ? `Refreshing, ${asking.size} left…` : `Refresh all (${refreshable.length})`}
+            </ui.Button>
+          )}
           <ui.Button variant="outline" size="sm" disabled={!writable} onClick={() => setActiveTarget({ kind: 'custom' })}>
             + Custom provider
           </ui.Button>
@@ -441,29 +529,31 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
             </div>
             <div className="bpv-grid">
               {filteredCustomConfigured.map(item => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="bpv-card bpv-card-configured"
-                  onClick={() => setActiveTarget({ kind: 'existing', existing: item })}
-                >
-                  <div className="bpv-card-top">
-                    <ProviderIcon textIcon={item.displayName.slice(0, 2).toUpperCase()} color="#475569" />
-                    <div className="bpv-card-title-wrap">
-                      <span className="bpv-card-name">{item.displayName}</span>
-                      <span className="bpv-card-id">{item.id}</span>
+                <div key={item.id} className="bpv-cell">
+                  <button
+                    type="button"
+                    className="bpv-card bpv-card-configured"
+                    onClick={() => setActiveTarget({ kind: 'existing', existing: item })}
+                  >
+                    <div className="bpv-card-top">
+                      <ProviderIcon textIcon={item.displayName.slice(0, 2).toUpperCase()} color="#475569" />
+                      <div className="bpv-card-title-wrap">
+                        <span className="bpv-card-name">{item.displayName}</span>
+                        <span className="bpv-card-id">{item.id}</span>
+                      </div>
                     </div>
-                  </div>
-                  <div className="bpv-card-badges">
-                    <span className="bpv-badge bpv-badge-ok">Configured</span>
-                    {item.key?.configured === false && <span className="bpv-badge bpv-badge-warn">Key missing</span>}
-                    {item.api && <span className="bpv-badge">{item.api}</span>}
-                  </div>
-                  <div className="bpv-card-foot">
-                    <span className="bpv-card-host">{hostOf(item.baseURL) || 'custom'}</span>
-                    <span className="bpv-card-cta">Edit →</span>
-                  </div>
-                </button>
+                    <div className="bpv-card-badges">
+                      <span className="bpv-badge bpv-badge-ok">Configured</span>
+                      {item.key?.configured === false && <span className="bpv-badge bpv-badge-warn">Key missing</span>}
+                      {item.api && <span className="bpv-badge">{item.api}</span>}
+                    </div>
+                    <div className="bpv-card-foot">
+                      <span className="bpv-card-host">{hostOf(item.baseURL) || 'custom'}</span>
+                      <span className="bpv-card-cta">Edit →</span>
+                    </div>
+                  </button>
+                  {refreshControl(item)}
+                </div>
               ))}
             </div>
           </div>
@@ -493,43 +583,45 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
                   const isFree = entry.hasFree === true || entry.tags.includes('free')
                   const note = entry.freeNote ?? entry.authHint ?? entry.label
                   return (
-                    <button
-                      key={entry.provider}
-                      type="button"
-                      className={saved ? 'bpv-card bpv-card-configured' : 'bpv-card'}
-                      onClick={() => setActiveTarget({ kind: 'entry', entry })}
-                    >
-                      <div className="bpv-card-top">
-                        <ProviderIcon icon={entry.icon} textIcon={entry.textIcon} color={entry.color} />
-                        <div className="bpv-card-title-wrap">
-                          <span className="bpv-card-name">{entry.displayName}</span>
-                          <span className="bpv-card-id">
-                            {entry.provider}
-                            {entry.alias ? ` · ${entry.alias}` : ''}
-                          </span>
+                    <div key={entry.provider} className="bpv-cell">
+                      <button
+                        type="button"
+                        className={saved ? 'bpv-card bpv-card-configured' : 'bpv-card'}
+                        onClick={() => setActiveTarget({ kind: 'entry', entry })}
+                      >
+                        <div className="bpv-card-top">
+                          <ProviderIcon icon={entry.icon} textIcon={entry.textIcon} color={entry.color} />
+                          <div className="bpv-card-title-wrap">
+                            <span className="bpv-card-name">{entry.displayName}</span>
+                            <span className="bpv-card-id">
+                              {entry.provider}
+                              {entry.alias ? ` · ${entry.alias}` : ''}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                      <div className="bpv-card-badges">
-                        {saved && <span className="bpv-badge bpv-badge-ok">Configured</span>}
-                        {saved?.key?.configured === false && <span className="bpv-badge bpv-badge-warn">Key missing</span>}
-                        {entry.group === 'local' && <span className="bpv-badge bpv-badge-local">Local</span>}
-                        {isFree && <span className="bpv-badge bpv-badge-free">Free</span>}
-                        {isChina && <span className="bpv-badge bpv-badge-china">China-based</span>}
-                        {entry.api === 'anthropic-messages' && <span className="bpv-badge">Anthropic</span>}
-                        {entry.api === 'openai-responses' && <span className="bpv-badge">Responses</span>}
-                        {entry.api === 'google-generative-ai' && <span className="bpv-badge">Gemini</span>}
-                        {entry.headers && Object.keys(entry.headers).length > 0 && (
-                          <span className="bpv-badge">Custom headers</span>
-                        )}
-                      </div>
-                      {note && <p className="bpv-card-note">{note}</p>}
-                      <div className="bpv-card-foot">
-                        <span className="bpv-card-host">
-                          {hostOf(saved?.baseURL || entry.baseURL || entry.website || entry.keyURL || '') || (entry.shipped ? 'built-in' : '')}
-                        </span>
-                        <span className="bpv-card-cta">{saved ? 'Edit →' : 'Configure →'}</span>
-                      </div>
-                    </button>
+                        <div className="bpv-card-badges">
+                          {saved && <span className="bpv-badge bpv-badge-ok">Configured</span>}
+                          {saved?.key?.configured === false && <span className="bpv-badge bpv-badge-warn">Key missing</span>}
+                          {entry.group === 'local' && <span className="bpv-badge bpv-badge-local">Local</span>}
+                          {isFree && <span className="bpv-badge bpv-badge-free">Free</span>}
+                          {isChina && <span className="bpv-badge bpv-badge-china">China-based</span>}
+                          {entry.api === 'anthropic-messages' && <span className="bpv-badge">Anthropic</span>}
+                          {entry.api === 'openai-responses' && <span className="bpv-badge">Responses</span>}
+                          {entry.api === 'google-generative-ai' && <span className="bpv-badge">Gemini</span>}
+                          {entry.headers && Object.keys(entry.headers).length > 0 && (
+                            <span className="bpv-badge">Custom headers</span>
+                          )}
+                        </div>
+                        {note && <p className="bpv-card-note">{note}</p>}
+                        <div className="bpv-card-foot">
+                          <span className="bpv-card-host">
+                            {hostOf(saved?.baseURL || entry.baseURL || entry.website || entry.keyURL || '') || (entry.shipped ? 'built-in' : '')}
+                          </span>
+                          <span className="bpv-card-cta">{saved ? 'Edit →' : 'Configure →'}</span>
+                        </div>
+                      </button>
+                      {saved && refreshControl(saved)}
+                    </div>
                   )
                 })}
               </div>

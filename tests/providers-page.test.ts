@@ -23,7 +23,13 @@ let root: { render(node: unknown): void; unmount(): void }
 let settings: Record<string, Record<string, any>>
 let keys: Record<string, string>
 let refuse: string | undefined
+/** What a server lists that is not in `served`. */
 let listing: object[]
+/** Counts the writes of each namespace, as the engine does. */
+let revisions: Record<string, number>
+/** What each server lists. An error is a server that fails. */
+let served: Record<string, object[] | Error>
+let asked: Record<string, unknown>[]
 
 beforeAll(() => {
   window = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
@@ -58,6 +64,9 @@ beforeEach(async () => {
   keys = {}
   refuse = undefined
   listing = [{ id: 'model-a', contextWindow: 65_536 }, { id: 'model-b', contextWindow: 65_536 }]
+  revisions = {}
+  served = {}
+  asked = []
   const container = window.document.body.appendChild(window.document.createElement('div'))
   root = requireReact('react-dom/client').createRoot(container)
   root.render(requireReact('react').createElement(page))
@@ -68,7 +77,7 @@ afterEach(() => {
   window.document.body.replaceChildren()
 })
 
-const view = () => ({ writable: true, namespaces: Object.entries(settings).map(([ns, value]) => ({ ns, value, user: value, base: {}, revision: 1 })) })
+const view = () => ({ writable: true, namespaces: Object.entries(structuredClone(settings)).map(([ns, value]) => ({ ns, value, user: value, base: {}, revision: revisions[ns] ?? 0 })) })
 const forms = { ensure: async () => {}, getSnapshot: () => ({ view: view() }), acceptView: () => {} }
 
 /** Refuses a call that leaves an argument out, like the engine's own client. */
@@ -81,8 +90,14 @@ function engine() {
   return {
     $on: () => () => {},
     llm: {
-      listConfigurableProviders: call(0, () => ok(catalog.map(({ provider, displayName, shipped }) => ({ provider, displayName, settingsNs: 'llm-pi-ai', declared: !shipped })))),
-      discoverModels: call(2, () => ok(listing)),
+      listConfigurableProviders: call(0, () => ok(catalog.map(({ provider, displayName, shipped }) => ({
+        provider, displayName, settingsNs: 'llm-pi-ai', declared: !shipped, ...provider === 'openrouter' ? { liveListing: true } : {},
+      })))),
+      discoverModels: call(2, (_ns: string, request: Record<string, unknown>) => {
+        asked.push(request)
+        const list = served[String(request.provider)] ?? listing
+        return list instanceof Error ? { ok: false, error: { message: list.message } } : ok(list)
+      }),
     },
     models: { catalog: call(0, () => ok({ default: { provider: '', model: '' }, groups: [] })) },
     credentials: {
@@ -91,8 +106,10 @@ function engine() {
       unset: call(1, (ref: string) => { delete keys[ref]; return ok(undefined) }),
     },
     settings: {
-      mutate: call(3, (ns: string, ops: Op[], _revision: number | undefined) => {
+      mutate: call(3, (ns: string, ops: Op[], revision: number | undefined) => {
         if (refuse === ns) return { ok: false, error: { message: 'The file is read-only' } }
+        if (revision !== undefined && revision !== (revisions[ns] ?? 0)) return { ok: false, error: { code: 'settings/conflict', message: 'conflict' } }
+        revisions[ns] = (revisions[ns] ?? 0) + 1
         for (const { op, path, value } of ops) {
           let target = settings[ns] as Record<string, any>
           for (const key of path.slice(0, -1)) target = target[key] ??= {}
@@ -267,4 +284,143 @@ test('a local server is not said to serve all that the model supports', async ()
   (await button('Save')).click()
   await saved()
   expect(ollama().models).toEqual([{ id: 'qwen3.8-27b', contextWindow: 32_768 }])
+})
+
+/** Saves providers behind the page's back, then shows the page anew on its Configured tab. */
+async function configured(providers: Record<string, object>): Promise<void> {
+  settings['llm-pi-ai']!.providers = providers
+  root.unmount()
+  window.document.body.replaceChildren()
+  root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
+  root.render(requireReact('react').createElement(page));
+  (await until(() => all('[role=tab]').find(tab => tab.textContent === `Configured${Object.keys(providers).length}`))).click()
+  await until(() => all('.bpv-card').length === Object.keys(providers).length)
+}
+const rows = (group: string) => all(`[role=group][aria-label^="${group}"] label`).map(row => row.textContent)
+async function tick(text: string): Promise<void> {
+  (await until(() => all('[role=group] label').find(row => row.textContent === text))).querySelector('input')!.click()
+  await Bun.sleep(20)
+}
+const refreshView = () => until(() => all('.bpv-detail-title').find(title => title.textContent === 'Refresh models'))
+
+/** One model of each kind, with fields that only a person can have added. */
+const edited = () => ({
+  api: 'openai-completions', baseURL: 'http://127.0.0.1:11434/v1', keyless: true, displayName: 'My Ollama', headers: { 'X-Mine': 'yes' }, compat: { supportsStore: false },
+  models: [
+    { id: 'typed', name: 'Mine', contextWindow: 8_000, maxTokens: 2_000, reasoningEfforts: { high: 'max' } },
+    { id: 'gone', contextWindow: 32_768 },
+    { id: 'same', contextWindow: 32_768, input: ['text', 'image'] },
+  ],
+})
+const listed = [{ id: 'typed', contextWindow: 64_000, maxTokens: 4_000 }, { id: 'same' }, { id: 'fresh', name: 'Fresh' }, { id: 'other', contextWindow: 16_000 }]
+
+test('Refresh shows new, changed and missing models, and saves only what is ticked', async () => {
+  await configured({ ollama: edited() })
+  served.ollama = listed
+  await Bun.sleep(50)
+  // Nothing without a click.
+  expect(asked).toEqual([]);
+  (await button('Refresh')).click()
+  await refreshView()
+  // The key stays with the engine.
+  expect(asked).toEqual([{ provider: 'ollama', baseURL: 'http://127.0.0.1:11434/v1', api: 'openai-completions' }])
+  expect(rows('New')).toEqual(['Fresh (fresh)', 'other'])
+  expect(rows('Changed limits')).toEqual(['typed: context 8K → 64K', 'typed: max output 2K → 4K'])
+  expect(rows('Missing')).toEqual(['gone'])
+  expect(all<HTMLInputElement>('[role=group] input').some(input => input.checked)).toBe(false)
+  expect(all<HTMLButtonElement>('button').find(element => element.textContent === 'Save')!.disabled).toBe(true)
+  for (const row of ['Fresh (fresh)', 'typed: max output 2K → 4K']) await tick(row);
+  (await button('Save')).click()
+  await saved()
+  const before = edited()
+  expect(ollama() as object).toEqual({
+    ...before,
+    models: [{ ...before.models[0]!, maxTokens: 4_000 }, before.models[1]!, before.models[2]!, { id: 'fresh', name: 'Fresh', contextWindow: 32_768 }],
+  })
+})
+
+test('Refresh completes a new model as the form does', async () => {
+  await configured({ umans: { api: 'anthropic-messages', baseURL: 'https://api.code.umans.ai', apiKeyEnv: 'UMANS_API_KEY', models: [{ id: 'old' }] } })
+  served.umans = [{ id: 'old' }, { id: 'claude-opus-5-6' }];
+  (await button('Refresh')).click()
+  await refreshView()
+  await tick('claude-opus-5-6');
+  (await button('Save')).click()
+  await saved()
+  expect(settings['llm-pi-ai']!.providers.umans.models).toEqual([
+    { id: 'old' },
+    { id: 'claude-opus-5-6', contextWindow: 1_000_000, input: ['text', 'image'], reasoningEfforts: efforts, compat: { forceAdaptiveThinking: true } },
+  ])
+})
+
+test('Refresh removes a missing model only when it is ticked, and never the last one', async () => {
+  await configured({ ollama: { ...edited(), models: [{ id: 'gone' }, { id: 'also-gone' }] } })
+  served.ollama = [{ id: 'fresh' }];
+  (await button('Refresh')).click()
+  await refreshView()
+  for (const row of ['gone', 'also-gone']) await tick(row);
+  (await button('Save')).click()
+  await until(() => errors().length > 0)
+  expect(errors()).toEqual(['Keep at least one model of My Ollama, or remove the provider instead.'])
+  expect(ollama().models).toHaveLength(2)
+  await tick('gone');
+  (await button('Save')).click()
+  await saved()
+  expect(ollama().models).toEqual([{ id: 'gone' }])
+})
+
+test('Refresh changes nothing after an empty reply', async () => {
+  await configured({ ollama: edited() })
+  served.ollama = [];
+  (await button('Refresh')).click()
+  await refreshView()
+  expect(window.document.body.textContent).toContain('The server listed no models. Nothing changes.')
+  expect(all('[role=group]')).toEqual([])
+  expect(ollama()).toEqual(edited())
+})
+
+test('Refresh does not overwrite settings that changed while its result was on the page', async () => {
+  await configured({ ollama: edited() })
+  served.ollama = listed;
+  (await button('Refresh')).click()
+  await refreshView()
+  await tick('gone')
+  ollama().models.push({ id: 'added-elsewhere' })
+  revisions['llm-pi-ai'] = 1
+  // The second try must fail too: what changed was still not compared.
+  for (let tries = 0; tries < 2; tries++) {
+    (await button('Save')).click()
+    await Bun.sleep(50)
+    expect(errors()).toEqual(['Settings changed elsewhere. Go back and refresh again to retry.'])
+  }
+  expect(ollama().models.map(({ id }) => id)).toEqual(['typed', 'gone', 'same', 'added-elsewhere']);
+  (await button('Cancel')).click();
+  (await button('Refresh')).click()
+  await refreshView()
+  await tick('gone');
+  (await button('Save')).click()
+  await saved()
+  expect(ollama().models.map(({ id }) => id)).toEqual(['typed', 'same', 'added-elsewhere'])
+})
+
+test('Refresh all asks every server it can, and one that fails does not stop the others', async () => {
+  const profile = (port: number) => ({ api: 'openai-completions', baseURL: `http://127.0.0.1:${port}/v1`, keyless: true, models: [{ id: 'old' }] })
+  // The engine ships the models of Groq, and those of OpenRouter too, but OpenRouter is asked all the same.
+  await configured({ ollama: profile(1), vllm: profile(2), litellm: profile(3), groq: { apiKeyEnv: 'GROQ_API_KEY' }, openrouter: { apiKeyEnv: 'OPENROUTER_API_KEY' } })
+  expect(all('.bpv-cell').find(cell => cell.contains(card('Groq')!))!.querySelector('.bpv-cell-foot')!.textContent).toBe('Updated with the engine')
+  Object.assign(served, { ollama: [{ id: 'old' }, { id: 'new-a' }], vllm: new Error('could not reach vllm'), litellm: [{ id: 'old' }, { id: 'new-b' }], openrouter: [{ id: 'free' }] });
+  (await button('Refresh all (4)')).click()
+  await refreshView()
+  expect(asked.map(({ provider }) => provider).sort()).toEqual(['litellm', 'ollama', 'openrouter', 'vllm'])
+  expect(asked.find(({ provider }) => provider === 'openrouter')).toEqual({ provider: 'openrouter' })
+  expect(errors()).toEqual(['could not reach vllm'])
+  for (const row of ['new-a', 'new-b']) await tick(row);
+  (await button('Save')).click()
+  // Not saved(), which the failed server's message would stop.
+  await until(() => all('.bpv-banner-ok')[0])
+  const { providers } = settings['llm-pi-ai']! as { providers: Record<string, Profile> }
+  expect(providers.ollama!.models).toEqual([{ id: 'old' }, { id: 'new-a', contextWindow: 32_768 }])
+  expect(providers.litellm!.models).toEqual([{ id: 'old' }, { id: 'new-b', contextWindow: 128_000 }])
+  expect(providers.vllm).toEqual(profile(2))
+  expect(providers.openrouter).toEqual({ apiKeyEnv: 'OPENROUTER_API_KEY' } as unknown as Profile)
 })

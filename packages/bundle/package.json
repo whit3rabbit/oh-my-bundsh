@@ -27,6 +27,7 @@
     "@bundsh/pet": "workspace:*",
     "@bundsh/providers": "workspace:*",
     "@bundsh/read-guard": "workspace:*",
+    "@bundsh/router": "workspace:*",
     "@bundsh/schema-compat": "workspace:*",
     "@bundsh/session-search": "workspace:*",
     "@bundsh/sidebar": "workspace:*",
