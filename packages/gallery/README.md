@@ -7,7 +7,9 @@ Adds the group **Oh My BunDSH** to the **Plugins** page of the Web UI. It lists 
 - If a switch does not work, the plugin's page says why.
 - Everything shown comes from the installed packages. The plugin makes no network request, and only the signed-in user can load the pictures.
 
-Turning the gallery itself off hides the group, not the plugins. To bring it back:
+It also names the app **Oh My BunDSH** in the sidebar and in the title of the browser tab, where the engine would write "DSH Local Build".
+
+Turning the gallery itself off hides the group, not the plugins. After a reload the page also has the engine's name again. To turn it back on:
 
 ```sh
 bundsh plugin enable gallery

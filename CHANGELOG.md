@@ -10,6 +10,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - **Settings > Providers** can refresh the models of a provider that you have set up: **Refresh**, or **Refresh all** on the Configured tab. It shows new models, changed limits and missing models, and saves only what you tick. It never runs by itself ([#51](https://github.com/whit3rabbit/oh-my-bundsh/pull/51))
 - OmniRoute is in the provider list, for people who run its server ([#51](https://github.com/whit3rabbit/oh-my-bundsh/pull/51))
 
+### Changed
+
+- The sidebar and the browser tab now say "Oh My BunDSH" instead of "DSH Local Build" ([#50](https://github.com/whit3rabbit/oh-my-bundsh/pull/50))
+
 ## [0.0.3] - 2026-12-27
 
 The first release with a desktop window. The engine is now `v0.4.0-rc.1-bun1.5.0-r4-privacy`.
