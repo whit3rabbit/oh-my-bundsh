@@ -2,6 +2,7 @@
 // Those flags matter: Bun otherwise loads .env and bunfig.toml from the current directory, so starting
 // bundsh inside an untrusted repository would run that repository's code.
 import { existsSync } from 'node:fs'
+import { checkLibraries, findDesktop, hasIcon, installIcon, removeIcon, writeLaunchFile } from './desktop.ts'
 import { bundshHome, findEngine, hasOtherEngine, installedEngine, installEngine, packagedEngine, releaseUrl } from './engine.ts'
 import { listPlugins, pluginHint, setPlugin } from './plugins.ts'
 import { hasOwnPlugins, PROFILE, prepareProfile } from './profile.ts'
@@ -13,6 +14,8 @@ delete process.env.BUN_BE_BUN
 const HELP = `Usage:
   bundsh setup                    download the engine, only needed in a clone: npm installs it with bundsh
   bundsh [args...]                start the agent's Web UI (bundsh --help lists its options)
+  bundsh desktop [args...]        the same in a window of its own instead of the browser
+  bundsh desktop --install        add an icon that opens the window: in ~/Applications, the Start menu or the app menu
   bundsh plugin list              show the plugins that ship with bundsh
   bundsh plugin enable <name>     turn one of them on
   bundsh plugin disable <name>    turn one of them off
@@ -22,8 +25,9 @@ const HELP = `Usage:
   bundsh help                     show this text
 
 Environment:
-  BUNDSH_HOME      state directory (default ~/.bundsh)
-  BUNDSH_DSH_BIN   use this dsh-bun executable instead of the pinned one
+  BUNDSH_HOME         state directory (default ~/.bundsh)
+  BUNDSH_DSH_BIN      use this dsh-bun executable instead of the pinned one
+  BUNDSH_DESKTOP_BIN  use this window for bundsh desktop
 `
 
 /** Install the pinned engine. Safe to repeat: it downloads nothing when that release is there. */
@@ -49,8 +53,9 @@ async function setup(home: string): Promise<void> {
   console.error(`Installed ${engine}`)
 }
 
-async function start(engine: string, home: string, args: string[]): Promise<number> {
-  const child = Bun.spawn([engine, ...args], {
+/** Start the engine, or the window that starts this launcher again. */
+async function start(program: string, home: string, args: string[]): Promise<number> {
+  const child = Bun.spawn([program, ...args], {
     stdio: ['inherit', 'inherit', 'inherit'],
     env: { ...process.env, DSH_HOME: home },
   })
@@ -79,10 +84,26 @@ async function plugin(engine: string, home: string, [command, name, ...rest]: st
   return 0
 }
 
+async function desktop(home: string, args: string[]): Promise<number> {
+  const window = findDesktop()
+  checkLibraries(window)
+  if (args[0] === '--install') {
+    if (args.length > 1) throw new Error('usage: bundsh desktop --install')
+    console.log(`Created ${installIcon(home, window)}`)
+    return 0
+  }
+  // An update of Node or bundsh can move every path that the icon holds.
+  if (hasIcon(home)) installIcon(home, window)
+  return start(window, home, ['--launch', writeLaunchFile(home), ...args])
+}
+
 /** What stays behind, because it is not in our directory. */
 const LEFT_BEHIND: Partial<Record<NodeJS.Platform, string>> = {
-  darwin: 'If you used Computer Use, macOS keeps its permissions. Remove them in System Settings > Privacy & Security.',
-  win32: 'The sandbox leaves its permission entries on the folders that bundsh worked in.',
+  darwin: `If you used Computer Use, macOS keeps its permissions. Remove them in System Settings > Privacy & Security.
+If you used "bundsh desktop", its web view keeps a cache and cookies in the WebKit, Caches and HTTPStorages folders of ~/Library, under io.github.whit3rabbit.bundsh.`,
+  linux: 'If you used "bundsh desktop", its web view keeps a cache and cookies in ~/.local/share/ai.deepseek.harness.bun, which the dsh-bun app uses too.',
+  win32: `The sandbox leaves its permission entries on the folders that bundsh worked in.
+If you used "bundsh desktop", its web view keeps a cache and cookies in %LOCALAPPDATA%\\ai.deepseek.harness.bun, which the dsh-bun app uses too.`,
 }
 
 function uninstall(home: string, options: string[]): void {
@@ -98,6 +119,8 @@ function uninstall(home: string, options: string[]): void {
       }
       purge(home)
     }
+    // Also when the directory is gone already.
+    removeIcon(home)
     console.error(`Deleted ${home}`)
   } else {
     removeInstallation(home)
@@ -111,7 +134,7 @@ function uninstall(home: string, options: string[]): void {
 
 async function main(args: string[]): Promise<number> {
   const home = bundshHome()
-  if (args[0] === 'help') {
+  if (args[0] === 'help' || args[0] === 'desktop' && ['--help', '-h'].includes(args[1] ?? '')) {
     process.stdout.write(HELP)
     return 0
   }
@@ -128,6 +151,7 @@ async function main(args: string[]): Promise<number> {
     console.error(hasOtherEngine(home) ? 'This bundsh needs a newer engine. Run: bundsh setup' : 'The dsh-bun engine is not installed. Run: bundsh setup')
     return 1
   }
+  if (args[0] === 'desktop') return desktop(home, args.slice(1))
   const isNew = prepareProfile(home)
   if (isNew && args[0] !== 'plugin') console.error(pluginHint())
   if (args[0] !== 'plugin') return start(engine, home, ['--profile', PROFILE, ...args])

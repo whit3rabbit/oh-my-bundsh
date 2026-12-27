@@ -2,11 +2,13 @@
 import { existsSync, readdirSync, realpathSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, relative, isAbsolute } from 'node:path'
+import { removeIcon } from './desktop.ts'
 import { engineDir } from './engine.ts'
 import { profileDir, unlinkPackages } from './profile.ts'
 
-/** Delete what bundsh can make again: downloaded engines and the links to its plugins. */
+/** Delete what bundsh can make again: downloaded engines, the links to its plugins, and the icon of its window. */
 export function removeInstallation(home: string): void {
+  removeIcon(home)
   unlinkPackages(home)
   rmSync(dirname(engineDir(home)), { recursive: true, force: true })
 }

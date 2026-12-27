@@ -141,6 +141,56 @@ async function withApp(args, use) {
   return output
 }
 
+/** The output of a command that must fail. */
+async function fail(...args) {
+  const error = await bundsh(...args).then(() => undefined, reason => reason)
+  if (!error) throw new Error(`bundsh ${args.join(' ')} should have failed`)
+  return error.message
+}
+
+/**
+ * Open the real window. `BUNDSH_DSH_BIN` names a program in place of the engine that serves an empty page, so a request
+ * for it shows that the system's web view started, read the launch file and opened the address.
+ */
+async function checkWindow() {
+  const script = join(root, 'page.cjs')
+  const log = join(root, 'requests')
+  writeFileSync(script, `
+    const { appendFileSync } = require('node:fs')
+    const server = require('node:http').createServer((request, response) => {
+      appendFileSync(${JSON.stringify(log)}, request.url + ' ' + (request.headers['user-agent'] || '') + '\\n')
+      response.setHeader('content-type', 'text/html')
+      response.end('<title>check</title>')
+    }).listen(0, '127.0.0.1', () => { console.log('dsh web: http://127.0.0.1:' + server.address().port + '/?token=check') })
+    process.stdin.on('end', () => { appendFileSync(${JSON.stringify(log)}, 'input closed\\n'); process.exit() }).resume()`)
+  const engine = join(root, windows ? 'page.cmd' : 'page')
+  writeFileSync(engine, windows ? `@"${process.execPath}" "${script}"\r\n` : `#!/bin/sh\nexec "${process.execPath}" "${script}"\n`, { mode: 0o755 })
+  const requests = () => existsSync(log) ? readFileSync(log, 'utf8') : ''
+  const until = async (text) => {
+    for (const deadline = Date.now() + 45_000; !requests().includes(text) && Date.now() < deadline;) await sleep(100)
+    return requests().includes(text)
+  }
+  const child = start(['desktop'], { env: { ...env, BUNDSH_HOME: join(root, 'window state'), BUNDSH_DSH_BIN: engine } })
+  let output = ''
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (data) => { output += data })
+  const exited = new Promise(done => { child.on('close', done) })
+  const opened = await until('desktop=1')
+  if (windows) spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'])
+  else child.kill('SIGTERM')
+  await exited
+  check(opened, `the window opens the page that the launch file leads to${opened ? '' : `:\n${output}`}`)
+  if (!windows) check(await until('input closed'), 'and closing it stops what it started')
+
+  // A home directory of its own, or the check would put its icon among those of the person who runs it.
+  const user = join(root, 'user')
+  mkdirSync(user)
+  const own = { env: { ...env, BUNDSH_HOME: join(root, 'window state'), HOME: user, APPDATA: user, XDG_DATA_HOME: user } }
+  const icon = /^Created (.+?)\r?$/mu.exec(await finish(start(['desktop', '--install'], own)))?.[1]
+  check(icon?.startsWith(user) && existsSync(icon), `--install adds an icon: ${icon}`)
+  await finish(start(['uninstall'], own))
+  check(!existsSync(icon), 'uninstall recognizes the icon and removes it')
+}
+
 /** Write permission off or on, for everything npm installed. Root ignores it, and so do the checks then. */
 function setWritable(on) {
   if (windows) return
@@ -161,9 +211,14 @@ try {
   writeFileSync(join(cwd, 'preload.ts'), 'console.error("PLANTED preload")')
 
   await npm('install', '--global', `bundsh@${version}`)
-  const engines = [join(modules(), '@bundsh'), join(modules(), 'bundsh/node_modules/@bundsh')].filter(dir => existsSync(dir)).flatMap(dir => readdirSync(dir)).filter(name => name.startsWith('engine-'))
-  check(engines.length === 1 && engines[0] === `engine-${process.platform}-${process.arch}`, `npm installs only the engine for this system: ${engines}`)
+  const parts = [join(modules(), '@bundsh'), join(modules(), 'bundsh/node_modules/@bundsh')].filter(dir => existsSync(dir)).flatMap(dir => readdirSync(dir)).filter(name => /^(?:engine|desktop)-/u.test(name)).sort()
+  const system = `${process.platform}-${process.arch}`
+  const hasWindow = system !== 'linux-arm64'
+  check(parts.join() === [...hasWindow ? [`desktop-${system}`] : [], `engine-${system}`].join(), `npm installs only the engine and the window for this system: ${parts}`)
   check((await bundsh('help')).includes('Usage:'), 'runs without Bun')
+
+  if (hasWindow) await checkWindow()
+  else check((await fail('desktop')).includes(`no desktop window for ${system}`), 'says that this system has no window')
 
   setWritable(false)
   const first = await withApp([], async (url) => {

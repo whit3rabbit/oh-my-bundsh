@@ -15,11 +15,12 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | --- | --- |
 | `upstream/dsh-bun` | The engine: shallow submodule, read-only here. It has its own `AGENTS.md` |
 | `scripts/engine.ts` | Builds the submodule into `dist/engine`, updates it, and pins the release |
-| `packages/launcher` | The `bundsh` command. `profile.ts` gives each profile two defaults once: the engine's browser on, its Computer Use off. `upstream.json` pins the engine release. npm runs `bin/bundsh.cjs`. `uninstall.ts` may delete only what it can show to be ours |
+| `packages/launcher` | The `bundsh` command. `profile.ts` gives each profile two defaults once: the engine's browser on, its Computer Use off. `upstream.json` pins the engine release. npm runs `bin/bundsh.cjs`. `uninstall.ts` may delete only what it can show to be ours. `desktop.ts` opens dsh-bun's window around the launcher, and makes its icon. The file it writes for the window may hold only the variables it names, never a key |
 | `packages/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
 | `docs/maintaining.md` | Updating the engine, pinning its release, publishing to npm |
 | `CHANGELOG.md` | What changed for users in each version. Add a line under "Unreleased" with every change that they notice |
 | `scripts/pack-npm.ts`, `scripts/check-install.mjs` | Make the npm packages in `dist/npm`, and install and use them as a user would, without Bun |
+| `scripts/build-icons.ts` | Makes `assets/desktop` from the SVG icon. Needs a Mac with `rsvg-convert` |
 
 Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 
@@ -67,7 +68,7 @@ bun test                # some minutes, needs the built engine. Run files in par
 
 `.github/workflows/test.yml` runs the last two on Linux for every pull request. On Linux, have Chrome or Chromium installed.
 
-Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from your own `dsh-bun` checkout.
+Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from your own `dsh-bun` checkout. `bundsh desktop` in a clone needs `BUNDSH_DESKTOP_BIN`: the path of `dsh-desktop`, on a Mac inside the app that `scripts/pack-npm.ts` lays out if you want to use `--install`.
 
 ## Gotchas
 
