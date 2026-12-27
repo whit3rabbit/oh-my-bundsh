@@ -39,7 +39,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `lsp` | `lsp`, `lsp_diagnostics` and `lsp_rename`: code navigation, errors and renames |
 | `marketplace` | `/marketplace` and `/skills`: Claude Code plugins and skills from Git. The model must never get a tool for it, and no program of a plugin may run before the user allowed that exact version |
 | `model-switch` | Chooses the model for the main agent, subagents, planning and other work |
-| `pet` | `/pet`: an animated pet that shows the state of all sessions. Off by default. It may look and open a session, never approve. Pets in the user's home folder are untrusted files. A new bundled pet needs a license from its author and a row in `THIRD-PARTY-NOTICES.md` |
+| `pet` | `/pet`: an animated pet that shows the state of all sessions. Off by default. It may look and open a session, never approve. It may contact Petdex only while the user has it connected, and only from `src/petdex.ts`. Pets from there and in the user's home folder are untrusted files. A new bundled pet needs a license from its author and a row in `THIRD-PARTY-NOTICES.md` |
 | `providers` | The provider catalog and its settings page. It has its own [AGENTS.md](packages/providers/AGENTS.md) |
 | `read-guard` | Turns on the engine's read-before-edit policy |
 | `schema-compat` | Adapts the sent copy of tool schemas to each endpoint. A rewrite may accept more than the original, never less, and must not edit its input |
