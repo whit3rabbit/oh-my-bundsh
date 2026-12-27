@@ -20,6 +20,7 @@ import {
   hostOf,
   httpUrl,
   keyRefFor,
+  modelFromListing,
   normalizeBaseURL,
   parseTokens,
   recordFromHeaders,
@@ -32,6 +33,7 @@ import {
   type HeaderRow,
 } from './filter.ts'
 import { ProviderIcon } from './ProviderIcon.tsx'
+import { ENGINE_LIST_NOTE } from './refresh.ts'
 
 export interface ExistingEndpoint {
   readonly id: string
@@ -200,15 +202,7 @@ export function ProviderSetupView({
             id: m.id,
             ...(m.name && m.name !== m.id ? { name: m.name } : {}),
           }))
-        : answer.value.map((m: DiscoveredModel) => ({
-            id: m.id,
-            ...(m.name && m.name !== m.id ? { name: m.name } : {}),
-            ...(m.contextWindow !== undefined
-              ? { contextWindow: m.contextWindow }
-              : !isShipped ? { contextWindow: contextFallback } : {}),
-            ...(m.maxTokens !== undefined ? { maxTokens: m.maxTokens } : {}),
-            ...(m.inputModalities && m.inputModalities.length > 0 ? { input: [...m.inputModalities] } : {}),
-          }))
+        : answer.value.map((m: DiscoveredModel) => modelFromListing(m, isShipped ? undefined : contextFallback))
       setListedModels(mapped)
       setListing('loaded')
     } catch (cause) {
@@ -529,6 +523,7 @@ export function ProviderSetupView({
         <div className="bpv-field">
           <div className="bpv-field-head">
             <span className="bpv-label">Models</span>
+            {!fetchesLive && existing && <span className="bpv-hint">{ENGINE_LIST_NOTE}</span>}
             {fetchesLive && (
               <ui.Button
                 variant="outline"

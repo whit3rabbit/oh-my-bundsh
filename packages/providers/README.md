@@ -1,11 +1,11 @@
 # @bundsh/providers
 
-A list of 344 local servers, gateways and hosted services to choose your model provider from, each with its address already filled in. Search it under **Settings → Providers**, or use the same list on the engine's own page: **Settings → Models → Add endpoint**.
+A list of 345 local servers, gateways and hosted services to choose your model provider from, each with its address already filled in. Search it under **Settings → Providers**, or use the same list on the engine's own page: **Settings → Models → Add endpoint**.
 
 | Group | Providers | You enter |
 | --- | --- | --- |
 | Local servers (19) | Ollama, LM Studio, llama.cpp, vLLM, Llamafile, oobabooga, GPT4All, NVIDIA Triton and 11 more | Models. For TabbyAPI and Jan, a key too |
-| Gateways (175) | OpenRouter, Vercel AI Gateway, LiteLLM, Kilo Gateway and 171 more | A key, except for LiteLLM and Bifrost, which you run yourself, and Kilo's free models |
+| Gateways (176) | OpenRouter, Vercel AI Gateway, LiteLLM, Kilo Gateway and 172 more | A key, except for LiteLLM, Bifrost and OmniRoute, which you run yourself, and Kilo's free models |
 | Hosted (150) | OpenAI, Anthropic, Groq, DeepInfra, Mistral and 145 more | A key |
 
 It is on by default. To turn it off, run `bundsh plugin disable providers` and restart `bundsh`.
@@ -18,6 +18,21 @@ It is on by default. To turn it off, run `bundsh plugin disable providers` and r
 - Choose a provider to enter its key and models. You can also change its address and name, set the context, output limit, images and reasoning of each model, and choose the default model. The key goes to the engine's credential store.
 - Under **Custom Headers** you can add HTTP headers that are sent with every request to that provider. They are saved in your settings as plain text, so do not put a key there.
 - For a server that is not in the list, use **+ Custom provider** (or **OpenAI-compatible (Chat Completions)** in **Settings → Models**). It also speaks OpenAI Responses, Anthropic Messages and Google Gemini.
+
+### Refresh the models of a provider
+
+A saved list of models stays as it is until you change it. To see what a server offers now, choose **Refresh** below a provider you have set up, or **Refresh all** on the **Configured** tab. The page then shows three groups:
+
+| Group | If you tick it |
+| --- | --- |
+| New | The model is added. If the server does not state its context, it gets the same one as in the form |
+| Changed limits | The context or output limit that the server states now replaces the saved one. The page cannot know if you typed the saved one, so it shows both |
+| Missing | The model is removed. A server may still accept a model that it does not list |
+
+- Nothing is ticked at first. **Save** writes only what you ticked, and leaves the other models, the key, the address and the headers alone.
+- An empty reply changes nothing. **Refresh all** asks 4 servers at a time, and a server that fails or does not answer in 30 seconds does not stop the others.
+- If the settings changed elsewhere in the meantime, nothing is saved. Go back and refresh again.
+- Providers whose models the engine ships say "Updated with the engine" instead: a new engine brings their new models. OpenRouter can be refreshed. If it cannot be reached, the engine answers with the list it ships.
 
 ## Start for free
 
@@ -51,7 +66,7 @@ Zen (pay for what you use) and Go (subscription) are both in the list. Create a 
 
 ## Behavior
 
-- The plugin contacts nothing at startup and adds no model. The page contacts a server only when you click **Fetch models** (for the 35 services whose models the engine ships, the list is there without that, except for OpenRouter).
+- The plugin contacts nothing at startup and adds no model. The page contacts a server only when you click **Fetch models**, **Refresh** or **Refresh all**, never on a schedule (for the 35 services whose models the engine ships, the list is there without that, except for OpenRouter).
 - Local servers are not searched for. Each entry has the server's default address on this machine; change it if yours differs.
 - **Load local models with a context of at least 32K tokens.** The first message of a new session is about 15,000 tokens before you add anything, so a server set to 4K or 8K cannot run the agent.
 - 62 entries are labeled "China-based company". The engine's privacy settings hide 17 of them, and this list shows them again. The label says where the company is based, not where its servers are.

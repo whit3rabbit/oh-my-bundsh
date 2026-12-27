@@ -53,7 +53,8 @@ The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.
 2. In `CHANGELOG.md`, move what is under "Unreleased" to the new version with its date. Write what a user notices.
 3. After a change to the launcher, the bundle or a plugin's `package.json`: `bun scripts/pack-npm.ts <your platform> && node scripts/check-install.mjs`.
 4. Check that the pinned engine is the newest finished `-privacy` release: `bun scripts/engine.ts pin --check`. The release fails otherwise.
-5. Merge when the checks of the pull request pass. They pack and install on all five systems too, if it changes one of the paths in `release.yml`. A version change does.
+5. Check that every package in the table above is on npm, with `npm view <name> version`. A new one must be [added by hand](#add-a-package-to-npm) first.
+6. Merge when the checks of the pull request pass. They pack and install on all five systems too, if it changes one of the paths in `release.yml`. A version change does.
 
 ### The tag publishes
 
@@ -79,4 +80,32 @@ Push `v<version>` on the merge commit. No one is asked again, and npm never lets
 
 ### npm's side
 
-npm accepts a release only from `release.yml` in the environment `npm`, so do not rename either. A new engine platform or desktop window needs its package on npm, with a trusted publisher, before the first release that has it. npm drops a trusted publisher that is not used within 2 days.
+npm accepts a release only from `release.yml` in the environment `npm`, so do not rename either. npm drops a trusted publisher that is not used within 2 days.
+
+### Add a package to npm
+
+A new engine platform or desktop window needs its package on npm, with a trusted publisher, before the first release that has it. Pull requests do not notice that it is missing: they install from the files that `pack` made. Without it, `publish` uploads the packages before it, then fails, and `bundsh` itself never comes out.
+
+Do this at most 2 days before the tag, for each new package. It needs the npm account that owns `@bundsh`, with two-factor authentication:
+
+1. Run `npm login`.
+2. In an empty folder outside the repository, write a `package.json`. npm refuses the publisher later if `repository` differs from this:
+
+   ```json
+   {
+     "name": "@bundsh/desktop-linux-arm64",
+     "version": "0.0.0",
+     "description": "Placeholder. The first release is being prepared",
+     "license": "MIT",
+     "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git" }
+   }
+   ```
+
+3. Publish it, and let `release.yml` publish the next versions. The npm that comes with Node 22 does not have `trust`, so this takes the newest:
+
+   ```sh
+   npm publish --access public
+   npx npm@latest trust github @bundsh/desktop-linux-arm64 --file release.yml --repo whit3rabbit/oh-my-bundsh --env npm --allow-publish
+   ```
+
+4. Wait until `npm view @bundsh/desktop-linux-arm64 version` answers. It can say 404 for some minutes after a publish that worked. Do not push the tag before that.
