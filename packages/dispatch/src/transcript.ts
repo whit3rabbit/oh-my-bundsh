@@ -249,7 +249,8 @@ export class TranscriptWaits {
       for (const stop of stops) stop()
       ended.removeEventListener('abort', onAbort)
       const others = this.waiting.get(caller.id) ?? []
-      others.splice(others.indexOf(targetId), 1)
+      const idx = others.indexOf(targetId)
+      if (idx !== -1) others.splice(idx, 1)
       if (others.length === 0) this.waiting.delete(caller.id)
     }
   }

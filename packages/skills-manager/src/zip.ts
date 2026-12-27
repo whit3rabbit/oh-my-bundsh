@@ -126,7 +126,13 @@ export function readZip(bytes: Uint8Array): Map<string, Uint8Array> {
       data = new Uint8Array(compressed)
     } else if (method === 8) {
       const remaining = MAX_ZIP_UNPACKED_BYTES - unpackedTotal
-      data = new Uint8Array(inflateRawSync(compressed, { maxOutputLength: remaining }))
+      if (remaining === 0) {
+        const probe = new Uint8Array(inflateRawSync(compressed, { maxOutputLength: 1 }))
+        if (probe.byteLength > 0) throw new Error(`ZIP archive exceeds the ${MAX_ZIP_UNPACKED_BYTES / 1024 / 1024} MB unpacked limit.`)
+        data = probe
+      } else {
+        data = new Uint8Array(inflateRawSync(compressed, { maxOutputLength: remaining }))
+      }
     } else {
       throw new Error(`Unsupported ZIP compression method (${method}) for ${path}.`)
     }

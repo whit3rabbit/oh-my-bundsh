@@ -126,7 +126,7 @@ export function EffortControl({
 
   useEffect(() => {
     if (state.pending === null && !uncommitted.current) setPreviewIndex(null)
-  }, [effective, currentKey])
+  }, [effective, currentKey, state.pending])
 
   useEffect(() => {
     if (!open) {
@@ -230,7 +230,12 @@ export function EffortControl({
 
   const onTriggerClick = (event: MouseEvent<HTMLButtonElement>): void => {
     if (event.shiftKey) {
-      const next = cycleEffortChoice(choices, effective, 1)
+      const baseEffort = previewIndex !== null
+        ? choices[valueIndex]?.effort
+        : state.pending !== null
+          ? state.pending.reasoningEffort
+          : effective
+      const next = cycleEffortChoice(choices, baseEffort, 1)
       if (next !== undefined) {
         const nextIndex = choices.indexOf(next)
         if (nextIndex >= 0) {
@@ -407,8 +412,12 @@ export function EffortControl({
                 aria-valuetext={displayLabel}
                 disabled={choices.length <= 1}
                 onChange={(event) => {
+                  if (dragPos !== null) return
                   uncommitted.current = true
                   setPreviewIndex(Number(event.currentTarget.value))
+                }}
+                onBlur={(event) => {
+                  if (uncommitted.current) commitIndex(Number(event.currentTarget.value))
                 }}
                 onPointerDown={onRangePointerDown}
                 onPointerMove={onRangePointerMove}

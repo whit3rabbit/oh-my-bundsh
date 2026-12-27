@@ -150,6 +150,10 @@ export function registerControlTools(ctx: Context, config: DispatchConfig): void
       if (targetId === root.id) {
         throw new Error(`Cannot interrupt the root agent "${args.agent}"; interrupt_agent only stops descendant subagents.`)
       }
+      const descendants = await ctx.subagents.listDescendants(caller.id, exec.signal)
+      if (!descendants.some(entry => entry.id === targetId)) {
+        throw new Error(`Agent "${args.agent}" is not a descendant of this session.`)
+      }
       ctx.subagents.interrupt(targetId, { kind: 'ancestor', agent: caller })
       return { accepted: true }
     },

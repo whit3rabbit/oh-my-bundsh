@@ -154,13 +154,19 @@ export class Session {
   async settle(waitMs: number, signal: AbortSignal): Promise<void> {
     const deadline = Date.now() + waitMs
     while (this.state === 'running') {
+      if (signal.aborted) throw aborted()
       const left = deadline - Date.now()
       if (left <= 0) return
       const timeout = Promise.withResolvers<void>()
+      const onAbort = (): void => { timeout.resolve() }
       const timer = setTimeout(timeout.resolve, left)
-      signal.addEventListener('abort', () => timeout.resolve(), { once: true })
-      await Promise.race([this.changed.promise, timeout.promise])
-      clearTimeout(timer)
+      signal.addEventListener('abort', onAbort, { once: true })
+      try {
+        await Promise.race([this.changed.promise, timeout.promise])
+      } finally {
+        clearTimeout(timer)
+        signal.removeEventListener('abort', onAbort)
+      }
       if (signal.aborted) throw aborted()
     }
   }
@@ -342,7 +348,10 @@ export class Session {
     this.stops = this.stops.filter(stop => stop.peer !== peer)
     // The first connection only starts the others, if there are any.
     if (index === 0 || this.peers.slice(1).every(other => other === peer || !other.connection.open)) this.finish()
-    if (index > 0) this.peers.splice(index, 1)
+    if (index > 0) {
+      this.peers.splice(index, 1)
+      peer.connection.close()
+    }
   }
 
   private finish(): void {

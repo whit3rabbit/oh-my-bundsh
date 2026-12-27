@@ -27,9 +27,17 @@ export function applyRewrites(content: Buffer, matches: readonly AstMatch[], pat
   const applied: AstMatch[] = []
   let position = 0
   let nested = 0
-  for (const match of [...matches].sort((a, b) => a.start - b.start || b.end - a.end)) {
+  for (const match of [...matches].sort((a, b) => {
+    const ra = a.rewrite
+    const rb = b.rewrite
+    if (!ra || !rb) return a.start - b.start || b.end - a.end
+    return ra.start - rb.start || rb.end - ra.end
+  })) {
     const { rewrite } = match
     if (!rewrite) throw new AstError('ast-grep proposed no replacement', 'AST_FAILED')
+    if (rewrite.start < 0 || rewrite.end < rewrite.start || rewrite.end > content.length) {
+      throw new AstError(`${path} changed while it was being searched. Try again.`, 'AST_FILE_CHANGED')
+    }
     if (!content.subarray(match.start, match.end).equals(Buffer.from(match.text))) {
       throw new AstError(`${path} changed while it was being searched. Try again.`, 'AST_FILE_CHANGED')
     }
@@ -62,13 +70,21 @@ export function formatEdited({ applied, changes, total, files, nested, warnings 
 
 export function registerEdit(ctx: Context, limits: Limits): void {
   /** Compute every new file and check every permission to edit, so that most failures come before the first write. */
-  async function plan(apply: boolean, exec: ToolExecution, matches: AstMatch[], workdir: string): Promise<{ plans: Plan[]; nested: number }> {
-    const files = new Map<string, { target: FsTarget; matches: AstMatch[] }>()
+  async function plan(_apply: boolean, exec: ToolExecution, matches: AstMatch[], workdir: string): Promise<{ plans: Plan[]; nested: number }> {
+    const files = new Map<string, { target: FsTarget; matches: AstMatch[]; seen: Set<string> }>()
     for (const [file, group] of groupBy(matches, match => match.file)) {
       const target = await ctx.fs.resolve(file, { cwd: workdir, signal: exec.signal })
-      const known = files.get(target.targetKey)
-      if (known) known.matches.push(...group)
-      else files.set(target.targetKey, { target, matches: group })
+      let known = files.get(target.targetKey)
+      if (!known) {
+        known = { target, matches: [], seen: new Set() }
+        files.set(target.targetKey, known)
+      }
+      for (const match of group) {
+        const key = `${match.start}:${match.end}:${match.rewrite?.start ?? -1}:${match.rewrite?.end ?? -1}`
+        if (known.seen.has(key)) continue
+        known.seen.add(key)
+        known.matches.push(match)
+      }
     }
     if (files.size > limits.maxFiles) {
       throw new AstError(`This would change ${files.size} files and the limit is ${limits.maxFiles}. Narrow path or include.`, 'AST_TOO_LARGE')
@@ -90,15 +106,6 @@ export function registerEdit(ctx: Context, limits: Limits): void {
         })),
       })
     }
-    // Only now, so that a plan that failed marks nothing as read. The read-guard plugin refuses a file that nobody has
-    // read in this session. This tool has just read it, and the write fails if the file has changed since.
-    if (apply) {
-      for (const file of plans) {
-        ctx.emit('fs/observed', file.target, { kind: 'present', version: file.version }, exec)
-        const intent = await ctx.waterfall('fs/edit-intent', file.target, exec, () => undefined)
-        file.version = intent?.version ?? file.version
-      }
-    }
     return { plans, nested }
   }
 
@@ -107,9 +114,13 @@ export function registerEdit(ctx: Context, limits: Limits): void {
       ...exec.agent ? { session: exec.agent.session } : {}, ...exec.parent ? { parent: exec.parent.token } : {},
     })
     if (ctx.fs.sandboxMode !== undefined && !policy) throw new AstError('The filesystem is sandboxed but no sandbox policy is loaded', 'AST_FAILED')
+    if (policy?.mode === 'read-only') throw new FsError(`${sandboxDenialMarker(policy.mode)}\nNothing was written.`, 'FS_SANDBOX_DENIED')
     const written: string[] = []
-    for (const { target, path, version, content } of plans) {
+    for (const { target, path, version: initialVersion, content } of plans) {
       try {
+        ctx.emit('fs/observed', target, { kind: 'present', version: initialVersion }, exec)
+        const intent = await ctx.waterfall('fs/edit-intent', target, exec, () => undefined)
+        const version = intent?.version ?? initialVersion
         const outcome = await ctx.fs.writeBytes(target, content, { kind: 'replaceIfVersion', version }, exec.signal, policy)
         ctx.emit('fs/observed', target, { kind: 'present', version: outcome.version }, exec)
         written.push(path)

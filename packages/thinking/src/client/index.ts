@@ -116,7 +116,12 @@ export function apply(ctx: Context): void {
       if (!sessionId || !isSelectable(sessionId)) {
         return { status: 'blocked', reason: 'No active session' }
       }
-      const directory = ctx.modelDirectories.directoryFor(sessionId)
+      let directory: ReturnType<typeof ctx.modelDirectories.directoryFor>
+      try {
+        directory = ctx.modelDirectories.directoryFor(sessionId)
+      } catch {
+        return { status: 'blocked', reason: 'No active session' }
+      }
       const state = directory.store.getSnapshot()
       if (state.current === null) {
         return { status: 'blocked', reason: 'No model is selected for this session' }
@@ -126,7 +131,10 @@ export function apply(ctx: Context): void {
       if (choices.length === 0) {
         return { status: 'blocked', reason: 'Current model does not support thinking effort' }
       }
-      const effective = effectiveEffortOf(state.current.reasoningEffort, model?.reasoning)
+      const baseEffort = state.pending !== null
+        ? state.pending.reasoningEffort
+        : state.current.reasoningEffort
+      const effective = effectiveEffortOf(baseEffort, model?.reasoning)
       const next = cycleEffortChoice(choices, effective, 1)
       if (next === undefined) {
         return { status: 'blocked', reason: 'Current model does not support thinking effort' }
@@ -139,7 +147,7 @@ export function apply(ctx: Context): void {
             provider,
             model: modelId,
             ...(next.effort === undefined ? {} : { reasoningEffort: next.effort }),
-          })
+          }).catch(() => {})
         },
       }
     },

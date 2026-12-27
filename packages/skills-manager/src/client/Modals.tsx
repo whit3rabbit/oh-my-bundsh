@@ -41,9 +41,9 @@ export function SkillDetailModal({
       footer={(
         <div className="bsm-modal-footer">
           {canTrash(detail) && (
-            <ui.Button variant="danger" onClick={() => onTrash(detail)}>Move to Trash</ui.Button>
+            <ui.Button variant="outline" className="bsm-btn-danger" onClick={() => onTrash(detail)}>Move to Trash</ui.Button>
           )}
-          <ui.Button variant="secondary" onClick={copyBody}>{copied ? 'Copied' : 'Copy body'}</ui.Button>
+          <ui.Button variant="outline" onClick={copyBody}>{copied ? 'Copied' : 'Copy body'}</ui.Button>
           <ui.Button variant="primary" onClick={onClose}>Close</ui.Button>
         </div>
       )}
@@ -116,9 +116,10 @@ export function CreateSkillModal({
     }
     setBusy(true)
     try {
+      const targetWorkspace = workspace || workspaces[0]?.path || ''
       await apiPost('/create', {
         rootKey,
-        ...(rootKey === 'project-dsh' ? { workspace } : {}),
+        ...(rootKey === 'project-dsh' ? { workspace: targetWorkspace } : {}),
         name: name.trim(),
         description: description.trim(),
         body,
@@ -143,7 +144,7 @@ export function CreateSkillModal({
       className="bsm-modal-wide"
       footer={(
         <div className="bsm-modal-footer">
-          <ui.Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</ui.Button>
+          <ui.Button variant="outline" onClick={onClose} disabled={busy}>Cancel</ui.Button>
           <ui.Button variant="primary" onClick={() => void submit()} disabled={busy}>
             {busy ? 'Creating…' : 'Create skill'}
           </ui.Button>
@@ -165,7 +166,7 @@ export function CreateSkillModal({
       {rootKey === 'project-dsh' && (
         <div className="bsm-field">
           <label className="bsm-label">Workspace</label>
-          <select className="bsm-select" value={workspace} onChange={e => setWorkspace(e.target.value)}>
+          <select className="bsm-select" value={workspace || workspaces[0]?.path || ''} onChange={e => setWorkspace(e.target.value)}>
             {workspaces.map(w => <option key={w.path} value={w.path}>{w.label} ({w.path})</option>)}
           </select>
         </div>
@@ -248,7 +249,7 @@ export function ImportSkillModal({
     const list = Array.from(e.dataTransfer.files)
     setFiles(list)
     if (list[0]) {
-      if (list[0].name.endsWith('.zip')) setMode('zip')
+      if (/\.zip$/iu.test(list[0].name)) setMode('zip')
       else if (list.length > 1) setMode('folder')
       else setMode('file')
       setSelectedName(list[0].name.replace(/\.(md|zip)$/iu, ''))
@@ -264,10 +265,11 @@ export function ImportSkillModal({
     setError(null)
     try {
       let payload: Record<string, unknown>
+      const targetWorkspace = workspace || workspaces[0]?.path || ''
       if (mode === 'zip') {
         payload = {
           rootKey,
-          ...(rootKey === 'project-dsh' ? { workspace } : {}),
+          ...(rootKey === 'project-dsh' ? { workspace: targetWorkspace } : {}),
           kind: 'zip',
           name: selectedName,
           zipBase64: await fileToBase64(files[0]!),
@@ -275,7 +277,7 @@ export function ImportSkillModal({
       } else if (mode === 'file') {
         payload = {
           rootKey,
-          ...(rootKey === 'project-dsh' ? { workspace } : {}),
+          ...(rootKey === 'project-dsh' ? { workspace: targetWorkspace } : {}),
           kind: 'file',
           name: selectedName,
           files: [{ path: 'SKILL.md', contentBase64: await fileToBase64(files[0]!) }],
@@ -288,7 +290,7 @@ export function ImportSkillModal({
         }
         payload = {
           rootKey,
-          ...(rootKey === 'project-dsh' ? { workspace } : {}),
+          ...(rootKey === 'project-dsh' ? { workspace: targetWorkspace } : {}),
           kind: 'folder',
           name: selectedName,
           files: uploaded,
@@ -312,7 +314,7 @@ export function ImportSkillModal({
       closeLabel="Close"
       footer={(
         <div className="bsm-modal-footer">
-          <ui.Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</ui.Button>
+          <ui.Button variant="outline" onClick={onClose} disabled={busy}>Cancel</ui.Button>
           <ui.Button variant="primary" onClick={() => void submit()} disabled={busy || files.length === 0}>
             {busy ? 'Importing…' : 'Import'}
           </ui.Button>
@@ -330,13 +332,14 @@ export function ImportSkillModal({
       {rootKey === 'project-dsh' && (
         <div className="bsm-field">
           <label className="bsm-label">Workspace</label>
-          <select className="bsm-select" value={workspace} onChange={e => setWorkspace(e.target.value)}>
+          <select className="bsm-select" value={workspace || workspaces[0]?.path || ''} onChange={e => setWorkspace(e.target.value)}>
             {workspaces.map(w => <option key={w.path} value={w.path}>{w.label}</option>)}
           </select>
         </div>
       )}
       <div className="bsm-field">
         <ui.SegmentedControl
+          id="bsm-import-mode"
           value={mode}
           label="Import format"
           options={[
@@ -356,6 +359,7 @@ export function ImportSkillModal({
             : `${files.length} file(s) selected${files[0] ? ` — ${files[0].name}` : ''}`}
         </div>
         <input
+          key={mode}
           type="file"
           accept={mode === 'zip' ? '.zip,application/zip' : mode === 'file' ? '.md,text/markdown' : undefined}
           {...(mode === 'folder' ? { webkitdirectory: '', directory: '', multiple: true } as any : {})}
@@ -391,9 +395,9 @@ export function PluginApprovalModal({
       description={`Commit ${preview.commit.slice(0, 12)}. Hooks run with the session's shell permissions. MCP servers run without a sandbox and start with bundsh.`}
       footer={(
         <div className="bsm-modal-footer">
-          <ui.Button variant="secondary" onClick={onClose}>Cancel</ui.Button>
+          <ui.Button variant="outline" onClick={onClose}>Cancel</ui.Button>
           {preview.skills.length > 0 && (
-            <ui.Button variant="secondary" onClick={() => onDecide('text-only')}>Skills & commands only</ui.Button>
+            <ui.Button variant="outline" onClick={() => onDecide('text-only')}>Skills & commands only</ui.Button>
           )}
           <ui.Button variant="primary" onClick={() => onDecide('all')}>Allow everything</ui.Button>
         </div>
@@ -463,7 +467,8 @@ export function AddRepoSkillsModal({
         setError(failed.map(f => `${f.name}: ${f.error ?? f.status}`).join('; '))
         return
       }
-      onDone(`Installed ${ok} skill(s) from ${source.trim()} (${res.commit.slice(0, 12)}).`)
+      const suffix = failed.length > 0 ? ` Failed: ${failed.map(f => `${f.name} (${f.error ?? f.status})`).join('; ')}.` : ''
+      onDone(`Installed ${ok} skill(s) from ${source.trim()} (${res.commit.slice(0, 12)}).${suffix}`)
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -480,7 +485,7 @@ export function AddRepoSkillsModal({
       closeLabel="Cancel"
       footer={(
         <div className="bsm-modal-footer">
-          <ui.Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</ui.Button>
+          <ui.Button variant="outline" onClick={onClose} disabled={busy}>Cancel</ui.Button>
           <ui.Button variant="primary" onClick={() => void submit()} disabled={busy || (available !== null && selected.size === 0)}>
             {busy ? 'Loading…' : available ? `Install (${selected.size})` : 'Fetch skills'}
           </ui.Button>

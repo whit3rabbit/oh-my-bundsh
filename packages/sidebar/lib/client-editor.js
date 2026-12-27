@@ -27370,14 +27370,41 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				signal
 			});
 			const mediaType = (response.headers.get("content-type") ?? "").split(";")[0]?.trim() ?? "";
-			const size = Number(response.headers.get("content-length") ?? 0);
+			const rawLength = Number(response.headers.get("content-length") ?? 0);
+			const size = Number.isFinite(rawLength) && rawLength >= 0 ? rawLength : 0;
 			if (!response.ok || !inlineableMedia(mediaType) || size > left) {
 				await response.body?.cancel();
 				return;
 			}
-			left -= size;
-			const bytes = new Uint8Array(await response.arrayBuffer());
-			left -= Math.max(0, bytes.length - size);
+			const reader = response.body?.getReader();
+			if (reader === void 0) {
+				const bytes = new Uint8Array(await response.arrayBuffer());
+				if (bytes.byteLength > left) return void 0;
+				left -= bytes.byteLength;
+				return {
+					bytes,
+					mediaType
+				};
+			}
+			const chunks = [];
+			let total = 0;
+			while (true) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				total += value.byteLength;
+				if (total > left) {
+					await reader.cancel();
+					return;
+				}
+				chunks.push(value);
+			}
+			left -= total;
+			const bytes = new Uint8Array(total);
+			let offset = 0;
+			for (const chunk of chunks) {
+				bytes.set(chunk, offset);
+				offset += chunk.byteLength;
+			}
 			return {
 				bytes,
 				mediaType

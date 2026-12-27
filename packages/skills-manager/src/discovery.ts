@@ -232,6 +232,7 @@ export function readScannedSkill(root: RootSpec, path: string): string | undefin
 
 function scanNativeRoot(root: RootSpec): RawDiscovered[] {
   if (!statSync(root.path, { throwIfNoEntry: false })?.isDirectory()) return []
+  if (root.boundary !== undefined && !staysInside(root.boundary, root.path)) return []
   const items: RawDiscovered[] = []
   const rootReal = safeRealpath(root.path) ?? resolve(root.path)
   for (const entry of readdirSync(root.path, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -242,16 +243,17 @@ function scanNativeRoot(root: RootSpec): RawDiscovered[] {
     if (!flat && !info?.isDirectory()) continue
     const file = flat ? dir : join(dir, 'SKILL.md')
     if (!statSync(file, { throwIfNoEntry: false })?.isFile()) continue
-    // Ensure symlinked entry stays readable; do not crash on dangling links.
+    // Ensure symlinked entry stays readable and inside the workspace boundary before reading bytes.
     const realFile = safeRealpath(file)
     if (!realFile) continue
+    const inside = root.boundary !== undefined
+      ? staysInside(root.boundary, file)
+      : isWithin(rootReal, realFile) || lstatSync(dir).isSymbolicLink()
+    if (!inside) continue
     let raw: string
-    try { raw = readFileSync(file, 'utf8') } catch { continue }
+    try { raw = readFileSync(realFile, 'utf8') } catch { continue }
     const doc = validateSkillDoc(raw, flat ? entry.name.slice(0, -3) : entry.name, true)
     if (flat && entry.name === 'README.md' && doc.error) continue
-    // Native engine only reads valid SKILL.md inside root/<dir>/SKILL.md; record diagnostics for invalid ones.
-    const inside = isWithin(rootReal, realFile) || lstatSync(dir).isSymbolicLink()
-    if (!inside) continue
     items.push({
       name: doc.name,
       ...doc.declaredName !== undefined && { declaredName: doc.declaredName },
@@ -376,7 +378,11 @@ export function readServedSkill(root: RootSpec, path: string): string | undefine
  * What each name that a switched-off engine folder holds stands for instead: the best copy from a source that is on, or
  * nothing. The engine knows nothing of the switch and would go on using the copy that is off, so both need an entry.
  */
-export function replaceDisabledNativeSkills(cwd: string | undefined, disabledSources: Set<string>): Map<string, RawDiscovered | undefined> {
+export function replaceDisabledNativeSkills(
+  cwd: string | undefined,
+  disabledSources: Set<string>,
+  bridge?: MarketplaceBridge,
+): Map<string, RawDiscovered | undefined> {
   const roots = [...globalRoots(), ...cwd ? projectRoots(findProjectRoot(cwd)) : []].sort((a, b) => a.rank - b.rank)
   const replaced = new Map<string, RawDiscovered | undefined>()
   for (const root of roots) {
@@ -390,6 +396,27 @@ export function replaceDisabledNativeSkills(cwd: string | undefined, disabledSou
       if (item.error || !replaced.has(item.name) || replaced.get(item.name)) continue
       if (!root.external && root.boundary !== undefined && !staysInside(root.boundary, item.path)) continue
       replaced.set(item.name, item)
+    }
+  }
+  // Keep enabled marketplace skills visible if they exist at rank 550 instead of hiding them with a rank-0 stub.
+  if (bridge) {
+    const mpSnap = bridge.snapshot()
+    const mpRoot: RootSpec = { key: 'marketplace', label: 'Marketplace plugins', path: join(resolvePaths().dshHome, 'marketplace', 'plugins'), scope: 'global', rank: 550, writable: false, external: true }
+    for (const plugin of mpSnap.plugins) {
+      if (!plugin.enabled) continue
+      for (const sk of plugin.skills) {
+        if (!replaced.has(sk.name) || replaced.get(sk.name)) continue
+        replaced.set(sk.name, {
+          name: sk.name,
+          description: sk.description,
+          path: sk.path,
+          folder: dirname(sk.path),
+          kind: 'bundle',
+          modelInvocable: sk.modelInvocable,
+          userInvocable: sk.userInvocable,
+          root: mpRoot,
+        })
+      }
     }
   }
   return replaced
@@ -526,7 +553,7 @@ export function buildStateView(
     }
     const truncated = truncateCatalogDescription(item.description)
     return {
-      id: `${item.root.key}:${item.name}:${basename(item.kind === 'flat' ? item.path : item.folder)}`,
+      id: `${item.root.key}:${item.root.key === 'marketplace' ? `${item.provenance?.pluginId ?? ''}:${item.name}` : relative(item.root.path, item.path).split(sep).join('/')}:${item.name}`,
       name: item.name,
       ...item.declaredName !== undefined && { declaredName: item.declaredName },
       description: item.description,
@@ -645,7 +672,18 @@ export function readSkillDetail(
   }
   const view = buildStateView(store, scope, params.workspace, [], bridge)
   const item = findSkill(view, params)
-  const raw = readFileSync(item.path, 'utf8')
+  const rootSpec = item.rootKey === 'marketplace'
+    ? undefined
+    : (scope === 'project' && view.workspace ? projectRoots(resolve(view.workspace)) : globalRoots()).find(r => r.key === item.rootKey)
+  if (rootSpec?.boundary !== undefined && (!staysInside(rootSpec.boundary, item.path) || !staysInside(rootSpec.boundary, item.folder))) {
+    throw new Error(`Skill "${item.name}" points outside the workspace.`)
+  }
+  const raw = rootSpec
+    ? readServedSkill(rootSpec, item.path)
+    : readFileSync(item.path, 'utf8')
+  if (raw === undefined) {
+    throw new Error(`Skill "${item.name}" could not be read safely from ${item.rootKey}.`)
+  }
   const parsed = parseFrontmatter(raw)
   const files: string[] = []
   if (item.kind === 'flat') {
@@ -703,7 +741,7 @@ export function createSkill(
   mkdirSync(root.path, { recursive: true })
   const folder = join(root.path, name)
   if (!isWithin(root.path, folder)) throw new Error('Invalid target directory.')
-  if (existsSync(folder)) throw new Error(`Skill "${name}" already exists in ${root.label}.`)
+  if (lstatSync(folder, { throwIfNoEntry: false }) !== undefined) throw new Error(`Skill "${name}" already exists in ${root.label}.`)
   mkdirSync(folder, { recursive: true })
   const file = join(folder, 'SKILL.md')
   writeFileSync(file, formatSkillMarkdown({
@@ -781,7 +819,7 @@ export function importSkillUpload(
 
   const target = join(root.path, name)
   if (!isWithin(root.path, target)) throw new Error('Invalid target directory.')
-  if (existsSync(target)) throw new Error(`Skill "${name}" already exists in ${root.label}.`)
+  if (lstatSync(target, { throwIfNoEntry: false }) !== undefined) throw new Error(`Skill "${name}" already exists in ${root.label}.`)
 
   mkdirSync(root.path, { recursive: true })
   const stage = store.stagingDir()

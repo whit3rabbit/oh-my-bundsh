@@ -14,11 +14,13 @@ export function MarketplaceTab({
   ui,
   onMutated,
   onNotice,
+  refreshNonce,
 }: {
   ui: DshPrimitives
   onMutated: () => void
   /** Without `ok`, it is not known yet: the action still runs. */
   onNotice: (text: string, ok?: boolean) => void
+  refreshNonce?: number
 }) {
   const [data, setData] = useState<MarketplaceResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -42,6 +44,10 @@ export function MarketplaceTab({
   }, [onNotice])
 
   useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    if (refreshNonce === undefined || refreshNonce === 0) return
+    void load()
+  }, [refreshNonce, load])
 
   const run = async (id: string, task: () => Promise<void>): Promise<void> => {
     setBusyId(id)
@@ -72,7 +78,7 @@ export function MarketplaceTab({
 
   const startInstall = (id: string, upgrade = false): void => {
     void run(id, async () => {
-      const info = await apiPost<PluginPreview>('/marketplace/plugin-preview', { id })
+      const info = await apiPost<PluginPreview>('/marketplace/plugin-preview', { id, ...(upgrade ? { upgrade: true } : {}) })
       if (info.needsApproval) {
         setPreview({ data: info, upgrade })
         return
@@ -94,13 +100,15 @@ export function MarketplaceTab({
     setPreview(null)
     void run(info.id, async () => {
       announce(upgrade ? 'Upgrading' : 'Installing', info.id, mode === 'all')
-      await apiPost('/marketplace/plugin-install', {
+      const res = await apiPost<{ upToDate?: boolean }>('/marketplace/plugin-install', {
         id: info.id,
         mode,
         expectedDigest: info.digest,
         upgrade,
       })
-      onNotice(`${upgrade ? 'Upgraded' : 'Installed'} ${info.id}${mode === 'text-only' ? ' (skills & commands only)' : ''}.`, true)
+      onNotice(res.upToDate
+        ? `${info.id} is already up to date.`
+        : `${upgrade ? 'Upgraded' : 'Installed'} ${info.id}${mode === 'text-only' ? ' (skills & commands only)' : ''}.`, true)
     })
   }
 
@@ -135,12 +143,17 @@ export function MarketplaceTab({
           <h3 className="bsm-section-title">Catalogs ({data.catalogs.length})</h3>
           {data.catalogs.length > 0 && (
             <ui.Button
-              variant="secondary"
+              variant="outline"
               size="sm"
               disabled={busyId !== null}
               onClick={() => void run('catalog-update-all', async () => {
-                await apiPost('/marketplace/catalog-update', {})
-                onNotice('Refreshed all catalogs.', true)
+                const res = await apiPost<{ results: { name: string; ok: boolean; message: string }[] }>('/marketplace/catalog-update', {})
+                const failed = res.results.filter(r => !r.ok)
+                if (failed.length > 0) {
+                  onNotice(`Failed to update: ${failed.map(r => `${r.name} (${r.message})`).join('; ')}`, false)
+                } else {
+                  onNotice('Refreshed all catalogs.', true)
+                }
               })}
             >
               Update all
@@ -174,12 +187,14 @@ export function MarketplaceTab({
                 </div>
                 <div className="bsm-row-actions">
                   <ui.Button
-                    variant="secondary"
+                    variant="outline"
                     size="sm"
                     disabled={busyId !== null}
                     onClick={() => void run(`cat-upd-${cat.name}`, async () => {
-                      await apiPost('/marketplace/catalog-update', { name: cat.name })
-                      onNotice(`Updated catalog "${cat.name}".`, true)
+                      const res = await apiPost<{ results: { name: string; ok: boolean; message: string }[] }>('/marketplace/catalog-update', { name: cat.name })
+                      const failed = res.results.find(r => !r.ok)
+                      if (failed) onNotice(`Failed to update "${cat.name}": ${failed.message}`, false)
+                      else onNotice(`Updated catalog "${cat.name}".`, true)
                     })}
                   >
                     Refresh
@@ -237,7 +252,7 @@ export function MarketplaceTab({
                 </div>
                 <div className="bsm-row-actions">
                   <ui.Button
-                    variant="secondary"
+                    variant="outline"
                     size="sm"
                     disabled={busyId !== null}
                     onClick={() => startInstall(plugin.id, true)}
@@ -278,6 +293,7 @@ export function MarketplaceTab({
           <div className="bsm-section-head">
             <h3 className="bsm-section-title">Discover plugins ({filteredCatalog.length})</h3>
             <ui.SegmentedControl
+              id="bsm-mp-plugin-filter"
               value={pluginFilter}
               label="Filter plugins"
               options={[
@@ -311,7 +327,7 @@ export function MarketplaceTab({
                   </div>
                   <div className="bsm-row-actions">
                     <ui.Button
-                      variant={installed ? 'secondary' : 'primary'}
+                      variant={installed ? 'outline' : 'primary'}
                       size="sm"
                       disabled={busyId !== null}
                       onClick={() => startInstall(entry.id, Boolean(installed))}
@@ -334,13 +350,18 @@ export function MarketplaceTab({
           <div className="bsm-actions">
             {data.skills.length > 0 && (
               <ui.Button
-                variant="secondary"
+                variant="outline"
                 size="sm"
                 disabled={busyId !== null}
                 onClick={() => void run('skill-update-all', async () => {
                   const res = await apiPost<{ results: { name: string; status: string; message: string }[] }>('/marketplace/skill-update', {})
                   const updated = res.results.filter(r => r.status === 'updated').length
-                  onNotice(`Checked ${res.results.length} skill(s); ${updated} updated.`, true)
+                  const failed = res.results.filter(r => r.status === 'error')
+                  if (failed.length > 0) {
+                    onNotice(`Updated ${updated}; failed: ${failed.map(r => `${r.name} (${r.message})`).join('; ')}`, false)
+                  } else {
+                    onNotice(`Checked ${res.results.length} skill(s); ${updated} updated.`, true)
+                  }
                 })}
               >
                 Update all
@@ -366,12 +387,13 @@ export function MarketplaceTab({
                 </div>
                 <div className="bsm-row-actions">
                   <ui.Button
-                    variant="secondary"
+                    variant="outline"
                     size="sm"
                     disabled={busyId !== null}
                     onClick={() => void run(`sk-upd-${skill.name}`, async () => {
-                      const res = await apiPost<{ results: { message: string }[] }>('/marketplace/skill-update', { name: skill.name })
-                      onNotice(`${skill.name}: ${res.results[0]?.message ?? 'Done'}`, true)
+                      const res = await apiPost<{ results: { status?: string; message: string }[] }>('/marketplace/skill-update', { name: skill.name })
+                      const first = res.results[0]
+                      onNotice(`${skill.name}: ${first?.message ?? 'Done'}`, first?.status !== 'error')
                     })}
                   >
                     Update

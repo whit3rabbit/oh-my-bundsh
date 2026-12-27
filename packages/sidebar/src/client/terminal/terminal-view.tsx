@@ -279,7 +279,11 @@ function TerminalScreen({ model, state, visible, scheme, label }: TerminalScreen
       emulator.current = undefined
       fit.current = undefined
     }
-  }, [model, label])
+  }, [model])
+
+  useEffect(() => {
+    emulator.current?.textarea?.setAttribute('aria-label', label)
+  }, [label])
 
   // xterm takes concrete colors, so they are read off the screen element the
   // stylesheet paints from tokens (the bridge theme.ts documents). A scheme
@@ -328,8 +332,11 @@ function TerminalScreen({ model, state, visible, scheme, label }: TerminalScreen
     if (xterm === undefined)
       return
     xterm.options.disableStdin = !writable
-    if (visible && writable)
-      fitScreen(xterm, fit.current, environment, model)
+    if (visible && writable) {
+      const node = element.current
+      if (node !== null && node.clientWidth > 0 && node.clientHeight > 0)
+        fitScreen(xterm, fit.current, environment, model)
+    }
     else if (info !== undefined && !writable)
       xterm.resize(info.cols, info.rows)
   }, [

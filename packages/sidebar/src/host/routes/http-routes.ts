@@ -139,7 +139,7 @@ export function registerSidebarRoutes({
         writeError(res, new SidebarError('not-found', 'unknown sidebar API method', 404))
         return
       }
-      const controller = method === 'changes.ops' || method === 'selection.translate' || method === 'selection.rewrite'
+      const controller = method === 'changes.ops' || method === 'selection.translate' || method === 'selection.rewrite' || method === 'git.graph'
         ? new AbortController()
         : undefined
       const response = controller === undefined

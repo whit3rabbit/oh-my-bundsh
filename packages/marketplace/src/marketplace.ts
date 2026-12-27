@@ -57,12 +57,21 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
     await store.update((state) => { state.marketplaces[name] = { source, ...commit !== undefined && { commit }, updated: new Date().toISOString() } })
   }
 
+  const readCatalogPlugins = (name: string) => {
+    try {
+      return parseCatalog(store.catalog(name)).plugins
+    } catch (error) {
+      ctx.logger.warn(`marketplace: could not read catalog "${name}": ${error instanceof Error ? error.message : String(error)}`)
+      return []
+    }
+  }
+
   /** `plugin` or `plugin@marketplace`, among what is installed or on offer. */
   function identify(text: string | undefined, from: 'installed' | 'offered'): string {
     if (text === undefined) throw new Error(USAGE)
     const { plugins, marketplaces } = store.read()
     const ids = from === 'installed' ? Object.keys(plugins)
-      : Object.keys(marketplaces).flatMap(name => parseCatalog(store.catalog(name)).plugins.map(plugin => `${plugin.name}@${name}`))
+      : Object.keys(marketplaces).flatMap(name => readCatalogPlugins(name).map(plugin => `${plugin.name}@${name}`))
     const found = ids.filter(id => id === text || id.split('@')[0] === text)
     if (found.length > 1) throw new Error(`Which one? ${found.join(', ')}`)
     if (found[0] !== undefined) return found[0]
@@ -201,6 +210,7 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
       // Otherwise a stranger's catalog could take over the plugins of one that the user trusts.
       if (taken && (taken[0] !== catalog.name || describeSource(taken[1].source) !== describeSource(source))) throw new Error(`There is already a marketplace ${taken[0]}, from ${describeSource(taken[1].source)}.`)
       await saveCatalog(catalog.name, source, json, commit)
+      await shared.refresh()
       const skipped = catalog.skipped.length === 0 ? '' : `\nNot supported: ${catalog.skipped.map(({ name, reason }) => `${plain(name)} (${plain(reason)})`).join(', ')}`
       return `Added ${catalog.name} with ${catalog.plugins.length} plugin${catalog.plugins.length === 1 ? '' : 's'}. Look with /marketplace discover ${catalog.name}${skipped}`
     },
@@ -213,6 +223,7 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
       for (const item of names) {
         try { lines.push(`- ${await refreshCatalog(item, cwd, signal)}`) } catch (error) { lines.push(`- ${item}: ${(error as Error).message}`) }
       }
+      await shared.refresh()
       return `${lines.join('\n')}\nInstalled plugins change with /marketplace upgrade.`
     },
     async remove([name = '']) {
@@ -222,6 +233,7 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
       if (used.length > 0) throw new Error(`Uninstall these first: ${used.join(', ')}`)
       await store.update((state) => { delete state.marketplaces[name] })
       store.dropCatalog(name)
+      await shared.refresh()
       return `Removed ${name}.`
     },
     async discover(words) {
@@ -230,7 +242,7 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
       const only = words[0] !== undefined && marketplaces[words[0]] ? words[0] : undefined
       const wanted = (only === undefined ? words : words.slice(1)).map(word => word.toLowerCase())
       const found = Object.keys(marketplaces).filter(name => only === undefined || name === only)
-        .flatMap(name => parseCatalog(store.catalog(name)).plugins.map(({ name: plugin, description }) => ({ id: `${plugin}@${name}`, description })))
+        .flatMap(name => readCatalogPlugins(name).map(({ name: plugin, description }) => ({ id: `${plugin}@${name}`, description })))
         .filter(({ id, description }) => wanted.every(word => `${id} ${description}`.toLowerCase().includes(word)))
       const lines = found.slice(0, MAX_LISTED).map(({ id, description }) => `- ${id}${plugins[id] ? ' (installed)' : ''}: ${plain(description).slice(0, 160)}`)
       return [...lines, ...found.length > MAX_LISTED ? [`And ${found.length - MAX_LISTED} more. Add words to search.`] : []].join('\n') || 'Nothing found.'

@@ -30,10 +30,10 @@ export function apply(ctx: Context): void {
   /** Approvals and questions that wait for the user. */
   const waits = new Map<AgentPauseId, Agent>()
   /** Child agents from their start until the engine has closed them, by run. */
-  const children = new Map<string, Agent>()
+  const children = new Map<string, Agent | 'external'>()
   // The engine saves and closes a child after its last turn, and only then hands its result over. That can take longer
   // than a reporter waits. A child with messages left is not being closed: it stays idle until something wakes it.
-  const handingOver = (child: Agent): boolean => child.inbox.nextTurn.length === 0 && child.inbox.nextStep.length === 0
+  const handingOver = (child: Agent | 'external'): boolean => child === 'external' || (child.inbox.nextTurn.length === 0 && child.inbox.nextStep.length === 0)
   const working = (): boolean => ctx.agents.list().some(agent => agent.status === 'running') || [...children.values()].some(handingOver)
   // One terminal stands for every session of the Web UI, child agents included, so the state is that of all agents together.
   const update = (): void => {
@@ -44,9 +44,12 @@ export function apply(ctx: Context): void {
   ctx.on('agent/status', update)
   // Such a message can also arrive after the child's last status.
   ctx.on('agent/inbox/inserted', update)
+  ctx.on('session/event', (_session, event) => {
+    if (event.type === 'agent/inbox/spliced') update()
+  })
   ctx.on('subagent/start', ({ id, runId }) => {
     const child = ctx.agents.get(id)
-    if (child) children.set(runId, child)
+    children.set(runId, child ?? 'external')
     update()
   }, { global: true })
   ctx.on('subagent/end', ({ runId }) => {

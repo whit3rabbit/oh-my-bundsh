@@ -15719,7 +15719,10 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 				emulator.current = void 0;
 				fit.current = void 0;
 			};
-		}, [model, label]);
+		}, [model]);
+		(0, react.useEffect)(() => {
+			emulator.current?.textarea?.setAttribute("aria-label", label);
+		}, [label]);
 		(0, react.useLayoutEffect)(() => {
 			const node = element.current;
 			const xterm = emulator.current;
@@ -15756,8 +15759,10 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 			const xterm = emulator.current;
 			if (xterm === void 0) return;
 			xterm.options.disableStdin = !writable;
-			if (visible && writable) fitScreen(xterm, fit.current, environment, model);
-			else if (info !== void 0 && !writable) xterm.resize(info.cols, info.rows);
+			if (visible && writable) {
+				const node = element.current;
+				if (node !== null && node.clientWidth > 0 && node.clientHeight > 0) fitScreen(xterm, fit.current, environment, model);
+			} else if (info !== void 0 && !writable) xterm.resize(info.cols, info.rows);
 		}, [
 			visible,
 			writable,

@@ -111,6 +111,10 @@ test('the processes of a session are found by mark, group and parent, and never 
   expect(family(all, 11).map(({ pid }) => pid).sort()).toEqual([20, 21, 22])
   // The engine has the mark if it runs under a debugger of another one.
   expect(family([entry(10, 1, 10), entry(11, 10, 10, true), entry(20, 11, 20, true)], 11).map(({ pid }) => pid)).toEqual([20])
+  // Unrelated children of a marked engine or its shell must never be pulled in via own.group or own.parent.
+  expect(family([
+    entry(10, 1, 10), entry(11, 10, 10, true), entry(12, 11, 12), entry(13, 10, 13), entry(20, 11, 20, true),
+  ], 11).map(({ pid }) => pid)).toEqual([20])
 })
 
 describe('a scripted debugger', () => {

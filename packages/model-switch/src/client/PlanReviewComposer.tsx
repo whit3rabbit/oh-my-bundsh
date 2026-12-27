@@ -46,6 +46,7 @@ export function PlanReviewComposer(props: PlanReviewComposerProps) {
   }
   return (
     <PlanReviewPanel
+      key={matched.key}
       pending={matched}
       review={review}
       store={store}

@@ -334,7 +334,7 @@ describe.skipIf(!posix)('programs of a plugin', () => {
       expect(texts(second.state)[0]).toContain('MCP server fixture: connected')
       const { busy } = second
       expect(second.parent?.child.results[0]).toContain('NOT-ALLOWED')
-      const children = readFileSync(join(home, 'marketplace/data/demo-programs/children'), 'utf8').trim().split('\n').map(line => JSON.parse(line) as Record<string, string>)
+      const children = readFileSync(join(home, 'marketplace/data/programs/demo/children'), 'utf8').trim().split('\n').map(line => JSON.parse(line) as Record<string, string>)
       expect(children.map(child => child.hook_event_name)).toEqual(['SubagentStart', 'SubagentStop'])
       expect(busy?.results[0]).toContain('NOT-ALLOWED in ')
       expect(busy?.results[1]).toContain('fine')
@@ -349,7 +349,7 @@ describe.skipIf(!posix)('programs of a plugin', () => {
       const logs = (readdirSync(home, { recursive: true }) as string[]).filter(file => file.includes('scripted-busy') && file.endsWith('.zstd')).map(file => Bun.zstdDecompressSync(readFileSync(join(home, file))).toString())
       expect(logs.some(log => log.includes('START-CONTEXT'))).toBe(true)
       // The hook on Write saw the engine's `write`, could write to its own folder, and nowhere else.
-      expect(readFileSync(join(home, 'marketplace/data/demo-programs/seen'), 'utf8')).toContain('"tool_name":"Write"')
+      expect(readFileSync(join(home, 'marketplace/data/programs/demo/seen'), 'utf8')).toContain('"tool_name":"Write"')
       expect(existsSync(join(outside, 'escaped'))).toBe(false)
       const { free } = await run({ free: { ...work(), permissions: 'danger-full-access' } })
       expect(free?.results[0]).toContain('NOT-ALLOWED')

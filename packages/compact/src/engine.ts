@@ -341,10 +341,16 @@ export class SmartCompactionEngine {
       return null
     }
 
-    const range = selectCompactRange(agent.session, measurement, {
+    let range = selectCompactRange(agent.session, measurement, {
       retainTokens: requireBelowThreshold ? 0 : budgets.retainTokens,
       keepUnread: true,
     })
+    if (range !== null && range.strategy === 'reactive' && measurement.totalTokens - range.tokens >= budgets.threshold) {
+      range = selectCompactRange(agent.session, measurement, {
+        retainTokens: 0,
+        keepUnread: true,
+      }) ?? range
+    }
     if (range === null) {
       if (!requireBelowThreshold) return null
       throw new Error(
@@ -380,6 +386,22 @@ export class SmartCompactionEngine {
       throw error
     }
 
+    measurement = meter.measure(agent.session, header)
+    if (measurement.totalTokens >= budgets.threshold) {
+      if (!signal.aborted) {
+        const opened = this.guard.recordFailure(agent, targetKey, false)
+        if (opened) {
+          this.ctx.logger.warn(
+            `compact: circuit breaker opened for ${targetKey} after repeated failures; `
+            + 'run /compact or switch models to resume automatic summaries',
+          )
+        }
+      }
+      throw new Error(
+        `compaction still above threshold (${measurement.totalTokens} estimated tokens >= threshold ${budgets.threshold})`,
+      )
+    }
+
     const thrashing = this.guard.recordSuccess(agent, targetKey, 'auto', modelSteps(agent.session))
     if (thrashing) {
       this.ctx.logger.warn(
@@ -390,12 +412,7 @@ export class SmartCompactionEngine {
     this.warnedThreshold.delete(agent)
 
     await this.firePostCompact(agent, 'auto', outcome.summaryText, signal)
-
-    measurement = meter.measure(agent.session, header)
-    if (measurement.totalTokens < budgets.threshold) return outcome.result
-    throw new Error(
-      `compaction still above threshold (${measurement.totalTokens} estimated tokens >= threshold ${budgets.threshold})`,
-    )
+    return outcome.result
   }
 
   async handleRequestFinish(
@@ -432,7 +449,7 @@ export class SmartCompactionEngine {
         this.prunerFor(agent)?.pruneSession(agent.session)
         const measurement = this.ctx.tokenMeter.measure(agent.session)
         const range = selectCompactRange(agent.session, measurement, { retainTokens: 0, keepUnread: false })
-        if (range === null) return false
+        if (range === null) return !signal.aborted && agent.session.surface.replaceGeneration > generation
         const hookInstructions = hook.additionalInstructions.join('\n\n')
         outcome = await this.runTransaction(agent, range, {
           owner: 'current-turn',
@@ -482,9 +499,9 @@ export class SmartCompactionEngine {
       throw new ManualCompactionError('cancelled', 'Compaction is disabled by DISABLE_COMPACT.')
     }
     signal.throwIfAborted()
-    let outcome: { result: CompactionResult; summaryText: string } | null = null
+    let pending: Promise<{ result: CompactionResult; summaryText: string } | null>
     try {
-      outcome = await agent.runMaintenance(async (agentSignal) => {
+      pending = agent.runMaintenance(async (agentSignal) => {
         const operationSignal = AbortSignal.any([agentSignal, signal])
         try {
           operationSignal.throwIfAborted()
@@ -540,6 +557,7 @@ export class SmartCompactionEngine {
         { cause: error },
       )
     }
+    const outcome = await pending
     return outcome?.result ?? null
   }
 

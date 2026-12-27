@@ -66,18 +66,26 @@ async function open() {
   return { limit, ms, score, encode: text => tokenizer.encode(text).ids, close: () => session.release() }
 }
 
+let wanted = false
+
 async function load() {
   if (loading) return
   loading = true
   try {
-    gate ??= await open()
+    const opened = gate ?? await open()
+    if (!wanted) {
+      await opened.close()
+      return
+    }
+    gate = opened
     await post('ready', { limit: gate.limit, ms: gate.ms })
   } catch (error) {
-    await post('ready', { error: String(error?.message ?? error) })
+    if (wanted) await post('ready', { error: String(error?.message ?? error) })
   } finally { loading = false }
 }
 
 async function unload() {
+  if (wanted) return
   const old = gate
   gate = undefined
   await old?.close()
@@ -107,8 +115,8 @@ function connect() {
   const events = new EventSource(new URL('./jobs', import.meta.url))
   const on = (name, act) => events.addEventListener(name, event => act(JSON.parse(event.data)))
   on('hello', (data) => { page = data.page })
-  on('load', () => enqueue(load))
-  on('unload', () => enqueue(unload))
+  on('load', () => { wanted = true; enqueue(load) })
+  on('unload', () => { wanted = false; enqueue(unload) })
   on('restart', restart)
   on('score', (job) => { const arrived = performance.now(); enqueue(() => answer(job, arrived)) })
   // The browser reconnects by itself after a lost connection, but not after a refusal.

@@ -50,6 +50,12 @@ const STRIP_ELEMENTS = new Set([
   'link',
   'meta',
   'base',
+  'animate',
+  'set',
+  'animatemotion',
+  'animatetransform',
+  'handler',
+  'listener',
 ])
 
 /** A parse failure keeps nothing of the input: the caller shows the error. */
@@ -88,7 +94,7 @@ export function sanitizeSvg(svg: string): string {
         node.removeAttribute(name)
         continue
       }
-      if (normalized === 'href' || normalized === 'xlink:href') {
+      if (attribute.localName.toLowerCase() === 'href' || normalized === 'href' || normalized === 'xlink:href') {
         node.removeAttribute(name)
       }
     }

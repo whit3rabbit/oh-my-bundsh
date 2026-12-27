@@ -3,7 +3,7 @@
 type Key = Pick<KeyboardEvent, 'key' | 'code' | 'keyCode' | 'isComposing' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>
 
 /** Ctrl with one of these sends a control character. With any other printable key it sends nothing. */
-const CONTROL = /^[a-z3-8 [\]\\]$/iu
+const CONTROL = /^[a-z2-8 [\]\\/]$/iu
 
 /**
  * - `terminal`: the program in the terminal gets it.
@@ -17,7 +17,7 @@ export function keyOwner(event: Key, mac: boolean): 'terminal' | 'app' | 'compos
   if (event.key === 'Dead') return 'compose'
   if (event.ctrlKey && !event.altKey && event.key.length === 1) {
     // Ctrl+Shift+C and Ctrl+Shift+V copy and paste in gespenst, as in other terminals outside macOS.
-    if (event.shiftKey) return /^[cv_@]$/iu.test(event.key) ? 'terminal' : 'app'
+    if (event.shiftKey) return /^[cv_@^?]$/iu.test(event.key) ? 'terminal' : 'app'
     return CONTROL.test(event.key) ? 'terminal' : 'app'
   }
   return 'terminal'

@@ -178,8 +178,11 @@ function lastTagMatch(text: string, tag: string): string | undefined {
  * repeat the example from the prompt.
  */
 function summaryBody(text: string): string | undefined {
-  const afterAnalysis = /<\/analysis>\s*(?=<summary>)/iu.exec(text)
-  const from = afterAnalysis === null ? text : text.slice(afterAnalysis.index + afterAnalysis[0].length)
+  let from = text
+  for (const match of text.matchAll(/<\/analysis>/giu)) {
+    const tail = text.slice(match.index + match[0].length)
+    if (/<summary>[\s\S]*<\/summary>/iu.test(tail)) from = tail
+  }
   return /<summary>([\s\S]*)<\/summary>/iu.exec(from)?.[1]?.trim() || undefined
 }
 

@@ -18,24 +18,48 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const text = (value: unknown): string => typeof value === 'string' ? value.trim() : ''
 const line = (value: unknown): number | undefined => Number.isInteger(value) && Number(value) > 0 ? Number(value) : undefined
 
+/** Find the end index (exclusive) of the balanced JSON object starting at `start`, or -1. */
+function balancedObjectEnd(input: string, start: number): number {
+  let depth = 0
+  let inString = false
+  let escaped = false
+  for (let i = start; i < input.length; i += 1) {
+    const ch = input[i]
+    if (inString) {
+      if (escaped) escaped = false
+      else if (ch === '\\') escaped = true
+      else if (ch === '"') inString = false
+      continue
+    }
+    if (ch === '"') inString = true
+    else if (ch === '{') depth += 1
+    else if (ch === '}') {
+      depth -= 1
+      if (depth === 0) return i + 1
+    }
+  }
+  return -1
+}
+
 /**
  * Models wrap the JSON in prose or a code fence although they are told not to, so look for it.
  * Anything that does not fit is shown as written. A finding must never disappear because of its format.
  */
 export function parseReport(raw: string): Report {
-  const last = raw.lastIndexOf('}') + 1
   for (const { index } of raw.matchAll(/\{\s*"/gu)) {
+    const end = balancedObjectEnd(raw, index)
+    if (end < 0) continue
     let value: unknown
     try {
-      value = JSON.parse(raw.slice(index, last))
+      value = JSON.parse(raw.slice(index, end))
     } catch {
       continue
     }
     if (!isRecord(value) || !Array.isArray(value.findings)) continue
     const findings = value.findings.map(finding)
-    if (!findings.every(item => item !== undefined)) break
+    if (!findings.every(item => item !== undefined)) continue
     const report = { findings, verdict: text(value.overall_correctness), explanation: text(value.overall_explanation) }
-    if (findings.length === 0 && report.verdict === '' && report.explanation === '') break
+    if (findings.length === 0 && report.verdict === '' && report.explanation === '') continue
     return report
   }
   return { text: raw }
@@ -74,6 +98,11 @@ export function renderReport(report: Report): string {
 
 function link(path: string, start?: number, end?: number): string {
   const lines = start === undefined ? '' : end === undefined || end === start ? `${start}` : `${start}-${end}`
+  const isLocalPath = !/[\x00-\x1F\x7F]/u.test(path) && (path.startsWith('/') || /^[A-Za-z]:[/\\]/u.test(path))
+  if (!isLocalPath) {
+    const safe = `${path}${lines === '' ? '' : `:${lines}`}`.replace(/[\r\n]+/gu, ' ').replaceAll('`', '\\`')
+    return `\`${safe}\``
+  }
   const anchor = lines === '' ? '' : `#L${lines.replace('-', '-L')}`
   // encodeURI leaves these alone, and each would end the link or its path early.
   const target = encodeURI(path.toWellFormed().replaceAll('\\', '/')).replace(/[?#()]/gu, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)

@@ -1,4 +1,5 @@
 /** lsp_rename: rename a symbol everywhere, preview first. The server only proposes; files are written through `ctx.fs`. */
+import { relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import { FsError, type FsTarget, type FsVersion } from '@deepseek-ai/dsh-fs'
@@ -37,16 +38,35 @@ export function nameAt(text: string, { line, character }: LspPosition): string |
  */
 export function applyEdits(text: string, edits: readonly LspTextEdit[], name: string, path: string): { content: string; changes: Change[] } {
   const starts = lineStarts(text)
-  const offset = ({ line, character }: LspPosition): number => (starts[line] ?? Infinity) + character
+  const lineEnd = (line: number): number => {
+    const start = starts[line]
+    if (start === undefined) return -1
+    const next = starts[line + 1]
+    if (next === undefined) return text.length
+    if (next >= 2 && text[next - 2] === '\r' && text[next - 1] === '\n') return next - 2
+    return next - 1
+  }
+  const offset = ({ line, character }: LspPosition): number => {
+    const start = starts[line]
+    const end = lineEnd(line)
+    if (start === undefined || end < 0 || character < 0 || start + character > end) return Infinity
+    return start + character
+  }
   const line = (source: string, at: number): string => /[^\r\n]*$/u.exec(source.slice(0, at))![0] + /^[^\r\n]*/u.exec(source.slice(at))![0]
   const unique = new Map(edits.map(({ range, newText }) => [JSON.stringify([range, newText]), { start: offset(range.start), end: offset(range.end), line: range.start.line, newText }]))
   const sorted = [...unique.values()].sort((a, b) => a.start - b.start || a.end - b.end)
+  const isNameChar = (ch: string | undefined): boolean => ch !== undefined && NAME.test(ch)
   let content = ''
   let position = 0
   const lines = new Map<number, number>()
   for (const { start, end, line: number, newText } of sorted) {
-    const old = text.slice(start, end)
-    if (start < position || end > text.length || (old !== '' && !old.includes(name))) {
+    const old = end >= start && end <= text.length ? text.slice(start, end) : ''
+    const adjacent = (start >= name.length && text.slice(start - name.length, start) === name)
+      || text.slice(start, start + name.length) === name
+      || isNameChar(text[start - 1])
+      || isNameChar(text[start])
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start || start < position || end > text.length
+      || (old === '' ? !adjacent : !old.includes(name))) {
       throw new LspError(`The language server's edits do not replace "${name}" in ${path}. Point at the symbol itself. If you did, the file may have changed, so try again. Nothing was changed.`, 'LSP_STALE_EDIT')
     }
     content += text.slice(position, start)
@@ -94,7 +114,7 @@ export function registerRename(ctx: Context, extensions: string): void {
    * `import { old as new }`, and at the declaration it writes `import { new as old }` in the other files. Both are
    * correct code, but the first renames nothing and the second leaves the old name everywhere.
    */
-  async function collect(request: LspRenameRequest, name: string, signal?: AbortSignal): Promise<LspFileEdits[]> {
+  async function collect(request: LspRenameRequest, name: string, root: FsTarget, signal?: AbortSignal): Promise<LspFileEdits[]> {
     const { newName } = request
     let files = await ctx.lsp.rename(request, signal)
     if (files.some(({ edits }) => edits.some(({ newText }) => newText === `${name} as ${newName}`))) {
@@ -113,11 +133,21 @@ export function registerRename(ctx: Context, extensions: string): void {
         result.push({ uri, edits })
         continue
       }
+      if (!uri.startsWith('file:')) {
+        result.push({ uri, edits })
+        continue
+      }
       const filePath = fileURLToPath(uri)
-      const { text } = await read(await ctx.fs.resolve(filePath, signal ? { signal } : {}), signal)
+      const target = await ctx.fs.resolve(filePath, signal ? { signal } : {})
+      if (!ctx.fs.contains(root, target)) {
+        result.push({ uri, edits })
+        continue
+      }
+      const { text } = await read(target, signal)
       const starts = lineStarts(text)
       // An alias in `export { new as old }` keeps the name that others import, so it stays.
-      const imports = aliases.filter(({ range: { start } }) => /\bimport\b[^{};]*\{[^{}]*$/u.test(text.slice(0, (starts[start.line] ?? 0) + start.character)))
+      const imports = aliases.filter(({ range: { start } }) =>
+        /(?:^|[;}\r\n])\s*import\s+(?:type\s+)?(?:[\p{ID_Start}_$][\p{ID_Continue}$]*\s*,\s*)?\{[^{}]*$/u.test(text.slice(0, (starts[start.line] ?? 0) + start.character)))
       result.push({ uri, edits: edits.filter(edit => !imports.includes(edit)) })
       for (const { range } of imports) {
         for (const local of await ctx.lsp.rename({ ...request, filePath, position: range.start }, signal)) {
@@ -133,11 +163,15 @@ export function registerRename(ctx: Context, extensions: string): void {
     const { signal } = exec
     const options = { cwd: workspaceRoot, ...signal ? { signal } : {} }
     const position = { line: args.line - 1, character: args.character - 1 }
-    const name = nameAt((await read(await ctx.fs.resolve(args.file_path, options), signal)).text, position)
-    if (name === undefined) throw new LspError(`There is no name at ${args.file_path}:${args.line}:${args.character}`, 'LSP_INVALID_ARGS')
     const root = await ctx.fs.resolve(workspaceRoot, options)
+    const startTarget = await ctx.fs.resolve(args.file_path, options)
+    if (!ctx.fs.contains(root, startTarget)) {
+      throw new LspError(`${args.file_path} is outside the workspace. Nothing was changed.`, 'LSP_FILE_OUTSIDE_WORKSPACE')
+    }
+    const name = nameAt((await read(startTarget, signal)).text, position)
+    if (name === undefined) throw new LspError(`There is no name at ${args.file_path}:${args.line}:${args.character}`, 'LSP_INVALID_ARGS')
     const files = new Map<string, { target: FsTarget; path: string; edits: LspTextEdit[] }>()
-    for (const { uri, edits } of await collect({ filePath: args.file_path, workspaceRoot, position, newName: args.new_name }, name, signal)) {
+    for (const { uri, edits } of await collect({ filePath: args.file_path, workspaceRoot, position, newName: args.new_name }, name, root, signal)) {
       const file = uri.startsWith('file:') ? fileURLToPath(uri) : undefined
       const target = file === undefined ? undefined : await ctx.fs.resolve(file, options)
       // Renaming only the part inside the project would break the code, so refuse all of it.
@@ -146,7 +180,7 @@ export function registerRename(ctx: Context, extensions: string): void {
       }
       const known = files.get(target.targetKey)
       if (known) known.edits.push(...edits)
-      else files.set(target.targetKey, { target, path: ctx.fs.processPath(target).slice(ctx.fs.processPath(root).length + 1), edits: [...edits] })
+      else files.set(target.targetKey, { target, path: relative(ctx.fs.processPath(root), ctx.fs.processPath(target)), edits: [...edits] })
     }
     if (files.size > MAX_FILES) throw new LspError(`This would change ${files.size} files and the limit is ${MAX_FILES}.`, 'LSP_TOO_LARGE')
     const plans: Plan[] = []
@@ -158,15 +192,6 @@ export function registerRename(ctx: Context, extensions: string): void {
       if (content === text) continue
       plans.push({ target, path, version: info.version, content: mark + content, changes })
     }
-    // Only now, so that a plan that failed marks nothing as read. The read-guard plugin refuses a file that nobody has
-    // read in this session. This tool has just read it, and the write fails if the file has changed since.
-    if (args.apply === true) {
-      for (const file of plans) {
-        ctx.emit('fs/observed', file.target, { kind: 'present', version: file.version }, exec)
-        const intent = await ctx.waterfall('fs/edit-intent', file.target, exec, () => undefined)
-        file.version = intent?.version ?? file.version
-      }
-    }
     return { name, plans }
   }
 
@@ -175,9 +200,13 @@ export function registerRename(ctx: Context, extensions: string): void {
       ...exec.agent ? { session: exec.agent.session } : {}, ...exec.parent ? { parent: exec.parent.token } : {},
     })
     if (ctx.fs.sandboxMode !== undefined && !policy) throw new LspError('The filesystem is sandboxed but no sandbox policy is loaded', 'LSP_FAILED')
+    if (policy?.mode === 'read-only') throw new FsError(`${sandboxDenialMarker(policy.mode)}\nNothing was written.`, 'FS_SANDBOX_DENIED')
     const written: string[] = []
-    for (const { target, path, version, content } of plans) {
+    for (const { target, path, version: initialVersion, content } of plans) {
       try {
+        ctx.emit('fs/observed', target, { kind: 'present', version: initialVersion }, exec)
+        const intent = await ctx.waterfall('fs/edit-intent', target, exec, () => undefined)
+        const version = intent?.version ?? initialVersion
         const outcome = await ctx.fs.writeBytes(target, Buffer.from(content), { kind: 'replaceIfVersion', version }, exec.signal, policy)
         ctx.emit('fs/observed', target, { kind: 'present', version: outcome.version }, exec)
         written.push(path)

@@ -86,7 +86,10 @@ export class Store {
   }
 
   /** Where a plugin may keep files of its own. */
-  data(id: string): string { return join(this.root, 'data', id.replace('@', '-')) }
+  data(id: string): string {
+    const [plugin = '', marketplace = ''] = id.split('@')
+    return join(this.root, 'data', marketplace, plugin)
+  }
 
   /** A new empty folder on the same disk as the others, so that a finished install can be moved into place. */
   staging(): string {

@@ -1,5 +1,5 @@
 /** In-panel setup / edit view for catalog providers and custom OpenAI/Anthropic/Gemini-compatible endpoints. */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ProviderCatalogEntry } from '../types.ts'
 import type {
   ClientRemote,
@@ -130,6 +130,15 @@ export function ProviderSetupView({
   const [saving, setSaving] = useState<boolean>(false)
   const [error, setError] = useState<string | undefined>()
   const [storedId, setStoredId] = useState<string | undefined>()
+  const [revision, setRevision] = useState<number | undefined>(() =>
+    configForms.getSnapshot().view?.namespaces.find(n => n.ns === ENDPOINTS_NS)?.revision)
+  const fetchSeqRef = useRef(0)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
 
   const keyOptional = Boolean(
     (existing && (existing.keyRef === undefined || existing.key?.configured !== false))
@@ -162,12 +171,17 @@ export function ProviderSetupView({
         return
       }
     }
+    const seq = ++fetchSeqRef.current
     setListing('loading')
     setListingError(undefined)
     try {
       const trimmedKey = apiKey.trim()
       const request: Record<string, unknown> = isShipped
-        ? { provider: existing?.id ?? entry!.provider }
+        ? {
+            provider: existing?.id ?? entry!.provider,
+            ...(isLiveShipped && baseURL.trim() && httpUrl(baseURL) ? { baseURL: normalizeBaseURL(api, baseURL) } : {}),
+            ...(isLiveShipped && trimmedKey ? { apiKey: trimmedKey } : {}),
+          }
         : {
             baseURL: normalizeBaseURL(api, baseURL),
             api,
@@ -175,23 +189,30 @@ export function ProviderSetupView({
             ...(existing ? { provider: existing.id } : {}),
           }
       const answer = await remote.llm.discoverModels(ENDPOINTS_NS, request)
+      if (!mountedRef.current || seq !== fetchSeqRef.current) return
       if (!answer.ok) {
         setListing('idle')
         if (!silent) setListingError(answer.error.message)
         return
       }
-      const mapped: EditableModel[] = answer.value.map((m: DiscoveredModel) => ({
-        id: m.id,
-        ...(m.name && m.name !== m.id ? { name: m.name } : {}),
-        ...(m.contextWindow !== undefined
-          ? { contextWindow: m.contextWindow }
-          : !isShipped ? { contextWindow: contextFallback } : {}),
-        ...(m.maxTokens !== undefined ? { maxTokens: m.maxTokens } : {}),
-        ...(m.inputModalities && m.inputModalities.length > 0 ? { input: [...m.inputModalities] } : {}),
-      }))
+      const mapped: EditableModel[] = isShipped && !isLiveShipped
+        ? answer.value.map((m: DiscoveredModel) => ({
+            id: m.id,
+            ...(m.name && m.name !== m.id ? { name: m.name } : {}),
+          }))
+        : answer.value.map((m: DiscoveredModel) => ({
+            id: m.id,
+            ...(m.name && m.name !== m.id ? { name: m.name } : {}),
+            ...(m.contextWindow !== undefined
+              ? { contextWindow: m.contextWindow }
+              : !isShipped ? { contextWindow: contextFallback } : {}),
+            ...(m.maxTokens !== undefined ? { maxTokens: m.maxTokens } : {}),
+            ...(m.inputModalities && m.inputModalities.length > 0 ? { input: [...m.inputModalities] } : {}),
+          }))
       setListedModels(mapped)
       setListing('loaded')
     } catch (cause) {
+      if (!mountedRef.current || seq !== fetchSeqRef.current) return
       setListing('idle')
       if (!silent) setListingError(cause instanceof Error ? cause.message : String(cause))
     }
@@ -274,8 +295,6 @@ export function ProviderSetupView({
 
     setSaving(true)
     try {
-      const view = configForms.getSnapshot().view
-      const revision = view?.namespaces.find(n => n.ns === ENDPOINTS_NS)?.revision ?? 0
       const takenIds = directory.map(d => d.provider)
       const targetId = existing?.id
         ?? storedId
@@ -294,13 +313,18 @@ export function ProviderSetupView({
       } else if (!isAlreadySaved) {
         // A key that the reference already holds is used.
         const desc = await remote.credentials.describe([keyRef])
-        const held = !desc.ok || desc.value[keyRef]?.configured !== false
+        const held = desc.ok && desc.value[keyRef]?.configured === true
         signIn = held ? { keyRef, wasKeyless: storedId !== undefined } : 'keyless'
+      } else if (!existing?.keyless && existing?.key?.configured === false && entry?.keyless === true) {
+        signIn = 'keyless'
       }
 
+      const apiChanged = Boolean(existing && existing.api && api !== existing.api)
       const compat = !isAlreadySaved
         ? entry?.compat ?? (!isShipped && api === 'openai-completions' ? { supportsStore: false } : undefined)
-        : undefined
+        : apiChanged
+          ? (api === 'openai-completions' ? { supportsStore: false } : undefined)
+          : undefined
 
       const ops = buildEndpointOps({
         id: targetId,
@@ -310,6 +334,7 @@ export function ProviderSetupView({
         displayName,
         signIn,
         compat,
+        clearCompat: apiChanged && api !== 'openai-completions',
         headers: parsedHeaders.record,
         clearHeaders: Boolean(existing?.headers && !parsedHeaders.record),
         models: selectedModels,
@@ -318,11 +343,15 @@ export function ProviderSetupView({
 
       const written = await remote.settings.mutate(ENDPOINTS_NS, ops, revision)
       if (!written.ok) {
+        if (written.error.code === 'settings/conflict') {
+          setRevision(configForms.getSnapshot().view?.namespaces.find(n => n.ns === ENDPOINTS_NS)?.revision)
+        }
         throw new Error(written.error.code === 'settings/conflict'
           ? 'Settings changed elsewhere. Go back and reopen this provider to retry.'
           : written.error.message)
       }
       configForms.acceptView(written.value)
+      if (typeof written.value.revision === 'number') setRevision(written.value.revision)
       setStoredId(targetId)
 
       const name = displayName.trim() || entry?.displayName || targetId

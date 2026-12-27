@@ -79,6 +79,8 @@ describe('effort helpers', () => {
     expect(parseEffortArg('HIGH', choices, 'medium', 'medium')).toMatchObject({ kind: 'select', choice: { effort: 'high' } })
     expect(parseEffortArg('Low', choices, 'medium', 'medium')).toMatchObject({ kind: 'select', choice: { effort: 'low' } })
     expect(parseEffortArg('bogus', choices, 'medium', 'medium')).toEqual({ kind: 'invalid', valid: ['low', 'medium', 'high'] })
+    const withAuto = [...choices, { key: 'auto', effort: 'auto', label: 'Auto' }]
+    expect(parseEffortArg('auto', withAuto, 'high', 'medium')).toMatchObject({ kind: 'select', choice: { effort: 'auto' } })
   })
 })
 

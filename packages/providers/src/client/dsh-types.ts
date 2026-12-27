@@ -69,14 +69,14 @@ export interface ClientRemote {
   }
   settings: {
     /** The engine's client counts the arguments, so pass `undefined` to write whatever the revision is. */
-    mutate(ns: string, ops: readonly SettingsPathOp[], revision: number | undefined): Promise<RpcResult<SettingsDocumentView & { readonly revision?: number }>>
+    mutate(ns: string, ops: readonly SettingsPathOp[], revision: number | undefined): Promise<RpcResult<SettingsNamespaceView>>
   }
 }
 
 export interface ConfigFormsDescribe {
   ensure(): Promise<void>
   getSnapshot(): { readonly view?: SettingsDocumentView; readonly error?: string }
-  acceptView(view: unknown): void
+  acceptView(view: SettingsNamespaceView): void
 }
 
 export interface SlotRegistration {

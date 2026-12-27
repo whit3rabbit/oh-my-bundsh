@@ -69,18 +69,26 @@ export function PlanReviewPanel({
   const settle = (send: () => Promise<void>): void => {
     setBusy(true)
     setError(null)
-    void send().catch((cause: unknown) => {
+    void send().then(() => {
+      if (mountedRef.current) setBusy(false)
+    }).catch((cause: unknown) => {
       if (!mountedRef.current) return
       setBusy(false)
       setError(cause instanceof Error ? cause.message : String(cause))
     })
   }
 
-  const sendAnswer = async (label: string): Promise<void> => {
+  const sendAnswer = async (label: string, onAnsweredFailed?: (cause: unknown) => Promise<void>): Promise<void> => {
     const isRpc = pending.snapshot?.().channel === 'rpc'
-    await pending.answer({ answers: [{ id: review.id, selected: [label] }] })
+    try {
+      await pending.answer({ answers: [{ id: review.id, selected: [label] }] })
+    } catch (cause) {
+      if (onAnsweredFailed) await onAnsweredFailed(cause)
+      throw cause
+    }
     if (isRpc) {
-      await pending.dismiss()
+      // Do not roll back plan execution once answer() has succeeded.
+      await pending.dismiss().catch(() => {})
     }
   }
 
@@ -88,12 +96,9 @@ export function PlanReviewPanel({
     settle(async () => {
       if (panelSelection === undefined) return sendAnswer(review.approve.label)
       await labels.setPlanExecution(pending.sessionId, panelSelection)
-      try {
-        await sendAnswer(review.approve.label)
-      } catch (cause) {
+      await sendAnswer(review.approve.label, async () => {
         await labels.setPlanExecution(pending.sessionId, null).catch(() => {})
-        throw cause
-      }
+      })
     })
   }
 

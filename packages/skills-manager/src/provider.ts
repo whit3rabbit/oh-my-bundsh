@@ -2,6 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SkillCandidate, SkillDefinition, SkillProviderControl } from '@deepseek-ai/dsh-skill'
+import { isSkillName } from '@deepseek-ai/dsh-skill'
 import { parseFrontmatter, readServedSkill, replaceDisabledNativeSkills, scanExternalSkillsForCwd, type RawDiscovered, type RootSpec } from './discovery.ts'
 import type { ManagerStore } from './store.ts'
 import type { MarketplaceBridge } from './types.ts'
@@ -91,6 +92,20 @@ export class SkillsManagerProvider {
 
   setBridge(bridge: MarketplaceBridge | undefined): void {
     this.bridge = bridge
+    if (bridge) {
+      const localDisabled = this.store.read().disabledSkills.filter(isSkillName)
+      if (localDisabled.length > 0) {
+        void (async () => {
+          for (const name of localDisabled) {
+            await bridge.setSkillDisabled(name, true).catch(() => {})
+          }
+          await this.store.update((state) => {
+            state.disabledSkills = state.disabledSkills.filter(name => !localDisabled.includes(name))
+          }).catch(() => {})
+          this.invalidate()
+        })()
+      }
+    }
     this.invalidate()
   }
 
@@ -104,20 +119,20 @@ export class SkillsManagerProvider {
         name: SHADOW_PROVIDER,
         list: ({ cwd, hostIsOnlyMachine }) => {
           const state = this.store.read()
-          const hidden = new Set<string>(state.disabledSkills)
+          const hidden = new Set<string>(state.disabledSkills.filter(isSkillName))
           // When marketplace bridge is absent, shadow disabled skills directly here.
           // Even when bridge is present, a source that is off as a whole is handled here.
           const served: SkillCandidate[] = []
           const disabledSources = new Set(state.disabledSources)
-          if (disabledSources.size > 0) {
-            for (const [name, item] of replaceDisabledNativeSkills(cwd, disabledSources)) {
-              if (hidden.has(name)) continue
+          if (disabledSources.size > 0 && !hostIsOnlyMachine) {
+            for (const [name, item] of replaceDisabledNativeSkills(cwd, disabledSources, this.bridge)) {
+              if (!isSkillName(name) || hidden.has(name)) continue
               // Its own rank, so that the marketplace's entry for a skill that is off, at 0, still wins.
-              if (item && !hostIsOnlyMachine) served.push(candidateOf(item, SHADOW_PROVIDER))
+              if (item) served.push(candidateOf(item, SHADOW_PROVIDER))
               else hidden.add(name)
             }
           }
-          return Promise.resolve([...served, ...[...hidden].map((name): SkillCandidate => ({
+          return Promise.resolve([...served, ...[...hidden].filter(isSkillName).map((name): SkillCandidate => ({
             name,
             description: 'Disabled in Skills Manager',
             invocation: { modelInvocable: false, userInvocable: false },

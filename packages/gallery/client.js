@@ -46,7 +46,12 @@ window.__ModuleLoader__.load({
 
       async function load() {
         const read = ++reads
-        const answer = await ctx.remote.pluginManager.listPlugins()
+        let answer
+        try {
+          answer = await ctx.remote.pluginManager.listPlugins()
+        } catch {
+          return
+        }
         // Only the last read counts, because an earlier one may answer later.
         if (closed || read !== reads) return
         if (answer.ok) plugins = answer.value.filter(({ moduleName }) => moduleName.startsWith(SCOPE))
@@ -58,12 +63,18 @@ window.__ModuleLoader__.load({
         busy.add(plugin.id)
         problem = undefined
         publish()
-        const answer = await ctx.remote.pluginManager.setPluginEnabled(plugin.entryId, enabled)
-        await load()
-        busy.delete(plugin.id)
+        let message
+        try {
+          const answer = await ctx.remote.pluginManager.setPluginEnabled(plugin.entryId, enabled)
+          await load()
+          message = refusal(answer, plugin.title, enabled)
+        } catch {
+          message = refusal({ ok: false }, plugin.title, enabled)
+        } finally {
+          busy.delete(plugin.id)
+        }
         // Turning this plugin off ends it here.
         if (closed) return
-        const message = refusal(answer, plugin.title, enabled)
         if (message) problem = { id: plugin.id, message }
         publish()
         // The switch in the list has no room for a message.

@@ -43,6 +43,8 @@ export function setLabel(terminal: Terminal, label: string): void {
  * @param container - the element the terminal was opened in, so this runs before gespenst's own listeners.
  */
 export function shareInput(terminal: Terminal, container: HTMLElement): () => void {
+  const previousRegion = container.dataset.shortcutRegion
+  container.dataset.shortcutRegion = 'terminal'
   let forwarded: KeyboardEvent | undefined
   const keydown = (event: KeyboardEvent): void => {
     if (event === forwarded) return
@@ -54,8 +56,10 @@ export function shareInput(terminal: Terminal, container: HTMLElement): () => vo
       terminal.selectAll()
     } else if (owner === 'app') {
       // The app listens on the window, where an event that was stopped for gespenst no longer arrives.
+      // Dispatch on `container` rather than `terminal.element` so @gespenst/xterm's capture-phase
+      // listener does not cancel shortcuts when disableStdin is true.
       forwarded = new KeyboardEvent('keydown', event)
-      if (terminal.element?.dispatchEvent(forwarded) === false) event.preventDefault()
+      if (container.dispatchEvent(forwarded) === false) event.preventDefault()
       forwarded = undefined
     }
   }
@@ -75,6 +79,8 @@ export function shareInput(terminal: Terminal, container: HTMLElement): () => vo
   container.addEventListener('compositionstart', compose)
   container.addEventListener('compositionend', compose)
   return () => {
+    if (previousRegion === undefined) delete container.dataset.shortcutRegion
+    else container.dataset.shortcutRegion = previousRegion
     container.removeEventListener('compositionstart', compose)
     container.removeEventListener('compositionend', compose)
     container.removeEventListener('keydown', keydown, { capture: true })

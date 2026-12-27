@@ -64,6 +64,7 @@ const CSS = `
 .bsm-modal-footer{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .bsm-chev{display:inline-block;transition:transform 120ms ease;font-size:11px;color:var(--dsw-alias-label-tertiary)}
 .bsm-chev-open{transform:rotate(90deg)}
+.bsm-btn-danger{color:var(--dsw-alias-state-error,#ef4444)!important;border-color:rgba(239,68,68,0.4)!important}
 `
 
 export function ensureStyles(): void {

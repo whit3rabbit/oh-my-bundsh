@@ -13,7 +13,7 @@
  * filesystem's own notion). Invalid shapes (empty, overlong, over the count
  * cap) are dropped silently — a malformed pattern must never break the tree.
  */
-import { relative, sep } from 'node:path'
+import { isAbsolute, relative, sep } from 'node:path'
 
 /** Hard cap on how many patterns one request may carry (extras dropped). */
 export const EXCLUDE_PATTERN_LIMIT = 64
@@ -47,7 +47,8 @@ interface CompiledPattern {
    *  OR any trailing segment run of the relative path.
    */
   kind: 'name' | 'path' | 'suffix'
-  regex: RegExp
+  match: (value: string) => boolean
+  signature: string
 }
 
 /**
@@ -79,34 +80,86 @@ function normalizePattern(raw: unknown): { kind: CompiledPattern['kind'], body: 
   return { kind, body: pattern }
 }
 
-/** Compile one normalized glob body to an anchored RegExp. */
-function globToRegExp(body: string, insensitive: boolean): RegExp {
-  let out = ''
-  for (let i = 0; i < body.length; i += 1) {
-    const char = body[i]!
+/**
+ * Iterative linear-time glob matcher supporting `**` (spans `/`), `*` (within
+ * one segment), and `?` (one non-`/` char) without RegExp backtracking.
+ */
+function compileGlob(body: string, insensitive: boolean): (value: string) => boolean {
+  const pattern = insensitive ? body.toLowerCase() : body
+  interface Token { kind: 'literal' | 'any' | 'star' | 'globstar', char: string }
+  const tokens: Token[] = []
+  for (let i = 0; i < pattern.length; i += 1) {
+    const char = pattern[i]!
     if (char === '*') {
-      if (body[i + 1] === '*') {
-        out += '.*'
-        i += 1
+      if (pattern[i + 1] === '*') {
+        while (pattern[i + 1] === '*') i += 1
+        if (tokens.at(-1)?.kind !== 'globstar')
+          tokens.push({ kind: 'globstar', char: '' })
+      }
+      else if (tokens.at(-1)?.kind !== 'star' && tokens.at(-1)?.kind !== 'globstar') {
+        tokens.push({ kind: 'star', char: '' })
+      }
+    }
+    else if (char === '?') {
+      tokens.push({ kind: 'any', char: '' })
+    }
+    else {
+      tokens.push({ kind: 'literal', char })
+    }
+  }
+  return (rawValue: string): boolean => {
+    const text = insensitive ? rawValue.toLowerCase() : rawValue
+    const tLen = tokens.length
+    const sLen = text.length
+    let prev = new Uint8Array(sLen + 1)
+    let curr = new Uint8Array(sLen + 1)
+    prev[0] = 1
+    for (let ti = 0; ti < tLen; ti += 1) {
+      const token = tokens[ti]!
+      curr.fill(0)
+      if (token.kind === 'globstar') {
+        let matched = false
+        for (let si = 0; si <= sLen; si += 1) {
+          if (prev[si] === 1) matched = true
+          if (matched) curr[si] = 1
+        }
+      }
+      else if (token.kind === 'star') {
+        for (let si = 0; si <= sLen; si += 1) {
+          if (prev[si] === 1) {
+            curr[si] = 1
+            for (let k = si; k < sLen && text[k] !== '/'; k += 1) {
+              if (curr[k + 1] === 1) break
+              curr[k + 1] = 1
+            }
+          }
+        }
+      }
+      else if (token.kind === 'any') {
+        for (let si = 0; si < sLen; si += 1) {
+          if (prev[si] === 1 && text[si] !== '/')
+            curr[si + 1] = 1
+        }
       }
       else {
-        out += '[^/]*'
+        const ch = token.char
+        for (let si = 0; si < sLen; si += 1) {
+          if (prev[si] === 1 && text[si] === ch)
+            curr[si + 1] = 1
+        }
       }
-      continue
+      const swap = prev
+      prev = curr
+      curr = swap
     }
-    if (char === '?') {
-      out += '[^/]'
-      continue
-    }
-    out += char.replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    return prev[sLen] === 1
   }
-  return new RegExp(`^${out}$`, insensitive ? 'i' : undefined)
 }
 
 /** The cwd-relative '/' path of `entryPath` (undefined when outside `root`). */
 function relativeToRoot(root: string, entryPath: string): string | undefined {
   const rel = relative(root, entryPath).split(sep).join('/')
-  return rel.startsWith('..')
+  return rel === '..' || rel.startsWith('../') || isAbsolute(rel)
     ? undefined
     : rel
 }
@@ -134,9 +187,11 @@ export function compileExcludePatterns(
     const normalized = normalizePattern(item)
     if (normalized === undefined)
       continue
+    const insensitive = platform === 'win32'
     compiled.push({
       kind: normalized.kind,
-      regex: globToRegExp(normalized.body, platform === 'win32'),
+      match: compileGlob(normalized.body, insensitive),
+      signature: `${normalized.kind}:${normalized.body}:${insensitive ? 'i' : ''}`,
     })
   }
   if (compiled.length === 0)
@@ -146,7 +201,7 @@ export function compileExcludePatterns(
     let rel: string | undefined
     for (const pattern of compiled) {
       if (pattern.kind === 'name') {
-        if (pattern.regex.test(name))
+        if (pattern.match(name))
           return true
         continue
       }
@@ -156,17 +211,17 @@ export function compileExcludePatterns(
         rel = relativeToRoot(root, entryPath) ?? ''
       }
       if (pattern.kind === 'path') {
-        if (rel !== '' && pattern.regex.test(rel))
+        if (rel !== '' && pattern.match(rel))
           return true
         continue
       }
       // Suffix kind: the name itself or any trailing segment run of rel.
-      if (pattern.regex.test(name))
+      if (pattern.match(name))
         return true
       if (rel !== '') {
         const segments = rel.split('/')
         for (let start = 0; start < segments.length - 1; start += 1) {
-          if (pattern.regex.test(segments.slice(start).join('/')))
+          if (pattern.match(segments.slice(start).join('/')))
             return true
         }
       }
@@ -174,10 +229,10 @@ export function compileExcludePatterns(
     return false
   }
   // The identity covers everything the probe reads: the compiled kinds and
-  // their regexes (case-folding included) plus the root the path-anchored
+  // their patterns (case-folding included) plus the root the path-anchored
   // kinds resolve against — two sessions with the same patterns but different
   // cwds match a given directory differently, so they must not share a cache
   // entry. NUL joins because no pattern body can contain one.
-  const key = `${root}\0${compiled.map(pattern => `${pattern.kind}:${pattern.regex.source}:${pattern.regex.flags}`).join('\0')}`
+  const key = `${root}\0${compiled.map(pattern => pattern.signature).join('\0')}`
   return Object.assign(probe, { key })
 }

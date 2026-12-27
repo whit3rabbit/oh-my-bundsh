@@ -36,7 +36,14 @@ export function limitReviewers(ctx: Context): Starting {
   const starting: Starting = new Set()
   ctx.on('agent/created', ({ agent }) => {
     const isNew = starting.has(agent.id)
-    if (!isNew && ctx.sessionProjections.getProjections(agent.session, ['subagent']).values.subagent?.label !== LABEL) return undefined
+    if (!isNew) {
+      if (agent.session.header.origin !== 'subagent') return undefined
+      const subagent = ctx.sessionProjections.getProjections(agent.session, ['subagent']).values.subagent
+      if (subagent?.label !== LABEL) return undefined
+      if (subagent.seq !== undefined && typeof agent.session.isOwnSeq === 'function' && !agent.session.isOwnSeq(subagent.seq)) {
+        return undefined
+      }
+    }
     const { systemPrompt, tools } = agent.ctx
     // The shell stays, because a review needs git. The sandbox stops commands, and any other tool, from writing.
     // The session log keeps this, so it needs saying once.
@@ -54,10 +61,19 @@ export function limitReviewers(ctx: Context): Starting {
   return starting
 }
 
-export async function runReviewer(ctx: Context, starting: Starting, parent: Agent, prompt: string, signal: AbortSignal, model?: string): Promise<string> {
+export async function runReviewer(
+  ctx: Context,
+  starting: Starting,
+  parent: Agent,
+  prompt: string,
+  signal: AbortSignal,
+  model?: string,
+  cleanups?: Set<Promise<void>>,
+): Promise<string> {
   if (ctx.shell.sandboxMode === undefined) throw new Error('Commands are not sandboxed in this setup, so the reviewer could change files. No review was started.')
   const childId = SessionId(randomUUID())
   starting.add(childId)
+  const trimmedModel = model?.trim() || undefined
   let activation
   try {
     activation = await ctx.subagents.startActivation({
@@ -65,7 +81,7 @@ export async function runReviewer(ctx: Context, starting: Starting, parent: Agen
       // Not the parent's preset, which may have no shell (chat) or only one tool that runs programs.
       agentPreset: 'standard',
       prompt: [{ type: 'text', text: prompt }],
-      ...model === undefined ? {} : { agentOptions: { model } },
+      ...trimmedModel === undefined ? {} : { agentOptions: { model: trimmedModel } },
     })
   } finally {
     starting.delete(childId)
@@ -83,7 +99,10 @@ export async function runReviewer(ctx: Context, starting: Starting, parent: Agen
   } finally {
     signal.removeEventListener('abort', onAbort)
     // A failed cleanup must not replace the report. After a cancel, a model that ignores it must not hold up the answer.
-    const cleanup = activation.dispose().catch((error: unknown) => { ctx.logger.warn(`code review: cleanup failed: ${String(error)}`) })
+    const cleanup = activation.dispose()
+      .catch((error: unknown) => { ctx.logger.warn(`code review: cleanup failed: ${String(error)}`) })
+      .finally(() => { cleanups?.delete(cleanup) })
+    cleanups?.add(cleanup)
     if (!signal.aborted) await cleanup
   }
 }

@@ -1,5 +1,5 @@
 /** Main Skills Manager view shared by the sidebar panel and Settings section. */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { EntryLocation, ManagerStateView, SkillDetail, SkillItem, TrashItem } from '../types.ts'
 import { apiGet, apiPost } from './api.ts'
 import { localDay } from './date.ts'
@@ -35,30 +35,36 @@ export function SkillsManagerApp({
   const [showCreate, setShowCreate] = useState(false)
   const [showImport, setShowImport] = useState(false)
   const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [refreshNonce, setRefreshNonce] = useState(0)
+  const loadSeqRef = useRef(0)
 
   const notify = useCallback((text: string, ok?: boolean) => {
     setNotice({ text, ok })
   }, [])
 
   const loadState = useCallback(async (targetTab: TabKey, targetWorkspace?: string) => {
+    const seq = ++loadSeqRef.current
     setLoading(true)
     try {
       const scope = targetTab === 'project' ? 'project' : 'global'
       const ws = targetWorkspace ?? workspace
       const qs = scope === 'project' && ws ? `?scope=project&workspace=${encodeURIComponent(ws)}` : `?scope=${scope}`
       const view = await apiGet<ManagerStateView>(`/state${qs}`)
+      if (seq !== loadSeqRef.current) return
       setState(view)
-      if (scope === 'project' && !targetWorkspace && view.workspace && view.workspace !== workspace) {
+      if (scope === 'project' && !targetWorkspace && !workspace && view.workspace) {
         setWorkspace(view.workspace)
       }
       if (targetTab === 'trash') {
         const res = await apiGet<{ items: TrashItem[] }>('/trash')
+        if (seq !== loadSeqRef.current) return
         setTrash(res.items)
       }
     } catch (err) {
+      if (seq !== loadSeqRef.current) return
       notify(err instanceof Error ? err.message : String(err), false)
     } finally {
-      setLoading(false)
+      if (seq === loadSeqRef.current) setLoading(false)
     }
   }, [workspace, notify])
 
@@ -67,7 +73,8 @@ export function SkillsManagerApp({
   }, [tab, workspace, loadState])
 
   const refresh = useCallback(() => {
-    void loadState(tab)
+    if (tab === 'marketplace') setRefreshNonce(n => n + 1)
+    else void loadState(tab)
   }, [tab, loadState])
 
   const toggleGroup = (key: string): void => {
@@ -195,6 +202,7 @@ export function SkillsManagerApp({
         </div>
         <div className="bsm-actions">
           <ui.SegmentedControl
+            id="bsm-entry-location"
             value={entryLocation}
             label="Entry placement"
             options={[
@@ -204,8 +212,8 @@ export function SkillsManagerApp({
             ]}
             onChange={onLocationChange}
           />
-          <ui.Button variant="secondary" size="sm" onClick={refresh} disabled={loading}>Refresh</ui.Button>
-          <ui.Button variant="secondary" size="sm" onClick={() => setShowImport(true)}>Import</ui.Button>
+          <ui.Button variant="outline" size="sm" onClick={refresh} disabled={loading && tab !== 'marketplace'}>Refresh</ui.Button>
+          <ui.Button variant="outline" size="sm" onClick={() => setShowImport(true)}>Import</ui.Button>
           <ui.Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>Create skill</ui.Button>
         </div>
       </div>
@@ -244,7 +252,7 @@ export function SkillsManagerApp({
       )}
 
       {tab === 'marketplace' && (
-        <MarketplaceTab ui={ui} onMutated={() => void loadState('global')} onNotice={notify} />
+        <MarketplaceTab ui={ui} refreshNonce={refreshNonce} onMutated={() => void loadState('global')} onNotice={notify} />
       )}
 
       {tab === 'trash' && (
@@ -265,7 +273,7 @@ export function SkillsManagerApp({
                 </div>
                 <div className="bsm-row-actions">
                   <ui.Button
-                    variant="secondary"
+                    variant="outline"
                     size="sm"
                     disabled={busyKey !== null}
                     onClick={() => void restoreTrash(item)}
@@ -273,8 +281,9 @@ export function SkillsManagerApp({
                     Restore
                   </ui.Button>
                   <ui.Button
-                    variant="danger"
+                    variant="outline"
                     size="sm"
+                    className="bsm-btn-danger"
                     disabled={busyKey !== null}
                     onClick={() => void deleteTrash(item)}
                   >
@@ -317,6 +326,7 @@ export function SkillsManagerApp({
                   aria-label="Search skills"
                 />
                 <ui.SegmentedControl
+                  id="bsm-status-filter"
                   value={statusFilter}
                   label="Filter by status"
                   options={[

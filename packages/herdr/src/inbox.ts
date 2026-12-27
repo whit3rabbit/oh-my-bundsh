@@ -19,30 +19,41 @@ declare module '@deepseek-ai/cordis' {
 export function ownsTerminal(): boolean {
   if (!process.stdin.isTTY || !process.stdout.isTTY) return false
   if (process.platform === 'win32') return true
-  if (process.platform === 'linux') {
-    // After the command's name, which may contain anything: state, parent, process group, session, terminal, its foreground group.
-    const fields = readFileSync('/proc/self/stat', 'utf8').split(') ').at(-1)?.split(' ')
-    return fields?.[2] === fields?.[5]
+  try {
+    if (process.platform === 'linux') {
+      // After the command's name, which may contain anything: state, parent, process group, session, terminal, its foreground group.
+      const fields = readFileSync('/proc/self/stat', 'utf8').split(') ').at(-1)?.split(' ')
+      return fields?.[2] === fields?.[5]
+    }
+    return Bun.spawnSync(['/bin/ps', '-o', 'stat=', '-p', String(process.pid)]).stdout.includes('+')
+  } catch {
+    return false
   }
-  return Bun.spawnSync(['/bin/ps', '-o', 'stat=', '-p', String(process.pid)]).stdout.includes('+')
 }
 
 /** Needs `sessionController` and `workspaceRegistry`. */
 export function openInbox(ctx: Context): void {
   const { stdin, stdout } = process
+  const lifecycle = new AbortController()
   /** Created with the first message, and again when the user archived or deleted it. */
   let session: string | undefined
-  const say = (text: string): void => { stdout.write(`${printable(text)}\n`) }
+  const say = (text: string): void => {
+    if (lifecycle.signal.aborted) return
+    try { stdout.write(`${printable(text)}\n`) } catch { /* closed tty */ }
+  }
 
   async function deliver(text: string): Promise<void> {
+    if (lifecycle.signal.aborted) return
     if (session && ctx.workspaceRegistry.archivedSessionIds.includes(session)) session = undefined
     try {
       session ??= (await ctx.sessionController.create({ cwd: process.cwd() })).sessionId
+      if (lifecycle.signal.aborted) return
       // `queue`: a message that arrives during a turn starts the next one.
       await ctx.sessionController.prompt({
         sessionId: session, requestId: randomUUID(), mode: 'queue', content: [{ type: 'text', text }],
-      }, new AbortController().signal)
+      }, lifecycle.signal)
     } catch (error) {
+      if (lifecycle.signal.aborted) return
       session = undefined
       say(`Not delivered: ${error instanceof Error ? error.message : String(error)}`)
     }
@@ -80,8 +91,11 @@ export function openInbox(ctx: Context): void {
     stdin.setEncoding('utf8').setRawMode(true).on('data', read)
     stdout.write(START)
     return () => {
-      stdin.off('data', read).setRawMode(false).pause()
-      stdout.write(STOP)
+      lifecycle.abort()
+      stdin.off('data', read)
+      try { stdin.setRawMode(false) } catch { /* tty already closed */ }
+      stdin.pause()
+      try { stdout.write(STOP) } catch { /* closed tty */ }
     }
   }, 'bundsh-herdr.inbox')
 }

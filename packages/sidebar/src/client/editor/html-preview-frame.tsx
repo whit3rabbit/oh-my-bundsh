@@ -37,15 +37,40 @@ function resourceFetcher(page: string, signal: AbortSignal): FetchInlineResource
     url.searchParams.set('page', page)
     const response = await fetch(url, { credentials: 'same-origin', cache: 'no-cache', signal })
     const mediaType = (response.headers.get('content-type') ?? '').split(';')[0]?.trim() ?? ''
-    const size = Number(response.headers.get('content-length') ?? 0)
+    const rawLength = Number(response.headers.get('content-length') ?? 0)
+    const size = Number.isFinite(rawLength) && rawLength >= 0 ? rawLength : 0
     if (!response.ok || !inlineableMedia(mediaType) || size > left) {
       await response.body?.cancel()
       return undefined
     }
-    left -= size
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    // A proxy that compresses leaves the size out, or gives the smaller one.
-    left -= Math.max(0, bytes.length - size)
+    const reader = response.body?.getReader()
+    if (reader === undefined) {
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      if (bytes.byteLength > left)
+        return undefined
+      left -= bytes.byteLength
+      return { bytes, mediaType }
+    }
+    const chunks: Uint8Array[] = []
+    let total = 0
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done)
+        break
+      total += value.byteLength
+      if (total > left) {
+        await reader.cancel()
+        return undefined
+      }
+      chunks.push(value)
+    }
+    left -= total
+    const bytes = new Uint8Array(total)
+    let offset = 0
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset)
+      offset += chunk.byteLength
+    }
     return { bytes, mediaType }
   }
 }

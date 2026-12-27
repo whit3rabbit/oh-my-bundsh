@@ -50,6 +50,16 @@ describe('the report', () => {
 
   test('prose, braces and a code fence around the JSON do not matter', () => {
     expect(renderReport(parseReport(`I read src/{a,b}.ts and { "x": 1 }.\n\`\`\`json\n${REPORT}\n\`\`\`\nDone.`))).toBe(RENDERED)
+    expect(renderReport(parseReport(`${REPORT}\n\nNote: see \`foo() { return 1; }\``))).toBe(RENDERED)
+  })
+
+  test('non-local absolute_file_path values are not turned into clickable links', () => {
+    const hostile = JSON.stringify({
+      findings: [{ title: 'T', body: 'B', code_location: { absolute_file_path: 'javascript:alert(1)' } }],
+      overall_correctness: 'patch is incorrect',
+    })
+    expect(renderReport(parseReport(hostile))).not.toContain('](javascript:')
+    expect(renderReport(parseReport(hostile))).toContain('`javascript:alert(1)`')
   })
 
   test('a clean report says so', () => {

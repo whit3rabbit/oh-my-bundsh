@@ -33,7 +33,7 @@ export class Reporter {
     clearTimeout(this.timer)
     this.timer = setTimeout(() => {
       this.timer = undefined
-      this.sending = this.sending.then(() => this.send())
+      this.sending = this.sending.then(() => this.send(), () => this.send())
     }, delay)
   }
 
@@ -42,13 +42,23 @@ export class Reporter {
     this.released = true
     clearTimeout(this.timer)
     await this.sending
-    await this.display(undefined)
+    await this.tryDisplay(undefined)
+  }
+
+  private async tryDisplay(state: State | undefined): Promise<boolean> {
+    try {
+      return await this.display(state)
+    } catch {
+      return false
+    }
   }
 
   private async send(): Promise<void> {
     const state = this.wanted
     if (this.released || state === this.shown) return
-    if (await this.display(state) || await this.display(state)) this.shown = state
+    if (await this.tryDisplay(state) || (!this.released && this.wanted === state && await this.tryDisplay(state))) {
+      this.shown = state
+    }
     // A newer state that waits to be sent takes its place.
     else if (!this.released && this.timer === undefined) this.sendIn(RETRY_MS)
   }
