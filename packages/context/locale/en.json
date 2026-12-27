@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Context",
+    "description": "Adds a small gauge beside the model name that shows how full the context is. Click it to see what fills it, from messages to tools and skills, and to choose when older messages are summed up."
+  }
+}

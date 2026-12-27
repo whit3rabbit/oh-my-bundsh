@@ -1,0 +1,272 @@
+.root {
+  display: inline-flex;
+  align-items: center;
+}
+
+.trigger {
+  anchor-name: var(--bundsh-context-anchor);
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  outline: none;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .trigger:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.trigger[aria-expanded='true'] {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.trigger:focus-visible,
+.select:focus-visible,
+.list summary:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+}
+
+.pill {
+  box-sizing: border-box;
+  display: flex;
+  width: 22px;
+  height: 10px;
+  padding: 1.5px;
+  border: 1.25px solid currentColor;
+  border-radius: 999px;
+}
+
+/* A round end needs its height, so that the first percent shows as a dot. */
+.pill > span {
+  min-width: 4.5px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* The theme's own chart colors cover three rows. These seven were checked for color blindness in this order, against
+   the surface of a menu in both themes. */
+.menu {
+  --bundsh-messages: #257de0;
+  --bundsh-mcp-tools: #f47230;
+  --bundsh-system-tools: #00b894;
+  --bundsh-system-prompt: #f2a600;
+  --bundsh-mcp-instructions: #ee7fac;
+  --bundsh-skills: #008a17;
+  --bundsh-memory: #6a4ce2;
+  box-sizing: border-box;
+  position: fixed;
+  position-anchor: var(--bundsh-context-anchor);
+  position-area: top span-left;
+  margin: max(12px, var(--dsh-frame-overlay-top, 12px)) 0 8px 12px;
+  align-self: safe end;
+  justify-self: safe end;
+  /* In a narrow window neither side has room, so the popup takes the width of the page. */
+  position-try-fallbacks: flip-inline, --bundsh-context-page, flip-block, flip-block flip-inline;
+  z-index: 1101;
+  width: min(340px, calc(100vw - 24px));
+  max-height: calc(100dvh - 12px - max(12px, var(--dsh-frame-overlay-top, 12px)));
+  padding: 14px 16px;
+  overflow: hidden auto;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  outline: none;
+  box-shadow: var(--dsw-elevation-prominent);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+@position-try --bundsh-context-page {
+  position-area: top span-all;
+  margin: max(12px, var(--dsh-frame-overlay-top, 12px)) 12px 8px;
+}
+
+:global(body[data-ds-dark-theme]) .menu {
+  --bundsh-messages: #338ced;
+  --bundsh-mcp-tools: #e76624;
+  --bundsh-system-tools: #00a888;
+  --bundsh-system-prompt: #d28e05;
+  --bundsh-mcp-instructions: #e24d8b;
+  --bundsh-skills: #0aac23;
+  --bundsh-memory: #9887ef;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.title {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+
+.figures {
+  margin-left: auto;
+  color: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  display: flex;
+  gap: 1px;
+  height: 8px;
+  margin: 8px 0 12px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bar > span {
+  flex: 0 1 0;
+  min-width: 2px;
+}
+
+.messages { background: var(--bundsh-messages); }
+.mcpTools { background: var(--bundsh-mcp-tools); }
+.systemTools { background: var(--bundsh-system-tools); }
+.systemPrompt { background: var(--bundsh-system-prompt); }
+.mcpInstructions { background: var(--bundsh-mcp-instructions); }
+.skills { background: var(--bundsh-skills); }
+.memory { background: var(--bundsh-memory); }
+
+.free { background: var(--dsw-alias-border-l3); }
+
+.buffer {
+  background: repeating-linear-gradient(135deg, var(--dsw-alias-label-caption) 0 1.5px, var(--dsw-alias-border-l3) 1.5px 4px);
+}
+
+.autoCompact {
+  margin-bottom: 10px;
+  padding: 10px 0;
+  border-block: 1px solid var(--dsw-alias-border-l2);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.select {
+  padding: 2px 6px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-sm);
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The system draws the open list, on a surface of its own. */
+.select option {
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+}
+
+.select:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.note {
+  margin: 4px 0 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.rows {
+  margin: 0;
+}
+
+.rows > div {
+  display: flex;
+  align-items: center;
+  padding: 1px 0;
+}
+
+.rows dt {
+  flex: 1;
+  min-width: 0;
+}
+
+.rows dd {
+  margin: 0;
+}
+
+.swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 2px;
+}
+
+.tokens {
+  color: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.share {
+  width: 56px;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.deferred,
+.deferred .tokens {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.lists:not(:empty) {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+}
+
+.list summary {
+  padding: 2px 0;
+  border-radius: var(--dsw-radius-sm);
+  outline: none;
+  cursor: pointer;
+}
+
+.count {
+  margin-left: 6px;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.list ul {
+  max-height: 180px;
+  margin: 0 0 4px;
+  padding: 0 0 0 16px;
+  overflow-y: auto;
+  list-style: none;
+  font-size: 12px;
+}
+
+.list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

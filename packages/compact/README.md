@@ -32,6 +32,10 @@ By default at 80% of the model's context window, at most 400,000 tokens, which i
 - **Guard rails**: 3 consecutive failures (or 1 input-too-large failure) open a circuit breaker for the model; 3 auto-compactions in a row that each refill within 3 model replies pause automatic summaries for thrashing. Running `/compact` or switching models resets both.
 - **Hooks**: Emits decoupled Cordis events `'bundsh-compact/pre-compact'` (waterfall) and `'bundsh-compact/post-compact'` (serial). `@bundsh/marketplace` listens to these to run approved Claude Code `PreCompact` and `PostCompact` hooks.
 
+## For other plugins
+
+The optional service `bundshCompact` tells the limit and the trigger of a session, and saves another window. `@bundsh/context` uses it for its popup. It accepts only windows that have an effect with the session's model, and none while an environment variable decides.
+
 ## Engine handoff note
 
 On engines that mount stock `compaction-basic` inside presets without a `compaction/before-auto` handoff hook (including `r5`), `@bundsh/compact` clamps its proactive trigger to `stockThreshold - 1` so our structured engine fires before stock `compaction-basic`. It assumes that engine's default settings: with a changed `thresholdRatio`, `maxThresholdTokens` or `headroomTokens`, or on `r5`, which compacts earlier in windows from 128,000 to about 465,000 tokens and with a saved output limit, stock `compaction-basic` can act first. Once `dsh-bun` emits `'compaction/before-auto'`, this plugin listens for it, marks handoff active, lifts the clamp, and enables full `/autocompact off` and `/autocompact auto` suppression.

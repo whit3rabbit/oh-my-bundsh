@@ -15,6 +15,7 @@
     "@bundsh/banner": "workspace:*",
     "@bundsh/code-review": "workspace:*",
     "@bundsh/compact": "workspace:*",
+    "@bundsh/context": "workspace:*",
     "@bundsh/debug": "workspace:*",
     "@bundsh/dispatch": "workspace:*",
     "@bundsh/gallery": "workspace:*",

@@ -29,7 +29,7 @@ import {
 import type { EpochHeader, Session, SessionEvent, SessionSeq } from '@deepseek-ai/dsh-session'
 import type { TokenMeasurement } from '@deepseek-ai/dsh-token-meter'
 import { runPostCompactHooks, runPreCompactHooks, type HookTrigger } from './hooks.ts'
-import { computeBudgets, SessionGuard, type CompactBudgets } from './policy.ts'
+import { computeBudgets, SessionGuard, type BudgetInput, type CompactBudgets } from './policy.ts'
 import { buildCompactPrompt, frameCheckpoint } from './prompt.ts'
 import {
   assertNoActiveCompaction,
@@ -216,20 +216,20 @@ export class SmartCompactionEngine {
     agent: Agent,
     header: EpochHeader | undefined,
     signal?: AbortSignal,
-  ): Promise<{ budgets: CompactBudgets; target: SummaryRoute; settings: ResolvedSettings } | null> {
+  ): Promise<{ input: BudgetInput; budgets: CompactBudgets; target: SummaryRoute; settings: ResolvedSettings } | null> {
     const target = header ? completeRoute(header.config) : conversationTarget(agent)
     if (!target) return null
     const info = await this.ctx.llm.resolveModelInfo(target.provider, target.model, signal)
     if (info.context === undefined) return null
     const settings = this.resolveSettings()
     const reserved = header ? reservedCompletionTokens(header, info.defaultMaxTokens) : (info.defaultMaxTokens ?? 0)
-    const budgets = computeBudgets({
+    const input: BudgetInput = {
       modelContextWindow: info.context.contextWindow,
       reservedOutputTokens: reserved,
       settings,
       clampToStockBasic: !this.engineSupportsHandoff,
-    })
-    return { budgets, target, settings }
+    }
+    return { input, budgets: computeBudgets(input), target, settings }
   }
 
   onAgentStatus(agent: Agent, status: string): void {
