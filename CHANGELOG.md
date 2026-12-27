@@ -6,8 +6,8 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Added
 
-- Skills page: **Add skills** and **Remove** do what `npx skills` does, for all projects or for one, without Node.js. They use the same files, so the terminal and the page agree
-- Skills page: each app has an icon, and a shared skill shows which apps link to it. Skills of Kiro, Crush, Qwen Code, OpenClaw and Hermes Agent can be used too: they are off until you switch them on
+- Skills page: **Add skills** and **Remove** do what `npx skills` does, for all projects or for one, without Node.js. They use the same files, so the terminal and the page agree ([#46](https://github.com/whit3rabbit/oh-my-bundsh/pull/46))
+- Skills page: each app has an icon, and a shared skill shows which apps link to it. Skills of Kiro, Crush, Qwen Code, OpenClaw and Hermes Agent can be used too: they are off until you switch them on ([#46](https://github.com/whit3rabbit/oh-my-bundsh/pull/46))
 
 ## [0.0.3] - 2026-12-27
 
