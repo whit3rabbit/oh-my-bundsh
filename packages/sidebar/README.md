@@ -4,18 +4,28 @@ Files, an editor, Git, tasks and terminals beside the chat, in the right sidebar
 
 | Tab | What you get |
 | --- | --- |
-| Files | The workspace as a tree, with search, upload and download. Opens text in an editor, and shows Markdown (with math and Mermaid), images, tables and HTML |
-| Git | Changes, diffs, history as a graph, branches. Stage, commit, switch, revert, pick, push and pull |
+| Files | The workspace as a tree, with search, upload and download. Opens text in an editor, and shows Markdown (with math and Mermaid), HTML, JSON Lines, images, audio and video. PDF, Office files, spreadsheets, CSV and SVG open in the engine's own preview |
+| Git | Changes, diffs, history as a graph, branches. Stage, commit, switch, revert, pick, push and pull (fast-forward only) |
 | Tasks | The child agents, workflows and background jobs of the session |
 | Terminal | Shells in the bottom panel. Those in the right sidebar still come from the engine and [ghostty](../ghostty) |
 
-Select text in the editor or a preview to quote it in your message, translate it or have it rewritten. Settings are under **Settings > Side card**. To turn it all off, run `bundsh plugin disable sidebar` and restart `bundsh`.
+Select text in the editor or a preview to quote it in your message, translate it or have it rewritten. While this plugin is on, its Files tab and its start page of the right sidebar take the place of the engine's.
+
+Settings are under **Settings > Side card**. There you can also switch off single tabs and file viewers, or get the engine's start page back.
+
+It is on by default. To turn it all off, run `bundsh plugin disable sidebar` and restart `bundsh`.
+
+## The tool for the model
+
+`sidebar_open` lets the agent show you a file or a folder in the sidebar of its session. It is off until you turn on **Inject the sidebar-open tool for the model** in **Settings > Side card > General**.
+
+The tool also accepts an `http` or `https` address, but nothing opens then: it needs the engine's Browser tab for the desktop app, which is off in the Web UI. The agent is told that the request was sent.
 
 ## Git in a repository you do not trust
 
 A repository's configuration can name programs for Git to run, and an agent may change that configuration. The original plugin ran them, outside the agent's sandbox, as soon as you opened the Files tab. Here:
 
-- **Reading runs none of them.** Filters, monitors, hooks, diff and signature programs are off. Git also runs in the engine's sandbox, where it cannot write.
+- **Reading runs none of them.** Filters, monitors, hooks, diff and signature programs are off. Git also runs in the engine's sandbox, where it cannot write. That sandbox is off if you gave the whole installation full access, but not when only one session has it.
 - **Writing stops where that would change the result**, and says why. Use a terminal then:
   - A filter or merge driver in the repository's own configuration, as git-crypt sets up. Without it, a commit could hold the plain text. Git LFS works, as long as you installed it for your user, which is its default. It stops at LFS extensions and custom transfer programs that the repository sets.
   - Hooks that check a commit or a push (`pre-commit`, `commit-msg`, `pre-push` and so on), including those of Husky.
@@ -29,9 +39,9 @@ A repository's configuration can name programs for Git to run, and an agent may 
 
 ## What it can reach
 
-- **Your files:** like the engine's terminal, the panels can open and change any file that you can, also outside the workspace. The editor does not save through a link, to a file or a folder, that leads out of the workspace, and an upload asks before it replaces files. Only a browser that is signed in to `bundsh` can ask for it. The model cannot: its one tool, `sidebar_open`, opens a tab, and is off until you turn it on.
-- **The network:** nothing at startup. Git goes online when you push or pull, or when you switch to files that a partial clone or Git LFS has not downloaded yet. Translating, rewriting and suggesting a commit message send the text or the diff to your model provider. A Markdown or HTML preview loads the images it names from the web, and an HTML preview runs that page's scripts, in a frame that cannot reach `bundsh`. Those scripts can read, and send, the CSS, scripts, images, fonts and media that the page names in its own folder and below, up to 64 MB. They get nothing else, such as `.env`, and nothing through a link that leads out of that folder.
-- **Programs:** `git`, `rg`, `fd`, `zip` or `tar`, and the system's opener, from `PATH` without the entries that a repository can fill.
+- **Your files:** like the engine's terminal, the panels can open, change and delete any file that you can, also outside the workspace. Deleting is permanent: there is no trash. The editor does not save through a link, to a file or a folder, that leads out of the workspace, and an upload asks before it replaces files. Only a browser that is signed in to `bundsh` can ask for it. The model cannot: `sidebar_open` only opens a tab.
+- **The network:** nothing at startup. Git goes online when you push or pull, or when a change such as switching branches needs files that a partial clone or Git LFS has not downloaded yet. Translating, rewriting and suggesting a commit message send the text or the diff to the provider of the session's model. For commit messages you can choose another model in the settings. A Markdown or HTML preview loads the images it names from the web, and an HTML preview runs that page's scripts, in a frame that cannot reach `bundsh`. Those scripts can read, and send, the CSS, scripts, images, fonts and media that the page names in its own folder and below, up to 64 MB. They get nothing else, such as `.env`, and nothing through a link that leads out of that folder.
+- **Programs:** `git`, `fd` or `rg`, `zip` or `tar`, and the system's opener, from `PATH` without the entries that a repository can fill. Only `git` runs in the sandbox. The engine's own `rg` comes before yours, and `fd` and `rg` are also looked for in the usual folders, such as `/opt/homebrew/bin`. Without both, search still works, but slower.
 
 ## Different from the original
 
@@ -41,7 +51,9 @@ A repository's configuration can name programs for Git to run, and an agent may 
 - Side Chat shows up only when the engine's `dsh-client-ui-sidechat` plugin is installed, which the compiled engine cannot load yet.
 - KaTeX is 0.18.2 everywhere, also inside Mermaid.
 
-An HTML preview cannot open other pages, `fetch` files, or use `import` in its scripts.
+In an HTML preview, links to other local pages, `fetch` of local files and `import` of them in scripts do not work.
+
+A text file above 5 MB, or with a line of 20,000 characters or more near its start, is shown page by page and cannot be edited.
 
 Only tested in Chromium on macOS.
 

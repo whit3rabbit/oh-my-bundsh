@@ -11,9 +11,11 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Fixed
 
+- A read-only task (`dispatch_task` or `/fork --ro`) can no longer change files through its shell after you widen the permissions of its session. `/permission` with a wider mode now fails there, and the task cannot ask for wider permissions for one command. To go on with write access, fork its session and widen the permissions of the fork ([#35](https://github.com/whit3rabbit/oh-my-bundsh/pull/35))
 - Herdr no longer shows bundsh as idle for a moment between the end of a child agent, such as the `/review` reviewer, and its parent's reply. This could happen on a slow computer ([#29](https://github.com/whit3rabbit/oh-my-bundsh/pull/29))
 - In Herdr, the terminal where bundsh runs no longer stops taking keys, Ctrl+C included, when you press Enter after Alt+[ or Alt+O. Enter and Ctrl+C also work right after Escape ([#30](https://github.com/whit3rabbit/oh-my-bundsh/pull/30))
 - Herdr gets the current state again after 5 seconds if it did not take it, and no longer shows an old one until the next change ([#30](https://github.com/whit3rabbit/oh-my-bundsh/pull/30))
+- On the Skills page, you can allow the MCP servers and hooks of a plugin that you installed with "Skills & commands only". **Upgrade** asked about them, but "Allow everything" did nothing when the plugin had not changed, and the page said that it had worked. It now says whether the programs are allowed or blocked ([#34](https://github.com/whit3rabbit/oh-my-bundsh/pull/34))
 
 ## [0.0.2] - 2026-12-27
 

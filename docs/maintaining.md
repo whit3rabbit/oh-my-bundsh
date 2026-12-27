@@ -1,0 +1,80 @@
+# Maintaining
+
+How to move to a new engine and how to publish a release. What users get, and why it is packed this way, is in [architecture.md](architecture.md#the-npm-packages).
+
+## Update the engine
+
+1. Run `bun run engine:update`. It moves the submodule to the newest `privacy` commit. Plain `git submodule update --remote` fails in a shallow clone.
+2. Run `bun scripts/copy-lsp.ts` and `bun scripts/copy-hooks.ts`.
+3. If the DSH version changed, update `engines.dsh` and the `@deepseek-ai/*` versions in each plugin. The engine skips a bundle whose range does not match and only prints a warning.
+4. Build and test:
+
+   ```sh
+   bun run engine:build
+   bun scripts/build-ghostty.ts
+   bun scripts/build-model-switch.ts
+   bun scripts/build-providers.ts
+   bun scripts/build-sidebar.ts
+   bun scripts/build-skills-manager.ts
+   bun scripts/build-thinking.ts
+   bun test
+   ```
+
+5. If the test says that the engine's terminal changed, carry the change over to `packages/ghostty/src/client` and update the hash in the test.
+6. Commit the new submodule pointer.
+
+## Pin the engine release
+
+The release that npm and `bundsh setup` use is separate from the submodule. It is in `packages/launcher/upstream.json`.
+
+**Never pin a release older than `v0.4.0-alpha.1-bun1.5.0-r8-privacy`.** Older ones read the working directory's `.env`, and those before `v0.4.0-alpha.1-bun1.5.0-r3-privacy` can run code from there. The `r` number starts again with each version, so compare the version first: `v0.4.0-rc.1-bun1.5.0-privacy` is newer than both.
+
+1. Wait until the release's run in `dsh-bun` has ended. A release is public while its jobs still upload and replace files.
+2. Run `bun run engine:pin`. It writes the newest release whose tag ends in `-privacy` to `upstream.json`, with its hashes. Other releases enable DeepSeek services. It skips a release that lacks an archive or a desktop window for a platform.
+3. Put the submodule at the commit of that tag, or the tests run with another engine than users get.
+4. Run `./packages/launcher/src/cli.ts setup` with `BUNDSH_HOME` set to an empty directory.
+5. Run `bun test` with `BUNDSH_DSH_BIN` set to the path that `setup` prints.
+
+## Release
+
+| Package | Version | Uploaded |
+| --- | --- | --- |
+| `bundsh`: launcher, bundle, every plugin and pyright | `packages/launcher/package.json` | Each release |
+| `@bundsh/engine-<platform>`, five of them | The engine's tag without `v` and `-privacy` | Only with a new engine |
+| `@bundsh/desktop-<platform>`, four of them | The same as `bundsh` | Each release |
+
+The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.ts` gives them the launcher's. The plugins are inside `bundsh` and are not on npm by themselves. The engines and windows are optional dependencies, so npm picks one of each by system, and says nothing when it gets none.
+
+### Before the tag
+
+1. Raise `version` in `packages/launcher/package.json`, and the same line in `bun.lock`.
+2. In `CHANGELOG.md`, move what is under "Unreleased" to the new version with its date. Write what a user notices.
+3. After a change to the launcher, the bundle or a plugin's `package.json`: `bun scripts/pack-npm.ts <your platform> && node scripts/check-install.mjs`.
+4. Check that the pinned engine is the newest finished `-privacy` release: `bun scripts/engine.ts pin --check`. The release fails otherwise.
+5. Merge when the checks of the pull request pass. They pack and install on all five systems too, if it changes one of the paths in `release.yml`. A version change does.
+
+### The tag publishes
+
+Push `v<version>` on the merge commit. No one is asked again, and npm never lets a version be replaced. The jobs are in [release.yml](../.github/workflows/release.yml).
+
+### After it
+
+1. Install it from npm in an empty folder with an empty `BUNDSH_HOME`, and open the page. The `verify` job only runs `bundsh help`.
+2. Publish the notes: `gh release create v<version> --verify-tag --title "bundsh <version>" --notes-file <file>`. The pipeline does not. This starts `homebrew.yml`, so do it only when `verify` has passed.
+3. When `homebrew.yml` has ended, install the cask on a Mac where `spctl --status` says that assessments are enabled, follow the README's `xattr` step, and open the app.
+
+### Homebrew
+
+[homebrew.yml](../.github/workflows/homebrew.yml) makes the Mac app from what npm serves, adds it to the GitHub release, and commits the cask to `whit3rabbit/homebrew-tap`. It needs the secret `HOMEBREW_TAP_TOKEN`: a token that may write to the tap, and to nothing else. Never use it in `release.yml`. To run it again: `gh workflow run homebrew.yml -f version=<version>`. It keeps files that the release has already.
+
+### When it fails
+
+- **Start the failed jobs again** with `gh run rerun <id> --failed`, once the whole run has ended. `publish` skips what is on npm already. The files that `pack` made are kept for 3 days.
+- **Before anything is on npm,** the tag may move to a fixed commit. After that, release a new version.
+- **`publish` gets a 404 on upload:** npm does not accept the job. Each of the ten packages needs a trusted publisher on npmjs.com. It names the repository `whit3rabbit/oh-my-bundsh`, the workflow `release.yml` and the environment `npm`, and has permission to publish. npm does not check what you enter there.
+- **`verify` fails after `publish` passed:** the version is out. npm can take more than 10 minutes to serve every package. Check that each engine's file can be downloaded, then start `verify` again.
+- **A Mac job is cancelled after 15 minutes without a step:** GitHub had no runner free. Start it again.
+
+### npm's side
+
+npm accepts a release only from `release.yml` in the environment `npm`, so do not rename either. A new engine platform or desktop window needs its package on npm, with a trusted publisher, before the first release that has it. npm drops a trusted publisher that is not used within 2 days.
