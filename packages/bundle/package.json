@@ -23,6 +23,7 @@
     "@bundsh/lsp": "workspace:*",
     "@bundsh/marketplace": "workspace:*",
     "@bundsh/model-switch": "workspace:*",
+    "@bundsh/pet": "workspace:*",
     "@bundsh/providers": "workspace:*",
     "@bundsh/read-guard": "workspace:*",
     "@bundsh/schema-compat": "workspace:*",

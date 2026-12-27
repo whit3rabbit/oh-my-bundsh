@@ -51,3 +51,7 @@
     - id: bundsh-auto
       name: '@bundsh/auto'
       disabled: true
+    # Off, because a pet is a matter of taste.
+    - id: bundsh-pet
+      name: '@bundsh/pet'
+      disabled: true
