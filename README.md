@@ -100,7 +100,7 @@ bundsh uninstall --purge
 npm uninstall -g bundsh
 ```
 
-Without `--purge`, `bundsh uninstall` keeps those and removes only what `bundsh` can make again. Two things stay: macOS keeps the permissions you gave to Computer Use, and Windows keeps the sandbox's permission entries on the folders that `bundsh` worked in.
+Without `--purge`, `bundsh uninstall` keeps those and removes only what `bundsh` can make again. These stay: the permissions you gave to Computer Use on macOS, the sandbox's permission entries on the folders that `bundsh` worked in on Windows, and the cache and cookies of the desktop window. The command prints where they are.
 
 ### From source
 
@@ -124,6 +124,8 @@ bun run bundsh
 | Command | What it does |
 | --- | --- |
 | `bundsh` | Start the Web UI. `bundsh --help` lists its options |
+| `bundsh desktop` | The same in a window of its own. On Linux it needs WebKitGTK 4.1, which npm cannot install. There is none for Linux on ARM |
+| `bundsh desktop --install` | Add an icon that opens the window, in `~/Applications`, the Start menu or the Linux app menu |
 | `bundsh plugin list` | Show the included plugins and whether each is on |
 | `bundsh plugin enable <name>`, `disable <name>` | Turn an included plugin on or off |
 | `bundsh plugin add <package>` | Add your own plugin |
@@ -151,12 +153,14 @@ These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplac
 | [dsh-bun](https://github.com/whit3rabbit/dsh-bun) | Bun port. Its `privacy` branch is our engine, included as a submodule. Core changes go there |
 | oh-my-bundsh | Launcher and default plugins |
 
-[Architecture](docs/architecture.md) explains the layers, what happens at start, and where state lives.
+[Architecture](docs/architecture.md) explains the layers, what happens at start, and where state lives. [The desktop window](docs/DESKTOP.md) covers `bundsh desktop`.
 
 ## Known limits
 
 - The interface is the Web UI. There is no terminal UI yet.
-- The dsh-bun desktop app does not load these plugins.
+- The separate dsh-bun desktop app does not load these plugins. `bundsh desktop` does.
+- In the desktop window, replies show no pictures from other sites. [The desktop window](docs/DESKTOP.md) lists what else differs there, why, and what was tested.
+- The icon does not see API keys that are only set in your shell. Put them in **Settings > Models** or `~/.bundsh/.env`. After an update of Node, run `bundsh desktop` once to repair the icon.
 - Used daily on Apple silicon only. On the other systems, each release is installed, started and removed by a test, and little more.
 
 ## License
