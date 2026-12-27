@@ -174,11 +174,11 @@ export function scripted(env: Record<string, string | undefined>, scenarios: Rec
   return { args: ['--patch', patch], output }
 }
 
-/** Start the Web UI once and let one agent after another work in it, each with a scripted model instead of a real one. */
-export async function runAgents(scenarios: Record<string, Scenario>, extra: Record<string, string> = {}, rows: object[] = []): Promise<Record<string, Outcome>> {
+/** Start the Web UI once and let one agent after another work in it, each with a scripted model instead of a real one. It starts in `cwd`, if given. */
+export async function runAgents(scenarios: Record<string, Scenario>, extra: Record<string, string> = {}, rows: object[] = [], cwd?: string): Promise<Record<string, Outcome>> {
   const env = freshEnv(extra)
   const { args, output } = scripted(env, scenarios, rows)
-  const app = launch({ env, args })
+  const app = launch({ env, args, cwd })
   try {
     await app.until('scripted agents finished')
   } finally {

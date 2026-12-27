@@ -95,7 +95,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Pushing a `v*` tag publishes to npm**, without another question, and a version can never be replaced. Follow [docs/maintaining.md](docs/maintaining.md#release).
 - **`bundsh setup` is the only launcher command that downloads**, and it must check the hash before it unpacks anything.
 - **A program that a plugin runs** comes from a pinned dependency. Never run one from `PATH` or the repository, and never let it read repository configuration that can load code.
-- **Only `lsp`, `debug`, `marketplace` and `sidebar` may run programs from `PATH`**, without the entries a repository can fill. Read [Trust boundaries](docs/architecture.md#trust-boundaries) before you change how they do. A new language server needs a test that shows it runs nothing a hostile repository plants.
+- **Only `lsp`, `debug`, `marketplace`, `sidebar` and `code-review` may run programs from `PATH`**, without the entries a repository can fill. Read [Trust boundaries](docs/architecture.md#trust-boundaries) before you change how they do. A new language server needs a test that shows it runs nothing a hostile repository plants.
 - **A tool that reads and writes files itself** must emit `fs/observed` with the version it read, then ask `fs/edit-intent`. Otherwise `read-guard` refuses it on unread files.
 
 ### Packaging
