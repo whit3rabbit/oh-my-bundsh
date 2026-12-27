@@ -72,6 +72,7 @@
         "@bundsh/pet": "workspace:*",
         "@bundsh/providers": "workspace:*",
         "@bundsh/read-guard": "workspace:*",
+        "@bundsh/router": "workspace:*",
         "@bundsh/schema-compat": "workspace:*",
         "@bundsh/session-search": "workspace:*",
         "@bundsh/sidebar": "workspace:*",
@@ -563,6 +564,28 @@
         "@deepseek-ai/dsh-fs-observation-policy",
       ],
     },
+    "packages/router": {
+      "name": "@bundsh/router",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.3.0",
+        "@deepseek-ai/dsh-agent": "0.4.0-rc.1",
+        "@deepseek-ai/dsh-llm": "0.4.0-rc.1",
+        "@deepseek-ai/schemastery": "3.21.0",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.3.0",
+        "@deepseek-ai/dsh-agent": "^0.4.0-rc.1",
+        "@deepseek-ai/dsh-llm": "^0.4.0-rc.1",
+        "@deepseek-ai/schemastery": "~3.21.0",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+        "@deepseek-ai/dsh-agent",
+        "@deepseek-ai/dsh-llm",
+        "@deepseek-ai/schemastery",
+      ],
+    },
     "packages/schema-compat": {
       "name": "@bundsh/schema-compat",
       "version": "0.0.1",
@@ -925,6 +948,8 @@
     "@bundsh/providers": ["@bundsh/providers@workspace:packages/providers"],
 
     "@bundsh/read-guard": ["@bundsh/read-guard@workspace:packages/read-guard"],
+
+    "@bundsh/router": ["@bundsh/router@workspace:packages/router"],
 
     "@bundsh/schema-compat": ["@bundsh/schema-compat@workspace:packages/schema-compat"],
 

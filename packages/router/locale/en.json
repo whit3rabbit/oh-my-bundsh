@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Smart routes",
+    "description": "Combine models of several providers into a route. It picks one by how demanding each message is, and takes the next one when a model fails. Nothing changes until you make a route."
+  }
+}

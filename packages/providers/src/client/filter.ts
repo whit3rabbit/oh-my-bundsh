@@ -3,7 +3,7 @@
  * Kept free of React/DOM/Node imports so unit tests can exercise every rule directly.
  */
 import type { ProviderApi, ProviderCatalogEntry, ProviderGroup } from '../types.ts'
-import type { SettingsPathOp } from './dsh-types.ts'
+import type { DiscoveredModel, SettingsPathOp } from './dsh-types.ts'
 
 export type ProviderFilterTab = 'all' | 'local' | 'free' | 'gateway' | 'hosted' | 'configured'
 
@@ -202,6 +202,24 @@ export function formatTokensShort(count: number | undefined): string {
   if (count >= 1_000_000 && count % 1_000_000 === 0) return `${count / 1_000_000}M`
   if (count >= 1_000 && count % 1_000 === 0) return `${count / 1_000}K`
   return String(count)
+}
+
+export function asObject(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined
+}
+
+/** A listed model as the settings keep it. Without a fallback, a limit the server does not state stays unset. */
+export function modelFromListing(m: DiscoveredModel, contextFallback: number | undefined): EditableModel {
+  const contextWindow = m.contextWindow ?? contextFallback
+  return {
+    id: m.id,
+    ...(m.name && m.name !== m.id ? { name: m.name } : {}),
+    ...(contextWindow !== undefined ? { contextWindow } : {}),
+    ...(m.maxTokens !== undefined ? { maxTokens: m.maxTokens } : {}),
+    ...(m.inputModalities && m.inputModalities.length > 0 ? { input: [...m.inputModalities] } : {}),
+  }
 }
 
 export function routeIdFor(name: string, taken: readonly string[]): string {
