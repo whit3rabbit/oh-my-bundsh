@@ -1,8 +1,12 @@
 # @bundsh/schema-compat
 
-Sends each tool's schema in the form that the model's endpoint accepts.
+Makes tools, above all those of MCP servers, work with Kimi, Gemini, OpenAI and local model servers. Without it, one tool that is described in a way the model's server does not know can fail every request.
 
-Every endpoint accepts its own part of JSON Schema. Many refuse the whole request because of one tool, usually one from an MCP server. The engine and its provider library send schemas nearly unchanged. This plugin rewrites the copy that is sent:
+It works by itself and is on by default. To turn it off, run `bundsh plugin disable schema-compat` and restart `bundsh`.
+
+## What it changes
+
+A tool describes its arguments with a JSON Schema, and every endpoint accepts its own part of that. Many refuse the whole request because of one tool, usually one from an MCP server. The engine and its provider library send schemas nearly unchanged. This plugin rewrites the copy that is sent:
 
 | Rules | Used for | Changes |
 | --- | --- | --- |
@@ -18,7 +22,7 @@ The first match wins. Any other endpoint gets the original schema. So does every
 - **The sent schema accepts at least what the original does**, so no valid call is lost and nothing is renamed. The exception is a schema that only implies its type: one with `properties` is read as an object, and one with `items` as an array.
 - Limits that `kimi` and `gemini` cannot hold, such as `minimum`, move into the description, where the model can read them. So do patterns that are removed for the others.
 - The tool, or its MCP server, still checks arguments against the original. A call the endpoint now lets through can fail there, and the model sees why.
-- A reference that contains itself is written out once, then accepts anything.
+- `kimi` and `gemini` get references written out. One that contains itself is written out once, then accepts anything. So does what is left of a schema after 5,000 nodes.
 - If a schema cannot be rewritten, the original is sent and a warning is logged.
 - The plugin contacts nothing and stores nothing.
 
@@ -38,7 +42,7 @@ Set the rules for a provider that is recognized wrongly or not at all, such as O
 ## Not covered
 
 - OpenAI's strict mode, which the engine does not use.
-- Schemas that are too large or too deep for an endpoint.
+- Schemas that are still too large or too deep for an endpoint.
 
 ## Origin
 

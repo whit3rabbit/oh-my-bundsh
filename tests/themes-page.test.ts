@@ -1,0 +1,233 @@
+/** Uses the committed Themes page in jsdom, from the engine's own tests. The plugin's real library answers, without the engine around it. */
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import type { ExportFormat, ThemeFile } from '../packages/themes/src/import.ts'
+import { ThemeLibrary } from '../packages/themes/src/library.ts'
+import { ThemeStore } from '../packages/themes/src/store.ts'
+import { packages, temp } from './helpers.ts'
+
+type Component = () => unknown
+type Layer = Record<string, { light: string; dark: string }>
+
+const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/package.json'))('jsdom')
+// The sidebar has a React with a matching React DOM.
+const requireReact = createRequire(join(packages, 'sidebar/package.json'))
+const names = ['window', 'document', 'fetch', 'HTMLElement', 'Node']
+const globals = globalThis as Record<string, unknown>
+const before = Object.fromEntries(names.map(name => [name, globals[name]]))
+
+let window: Window & typeof globalThis
+let factory: (require: (name: string) => unknown) => { apply(ctx: unknown): void }
+let primitives: Record<string, unknown>
+let page: Component
+let root: { render(node: unknown): void; unmount(): void }
+let library: ThemeLibrary
+/** The engine's theme service: the layers on it, how often one was set, and who listens. */
+let layers: Map<string, Layer>
+let applied: number
+let scheme: 'light' | 'dark'
+let listeners: (() => void)[]
+let effects: (() => void)[]
+/** While this is set, the answers to `inspect` wait for it. */
+let hold: Promise<void> | undefined
+
+const mine = { format: 'bundsh-theme/v1', name: 'Mine', author: 'Someone', colors: { dark: { bg: '#101418', surface: '#181e24', accent: '#7cc4ff' } } }
+const background = (): string | undefined => layers.get('bundsh-themes')?.['--dsw-alias-bg-base']?.[scheme]
+
+async function engine(url: string, init?: RequestInit): Promise<Response> {
+  const path = new URL(url).pathname.replace('/api/bundsh-themes/', '')
+  const body = (init?.body ? JSON.parse(init.body as string) : {}) as { id: string; files: ThemeFile[]; format: ExportFormat }
+  try {
+    if (path === 'inspect') await hold
+    const data = path === 'state' ? library.state()
+      : path === 'select' ? { active: await library.select(body.id) }
+        : path === 'inspect' ? library.inspect(body.files)
+          : path === 'import' ? await library.save(body.files)
+            : path === 'delete' ? await library.remove(body.id)
+              : library.export(body.id, body.format)
+    return Response.json({ ok: true, data })
+  } catch (error) {
+    return Response.json({ ok: false, error: (error as Error).message }, { status: 400 })
+  }
+}
+
+beforeAll(() => {
+  window = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
+  Object.assign(globals, { window, document: window.document, HTMLElement: window.HTMLElement, Node: window.Node, fetch: engine })
+  const React = requireReact('react')
+  primitives = {
+    Button: ({ variant: _variant, size: _size, ...props }: Record<string, unknown>) => React.createElement('button', props),
+    Modal: ({ open, title, children, footer }: Record<string, unknown>) => open ? React.createElement('div', { role: 'dialog' }, React.createElement('h3', {}, title), children, footer) : null,
+  }
+  Object.assign(window, { __ModuleLoader__: { load: (module: { factory: typeof factory }) => { factory = module.factory } } })
+  new Function('window', readFileSync(join(packages, 'themes/lib/client.js'), 'utf8'))(window)
+})
+afterAll(() => {
+  for (const [name, value] of Object.entries(before)) {
+    if (value === undefined) delete globals[name]
+    else globals[name] = value
+  }
+})
+
+/** What the engine does when the page is opened: it starts the plugin, and shows its settings page. */
+function openPage(): void {
+  ;[layers, applied, listeners, effects] = [new Map(), 0, [], []]
+  const changed = (): void => { for (const listener of listeners) listener() }
+  factory(name => name.startsWith('@deepseek-ai/') ? primitives : requireReact(name)).apply({
+    effect: (run: () => (() => void) | undefined) => { const end = run(); if (end) effects.push(end) },
+    on: (_event: string, listener: () => void) => { listeners.push(listener) },
+    locale: { register: () => {}, bind: () => (key: string) => key },
+    slots: { inject: (_name: string, add: () => void) => { add() }, register: ({ name }: { name: string }, component: Component) => { if (name === 'settings.section') page = component } },
+    theme: {
+      getTheme: () => ({ active: { colorScheme: scheme } }),
+      // Like the engine's, it tells everyone before it returns.
+      overrideTokens: (source: string, layer: Layer) => {
+        if (++applied > 50) throw new Error('The page changes the theme without an end')
+        layers.set(source, layer)
+        changed()
+        return () => { if (layers.get(source) === layer) { layers.delete(source); changed() } }
+      },
+    },
+  })
+  root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
+  root.render(requireReact('react').createElement(page))
+}
+function closePage(): void {
+  root.unmount()
+  for (const end of effects) end()
+  window.document.body.replaceChildren()
+}
+
+beforeEach(() => {
+  library = new ThemeLibrary(new ThemeStore(temp()))
+  scheme = 'dark'
+  hold = undefined
+  openPage()
+})
+afterEach(closePage)
+
+async function until<T>(find: () => T | undefined | null | false): Promise<T> {
+  for (let tries = 0; tries < 200; tries++) {
+    const found = find()
+    if (found) return found
+    await Bun.sleep(10)
+  }
+  throw new Error(`Not on the page, which says: ${window.document.body.textContent?.slice(0, 600)}`)
+}
+const all = <T extends HTMLElement>(selector: string): T[] => [...window.document.querySelectorAll<T>(selector)]
+const button = (text: string, within = '') => until(() => all<HTMLButtonElement>(`${within} button`).find(element => element.textContent === text && !element.disabled))
+const card = (name: string) => until(() => all('.bth-card').find(element => element.querySelector('.bth-name span')?.textContent === name))
+const pick = async (name: string): Promise<void> => { (await until(() => all<HTMLButtonElement>('.bth-pick').find(element => element.querySelector('.bth-name span')?.textContent === name && !element.disabled))).click() }
+const used = (): (string | null | undefined)[] => all('.bth-card-on').map(element => element.querySelector('.bth-name span')!.textContent)
+async function paste(value: unknown): Promise<void> {
+  const field = await until(() => all<HTMLTextAreaElement>('textarea')[0])
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, JSON.stringify(value))
+  field.dispatchEvent(new window.Event('input', { bubbles: true }))
+  ;(await button('Preview the text')).click()
+}
+
+test('a theme is used at once, in the mode that is on, and the engine default brings the own look back', async () => {
+  await until(() => used()[0] === 'Engine default')
+  expect(layers.size).toBe(0)
+  await pick('Nord')
+  await until(() => used()[0] === 'Nord')
+  expect(background()).toBe('#2e3440')
+  scheme = 'light'
+  for (const listener of listeners) listener()
+  expect(background()).toBe('#eceff4')
+  await pick('Engine default')
+  await until(() => used()[0] === 'Engine default')
+  expect(layers.size).toBe(0)
+  expect(library.state().selected).toBeNull()
+})
+
+test('the chosen theme is there after a reload, and takes the place of the style for the first paint', async () => {
+  closePage()
+  await library.select('nord')
+  window.document.head.insertAdjacentHTML('beforeend', '<style id="bundsh-themes-boot"></style>')
+  openPage()
+  await until(() => background() === '#2e3440')
+  expect(window.document.getElementById('bundsh-themes-boot')).toBeNull()
+  // Turned off on the Plugins page, it leaves nothing behind.
+  for (const end of effects.splice(0)) end()
+  expect(layers.size).toBe(0)
+  expect(window.document.getElementById('bundsh-themes-style')).toBeNull()
+})
+
+test('an import is shown before it is kept, and closing it goes back', async () => {
+  await pick('Nord')
+  await until(() => background() === '#2e3440')
+  ;(await button('Import')).click()
+  await paste(mine)
+  await until(() => background() === '#101418')
+  const found = (await until(() => all('.bth-found')[0])).textContent
+  expect(found).toContain('Mine')
+  expect(found).toContain('dark mode only')
+  expect(library.list().some(({ id }) => id === 'mine')).toBe(false)
+  ;(await button('Cancel', '[role=dialog]')).click()
+  await until(() => background() === '#2e3440')
+  expect(used()).toEqual(['Nord'])
+
+  ;(await button('Import')).click()
+  await paste(mine)
+  ;(await button('Save and use')).click()
+  await until(() => used()[0] === 'Mine')
+  expect(background()).toBe('#101418')
+  expect((await card('Mine')).textContent).toContain('By Someone · Dark only')
+  // It has no light colors, so the engine shows its own.
+  scheme = 'light'
+  for (const listener of listeners) listener()
+  expect(layers.size).toBe(0)
+})
+
+test('files that are selected together are read as one skin', async () => {
+  ;(await button('Import')).click()
+  const input = await until(() => all<HTMLInputElement>('input[type=file]')[0])
+  const css = 'body[data-ds-dark-theme] { --dsw-alias-bg-base: #14130f; --dsw-alias-label-primary: #f5f0e0; --dsw-alias-brand-primary: #d0a060 }'
+  Object.defineProperty(input, 'files', { value: [new File(['{"skinManifestVersion":1,"name":"Paper"}'], 'skin.json'), new File([css], 'skin.css')] })
+  input.dispatchEvent(new window.Event('change', { bubbles: true }))
+  await until(() => background() === '#14130f')
+  expect(all('.bth-found')[0]?.textContent).toContain('Skin Center skin')
+  ;(await button('Save')).click()
+  // Kept, but not used.
+  await card('Paper')
+  await until(() => layers.size === 0)
+  expect(library.state().selected).toBeNull()
+})
+
+test('a refused theme says why, and cannot be saved', async () => {
+  ;(await button('Import')).click()
+  await paste({ ...mine, colors: { dark: { ...mine.colors.dark, text: '#101418' } } })
+  expect((await until(() => all('[role=dialog] [role=alert]')[0])).textContent).toContain('cannot be read')
+  expect(all<HTMLButtonElement>('[role=dialog] button').filter(element => /^Save/u.test(element.textContent)).every(element => element.disabled)).toBe(true)
+  expect(layers.size).toBe(0)
+})
+
+test('an answer that comes after the dialog was closed changes nothing', async () => {
+  const waiting = Promise.withResolvers<void>()
+  hold = waiting.promise
+  ;(await button('Import')).click()
+  await paste(mine)
+  ;(await button('Cancel', '[role=dialog]')).click()
+  await until(() => all('[role=dialog]').length === 0)
+  waiting.resolve()
+  await Bun.sleep(50)
+  expect(layers.size).toBe(0)
+})
+
+test('only own themes can be deleted, after a question, and the engine default follows', async () => {
+  await library.save([{ name: 'mine.json', text: JSON.stringify(mine) }])
+  await library.select('mine')
+  closePage()
+  openPage()
+  await until(() => used()[0] === 'Mine')
+  expect((await card('Nord')).textContent).not.toContain('Delete')
+  ;[...(await card('Mine')).querySelectorAll('button')].find(element => element.textContent === 'Delete')!.click()
+  expect(library.state().selected).toBe('mine')
+  ;(await button('Delete', '[role=dialog]')).click()
+  await until(() => used()[0] === 'Engine default')
+  expect(layers.size).toBe(0)
+  expect(library.list().some(({ id }) => id === 'mine')).toBe(false)
+})

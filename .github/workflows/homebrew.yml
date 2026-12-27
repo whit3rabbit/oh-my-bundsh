@@ -1,0 +1,112 @@
+# Makes the Mac app for Homebrew from what npm serves, adds it to the GitHub release, and points the tap at it.
+# It is not part of release.yml, which npm trusts to publish: the token for the tap must not be near that.
+name: Homebrew
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A version that is on npm and has a GitHub release, such as 0.0.3
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homebrew
+
+env:
+  VERSION: ${{ inputs.version || github.event.release.tag_name }}
+
+jobs:
+  app:
+    if: ${{ !github.event.release.prerelease }}
+    name: app (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - { os: macos-15, arch: arm64 }
+          - { os: macos-15-intel, arch: x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: bun scripts/pack-cask.ts "darwin-${{ matrix.arch }}" "${VERSION#v}"
+      - name: Use it from the zip file, through a link as Homebrew makes one
+        run: |
+          mkdir "$RUNNER_TEMP/check"
+          ditto -x -k dist/cask/*.zip "$RUNNER_TEMP/check"
+          codesign --verify --deep --strict "$RUNNER_TEMP/check/Oh My BunDSH.app"
+          ln -s "$RUNNER_TEMP/check/Oh My BunDSH.app/Contents/Resources/bin/bundsh" "$RUNNER_TEMP/bundsh"
+          BUNDSH_HOME="$RUNNER_TEMP/state" "$RUNNER_TEMP/bundsh" plugin list | tee "$RUNNER_TEMP/plugins"
+          grep -q '^on  *banner' "$RUNNER_TEMP/plugins"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-${{ matrix.arch }}
+          path: dist/cask/*.zip
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
+  cask:
+    needs: app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      # To add the files to the release.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: app-*
+          path: app
+          merge-multiple: true
+      - name: Add the files to the release, and fill in the cask
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=${VERSION#v}
+          mkdir published
+          there=$(gh release view "v$version" --json assets --jq '.assets[].name')
+          for arch in arm64 x64; do
+            file="bundsh-$version-macos-$arch.zip"
+            # Never replaced: the hash of a published file is in the tap, and two builds of the app differ.
+            if ! grep -qxF "$file" <<< "$there"; then
+              gh release upload "v$version" "app/$file"
+            fi
+            # Hashed as users get it.
+            gh release download "v$version" --pattern "$file" --dir published
+          done
+          sha() { sha256sum "published/bundsh-$version-macos-$1.zip" | cut -d' ' -f1; }
+          sed -e "s/@@VERSION@@/$version/" -e "s/@@SHA_ARM@@/$(sha arm64)/" -e "s/@@SHA_INTEL@@/$(sha x64)/" packaging/homebrew/bundsh.rb > bundsh.rb
+          ruby -c bundsh.rb
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: whit3rabbit/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+      - name: Push the cask to the tap
+        run: |
+          cp bundsh.rb tap/Casks/bundsh.rb
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add Casks/bundsh.rb
+          git diff --cached --quiet && echo "The tap has it already" && exit 0
+          git commit -m "Update bundsh to ${VERSION#v}"
+          git push

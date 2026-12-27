@@ -17,7 +17,7 @@ The tools are the engine's own ([dsh-tool-session-query](https://github.com/whit
 - Only sessions that were started in the same directory can be found or read. The tools refuse the others.
 - The engine keeps a searchable copy of the text of all sessions in `cache/session-search`, next to the sessions themselves. It is there for the search in the sidebar too, so it stays when you turn this plugin off. You can delete the folder while bundsh is stopped. Nothing goes online.
 
-To turn it off, run `bundsh plugin disable session-search`.
+It is on by default. To turn it off, run `bundsh plugin disable session-search` and restart `bundsh`.
 
 ## What we changed
 
@@ -26,6 +26,6 @@ The engine answers at once from what it has indexed so far. Right after the firs
 ## Limits
 
 - With a long history, the first search after an update can end before the index is ready. The agent then gets what was found, with a note that some matches may be missing. It gets the same note when a stored session is damaged.
-- It finds at most 100 sessions. Text from the results of tools is not searched, only what you, the model and its tool calls said.
+- It finds at most 100 sessions. It searches titles, your messages, and the model's replies, thinking and tool calls. Text from the results of tools is not searched.
 - The five tools add their descriptions to every request to the model.
 - The engine has its own switch for the same tools: "Session search" on the Plugins page. Use one or the other. With both on, bundsh prints that `bundsh-session-search` did not start, and you get the engine's version.

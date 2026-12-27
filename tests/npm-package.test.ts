@@ -9,7 +9,7 @@ import { prepareProfile, profileDir } from '../packages/launcher/src/profile.ts'
 import { purge, purgeable, removeInstallation } from '../packages/launcher/src/uninstall.ts'
 import upstream from '../packages/launcher/upstream.json' with { type: 'json' }
 import { newestPin, type Release } from '../scripts/engine.ts'
-import { engineVersion, replaceLinks } from '../scripts/pack-npm.ts'
+import { engineReadme, engineVersion, replaceLinks } from '../scripts/pack-npm.ts'
 import { bundsh, freshEnv, packages, temp } from './helpers.ts'
 
 const exe = process.platform === 'win32' ? '.exe' : ''
@@ -48,17 +48,30 @@ describe('the engine that npm installed', () => {
     expect(() => engineVersion('v0.4.0-alpha.2-bun1.5.0-r2')).toThrow('not a privacy release')
   })
 
-  test('is pinned to the newest privacy release that has a file for every platform', () => {
-    const names = Object.values(upstream.platforms).map(({ asset }) => asset)
+  test.each(Object.keys(upstream.platforms) as (keyof typeof upstream.platforms)[])('its page on npm for %s sends people to bundsh', (name) => {
+    const readme = engineReadme(name)
+    expect(readme).toStartWith(`# @bundsh/engine-${name}\n`)
+    expect(readme).toContain('```sh\nnpm install -g bundsh\n')
+    expect(readme).toContain(upstream.platforms[name].sha256)
+    expect(readme).not.toContain('undefined')
+  })
+
+  test('is pinned to the newest privacy release that has every file for every platform', () => {
+    const engines = Object.values(upstream.platforms).map(({ asset }) => asset)
+    const windows = ['aarch64-apple-darwin', 'x86_64-apple-darwin', 'x86_64-unknown-linux-gnu', 'x86_64-pc-windows-msvc.exe'].map(target => `dsh-desktop-${target}`)
+    const names = [...engines, ...windows]
     const release = (tag_name: string, day: number, assets = names, draft = false): Release =>
       ({ tag_name, draft, published_at: `2026-12-${day}T00:00:00Z`, assets: assets.map(name => ({ name, digest: `sha256:${tag_name}/${name}` })) })
     const pin = newestPin([
       release('v1-privacy', 10), release('v2-privacy', 12), release('v3', 13),
-      release('v4-privacy', 14, names.slice(1)), release('v5-privacy', 15, names, true),
+      release('v4-privacy', 14, names.slice(1)), release('v5-privacy', 15, names, true), release('v6-privacy', 16, engines),
     ])
     expect(pin.tag).toBe('v2-privacy')
     expect(pin.repository).toBe('whit3rabbit/dsh-bun')
-    expect(Object.values(pin.platforms).map(({ asset, sha256 }) => `${asset} ${sha256}`)).toEqual(names.map(name => `${name} v2-privacy/${name}`))
+    const pinned = (assets: { asset: string; sha256: string }[]) => assets.map(({ asset, sha256 }) => `${asset} ${sha256}`)
+    expect(pinned(Object.values(pin.platforms))).toEqual(engines.map(name => `${name} v2-privacy/${name}`))
+    expect(pinned(Object.values(pin.platforms).flatMap(({ desktop }) => desktop ?? []))).toEqual(windows.map(name => `${name} v2-privacy/${name}`))
+    expect(Object.entries(pin.platforms).filter(([, { desktop }]) => !desktop).map(([name]) => name)).toEqual(['linux-arm64'])
     expect(() => newestPin([release('v3', 13)])).toThrow('no finished privacy release')
   })
 
