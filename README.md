@@ -177,7 +177,7 @@ The agent can run commands and read your files. Read the engine's [safety notes]
 
 Starting `bundsh` makes no outside requests in our test, which watches the first 12 seconds through a recording proxy. The proxy cannot see a connection that ignores proxy settings.
 
-These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, the same actions on the Marketplace tab of the Skills page, `/auto setup`, your model provider, a push or pull in the Git tab, web content in a file preview, web search and web fetch, and sites you let the agent's browser open. Once you allow one public site, its pages can load from, and send to, any public address. An MCP server that you allowed, or added yourself, starts with `bundsh` and may go online then. The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.
+These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, the same actions on the Marketplace tab of the Skills page, `/auto setup`, **Settings > Pet** once you connect to Petdex, your model provider, a push or pull in the Git tab, web content in a file preview, web search and web fetch, and sites you let the agent's browser open. Once you allow one public site, its pages can load from, and send to, any public address. An MCP server that you allowed, or added yourself, starts with `bundsh` and may go online then. The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.
 
 ## How it fits together
 
