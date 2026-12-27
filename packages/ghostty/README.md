@@ -4,9 +4,11 @@ Draws the shell tabs of the right sidebar with [Ghostty](https://ghostty.org)'s 
 
 Only the drawing changes. The engine still starts and keeps the shells, so your login shell stays the default, the arrow beside **New terminal** still offers the others (`bash`, `zsh`, `fish` and so on), and a page reload finds the same shell again.
 
-The terminal, about 1.8 MB, or 0.6 MB as it is sent, comes from bundsh itself when you open the first shell tab. It contacts nothing else. If it cannot start, the tabs go back to xterm.js, your shells keep running, and the browser's console says why.
+The terminal, about 1.8 MB, or 0.65 MB as it is sent, comes from bundsh itself when you open the first shell tab. It contacts nothing else. If it cannot start, the tabs use xterm.js until you reload the page, your shells keep running, and the browser's console says why.
 
-To go back to xterm.js yourself, run `bundsh plugin disable ghostty` and restart `bundsh`.
+Shells in the panel at the bottom come from [sidebar](../sidebar), which draws them with xterm.js.
+
+It is on by default. To go back to xterm.js yourself, run `bundsh plugin disable ghostty` and restart `bundsh`.
 
 ## Different from xterm.js
 
@@ -30,7 +32,7 @@ It needs the engine's dependencies, which `bun run engine:build` installs. A tes
 
 | Path | What it is |
 | --- | --- |
-| `src/client/terminal.tsx`, `index.ts` | Follow the engine's files of the same name. A test fails when those change, so that you can carry the change over |
+| `src/client/terminal.tsx`, `LazyTerminalBody.tsx`, `index.ts` | Follow the engine's files of the same name. A test fails when those change, so that you can carry the change over |
 | `src/client/emulator.ts`, `keys.ts` | Correct where gespenst differs from xterm.js: sizes, shortcuts, copying, input methods |
 | `src/engine` | Copied from the engine. Never edit it |
 | `lib` | Built. Never edit it |

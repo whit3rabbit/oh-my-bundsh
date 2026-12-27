@@ -1,8 +1,18 @@
 # @bundsh/themes
 
-Colors for the whole Web UI, in **Settings > Themes**. Eight themes are included, you can import others, and you can make your own from three colors. Nothing changes until you choose one.
+Changes the colors of the whole Web UI. Eight themes are included, you can import others, and you can make your own from three colors.
 
-[How to make, import and ship themes](../../docs/themes.md)
+It is on by default, but nothing changes until you choose a theme. To turn it off, run `bundsh plugin disable themes` and restart `bundsh`.
+
+## Use it
+
+Open **Settings > Themes** and click a theme. **Engine default** brings the usual look back. There are no slash commands and no tools for the agent.
+
+- **Import** reads a file or pasted text, and shows the theme before you save it.
+- **Get template** saves a file to start your own theme from.
+- **Export** saves a theme for bundsh or for the DSH Theme plugin. **Delete** is there for themes that you saved.
+
+[How to make, import and ship themes](../../docs/themes.md) has the format, the files that can be imported, and the API for other plugins.
 
 ## How it works
 

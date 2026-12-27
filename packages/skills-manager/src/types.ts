@@ -216,6 +216,7 @@ export interface MarketplaceBridge {
     skills: string[]
     programs: string[]
     leftOut: string[]
+    /** An upgrade found the files that were there. `approved` can have changed all the same. */
     upToDate?: boolean
   }>
   uninstallPlugin(id: string): Promise<void>
