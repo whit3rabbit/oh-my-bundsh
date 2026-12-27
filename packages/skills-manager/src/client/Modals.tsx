@@ -1,8 +1,9 @@
 /** Modals for skill details, creation, import, plugin approval, and Git skill selection. */
 import { useState, type ChangeEvent, type DragEvent } from 'react'
-import type { PluginPreview, SkillDetail, SkillItem, UploadFilePayload, WorkspaceInfo } from '../types.ts'
+import type { NpxAddResult, NpxPreview, PluginPreview, SkillDetail, SkillItem, UploadFilePayload, WorkspaceInfo } from '../types.ts'
 import { apiPost, fileToBase64 } from './api.ts'
 import type { DshPrimitives } from './dsh-types.ts'
+import { SourceIcon } from './SourceIcon.tsx'
 
 const KEBAB_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
@@ -416,6 +417,171 @@ export function PluginApprovalModal({
   )
 }
 
+/** The skills that a source has, with a checkbox each. */
+function SkillPicker({ ui, available, selected, onChange }: {
+  ui: DshPrimitives
+  available: { name: string; description: string }[]
+  selected: Set<string>
+  onChange: (next: Set<string>) => void
+}) {
+  const toggle = (name: string): void => {
+    const next = new Set(selected)
+    if (!next.delete(name)) next.add(name)
+    onChange(next)
+  }
+  return (
+    <div className="bsm-field" style={{ marginBottom: 0 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span className="bsm-label">Select skills to install ({available.length} found)</span>
+        <ui.Button
+          variant="ghost"
+          size="sm"
+          onClick={() => onChange(selected.size === available.length ? new Set() : new Set(available.map(a => a.name)))}
+        >
+          {selected.size === available.length ? 'Clear all' : 'Select all'}
+        </ui.Button>
+      </div>
+      <div className="bsm-group" style={{ maxHeight: 260, overflowY: 'auto' }}>
+        {available.map(item => (
+          <div key={item.name} className="bsm-row">
+            <label className="bsm-check-label" style={{ alignItems: 'flex-start', width: '100%' }}>
+              <input type="checkbox" checked={selected.has(item.name)} onChange={() => toggle(item.name)} />
+              <div className="bsm-row-main">
+                <span className="bsm-skill-name">{item.name}</span>
+                <span className="bsm-skill-desc">{item.description}</span>
+              </div>
+            </label>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** The icon of each app that `npx skills` names differently from the sources of this page. */
+const APP_ICONS: Record<string, string> = {
+  'claude-code': 'claude', 'gemini-cli': 'gemini', 'github-copilot': 'copilot', 'kiro-cli': 'kiro', 'qwen-code': 'qwen', 'hermes-agent': 'hermes',
+}
+
+/** Add skills with `npx skills`: a source, then its skills and the apps that get a link. */
+export function AddNpxSkillsModal({ ui, workspace, onClose, onDone }: {
+  ui: DshPrimitives
+  /** Install into this project. Without it, for all projects. */
+  workspace?: WorkspaceInfo
+  onClose: () => void
+  onDone: (message: string, ok: boolean) => void
+}) {
+  const [source, setSource] = useState('')
+  const [found, setFound] = useState<NpxPreview | null>(null)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [apps, setApps] = useState<Set<string>>(new Set())
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const place = workspace ? { scope: 'project', workspace: workspace.path } : { scope: 'global' }
+  const folder = workspace ? '.agents/skills' : '~/.agents/skills'
+
+  const submit = async (): Promise<void> => {
+    const from = source.trim()
+    if (!from) {
+      setError('Enter owner/repo, a Git URL, or a local folder path.')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      if (!found) {
+        const next = await apiPost<NpxPreview>('/npx/preview', { ...place, source: from })
+        if (next.available.length === 0) {
+          setError(`${from} has no skill that bundsh can read.${next.unusable.length > 0 ? ` Their names cannot be used: ${next.unusable.join(', ')}.` : ''}`)
+          return
+        }
+        setFound(next)
+        setSelected(new Set(next.available.length === 1 ? [next.available[0]!.name] : []))
+        return
+      }
+      const { installed, failed } = await apiPost<NpxAddResult>('/npx/add', { ...place, source: from, skills: [...selected], apps: [...apps] })
+      const problems = failed.map(({ name, error: reason }) => `${name}: ${reason}`).join(' ')
+      if (installed.length === 0) {
+        setError(problems || 'Nothing was installed.')
+        return
+      }
+      onDone(`Installed ${installed.join(', ')} from ${from}.${problems ? ` Not everything worked. ${problems}` : ''}`, failed.length === 0)
+      onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const linked = found?.apps.filter(app => !app.shared) ?? []
+  const sharing = found?.apps.filter(app => app.shared) ?? []
+  return (
+    <ui.Modal
+      open
+      onClose={onClose}
+      title={workspace ? `Add skills to ${workspace.label}` : 'Add skills for all projects'}
+      closeLabel="Cancel"
+      footer={(
+        <div className="bsm-modal-footer">
+          <ui.Button variant="outline" onClick={onClose} disabled={busy}>Cancel</ui.Button>
+          {found && <ui.Button variant="outline" onClick={() => { setFound(null); setError(null) }} disabled={busy}>Back</ui.Button>}
+          <ui.Button variant="primary" onClick={() => void submit()} disabled={busy || (found !== null && selected.size === 0)}>
+            {busy ? (found ? 'Installing…' : 'Loading…') : found ? `Install (${selected.size})` : 'Fetch skills'}
+          </ui.Button>
+        </div>
+      )}
+    >
+      {error && <div className="bsm-banner bsm-banner-err" style={{ marginBottom: 12 }}>{error}</div>}
+      <div className="bsm-field">
+        <label className="bsm-label" htmlFor="bsm-npx-source">Source (owner/repo, Git URL, or local folder)</label>
+        <input
+          id="bsm-npx-source"
+          className="bsm-input"
+          placeholder="owner/repo or ~/path/to/skills"
+          value={source}
+          disabled={busy || found !== null}
+          onChange={e => setSource(e.target.value)}
+        />
+        <span className="bsm-settings-desc">
+          The same as npx skills add. A skill is instructions that your agents follow, so add only from authors that you trust.
+        </span>
+      </div>
+      {found && (
+        <>
+          <SkillPicker ui={ui} available={found.available} selected={selected} onChange={setSelected} />
+          {found.unusable.length > 0 && <div className="bsm-settings-desc">Left out, as bundsh cannot read their names: {found.unusable.join(', ')}</div>}
+          <div className="bsm-field" style={{ margin: '12px 0 0' }}>
+            <span className="bsm-label">Apps</span>
+            <span className="bsm-settings-desc">
+              Skills go into {folder}, which bundsh reads{sharing.length > 0 ? `, and so do ${sharing.map(app => app.name).join(', ')}` : ''}.
+              {linked.length > 0 ? ' These need a link. Choose those that should have the skills too:' : ''}
+            </span>
+            <div className="bsm-checkbox-row" style={{ margin: 0 }}>
+              {linked.map(app => (
+                <label key={app.id} className="bsm-check-label">
+                  <input
+                    type="checkbox"
+                    checked={apps.has(app.id)}
+                    disabled={busy}
+                    onChange={() => {
+                      const next = new Set(apps)
+                      if (!next.delete(app.id)) next.add(app.id)
+                      setApps(next)
+                    }}
+                  />
+                  <SourceIcon source={APP_ICONS[app.id] ?? app.id} label={app.name} />
+                  {app.name}
+                </label>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </ui.Modal>
+  )
+}
+
 export function AddRepoSkillsModal({
   ui,
   onClose,
@@ -430,15 +596,6 @@ export function AddRepoSkillsModal({
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-
-  const toggle = (name: string): void => {
-    setSelected((prev) => {
-      const next = new Set(prev)
-      if (next.has(name)) next.delete(name)
-      else next.add(name)
-      return next
-    })
-  }
 
   const submit = async (): Promise<void> => {
     if (!source.trim()) {
@@ -504,31 +661,7 @@ export function AddRepoSkillsModal({
         />
       </div>
       {available && (
-        <div className="bsm-field" style={{ marginBottom: 0 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="bsm-label">Select skills to install ({available.length} found)</span>
-            <ui.Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setSelected(selected.size === available.length ? new Set() : new Set(available.map(a => a.name)))}
-            >
-              {selected.size === available.length ? 'Clear all' : 'Select all'}
-            </ui.Button>
-          </div>
-          <div className="bsm-group" style={{ maxHeight: 260, overflowY: 'auto' }}>
-            {available.map(item => (
-              <div key={item.name} className="bsm-row">
-                <label className="bsm-check-label" style={{ alignItems: 'flex-start', width: '100%' }}>
-                  <input type="checkbox" checked={selected.has(item.name)} onChange={() => toggle(item.name)} />
-                  <div className="bsm-row-main">
-                    <span className="bsm-skill-name">{item.name}</span>
-                    <span className="bsm-skill-desc">{item.description}</span>
-                  </div>
-                </label>
-              </div>
-            ))}
-          </div>
-        </div>
+        <SkillPicker ui={ui} available={available} selected={selected} onChange={setSelected} />
       )}
     </ui.Modal>
   )

@@ -4,6 +4,11 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Added
+
+- Skills page: **Add skills** and **Remove** do what `npx skills` does, for all projects or for one, without Node.js. They use the same files, so the terminal and the page agree
+- Skills page: each app has an icon, and a shared skill shows which apps link to it. Skills of Kiro, Crush, Qwen Code, OpenClaw and Hermes Agent can be used too: they are off until you switch them on
+
 ## [0.0.3] - 2026-12-27
 
 The first release with a desktop window. The engine is now `v0.4.0-rc.1-bun1.5.0-r4-privacy`.
