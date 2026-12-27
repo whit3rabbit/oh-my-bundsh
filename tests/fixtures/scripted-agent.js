@@ -140,6 +140,13 @@ export function apply(ctx, config) {
         // The engine waits for this when it closes the child.
         if (scenario.closes) child.ctx.effect(() => () => new Promise((resolve) => { setTimeout(resolve, scenario.closes) }))
       })
+      let parked = !scenario.parks
+      const stopParking = ctx.on('agent/status', ({ agent: child, status }) => {
+        if (parked || child === agent || status !== 'idle') return
+        parked = true
+        child.inject(createUserMessage({ content: [{ type: 'text', text: 'By the way' }], source: { kind: 'user' } }))
+        setTimeout(() => { child.wake() }, scenario.parks)
+      })
       if (scenario.saves) {
         // The same class that the plugin uses.
         const { SavedReports } = await import(config.reports)
@@ -164,6 +171,7 @@ export function apply(ctx, config) {
       stopApproving()
       stopMeddling()
       stopClosing()
+      stopParking()
       if (scenario.archive) await ctx.get('workspaceRegistry').archiveSession(agent.session.id)
       if (!scenario.stays) await dispose?.()
     }

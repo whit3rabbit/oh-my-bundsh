@@ -42,6 +42,8 @@ export function apply(ctx: Context): void {
   }
 
   ctx.on('agent/status', update)
+  // Such a message can also arrive after the child's last status.
+  ctx.on('agent/inbox/inserted', update)
   ctx.on('subagent/start', ({ id, runId }) => {
     const child = ctx.agents.get(id)
     if (child) children.set(runId, child)

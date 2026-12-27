@@ -153,6 +153,8 @@ export interface Scenario {
   meddle?: [string, string]
   /** How long the engine takes to close a child agent, in milliseconds. */
   closes?: number
+  /** A message that wakes nobody reaches a child as it stops, so the engine keeps it open. It is woken after this time, in milliseconds. */
+  parks?: number
   /** How long the code review plugin takes to save a report, in milliseconds. */
   saves?: number
   /** How long the user takes for each answer or approval, in milliseconds. */
