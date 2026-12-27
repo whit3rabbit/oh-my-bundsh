@@ -1,6 +1,6 @@
 {
   "name": "bundsh",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "A private-by-default coding agent with a Web UI, built on DeepSeek Harness and Bun",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/launcher" },

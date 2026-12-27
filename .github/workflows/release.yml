@@ -136,7 +136,7 @@ jobs:
       matrix:
         os: [macos-15, ubuntu-24.04, windows-2025]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions: {}
     steps:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -148,9 +148,10 @@ jobs:
         env:
           VERSION: ${{ needs.pack.outputs.version }}
         run: |
-          # npm shows a new version after a short while.
-          for _ in 1 2 3 4 5 6; do
-            npx --yes "bundsh@$VERSION" help && exit 0
-            sleep 20
+          # For 0.0.1, npm took 11 minutes to serve every package. Until then it installs bundsh without its engine, and
+          # npx would use that copy again, so each try gets a cache of its own.
+          for try in {1..40}; do
+            npx --yes --cache "npm-cache-$try" "bundsh@$VERSION" help && exit 0
+            sleep 30
           done
           exit 1
