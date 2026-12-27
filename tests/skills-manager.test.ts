@@ -701,7 +701,7 @@ describe('npx skills', () => {
       expect((await api('/api/bundsh-skills-manager/npx/add', { ...at, source, skills: ['one'], apps: [] }, false)).status).toBe(403)
 
       const preview = (await call('preview', { ...at, source })).data
-      expect(preview.available.map((skill: { name: string }) => skill.name).sort()).toEqual(['one', 'two'])
+      expect(preview.available.map((skill: { name: string }) => skill.name)).toEqual(['one', 'two'])
       expect(preview.unusable).toEqual(['Odd Name'])
       expect(preview.apps).toContainEqual({ id: 'claude-code', name: 'Claude Code', shared: false })
       expect(exists(join(userHome, '.agents'))).toBe(false)

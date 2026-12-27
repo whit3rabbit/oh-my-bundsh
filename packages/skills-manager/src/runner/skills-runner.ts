@@ -150,7 +150,7 @@ async function add(request: RunnerRequest & { op: 'add' }): Promise<NpxAddResult
       symlinks: 'reject', gitignore: false, telemetry: false,
     })
     for (const { skill, agent, message } of result.failed) failed.push({ name: skill, error: `${agent}: ${message}` })
-    return { installed: [...new Set(result.installed.map(({ skill }) => skill))], failed }
+    return { installed: [...new Set(result.installed.map(({ skill }) => skill))].sort(), failed }
   } finally {
     await source.dispose()
   }
@@ -159,7 +159,8 @@ async function add(request: RunnerRequest & { op: 'add' }): Promise<NpxAddResult
 async function preview(request: RunnerRequest & { op: 'preview' }): Promise<NpxPreview> {
   const source = await resolveSource(request.source, { cwd: request.cwd })
   try {
-    const usable = source.skills.filter(({ name }) => NAME.test(name))
+    // The library lists skills in the order of the disk, which differs between systems.
+    const usable = source.skills.filter(({ name }) => NAME.test(name)).sort((a, b) => a.name < b.name ? -1 : 1)
     return {
       available: usable.map(({ name, description }) => ({ name, description })),
       unusable: source.skills.filter(skill => !usable.includes(skill)).map(({ name }) => name),
