@@ -38,6 +38,8 @@ export function apply(ctx: Context, config: Config): void {
   /** One review at a time for each session. */
   const active = new Map<string, AbortController>()
   const runs = new Set<Promise<void>>()
+  /** Reports that their session already has, and that are still being written. */
+  const saving = new Map<string, Promise<void>>()
 
   ctx.effect(() => async () => {
     for (const controller of active.values()) controller.abort(new Error('The code review plugin was turned off.'))
@@ -76,7 +78,9 @@ export function apply(ctx: Context, config: Config): void {
     name: 'review-status',
     description: 'Show the last code review of this session',
     async handler({ agent }) {
-      if (active.has(agent.id)) return { kind: 'success', text: 'A review is running.' }
+      const unsaved = saving.get(agent.id)
+      if (unsaved) await unsaved
+      else if (active.has(agent.id)) return { kind: 'success', text: 'A review is running.' }
       return { kind: 'success', text: await saved.read(agent.id) ?? 'This session has no code review yet.' }
     },
   })
@@ -97,7 +101,9 @@ export function apply(ctx: Context, config: Config): void {
       text = `## Code review did not finish\n\n${reason instanceof Error ? reason.message : String(reason)}`
       instruction = 'Tell the user this, word for word. Do not try again and do not review the code yourself.'
     }
-    await save(agent, text)
+    // Not awaited before the reply: no agent runs in between, so a slow disk would make bundsh look idle.
+    const written = save(agent, text)
+    saving.set(agent.id, written)
     try {
       agent.followup(createUserMessage({
         content: [{ type: 'text', text: `${text}\n\n---\n${instruction}` }],
@@ -107,6 +113,8 @@ export function apply(ctx: Context, config: Config): void {
       // The session was closed in the meantime. /review-status still has the report.
       ctx.logger.warn(`code review: could not deliver the report: ${String(error)}`)
     }
+    await written
+    saving.delete(agent.id)
   }
 
   /** A full disk must not cost the user the report, which the session also gets. */

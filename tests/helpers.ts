@@ -151,6 +151,12 @@ export interface Scenario {
   refuse?: boolean
   /** Another program writes this file, with this text, after a tool has read it and right before the tool writes. */
   meddle?: [string, string]
+  /** How long the engine takes to close a child agent, in milliseconds. */
+  closes?: number
+  /** A message that wakes nobody reaches a child as it stops, so the engine keeps it open. It is woken after this time, in milliseconds. */
+  parks?: number
+  /** How long the code review plugin takes to save a report, in milliseconds. */
+  saves?: number
   /** How long the user takes for each answer or approval, in milliseconds. */
   thinks?: number
 }
@@ -164,7 +170,7 @@ export function scripted(env: Record<string, string | undefined>, scenarios: Rec
   const files = temp()
   const [input, output, patch] = [join(files, 'in.json'), join(files, 'out.json'), join(files, 'patch.yml')]
   writeFileSync(input, JSON.stringify(scenarios))
-  writeFileSync(patch, JSON.stringify([...rows, { insert: [{ id: 'scripted-agent', name: '@fixture/scripted-agent', config: { scenarios: input, output } }] }]))
+  writeFileSync(patch, JSON.stringify([...rows, { insert: [{ id: 'scripted-agent', name: '@fixture/scripted-agent', config: { scenarios: input, output, reports: join(packages, 'code-review/src/saved.ts') } }] }]))
   return { args: ['--patch', patch], output }
 }
 

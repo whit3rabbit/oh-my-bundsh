@@ -121,14 +121,44 @@ test.concurrent('keeps showing working while only a child agent is busy, until i
   const { review } = await runAgents({
     review: {
       cwd: temp(),
-      commands: ['/review Look at it', { until: 'child' }, { until: 'agent' }],
+      // As on a slow computer: both take longer than the plugin waits before it reports a state.
+      closes: 500,
+      // Also longer than the parent's reply, so /review-status has to wait for the report.
+      saves: 1500,
+      commands: ['/review Look at it', { until: 'child' }, { until: 'agent' }, '/review-status'],
       child: [{ call: pause(1) }, { say: 'Looks good' }],
       steps: [{ call: pause(0.4) }, { say: 'Done' }],
     },
   }, pane.env)
   expect(review?.child.results).toHaveLength(1)
   expect(review?.results).toHaveLength(1)
+  expect(review?.replies.at(-1)?.text).toContain('Looks good')
   expect(pane.statesOfAgents()).toEqual(['working', RELEASE])
+}, 60_000)
+
+test.concurrent('keeps showing working while a dispatched task runs and closes, until its parent has replied', async () => {
+  const pane = await herdr()
+  const { task } = await runAgents({
+    task: {
+      cwd: temp(),
+      closes: 500,
+      commands: [{ send: 'Go' }, { until: 'agent' }, { until: 'agent' }],
+      child: [{ call: pause(0.4) }, { say: 'Found it' }],
+      steps: [{ call: ['dispatch_task', { title: 'Look', prompt: 'Look at it' }] }, { say: 'Waiting' }, { call: pause(0.4) }, { say: 'Done' }],
+    },
+  }, pane.env)
+  expect(task?.child.results).toHaveLength(1)
+  expect(task?.results).toHaveLength(2)
+  expect(pane.statesOfAgents()).toEqual(['working', RELEASE])
+}, 60_000)
+
+test.concurrent('shows idle while a child agent has stopped with a message left, because nothing runs until it is woken', async () => {
+  const pane = await herdr()
+  const { review } = await runAgents({
+    review: { cwd: temp(), parks: 500, commands: ['/review Look at it', { until: 'child' }, { until: 'agent' }], child: [{ call: pause(0.4) }, { say: 'Wait' }, { call: pause(0.4) }, { say: 'Looks good' }] },
+  }, pane.env)
+  expect(review?.child.heard).toHaveLength(2)
+  expect(pane.statesOfAgents()).toEqual(['working', 'idle', 'working', RELEASE])
 }, 60_000)
 
 /** A terminal whose sessions repeat what they are told. */
