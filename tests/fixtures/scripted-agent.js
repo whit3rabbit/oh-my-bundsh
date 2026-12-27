@@ -3,6 +3,7 @@
  * Each scenario gets its own agent with the Web UI's standard preset, unless it names another. Its steps are tool calls, answers, or file writes
  * and permission changes that stand for what the user does in between. Child agents follow `child` instead.
  * A session that no scenario started, because there is none, repeats each message, or makes the tool call that it holds.
+ * `Archive this` makes it name itself, and the user archives it after that. The engine does not accept `Refuse this`.
  * With `commands`, the user types slash commands, not a message. The outcome goes to the file named by config.output.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -37,9 +38,13 @@ class Script extends LlmAdapter {
     })
   }
 
-  * obey(messages) {
+  * obey(messages, sessionId) {
     const said = message => message.role === 'user' && !textOf(message).startsWith('<system-reminder>')
     const heard = textOf(messages.findLast(said))
+    if (heard === 'Archive this') {
+      this.archive(sessionId)
+      return yield* reply({ type: 'text', text: `This is ${sessionId}.` }, 'stop')
+    }
     const answered = messages.findLastIndex(message => message.role === 'tool') > messages.findLastIndex(said)
     if (answered || !heard.startsWith('[')) return yield* reply({ type: 'text', text: `You said ${heard}` }, 'stop')
     const [tool, input] = JSON.parse(heard)
@@ -48,7 +53,7 @@ class Script extends LlmAdapter {
 
   async* stream(options) {
     if (options.purpose !== undefined) return yield* reply({ type: 'text', text: 'Title' }, 'stop')
-    if (!this.root) return yield* this.obey(options.messages)
+    if (!this.root) return yield* this.obey(options.messages, options.sessionId)
     const { steps, outcome } = options.sessionId === this.root.id ? this.root : this.child
     if (outcome === this.child.outcome) this.child.id = options.sessionId
     outcome.tools = options.tools.map(tool => tool.name)
@@ -83,6 +88,20 @@ class Script extends LlmAdapter {
 export function apply(ctx, config) {
   const script = new Script()
   ctx.llm.registerAdapter(['scripted'], script)
+  ctx.inject(['sessionController'], ({ sessionController }) => {
+    const { prompt } = sessionController
+    sessionController.prompt = function (request, ...rest) {
+      if (request.content[0]?.text === 'Refuse this') return Promise.reject(new Error('The engine refused it'))
+      return prompt.call(this, request, ...rest)
+    }
+  })
+  script.archive = (id) => {
+    const stop = ctx.on('agent/status', ({ agent, status }) => {
+      if (agent.id !== id || status !== 'idle') return
+      stop()
+      void ctx.get('workspaceRegistry').archiveSession(id).then(() => { process.stderr.write(`archived ${id}\n`) })
+    })
+  }
   void run().catch(error => ({ error: String(error?.stack ?? error) })).then((outcomes) => {
     writeFileSync(config.output, JSON.stringify(outcomes))
     process.stderr.write('scripted agents finished\n')

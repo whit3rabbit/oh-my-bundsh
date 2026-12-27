@@ -9,6 +9,9 @@ export type Display = (state: State | undefined) => Promise<boolean>
  */
 const SETTLE_MS = 100
 
+/** After this time a state that did not arrive is sent again. Nothing else would correct it before the next change. */
+const RETRY_MS = 5000
+
 /** Sends the latest state to one display, in the background. */
 export class Reporter {
   private wanted: State | undefined
@@ -23,8 +26,15 @@ export class Reporter {
   report(state: State): void {
     if (this.released || state === this.wanted) return
     this.wanted = state
+    this.sendIn(SETTLE_MS)
+  }
+
+  private sendIn(delay: number): void {
     clearTimeout(this.timer)
-    this.timer = setTimeout(() => { this.sending = this.sending.then(() => this.send()) }, SETTLE_MS)
+    this.timer = setTimeout(() => {
+      this.timer = undefined
+      this.sending = this.sending.then(() => this.send())
+    }, delay)
   }
 
   /** Takes a few seconds at most, when Herdr does not answer. */
@@ -39,5 +49,7 @@ export class Reporter {
     const state = this.wanted
     if (this.released || state === this.shown) return
     if (await this.display(state) || await this.display(state)) this.shown = state
+    // A newer state that waits to be sent takes its place.
+    else if (!this.released && this.timer === undefined) this.sendIn(RETRY_MS)
   }
 }
