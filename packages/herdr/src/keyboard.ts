@@ -7,8 +7,11 @@ export const STOP = '\u001B[?2004l'
 
 const PASTE_START = '\u001B[200~'
 const PASTE_END = '\u001B[201~'
-/** A key sequence, one control character, or text. An unfinished sequence matches nothing and waits for its rest. */
-const KEY = /\u001B\[[0-?]*[ -/]*[@-~]|\u001BO.|\u001B[^[O\u001B]|\u001B(?=\u001B)|[\0-\u001A\u001C-\u001F\u007F]|[^\0-\u001F\u007F]+/uy
+/**
+ * A key sequence, the start of one that was cut off, one control character, or text. An unfinished sequence matches nothing
+ * and waits for its rest, unless what follows cannot belong to it: Escape or Alt+[ must not swallow the next Enter or Ctrl+C.
+ */
+const KEY = /\u001B\[[0-?]*[ -/]*[@-~]|\u001BO[ -~]|\u001B[^[O\0-\u001F\u007F]|\u001B(?:O|\[[0-?]*[ -/]*)?(?=[^ -~])|[\0-\u001A\u001C-\u001F\u007F]|[^\0-\u001F\u007F]+/uy
 
 export interface KeyboardEvents {
   submit(message: string): void
@@ -26,6 +29,11 @@ export class Keyboard {
   constructor(private readonly on: KeyboardEvents) {}
 
   feed(chunk: string): void {
+    // A paste that never ends must not take away Ctrl+C. Inside a paste it does not come as a piece of its own.
+    if (this.pasting && chunk === '\u0003') {
+      this.pasting = false
+      this.unread = ''
+    }
     this.unread += chunk
     while (this.pasting ? this.paste() : this.key()) { /* until nothing complete is left */ }
   }
@@ -58,9 +66,8 @@ export class Keyboard {
   }
 
   private erase(): void {
-    const characters = [...this.draft]
-    if (characters.pop() === undefined) return
-    this.draft = characters.join('')
+    if (this.draft === '') return
+    this.draft = this.draft.slice(0, /[\uD800-\uDBFF][\uDC00-\uDFFF]$/.test(this.draft.slice(-2)) ? -2 : -1)
     this.on.echo('\b \b')
   }
 

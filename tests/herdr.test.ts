@@ -3,6 +3,7 @@ import { createServer, type Server, type Socket } from 'node:net'
 import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { engineDir } from '../packages/launcher/src/engine.ts'
+import { apply } from '../packages/herdr/src/index.ts'
 import { Keyboard } from '../packages/herdr/src/keyboard.ts'
 import { cli, engine, freshEnv, launch, launchInTerminal, runAgents, scripted, temp, type Outcome } from './helpers.ts'
 
@@ -96,6 +97,9 @@ test.concurrent.skipIf(process.platform === 'win32')('tells Herdr how to start i
     return pane.requests[0]?.params.resume_argv
   }
   expect(await resume({}, ['--public-url', 'http://localhost/a'])).toEqual(['bundsh', '--public-url', 'http://localhost/a', '--no-open', '--port', '0'])
+  // Herdr's limits: 64 parts, and 8192 bytes.
+  expect(await resume({}, Array.from({ length: 32 }, () => ['--public-url', 'http://localhost/a']).flat())).toBeUndefined()
+  expect(await resume({}, ['--public-url', `http://localhost/${'a'.repeat(8192)}`])).toBeUndefined()
   // Herdr refuses an apostrophe, and the state with it.
   expect(await resume({}, ['--public-url', "http://localhost/it's"])).toBeUndefined()
   expect(await resume({ BUNDSH_HOME: join(home, 'other') })).toBeUndefined()
@@ -201,6 +205,90 @@ test.concurrent.skipIf(process.platform === 'win32')('works on what is typed int
   expect(pane.states()).toEqual([...states.slice(0, -1), RELEASE])
 }, 60_000)
 
+test.concurrent('sends a state again that Herdr did not take, although nothing changes', async () => {
+  const pane = await herdr((socket, count) => { socket.end(count <= 2 ? '' : '{"id":"","result":{"type":"ok"}}\n') })
+  const app = launch({ env: freshEnv(pane.env) })
+  await app.until('dsh web:')
+  for (const deadline = Date.now() + 20_000; pane.requests.length < 3 && Date.now() < deadline;) await Bun.sleep(50)
+  expect(await app.stop()).toBe(0)
+  expect(pane.states()).toEqual(['idle', 'idle', 'idle', RELEASE])
+}, 60_000)
+
+test('stays blocked until every question is answered or its agent is closed', async () => {
+  const pane = await herdr()
+  const listeners = new Map<string, (payload: object) => void>()
+  let release: (() => Promise<void>) | undefined
+  const agent = (id: string) => ({ id, status: 'running', inbox: { nextTurn: [], nextStep: [] } })
+  const [one, two] = [agent('one'), agent('two')]
+  const ctx = {
+    agents: { list: () => [one, two] },
+    get: () => undefined,
+    inject: () => {},
+    on: (name: string, listener: (payload: object) => void) => { listeners.set(name, listener) },
+    effect: (setUp: () => () => Promise<void>) => { release = setUp() },
+  }
+  const usual = { ...process.env }
+  Object.assign(process.env, pane.env)
+  try {
+    apply(ctx as never)
+  } finally {
+    for (const key of Object.keys(pane.env)) delete process.env[key]
+    Object.assign(process.env, usual)
+  }
+  const emit = async (name: string, payload: object): Promise<void> => {
+    listeners.get(name)?.(payload)
+    await Bun.sleep(400)
+  }
+  await emit('agent/paused', { agent: one, id: 'a' })
+  await emit('agent/paused', { agent: two, id: 'b' })
+  await emit('agent/resumed', { agent: one, id: 'a' })
+  expect(pane.states()).toEqual(['blocked'])
+  await emit('agent/disposed', { agent: one })
+  expect(pane.states()).toEqual(['blocked'])
+  await emit('agent/disposed', { agent: two })
+  expect(pane.states()).toEqual(['blocked', 'working'])
+  await release?.()
+  expect(pane.states()).toEqual(['blocked', 'working', RELEASE])
+})
+
+test.concurrent.skipIf(process.platform === 'win32')('starts a new session after the user archived the last one', async () => {
+  const app = inTerminal({ HC_TERMINAL_ID: 't1' })
+  await app.until(HINT)
+  const ids: string[] = []
+  for (const count of [1, 2]) {
+    app.type('Archive this\r')
+    const archived = (): string[] => [...app.stdout().matchAll(/archived (\S+)/gu)].map(([, id]) => id as string)
+    for (const deadline = Date.now() + 20_000; archived().length < count && Date.now() < deadline;) await Bun.sleep(25)
+    ids.splice(0, ids.length, ...archived())
+    expect(ids).toHaveLength(count)
+    expect(app.stdout()).toContain(`This is ${ids.at(-1)}.`)
+  }
+  expect(ids[0]).not.toBe(ids[1])
+  expect(await app.stop()).toBe(0)
+}, 60_000)
+
+test.concurrent.skipIf(process.platform === 'win32')('says so in the terminal when a message is not delivered, and delivers the next', async () => {
+  const app = inTerminal({ HC_TERMINAL_ID: 't1' })
+  await app.until(HINT)
+  app.type('Refuse this\r')
+  await app.until('Not delivered: The engine refused it')
+  app.type('Again\r')
+  await app.until('You said Again')
+  expect(await app.stop()).toBe(0)
+}, 60_000)
+
+test.concurrent.skipIf(process.platform === 'win32')('can be used and stopped after a key that looks like the start of another', async () => {
+  const app = inTerminal({ HC_TERMINAL_ID: 't1' })
+  await app.until(HINT)
+  for (const keys of ['\u001B[', '\r', 'Hello\r']) {
+    app.type(keys)
+    await Bun.sleep(100)
+  }
+  await app.until('You said Hello')
+  app.type('\u0003')
+  expect(await Promise.race([app.exited, Bun.sleep(10_000)])).toBe(130)
+}, 60_000)
+
 test.concurrent.skipIf(process.platform === 'win32')('says so in the terminal when a message cannot be worked on', async () => {
   const app = inTerminal({ HC_TERMINAL_ID: 't1' }, temp(), '')
   await app.until(HINT)
@@ -258,4 +346,15 @@ test('reads keys and pastes however they are cut up, and shows no control charac
   // Arrows, Alt+x, a function key and Escape before a key are not text.
   expect(read('a\u001B[D\u001B[1;5C\u001Bx\u001BOP\u001B\u001B[Ab\r').messages).toEqual(['ab'])
   expect(read('a\u0003').interrupts).toBe(1)
+  // Escape, Alt+[ and Alt+O are also the start of other keys. What follows them must not be lost.
+  for (const start of ['\u001B', '\u001B[', '\u001B[1;', '\u001BO']) {
+    expect(read(`a${start}`, '\r', 'b\r').messages).toEqual(['a', 'b'])
+    expect(read(`a${start}`, '\u0003').interrupts).toBe(1)
+  }
+  // The end of this paste never comes. Ctrl+C inside a paste is text.
+  expect(read('\u001B[200~a', '\u0003').interrupts).toBe(1)
+  expect(read('\u001B[200~a\u0003b\u001B[201~').interrupts).toBe(0)
+  const started = performance.now()
+  read('\u{1F600}'.repeat(100_000), '\u007F'.repeat(100_000))
+  expect(performance.now() - started).toBeLessThan(2_000)
 })
