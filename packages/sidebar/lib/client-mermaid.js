@@ -2690,7 +2690,13 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 		"form",
 		"link",
 		"meta",
-		"base"
+		"base",
+		"animate",
+		"set",
+		"animatemotion",
+		"animatetransform",
+		"handler",
+		"listener"
 	]);
 	/** A parse failure keeps nothing of the input: the caller shows the error. */
 	function sanitizeSvg(svg) {
@@ -2715,7 +2721,7 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 					node.removeAttribute(name);
 					continue;
 				}
-				if (normalized === "href" || normalized === "xlink:href") node.removeAttribute(name);
+				if (attribute.localName.toLowerCase() === "href" || normalized === "href" || normalized === "xlink:href") node.removeAttribute(name);
 			}
 		});
 		return new XMLSerializer().serializeToString(doc.documentElement);
@@ -3403,7 +3409,8 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 			const blocks = [...container.querySelectorAll(".md-code-block")];
 			const near = /* @__PURE__ */ new Map();
 			for (const block of blocks) {
-				if (!isMermaidBlock(block, bodies)) continue;
+				const mount = mounts.get(block);
+				if (!(mount !== void 0 && block.querySelector("code") === null && bodies.has(mount.source.trimEnd())) && !isMermaidBlock(block, bodies)) continue;
 				near.set(block, isNearViewportRect(block.getBoundingClientRect()));
 			}
 			for (const block of blocks) {
@@ -3418,7 +3425,7 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 					continue;
 				}
 				seen.add(block);
-				const source = block.querySelector("code")?.textContent ?? "";
+				const source = block.querySelector("code")?.textContent ?? mount?.source ?? "";
 				if (mount !== void 0 && mount.source === source) continue;
 				if (mount === void 0) {
 					const host = document.createElement("div");

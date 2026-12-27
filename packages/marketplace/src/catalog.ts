@@ -58,7 +58,7 @@ export function remote(url: string, ref?: string): Remote {
   const repo = /^(?:https:\/\/(?:www\.)?github\.com\/)?([a-z0-9][a-z0-9-]*\/[\w.-]+?)(?:\.git)?\/?$/iu.exec(url)?.[1]
   if (repo !== undefined && !/\/\.{1,2}$/u.test(repo)) return { type: 'github', repo, ...named }
   if (url.startsWith('https://')) return { type: 'git', url: cleanUrl(url), ...named }
-  if (/^ssh:\/\/(?:[\w.-]+@)?[a-z0-9][\w.-]*(?::\d+)?\/[^\s\p{Cc}]+$/iu.test(url)
+  if (/^ssh:\/\/(?:[\w][\w.-]*@)?[a-z0-9][\w.-]*(?::\d+)?\/[^\s\p{Cc}]+$/iu.test(url)
     || /^[\w][\w.-]*@[a-z0-9][\w.-]*:[^\s\p{Cc}-][^\s\p{Cc}]*$/iu.test(url)) return { type: 'git', url, ...named }
   throw new Error(`"${url}" is not a source. Use owner/repo, an https:// or SSH Git URL, or a folder that starts with ./, ~/ or /.`)
 }

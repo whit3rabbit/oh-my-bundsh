@@ -159,6 +159,7 @@ export async function writeWorkspaceUpload(input: WorkspaceUploadInput): Promise
   const { cwd, dir, relativePath, chunks, replace } = input
   const target = uploadTarget(cwd, dir, relativePath)
   const safeTarget = resolveTarget(cwd, target)
+  await saveTarget(cwd, safeTarget)
   const tmp = join(dirname(safeTarget), `.${basename(safeTarget)}.dsh-upload-${randomUUID()}.tmp`)
   await mkdir(dirname(safeTarget), { recursive: true })
   const stream = createWriteStream(tmp, { flags: 'wx' })
@@ -447,7 +448,8 @@ export async function renameWorkspaceEntry(input: WorkspaceRenameInput): Promise
     return { path: absolute }
   const destination = join(dirname(absolute), name)
   const safeDestination = resolveTarget(cwd, destination)
-  if (await pathExists(safeDestination)) {
+  await saveTarget(cwd, dirname(safeDestination))
+  if (await pathTaken(safeDestination)) {
     throw new SidebarError('fs-error', `"${name}" already exists`, 409)
   }
   try {
@@ -486,7 +488,8 @@ export async function mkdirWorkspaceEntry(input: WorkspaceMkdirInput): Promise<{
   assertSingleSegmentName(name)
   const { absolute } = resolveEntry(cwd, path)
   const destination = resolveTarget(cwd, join(absolute, name))
-  if (await pathExists(destination)) {
+  await saveTarget(cwd, destination)
+  if (await pathTaken(destination)) {
     throw new SidebarError('fs-error', `"${name}" already exists`, 409)
   }
   try {
@@ -587,7 +590,8 @@ export async function createWorkspaceFile(input: WorkspaceCreateFileInput): Prom
   assertCreatableFileName(name)
   const { absolute } = await resolveEntry(cwd, path)
   const destination = resolveTarget(cwd, join(absolute, name))
-  if (await pathExists(destination)) {
+  await saveTarget(cwd, destination)
+  if (await pathTaken(destination)) {
     throw new SidebarError('fs-error', `"${name}" already exists`, 409)
   }
   try {

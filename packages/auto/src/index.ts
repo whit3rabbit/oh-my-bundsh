@@ -76,7 +76,7 @@ export function apply(ctx: Context, { source, askAt }: Config): void {
     judged.set(exec.token, entry)
     if (!reason || decision.kind === 'ask') return decision
     // The engine would report that the user refused, although nobody was asked.
-    if (ctx.approval.overrideOf(agent.session) === 'never') {
+    if (ctx.approval.overrideOf(agent.session) === 'never' || (ctx.approval.overrideOf(agent.session) === undefined && (ctx.approval as unknown as { config?: { policy?: string } }).config?.policy === 'never')) {
       entry.result = 'refuse'
       return { kind: 'deny', reason: `${reason}. This session cannot ask the user, so it was not run. Do not work around this. Explain what you wanted to run and why.` }
     }

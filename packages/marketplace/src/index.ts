@@ -30,6 +30,8 @@ export const Config: z<Partial<Config>, Config> = z.object({ archives: z.string(
 
 export async function apply(ctx: Context, { archives }: Config): Promise<void> {
   const store = new Store(process.env.DSH_HOME ?? join(homedir(), '.dsh'))
+  // Before anything can start a plugin or install one.
+  try { await store.moveOldData(message => { ctx.logger.warn(`marketplace: ${message}`) }) } catch (error) { ctx.logger.warn(`marketplace: ${String(error)}`) }
   const skills = new Skills(ctx)
   const servers = new Servers(ctx)
   const listeners = new Set<() => void>()

@@ -166,8 +166,11 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         [executable, ...server.args ?? []],
         policy,
       )
+      const runnerCommand = typeof command === 'string' && !command.includes('/') && !command.includes('\\')
+        ? (await ctx.subprocess.resolveExecutable(command, { PATH }).catch(() => command))
+        : (command as string)
       ready[record.id] = {
-        command: command as string,
+        command: runnerCommand,
         args,
         env,
         extensionToLanguage: activeExtensions,
@@ -206,7 +209,13 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         registerRename(inner, allExtensions.join(', '))
       })
       activeFork = fork
-      await fork.await()
+      try {
+        await fork.await()
+      } catch (error) {
+        activeFork = undefined
+        await fork.dispose()
+        throw error
+      }
     }
     return currentRecords
   }

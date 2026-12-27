@@ -26,9 +26,26 @@ export function patientSearch(engine: SessionSearchService, waitMs: number): Ses
         else done = frame
       }
       if (!done) throw new Error('the engine ended a session search without a result')
-      // `failed` means that only sessions it cannot read are missing. Waiting does not bring those back.
-      if (done.complete || done.progress?.state === 'failed' || Date.now() >= until) return { items, hasMore: done.hasMore, complete: done.complete }
-      await Bun.sleep(PAUSE_MS)
+      // Only `indexing` warrants waiting; `settled` and `failed` mean waiting will not discover more sessions.
+      if (done.complete || done.progress?.state !== 'indexing' || Date.now() >= until) return { items, hasMore: done.hasMore, complete: done.complete }
+      if (options?.signal) {
+        const signal = options.signal
+        if (signal.aborted) return { items, hasMore: done.hasMore, complete: done.complete }
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(() => {
+            signal.removeEventListener('abort', onAbort)
+            resolve()
+          }, PAUSE_MS)
+          const onAbort = (): void => {
+            clearTimeout(timer)
+            resolve()
+          }
+          signal.addEventListener('abort', onAbort, { once: true })
+        })
+        if (signal.aborted) return { items, hasMore: done.hasMore, complete: done.complete }
+      } else {
+        await Bun.sleep(PAUSE_MS)
+      }
     }
   }
   return new Proxy(engine, {

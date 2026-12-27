@@ -24,9 +24,7 @@ export function repair(schema: Schema, dialect: 'openai' | 'local'): Schema {
 
   /** @param alone - whether this describes a whole value. A part of a description, such as `{ required: ['a'] }` in `allOf`, needs no shape. */
   function rewrite(value: unknown, alone = true): unknown {
-    if (local && (typeof value === 'boolean' || (alone && isSchema(value) && !hasShape(value)))) {
-      return { ...isSchema(value) ? value : {}, anyOf: anything }
-    }
+    if (local && typeof value === 'boolean') return { anyOf: anything }
     if (!isSchema(value)) return value
     const node = local && splitsRequirements(value) ? mergeObject(value, schema, new Set())[0] : value
     const next: Schema = { ...node }
@@ -50,9 +48,19 @@ export function repair(schema: Schema, dialect: 'openai' | 'local'): Schema {
     if (typeof node.pattern === 'string' && isRefused(node.pattern)) {
       delete next.pattern
       Object.assign(next, describe(node, [['pattern', node.pattern]]))
-      if (local && !hasShape(next)) next.type = 'string'
+    }
+    if (isSchema(next.patternProperties)) {
+      const patterns = Object.entries(next.patternProperties)
+      const kept = patterns.filter(([pattern]) => !isRefused(pattern))
+      if (kept.length < patterns.length) {
+        if (kept.length === 0) delete next.patternProperties
+        else next.patternProperties = Object.fromEntries(kept)
+        // It would forbid the names that the dropped pattern allows.
+        delete next.additionalProperties
+      }
     }
     if (!local) repairForOpenAI(node, next)
+    if (local && alone && !hasShape(next)) next.anyOf = anything
     return Object.keys(next).length === Object.keys(value).length && Object.keys(next).every(key => next[key] === value[key]) ? value : next
   }
 
@@ -65,15 +73,6 @@ export function repair(schema: Schema, dialect: 'openai' | 'local'): Schema {
     const types = typesOf(node)
     if (types.includes('object') && !isSchema(node.properties)) next.properties = {}
     if (types.includes('array') && node.items === undefined) next.items = {}
-    if (isSchema(next.patternProperties)) {
-      const patterns = Object.entries(next.patternProperties)
-      const kept = patterns.filter(([pattern]) => !isRefused(pattern))
-      if (kept.length < patterns.length) {
-        next.patternProperties = Object.fromEntries(kept)
-        // It would forbid the names that the dropped pattern allows.
-        delete next.additionalProperties
-      }
-    }
   }
 
   function isRefused(pattern: string): boolean {

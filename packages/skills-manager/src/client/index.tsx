@@ -44,6 +44,7 @@ export function apply(ctx: ClientContext): void {
   const t = ctx.locale.bind(NS)
 
   let entryLocation: EntryLocation = 'both'
+  let entryLocationDirty = false
   let sidebarSupported = false
   let settingsSupported = false
   let layoutService: LayoutService | undefined
@@ -60,6 +61,7 @@ export function apply(ctx: ClientContext): void {
   function PanelWrapper() {
     const [loc, setLoc] = useState<EntryLocation>(entryLocation)
     useEffect(() => {
+      setLoc(entryLocation)
       const cb = (next: EntryLocation) => setLoc(next)
       listeners.add(cb)
       return () => { listeners.delete(cb) }
@@ -116,6 +118,7 @@ export function apply(ctx: ClientContext): void {
   }
 
   const setLocation = async (next: EntryLocation): Promise<void> => {
+    entryLocationDirty = true
     const prev = entryLocation
     entryLocation = next
     sync()
@@ -131,7 +134,7 @@ export function apply(ctx: ClientContext): void {
 
   void apiGet<{ location: EntryLocation }>('/entry-location')
     .then((res) => {
-      if (destroyed) return
+      if (destroyed || entryLocationDirty) return
       if (res.location === 'both' || res.location === 'sidebar' || res.location === 'settings') {
         entryLocation = res.location
         sync()

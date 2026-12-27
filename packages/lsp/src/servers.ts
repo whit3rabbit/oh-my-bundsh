@@ -562,8 +562,16 @@ export function defaultServers(state: string, path: string): Record<string, Serv
   }
 }
 
+function canonical(path: string): string {
+  try { return realpathSync.native(path) } catch { return path }
+}
+
+function fold(path: string): string {
+  return process.platform === 'darwin' || process.platform === 'win32' ? path.toLowerCase() : path
+}
+
 function contains(directory: string, path: string): boolean {
-  const between = relative(directory, path)
+  const between = relative(fold(directory), fold(path))
   return between === '' || (between !== '..' && !between.startsWith(`..${sep}`) && !isAbsolute(between))
 }
 
@@ -572,9 +580,15 @@ function contains(directory: string, path: string): boolean {
  * `node_modules/.bin`, which package scripts add. Servers get the same PATH, as they start compilers from it.
  */
 export function trustedPath(path: string, cwd: string, home = homedir()): string {
+  const realCwd = canonical(cwd)
+  const realHome = canonical(home)
   // Started from the home directory or above, everything the user installed would count as inside.
-  const repository = contains(cwd, home) ? undefined : cwd
-  return path.split(delimiter).filter(entry => isAbsolute(entry)
-    && !(repository !== undefined && contains(repository, entry))
-    && !/[\\/]node_modules[\\/]\.bin[\\/]?$/u.test(entry)).join(delimiter)
+  const repositories = contains(cwd, home) || contains(realCwd, realHome) ? [] : [cwd, realCwd]
+  return path.split(delimiter).filter((entry) => {
+    if (!isAbsolute(entry)) return false
+    const realEntry = canonical(entry)
+    return !repositories.some(repository => contains(repository, entry) || contains(repository, realEntry))
+      && !/[\\/]node_modules[\\/]\.bin[\\/]?$/u.test(entry)
+      && !/[\\/]node_modules[\\/]\.bin[\\/]?$/u.test(realEntry)
+  }).join(delimiter)
 }

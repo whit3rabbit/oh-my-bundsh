@@ -89,9 +89,12 @@ export function apply(ctx: Context, config?: SidebarConfig): void {
   // caller declares the dependency, so admission lives in the injected child
   // fiber — the only path this build supports. Never rebuild a trust list here:
   // without the provider the request fails loudly.
-  /** `admit` refuses by carrying `rejection`; nothing else counts as a refusal. */
-  const admitted = (verdict: unknown): boolean =>
-    !(verdict !== null && typeof verdict === 'object' && 'rejection' in verdict)
+  /** `admit` refuses by carrying `rejection`; non-owner authenticated peers must not reach host-user routes. */
+  const admitted = (verdict: unknown): boolean => {
+    if (verdict === null || typeof verdict !== 'object' || 'rejection' in verdict)
+      return false
+    return (verdict as { peer?: { principal?: { kind?: unknown } } }).peer?.principal?.kind === 'owner'
+  }
   let admit: ((req: SidebarHttpRequest) => boolean) | undefined
   ctx.inject(['connection:authentication'], (providerCtx) => {
     const connection = (providerCtx as Context).connection

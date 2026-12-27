@@ -12,7 +12,7 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
-import { trustedProgram } from '../trusted-path.ts'
+import { trustedPath, trustedProgram } from '../trusted-path.ts'
 import { SidebarError } from '../wire.ts'
 import { messageOf, parentOf, requireAbsolute } from './fs-tree.ts'
 
@@ -56,6 +56,7 @@ export interface LaunchExternalOptions {
   platform?: NodeJS.Platform
   wsl?: boolean
   distroName?: string
+  cwd?: string
   commandOptions?: Omit<OpenerCommandOptions, 'wsl'>
   spawn?: typeof spawn
 }
@@ -351,6 +352,7 @@ function launchChain(
   action: OpenExternalAction,
   chain: readonly ExternalCommand[],
   spawnExternal: typeof spawn,
+  cwd?: string,
 ): Promise<{ started: true }> {
   const failures: LaunchAttemptFailure[] = []
   return new Promise((resolve, reject) => {
@@ -363,10 +365,11 @@ function launchChain(
       let child: ReturnType<typeof spawn>
       try {
         // By name, a program that a repository put on PATH could be the one that starts.
-        const command = isAbsolute(spec.command) ? spec.command : trustedProgram(spec.command)
+        const safePath = trustedPath(cwd)
+        const command = isAbsolute(spec.command) ? spec.command : trustedProgram(spec.command, cwd)
         if (command === undefined)
           throw new Error('not found on PATH')
-        child = spawnExternal(command, spec.args, { detached: true, stdio: 'ignore' })
+        child = spawnExternal(command, spec.args, { detached: true, stdio: 'ignore', env: { ...process.env, PATH: safePath } })
       }
       catch (error) {
         failures.push({ command: spec.command, error })
@@ -423,5 +426,5 @@ export function launchExternal(
     chain = urlCommands(url, platform, commandOptions)
   }
 
-  return launchChain(action, chain, options.spawn ?? spawn)
+  return launchChain(action, chain, options.spawn ?? spawn, options.cwd)
 }

@@ -1,6 +1,7 @@
 /** Authenticated HTTP API routes under /api/bundsh-skills-manager/* using ctx.connection.fetch. */
 import { basename, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import { isSkillName } from '@deepseek-ai/dsh-skill'
 import {
   buildStateView,
   createSkill,
@@ -41,8 +42,10 @@ function validateMutation(request: Request): Response | undefined {
   const origin = request.headers.get('origin')
   if (origin) {
     try {
-      const originHost = new URL(origin).host
-      const reqHost = request.headers.get('host') ?? new URL(request.url).host
+      const originUrl = new URL(origin)
+      const originHost = originUrl.host
+      const rawReqHost = request.headers.get('host')
+      const reqHost = rawReqHost ? new URL(`${originUrl.protocol}//${rawReqHost}`).host : new URL(request.url).host
       if (originHost !== reqHost) {
         return json(403, { ok: false, error: 'Cross-origin mutation request rejected.' })
       }
@@ -212,7 +215,9 @@ export function registerRoutes(
         if (rejected) return rejected
         return handle(async () => {
           const body = await readJson<{ name?: string; enabled?: boolean }>(req)
-          if (!body.name || typeof body.enabled !== 'boolean') throw new Error('name and enabled (boolean) are required.')
+          if (!body.name || typeof body.name !== 'string' || !isSkillName(body.name) || typeof body.enabled !== 'boolean') {
+            throw new Error('A valid kebab-case skill name and enabled (boolean) are required.')
+          }
           await provider.toggleSkill(body.name, body.enabled)
           return { name: body.name, enabled: body.enabled }
         })
@@ -372,9 +377,9 @@ export function registerRoutes(
         const rejected = validateMutation(req)
         if (rejected) return rejected
         return handle(async () => {
-          const body = await readJson<{ id?: string }>(req)
+          const body = await readJson<{ id?: string; upgrade?: boolean }>(req)
           if (!body.id?.trim()) throw new Error('id is required.')
-          return requireBridge().previewPlugin(body.id.trim(), req.signal)
+          return requireBridge().previewPlugin(body.id.trim(), req.signal, body.upgrade ? { refreshCatalog: true } : undefined)
         })
       },
     },

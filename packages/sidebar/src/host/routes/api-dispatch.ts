@@ -758,13 +758,14 @@ export function buildApi(
     // client is a browser renderer where raw scheme navigation is
     // unreliable, so the launch always goes through the host — the same
     // fence as every other route, argv-only (no shell interpolation).
-    'open.external': (payload) => {
+    'open.external': async (payload) => {
       const record = payload as { action?: unknown } | null
       const action = record?.action
+      const { cwd } = await cwdOf(payload)
       if (action === 'reveal')
-        return launchExternal('reveal', requireString(payload, 'path'))
+        return launchExternal('reveal', requireString(payload, 'path'), { cwd })
       if (action === 'url')
-        return launchExternal('url', requireString(payload, 'url'))
+        return launchExternal('url', requireString(payload, 'url'), { cwd })
       throw new SidebarError('bad-request', 'action must be "reveal" or "url"')
     },
     // Archive builds: resolve the selection lexically and hand the packing to

@@ -126,6 +126,36 @@ test('OpenAI: dropping the pattern of a name does not forbid the name', () => {
   expect(property('openai', object({}, { patternProperties: { '^(?!x)': string, '^y': string }, additionalProperties: false }))).toEqual(object({}, { patternProperties: { '^y': string } }))
 })
 
+test('local: repairs shapeless objects, patternProperties, and does not narrow pattern-only schemas', () => {
+  expect(property('local', { not: { oneOf: [{ const: 'a' }] } })).toEqual(anything)
+  expect(property('local', { pattern: '^foo' })).toEqual({ description: '{pattern: "^foo"}', ...anything })
+  expect(property('local', object({}, { patternProperties: { '^(?!x)': string, '^y': string }, additionalProperties: false }))).toEqual(object({}))
+})
+
+test('sibling $ref does not poison subsequent branches, malformed % ref does not throw, and integer enums reject floats', () => {
+  const schema = freeze(object({
+    x: {
+      oneOf: [
+        { allOf: [{ $ref: '#/$defs/Common' }, { properties: { a: string }, required: ['a'] }] },
+        { allOf: [{ $ref: '#/$defs/Common' }, { properties: { b: string }, required: ['b'] }] },
+      ],
+    },
+  }, { $defs: { Common: { type: 'object', properties: { id: string }, required: ['id'] } } }))
+  expect(adapt(schema, 'kimi')).toMatchObject({
+    properties: {
+      x: {
+        anyOf: [
+          { type: 'object', required: ['id', 'a'], properties: { id: string, a: string } },
+          { type: 'object', required: ['id', 'b'], properties: { id: string, b: string } },
+        ],
+      },
+    },
+  })
+  expect(property('kimi', { $ref: '#/$defs/100%' })).toEqual(anything)
+  expect(property('kimi', { type: 'integer', enum: [1, 1.5] })).toEqual({ type: 'integer', enum: [1] })
+  expect(property('gemini', { type: 'string', nullable: true, enum: ['a', 'b'] })).toEqual({ type: 'string', nullable: true, enum: ['a', 'b'] })
+})
+
 test.each(['openai', 'local'] as const)('%s: a schema that needs no change stays the same object', (dialect) => {
   const schema = freeze(object({ a: { type: 'string', enum: ['x'] }, b: { type: 'array', items: { $ref: '#/$defs/c' } } }, { $defs: { c: object({ d: { type: 'integer', minimum: 1 } }, { additionalProperties: false }) }, required: ['a'] }))
   expect(adapt(schema, dialect)).toBe(schema)

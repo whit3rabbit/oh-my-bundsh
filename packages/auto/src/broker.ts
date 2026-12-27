@@ -26,7 +26,7 @@ const KEEP_ALIVE = 20_000
 const MAX_BODY = 4_096
 const SCRIPTS = ['worker.js', 'fit.js', 'extend.js']
 
-interface Page { res: ServerResponse; state: 'loading' | 'ready' | 'failed'; missed: number; limit?: number; ms?: number; error?: string }
+interface Page { res: ServerResponse; alive: ReturnType<typeof setInterval>; state: 'loading' | 'ready' | 'failed'; missed: number; limit?: number; ms?: number; error?: string }
 
 export class Broker {
   readonly #pages = new Map<string, Page>()
@@ -46,9 +46,12 @@ export class Broker {
     if (!on) this.#drop()
   }
 
-  status(): Omit<Page, 'res'> | undefined {
+  status(): Omit<Page, 'res' | 'alive'> | undefined {
     const pages = [...this.#pages.values()]
-    return pages.find(page => page.state === 'ready') ?? pages.find(page => page.state === 'loading') ?? pages[0]
+    const found = pages.find(page => page.state === 'ready') ?? pages.find(page => page.state === 'loading') ?? pages[0]
+    if (!found) return undefined
+    const { res: _res, alive: _alive, ...rest } = found
+    return rest
   }
 
   /** Undefined when no page can answer, or not in time. A late answer finds no job and is ignored. */
@@ -67,7 +70,7 @@ export class Broker {
     signal.addEventListener('abort', stop, { once: true })
     this.#jobs.set(id, { page: pageId, settle: resolve })
     try {
-      send(page.res, 'score', { id, input })
+      if (!this.#send(pageId, 'score', { id, input })) return undefined
       const answer = await promise
       return answer && { p: answer.p, complete: answer.complete && !shortened, cut: answer.cut || cut }
     } finally {
@@ -95,36 +98,68 @@ export class Broker {
 
   close(): void {
     this.#drop()
-    for (const { res } of this.#pages.values()) res.end()
+    for (const { res, alive } of this.#pages.values()) {
+      clearInterval(alive)
+      try { res.end() } catch { /* already closed */ }
+    }
     this.#pages.clear()
+  }
+
+  #dropPage(id: string): void {
+    const page = this.#pages.get(id)
+    if (!page) return
+    clearInterval(page.alive)
+    this.#pages.delete(id)
+    this.#drop(id)
+    try { page.res.end() } catch { /* already closed */ }
   }
 
   #connect(res: ServerResponse): void {
     const id = randomUUID()
-    const page: Page = { res, state: 'loading', missed: 0 }
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' })
-    send(res, 'hello', { page: id })
-    const alive = setInterval(() => { res.write(': alive\n\n') }, KEEP_ALIVE)
-    res.once('close', () => {
-      clearInterval(alive)
-      this.#pages.delete(id)
-      this.#drop(id)
-    })
+    const alive = setInterval(() => {
+      if (res.writableEnded || res.destroyed) return this.#dropPage(id)
+      try { res.write(': alive\n\n') } catch { this.#dropPage(id) }
+    }, KEEP_ALIVE)
+    alive.unref?.()
+    const page: Page = { res, alive, state: 'loading', missed: 0 }
     this.#pages.set(id, page)
-    this.#announce(page)
+    res.once('close', () => { this.#dropPage(id) })
+    if (!this.#send(id, 'hello', { page: id })) return
+    this.#announce(page, id)
   }
 
-  #announce(page: Page): void {
+  #announce(page: Page, id = this.#pageId(page)): void {
     page.state = 'loading'
     delete page.error
-    send(page.res, this.#running ? 'load' : 'unload', {})
+    if (id !== undefined) this.#send(id, this.#running ? 'load' : 'unload', {})
   }
 
   /** The page replaces its worker. The new one connects again and is told to load the model. */
-  #restart(page: Page): void {
+  #restart(page: Page, id = this.#pageId(page)): void {
     page.state = 'loading'
     delete page.error
-    send(page.res, 'restart', {})
+    if (id !== undefined) this.#send(id, 'restart', {})
+  }
+
+  #pageId(target: Page): string | undefined {
+    for (const [id, page] of this.#pages) if (page === target) return id
+    return undefined
+  }
+
+  #send(id: string, event: string, data: object): boolean {
+    const page = this.#pages.get(id)
+    if (!page || page.res.writableEnded || page.res.destroyed) {
+      this.#dropPage(id)
+      return false
+    }
+    try {
+      send(page.res, event, data)
+      return true
+    } catch {
+      this.#dropPage(id)
+      return false
+    }
   }
 
   #drop(page?: string): void {

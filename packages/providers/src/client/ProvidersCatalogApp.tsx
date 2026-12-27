@@ -87,8 +87,11 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
   const [needsDefault, setNeedsDefault] = useState<boolean>(false)
   const [writable, setWritable] = useState<boolean>(true)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [loadError, setLoadError] = useState<string | undefined>()
+  const [catalogError, setCatalogError] = useState<string | undefined>()
+  const [stateError, setStateError] = useState<string | undefined>()
   const [toast, setToast] = useState<string | undefined>()
+  const stateSeqRef = useRef(0)
+  const loadError = catalogError ?? stateError
 
   const [query, setQuery] = useState<string>('')
   const [tab, setTab] = useState<ProviderFilterTab>('all')
@@ -112,19 +115,22 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
       const body = await res.json() as { ok: boolean; data?: ProviderCatalogEntry[]; error?: string }
       if (!body.ok || !Array.isArray(body.data)) throw new Error(body.error ?? 'Failed to load provider catalog.')
       setEntries(body.data)
+      setCatalogError(undefined)
     } catch (cause) {
-      setLoadError(cause instanceof Error ? cause.message : String(cause))
+      setCatalogError(cause instanceof Error ? cause.message : String(cause))
       setStatus('error')
     }
   }, [])
 
   const loadState = useCallback(async (): Promise<void> => {
+    const seq = ++stateSeqRef.current
     try {
       const [dirRes, modelCatRes] = await Promise.all([
         remote.llm.listConfigurableProviders(),
         remote.models.catalog(),
         configForms.ensure(),
       ])
+      if (seq !== stateSeqRef.current) return
       if (!dirRes.ok) throw new Error(dirRes.error.message)
       if (!modelCatRes.ok) throw new Error(modelCatRes.error.message)
       const view = configForms.getSnapshot().view
@@ -143,6 +149,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
       const keyStates: Record<string, CredentialInfo> = {}
       for (let i = 0; i < keyRefs.length; i += 64) {
         const resp = await remote.credentials.describe(keyRefs.slice(i, i + 64))
+        if (seq !== stateSeqRef.current) return
         if (resp.ok) Object.assign(keyStates, resp.value)
       }
 
@@ -173,10 +180,11 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
       setConfigured(map)
       setNeedsDefault(!usableDefault)
       setWritable(Boolean(view?.writable && nsRow))
-      setStatus('ready')
-      setLoadError(undefined)
+      setStateError(undefined)
+      setStatus(prev => prev === 'error' ? 'error' : 'ready')
     } catch (cause) {
-      setLoadError(cause instanceof Error ? cause.message : String(cause))
+      if (seq !== stateSeqRef.current) return
+      setStateError(cause instanceof Error ? cause.message : String(cause))
       setStatus('error')
     }
   }, [remote, configForms])
@@ -225,7 +233,19 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
     return [...configured.values()].filter(e => !catalogIds.has(e.id))
   }, [configured, entries])
 
-  const counts = useMemo(() => countByTab(entries, configuredIds), [entries, configuredIds])
+  const filteredCustomConfigured = useMemo(() => {
+    const tokens = query.trim().toLowerCase().split(/\s+/u).filter(Boolean)
+    if (tokens.length === 0) return customConfigured
+    return customConfigured.filter((e) => {
+      const hay = `${e.displayName} ${e.id} ${e.baseURL} ${e.api ?? ''}`.toLowerCase()
+      return tokens.every(t => hay.includes(t))
+    })
+  }, [customConfigured, query])
+
+  const counts = useMemo(
+    () => countByTab(entries, configuredIds, customConfigured.length),
+    [entries, configuredIds, customConfigured.length],
+  )
   const filtered = useMemo(
     () => filterProviders(entries, { query, tab, configuredIds, hideUnofficial }),
     [entries, query, tab, configuredIds, hideUnofficial],
@@ -402,25 +422,25 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
         <div className="bpv-empty">Loading provider catalog…</div>
       )}
 
-      {status !== 'loading' && sections.length === 0 && (tab !== 'configured' || customConfigured.length === 0) && (
+      {status !== 'loading' && sections.length === 0 && (tab !== 'configured' || filteredCustomConfigured.length === 0) && (
         <div className="bpv-empty">
-          {tab === 'configured'
+          {tab === 'configured' && customConfigured.length === 0
             ? 'No providers configured yet. Pick a local server or API-key provider to get started.'
             : `No providers match "${query}". Try a custom provider or clear your filters.`}
         </div>
       )}
 
       <div className="bpv-sections">
-        {tab === 'configured' && customConfigured.length > 0 && (
+        {tab === 'configured' && filteredCustomConfigured.length > 0 && (
           <div className="bpv-section">
             <div className="bpv-section-head">
               <div className="bpv-section-title-row">
                 <h3 className="bpv-section-title">Custom Endpoints</h3>
-                <span className="bpv-section-count">{customConfigured.length}</span>
+                <span className="bpv-section-count">{filteredCustomConfigured.length}</span>
               </div>
             </div>
             <div className="bpv-grid">
-              {customConfigured.map(item => (
+              {filteredCustomConfigured.map(item => (
                 <button
                   key={item.id}
                   type="button"

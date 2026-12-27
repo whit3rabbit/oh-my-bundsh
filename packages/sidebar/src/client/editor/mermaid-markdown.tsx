@@ -740,7 +740,9 @@ export function MermaidMarkdown({ text, codeLabels, pathImages }: MermaidMarkdow
     // dozens of forced reflows when a diagram-heavy document opens.
     const near = new Map<HTMLElement, boolean>()
     for (const block of blocks) {
-      if (!isMermaidBlock(block, bodies))
+      const mount = mounts.get(block)
+      const stillMountedMermaid = mount !== undefined && block.querySelector('code') === null && bodies.has(mount.source.trimEnd())
+      if (!stillMountedMermaid && !isMermaidBlock(block, bodies))
         continue
       near.set(block, isNearViewportRect(block.getBoundingClientRect()))
     }
@@ -761,8 +763,9 @@ export function MermaidMarkdown({ text, codeLabels, pathImages }: MermaidMarkdow
         continue
       }
       seen.add(block)
-      // The plain body always carries the fence source in <code>.
-      const source = block.querySelector('code')?.textContent ?? ''
+      // Once swapped, <code> has been replaced by the mounted diagram container;
+      // retain the previous source in that case.
+      const source = block.querySelector('code')?.textContent ?? mount?.source ?? ''
       if (mount !== undefined && mount.source === source)
         continue
       if (mount === undefined) {

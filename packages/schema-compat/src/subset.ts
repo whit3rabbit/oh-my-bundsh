@@ -79,8 +79,11 @@ export function toSubset(schema: Schema, dialect: 'kimi' | 'gemini'): Schema {
       else if (isObjectNode(node)) types = ['object']
       else if (node.items !== undefined || node.prefixItems !== undefined) types = ['array']
     } else if (node.nullable === true && !types.includes('null')) types.push('null')
-    // A type that no listed value has cannot occur.
-    if (values && types.length > 1) types = types.filter(type => values.some(item => typeOf(item) === (type === 'integer' ? 'number' : type)))
+    // A type that no listed value has cannot occur (except OpenAPI nullable: true).
+    if (values && types.length > 1) {
+      types = types.filter(type => (type === 'null' && node.nullable === true)
+        || values.some(item => type === 'integer' ? typeof item === 'number' && Number.isInteger(item) : typeOf(item) === type))
+    }
     if (types.length === 0) return open(node)
     if (types.length === 1) return typed(types[0] as string, node, seen, notes(node))
     return union(node, types.map(type => typed(type, node, seen, {})))
@@ -102,7 +105,7 @@ export function toSubset(schema: Schema, dialect: 'kimi' | 'gemini'): Schema {
   function typed(type: string, node: Schema, seen: Followed, about: Schema): Schema {
     if (type === 'null' && gemini) return { nullable: true, ...about }
     const sent: Schema = { type, ...about }
-    const values = literals(node)?.filter(value => typeOf(value) === (type === 'integer' ? 'number' : type))
+    const values = literals(node)?.filter(value => type === 'integer' ? typeof value === 'number' && Number.isInteger(value) : typeOf(value) === type)
     if (values && values.length > 0 && values.every(isEnumValue)) sent.enum = values
     if (type === 'object') {
       const properties = Object.entries(isSchema(node.properties) ? node.properties : {})

@@ -178,6 +178,9 @@ export function installSessionLabelTracking(
     return undefined
   })
 
+  ctx.on('agent/disposed', ({ agent }) => {
+    registry.delete(String(agent.session.header.id))
+  })
   ctx.on('session/event', (session, event) => {
     if (session.header.origin !== 'subagent') return
     if (event.type !== 'model/selection' && event.type !== 'request/header') return
@@ -202,11 +205,8 @@ export function installSessionLabelsHttp(
 ): void {
   const currentOf = (sessionId: string): ModelSelectionConfig | undefined =>
     toSelectionConfig(ctx.get('agents')?.list().find(({ session }) => String(session.id) === sessionId)?.model.current())
-  let registered = false
-  const mount = (web: WebRouteHost): void => {
-    if (registered) return
-    registered = true
-    ctx.effect(() => web.register({
+  const mount = (scope: Context, web: WebRouteHost): void => {
+    scope.effect(() => web.register({
       kind: 'exact',
       path: SESSION_LABELS_ROUTE,
       handler: (req, res) => {
@@ -224,12 +224,7 @@ export function installSessionLabelsHttp(
     }), 'bundsh-model-switch: session-labels route')
   }
 
-  const web = ctx.get('webServer') as WebRouteHost | undefined
-  if (web !== undefined) {
-    mount(web)
-    return
-  }
   ctx.inject(['webServer'], (webCtx) => {
-    mount((webCtx as Context & { webServer: WebRouteHost }).webServer)
+    mount(webCtx, (webCtx as Context & { webServer: WebRouteHost }).webServer)
   })
 }

@@ -8,6 +8,7 @@ function load(failed: (error: unknown) => void) {
     try {
       return { default: (await import('./terminal.tsx')).TerminalBody }
     } catch (error) {
+      LoadedTerminalBody = undefined
       failed(error)
       return { default: () => null }
     }

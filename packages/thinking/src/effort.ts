@@ -102,13 +102,13 @@ export function parseEffortArg(
       ? { kind: 'invalid', valid: choices.map(item => item.effort ?? 'default') }
       : { kind: 'select', choice }
   }
-  if (lower === 'default' || lower === 'auto' || lower === 'reset') {
-    const choice = choices.find(item => item.effort === defaultEffort)
-    if (choice !== undefined) return { kind: 'select', choice }
-  }
   const match = choices.find(item =>
     (item.effort !== undefined && item.effort.toLowerCase() === lower)
     || item.label.toLowerCase() === lower)
   if (match !== undefined) return { kind: 'select', choice: match }
+  if (lower === 'default' || lower === 'auto' || lower === 'reset') {
+    const choice = choices.find(item => item.effort === defaultEffort)
+    if (choice !== undefined) return { kind: 'select', choice }
+  }
   return { kind: 'invalid', valid: choices.map(item => item.effort ?? 'default') }
 }

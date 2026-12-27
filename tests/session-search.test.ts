@@ -2,7 +2,21 @@ import { expect, test } from 'bun:test'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { constants, zstdCompressSync, zstdDecompressSync } from 'node:zlib'
+import { patientSearch } from '../packages/session-search/src/search.ts'
 import { freshEnv, launch, runAgents, scripted, temp, type Outcome, type Step } from './helpers.ts'
+
+test('patientSearch returns immediately when engine reports settled', async () => {
+  let calls = 0
+  const fake = {
+    async *stream() {
+      calls += 1
+      yield { type: 'done', hasMore: false, complete: false, progress: { state: 'settled', pending: 0, idle: true } }
+    },
+  }
+  const result = await patientSearch(fake as never, 10_000).search({ text: 'test' } as never)
+  expect(result).toEqual({ items: [], hasMore: false, complete: false })
+  expect(calls).toBe(1)
+})
 
 const search = (query: string): Step => ({ call: ['session_search', { query }] })
 const bash = (command: string): Step => ({ call: ['bash', { command, description: 'Test' }] })

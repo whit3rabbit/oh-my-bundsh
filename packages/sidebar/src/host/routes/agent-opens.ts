@@ -26,9 +26,10 @@ import type { SidebarPrefs } from '../../shared/prefs-shared.ts'
  *   C10 — no UI/transport vocabulary in the canonical value.
  */
 import { randomUUID } from 'node:crypto'
-import { stat } from 'node:fs/promises'
-import { isAbsolute, join, resolve } from 'node:path'
+import { realpath, stat } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
+import { isWithin } from '../fs/fs-operations.ts'
 
 /** What the model asked to open. */
 export type AgentOpenKind = 'file' | 'folder' | 'url'
@@ -159,8 +160,34 @@ function textRender<T>(fn: (value: T) => string): (_args: unknown, value: unknow
   ]
 }
 
+/** Canonicalize a path even when trailing segments do not exist yet. */
+async function canonicalTarget(path: string): Promise<string> {
+  const real = await realpath(path).catch(() => undefined)
+  return real ?? (dirname(path) === path ? path : join(await canonicalTarget(dirname(path)), basename(path)))
+}
+
+interface SandboxScope {
+  mode: string
+  roots: string[]
+}
+
+async function sandboxScopeOf(ctx: Context, exec: ToolRunContext, fallbackCwd: string): Promise<SandboxScope | undefined> {
+  const service = (ctx as unknown as {
+    get?: (name: string) => { resolve?: (options: { session?: unknown }) => { mode?: string, workspaceRoot?: string, additionalWritableRoots?: string[] } | undefined } | undefined
+  }).get?.('sandboxPolicy')
+  const policy = service?.resolve?.({ session: exec.agent?.session })
+  if (policy === undefined)
+    return undefined
+  const mode = typeof policy.mode === 'string' ? policy.mode : 'read-only'
+  if (mode === 'danger-full-access')
+    return { mode, roots: [] }
+  const rawRoots = [policy.workspaceRoot ?? fallbackCwd, ...(policy.additionalWritableRoots ?? [])]
+  const roots = await Promise.all(rawRoots.filter(r => r.length > 0).map(r => canonicalTarget(resolve(r))))
+  return { mode, roots }
+}
+
 /** Classify a raw target: http(s) URL or a local path (stat-driven). */
-async function classifyTarget(raw: string, cwd: string): Promise<{ kind: AgentOpenKind, target: string, title: string }> {
+async function classifyTarget(raw: string, cwd: string, scope?: SandboxScope): Promise<{ kind: AgentOpenKind, target: string, title: string }> {
   if (/^https?:\/\//i.test(raw)) {
     let parsed: URL
     try {
@@ -186,6 +213,14 @@ async function classifyTarget(raw: string, cwd: string): Promise<{ kind: AgentOp
   const target = resolve(isAbsolute(raw)
     ? raw
     : join(cwd, raw))
+  if (scope !== undefined && scope.mode !== 'danger-full-access') {
+    const resolvedTarget = await canonicalTarget(target)
+    const allowed = scope.roots.some(root => isWithin(root, target) || isWithin(root, resolvedTarget))
+      && scope.roots.some(root => isWithin(root, resolvedTarget))
+    if (!allowed) {
+      throw new Error(`"${raw}" is outside the session workspace`)
+    }
+  }
   let info
   try {
     info = await stat(target)
@@ -296,7 +331,8 @@ export function registerOpenTool(
       exec.signal.throwIfAborted()
       const sessionId = sessionIdOf(exec)
       const cwd = await resolveCwd(sessionId)
-      const { kind, target, title: defaultTitle } = await classifyTarget(args.target, cwd)
+      const scope = await sandboxScopeOf(ctx, exec, cwd)
+      const { kind, target, title: defaultTitle } = await classifyTarget(args.target, cwd, scope)
       // A disabled target tab type would make the client no-op the open:
       // report the real cause to the model instead of a silent success.
       const prefs = readPrefs()

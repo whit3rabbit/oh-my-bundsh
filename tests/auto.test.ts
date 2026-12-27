@@ -23,6 +23,13 @@ describe('policy', () => {
 
   test('falls back to patterns for what the model did not read', () => {
     expect(judge('rm -rf src', undefined)).toContain('gave no answer')
+    expect(destructive('git push -fu origin main')).toBe('discards Git work')
+    expect(destructive('git branch -df old')).toBe('discards Git work')
+    expect(destructive('git branch -fd old')).toBe('discards Git work')
+    expect(destructive('git branch -d old')).toBeUndefined()
+    const start = performance.now()
+    destructive(`git branch -${'d'.repeat(200_000)}`)
+    expect(performance.now() - start).toBeLessThan(1000)
     expect(judge('rm -rf src', score(0, { cut: true }))).toContain('could not read all of it')
     expect(judge('ls', undefined)).toBeUndefined()
   })

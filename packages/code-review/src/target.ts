@@ -115,7 +115,7 @@ async function openGit(ctx: Context, agent: Agent, signal: AbortSignal): Promise
     })
     const { exitCode } = await handle.done
     signal.throwIfAborted()
-    return exitCode === 0 ? (handle.collected.stdout?.readFrom(0).text ?? '').split('\n').filter(line => line !== '') : undefined
+    return exitCode === 0 ? (handle.collected.stdout?.readFrom(0).text ?? '').split(/\r?\n/u).filter(line => line !== '') : undefined
   }
   const commit = async (ref: string): Promise<string | undefined> => (await run('rev-parse', '--verify', '--quiet', '--end-of-options', `${ref}^{commit}`))?.[0]
   const head = await commit('HEAD')

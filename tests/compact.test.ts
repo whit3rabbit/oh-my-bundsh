@@ -51,7 +51,7 @@ describe('prompt & summary extraction', () => {
   // The summary quotes code, and Markdown on GitHub is full of <summary> tags.
   test('keeps a summary whole that has <summary> tags inside', () => {
     const body = 'Never touch .env\n<details><summary>Usage</summary>a</details>\n<details><summary>More</summary>b</details>\nNext step'
-    for (const before of ['', '<analysis>thought</analysis>\n', '<summary>example</summary>\n<analysis>about <summary>tags</summary></analysis>\n'])
+    for (const before of ['', '<analysis>thought</analysis>\n', '<analysis>thought</analysis>\n\nHere is the summary:\n', '<summary>example</summary>\n<analysis>about <summary>tags</summary></analysis>\n'])
       expect(extractSummary([{ type: 'text', text: `${before}<summary>${body}</summary>` }])).toMatchObject({ summary: body, structured: true })
   })
 

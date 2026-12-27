@@ -19,16 +19,31 @@ async function entries(directory: string): Promise<Dirent[]> {
 }
 
 /** Installed packages are only told apart by the file each must have. Their files do not change one by one. */
-async function packages(directory: string, file: string, add: (path: string) => Promise<void>): Promise<void> {
-  await Promise.all((await entries(directory)).map(async ({ name }) => {
-    if (name.startsWith('@')) await packages(join(directory, name), file, add)
-    else await add(name.endsWith('.py') ? join(directory, name) : join(directory, name, file))
+async function packages(
+  directory: string,
+  file: string,
+  add: (path: string) => Promise<void>,
+  count: (n: number) => boolean,
+  scoped = true,
+): Promise<void> {
+  const found = await entries(directory)
+  if (!count(found.length)) return
+  await Promise.all(found.map(async (entry) => {
+    if (scoped && entry.isDirectory() && entry.name.startsWith('@')) {
+      await packages(join(directory, entry.name), file, add, count, false)
+    } else if (!entry.name.startsWith('@')) {
+      await add(entry.name.endsWith('.py') ? join(directory, entry.name) : join(directory, entry.name, file))
+    }
   }))
 }
 
 async function scan(root: string, wanted: ReadonlySet<string>, limit: number): Promise<Files | undefined> {
   const files: Files = new Map()
   let seen = 0
+  const count = (n: number): boolean => {
+    seen += n
+    return seen <= limit
+  }
   const add = async (path: string): Promise<void> => {
     const info = await stat(path).catch(() => undefined)
     if (info?.isFile()) files.set(path, `${info.ino} ${info.size} ${info.ctimeMs}`)
@@ -36,16 +51,17 @@ async function scan(root: string, wanted: ReadonlySet<string>, limit: number): P
   const walk = async (directory: string): Promise<void> => {
     const found = seen > limit ? [] : await entries(directory)
     seen += found.length
+    if (seen > limit) return
     await Promise.all(found.map(async (entry) => {
       const path = join(directory, entry.name)
       if (entry.isFile()) {
         if (wanted.has(/\.[^.]*$/u.exec(entry.name)?.[0].toLowerCase() ?? '')) await add(path)
       } else if (!entry.isDirectory()) {
         // Links are not followed. They can lead out of the project or in circles.
-      } else if (entry.name === 'node_modules') await packages(path, 'package.json', add)
+      } else if (entry.name === 'node_modules') await packages(path, 'package.json', add, count)
       else if (entry.name === '.venv' || entry.name === 'venv') {
         const lib = process.platform === 'win32' ? [join(path, 'Lib')] : (await entries(join(path, 'lib'))).map(({ name }) => join(path, 'lib', name))
-        await Promise.all(lib.map(directory => packages(join(directory, 'site-packages'), '__init__.py', add)))
+        await Promise.all(lib.map(directory => packages(join(directory, 'site-packages'), '__init__.py', add, count)))
       } else if (!entry.name.startsWith('.')) await walk(path)
     }))
   }
@@ -73,7 +89,7 @@ export class Changes {
     const before = this.known.get(root)
     // Two calls at once must not both compare with the same earlier look.
     const now = before === undefined ? scan(root, this.wanted, this.limit)
-      : before.then(old => old && scan(root, this.wanted, this.limit))
+      : before.then(() => scan(root, this.wanted, this.limit), () => scan(root, this.wanted, this.limit))
     this.known.set(root, now)
     const [old, current] = await Promise.all([before, now])
     if (current === undefined) return undefined

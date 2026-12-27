@@ -54,8 +54,8 @@ export interface ConfigSettingsRemote {
   }
 }
 
-function toJsonPatch(field: RouteField, value: RouteSwitchConfig): Record<string, JsonValue> {
-  return JSON.parse(JSON.stringify({ [field]: value })) as Record<string, JsonValue>
+function toJsonValue(value: RouteSwitchConfig): JsonValue {
+  return JSON.parse(JSON.stringify(value)) as JsonValue
 }
 
 function errorMessage(error: { code: string; message: string }): string {
@@ -219,9 +219,9 @@ export class ConfigStore {
 
   private async persistRoute(field: RouteField, next: RouteSwitchConfig): Promise<void> {
     this.assertWritable()
-    const result = await this.remote.settings.update(
+    const result = await this.remote.settings.mutate(
       this.namespace,
-      toJsonPatch(field, next),
+      [{ op: 'set', path: [field], value: toJsonValue(next) }],
       this.revision,
     )
     if (!result.ok) {

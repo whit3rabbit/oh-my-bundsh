@@ -207,7 +207,7 @@ export interface MarketplaceBridge {
   addCatalog(from: string, cwd: string, signal: AbortSignal): Promise<{ name: string; count: number; skipped: { name: string; reason: string }[] }>
   updateCatalog(name: string | undefined, cwd: string, signal: AbortSignal): Promise<{ results: { name: string; ok: boolean; message: string }[] }>
   removeCatalog(name: string): Promise<void>
-  previewPlugin(id: string, signal: AbortSignal): Promise<PluginPreview>
+  previewPlugin(id: string, signal: AbortSignal, options?: { refreshCatalog?: boolean }): Promise<PluginPreview>
   installPlugin(id: string, options: { mode: 'all' | 'text-only'; expectedDigest?: string; upgrade?: boolean }, signal: AbortSignal): Promise<{
     id: string
     commit: string

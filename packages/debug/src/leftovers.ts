@@ -16,12 +16,17 @@ function processes(mark: string): Entry[] {
       try {
         const stat = readFileSync(`/proc/${name}/stat`, 'latin1')
         // The name of the program is in parentheses, and can contain anything. State, parent and group follow it.
-        const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
+        const close = stat.lastIndexOf(')')
+        if (close < 0) return []
+        const fields = stat.slice(close + 2).split(' ')
+        const parent = Number(fields[1])
+        const group = Number(fields[2])
+        if (!Number.isFinite(parent) || !Number.isFinite(group)) return []
         let environment = ''
         try {
           environment = readFileSync(`/proc/${name}/environ`, 'latin1')
         } catch { /* a process of another user */ }
-        return [{ pid: Number(name), parent: Number(fields[1]), group: Number(fields[2]), started: fields[19] ?? '', marked: environment.split('\0').includes(wanted) }]
+        return [{ pid: Number(name), parent, group, started: fields[19] ?? '', marked: environment.split('\0').includes(wanted) }]
       } catch {
         return []
       }
@@ -40,14 +45,19 @@ function processes(mark: string): Entry[] {
 /** The marked processes, and those in their groups or below them, as Apple's programs do not show their environment. */
 export function family(all: Entry[], self = process.pid): Entry[] {
   const own = all.find(({ pid }) => pid === self)
-  const found = new Set(all.filter(({ marked }) => marked))
+  const protectedPid = (pid: number): boolean => pid <= 1 || pid === self || pid === own?.parent
+  const protectedGroup = (group: number): boolean => group <= 1 || group === own?.group
+  const found = new Set(all.filter(({ pid, marked }) => marked && !protectedPid(pid)))
   for (let size = -1; size !== found.size;) {
     size = found.size
     const pids = new Set([...found].map(({ pid }) => pid))
-    const groups = new Set([...found].map(({ group }) => group))
-    for (const entry of all) if (pids.has(entry.parent) || groups.has(entry.group)) found.add(entry)
+    const groups = new Set([...found].map(({ group }) => group).filter(group => !protectedGroup(group)))
+    for (const entry of all) {
+      if (protectedPid(entry.pid)) continue
+      if (pids.has(entry.parent) || groups.has(entry.group)) found.add(entry)
+    }
   }
-  return [...found].filter(({ pid, group }) => pid > 1 && pid !== self && pid !== own?.parent && group !== own?.group)
+  return [...found].filter(({ pid, group }) => !protectedPid(pid) && !protectedGroup(group))
 }
 
 export const findFamily = (mark: string): Entry[] => family(processes(mark))

@@ -38,7 +38,7 @@ export class Connection {
   private seq = 0
   open = true
 
-  constructor(input: Readable, private readonly output: Writable, private readonly handlers: Handlers) {
+  constructor(private readonly input: Readable, private readonly output: Writable, private readonly handlers: Handlers) {
     input.on('data', (chunk: Buffer) => this.receive(chunk))
     for (const event of ['end', 'close', 'error'] as const) input.on(event, () => this.close())
     // Without a listener, writing to an adapter that has exited would stop the engine.
@@ -50,11 +50,16 @@ export class Connection {
     if (signal?.aborted) return Promise.reject(aborted())
     if (!this.open) return Promise.reject(new DebugError('The debugger has exited', 'DEBUG_FAILED'))
     const { promise, resolve, reject } = Promise.withResolvers<Body>()
-    const seq = this.send({ type: 'request', command, arguments: args })
+    const seq = ++this.seq
     const timer = setTimeout(() => reject(new DebugError(`The debugger did not answer "${command}" within ${Math.round(timeoutMs / 1000)} seconds`, 'DEBUG_TIMEOUT')), timeoutMs)
     const abort = (): void => reject(aborted())
     signal?.addEventListener('abort', abort, { once: true })
     this.pending.set(seq, { resolve, reject })
+    try {
+      this.sendWithSeq(seq, { type: 'request', command, arguments: args })
+    } catch (error) {
+      reject(error instanceof Error ? error : new DebugError(String(error), 'DEBUG_FAILED'))
+    }
     return promise.finally(() => {
       clearTimeout(timer)
       signal?.removeEventListener('abort', abort)
@@ -66,16 +71,23 @@ export class Connection {
     if (!this.open) return
     this.open = false
     this.chunks = []
+    this.buffered = 0
+    this.input.destroy()
     this.output.destroy()
-    for (const { reject } of this.pending.values()) reject(new DebugError('The debugger exited before it answered', 'DEBUG_FAILED'))
+    const waiters = [...this.pending.values()]
+    this.pending.clear()
+    for (const { reject } of waiters) reject(new DebugError('The debugger exited before it answered', 'DEBUG_FAILED'))
     this.handlers.closed()
   }
 
-  private send(message: Body): number {
-    const seq = ++this.seq
+  private sendWithSeq(seq: number, message: Body): number {
     const text = JSON.stringify({ seq, ...message })
     this.output.write(`Content-Length: ${Buffer.byteLength(text)}${HEADER_END}${text}`)
     return seq
+  }
+
+  private send(message: Body): number {
+    return this.sendWithSeq(++this.seq, message)
   }
 
   private receive(chunk: Buffer): void {
@@ -102,14 +114,16 @@ export class Connection {
       buffer = buffer.subarray(end)
       let message: Body
       try {
-        message = JSON.parse(text) as Body
+        const parsed: unknown = JSON.parse(text)
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return this.close()
+        message = parsed as Body
       } catch {
         return this.close()
       }
       this.dispatch(message)
       if (!this.open) return
     }
-    this.chunks = [buffer]
+    this.chunks = buffer.length > 0 ? [buffer] : []
     this.buffered = buffer.length
   }
 

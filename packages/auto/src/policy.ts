@@ -37,8 +37,8 @@ const DESTRUCTIVE: [RegExp | RegExp[], string][] = [
   ...([
     [/\sreset\s/u, /--(?:hard|merge)/u],
     [/\sclean\s/u, /-\w*f/u],
-    [/\spush\s/u, /(?:^|\s)(?:--force|--delete|--mirror|-\w*[fd]\b|[+:]\w)/u],
-    [/\sbranch\s/u, /-D\b/u],
+    [/\spush\s/u, /(?:^|\s)(?:--force|--delete|--mirror|-\w*[fd]|[+:]\w)/u],
+    [/\sbranch\s/u, /(?:^|\s)-(?:\w*D|(?=\w*d)\w*f)/u],
     [/\sbranch\s/u, /(?:^|\s)(?:--delete|-d)\b/u, /\s(?:--force|-f)\b/u],
     [/\sbranch\s/u, /(?:^|\s)(?:--force|-f)\b/u, /\s(?:--delete|-d)\b/u],
     [/\scheckout\s/u, /(?:^|\s)(?:--\s|-f\b|--force\b|\.(?:\s|["']|$))/u],

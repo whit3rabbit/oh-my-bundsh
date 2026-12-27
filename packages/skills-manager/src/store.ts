@@ -1,6 +1,6 @@
 /** Persistent state and soft-delete Trash storage in <dshHome>/skills-manager/. */
 import { randomUUID } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { withFileLock, writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
 import type { EntryLocation, ManagerStateFile, SkillScope, TrashItem } from './types.ts'
@@ -73,13 +73,22 @@ export class ManagerStore {
     const filesDir = join(itemDir, 'files')
     mkdirSync(itemDir, { recursive: true, mode: 0o700 })
     const record: TrashItem = { ...meta, id, deletedAt: new Date().toISOString() }
+    await writeFileAtomic(join(itemDir, 'meta.json'), `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600 })
     try {
       renameSync(sourceFolder, filesDir)
-    } catch {
-      cpSync(sourceFolder, filesDir, { recursive: true })
-      rmSync(sourceFolder, { recursive: true, force: true })
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EXDEV') {
+        rmSync(itemDir, { recursive: true, force: true })
+        throw error
+      }
+      try {
+        cpSync(sourceFolder, filesDir, { recursive: true })
+        rmSync(sourceFolder, { recursive: true, force: true })
+      } catch (copyError) {
+        rmSync(itemDir, { recursive: true, force: true })
+        throw copyError
+      }
     }
-    await writeFileAtomic(join(itemDir, 'meta.json'), `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600 })
     return record
   }
 
@@ -107,10 +116,11 @@ export class ManagerStore {
     if (!safeName || safeName === '.' || safeName === '..') throw new Error('Invalid skill name in trash.')
     mkdirSync(destinationRoot, { recursive: true })
     const target = join(destinationRoot, safeName)
-    if (existsSync(target)) throw new Error(`A skill named "${safeName}" already exists in ${destinationRoot}.`)
+    if (lstatSync(target, { throwIfNoEntry: false }) !== undefined) throw new Error(`A skill named "${safeName}" already exists in ${destinationRoot}.`)
     try {
       renameSync(filesDir, target)
-    } catch {
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error
       cpSync(filesDir, target, { recursive: true })
     }
     rmSync(itemDir, { recursive: true, force: true })

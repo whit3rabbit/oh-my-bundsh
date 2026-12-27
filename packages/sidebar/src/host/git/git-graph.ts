@@ -1,7 +1,7 @@
 import type { GitGraphAuthor, GitGraphBranch, GitGraphEntry, GitGraphOptions, GitGraphResult } from '../../shared/git-types.ts'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { open } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { GitCommandError, gitPathToHost, repoRoot } from './git.ts'
 import { guardedGit } from './guard.ts'
@@ -282,15 +282,32 @@ async function historySnapshot(root: string): Promise<string> {
   ], true)).trim()
   const shallowPath = gitPathToHost((await readGit(root, ['rev-parse', '--git-path', 'shallow'])).trim())
   let shallow: string | null = null
+  let handle: Awaited<ReturnType<typeof open>> | undefined
   try {
-    const bytes = await readFile(resolve(root, shallowPath))
-    if (bytes.byteLength > MAX_SHALLOW_BYTES)
+    handle = await open(resolve(root, shallowPath), 'r')
+    const info = await handle.stat()
+    if (!info.isFile())
+      fail('Shallow boundary metadata is not a regular file', 'graph-limit')
+    if (info.size > MAX_SHALLOW_BYTES)
       fail('Shallow boundary metadata exceeds 1 MiB', 'graph-limit')
-    shallow = bytes.toString('base64')
+    const buf = Buffer.allocUnsafe(MAX_SHALLOW_BYTES + 1)
+    let offset = 0
+    while (offset < buf.length) {
+      const { bytesRead } = await handle.read(buf, offset, buf.length - offset, null)
+      if (bytesRead === 0)
+        break
+      offset += bytesRead
+    }
+    if (offset > MAX_SHALLOW_BYTES)
+      fail('Shallow boundary metadata exceeds 1 MiB', 'graph-limit')
+    shallow = buf.subarray(0, offset).toString('base64')
   }
   catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
       throw error
+  }
+  finally {
+    await handle?.close().catch(() => undefined)
   }
   return createHash('sha256').update(JSON.stringify({ root, refs: lines, head, shallow })).digest('hex')
 }

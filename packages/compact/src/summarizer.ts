@@ -222,6 +222,14 @@ async function summarizeOnRoute(
     ...(signal === undefined ? {} : { signal }),
   }
 
+  const headerConfig = agent.session.requestHeader()?.config
+  const reasoningEffort = headerConfig?.provider === route.provider
+    && headerConfig.model === route.model
+    && headerConfig.reasoningEffort !== undefined
+    && info.reasoning?.efforts?.some(effort => (typeof effort === 'string' ? effort : effort.id) === headerConfig.reasoningEffort)
+    ? headerConfig.reasoningEffort
+    : undefined
+
   // Attempt 1: cache-reusing call sharing the conversation's system prompt, tools, and prefix.
   const cacheMessages: RequestMessage[] = [
     ...input.messages,
@@ -232,6 +240,7 @@ async function summarizeOnRoute(
     messages: cacheMessages,
     toolHistory: agent.session.toolHistory(),
     ...(input.tools === undefined ? {} : { tools: [...input.tools] }),
+    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
   })
 
   const firstToolCalls = hasToolCalls(first.blocks)
@@ -280,6 +289,7 @@ async function summarizeOnRoute(
         chosen = retryExtracted
         chosenRaw = retry.blocks
         chosenUsage = retry.usage ?? chosenUsage
+        chosenMode = 'stripped'
       }
     } catch (error) {
       if (signal?.aborted) throw error

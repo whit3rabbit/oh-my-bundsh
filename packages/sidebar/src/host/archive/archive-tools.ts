@@ -34,7 +34,7 @@
  */
 import { spawn } from 'node:child_process'
 import { trustedPath, trustedProgram } from '../trusted-path.ts'
-import { dirname, relative, sep } from 'node:path'
+import { dirname, isAbsolute, relative, sep } from 'node:path'
 import { SidebarError } from '../wire.ts'
 
 /** The archive tool actually in use. */
@@ -277,7 +277,7 @@ function isWithin(base: string, target: string): boolean {
   if (base === target)
     return true
   const rel = relative(base, target)
-  return rel !== '' && !rel.startsWith('..') && !rel.startsWith(`..${sep}`)
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
 }
 
 /** The outcome of one tool run. */

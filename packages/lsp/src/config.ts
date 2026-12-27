@@ -342,6 +342,10 @@ export function resolveServerConfigs(
     for (const [rawId, rawOverride] of Object.entries(layer.servers)) {
       if (!isPlainObject(rawOverride)) continue
       const id = resolveAlias(rawId, rawOverride, records)
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(id)) {
+        warn(`ignoring invalid LSP server id "${rawId}"`)
+        continue
+      }
       const existing = records.get(id)
       const rawInit = rawOverride.initializationOptions !== undefined ? rawOverride.initializationOptions : rawOverride.initOptions
       const rawConfig = rawOverride.configuration !== undefined ? rawOverride.configuration : rawOverride.settings
@@ -392,8 +396,25 @@ export function resolveServerConfigs(
 
       const extensions = normalizeExtensions(rawOverride)
       if (rawOverride.disabled === true) {
+        const env = isPlainObject(rawOverride.env)
+          ? Object.fromEntries(Object.entries(rawOverride.env).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+          : undefined
+        const disabledServer: Server | undefined = isNonEmptyString(rawOverride.command) && extensions !== undefined
+          ? {
+            command: rawOverride.command,
+            args: isStringArray(rawOverride.args) ? rawOverride.args : [],
+            extensions,
+            ...env !== undefined ? { env } : {},
+            ...rawInit !== undefined ? { initializationOptions: rawInit } : {},
+            ...rawConfig !== undefined ? { configuration: rawConfig } : {},
+            ...typeof rawOverride.emptyWhileLoading === 'boolean' ? { emptyWhileLoading: rawOverride.emptyWhileLoading } : {},
+            ...isStringArray(rawOverride.rootMarkers) ? { rootMarkers: rawOverride.rootMarkers } : {},
+            ...rawOverride.network === 'none' || rawOverride.network === 'inherit' ? { network: rawOverride.network } : {},
+          }
+          : undefined
         records.set(id, {
           id,
+          ...disabledServer !== undefined ? { server: disabledServer } : {},
           source: layer.source,
           ...layer.sourcePath !== undefined ? { sourcePath: layer.sourcePath } : {},
           userConfigured: true,

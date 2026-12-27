@@ -394,19 +394,20 @@ function unitLittleEndian(encoding: TextEncoding): boolean {
 export function lastLineBreakEnd(bytes: Buffer, encoding: TextEncoding): number {
   const width = unitWidth(encoding)
   const littleEndian = unitLittleEndian(encoding)
-  for (let index = bytes.length - 1; index >= 0; index -= 1) {
-    if (bytes[index] !== 0x0A)
-      continue
-    if (width === 1)
-      return index + 1
-    const within = littleEndian
-      ? index % width
-      : width - 1 - (index % width)
-    if (within !== 0)
-      continue
-    return littleEndian
-      ? index + width
-      : index + 1
+  if (width === 1) {
+    for (let index = bytes.length - 1; index >= 0; index -= 1) {
+      if (bytes[index] === 0x0A)
+        return index + 1
+    }
+    return -1
+  }
+  const aligned = bytes.length - (bytes.length % width)
+  for (let start = aligned - width; start >= 0; start -= width) {
+    const unit = width === 2
+      ? (littleEndian ? bytes.readUInt16LE(start) : bytes.readUInt16BE(start))
+      : (littleEndian ? bytes.readUInt32LE(start) : bytes.readUInt32BE(start))
+    if (unit === 0x0A)
+      return start + width
   }
   return -1
 }

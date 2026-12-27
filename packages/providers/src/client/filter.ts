@@ -134,12 +134,13 @@ export function groupProviders(entries: readonly ProviderCatalogEntry[]): Provid
 export function countByTab(
   entries: readonly ProviderCatalogEntry[],
   configuredIds: ReadonlySet<string>,
+  customCount = 0,
 ): Readonly<Record<ProviderFilterTab, number>> {
   let local = 0
   let free = 0
   let gateway = 0
   let hosted = 0
-  let configured = 0
+  let configured = customCount
   for (const entry of entries) {
     if (entry.group === 'local') local++
     else if (entry.group === 'gateway') gateway++
@@ -267,6 +268,7 @@ export function buildEndpointOps(params: {
   /** Undefined leaves the stored sign-in as it is. */
   signIn: EndpointSignIn | undefined
   compat: Readonly<Record<string, string | number | boolean>> | undefined
+  clearCompat?: boolean
   headers: Readonly<Record<string, string>> | undefined
   clearHeaders: boolean
   models: readonly EditableModel[]
@@ -293,6 +295,7 @@ export function buildEndpointOps(params: {
   const ops: SettingsPathOp[] = signInOps(params.signIn, at)
   if (!params.isCatalog && params.api) ops.push(setOrUnset('api', params.api))
   if (params.compat !== undefined) ops.push(setOrUnset('compat', { ...params.compat }))
+  else if (params.clearCompat) ops.push({ op: 'unset', path: at('compat') })
   if (params.headers !== undefined) ops.push(setOrUnset('headers', { ...params.headers }))
   else if (params.clearHeaders) ops.push({ op: 'unset', path: at('headers') })
   ops.push(setOrUnset('baseURL', normalizedBase || undefined))

@@ -99,6 +99,7 @@ const probes = {
     await say(main.agent, `Check ${mention}`)
     results.read = await use(ctx, main.agent, 'read_transcript', { agent: 'Edge Cross', max_wait_seconds: 0, format: 'full' })
     results.talk = await use(ctx, main.agent, 'talk_to_session', { session: 'Edge Cross', message: 'hello after mention' })
+    results.talkByUser = await type(ctx, main.agent, `/talk ${mention} hello from user`)
 
     const ended = (id, stopReason, text) => ctx.emit('subagent/end', {
       runId: `run-${id}`, provider: 'spawn', parentSessionId: 'probe-closed', id, local: true, stopReason, lastAssistantMessage: [{ type: 'text', text }],

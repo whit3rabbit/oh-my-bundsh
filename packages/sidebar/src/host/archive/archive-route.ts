@@ -474,7 +474,7 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
     }
     let handle: Awaited<ReturnType<typeof open>> | undefined
     try {
-      handle = await open(tempPath, 'w')
+      handle = await open(tempPath, 'wx', 0o600)
       // `start` returns before this open resolves, so a teardown that lands in
       // between must not leave the descriptor to the GC finalizer.
       if (disposed) {

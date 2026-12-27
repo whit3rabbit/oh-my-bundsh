@@ -61,6 +61,13 @@ describe('PATH', () => {
   })
 })
 
+describe('applyEdits bounds', () => {
+  test('rejects inverted ranges and past-EOL character offsets', () => {
+    expect(() => applyEdits('const old = 1\n', [{ range: { start: { line: 0, character: 9 }, end: { line: 0, character: 6 } }, newText: 'new' }], 'old', 'a.ts')).toThrow()
+    expect(() => applyEdits('abc\nold\n', [{ range: { start: { line: 0, character: 4 }, end: { line: 0, character: 7 } }, newText: 'new' }], 'old', 'a.ts')).toThrow()
+  })
+})
+
 describe('a server that is still loading', () => {
   const request = { operation: 'findReferences', filePath: 'a', position: { line: 0, character: 0 }, workspaceRoot: '/w', languageId: 'x' } as const
   const place = { uri: 'file:///a', range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } } }

@@ -12,7 +12,13 @@ function lookup(root: Schema, ref: string): unknown {
   if (ref !== '#' && !ref.startsWith('#/')) return undefined
   let node: unknown = root
   for (const part of ref.split('/').slice(1)) {
-    const key = decodeURIComponent(part).replaceAll('~1', '/').replaceAll('~0', '~')
+    let decoded: string
+    try {
+      decoded = decodeURIComponent(part)
+    } catch {
+      return undefined
+    }
+    const key = decoded.replaceAll('~1', '/').replaceAll('~0', '~')
     if (typeof node !== 'object' || node === null || !Object.hasOwn(node, key)) return undefined
     node = (node as Schema)[key]
   }
@@ -28,18 +34,20 @@ function both(a: Schema, b: Schema): Schema {
 }
 
 /** The node without `$ref` and `allOf`: what they add is merged into it. A cycle and an unknown reference add nothing. */
-export function flatten(schema: unknown, root: Schema, followed: Followed): [Schema, Followed] {
-  if (!isSchema(schema)) return [{}, followed]
+export function flatten(schema: unknown, root: Schema, followed: Followed, budget = { left: 5000 }): [Schema, Followed] {
+  if (!isSchema(schema) || budget.left <= 0) return [{}, followed]
+  budget.left -= 1
   const { $ref, allOf, ...own } = schema
   let node: Schema = own
+  let mergedFollowed = new Set(followed)
   const add = (part: unknown, seen: Followed): void => {
-    const [more, further] = flatten(part, root, seen)
+    const [more, further] = flatten(part, root, seen, budget)
     node = both(node, more)
-    followed = new Set([...followed, ...further])
+    for (const ref of further) mergedFollowed.add(ref)
   }
   if (typeof $ref === 'string' && !followed.has($ref)) add(lookup(root, $ref), new Set([...followed, $ref]))
   if (Array.isArray(allOf)) for (const part of allOf) add(part, followed)
-  return [node, followed]
+  return [node, mergedFollowed]
 }
 
 /** The branches of `anyOf` and `oneOf`. "Exactly one" becomes "at least one", which accepts more. */
@@ -58,17 +66,19 @@ export function isObjectNode(node: Schema): boolean {
  * what each of them requires. A property that only some alternatives describe keeps that description, although the
  * others would accept anything there: without it the model would not know what to send.
  */
-export function mergeObject(node: Schema, root: Schema, followed: Followed): [Schema, Followed] {
+export function mergeObject(node: Schema, root: Schema, followed: Followed, budget = { left: 5000 }): [Schema, Followed] {
   const { anyOf: _any, oneOf: _one, ...merged } = node
   const options: Schema[] = []
+  const mergedFollowed = new Set(followed)
   for (const branch of branchesOf(node)) {
-    const [flat, seen] = flatten(branch, root, followed)
+    if (budget.left <= 0) break
+    const [flat, seen] = flatten(branch, root, followed, budget)
     if (flat.type !== undefined && !typesOf(flat).includes('object')) continue
-    const [option, further] = mergeObject(flat, root, seen)
+    const [option, further] = mergeObject(flat, root, seen, budget)
     options.push(option)
-    followed = new Set([...followed, ...further])
+    for (const ref of further) mergedFollowed.add(ref)
   }
-  if (options.length === 0) return [merged, followed]
+  if (options.length === 0) return [merged, mergedFollowed]
   const own = isSchema(merged.properties) ? merged.properties : {}
   const found = new Map<string, unknown[]>()
   for (const { properties } of options) {
@@ -83,7 +93,7 @@ export function mergeObject(node: Schema, root: Schema, followed: Followed): [Sc
   const required = new Set([...Array.isArray(merged.required) ? merged.required : [], ...requiredBy[0]?.filter(name => requiredBy.every(names => names.includes(name))) ?? []])
   if (required.size > 0) merged.required = [...required]
   if (merged.additionalProperties === undefined && options.every(option => option.additionalProperties === false && option.patternProperties === undefined)) merged.additionalProperties = false
-  return [merged, followed]
+  return [merged, mergedFollowed]
 }
 
 /** The arguments of a tool are always an object, and most endpoints refuse a schema whose root says anything else. */

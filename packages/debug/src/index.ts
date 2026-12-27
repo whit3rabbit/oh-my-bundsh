@@ -31,7 +31,7 @@ const command = z.object({ command: z.string().required(), args: z.array(String)
 export const Config: z<Partial<Config>, Config> = z.object({
   adapters: z.dict(command, z.union(ADAPTERS)).default({}) as unknown as z<Config['adapters']>,
   disable: z.array(z.union(ADAPTERS)).default([]),
-  idleMinutes: z.number().min(0.01).default(30),
+  idleMinutes: z.number().min(0.01).max(35_000).default(30),
 })
 
 const ACTIONS = ['launch', 'breakpoints', 'continue', 'step_over', 'step_in', 'step_out', 'pause', 'stack', 'variables', 'evaluate', 'stop'] as const
@@ -94,6 +94,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
 
   /** Each agent has its own program, which ends with it. */
   const running = new Map<Agent, Running>()
+  ctx.effect(() => () => Promise.allSettled([...running.keys()].map(end)).then(() => undefined), 'debug sessions')
 
   async function end(agent: Agent): Promise<void> {
     const current = running.get(agent)
@@ -108,7 +109,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     const current = running.get(agent)
     if (!current) return
     clearTimeout(current.idle)
-    current.idle = setTimeout(() => { void end(agent) }, config.idleMinutes * 60_000)
+    current.idle = setTimeout(() => { void end(agent) }, Math.min(config.idleMinutes * 60_000, 2_147_483_647))
   }
 
   /** The files the shell tool may write to in this call. A program under the debugger gets the same. */
@@ -271,7 +272,8 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   }))
 }
 
-const boundary = ({ mode, workspaceRoot }: SandboxExecutionPolicy): string => JSON.stringify([mode, workspaceRoot])
+const boundary = ({ mode, workspaceRoot, additionalWritableRoots, network, denyReadPaths }: SandboxExecutionPolicy & { network?: unknown; denyReadPaths?: unknown }): string =>
+  JSON.stringify([mode, workspaceRoot, additionalWritableRoots ?? [], network ?? null, denyReadPaths ?? []])
 
 const locate = (breakpoints: Breakpoint[] = [], workdir: string): Breakpoint[] =>
   breakpoints.map(({ file, ...rest }) => ({ ...rest, file: resolve(workdir, file) }))

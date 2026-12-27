@@ -2,7 +2,9 @@
 import { describe, expect, test } from 'bun:test'
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { existingUploadTargets, writeWorkspaceText, writeWorkspaceUpload } from '../packages/sidebar/src/host/fs/fs-operations.ts'
+import { compileExcludePatterns } from '../packages/sidebar/src/host/fs/exclude-patterns.ts'
+import { createWorkspaceFile, existingUploadTargets, mkdirWorkspaceEntry, writeWorkspaceText, writeWorkspaceUpload } from '../packages/sidebar/src/host/fs/fs-operations.ts'
+import { lastLineBreakEnd } from '../packages/sidebar/src/host/fs/text-encoding.ts'
 import { conversationModelRoute, writtenRepoOf } from '../packages/sidebar/src/host/git/git-suggest.ts'
 import { buildSidebar } from '../scripts/build-sidebar.ts'
 import { bundsh, freshEnv, launch, open, packages, scripted, temp } from './helpers.ts'
@@ -221,6 +223,32 @@ describe('uploading a file', () => {
     for (const name of ['a.txt', 'folder/a.txt']) expect(readFileSync(join(work, name), 'utf8')).toBe('new\n')
     expect(readdirSync(work).sort()).toEqual(['a.txt', 'folder', 'link'])
   })
+
+  test('refuses uploads, new files, and new folders through a symlink leaving the workspace', async () => {
+    const work = temp()
+    const outside = realpathSync(temp())
+    symlinkSync(outside, join(work, 'out'))
+    await expect(upload(work, 'out/x.txt')).rejects.toThrow(outside)
+    await expect(mkdirWorkspaceEntry({ cwd: work, path: join(work, 'out'), name: 'dir' })).rejects.toThrow(outside)
+    await expect(createWorkspaceFile({ cwd: work, path: join(work, 'out'), name: 'file.txt' })).rejects.toThrow(outside)
+    expect(readdirSync(outside)).toEqual([])
+  })
+})
+
+test('exclude glob matcher runs in linear time and handles ..foo names', () => {
+  const matcher = compileExcludePatterns(['*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b'], '/work', 'linux')!
+  const start = Date.now()
+  expect(matcher('/work/aaaaaaaaaaaaaaaaaaaaaaaaaaac', 'aaaaaaaaaaaaaaaaaaaaaaaaaaac')).toBe(false)
+  expect(Date.now() - start).toBeLessThan(100)
+  const pathMatcher = compileExcludePatterns(['..foo'], '/work', 'linux')!
+  expect(pathMatcher('/work/..foo', '..foo')).toBe(true)
+})
+
+test('lastLineBreakEnd ignores UTF-16LE characters whose low byte is 0x0A', () => {
+  const buf = Buffer.from('上', 'utf16le')
+  expect(buf[0]).toBe(0x0A)
+  expect(lastLineBreakEnd(buf, 'utf16le')).toBe(-1)
+  expect(lastLineBreakEnd(Buffer.from('上\n', 'utf16le'), 'utf16le')).toBe(4)
 })
 
 test('lib is the build of the current source', async () => {

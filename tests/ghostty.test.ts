@@ -85,7 +85,8 @@ describe('who gets a key', () => {
 
   test('the program: text, editing keys, control characters, Alt', () => {
     for (const key of ['a', 'é', 'Enter', 'Tab', 'Escape', 'ArrowUp', 'F5']) expect(press(key)).toBe('terminal')
-    for (const key of ['c', 'r', '[', ' ', '3']) expect(press(key, { ctrlKey: true })).toBe('terminal')
+    for (const key of ['c', 'r', '[', ' ', '3', '2', '/']) expect(press(key, { ctrlKey: true })).toBe('terminal')
+    for (const key of ['^', '?']) expect(press(key, { ctrlKey: true, shiftKey: true })).toBe('terminal')
     expect(press('b', { altKey: true })).toBe('terminal')
     expect(press('ArrowLeft', { ctrlKey: true })).toBe('terminal')
     // AltGr, which Windows reports as both.

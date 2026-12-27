@@ -268,6 +268,7 @@ describe('folders that do not look as expected', () => {
     expect(create).toThrow('leaves the workspace')
     expect(readdirSync(outside).sort()).toEqual(['private.md', 'skill'])
     expect(scanExternalSkillsForCwd(workspace, new Set())).toEqual([])
+    expect(project()).toEqual([])
     // The same with a target that does not exist yet.
     rmSync(join(workspace, '.dsh'))
     symlinkSync(join(outside, 'later'), join(workspace, '.dsh'))

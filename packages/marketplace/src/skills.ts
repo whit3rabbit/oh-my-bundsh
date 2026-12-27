@@ -1,9 +1,9 @@
 /** The skills of installed plugins, the switch that hides any skill, and /skills. */
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { SkillCandidate, SkillProviderControl } from '@deepseek-ai/dsh-skill'
+import { isSkillName, type SkillCandidate, type SkillProviderControl } from '@deepseek-ai/dsh-skill'
 import { describeSource, parseSource } from './catalog.ts'
 import { digest, readFolder, subtree, write, type Snapshot } from './download.ts'
 import { checkSkill, plain, renderSkill, type Plugin, type SkillPart } from './plugin.ts'
@@ -51,6 +51,8 @@ export class Skills {
       this.hideFrom(agent)
       return undefined
     })
+    const existingAgents = (ctx.get('agents') as { list?: () => Agent[] } | undefined)?.list?.() ?? []
+    for (const agent of existingAgents) this.hideFrom(agent)
     ctx.effect(() => () => { for (const dispose of this.hiders.values()) dispose() }, 'bundsh-marketplace: hidden skills')
   }
 
@@ -64,7 +66,7 @@ export class Skills {
       own = control
       return {
         name: HIDDEN,
-        list: () => Promise.resolve(this.disabled.map((name): SkillCandidate => ({
+        list: () => Promise.resolve(this.disabled.filter(isSkillName).map((name): SkillCandidate => ({
           name, description: 'Switched off with /skills disable', invocation: { modelInvocable: false, userInvocable: false },
           source: 'custom', provider: HIDDEN, rank: 0, locator: name,
         }))),
@@ -145,7 +147,7 @@ export function registerSkillsCommand(shared: Shared, skills: Skills, agentsHome
     const target = join(store.skillsFolder, name)
     mkdirSync(store.skillsFolder, { recursive: true })
     await store.update((state) => {
-      if (existsSync(target) && !state.skills[name]) throw new Error(`${target} is already there, and /skills did not put it there.`)
+      if (lstatSync(target, { throwIfNoEntry: false }) !== undefined && !state.skills[name]) throw new Error(`${target} is already there, and /skills did not put it there.`)
       rmSync(target, { recursive: true, force: true })
       renameSync(join(scratch, name), target)
       state.skills[name] = { ...record, digest: digest(files) }
@@ -154,7 +156,14 @@ export function registerSkillsCommand(shared: Shared, skills: Skills, agentsHome
 
   const edited = (name: string, record: SkillRecord): boolean => {
     const folder = join(store.skillsFolder, name)
-    return existsSync(folder) && digest(readFolder(folder).files) !== record.digest
+    if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
+      return lstatSync(folder, { throwIfNoEntry: false }) !== undefined
+    }
+    try {
+      return digest(readFolder(folder).files) !== record.digest
+    } catch {
+      return true
+    }
   }
 
   function added(name: string): SkillRecord {
@@ -195,6 +204,7 @@ export function registerSkillsCommand(shared: Shared, skills: Skills, agentsHome
             lines.push(`- ${name}: installed`)
           } catch (error) { lines.push(`- ${name}: ${(error as Error).message}`) }
         }
+        await shared.refresh()
         return `${lines.join('\n')}\nCommit ${tree.commit.slice(0, 12)}, in ${store.skillsFolder}.${trouble}`
       })
     },
@@ -208,6 +218,7 @@ export function registerSkillsCommand(shared: Shared, skills: Skills, agentsHome
         rmSync(join(store.skillsFolder, name), { recursive: true, force: true })
         delete state.skills[name]
       })
+      await shared.refresh()
       return `Removed ${name}.`
     },
     async update([name], { signal }) {
@@ -238,6 +249,7 @@ export function registerSkillsCommand(shared: Shared, skills: Skills, agentsHome
           }
         })
       }
+      await shared.refresh()
       return lines.join('\n')
     },
     enable: ([name]) => toggle(name, true),

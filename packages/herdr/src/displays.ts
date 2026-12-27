@@ -19,15 +19,42 @@ export function herdrPane(socket: string, pane: string, resume: string[] | undef
       params: { pane_id: pane, source: 'bundsh', agent: 'bundsh', seq: sequence, ...state && { state, resume_argv: resume } },
     }
     return new Promise((resolve) => {
-      const connection = createConnection(process.platform === 'win32' ? `\\\\.\\pipe\\${socket}` : socket)
+      const target = process.platform === 'win32' && !socket.startsWith('\\\\.\\pipe\\') ? `\\\\.\\pipe\\${socket}` : socket
+      let connection: ReturnType<typeof createConnection>
+      try {
+        connection = createConnection(target)
+      } catch {
+        resolve(false)
+        return
+      }
+      let settled = false
+      let raw = ''
       const finish = (answered: boolean): void => {
+        if (settled) return
+        settled = true
         clearTimeout(timeout)
         connection.destroy()
         resolve(answered)
       }
       const timeout = setTimeout(finish, TIMEOUT_MS, false)
-      connection.once('connect', () => { connection.write(`${JSON.stringify(request)}\n`) })
-      connection.once('data', () => { finish(true) })
+      connection.once('connect', () => {
+        try {
+          connection.write(`${JSON.stringify(request)}\n`)
+        } catch {
+          finish(false)
+        }
+      })
+      connection.on('data', (chunk) => {
+        raw += chunk.toString('utf8')
+        const end = raw.indexOf('\n')
+        if (end < 0) return
+        try {
+          const parsed = JSON.parse(raw.slice(0, end)) as { error?: unknown } | null
+          finish(parsed !== null && typeof parsed === 'object' && parsed.error === undefined)
+        } catch {
+          finish(false)
+        }
+      })
       connection.once('close', () => { finish(false) })
       connection.on('error', () => { finish(false) })
     })
@@ -37,7 +64,11 @@ export function herdrPane(socket: string, pane: string, resume: string[] | undef
 /** The desktop app, whose core `hc` reads the state from the terminal's output (OSC 7501, the Program Status Protocol). */
 export function desktopTerminal(): Display {
   return (state) => {
-    process.stdout.write(`\u001B]7501;state=${state ?? 'clear'}:app=bundsh\u001B\\`)
-    return Promise.resolve(true)
+    try {
+      process.stdout.write(`\u001B]7501;state=${state ?? 'clear'}:app=bundsh\u001B\\`)
+      return Promise.resolve(true)
+    } catch {
+      return Promise.resolve(false)
+    }
   }
 }

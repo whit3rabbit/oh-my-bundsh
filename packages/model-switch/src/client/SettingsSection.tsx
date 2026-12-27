@@ -3,7 +3,7 @@
  * planning (`/plan`), plan execution, and auxiliary tasks.
  */
 
-import { useMemo, useState, useSyncExternalStore } from 'react'
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-api-remotes/client'
 import type { ModelSelectionConfig, RouteSwitchConfig } from '../shared.ts'
@@ -110,14 +110,17 @@ export function SettingsSection(props: SettingsSectionProps) {
     return null
   }
 
+  const inFlightRef = useRef(0)
+
   const runWrite = (task: Promise<void>): void => {
+    inFlightRef.current += 1
     setBusy(true)
     setError(null)
-    void task.then(() => {
-      setBusy(false)
-    }).catch((cause: unknown) => {
-      setBusy(false)
+    void task.catch((cause: unknown) => {
       setError(cause instanceof Error ? cause.message : String(cause))
+    }).finally(() => {
+      inFlightRef.current -= 1
+      if (inFlightRef.current === 0) setBusy(false)
     })
   }
 

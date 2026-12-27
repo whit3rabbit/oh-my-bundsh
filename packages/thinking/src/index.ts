@@ -79,7 +79,9 @@ export function apply(ctx: Context): void {
         }
       }
       invocation.agent.model.select(nextSelection)
-      void ctx.get('agentDefaultModel')?.saveSelection(nextSelection).catch(() => {})
+      if (invocation.agent.session.header.origin !== 'subagent') {
+        void ctx.get('agentDefaultModel')?.saveSelection(nextSelection).catch(() => {})
+      }
       return {
         kind: 'success',
         text: `Thinking effort set to ${parsed.choice.label} for ${info.name}.`,

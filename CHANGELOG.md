@@ -11,18 +11,32 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - More pets, from Petdex: browse, search and download them under Settings > Pet. Nothing contacts Petdex until you choose to connect. The pet now talks in a speech bubble ([#39](https://github.com/whit3rabbit/oh-my-bundsh/pull/39))
 - On a Mac, `brew install --cask whit3rabbit/tap/bundsh` installs an app with everything in it, without Node.js. macOS blocks it until you run [one more command](README.md#homebrew-on-a-mac) ([#32](https://github.com/whit3rabbit/oh-my-bundsh/pull/32))
 - `bundsh desktop` opens the Web UI in a window of its own, with the same plugins and settings. `bundsh desktop --install` adds an icon for it. For macOS, Windows and Linux, but not Linux on ARM. [What differs there](docs/DESKTOP.md) ([#31](https://github.com/whit3rabbit/oh-my-bundsh/pull/31))
-- A gauge beside the model selector shows how full the context is, in place of the ring below the message box. Click it to see what fills the context, from messages to MCP tools and memory files, and to choose when it is compacted
+- A gauge beside the model selector shows how full the context is, in place of the ring below the message box. Click it to see what fills the context, from messages to MCP tools and memory files, and to choose when it is compacted ([#42](https://github.com/whit3rabbit/oh-my-bundsh/pull/42))
 
 ### Fixed
 
+- An agent can no longer send orders to a session that you mentioned with `@` without your approval, if that session may write to other folders or runs on another computer. Before, only a wider permission mode counted ([#43](https://github.com/whit3rabbit/oh-my-bundsh/pull/43))
+- Sidebar: only the signed-in owner can use its files, Git and terminals. New files, new folders and uploads can no longer leave the workspace through a link, and an agent in the sandbox can only open files in its workspace ([#43](https://github.com/whit3rabbit/oh-my-bundsh/pull/43))
+- Claude Code plugins: each plugin has a data folder of its own, in `marketplace/plugin-data`. bundsh moves the files of installed plugins there when it starts. If two plugins shared a folder, their files stay in `marketplace/data` and the log names them ([#43](https://github.com/whit3rabbit/oh-my-bundsh/pull/43))
+- Skills page: **Upgrade** looks for a new version in the catalog first, failed updates are reported as failed, and a skill whose folder is a link out of the workspace is not read ([#43](https://github.com/whit3rabbit/oh-my-bundsh/pull/43))
+- `lsp_rename` and `ast_edit` refuse edits that do not fit the file, and `lsp_rename` stays inside the workspace ([#43](https://github.com/whit3rabbit/oh-my-bundsh/pull/43))
+- The debugger never stops processes that it did not start, and ends its programs when the plugin is turned off ([#43](https://github.com/whit3rabbit/oh-my-bundsh/pull/43))
+- `/review` shows its report also when the reviewer writes something after it ([#43](https://github.com/whit3rabbit/oh-my-bundsh/pull/43))
+- `/compact` and automatic compaction: a summary that leaves too much is counted as a failure, so it is not repeated without end ([#43](https://github.com/whit3rabbit/oh-my-bundsh/pull/43))
+- Herdr: a failed message to it no longer stops all later ones, and the state is sent on Windows ([#43](https://github.com/whit3rabbit/oh-my-bundsh/pull/43))
+- Model switch: setting the thinking effort back to the default is saved. `/effort` in a child agent no longer changes your default ([#43](https://github.com/whit3rabbit/oh-my-bundsh/pull/43))
+- Providers: changing the protocol of a custom endpoint removes settings that fit only the old one, and search also finds custom endpoints ([#43](https://github.com/whit3rabbit/oh-my-bundsh/pull/43))
+- Terminal: Ctrl+2, Ctrl+/, Ctrl+^ and Ctrl+? reach the program ([#43](https://github.com/whit3rabbit/oh-my-bundsh/pull/43))
+- `/auto` also notices `git push -fu` and `git branch -df`, and respects a global setting to never ask ([#43](https://github.com/whit3rabbit/oh-my-bundsh/pull/43))
+- More tool schemas work with local models, Kimi and Gemini ([#43](https://github.com/whit3rabbit/oh-my-bundsh/pull/43))
 - The Providers and Skills pages use the app's own colors for links, focus and errors, instead of a fixed blue and red ([#38](https://github.com/whit3rabbit/oh-my-bundsh/pull/38))
 - A read-only task (`dispatch_task` or `/fork --ro`) can no longer change files through its shell after you widen the permissions of its session. `/permission` with a wider mode now fails there, and the task cannot ask for wider permissions for one command. To go on with write access, fork its session and widen the permissions of the fork ([#35](https://github.com/whit3rabbit/oh-my-bundsh/pull/35))
 - Herdr no longer shows bundsh as idle for a moment between the end of a child agent, such as the `/review` reviewer, and its parent's reply. This could happen on a slow computer ([#29](https://github.com/whit3rabbit/oh-my-bundsh/pull/29))
 - In Herdr, the terminal where bundsh runs no longer stops taking keys, Ctrl+C included, when you press Enter after Alt+[ or Alt+O. Enter and Ctrl+C also work right after Escape ([#30](https://github.com/whit3rabbit/oh-my-bundsh/pull/30))
 - Herdr gets the current state again after 5 seconds if it did not take it, and no longer shows an old one until the next change ([#30](https://github.com/whit3rabbit/oh-my-bundsh/pull/30))
-- The branch and commit menus of `/review` no longer run a `git` that a repository brings along. This could happen if your `PATH` had `.` or a folder inside the repository in it
+- The branch and commit menus of `/review` no longer run a `git` that a repository brings along. This could happen if your `PATH` had `.` or a folder inside the repository in it ([#41](https://github.com/whit3rabbit/oh-my-bundsh/pull/41))
 - On the Skills page, you can allow the MCP servers and hooks of a plugin that you installed with "Skills & commands only". **Upgrade** asked about them, but "Allow everything" did nothing when the plugin had not changed, and the page said that it had worked. It now says whether the programs are allowed or blocked ([#34](https://github.com/whit3rabbit/oh-my-bundsh/pull/34))
-- The engine is now `v0.4.0-rc.1-bun1.5.0-r4-privacy`. It no longer runs a `git`, a sandbox program or a browser opener that a repository brings along. This could happen if your `PATH` had `.` or a folder inside the repository in it
+- The engine is now `v0.4.0-rc.1-bun1.5.0-r4-privacy`. It no longer runs a `git`, a sandbox program or a browser opener that a repository brings along. This could happen if your `PATH` had `.` or a folder inside the repository in it ([#40](https://github.com/whit3rabbit/oh-my-bundsh/pull/40))
 
 ## [0.0.2] - 2026-12-27
 

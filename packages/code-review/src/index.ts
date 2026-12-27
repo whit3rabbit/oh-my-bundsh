@@ -38,12 +38,14 @@ export function apply(ctx: Context, config: Config): void {
   /** One review at a time for each session. */
   const active = new Map<string, AbortController>()
   const runs = new Set<Promise<void>>()
+  const cleanups = new Set<Promise<void>>()
   /** Reports that their session already has, and that are still being written. */
   const saving = new Map<string, Promise<void>>()
 
   ctx.effect(() => async () => {
     for (const controller of active.values()) controller.abort(new Error('The code review plugin was turned off.'))
     await Promise.all(runs)
+    await Promise.allSettled(cleanups)
   }, 'bundsh-code-review.runs')
 
   ctx.commands.register({
@@ -93,7 +95,7 @@ export function apply(ctx: Context, config: Config): void {
       const target = await chooseTarget(ctx, agent, input, signal)
       // Replaced by the report. If bundsh stops first, this is what /review-status finds.
       await save(agent, `## Code review: ${target.label}\n\nThis review did not finish, because bundsh stopped while it was running.`)
-      const report = parseReport(await runReviewer(ctx, starting, agent, target.prompt, signal, config.model))
+      const report = parseReport(await runReviewer(ctx, starting, agent, target.prompt, signal, config.model, cleanups))
       text = `## Code review: ${target.label}\n\n${renderReport(report)}`
       instruction = 'Show this report to the user word for word. Do not add, remove or rewrite findings, and do not fix anything until the user asks.'
     } catch (error) {

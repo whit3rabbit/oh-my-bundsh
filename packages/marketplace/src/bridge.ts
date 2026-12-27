@@ -1,6 +1,7 @@
 /** Optional Cordis bridge service exposing marketplace & /skills operations to sibling plugins (e.g. @bundsh/skills-manager). */
-import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { isSkillName } from '@deepseek-ai/dsh-skill'
 import { CATALOG_FILES, describeSource, isName, parseCatalog, parseSource, type Catalog, type Entry, type Extras, type Source } from './catalog.ts'
 import { digest, fetchText, readFolder, subtree, write, type Snapshot } from './download.ts'
 import { serverName, type Servers } from './mcp.ts'
@@ -81,7 +82,7 @@ export interface MarketplaceBridge {
   addCatalog(from: string, cwd: string, signal: AbortSignal): Promise<{ name: string; count: number; skipped: { name: string; reason: string }[] }>
   updateCatalog(name: string | undefined, cwd: string, signal: AbortSignal): Promise<{ results: { name: string; ok: boolean; message: string }[] }>
   removeCatalog(name: string): Promise<void>
-  previewPlugin(id: string, signal: AbortSignal): Promise<PluginPreview>
+  previewPlugin(id: string, signal: AbortSignal, options?: { refreshCatalog?: boolean }): Promise<PluginPreview>
   installPlugin(id: string, options: { mode: 'all' | 'text-only'; expectedDigest?: string; upgrade?: boolean }, signal: AbortSignal): Promise<{
     id: string
     commit: string
@@ -185,7 +186,14 @@ export function createMarketplaceBridge(
 
   const isEdited = (name: string, record: SkillRecord): boolean => {
     const folder = join(store.skillsFolder, name)
-    return existsSync(folder) && digest(readFolder(folder).files) !== record.digest
+    if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
+      return lstatSync(folder, { throwIfNoEntry: false }) !== undefined
+    }
+    try {
+      return digest(readFolder(folder).files) !== record.digest
+    } catch {
+      return true
+    }
   }
 
   async function placeSkill(name: string, record: Omit<SkillRecord, 'digest'>, tree: Snapshot, scratch: string): Promise<void> {
@@ -196,7 +204,7 @@ export function createMarketplaceBridge(
     const target = join(store.skillsFolder, name)
     mkdirSync(store.skillsFolder, { recursive: true })
     await store.update((state) => {
-      if (existsSync(target) && !state.skills[name]) throw new Error(`${target} already exists and was not installed by /skills add.`)
+      if (lstatSync(target, { throwIfNoEntry: false }) !== undefined && !state.skills[name]) throw new Error(`${target} already exists and was not installed by /skills add.`)
       rmSync(target, { recursive: true, force: true })
       renameSync(staged, target)
       state.skills[name] = { ...record, digest: digest(files) }
@@ -292,6 +300,9 @@ export function createMarketplaceBridge(
     },
 
     async setSkillDisabled(name, disabled) {
+      if (typeof name !== 'string' || !isSkillName(name)) {
+        throw new Error(`Invalid skill name "${String(name)}".`)
+      }
       await store.update((state) => {
         state.disabledSkills = disabled
           ? [...new Set([...state.disabledSkills, name])]
@@ -341,7 +352,18 @@ export function createMarketplaceBridge(
       await shared.refresh()
     },
 
-    async previewPlugin(id, signal) {
+    async previewPlugin(id, signal, options) {
+      if (options?.refreshCatalog) {
+        const marketplace = id.split('@')[1]
+        if (marketplace && store.read().marketplaces[marketplace]) {
+          const record = store.read().marketplaces[marketplace]!
+          const { json, catalog, commit } = await fetchCatalog(record.source, signal)
+          if (catalog.name !== marketplace) {
+            throw new Error(`${describeSource(record.source)} is now named "${catalog.name}". Remove and re-add it.`)
+          }
+          await saveCatalog(marketplace, record.source, json, commit)
+        }
+      }
       const entry = offer(id)
       return withScratch(store, async (scratch) => {
         const tree = await pluginFiles(id, entry, scratch, signal)

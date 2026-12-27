@@ -3,7 +3,7 @@
  * and the built-in `talk-to-session` skill.
  */
 import { realpathSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { resolve, relative, isAbsolute, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { createUserMessage, type ToolCallId } from '@deepseek-ai/dsh-llm'
@@ -140,6 +140,7 @@ export class SessionReferenceTracker {
       if (!pending) {
         pending = (async () => {
           const snapshot = await this.ctx.sessionQuery.readSession(caller.id)
+          if (this.ctx.agents.get(caller.id) !== caller) return
           for (const event of snapshot.events) this.ingestEvent(caller.id, event)
           this.hydrated.add(caller.id)
         })().catch(() => {
@@ -300,6 +301,63 @@ export type DeliveryAuthority = { readonly kind: 'user' } | { readonly kind: 'mo
 
 const MODES = ['read-only', 'workspace-write', 'danger-full-access']
 
+interface CapabilitySnapshot {
+  mode: string
+  roots: string[]
+  hostKey: string
+  allowedHosts: string[] | undefined
+}
+
+function isWithinDir(parent: string, child: string): boolean {
+  const rel = relative(parent, child)
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+}
+
+function canonicalRoots(roots: readonly string[]): string[] {
+  return [...new Set(roots.filter(r => r.length > 0).map((r) => {
+    const abs = resolve(r)
+    try { return realpathSync.native(abs) } catch { return abs }
+  }))].sort()
+}
+
+function capabilityOf(ctx: Context, agent: Agent): CapabilitySnapshot {
+  const policy = ctx.sandboxPolicy.resolve({ session: agent.session })
+  const rawRoots = policy.mode === 'workspace-write'
+    ? [policy.workspaceRoot, ...(policy.additionalWritableRoots ?? [])]
+    : []
+  const wd = ctx.get('workingDirectory') as { host?: (session: unknown) => unknown } | undefined
+  const hostValue = wd?.host?.(agent.session)
+  const hostKey = JSON.stringify(hostValue ?? 'local')
+  const hostPolicy = ctx.get('execHostPolicy') as { allowedHosts?: (session: unknown) => readonly string[] | undefined } | undefined
+  const allowed = hostPolicy?.allowedHosts?.(agent.session)
+  return {
+    mode: policy.mode,
+    roots: canonicalRoots(rawRoots),
+    hostKey,
+    allowedHosts: allowed ? [...allowed].sort() : undefined,
+  }
+}
+
+function isWiderCapability(caller: CapabilitySnapshot, recipient: CapabilitySnapshot): boolean {
+  if (MODES.indexOf(recipient.mode) > MODES.indexOf(caller.mode)) return true
+  if (recipient.mode === 'workspace-write' && caller.mode !== 'danger-full-access') {
+    for (const rRoot of recipient.roots) {
+      if (!caller.roots.some(cRoot => isWithinDir(cRoot, rRoot))) return true
+    }
+  }
+  if (recipient.hostKey !== caller.hostKey) return true
+  if (recipient.allowedHosts !== undefined) {
+    if (caller.allowedHosts === undefined) return recipient.allowedHosts.length > 0
+    const callerAllowed = new Set(caller.allowedHosts)
+    if (recipient.allowedHosts.some(h => !callerAllowed.has(h))) return true
+  }
+  return false
+}
+
+function sameCapability(a: CapabilitySnapshot, b: CapabilitySnapshot): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
 /**
  * Ask the user, unless they mentioned the target and it may do no more than the caller. Otherwise an agent could have a
  * session with wider permissions do what its own sandbox denies.
@@ -313,9 +371,10 @@ async function assertMayInstruct(
   callId: ToolCallId,
   signal: AbortSignal,
 ): Promise<void> {
-  const modeOf = (agent: Agent): string => ctx.sandboxPolicy.resolve({ session: agent.session }).mode
-  const mode = modeOf(recipient)
-  const wider = MODES.indexOf(mode) > MODES.indexOf(modeOf(caller))
+  const callerCap = capabilityOf(ctx, caller)
+  const recipientCap = capabilityOf(ctx, recipient)
+  const mode = recipientCap.mode
+  const wider = isWiderCapability(callerCap, recipientCap)
   if (!wider && target.referenced) return
   const outcome = await getApproval(ctx)?.request({
     agent: caller,
@@ -331,7 +390,9 @@ async function assertMayInstruct(
       : 'the user did not mention it with @ in this conversation, so the message needs their approval, which it did not get.'} The user can send it with /talk.`)
   }
   // The user approved what the prompt said, not permissions that the session got while they read it.
-  if (modeOf(recipient) !== mode) throw new Error(`Session "${target.sessionId}" got no message: its permissions changed during the approval.`)
+  if (!sameCapability(capabilityOf(ctx, recipient), recipientCap)) {
+    throw new Error(`Session "${target.sessionId}" got no message: its permissions changed during the approval.`)
+  }
 }
 
 /** Deliver a message to an already-authorized subagent-tree member or ordinary session. */

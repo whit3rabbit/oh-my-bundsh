@@ -3,7 +3,7 @@
  * Modeled on dsh-hooks-claude-code, which the released engine leaves out. That one does not translate tool names, so a
  * hook on Bash never sees the engine's `bash`.
  */
-import { realpathSync } from 'node:fs'
+import { mkdirSync, realpathSync } from 'node:fs'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { createUserMessage, type ContentBlock, type ContextFormed } from '@deepseek-ai/dsh-llm'
@@ -65,6 +65,7 @@ export function runHooks(ctx: Context, plugins: () => Plugin[]): void {
 
   async function start(plugin: Plugin, hook: HookPart, agent: Agent, cwd: string | undefined, payload: object, signal: AbortSignal): Promise<HookOutput> {
     const policy = ctx.sandboxPolicy.resolve({ session: agent.session })
+    mkdirSync(plugin.data, { recursive: true, mode: 0o700 })
     const sandboxPolicy = { ...policy, additionalWritableRoots: [...policy.additionalWritableRoots ?? [], realpathSync(plugin.data)] }
     const { output } = await runHook({
       resolve: request => ctx.shell.resolve({ ...request, sandboxPolicy }),
@@ -141,9 +142,9 @@ export function runHooks(ctx: Context, plugins: () => Plugin[]): void {
     const response = result.content.flatMap(block => block.type === 'text' ? [block.text] : []).join('\n')
     const outcome = await run('PostToolUse', agent, [claude, name], { tool_name: claude, tool_input: exec.arguments, tool_use_id: exec.callId, tool_response: response }, exec.signal)
     const additional = context(outcome)
-    if (outcome.decision === 'deny') {
+    if (outcome.decision === 'deny' || outcome.stop) {
       return {
-        kind: 'block', feedback: [{ type: 'text', text: outcome.reason ?? 'Blocked by a hook' }],
+        kind: 'block', feedback: [{ type: 'text', text: outcome.reason ?? outcome.stopReason ?? 'Blocked by a hook' }],
         info: { name: HOOK_ERROR_NAME, code: HOOK_BLOCKED }, additionalContexts: additional,
       }
     }

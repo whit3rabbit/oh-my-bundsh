@@ -1,6 +1,6 @@
 /** What is installed. Kept in <home>/marketplace/state.json, which every running bundsh shares. */
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { withFileLock, writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
 import type { Extras, Source } from './catalog.ts'
 
@@ -86,7 +86,41 @@ export class Store {
   }
 
   /** Where a plugin may keep files of its own. */
-  data(id: string): string { return join(this.root, 'data', id.replace('@', '-')) }
+  data(id: string): string {
+    const [plugin = '', marketplace = ''] = id.split('@')
+    return join(this.root, 'plugin-data', marketplace, plugin)
+  }
+
+  /** Up to 0.0.2, where a-b@c and a@b-c had the same one. Not in `plugin-data`, because `a-b` can also be a marketplace. */
+  private oldData(id: string): string { return join(this.root, 'data', id.replace('@', '-')) }
+
+  /**
+   * Move what installed plugins kept in the old folders. Installing makes the new folder, so a plugin that has none is
+   * from before the change, and one that was installed later never gets the files of another.
+   */
+  async moveOldData(warn: (message: string) => void): Promise<void> {
+    const waiting = (): string[] => Object.keys(this.read().plugins).filter(id => !existsSync(this.data(id)) && existsSync(this.oldData(id)))
+    if (waiting().length === 0) return
+    await withFileLock(this.file, async () => {
+      const ids = Object.keys(this.read().plugins)
+      for (const id of waiting()) {
+        const [from, to] = [this.oldData(id), this.data(id)]
+        try {
+          // Some disks do not tell upper case from lower case.
+          const shared = ids.filter(other => this.oldData(other).toLowerCase() === from.toLowerCase())
+          mkdirSync(dirname(to), { recursive: true, mode: 0o700 })
+          if (shared.length === 1 && lstatSync(from).isDirectory()) {
+            renameSync(from, to)
+          } else {
+            // Nobody can tell whose files they are, and one plugin must not read those of another.
+            mkdirSync(to, { mode: 0o700 })
+            warn(`${id} starts without its old files, which stay in ${from}${shared.length > 1 ? `, because ${shared.join(' and ')} shared them` : ''}.`)
+          }
+        } catch (error) { warn(`could not move the files of ${id} from ${from}: ${String(error)}`) }
+      }
+      try { rmdirSync(join(this.root, 'data')) } catch { /* Not empty: uninstalled plugins left files there. */ }
+    })
+  }
 
   /** A new empty folder on the same disk as the others, so that a finished install can be moved into place. */
   staging(): string {

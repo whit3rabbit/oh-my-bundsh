@@ -156,17 +156,20 @@ describe('ConfigStore', () => {
       auxiliary: { mode: 'follow-main' },
     })
 
+    await store.saveRoute('planning', { mode: 'custom', selection: { provider: 'p', model: 'plan', reasoningEffort: 'high' } })
     await store.saveRoute('planning', { mode: 'custom', selection: { provider: 'p', model: 'plan' } })
     await store.saveMainDefault({ provider: 'p', model: 'm2', reasoningEffort: 'high' })
     await store.saveAuxiliary({ mode: 'custom', selection: { provider: 'p', model: 'aux' } })
     await store.saveAuxiliary({ mode: 'follow-main' })
 
     expect(calls).toEqual([
-      `update:${MODEL_SWITCH_NS}:1`,
+      `mutate:${MODEL_SWITCH_NS}:1:set:planning`,
+      `mutate:${MODEL_SWITCH_NS}:2:set:planning`,
       `mutate:${DEFAULT_MODEL_NS}:2:set:provider,set:model,set:reasoningEffort`,
       `mutate:${AUXILIARY_NS}:3:set:model,unset:reasoningEffort`,
       `mutate:${AUXILIARY_NS}:4:set:model,unset:reasoningEffort`,
     ])
+    expect(store.getSnapshot().value.planning).toEqual({ mode: 'custom', selection: { provider: 'p', model: 'plan' } })
     expect(store.getSnapshot().auxiliary).toEqual({ mode: 'follow-main' })
   })
 })

@@ -86,36 +86,45 @@ export function ModelPicker({
     })
   }
 
+  const loadSeqRef = useRef(0)
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
+
   const load = (): void => {
+    const seq = ++loadSeqRef.current
     setLoading(true)
     setError(null)
     void access.loadCatalog().then((next) => {
+      if (!mountedRef.current || seq !== loadSeqRef.current) return
       setCatalog(next)
       setLoading(false)
       const current = sessionId === undefined ? undefined : access.currentSelection(sessionId)
       seedFromCurrent(current ?? next.default)
     }).catch((cause: unknown) => {
+      if (!mountedRef.current || seq !== loadSeqRef.current) return
       setLoading(false)
       setError(cause instanceof Error ? cause.message : String(cause))
     })
   }
 
   useEffect(() => {
-    let cancelled = false
+    const seq = ++loadSeqRef.current
     setLoading(true)
     setError(null)
     void access.loadCatalog().then((next) => {
-      if (cancelled) return
+      if (!mountedRef.current || seq !== loadSeqRef.current) return
       setLoading(false)
       setCatalog(next)
       const current = sessionId === undefined ? undefined : access.currentSelection(sessionId)
       seedFromCurrent(current ?? next.default)
     }).catch((cause: unknown) => {
-      if (cancelled) return
+      if (!mountedRef.current || seq !== loadSeqRef.current) return
       setLoading(false)
       setError(cause instanceof Error ? cause.message : String(cause))
     })
-    return () => { cancelled = true }
   }, [sessionId, access])
 
   useEffect(() => {

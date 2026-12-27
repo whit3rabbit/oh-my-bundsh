@@ -65,6 +65,7 @@ export class PlanExecutions {
       if (!sameModelSelection(toSelectionConfig(agent.model.current()), selection)) return
       agent.model.select(toAgentSelection(restoreTo))
     }).catch((cause: unknown) => {
+      if (this.running.get(sessionId) === execution) this.running.delete(sessionId)
       this.ctx.logger.warn('bundsh-model-switch: failed to restore the model after a plan: %o', cause)
     })
   }
@@ -144,6 +145,9 @@ export function installPlanModelRouting(
   planPriors: PlanPriorRegistry,
   executions: PlanExecutions,
 ): void {
+  ctx.on('agent/disposed', ({ agent }) => {
+    planPriors.take(String(agent.session.header.id))
+  })
   ctx.on('session/event', (session, event) => {
     if ((event as { type: string }).type !== 'plan/mode') return
     if (session.header.origin === 'subagent') return
@@ -163,12 +167,13 @@ export function installPlanModelRouting(
       const prior = before ?? toSelectionConfig(agent.model.current())
       if (before === undefined && prior !== undefined && sameModelSelection(prior, planning)) return
 
-      const entry = planPriors.has(sessionId)
-        ? planPriors.get(sessionId)!
+      const existing = planPriors.get(sessionId)
+      const entry = existing !== undefined
+        ? { prior: existing.prior, applied: planning }
         : prior !== undefined
           ? { prior, applied: planning }
           : undefined
-      if (entry !== undefined && !planPriors.has(sessionId)) {
+      if (entry !== undefined) {
         planPriors.set(sessionId, entry)
       }
 
