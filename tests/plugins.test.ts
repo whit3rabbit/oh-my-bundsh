@@ -14,6 +14,7 @@ interface Manifest {
 const manifest = (name: string): Manifest => JSON.parse(readFileSync(join(packages, name, 'package.json'), 'utf8')) as Manifest
 const bundle = manifest('bundle')
 const rows = (Bun.YAML.parse(readFileSync(join(packages, 'bundle/cordis.patch.yml'), 'utf8')) as { insert: { id: string; name: string }[] }[]).flatMap(entry => entry.insert)
+const mainReadme = readFileSync(join(import.meta.dir, '../README.md'), 'utf8')
 const plugins = readdirSync(packages).filter(name => !['launcher', 'bundle'].includes(name) && existsSync(join(packages, name, 'package.json')))
 
 describe.each(plugins)('%s', (name) => {
@@ -56,6 +57,12 @@ describe.each(plugins)('%s', (name) => {
       expect(svg.length).toBeLessThan(10_000)
     }
     expect(readFileSync(join(packages, name, 'preview.svg'), 'utf8')).toContain(' width="640" height="360" viewBox="0 0 640 360"')
+  })
+
+  test('has a README, which the table in the main README links to', () => {
+    expect(readFileSync(join(packages, name, 'README.md'), 'utf8')).toStartWith(`# @bundsh/${name}\n`)
+    const linked = [...mainReadme.matchAll(/^\| \[[^\]]+\]\(packages\/([a-z\d-]+)\/README\.md\) \|/gmu)].map(match => match[1])
+    expect(linked.filter(plugin => plugin === name)).toHaveLength(1)
   })
 
   test('takes engine packages from the running engine and installs nothing by script', () => {
