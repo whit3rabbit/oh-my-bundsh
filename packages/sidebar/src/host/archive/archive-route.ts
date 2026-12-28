@@ -502,6 +502,11 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
       await handle.close()
       handles.delete(id)
       handle = undefined
+      if (disposed) {
+        await rm(tempPath, { force: true }).catch(() => {})
+        settle('archive tasks were shut down')
+        return
+      }
       if (result.code !== 0) {
         settle(result.stderr === ''
           ? `${plan.spec.bin} exited with code ${result.code}`
@@ -510,6 +515,11 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
         return
       }
       const info = await stat(tempPath).catch(() => undefined)
+      if (disposed) {
+        await rm(tempPath, { force: true }).catch(() => {})
+        settle('archive tasks were shut down')
+        return
+      }
       if (info === undefined) {
         settle(`${plan.spec.bin} produced no archive`)
         return

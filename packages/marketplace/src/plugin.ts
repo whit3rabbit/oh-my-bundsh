@@ -1,5 +1,5 @@
 /** Reads the parts of a plugin from its folder: skills, commands, MCP servers and hooks. Runs nothing. */
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { isSkillName } from '@deepseek-ai/dsh-skill'
 import { below, type Extras } from './catalog.ts'
@@ -74,17 +74,25 @@ export function readPlugin(id: string, root: string, data: string, extras: Extra
   const commandPaths = extras.commands !== undefined ? list(extras.commands) : manifest.commands !== undefined ? list(manifest.commands) : ['commands']
   for (const item of commandPaths) attempt('commands', () => readCommands(path(item), plugin))
 
-  const sources = (value: unknown, standard: string): unknown[] => {
-    const files = [...isFile(join(root, standard)) ? [standard] : [], ...list(value)]
-    // plugin.json often names the standard file too, and its hooks must not run twice.
-    return files.filter((item, index) => typeof item !== 'string' || files.findIndex(other => typeof other === 'string' && below(other) === below(item)) === index)
+  const sources = (value: unknown, extra: unknown, standard: string): unknown[] => {
+    const files = [...isFile(join(root, standard)) ? [standard] : [], ...list(value), ...list(extra)]
+    const keyOf = (item: string): string | undefined => {
+      try { return below(item) } catch { return undefined }
+    }
+    // plugin.json and marketplace.json often name the standard file too, and its hooks/servers must not run twice.
+    return files.filter((item, index) => {
+      if (typeof item !== 'string') return true
+      const key = keyOf(item)
+      if (key === undefined) return true
+      return files.findIndex(other => typeof other === 'string' && keyOf(other) === key) === index
+    })
   }
   const load = (item: unknown): unknown => typeof item === 'string' ? json(path(item)) : item
   attempt('MCP servers', () => {
-    for (const item of [...sources(manifest.mcpServers, '.mcp.json'), ...list(extras.mcpServers)]) attempt('MCP servers', () => readServers(load(item), plugin))
+    for (const item of sources(manifest.mcpServers, extras.mcpServers, '.mcp.json')) attempt('MCP servers', () => readServers(load(item), plugin))
   })
   attempt('hooks', () => {
-    for (const item of [...sources(manifest.hooks, 'hooks/hooks.json'), ...list(extras.hooks)]) attempt('hooks', () => readHooks(load(item), plugin))
+    for (const item of sources(manifest.hooks, extras.hooks, 'hooks/hooks.json')) attempt('hooks', () => readHooks(load(item), plugin))
   })
   for (const [name, found] of [
     ['agents', isFolder(join(root, 'agents')) || manifest.agents !== undefined],
@@ -170,7 +178,8 @@ function readHooks(value: unknown, plugin: Plugin): void {
         }
         plugin.hooks.push({
           event: event as HookEvent, command: hook.command, async: hook.async === true,
-          ...matcher !== undefined && { matcher }, ...typeof hook.timeout === 'number' && hook.timeout > 0 && { timeoutSec: hook.timeout },
+          ...matcher !== undefined && { matcher },
+          ...typeof hook.timeout === 'number' && Number.isFinite(hook.timeout) && hook.timeout > 0 && { timeoutSec: Math.min(hook.timeout, 86_400) },
         })
       }
     }
@@ -187,12 +196,15 @@ export function slug(text: string): string {
 
 /** With `strict`, fails where the engine's own reader of skill files does. */
 export function frontmatter(text: string, strict = false): { data: Json; body: string } {
-  const match = /^---\r?\n(.*?)^---[ \t]*(?:\r?\n|$)(.*)/msu.exec(text)
-  if (!match) {
+  const openLen = text.startsWith('---\r\n') ? 5 : text.startsWith('---\n') ? 4 : 0
+  const rest = openLen === 0 ? '' : text.slice(openLen)
+  const close = openLen === 0 ? null : /^---[ \t]*(?:\r?\n|$)/mu.exec(rest)
+  if (!close) {
     if (strict) throw new Error('it does not start with a --- block')
     return { data: {}, body: text }
   }
-  const [, head = '', body = ''] = match
+  const head = rest.slice(0, close.index)
+  const body = rest.slice(close.index + close[0].length)
   try {
     const data = Bun.YAML.parse(head)
     if (isRecord(data)) return { data, body }
@@ -246,7 +258,10 @@ export const plain = (text: string): string => text.replace(/[\p{Cc}\p{Cf}\p{Zl}
 
 /** `command` of a server as an absolute path, when it names a file of the plugin. */
 export function insidePlugin(command: string, root: string): string {
+  const realRoot = (() => { try { return realpathSync.native(root) } catch { return root } })()
   const path = resolve(root, command)
   if (!contains(root, path)) throw new Error('its command is outside the plugin')
-  return path
+  const realPath = (() => { try { return realpathSync.native(path) } catch { return path } })()
+  if (!contains(realRoot, realPath)) throw new Error('its command is outside the plugin')
+  return realPath
 }

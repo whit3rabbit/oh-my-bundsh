@@ -46,11 +46,15 @@ export function herdrPane(socket: string, pane: string, resume: string[] | undef
       })
       connection.on('data', (chunk) => {
         raw += chunk.toString('utf8')
+        if (raw.length > 65_536) {
+          finish(false)
+          return
+        }
         const end = raw.indexOf('\n')
         if (end < 0) return
         try {
           const parsed = JSON.parse(raw.slice(0, end)) as { error?: unknown } | null
-          finish(parsed !== null && typeof parsed === 'object' && parsed.error === undefined)
+          finish(parsed !== null && typeof parsed === 'object' && parsed.error == null)
         } catch {
           finish(false)
         }

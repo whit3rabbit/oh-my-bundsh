@@ -128,11 +128,9 @@ export async function resolveAgentLabel(
   if (provider === undefined || model === undefined) return undefined
 
   const effectiveEffort = effortId ?? (
-    current?.reasoningEffort !== undefined
-      ? String(current.reasoningEffort)
-      : agent.options.reasoningEffort !== undefined
-        ? String(agent.options.reasoningEffort)
-        : undefined
+    current !== undefined
+      ? (current.reasoningEffort !== undefined ? String(current.reasoningEffort) : undefined)
+      : (agent.options.reasoningEffort !== undefined ? String(agent.options.reasoningEffort) : undefined)
   )
   const parts: ModelLabelParts = { modelName: model }
   const llm = ctx.get('llm') as LlmInfoHost | undefined
@@ -165,10 +163,13 @@ export function installSessionLabelTracking(
   ctx: Context,
   registry: SessionLabelRegistry,
 ): void {
+  const generations = new Map<string, number>()
   const refresh = (agent: Agent, explicitEffort?: string): void => {
     const sessionId = String(agent.session.header.id)
+    const seq = (generations.get(sessionId) ?? 0) + 1
+    generations.set(sessionId, seq)
     void resolveAgentLabel(ctx, agent, explicitEffort).then((label) => {
-      if (label !== undefined) registry.set(sessionId, label)
+      if (generations.get(sessionId) === seq && label !== undefined) registry.set(sessionId, label)
     })
   }
 
@@ -179,7 +180,9 @@ export function installSessionLabelTracking(
   })
 
   ctx.on('agent/disposed', ({ agent }) => {
-    registry.delete(String(agent.session.header.id))
+    const sessionId = String(agent.session.header.id)
+    generations.delete(sessionId)
+    registry.delete(sessionId)
   })
   ctx.on('session/event', (session, event) => {
     if (session.header.origin !== 'subagent') return

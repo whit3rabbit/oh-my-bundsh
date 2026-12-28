@@ -24,6 +24,8 @@ interface LabelsPayload {
 
 export class SessionLabelStore {
   private snap: Snapshot = { value: {}, planPrior: {}, error: null, version: 0 }
+  private lastKey = ''
+  private refreshSeq = 0
   private readonly listeners = new Set<() => void>()
   private timer: number | undefined
   private refs = 0
@@ -50,6 +52,7 @@ export class SessionLabelStore {
   }
 
   async refresh(): Promise<void> {
+    const seq = ++this.refreshSeq
     try {
       const response = await fetch(SESSION_LABELS_ROUTE, { credentials: 'same-origin' })
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
@@ -57,17 +60,27 @@ export class SessionLabelStore {
       if (body.ok !== true || body.value === undefined) {
         throw new Error('invalid session-labels payload')
       }
+      if (seq !== this.refreshSeq) return
+      const planPrior = body.planPrior ?? {}
+      const key = JSON.stringify([body.value, planPrior, null])
+      if (key === this.lastKey) return
+      this.lastKey = key
       this.snap = {
         value: body.value,
-        planPrior: body.planPrior ?? {},
+        planPrior,
         error: null,
         version: this.snap.version + 1,
       }
       this.emit()
     } catch (cause: unknown) {
+      if (seq !== this.refreshSeq) return
+      const error = cause instanceof Error ? cause.message : String(cause)
+      const key = JSON.stringify([this.snap.value, this.snap.planPrior, error])
+      if (key === this.lastKey) return
+      this.lastKey = key
       this.snap = {
         ...this.snap,
-        error: cause instanceof Error ? cause.message : String(cause),
+        error,
         version: this.snap.version + 1,
       }
       this.emit()

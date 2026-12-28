@@ -30,6 +30,7 @@ export function apply(ctx: Context): void {
   const { webServer, pluginPackages, baseUrl = import.meta.url } = ctx as unknown as Engine
 
   async function preview(url: string): Promise<Buffer | undefined> {
+    if (!URL.canParse(url, 'http://localhost')) return undefined
     // The pattern leaves no way to name a file outside of our packages.
     const short = /^\/bundsh-gallery\/([a-z\d-]+)\.svg$/u.exec(new URL(url, 'http://localhost').pathname)?.[1]
     const dir = short && pluginPackages.packageOf(`@bundsh/${short}`, baseUrl)?.dir

@@ -117,85 +117,113 @@ function TerminalScreen({ state, model, visible, label, theme, failed }: {
   current.current = { state, visible, fontFamily, fontSize, label, failed }
 
   useLayoutEffect(() => {
-    const node = element.current!
+    const node = element.current
+    if (node === null) return
+    setStarted(undefined)
     let measured = { fontFamily: current.current.fontFamily, fontSize: current.current.fontSize, ratio: devicePixelRatio }
-    const xterm = createTerminal({
-      minimumContrastRatio: 4.5, cursorBlink: true, fontSize: measured.fontSize, fontFamily: measured.fontFamily,
-      // gespenst makes rows exactly this high, where xterm.js asks the font: this gives the same 15px at the default 13px.
-      lineHeight: 1.15,
-      scrollback: current.current.state.environment?.scrollback ?? 0,
-    })
-    const addon = new FitAddon()
-    xterm.loadAddon(addon)
-    setLabel(xterm, current.current.label)
-    const starting = Promise.all([keepSize(xterm), xterm.ready])
-    xterm.open(node)
-    const palette = new TerminalTheme(xterm)
-    colors.current = palette
-    terminal.current = xterm
-    lastRevision.current = 0
-    const releaseInput = shareInput(xterm, node)
-    let gestureAt = Number.NEGATIVE_INFINITY
-    const gesture = (): void => { gestureAt = performance.now() }
-    for (const type of INPUT_GESTURES) node.addEventListener(type, gesture, { capture: true, passive: true })
-    const input = xterm.onData((data) => {
-      model.write(data, performance.now() - gestureAt < TYPED_INPUT_WINDOW_MS && !FOCUS_REPORTS.has(data))
-    })
-    const ime = observeImeCommits(xterm, node)
-
+    let xterm: Terminal | undefined
+    let palette: TerminalTheme | undefined
+    let releaseInput: (() => void) | undefined
+    let ime: { dispose(): void } | undefined
+    let input: { dispose(): void } | undefined
+    let observer: ResizeObserver | undefined
     let disposed = false
-    let native: Awaited<Terminal['native']> | undefined
-    const place = (): void => {
-      const { state: live, visible: shown, fontFamily, fontSize } = current.current
-      // Before the start, gespenst reports a made-up cell size, which would give the shell a wrong grid.
-      if (native === undefined) return
-      if (!live.writable) {
-        if (live.info !== undefined) xterm.resize(live.info.cols, live.info.rows)
-        return
+    const gesture = (): void => { gestureAt = performance.now() }
+    let gestureAt = Number.NEGATIVE_INFINITY
+    try {
+      xterm = createTerminal({
+        minimumContrastRatio: 4.5, cursorBlink: true, fontSize: measured.fontSize, fontFamily: measured.fontFamily,
+        // gespenst makes rows exactly this high, where xterm.js asks the font: this gives the same 15px at the default 13px.
+        lineHeight: 1.15,
+        scrollback: current.current.state.environment?.scrollback ?? 0,
+      })
+      const activeTerm = xterm
+      const addon = new FitAddon()
+      activeTerm.loadAddon(addon)
+      setLabel(activeTerm, current.current.label)
+      const starting = Promise.all([keepSize(activeTerm), activeTerm.ready])
+      activeTerm.open(node)
+      palette = new TerminalTheme(activeTerm)
+      colors.current = palette
+      terminal.current = activeTerm
+      lastRevision.current = 0
+      releaseInput = shareInput(activeTerm, node)
+      for (const type of INPUT_GESTURES) node.addEventListener(type, gesture, { capture: true, passive: true })
+      input = activeTerm.onData((data) => {
+        model.write(data, performance.now() - gestureAt < TYPED_INPUT_WINDOW_MS && !FOCUS_REPORTS.has(data))
+      })
+      ime = observeImeCommits(activeTerm, node)
+
+      let native: Awaited<Terminal['native']> | undefined
+      const place = (): void => {
+        const { state: live, visible: shown, fontFamily, fontSize } = current.current
+        // Before the start, gespenst reports a made-up cell size, which would give the shell a wrong grid.
+        if (native === undefined) return
+        if (!live.writable) {
+          if (live.info !== undefined) activeTerm.resize(live.info.cols, live.info.rows)
+          return
+        }
+        if (!shown || node.clientWidth === 0 || node.clientHeight === 0) return
+        if (measured.fontFamily !== fontFamily || measured.fontSize !== fontSize || measured.ratio !== devicePixelRatio) {
+          // gespenst measures its cells again only when it is given a font, and then reports `font`, which leads back here.
+          measured = { fontFamily, fontSize, ratio: devicePixelRatio }
+          activeTerm.options = { fontFamily, fontSize }
+          return
+        }
+        fitScreen(activeTerm, addon, live, model)
       }
-      if (!shown || node.clientWidth === 0 || node.clientHeight === 0) return
-      if (measured.fontFamily !== fontFamily || measured.fontSize !== fontSize || measured.ratio !== devicePixelRatio) {
-        // gespenst measures its cells again only when it is given a font, and then reports `font`, which leads back here.
-        measured = { fontFamily, fontSize, ratio: devicePixelRatio }
-        xterm.options = { fontFamily, fontSize }
-        return
-      }
-      fitScreen(xterm, addon, live, model)
+      layout.current = place
+      const selectAll = (): void => { activeTerm.selectAll() }
+      starting.then(([emulator]) => {
+        if (disposed) return
+        native = emulator
+        native.on('font', place)
+        const inputElement = native.element.querySelector('textarea')
+        inputElement?.setAttribute('data-terminal-input', '')
+        inputElement?.addEventListener('dsh-terminal-select-all', selectAll)
+        setStarted(activeTerm)
+      }).catch((error: unknown) => { if (!disposed) current.current.failed(error) })
+      observer = new ResizeObserver(place)
+      observer.observe(node)
+    } catch (error: unknown) {
+      releaseInput?.()
+      ime?.dispose()
+      observer?.disconnect()
+      for (const type of INPUT_GESTURES) node.removeEventListener(type, gesture, { capture: true })
+      input?.dispose()
+      palette?.dispose()
+      xterm?.dispose()
+      colors.current = undefined
+      terminal.current = undefined
+      layout.current = undefined
+      current.current.failed(error)
+      return
     }
-    layout.current = place
-    const selectAll = (): void => { xterm.selectAll() }
-    starting.then(([emulator]) => {
-      if (disposed) return
-      native = emulator
-      native.on('font', place)
-      const inputElement = native.element.querySelector('textarea')
-      inputElement?.setAttribute('data-terminal-input', '')
-      inputElement?.addEventListener('dsh-terminal-select-all', selectAll)
-      setStarted(xterm)
-    }).catch((error: unknown) => { if (!disposed) current.current.failed(error) })
-    const observer = new ResizeObserver(place)
-    observer.observe(node)
     return () => {
       disposed = true
-      releaseInput()
-      ime.dispose()
-      observer.disconnect()
+      releaseInput?.()
+      ime?.dispose()
+      observer?.disconnect()
       for (const type of INPUT_GESTURES) node.removeEventListener(type, gesture, { capture: true })
-      input.dispose()
-      palette.dispose()
-      xterm.dispose()
+      input?.dispose()
+      palette?.dispose()
+      xterm?.dispose()
+      colors.current = undefined
       terminal.current = undefined
       layout.current = undefined
     }
   }, [model])
 
   useLayoutEffect(() => {
-    const style = getComputedStyle(element.current!)
-    colors.current!.update(style.backgroundColor, style.color)
+    const node = element.current
+    if (node === null || colors.current === undefined) return
+    const style = getComputedStyle(node)
+    colors.current.update(style.backgroundColor, style.color)
   }, [theme, model])
 
   useLayoutEffect(() => {
-    const xterm = terminal.current!
+    const xterm = terminal.current
+    if (xterm === undefined) return
     const render = state.render
     if (render === undefined || render.revision <= lastRevision.current) return
     lastRevision.current = render.revision
@@ -207,11 +235,12 @@ function TerminalScreen({ state, model, visible, label, theme, failed }: {
   }, [state.render, model])
 
   useLayoutEffect(() => {
-    terminal.current!.options.disableStdin = !state.writable
-    layout.current!()
+    if (terminal.current === undefined) return
+    terminal.current.options.disableStdin = !state.writable
+    layout.current?.()
   }, [started, visible, state.writable, state.info?.cols, state.info?.rows, fontFamily, fontSize, model])
-  useEffect(() => { setLabel(terminal.current!, label) }, [label])
-  useEffect(() => { if (started !== undefined && visible && state.writable) terminal.current!.focus() }, [started, visible, state.writable])
+  useEffect(() => { if (terminal.current !== undefined) setLabel(terminal.current, label) }, [label, model])
+  useEffect(() => { if (started !== undefined && started === terminal.current && visible && state.writable) started.focus() }, [started, visible, state.writable, model])
   return <div className={`${css.screen} ${emulatorCss.terminal}`} ref={element} />
 }
 

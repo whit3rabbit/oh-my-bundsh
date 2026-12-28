@@ -32,7 +32,7 @@ A repository's configuration can name programs for Git to run, and an agent may 
   - A credential helper, SSH command or signing program set by the repository. Your own, from `~/.gitconfig`, are used. In a partial clone this also stops commands that may have to fetch, such as switching branches. When LFS downloads files, it gets your programs instead of the repository's.
   - A folder that is set up to use another repository: a `.git` file or link, or `core.worktree`, that leads elsewhere. An agent could have your commits land there. Submodules and linked worktrees work, because their repository names the folder in return. One made with `git init --separate-git-dir` does not, so it needs a terminal.
 - Hooks that only react, such as `post-commit`, are skipped.
-- Pushing to a folder on this computer is refused, because Git runs that folder's hooks.
+- Pushing to a repository in a folder on this computer, and pulling from one, is refused, because Git would run that repository's programs without this protection. In a partial clone of one, switching branches can be refused too. Use a terminal for it.
 - Changes inside a submodule are not shown, only that it points to another commit.
 - A repository that belongs to another user is refused, as Git does. The original overrode that.
 - Windows: repositories in a WSL folder are refused. Start `bundsh` inside WSL.

@@ -62,14 +62,20 @@ function AutoCompact({ session, status, onSaved }: { session: string; status: Au
   /** Shown until the engine reports it. Disabling the field meanwhile would take the focus out of the popup, and Escape with it. */
   const [picked, setPicked] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const requestIdRef = useRef(0)
   const { mode, window: chosen, choices, lockedBy } = status
   const value = picked ?? (mode === 'window' ? String(chosen ?? 'auto') : mode)
   // `/autocompact 150k` may have set one that is not offered here.
   const windows = chosen === null || choices.includes(chosen) ? choices : [...choices, chosen].sort((a, b) => a - b)
 
-  useEffect(() => { setPicked(null) }, [status])
+  useEffect(() => {
+    requestIdRef.current += 1
+    setPicked(null)
+    setError(null)
+  }, [session, status])
 
   const choose = async (next: string): Promise<void> => {
+    const reqId = ++requestIdRef.current
     setPicked(next)
     setError(null)
     try {
@@ -79,9 +85,13 @@ function AutoCompact({ session, status, onSaved }: { session: string; status: Au
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ session, window: next === 'auto' ? null : Number(next) }),
       })
-      if (!response.ok) throw new Error((await response.json() as { error?: string }).error ?? `HTTP ${response.status}`)
-      onSaved()
+      if (!response.ok) {
+        const body = await response.json().catch(() => undefined) as { error?: string } | undefined
+        throw new Error(body?.error ?? `HTTP ${response.status}`)
+      }
+      if (reqId === requestIdRef.current) onSaved()
     } catch (cause) {
+      if (reqId !== requestIdRef.current) return
       setPicked(null)
       setError(cause instanceof Error ? cause.message : String(cause))
     }
@@ -138,8 +148,8 @@ export function ContextControl({ sessionId, useProjection, useDocumentPortal }: 
   const breakdown = useProjection('contextBreakdown')
   const Portal = useDocumentPortal()
   const [open, setOpen] = useState(false)
-  const [saves, setSaves] = useState(0)
-  const loaded = useUsage(session, pressure?.projectedTokens ?? pressure?.pressureTokens, `${open} ${saves}`)
+  const [refresh, setRefresh] = useState(0)
+  const loaded = useUsage(session, pressure?.projectedTokens ?? pressure?.pressureTokens, String(refresh))
   const rootRef = useRef<HTMLDivElement | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
@@ -182,7 +192,11 @@ export function ContextControl({ sessionId, useProjection, useDocumentPortal }: 
           aria-label={`${used} of context used`}
           aria-haspopup="dialog"
           aria-expanded={open}
-          onClick={() => { setOpen(!open) }}
+          onClick={() => {
+            const next = !open
+            setOpen(next)
+            if (next) setRefresh(count => count + 1)
+          }}
         >
           <span className={css.pill} aria-hidden="true"><span style={{ width: used }} /></span>
         </button>
@@ -197,11 +211,11 @@ export function ContextControl({ sessionId, useProjection, useDocumentPortal }: 
             </div>
             <div className={css.bar} aria-hidden="true">
               {view.rows.map(row => <span key={row.id} className={COLORS[row.id]} style={{ flexGrow: row.tokens }} />)}
-              <span className={css.free} style={{ flexGrow: view.free }} />
+              {view.free > 0 && <span className={css.free} style={{ flexGrow: view.free }} />}
               {view.buffer > 0 && <span className={css.buffer} style={{ flexGrow: view.buffer }} />}
             </div>
             {usage?.autoCompact !== undefined && (
-              <AutoCompact session={session} status={usage.autoCompact} onSaved={() => { setSaves(count => count + 1) }} />
+              <AutoCompact session={session} status={usage.autoCompact} onSaved={() => { setRefresh(count => count + 1) }} />
             )}
             <dl className={css.rows}>
               {view.rows.map(row => (

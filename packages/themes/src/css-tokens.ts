@@ -14,12 +14,26 @@ function target(selector: string): Mode | undefined {
   let light = false
   // A look for only some computers, or only over the theme's wallpaper, which we do not show.
   if (/backdrop|wallpaper|platform|mobile|reduce|collapsed|fullscreen/iu.test(selector)) return undefined
+  let unknownMode = false
   const rest = selector
     .replace(/:not\(\[data-ds-dark-theme\]\)/gu, () => { light = true; return '' })
-    .replace(/\[data-ds-dark-theme(?:=(?:""|''))?\]/gu, () => { dark = true; return '' })
-    .replace(/\[[\w-]+(?:[~^$*|]?=(?:"[^"\]]*"|'[^'\]]*'|[\w-]+))?\]/gu, '')
+    .replace(/\[data-ds-dark-theme(?:=(?:"([^"]*)"|'([^']*)'|([\w-]+)))?\]/gu, (_m, dq?: string, sq?: string, bare?: string) => {
+      const value = (dq ?? sq ?? bare ?? '').toLowerCase()
+      if (value === 'false' || value === '0') light = true
+      else dark = true
+      return ''
+    })
+    .replace(/\[([\w-]+)(?:[~^$*|]?=(?:"([^"\]]*)"|'([^'\]]*)'|([\w-]+)))?\]/gu, (_m, attr: string, dq?: string, sq?: string, bare?: string) => {
+      const name = attr.toLowerCase()
+      const value = (dq ?? sq ?? bare ?? '').toLowerCase()
+      if ((name === 'data-theme' || name === 'data-color-scheme' || name === 'data-mode') && value === 'dark') {
+        unknownMode = true
+      }
+      return ''
+    })
+  if (unknownMode && !dark) return undefined
   const parts = rest.split(/\s+/u).filter(Boolean)
-  if (parts.length === 0 || parts.length > 2 || !parts.every(part => LIGHT.has(part))) return undefined
+  if ((parts.length === 0 && !dark && !light) || parts.length > 2 || !parts.every(part => LIGHT.has(part))) return undefined
   return dark && !light ? 'dark' : 'light'
 }
 

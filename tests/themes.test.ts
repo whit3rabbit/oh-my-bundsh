@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path'
 import { BUILTIN } from '../packages/themes/src/builtin.ts'
 import { contrast, parseColor, type Rgba } from '../packages/themes/src/color.ts'
+import { readVariables } from '../packages/themes/src/css-tokens.ts'
 import { COLORS, RADII, readTheme, REQUIRED, SYNTAX, type Mode } from '../packages/themes/src/format.ts'
 import { exportTheme, importTheme, type ThemeFile } from '../packages/themes/src/import.ts'
 import { bootStyle, compile, type Compiled } from '../packages/themes/src/palette.ts'
@@ -320,3 +321,25 @@ test.concurrent('in the engine: another plugin can add themes, which are checked
     expect((await post('delete', { id: 'from-plugin' })).ok).toBe(false)
   })
 }, 60_000)
+
+test('readVariables handles standalone and value-bearing dark selectors without corrupting light mode', () => {
+  const vars = readVariables(`
+    :root { --bg: #ffffff; }
+    [data-ds-dark-theme] { --bg: #111111; }
+    body[data-ds-dark-theme="true"] { --fg: #eeeeee; }
+    :root[data-theme="dark"] { --ignored: #222222; }
+  `)
+  expect(vars.light.get('--bg')).toBe('#ffffff')
+  expect(vars.light.get('--fg')).toBeUndefined()
+  expect(vars.light.get('--ignored')).toBeUndefined()
+  expect(vars.dark.get('--bg')).toBe('#111111')
+  expect(vars.dark.get('--fg')).toBe('#eeeeee')
+})
+
+test('compile repairs unreadable --dsw-alias-label-on-color against primary button fill', () => {
+  const compiled = compile(readTheme({
+    ...theme(),
+    colors: { light: { ...light, accent: '#1f5fa8', 'on-accent': '#1f5fa8' } },
+  }))
+  expect(contrast(color(compiled, 'light', '--dsw-alias-label-on-color'), color(compiled, 'light', '--dsw-alias-button-primary-fill'))).toBeGreaterThanOrEqual(3)
+})

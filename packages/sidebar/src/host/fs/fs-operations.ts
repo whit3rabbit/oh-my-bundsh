@@ -226,7 +226,8 @@ export interface WorkspaceWriteInput {
 
 /** Whether `child` is `parent` or below it. Both must be real paths. */
 export function isWithin(parent: string, child: string): boolean {
-  const between = relative(parent, child)
+  const fold = (p: string): string => process.platform === 'darwin' || process.platform === 'win32' ? p.toLowerCase() : p
+  const between = relative(fold(parent), fold(child))
   return between === '' || (between !== '..' && !between.startsWith(`..${sep}`) && !isAbsolute(between))
 }
 
@@ -632,6 +633,9 @@ export async function removeWorkspaceEntry(input: WorkspaceRemoveInput): Promise
   if (await isWorkspaceRoot(absolute, realCwd)) {
     throw new SidebarError('fs-error', 'cannot remove the workspace root', 400)
   }
+  // Refuse deleting through a symlinked parent that points outside the workspace,
+  // while still allowing deletion of the symlink entry itself.
+  await saveTarget(cwd, dirname(absolute))
   try {
     const info = await lstat(absolute)
     if (info.isDirectory())

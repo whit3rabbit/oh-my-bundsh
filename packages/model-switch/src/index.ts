@@ -11,7 +11,7 @@ import {
   MODEL_SWITCH_SETTINGS_NAMESPACE,
 } from './config.ts'
 import { mergeAgentOptions } from './merge.ts'
-import { installPlanExecutionHttp, installPlanModelRouting, PlanExecutions } from './plan-routing.ts'
+import { installPlanExecutionHttp, installPlanModelRouting, PlanExecutions, toAgentSelection } from './plan-routing.ts'
 import {
   installSessionLabelTracking,
   installSessionLabelsHttp,
@@ -134,6 +134,18 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
     return selection
   }
 
+  const resolvable = async (selection: ModelSelectionConfig): Promise<boolean> => {
+    const llm = ctx.get('llm') as { resolveCallConfig?: (sel: ReturnType<typeof toAgentSelection>) => Promise<unknown> } | undefined
+    if (llm?.resolveCallConfig === undefined) return true
+    try {
+      await llm.resolveCallConfig(toAgentSelection(selection))
+      return true
+    } catch (cause) {
+      ctx.logger.warn('bundsh-model-switch: subagent model %s/%s unavailable, falling back to main model: %o', selection.provider, selection.model, cause)
+      return false
+    }
+  }
+
   ctx.effect(() => {
     if (typeof runtime.startActivation === 'function') {
       const originalStartActivation = runtime.startActivation
@@ -147,6 +159,7 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
         if (provider !== undefined && provider.capabilities?.agentOptions !== true) {
           return originalStartActivation.call(runtime, spec)
         }
+        if (!(await resolvable(selection))) return originalStartActivation.call(runtime, spec)
 
         return originalStartActivation.call(runtime, withActivationOptions(spec, selection))
       }
@@ -162,7 +175,9 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
     if (originalStart !== undefined) {
       runtime.start = async (providerName, request) => {
         const selection = selectionOf()
-        if (selection === undefined) return originalStart.call(runtime, providerName, request)
+        if (selection === undefined || !(await resolvable(selection))) {
+          return originalStart.call(runtime, providerName, request)
+        }
         return originalStart.call(
           runtime,
           providerName,
@@ -173,7 +188,9 @@ export function apply(ctx: Context, config: RuntimeConfig = {}): void {
     if (originalStartContinuable !== undefined) {
       runtime.startContinuable = async (spec) => {
         const selection = selectionOf()
-        if (selection === undefined) return originalStartContinuable.call(runtime, spec)
+        if (selection === undefined || !(await resolvable(selection))) {
+          return originalStartContinuable.call(runtime, spec)
+        }
         return originalStartContinuable.call(
           runtime,
           withContinuableOptions(spec as Record<string, unknown>, selection),

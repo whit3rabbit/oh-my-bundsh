@@ -37,34 +37,35 @@ export function apply(ctx: Context): void {
       params !== undefined && 'shellPath' in params ? params.shellPath : undefined)
   }
   // Without `priority` this outranks the built-in type, which takes over again when this one is gone.
-  const stop = ctx.effect(() => ctx.sidebarRightTabs.register({
+  const disposers: (() => unknown)[] = []
+  disposers.push(ctx.effect(() => ctx.sidebarRightTabs.register({
     id, kind: 'terminal', multiple: true, title: () => t('title'),
     guide: [{ id: 'new', order: 20, title: () => t('new'), description: () => t('description'), icon: PluginArtworkTerminal }],
-  }), 'bundsh-ghostty.type')
+  }), 'bundsh-ghostty.type'))
   let running = true
   const failed = (error: unknown): void => {
     if (!running) return
     running = false
     console.error('bundsh-ghostty: cannot start, so terminals use xterm.js until the page is reloaded', error)
-    void stop()
+    for (const dispose of disposers) void dispose()
   }
   const inject = (sessionId: SessionId): GhosttyInjected => ({
     view: key => view(sessionId, key),
     keyedHooks: { terminal: key => view(sessionId, key).state },
     failed,
   })
-  ctx.effect(() => ctx.slots.inject('sidebar.right.tab.guide.entry', () => ctx.slots.register({
+  disposers.push(ctx.effect(() => ctx.slots.inject('sidebar.right.tab.guide.entry', () => ctx.slots.register({
     name: 'sidebar.right.tab.guide.entry', key: id, locale,
     inject: (sessionId): TerminalGuideInjected => ({
       hooks: { shortcuts: ctx.shortcuts.catalog },
       loadShells: signal => ctx.webTerminals.launchShells(sessionId, signal),
       selectShell: (path) => { ctx.webTerminals.selectShell(path) },
     }),
-  }, TerminalGuide)), 'bundsh-ghostty.guide')
-  ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
+  }, TerminalGuide)), 'bundsh-ghostty.guide'))
+  disposers.push(ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
     { name: 'sidebar.right.pane.tab', key: id, locale, inject }, LazyTerminalBody,
-  )), 'bundsh-ghostty.body')
-  ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register(
+  )), 'bundsh-ghostty.body'))
+  disposers.push(ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register(
     { name: 'sidebar.right.pane.tab.title', key: id, locale, inject }, TerminalTitle,
-  )), 'bundsh-ghostty.title')
+  )), 'bundsh-ghostty.title'))
 }
