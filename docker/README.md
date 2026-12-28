@@ -14,18 +14,19 @@ Each version of bundsh has its own tags too, such as `0.0.3` and `0.0.3-browser`
 In the folder of your project:
 
 ```sh
-docker run -d --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/workspace" followthewhit3rabbit/bundsh
-docker logs bundsh
+docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/workspace" followthewhit3rabbit/bundsh
 ```
 
-Open the `http://localhost:3080/?token=...` address from the log, and add a provider in **Settings > Models**. **Whoever has the address can run commands in the container**, so keep it to yourself. The token changes with each start, and a browser that used one stays signed in.
+It prints an address, `http://localhost:3080/?token=...`. Open it, and add a provider in **Settings > Models**. **Whoever has the address can run commands in the container**, so keep it to yourself. The token changes with each start, and a browser that used one stays signed in.
+
+Ctrl+C stops it. Your data stays, and the same command starts it again. To keep it running **in the background**, replace `-it --rm` with `-d --restart unless-stopped`. Docker then prints only an ID, and `docker logs bundsh` shows the address.
 
 ### On a Mac
 
 With Docker Desktop, add two options. Without them, the agent's shell commands get "Permission denied" for everything in `/workspace`:
 
 ```sh
-docker run -d --name bundsh --security-opt seccomp=unconfined --security-opt systempaths=unconfined \
+docker run -it --rm --name bundsh --security-opt seccomp=unconfined --security-opt systempaths=unconfined \
   -p 127.0.0.1:3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/workspace" followthewhit3rabbit/bundsh
 ```
 
@@ -41,10 +42,11 @@ Other commands go to `bundsh`, or run a program of the image:
 
 ```sh
 docker exec bundsh bundsh plugin enable worktree
-docker restart bundsh
 ```
 
-**Update:** `docker pull followthewhit3rabbit/bundsh`, then `docker rm -f bundsh` and the first command again.
+A change to the plugins needs a restart.
+
+**Update:** `docker pull followthewhit3rabbit/bundsh`, then stop it and start it again. One in the background must be removed first, with `docker rm -f bundsh`.
 
 ## Settings
 
