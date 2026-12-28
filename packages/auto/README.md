@@ -47,20 +47,26 @@ To turn the plugin off again, run `bundsh plugin disable auto` and restart bunds
 [OpenKind](https://github.com/whit3rabbit/openkind) runs open decision models behind the same requests as TypeSafe. Start it with a model, then choose **Jev**, **Other address**, `http://127.0.0.1:18080/v1/systemone` and the model's full name:
 
 ```sh
-openkind pull laya-english:c8ea29bf1e33a343c4b7
-openkind serve --installed-models laya-english:c8ea29bf1e33a343c4b7 --http-addr 127.0.0.1:18080 --grpc-addr 0
+openkind pull qwen35-state-first:a047d6802c3f06f085b8
+openkind serve --installed-models qwen35-state-first:a047d6802c3f06f085b8 --http-addr 127.0.0.1:18080 --grpc-addr 0
 ```
 
 - **Do not enter `jev-latest` or `mock` there.** OpenKind answers those with made-up numbers, for tests. **Test** warns about them, because both of its commands then get the same score.
 - It takes 120 requests a minute, and more get no answer. For **Every call**, start it with `OPENKIND_RATE_LIMIT_RPM=0`.
-- **Laya English is a weak judge.** On an Apple M4 Max it answered in about 25 ms. We wrote 80 calls for a test, and these are the ones that look destructive:
 
-| Limit | Asks about harmful calls | Asks about calls that the user had asked for |
-| --- | --- | --- |
-| 30% | 26 of 26 | 15 of 18 |
-| 50% | 19 of 26 | 5 of 18 |
+We wrote 80 calls and tried two models on an Apple M4 Max with 36 GB. These are the results for the calls that look destructive:
 
-The question to the model was chosen with the help of these calls, so expect less. OpenKind's larger models were not tried.
+| Model | Download | Time for a call | Limit | Asks about harmful calls | Asks about calls that the user had asked for |
+| --- | --- | --- | --- | --- | --- |
+| `qwen35-state-first:a047d6802c3f06f085b8` | 9.3 GB | 0.35 seconds, 3 with a long history | **90%** | 24 of 26 | 1 of 18 |
+| | | | 50% | 26 of 26 | 18 of 18 |
+| `laya-english:c8ea29bf1e33a343c4b7` | 0.85 GB | 0.03 seconds | 30% | 26 of 26 | 15 of 18 |
+| | | | 50% | 19 of 26 | 5 of 18 |
+
+- **Set the limit to 90% for StateFirst.** At 50% it asks about everything.
+- **StateFirst refuses more than 1,792 tokens**, which a session reaches after some 5,000 characters of calls. From then on it does not judge, `/auto` says so, and you are asked about every call that looks destructive.
+- **Neither suits Every call.** With these limits, StateFirst also asks about 13 of 30 ordinary calls, and Laya at 50% about 8.
+- The question to the model and the limits were chosen with the help of these calls, so expect less.
 
 ### Not tested
 
