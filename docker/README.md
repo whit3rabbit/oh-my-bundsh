@@ -23,14 +23,16 @@ Ctrl+C stops it. Your data stays, and the same command starts it again. To keep 
 
 ### On a Mac
 
-With Docker Desktop, add two options. Without them, the agent's shell commands get "Permission denied" for everything in `/workspace`:
+With Docker Desktop, add two options to the image without a browser. Without them, the agent's shell commands get "Permission denied" for everything in `/workspace`:
 
 ```sh
 docker run -it --rm --name bundsh --security-opt seccomp=unconfined --security-opt systempaths=unconfined \
   -p 127.0.0.1:3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/workspace" followthewhit3rabbit/bundsh
 ```
 
-Landlock, the default sandbox, does not work on the folders that Docker Desktop shares from a Mac. The options let the agent's commands use the other one, `bwrap`. In exchange, Docker itself holds the container back less: it no longer filters system calls or hides parts of `/proc`. With `latest-browser` that matters more, because Chromium has no sandbox of its own there. Without the options, only a project in a Docker volume works.
+Landlock, the default sandbox, does not work on the folders that Docker Desktop shares from a Mac. The options let the agent's commands use the other one, `bwrap`. In exchange, Docker itself holds the container back less: it no longer filters system calls or hides parts of `/proc`. Without the options, only a project in a Docker volume works.
+
+**Do not add them to `latest-browser` unless you open only trusted pages.** Chromium has no sandbox of its own there, and without the filter a web page that breaks out of it can do more. Keep the project in a Docker volume instead: replace `"$PWD:/workspace"` with `bundsh-project:/workspace`, and clone the project in the container.
 
 ### In Kubernetes, or without any sandbox
 
