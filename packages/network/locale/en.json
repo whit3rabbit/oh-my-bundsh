@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Network",
+    "description": "Audits what bundsh itself sends and receives. Look inside each request, see new hosts and DNS lookups, for everything or one session. You can also keep a log on this computer."
+  }
+}

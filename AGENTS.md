@@ -41,6 +41,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `lsp` | `lsp`, `lsp_diagnostics` and `lsp_rename`: code navigation, errors and renames |
 | `marketplace` | `/marketplace` and `/skills`: Claude Code plugins and skills from Git. The model must never get a tool for it, and no program of a plugin may run before the user allowed that exact version |
 | `model-switch` | Chooses the model for the main agent, subagents, planning and other work |
+| `network` | An audit of what bundsh itself sends and receives, with DNS lookups and an optional log. It may only watch: never block, and never go online itself. Paths, headers and content leave `capture.ts` only masked, never enter the list or its log, and are saved only after the user turned that on too. It reads the system's connections only while its page is visible or its log is on |
 | `pet` | `/pet`: an animated pet that shows the state of all sessions. Off by default. It may answer an approval only on the user's click, once, and allow it only after the whole request was on the screen. It never answers questions or plans. It may contact Petdex only while the user has it connected, and only from `src/petdex.ts`. Pets from there and in the user's home folder are untrusted files. A new bundled pet needs a license from its author and a row in `THIRD-PARTY-NOTICES.md` |
 | `providers` | The provider catalog and its settings page. It has its own [AGENTS.md](packages/providers/AGENTS.md) |
 | `read-guard` | Turns on the engine's read-before-edit policy |
@@ -115,7 +116,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `auto`, `context`, `ghostty`, `model-switch`, `providers`, `router`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `auto`, `context`, `ghostty`, `model-switch`, `network`, `providers`, `router`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `lib/skills-runner.js` and its licenses in `skills-manager` | `bun scripts/build-skills-runner.ts` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |
 | `src/engine` in `lsp` | `bun scripts/copy-lsp.ts` |
