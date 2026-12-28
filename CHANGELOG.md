@@ -16,6 +16,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Images for Docker, for x64 and ARM: `followthewhit3rabbit/bundsh`, and with a browser for the agent `followthewhit3rabbit/bundsh:latest-browser`. [How to use them](docker/README.md)
 - The [README](README.zh.md) and the [Docker guide](docker/README.zh.md) in Chinese
 - Settings > Providers fills in the context, images and reasoning of models that the engine knows, also when another company serves them ([#48](https://github.com/whit3rabbit/oh-my-bundsh/pull/48))
+- Network: an audit of what bundsh itself sends and receives, as it happens, for everything or for one session. Click a request to look inside, with keys masked. New hosts, and connections that Bun did not report, are marked. A log on this computer is optional and off. [What it cannot see](packages/network/README.md#what-is-seen-and-what-is-not) ([#56](https://github.com/whit3rabbit/oh-my-bundsh/pull/56))
 
 ### Fixed
 
