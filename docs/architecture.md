@@ -86,6 +86,8 @@ The two pins move separately, because a commit exists before its release does. P
 
 `docker/Dockerfile` puts the `bundsh` package from npm on top of dsh-bun's `privacy` image of the same engine release. That image has the engine, its sandbox, a user without root, the health check and, in the `-browser` variant, Chromium. The build fails if its engine differs from the one in our npm package, whose hash was checked. `BUNDSH_DSH_BIN` names the engine, and a shell script takes the place of `bin/bundsh.cjs`.
 
+Landlock refuses all access to folders that Docker Desktop shares from a Mac (`fakeowner` in `/proc/mounts`). The start script warns about it when `bwrap` cannot run either. Tests on Linux cannot show this, so try a change to the images on a Mac too.
+
 Chromium cannot use its own sandbox in a container. The images turn it off with a small script named `chromium`, not with the engine's setting: a patch replaces the whole `config` of a row, so it would undo what the user chose for the browser.
 
 `docker/test/smoke.mjs` uses an image with a scripted model. `docker.yml` runs it on both processors before it publishes.

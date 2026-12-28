@@ -113,7 +113,7 @@ docker run -d --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/dsh -v "
 docker logs bundsh
 ```
 
-The log shows the address to open. [More about the images](docker/README.md): updates, HTTPS, your own tools, and what the container does not protect.
+The log shows the address to open. **On a Mac, Docker Desktop needs [two more options](docker/README.md#on-a-mac)**, or the agent's shell commands cannot use your project. [More about the images](docker/README.md): updates, HTTPS, your own tools, and what the container does not protect.
 
 ### First start
 

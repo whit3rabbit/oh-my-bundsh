@@ -20,6 +20,19 @@ docker logs bundsh
 
 Open the `http://localhost:3080/?token=...` address from the log, and add a provider in **Settings > Models**. **Whoever has the address can run commands in the container**, so keep it to yourself. The token changes with each start, and a browser that used one stays signed in.
 
+### On a Mac
+
+With Docker Desktop, add two options. Without them, the agent's shell commands get "Permission denied" for everything in `/workspace`:
+
+```sh
+docker run -d --name bundsh --security-opt seccomp=unconfined --security-opt systempaths=unconfined \
+  -p 127.0.0.1:3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/workspace" followthewhit3rabbit/bundsh
+```
+
+Landlock, the default sandbox, does not work on the folders that Docker Desktop shares from a Mac. The options let the agent's commands use the other one, `bwrap`. In exchange, Docker itself holds the container back less: it no longer filters system calls or hides parts of `/proc`. With `latest-browser` that matters more, because Chromium has no sandbox of its own there. Without the options, only a project in a Docker volume works.
+
+### Good to know
+
 - **Your data** is in the volume `bundsh-home`: sessions, settings and API keys. It stays when you replace the container.
 - **Your project** is in `/workspace`. The container runs as user 1000, so on Linux that user must be allowed to write to the folder.
 - **A model server on your computer**, such as Ollama, is not at `localhost` in there. Use `host.docker.internal`, and on Linux add `--add-host host.docker.internal:host-gateway`. The server must accept connections from the container, not only from `localhost`.
@@ -66,7 +79,7 @@ With `python3-debugpy`, the agent also gets the `debug` tool.
 
 ## Safety
 
-- **The sandbox works with Docker's default settings.** Commands of the agent can write only to the project and temporary folders. That uses Landlock, which needs Linux 5.13 or newer. It limits neither reading nor the network. Without it, the agent's commands are refused. [dsh-bun](https://github.com/whit3rabbit/dsh-bun/blob/privacy/docker/README.md#sandbox) describes a stricter sandbox, which needs a less strict container.
+- **The sandbox works with Docker's default settings**, except [on a Mac](#on-a-mac). Commands of the agent can write only to the project and temporary folders. That uses Landlock, which needs Linux 5.13 or newer. It limits neither reading nor the network. Without it, the agent's commands are refused. [dsh-bun](https://github.com/whit3rabbit/dsh-bun/blob/privacy/docker/README.md#sandbox) describes a stricter sandbox, which needs a less strict container.
 - **Chromium runs without its own sandbox**, because Docker's default settings block it. A page that breaks out of Chromium could read what the container's user can, your API keys included. Use the plain tag if you do not need a browser.
 - **Do not mount Docker's socket or your home folder.** The agent could then reach what the container keeps from it.
 
