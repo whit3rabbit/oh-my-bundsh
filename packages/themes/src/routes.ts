@@ -18,8 +18,11 @@ function refuse(request: Request): Response | undefined {
   if (request.headers.get(CLIENT_MARKER_HEADER) !== '1') return json(403, { ok: false, error: 'Missing required client marker header.' })
   const origin = request.headers.get('origin')
   if (origin) {
-    const host = request.headers.get('host') ?? new URL(request.url).host
-    if (!URL.canParse(origin) || new URL(origin).host !== host) return json(403, { ok: false, error: 'Cross-origin request rejected.' })
+    if (!URL.canParse(origin)) return json(403, { ok: false, error: 'Cross-origin request rejected.' })
+    const originUrl = new URL(origin)
+    const rawHost = request.headers.get('host') ?? new URL(request.url).host
+    const hostUrl = URL.canParse(`${originUrl.protocol}//${rawHost}`) ? new URL(`${originUrl.protocol}//${rawHost}`) : undefined
+    if (!hostUrl || originUrl.host !== hostUrl.host) return json(403, { ok: false, error: 'Cross-origin request rejected.' })
   }
   const type = (request.headers.get('content-type') ?? '').split(';', 1)[0]?.trim().toLowerCase()
   return type === 'application/json' ? undefined : json(415, { ok: false, error: 'Content-Type must be application/json.' })

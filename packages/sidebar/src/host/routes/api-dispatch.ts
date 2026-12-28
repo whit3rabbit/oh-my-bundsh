@@ -759,9 +759,11 @@ export function buildApi(
     // unreliable, so the launch always goes through the host — the same
     // fence as every other route, argv-only (no shell interpolation).
     'open.external': async (payload) => {
-      const record = payload as { action?: unknown } | null
+      const record = payload as { action?: unknown, sessionId?: unknown } | null
       const action = record?.action
-      const { cwd } = await cwdOf(payload)
+      const cwd = typeof record?.sessionId === 'string' && record.sessionId.length > 0
+        ? (await cwdOf(payload)).cwd
+        : undefined
       if (action === 'reveal')
         return launchExternal('reveal', requireString(payload, 'path'), { cwd })
       if (action === 'url')

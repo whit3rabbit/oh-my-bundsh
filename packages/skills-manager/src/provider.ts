@@ -96,12 +96,20 @@ export class SkillsManagerProvider {
       const localDisabled = this.store.read().disabledSkills.filter(isSkillName)
       if (localDisabled.length > 0) {
         void (async () => {
+          const migrated: string[] = []
           for (const name of localDisabled) {
-            await bridge.setSkillDisabled(name, true).catch(() => {})
+            try {
+              await bridge.setSkillDisabled(name, true)
+              migrated.push(name)
+            } catch {
+              // Keep failed entries locally disabled so we retry rather than re-enabling them silently.
+            }
           }
-          await this.store.update((state) => {
-            state.disabledSkills = state.disabledSkills.filter(name => !localDisabled.includes(name))
-          }).catch(() => {})
+          if (migrated.length > 0) {
+            await this.store.update((state) => {
+              state.disabledSkills = state.disabledSkills.filter(name => !migrated.includes(name))
+            }).catch(() => {})
+          }
           this.invalidate()
         })()
       }

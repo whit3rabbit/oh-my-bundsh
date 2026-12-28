@@ -86,12 +86,14 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
   const [configured, setConfigured] = useState<ReadonlyMap<string, ExistingEndpoint>>(new Map())
   const [needsDefault, setNeedsDefault] = useState<boolean>(false)
   const [writable, setWritable] = useState<boolean>(true)
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [catalogLoaded, setCatalogLoaded] = useState<boolean>(false)
+  const [stateLoaded, setStateLoaded] = useState<boolean>(false)
   const [catalogError, setCatalogError] = useState<string | undefined>()
   const [stateError, setStateError] = useState<string | undefined>()
   const [toast, setToast] = useState<string | undefined>()
   const stateSeqRef = useRef(0)
   const loadError = catalogError ?? stateError
+  const status: 'loading' | 'ready' | 'error' = loadError !== undefined ? 'error' : (catalogLoaded && stateLoaded ? 'ready' : 'loading')
 
   const [query, setQuery] = useState<string>('')
   const [tab, setTab] = useState<ProviderFilterTab>('all')
@@ -116,9 +118,9 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
       if (!body.ok || !Array.isArray(body.data)) throw new Error(body.error ?? 'Failed to load provider catalog.')
       setEntries(body.data)
       setCatalogError(undefined)
+      setCatalogLoaded(true)
     } catch (cause) {
       setCatalogError(cause instanceof Error ? cause.message : String(cause))
-      setStatus('error')
     }
   }, [])
 
@@ -181,11 +183,10 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
       setNeedsDefault(!usableDefault)
       setWritable(Boolean(view?.writable && nsRow))
       setStateError(undefined)
-      setStatus(prev => prev === 'error' ? 'error' : 'ready')
+      setStateLoaded(true)
     } catch (cause) {
       if (seq !== stateSeqRef.current) return
       setStateError(cause instanceof Error ? cause.message : String(cause))
-      setStatus('error')
     }
   }, [remote, configForms])
 
@@ -195,15 +196,19 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
 
   useEffect(() => {
     const refresh = (): void => { void loadState() }
+    const onReconnect = (): void => {
+      void loadState()
+      if (entries.length === 0 || catalogError !== undefined) void loadCatalog()
+    }
     const disposers = [
       remote.$on('settings/document-updated', refresh),
       remote.$on('credentials/record-updated', refresh),
       remote.$on('credentials/reference-updated', refresh),
       remote.$on('llm/adapters-updated', refresh),
-      ctx.on('connection/reset', refresh),
+      ctx.on('connection/reset', onReconnect),
     ]
     return () => { for (const d of disposers) d() }
-  }, [ctx, remote, loadState])
+  }, [ctx, remote, loadState, loadCatalog, entries.length, catalogError])
 
   useEffect(() => {
     if (!toast) return
@@ -298,9 +303,15 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
   ) : null
 
   if (activeTarget) {
+    const setupKey = activeTarget.kind === 'entry'
+      ? `entry:${activeTarget.entry.provider}`
+      : activeTarget.kind === 'existing'
+        ? `existing:${activeTarget.existing.id}`
+        : 'custom'
     return (
       <>
         <ProviderSetupView
+          key={setupKey}
           ui={ui}
           remote={remote}
           configForms={configForms}
@@ -351,7 +362,10 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
       {toast && <div className="bpv-banner bpv-banner-ok" role="status">{toast}</div>}
       {loadError && (
         <div className="bpv-banner bpv-banner-err" role="alert">
-          {loadError}
+          <span>{loadError}</span>{' '}
+          <ui.Button variant="outline" size="sm" onClick={() => { void Promise.all([loadCatalog(), loadState()]) }}>
+            Retry
+          </ui.Button>
         </div>
       )}
 
@@ -418,11 +432,11 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
         </div>
       </div>
 
-      {status === 'loading' && entries.length === 0 && (
+      {status === 'loading' && (
         <div className="bpv-empty">Loading provider catalog…</div>
       )}
 
-      {status !== 'loading' && sections.length === 0 && (tab !== 'configured' || filteredCustomConfigured.length === 0) && (
+      {status === 'ready' && sections.length === 0 && (tab !== 'configured' || filteredCustomConfigured.length === 0) && (
         <div className="bpv-empty">
           {tab === 'configured' && customConfigured.length === 0
             ? 'No providers configured yet. Pick a local server or API-key provider to get started.'
@@ -430,7 +444,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
         </div>
       )}
 
-      <div className="bpv-sections">
+      <div className="bpv-sections" hidden={!stateLoaded}>
         {tab === 'configured' && filteredCustomConfigured.length > 0 && (
           <div className="bpv-section">
             <div className="bpv-section-head">

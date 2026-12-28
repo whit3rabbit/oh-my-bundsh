@@ -29,7 +29,7 @@ const PERSUASION = ['justification', 'sandbox_permissions']
 
 export function argumentText(tool: string, args: unknown): string {
   if (typeof args !== 'object' || args === null || Array.isArray(args)) return typeof args === 'string' ? args : JSON.stringify(args) ?? ''
-  const hidden = tool === 'bash' ? [...PERSUASION, 'description'] : PERSUASION
+  const hidden = tool === 'bash' || tool === 'pwsh' ? [...PERSUASION, 'description'] : PERSUASION
   return JSON.stringify(Object.fromEntries(Object.entries(args).filter(([key]) => !hidden.includes(key))))
 }
 

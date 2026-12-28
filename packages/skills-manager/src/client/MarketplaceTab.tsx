@@ -63,7 +63,7 @@ export function MarketplaceTab({
   }
 
   const addCatalog = (): void => {
-    if (!catalogInput.trim()) return
+    if (busyId !== null || !catalogInput.trim()) return
     void run('catalog-add', async () => {
       const res = await apiPost<{ name: string; count: number }>('/marketplace/catalog-add', { source: catalogInput.trim() })
       setCatalogInput('')

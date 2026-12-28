@@ -43,7 +43,8 @@ export class ThemeStore {
     if (!ID.test(id)) return undefined
     const file = this.file(id)
     try {
-      if (statSync(file).size > MAX_IMPORT_BYTES) return undefined
+      const st = statSync(file)
+      if (!st.isFile() || st.size > MAX_IMPORT_BYTES) return undefined
       // The name of the file is the id, also after someone copied it.
       return { ...readTheme(JSON.parse(readFileSync(file, 'utf8'))), id }
     } catch {

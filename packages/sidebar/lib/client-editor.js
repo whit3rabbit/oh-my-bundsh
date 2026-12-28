@@ -27391,14 +27391,14 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			while (true) {
 				const { done, value } = await reader.read();
 				if (done) break;
-				total += value.byteLength;
-				if (total > left) {
+				if (value.byteLength > left) {
 					await reader.cancel();
 					return;
 				}
+				left -= value.byteLength;
+				total += value.byteLength;
 				chunks.push(value);
 			}
-			left -= total;
 			const bytes = new Uint8Array(total);
 			let offset = 0;
 			for (const chunk of chunks) {

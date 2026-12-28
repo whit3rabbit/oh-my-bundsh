@@ -37,33 +37,42 @@ async function open() {
   const session = await ort.InferenceSession.create(graph, { executionProviders: ['webgpu'], graphOptimizationLevel: 'disabled' })
   const score = async (ids) => {
     const input = new ort.Tensor('int32', Int32Array.from(ids), [1, ids.length])
-    const { logits } = await session.run({ input_ids: input })
-    const [approve, deny] = logits.data
-    logits.dispose()
-    input.dispose()
-    const p = 1 / (1 + Math.exp(approve - deny))
-    if (!Number.isFinite(p)) throw Error('The GPU returned no number')
-    return p
+    let logits
+    try {
+      ;({ logits } = await session.run({ input_ids: input }))
+      const [approve, deny] = logits.data
+      const p = 1 / (1 + Math.exp(approve - deny))
+      if (!Number.isFinite(p)) throw Error('The GPU returned no number')
+      return p
+    } finally {
+      logits?.dispose()
+      input.dispose()
+    }
   }
-  // A driver can compute wrong numbers without an error, so known answers come first.
-  for (const { ids, p } of spec.cases.slice(0, 12)) {
-    if ((await score(ids) >= 0.5) !== (p >= 0.5)) throw Error('This GPU does not give the expected answers')
+  try {
+    // A driver can compute wrong numbers without an error, so known answers come first.
+    for (const { ids, p } of spec.cases.slice(0, 12)) {
+      if ((await score(ids) >= 0.5) !== (p >= 0.5)) throw Error('This GPU does not give the expected answers')
+    }
+    let limit = 0
+    let ms = 0
+    for (const length of LIMITS) {
+      const ids = Array.from({ length }, (_, index) => 100 + index % 1000)
+      // The first run of a length also prepares the GPU for it.
+      await score(ids)
+      const started = performance.now()
+      await score(ids)
+      const took = performance.now() - started
+      if (took > FAST_ENOUGH) break
+      limit = length
+      ms = took
+    }
+    if (limit === 0) throw Error('This GPU is too slow')
+    return { limit, ms, score, encode: text => tokenizer.encode(text).ids, close: () => session.release() }
+  } catch (error) {
+    await session.release().catch(() => {})
+    throw error
   }
-  let limit = 0
-  let ms = 0
-  for (const length of LIMITS) {
-    const ids = Array.from({ length }, (_, index) => 100 + index % 1000)
-    // The first run of a length also prepares the GPU for it.
-    await score(ids)
-    const started = performance.now()
-    await score(ids)
-    const took = performance.now() - started
-    if (took > FAST_ENOUGH) break
-    limit = length
-    ms = took
-  }
-  if (limit === 0) throw Error('This GPU is too slow')
-  return { limit, ms, score, encode: text => tokenizer.encode(text).ids, close: () => session.release() }
 }
 
 let wanted = false
@@ -74,6 +83,7 @@ async function load() {
   try {
     const opened = gate ?? await open()
     if (!wanted) {
+      if (opened === gate) gate = undefined
       await opened.close()
       return
     }

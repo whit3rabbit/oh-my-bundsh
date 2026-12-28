@@ -228,6 +228,7 @@ export async function streamCommitMessage(
   // (UNSUPPORTED_REASONING_EFFORT), so the field is omitted in that case.
   const effort = await commitReasoningEffort(llm, route)
   const assembler = new BlockAssembler()
+  const timeout = AbortSignal.timeout(SUGGEST_TIMEOUT_MS)
   try {
     for await (const chunk of llm.stream({
       provider: route.provider,
@@ -247,7 +248,7 @@ export async function streamCommitMessage(
       ],
       system,
       maxTokens: SUGGEST_MAX_TOKENS,
-      signal: AbortSignal.timeout(SUGGEST_TIMEOUT_MS),
+      signal: timeout,
       ...(effort === undefined
         ? {}
         : { reasoningEffort: effort as GenerateOptions['reasoningEffort'] }),
@@ -256,7 +257,7 @@ export async function streamCommitMessage(
     }
   }
   catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
+    if (timeout.aborted || (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))) {
       throw new SidebarError(
         'git-suggest-error',
         `the model did not answer within ${Math.round(SUGGEST_TIMEOUT_MS / 1000)}s`,

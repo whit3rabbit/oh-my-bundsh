@@ -89,7 +89,10 @@ window.__ModuleLoader__.load({
           return () => { listeners.delete(listener) }
         },
       })
-      const refresh = () => { if (listeners.size > 0) void load() }
+      const refresh = () => {
+        problem = undefined
+        if (listeners.size > 0) void load()
+      }
 
       ctx.effect(() => () => { closed = true }, 'bundsh-gallery: reads')
       // Somebody else can switch a plugin: another page, or `bundsh plugin` in a terminal.

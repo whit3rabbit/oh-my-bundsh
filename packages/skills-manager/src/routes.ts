@@ -161,7 +161,7 @@ export function registerRoutes(
         if (scope === 'project') {
           if (reqWorkspace) {
             const resolved = resolve(reqWorkspace)
-            if (workspaces.some(w => w.path === resolved)) workspace = resolved
+            workspace = workspaces.find(w => w.path === resolved)?.path ?? workspaces[0]?.path
           } else {
             workspace = workspaces[0]?.path
           }

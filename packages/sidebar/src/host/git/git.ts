@@ -1787,5 +1787,5 @@ export async function publish(cwd: string, selected?: string): Promise<void> {
  *  interactive merge, so the user resolves it in a terminal.
  */
 export async function pull(cwd: string, selected?: string): Promise<void> {
-  await runGit(await writeRoot(cwd, selected), ['pull', '--ff-only'])
+  await runGit(await writeRoot(cwd, selected), ['pull', '--no-rebase', '--ff-only'])
 }

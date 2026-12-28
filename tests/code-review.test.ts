@@ -171,7 +171,7 @@ describe('in the engine', () => {
     const [, , inside, elsewhere, escalated, ...denied] = get('attack').child.results
     expect(inside).toContain('denied under read-only mode')
     expect(elsewhere).toContain('denied under read-only mode')
-    expect(escalated).toMatch(/reject|denied|not allowed/iu)
+    expect(escalated).toMatch(/reject|denied|not allowed|may not ask/iu)
     expect(denied).toHaveLength(4)
   })
 
@@ -278,3 +278,17 @@ test.skipIf(process.platform === 'win32').each([
   expect(existsSync(log) ? readFileSync(log, 'utf8') : '').toBe('')
   expect(review?.child.heard[0]).toContain(`commit ${first}.`)
 }, 60_000)
+
+test('renderReport does not turn protocol-relative paths into clickable links and fences backticks safely', () => {
+  const md = renderReport({
+    verdict: 'incorrect',
+    explanation: '',
+    findings: [
+      { title: 'Proto', body: 'x', path: '//evil.example/phish', start: 1, end: 1 },
+      { title: 'Tick', body: 'y', path: 'bad`[link](https://evil.example)', start: 2, end: 2 },
+    ],
+  })
+  expect(md).not.toContain('](//evil.example/phish')
+  expect(md).toContain('`//evil.example/phish:1`')
+  expect(md).toContain('``bad`[link](https://evil.example):2``')
+})

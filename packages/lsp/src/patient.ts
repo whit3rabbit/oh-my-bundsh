@@ -35,7 +35,7 @@ export function patient(provider: LspProvider, loadingMs = LOADING_MS): LspProvi
     async rename(request, signal) {
       if (!provider.rename) throw new LspError(`${provider.id} cannot rename`, 'LSP_UNSUPPORTED_OPERATION')
       // Edits from a project that is half loaded would miss some uses. Its references are the sign that it is loaded.
-      await waiting.query({ ...request, operation: 'findReferences' }, signal)
+      if (!loaded.has(request.workspaceRoot)) await waiting.query({ ...request, operation: 'findReferences' }, signal)
       return await provider.rename(request, signal)
     },
     diagnose() {

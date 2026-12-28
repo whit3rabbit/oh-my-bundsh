@@ -71,6 +71,7 @@ export function apply(ctx: Context, { source, askAt }: Config): void {
     const decision = await next()
     if (decision.kind === 'deny' || decision.kind === 'cancel') return decision
     const score = await broker.score(buildInput(agent.session.snapshotEvents(), { id: exec.callId, tool: exec.name, args: exec.arguments }), exec.signal)
+    if (exec.signal.aborted) return { kind: 'cancel' }
     const reason = judge(argumentText(exec.name, exec.arguments), score, askAt)
     const entry: Entry = { tool: exec.name, ...score && { p: score.p, complete: score.complete }, ms: Math.round(performance.now() - started), result: 'run' }
     judged.set(exec.token, entry)
@@ -127,8 +128,20 @@ export function apply(ctx: Context, { source, askAt }: Config): void {
           return { kind: 'success', text: status() }
         }
         if (action !== 'setup') return { kind: 'error', text: USAGE }
-        setup ??= model.download(AbortSignal.any([signal, closing.signal])).finally(() => { setup = undefined })
-        await setup
+        setup ??= model.download(closing.signal).finally(() => { setup = undefined })
+        if (signal.aborted) return { kind: 'error', text: 'Auto mode: setup cancelled.' }
+        await new Promise<void>((resolve, reject) => {
+          const onAbort = (): void => { reject(signal.reason ?? new Error('setup cancelled')) }
+          signal.addEventListener('abort', onAbort, { once: true })
+          setup!.then(() => {
+            signal.removeEventListener('abort', onAbort)
+            resolve()
+          }, (err: unknown) => {
+            signal.removeEventListener('abort', onAbort)
+            reject(err)
+          })
+        })
+        if (closing.signal.aborted) return { kind: 'error', text: 'Auto mode is shutting down.' }
         set(true)
         return { kind: 'success', text: `The model is installed. ${status()}` }
       } catch (error) {

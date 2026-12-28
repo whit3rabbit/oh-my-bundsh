@@ -345,10 +345,11 @@ export function registerTranscriptTool(
         ...snapshot.session.parentSession === undefined ? {} : { parentSession: snapshot.session.parentSession },
       }
       const label = resolved.kind === 'ordinary-session' ? UNTRUSTED : ''
+      const note = status === 'running' ? WAIT_NOTES[outcome] : undefined
+      const reserved = Buffer.byteLength(label, 'utf8') + (note === undefined ? 0 : Buffer.byteLength(note, 'utf8') + 2)
       const text = label + (format === 'auto' && status === 'running'
         ? formatProgressSummary(base)
-        : formatFullTranscript({ ...base, tailTurns, maxBytes: config.maxTranscriptBytes - label.length }))
-      const note = status === 'running' ? WAIT_NOTES[outcome] : undefined
+        : formatFullTranscript({ ...base, tailTurns, maxBytes: Math.max(0, config.maxTranscriptBytes - reserved) }))
       return { sessionId: resolved.sessionId, status, text: note === undefined ? text : `${text}\n\n${note}` }
     },
   }))

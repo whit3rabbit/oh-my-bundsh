@@ -72,7 +72,7 @@ export function shareInput(terminal: Terminal, container: HTMLElement): () => vo
   }
   // gespenst hides what is being composed, so with an input method you would type blind.
   const compose = (event: CompositionEvent): void => {
-    (event.target as Element).classList.toggle(css.composing as string, event.type === 'compositionstart')
+    if (event.target instanceof Element) event.target.classList.toggle(css.composing as string, event.type === 'compositionstart')
   }
   container.addEventListener('keydown', keydown, { capture: true })
   container.addEventListener('copy', copy, { capture: true })

@@ -83,6 +83,30 @@ export class Changes {
     this.wanted = new Set([...extensions, ...SETTINGS])
   }
 
+  /** Two-phase scan: `commit()` advances the baseline only after notifications are delivered cleanly. */
+  async prepare(workspaceRoot: string): Promise<{ changes: LspFileChange[] | undefined; commit(): void }> {
+    const root = await realpath(workspaceRoot)
+    const before = this.known.get(root)
+    // Wait for any earlier committed baseline to settle before scanning.
+    const old = before === undefined ? undefined : await before.catch(() => undefined)
+    const current = await scan(root, this.wanted, this.limit)
+    const commit = (): void => {
+      if (current !== undefined && this.known.get(root) === before) {
+        this.known.set(root, Promise.resolve(current))
+      }
+    }
+    if (current === undefined) return { changes: undefined, commit }
+    if (old === undefined) return { changes: [], commit }
+    const change = (path: string, type: LspFileChange['type']): LspFileChange => ({ uri: pathToFileURL(path).href, type })
+    return {
+      changes: [
+        ...[...current].flatMap(([path, state]) => old.get(path) === state ? [] : [change(path, old.has(path) ? 'changed' : 'created')]),
+        ...[...old.keys()].flatMap(path => current.has(path) ? [] : [change(path, 'deleted')]),
+      ],
+      commit,
+    }
+  }
+
   /** The first look at a project finds nothing, as no server has read it yet. A project too large to scan gives undefined. */
   async since(workspaceRoot: string): Promise<LspFileChange[] | undefined> {
     const root = await realpath(workspaceRoot)

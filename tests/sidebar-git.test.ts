@@ -311,11 +311,20 @@ describe('writing', () => {
       await expect(git.push(work)).rejects.toThrow(/pre-push.*terminal/s)
       rmSync(join(work, '.git/hooks/pre-push'))
 
-      // A push into a folder runs the hooks of the repository in that folder, which a repository can carry with it.
+      // A push or pull into/from a folder runs the repository there.
       script(join(shared, 'r.git/hooks/pre-receive'), 'receive')
       raw(work, 'remote', 'set-url', 'origin', join(shared, 'r.git'))
       raw(work, 'commit', '-q', '--allow-empty', '-m', 'third')
       await expect(git.push(work)).rejects.toThrow(/transport 'file' not allowed/)
+      await expect(git.pull(work)).rejects.toThrow(/transport 'file' not allowed/)
+      // pull.rebase=interactive + sequence.editor must never execute.
+      raw(work, 'remote', 'set-url', 'origin', url)
+      raw(work, 'config', 'pull.rebase', 'interactive')
+      raw(work, 'config', 'sequence.editor', sh('sequence-editor'))
+      await git.pull(other)
+      raw(other, 'config', 'pull.rebase', 'interactive')
+      raw(other, 'config', 'sequence.editor', sh('sequence-editor'))
+      await git.pull(other)
       expect(canaries()).toEqual([])
     } finally {
       daemon.kill()
@@ -389,19 +398,44 @@ describe('a folder that points at another repository', () => {
 // Git fetches what such a clone left out when a command needs it, over the connection that the repository describes.
 describe('in a clone that left files out', () => {
   let origin = ''
-  beforeEach(() => {
+  let shared = ''
+  let daemon: ReturnType<typeof Bun.spawn> | undefined
+  beforeEach(async () => {
     branch()
     origin = work
-    work = `${origin}-partial`
+    shared = `${origin}-shared`
+    mkdirSync(shared, { recursive: true })
     raw(origin, 'config', 'uploadpack.allowFilter', 'true')
-    raw(home, 'clone', '-q', '--filter=blob:none', `file://${origin}`, work)
+    raw(home, 'clone', '-q', '--bare', origin, `${shared}/origin.git`)
+    raw(`${shared}/origin.git`, 'config', 'uploadpack.allowFilter', 'true')
+    const port = 20_000 + Math.floor(Math.random() * 20_000)
+    daemon = Bun.spawn(['git', 'daemon', '--reuseaddr', '--listen=127.0.0.1', `--port=${port}`, '--export-all', `--base-path=${shared}`, shared], { stdout: 'ignore', stderr: 'ignore' })
+    const url = `git://127.0.0.1:${port}/origin.git`
+    for (let tries = 0; Bun.spawnSync(['git', 'ls-remote', url]).exitCode !== 0; tries++) {
+      if (tries > 50) throw new Error('git daemon did not start')
+      await Bun.sleep(50)
+    }
+    work = `${origin}-partial`
+    raw(home, 'clone', '-q', '--filter=blob:none', url, work)
     raw(work, 'branch', '-q', 'other', 'origin/other')
     rmSync(ran, { force: true })
+  })
+  afterEach(async () => {
+    daemon?.kill()
+    await daemon?.exited
+    daemon = undefined
   })
 
   test('switching fetches them', async () => {
     await git.checkout(work, 'other')
     expect(readFileSync(join(work, 'b.txt'), 'utf8')).toBe('b\n')
+  })
+
+  test('switching refuses local file:// remotes for lazy fetches', async () => {
+    raw(work, 'remote', 'set-url', 'origin', `file://${origin}`)
+    await expect(git.checkout(work, 'other')).rejects.toThrow(/transport 'file' not allowed/)
+    expect(raw(work, 'branch', '--show-current')).toBe('main')
+    expect(canaries()).toEqual([])
   })
 
   test('switching stops where the repository names a program for the connection', async () => {

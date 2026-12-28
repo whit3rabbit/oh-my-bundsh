@@ -56,7 +56,7 @@ export function runHooks(ctx: Context, plugins: () => Plugin[]): void {
     const input = { session_id: agent.session.header.id, transcript_path: '', hook_event_name: event, cwd, ...payload }
     const outputs: HookOutput[] = []
     for (const { plugin, hook } of chosen) {
-      if (hook.async) detached.track(start(plugin, hook, agent, cwd, input, detached.signal))
+      if (hook.async) detached.track(quietly(start(plugin, hook, agent, cwd, input, detached.signal).then(() => undefined)))
       else outputs.push(await start(plugin, hook, agent, cwd, input, signal))
       signal.throwIfAborted()
     }
@@ -72,8 +72,8 @@ export function runHooks(ctx: Context, plugins: () => Plugin[]): void {
       execute: spec => ctx.shell.execute(spec),
     }, {
       ...hook,
-      // The project's folder is only in the environment: its name can hold shell code.
-      command: hook.command.replaceAll('${CLAUDE_PLUGIN_ROOT}', plugin.root).replaceAll('${CLAUDE_PLUGIN_DATA}', plugin.data),
+      // Keep plugin paths in env too, so quotes or metacharacters in BUNDSH_HOME never corrupt bash syntax.
+      command: hook.command,
     }, {
       payload, signal, trailingNewline: true, defaultTimeoutMs: DEFAULT_HOOK_TIMEOUT_MS, expectedEventName: hook.event,
       env: { CLAUDE_PLUGIN_ROOT: plugin.root, CLAUDE_PLUGIN_DATA: plugin.data, ...cwd !== undefined && { CLAUDE_PROJECT_DIR: cwd } },

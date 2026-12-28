@@ -151,12 +151,20 @@ export function apply(ctx: ClientContext): void {
     if (destroyed) return
     sidebarSupported = true
     sync()
+    return () => {
+      sidebarSupported = false
+      sync()
+    }
   })
 
   ctx.slots.inject('settings.section', () => {
     if (destroyed) return
     settingsSupported = true
     sync()
+    return () => {
+      settingsSupported = false
+      sync()
+    }
   })
 
   ctx.effect(() => () => {

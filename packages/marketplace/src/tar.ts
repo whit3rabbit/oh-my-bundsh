@@ -19,14 +19,35 @@ const decoder = new TextDecoder()
 /** Unpack `archive`, keeping the files that `wanted` accepts. */
 export function readTar(archive: Uint8Array, maxFiles: number, wanted: (path: string) => boolean = () => true): Tree {
   const tree: Tree = { files: new Map(), links: [] }
-  let extended: Record<string, string> = {}
+  const seenFolded = new Map<string, string>()
+  const seenDirs = new Set<string>()
+  const claimPath = (path: string): void => {
+    const folded = path.toLowerCase()
+    const existing = seenFolded.get(folded)
+    if (existing !== undefined) throw new Error(`The archive has conflicting paths: ${JSON.stringify(existing)} and ${JSON.stringify(path)}`)
+    const parts = folded.split('/')
+    for (let i = 1; i < parts.length; i++) {
+      const parent = parts.slice(0, i).join('/')
+      if (seenFolded.has(parent)) throw new Error(`The archive has conflicting file and directory: ${JSON.stringify(path)}`)
+      seenDirs.add(parent)
+    }
+    if (seenDirs.has(folded)) throw new Error(`The archive has conflicting file and directory: ${JSON.stringify(path)}`)
+    seenFolded.set(folded, path)
+  }
+  let extended: Record<string, string> = Object.create(null) as Record<string, string>
   let count = 0
   for (let at = 0; at + BLOCK <= archive.length;) {
     const header = archive.subarray(at, at + BLOCK)
     if (header.every(byte => byte === 0)) return tree
     checkSum(header)
     const type = String.fromCharCode(header[156] as number)
-    const size = 'size' in extended ? Number(extended.size) : octal(header, 124, 12)
+    let size: number
+    if ('size' in extended) {
+      if (!/^\d+$/u.test(extended.size ?? '')) throw new Error('The archive is damaged.')
+      size = Number(extended.size)
+    } else {
+      size = octal(header, 124, 12)
+    }
     const start = at + BLOCK
     if (!Number.isSafeInteger(size) || size < 0 || start + size > archive.length) throw new Error('The archive is damaged.')
     const data = archive.subarray(start, start + size)
@@ -42,13 +63,16 @@ export function readTar(archive: Uint8Array, maxFiles: number, wanted: (path: st
     }
     const prefix = text(header, 345, 155)
     const name = extended.path ?? (prefix ? `${prefix}/${text(header, 0, 100)}` : text(header, 0, 100))
-    extended = {}
+    extended = Object.create(null) as Record<string, string>
     if (type === '5') continue
     if (++count > maxFiles) throw new Error(`The archive has more than ${maxFiles} files.`)
     const path = safePath(name)
     if (type === '1' || type === '2') tree.links.push(path)
     else if (type !== '0' && type !== '\0') throw new Error(`The archive has an entry of an unknown kind: ${path}`)
-    else if (wanted(path)) tree.files.set(path, { data, executable: (octal(header, 100, 8) & 0o100) !== 0 })
+    else if (wanted(path)) {
+      claimPath(path)
+      tree.files.set(path, { data, executable: (octal(header, 100, 8) & 0o100) !== 0 })
+    }
   }
   throw new Error('The archive ends too early.')
 }
@@ -82,13 +106,19 @@ function checkSum(header: Uint8Array): void {
 
 /** "<length> <key>=<value>\n", where the length counts the whole record in bytes. */
 function records(data: Uint8Array): Record<string, string> {
-  const found: Record<string, string> = {}
+  const found: Record<string, string> = Object.create(null) as Record<string, string>
   for (let at = 0; at < data.length;) {
     const space = data.indexOf(32, at)
-    const length = Number(decoder.decode(data.subarray(at, space < 0 ? at : space)))
-    if (!Number.isSafeInteger(length) || length < 5 || at + length > data.length) throw new Error('The archive is damaged.')
+    if (space <= at) throw new Error('The archive is damaged.')
+    const lengthText = decoder.decode(data.subarray(at, space))
+    if (!/^\d+$/u.test(lengthText)) throw new Error('The archive is damaged.')
+    const length = Number(lengthText)
+    if (!Number.isSafeInteger(length) || length < 5 || at + length > data.length || space >= at + length - 1 || data[at + length - 1] !== 0x0a) {
+      throw new Error('The archive is damaged.')
+    }
     const record = decoder.decode(data.subarray(space + 1, at + length - 1))
     const equals = record.indexOf('=')
+    if (equals <= 0) throw new Error('The archive is damaged.')
     found[record.slice(0, equals)] = record.slice(equals + 1)
     at += length
   }

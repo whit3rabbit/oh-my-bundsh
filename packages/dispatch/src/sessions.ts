@@ -146,7 +146,7 @@ export class SessionReferenceTracker {
         })().catch(() => {
           // Allow a subsequent call to retry after a transient read failure.
         }).finally(() => {
-          this.hydrating.delete(caller.id)
+          if (this.hydrating.get(caller.id) === pending) this.hydrating.delete(caller.id)
         })
         this.hydrating.set(caller.id, pending)
       }
@@ -306,6 +306,8 @@ interface CapabilitySnapshot {
   roots: string[]
   hostKey: string
   allowedHosts: string[] | undefined
+  network: unknown
+  denyReadPaths: string[]
 }
 
 function isWithinDir(parent: string, child: string): boolean {
@@ -321,7 +323,10 @@ function canonicalRoots(roots: readonly string[]): string[] {
 }
 
 function capabilityOf(ctx: Context, agent: Agent): CapabilitySnapshot {
-  const policy = ctx.sandboxPolicy.resolve({ session: agent.session })
+  const policy = ctx.sandboxPolicy.resolve({ session: agent.session }) as ReturnType<Context['sandboxPolicy']['resolve']> & {
+    network?: unknown
+    denyReadPaths?: readonly string[]
+  }
   const rawRoots = policy.mode === 'workspace-write'
     ? [policy.workspaceRoot, ...(policy.additionalWritableRoots ?? [])]
     : []
@@ -335,11 +340,15 @@ function capabilityOf(ctx: Context, agent: Agent): CapabilitySnapshot {
     roots: canonicalRoots(rawRoots),
     hostKey,
     allowedHosts: allowed ? [...allowed].sort() : undefined,
+    network: policy.network ?? null,
+    denyReadPaths: canonicalRoots(policy.denyReadPaths ?? []),
   }
 }
 
 function isWiderCapability(caller: CapabilitySnapshot, recipient: CapabilitySnapshot): boolean {
-  if (MODES.indexOf(recipient.mode) > MODES.indexOf(caller.mode)) return true
+  const callerRank = MODES.indexOf(caller.mode)
+  const recipientRank = MODES.indexOf(recipient.mode)
+  if (callerRank === -1 || recipientRank === -1 || recipientRank > callerRank) return true
   if (recipient.mode === 'workspace-write' && caller.mode !== 'danger-full-access') {
     for (const rRoot of recipient.roots) {
       if (!caller.roots.some(cRoot => isWithinDir(cRoot, rRoot))) return true
@@ -350,6 +359,10 @@ function isWiderCapability(caller: CapabilitySnapshot, recipient: CapabilitySnap
     if (caller.allowedHosts === undefined) return recipient.allowedHosts.length > 0
     const callerAllowed = new Set(caller.allowedHosts)
     if (recipient.allowedHosts.some(h => !callerAllowed.has(h))) return true
+  }
+  if (JSON.stringify(recipient.network) !== JSON.stringify(caller.network)) return true
+  for (const cDeny of caller.denyReadPaths) {
+    if (!recipient.denyReadPaths.some(rDeny => isWithinDir(rDeny, cDeny))) return true
   }
   return false
 }

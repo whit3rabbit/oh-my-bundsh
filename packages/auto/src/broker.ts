@@ -125,6 +125,7 @@ export class Broker {
     const page: Page = { res, alive, state: 'loading', missed: 0 }
     this.#pages.set(id, page)
     res.once('close', () => { this.#dropPage(id) })
+    res.once('error', () => { this.#dropPage(id) })
     if (!this.#send(id, 'hello', { page: id })) return
     this.#announce(page, id)
   }
@@ -169,8 +170,10 @@ export class Broker {
   #ready({ page: id, limit, ms, error }: Record<string, unknown>): boolean {
     const page = this.#pages.get(String(id))
     if (!page || !this.#running) return false
-    if (typeof limit === 'number' && typeof ms === 'number') Object.assign(page, { state: 'ready', missed: 0, limit, ms })
-    else Object.assign(page, { state: 'failed', error: String(error).slice(0, 300) })
+    if (typeof limit === 'number' && Number.isFinite(limit) && limit > 0 && typeof ms === 'number' && Number.isFinite(ms) && ms >= 0) {
+      delete page.error
+      Object.assign(page, { state: 'ready', missed: 0, limit, ms })
+    } else Object.assign(page, { state: 'failed', error: String(error).slice(0, 300) })
     return true
   }
 

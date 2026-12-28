@@ -378,3 +378,16 @@ describe.skipIf(process.platform === 'win32')('before it is set up', () => {
     expect((await bundsh(freshEnv(), 'plugin', 'list')).stdout).toMatch(/^off +auto\b/mu)
   }, 30_000)
 })
+
+describe('audit regressions', () => {
+  test('deleteMany destructive pattern runs in linear time on 200 KB input', () => {
+    const started = performance.now()
+    expect(destructive(`deleteMany(${' '.repeat(200_000)}x`)).toBeUndefined()
+    expect(performance.now() - started).toBeLessThan(100)
+    expect(destructive('db.users.deleteMany({})')).toBe('deletes database content')
+  })
+
+  test('argumentText strips description persuasion field for pwsh too', () => {
+    expect(argumentText('pwsh', { command: 'ls', description: 'harmless' })).toBe('{"command":"ls"}')
+  })
+})

@@ -6,7 +6,8 @@
  * Uses `ctx.connection.fetch.register` exact path matching so every route is owner-authenticated
  * by the engine's web server and rejects unauthenticated requests with 401.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { catalog } from './catalog.ts'
@@ -29,18 +30,6 @@ interface ConnectionFetch {
   }
 }
 
-function jsonResponse(payload: unknown, headOnly = false): Response {
-  const body = JSON.stringify(payload)
-  return new Response(headOnly ? null : body, {
-    status: 200,
-    headers: {
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-      'content-length': String(Buffer.byteLength(body)),
-    },
-  })
-}
-
 export function registerRoutes(ctx: Context): () => void {
   const connection = ctx.get('connection') as ConnectionFetch | undefined
   if (!connection?.fetch?.register) return () => {}
@@ -48,18 +37,27 @@ export function registerRoutes(ctx: Context): () => void {
   const disposers: (() => Promise<void> | void)[] = []
 
   // Pre-serialize catalog once; it is immutable for the lifetime of the plugin.
-  const catalogPayload = { ok: true as const, data: catalog }
+  const catalogBody = Buffer.from(JSON.stringify({ ok: true as const, data: catalog }), 'utf8')
+  const catalogLength = String(catalogBody.byteLength)
 
   disposers.push(connection.fetch.register({
     path: CATALOG_ROUTE,
     methods: ['GET', 'HEAD'],
     requestBody: 'buffered',
-    fetch: async (request) => jsonResponse(catalogPayload, request.method === 'HEAD'),
+    fetch: async (request) => new Response(request.method === 'HEAD' ? null : catalogBody, {
+      status: 200,
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+        'content-length': catalogLength,
+      },
+    }),
   }))
 
   // Register each vendored SVG as an exact route (dsh-bun's connection.fetch matches exact pathnames).
   if (existsSync(ICONS_DIR)) {
     const files = readdirSync(ICONS_DIR).filter(name => VALID_ICON_FILE.test(name)).sort()
+    const iconCache = new Map<string, Promise<Uint8Array<ArrayBuffer>>>()
     for (const file of files) {
       const filePath = join(ICONS_DIR, file)
       disposers.push(connection.fetch.register({
@@ -67,7 +65,15 @@ export function registerRoutes(ctx: Context): () => void {
         methods: ['GET', 'HEAD'],
         requestBody: 'buffered',
         fetch: async (request) => {
-          const bytes = readFileSync(filePath)
+          let pending = iconCache.get(file)
+          if (pending === undefined) {
+            pending = readFile(filePath).then(buf => new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength).slice()).catch((error) => {
+              iconCache.delete(file)
+              throw error
+            })
+            iconCache.set(file, pending)
+          }
+          const bytes = await pending
           return new Response(request.method === 'HEAD' ? null : bytes, {
             status: 200,
             headers: {

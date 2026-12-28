@@ -98,10 +98,13 @@ export function renderReport(report: Report): string {
 
 function link(path: string, start?: number, end?: number): string {
   const lines = start === undefined ? '' : end === undefined || end === start ? `${start}` : `${start}-${end}`
-  const isLocalPath = !/[\x00-\x1F\x7F]/u.test(path) && (path.startsWith('/') || /^[A-Za-z]:[/\\]/u.test(path))
+  const isLocalPath = !/[\x00-\x1F\x7F]/u.test(path) && ((path.startsWith('/') && !path.startsWith('//')) || /^[A-Za-z]:[/\\]/u.test(path))
   if (!isLocalPath) {
-    const safe = `${path}${lines === '' ? '' : `:${lines}`}`.replace(/[\r\n]+/gu, ' ').replaceAll('`', '\\`')
-    return `\`${safe}\``
+    const safe = `${path}${lines === '' ? '' : `:${lines}`}`.replace(/[\r\n]+/gu, ' ')
+    const longest = Math.max(0, ...[...safe.matchAll(/`+/gu)].map(match => match[0].length))
+    const fence = '`'.repeat(longest + 1)
+    const pad = safe.startsWith('`') || safe.endsWith('`') || (safe.length > 0 && safe.startsWith(' ') && safe.endsWith(' ')) ? ' ' : ''
+    return `${fence}${pad}${safe}${pad}${fence}`
   }
   const anchor = lines === '' ? '' : `#L${lines.replace('-', '-L')}`
   // encodeURI leaves these alone, and each would end the link or its path early.

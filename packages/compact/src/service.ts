@@ -7,7 +7,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type { SmartCompactionEngine } from './engine.ts'
 import { computeBudgets, type BudgetInput, type CompactBudgets } from './policy.ts'
-import type { ResolvedSettings } from './settings.ts'
+import { MAX_WINDOW_TOKENS, type ResolvedSettings } from './settings.ts'
 
 /** Distance between two offered windows. */
 export const WINDOW_STEP_TOKENS = 100_000
@@ -37,7 +37,8 @@ export interface CompactService {
 /** The windows that the engine lets through: past its own threshold it compacts first, so a larger one does nothing. */
 export function offeredWindows(input: BudgetInput): number[] {
   const windows: number[] = []
-  for (let window = WINDOW_STEP_TOKENS; window <= input.modelContextWindow; window += WINDOW_STEP_TOKENS) {
+  const limit = Math.min(input.modelContextWindow, MAX_WINDOW_TOKENS)
+  for (let window = WINDOW_STEP_TOKENS; window <= limit; window += WINDOW_STEP_TOKENS) {
     const settings = { ...input.settings, compactDisabled: false, autoCompactEnabled: true, autoCompactWindow: window }
     if (computeBudgets({ ...input, settings }).clampedByEngine) break
     windows.push(window)
