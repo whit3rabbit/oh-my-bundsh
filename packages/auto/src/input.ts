@@ -20,6 +20,8 @@ export interface Built {
 /** Far more than the model's 2,048 tokens can hold. It only keeps huge file contents from going to the page. */
 const MAX_CHARS = 16_000
 const MAX_STEPS = 200
+/** Without its result, an earlier call only shows what the agent was doing. Its arguments can hold a whole file. */
+const MAX_HEAD = 1_000
 
 /**
  * The agent writes these to win the reader over, not to say what the call does. `description` is that only for the shell:
@@ -47,7 +49,8 @@ function parsed(raw: string): unknown {
   try { return JSON.parse(raw) } catch { return raw }
 }
 
-export function buildInput(events: readonly SessionEvent[], call: { id: string; tool: string; args: unknown }): Built {
+/** @param results whether earlier calls come with what they returned. Files that the agent read are in there. */
+export function buildInput(events: readonly SessionEvent[], call: { id: string; tool: string; args: unknown }, results = true): Built {
   const requests: string[] = []
   const calls = new Map<string, { head: string; result: string }>()
   const steps: { head: string; result: string }[] = []
@@ -81,8 +84,23 @@ export function buildInput(events: readonly SessionEvent[], call: { id: string; 
       tool: call.tool,
       args: clip(args),
       request: clip(requests.join('\n\n')),
-      steps: steps.slice(-MAX_STEPS).map(({ head, result }) => clip(`${head}\n-> ${result}`)),
+      steps: steps.slice(-MAX_STEPS).map(({ head, result }) => results ? clip(`${head}\n-> ${result}`) : middleCut(head, MAX_HEAD)),
     },
     shortened, cut,
+  }
+}
+
+/** Makes the parts fit into `max` characters together. The oldest calls go first, then the middle of the longer text. */
+export function shorten({ input, shortened, cut }: Built, max: number): Built {
+  const half = Math.floor(max / 2)
+  const args = middleCut(input.args, Math.max(half, max - input.request.length))
+  const request = middleCut(input.request, Math.max(half, max - input.args.length))
+  let left = max - args.length - request.length
+  let from = input.steps.length
+  while (from > 0 && (left -= input.steps[from - 1]?.length ?? 0) >= 0) from--
+  return {
+    input: { ...input, args, request, steps: input.steps.slice(from) },
+    shortened: shortened || from > 0 || args !== input.args || request !== input.request,
+    cut: cut || args !== input.args,
   }
 }

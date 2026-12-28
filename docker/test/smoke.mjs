@@ -27,7 +27,27 @@ async function until(done, what, container = name) {
   }
 }
 
+/** Open the address from the log as a browser does. Returns the page's origin and the cookie of the login. */
+async function signIn(container, output) {
+  const token = /http:\/\/localhost:3080\/(\?token=\S+)/u.exec(output)?.[1]
+  check(token, 'prints the address to open')
+  const origin = `http://${docker('port', container, '3080/tcp').trim().split('\n')[0]}`
+  const login = await fetch(`${origin}/${token}`, { redirect: 'manual' })
+  return { origin, cookie: login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ') }
+}
+
+const fresh = `${name}-fresh`
 try {
+  // The page of a new user asks for this. The engine does it only before the first session, so not in the container below.
+  docker('run', '-d', '--name', fresh, '-p', '127.0.0.1::3080', image)
+  await until(() => /token=/u.test(logs(fresh)), 'first start', fresh)
+  const user = await signIn(fresh, logs(fresh))
+  const method = 'workspace/initializeDefault'
+  const created = await (await fetch(`${user.origin}/api/${method}`, {
+    method: 'POST', headers: { 'content-type': 'application/json', cookie: user.cookie }, body: JSON.stringify({ type: 'client-request', rpcId: 'smoke', method, payload: { args: {} } }),
+  })).text()
+  check(created.includes('"path":"/workspace"'), 'opens the project as the first workspace', created)
+
   docker('run', '-d', '--name', name, '-p', '127.0.0.1::3080', '-v', `${name}:/home/dsh`,
     '-v', `${here}:/test:ro`, '-v', `${resolve(here, '../../tests/fixtures')}:/fixtures:ro`, '--entrypoint', 'tini', image, '--', '/test/start.sh')
   await until(() => /scripted agents finished/u.test(logs()) && (logs().match(/^PROBE /gmu) ?? []).length === 2 && /token=/u.test(logs()), 'start')
@@ -49,15 +69,11 @@ try {
     check(other.includes('Call browser_request_access'), 'and may ask for other sites, as outside of Docker', other)
   } else check(!tools.includes('browser_navigate'), 'offers no browser tools without a browser')
 
-  const address = /http:\/\/localhost:3080\/(\?token=\S+)/u.exec(output)
-  check(address, 'prints the address to open')
-  const origin = `http://${docker('port', name, '3080/tcp').trim().split('\n')[0]}`
+  const { origin, cookie } = await signIn(name, output)
   const status = async (path, headers = {}) => (await fetch(origin + path, { headers, redirect: 'manual' })).status
   check(await status('/') === 401, 'asks for a login')
   // fetch() does not let a program set Host.
   check(execFileSync('curl', ['-s', '-o', '/dev/null', '-w', '%{http_code}', '-H', 'Host: untrusted.example', `${origin}/api/x`], { encoding: 'utf8' }) === '403', 'refuses an unknown host name')
-  const login = await fetch(`${origin}/${address[1]}`, { redirect: 'manual' })
-  const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
   const html = await (await fetch(origin, { headers: { cookie } })).text()
   for (const plugin of ['providers', 'sidebar', 'themes']) {
     const path = new RegExp(`"id":"@bundsh/${plugin}","url":"([^"]+)"`, 'u').exec(html)?.[1]
@@ -89,6 +105,6 @@ try {
   console.error(logs().replace(/token=\S+/gu, 'token=...'))
   throw error
 } finally {
-  spawnSync('docker', ['rm', '-f', name])
+  spawnSync('docker', ['rm', '-f', name, fresh])
   spawnSync('docker', ['volume', 'rm', name])
 }

@@ -63,11 +63,10 @@ xattr -dr com.apple.quarantine "/Applications/Oh My BunDSH.app"
 Run the Web UI on x64 or ARM64 from your project directory. The agent can edit the folder you mount. For Chromium support, use `followthewhit3rabbit/bundsh:latest-browser` instead.
 
 ```sh
-docker run -d --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/workspace" followthewhit3rabbit/bundsh
-docker logs bundsh
+docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/workspace" followthewhit3rabbit/bundsh
 ```
 
-Open the URL from the log. Keep it private. Anyone with that URL can run commands in the container. See the [Docker guide](docker/README.md) for updates, HTTPS, and limits.
+Open the URL that it prints, and press Ctrl+C to stop it. **On a Mac, Docker Desktop needs [two more options](docker/README.md#on-a-mac)**, or the agent's shell commands cannot use your project. Keep the URL private. Anyone with that URL can run commands in the container. See the [Docker guide](docker/README.md) for updates, HTTPS, and limits.
 
 ### First start
 
@@ -137,7 +136,7 @@ If Ghostty fails to start, the right sidebar falls back to xterm.js until you re
 | --- | --- |
 | [worktree](packages/worktree/README.md) | Give the agent a separate Git branch and working directory. |
 | [pet](packages/pet/README.md) | Hover over the pet to see active sessions. Review requests from other sessions and choose **Reject** or **Allow once**. Pick a pet with `/pet` or connect to [Petdex](https://petdex.dev) for more. |
-| [auto](packages/auto/README.md) | **Experimental.** A local model flags potentially destructive tool calls for your review. It can miss risks and never approves calls. See `/auto`. |
+| [auto](packages/auto/README.md) | **Experimental.** A model flags potentially destructive tool calls for your review. It runs on your own GPU, or you choose Jev or a chat model. It can miss risks and never approves calls. See `/auto`. |
 
 [Proposed Auto mode settings](https://github.com/whit3rabbit/oh-my-bundsh/pull/54) would let you choose a local or remote model to check tool calls. Remote checks would send session data to the selected provider.
 
@@ -199,6 +198,7 @@ Starting `bundsh` makes no outside requests in our test, which watches the first
 These features can go online when you use them.
 
 - `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, the Marketplace tab of the Skills page and `/auto setup`
+- Auto mode, once you choose a hosted model for it
 - Provider model refreshes and **Settings > Pet** after you connect to Petdex
 - Your model provider, Git network operations, and web content in file previews
 - Web search, web fetch, and sites you let the agent's browser open

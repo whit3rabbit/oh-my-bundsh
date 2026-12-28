@@ -21,14 +21,14 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `CHANGELOG.md` | What changed for users in each version. Add a line under "Unreleased" with every change that they notice |
 | `scripts/pack-npm.ts`, `scripts/check-install.mjs` | Make the npm packages in `dist/npm`, and install and use them as a user would, without Bun |
 | `scripts/pack-cask.ts` | Makes the Mac app for Homebrew from the npm packages. `packaging/homebrew/bundsh.rb` is the cask, and `homebrew.yml` publishes both |
-| `docker` | The images for Docker Hub: bundsh from npm, on top of dsh-bun's own images. `docker.yml` tests and publishes them. The agent's sandbox must work with Docker's default settings |
+| `docker` | The images for Docker Hub: bundsh from npm, on top of dsh-bun's own images. `docker.yml` tests and publishes them. The agent's sandbox must work with Docker's default settings, except on folders shared from a Mac |
 | `assets/desktop` | The icons of the desktop window. Replace `icon.ico` (Windows) and `icon.png` (Linux) to change them. `scripts/build-icons.ts` makes `icon.icns` (macOS) from `artwork`, in the one shape that macOS 26 does not put on a gray plate. Nothing here builds with Tauri |
 
 Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 
 | Plugin | What it does, and what must stay true |
 | --- | --- |
-| `auto` | `/auto`: a local model scores every tool call. Off by default. It may only ask, never approve. `/auto setup` is its only download |
+| `auto` | `/auto`: a model scores tool calls: a local one, or a hosted one that the user chose. Off by default. It may only ask, never approve. `/auto setup` is its only download. It may send calls only to the approver chosen in the settings, never to another one after a failure |
 | `banner` | Smallest working plugin. Copy it to start a new one |
 | `code-review` | `/review`. Its reviewer must stay unable to write |
 | `compact` | `/compact` and `/autocompact` |
@@ -84,7 +84,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Two branches that merge cleanly can still break each other.** With several pull requests open, merge them in a scratch checkout and run the tests there. New rules in `tests/plugins.test.ts` apply to packages that another branch adds.
 - **A pattern that runs on a tool call must take linear time.** A call can hold a whole file, and matching blocks every session. Never put two "anything, then" parts in one regular expression. Look for the parts one after another, and test with a line of 200 KB.
 - **A call from the page to the engine needs every argument.** `ctx.remote.settings.mutate(ns, ops)` throws at run time: pass the revision, or `undefined` for none. Client types written by hand can hide this.
-- **`bun test` opens only the Providers, Skills and Themes pages**, in jsdom. Copy `tests/providers-page.test.ts` for others. After a change to browser code, use the page in the real app with an empty `BUNDSH_HOME`. Save, change and remove something, then read what was written to the profile.
+- **`bun test` opens only the Auto mode, Providers, Skills, Smart routes and Themes pages**, in jsdom. Copy `tests/providers-page.test.ts` for others. After a change to browser code, use the page in the real app with an empty `BUNDSH_HOME`. Save, change and remove something, then read what was written to the profile.
 - **A misspelled color token fails silently.** `var(--dsw-alias-x,#3b82f6)` shows the fallback, and no theme reaches it. `tests/themes.test.ts` compares the names in the browser builds with the engine's.
 - **Green checks do not show that a new package is missing on npm.** A new `@bundsh/engine-*` or `@bundsh/desktop-*` must be [added to npm by hand](docs/maintaining.md#add-a-package-to-npm) before the tag, or the release stops half way.
 - **A script must not contain a path of your computer.** This repository is public. Take the path as an argument.
@@ -116,7 +116,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `context`, `ghostty`, `model-switch`, `network`, `providers`, `router`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `auto`, `context`, `ghostty`, `model-switch`, `network`, `providers`, `router`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `lib/skills-runner.js` and its licenses in `skills-manager` | `bun scripts/build-skills-runner.ts` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |
 | `src/engine` in `lsp` | `bun scripts/copy-lsp.ts` |
