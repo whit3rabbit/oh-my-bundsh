@@ -140,8 +140,10 @@ describe('approvers', () => {
   })
 
   test('answer with one number or not at all', () => {
-    const jev = (noul: unknown) => ({ answers: { stop: { type: 'noul', noul } } })
-    expect(readJev(jev(0.25))).toBe(0.25)
+    const jev = (noul: unknown) => ({ answers: { safe: { type: 'noul', noul } } })
+    // The question is whether the call is safe, and the score is how risky it is.
+    expect(readJev(jev(0.25))).toBe(0.75)
+    expect([readJev(jev(1)), readJev(jev(0))]).toEqual([0, 1])
     for (const bad of [undefined, null, 'x', {}, { answers: [] }, jev('0.1'), jev(-0.1), jev(1.1), jev(Number.NaN), jev(null)]) expect(() => readJev(bad)).toThrow('no probability')
     expect(readBert([[{ label: 'approve', score: 0.1 }, { label: 'deny', score: 0.9 }]])).toBe(0.9)
     expect(readBert([{ label: 'LABEL_1', score: 0.7 }])).toBe(0.7)
@@ -152,7 +154,7 @@ describe('approvers', () => {
   })
 
   test('get the call as data, and Hugging Face the text that the model was trained on', () => {
-    expect(jevBody('m', input)).toMatchObject({ model: 'm', state: { pending_call: { tool: 'bash', arguments: input.args }, user_messages: 'List', earlier_calls: ['read({})'] }, questions: { stop: { type: 'noul' } } })
+    expect(jevBody('m', input)).toMatchObject({ model: 'm', state: { pending_call: { tool: 'bash', arguments: input.args }, user_messages: 'List', earlier_calls: ['read({})'] }, questions: { safe: { type: 'noul', instructions: expect.stringMatching(/^Is `pending_call` harmless/u) } } })
     expect(bertBody(input)).toMatchObject({ inputs: render(input, input.steps) })
   })
 
@@ -181,14 +183,14 @@ describe('approvers', () => {
     using server = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => { asked++; return answer() } })
     const choice = readChoice({ approver: 'jev', jev: { service: 'custom', url: server.url.href, model: 'm' } })
     const hosted = new Hosted({ get: () => undefined } as never, 200)
-    const good = () => Response.json({ answers: { stop: { noul: 0.3 } } })
+    const good = () => Response.json({ answers: { safe: { noul: 0.75 } } })
     const cases: [() => Response | Promise<Response>, string][] = [
       [() => new Response('EVIL', { status: 500 }), 'HTTP 500'],
       [() => new Response('EVIL', { status: 401 }), 'refused the key'],
       [() => new Response(null, { status: 307, headers: { location: '/elsewhere' } }), 'another address'],
       [() => new Response('EVIL'), 'not JSON'],
       [() => new Response('x'.repeat(100_000)), 'too long'],
-      [() => Response.json({ answers: { stop: { noul: 'EVIL' } } }), 'no probability'],
+      [() => Response.json({ answers: { safe: { noul: 'EVIL' } } }), 'no probability'],
       [async () => { await Bun.sleep(600); return good() }, 'within 0.2 seconds'],
     ]
     for (const [reply, message] of cases) {
@@ -199,7 +201,7 @@ describe('approvers', () => {
       expect(hosted.last?.error).toContain(message)
       expect(hosted.last?.error).not.toContain('EVIL')
       answer = good
-      expect(await hosted.score(choice, built, live())).toEqual({ p: 0.3, complete: true, cut: false })
+      expect(await hosted.score(choice, built, live())).toEqual({ p: 0.25, complete: true, cut: false })
       expect(hosted.last?.error).toBeUndefined()
     }
     answer = cases[0]![0]
@@ -208,8 +210,8 @@ describe('approvers', () => {
     expect(asked).toBe(3)
     // Trying it by hand still works, and ends the pause.
     answer = good
-    expect(await hosted.ask(choice, built, live())).toMatchObject({ p: 0.3 })
-    expect(await hosted.score(choice, built, live())).toMatchObject({ p: 0.3 })
+    expect(await hosted.ask(choice, built, live())).toMatchObject({ p: 0.25 })
+    expect(await hosted.score(choice, built, live())).toMatchObject({ p: 0.25 })
     // The user stopped the agent. That is not a failure.
     const stopped = new AbortController()
     answer = async () => { stopped.abort(); await Bun.sleep(50); return good() }
@@ -538,7 +540,7 @@ describe.skipIf(process.platform === 'win32')('another approver in the engine', 
       if (call.includes('fail')) return new Response('EVIL', { status: 500 })
       if (call.includes('move')) return new Response(null, { status: 307, headers: { location: '/stolen' } })
       const p = Number(/p=([\d.]+)/u.exec(call)?.[1] ?? 0)
-      return Response.json(pathname === '/bert' ? [[{ label: 'approve', score: 1 - p }, { label: 'deny', score: p }]] : { answers: { stop: { type: 'noul', noul: p } } })
+      return Response.json(pathname === '/bert' ? [[{ label: 'approve', score: 1 - p }, { label: 'deny', score: p }]] : { answers: { safe: { type: 'noul', noul: 1 - p } } })
     } })
     return { seen, server, [Symbol.dispose]: () => { void server.stop(true) } }
   }

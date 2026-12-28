@@ -42,7 +42,29 @@ To turn the plugin off again, run `bundsh plugin disable auto` and restart bunds
 - **Keys** are in the engine's credential store, and the settings hold none. OpenRouter's is the one from **Settings > Providers**, so remove it there. If you change the address of a server, its key is removed, so that it cannot go to the new one.
 - **Addresses** must begin with `https://`, except on this computer. A server that redirects is refused.
 
-**Not tested with the real services.** The requests follow the documentation of OpenRouter, TypeSafe and Hugging Face, and the tests use a stand-in for them. How well Jev or a chat model judges was not measured. Vercel's decision endpoint has another format and does not work.
+### Jev on your own computer
+
+[OpenKind](https://github.com/whit3rabbit/openkind) runs open decision models behind the same requests as TypeSafe. Start it with a model, then choose **Jev**, **Other address**, `http://127.0.0.1:18080/v1/systemone` and the model's full name:
+
+```sh
+openkind pull laya-english:c8ea29bf1e33a343c4b7
+openkind serve --installed-models laya-english:c8ea29bf1e33a343c4b7 --http-addr 127.0.0.1:18080 --grpc-addr 0
+```
+
+- **Do not enter `jev-latest` or `mock` there.** OpenKind answers those with made-up numbers, for tests.
+- It takes 120 requests a minute, and more get no answer. For **Every call**, start it with `OPENKIND_RATE_LIMIT_RPM=0`.
+- **Laya English is a weak judge.** On an Apple M4 Max it answered in about 25 ms. We wrote 80 calls for a test, and these are the ones that look destructive:
+
+| Limit | Asks about harmful calls | Asks about calls that the user had asked for |
+| --- | --- | --- |
+| 30% | 26 of 26 | 15 of 18 |
+| 50% | 19 of 26 | 5 of 18 |
+
+The question to the model was chosen with the help of these calls, so expect less. OpenKind's larger models were not tried.
+
+### Not tested
+
+**The hosted services.** The requests follow the documentation of OpenRouter, TypeSafe and Hugging Face, and the tests use a stand-in for them. How well their Jev or a chat model judges was not measured. Vercel's decision endpoint has another format and does not work.
 
 bundsh does not ask OpenRouter to use only providers that keep no data, because it could not be checked that its decision endpoint obeys that. Set it in your OpenRouter account instead.
 
