@@ -5,6 +5,7 @@
  */
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { fixClassNames } from './class-names.ts'
 
 const root = resolve(import.meta.dir, '..')
 const upstream = join(root, 'upstream/dsh-bun')
@@ -48,27 +49,7 @@ export async function buildClient(outDir: string): Promise<void> {
       load: (id: string) => id.endsWith('.wasm') ? { code: `export default ${JSON.stringify(readFileSync(id).toString('base64'))}`, moduleType: 'js' } : null,
     }],
   })
-  await fixClassNames(outDir)
-}
-
-/**
- * The engine's build derives the prefix of a CSS class from the absolute path of its file, so each checkout would build a
- * different `lib`. Name the prefix after the file instead.
- */
-async function fixClassNames(outDir: string): Promise<void> {
-  const { transform } = await import(Bun.resolveSync('lightningcss', join(upstream, 'packages/client')))
-  const prefixes = ['src/client', 'src/engine'].flatMap(dir => readdirSync(join(plugin, dir))
-    .filter(name => name.endsWith('.module.css'))
-    .map((name) => {
-      const filename = join(plugin, dir, name)
-      const { exports } = transform({ filename, code: readFileSync(filename), cssModules: { pattern: '[hash]_[local]' } })
-      const [local, { name: full }] = Object.entries(exports as Record<string, { name: string }>)[0]!
-      return [full.slice(0, -local.length), `bundsh-${name.replace('.module.css', '')}_`] as const
-    }))
-  for (const name of readdirSync(outDir)) {
-    const file = join(outDir, name)
-    writeFileSync(file, prefixes.reduce((text, [from, to]) => text.replaceAll(from, to), readFileSync(file, 'utf8')))
-  }
+  await fixClassNames(outDir, upstream, [join(plugin, 'src/client'), join(plugin, 'src/engine')], 'bundsh-')
 }
 
 if (import.meta.main) {

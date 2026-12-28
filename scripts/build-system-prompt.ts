@@ -4,8 +4,9 @@
  * host plugins this one commits `lib/client.js`. Run it after `engine:update`
  * or any change to `packages/system-prompt/src/client/`.
  */
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { fixClassNames } from './class-names.ts'
 
 const root = resolve(import.meta.dir, '..')
 const plugin = join(root, 'packages/system-prompt')
@@ -40,33 +41,7 @@ export async function buildClient(outDir: string): Promise<void> {
     sourcemap: false,
     ...(useUpstreamTsconfig ? { tsconfig: join(upstream, 'tsconfig.base.client.json') } : {}),
   })
-  await fixClassNames(outDir, upstream)
-}
-
-/**
- * Replace absolute-path CSS module hashes with deterministic file-name prefixes
- * so every checkout produces the same `lib/client.js`.
- */
-async function fixClassNames(outDir: string, upstream: string): Promise<void> {
-  const { transform } = await import(Bun.resolveSync('lightningcss', join(upstream, 'packages/client')))
-  const clientDir = join(plugin, 'src/client')
-  const prefixes: [string, string][] = readdirSync(clientDir)
-    .filter(name => name.endsWith('.module.css'))
-    .flatMap((name) => {
-      const filename = join(clientDir, name)
-      const { exports } = transform({ filename, code: readFileSync(filename), cssModules: { pattern: '[hash]_[local]' } })
-      const first = Object.entries(exports as Record<string, { name: string }>)[0]
-      if (!first) return []
-      const [local, { name: full }] = first
-      return [[full.slice(0, -local.length), `bundsh-system-prompt-${name.replace('.module.css', '')}_`]]
-    })
-
-  for (const name of readdirSync(outDir)) {
-    const file = join(outDir, name)
-    let text = readFileSync(file, 'utf8')
-    for (const [from, to] of prefixes) text = text.replaceAll(from, to)
-    writeFileSync(file, text)
-  }
+  await fixClassNames(outDir, upstream, [join(plugin, 'src/client')], 'bundsh-system-prompt-')
 }
 
 if (import.meta.main) {
