@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session info",
+    "description": "Shows what a session did and what it sent: each run with its model and tool calls, the tokens, cache hits and errors of each, the requests that bundsh made for it, the system prompt and tools in effect, and the stored data behind the chat."
+  }
+}

@@ -31,6 +31,7 @@
     "@bundsh/read-guard": "workspace:*",
     "@bundsh/router": "workspace:*",
     "@bundsh/schema-compat": "workspace:*",
+    "@bundsh/session-info": "workspace:*",
     "@bundsh/session-search": "workspace:*",
     "@bundsh/sidebar": "workspace:*",
     "@bundsh/skills-manager": "workspace:*",

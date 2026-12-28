@@ -86,6 +86,12 @@ export function outcomeOf({ state, status, error }: NetworkEvent): Outcome {
   return { text: 'closed', tone: 'done' }
 }
 
+/** A size: 840 bytes, 12.5 KB, 1.2 MB. */
+export function size(bytes: number): string {
+  if (bytes < 1_024) return `${bytes} bytes`
+  return bytes < 1_048_576 ? `${(bytes / 1_024).toFixed(1)} KB` : `${(bytes / 1_048_576).toFixed(1)} MB`
+}
+
 export function duration(ms: number): string {
   if (ms < 1_000) return `${Math.round(ms)} ms`
   if (ms < 60_000) return `${(ms / 1_000).toFixed(1)} s`

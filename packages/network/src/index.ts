@@ -12,6 +12,7 @@ import { Audit } from './audit.ts'
 import { Captures } from './capture.ts'
 import { observe, type Owner } from './observe.ts'
 import { Poll } from './poll.ts'
+import { sessionEvents } from './service.ts'
 import { Settings } from './settings.ts'
 import { AUDIT_ROUTE, CLEAR_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STREAM_ROUTE, type Detail, type NetworkEvent, type Status, type StreamMessage } from './shared.ts'
 import { reader } from './sockets.ts'
@@ -82,6 +83,14 @@ export function apply(ctx: Context): void {
     if (!warned) ctx.logger.warn(`network: ${String(error)}`)
     warned = true
   }), 'bundsh-network: events')
+
+  const inside = async (id: number, at: number): Promise<Detail | undefined> => {
+    await contents.flush()
+    return captures.detail(id, at) ?? (await contents.find(id, at))?.detail
+  }
+  const forSessions = sessionEvents(store, audit, inside)
+  ctx.effect(() => forSessions.stop, 'bundsh-network: sessions')
+  ctx.provide('bundshNetwork' as never, forSessions as never)
 
   let stopPolling: (() => void) | undefined
   const follow = (): void => {
@@ -179,9 +188,7 @@ export function apply(ctx: Context): void {
 
   async function readDetail(request: Request): Promise<Response> {
     const { searchParams } = new URL(request.url)
-    const [id, at] = [Number(searchParams.get('id')), Number(searchParams.get('at'))]
-    await contents.flush()
-    const detail = captures.detail(id, at) ?? (await contents.find(id, at))?.detail
+    const detail = await inside(Number(searchParams.get('id')), Number(searchParams.get('at')))
     return detail ? reply(200, detail) : reply(404, { error: 'What was inside is not kept any more.' })
   }
 
@@ -220,6 +227,7 @@ export function apply(ctx: Context): void {
     post(CLEAR_ROUTE, async () => {
       await Promise.all([audit.clear(), contents.clear()])
       settings.forget()
+      forSessions.forget()
       return reply(200, {})
     })
   })

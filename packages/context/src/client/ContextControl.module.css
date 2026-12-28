@@ -7,6 +7,7 @@
   anchor-name: var(--bundsh-context-anchor);
   display: flex;
   align-items: center;
+  gap: 5px;
   height: 28px;
   padding: 0 6px;
   border: none;
@@ -14,6 +15,8 @@
   outline: none;
   background: transparent;
   color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
 
@@ -34,21 +37,19 @@
   box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
 }
 
-.pill {
-  box-sizing: border-box;
-  display: flex;
-  width: 22px;
-  height: 10px;
-  padding: 1.5px;
-  border: 1.25px solid currentColor;
-  border-radius: 999px;
+.ring {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--dsw-alias-border-l3);
+  stroke-width: 2.5;
+  /* It fills from the top, clockwise. */
+  transform: rotate(-90deg);
 }
 
-/* A round end needs its height, so that the first percent shows as a dot. */
-.pill > span {
-  min-width: 4.5px;
-  border-radius: 999px;
-  background: currentColor;
+.ring > :last-child {
+  stroke: var(--dsw-alias-state-business-primary);
+  stroke-linecap: round;
 }
 
 /* The theme's own chart colors cover three rows. These seven were checked for color blindness in this order, against
