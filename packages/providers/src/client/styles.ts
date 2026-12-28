@@ -38,6 +38,10 @@ const CSS = `
 .bpv-card:hover{border-color:var(--dsw-alias-state-business-primary,#3b82f6);background:var(--dsw-alias-bg-layer-3,rgba(128,128,128,0.09))}
 .bpv-card:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#3b82f6);outline-offset:1px}
 .bpv-card-configured{border-color:rgba(34,197,94,0.45)}
+.bpv-cell{display:flex;flex-direction:column;gap:4px;min-width:0}
+.bpv-cell>.bpv-card{flex:1}
+.bpv-cell-foot{display:flex;align-items:center;justify-content:flex-end;min-height:24px;padding:0 4px}
+.bpv-refresh{padding-bottom:6px}
 .bpv-card-top{display:flex;align-items:center;gap:9px;min-width:0}
 .bpv-icon{width:28px;height:28px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-3,rgba(128,128,128,0.12))}
 .bpv-icon-img{width:19px;height:19px;object-fit:contain;display:block}

@@ -10,6 +10,10 @@ import { drawWhale } from '../scripts/draw-whale.ts'
 import { bundsh, freshEnv, open, packages, temp } from './helpers.ts'
 
 const root = join(packages, 'pet')
+/** What the engine gives the page for a request. Through a variable: the submodule has its own type check. */
+interface PendingApproval { answerable: boolean; result: Promise<string>; abort(reason: unknown): void }
+const engineApproval = join(packages, '../upstream/dsh-bun/packages/client/ui-approval/src/client/contract/slots.ts')
+const { PendingApproval } = await import(engineApproval) as { PendingApproval: new (session: string, request: object) => PendingApproval }
 const bundled = readdirSync(join(root, 'pets'), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name).sort()
 const sheetOf = (id: string): string => join(root, 'pets', id, id === 'whale' ? 'spritesheet.png' : 'spritesheet.webp')
 /** The number of frames in each row of the format, which client.js must play and every sheet must have. */
@@ -225,7 +229,7 @@ describe('the pets that come with it', () => {
   })
 
   test('it stays small', () => {
-    expect(statSync(join(root, 'client.js')).size).toBeLessThan(26_000)
+    expect(statSync(join(root, 'client.js')).size).toBeLessThan(42_000)
     expect(bundled.reduce((sum, id) => sum + statSync(sheetOf(id)).size, 0)).toBeLessThan(100_000)
   })
 })
@@ -317,7 +321,9 @@ describe('in the page', () => {
       effect: (run: () => void) => { run() },
       slots: {
         inject: (name: string, add: () => void) => { if (name === 'shell.overlay') add() },
-        register: (_slot: unknown, component: () => { type: string; props: Record<string, any> }) => {
+        register: ({ id }: { id: string }, component: () => { type: string; props: Record<string, any> }) => {
+          // What it says beside the pet has its own tests, with the real React.
+          if (id !== 'bundsh-pet') return
           const { type, props } = component()
           const { ref, ...rest } = props
           ref.current = Object.assign(window.document.body.appendChild(window.document.createElement(type)), rest)
@@ -593,6 +599,7 @@ describe('the settings page', () => {
     const primitives = {
       Button: ({ variant: _variant, size: _size, ...props }: Record<string, unknown>) => React.createElement('button', props),
       Input: (props: Record<string, unknown>) => React.createElement('input', props),
+      Switch: ({ checked, label, onChange }: { checked: boolean; label: string; onChange(value: boolean): void }) => React.createElement('button', { 'role': 'switch', 'aria-label': label, 'aria-checked': checked, 'onClick': () => { onChange(!checked) } }),
     }
     let load: { factory(require: (name: string) => unknown): { apply(ctx: unknown): void } } | undefined
     Object.assign(window, { __ModuleLoader__: { load: (module: typeof load) => { load = module } } })
@@ -662,5 +669,389 @@ describe('the settings page', () => {
     await click('Get Cat 1')
     await until(() => stored().pet === 'downloaded/cat-1')
     expect(window.document.querySelector('[role=alert]')).toBeNull()
+  })
+
+  test('answering approvals can be switched off', async () => {
+    const label = 'Answer approvals from the pet'
+    expect(button(label)!.getAttribute('aria-checked')).toBe('true')
+    await click(label)
+    await until(() => button(label)!.getAttribute('aria-checked') === 'false')
+    expect(stored()).toMatchObject({ answers: false })
+  })
+})
+
+describe('beside the pet', () => {
+  const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/package.json'))('jsdom')
+  const requireReact = createRequire(join(packages, 'sidebar/package.json'))
+  const names = ['window', 'document', 'HTMLElement', 'Node']
+  const globals = globalThis as Record<string, unknown>
+  const before = Object.fromEntries(names.map(name => [name, globals[name]]))
+
+  interface Status { running?: boolean; pendingInteraction?: unknown; completionUnread?: boolean; completionFailed?: boolean }
+  let window: Window & typeof globalThis & Record<string, any>
+  let root: { render(node: unknown): void; unmount(): void }
+  let statuses: Map<string, Status>
+  let list: { byId: Record<string, { displayTitle: string; cwd?: string; origin?: string; retainedBy?: Record<string, number> }> }
+  let events: Record<string, { event: { type: string; data: unknown } }[]>
+  let opened: unknown[]
+  let retained: string[]
+  let ready: Promise<void>
+  let changed: Set<() => void>
+  let timers: Map<number, { at: number; run: () => void }>
+  let now: number
+
+  const panel = (): HTMLElement | null => window.document.querySelector('.bundsh-pet-panel')
+  const pet = (): HTMLElement => window.document.querySelector('.bundsh-pet')!
+  const button = (label: string): HTMLButtonElement | undefined => [...panel()?.querySelectorAll('button') ?? []].find(item => (item.getAttribute('aria-label') ?? item.textContent) === label)
+  const settle = (): Promise<void> => Bun.sleep(15)
+  async function pass(ms: number): Promise<void> {
+    now += ms
+    for (const [id, { at, run }] of [...timers]) {
+      if (at > now || !timers.delete(id)) continue
+      run()
+    }
+    await settle()
+  }
+  async function become(next: Record<string, Status>): Promise<void> {
+    statuses = new Map(Object.entries(next))
+    for (const listener of [...changed]) listener()
+    await settle()
+  }
+  const call = (args: unknown, { callId = 'c1', name = 'bash' } = {}): { event: { type: string; data: unknown } } =>
+    ({ event: { type: 'tool/call', data: { callId, name, arguments: typeof args === 'string' ? args : JSON.stringify(args) } } })
+  function request(session: string, more: object = {}): { pending: PendingApproval; outcome: () => string | undefined } {
+    const pending = new PendingApproval(session, { toolName: 'bash', callId: 'c1', reason: 'It wants out', ...more })
+    let outcome: string | undefined
+    pending.result.then((value) => { outcome = value }, () => { outcome = 'none' })
+    return { pending, outcome: () => outcome }
+  }
+  function key(target: Element, name: string): KeyboardEvent {
+    const event = new window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })
+    target.dispatchEvent(event)
+    return event
+  }
+  const point = (target: Element, type: string, more: object = {}): void => {
+    // React makes enter and leave from over and out.
+    target.dispatchEvent(Object.assign(new window.MouseEvent(type, { bubbles: true }), { pointerId: 1, pointerType: 'mouse', ...more }))
+  }
+
+  async function start(stored?: object): Promise<void> {
+    window = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
+    Object.assign(globals, { window, document: window.document, HTMLElement: window.HTMLElement, Node: window.Node })
+    if (stored) window.localStorage.setItem('bundsh-pet', JSON.stringify(stored))
+    let ids = 0
+    Object.assign(window, {
+      setTimeout: (run: (...args: unknown[]) => void, ms: number, ...args: unknown[]) => { timers.set(++ids, { at: now + ms, run: () => { run(...args) } }); return ids },
+      clearTimeout: (id: number) => { timers.delete(id) },
+      matchMedia: () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }),
+    })
+    const React = requireReact('react')
+    const primitives = {
+      Button: ({ variant: _variant, size: _size, ...props }: Record<string, unknown>) => React.createElement('button', props),
+      StateDot: ({ state }: { state: string }) => React.createElement('i', { 'data-state': state }),
+    }
+    let load: { factory(require: (name: string) => unknown): { apply(ctx: unknown): void } } | undefined
+    window.__ModuleLoader__ = { load: (module: typeof load) => { load = module } }
+    new Function('page', `with (page) {${readFileSync(join(packages, 'pet/client.js'), 'utf8')}}`)(window)
+    const overlays: unknown[] = []
+    const subscribe = (listener: () => void): (() => void) => { changed.add(listener); return () => { changed.delete(listener) } }
+    load!.factory(name => name.startsWith('@deepseek-ai/') ? primitives : requireReact(name)).apply({
+      get: (name: string) => name === 'locale' ? { resolveText: (text: Record<string, string>) => text.fr } : undefined,
+      effect: () => {}, commandUi: { register: () => {} },
+      slots: { inject: (_name: string, add: () => void) => { add() }, register: ({ name }: { name: string }, component: unknown) => { if (name === 'shell.overlay') overlays.push(component) } },
+      sessions: {
+        list: { getSnapshot: () => list, subscribe },
+        binding: () => undefined,
+        subagentAddress: (id: string) => list.byId[id]?.origin === 'subagent' ? `parent of ${id}` : undefined,
+        retain: (target: string, options: unknown) => {
+          expect(options).toEqual({ source: 'bundsh-pet' })
+          retained.push(target)
+          return {
+            ready, release: () => { retained.splice(retained.indexOf(target), 1) },
+            binding: { eventSource: { getSnapshot: () => ({ entries: events[target.replace('parent of ', '')] ?? [] }), subscribe } },
+          }
+        },
+      },
+      uiSession: { sessionStatus: { getSnapshot: () => statuses, subscribe } },
+      uiWorkspace: { openSession: (target: unknown) => { opened.push(target) } },
+    })
+    root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
+    root.render(overlays.map((overlay, index) => React.createElement(overlay, { key: index })))
+    await settle()
+  }
+
+  beforeEach(() => {
+    timers = new Map()
+    now = 0
+    statuses = new Map()
+    changed = new Set()
+    list = { byId: { a: { displayTitle: 'Fix the cart', cwd: '/home/me/shop' }, b: { displayTitle: 'Other' }, child: { displayTitle: 'Child', origin: 'subagent' } } }
+    events = { a: [call({ command: 'npm test' })] }
+    opened = []
+    retained = []
+    ready = Promise.resolve()
+  })
+  afterEach(async () => {
+    root.unmount()
+    await settle()
+    // It keeps no session loaded, and nothing goes on.
+    expect([retained, timers.size, changed.size]).toEqual([[], 0, 0])
+    for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) delete globals[name]
+      else globals[name] = value
+    }
+  })
+
+  test.each([['Allow once', 'allowed-once'], ['Reject', 'rejected']])('%s answers the request, once', async (label, expected) => {
+    await start()
+    expect(panel()).toBeNull()
+    const { pending, outcome } = request('a')
+    await become({ a: { pendingInteraction: pending } })
+    expect(panel()!.textContent).toContain('Fix the cart')
+    expect(panel()!.textContent).toContain('It wants out')
+    expect(panel()!.textContent).toContain('npm test')
+    // It must not take what the user types.
+    expect(window.document.activeElement).toBe(window.document.body)
+    // Too early: this click was meant for something else.
+    await pass(599)
+    expect(button(label)!.disabled).toBe(true)
+    button(label)!.click()
+    expect(outcome()).toBeUndefined()
+    await pass(1)
+    const ready = button(label)!
+    ready.click()
+    ready.click()
+    await settle()
+    expect(outcome()).toBe(expected)
+    expect(pending.answerable).toBe(false)
+    await become({})
+    expect(panel()).toBeNull()
+  })
+
+  test('it shows every argument, as text, and spells out what cannot be seen', async () => {
+    await start()
+    const hidden = ['\u202e', '\u200b', '\u00a0', '\u3164', '\r', '\u001b', '\u2028']
+    events.a = [call({ timeout: 5, nested: { env: 'X' }, command: `<b>echo</b>${hidden.join('')}\n\tend`, ['na\u202eme']: 'v' })]
+    list.byId.a!.displayTitle = '<i>\u202etitle'
+    await become({ a: { pendingInteraction: request('a', { displayReason: { en: 'Reason', fr: 'Raison\u202e' } }).pending } })
+    const box = panel()!.querySelector('section')!
+    expect(panel()!.querySelector('b, header i:not([data-state])')).toBeNull()
+    expect(box.querySelector('p')!.textContent).toBe('Raison\\u{202e}')
+    expect([...box.querySelectorAll('dt')].map(item => item.textContent)).toEqual(['tool', 'command', 'timeout', 'nested', 'na\\u{202e}me'])
+    expect([...box.querySelectorAll('dd')].map(item => item.textContent)).toEqual(['bash', `<b>echo</b>${hidden.map(item => `\\u{${item.charCodeAt(0).toString(16)}}`).join('')}\n\tend`, '5', '{\n  "env": "X"\n}', 'v'])
+    expect(panel()!.querySelector('header strong')!.textContent).toBe('<i>\\u{202e}title')
+  })
+
+  const result = { event: { type: 'tool/result', data: { message: { toolCallId: 'c1' } } } }
+  test.each<[string, () => void]>([
+    ['the call is not there', () => { events.a = [] }],
+    ['the call belongs to another tool', () => { events.a = [call({ command: 'ls' }, { name: 'run_code' })] }],
+    ['the call is an older one with the same identity', () => { events.a = [call({ command: 'ls' }), result] }],
+    ['the call is too long to read', () => { events.a = [call({ command: 'x'.repeat(20_000) })] }],
+    ['the arguments are not an object', () => { events.a = [call('"ls"')] }],
+    ['the arguments are broken', () => { events.a = [call('{"command": "ls')] }],
+    ['the session cannot be loaded', () => {
+      ready = Promise.reject(new Error('offline'))
+      ready.catch(() => {})
+    }],
+  ])('it can only be rejected if %s', async (_name, prepare) => {
+    prepare()
+    await start()
+    const { pending, outcome } = request('a')
+    await become({ a: { pendingInteraction: pending } })
+    await pass(600)
+    expect(button('Allow once')!.disabled).toBe(true)
+    expect(panel()!.querySelector('[role=status]')!.textContent).toContain('cannot show all')
+    button('Reject')!.click()
+    await settle()
+    expect(outcome()).toBe('rejected')
+  })
+
+  test('the newest call with an identity is the one that waits', async () => {
+    events.a = [call({ command: 'ls' }), result, call({ command: 'rm -r build' })]
+    await start()
+    await become({ a: { pendingInteraction: request('a').pending } })
+    expect(panel()!.textContent).toContain('rm -r build')
+    expect(panel()!.textContent).not.toContain('ls')
+  })
+
+  test('a call that arrives late is shown then', async () => {
+    events.a = []
+    await start()
+    await become({ a: { pendingInteraction: request('a').pending } })
+    await pass(600)
+    events.a = [call({ command: 'late' })]
+    for (const listener of [...changed]) listener()
+    await settle()
+    expect(panel()!.textContent).toContain('late')
+    expect(button('Allow once')!.disabled).toBe(false)
+  })
+
+  test('a long one must be scrolled to its end first', async () => {
+    await start()
+    const sizes = { scrollHeight: 900, clientHeight: 300 }
+    for (const [name, value] of Object.entries(sizes)) Object.defineProperty(window.HTMLElement.prototype, name, { get: () => value, configurable: true })
+    const { pending, outcome } = request('a')
+    await become({ a: { pendingInteraction: pending } })
+    await pass(600)
+    const box = panel()!.querySelector('section')!
+    expect(button('Allow once')!.disabled).toBe(true)
+    expect(panel()!.textContent).toContain('Scroll to the end')
+    for (const [top, locked] of [[500, true], [600, false], [0, false]] as const) {
+      box.scrollTop = top
+      box.dispatchEvent(new window.Event('scroll'))
+      await settle()
+      expect(button('Allow once')!.disabled, `at ${top}`).toBe(locked)
+    }
+    button('Allow once')!.click()
+    await settle()
+    expect(outcome()).toBe('allowed-once')
+  })
+
+  test('a click never answers another request than the one on the screen', async () => {
+    await start()
+    const [one, two] = [request('a'), request('a')]
+    await become({ a: { pendingInteraction: one.pending } })
+    await pass(600)
+    // The next request is there, but the page has not drawn it yet.
+    statuses = new Map([['a', { pendingInteraction: two.pending }]])
+    button('Allow once')!.click()
+    await become({ a: { pendingInteraction: two.pending } })
+    expect(button('Allow once')!.disabled).toBe(true)
+    button('Allow once')!.click()
+    await settle()
+    expect([one.outcome(), two.outcome()]).toEqual([undefined, undefined])
+  })
+
+  test('nothing is answered after another window did', async () => {
+    await start()
+    const { pending, outcome } = request('a')
+    await become({ a: { pendingInteraction: pending } })
+    await pass(600)
+    pending.abort(new Error('answered elsewhere'))
+    button('Allow once')!.click()
+    await settle()
+    expect(outcome()).toBe('none')
+  })
+
+  test('the time starts again when the user comes back to the page', async () => {
+    await start()
+    await become({ a: { pendingInteraction: request('a').pending } })
+    await pass(600)
+    expect(button('Reject')!.disabled).toBe(false)
+    window.document.dispatchEvent(new window.Event('visibilitychange'))
+    await settle()
+    expect(button('Reject')!.disabled).toBe(true)
+    await pass(600)
+    expect(button('Reject')!.disabled).toBe(false)
+  })
+
+  test('questions can only be opened', async () => {
+    await start()
+    await become({ a: { pendingInteraction: { kind: 'question', key: 'q', answer: () => { throw new Error('answered') } } } })
+    await pass(600)
+    expect([...panel()!.querySelectorAll('button')].map(item => item.textContent)).toEqual(['×', 'Open'])
+    button('Open')!.click()
+    expect(opened).toEqual(['a'])
+  })
+
+  test('the open session shows its own request, and the switch turns all of them off', async () => {
+    list.byId.a!.retainedBy = { mainView: 1 }
+    await start()
+    await become({ a: { pendingInteraction: request('a').pending } })
+    expect(panel()).toBeNull()
+    root.unmount()
+    list.byId.a!.retainedBy = {}
+    await start({ answers: false })
+    expect(panel()).toBeNull()
+    root.unmount()
+    await start({ hidden: true })
+    expect(panel()).toBeNull()
+  })
+
+  test('the longest waiting one comes first, and one of a child agent opens with its parent', async () => {
+    await start()
+    const [first, second] = [request('child'), request('a')]
+    await become({ child: { pendingInteraction: first.pending } })
+    await become({ a: { pendingInteraction: second.pending }, child: { pendingInteraction: first.pending } })
+    expect(panel()!.textContent).toContain('Child')
+    expect(panel()!.textContent).toContain('+1 waiting')
+    button('Open')!.click()
+    expect(opened).toEqual(['parent of child'])
+    await become({ a: { pendingInteraction: second.pending } })
+    expect(panel()!.textContent).toContain('Fix the cart')
+    expect(panel()!.textContent).not.toContain('waiting')
+  })
+
+  test('Escape puts a request aside without an answer, and pointing at the pet brings it back', async () => {
+    await start()
+    const { pending } = request('a')
+    await become({ a: { pendingInteraction: pending } })
+    // Otherwise the engine would stop the agent.
+    let heard = 0
+    window.addEventListener('keydown', () => { heard += 1 })
+    expect(key(button('Open')!, 'Escape').defaultPrevented).toBe(true)
+    expect(heard).toBe(0)
+    await settle()
+    expect([panel(), pending.answerable]).toEqual([null, true])
+    point(pet(), 'pointerenter')
+    await pass(300)
+    expect(button('Reject')).toBeDefined()
+    await become({ a: { pendingInteraction: request('a').pending } })
+    point(pet(), 'pointerleave')
+    await pass(300)
+    expect(button('Reject')).toBeDefined()
+  })
+
+  test('pointing at the pet lists the active sessions, most urgent first', async () => {
+    for (let index = 0; index < 6; index++) list.byId[`more-${index}`] = { displayTitle: `More ${index}` }
+    await start({ answers: false })
+    await become({
+      ...Object.fromEntries(Array.from({ length: 6 }, (_, index) => [`more-${index}`, { completionUnread: true }])),
+      b: { running: true }, child: { running: true }, a: { pendingInteraction: request('a').pending, running: true },
+    })
+    point(pet(), 'pointerenter', { pointerType: 'touch' })
+    await pass(300)
+    expect(panel()).toBeNull()
+    point(pet(), 'pointerenter')
+    await pass(299)
+    expect(panel()).toBeNull()
+    await pass(1)
+    expect([...panel()!.querySelectorAll('li')].map(item => item.textContent)).toEqual(['Fix the cartshop · Needs you', 'OtherWorking', 'More 0Done', 'More 1Done', 'More 2Done', 'More 3Done'])
+    expect(panel()!.textContent).toContain('6 of 8')
+    // The way from the pet to its list leads over a gap.
+    point(pet(), 'pointerleave')
+    await pass(200)
+    point(panel()!, 'pointerover')
+    await pass(300)
+    panel()!.querySelectorAll('button')[1]!.click()
+    expect(opened).toEqual(['b'])
+    await settle()
+    expect(panel()).toBeNull()
+  })
+
+  test('without a session it says so, and Escape closes it', async () => {
+    await start()
+    point(pet(), 'pointerenter')
+    await pass(300)
+    expect(panel()!.textContent).toContain('Nothing is running')
+    let heard = 0
+    window.addEventListener('keydown', () => { heard += 1 })
+    expect(key(pet(), 'Escape').defaultPrevented).toBe(true)
+    await settle()
+    expect([panel(), heard]).toEqual([null, 0])
+    key(pet(), 'Escape')
+    expect(heard).toBe(1)
+  })
+
+  test('it stays inside the window, on the side with more room', async () => {
+    await start({ right: 5000, bottom: 5000 })
+    await become({ a: { pendingInteraction: request('a').pending } })
+    const { style } = panel()!
+    expect([style.right, style.bottom, style.top]).toEqual([`${window.innerWidth - 348}px`, '', '140px'])
+    Object.assign(window, { innerWidth: 300 })
+    window.dispatchEvent(new window.Event('resize'))
+    await settle()
+    expect([panel()!.style.right, panel()!.style.width]).toEqual(['8px', '284px'])
   })
 })

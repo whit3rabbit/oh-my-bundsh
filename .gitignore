@@ -14,6 +14,7 @@ packages/ghostty/client.js
 packages/model-switch/client.js
 packages/network/client.js
 packages/providers/client.js
+packages/router/client.js
 packages/sidebar/client.js
 packages/skills-manager/client.js
 packages/themes/client.js

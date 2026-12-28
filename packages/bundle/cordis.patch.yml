@@ -17,6 +17,8 @@
       name: '@bundsh/providers'
     - id: bundsh-model-switch
       name: '@bundsh/model-switch'
+    - id: bundsh-router
+      name: '@bundsh/router'
     - id: bundsh-ghostty
       name: '@bundsh/ghostty'
     - id: bundsh-herdr

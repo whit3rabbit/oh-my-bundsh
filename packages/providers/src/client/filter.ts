@@ -2,8 +2,10 @@
  * Pure search, filter, grouping, validation, and settings-op helpers for the Providers UI.
  * Kept free of React/DOM/Node imports so unit tests can exercise every rule directly.
  */
+import { modelFacts } from '../model-facts.generated.ts'
+import { modelKey } from '../model-key.ts'
 import type { ProviderApi, ProviderCatalogEntry, ProviderGroup } from '../types.ts'
-import type { SettingsPathOp } from './dsh-types.ts'
+import type { DiscoveredModel, SettingsPathOp } from './dsh-types.ts'
 
 export type ProviderFilterTab = 'all' | 'local' | 'free' | 'gateway' | 'hosted' | 'configured'
 
@@ -34,6 +36,7 @@ export interface EditableModel {
   readonly maxTokens?: number | undefined
   readonly input?: readonly string[]
   readonly reasoningEfforts?: false | Readonly<Record<string, string | null>>
+  readonly compat?: Readonly<Record<string, unknown>> | undefined
   readonly [field: string]: unknown
 }
 
@@ -47,6 +50,9 @@ export const COMPATIBLE_APIS: readonly { readonly id: ProviderApi; readonly labe
   { id: 'anthropic-messages', label: 'Anthropic-compatible (Messages)', hint: 'API root without /v1, e.g. https://api.anthropic.com' },
   { id: 'google-generative-ai', label: 'Google Gemini (Generative AI)', hint: 'Base URL including API version, e.g. https://generativelanguage.googleapis.com/v1beta' },
 ]
+
+/** What **Reasoning** offers. Every host we know spells these three the same. */
+export const REASONING_EFFORTS = { low: 'low', medium: 'medium', high: 'high' } as const
 
 const LEGAL_KEY = /^[\x21-\x7E]+$/u
 const ENV_LINE = /^[A-Z][A-Z0-9_]*=[^=]/u
@@ -204,6 +210,28 @@ export function formatTokensShort(count: number | undefined): string {
   return String(count)
 }
 
+export function asObject(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined
+}
+
+/**
+ * A listed model as the settings keep it. With `known`, what the server does not state comes from the model facts.
+ * Without a fallback, a limit that is still not known stays unset.
+ */
+export function modelFromListing(m: DiscoveredModel, contextFallback: number | undefined, known = false): EditableModel {
+  const stated: EditableModel = {
+    id: m.id,
+    ...(m.name && m.name !== m.id ? { name: m.name } : {}),
+    ...(m.contextWindow !== undefined ? { contextWindow: m.contextWindow } : {}),
+    ...(m.maxTokens !== undefined ? { maxTokens: m.maxTokens } : {}),
+    ...(m.inputModalities && m.inputModalities.length > 0 ? { input: [...m.inputModalities] } : {}),
+  }
+  const model = known ? withFacts(stated) : stated
+  return model.contextWindow === undefined && contextFallback !== undefined ? { ...model, contextWindow: contextFallback } : model
+}
+
 export function routeIdFor(name: string, taken: readonly string[]): string {
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-+|-+$/gu, '')
   const base = /^[a-z]/u.test(slug) ? slug : ['endpoint', slug].filter(Boolean).join('-')
@@ -259,6 +287,53 @@ function signInOps(signIn: EndpointSignIn | undefined, at: (field: string) => re
   ]
 }
 
+function factsOf(id: string): readonly [contextWindow: number, flags: string] | undefined {
+  const key = modelKey(id)
+  return Object.hasOwn(modelFacts, key) ? modelFacts[key] : undefined
+}
+
+/**
+ * Fill in what is known about a model, whoever serves it. What the endpoint said wins. The output limit is left out,
+ * because the engine would send it with every request.
+ */
+export function withFacts(model: EditableModel): EditableModel {
+  const facts = factsOf(model.id)
+  if (!facts) return model
+  const [contextWindow, flags] = facts
+  return {
+    ...model,
+    contextWindow: model.contextWindow ?? contextWindow,
+    ...(model.input === undefined && flags.includes('i') ? { input: ['text', 'image'] } : {}),
+    ...(model.reasoningEfforts === undefined && flags.includes('r') ? { reasoningEfforts: REASONING_EFFORTS } : {}),
+  }
+}
+
+/**
+ * Whether a server gives a model all that the model supports. One on this machine often does not. A gateway that runs
+ * here, such as LiteLLM, passes hosted models on, so the group in the catalog counts before the address.
+ */
+export function servesInFull(entry: Pick<ProviderCatalogEntry, 'group'> | undefined, baseURL: string): boolean {
+  return entry ? entry.group !== 'local' : !isLoopback(baseURL)
+}
+
+/** Whether the address is on this machine. */
+export function isLoopback(baseURL: string): boolean {
+  return /^(?:localhost|.+\.localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\])$/u.test(httpUrl(baseURL)?.hostname ?? '')
+}
+
+/**
+ * Newer Claude models refuse a thinking budget, which is what the engine sends to an endpoint it does not know. Only
+ * Anthropic's protocol has this setting, and the engine refuses a profile that has it with another one.
+ */
+export function compatFor(model: EditableModel, api: string): EditableModel['compat'] {
+  const { forceAdaptiveThinking, ...others } = model.compat ?? {}
+  const adaptive = api === 'anthropic-messages'
+    ? forceAdaptiveThinking ?? (factsOf(model.id)?.[1].includes('a') ? true : undefined)
+    : undefined
+  const compat = { ...others, ...(adaptive === undefined ? {} : { forceAdaptiveThinking: adaptive }) }
+  return Object.keys(compat).length > 0 ? compat : undefined
+}
+
 export function buildEndpointOps(params: {
   id: string
   isCatalog: boolean
@@ -282,7 +357,7 @@ export function buildEndpointOps(params: {
   const name = params.displayName.trim() || (!params.isCatalog ? hostOf(normalizedBase) : '')
 
   const cleanModels = params.models.map((m) => {
-    const entry: Record<string, unknown> = { ...m }
+    const entry: Record<string, unknown> = params.isCatalog ? { ...m } : { ...m, compat: compatFor(m, params.api) }
     if (!params.isCatalog && entry.contextWindow === undefined) {
       entry.contextWindow = params.defaultContextWindow
     }

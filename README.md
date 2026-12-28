@@ -10,6 +10,10 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 
 > **Early.** Expect changes, and read [Known limits](#known-limits).
 
+A tour of the plugins in 34 seconds, with music:
+
+https://github.com/user-attachments/assets/69e36aea-6bf6-47e4-b047-23a6046643c6
+
 ## Features
 
 Each feature is a plugin that you can switch off. All are on from the first start, except those marked **off**. The links explain what a plugin does, its settings and its limits.
@@ -18,10 +22,11 @@ Each feature is a plugin that you can switch off. All are on from the first star
 | --- | --- | --- |
 | [providers](packages/providers/README.md) | Search more than 340 local servers, gateways and hosted services, such as Ollama, LM Studio, OpenRouter, OpenAI and Anthropic | |
 | [model-switch](packages/model-switch/README.md) | Separate models for the main agent, subagents, planning, carrying out a plan, and small background tasks | |
+| [router](packages/router/README.md) | Smart routes: several models that you choose like one. Each message goes to a model that fits how demanding it is, and another takes over when one fails. Does nothing until you make a route | |
 | [themes](packages/themes/README.md) | Color themes for the whole app: eight to choose from, import of those made for other DSH plugins, and your own from three colors. Nothing changes until you choose one | |
 | [thinking](packages/thinking/README.md) | Change how long the model thinks, with a slider beside the message box, a command or a shortcut | `/effort` |
 | [marketplace](packages/marketplace/README.md) | Install Claude Code plugins and skills from Git repositories. You approve their programs before they run | `/marketplace`, `/skills` |
-| [skills-manager](packages/skills-manager/README.md) | A page to browse, create, import and switch off skills, including those of Claude Code, Codex, Cursor and others | |
+| [skills-manager](packages/skills-manager/README.md) | A page to browse, create, import and switch off skills, including those of Claude Code, Codex, Cursor and others, and to add and remove them as `npx skills` does | |
 | [lsp](packages/lsp/README.md) | The agent finds definitions, references and type errors, and renames symbols, with real language servers. TypeScript, JavaScript and Python work at once | `/lsp` |
 | [tool-ast](packages/tool-ast/README.md) | The agent searches and rewrites code by syntax instead of text | |
 | [debug](packages/debug/README.md) | The agent sets breakpoints, steps and reads variables, once you have installed a debugger for your language | |
@@ -39,7 +44,7 @@ Each feature is a plugin that you can switch off. All are on from the first star
 | [herdr](packages/herdr/README.md) | Status and messages in the Herdr terminal program and desktop app. Does nothing elsewhere | |
 | [gallery](packages/gallery/README.md) | These plugins on the **Plugins** page, each with an explanation, a picture and a switch | |
 | [banner](packages/banner/README.md) | The plugin version in the terminal at startup. The smallest working plugin, to copy for your own | |
-| [pet](packages/pet/README.md) | **Off.** A small animated pet that shows when an agent works, is done, failed or needs you. Ten to choose from, and thousands more on [Petdex](https://petdex.dev) if you connect to it | `/pet`, Settings > Pet |
+| [pet](packages/pet/README.md) | **Off.** A small animated pet that shows when an agent works, is done, failed or needs you, and lets you approve or reject what other sessions ask for. Ten to choose from, and thousands more on [Petdex](https://petdex.dev) if you connect to it | `/pet`, Settings > Pet |
 | [worktree](packages/worktree/README.md) | **Off.** The agent works on its own branch in a Git worktree, while your files stay as they are | |
 | [auto](packages/auto/README.md) | **Off, experimental.** A small model on your own GPU judges tool calls, and asks you about those that look destructive. It misses some, and never approves anything | `/auto` |
 
@@ -178,7 +183,7 @@ The agent can run commands and read your files. Read the engine's [safety notes]
 
 Starting `bundsh` makes no outside requests in our test, which watches the first 12 seconds through a recording proxy. The proxy cannot see a connection that ignores proxy settings.
 
-These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, the same actions on the Marketplace tab of the Skills page, `/auto setup`, your model provider, a push or pull in the Git tab, web content in a file preview, web search and web fetch, and sites you let the agent's browser open. Once you allow one public site, its pages can load from, and send to, any public address. An MCP server that you allowed, or added yourself, starts with `bundsh` and may go online then. The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.
+These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, the same actions on the Marketplace tab of the Skills page, `/auto setup`, **Settings > Pet** once you connect to Petdex, your model provider, a push or pull in the Git tab, web content in a file preview, web search and web fetch, and sites you let the agent's browser open. Once you allow one public site, its pages can load from, and send to, any public address. An MCP server that you allowed, or added yourself, starts with `bundsh` and may go online then. The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.
 
 ## How it fits together
 
