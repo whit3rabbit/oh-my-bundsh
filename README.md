@@ -4,6 +4,8 @@
 
 # Oh My BunDSH
 
+English | [中文](README.zh.md)
+
 Oh My BunDSH is a coding agent you can use in a browser or a desktop window. It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/tree/privacy) with plugins for code navigation, review, and background tasks. Choose your own model provider. No DeepSeek account is needed.
 
 > **Early.** Expect changes. See [Known limits](#known-limits). The agent can run commands and read your files. Read the [safety notes](https://github.com/whit3rabbit/dsh-bun/blob/privacy/SAFETY.md) first.
@@ -138,7 +140,7 @@ If Ghostty fails to start, the right sidebar falls back to xterm.js until you re
 | [pet](packages/pet/README.md) | Hover over the pet to see active sessions. Review requests from other sessions and choose **Reject** or **Allow once**. Pick a pet with `/pet` or connect to [Petdex](https://petdex.dev) for more. |
 | [auto](packages/auto/README.md) | **Experimental.** A model flags potentially destructive tool calls for your review. It runs on your own GPU, or you choose Jev or a chat model. It can miss risks and never approves calls. See `/auto`. |
 
-[Proposed Auto mode settings](https://github.com/whit3rabbit/oh-my-bundsh/pull/54) would let you choose a local or remote model to check tool calls. Remote checks would send session data to the selected provider.
+Choose which model checks tool calls under **Settings > Auto mode**. With the default model on your GPU, nothing leaves your computer. A hosted model gets the call, your messages, and earlier calls. See [what each choice sends](packages/auto/README.md#choose-who-checks).
 
 ### Built into the engine
 

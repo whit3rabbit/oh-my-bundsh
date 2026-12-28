@@ -1,5 +1,7 @@
 # bundsh in Docker
 
+English | [中文](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/docker/README.zh.md)
+
 The Web UI of [Oh My BunDSH](https://github.com/whit3rabbit/oh-my-bundsh#readme), a private-by-default coding agent, with every plugin. For `linux/amd64` and `linux/arm64`, at [`followthewhit3rabbit/bundsh`](https://hub.docker.com/r/followthewhit3rabbit/bundsh).
 
 | Tag | What is in it | Download |
@@ -89,6 +91,17 @@ USER dsh
 ```
 
 With `python3-debugpy`, the agent also gets the `debug` tool.
+
+`latest-browser` has no font for Chinese, Japanese or Korean, so that text is missing from what the agent sees of a page. Add one, about 170 MB on disk:
+
+```dockerfile
+FROM followthewhit3rabbit/bundsh:latest-browser
+USER root
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends fonts-noto-cjk \
+  && rm -rf /var/lib/apt/lists/*
+USER dsh
+```
 
 ## Safety
 
