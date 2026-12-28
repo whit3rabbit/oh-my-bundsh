@@ -13,9 +13,11 @@ import { LlmAdapter, createUserMessage } from '@deepseek-ai/dsh-llm'
 export const name = 'scripted-agent'
 export const inject = ['llm', 'agents', 'agentPresets', 'permissionPresets', 'fs', 'tools', 'workingDirectory', 'commands', 'subagents']
 
-function* reply(block, reason) {
+/** One reply. `usage`, when a step gives it, is what the provider counted. */
+function* reply(block, reason, usage) {
   yield { type: 'block-start', index: 0, blockType: block.type }
   yield { type: 'block-end', index: 0, block }
+  if (usage) yield { type: 'usage', usage }
   yield { type: 'finish', reason: { kind: reason } }
 }
 
@@ -81,10 +83,10 @@ class Script extends LlmAdapter {
         this.allow(step.permissions)
         continue
       }
-      if (step.say !== undefined) return yield* reply({ type: 'text', text: step.say }, 'stop')
+      if (step.say !== undefined) return yield* reply({ type: 'text', text: step.say }, 'stop', step.usage)
       if (step.hang) await new Promise((_, reject) => { options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true }) })
       const id = step.id ?? `call-${++this.calls}`
-      return yield* reply({ type: 'tool-call', id, name: step.call[0], arguments: JSON.stringify(step.call[1]) }, 'tool-calls')
+      return yield* reply({ type: 'tool-call', id, name: step.call[0], arguments: JSON.stringify(step.call[1]) }, 'tool-calls', step.usage)
     }
     yield* reply({ type: 'text', text: 'Done' }, 'stop')
   }

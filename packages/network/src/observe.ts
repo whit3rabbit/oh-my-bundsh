@@ -49,6 +49,11 @@ export function observe(store: Store, captures: Captures, owner: () => Owner, co
     if (rest.length > 0) waiting.set(key, rest)
     else waiting.delete(key)
   }
+  /** Told with the next change, not for each part: an answer can have thousands. */
+  const count = (event: NetworkEvent, side: 'sent' | 'received', chunk: string | Uint8Array): void => {
+    event[side] = (event[side] ?? 0) + (typeof chunk === 'string' ? Buffer.byteLength(chunk) : chunk.byteLength)
+    captures.add(event.id, side, chunk)
+  }
   const eventOf = ({ request }: { request: object }): NetworkEvent | undefined => requests.get(request)
   const end = (event: NetworkEvent, reason: unknown): void => {
     // Someone who has an answer and stops reading it did not fail.
@@ -60,7 +65,7 @@ export function observe(store: Store, captures: Captures, owner: () => Owner, co
     'undici:request:create': ({ request }: { request: FetchRequest }) => {
       const { protocol, hostname, port, origin } = new URL(String(request.origin))
       const event = store.open({
-        ...owner(), protocol: protocol === 'https:' ? 'https' : 'http', method: request.method, host: bare(hostname), port: Number(port) || ports[protocol],
+        ...owner(), protocol: protocol === 'https:' ? 'https' : 'http', method: request.method, host: bare(hostname), port: Number(port) || ports[protocol], sent: 0, received: 0,
       })
       requests.set(request, event)
       const key = keyOf(event.host!, event.port)
@@ -75,7 +80,7 @@ export function observe(store: Store, captures: Captures, owner: () => Owner, co
     },
     'undici:request:bodyChunkSent': (message: { request: object; chunk: string | Uint8Array }) => {
       const event = eventOf(message)
-      if (event) captures.add(event.id, 'sent', message.chunk)
+      if (event) count(event, 'sent', message.chunk)
     },
     'undici:request:headers': (message: { request: object; response: { statusCode: number; headers: unknown } }) => {
       const event = eventOf(message)
@@ -86,7 +91,7 @@ export function observe(store: Store, captures: Captures, owner: () => Owner, co
     },
     'undici:request:bodyChunkReceived': (message: { request: object; chunk: Uint8Array }) => {
       const event = eventOf(message)
-      if (event) captures.add(event.id, 'received', message.chunk)
+      if (event) count(event, 'received', message.chunk)
     },
     'undici:request:trailers': (message) => {
       const event = eventOf(message)

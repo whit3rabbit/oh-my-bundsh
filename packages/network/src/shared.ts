@@ -40,6 +40,9 @@ export interface NetworkEvent {
   /** The code of an error, such as ENOTFOUND. Never its message, which can hold an address with its path. */
   error?: string
   ms?: number
+  /** How many bytes of content, as they were on the network. Missing when Bun does not report them, which is so for all but `fetch`. */
+  sent?: number
+  received?: number
 }
 
 export interface Body {

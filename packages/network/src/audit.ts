@@ -5,7 +5,7 @@ import type { NetworkEvent } from './shared.ts'
 import { belongsTo } from './store.ts'
 
 export interface Limits { days: number; bytes: number; fileBytes: number }
-export interface Filter { session?: string; text?: string; limit?: number }
+export interface Filter { session?: string; text?: string; before?: number; limit?: number }
 
 const DAY_MS = 86_400_000
 /** Several connections of one step are written at once. */
@@ -52,7 +52,7 @@ export class Audit<Entry extends NetworkEvent = NetworkEvent> {
   }
 
   /** The latest entries first. */
-  read({ session, text, limit = Number.POSITIVE_INFINITY }: Filter = {}): Promise<Entry[]> {
+  read({ session, text, before = Number.POSITIVE_INFINITY, limit = Number.POSITIVE_INFINITY }: Filter = {}): Promise<Entry[]> {
     const wanted = text?.trim().toLowerCase()
     return this.queue(async () => {
       const entries: Entry[] = []
@@ -61,7 +61,7 @@ export class Audit<Entry extends NetworkEvent = NetworkEvent> {
         for (const line of lines.reverse()) {
           if (entries.length >= limit) return entries
           const entry = parse<Entry>(line)
-          if (!entry || (session && !belongsTo(entry, session))) continue
+          if (!entry || entry.at >= before || (session && !belongsTo(entry, session))) continue
           if (wanted && ![entry.host, entry.address, ...entry.addresses ?? []].some(value => value?.toLowerCase().includes(wanted))) continue
           entries.push(entry)
         }
