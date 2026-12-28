@@ -1,24 +1,41 @@
-/** Looks at the sockets of programs once a second, but only while someone wants to know. */
-import { programName } from './observe.ts'
-import type { Processes } from './processes.ts'
+/**
+ * Compares the system's list of our connections with what Bun reported, once a second, but only while someone wants to
+ * know. It finds who connected to us, and connections that Bun kept quiet about.
+ */
+import type { Ends } from './observe.ts'
 import type { NetworkEvent } from './shared.ts'
 import type { Reader } from './sockets.ts'
 import type { Store } from './store.ts'
 
+const MAX_REPORTED = 20_000
+
+/** Bun and the system write the same address in different ways. */
+const keyOf = ({ address, port, localPort }: Ends): string => `${address.replace(/^::ffff:(?=\d+\.)/iu, '').replace(/%.*$/u, '')} ${port} ${localPort}`
+
 export class Poll {
   private readonly open = new Map<string, NetworkEvent>()
+  private readonly reported = new Set<string>()
+  /** Seen once. The report of a connection can come after the system already has it. */
+  private suspects = new Set<string>()
   private readonly wanted = new Set<object>()
   private timer: ReturnType<typeof setTimeout> | undefined
   private running: Promise<void> | undefined
 
   constructor(
     private readonly reader: Reader,
-    private readonly processes: Processes,
     private readonly store: Store,
-    private readonly engine: number,
     private readonly report: (error: string | undefined) => void,
     private readonly every = 1_000,
   ) {}
+
+  /** Bun told about this one. */
+  known(ends: Ends): void {
+    const key = keyOf(ends)
+    // At the end again, because ports are used again.
+    this.reported.delete(key)
+    this.reported.add(key)
+    if (this.reported.size > MAX_REPORTED) this.reported.delete(this.reported.values().next().value!)
+  }
 
   /** Look until the returned function is called. */
   want(): () => void {
@@ -53,26 +70,26 @@ export class Poll {
   private forget(): void {
     for (const event of this.open.values()) this.store.update(event, { state: 'done' })
     this.open.clear()
+    this.suspects.clear()
   }
 
   private async look(): Promise<void> {
-    const table = await this.reader.processes()
-    const owned = this.processes.owned(table)
-    const connections = await this.reader.connections([...owned.keys()])
+    const connections = await this.reader(process.pid)
     // They stopped wanting it while we looked.
     if (this.wanted.size === 0) return
-    // The engine's own are reported as they happen. What is left was made in a way that Bun does not report.
-    const reported = new Set(this.store.all().flatMap(({ source, address, port }) => source === 'engine' && address ? [`${address} ${port}`] : []))
     const seen = new Set<string>()
-    for (const { pid, protocol, address, port, localPort } of connections) {
-      if (pid === this.engine && reported.has(`${address} ${port}`)) continue
-      const key = `${pid} ${protocol} ${address} ${port} ${localPort}`
-      // Two processes can share one, such as a shell and its child.
-      if (seen.has(key)) continue
+    const suspects = new Set<string>()
+    for (const connection of connections) {
+      const { protocol, address, port, localPort, incoming } = connection
+      if (!incoming && this.reported.has(keyOf(connection))) continue
+      const key = `${protocol} ${keyOf(connection)}`
       seen.add(key)
       if (this.open.has(key)) continue
-      this.open.set(key, this.store.open({ ...owned.get(pid), source: 'program', program: programName(table.get(pid)?.name ?? ''), protocol, address, port }))
+      if (incoming) this.open.set(key, this.store.open({ protocol, address, port: localPort, incoming: true }))
+      else if (this.suspects.has(key)) this.open.set(key, this.store.open({ protocol, address, port, unreported: true }))
+      else suspects.add(key)
     }
+    this.suspects = suspects
     for (const [key, event] of this.open) {
       if (seen.has(key)) continue
       this.open.delete(key)

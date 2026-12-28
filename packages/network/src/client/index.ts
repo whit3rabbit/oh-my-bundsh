@@ -17,7 +17,7 @@ const title = (): string => 'Network'
 export function apply(ctx: Context): void {
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id: ID, kind: PANEL, title,
-    guide: [{ id: 'open', order: 60, title, description: () => 'What this session connects to', icon: IconGlobeOutlineRegular }],
+    guide: [{ id: 'open', order: 60, title, description: () => 'What bundsh sends and receives for this session', icon: IconGlobeOutlineRegular }],
   }), 'bundsh-network: tab')
   ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({ name: 'sidebar.right.pane.tab', key: ID }, SessionNetwork))
   ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL }, AllNetwork))

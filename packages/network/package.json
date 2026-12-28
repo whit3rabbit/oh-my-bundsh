@@ -1,7 +1,7 @@
 {
   "name": "@bundsh/network",
   "version": "0.0.1",
-  "description": "Shows which hosts bundsh and each session connect to, live, with an optional log",
+  "description": "Audits what bundsh itself sends and receives, live, with an optional log",
   "icon": "./icon.svg",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/network" },

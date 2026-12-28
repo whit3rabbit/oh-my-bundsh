@@ -1,9 +1,9 @@
-/** Live connections, name lookups and the saved log. */
+/** Live requests and what is inside them, name lookups and the saved log. */
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button, Input, Modal, SegmentedControl, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { AUDIT_ROUTE, CLEAR_ROUTE, SETTINGS_ROUTE, STREAM_ROUTE, type AuditEntry, type NetworkEvent, type Status, type StreamMessage } from '../shared.ts'
-import { duration, hiddenIn, isLocal, lookups, matches, outcomeOf, ownerOf, receive, targetOf, type Filter } from '../view.ts'
+import { AUDIT_ROUTE, CLEAR_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STREAM_ROUTE, type Body, type Detail, type NetworkEvent, type Status, type StreamMessage } from '../shared.ts'
+import { duration, hiddenIn, isLocal, isUnusual, lookups, matches, outcomeOf, ownerOf, receive, targetOf, type Filter } from '../view.ts'
 import css from './NetworkPage.module.css'
 
 type View = 'live' | 'dns' | 'audit'
@@ -26,7 +26,7 @@ async function send(route: string, body: object): Promise<void> {
   throw new Error(error ?? `The engine answered ${response.status}.`)
 }
 
-/** Programs are watched only while a stream is open, so a hidden page closes its own. */
+/** The system's connections are watched only while a stream is open, so a hidden page closes its own. */
 function useVisible(): boolean {
   const [visible, setVisible] = useState(() => document.visibilityState !== 'hidden')
   useEffect(() => {
@@ -70,33 +70,95 @@ function useLive(session: string | undefined): Live {
 const clock = (at: number): string => new Date(at).toLocaleTimeString()
 const dateAndClock = (at: number): string => new Date(at).toLocaleString()
 
-function Row({ event, title, time }: { event: AuditEntry; title: Title | undefined; time: (at: number) => string }) {
+function Headers({ title, rows }: { title: string; rows: readonly [string, string][] }) {
+  return (
+    <section>
+      <h3>{title}</h3>
+      <dl className={css.headers}>{rows.map(([name, value], index) => <div key={index}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+    </section>
+  )
+}
+
+/** Shows JSON with line breaks, and anything else as it is. */
+function readable({ text = '', cut }: Body): string {
+  if (cut || !/^\s*[[{]/u.test(text)) return text
+  try { return JSON.stringify(JSON.parse(text), undefined, 2) } catch { return text }
+}
+
+function Content({ title, body }: { title: string; body: Body }) {
+  const text = useMemo(() => readable(body), [body])
+  return (
+    <section>
+      <h3>{title}</h3>
+      {body.bytes === 0 ? <p>Nothing</p> : body.text === undefined ? <p>{body.bytes.toLocaleString()} bytes that are not text</p> : <pre tabIndex={0}>{text}</pre>}
+      {body.cut && <p>Only the start is shown. All of it was {body.bytes.toLocaleString()} bytes.</p>}
+    </section>
+  )
+}
+
+function Inside({ event }: { event: NetworkEvent }) {
+  const [detail, setDetail] = useState<Detail | undefined>(undefined)
+  const [error, setError] = useState<string | undefined>(undefined)
+  const { id, at, state, status } = event
+  // Again when the answer starts and ends, because there is more to see then.
+  useEffect(() => {
+    const stop = new AbortController()
+    fetch(`${DETAIL_ROUTE}?${query({ id: String(id), at: String(at) })}`, { credentials: 'same-origin', signal: stop.signal })
+      .then(async (response) => {
+        const body = await response.json() as Detail & { error?: string }
+        if (!response.ok) throw new Error(body.error)
+        setDetail(body)
+        setError(undefined)
+      })
+      .catch((reason: unknown) => { if (!stop.signal.aborted) setError(reason instanceof Error ? reason.message : String(reason)) })
+    return () => { stop.abort() }
+  }, [id, at, state, status])
+  if (error && !detail) return <p className={css.inside}>{error}</p>
+  if (!detail) return <p className={css.inside}>Loading</p>
+  return (
+    <div className={css.inside}>
+      <p className={css.url}><strong>{detail.method}</strong> {detail.url}</p>
+      {detail.sent ? <Content title="Sent" body={detail.sent} /> : <p>Bun does not report the content of this kind of request.</p>}
+      {detail.received && <Content title="Received" body={detail.received} />}
+      <Headers title="Sent headers" rows={detail.requestHeaders} />
+      {detail.responseHeaders && <Headers title="Received headers" rows={detail.responseHeaders} />}
+    </div>
+  )
+}
+
+function Row({ event, title, time }: { event: NetworkEvent; title: Title | undefined; time: (at: number) => string }) {
+  const [open, setOpen] = useState(false)
   const { text, tone } = outcomeOf(event)
   const target = targetOf(event)
   return (
     <li className={css.row}>
       <span className={css.dot} data-tone={tone} aria-hidden="true" />
-      <span className={css.name} title={target}>{target}</span>
+      {event.method === undefined
+        ? <span className={css.name} title={target}>{target}</span>
+        : <button type="button" className={css.name} title={target} aria-expanded={open} onClick={() => { setOpen(!open) }}>{target}</button>}
       <span className={css.outcome} data-tone={tone}>{text}</span>
       <span className={css.details}>
         <span>{time(event.at)}</span>
-        {title && <span className={css.owner}>{ownerOf(event, title)}</span>}
-        <span>{event.source === 'engine' ? 'bundsh' : event.program ?? 'program'}</span>
-        <span>{event.protocol.toUpperCase()}</span>
+        {title && !event.incoming && !event.unreported && <span className={css.owner}>{ownerOf(event, title)}</span>}
+        <span>{event.protocol.toUpperCase()}{event.method && ` ${event.method}`}</span>
+        {event.incoming && <span>to port {event.port}</span>}
         {event.address !== undefined && event.address !== event.host && event.host !== undefined && <span>{event.address}</span>}
         {event.ms !== undefined && <span>{duration(event.ms)}</span>}
-        {event.source === 'program' && <Tag tone="neutral">sampled</Tag>}
+        {event.first && <Tag tone="neutral">new host</Tag>}
+        {event.incoming && <Tag tone="neutral">coming in</Tag>}
+        {event.unreported && <Tag tone="solid">not reported</Tag>}
       </span>
+      {open && <Inside event={event} />}
     </li>
   )
 }
 
-function Rows({ events, title, time, empty }: { events: readonly (AuditEntry & { id?: number })[]; title: Title | undefined; time: (at: number) => string; empty: ReactNode }) {
+function Rows({ events, title, time, empty }: { events: readonly NetworkEvent[]; title: Title | undefined; time: (at: number) => string; empty: ReactNode }) {
   if (events.length === 0) return <p className={css.empty}>{empty}</p>
   return (
     <>
       <ul className={css.rows}>
-        {events.slice(0, MAX_ROWS).map((event, index) => <Row key={event.id ?? index} event={event} title={title} time={time} />)}
+        {events.slice(0, MAX_ROWS).map(event => <Row key={`${event.id} ${event.at}`} event={event} title={title} time={time} />)}
       </ul>
       {events.length > MAX_ROWS && <p className={css.note}>The latest {MAX_ROWS} of {events.length}. Use the filter to find others.</p>}
     </>
@@ -105,7 +167,7 @@ function Rows({ events, title, time, empty }: { events: readonly (AuditEntry & {
 
 function LiveView({ live, filter, title }: { live: Live; filter: Filter; title: Title | undefined }) {
   const [paused, setPaused] = useState<ReadonlyMap<number, NetworkEvent> | undefined>(undefined)
-  const [openOnly, setOpenOnly] = useState(false)
+  const [unusualOnly, setUnusualOnly] = useState(false)
   const events = paused ?? live.events
   const shown = useMemo(() => [...events.values()].filter(event => matches(event, filter)).reverse(), [events, filter])
   const open = shown.filter(event => event.state === 'open')
@@ -114,10 +176,10 @@ function LiveView({ live, filter, title }: { live: Live; filter: Filter; title: 
     <>
       <div className={css.bar}>
         <span className={css.count} aria-live="off">{open.length} open, {shown.length} in all{hidden > 0 && `, ${hidden} on this computer hidden`}</span>
-        <Button size="sm" variant="outline" onClick={() => { setOpenOnly(!openOnly) }}>{openOnly ? 'Show all' : 'Only open'}</Button>
+        <Button size="sm" variant="outline" onClick={() => { setUnusualOnly(!unusualOnly) }}>{unusualOnly ? 'Show all' : 'Only unusual'}</Button>
         <Button size="sm" variant="outline" onClick={() => { setPaused(paused ? undefined : live.events) }}>{paused ? 'Resume' : 'Pause'}</Button>
       </div>
-      <Rows events={openOnly ? open : shown} title={title} time={clock} empty={openOnly ? 'Nothing is open right now.' : filter.text.trim() ? 'Nothing matches the filter.' : hidden > 0 ? 'Only connections on this computer so far. Tick This computer to see them.' : 'No connections yet. They appear here as they happen.'} />
+      <Rows events={unusualOnly ? shown.filter(isUnusual) : shown} title={title} time={clock} empty={unusualOnly ? 'Nothing unusual: no new host, nobody who connected to bundsh, and nothing that Bun did not report.' : filter.text.trim() ? 'Nothing matches the filter.' : hidden > 0 ? 'Only connections on this computer so far. Tick This computer to see them.' : 'Nothing yet. Requests appear here as they happen.'} />
     </>
   )
 }
@@ -145,7 +207,7 @@ function DnsView({ live, filter }: { live: Live; filter: Filter }) {
 }
 
 function AuditView({ status, session, filter, title }: { status: Status | undefined; session: string | undefined; filter: Filter; title: Title | undefined }) {
-  const [entries, setEntries] = useState<AuditEntry[] | undefined>(undefined)
+  const [entries, setEntries] = useState<NetworkEvent[] | undefined>(undefined)
   const [error, setError] = useState<string | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
@@ -159,7 +221,7 @@ function AuditView({ status, session, filter, title }: { status: Status | undefi
       fetch(`${AUDIT_ROUTE}?${query({ session, text })}`, { credentials: 'same-origin', signal: stop.signal })
         .then(async (response) => {
           if (!response.ok) throw new Error(`The engine answered ${response.status}.`)
-          setEntries((await response.json() as { entries: AuditEntry[] }).entries)
+          setEntries((await response.json() as { entries: NetworkEvent[] }).entries)
           setError(undefined)
         })
         .catch((reason: unknown) => { if (!stop.signal.aborted) setError(`Cannot read the log. ${reason instanceof Error ? reason.message : ''}`) })
@@ -184,10 +246,19 @@ function AuditView({ status, session, filter, title }: { status: Status | undefi
       <div className={css.setting}>
         <div>
           <strong>Save a log</strong>
-          <p>Writes each connection of every session to a file on this computer, for 14 days. Programs are then watched all the time.</p>
+          <p>Writes who bundsh was connected to, and when, to a file on this computer, for 14 days.</p>
         </div>
         <Switch checked={on} disabled={busy || !status} label="Save a log" onChange={(audit) => { change(SETTINGS_ROUTE, { audit }) }} />
       </div>
+      {on && (
+        <div className={css.setting}>
+          <div>
+            <strong>Save what is inside, too</strong>
+            <p>Your messages, code and the answers are then in these files. Known keys and tokens are masked, but a secret in the middle of a text is not.</p>
+          </div>
+          <Switch checked={status?.content ?? false} disabled={busy} label="Save what is inside" onChange={(content) => { change(SETTINGS_ROUTE, { content }) }} />
+        </div>
+      )}
       {status?.auditError && <p className={css.error} role="alert">The log cannot be written: {status.auditError}. bundsh tries again with the next connection.</p>}
       {error && <p className={css.error} role="alert">{error}</p>}
       <div className={css.bar}>
@@ -199,7 +270,7 @@ function AuditView({ status, session, filter, title }: { status: Status | undefi
       {entries && <Rows events={shown} title={title} time={dateAndClock} empty={on ? 'Nothing saved that matches yet.' : 'The log is off and has nothing that matches.'} />}
       <Modal
         open={asking} onClose={() => { setAsking(false) }} title="Delete the log?" closeLabel="Close" tone="warning"
-        description="This deletes the saved connections of all sessions. It cannot be undone."
+        description="This deletes the saved connections of all sessions, with what was inside them. It cannot be undone."
         footer={(
           <>
             <Button variant="outline" onClick={() => { setAsking(false) }}>Cancel</Button>
@@ -216,12 +287,12 @@ function Limits({ status }: { status: Status | undefined }) {
     <details className={css.limits}>
       <summary>What this cannot see</summary>
       <ul>
-        {status?.programs === false
-          ? <li>On this system only bundsh's own requests are shown, not those of programs.</li>
-          : <li>Programs are looked at once a second and marked "sampled". A shorter connection can be missed, and only its address is known, not its name.</li>}
-        <li>Programs that bundsh does not start for a session, such as those in a terminal tab, can appear without one, and only under all sessions.</li>
-        <li>A program that several sessions share, such as a language server, counts for the one that started it.</li>
-        <li>Pages in your browser, and commands on another computer over SSH, are not covered.</li>
+        <li>Only bundsh itself is watched. Programs that it starts, such as shell commands, MCP servers and the agent's browser, make connections of their own that are not shown.</li>
+        {status?.sockets === false
+          ? <li>On this system, bundsh cannot check for connections that Bun did not report, or see who connected to it.</li>
+          : <li>The system's own list is compared once a second. A shorter connection that Bun did not report can be missed.</li>}
+        <li>"New host" means since bundsh started, or since the log began if it is on.</li>
+        <li>The content of WebSockets and of a few requests made in another way is not shown.</li>
       </ul>
     </details>
   )
@@ -242,11 +313,11 @@ function NetworkPage({ session, title }: { session: string | undefined; title: T
         options={[{ value: 'live', label: 'Live' }, { value: 'dns', label: 'DNS' }, { value: 'audit', label: 'Audit' }]}
       />
       <div className={css.filter}>
-        <Input value={text} onChange={(event) => { setText(event.target.value) }} placeholder="Filter by host, address or program" aria-label="Filter" />
+        <Input value={text} onChange={(event) => { setText(event.target.value) }} placeholder="Filter by host or address" aria-label="Filter" />
         <label><input type="checkbox" checked={local} onChange={(event) => { setLocal(event.target.checked) }} /> This computer</label>
       </div>
       {status && !live.connected && <p className={css.error} role="status">Not connected to bundsh. Trying again.</p>}
-      {status?.programsError && <p className={css.error} role="alert">Programs cannot be seen: {status.programsError}.</p>}
+      {status?.socketsError && <p className={css.error} role="alert">The system's list of connections cannot be read: {status.socketsError}.</p>}
       <div id={`${id}-${view}-panel`} role="tabpanel" aria-labelledby={`${id}-${view}`} className={css.panel}>
         {view === 'live' && <LiveView live={live} filter={filter} title={title} />}
         {view === 'dns' && <DnsView live={live} filter={filter} />}
@@ -269,7 +340,7 @@ export function AllNetwork({ useSessions }: PropsRuntime<'main'>) {
     <div className={css.main}>
       <div className={css.column}>
         <h1>Network</h1>
-        <p className={css.intro}>What bundsh and the programs of its sessions connect to.</p>
+        <p className={css.intro}>What bundsh itself sends and receives. Click a request to look inside.</p>
         <NetworkPage session={undefined} title={id => byId[id]?.displayTitle} />
       </div>
     </div>

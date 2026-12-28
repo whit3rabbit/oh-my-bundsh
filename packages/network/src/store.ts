@@ -1,7 +1,7 @@
 /** The latest connections, in memory. */
 import type { NetworkEvent } from './shared.ts'
 
-export type Draft = Omit<NetworkEvent, 'id' | 'at' | 'state'>
+export type Draft = Omit<NetworkEvent, 'id' | 'at' | 'state' | 'first'>
 type Change = Partial<Omit<NetworkEvent, 'id' | 'at'>>
 
 export class Store {
@@ -10,10 +10,11 @@ export class Store {
   private readonly settled = new Set<(event: NetworkEvent) => void>()
   private last = 0
 
-  constructor(private readonly limit = 5_000) {}
+  /** `first` says whether this is the first contact with a host. */
+  constructor(private readonly limit = 5_000, private readonly first: (draft: Draft) => boolean = () => false) {}
 
   open(draft: Draft): NetworkEvent {
-    const event: NetworkEvent = { id: ++this.last, at: Date.now(), state: 'open', ...draft }
+    const event: NetworkEvent = { id: ++this.last, at: Date.now(), state: 'open', ...draft, ...this.first(draft) && { first: true } }
     this.events.set(event.id, event)
     if (this.events.size > this.limit) {
       const [id, oldest] = this.events.entries().next().value!

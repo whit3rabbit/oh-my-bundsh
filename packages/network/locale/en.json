@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Network",
-    "description": "Shows which hosts bundsh and the programs of your sessions connect to, as it happens, with their DNS lookups. See all of it, or one session. You can also keep a log on this computer."
+    "description": "Audits what bundsh itself sends and receives. Look inside each request, see new hosts and DNS lookups, for everything or one session. You can also keep a log on this computer."
   }
 }

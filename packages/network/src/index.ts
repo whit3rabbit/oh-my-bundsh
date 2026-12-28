@@ -1,8 +1,7 @@
 /**
- * @bundsh/network: which hosts the engine and the programs of its agents connect to, for all sessions or one. It only
- * watches. It makes no request, blocks none, and gives the model no tool.
+ * @bundsh/network: an audit of what bundsh itself sends and receives, for all sessions or one. It only watches. It makes
+ * no request, blocks none, and gives the model no tool.
  */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
@@ -10,10 +9,11 @@ import type {} from '@deepseek-ai/dsh-agent'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-session-store'
 import { Audit } from './audit.ts'
+import { Captures } from './capture.ts'
 import { observe, type Owner } from './observe.ts'
 import { Poll } from './poll.ts'
-import { Processes } from './processes.ts'
-import { AUDIT_ROUTE, CLEAR_ROUTE, SETTINGS_ROUTE, STREAM_ROUTE, type NetworkEvent, type Status, type StreamMessage } from './shared.ts'
+import { Settings } from './settings.ts'
+import { AUDIT_ROUTE, CLEAR_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STREAM_ROUTE, type Detail, type NetworkEvent, type Status, type StreamMessage } from './shared.ts'
 import { reader } from './sockets.ts'
 import { belongsTo, Store } from './store.ts'
 
@@ -43,11 +43,12 @@ const reply = (status: number, body: object): Response => Response.json(body, { 
 
 export function apply(ctx: Context): void {
   const home = join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'network')
-  const settings = join(home, 'state.json')
-  const store = new Store()
-  const processes = new Processes(process.pid)
+  const codeOfWrite = (error: unknown): string => (error as NodeJS.ErrnoException).code ?? String(error)
+  const settings = new Settings(home, (error) => { changed({ auditError: codeOfWrite(error) }) })
+  const store = new Store(undefined, settings.first)
+  const captures = new Captures()
   const sockets = reader()
-  const status: Status = { audit: readAudit(settings), programs: sockets !== undefined }
+  const status: Status = { audit: settings.audit, content: settings.content, sockets: sockets !== undefined }
   const pages = new Set<() => void>()
   const changed = (change: Partial<Status>): void => {
     const before = JSON.stringify(status)
@@ -55,7 +56,9 @@ export function apply(ctx: Context): void {
     if (JSON.stringify(status) !== before) for (const send of pages) send()
   }
   const audit = new Audit(join(home, 'audit'), (auditError) => { changed({ auditError }) })
-  const poll = sockets && new Poll(sockets, processes, store, process.pid, (programsError) => { changed({ programsError }) })
+  // Apart from the log, so that long content does not push out old connections.
+  const contents = new Audit<NetworkEvent & { detail: Detail }>(join(home, 'content'), (auditError) => { changed({ auditError }) })
+  const poll = sockets && new Poll(sockets, store, (socketsError) => { changed({ socketsError }) })
 
   /** Whose work runs right now. The engine carries this through every asynchronous step of a turn. */
   function owner(): Owner {
@@ -74,10 +77,7 @@ export function apply(ctx: Context): void {
   }
 
   let warned = false
-  ctx.effect(() => observe(store, owner, (pid, who, child) => {
-    processes.started(pid, who)
-    child.once('exit', () => { processes.ended(pid) })
-  }, (error) => {
+  ctx.effect(() => observe(store, captures, owner, (ends) => { poll?.known(ends) }, (error) => {
     // The same mistake would come back with each request.
     if (!warned) ctx.logger.warn(`network: ${String(error)}`)
     warned = true
@@ -92,30 +92,34 @@ export function apply(ctx: Context): void {
     }
   }
   ctx.effect(() => {
-    const stop = store.onSettled((event) => { if (status.audit) audit.add(event) })
+    const record = (event: NetworkEvent): void => {
+      if (!status.audit) return
+      audit.add(event)
+      const detail = status.content ? captures.detail(event.id, event.at) : undefined
+      if (detail) contents.add({ ...event, detail })
+    }
+    const stop = store.onSettled(record)
     follow()
     return async () => {
       stopPolling?.()
-      if (status.audit) for (const event of store.all()) if (event.state === 'open') audit.add(event)
+      for (const event of store.all()) if (event.state === 'open') record(event)
       stop()
-      await audit.flush()
+      await Promise.all([audit.flush(), contents.flush()])
     }
   }, 'bundsh-network: audit')
 
-  function setAudit(on: boolean): void {
-    mkdirSync(home, { recursive: true, mode: 0o700 })
-    writeFileSync(`${settings}.tmp`, `${JSON.stringify({ audit: on })}\n`, { mode: 0o600 })
-    renameSync(`${settings}.tmp`, settings)
+  function change(wanted: { audit?: boolean; content?: boolean }): void {
+    settings.set(wanted)
     // Turning it off settles what polling had open, which still belongs into the log.
-    if (!on) {
+    if (!settings.audit) {
       stopPolling?.()
       stopPolling = undefined
     }
-    changed({ audit: on, auditError: undefined })
+    changed({ audit: settings.audit, content: settings.content, auditError: undefined })
     follow()
   }
 
-  /** Everything so far, then each change. Programs are looked at only while one of these is open, or auditing is on. */
+  /** Everything so far, then each change. The system's list is read only while one of these is open, or the log is on. */
   function stream(request: Request): Response {
     const session = new URL(request.url).searchParams.get('session')
     const mine = (event: NetworkEvent): boolean => !session || belongsTo(event, session)
@@ -173,6 +177,14 @@ export function apply(ctx: Context): void {
     })
   }
 
+  async function readDetail(request: Request): Promise<Response> {
+    const { searchParams } = new URL(request.url)
+    const [id, at] = [Number(searchParams.get('id')), Number(searchParams.get('at'))]
+    await contents.flush()
+    const detail = captures.detail(id, at) ?? (await contents.find(id, at))?.detail
+    return detail ? reply(200, detail) : reply(404, { error: 'What was inside is not kept any more.' })
+  }
+
   // `connection.fetch` lets only the signed-in owner in. A profile without a Web UI has none.
   ctx.inject(['connection' as never], (scope) => {
     const { connection } = scope as Context & { connection: ApiRouteHost }
@@ -196,24 +208,19 @@ export function apply(ctx: Context): void {
     }
     get(STREAM_ROUTE, stream)
     get(AUDIT_ROUTE, readLog)
+    get(DETAIL_ROUTE, readDetail)
     post(SETTINGS_ROUTE, (body) => {
-      const on = (body as { audit?: unknown } | undefined)?.audit
-      if (typeof on !== 'boolean') return reply(400, { error: 'Expected audit to be true or false.' })
-      setAudit(on)
+      const { audit: log, content } = (body ?? {}) as { audit?: unknown; content?: unknown }
+      const wrong = (value: unknown): boolean => value !== undefined && typeof value !== 'boolean'
+      if (wrong(log) || wrong(content) || (log === undefined && content === undefined)) return reply(400, { error: 'Expected audit or content to be true or false.' })
+      if (content === true && !(log ?? settings.audit)) return reply(400, { error: 'Turn the log on first.' })
+      change({ ...log !== undefined && { audit: log as boolean }, ...content !== undefined && { content: content as boolean } })
       return reply(200, status)
     })
     post(CLEAR_ROUTE, async () => {
-      await audit.clear()
+      await Promise.all([audit.clear(), contents.clear()])
+      settings.forget()
       return reply(200, {})
     })
   })
-}
-
-function readAudit(path: string): boolean {
-  try {
-    return (JSON.parse(readFileSync(path, 'utf8')) as { audit?: unknown } | null)?.audit === true
-  } catch {
-    // Off is the default, and also what a damaged file means.
-    return false
-  }
 }

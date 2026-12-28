@@ -1,108 +1,54 @@
 /**
- * Reads the system's list of processes and sockets, without starting a program. Linux shows it in `/proc`, which is the
- * kernel's memory and not on the disk.
+ * Reads the system's list of the connections of a process, without starting a program. Linux shows it in `/proc`, which
+ * is the kernel's memory and not on the disk.
  */
 import { readdir, readFile, readlink } from 'node:fs/promises'
 import { toAddress } from './address.ts'
 import { mac } from './mac.ts'
-import type { Process } from './processes.ts'
 import { windows } from './windows.ts'
 
 export interface Connection {
-  pid: number
   protocol: 'tcp' | 'udp'
+  /** The other end. */
   address: string
   port: number
   localPort: number
+  incoming: boolean
 }
 
-export interface Reader {
-  processes(): Promise<Map<number, Process>>
-  /** The connections that these processes made. Those that others made to them are left out. */
-  connections(pids: readonly number[]): Promise<Connection[]>
-}
+export type Row = Omit<Connection, 'incoming'> & { state: 'listens' | 'connecting' | 'open' }
+export type Reader = (pid: number) => Promise<Connection[]>
 
 /** One for each system. None of them starts a program. */
-export const reader = (platform: NodeJS.Platform = process.platform): Reader | undefined =>
-  platform === 'darwin' ? mac : platform === 'win32' ? windows : platform === 'linux' ? { processes: linuxProcesses, connections: linuxConnections } : undefined
+export const reader = (platform: NodeJS.Platform = process.platform): Reader | undefined => ({ darwin: mac, win32: windows, linux } as Partial<Record<NodeJS.Platform, Reader>>)[platform]
 
-/** Leave out what came in: the local port is one that the same process listens on. */
-export function outgoing(connections: Connection[], listening: ReadonlySet<string>): Connection[] {
-  return connections.filter(({ pid, protocol, localPort }) => !listening.has(`${pid} ${protocol} ${localPort}`))
+/** What came in has a local port that the process listens on. What is not connected yet may never be. */
+export function sort(rows: readonly Row[]): Connection[] {
+  const listening = new Set(rows.flatMap(({ state, localPort }) => state === 'listens' ? [localPort] : []))
+  return rows.flatMap(({ state, ...row }) => state === 'open' && row.port ? [{ ...row, incoming: row.protocol === 'tcp' && listening.has(row.localPort) }] : [])
 }
 
-/** The numbers of all processes. */
-const running = async (): Promise<number[]> => (await readdir('/proc')).filter(name => /^\d+$/u.test(name)).map(Number)
-
-let boot: number | undefined
-
-async function linuxProcesses(): Promise<Map<number, Process>> {
-  boot ??= Number(/^btime (\d+)$/mu.exec(await readFile('/proc/stat', 'utf8'))?.[1] ?? 0) * 1_000
-  const table = new Map<number, Process>()
-  await Promise.all((await running()).map(async (pid) => {
-    // It may have ended since.
-    const process = parseStat(await readFile(`/proc/${pid}/stat`, 'utf8').catch(() => ''), boot!)
-    if (process) table.set(pid, process)
-  }))
-  return table
-}
-
-/** Linux counts in hundredths of a second for programs, on every system that Bun runs on. */
-const TICK_MS = 10
-
-export function parseStat(text: string, boot: number): Process | undefined {
-  // The name is in brackets, and may hold brackets and spaces itself.
-  const [open, close] = [text.indexOf('('), text.lastIndexOf(')')]
-  if (open < 0 || close < open) return undefined
-  const rest = text.slice(close + 2).split(' ')
-  return { parent: Number(rest[1]), group: Number(rest[2]), start: boot + Number(rest[19]) * TICK_MS, name: text.slice(open + 1, close) }
-}
-
-async function linuxConnections(pids: readonly number[]): Promise<Connection[]> {
-  const found: Connection[] = []
-  const listening = new Set<string>()
-  /** A program in a sandbox can have a network of its own. */
-  const networks = new Map<string, Promise<Map<string, NetRow>>>()
-  await Promise.all(pids.map(async (pid) => {
-    try {
-      const network = await readlink(`/proc/${pid}/ns/net`)
-      let rows = networks.get(network)
-      if (!rows) networks.set(network, rows = readRows(pid))
-      const [table, files] = await Promise.all([rows, readdir(`/proc/${pid}/fd`)])
-      const links = await Promise.all(files.map(file => readlink(`/proc/${pid}/fd/${file}`).catch(() => '')))
-      for (const link of new Set(links)) {
-        const row = table.get(/^socket:\[(\d+)\]$/u.exec(link)?.[1] ?? '')
-        if (!row) continue
-        const { protocol, address, port, localPort, listens } = row
-        if (listens) listening.add(`${pid} ${protocol} ${localPort}`)
-        else if (port) found.push({ pid, protocol, address, port, localPort })
-      }
-    } catch { /* It ended, or it belongs to another user. */ }
-  }))
-  return outgoing(found, listening)
-}
-
-interface NetRow { protocol: 'tcp' | 'udp'; address: string; port: number; localPort: number; listens: boolean }
-
-async function readRows(pid: number): Promise<Map<string, NetRow>> {
-  const rows = new Map<string, NetRow>()
+async function linux(pid: number): Promise<Connection[]> {
+  const links = await Promise.all((await readdir(`/proc/${pid}/fd`)).map(file => readlink(`/proc/${pid}/fd/${file}`).catch(() => '')))
+  const own = new Set(links.flatMap(link => /^socket:\[(\d+)\]$/u.exec(link)?.[1] ?? []))
+  const rows: Row[] = []
   for (const name of ['tcp', 'tcp6', 'udp', 'udp6']) {
     // Without IPv6 the files for it are missing.
     const text = await readFile(`/proc/${pid}/net/${name}`, 'utf8').catch(() => '')
-    for (const [inode, row] of parseNet(text, name.startsWith('tcp') ? 'tcp' : 'udp')) rows.set(inode, row)
+    for (const [inode, row] of parseNet(text, name.startsWith('tcp') ? 'tcp' : 'udp')) if (own.has(inode)) rows.push(row)
   }
-  return rows
+  return sort(rows)
 }
 
-export function parseNet(text: string, protocol: 'tcp' | 'udp'): Map<string, NetRow> {
-  const rows = new Map<string, NetRow>()
+export function parseNet(text: string, protocol: 'tcp' | 'udp'): Map<string, Row> {
+  const rows = new Map<string, Row>()
   for (const line of text.split('\n').slice(1)) {
-    const [, local, remote, state, , , , , , inode] = line.trim().split(/ +/u)
+    const [, local, remote, state = '', , , , , , inode] = line.trim().split(/ +/u)
     if (!local || !remote || !inode || inode === '0') continue
     const [address = '', port = ''] = remote.split(':')
     rows.set(inode, {
       protocol, address: fromHex(address), port: Number.parseInt(port, 16), localPort: Number.parseInt(local.split(':')[1] ?? '', 16),
-      listens: protocol === 'tcp' && state === '0A',
+      state: protocol === 'udp' ? 'open' : ({ '0A': 'listens', '02': 'connecting' } as const)[state] ?? 'open',
     })
   }
   return rows
