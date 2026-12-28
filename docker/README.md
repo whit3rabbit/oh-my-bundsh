@@ -9,7 +9,7 @@ The Web UI of [Oh My BunDSH](https://github.com/whit3rabbit/oh-my-bundsh#readme)
 | `latest` | bundsh, bash, git, curl, an SSH client, ripgrep, `bun` and `bunx` | About 190 MB |
 | `latest-browser` | The same, and Chromium for the [agent's browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) | About 330 MB |
 
-Each version of bundsh has its own tags too, such as `0.0.5` and `0.0.5-browser`.
+Each version of bundsh has its own tags too, such as `0.0.6` and `0.0.6-browser`.
 
 ## Run it
 
@@ -132,7 +132,7 @@ USER dsh
 From what npm serves. `ENGINE` is the tag in the `upstream.json` of that version, without the `v`:
 
 ```sh
-docker build --build-arg VERSION=0.0.5 --build-arg ENGINE=0.4.0-rc.1-bun1.5.0-r5-privacy -t bundsh:test docker
+docker build --build-arg VERSION=0.0.6 --build-arg ENGINE=0.4.0-rc.1-bun1.5.0-r6-privacy -t bundsh:test docker
 ```
 
 From a clone, on ARM. On x64, use `linux-x64`. For the browser, add `--build-arg VARIANT=-browser`, and `browser` instead of `slim`:

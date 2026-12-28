@@ -2,7 +2,9 @@
 
 What changes for people who use `bundsh`. The newest version is first, and the dates are those on npm (UTC). Changes that only matter to maintainers are in the [pull requests](https://github.com/whit3rabbit/oh-my-bundsh/pulls?q=is%3Apr+is%3Amerged).
 
-## Unreleased
+## [0.0.6] - 2026-12-28
+
+The model's speed beside the message box, cards with charts and calculators in the chat, and forks nested under their session. The engine is new.
 
 ### Added
 
@@ -124,6 +126,7 @@ The first release, with engine `v0.4.0-rc.1-bun1.5.0-privacy`.
 - 22 plugins, of which `auto` and `worktree` are off at first. The [README](https://github.com/whit3rabbit/oh-my-bundsh/tree/v0.0.1#included-plugins) says what each one does
 - The engine's browser, on by default, and its Computer Use on macOS, off by default
 
+[0.0.6]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.2...v0.0.3
