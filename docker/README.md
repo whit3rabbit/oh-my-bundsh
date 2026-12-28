@@ -32,6 +32,15 @@ docker run -it --rm --name bundsh --security-opt seccomp=unconfined --security-o
 
 Landlock, the default sandbox, does not work on the folders that Docker Desktop shares from a Mac. The options let the agent's commands use the other one, `bwrap`. In exchange, Docker itself holds the container back less: it no longer filters system calls or hides parts of `/proc`. With `latest-browser` that matters more, because Chromium has no sandbox of its own there. Without the options, only a project in a Docker volume works.
 
+### In Kubernetes, or without any sandbox
+
+The image needs no special permissions: it runs as user 1000, without capabilities, and under the default seccomp profile. On nodes with Linux 5.13 or newer and Landlock turned on, the agent's commands are sandboxed.
+
+- **Volumes:** mount one at `/home/dsh` and one at `/workspace`, and set `fsGroup: 1000` so that the user can write to them.
+- **`kubectl port-forward`** reaches only `localhost` in the pod. Set `args: ["--host", "127.0.0.1"]` for it. Leave that out if you use a Service, and set `DSH_PUBLIC_URL` and `DSH_TRUSTED_HOSTS` instead.
+
+If neither Landlock nor `bwrap` can run, bundsh still starts, but refuses the agent's shell commands, and its language servers do not start, with or without the next setting. If you cannot change the container's permissions, set `DSH_PERMISSION_MODE=danger-full-access`. This also works on a Mac, instead of the two options. **The agent then runs commands without a sandbox and without asking**, and can change everything that the container's user can, its settings and API keys included. Mount only what it may damage.
+
 ### Good to know
 
 - **Your data** is in the volume `bundsh-home`: sessions, settings and API keys. It stays when you replace the container.
