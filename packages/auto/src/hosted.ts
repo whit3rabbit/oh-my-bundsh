@@ -8,6 +8,9 @@ const MAX_REPLY = 64_000
 
 const isProbability = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 1
 
+/** The server would not take this body. Servers differ in the status for one that is too long, and none says so in a common way. */
+export class Refused extends Error {}
+
 /** Its messages go to the user, so they hold nothing from the reply. */
 export async function post(url: string, key: string | undefined, body: unknown, signal: AbortSignal): Promise<unknown> {
   let response: Response
@@ -25,7 +28,7 @@ export async function post(url: string, key: string | undefined, body: unknown, 
     await response.body?.cancel()
     if (response.status === 401 || response.status === 403) throw new Error(`it refused the key (HTTP ${response.status})`)
     if (response.status >= 300 && response.status < 400) throw new Error(`it wants to send the call to another address (HTTP ${response.status})`)
-    throw new Error(`it answered HTTP ${response.status}`)
+    throw new ([400, 413, 422].includes(response.status) ? Refused : Error)(`it answered HTTP ${response.status}`)
   }
   let text = ''
   const decoder = new TextDecoder()

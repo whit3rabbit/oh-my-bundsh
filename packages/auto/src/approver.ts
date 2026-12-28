@@ -1,6 +1,6 @@
 /** Asks the approver that the user chose, unless it is the local model, which `broker.ts` asks. */
 import type { Context } from '@deepseek-ai/cordis'
-import { bertBody, jevBody, post, readBert, readJev } from './hosted.ts'
+import { bertBody, jevBody, post, readBert, readJev, Refused } from './hosted.ts'
 import { shorten, type Built } from './input.ts'
 import type { Score } from './policy.ts'
 import { addressProblem, keyOf, SERVICES, type Choice } from './shared.ts'
@@ -14,6 +14,11 @@ const REST = 60_000
 /** The model behind an address reads 2,048 tokens, and others are asked quickly and for little money. */
 const BERT_CHARS = 6_000
 const MAX_CHARS = 24_000
+/**
+ * For a server that refused more. StateFirst on OpenKind takes 1,792 tokens with the question, and 3,000 characters did
+ * not fit when they were mostly hashes.
+ */
+const SHORT_CHARS = 2_000
 
 /** The part of the engine's credential store that is used here. Its package is not one of our dependencies. */
 interface Credentials { resolve(ref: string): Promise<{ value: string } | undefined> }
@@ -23,6 +28,8 @@ export class Hosted {
   last: { ms: number; error?: string } | undefined
   #missed = 0
   #restUntil = 0
+  /** The approver that takes only short input. It is not offered more again, because every refusal costs time. */
+  #short: string | undefined
 
   constructor(private readonly ctx: Context, private readonly answerWithin = ANSWER_WITHIN) {}
 
@@ -31,6 +38,7 @@ export class Hosted {
     this.last = undefined
     this.#missed = 0
     this.#restUntil = 0
+    this.#short = undefined
   }
 
   async #key(choice: Choice): Promise<string | undefined> {
@@ -71,10 +79,9 @@ export class Hosted {
     const started = performance.now()
     const within = AbortSignal.timeout(this.answerWithin)
     try {
-      const { input, shortened, cut } = shorten(built, choice.approver === 'bert' ? BERT_CHARS : MAX_CHARS)
       const both = AbortSignal.any([signal, within])
       // Not every provider stops at once when it is told to.
-      const p = await Promise.race([this.#ask(choice, input, both), rejectOn(both)])
+      const { p, shortened, cut } = await Promise.race([this.#fit(choice, built, both), rejectOn(both)])
       const ms = Math.round(performance.now() - started)
       this.last = { ms }
       this.#missed = 0
@@ -90,6 +97,23 @@ export class Hosted {
         this.#restUntil = Date.now() + REST
       }
       throw new Error(message)
+    }
+  }
+
+  /** Asks once more with less when the server refuses. Both share the time for one answer. */
+  async #fit(choice: Choice, built: Built, signal: AbortSignal): Promise<{ p: number; shortened: boolean; cut: boolean }> {
+    const who = JSON.stringify([choice.approver, choice.bert, choice.jev])
+    const full = shorten(built, this.#short === who ? SHORT_CHARS : choice.approver === 'bert' ? BERT_CHARS : MAX_CHARS)
+    try {
+      return { ...full, p: await this.#ask(choice, full.input, signal) }
+    } catch (error) {
+      const { args, request, steps } = full.input
+      // A short input was refused for another reason.
+      if (!(error instanceof Refused) || args.length + request.length + steps.join('').length <= SHORT_CHARS) throw error
+      const less = shorten(built, SHORT_CHARS)
+      const p = await this.#ask(choice, less.input, signal)
+      this.#short = who
+      return { ...less, p }
     }
   }
 

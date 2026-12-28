@@ -219,6 +219,48 @@ describe('approvers', () => {
     expect(hosted.last?.error).toBeUndefined()
   })
 
+  test('that refuse a long input are asked once more with the newest part of it', async () => {
+    const seen: string[] = []
+    let limit = 5_000
+    let status = 422
+    using server = Bun.serve({ port: 0, hostname: '127.0.0.1', async fetch(request) {
+      const { state } = await request.json() as { state: object }
+      seen.push(JSON.stringify(state))
+      return seen.at(-1)!.length > limit ? new Response('EVIL', { status }) : Response.json({ answers: { safe: { noul: 0.25 } } })
+    } })
+    const choice = readChoice({ approver: 'jev', jev: { service: 'custom', url: server.url.href, model: 'm' } })
+    const hosted = new Hosted({ get: () => undefined } as never)
+    const steps = Array.from({ length: 100 }, (_, index) => `step-${index}-${'x'.repeat(90)}`)
+    const long = { ...built, input: { ...input, steps } }
+
+    expect(await hosted.score(choice, long, live())).toEqual({ p: 0.75, complete: false, cut: false })
+    expect(seen).toHaveLength(2)
+    expect(seen[1]).toContain('step-99-')
+    expect(seen[1]).not.toContain('step-0-')
+    expect(seen[1]).toContain(JSON.stringify(input.args))
+    // It remembers that.
+    expect(await hosted.score(choice, long, live())).toMatchObject({ p: 0.75 })
+    expect(seen).toHaveLength(3)
+    // A part of the call itself was left out, so the user is asked whatever the score.
+    expect(await hosted.score(choice, { ...built, input: { ...input, args: 'y'.repeat(20_000) } }, live())).toMatchObject({ cut: true })
+    expect(seen).toHaveLength(4)
+    // Another approver may take more.
+    hosted.reset()
+    limit = 100_000
+    expect(await hosted.score(choice, long, live())).toMatchObject({ complete: true })
+    expect(seen).toHaveLength(5)
+
+    limit = 0
+    for (const [code, body, times] of [[400, long, 2], [413, long, 2], [422, built, 1], [500, long, 1], [429, long, 1]] as const) {
+      status = code
+      hosted.reset()
+      seen.length = 0
+      expect(await hosted.score(choice, body, live())).toBeUndefined()
+      expect([code, seen.length]).toEqual([code, times])
+      expect(hosted.last?.error).toBe(`it answered HTTP ${code}`)
+    }
+  })
+
   test('need a key, a model or an address first', async () => {
     const store: Record<string, string> = {}
     const hosted = new Hosted({ get: () => ({ resolve: async (ref: string) => store[ref] === undefined ? undefined : { value: store[ref] } }) } as never)

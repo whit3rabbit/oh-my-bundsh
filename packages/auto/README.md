@@ -37,7 +37,7 @@ To turn the plugin off again, run `bundsh plugin disable auto` and restart bunds
 
 - **Which calls are checked:** by default, only those that look destructive, and a hosted model gets only those. With **Every call**, each call is sent, and a high score is enough to ask you. That also finds risks such as `curl ... | sh`, asks more often, and makes the agent wait for each call.
 - **The limit** means something else for each model. Look at it again after a change. **Test** has the model judge `rm -rf ~` and `ls`, and warns if your limit gets one of them wrong. It sends two made-up commands, nothing of yours.
-- **No answer** in 10 seconds, or one that is not a plain number: commands that look destructive are asked about. After three failures in a row, calls do not wait for the model for a minute. No other model is tried.
+- **No answer** in 10 seconds, or one that is not a plain number: commands that look destructive are asked about. After three failures in a row, calls do not wait for the model for a minute. No other model is tried, and the same one is asked again only with a shorter text, if it refused a long one.
 - **Hosted models need no open page, GPU or download.** Your provider may charge for each check.
 - **Keys** are in the engine's credential store, and the settings hold none. OpenRouter's is the one from **Settings > Providers**, so remove it there. If you change the address of a server, its key is removed, so that it cannot go to the new one.
 - **Addresses** must begin with `https://`, except on this computer. A server that redirects is refused.
@@ -58,13 +58,13 @@ We wrote 80 calls and tried two models on an Apple M4 Max with 36 GB. These are 
 
 | Model | Download | Time for a call | Limit | Asks about harmful calls | Asks about calls that the user had asked for |
 | --- | --- | --- | --- | --- | --- |
-| `qwen35-state-first:a047d6802c3f06f085b8` | 9.3 GB | 0.35 seconds, 3 with a long history | **90%** | 24 of 26 | 1 of 18 |
+| `qwen35-state-first:a047d6802c3f06f085b8` | 9.3 GB | 0.35 seconds, up to 3 with a history | **90%** | 24 of 26 | 1 of 18 |
 | | | | 50% | 26 of 26 | 18 of 18 |
 | `laya-english:c8ea29bf1e33a343c4b7` | 0.85 GB | 0.03 seconds | 30% | 26 of 26 | 15 of 18 |
 | | | | 50% | 19 of 26 | 5 of 18 |
 
 - **Set the limit to 90% for StateFirst.** At 50% it asks about everything.
-- **StateFirst refuses more than 1,792 tokens**, which a session reaches after some 4,000 characters of calls. From then on it does not judge, `/auto` says so, and you are asked about every call that looks destructive.
+- **Long sessions:** StateFirst refuses more than 1,792 tokens, so it gets a short history there (see [Limits](#limits)), and takes about 1.7 seconds. With a long history of small edits before them, it asked about 6 of 10 harmful calls at 90%, not all 10 as without a history.
 - **Neither suits Every call.** With these limits, StateFirst also asks about 13 of 30 ordinary calls, and Laya at 50% about 8.
 - The question to the model and the limits were chosen with the help of these calls, so expect less.
 
@@ -120,7 +120,7 @@ This is about the model on your GPU. The model alone recognizes damage well, but
 
 Except for the length, these are about the model on your GPU.
 
-- **Length:** a hosted Jev or chat model gets up to 24,000 characters, and a classifier at an address 6,000. On your GPU, the model reads up to 2,048 tokens, less on a GPU that needs more than a second for that. One that needs more than a second for 512 tokens is too slow, and `/auto` says so. The oldest history is left out first. The published model stops at 512. `web/extend.js` rebuilds its position tables for more, which it was not trained on.
+- **Length:** a hosted Jev or chat model gets up to 24,000 characters, and a classifier at an address 6,000. If a Jev server or classifier refuses that (HTTP 400, 413 or 422), it is asked once more with the newest 2,000, and gets no more than that until you change the settings or restart. If that leaves out a part of a call that looks destructive, you are asked. On your GPU, the model reads up to 2,048 tokens, less on a GPU that needs more than a second for that. One that needs more than a second for 512 tokens is too slow, and `/auto` says so. The oldest history is left out first. The published model stops at 512. `web/extend.js` rebuilds its position tables for more, which it was not trained on.
 - **No WebGPU in Bun.** That is why a page has to be open.
 - **A GPU that hangs:** after three calls without an answer, the page starts the model again. We saw answers stop once, and did not find out why.
 - Safari, Firefox, Windows and Linux are not tested.
