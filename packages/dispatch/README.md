@@ -55,6 +55,10 @@ With [worktree](../worktree) turned on (`bundsh plugin enable worktree`, then re
 
 A fork, from `/fork` or from `fork: true` in either dispatch tool, inherits the completed turns of the session, not the current one. A session without a completed turn cannot be forked. A fork uses the model of your session, unless the agent names another that your settings for subagents allow.
 
+In the Web UI's list, a task is indented under the session that started it, and so is a session that you made with **Fork session** (right-click a session, or a task). The arrow in front of a session hides everything under it. The engine draws this, so it stays when you turn this plugin off.
+
+**While this plugin is off, a read-only task keeps its read-only sandbox, but not its other limits.** If you open it and send it a message, its agent can use more tools, and can ask you for permission to write.
+
 ## Messages between sessions
 
 The agent may read and message these only:
