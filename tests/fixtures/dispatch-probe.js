@@ -257,6 +257,27 @@ const probes = {
     return { replies, before, after: tools, running, modes, woken: results.slice(running.length), asked, forked }
   },
 
+  /** What the Web UI's list reads to put a task under the session that started it. */
+  async nested(ctx, script, { here }) {
+    const { agent } = await open(ctx, 'probe-parent', here)
+    await say(agent, 'hi')
+    const started = []
+    for (const command of ['/fork --name writer Write', '/fork --ro --name looker Look']) {
+      const known = new Set(Object.keys(script.seen))
+      script.steps = [{ say: 'done' }]
+      await type(ctx, agent, command)
+      await until(() => Object.keys(script.seen).some(id => !known.has(id)), 'The task did not start')
+      const id = Object.keys(script.seen).find(seen => !known.has(seen))
+      await until(() => ctx.agents.get(id) === undefined, 'The task did not close')
+      started.push(id)
+    }
+    const headers = (await ctx.get('sessionPersistence').list()).map(entry => entry.header ?? entry)
+    return started.map((id) => {
+      const { parentSession, origin } = headers.find(header => header.id === id)
+      return { parentSession, origin }
+    })
+  },
+
   /** The parent is closed and opened again while its child works. */
   async reopened(ctx, script, { here }) {
     const first = await open(ctx, 'probe-parent', here)

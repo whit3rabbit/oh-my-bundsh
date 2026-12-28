@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Added
+
+- Forks and tasks are indented under the session they came from, in the list on the left. The arrow in front of a session hides everything under it, and stays as you left it. This covers **Fork session**, `/fork` and the agent's helpers. Sessions that you forked with **Fork session** before this version stay where they were, because their source was not saved ([#67](https://github.com/whit3rabbit/oh-my-bundsh/pull/67))
+
 ## [0.0.5] - 2026-12-28
 
 A view of what each session did, a system prompt that you can change, and many security fixes in the plugins. The engine is the same as in 0.0.4.
