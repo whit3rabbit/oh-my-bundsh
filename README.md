@@ -82,7 +82,7 @@ A `.env` file in your project is not read, because a repository could use it to 
 
 This overview covers the current branch. See the [changelog](CHANGELOG.md) for features awaiting release.
 
-![29 bundled plugins grouped by task. 26 start enabled. Worktree, pet, and auto are off by default.](assets/features.svg)
+![30 bundled plugins grouped by task. 27 start enabled. Worktree, pet, and auto are off by default.](assets/features.svg)
 
 Switch plugins on or off under **Plugins > Oh My BunDSH**. `bundsh plugin list` also shows `browser`. It comes from [dsh-bun](#built-into-the-engine). You only need a Chromium-based browser if you want the agent to operate web pages.
 
@@ -96,6 +96,7 @@ Switch plugins on or off under **Plugins > Oh My BunDSH**. `bundsh plugin list` 
 | [system-prompt](packages/system-prompt/README.md) | Read, change and reset the start of the system prompt under **Settings > System prompt**. It can include the date. |
 | [thinking](packages/thinking/README.md) | Adjust reasoning effort with the slider, a shortcut or `/effort`. |
 | [context](packages/context/README.md) | See what fills the context window and set the threshold for summaries. |
+| [speed](packages/speed/README.md) | See how many tokens per second the model writes, beside the message box. |
 | [compact](packages/compact/README.md) | Summarize long conversations with `/compact` or `/autocompact`. |
 | [schema-compat](packages/schema-compat/README.md) | Adapt MCP tool schemas for providers such as Kimi, Gemini and OpenAI. |
 
