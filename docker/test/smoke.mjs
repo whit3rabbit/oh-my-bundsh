@@ -51,7 +51,8 @@ try {
   // With a terminal, and the variable that says it is one of Herdr's.
   docker('run', '-dt', '-e', 'HERDR_ENV=1', '--name', name, '-p', '127.0.0.1::3080', '-v', `${name}:/home/dsh`,
     '-v', `${here}:/test:ro`, '-v', `${resolve(here, '../../tests/fixtures')}:/fixtures:ro`, '--entrypoint', 'tini', image, '--', '/test/start.sh')
-  await until(() => /scripted agents finished/u.test(logs()) && (logs().match(/^PROBE /gmu) ?? []).length === 2 && /token=/u.test(logs()), 'start')
+  // Not only at the start of a line: what is written for Herdr has no line end, and can come right before.
+  await until(() => /scripted agents finished/u.test(logs()) && (logs().match(/PROBE \w+ (?:ok|FAIL)/gu) ?? []).length === 2 && /token=/u.test(logs()), 'start')
   const output = logs()
   check(!/^bundsh-|skipping profile bundle/mu.test(output), 'reports no failed plugin')
   check(!output.includes('PLANTED') && spawnSync('docker', ['exec', name, 'test', '-e', 'planted-home']).status === 1, 'runs and reads nothing of the project at the start')

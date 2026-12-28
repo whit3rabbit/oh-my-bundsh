@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button, Input, Modal, SegmentedControl, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { AUDIT_ROUTE, CLEAR_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STREAM_ROUTE, type Body, type Detail, type NetworkEvent, type Status, type StreamMessage } from '../shared.ts'
-import { duration, hiddenIn, isLocal, isUnusual, lookups, matches, outcomeOf, ownerOf, receive, targetOf, type Filter } from '../view.ts'
+import { duration, hiddenIn, isLocal, isUnusual, lookups, matches, outcomeOf, ownerOf, receive, size, targetOf, type Filter } from '../view.ts'
 import css from './NetworkPage.module.css'
 
 type View = 'live' | 'dns' | 'audit'
@@ -39,7 +39,7 @@ function useVisible(): boolean {
 
 interface Live { events: ReadonlyMap<number, NetworkEvent>; status: Status | undefined; connected: boolean }
 
-function useLive(session: string | undefined): Live {
+function useLive(): Live {
   const [live, setLive] = useState<Live>({ events: new Map(), status: undefined, connected: false })
   const visible = useVisible()
   useEffect(() => {
@@ -47,7 +47,7 @@ function useLive(session: string | undefined): Live {
     let source: EventSource
     let timer: ReturnType<typeof setTimeout> | undefined
     const open = (): void => {
-      source = new EventSource(`${STREAM_ROUTE}?${query({ session })}`)
+      source = new EventSource(STREAM_ROUTE)
       source.onmessage = ({ data }: MessageEvent<string>) => {
         const message = JSON.parse(data) as StreamMessage
         setLive(({ events }) => ({ events: receive(events, message), status: message.status, connected: true }))
@@ -63,7 +63,7 @@ function useLive(session: string | undefined): Live {
       clearTimeout(timer)
       source.close()
     }
-  }, [session, visible])
+  }, [visible])
   return live
 }
 
@@ -126,7 +126,7 @@ function Inside({ event }: { event: NetworkEvent }) {
   )
 }
 
-function Row({ event, title, time }: { event: NetworkEvent; title: Title | undefined; time: (at: number) => string }) {
+function Row({ event, title, time }: { event: NetworkEvent; title: Title; time: (at: number) => string }) {
   const [open, setOpen] = useState(false)
   const { text, tone } = outcomeOf(event)
   const target = targetOf(event)
@@ -139,11 +139,12 @@ function Row({ event, title, time }: { event: NetworkEvent; title: Title | undef
       <span className={css.outcome} data-tone={tone}>{text}</span>
       <span className={css.details}>
         <span>{time(event.at)}</span>
-        {title && !event.incoming && !event.unreported && <span className={css.owner}>{ownerOf(event, title)}</span>}
+        {!event.incoming && !event.unreported && <span className={css.owner}>{ownerOf(event, title)}</span>}
         <span>{event.protocol.toUpperCase()}{event.method && ` ${event.method}`}</span>
         {event.incoming && <span>to port {event.port}</span>}
         {event.address !== undefined && event.address !== event.host && event.host !== undefined && <span>{event.address}</span>}
         {event.ms !== undefined && <span>{duration(event.ms)}</span>}
+        {event.ms !== undefined && (event.sent || event.received) ? <span>{size(event.sent ?? 0)} sent, {size(event.received ?? 0)} received</span> : null}
         {event.first && <Tag tone="neutral">new host</Tag>}
         {event.incoming && <Tag tone="neutral">coming in</Tag>}
         {event.unreported && <Tag tone="solid">not reported</Tag>}
@@ -153,7 +154,7 @@ function Row({ event, title, time }: { event: NetworkEvent; title: Title | undef
   )
 }
 
-function Rows({ events, title, time, empty }: { events: readonly NetworkEvent[]; title: Title | undefined; time: (at: number) => string; empty: ReactNode }) {
+function Rows({ events, title, time, empty }: { events: readonly NetworkEvent[]; title: Title; time: (at: number) => string; empty: ReactNode }) {
   if (events.length === 0) return <p className={css.empty}>{empty}</p>
   return (
     <>
@@ -165,7 +166,7 @@ function Rows({ events, title, time, empty }: { events: readonly NetworkEvent[];
   )
 }
 
-function LiveView({ live, filter, title }: { live: Live; filter: Filter; title: Title | undefined }) {
+function LiveView({ live, filter, title }: { live: Live; filter: Filter; title: Title }) {
   const [paused, setPaused] = useState<ReadonlyMap<number, NetworkEvent> | undefined>(undefined)
   const [unusualOnly, setUnusualOnly] = useState(false)
   const events = paused ?? live.events
@@ -206,7 +207,7 @@ function DnsView({ live, filter }: { live: Live; filter: Filter }) {
   )
 }
 
-function AuditView({ status, session, filter, title }: { status: Status | undefined; session: string | undefined; filter: Filter; title: Title | undefined }) {
+function AuditView({ status, filter, title }: { status: Status | undefined; filter: Filter; title: Title }) {
   const [entries, setEntries] = useState<NetworkEvent[] | undefined>(undefined)
   const [error, setError] = useState<string | undefined>(undefined)
   const [busy, setBusy] = useState(false)
@@ -218,7 +219,7 @@ function AuditView({ status, session, filter, title }: { status: Status | undefi
   useEffect(() => {
     const stop = new AbortController()
     const timer = setTimeout(() => {
-      fetch(`${AUDIT_ROUTE}?${query({ session, text })}`, { credentials: 'same-origin', signal: stop.signal })
+      fetch(`${AUDIT_ROUTE}?${query({ text })}`, { credentials: 'same-origin', signal: stop.signal })
         .then(async (response) => {
           if (!response.ok) throw new Error(`The engine answered ${response.status}.`)
           setEntries((await response.json() as { entries: NetworkEvent[] }).entries)
@@ -230,7 +231,7 @@ function AuditView({ status, session, filter, title }: { status: Status | undefi
       clearTimeout(timer)
       stop.abort()
     }
-  }, [session, text, on, asked])
+  }, [text, on, asked])
 
   const change = (route: string, body: object): void => {
     setBusy(true)
@@ -264,7 +265,7 @@ function AuditView({ status, session, filter, title }: { status: Status | undefi
       <div className={css.bar}>
         <span className={css.count}>{entries ? `${shown.length} saved` : 'Loading'}{hidden > 0 && `, ${hidden} on this computer hidden`}</span>
         <Button size="sm" variant="outline" onClick={() => { setAsked(asked + 1) }}>Refresh</Button>
-        <a className={css.link} href={`${AUDIT_ROUTE}?${query({ session, text, export: '1' })}`} download>Export</a>
+        <a className={css.link} href={`${AUDIT_ROUTE}?${query({ text, export: '1' })}`} download>Export</a>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => { setAsking(true) }}>Clear</Button>
       </div>
       {entries && <Rows events={shown} title={title} time={dateAndClock} empty={on ? 'Nothing saved that matches yet.' : 'The log is off and has nothing that matches.'} />}
@@ -298,9 +299,9 @@ function Limits({ status }: { status: Status | undefined }) {
   )
 }
 
-function NetworkPage({ session, title }: { session: string | undefined; title: Title | undefined }) {
+function NetworkPage({ title }: { title: Title }) {
   const id = useId()
-  const live = useLive(session)
+  const live = useLive()
   const [view, setView] = useState<View>('live')
   const [text, setText] = useState('')
   const [local, setLocal] = useState(false)
@@ -321,16 +322,11 @@ function NetworkPage({ session, title }: { session: string | undefined; title: T
       <div id={`${id}-${view}-panel`} role="tabpanel" aria-labelledby={`${id}-${view}`} className={css.panel}>
         {view === 'live' && <LiveView live={live} filter={filter} title={title} />}
         {view === 'dns' && <DnsView live={live} filter={filter} />}
-        {view === 'audit' && <AuditView status={status} session={session} filter={filter} title={title} />}
+        {view === 'audit' && <AuditView status={status} filter={filter} title={title} />}
       </div>
       <Limits status={status} />
     </div>
   )
-}
-
-/** In the sidebar on the right: this session with its subagents. */
-export function SessionNetwork({ sessionId }: PropsRuntime<'sidebar.right.pane.tab'>) {
-  return <div className={css.tab}><NetworkPage key={sessionId} session={sessionId} title={undefined} /></div>
 }
 
 /** In the place of the chat: everything. */
@@ -341,7 +337,7 @@ export function AllNetwork({ useSessions }: PropsRuntime<'main'>) {
       <div className={css.column}>
         <h1>Network</h1>
         <p className={css.intro}>What bundsh itself sends and receives. Click a request to look inside.</p>
-        <NetworkPage session={undefined} title={id => byId[id]?.displayTitle} />
+        <NetworkPage title={id => byId[id]?.displayTitle} />
       </div>
     </div>
   )
