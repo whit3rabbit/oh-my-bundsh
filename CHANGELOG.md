@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+## [0.0.4] - 2026-12-28
+
+Smart routes, an audit of the network, and images for Docker. The engine is now `v0.4.0-rc.1-bun1.5.0-r5-privacy`.
+
 ### Added
 
 - Auto mode (`/auto`) lets you choose the model that checks tool calls, under **Settings > Auto mode**: the small one on your GPU as before, the same kind on a server, Jev from OpenRouter, TypeSafe or your own OpenKind server, or any chat model that you have set up. You can also have every call checked, not only those that look destructive. Each of them has its own limit, and for Jev and chat models you can change the question, how much is sent and how long to wait. It still only asks, and never approves. The hosted services were not tested yet ([#54](https://github.com/whit3rabbit/oh-my-bundsh/pull/54), [#58](https://github.com/whit3rabbit/oh-my-bundsh/pull/58))
@@ -21,6 +25,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Fixed
 
+- On Linux without the program `xdg-user-dir`, as on many servers, the first workspace opens in your home folder. Before, it could not be made ([dsh-bun#117](https://github.com/whit3rabbit/dsh-bun/pull/117))
 - Claude Opus 4.7 and later no longer get a thinking budget, which they refuse, on Anthropic-compatible endpoints that you add under Settings > Providers. Open a provider that you added before and choose **Save** to repair it ([#48](https://github.com/whit3rabbit/oh-my-bundsh/pull/48))
 
 ### Changed
@@ -85,6 +90,7 @@ The first release, with engine `v0.4.0-rc.1-bun1.5.0-privacy`.
 - 22 plugins, of which `auto` and `worktree` are off at first. The [README](https://github.com/whit3rabbit/oh-my-bundsh/tree/v0.0.1#included-plugins) says what each one does
 - The engine's browser, on by default, and its Computer Use on macOS, off by default
 
+[0.0.4]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/whit3rabbit/oh-my-bundsh/releases/tag/v0.0.1
