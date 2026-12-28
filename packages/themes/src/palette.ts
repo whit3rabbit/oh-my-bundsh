@@ -23,7 +23,7 @@ const SURFACES = ['alias-bg-layer-1', 'alias-bg-layer-2', 'alias-bg-layer-3', 'a
 const TEXT: [text: string, background: string][] = [
   ...['alias-bg-base', ...SURFACES].map(background => ['alias-label-primary', background] as [string, string]),
   ['alias-label-secondary', 'alias-bg-base'], ['alias-label-secondary', 'alias-bg-layer-1'], ['alias-label-secondary', 'alias-bg-layer-2'],
-  ['alias-label-primary-foreground', 'alias-button-primary-fill'], ['alias-label-primary-foreground', 'alias-button-contrast-fill'],
+  ['alias-label-primary-foreground', 'alias-button-primary-fill'], ['alias-label-on-color', 'alias-button-primary-fill'], ['alias-label-primary-foreground', 'alias-button-contrast-fill'],
 ]
 /** Signals and lesser text. The engine's own amber has less contrast than text needs, so these are moved a little instead of refused. */
 const SIGNALS = ['alias-label-secondary', 'alias-state-error-primary', 'alias-state-warn-label', 'alias-state-warn-primary', 'alias-state-success-primary', 'alias-state-business-primary', 'alias-link', 'alias-label-tertiary'].map(name => `--dsw-${name}`)
@@ -143,6 +143,7 @@ export function compile(theme: Theme, notes: (note: string) => void = () => {}):
     }
     const button = get('alias-button-primary-fill')
     if (contrast(get('alias-label-primary-foreground'), button) < LEAST_TEXT) { tokens.set('--dsw-alias-label-primary-foreground', readableOn(button, base, text)); moved++ }
+    if (contrast(get('alias-label-on-color'), button) < LEAST_TEXT) { tokens.set('--dsw-alias-label-on-color', readableOn(button, base, text)); moved++ }
     if (contrast(get('alias-label-primary-foreground'), get('alias-button-contrast-fill')) < LEAST_TEXT) { tokens.set('--dsw-alias-button-contrast-fill', button); moved++ }
 
     const surfaces = [base, get('alias-bg-layer-1'), get('alias-bg-layer-2')]

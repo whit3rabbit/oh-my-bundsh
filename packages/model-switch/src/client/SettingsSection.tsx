@@ -3,7 +3,7 @@
  * planning (`/plan`), plan execution, and auxiliary tasks.
  */
 
-import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-api-remotes/client'
 import type { ModelSelectionConfig, RouteSwitchConfig } from '../shared.ts'
@@ -87,6 +87,14 @@ export function SettingsSection(props: SettingsSectionProps) {
   )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [auxCustomOpen, setAuxCustomOpen] = useState(false)
+  const inFlightRef = useRef(0)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
 
   const value = snap.value
   const subagent: RouteSwitchConfig = useMemo(
@@ -110,17 +118,15 @@ export function SettingsSection(props: SettingsSectionProps) {
     return null
   }
 
-  const inFlightRef = useRef(0)
-
   const runWrite = (task: Promise<void>): void => {
     inFlightRef.current += 1
     setBusy(true)
     setError(null)
     void task.catch((cause: unknown) => {
-      setError(cause instanceof Error ? cause.message : String(cause))
+      if (mountedRef.current) setError(cause instanceof Error ? cause.message : String(cause))
     }).finally(() => {
       inFlightRef.current -= 1
-      if (inFlightRef.current === 0) setBusy(false)
+      if (inFlightRef.current === 0 && mountedRef.current) setBusy(false)
     })
   }
 
@@ -202,12 +208,21 @@ export function SettingsSection(props: SettingsSectionProps) {
           title={t('auxiliaryTitle')}
           hint={t('auxiliaryHint')}
           defaultLabel={t('modeAutomatic')}
-          route={auxiliary}
+          route={auxiliary.mode === 'custom' || !auxCustomOpen
+            ? auxiliary
+            : { mode: 'custom', ...(auxiliary.selection === undefined ? {} : { selection: auxiliary.selection }) }}
           sessionId={undefined}
           access={access}
           t={t}
           busy={disabled}
-          onChange={(next) => { runWrite(store.saveAuxiliary(next)) }}
+          onChange={(next) => {
+            if (next.mode === 'custom' && next.selection === undefined) {
+              setAuxCustomOpen(true)
+              return
+            }
+            setAuxCustomOpen(false)
+            runWrite(store.saveAuxiliary(next))
+          }}
         />
       ) : null}
     </div>

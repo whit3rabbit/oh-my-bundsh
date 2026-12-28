@@ -86,6 +86,8 @@ export class Petdex {
       // The sheet is what makes a pet, so it comes last and whole.
       await writeFile(partial, body)
       await rename(partial, join(folder, file))
+      const alternate = file.endsWith('.webp') ? 'spritesheet.png' : 'spritesheet.webp'
+      await rm(join(folder, alternate), { force: true })
     } finally {
       await rm(partial, { force: true })
     }
@@ -101,7 +103,11 @@ export class Petdex {
     return entry
   }
 
-  #entries(): Promise<Entry[]> {
+  async #entries(): Promise<Entry[]> {
+    if (!await this.connected()) {
+      this.#list = undefined
+      throw new Refusal(403, 'Petdex is not connected.')
+    }
     if (this.#list && Date.now() < this.#list.until) return this.#list.entries
     const list = { until: Date.now() + FRESH, entries: this.#read() }
     this.#list = list

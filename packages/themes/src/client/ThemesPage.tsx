@@ -137,7 +137,19 @@ function ImportDialog({ ui, stage, onDone, onClose }: { ui: DshPrimitives; stage
         </label>
         <label>
           Or paste its text
-          <textarea className="bth-text" spellCheck={false} value={pasted} onChange={(event) => { setPasted(event.currentTarget.value) }} />
+          <textarea
+            className="bth-text"
+            spellCheck={false}
+            value={pasted}
+            onChange={(event) => {
+              setPasted(event.currentTarget.value)
+              if (found !== undefined) {
+                setFound(undefined)
+                stage.preview(undefined)
+              }
+              if (error) setError('')
+            }}
+          />
         </label>
         <div><ui.Button variant="secondary" size="sm" disabled={!pasted.trim() || busy} onClick={() => void inspect([{ name: 'Pasted theme', text: pasted }])}>Preview the text</ui.Button></div>
         {error && <div className="bth-error" role="alert">{error}</div>}

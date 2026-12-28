@@ -27,7 +27,7 @@ import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
 import { dirname, join, sep } from 'node:path'
 import { createInterface } from 'node:readline'
-import { trustedProgram } from '../trusted-path.ts'
+import { trustedPath, trustedProgram } from '../trusted-path.ts'
 import { debugLog } from './search-debug.ts'
 
 export type Engine = 'fd' | 'rg'
@@ -321,6 +321,7 @@ export function rgArgv(query: string): string[] {
   const escaped = escapeGlob(query)
   return [
     '--files',
+    '--no-config',
     '--hidden',
     '--no-ignore',
     ...skipGlobs,
@@ -425,6 +426,7 @@ function runChild(
   if (probe.engine === 'rg') {
     const child = spawner(probe.binary, rgArgv(query), {
       cwd: root,
+      env: { ...process.env, PATH: trustedPath(root) },
       stdio: ['ignore', 'pipe', 'ignore'],
     })
     return streamLines(child, cap).then(({ lines, truncated }) => {
@@ -469,7 +471,7 @@ let runner = runChild
 export type EngineSpawner = (
   binary: string,
   argv: readonly string[],
-  options: { cwd: string, stdio: ['ignore', 'pipe', 'ignore'] },
+  options: { cwd: string, env?: NodeJS.ProcessEnv, stdio: ['ignore', 'pipe', 'ignore'] },
 ) => ChildProcess
 /**
  * Child spawn behind runChild — injectable so tests can drive the real

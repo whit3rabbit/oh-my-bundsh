@@ -107,10 +107,27 @@ async function openGit(ctx: Context, agent: Agent, signal: AbortSignal): Promise
   const executable = await ctx.subprocess.resolveExecutable('git', { PATH }, signal)
   /** Output lines, or undefined when git refuses. */
   const run = async (...args: string[]): Promise<string[] | undefined> => {
+    const env: Record<string, string | undefined> = {
+      PATH,
+      GIT_ALLOW_PROTOCOL: 'none',
+      GIT_NO_LAZY_FETCH: '1',
+      GIT_OPTIONAL_LOCKS: '0',
+      GIT_TERMINAL_PROMPT: '0',
+      GIT_EDITOR: ':',
+      GIT_SEQUENCE_EDITOR: ':',
+      GIT_PAGER: '',
+    }
+    for (const key of [
+      'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY',
+      'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_CONFIG', 'GIT_CONFIG_PARAMETERS',
+      'GIT_CONFIG_COUNT', 'GIT_EXTERNAL_DIFF', 'GIT_EXEC_PATH', 'GIT_TEMPLATE_DIR',
+      'GIT_COMMON_DIR', 'GIT_NAMESPACE', 'GIT_SSH', 'GIT_SSH_COMMAND',
+      'GIT_ASKPASS', 'GIT_PROXY_COMMAND',
+    ]) env[key] = undefined
     const handle = ctx.subprocess.spawn({
-      argv: [executable, '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args],
+      argv: [executable, '--no-pager', '--no-replace-objects', '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', '-c', 'log.showSignature=false', ...args],
       cwd, signal, graceMs: 1000,
-      env: { PATH, GIT_ALLOW_PROTOCOL: 'none', GIT_NO_LAZY_FETCH: '1', GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' },
+      env,
       stdio: { stdin: 'ignore', stdout: { maxBytes: 1024 * 1024 }, stderr: { maxBytes: 4096 } },
     })
     const { exitCode } = await handle.done

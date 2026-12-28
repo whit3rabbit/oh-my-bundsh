@@ -61,12 +61,15 @@ export function applyEdits(text: string, edits: readonly LspTextEdit[], name: st
   const lines = new Map<number, number>()
   for (const { start, end, line: number, newText } of sorted) {
     const old = end >= start && end <= text.length ? text.slice(start, end) : ''
-    const adjacent = (start >= name.length && text.slice(start - name.length, start) === name)
-      || text.slice(start, start + name.length) === name
-      || isNameChar(text[start - 1])
-      || isNameChar(text[start])
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start || start < position || end > text.length
-      || (old === '' ? !adjacent : !old.includes(name))) {
+    const beforeName = start >= name.length && text.slice(start - name.length, start) === name && !isNameChar(text[start - name.length - 1])
+    const afterName = text.slice(start, start + name.length) === name && !isNameChar(text[start + name.length])
+    const adjacent = beforeName || afterName
+    const validOld = old === '' ? adjacent
+      : !/[\r\n]/u.test(old)
+        && (old === name || old === `#${name}` || old === `r#${name}`)
+        && !isNameChar(text[start - 1])
+        && !isNameChar(text[end])
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start || start < position || end > text.length || !validOld) {
       throw new LspError(`The language server's edits do not replace "${name}" in ${path}. Point at the symbol itself. If you did, the file may have changed, so try again. Nothing was changed.`, 'LSP_STALE_EDIT')
     }
     content += text.slice(position, start)
@@ -109,6 +112,34 @@ export function registerRename(ctx: Context, extensions: string): void {
     return { mark, text: text.slice(mark.length) }
   }
 
+  const toFilePath = (uri: string): string | undefined => {
+    if (!uri.startsWith('file:')) return undefined
+    try {
+      return fileURLToPath(uri)
+    } catch {
+      return undefined
+    }
+  }
+
+  /** Whether an edit position lies inside a named `import { ... }` clause (linear-time scan). */
+  const isInNamedImport = (text: string, starts: readonly number[], position: LspPosition): boolean => {
+    const lineStart = starts[position.line]
+    if (lineStart === undefined) return false
+    const offset = lineStart + position.character
+    if (offset < 0 || offset > text.length) return false
+    const open = text.lastIndexOf('{', offset)
+    if (open < 0) return false
+    const close = text.indexOf('}', open)
+    if (close >= 0 && close < offset) return false
+    let boundary = -1
+    for (const delimiter of [';', '}', '\r', '\n']) {
+      const idx = text.lastIndexOf(delimiter, open - 1)
+      if (idx > boundary) boundary = idx
+    }
+    const header = text.slice(boundary + 1, open)
+    return /^\s*import\s+(?:type\s+)?(?:[\p{ID_Start}_$][\p{ID_Continue}$]*\s*,\s*)?$/u.test(header)
+  }
+
   /**
    * Every edit for a rename. TypeScript never lets one spread through an import: at a use it only writes
    * `import { old as new }`, and at the declaration it writes `import { new as old }` in the other files. Both are
@@ -121,9 +152,12 @@ export function registerRename(ctx: Context, extensions: string): void {
       const found = await ctx.lsp.query({ ...request, operation: 'goToDefinition' }, signal)
       const [place, ...others] = found.kind === 'locations' ? found.locations : []
       // What another package declares cannot be renamed there, so then the alias is the right answer.
-      if (found.kind === 'locations' && place && others.length === 0
-        && place.uri.startsWith(`${found.resolvedWorkspaceUri}/`) && !place.uri.includes('/node_modules/')) {
-        files = await ctx.lsp.rename({ ...request, filePath: fileURLToPath(place.uri), position: place.range.start }, signal)
+      const targetPath = place && others.length === 0 ? toFilePath(place.uri) : undefined
+      if (place && targetPath !== undefined && !place.uri.includes('/node_modules/')) {
+        const target = await ctx.fs.resolve(targetPath, signal ? { signal } : {})
+        if (ctx.fs.contains(root, target)) {
+          files = await ctx.lsp.rename({ ...request, filePath: targetPath, position: place.range.start }, signal)
+        }
       }
     }
     const result: LspFileEdits[] = []
@@ -133,11 +167,11 @@ export function registerRename(ctx: Context, extensions: string): void {
         result.push({ uri, edits })
         continue
       }
-      if (!uri.startsWith('file:')) {
+      const filePath = toFilePath(uri)
+      if (filePath === undefined) {
         result.push({ uri, edits })
         continue
       }
-      const filePath = fileURLToPath(uri)
       const target = await ctx.fs.resolve(filePath, signal ? { signal } : {})
       if (!ctx.fs.contains(root, target)) {
         result.push({ uri, edits })
@@ -146,8 +180,7 @@ export function registerRename(ctx: Context, extensions: string): void {
       const { text } = await read(target, signal)
       const starts = lineStarts(text)
       // An alias in `export { new as old }` keeps the name that others import, so it stays.
-      const imports = aliases.filter(({ range: { start } }) =>
-        /(?:^|[;}\r\n])\s*import\s+(?:type\s+)?(?:[\p{ID_Start}_$][\p{ID_Continue}$]*\s*,\s*)?\{[^{}]*$/u.test(text.slice(0, (starts[start.line] ?? 0) + start.character)))
+      const imports = aliases.filter(({ range: { start } }) => isInNamedImport(text, starts, start))
       result.push({ uri, edits: edits.filter(edit => !imports.includes(edit)) })
       for (const { range } of imports) {
         for (const local of await ctx.lsp.rename({ ...request, filePath, position: range.start }, signal)) {
@@ -172,7 +205,7 @@ export function registerRename(ctx: Context, extensions: string): void {
     if (name === undefined) throw new LspError(`There is no name at ${args.file_path}:${args.line}:${args.character}`, 'LSP_INVALID_ARGS')
     const files = new Map<string, { target: FsTarget; path: string; edits: LspTextEdit[] }>()
     for (const { uri, edits } of await collect({ filePath: args.file_path, workspaceRoot, position, newName: args.new_name }, name, root, signal)) {
-      const file = uri.startsWith('file:') ? fileURLToPath(uri) : undefined
+      const file = toFilePath(uri)
       const target = file === undefined ? undefined : await ctx.fs.resolve(file, options)
       // Renaming only the part inside the project would break the code, so refuse all of it.
       if (target === undefined || !ctx.fs.contains(root, target)) {

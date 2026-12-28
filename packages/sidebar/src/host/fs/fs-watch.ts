@@ -70,6 +70,7 @@ export function createDirectoryWatchers(
   onError: (dir: string, error: unknown) => void,
 ): DirectoryWatchers {
   const watchers = new Map<string, { watcher: FSWatcher, timer: NodeJS.Timeout | undefined }>()
+  let closed = false
 
   const drop = (dir: string): void => {
     const entry = watchers.get(dir)
@@ -105,6 +106,8 @@ export function createDirectoryWatchers(
 
   return {
     add(dir) {
+      if (closed)
+        return false
       if (watchers.has(dir))
         return true
       if (watchers.size >= MAX_WATCHES)
@@ -127,6 +130,7 @@ export function createDirectoryWatchers(
     },
     remove: drop,
     close() {
+      closed = true
       for (const dir of [
         ...watchers.keys(),
       ]) drop(dir)

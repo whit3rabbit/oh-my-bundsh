@@ -102,7 +102,15 @@ export class ThemeLibrary implements ThemesService {
     const imported = importTheme(files)
     // An exported theme of ours keeps its id. The copy gets one of its own.
     const taken = (id: string): boolean => BUILTIN.some(theme => theme.id === id) || this.registered.has(id)
-    if (taken(imported.theme.id)) imported.theme.id = `my-${imported.theme.id}`.slice(0, 48).replace(/-$/u, '')
+    if (taken(imported.theme.id)) {
+      const base = `my-${imported.theme.id}`.slice(0, 48).replace(/-$/u, '')
+      let candidate = base
+      for (let n = 2; taken(candidate); n++) {
+        const suffix = `-${n}`
+        candidate = `${base.slice(0, 48 - suffix.length).replace(/-$/u, '')}${suffix}`
+      }
+      imported.theme.id = candidate
+    }
     return imported
   }
 

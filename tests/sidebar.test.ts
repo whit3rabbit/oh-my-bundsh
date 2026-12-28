@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { compileExcludePatterns } from '../packages/sidebar/src/host/fs/exclude-patterns.ts'
-import { createWorkspaceFile, existingUploadTargets, mkdirWorkspaceEntry, writeWorkspaceText, writeWorkspaceUpload } from '../packages/sidebar/src/host/fs/fs-operations.ts'
+import { createWorkspaceFile, existingUploadTargets, mkdirWorkspaceEntry, removeWorkspaceEntry, writeWorkspaceText, writeWorkspaceUpload } from '../packages/sidebar/src/host/fs/fs-operations.ts'
 import { lastLineBreakEnd } from '../packages/sidebar/src/host/fs/text-encoding.ts'
 import { conversationModelRoute, writtenRepoOf } from '../packages/sidebar/src/host/git/git-suggest.ts'
 import { buildSidebar } from '../scripts/build-sidebar.ts'
@@ -260,3 +260,13 @@ test('lib is the build of the current source', async () => {
     if (readFileSync(join(out, name), 'utf8') !== readFileSync(join(lib, name), 'utf8')) throw new Error(`lib/${name} is out of date. Run: bun scripts/build-sidebar.ts`)
   }
 }, 60_000)
+
+test.skipIf(process.platform === 'win32')('removeWorkspaceEntry refuses deleting through a symlinked parent outside workspace', async () => {
+  const workspace = temp()
+  const outside = temp()
+  const target = join(outside, 'keep.txt')
+  writeFileSync(target, 'keep')
+  symlinkSync(outside, join(workspace, 'escape'))
+  await expect(removeWorkspaceEntry({ cwd: workspace, path: join(workspace, 'escape/keep.txt') })).rejects.toThrow(/outside the workspace/)
+  expect(existsSync(target)).toBe(true)
+})

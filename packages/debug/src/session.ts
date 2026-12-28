@@ -68,7 +68,12 @@ export class Session {
     this.breakpoints = breakpoints
     const full = { ...target, temp }
     const argv = await confine([command, ...args, ...adapter.argv(full, socket)], temp)
+    if (this.ended) throw aborted()
     const dialled = adapter.transport === 'dials' ? await this.listen() : undefined
+    if (this.ended) {
+      this.server?.close()
+      throw aborted()
+    }
     const child = this.process = spawn({
       argv, cwd: adapter.inProject ? target.cwd : temp, env: { ...env, ...adapter.env?.(full), [MARK]: temp }, graceMs: 2000,
       stdio: { stdin: 'pipe', stdout: 'pipe', stderr: adapter.output === 'pipes' ? 'pipe' : { maxBytes: 64 * 1024 } },
@@ -119,7 +124,8 @@ export class Session {
     this.breakpoints = breakpoints
     const lines: string[] = []
     // The last connection is the one that runs the code. Answers of the others say little.
-    for (const peer of this.peers) {
+    for (const peer of [...this.live()]) {
+      if (!peer.connection.open) continue
       lines.length = 0
       for (const file of files) lines.push(...await this.sendBreakpoints(peer, file, signal))
     }
@@ -236,7 +242,7 @@ export class Session {
       const live = this.live()
       this.ended = true
       this.changed.resolve()
-      const family = this.process ? findFamily(this.temp) : []
+      const family = this.process ? await findFamily(this.temp) : []
       await Promise.allSettled(live.map(({ connection, canTerminate }) =>
         connection.request('disconnect', canTerminate ? { terminateDebuggee: true } : {}, { timeoutMs: 1500 })))
       for (const { connection } of this.peers) connection.close()
@@ -244,7 +250,7 @@ export class Session {
       if (this.process) {
         this.process.terminate()
         await this.process.waitForExit().catch(() => false)
-        endLeftovers(this.temp, family)
+        await endLeftovers(this.temp, family)
       }
       if (this.adapter.output === 'file') this.readOutputFile()
       rmSync(this.temp, { recursive: true, force: true })
@@ -270,6 +276,11 @@ export class Session {
 
   /** Go through the start of a session on a new connection, as the protocol prescribes. */
   private async attach(input: Readable, output: Writable, how: 'launch' | 'attach', args: Record<string, unknown>, signal?: AbortSignal): Promise<void> {
+    if (this.ended) {
+      input.destroy()
+      output.destroy()
+      return
+    }
     const initialized = Promise.withResolvers<void>()
     initialized.promise.catch(() => {})
     const peer: Peer = {

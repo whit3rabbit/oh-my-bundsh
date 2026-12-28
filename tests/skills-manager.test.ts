@@ -8,6 +8,7 @@ import {
   createSkill,
   globalRoots,
   importSkillUpload,
+  parseFrontmatter,
   projectRoots,
   readScannedSkill,
   readSkillDetail,
@@ -636,6 +637,25 @@ describe('in the real engine', () => {
       expect(mpBody.data.available).toBe(false)
     })
   }, 40_000)
+
+  test('parseFrontmatter anchors at start and handles large documents linearly', () => {
+    const doc = 'Intro text\n\n---\na: 1\n---\n\nEnd\n'
+    expect(parseFrontmatter(doc)).toEqual({ data: {}, body: doc, hasBlock: false })
+    const started = performance.now()
+    expect(parseFrontmatter('x\n' + '---\n'.repeat(10_000)).hasBlock).toBe(false)
+    expect(performance.now() - started).toBeLessThan(100)
+  })
+
+  test('ManagerStore.read recovers from corrupted state.json', () => {
+    const home = temp()
+    const store = new ManagerStore(home)
+    const stateFile = join(home, 'skills-manager', 'state.json')
+    mkdirSync(dirname(stateFile), { recursive: true })
+    writeFileSync(stateFile, '{not json')
+    expect(store.read()).toEqual({ version: 1, disabledSkills: [], disabledSources: [], enabledSources: [], entryLocation: 'both' })
+    writeFileSync(stateFile, 'null')
+    expect(store.read()).toEqual({ version: 1, disabledSkills: [], disabledSources: [], enabledSources: [], entryLocation: 'both' })
+  })
 })
 
 describe('npx skills', () => {

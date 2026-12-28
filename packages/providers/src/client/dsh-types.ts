@@ -74,7 +74,7 @@ export interface ClientRemote {
 }
 
 export interface ConfigFormsDescribe {
-  ensure(): Promise<void>
+  ensure(options?: { refresh?: boolean }): Promise<void>
   getSnapshot(): { readonly view?: SettingsDocumentView; readonly error?: string }
   acceptView(view: SettingsNamespaceView): void
 }

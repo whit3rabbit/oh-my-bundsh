@@ -71,7 +71,7 @@ export function apply(ctx: Context): void {
       requestBody: 'buffered',
       fetch: async (request) => {
         // Another site can only send this type after a preflight, which the engine does not answer.
-        if (request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') return reply(415, { error: 'Expected JSON.' })
+        if (request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') return reply(415, { error: 'Expected JSON.' })
         try {
           const { session, window } = await request.json() as { session?: unknown; window?: unknown }
           if (typeof session !== 'string' || (window !== null && typeof window !== 'number')) return reply(400, { error: 'No session or window given.' })

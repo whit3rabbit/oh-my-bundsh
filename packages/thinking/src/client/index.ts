@@ -128,8 +128,16 @@ export function apply(ctx: Context): void {
       }
       const model = findCurrentModel(state)
       const choices = buildEffortChoices(model?.reasoning, state.current.provider)
-      if (choices.length === 0) {
-        return { status: 'blocked', reason: 'Current model does not support thinking effort' }
+      if (choices.length <= 1) {
+        return {
+          status: 'blocked',
+          reason: choices.length === 0
+            ? 'Current model does not support thinking effort'
+            : 'Current model has only one thinking effort level',
+        }
+      }
+      if (state.pending !== null && (state.pending.provider !== state.current.provider || state.pending.model !== state.current.model)) {
+        return { status: 'blocked', reason: 'Model switch in progress' }
       }
       const baseEffort = state.pending !== null
         ? state.pending.reasoningEffort

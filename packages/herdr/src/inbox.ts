@@ -23,7 +23,7 @@ export function ownsTerminal(): boolean {
     if (process.platform === 'linux') {
       // After the command's name, which may contain anything: state, parent, process group, session, terminal, its foreground group.
       const fields = readFileSync('/proc/self/stat', 'utf8').split(') ').at(-1)?.split(' ')
-      return fields?.[2] === fields?.[5]
+      return Boolean(fields && fields.length > 5 && fields[2] && fields[2] === fields[5])
     }
     return Bun.spawnSync(['/bin/ps', '-o', 'stat=', '-p', String(process.pid)]).stdout.includes('+')
   } catch {
@@ -45,6 +45,7 @@ export function openInbox(ctx: Context): void {
   async function deliver(text: string): Promise<void> {
     if (lifecycle.signal.aborted) return
     if (session && ctx.workspaceRegistry.archivedSessionIds.includes(session)) session = undefined
+    const hadSession = session !== undefined
     try {
       session ??= (await ctx.sessionController.create({ cwd: process.cwd() })).sessionId
       if (lifecycle.signal.aborted) return
@@ -54,8 +55,9 @@ export function openInbox(ctx: Context): void {
       }, lifecycle.signal)
     } catch (error) {
       if (lifecycle.signal.aborted) return
-      session = undefined
-      say(`Not delivered: ${error instanceof Error ? error.message : String(error)}`)
+      const message = error instanceof Error ? error.message : String(error)
+      if (!hadSession || /not found|archived|deleted|unknown session/iu.test(message)) session = undefined
+      say(`Not delivered: ${message}`)
     }
   }
 
@@ -69,7 +71,7 @@ export function openInbox(ctx: Context): void {
 
   const keyboard = new Keyboard({
     submit: (message) => { delivering = delivering.then(() => deliver(message)) },
-    echo: (text) => { stdout.write(text) },
+    echo: (text) => { try { stdout.write(text) } catch { /* closed tty */ } },
     interrupt: () => { process.kill(process.pid, 'SIGINT') },
   })
 
@@ -88,8 +90,12 @@ export function openInbox(ctx: Context): void {
 
   ctx.effect(() => {
     const read = (chunk: string): void => { keyboard.feed(chunk) }
-    stdin.setEncoding('utf8').setRawMode(true).on('data', read)
-    stdout.write(START)
+    try {
+      stdin.setEncoding('utf8').setRawMode(true).on('data', read)
+    } catch {
+      return () => { lifecycle.abort() }
+    }
+    try { stdout.write(START) } catch { /* closed tty */ }
     return () => {
       lifecycle.abort()
       stdin.off('data', read)

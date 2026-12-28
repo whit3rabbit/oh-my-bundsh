@@ -54,8 +54,13 @@ function createWorkflowEventMirror(ctx: Context): { entries: (sessionId: string)
     if (typeof sessionId !== 'string' || !event.type.startsWith('tool-workflow/'))
       return
     let list = perSession.get(sessionId)
-    if (list === undefined)
+    if (list === undefined) {
+      if (perSession.size >= 128) {
+        const oldest = perSession.keys().next().value
+        if (oldest !== undefined) perSession.delete(oldest)
+      }
       perSession.set(sessionId, list = [])
+    }
     // The vendored cordis `on` overload wins over the plugin's string-keyed
     // one and types the event as the rich SessionEvent union; the mirror
     // only ever needs the minimal structural slice, so restate it here.
@@ -70,7 +75,10 @@ function createWorkflowEventMirror(ctx: Context): { entries: (sessionId: string)
       list.splice(0, list.length - MIRROR_MAX_ENTRIES)
     }
   })
-  ctx.effect(() => dispose, 'bundsh-sidebar: workflow event mirror')
+  ctx.effect(() => () => {
+    dispose()
+    perSession.clear()
+  }, 'bundsh-sidebar: workflow event mirror')
   return {
     entries: sessionId => perSession.get(sessionId) ?? [],
   }

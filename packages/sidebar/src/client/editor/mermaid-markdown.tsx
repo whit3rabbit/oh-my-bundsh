@@ -533,7 +533,10 @@ function MermaidDiagram({ code, owner, initiallyNearViewport }: MermaidDiagramPr
   }, [scheduleRender])
 
   // Unmounting the preview drops renders that are still queued.
-  useEffect(() => () => { generationRef.current += 1 }, [])
+  useEffect(() => () => {
+    generationRef.current += 1
+    window.clearTimeout(copyTimer.current)
+  }, [])
 
   const onCopy = useCallback(() => {
     if (copied)

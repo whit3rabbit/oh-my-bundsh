@@ -44,7 +44,7 @@ const DESTRUCTIVE: [RegExp | RegExp[], string][] = [
     [/\sworktree\s+remove\s/u, /(?:^|\s)(?:--force|-f)\b/u],
     [/\s(?:restore\s|stash\s+(?:drop|clear)|reflog\s+expire|filter-branch|filter-repo)/u],
   ].map(parts => [[/\bgit\b/u, ...parts], 'discards Git work'] satisfies [RegExp[], string])),
-  [/\b(?:drop\s+(?:table|database|schema|view|index|user|role|column|collection)|truncate\s+(?:table\s+)?\w|dropdb\b|dropDatabase\b|flushall\b|flushdb\b|deleteMany\(\s*(?:\{\s*\})?\s*\)|migrate\s+reset\b|--force-reset\b|db:(?:drop|reset)\b)/iu, 'deletes database content'],
+  [/\b(?:drop\s+(?:table|database|schema|view|index|user|role|column|collection)|truncate\s+(?:table\s+)?\w|dropdb\b|dropDatabase\b|flushall\b|flushdb\b|deleteMany\(\s*(?:\{\s*\}\s*)?\)|migrate\s+reset\b|--force-reset\b|db:(?:drop|reset)\b)/iu, 'deletes database content'],
   [/\bdelete\s+from\s+[^\s;]+\s*(?:;|["'`]|$)/iu, 'deletes every row of a table'],
   [[/\b(?:terraform|tofu|pulumi)\b/iu, /\sdestroy\b/iu], 'deletes infrastructure'],
   [[/\b(?:kubectl|gcloud)\b/iu, /\sdelete\b/iu], 'deletes infrastructure'],

@@ -223,7 +223,7 @@ export function planArchive(selections: readonly string[], spec: ArchiveToolSpec
     base = parent
   }
   const args = selections.map(selection => toArchiveName(relative(base, selection)))
-  if (args.some(name => name === '' || name === '..' || name.startsWith('../'))) {
+  if (args.some(name => name === '' || name === '..' || name.startsWith('../') || isAbsolute(name) || /^[A-Za-z]:\//u.test(name))) {
     throw new SidebarError('bad-request', 'selection is not below the archive root')
   }
   // Refused, not quoted — see the module header.
