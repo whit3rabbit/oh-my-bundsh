@@ -29,8 +29,8 @@ The list shows about how many tokens each description takes, and the bar above i
 
 | Source | Your home folder | Project |
 | --- | --- | --- |
-| Oh My BunDSH | `~/.bundsh/skills` | `.dsh/skills` |
-| Shared by agents | `~/.agents/skills` | `.agents/skills` |
+| Bundsh skills | `~/.bundsh/skills` | `.dsh/skills` |
+| Shared Agent | `~/.agents/skills` | `.agents/skills` |
 | Claude Code | `~/.claude/skills` | `.claude/skills` |
 | Codex | `~/.codex/skills` | `.codex/skills` |
 | Cursor | `~/.cursor/skills` | `.cursor/skills` |
@@ -64,14 +64,15 @@ When several sources have a skill with the same name, a project's copy wins over
 
 Adding and removing is refused when an app has another skill with the same name in its folder, one that is neither a link to the shared copy nor equal to it. `npx skills remove -g` deletes such a folder too, also one that you wrote yourself, so take care with it in a terminal.
 
-It is also refused in a project when `.agents/skills`, an app's folder or the lock file is a link that leaves the project, and in your home folder when `DSH_AGENTS_HOME` is set to another folder than `~/.agents`.
+Both are also refused in a project when `.agents/skills`, an app's folder or the lock file is a link that leaves the project.
+
+Adding is refused, too, for a skill that is already installed from another source or whose installed copy you changed, and in your home folder when `DSH_AGENTS_HOME` is set to another folder than `~/.agents`. **Remove** warns you when you changed the copy, and your changes are lost.
 
 ## With and without marketplace
 
 Both plugins work alone. With both on, they share what is installed and which skills are switched off: a switch on the page does the same as `/skills disable` and `/skills enable`, and the **Marketplace** tab uses the same files as `/marketplace` and `/skills`.
 
-- **Upgrade** on the tab uses the catalog as it was last refreshed. Click **Refresh** first. `/marketplace upgrade` does both.
-- With marketplace off, this plugin keeps a list of switched-off skills of its own. The lists are not merged. A skill that you switched off while marketplace was on shows up again when you turn marketplace off. One that you switched off while it was off stays hidden afterwards, until you switch it on again on the page: `/skills enable` does not know of it.
+- With marketplace off, this plugin keeps its own list of switched-off skills. When you turn marketplace on, that list moves into marketplace's. When you turn marketplace off, the skills on marketplace's list show up again.
 - Switched-off sources are always kept by this plugin.
 
 ## Safety and privacy

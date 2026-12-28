@@ -19,7 +19,7 @@ The first match wins. Any other endpoint gets the original schema. So does every
 
 ## Behavior
 
-- **The sent schema accepts at least what the original does**, so no valid call is lost and nothing is renamed. The exception is a schema that only implies its type: one with `properties` is read as an object, and one with `items` as an array.
+- **The sent schema accepts at least what the original does**, so no valid call is lost and nothing is renamed. There are two exceptions. A schema that only implies its type gets one: with `properties` it is read as an object, and with `items` as an array. And when alternatives are merged into one object, a property that only some of them describe keeps that description for all.
 - Limits that `kimi` and `gemini` cannot hold, such as `minimum`, move into the description, where the model can read them. So do patterns that are removed for the others.
 - The tool, or its MCP server, still checks arguments against the original. A call the endpoint now lets through can fail there, and the model sees why.
 - `kimi` and `gemini` get references written out. One that contains itself is written out once, then accepts anything. So does what is left of a schema after 5,000 nodes.

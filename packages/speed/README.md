@@ -33,3 +33,7 @@ Makes no network requests and saves nothing. It reads the events that the page a
 `src/meter.ts` measures, and `src/client` registers in the slot `conversation.input.right`. It follows the session's `eventSource`, not `useTrajectory`: that hook has the same numbers, but it keeps the whole Trajectory view up to date for as long as the session is open.
 
 The browser cannot load TypeScript, so its build is committed in `lib`. After a change in `src/client` or `src/meter.ts`, run `bun scripts/build-speed.ts`.
+
+## Origin
+
+Written for bundsh.

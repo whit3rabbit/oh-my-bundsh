@@ -2,9 +2,9 @@
 
 Adds the group **Oh My BunDSH** to the **Plugins** page of the Web UI. It lists every plugin from this repository, with an icon and a switch. Select one to read what it does and see a picture of it. It is on by default.
 
-- A switch applies at once. It writes the same setting as `bundsh plugin enable` and `disable`.
+- A switch writes the same setting as `bundsh plugin enable` and `disable`, and usually applies at once.
 - The agent's browser and computer use are not in this group. They belong to the engine and have their own entries on the same page.
-- If a switch does not work, the plugin's page says why.
+- If a switch does not work or needs a restart, the plugin's page says so.
 - Everything shown comes from the installed packages. The plugin makes no network request, and only the signed-in user can load the pictures.
 
 It also names the app **Oh My BunDSH** in the sidebar and in the title of the browser tab, where the engine would write "DSH Local Build".

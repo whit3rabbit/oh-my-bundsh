@@ -17,7 +17,7 @@ It is on by default. To turn it off, run `bundsh plugin disable read-guard` and 
 
 - It does not cover the shell. `sed -i` or a script can change any file that the sandbox allows.
 - Reading a part of a file counts as reading it. `cat` in the shell does not count.
-- An `ast_edit` or `lsp_rename` that fails while it writes can leave files marked as read that it did not change.
+- An `ast_edit` or `lsp_rename` that fails while it writes can leave the file on which it failed marked as read.
 - Every resumed session and every subagent starts with nothing read.
 - A formatter that runs after each edit costs an extra read each time.
 

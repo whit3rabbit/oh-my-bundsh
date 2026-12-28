@@ -12,7 +12,7 @@ It is on by default. To turn it off, run `bundsh plugin disable tool-ast` and re
 - Both run on this machine only. A call that targets a remote execution host is refused.
 - ast-grep never reads the `sgconfig.yml` of the project, because that file can name native libraries to load. Custom languages therefore do not work.
 - ast-grep only proposes changes. Files are written through the engine, so its sandbox applies. With [read-guard](../read-guard) on, it still changes files the agent has not read, because it reads them itself. A file that changes before it is written is refused.
-- All files are checked before the first is written. If a write still fails, the error names the files already written.
+- Every new file is worked out before the first is written, and a read-only session is refused then. Each file is checked again right before its own write, so a call can still stop halfway. The error names the files already written.
 - A match inside another match is left out of the edit and reported.
 - `ast_edit` refuses to change a file larger than 10 MB.
 

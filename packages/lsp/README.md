@@ -44,9 +44,7 @@ Before each question the plugin looks for files that changed since the last one 
 | Ruby / PHP | `ruby-lsp` (uses an empty sandbox `Gemfile` inside `~/.bundsh/lsp/ruby-lsp/` so it indexes workspace `.rb` files without running the repository's `Gemfile` or contacting `rubygems.org`), `solargraph`, `rubocop`, `intelephense`, `phpactor` |
 | Scripting / Config / Docs | `lua` (`lua-language-server`), `yaml` (`yaml-language-server`), `bash` (`bash-language-server`), `docker` (`docker-langserver`), `helm-ls`, `texlab`, `vimls` |
 
-That covers all 54 stdio LSP presets from `oh-my-pi` (11 on by default + 43 opt-in; `swiftlint` is omitted because it is a JSON CLI linter rather than an LSP server).
-
-Servers that are on by default activate automatically when found on your `PATH` (at startup or on `/lsp reload`). Missing default binaries stay quiet until you run `/lsp status` or ask about one of their files. A server process starts lazily on the first question about one of its files.
+bundsh looks for the servers on your `PATH` when it starts and on `/lsp reload`. It says nothing about a missing one until you run `/lsp status` or the agent asks about one of its files. A server starts with the first question about one of its files.
 
 ## Configuration
 
@@ -54,7 +52,11 @@ Config files are read from the state directory, which is `~/.bundsh` unless `BUN
 
 `.lsp.yml` → `lsp.yml` → `.lsp.yaml` → `lsp.yaml` → `.lsp.json` → `lsp.json` → `cordis.patch.yml` (`bundsh-lsp` row)
 
-Both wrapped (`{ servers: { ... }, disable: [...] }`) and flat (`{ my-server: { ... } }`) JSON/YAML shapes are accepted. Overrides merge onto built-in defaults, and `initializationOptions`/`initOptions` and `configuration`/`settings` do so at every level (lists are replaced), so tweaking one field does not wipe out sibling safety settings like Rust's `cargo.buildScripts.enable: false`. `env` is merged by name, which keeps `RUSTC_WRAPPER=""`. `args` and the file extensions are replaced.
+Each file is JSON or YAML, either wrapped (`{ servers: { ... }, disable: [...] }`) or flat (`{ my-server: { ... } }`). What you set is merged with the built-in defaults, so that changing one field keeps the safety settings beside it, such as Rust's `cargo.buildScripts.enable: false`:
+
+- `initializationOptions` and `configuration` are merged at every level. Lists in them are replaced.
+- `env` is merged by name, which keeps `RUSTC_WRAPPER=""`.
+- `args` and the file extensions are replaced.
 
 One server handles each file extension. A server that you configure takes its extensions from the built-in one. For example, `ruff` below replaces Pyright for Python files. Ruff is a linter, so the agent then loses definitions, references and renames in Python. `/lsp check <file>` shows which server won.
 
@@ -85,7 +87,7 @@ rust-analyzer:
     checkOnSave: false
 ```
 
-Compatible field aliases accepted:
+Fields, with the other names that work too:
 
 - `extensions` or `extensionToLanguage` (extension to languageId map), or `fileTypes` (array of extensions) with optional `languageId`
 - `initializationOptions` or `initOptions`
@@ -93,7 +95,7 @@ Compatible field aliases accepted:
 - `disabled: true` / `disabled: false` (in addition to top-level `disable: [...]`)
 - `rootMarkers` (files or one-level globs like `*.cabal`, shown in `/lsp status` and `/lsp check`)
 - `emptyWhileLoading: true` if a server answers "nothing found" until it finishes loading
-- `network: 'none' | 'inherit'` (defaults to `'none'`; engines that support `SandboxPolicy.network` block outbound network access while keeping Unix sockets usable, and `inherit` opts a server out)
+- `network: 'none' | 'inherit'` (default `'none'`: no network, but Unix sockets work. `inherit` lets the server go online. See [Safety](#safety) for where this is enforced)
 
 The built-in servers have short names, and these aliases mean the same server, unless you give the alias another `command`:
 
@@ -109,13 +111,14 @@ The built-in servers have short names, and these aliases mean the same server, u
 
 You can also set `servers` and `disable` under `config` for the `bundsh-lsp` row in your profile's `cordis.patch.yml`. It overrides the config files. `/lsp reload` does not read it again.
 
-When a file has no active server, `lsp` errors include the reason when a configured server owns that extension (for example `"zls" not found on PATH`, `disabled by config`, or `disabled by default (enable in lsp.json)`).
+When a file has no active server, the error of `lsp` says why, if a server is known for that extension (for example `"zls" not found on PATH`, `disabled by config`, or `disabled by default (enable in lsp.json)`).
 
 ## Safety
 
 Many servers run code from the project they read, and the project may be hostile.
 
-- Every server, including your own, runs in the engine's sandbox. It can write only to its own directory in `~/.bundsh/lsp/<id>` (with `XDG_CACHE_HOME`, `XDG_DATA_HOME`, and `XDG_STATE_HOME` pointed at `cache/`, `data/`, and `state/` inside it) and to the temporary directory, not to the project. For a rename it only proposes edits. On `dsh-bun` releases that support `SandboxPolicy.network` and `denyReadPaths`, servers also run with `network: 'none'` (overridable per server with `network: 'inherit'`) and cannot read common credential paths (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.config/gcloud`, `~/.azure`, `~/.config/gh`, `~/.docker/config.json`, `~/.netrc`, `~/.npmrc`, `~/.pypirc`, and `.credentials.yaml`, `credentials` and `credentials.json` in the state directory). Older engines enforce writes only, and Landlock/Windows report `partial` for those fields.
+- Every server, including your own, runs in the engine's sandbox. It can write only to its own directory in `~/.bundsh/lsp/<id>` (with `XDG_CACHE_HOME`, `XDG_DATA_HOME`, and `XDG_STATE_HOME` pointed at `cache/`, `data/`, and `state/` inside it) and to the temporary directory, not to the project. For a rename it only proposes edits.
+- Servers have no network, unless you set `network: 'inherit'` for one, and cannot read common places for credentials (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.config/gcloud`, `~/.azure`, `~/.config/gh`, `~/.docker/config.json`, `~/.netrc`, `~/.npmrc`, `~/.pypirc`, and `.credentials.yaml`, `credentials` and `credentials.json` in the state directory). **This is enforced on macOS, and on Linux with `bwrap` (bubblewrap).** With Landlock, which Linux falls back to and the [Docker image](../../docker/README.md#safety) uses by default, and on Windows, only the limit on writing is enforced.
 - Servers do not get environment variables whose name contains `KEY`, `PASSWORD`, `SECRET` or `TOKEN`, unless you set them in the server's `env`.
 - Your config files are read only from the state directory (`~/.bundsh`), never from untrusted repositories or `~/lsp.*`.
 - The included settings turn off what we found to run project code or download files: build scripts, procedural macros and project-chosen compilers in Rust, new Go versions, type definitions for JavaScript, and the Python of a virtual environment in the project. For TypeScript, Python, Go, C and Rust, the tests plant such commands in a project and check that none runs. The other servers that are on by default have no such test.
@@ -128,7 +131,7 @@ Many servers run code from the project they read, and the project may be hostile
 
 - Rust files are not checked for errors. `rust-analyzer` says "no errors" while it is still loading, and nothing tells the two apart. The tool says so and points to `cargo check`. The same goes for `ruby-lsp`, and for any server that you give `emptyWhileLoading: true`.
 - `lsp_diagnostics` shows at most 100 problems for one call, and gives up on a file after 30 seconds.
-- `lsp_rename` changes at most 200 files, of up to 10 MB each, and shows the first 100 changed lines.
+- `lsp_rename` changes at most 200 files, of up to 10 MB each, and shows the first 100 changed lines. It refuses a file that is not UTF-8.
 - `lsp_diagnostics` checks only the files it is given. JavaScript gets type errors only with `checkJs` or `// @ts-check`.
 - `lsp_rename` leaves comments, strings and documents alone. Where a file exports the symbol to others under its old name, that name stays: `export { size }` becomes `export { length as size }`.
 - A write that fails halfway through a rename leaves the earlier files changed. The error names them.
@@ -142,6 +145,8 @@ Many servers run code from the project they read, and the project may be hostile
 - The project is the directory the session works in.
 
 ## Origin
+
+The 54 server presets follow those of [oh-my-pi](https://github.com/can1357/oh-my-pi). Its `swiftlint` is left out, because it is a linter and not a language server.
 
 `src/pyright-server.ts` starts Pyright, which is unchanged, and works around two problems: it answered "find references" before it had listed the project's files, and it was slow on Bun.
 

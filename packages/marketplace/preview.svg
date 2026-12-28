@@ -29,6 +29,6 @@
   <text x="396" y="198" class="s">wants to run a program</text>
   <rect x="396" y="212" width="194" height="34" rx="8" class="soft"/>
   <text x="408" y="234" class="c">node server.js</text>
-  <rect x="396" y="264" width="90" height="28" rx="7" fill="#1f2a44"/><text x="441.0" y="283" class="w b" text-anchor="middle">Allow</text>
-  <rect x="496.5" y="264.5" width="94" height="27" rx="7" class="card"/><text x="543.0" y="283" text-anchor="middle">Not now</text>
+  <rect x="396" y="264" width="130" height="28" rx="7" fill="#1f2a44"/><text x="461" y="283" class="w b" text-anchor="middle">Allow everything</text>
+  <rect x="534.5" y="264.5" width="60" height="27" rx="7" class="card"/><text x="564.5" y="283" text-anchor="middle">Cancel</text>
 </svg>

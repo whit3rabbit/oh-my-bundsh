@@ -2,6 +2,12 @@
 
 What changes for people who use `bundsh`. The newest version is first, and the dates are those on npm (UTC). Changes that only matter to maintainers are in the [pull requests](https://github.com/whit3rabbit/oh-my-bundsh/pulls?q=is%3Apr+is%3Amerged).
 
+## Unreleased
+
+### Fixed
+
+- Plugins page: the pictures of several plugins show their present look and labels. The icon of **Context** is a ring, like its gauge
+
 ## [0.0.6] - 2026-12-28
 
 The model's speed beside the message box, cards with charts and calculators in the chat, and forks nested under their session. The engine is new.

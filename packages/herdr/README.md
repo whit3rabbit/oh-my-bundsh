@@ -43,7 +43,7 @@ hc read t1
 - `herdr agent prompt` answers `agent_not_ready`. Herdr allows it only for agents on its built-in list.
 - Whatever can type into this terminal can give bundsh work, as with any agent in a terminal. That includes other agents in Herdr.
 - Messages are off when bundsh runs in the background (`bundsh &`) or its input or output is not a terminal. Ctrl+Z does nothing while they are on.
-- The DSH desktop app does not run in a terminal and does not load this plugin.
+- In the window of `bundsh desktop` messages are off too, because bundsh does not run in a terminal there.
 
 ## In Docker
 
@@ -55,7 +55,7 @@ The terminal program takes the state only over its socket. Do not mount that int
 
 This applies to the terminal program only. Herdr 0.9.2 and later start `bundsh` again in the same pane, with the same options. Your sessions are in the Web UI as before. A turn that was running does not continue.
 
-This needs `bundsh` on your `PATH`. It is left out when `BUNDSH_HOME` or `BUNDSH_DSH_BIN` is set, because the new shell may not have them and would open other sessions. So it does not work with `bun run bundsh`. Options of the engine itself, such as `--patch`, are not repeated. The command is also left out when Herdr would refuse it: more than 64 parts, more than 8192 bytes, or an apostrophe in it.
+This needs `bundsh` on your `PATH`. It is left out when `BUNDSH_HOME` or `BUNDSH_DSH_BIN` is set, because the new shell may not have them and would open other sessions. So it does not work with `bun run bundsh`. Options of the engine itself, such as `--patch`, are not repeated. The command is also left out when Herdr would refuse it: more than 64 parts, more than 8192 bytes, or an apostrophe or control character in it.
 
 To turn this restart off for all agents, set `resume_agents_on_restore = false` under `[session]` in Herdr's configuration.
 

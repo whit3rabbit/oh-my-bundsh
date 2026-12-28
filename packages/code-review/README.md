@@ -22,8 +22,8 @@ It starts without your conversation. It can read files, search, and run shell co
 | Limit | How |
 | --- | --- |
 | No editing tools | Only the tools listed in [reviewer.ts](src/reviewer.ts) work. Tools that you or a later version add stay out |
-| No writing through the shell | Its session uses the engine's read-only sandbox, even if yours has full access. It cannot ask for more |
-| Still limited later | The same limits apply if your agent sends the finished reviewer another message |
+| No writing through the shell | Its session uses the engine's read-only sandbox, even if yours has full access. It cannot ask for more, and nobody can widen it later, not even you |
+| Still limited later | The same limits apply if your agent sends the finished reviewer another message, or its session is opened again |
 
 What remains possible:
 
@@ -35,7 +35,7 @@ What remains possible:
 
 ## Settings
 
-To review with another model of the same provider, set `model` in your profile's `cordis.patch.yml`. The default is the session's model.
+To review with another model of the same provider, set `model` in your profile's `cordis.patch.yml`. The default is the subagent model from **Settings > Model switch**, or the session's model if you chose none.
 
 ```yaml
 - id: bundsh-code-review
@@ -43,6 +43,8 @@ To review with another model of the same provider, set `model` in your profile's
 ```
 
 The last report of each session is saved in `~/.bundsh/code-review`, readable only by you.
+
+The plugin contacts nothing itself. What the reviewer reads goes to the provider of its model.
 
 ## Origin
 

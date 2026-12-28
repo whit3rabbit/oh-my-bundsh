@@ -10,7 +10,7 @@
   </style>
   <rect width="640" height="360" fill="#f5f7fc"/>
   <text x="32" y="84" class="h">See where the time goes</text>
-  <text x="32" y="112" class="s">Tokens and seconds for every answer, in a tab beside the chat</text>
+  <text x="32" y="112" class="s">Tokens and seconds of every turn, under Statistics</text>
   <rect x="32.5" y="146.5" width="250" height="166" rx="12" class="card"/>
   <text x="50" y="174" class="s">Tokens used</text>
   <rect x="54" y="256" width="28" height="34" rx="5" fill="#b9c8ff"/>
@@ -24,14 +24,14 @@
   <rect x="230" y="228" width="28" height="62" rx="5" fill="#b9c8ff"/>
   <text x="244" y="305" class="s" text-anchor="middle">5</text>
   <rect x="296.5" y="146.5" width="312" height="166" rx="12" class="card"/>
-  <text x="314" y="174" class="b">Answer 4</text>
+  <text x="314" y="174" class="b">Turn 4</text>
   <path class="line" d="M296 186L608 186"/>
-  <text x="314" y="212">Read by the model</text>
+  <text x="314" y="212">Context</text>
   <text x="590" y="212" class="c" text-anchor="end">18,200</text>
-  <text x="314" y="238">Reused from before</text>
+  <text x="314" y="238">Cache hit</text>
   <text x="590" y="238" class="c g" text-anchor="end">91%</text>
-  <text x="314" y="264">Written</text>
+  <text x="314" y="264">Output</text>
   <text x="590" y="264" class="c" text-anchor="end">640</text>
-  <text x="314" y="290">Time</text>
+  <text x="314" y="290">Total time</text>
   <text x="590" y="290" class="c" text-anchor="end">12 s</text>
 </svg>

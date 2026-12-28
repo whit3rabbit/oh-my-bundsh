@@ -13,17 +13,18 @@
   <rect width="640" height="360" fill="#f5f7fc"/>
   <text x="32" y="64" class="h">What a session</text>
   <text x="32" y="96" class="h">did, and spent</text>
-  <text x="32" y="126" class="s">Each run with its model and tool calls,</text>
-  <text x="32" y="145" class="s">the tokens, cache hits and errors,</text>
-  <text x="32" y="164" class="s">the prompt in effect and the stored data.</text>
+  <text x="32" y="126" class="s">Each run with its model and</text>
+  <text x="32" y="145" class="s">tool calls, the tokens and cache</text>
+  <text x="32" y="164" class="s">hits, and the prompt in effect</text>
   <rect x="244.5" y="16.5" width="372" height="328" rx="12" class="card"/>
   <path d="M262 52.5h337" class="line"/>
   <text x="262" y="44" class="b">Overview</text>
   <text x="340" y="44" class="b" fill="#257de0">Trace</text>
   <rect x="336" y="50" width="36" height="2" rx="1" fill="#257de0"/>
-  <text x="384" y="44">Prompt</text>
-  <text x="440" y="44">Context</text>
-  <text x="506" y="44">Data</text>
+  <text x="386" y="44">Network</text>
+  <text x="452" y="44">Prompt</text>
+  <text x="508" y="44">Context</text>
+  <text x="570" y="44">Data</text>
 
   <rect x="262" y="66" width="74" height="40" rx="6" class="fig"/>
   <text x="270" y="80" class="k">Runs</text><text x="270" y="97" class="b">1</text>
@@ -35,7 +36,7 @@
   <text x="522" y="80" class="k">Cache hit</text><text x="522" y="97" class="b">62%</text>
 
   <text x="262" y="128" class="b">Context per request</text>
-  <text x="599" y="128" class="s e">the stronger shade came from the cache</text>
+  <text x="599" y="128" class="s e">darker: from the cache</text>
   <rect x="300" y="152" width="22" height="46" fill="#b9d6f7"/><rect x="300" y="176" width="22" height="22" fill="#4a8fe6"/>
   <rect x="330" y="140" width="22" height="58" fill="#b9d6f7"/><rect x="330" y="158" width="22" height="40" fill="#4a8fe6"/>
   <rect x="360" y="136" width="22" height="62" fill="#b9d6f7"/><rect x="360" y="150" width="22" height="48" fill="#4a8fe6"/>

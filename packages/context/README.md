@@ -15,6 +15,7 @@ It is on by default. To turn it off, run `bundsh plugin disable context` and res
 - **The rows** are messages, MCP tools, system tools, system prompt, MCP server instructions, skills and memory files (`AGENTS.md`, `CLAUDE.md`). Empty ones are left out. They are estimates, by the engine's rule of four characters per token, scaled to add up to the total. Right after a compaction the total is itself an estimate, so rows that did not change can look larger until the next reply.
 - **Deferred tools** are not in the context, so they have no percentage. They are listed only for a model that can load tools later. Every other model gets all tools at once.
 - **The lists** name each MCP tool, memory file and skill, largest first.
+- **A session that is not open in the engine** shows only the sums for messages, tools and system prompt, without the lists and the auto-compact choice.
 
 ## Auto-compact
 

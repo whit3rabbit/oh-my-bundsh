@@ -12,25 +12,25 @@
   <text x="32" y="84" class="h">The right model for each job</text>
   <text x="32" y="112" class="s">A strong one to plan, a fast one for the small things</text>
   <rect x="32.5" y="146.5" width="575" height="36" rx="9" class="card"/>
-  <text x="52" y="169" class="b">Chat</text>
-  <text x="190" y="169" class="s">your main model</text>
+  <text x="52" y="169" class="b">Main model</text>
+  <text x="190" y="169" class="s">starts each new session</text>
   <rect x="430" y="153" width="164" height="23" rx="7" fill="#eef1fb"/>
   <circle cx="445" cy="164.5" r="5" fill="#4d6bfe"/>
   <text x="458" y="169">Everyday model</text>
   <rect x="32.5" y="189.5" width="575" height="36" rx="9" class="card"/>
-  <text x="52" y="212" class="b">Plan</text>
-  <text x="190" y="212" class="s">thinks before it changes anything</text>
+  <text x="52" y="212" class="b">Planning model</text>
+  <text x="190" y="212" class="s">while plan mode is on</text>
   <rect x="430" y="196" width="164" height="23" rx="7" fill="#eef1fb"/>
   <circle cx="445" cy="207.5" r="5" fill="#8a7dfa"/>
   <text x="458" y="212">Strong model</text>
   <rect x="32.5" y="232.5" width="575" height="36" rx="9" class="card"/>
-  <text x="52" y="255" class="b">Helpers</text>
-  <text x="190" y="255" class="s">work in the background</text>
+  <text x="52" y="255" class="b">Subagent model</text>
+  <text x="190" y="255" class="s">for work it hands over</text>
   <rect x="430" y="239" width="164" height="23" rx="7" fill="#eef1fb"/>
   <circle cx="445" cy="250.5" r="5" fill="#4d6bfe"/>
   <text x="458" y="255">Everyday model</text>
   <rect x="32.5" y="275.5" width="575" height="36" rx="9" class="card"/>
-  <text x="52" y="298" class="b">Small jobs</text>
+  <text x="52" y="298" class="b">Auxiliary model</text>
   <text x="190" y="298" class="s">chat titles and the like</text>
   <rect x="430" y="282" width="164" height="23" rx="7" fill="#eef1fb"/>
   <circle cx="445" cy="293.5" r="5" fill="#58cdbb"/>

@@ -7,8 +7,8 @@ Open **Settings → Model switch**:
 | Setting | Used for | If you leave it |
 | --- | --- | --- |
 | Main model | New sessions. It is the engine's own default model, so the next model you choose in a session replaces it | The model you last chose in a session |
-| Subagent model | Subagents, unless the tool call that starts one names a model or provider | The main model |
-| Planning model (`/plan`) | A session while it is in plan mode. The earlier model comes back when plan mode ends | The main model |
+| Subagent model | Subagents, unless the tool call that starts one names a model or provider | The model of the session that starts them |
+| Planning model (`/plan`) | A session while it is in plan mode. The earlier model comes back when plan mode ends | The session keeps its model |
 | Plan execution model | Carrying out a plan that you approve. The earlier model comes back afterwards | The model from before planning |
 | Auxiliary model | Small tasks such as session titles. It is the engine's own setting | Automatic: the model of the conversation |
 
@@ -23,6 +23,7 @@ It is on by default. To turn it off, run `bundsh plugin disable model-switch` an
 - **Closing the browser does not matter** while a plan runs: the host switches the model and restores it. A model for one plan does not become the default for new sessions.
 - **Restarting bundsh while planning or while a plan runs loses the model to return to.** Choose it again.
 - **A tool call that names a provider or model for a subagent gets exactly that**, without the thinking effort from the settings. If it names only an effort, that effort is used with your subagent model.
+- **If a chosen model is not available,** subagents use the model of the session that starts them, and planning keeps the session's model. Only the log says so.
 - **Subagents that run in another program** and do not accept a model from here, such as ACP, Claude Code or Codex, are left as they are. They would fail with `UNSUPPORTED_CAPABILITY` otherwise.
 
 ## Privacy

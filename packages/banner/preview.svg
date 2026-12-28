@@ -18,6 +18,6 @@
   <path d="M32 188H608" stroke="#303b58"/>
   <g transform="translate(20 0)"><text x="36" y="218" class="c w">$ bundsh</text>
   <rect x="28" y="232" width="544" height="30" rx="6" fill="#2c3a63"/>
-  <text x="36" y="252" class="c w">bundsh plugins 0.0.1</text>
-  <text x="36" y="286" class="c" style="fill:#93a0c2">dsh web: http://127.0.0.1:3000</text></g>
+  <text x="36" y="252" class="c w">bundsh plugins 1.2.3</text>
+  <text x="36" y="286" class="c" style="fill:#93a0c2">dsh web: http://127.0.0.1:3080</text></g>
 </svg>

@@ -3,7 +3,7 @@
 Prints the version of the plugins in the terminal when `bundsh` starts, and does nothing else. It is also the smallest working plugin, to copy when you write your own.
 
 ```text
-bundsh plugins 0.0.2
+bundsh plugins <version>
 ```
 
 It is on by default and has no commands, tools or settings. To turn it off, run `bundsh plugin disable banner` and restart `bundsh`.
