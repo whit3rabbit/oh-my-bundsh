@@ -6,7 +6,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Added
 
-- Cards: the model can answer with charts, comparison tables and small calculators whose numbers follow a slider, drawn in the chat. Off by default: turn on **Cards** on the Plugins page, or run `bundsh plugin enable genui`. It adds about 55 tokens to a session, and about 850 more once the model draws a card. [What it can do](packages/genui/README.md)
+- Cards: the model can answer with charts, comparison tables and small calculators whose numbers follow a slider, drawn in the chat. Off by default: turn on **Cards** on the Plugins page, or run `bundsh plugin enable genui`. It adds about 55 tokens to a session, and about 850 more once the model draws a card. [What it can do](packages/genui/README.md) ([#65](https://github.com/whit3rabbit/oh-my-bundsh/pull/65))
 
 ### Fixed
 
