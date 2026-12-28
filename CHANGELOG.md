@@ -6,7 +6,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Added
 
-- **Settings > System prompt** shows the text that starts the system prompt. You can change it, add today's date with **Insert date**, and go back to the default. Nothing changes until you save a text
+- **Settings > System prompt** shows the text that starts the system prompt. You can change it, add today's date with **Insert date**, and go back to the default. Nothing changes until you save a text ([#64](https://github.com/whit3rabbit/oh-my-bundsh/pull/64))
 
 ## [0.0.4] - 2026-12-28
 
