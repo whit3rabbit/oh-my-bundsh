@@ -1,11 +1,12 @@
 /** Whether auto mode is on, and a log of what it decided. */
 import { appendFileSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Kind } from './shared.ts'
 
 const MAX_LOG = 1_000_000
 
 /** Never holds a command, an argument or a path: the log would otherwise collect secrets from every session. */
-export interface Entry { tool: string; p?: number; complete?: boolean; ms: number; result: 'run' | 'ask' | 'refuse' }
+export interface Entry { tool: string; by?: Kind; p?: number; complete?: boolean; ms: number; result: 'run' | 'ask' | 'refuse' }
 
 export class State {
   readonly #file: string

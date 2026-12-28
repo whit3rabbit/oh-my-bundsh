@@ -45,7 +45,7 @@ Each feature is a plugin that you can switch off. All are on from the first star
 | [banner](packages/banner/README.md) | The plugin version in the terminal at startup. The smallest working plugin, to copy for your own | |
 | [pet](packages/pet/README.md) | **Off.** A small animated pet that shows when an agent works, is done, failed or needs you, and lets you approve or reject what other sessions ask for. Ten to choose from, and thousands more on [Petdex](https://petdex.dev) if you connect to it | `/pet`, Settings > Pet |
 | [worktree](packages/worktree/README.md) | **Off.** The agent works on its own branch in a Git worktree, while your files stay as they are | |
-| [auto](packages/auto/README.md) | **Off, experimental.** A small model on your own GPU judges tool calls, and asks you about those that look destructive. It misses some, and never approves anything | `/auto` |
+| [auto](packages/auto/README.md) | **Off, experimental.** A model judges tool calls, and asks you about those that look destructive. It runs on your own GPU, or you choose Jev or a chat model. It misses some, and never approves anything | `/auto` |
 
 These come with the engine:
 
@@ -193,7 +193,7 @@ The agent can run commands and read your files. Read the engine's [safety notes]
 
 Starting `bundsh` makes no outside requests in our test, which watches the first 12 seconds through a recording proxy. The proxy cannot see a connection that ignores proxy settings.
 
-These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, the same actions on the Marketplace tab of the Skills page, `/auto setup`, **Settings > Pet** once you connect to Petdex, your model provider, a push or pull in the Git tab, web content in a file preview, web search and web fetch, and sites you let the agent's browser open. Once you allow one public site, its pages can load from, and send to, any public address. An MCP server that you allowed, or added yourself, starts with `bundsh` and may go online then. The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.
+These go online when you use them: `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, the same actions on the Marketplace tab of the Skills page, `/auto setup`, auto mode once you choose a hosted model for it, **Settings > Pet** once you connect to Petdex, your model provider, a push or pull in the Git tab, web content in a file preview, web search and web fetch, and sites you let the agent's browser open. Once you allow one public site, its pages can load from, and send to, any public address. An MCP server that you allowed, or added yourself, starts with `bundsh` and may go online then. The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.
 
 ## How it fits together
 
