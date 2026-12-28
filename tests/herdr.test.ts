@@ -208,8 +208,9 @@ test.concurrent.skipIf(process.platform === 'win32')('works on what is typed int
 test.concurrent.skipIf(process.platform === 'win32')('takes messages and writes its state to the terminal in a container, which has no socket', async () => {
   const app = inTerminal({ HERDR_ENV: '1' })
   await app.until(HINT)
-  app.type('Hello\r')
-  await app.until('You said Hello')
+  // Long enough to be shown: the reporter skips a state that ends within a moment.
+  app.type(`${JSON.stringify(pause(1))}\r`)
+  await app.until('You said ["bash",')
   await Bun.sleep(300)
   expect(await app.stop()).toBe(0)
   expect(programStatus(app.stdout())).toEqual(['idle', 'working', 'idle', 'clear'])

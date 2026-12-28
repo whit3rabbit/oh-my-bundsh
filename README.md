@@ -82,7 +82,7 @@ A `.env` file in your project is not read, because a repository could use it to 
 
 This overview covers the current branch. See the [changelog](CHANGELOG.md) for features awaiting release.
 
-![28 bundled plugins grouped by task. 25 start enabled. Worktree, pet, and auto are off by default.](assets/features.svg)
+![29 bundled plugins grouped by task. 26 start enabled. Worktree, pet, and auto are off by default.](assets/features.svg)
 
 Switch plugins on or off under **Plugins > Oh My BunDSH**. `bundsh plugin list` also shows `browser`. It comes from [dsh-bun](#built-into-the-engine). You only need a Chromium-based browser if you want the agent to operate web pages.
 
@@ -93,6 +93,7 @@ Switch plugins on or off under **Plugins > Oh My BunDSH**. `bundsh plugin list` 
 | [providers](packages/providers/README.md) | Connect to local servers, gateways such as OmniRoute, and hosted providers. Under **Settings > Providers**, refresh model lists and choose which changes to save. |
 | [model-switch](packages/model-switch/README.md) | Choose different models for planning, coding, subagents, and background tasks. |
 | [router](packages/router/README.md) | Combine models under **Settings > Smart routes**. Choose the route like a model. It matches each message to a model by difficulty and can switch models on failure. |
+| [system-prompt](packages/system-prompt/README.md) | Read, change and reset the start of the system prompt under **Settings > System prompt**. It can include the date. |
 | [thinking](packages/thinking/README.md) | Adjust reasoning effort with the slider, a shortcut or `/effort`. |
 | [context](packages/context/README.md) | See what fills the context window and set the threshold for summaries. |
 | [compact](packages/compact/README.md) | Summarize long conversations with `/compact` or `/autocompact`. |
