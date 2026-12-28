@@ -409,6 +409,10 @@
   background: var(--dsw-alias-state-success-primary);
 }
 
+.dot[data-kind='request'] {
+  background: var(--dsw-alias-chart-tools);
+}
+
 .dot[data-kind='waiting'] {
   background: var(--dsw-alias-state-warn-primary);
 }
@@ -442,6 +446,10 @@
   background: var(--dsw-alias-state-success-primary);
 }
 
+.bar[data-kind='request'] {
+  background: var(--dsw-alias-chart-tools);
+}
+
 /* A program's sub-call: the colour of the tool call around it, lighter, so that call stays the stronger bar. */
 .bar[data-kind='sub'] {
   background: var(--dsw-alias-state-success-primary);
@@ -462,6 +470,22 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   text-align: end;
+}
+
+/* A request under the call it was made in: thinner, so that the calls stay the run. */
+.request {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.request .track {
+  height: 6px;
+}
+
+.moreRequests {
+  margin-inline-start: 36px;
+  font-size: 12px;
 }
 
 /* A marker is one line; its whole text is its tooltip. */
@@ -487,6 +511,155 @@
 
 .detail > p {
   margin: 0;
+}
+
+/* The network */
+
+.steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.step {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.step:hover:enabled {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.step:disabled {
+  color: var(--dsw-alias-label-tertiary);
+  cursor: default;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.legend .dot {
+  display: inline-block;
+  margin-inline-end: 4px;
+}
+
+.lanes {
+  display: flex;
+  flex-direction: column;
+}
+
+.laneRow {
+  display: grid;
+  grid-template-columns: minmax(6rem, 24%) minmax(0, 1fr) 2.5rem;
+  gap: 8px;
+  padding-block: 2px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+
+.laneRow:last-child {
+  border-bottom: none;
+}
+
+.laneName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.laneCount {
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.lane {
+  position: relative;
+  height: 20px;
+}
+
+/* The button is taller than what is drawn, so that a short request can be hit. */
+.laneBar {
+  position: absolute;
+  inset-block: 0;
+  min-width: 6px;
+  padding: 4px 1px;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-state-success-primary) content-box;
+  cursor: pointer;
+}
+
+.laneBar[data-kind='model'] {
+  background-color: var(--dsw-alias-state-business-primary);
+}
+
+.laneBar[data-kind='request'] {
+  background-color: var(--dsw-alias-chart-tools);
+}
+
+.laneBar[data-kind='waiting'] {
+  background-color: var(--dsw-alias-state-warn-primary);
+}
+
+.laneBar[data-error] {
+  background-color: var(--dsw-alias-state-error-primary);
+}
+
+.laneBar[data-dim] {
+  opacity: 0.25;
+}
+
+.laneBar[aria-pressed='true'] {
+  outline: 2px solid var(--dsw-alias-label-primary);
+  outline-offset: -1px;
+}
+
+.axis {
+  position: relative;
+  height: 18px;
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.axis > span {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.hostBars {
+  width: 22%;
+}
+
+.hostBar {
+  height: 12px;
+  min-width: 2px;
+  margin-top: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--dsw-alias-chart-tools);
 }
 
 /* The context of the next request, by part */

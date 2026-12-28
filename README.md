@@ -119,7 +119,7 @@ If Ghostty fails to start, the right sidebar falls back to xterm.js until you re
 | [dispatch](packages/dispatch/README.md) | Delegate tasks, fork conversations, and message other sessions with `/team`, `/agents`, `/fork` and `/talk`. |
 | [session-search](packages/session-search/README.md) | Look up earlier sessions in the same directory. |
 | [stats](packages/stats/README.md) | Check token use, cache hits, and elapsed time per turn or step. |
-| [session-info](packages/session-info/README.md) | Open **Session info** next to Trajectory, or in the right sidebar: each run with its model and tool calls, the tokens and cache hits of each, the prompt and tools in effect, and the stored events. |
+| [session-info](packages/session-info/README.md) | Open **Session info** next to Trajectory, or in the right sidebar: each run with its model and tool calls, the tokens and cache hits of each, its network requests on the same timeline, the prompt and tools in effect, and the stored events. |
 | [network](packages/network/README.md) | Audit what BunDSH itself sends and receives. Look inside each request, spot new hosts, and keep an optional log. |
 | [herdr](packages/herdr/README.md) | Check status and exchange messages from Herdr. |
 

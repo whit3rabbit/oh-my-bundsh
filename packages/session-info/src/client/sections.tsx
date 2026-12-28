@@ -1,8 +1,9 @@
 /** The overview of a session, the prompt and tools in effect, the context of the next request, and the stored entries. */
 import { useEffect, useState, type ReactNode } from 'react'
-import { contextOf, type Detail, type Entry, type Json, type Overview, type Prompt, type Usage } from '../shared.ts'
+import { contextOf, type Detail, type Entry, type Json, type Network, type Overview, type Prompt, type Usage } from '../shared.ts'
 import { bytes, compact, count, duration, estimate, moment, percent } from '../format.ts'
 import { Block, Copy, Figures, Fold, Json as JsonView, Mono, Pairs, Raw } from './parts.tsx'
+import { networkFigures, type Target } from './NetworkSection.tsx'
 import { fetchEvent } from './TraceSection.tsx'
 import css from './SessionInfo.module.css'
 
@@ -20,11 +21,16 @@ export function usageFigures(usage: Usage, modelCalls: number, toolCalls: number
 }
 
 /** The session as the engine has it, with its usage by model, its subagents and the engine's process. */
-export function OverviewSection({ overview }: { overview: Overview }) {
+export function OverviewSection({ overview, network, go }: { overview: Overview; network: Network | undefined; go: (target: Target) => void }) {
   const { session, totals } = overview
   return (
     <>
       <Figures figures={[['Runs', count(overview.turns)], ...usageFigures(totals.usage, totals.modelCalls, totals.toolCalls, totals.errors)]} />
+      {network === undefined || network.requests === 0 ? null : (
+        <Block end={<button className={css.link} onClick={() => { go({ section: 'network' }) }} type="button">Open Network</button>} title="Network">
+          <Figures figures={networkFigures(network)} />
+        </Block>
+      )}
       <Block title="Session">
         <Pairs pairs={[
           ['Session id', <Mono key="id">{session.id}</Mono>],

@@ -234,5 +234,70 @@ export interface Overview {
 /** A whole event, as JSON. */
 export type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json }
 
+/** How many requests one answer holds at most, the newest. Its figures count all of them. */
+export const REQUESTS_MAX = 1_000
+
+/**
+ * One request or connection of bundsh itself. This and the next two are the part of the optional service
+ * `bundshNetwork` that is used here. `packages/network/src/shared.ts` describes them; plugins may not import each other.
+ */
+export interface NetworkEvent {
+  /** Unique only together with `at`, because it starts again with the engine. */
+  id: number
+  at: number
+  session?: string
+  parents?: string[]
+  protocol: string
+  method?: string
+  host?: string
+  address?: string
+  port?: number
+  first?: true
+  state: 'open' | 'done' | 'failed'
+  status?: number
+  error?: string
+  ms?: number
+  sent?: number
+  received?: number
+}
+
+interface Body { text?: string; bytes: number; cut?: true }
+
+/** What is inside a request, with keys and tokens masked. */
+export interface Inside {
+  method: string
+  url: string
+  requestHeaders: [string, string][]
+  responseHeaders?: [string, string][]
+  sent?: Body
+  received?: Body
+}
+
+export interface NetworkService {
+  events(session: string): Promise<NetworkEvent[]>
+  revision(session: string): number
+  inside(id: number, at: number): Promise<Inside | undefined>
+}
+
+/** What went to and came from one host. A size is null when none of its requests reported any. */
+export interface HostUse { host: string; requests: number; failed: number; sent: number | null; received: number | null; first: boolean }
+
+/** A session's requests, with those of its subagents. */
+export interface Network {
+  /** Oldest first. */
+  events: readonly NetworkEvent[]
+  /** Over all of them, and so are the hosts, those that sent the most first. */
+  requests: number
+  failed: number
+  sent: number
+  received: number
+  hosts: readonly HostUse[]
+}
+
 /** What the page polls while it is on screen: how long the log is now, and whether the session is at work. */
-export interface State { seq: number; state: string | null }
+export interface State {
+  seq: number
+  state: string | null
+  /** Moves with the session's requests. Null when the network plugin is off. */
+  network: number | null
+}

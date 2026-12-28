@@ -2,10 +2,11 @@ import { describe, expect, test } from 'bun:test'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { compact, duration, estimate, percent } from '../packages/session-info/src/format.ts'
-import { contextOf, INFO_ROUTE, type Detail, type Entry, type Overview, type Page, type State, type Usage } from '../packages/session-info/src/shared.ts'
+import { contextOf, INFO_ROUTE, type Detail, type Entry, type Inside, type Network, type NetworkEvent, type Overview, type Page, type State, type Usage } from '../packages/session-info/src/shared.ts'
+import { endOf, isFailed, keyOf, lanesOf, marksOf, networkOf, outcomeOf, placeAll, subagentOf } from '../packages/session-info/src/network.ts'
 import { traceOf } from '../packages/session-info/src/trace.ts'
 import { buildClient } from '../scripts/build-session-info.ts'
-import { freshEnv, launch, open, packages, scripted, temp, type Step } from './helpers.ts'
+import { bundsh, freshEnv, launch, open, packages, scripted, temp, type Step } from './helpers.ts'
 
 const lib = join(packages, 'session-info/lib')
 const clientBundle = readFileSync(join(lib, 'client.js'), 'utf8')
@@ -126,6 +127,73 @@ describe('the figures', () => {
   })
 })
 
+describe('the requests of a session', () => {
+  const request = (at: number, more: Partial<NetworkEvent> = {}): NetworkEvent => ({ id: at, at, session: 's', protocol: 'https', method: 'GET', host: 'a.example', state: 'done', status: 200, ms: 10, ...more })
+  const during = (list: readonly Entry[], event: NetworkEvent): string[] => placeAll([event], traceOf(list).runs, 's')[0]!.calls.map((call) => call.key)
+
+  test('belong to the call that was open when they started', () => {
+    const list = [entries.start(1, 0), entries.model(2, 1000), entries.call(3, 1100, 'c1'), entries.result(4, 1500, 'c1', { durationMs: 400 }), entries.end(5, 1600)]
+    expect([500, 1050, 1200, 1550].map((at) => during(list, request(at)))).toEqual([['2'], [], ['4'], []])
+    // A subagent's calls are in its own trace.
+    expect(during(list, request(1200, { session: 'child', parents: ['s'] }))).toEqual([])
+  })
+
+  test('name every tool that ran at that moment, and the program\'s call instead of the program', () => {
+    const two = [entries.start(1, 0), entries.result(2, 500, 'c1', { durationMs: 400 }), entries.result(3, 600, 'c2', { durationMs: 400 })]
+    expect(during(two, request(300))).toEqual(['2', '3'])
+    expect(during(two, request(550))).toEqual(['3'])
+    const program = [entries.start(1, 0), entries.subResult(2, 300, 's1'), entries.result(3, 500, 'c1', { durationMs: 400 })]
+    expect(during(program, request(280))).toEqual(['2'])
+    // With another tool beside the program nobody knows.
+    expect(during([...program, entries.result(4, 600, 'c2', { durationMs: 500 })], request(280)).sort()).toEqual(['2', '3', '4'])
+  })
+
+  test('belong to the try that was at work, and to a tool without a result while the run goes on', () => {
+    const tries = [entries.start(1, 0), entries.model(2, 400, { durationMs: 400, attempt: true, error: 'busy' }), entries.model(3, 1000, { durationMs: 1000 })]
+    expect([200, 700].map((at) => during(tries, request(at)))).toEqual([['2'], ['3']])
+    const running = [entries.start(1, 0), entries.call(2, 100, 'c1')]
+    expect(during(running, request(9000))).toEqual(['waiting-2'])
+    expect(during([...running, entries.end(3, 200)], request(9000))).toEqual([])
+  })
+
+  test('are in the run before the next one, or in none when they are older than what is loaded', () => {
+    const { runs } = traceOf([entries.start(1, 100), entries.end(2, 200), entries.start(3, 1000, 2), entries.end(4, 1100, 2)])
+    expect(placeAll([50, 150, 900, 1000].map((at) => request(at)), runs, 's').map(({ run }) => run)).toEqual([null, 0, 0, 1])
+  })
+
+  test('are summed by host, and a size that nobody reported is not zero', () => {
+    const events = [request(1, { sent: 5, received: 100, first: true }), request(2, { sent: 5, received: 50, status: 500 }), request(3, { host: undefined, address: '10.0.0.1', method: undefined, status: undefined }), request(4, { host: 'b.example', state: 'failed', status: undefined, error: 'ENOTFOUND', sent: 0, received: 0 })]
+    expect(networkOf(events)).toEqual({
+      events, requests: 4, failed: 2, sent: 10, received: 150,
+      hosts: [
+        { host: 'a.example', requests: 2, failed: 1, sent: 10, received: 150, first: true },
+        { host: 'b.example', requests: 1, failed: 1, sent: 0, received: 0, first: false },
+        { host: '10.0.0.1', requests: 1, failed: 0, sent: null, received: null, first: false },
+      ],
+    })
+    expect(events.map(outcomeOf)).toEqual(['200', '500', 'closed', 'ENOTFOUND'])
+    expect(events.map(isFailed)).toEqual([false, true, false, true])
+    // The figures count all of them, the list has the newest.
+    const many = networkOf(Array.from({ length: 1_500 }, (_, index) => request(index)))
+    expect([many.requests, many.events.length, many.events[0]!.at]).toEqual([1_500, 1_000, 500])
+  })
+
+  test('are drawn on one axis: overlapping ones apart, and an endless connection does not stretch it', () => {
+    const bars = [{ start: 0, end: 10 }, { start: 5, end: 8 }, { start: 10, end: 12 }, { start: 6, end: 9 }]
+    expect(lanesOf(bars, 6)).toEqual([[bars[0]!, bars[2]!], [bars[1]!], [bars[3]!]])
+    expect(lanesOf(bars, 2).flat()).toHaveLength(4)
+    const { runs } = traceOf([entries.start(1, 0), entries.end(2, 1000)])
+    const placed = (event: NetworkEvent): ReturnType<typeof placeAll> => placeAll([event], runs, 's')
+    expect([endOf(runs[0]!, placed(request(900, { ms: 500 })), null), endOf(runs[0]!, placed(request(900, { ms: 9_000_000, method: undefined })), null), endOf(runs[0]!, [], 5000)]).toEqual([1400, 1000, 5000])
+    expect([marksOf(20_000), marksOf(1), marksOf(730)]).toEqual([[0, 5000, 10_000, 15_000, 20_000], [0, 1], [0, 200, 400, 600]])
+  })
+
+  test('of a subagent say which one', () => {
+    const names = new Map([['child', 'Look']])
+    expect([request(1), request(1, { session: 'child', parents: ['s'] }), request(1, { session: 'deep', parents: ['child', 's'] }), request(1, { session: 'x', parents: ['s'] })].map((event) => subagentOf(event, 's', names))).toEqual([null, 'Look', 'Look', 'a subagent'])
+  })
+})
+
 describe('in the real engine', () => {
   /** A session that stays open: two turns, three model calls with tokens, and a tool that failed. */
   async function withSession(env: Record<string, string | undefined>, use: (ask: (path: string, init?: RequestInit) => Promise<Response>, url: string, outcome: { tools: string[] }) => Promise<void>): Promise<void> {
@@ -240,7 +308,7 @@ describe('in the real engine', () => {
   test.concurrent('answers one whole event, the state, and refuses what is not there', async () => {
     await withSession(freshEnv({ HOME: temp() }), async (ask) => {
       const state = await (await ask(route('state'))).json() as State
-      expect(state).toEqual({ seq: expect.any(Number), state: 'idle' })
+      expect(state).toEqual({ seq: expect.any(Number), state: 'idle', network: 0 })
       const event = await (await ask(route('event', `&seq=${state.seq - 1}`))).json() as { seq: number; type: string; data: unknown }
       expect(event.seq).toBe(state.seq - 1)
       expect(typeof event.type).toBe('string')
@@ -255,7 +323,7 @@ describe('in the real engine', () => {
   test.concurrent('gives the model no tool and changes nothing', async () => {
     await withSession(freshEnv({ HOME: temp() }), async (ask, _url, outcome) => {
       const before = await (await ask(route('state'))).json() as State
-      for (const name of ['overview', 'detail', 'entries', 'state']) await ask(route(name))
+      for (const name of ['overview', 'detail', 'entries', 'state', 'network']) await ask(route(name))
       expect(await (await ask(route('state'))).json() as State).toEqual(before)
       expect(outcome.tools.some((tool) => /session-info|session_info/u.test(tool))).toBe(false)
     })
@@ -263,12 +331,55 @@ describe('in the real engine', () => {
 
   test.concurrent('lets only the signed-in owner in', async () => {
     await withSession(freshEnv({ HOME: temp() }), async (_ask, url) => {
-      for (const name of ['overview', 'detail', 'entries', 'state']) {
+      for (const name of ['overview', 'detail', 'entries', 'state', 'network', 'request']) {
         const stranger = await fetch(new URL(route(name), url))
         expect([name, [401, 403].includes(stranger.status)]).toEqual([name, true])
       }
     })
   }, 60_000)
+
+  test.concurrent('shows the requests of a session in the call that made them, masked, and none when the network plugin is off', async () => {
+    const server = Bun.serve({ port: 0, fetch: () => new Response('<p>hello</p>', { headers: { 'content-type': 'text/html' } }) })
+    const run = async (env: Record<string, string | undefined>, use: (ask: (path: string) => Promise<Response>) => Promise<void>): Promise<void> => {
+      const { args } = scripted(env, { info: { cwd: temp(), stays: true, approve: true, steps: [{ call: ['web_fetch', { url: `http://localhost:${server.port}/page?api_key=SECRET` }] }, { say: 'Done' }] } })
+      const app = launch({ env, args })
+      try {
+        await app.until('scripted agents finished')
+        const url = /dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())?.[1] as string
+        const cookie = (await fetch(url, { redirect: 'manual' })).headers.getSetCookie().map((value) => value.split(';')[0]).join('; ')
+        await use((path) => fetch(new URL(path, url), { headers: { cookie } }))
+      } finally {
+        await app.stop()
+      }
+      expect(app.stderr()).not.toMatch(/^bundsh-/mu)
+    }
+    try {
+      await run(freshEnv({ HOME: temp() }), async (ask) => {
+        const network = await (await ask(route('network'))).json() as Network
+        const event = network.events.find(({ port }) => port === server.port)!
+        expect(event).toMatchObject({ session: 'scripted-info', host: 'localhost', status: 200, received: 12 })
+        expect(JSON.stringify(network)).not.toContain('SECRET')
+        expect((await (await ask(route('state'))).json() as State).network).toBeGreaterThan(0)
+        const { entries: stored } = await (await ask(route('entries'))).json() as Page
+        expect(placeAll([event], traceOf(stored).runs, 'scripted-info')[0]).toMatchObject({ key: keyOf(event), run: 0, calls: [{ kind: 'tool', data: { name: 'web_fetch' } }] })
+        const inside = await (await ask(route('request', `&id=${event.id}&at=${event.at}`))).json() as Inside
+        expect(inside).toMatchObject({ method: 'GET', received: { text: '<p>hello</p>' } })
+        expect(JSON.stringify(inside)).not.toContain('SECRET')
+        expect((await ask(route('request', `&id=${event.id}&at=1`))).status).toBe(404)
+        expect((await ask(route('request', '&id=x'))).status).toBe(400)
+        expect((await ask(`${INFO_ROUTE}/network?session=nobody`)).status).toBe(404)
+      })
+      const env = freshEnv({ HOME: temp() })
+      await bundsh(env, 'plugin', 'disable', 'network')
+      await run(env, async (ask) => {
+        expect(await (await ask(route('state'))).json()).toMatchObject({ network: null })
+        for (const name of ['network', 'request']) expect([name, (await ask(route(name))).status]).toEqual([name, 404])
+        expect((await ask(route('overview'))).status).toBe(200)
+      })
+    } finally {
+      await server.stop(true)
+    }
+  }, 90_000)
 
   test.concurrent('serves the browser half', async () => {
     await open(freshEnv(), async (page, get) => {

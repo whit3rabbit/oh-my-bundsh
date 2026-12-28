@@ -7,7 +7,8 @@ import type {} from '@deepseek-ai/dsh-agent'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-session-store'
 import { afterOf, detailOf, indexOf, overviewOf, pageOf, type Index, type Seen } from './host.ts'
-import { INFO_ROUTE, PAGE_MAX } from './shared.ts'
+import { networkOf } from './network.ts'
+import { INFO_ROUTE, PAGE_MAX, type NetworkService } from './shared.ts'
 
 export const name = 'bundsh-session-info'
 export const inject = ['agents', 'sessions']
@@ -26,6 +27,12 @@ interface ApiRouteHost {
 const reply = (status: number, body: object): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
 
 export function apply(ctx: Context): void {
+  let network: NetworkService | undefined
+  ctx.inject(['bundshNetwork' as never], (inner) => {
+    network = inner.get('bundshNetwork' as never) as NetworkService | undefined
+    inner.effect(() => () => { network = undefined }, 'bundsh-session-info: network service')
+  })
+
   // `connection.fetch` lets only the signed-in owner in. A profile without a Web UI has none.
   ctx.inject(['connection' as never], (scope) => {
     const { connection } = scope as Context & { connection: ApiRouteHost }
@@ -101,9 +108,35 @@ export function apply(ctx: Context): void {
         const id = new URL(request.url).searchParams.get('session') ?? ''
         const session = ctx.sessions.get(id as SessionId)
         // Nothing is read here: the length of the log is a number the session keeps.
-        return session === undefined ? reply(404, { error: 'This session is not open.' }) : reply(200, { seq: session.seq, state: ctx.agents.get(session.header.id)?.status ?? null })
+        return session === undefined ? reply(404, { error: 'This session is not open.' }) : reply(200, { seq: session.seq, state: ctx.agents.get(session.header.id)?.status ?? null, network: network?.revision(id) ?? null })
       }),
     }), 'bundsh-session-info: state route')
+    const off = (): Response => reply(404, { error: 'The network plugin is off.' })
+    scope.effect(() => connection.fetch.register({
+      path: `${INFO_ROUTE}/network`,
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: serve(async (request) => {
+        const id = new URL(request.url).searchParams.get('session') ?? ''
+        if (ctx.sessions.get(id as SessionId) === undefined) return reply(404, { error: 'This session is not open.' })
+        return network === undefined ? off() : reply(200, networkOf(await network.events(id)))
+      }),
+    }), 'bundsh-session-info: network route')
+    scope.effect(() => connection.fetch.register({
+      path: `${INFO_ROUTE}/request`,
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: serve(async (request) => {
+        const params = new URL(request.url).searchParams
+        const id = whole(params, 'id', 0, Number.MAX_SAFE_INTEGER, 0)
+        if (id instanceof Response) return id
+        const at = whole(params, 'at', 0, Number.MAX_SAFE_INTEGER, 0)
+        if (at instanceof Response) return at
+        if (network === undefined) return off()
+        const inside = await network.inside(id, at)
+        return inside === undefined ? reply(404, { error: 'What was inside is not kept any more.' }) : reply(200, inside)
+      }),
+    }), 'bundsh-session-info: request route')
     scope.effect(() => connection.fetch.register({
       path: `${INFO_ROUTE}/event`,
       methods: ['GET'],
