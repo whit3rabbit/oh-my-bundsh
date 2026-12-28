@@ -17,6 +17,8 @@
       name: '@bundsh/providers'
     - id: bundsh-model-switch
       name: '@bundsh/model-switch'
+    - id: bundsh-router
+      name: '@bundsh/router'
     - id: bundsh-ghostty
       name: '@bundsh/ghostty'
     - id: bundsh-herdr
@@ -47,9 +49,11 @@
       name: '@bundsh/thinking'
     - id: bundsh-themes
       name: '@bundsh/themes'
+    - id: bundsh-network
+      name: '@bundsh/network'
     - id: bundsh-gallery
       name: '@bundsh/gallery'
-    # Opt-in: it needs a GPU, an open browser page and a download of about 280 MB.
+    # Opt-in: it is experimental, and needs a GPU with a download of about 280 MB, or a hosted model.
     - id: bundsh-auto
       name: '@bundsh/auto'
       disabled: true

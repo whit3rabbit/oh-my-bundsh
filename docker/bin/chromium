@@ -1,0 +1,5 @@
+#!/bin/sh
+# The engine finds this before the real one. Chromium's own sandbox needs user namespaces, which Docker's default seccomp
+# profile blocks, so the container is what isolates web pages. The engine has a setting for that, but a patch that sets
+# it would replace what the user chose on the browser's settings page.
+exec /usr/bin/chromium-headless-shell --no-sandbox "$@"

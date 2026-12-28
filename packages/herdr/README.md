@@ -45,6 +45,12 @@ hc read t1
 - Messages are off when bundsh runs in the background (`bundsh &`) or its input or output is not a terminal. Ctrl+Z does nothing while they are on.
 - The DSH desktop app does not run in a terminal and does not load this plugin.
 
+## In Docker
+
+Start the container with `-it -e HERDR_ENV -e HC_TERMINAL_ID`, as the [Docker guide](../../docker/README.md#in-herdr) shows. Messages work in both products, but only the desktop app shows the state.
+
+The terminal program takes the state only over its socket. Do not mount that into the container: it has no login, and whoever reaches it can type into every pane. Without the socket, this plugin writes the state to the terminal in case Herdr reads it there. For the same reason, [starting again after a restart](#after-a-herdr-restart) does not work.
+
 ## After a Herdr restart
 
 This applies to the terminal program only. Herdr 0.9.2 and later start `bundsh` again in the same pane, with the same options. Your sessions are in the Web UI as before. A turn that was running does not continue.
@@ -55,7 +61,7 @@ To turn this restart off for all agents, set `resume_agents_on_restore = false` 
 
 ## What it contacts
 
-For the terminal program, only the local socket that Herdr names in `HERDR_SOCKET_PATH`. It sends the state and the start command, never the content or names of sessions. For the desktop app it contacts nothing: it writes the state to the terminal as an escape sequence (OSC 7501). If Herdr does not answer, bundsh carries on, and takes at most a few seconds longer to stop.
+For the terminal program, only the local socket that Herdr names in `HERDR_SOCKET_PATH`. It sends the state and the start command, never the content or names of sessions. For the desktop app, and in a container, it contacts nothing: it writes the state to the terminal as an escape sequence (OSC 7501). If Herdr does not answer, bundsh carries on, and takes at most a few seconds longer to stop.
 
 Tested on macOS with Herdr 0.9.5 and hc 0.1.23, the core of the desktop app. Linux and Windows are untested.
 

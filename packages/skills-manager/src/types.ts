@@ -25,6 +25,8 @@ export interface RootInfo {
   enabled: boolean
   exists: boolean
   count: number
+  /** Links in this folder to skills of the shared folder, which are listed there. */
+  linked: number
 }
 
 export interface SkillItem {
@@ -51,6 +53,8 @@ export interface SkillItem {
     userInvocable: boolean
   }
   descriptionTokens: number
+  /** Keys of the other sources that link to this skill. */
+  linkedFrom?: string[]
   provenance?: SkillProvenance
 }
 
@@ -106,6 +110,8 @@ export interface ManagerStateFile {
   version: 1
   disabledSkills: string[]
   disabledSources: string[]
+  /** Sources of OPT_IN_SOURCES that the user turned on. */
+  enabledSources: string[]
   entryLocation: EntryLocation
 }
 
@@ -131,6 +137,45 @@ export interface CreateSkillRequest {
   body: string
   modelInvocable?: boolean
   userInvocable?: boolean
+}
+
+/* ── Skills of `npx skills` ── */
+
+/** A skill in the lock file of `npx skills`. */
+export interface NpxSkill {
+  name: string
+  source: string
+  /** The files differ from the lock file. Known only for projects. */
+  edited: boolean
+  path: string
+  /** `path`, and where the apps read it. */
+  folders: string[]
+  /** Names of the apps that have it. */
+  apps: string[]
+}
+
+export interface NpxApp {
+  id: string
+  name: string
+  /** Reads the shared folder, so it needs no link. */
+  shared: boolean
+}
+
+export interface NpxPreview {
+  available: { name: string; description: string }[]
+  /** Names that the engine cannot read. */
+  unusable: string[]
+  apps: NpxApp[]
+}
+
+export interface NpxAddResult {
+  installed: string[]
+  failed: { name: string; error: string }[]
+}
+
+export interface NpxRemoveResult {
+  removed: string
+  apps: string[]
 }
 
 /* ── Optional Cordis bridge contract with @bundsh/marketplace ── */

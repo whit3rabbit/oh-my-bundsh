@@ -13,8 +13,9 @@ import {
   type SkillRef,
   trashSkill,
 } from './discovery.ts'
+import type { NpxSkills } from './npx-skills.ts'
 import type { SkillsManagerProvider } from './provider.ts'
-import type { ManagerStore } from './store.ts'
+import { switchSource, type ManagerStore } from './store.ts'
 import type { CreateSkillRequest, EntryLocation, ImportRequest, MarketplaceBridge, SkillScope, WorkspaceInfo } from './types.ts'
 
 export const API_PREFIX = '/api/bundsh-skills-manager'
@@ -140,12 +141,42 @@ export function registerRoutes(
   store: ManagerStore,
   provider: SkillsManagerProvider,
   getBridge: () => MarketplaceBridge | undefined,
+  getNpx: () => NpxSkills | undefined,
 ): () => void {
   const allowedWorkspaces = (): Set<string> => new Set(listRegisteredWorkspaces(ctx).map(w => w.path))
   const requireBridge = (): MarketplaceBridge => {
     const bridge = getBridge()
     if (!bridge) throw new Error('@bundsh/marketplace is not enabled. Run: bundsh plugin enable marketplace')
     return bridge
+  }
+
+  const requireNpx = (): NpxSkills => {
+    const npx = getNpx()
+    if (!npx) throw new Error('This installation cannot run programs, so it cannot use npx skills.')
+    return npx
+  }
+  const npxPlace = (body: { scope?: unknown; workspace?: unknown }): Parameters<NpxSkills['list']>[0] => {
+    if (body.scope === 'global') return { scope: 'global' }
+    const workspace = body.scope === 'project' && typeof body.workspace === 'string' ? resolve(body.workspace) : undefined
+    if (workspace === undefined || !allowedWorkspaces().has(workspace)) throw new Error('scope must be "global", or "project" with a workspace that bundsh knows.')
+    return { scope: 'project', workspace }
+  }
+  const npxRoute = (action: string, run: (body: Record<string, unknown>, signal: AbortSignal) => Promise<unknown>): RouteDef => ({
+    path: `${API_PREFIX}/npx/${action}`,
+    methods: ['POST'],
+    fetch: async (req) => {
+      const rejected = validateMutation(req)
+      if (rejected) return rejected
+      return handle(async () => run(await readJson(req), req.signal))
+    },
+  })
+  const text = (value: unknown, name: string): string => {
+    if (typeof value !== 'string' || !value.trim()) throw new Error(`${name} is required.`)
+    return value.trim()
+  }
+  const texts = (value: unknown, name: string): string[] => {
+    if (!Array.isArray(value) || value.length > 1000 || !value.every((item): item is string => typeof item === 'string')) throw new Error(`${name} must be a list of names.`)
+    return [...new Set(value)]
   }
 
   const routes: RouteDef[] = [
@@ -234,11 +265,7 @@ export function registerRoutes(
           if (!body.rootKey || typeof body.enabled !== 'boolean') throw new Error('rootKey and enabled (boolean) are required.')
           // Marketplace plugins have their own switches, and nothing would act on this one.
           if (![...globalRoots(), ...projectRoots('/')].some(root => root.key === body.rootKey)) throw new Error(`Unknown skill source "${body.rootKey}".`)
-          await store.update((state) => {
-            state.disabledSources = body.enabled
-              ? state.disabledSources.filter(item => item !== body.rootKey)
-              : [...new Set([...state.disabledSources, body.rootKey as string])]
-          })
+          await store.update(state => switchSource(state, body.rootKey as string, body.enabled as boolean))
           provider.invalidate()
           return { rootKey: body.rootKey, enabled: body.enabled }
         })
@@ -319,6 +346,19 @@ export function registerRoutes(
         })
       },
     },
+    /* ── `npx skills` ── */
+    npxRoute('list', (body, signal) => requireNpx().list(npxPlace(body), signal)),
+    npxRoute('preview', (body, signal) => requireNpx().preview(npxPlace(body), text(body.source, 'source'), signal)),
+    npxRoute('add', async (body) => {
+      try {
+        return await requireNpx().add(npxPlace(body), text(body.source, 'source'), texts(body.skills, 'skills'), texts(body.apps, 'apps'))
+      } finally { provider.invalidate() }
+    }),
+    npxRoute('remove', async (body) => {
+      try {
+        return await requireNpx().remove(npxPlace(body), text(body.name, 'name'))
+      } finally { provider.invalidate() }
+    }),
     /* ── Marketplace Bridge Routes ── */
     {
       path: `${API_PREFIX}/marketplace`,

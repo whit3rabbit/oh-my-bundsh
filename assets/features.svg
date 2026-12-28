@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="715" viewBox="0 0 960 715" role="img" aria-labelledby="title desc">
+  <title id="title">27 bundled plugins</title>
+  <desc id="desc">24 plugins start enabled. Worktree, pet, and auto are off by default.</desc>
+  <style>
+    text { font: 19px Arial, sans-serif; fill: #402536 }
+    .heading { font: bold 25px Georgia, serif; fill: #91381e }
+    .name { font: bold 18px Menlo, Consolas, monospace }
+    .label { font: bold 16px Arial, sans-serif; letter-spacing: 1.4px }
+  </style>
+  <rect width="960" height="715" rx="16" fill="#fff4da"/>
+  <path fill="#402536" d="M0 16Q0 0 16 0H944Q960 0 960 16V76H0Z"/>
+  <text x="30" y="50" style="font:bold 35px Georgia,serif;fill:#fff4da">27 bundled plugins</text>
+  <g transform="translate(667 22)">
+    <rect width="55" height="32" rx="16" fill="#ffbb43"/>
+    <circle cx="39" cy="16" r="11" fill="#402536"/>
+    <text x="69" y="22" class="label" style="fill:#fff4da">24 ON BY DEFAULT</text>
+  </g>
+  <path stroke="#d3b99b" d="M477 99V585"/>
+  <g transform="translate(30 116)">
+    <text class="heading">Models and context</text>
+    <path stroke="#c99473" d="M0 12H435"/>
+    <text y="40"><tspan class="name">providers</tspan><tspan x="176">Find a model provider</tspan></text>
+    <text y="73"><tspan class="name">model-switch</tspan><tspan x="176">Pick models by task</tspan></text>
+    <text y="106"><tspan class="name">thinking</tspan><tspan x="176">Set reasoning effort</tspan></text>
+    <text y="139"><tspan class="name">context</tspan><tspan x="176">See context usage</tspan></text>
+    <text y="172"><tspan class="name">compact</tspan><tspan x="176">Summarize long chats</tspan></text>
+    <text y="205"><tspan class="name">schema-compat</tspan><tspan x="176">Adapt MCP schemas</tspan></text>
+    <text y="238"><tspan class="name">router</tspan><tspan x="176">Route by task difficulty</tspan></text>
+  </g>
+  <g transform="translate(495 116)">
+    <text class="heading">Coding and review</text>
+    <path stroke="#c99473" d="M0 12H435"/>
+    <text y="40"><tspan class="name">sidebar</tspan><tspan x="176">Edit files and use Git</tspan></text>
+    <text y="73"><tspan class="name">ghostty</tspan><tspan x="176">Right sidebar terminals</tspan></text>
+    <text y="106"><tspan class="name">lsp</tspan><tspan x="176">Find and rename symbols</tspan></text>
+    <text y="139"><tspan class="name">tool-ast</tspan><tspan x="176">Rewrite code by syntax</tspan></text>
+    <text y="172"><tspan class="name">debug</tspan><tspan x="176">Step through code</tspan></text>
+    <text y="205"><tspan class="name">code-review</tspan><tspan x="176">Run a read-only review</tspan></text>
+    <text y="238"><tspan class="name">read-guard</tspan><tspan x="176">Require reads before edits</tspan></text>
+  </g>
+  <g transform="translate(30 401)">
+    <text class="heading">Skills and customization</text>
+    <path stroke="#c99473" d="M0 12H435"/>
+    <text y="40"><tspan class="name">marketplace</tspan><tspan x="176">Install plugins from Git</tspan></text>
+    <text y="73"><tspan class="name">skills-manager</tspan><tspan x="176">Create and import skills</tspan></text>
+    <text y="106"><tspan class="name">themes</tspan><tspan x="176">Customize app colors</tspan></text>
+    <text y="139"><tspan class="name">gallery</tspan><tspan x="176">Browse bundled plugins</tspan></text>
+    <text y="172"><tspan class="name">banner</tspan><tspan x="176">Show version at startup</tspan></text>
+  </g>
+  <g transform="translate(495 401)">
+    <text class="heading">Agents and sessions</text>
+    <path stroke="#c99473" d="M0 12H435"/>
+    <text y="40"><tspan class="name">dispatch</tspan><tspan x="176">Delegate tasks to agents</tspan></text>
+    <text y="73"><tspan class="name">session-search</tspan><tspan x="176">Search past sessions</tspan></text>
+    <text y="106"><tspan class="name">stats</tspan><tspan x="176">Track tokens and timing</tspan></text>
+    <text y="139"><tspan class="name">herdr</tspan><tspan x="176">Send updates to Herdr</tspan></text>
+    <text y="172"><tspan class="name">network</tspan><tspan x="176">See connections and DNS</tspan></text>
+  </g>
+  <path fill="#ffcc72" d="M0 606H960V699Q960 715 944 715H16Q0 715 0 699Z"/>
+  <text x="30" y="643" class="label">3 OFF BY</text>
+  <text x="30" y="668" class="label">DEFAULT</text>
+  <path stroke="#ad6638" d="M160 627V694M421 627V694M667 627V694"/>
+  <g transform="translate(188 649)">
+    <text class="name">worktree</text>
+    <text y="31">Isolate changes in Git</text>
+  </g>
+  <g transform="translate(450 649)">
+    <text class="name">pet</text>
+    <text y="31">Show agent activity</text>
+  </g>
+  <g transform="translate(696 649)">
+    <text class="name">auto</text>
+    <text y="31">Flag risky tool calls</text>
+  </g>
+</svg>

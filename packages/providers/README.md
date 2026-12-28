@@ -1,11 +1,11 @@
 # @bundsh/providers
 
-A list of 344 local servers, gateways and hosted services to choose your model provider from, each with its address already filled in. Search it under **Settings → Providers**, or use the same list on the engine's own page: **Settings → Models → Add endpoint**.
+A list of 345 local servers, gateways and hosted services to choose your model provider from, each with its address already filled in. Search it under **Settings → Providers**, or use the same list on the engine's own page: **Settings → Models → Add endpoint**.
 
 | Group | Providers | You enter |
 | --- | --- | --- |
 | Local servers (19) | Ollama, LM Studio, llama.cpp, vLLM, Llamafile, oobabooga, GPT4All, NVIDIA Triton and 11 more | Models. For TabbyAPI and Jan, a key too |
-| Gateways (175) | OpenRouter, Vercel AI Gateway, LiteLLM, Kilo Gateway and 171 more | A key, except for LiteLLM and Bifrost, which you run yourself, and Kilo's free models |
+| Gateways (176) | OpenRouter, Vercel AI Gateway, LiteLLM, Kilo Gateway and 172 more | A key, except for LiteLLM, Bifrost and OmniRoute, which you run yourself, and Kilo's free models |
 | Hosted (150) | OpenAI, Anthropic, Groq, DeepInfra, Mistral and 145 more | A key |
 
 It is on by default. To turn it off, run `bundsh plugin disable providers` and restart `bundsh`.
@@ -16,8 +16,24 @@ It is on by default. To turn it off, run `bundsh plugin disable providers` and r
 - Filter by tab: **All**, **Local**, **Free Tier**, **Gateways**, **Hosted** and **Configured**. Local servers always come first. **All** shows 12 gateways and 12 hosted services until you search or choose **Show all**.
 - **Hide unofficial** leaves out entries that are marked as unofficial, except those you have set up.
 - Choose a provider to enter its key and models. You can also change its address and name, set the context, output limit, images and reasoning of each model, and choose the default model. The key goes to the engine's credential store.
+- **Known models are filled in:** context, images and reasoning, for hosted providers and gateways. What the provider's own list says wins, and you can change each value before you save. See [Known models](#known-models).
 - Under **Custom Headers** you can add HTTP headers that are sent with every request to that provider. They are saved in your settings as plain text, so do not put a key there.
 - For a server that is not in the list, use **+ Custom provider** (or **OpenAI-compatible (Chat Completions)** in **Settings → Models**). It also speaks OpenAI Responses, Anthropic Messages and Google Gemini.
+
+### Refresh the models of a provider
+
+A saved list of models stays as it is until you change it. To see what a server offers now, choose **Refresh** below a provider you have set up, or **Refresh all** on the **Configured** tab. The page then shows three groups:
+
+| Group | If you tick it |
+| --- | --- |
+| New | The model is added. What the server does not state, such as its context, is filled in as in the form. See [Known models](#known-models) |
+| Changed limits | The context or output limit that the server states now replaces the saved one. The page cannot know if you typed the saved one, so it shows both |
+| Missing | The model is removed. A server may still accept a model that it does not list |
+
+- Nothing is ticked at first. **Save** writes only what you ticked, and leaves the other models, the key, the address and the headers alone.
+- An empty reply changes nothing. **Refresh all** asks 4 servers at a time, and a server that fails or does not answer in 30 seconds does not stop the others.
+- If the settings changed elsewhere in the meantime, nothing is saved. Go back and refresh again.
+- Providers whose models the engine ships say "Updated with the engine" instead: a new engine brings their new models. OpenRouter can be refreshed. If it cannot be reached, the engine answers with the list it ships.
 
 ## Start for free
 
@@ -51,17 +67,28 @@ Zen (pay for what you use) and Go (subscription) are both in the list. Create a 
 
 ## Behavior
 
-- The plugin contacts nothing at startup and adds no model. The page contacts a server only when you click **Fetch models** (for the 35 services whose models the engine ships, the list is there without that, except for OpenRouter).
+- The plugin contacts nothing at startup and adds no model. The page contacts a server only when you click **Fetch models**, **Refresh** or **Refresh all**, never on a schedule (for the 35 services whose models the engine ships, the list is there without that, except for OpenRouter).
 - Local servers are not searched for. Each entry has the server's default address on this machine; change it if yours differs.
 - **Load local models with a context of at least 32K tokens.** The first message of a new session is about 15,000 tokens before you add anything, so a server set to 4K or 8K cannot run the agent.
 - 62 entries are labeled "China-based company". The engine's privacy settings hide 17 of them, and this list shows them again. The label says where the company is based, not where its servers are.
 - Icons are files in this package, never loaded from another site. A provider without one gets its initials on a color.
 - Your prompts go to the provider that you choose, under its terms. The **Free Tier** tab and its notes are what OmniRoute states. We did not check each of them.
 
+## Known models
+
+The engine knows about 620 models, but uses that only for the company that it ships them for. On any other endpoint, `claude-opus-5-6` would get a context of 128K, no images and no reasoning. The page fills in what the engine knows, by the exact name of the model.
+
+- **Claude Opus 4.6, Sonnet 4.6 and later** also get the setting `forceAdaptiveThinking` on Anthropic-compatible endpoints. Without it the engine sends a thinking budget, which Opus 4.7 and later refuse. To repair a provider that you added before, open it and choose **Save**.
+- The context is the smallest that any host has for the model. A gateway may still allow less, so lower it if requests fail.
+- Reasoning only offers the levels. Nothing about it is sent until you choose one.
+- Not filled in: servers on this machine, which often run a model with less than it supports, the output limit, and models that are newer than the engine.
+- Models added under **Settings → Models** do not get this.
+
 ## For developers
 
 - The browser gets the list from `/api/bundsh-providers/catalog` and the icons from `/api/bundsh-providers/icons/<slug>.svg`. Both routes are local and need the page's sign-in.
 - Custom headers are stored under `providers.<id>.headers` in the `llm-pi-ai` settings. One entry comes with a header, Meldport (`X-Meldport-Funding: promo`). The form fills it in, and the plugin also adds it through `llm-pi-ai/request-headers` when the request does not set it.
+- `src/model-facts.generated.ts` comes from the model catalog of the engine's submodule. Only what all hosts agree on is in it. The form of a request, such as `thinkingFormat`, depends on the host and not on the model, so the page never guesses it from a name.
 - The conversion from OmniRoute drops headers that pose as another app or name one (`User-Agent`, `HTTP-Referer`, `X-Title`, `X-Pplx-Integration`), and referral parameters that name OmniRoute (`utm_source`, `aff` and others). No address in the list has a parameter now.
 - The list on the Models page needs an engine with `ctx.piAiProviders.offer()`. With an older one, **Settings → Providers** still works.
 
@@ -90,3 +117,4 @@ bun scripts/check-providers.ts
 
 - Base hosted names, addresses and most key pages come from [oh-my-pi](https://github.com/can1357/oh-my-pi) at commit `3766207235cff9469925705895436938820722e6` (MIT, see [LICENSE](LICENSE)).
 - Additional provider definitions, free-tier metadata, aliases, colors, and vendored SVG icons in `src/omniroute.generated.ts` and `assets/icons/` come from [OmniRoute](https://github.com/cheaper-inference/OmniRoute) `release/v3.8.57` at commit `e6471d5d364fd1bd804d94f193e7ee77696b9658` (MIT, see [LICENSE](LICENSE)).
+- The facts in `src/model-facts.generated.ts` come from the catalog of [pi-ai](https://github.com/earendil-works/pi), in the version that the engine uses (MIT).

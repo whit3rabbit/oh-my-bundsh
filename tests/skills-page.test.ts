@@ -22,13 +22,19 @@ let plugins: { id: string; enabled: boolean; approved: boolean }[]
 let needsApproval: boolean
 /** What the engine says about an install that worked. */
 let installed: { approved: boolean; upToDate?: boolean }
+let roots: unknown[]
+let skills: unknown[]
+let workspaces: unknown[]
+/** What the engine answers about `npx skills`. Text is an error. */
+let npx: Record<string, unknown>
+let asked: [path: string, body: Record<string, unknown>][]
 /** Ends the request that the page waits for, like a server that is connected or an install that failed. */
 let answer: (error?: string) => void
 
 const evening = '2026-12-27T01:23:45.000Z'
 const slow = ['/marketplace/plugin-install', '/marketplace/plugin-toggle']
 
-async function engine(url: string): Promise<Response> {
+async function engine(url: string, init?: RequestInit): Promise<Response> {
   const path = new URL(url).pathname.replace('/api/bundsh-skills-manager', '')
   const ok = (data: unknown) => Response.json({ ok: true, data })
   if (slow.includes(path)) {
@@ -36,8 +42,14 @@ async function engine(url: string): Promise<Response> {
     return error ? Response.json({ ok: false, error }, { status: 400 }) : ok({ skills: [], ...installed })
   }
   if (path === '/entry-location') return ok({ location: 'both' })
-  if (path === '/trash') return ok({ items: [{ id: 't', name: 'old', description: '', rootLabel: 'Bundsh skills', originalPath: '/x', deletedAt: evening }] })
-  if (path === '/state') return ok({ scope: 'global', roots: [], skills: [], workspaces: [], trashCount: 1 })
+  if (path === '/trash') return ok({ items: [{ id: 't', name: 'old', description: '', rootKey: 'dsh', rootLabel: 'Bundsh skills', originalPath: '/x', deletedAt: evening }] })
+  if (path === '/state') return ok({ scope: 'global', roots, skills, workspaces, ...workspaces.length > 0 && { workspace: '/work/demo' }, trashCount: 1 })
+  if (path.startsWith('/npx/')) {
+    asked.push([path, JSON.parse(String(init?.body))])
+    const reply = npx[path]
+    if (typeof reply === 'string') return Response.json({ ok: false, error: reply }, { status: 400 })
+    return ok(reply)
+  }
   if (path === '/marketplace/plugin-preview') return ok({ id: 'demo@local', commit: 'c'.repeat(40), digest: 'd', needsApproval, alreadyApproved: !needsApproval, programs: ['MCP server slow runs: x'], leftOut: [], skills: ['one'] })
   if (path === '/marketplace') return ok({
     available: true, skills: [],
@@ -81,6 +93,11 @@ afterAll(() => {
 
 beforeEach(() => {
   plugins = []
+  roots = []
+  skills = []
+  workspaces = []
+  npx = { '/npx/list': { skills: [] } }
+  asked = []
   needsApproval = true
   installed = { approved: true }
   root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
@@ -192,4 +209,115 @@ test('dates are those of the user, not of UTC', async () => {
   await until(() => all('.bsm-group-path').some(element => element.textContent === '/catalog · updated 2026-12-26'))
   await click('Trash (1)')
   await until(() => all('.tag').some(element => element.textContent === '2026-12-26'))
+})
+
+/** The shared folder with a skill from `npx skills` and one written by hand, and Claude Code, which links to the first. */
+function shared(): void {
+  const root = { scope: 'global', rank: 1, writable: false, external: true, enabled: true, exists: true }
+  roots = [
+    { ...root, key: 'agents', label: 'Shared Agent', path: '/home/.agents/skills', count: 2, linked: 0 },
+    { ...root, key: 'claude', label: 'Claude Code', path: '/home/.claude/skills', count: 0, linked: 1 },
+    { ...root, key: 'crush', label: 'Crush', path: '/home/.config/crush/skills', count: 0, linked: 0 },
+  ]
+  skills = ['added', 'by-hand'].map(name => ({
+    id: name, name, description: '', path: `/home/.agents/skills/${name}/SKILL.md`, folder: `/home/.agents/skills/${name}`, rootKey: 'agents', rootLabel: 'Shared Agent',
+    scope: 'global', kind: 'bundle', status: 'enabled', enabled: true, sourceEnabled: true, writable: false, external: true,
+    invocation: { modelInvocable: true, userInvocable: true }, descriptionTokens: 1, ...name === 'added' ? { linkedFrom: ['claude'] } : {},
+  }))
+  npx['/npx/list'] = { skills: [{ name: 'added', source: 'owner/repo', edited: true, path: '/home/.agents/skills/added', folders: ['/home/.agents/skills/added', '/home/.claude/skills/added'], apps: ['Claude Code'] }] }
+}
+const refresh = async (): Promise<void> => {
+  await click('Trash (1)')
+  await click('Global')
+}
+const row = (name: string) => until(() => all('.bsm-row').find(element => element.querySelector('.bsm-skill-name')?.textContent === name))
+
+test('each app has its icon, and a shared skill shows the apps that link to it', async () => {
+  shared()
+  await refresh()
+  const icon = await until(() => all('.bsm-group-head [data-source=claude]')[0])
+  expect(icon.tagName.toLowerCase()).toBe('svg')
+  // No picture of Crush is free to use, so it has its initial.
+  expect(all('.bsm-group-head [data-source=crush]')[0]?.textContent).toBe('C')
+  expect((await row('added')).querySelector('[data-source=claude]')).not.toBeNull()
+  expect((await row('by-hand')).querySelector('[data-source=claude]')).toBeNull()
+})
+
+test('only a skill of npx skills can be removed, after a question that says what is lost', async () => {
+  shared()
+  await refresh()
+  await until(() => buttons('added').includes('Remove'))
+  expect(buttons('by-hand')).not.toContain('Remove')
+  const questions: string[] = []
+  let yes = false
+  window.confirm = (text) => { questions.push(text!); return yes }
+  await click('Remove')
+  expect(asked.some(([path]) => path === '/npx/remove')).toBe(false)
+  for (const part of ['owner/repo', 'These apps lose it too: Claude Code.', 'Your changes are lost.', 'not moved to Trash']) expect(questions[0]).toContain(part)
+  yes = true
+  npx['/npx/remove'] = { removed: 'added', apps: ['Claude Code'] }
+  npx['/npx/list'] = { skills: [] }
+  await click('Remove')
+  await notice('Removed "added".')
+  expect(asked.find(([path]) => path === '/npx/remove')?.[1]).toEqual({ scope: 'global', name: 'added' })
+  await until(() => !buttons('added').includes('Remove'))
+})
+
+test('skills are added from a source, for the apps that the user ticks', async () => {
+  npx['/npx/preview'] = {
+    available: [{ name: 'one', description: '' }, { name: 'two', description: '' }], unusable: ['Bad Name'],
+    apps: [{ id: 'cursor', name: 'Cursor', shared: true }, { id: 'claude-code', name: 'Claude Code', shared: false }],
+  }
+  npx['/npx/add'] = 'The disk is full'
+  await refresh()
+  await click('Add skills')
+  const source = await until(() => all<HTMLInputElement>('#bsm-npx-source')[0])
+  Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(source, ' owner/repo ')
+  source.dispatchEvent(new window.Event('input', { bubbles: true }))
+  await click('Fetch skills')
+  const boxes = await until(() => all<HTMLInputElement>('[role=dialog] input[type=checkbox]').length === 3 && all<HTMLInputElement>('[role=dialog] input[type=checkbox]'))
+  expect(boxes.map(box => box.checked)).toEqual([false, false, false])
+  const text = all('[role=dialog]')[0]!.textContent
+  expect(text).toContain('Bad Name')
+  expect(text).toContain('and so do Cursor')
+  boxes[1]!.click()
+  boxes[2]!.click()
+  await click('Install (1)')
+  await notice('The disk is full')
+  npx['/npx/add'] = { installed: ['two'], failed: [{ name: 'two', error: 'Claude Code: no access' }] }
+  await click('Install (1)')
+  expect((await notice('Installed two from owner/repo. Not everything worked. two: Claude Code: no access')).className).toContain('bsm-banner-err')
+  expect(asked.findLast(([path]) => path === '/npx/add')?.[1]).toEqual({ scope: 'global', source: 'owner/repo', skills: ['two'], apps: ['claude-code'] })
+  expect(all('[role=dialog]')).toHaveLength(0)
+})
+
+test('the page works when npx skills cannot be asked', async () => {
+  shared()
+  npx['/npx/list'] = 'No runner'
+  await refresh()
+  await row('added')
+  expect(buttons('added')).not.toContain('Remove')
+  expect(all('.bsm-banner-err')).toHaveLength(0)
+})
+
+test('on the Project tab, skills are listed, added and removed in that project only', async () => {
+  shared()
+  await click('Project')
+  await until(() => window.document.body.textContent?.includes('No registered workspaces found.'))
+  // No project, so there is nowhere to add to.
+  expect(all('button').some(element => element.textContent === 'Add skills')).toBe(false)
+  expect(asked.some(([, body]) => body.scope === 'project')).toBe(false)
+
+  workspaces = [{ path: '/work/demo', label: 'demo' }]
+  const place = { scope: 'project', workspace: '/work/demo' }
+  await click('Refresh')
+  await until(() => buttons('added').includes('Remove'))
+  expect(asked.at(-1)).toEqual(['/npx/list', place])
+  window.confirm = () => true
+  npx['/npx/remove'] = { removed: 'added', apps: [] }
+  await click('Remove')
+  await notice('Removed "added".')
+  expect(asked.find(([path]) => path === '/npx/remove')?.[1]).toEqual({ ...place, name: 'added' })
+  await click('Add skills')
+  await until(() => all('#bsm-npx-source')[0])
 })

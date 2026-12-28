@@ -3,8 +3,8 @@
 window.__ModuleLoader__.load({
   id: '@bundsh/pet',
   factory(require) {
-    const { createElement: h, useEffect, useRef, useState, useSyncExternalStore } = require('react')
-    const { Button, Input } = require('@deepseek-ai/dsh-client-ui-primitives')
+    const { createElement: h, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } = require('react')
+    const { Button, Input, StateDot, Switch } = require('@deepseek-ai/dsh-client-ui-primitives')
 
     /** Row, number of frames and length in milliseconds, as Codex plays them. Version 2 adds two rows that we do not use. */
     const ANIMATIONS = {
@@ -25,6 +25,14 @@ window.__ModuleLoader__.load({
     const SOURCES = { bundled: 'Comes with bundsh', downloaded: 'Downloaded from Petdex', petdex: 'From ~/.petdex/pets', codex: 'From ~/.codex/pets' }
     /** The end of a turn and the end of its session's work arrive separately, in no fixed order. */
     const SETTLE = 250
+    const PANEL = 340
+    /** How long the pointer rests on the pet before the list opens, and is away before it closes. */
+    const REST = 300
+    /** A click right after a request appeared was meant for something else. */
+    const ARM = 600
+    /** Nobody reads more than this in a small box. */
+    const LONGEST = 20_000
+    const LISTED = 6
 
     const CSS = `
       .bundsh-pet { position: fixed; z-index: 1; width: ${WIDTH}px; height: ${HEIGHT}px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none }
@@ -33,7 +41,22 @@ window.__ModuleLoader__.load({
       .bundsh-pet i { display: block; width: 100%; height: 100%; background-repeat: no-repeat; image-rendering: pixelated }
       .bundsh-pet b { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); padding: 4px 11px; border: 1.5px solid var(--dsw-alias-label-primary, #1f2a44); border-radius: 14px; font: 600 12px/18px system-ui, sans-serif; white-space: nowrap; color: var(--dsw-alias-label-primary, #1f2a44); background: var(--dsw-alias-bg-layer-1, #fff) }
       .bundsh-pet b::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 9px; height: 9px; border: solid var(--dsw-alias-label-primary, #1f2a44); border-width: 0 1.5px 1.5px 0; background: inherit; transform: translateX(-50%) rotate(45deg) skew(12deg, 12deg) }
-      .bundsh-pet b:empty { display: none }
+      .bundsh-pet b:empty, .bundsh-pet[data-covered] b { display: none }
+      .bundsh-pet-panel { position: fixed; z-index: 2; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; box-shadow: 0 8px 28px rgb(0 0 0 / 18%); font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-primary, #1f2a44); background: var(--dsw-alias-bg-layer-1, #fff) }
+      .bundsh-pet-panel header { display: flex; align-items: center; gap: 8px }
+      .bundsh-pet-panel :is(header, li button) > strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+      .bundsh-pet-panel :is(small, dt) { flex: none; font-size: 12px; color: var(--dsw-alias-label-secondary) }
+      .bundsh-pet-panel section { flex: 0 1 auto; min-height: 40px; overflow-y: auto; padding: 8px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px }
+      .bundsh-pet-panel :is(p, dl, dd, ul) { margin: 0; padding: 0 }
+      .bundsh-pet-panel :is(p, dd) { white-space: pre-wrap; overflow-wrap: anywhere }
+      .bundsh-pet-panel dt { margin-top: 6px }
+      .bundsh-pet-panel dd { font: 12px/18px ui-monospace, Menlo, Consolas, monospace }
+      .bundsh-pet-panel footer { display: flex; justify-content: flex-end; gap: 8px }
+      .bundsh-pet-panel footer > :first-child { margin-right: auto }
+      .bundsh-pet-panel ul { overflow-y: auto; list-style: none }
+      .bundsh-pet-panel li strong { font-weight: 400 }
+      .bundsh-pet-panel li button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px; border: 0; border-radius: 8px; font: inherit; text-align: left; color: inherit; background: none; cursor: pointer }
+      .bundsh-pet-panel li button:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2) }
       .bundsh-pets { display: flex; flex-direction: column; gap: 12px; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 20px }
       .bundsh-pets :is(h2, h3, p, ul) { margin: 0; padding: 0 }
       .bundsh-pets h2 { font-size: 18px; line-height: 26px }
@@ -51,17 +74,14 @@ window.__ModuleLoader__.load({
       @keyframes bundsh-pet { to { object-position: 120% 0 } }
       @media (prefers-reduced-motion: reduce) { .bundsh-pets li:hover img { animation: none } }`
 
-    /** What the pet remembers in this browser. */
-    function createMemory() {
-      let value = { pet: DEFAULT, hidden: false }
-      try { value = { ...value, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { /* Not ours, or no storage. */ }
-      if (!/^(?:bundled|downloaded|petdex|codex)\/[a-z\d-]+$/u.test(value.pet)) value.pet = DEFAULT
+    /** A value that React and the pet can both follow. */
+    function createStore(value, changed = () => {}) {
       const listeners = new Set()
       return {
         get: () => value,
         set(change) {
           value = { ...value, ...change }
-          try { localStorage.setItem(KEY, JSON.stringify(value)) } catch { /* It still applies until the page closes. */ }
+          changed(value)
           for (const listener of [...listeners]) listener()
         },
         subscribe(listener) {
@@ -69,6 +89,85 @@ window.__ModuleLoader__.load({
           return () => { listeners.delete(listener) }
         },
       }
+    }
+
+    /** What the pet remembers in this browser. */
+    function createMemory() {
+      let value = { pet: DEFAULT, hidden: false, answers: true }
+      try { value = { ...value, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { /* Not ours, or no storage. */ }
+      if (!/^(?:bundled|downloaded|petdex|codex)\/[a-z\d-]+$/u.test(value.pet)) value.pet = DEFAULT
+      return createStore(value, (now) => {
+        try { localStorage.setItem(KEY, JSON.stringify(now)) } catch { /* It still applies until the page closes. */ }
+      })
+    }
+
+    /** Where the pet is, and whether the user wants to see more than the pet. */
+    function createStage() {
+      const store = createStore({ open: false, moving: false, right: 0, bottom: 0 })
+      let wait
+      const show = (open) => {
+        clearTimeout(wait)
+        if (store.get().open !== open) store.set({ open })
+      }
+      return {
+        ...store,
+        show,
+        /** The pointer crosses a gap between the pet and its panel, and often only passes by. */
+        soon(open) {
+          clearTimeout(wait)
+          wait = setTimeout(show, REST, open)
+        },
+        stop() {
+          clearTimeout(wait)
+          store.set({ open: false, moving: false })
+        },
+      }
+    }
+
+    /** Text from a model, with every character spelled out that is invisible, looks like a space or changes the order of others. */
+    const visible = text => String(text).replace(/[^\P{C}\n\t]|[^\P{Z} ]|\p{Default_Ignorable_Code_Point}/gu, character => `\\u{${character.codePointAt(0).toString(16)}}`)
+
+    /**
+     * Everything that the waiting call would do, as pairs of name and text, or undefined if that is not known for sure.
+     * Some providers use an identity again, so only the newest call counts, and only while it has no result.
+     */
+    function detailOf(entries, { callId, toolName }) {
+      const event = entries.findLast(({ event }) => event?.type === 'tool/call' ? event.data.callId === callId
+        : event?.type === 'tool/result' && event.data.message?.toolCallId === callId)?.event
+      if (callId === undefined || event?.type !== 'tool/call' || event.data.name !== toolName) return undefined
+      const { arguments: raw } = event.data
+      if (typeof raw !== 'string' || raw.length > LONGEST) return undefined
+      let values
+      try { values = JSON.parse(raw) } catch { return undefined }
+      if (values === null || typeof values !== 'object') return undefined
+      return Object.entries(values)
+        .sort(([a], [b]) => (b === 'command') - (a === 'command'))
+        .map(([name, value]) => [visible(name), visible(typeof value === 'string' ? value : JSON.stringify(value, undefined, 2))])
+    }
+
+    /** The sessions that wait for the user, the longest first. `seen` keeps the order, which the status table does not have. */
+    function requestsOf(statuses, rows, seen) {
+      const waiting = new Map()
+      for (const [session, { pendingInteraction: pending }] of statuses) {
+        // The engine shows the request of the open session itself.
+        if (pending && !rows[session]?.retainedBy?.mainView) waiting.set(pending.key, { session, pending })
+      }
+      for (const key of seen) if (!waiting.has(key)) seen.delete(key)
+      for (const key of waiting.keys()) seen.add(key)
+      return [...seen].map(key => waiting.get(key))
+    }
+
+    const STATES = [['warning', 'Needs you'], ['error', 'Failed'], ['ongoing', 'Working'], ['done', 'Done']]
+    /** The sessions that something happens in, most urgent first. */
+    function activeOf(statuses, rows) {
+      const active = []
+      for (const [session, status] of statuses) {
+        const row = rows[session]
+        if (!row || row.origin === 'subagent' || row.origin === 'side') continue
+        const state = [status.pendingInteraction, status.completionFailed, status.running, status.completionUnread].findIndex(Boolean)
+        if (state >= 0) active.push({ session, state, title: row.displayTitle, project: row.cwd?.split(/[\\/]/u).findLast(Boolean) })
+      }
+      return active.sort((a, b) => a.state - b.state)
     }
 
     /** What to show for the state of all sessions, most urgent first, and the session that it is about. */
@@ -100,7 +199,7 @@ window.__ModuleLoader__.load({
     }
 
     /** Draw the pet into `button` until the returned function is called. */
-    function start(ctx, memory, button) {
+    function start(ctx, memory, stage, button) {
       const sprite = button.appendChild(document.createElement('i'))
       const bubble = button.appendChild(document.createElement('b'))
       const still = matchMedia('(prefers-reduced-motion: reduce)')
@@ -199,12 +298,14 @@ window.__ModuleLoader__.load({
 
       /** Keep the pet on the page, whatever its size is now. */
       function place() {
+        // Also tells the panel that the window has another size.
         // There is room beside the message box in a wide window. In others, start above it, not on its Send button.
         const saved = memory.get()
         const right = Number.isFinite(saved.right) ? saved.right : 20
         const bottom = Number.isFinite(saved.bottom) ? saved.bottom : (innerWidth < 1240 ? 140 : 20)
-        button.style.right = `${Math.max(0, Math.min(right, innerWidth - WIDTH))}px`
-        button.style.bottom = `${Math.max(0, Math.min(bottom, innerHeight - HEIGHT - 28))}px`
+        const at = { right: Math.max(0, Math.min(right, innerWidth - WIDTH)), bottom: Math.max(0, Math.min(bottom, innerHeight - HEIGHT - 28)) }
+        Object.assign(button.style, { right: `${at.right}px`, bottom: `${at.bottom}px` })
+        stage.set(at)
       }
 
       let stopped = false
@@ -231,9 +332,18 @@ window.__ModuleLoader__.load({
         image.src = `/bundsh-pet/${pet}`
       }
 
-      listen(button, 'pointerenter', () => { if (mood.name === 'idle' && !once && !drag) perform('waving') })
+      listen(button, 'pointerenter', (event) => {
+        if (mood.name === 'idle' && !once && !drag) perform('waving')
+        // A finger does not rest on something before it taps.
+        if (event.pointerType !== 'touch' && !drag) stage.soon(true)
+      })
+      listen(button, 'pointerleave', () => { stage.soon(false) })
+      listen(button, 'focus', () => { if (button.matches(':focus-visible')) stage.show(true) })
+      listen(button, 'blur', () => { stage.soon(false) })
+      listen(button, 'keydown', (event) => { if (stage.get().open) onEscape(event, () => { stage.show(false) }) })
       listen(button, 'pointerdown', (event) => {
         if (event.button !== 0) return
+        stage.show(false)
         const box = button.getBoundingClientRect()
         drag = { x: event.clientX, y: event.clientY, last: event.clientX, right: innerWidth - box.right, bottom: innerHeight - box.bottom }
         button.setPointerCapture(event.pointerId)
@@ -249,6 +359,7 @@ window.__ModuleLoader__.load({
         drag.to = { right: drag.right - dx, bottom: drag.bottom - dy }
         Object.assign(button.style, { right: `${drag.to.right}px`, bottom: `${drag.to.bottom}px` })
         if (name === drag.name) return
+        if (!drag.name) stage.set({ moving: true })
         drag.name = name
         restart()
       })
@@ -258,6 +369,7 @@ window.__ModuleLoader__.load({
         dragged = event.type === 'pointerup' && to !== undefined
         drag = undefined
         if (!to) return
+        stage.set({ moving: false })
         // Where it could be put, not where the pointer went.
         memory.set({ right: Math.max(0, Math.min(to.right, innerWidth - WIDTH)), bottom: Math.max(0, Math.min(to.bottom, innerHeight - HEIGHT - 28)) })
         restart()
@@ -284,11 +396,157 @@ window.__ModuleLoader__.load({
       return () => {
         stopped = true
         clearTimeout(timer)
+        stage.stop()
         for (const wait of settling) clearTimeout(wait)
         for (const stop of stops) stop()
         shown = undefined
         button.replaceChildren()
       }
+    }
+
+    /** Escape must not also reach the engine, where it stops the agent. */
+    function onEscape(event, close) {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      close()
+    }
+
+    /** One request for approval. It can be allowed only after everything that it would do was on the screen. */
+    function Request({ ctx, session, pending, title, more, open, fold }) {
+      const approval = pending.kind === 'approval'
+      const box = useRef(null)
+      const [detail, setDetail] = useState()
+      const [problem, setProblem] = useState(false)
+      const [read, setRead] = useState(false)
+      const [armed, setArmed] = useState(false)
+      const [sent, setSent] = useState(false)
+
+      // The request names a call, and only the events of its session say what the call would do.
+      useEffect(() => {
+        if (!approval) return
+        let reference
+        let stop = () => {}
+        const end = () => {
+          stop()
+          reference?.release()
+          reference = undefined
+        }
+        try {
+          reference = ctx.sessions.retain(ctx.sessions.subagentAddress(session) ?? session, { source: 'bundsh-pet' })
+          const { eventSource } = reference.binding
+          const look = () => {
+            const found = reference && detailOf(eventSource.getSnapshot().entries, pending)
+            if (!found) return
+            setDetail(found)
+            end()
+          }
+          // What the page has before it is ready can be old.
+          reference.ready.then(() => {
+            if (!reference) return
+            stop = eventSource.subscribe(look)
+            look()
+            if (reference) setProblem(true)
+          }).catch(() => { setProblem(true) })
+        } catch { setProblem(true) }
+        return end
+      }, [])
+      useEffect(() => {
+        let wait
+        const arm = () => {
+          clearTimeout(wait)
+          setArmed(false)
+          if (!document.hidden) wait = setTimeout(setArmed, ARM, true)
+        }
+        arm()
+        document.addEventListener('visibilitychange', arm)
+        return () => {
+          clearTimeout(wait)
+          document.removeEventListener('visibilitychange', arm)
+        }
+      }, [])
+      const look = () => {
+        const { scrollHeight, scrollTop, clientHeight } = box.current
+        if (detail && scrollHeight - scrollTop - clientHeight < 3) setRead(true)
+      }
+      useLayoutEffect(() => { if (box.current) look() })
+
+      const answer = (outcome) => {
+        // Another window can have answered, and the click must be for what is on the screen.
+        const now = ctx.uiSession.sessionStatus.getSnapshot().get(session)?.pendingInteraction
+        if (!armed || sent || now !== pending || !pending.answerable || outcome === 'allowed-once' && !(detail && read)) return
+        setSent(true)
+        pending.answer(outcome).catch(() => { setSent(false) })
+      }
+      const reason = pending.displayReason ? ctx.get('locale')?.resolveText(pending.displayReason) ?? pending.displayReason.en : pending.reason
+      const hint = !approval || read ? undefined
+        : detail ? 'Scroll to the end to allow it.'
+        : problem ? 'The pet cannot show all that this would do. Open the session to allow it.' : 'Loading…'
+      const button = (label, variant, disabled, onClick) => h(Button, { key: label, size: 'sm', variant, disabled, onClick }, label)
+      return [
+        h('header', { key: 'head' }, h(StateDot, { state: 'warning' }), h('strong', { title: visible(title) }, visible(title)),
+          more > 0 && h('small', null, `+${more} waiting`), h(Button, { size: 'sm', 'aria-label': 'Not now', title: 'Not now', onClick: fold }, '×')),
+        approval ? h('section', { key: 'what', ref: box, tabIndex: 0, 'aria-label': 'What it asks for', onScroll: look },
+          h('p', null, reason ? visible(reason) : `Allow ${visible(pending.toolName)}?`),
+          h('dl', null, h('dt', null, 'tool'), h('dd', null, visible(pending.toolName)),
+            detail?.flatMap(([name, text], index) => [h('dt', { key: `${index} name` }, name), h('dd', { key: index }, text)])))
+          : h('p', { key: 'what' }, 'It has a question for you.'),
+        hint && h('small', { key: 'hint', role: 'status' }, hint),
+        h('footer', { key: 'do' }, button('Open', 'ghost', false, open), approval && [
+          button('Reject', 'outline', !armed || sent, () => { answer('rejected') }),
+          button('Allow once', 'primary', !armed || sent || !detail || !read, () => { answer('allowed-once') }),
+        ]),
+      ]
+    }
+
+    /** Beside the pet: the request that waits the longest, or the active sessions while the user points at the pet. */
+    function Panel({ ctx, memory, stage, follow }) {
+      const { hidden, answers } = useSyncExternalStore(memory.subscribe, memory.get)
+      const { open, moving, right, bottom } = useSyncExternalStore(stage.subscribe, stage.get)
+      const statuses = useSyncExternalStore(follow.statuses, () => ctx.uiSession.sessionStatus.getSnapshot())
+      const rows = useSyncExternalStore(follow.rows, () => ctx.sessions.list.getSnapshot().byId)
+      const [seen] = useState(() => new Set())
+      const [folded, setFolded] = useState()
+      const requests = requestsOf(statuses, rows, seen)
+      const first = answers ? requests[0] : undefined
+      const request = first && (open || folded !== first.pending.key) ? first : undefined
+      const shown = !hidden && !moving && (request !== undefined || open)
+      useEffect(() => { document.querySelector('.bundsh-pet')?.toggleAttribute('data-covered', shown) }, [shown])
+      if (!shown) return null
+
+      const go = (session) => {
+        stage.show(false)
+        ctx.uiWorkspace.openSession(ctx.sessions.subagentAddress(session) ?? session)
+      }
+      // On the side with more room, and never outside the window.
+      const above = innerHeight - bottom - HEIGHT
+      const width = Math.min(PANEL, innerWidth - 16)
+      const style = {
+        width,
+        right: Math.max(8, Math.min(right + (WIDTH - width) / 2, innerWidth - width - 8)),
+        maxHeight: Math.min(520, Math.max(above, bottom) - 16),
+        ...above >= bottom ? { bottom: bottom + HEIGHT + 8 } : { top: innerHeight - bottom + 8 },
+      }
+      const active = activeOf(statuses, rows)
+      const close = () => {
+        if (request) setFolded(request.pending.key)
+        stage.show(false)
+      }
+      return h('div', {
+        className: 'bundsh-pet-panel', role: 'group', 'aria-label': request ? 'A session needs you' : 'Active sessions', style,
+        onPointerEnter: () => { stage.soon(open) }, onPointerLeave: () => { stage.soon(false) },
+        onFocus: () => { stage.soon(open) }, onBlur: () => { stage.soon(false) },
+        onKeyDown: (event) => { onEscape(event, close) },
+      }, request ? h(Request, {
+        key: request.pending.key, ctx, ...request, title: rows[request.session]?.displayTitle ?? 'A session', more: requests.length - 1,
+        open: () => { go(request.session) }, fold: close,
+      }) : [
+        h('header', { key: 'head' }, h('strong', null, 'Sessions'), active.length > LISTED && h('small', null, `${LISTED} of ${active.length}`)),
+        active.length === 0 ? h('p', { key: 'none' }, 'Nothing is running.') : h('ul', { key: 'list' }, active.slice(0, LISTED).map(({ session, state, title, project }) =>
+          h('li', { key: session }, h('button', { type: 'button', onClick: () => { go(session) } },
+            h(StateDot, { state: STATES[state][0] }), h('strong', { title: visible(title) }, visible(title)),
+            h('small', null, [project && visible(project), STATES[state][1]].filter(Boolean).join(' · ')))))),
+      ])
     }
 
     /** Ask our half in the engine. It goes online only for `online/...`, and only while Petdex is connected. */
@@ -326,7 +584,7 @@ window.__ModuleLoader__.load({
     }
 
     function Settings({ memory }) {
-      const { pet: chosen, hidden } = useSyncExternalStore(memory.subscribe, memory.get)
+      const { pet: chosen, hidden, answers } = useSyncExternalStore(memory.subscribe, memory.get)
       const [pets, setPets] = useState([])
       const [connected, setConnected] = useState()
       const [query, setQuery] = useState('')
@@ -368,8 +626,10 @@ window.__ModuleLoader__.load({
 
       return h('div', { className: 'bundsh-pets' },
         h('h2', null, 'Pet'),
-        h('p', null, 'It shows what your sessions are doing. Click it to open the session that it is about.'),
+        h('p', null, 'It shows what your sessions are doing. Click it to open the session that it is about, or point at it to see all that are active.'),
         h('div', null, button(hidden ? 'Show the pet' : 'Hide the pet', () => { memory.set({ hidden: !hidden }) })),
+        h('div', null, h(Switch, { checked: answers, label: 'Answer approvals from the pet', onChange: (value) => { memory.set({ answers: value }) } }), 'Answer approvals from the pet'),
+        h('p', null, 'When a session that is not open asks for approval, the pet shows what it wants to do, and you can allow it once or reject it there.'),
         problem && h('p', { role: 'alert' }, problem),
         h('h3', null, 'On this computer'),
         h('ul', null, pets.map(({ id, source, name, by }) => {
@@ -416,6 +676,11 @@ window.__ModuleLoader__.load({
 
     function apply(ctx) {
       const memory = createMemory()
+      const stage = createStage()
+      const follow = {
+        statuses: listener => ctx.uiSession.sessionStatus.subscribe(listener),
+        rows: listener => ctx.sessions.list.subscribe(listener),
+      }
       ctx.effect(() => {
         const style = document.head.appendChild(document.createElement('style'))
         style.textContent = CSS
@@ -424,9 +689,12 @@ window.__ModuleLoader__.load({
 
       ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: 'bundsh-pet', order: 90 }, () => {
         const button = useRef(null)
-        useEffect(() => start(ctx, memory, button.current), [])
+        useEffect(() => start(ctx, memory, stage, button.current), [])
         return h('button', { ref: button, type: 'button', className: 'bundsh-pet', hidden: true })
       }))
+      // Not inside the pet, which is a button itself.
+      ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: 'bundsh-pet-panel', order: 91 },
+        () => h(Panel, { ctx, memory, stage, follow })))
 
       ctx.slots.inject('settings.section', () => ctx.slots.register({ name: 'settings.section', id: 'bundsh-pet', order: 46, label: () => 'Pet' },
         () => h(Settings, { memory })))

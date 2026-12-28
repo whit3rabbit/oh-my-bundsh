@@ -1,0 +1,4 @@
+#!/bin/sh
+# At the first start the engine asks this program for the Documents folder, and opens deepseek-harness/default-workspace
+# in it. Debian's slim image has no such program. The Dockerfile links that folder to /workspace, the user's project.
+echo /opt/bundsh/documents

@@ -205,6 +205,16 @@ test.concurrent.skipIf(process.platform === 'win32')('works on what is typed int
   expect(pane.states()).toEqual([...states.slice(0, -1), RELEASE])
 }, 60_000)
 
+test.concurrent.skipIf(process.platform === 'win32')('takes messages and writes its state to the terminal in a container, which has no socket', async () => {
+  const app = inTerminal({ HERDR_ENV: '1' })
+  await app.until(HINT)
+  app.type('Hello\r')
+  await app.until('You said Hello')
+  await Bun.sleep(300)
+  expect(await app.stop()).toBe(0)
+  expect(programStatus(app.stdout())).toEqual(['idle', 'working', 'idle', 'clear'])
+}, 60_000)
+
 test.concurrent('sends a state again that Herdr did not take, although nothing changes', async () => {
   const pane = await herdr((socket, count) => { socket.end(count <= 2 ? '' : '{"id":"","result":{"type":"ok"}}\n') })
   const app = launch({ env: freshEnv(pane.env) })

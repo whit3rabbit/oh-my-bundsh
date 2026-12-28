@@ -72,8 +72,8 @@ export function runHooks(ctx: Context, plugins: () => Plugin[]): void {
       execute: spec => ctx.shell.execute(spec),
     }, {
       ...hook,
-      // Keep plugin paths in env too, so quotes or metacharacters in BUNDSH_HOME never corrupt bash syntax.
-      command: hook.command,
+      // The project's folder is only in the environment: its name can hold shell code.
+      command: hook.command.replaceAll('${CLAUDE_PLUGIN_ROOT}', plugin.root).replaceAll('${CLAUDE_PLUGIN_DATA}', plugin.data),
     }, {
       payload, signal, trailingNewline: true, defaultTimeoutMs: DEFAULT_HOOK_TIMEOUT_MS, expectedEventName: hook.event,
       env: { CLAUDE_PLUGIN_ROOT: plugin.root, CLAUDE_PLUGIN_DATA: plugin.data, ...cwd !== undefined && { CLAUDE_PROJECT_DIR: cwd } },

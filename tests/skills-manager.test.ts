@@ -1,24 +1,29 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { devNull, homedir } from 'node:os'
+import { delimiter, dirname, join } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 import {
   buildStateView,
   createSkill,
+  globalRoots,
   importSkillUpload,
   parseFrontmatter,
+  projectRoots,
   readScannedSkill,
   readSkillDetail,
   restoreTrashSkill,
   scanExternalSkillsForCwd,
   trashSkill,
 } from '../packages/skills-manager/src/discovery.ts'
-import { ManagerStore } from '../packages/skills-manager/src/store.ts'
+import { checkSource, trustedPath } from '../packages/skills-manager/src/npx-skills.ts'
+import { ManagerStore, offSources, switchSource } from '../packages/skills-manager/src/store.ts'
 import type { MarketplaceBridge } from '../packages/skills-manager/src/types.ts'
 import { estimateTokens, truncateCatalogDescription } from '../packages/skills-manager/src/token-count.ts'
 import { readZip } from '../packages/skills-manager/src/zip.ts'
 import { buildClient } from '../scripts/build-skills-manager.ts'
-import { bundsh, freshEnv, launch, open, packages, runAgents, temp, type App } from './helpers.ts'
+import { buildRunner } from '../scripts/build-skills-runner.ts'
+import { bundsh, freshEnv, launch, open, packages, runAgents, scripted, temp, type App } from './helpers.ts'
 
 const skillDoc = (name: string, desc = `Description for ${name}`, body = `BODY-${name}`): string =>
   `---\nname: ${name}\ndescription: ${desc}\n---\n${body}\n`
@@ -288,6 +293,77 @@ describe('folders that do not look as expected', () => {
     rmSync(found!.path)
     symlinkSync(outside, found!.path)
     expect(readScannedSkill(found!.root, found!.path)).toBeUndefined()
+  })
+})
+
+describe('skills that npx skills links into other apps', () => {
+  const names = ['DSH_HOME', 'DSH_AGENTS_HOME', 'BUNDSH_SKILLS_USER_HOME']
+  const before = Object.fromEntries(names.map(name => [name, process.env[name]]))
+  let home: string
+  let userHome: string
+  let store: ManagerStore
+
+  beforeEach(() => {
+    home = temp()
+    userHome = temp()
+    Object.assign(process.env, { DSH_HOME: home, DSH_AGENTS_HOME: join(userHome, '.agents'), BUNDSH_SKILLS_USER_HOME: userHome })
+    store = new ManagerStore(home)
+  })
+  afterEach(() => {
+    for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+  })
+  const view = (workspace?: string) => buildStateView(store, workspace ? 'project' : 'global', workspace, [], undefined)
+  const link = (target: string, path: string): void => {
+    mkdirSync(dirname(path), { recursive: true })
+    symlinkSync(target, path, 'junction')
+  }
+
+  test('a shared skill names the apps that link to it, also those that are off', () => {
+    saveFiles(userHome, { '.agents/skills/both/SKILL.md': skillDoc('both'), '.agents/skills/alone/SKILL.md': skillDoc('alone'), '.claude/skills/own/SKILL.md': skillDoc('own') })
+    link(join(userHome, '.agents/skills/both'), join(userHome, '.claude/skills/both'))
+    link(join(userHome, '.agents/skills/both'), join(userHome, '.kiro/skills/both'))
+    link(temp(), join(userHome, '.claude/skills/elsewhere'))
+    const { skills, roots } = view()
+    expect(skills.map(({ name, rootKey, linkedFrom }) => ({ name, rootKey, linkedFrom }))).toEqual([
+      { name: 'alone', rootKey: 'agents', linkedFrom: undefined },
+      { name: 'both', rootKey: 'agents', linkedFrom: ['claude', 'kiro'] },
+      { name: 'own', rootKey: 'claude', linkedFrom: undefined },
+    ])
+    expect(roots.filter(root => root.linked > 0).map(({ key, linked, count }) => ({ key, linked, count }))).toEqual([
+      { key: 'claude', linked: 1, count: 1 }, { key: 'kiro', linked: 1, count: 0 },
+    ])
+  })
+
+  test('a project counts only links in folders that stay inside it', () => {
+    const [workspace, outside] = [temp(), temp()]
+    saveFiles(workspace, { '.agents/skills/both/SKILL.md': skillDoc('both') })
+    link(join(workspace, '.agents/skills/both'), join(workspace, '.claude/skills/both'))
+    link(join(workspace, '.agents/skills/both'), join(outside, 'both'))
+    link(outside, join(workspace, '.cursor/skills'))
+    expect(view(workspace).skills.map(({ name, linkedFrom }) => ({ name, linkedFrom }))).toEqual([{ name: 'both', linkedFrom: ['project-claude'] }])
+  })
+
+  test('the newer apps are off until the user turns them on, also with the state of an older version', async () => {
+    saveFiles(userHome, { '.hermes/skills/h/SKILL.md': skillDoc('h'), '.codex/skills/c/SKILL.md': skillDoc('c') })
+    saveFiles(home, { 'skills-manager/state.json': JSON.stringify({ version: 1, disabledSkills: [], disabledSources: ['codex'], entryLocation: 'both' }) })
+    const served = () => scanExternalSkillsForCwd(undefined, offSources(store.read())).map(({ name }) => name)
+    const on = () => view().roots.filter(root => ['codex', 'hermes'].includes(root.key)).map(({ key, enabled }) => [key, enabled])
+    expect(served()).toEqual([])
+    expect(on()).toEqual([['codex', false], ['hermes', false]])
+    for (const key of ['codex', 'hermes']) await store.update(state => switchSource(state, key, true))
+    expect(served()).toEqual(['c', 'h'])
+    expect(on()).toEqual([['codex', true], ['hermes', true]])
+    await store.update(state => switchSource(state, 'hermes', false))
+    expect(served()).toEqual(['c'])
+  })
+
+  test('every source ranks before the marketplace, and none shares a rank', () => {
+    const ranks = [...globalRoots(), ...projectRoots('/x')].map(({ rank }) => rank)
+    expect(new Set(ranks).size).toBe(ranks.length)
+    expect(Math.max(...ranks)).toBeLessThan(550)
   })
 })
 
@@ -576,8 +652,176 @@ describe('in the real engine', () => {
     const stateFile = join(home, 'skills-manager', 'state.json')
     mkdirSync(dirname(stateFile), { recursive: true })
     writeFileSync(stateFile, '{not json')
-    expect(store.read()).toEqual({ version: 1, disabledSkills: [], disabledSources: [], entryLocation: 'both' })
+    expect(store.read()).toEqual({ version: 1, disabledSkills: [], disabledSources: [], enabledSources: [], entryLocation: 'both' })
     writeFileSync(stateFile, 'null')
-    expect(store.read()).toEqual({ version: 1, disabledSkills: [], disabledSources: [], entryLocation: 'both' })
+    expect(store.read()).toEqual({ version: 1, disabledSkills: [], disabledSources: [], enabledSources: [], entryLocation: 'both' })
   })
+})
+
+describe('npx skills', () => {
+  test('takes only sources that it can handle safely', () => {
+    for (const source of ['owner/repo', 'owner/repo@one-skill', 'owner/repo#v1.2', 'https://gitlab.com/a/b.git', 'ssh://git@example.com/a/b', 'git@example.com:a/b.git', '/some/folder']) expect(checkSource(` ${source} `)).toBe(source)
+    expect(checkSource('~/skills')).toBe(join(process.env.BUNDSH_SKILLS_USER_HOME || homedir(), 'skills'))
+    for (const source of ['', 'repo', './here', '../up', 'owner/..', '--upload-pack=x', 'example.com', 'http://example.com/a.git', 'file:///etc', 'npm:thing', 'ext::sh -c x', 'git@-oProxyCommand:x', 'notion://packs/x', 'https://www.notion.so/x', 'https://team.notion.site/x', 'https://me:secret@example.com/a.git', 'a/b\nc']) {
+      expect(() => checkSource(source), source).toThrow()
+    }
+  })
+
+  test('programs come only from folders that a repository cannot fill', () => {
+    const [repository, tools] = [temp(), temp()]
+    mkdirSync(join(repository, 'bin'))
+    symlinkSync(join(repository, 'bin'), join(tools, 'link'), 'junction')
+    const path = [join(repository, 'bin'), '.', 'relative', join(tools, 'link'), join(tools, 'node_modules/.bin'), tools].join(delimiter)
+    expect(trustedPath(path, [repository])).toBe(tools)
+    expect(trustedPath(join(repository, 'bin'), [repository])).toBe(devNull)
+  })
+
+  test('packages/skills-manager/lib/skills-runner.js and its licenses match current source', async () => {
+    const built = temp()
+    await buildRunner(built)
+    for (const file of ['skills-runner.js', 'skills-runner.LICENSES.txt']) {
+      expect(readFileSync(join(built, file), 'utf8')).toBe(readFileSync(join(packages, 'skills-manager/lib', file), 'utf8'))
+    }
+  }, 30_000)
+
+  /** The page's calls, in an app with a home of its own, one folder with skills to add, and a workspace that it knows. */
+  async function withApp(work: (it: {
+    call: (action: string, body: object) => Promise<{ status: number; data: any; error?: string }>
+    api: (path: string, body?: unknown, marker?: boolean) => Promise<Response>
+    source: string; userHome: string; workspace: string
+  }) => Promise<void>, extra: Record<string, string> = {}, workspace = temp()): Promise<void> {
+    const [home, userHome, source] = [temp(), temp(), temp()]
+    saveFiles(source, {
+      'skills/one/SKILL.md': skillDoc('one'), 'skills/one/notes.txt': 'notes', 'skills/two/SKILL.md': skillDoc('two'),
+      'skills/odd/SKILL.md': skillDoc('Odd Name'),
+    })
+    mkdirSync(join(userHome, '.claude'))
+    const env = freshEnv({ BUNDSH_HOME: home, DSH_AGENTS_HOME: join(userHome, '.agents'), BUNDSH_SKILLS_USER_HOME: userHome, ...extra })
+    // The page knows the workspaces of open sessions.
+    const app = launch({ cwd: workspace, env, args: scripted(env, { known: { cwd: workspace, stays: true, steps: [{ say: 'hello' }] } }).args })
+    try {
+      const api = await signIn(app)
+      await app.until('scripted agents finished')
+      await work({
+        api, source, userHome, workspace,
+        call: async (action, body) => {
+          const response = await api(`/api/bundsh-skills-manager/npx/${action}`, body)
+          return { status: response.status, ...await response.json() as { data: any; error?: string } }
+        },
+      })
+    } finally {
+      await app.stop()
+    }
+  }
+  const exists = (path: string): boolean => lstatSync(path, { throwIfNoEntry: false }) !== undefined
+
+  test.concurrent('adds a skill for all projects, links it into the apps that were chosen, and removes it', async () => {
+    await withApp(async ({ api, call, source, userHome }) => {
+      const at = { scope: 'global' }
+      expect((await api('/api/bundsh-skills-manager/npx/add', { ...at, source, skills: ['one'], apps: [] }, false)).status).toBe(403)
+
+      const preview = (await call('preview', { ...at, source })).data
+      expect(preview.available.map((skill: { name: string }) => skill.name)).toEqual(['one', 'two'])
+      expect(preview.unusable).toEqual(['Odd Name'])
+      expect(preview.apps).toContainEqual({ id: 'claude-code', name: 'Claude Code', shared: false })
+      expect(exists(join(userHome, '.agents'))).toBe(false)
+
+      expect((await call('add', { ...at, source, skills: ['one'], apps: ['claude-code'] })).data).toEqual({ installed: ['one'], failed: [] })
+      const shared = join(userHome, '.agents/skills/one')
+      const link = join(userHome, '.claude/skills/one')
+      expect(readFileSync(join(shared, 'notes.txt'), 'utf8')).toBe('notes')
+      expect(realpathSync(link)).toBe(realpathSync(shared))
+      const lock = JSON.parse(readFileSync(join(userHome, '.agents/.skill-lock.json'), 'utf8')) as { skills: object }
+      expect(Object.keys(lock.skills)).toEqual(['one'])
+
+      const { skills } = (await call('list', at)).data
+      expect(skills).toMatchObject([{ name: 'one', source, edited: false, apps: ['Claude Code'] }])
+      const state = (await (await api('/api/bundsh-skills-manager/state')).json()) as { data: { skills: { name: string; folder: string; linkedFrom?: string[] }[] } }
+      const shown = state.data.skills.find(skill => skill.name === 'one')
+      expect(shown?.linkedFrom).toEqual(['claude'])
+      // How the page knows that it may offer to remove it.
+      expect(skills[0].folders).toContain(shown?.folder)
+
+      // Again, for the same source: that is how another app gets it.
+      expect((await call('add', { ...at, source, skills: ['one'], apps: [] })).data.installed).toEqual(['one'])
+      expect((await call('remove', { ...at, name: 'one' })).data).toEqual({ removed: 'one', apps: ['Claude Code'] })
+      expect([shared, link].filter(exists)).toEqual([])
+      expect((await call('list', at)).data.skills).toEqual([])
+    })
+  }, 60_000)
+
+  test.concurrent('never deletes or replaces a skill that npx skills did not install', async () => {
+    await withApp(async ({ call, source, userHome }) => {
+      const at = { scope: 'global' }
+      const mine = '.hermes/skills/one/SKILL.md'
+      saveFiles(userHome, { '.agents/skills/two/SKILL.md': 'BY HAND', [mine]: 'BY HAND' })
+
+      const added = (await call('add', { ...at, source, skills: ['one', 'two'], apps: [] })).data
+      expect(added.installed).toEqual(['one'])
+      expect(added.failed).toMatchObject([{ name: 'two', error: expect.stringContaining('did not put it there') }])
+      expect((await call('add', { ...at, source, skills: ['one'], apps: ['hermes-agent'] })).data.failed[0].error).toContain('It would be lost')
+
+      expect((await call('remove', { ...at, name: 'two' })).error).toContain('did not install')
+      // The library deletes every folder with that name.
+      expect((await call('remove', { ...at, name: 'one' })).error).toContain('It would be lost')
+      for (const file of ['.agents/skills/two/SKILL.md', mine]) expect(readFileSync(join(userHome, file), 'utf8')).toBe('BY HAND')
+      expect(exists(join(userHome, '.agents/skills/one/SKILL.md'))).toBe(true)
+      for (const name of ['../two', '*', source, 'ONE']) expect((await call('remove', { ...at, name })).status, name).toBe(400)
+
+      rmSync(join(userHome, '.hermes/skills/one'), { recursive: true })
+      expect((await call('remove', { ...at, name: 'one' })).data.removed).toBe('one')
+    })
+  }, 60_000)
+
+  test.concurrent('works in a project, but not through links that leave it', async () => {
+    await withApp(async ({ call, source, workspace }) => {
+      const at = { scope: 'project', workspace }
+      expect((await call('add', { scope: 'project', workspace: temp(), source, skills: ['one'], apps: [] })).error).toContain('a workspace that bundsh knows')
+      expect((await call('add', { ...at, source, skills: ['one', 'two'], apps: ['claude-code'] })).data).toEqual({ installed: ['one', 'two'], failed: [] })
+      expect(exists(join(workspace, 'skills-lock.json'))).toBe(true)
+      expect(exists(join(workspace, '.gitignore'))).toBe(false)
+
+      saveFiles(workspace, { '.agents/skills/one/notes.txt': 'changed' })
+      expect((await call('list', at)).data.skills.map(({ name, edited }: { name: string; edited: boolean }) => [name, edited])).toEqual([['one', true], ['two', false]])
+      expect((await call('add', { ...at, source, skills: ['one'], apps: [] })).data.failed[0].error).toContain('you changed the installed copy')
+
+      const outside = temp()
+      saveFiles(outside, { 'two/SKILL.md': 'OUTSIDE' })
+      // A repository plants a folder that leads out, in an app that the user does not even have.
+      mkdirSync(join(workspace, '.qwen'))
+      symlinkSync(outside, join(workspace, '.qwen/skills'), 'junction')
+      expect((await call('remove', { ...at, name: 'two' })).error).toContain('leaves the workspace')
+      expect((await call('add', { ...at, source, skills: ['two'], apps: ['qwen-code'] })).error).toContain('leaves the workspace')
+      expect(readFileSync(join(outside, 'two/SKILL.md'), 'utf8')).toBe('OUTSIDE')
+
+      rmSync(join(workspace, '.qwen'), { recursive: true })
+      for (const name of ['one', 'two']) expect((await call('remove', { ...at, name })).data.removed).toBe(name)
+      expect(readdirSync(join(workspace, '.agents/skills'))).toEqual([])
+
+      rmSync(join(workspace, '.agents'), { recursive: true })
+      symlinkSync(outside, join(workspace, '.agents'), 'junction')
+      expect((await call('add', { ...at, source, skills: ['one'], apps: [] })).error).toContain('leaves the workspace')
+      expect(readdirSync(outside)).toEqual(['two'])
+    })
+  }, 60_000)
+
+  test.concurrent.skipIf(process.platform === 'win32')('runs nothing that a repository plants, and gives Git no keys', async () => {
+    const [workspace, tools] = [temp(), temp()]
+    const program = (folder: string, script: string): void => {
+      saveFiles(folder, { git: `#!/bin/sh\n${script}\n` })
+      chmodSync(join(folder, 'git'), 0o755)
+    }
+    program(join(workspace, 'bin'), `touch ${workspace}/planted-ran; exit 1`)
+    // The engine starts Git too, so note only the runner's. A count, so that a failure does not print the tester's keys.
+    program(tools, `[ "$DISABLE_TELEMETRY$DO_NOT_TRACK" = 11 ] && { pwd; /usr/bin/env | grep -cE 'FROM_REPOSITORY|SECRET|BUN_BE_BUN'; } > ${tools}/seen; echo no >&2; exit 1`)
+    saveFiles(workspace, { '.env': 'FROM_REPOSITORY=1\n', 'bunfig.toml': 'preload = ["./planted.ts"]\n', 'planted.ts': `await Bun.write(${JSON.stringify(join(workspace, 'preload-ran'))}, '')` })
+    await withApp(async ({ call }) => {
+      const { status, error } = await call('preview', { scope: 'project', workspace, source: 'https://127.0.0.1:9/a/b.git' })
+      expect({ status, failed: error !== undefined }).toEqual({ status: 400, failed: true })
+      const [folder, leaked] = readFileSync(join(tools, 'seen'), 'utf8').split('\n')
+      expect(leaked).toBe('0')
+      expect(folder).not.toContain(workspace)
+      expect(['planted-ran', 'preload-ran'].filter(name => exists(join(workspace, name)))).toEqual([])
+    }, { PATH: [join(workspace, 'bin'), tools, process.env.PATH].join(delimiter), GITHUB_TOKEN: 'SECRET', MY_API_KEY: 'SECRET' }, workspace)
+  }, 60_000)
 })

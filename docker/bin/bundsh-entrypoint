@@ -1,0 +1,41 @@
+#!/bin/bash
+# Start the Web UI, or run another command when one is given.
+#   (no arguments), --flag ...   Web UI, with extra flags
+#   bash, git, ...               that program
+#   plugin list, help, ...       bundsh with these arguments
+set -euo pipefail
+
+if [[ $# -gt 0 && $1 != -* ]]; then
+  # Not `command -v`, which also finds the shell's own `help`.
+  if type -P -- "$1" >/dev/null; then exec "$@"; fi
+  exec bundsh "$@"
+fi
+
+# The engine takes --patch only before the flags of the Web UI. The base's DSH_IMAGE_PATCH is left out: it adds the
+# browser tools of Playwright, and bundsh has the engine's own.
+patches=()
+while [[ ${1:-} == --patch ]]; do
+  patches+=(--patch "${2:?--patch needs a file}")
+  shift 2
+done
+
+trusted=()
+# One or more host[:port] names, separated by spaces.
+for host in ${DSH_TRUSTED_HOSTS:-}; do trusted+=(--trusted-host "$host"); done
+
+# Docker Desktop for Mac shares folders through a file system of its own, on which Landlock refuses even reading.
+if [[ ${DSH_PERMISSION_MODE:-} != danger-full-access ]] && grep -q ' /workspace fakeowner ' /proc/mounts \
+  && ! bwrap --ro-bind / / --dev /dev --unshare-pid --proc /proc true 2>/dev/null; then
+  echo 'WARNING: the shell commands of the agent cannot use /workspace, a folder that Docker Desktop shares from a Mac.' >&2
+  # Only the browser image has this script. Its Chromium has no sandbox of its own, so seccomp must stay on.
+  if [[ -e /usr/local/bin/chromium ]]; then
+    echo 'Keep the project in a Docker volume, or use the image without a browser.' >&2
+  else
+    echo 'Start a new container with two more options, after "docker run": --security-opt seccomp=unconfined --security-opt systempaths=unconfined' >&2
+  fi
+  echo 'See https://github.com/whit3rabbit/oh-my-bundsh/blob/main/docker/README.md#on-a-mac' >&2
+fi
+
+# The engine refuses wildcard addresses, so it listens on the container's own address, which published ports reach.
+exec bundsh "${patches[@]}" "${trusted[@]}" \
+  --no-open --host "$(dsh-address)" --port 3080 --public-url "${DSH_PUBLIC_URL:-http://localhost:3080/}" "$@"

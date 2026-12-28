@@ -4,7 +4,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SkillCandidate, SkillDefinition, SkillProviderControl } from '@deepseek-ai/dsh-skill'
 import { isSkillName } from '@deepseek-ai/dsh-skill'
 import { parseFrontmatter, readServedSkill, replaceDisabledNativeSkills, scanExternalSkillsForCwd, type RawDiscovered, type RootSpec } from './discovery.ts'
-import type { ManagerStore } from './store.ts'
+import { offSources, type ManagerStore } from './store.ts'
 import type { MarketplaceBridge } from './types.ts'
 
 const EXTERNAL_PROVIDER = 'bundsh-skills-manager-external'
@@ -64,7 +64,7 @@ export class SkillsManagerProvider {
         name: EXTERNAL_PROVIDER,
         list: ({ cwd, hostIsOnlyMachine }) => {
           if (hostIsOnlyMachine) return Promise.resolve([])
-          const disabledSources = new Set(this.store.read().disabledSources)
+          const disabledSources = offSources(this.store.read())
           const discovered = scanExternalSkillsForCwd(cwd, disabledSources)
           return Promise.resolve(discovered
             .filter(item => !item.error)
@@ -131,7 +131,7 @@ export class SkillsManagerProvider {
           // When marketplace bridge is absent, shadow disabled skills directly here.
           // Even when bridge is present, a source that is off as a whole is handled here.
           const served: SkillCandidate[] = []
-          const disabledSources = new Set(state.disabledSources)
+          const disabledSources = offSources(state)
           if (disabledSources.size > 0 && !hostIsOnlyMachine) {
             for (const [name, item] of replaceDisabledNativeSkills(cwd, disabledSources, this.bridge)) {
               if (!isSkillName(name) || hidden.has(name)) continue

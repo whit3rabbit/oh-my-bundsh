@@ -7,6 +7,22 @@ import type { EntryLocation, ManagerStateFile, SkillScope, TrashItem } from './t
 
 const SAFE_TRASH_ID_RE = /^\d+-[a-f0-9-]{36}$/i
 
+/**
+ * Sources that are off until the user turns them on. Those that came after the first version start like this, so that an
+ * update does not put another app's skills, which can be hundreds, into every prompt.
+ */
+const OPT_IN_SOURCES = ['kiro', 'crush', 'qwen', 'openclaw', 'hermes', 'project-kiro', 'project-qwen']
+
+export function offSources(state: ManagerStateFile): Set<string> {
+  return new Set([...state.disabledSources, ...OPT_IN_SOURCES.filter(key => !state.enabledSources.includes(key))])
+}
+
+export function switchSource(state: ManagerStateFile, key: string, on: boolean): void {
+  const list = OPT_IN_SOURCES.includes(key) ? 'enabledSources' : 'disabledSources'
+  const listed = list === 'enabledSources' ? on : !on
+  state[list] = [...state[list].filter(item => item !== key), ...listed ? [key] : []]
+}
+
 export class ManagerStore {
   readonly root: string
   readonly trashDir: string
@@ -19,7 +35,7 @@ export class ManagerStore {
   }
 
   read(): ManagerStateFile {
-    const empty: ManagerStateFile = { version: 1, disabledSkills: [], disabledSources: [], entryLocation: 'both' }
+    const empty: ManagerStateFile = { version: 1, disabledSkills: [], disabledSources: [], enabledSources: [], entryLocation: 'both' }
     if (!existsSync(this.stateFile)) return empty
     try {
       const parsed: unknown = JSON.parse(readFileSync(this.stateFile, 'utf8'))
@@ -31,6 +47,7 @@ export class ManagerStore {
         version: 1,
         disabledSkills: Array.isArray(raw.disabledSkills) ? raw.disabledSkills.filter((x): x is string => typeof x === 'string') : [],
         disabledSources: Array.isArray(raw.disabledSources) ? raw.disabledSources.filter((x): x is string => typeof x === 'string') : [],
+        enabledSources: Array.isArray(raw.enabledSources) ? raw.enabledSources.filter((x): x is string => typeof x === 'string') : [],
         entryLocation,
       }
     } catch {

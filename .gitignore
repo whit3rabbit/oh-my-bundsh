@@ -9,10 +9,13 @@ coverage/
 .cache/
 
 # Links that the engine adds at startup for the export `./client`
+packages/auto/client.js
 packages/context/client.js
 packages/ghostty/client.js
 packages/model-switch/client.js
+packages/network/client.js
 packages/providers/client.js
+packages/router/client.js
 packages/sidebar/client.js
 packages/skills-manager/client.js
 packages/themes/client.js

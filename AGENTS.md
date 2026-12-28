@@ -17,17 +17,19 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `scripts/engine.ts` | Builds the submodule into `dist/engine`, updates it, and pins the release |
 | `packages/launcher` | The `bundsh` command. `profile.ts` gives each profile two defaults once: the engine's browser on, its Computer Use off. `upstream.json` pins the engine release. npm runs `bin/bundsh.cjs`. `uninstall.ts` may delete only what it can show to be ours. `desktop.ts` opens dsh-bun's window around the launcher, and makes its icon. The file it writes for the window may hold only the variables it names, never a key |
 | `packages/bundle` | `cordis.patch.yml` lists the plugins that are on by default. No code |
-| `docs/maintaining.md` | Updating the engine, pinning its release, publishing to npm and Homebrew |
+| `docs/maintaining.md` | Updating the engine, pinning its release, publishing to npm, Homebrew and Docker Hub |
+| `README.zh.md`, `docker/README.zh.md` | The Chinese versions. Change both languages in the same commit. `tests/translations.test.ts` compares their structure, commands and links, not the meaning. Use the terms in `upstream/dsh-bun/docs/i18n/terminology.md` |
 | `CHANGELOG.md` | What changed for users in each version. Add a line under "Unreleased" with every change that they notice |
 | `scripts/pack-npm.ts`, `scripts/check-install.mjs` | Make the npm packages in `dist/npm`, and install and use them as a user would, without Bun |
 | `scripts/pack-cask.ts` | Makes the Mac app for Homebrew from the npm packages. `packaging/homebrew/bundsh.rb` is the cask, and `homebrew.yml` publishes both |
+| `docker` | The images for Docker Hub: bundsh from npm, on top of dsh-bun's own images. `docker.yml` tests and publishes them. The agent's sandbox must work with Docker's default settings, except on folders shared from a Mac |
 | `assets/desktop` | The icons of the desktop window. Replace `icon.ico` (Windows) and `icon.png` (Linux) to change them. `scripts/build-icons.ts` makes `icon.icns` (macOS) from `artwork`, in the one shape that macOS 26 does not put on a gray plate. Nothing here builds with Tauri |
 
 Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 
 | Plugin | What it does, and what must stay true |
 | --- | --- |
-| `auto` | `/auto`: a local model scores every tool call. Off by default. It may only ask, never approve. `/auto setup` is its only download |
+| `auto` | `/auto`: a model scores tool calls: a local one, or a hosted one that the user chose. Off by default. It may only ask, never approve. `/auto setup` is its only download. It may send calls only to the approver chosen in the settings, never to another one after a failure |
 | `banner` | Smallest working plugin. Copy it to start a new one |
 | `code-review` | `/review`. Its reviewer must stay unable to write |
 | `compact` | `/compact` and `/autocompact` |
@@ -40,13 +42,15 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `lsp` | `lsp`, `lsp_diagnostics` and `lsp_rename`: code navigation, errors and renames |
 | `marketplace` | `/marketplace` and `/skills`: Claude Code plugins and skills from Git. The model must never get a tool for it, and no program of a plugin may run before the user allowed that exact version |
 | `model-switch` | Chooses the model for the main agent, subagents, planning and other work |
-| `pet` | `/pet`: an animated pet that shows the state of all sessions. Off by default. It may look and open a session, never approve. It may contact Petdex only while the user has it connected, and only from `src/petdex.ts`. Pets from there and in the user's home folder are untrusted files. A new bundled pet needs a license from its author and a row in `THIRD-PARTY-NOTICES.md` |
+| `network` | An audit of what bundsh itself sends and receives, with DNS lookups and an optional log. It may only watch: never block, and never go online itself. Paths, headers and content leave `capture.ts` only masked, never enter the list or its log, and are saved only after the user turned that on too. It reads the system's connections only while its page is visible or its log is on |
+| `pet` | `/pet`: an animated pet that shows the state of all sessions. Off by default. It may answer an approval only on the user's click, once, and allow it only after the whole request was on the screen. It never answers questions or plans. It may contact Petdex only while the user has it connected, and only from `src/petdex.ts`. Pets from there and in the user's home folder are untrusted files. A new bundled pet needs a license from its author and a row in `THIRD-PARTY-NOTICES.md` |
 | `providers` | The provider catalog and its settings page. It has its own [AGENTS.md](packages/providers/AGENTS.md) |
 | `read-guard` | Turns on the engine's read-before-edit policy |
+| `router` | Smart routes: chooses a model for each message by how demanding it is, and another when one fails. It must not ask another model after a refusal, and its status must never hold the text of a message. It registers no provider until a route exists |
 | `schema-compat` | Adapts the sent copy of tool schemas to each endpoint. A rewrite may accept more than the original, never less, and must not edit its input |
 | `session-search` | Turns on the engine's session search, and makes a search wait for its index |
 | `sidebar` | Files, editor, Git, tasks and terminals beside the chat. Every Git command must go through `guardedGit()`, so that nothing a repository names can run |
-| `skills-manager` | Skills page: browse, toggle, create, import and trash. It reaches `marketplace` only through an optional service |
+| `skills-manager` | Skills page: browse, toggle, create, import and trash, and add and remove as `npx skills` does. It must never run `npx`, and never delete a skill that is not in the lock file. It reaches `marketplace` only through an optional service |
 | `stats` | Turns on the engine's Statistics tab |
 | `themes` | **Settings > Themes** and the format [`bundsh-theme/v1`](docs/themes.md). Never keep or send the text of a theme's value, only what `hex()` or `parseRadius()` wrote. It must refuse main text that cannot be read, which could hide an approval |
 | `thinking` | `/effort`, a control in the composer and a shortcut for the thinking effort |
@@ -58,6 +62,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `tests/smoke.test.ts` | The launcher, with the real engine |
 | `tests/plugins.test.ts` | The rules every plugin must meet. Covers a new package without a change |
 | `tests/<name>.test.ts` | What one plugin does. Every plugin must have one |
+| `tests/translations.test.ts` | That the Chinese README and Docker guide have the same structure, commands and links as the English ones |
 | `tests/helpers.ts` | `launch()` starts the Web UI. `runAgents()` runs an agent in it with a scripted model. Use it to test any tool, slash command or child agent |
 
 ## Commands
@@ -81,8 +86,9 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Two branches that merge cleanly can still break each other.** With several pull requests open, merge them in a scratch checkout and run the tests there. New rules in `tests/plugins.test.ts` apply to packages that another branch adds.
 - **A pattern that runs on a tool call must take linear time.** A call can hold a whole file, and matching blocks every session. Never put two "anything, then" parts in one regular expression. Look for the parts one after another, and test with a line of 200 KB.
 - **A call from the page to the engine needs every argument.** `ctx.remote.settings.mutate(ns, ops)` throws at run time: pass the revision, or `undefined` for none. Client types written by hand can hide this.
-- **`bun test` opens only the Providers, Skills and Themes pages**, in jsdom. Copy `tests/providers-page.test.ts` for others. After a change to browser code, use the page in the real app with an empty `BUNDSH_HOME`. Save, change and remove something, then read what was written to the profile.
+- **`bun test` opens only the Auto mode, Providers, Skills, Smart routes and Themes pages**, in jsdom. Copy `tests/providers-page.test.ts` for others. After a change to browser code, use the page in the real app with an empty `BUNDSH_HOME`. Save, change and remove something, then read what was written to the profile.
 - **A misspelled color token fails silently.** `var(--dsw-alias-x,#3b82f6)` shows the fallback, and no theme reaches it. `tests/themes.test.ts` compares the names in the browser builds with the engine's.
+- **Green checks do not show that a new package is missing on npm.** A new `@bundsh/engine-*` or `@bundsh/desktop-*` must be [added to npm by hand](docs/maintaining.md#add-a-package-to-npm) before the tag, or the release stops half way.
 - **A script must not contain a path of your computer.** This repository is public. Take the path as an argument.
 
 ## Rules
@@ -96,7 +102,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Pushing a `v*` tag publishes to npm**, without another question, and a version can never be replaced. Follow [docs/maintaining.md](docs/maintaining.md#release).
 - **`bundsh setup` is the only launcher command that downloads**, and it must check the hash before it unpacks anything.
 - **A program that a plugin runs** comes from a pinned dependency. Never run one from `PATH` or the repository, and never let it read repository configuration that can load code.
-- **Only `lsp`, `debug`, `marketplace`, `sidebar` and `code-review` may run programs from `PATH`**, without the entries a repository can fill. Read [Trust boundaries](docs/architecture.md#trust-boundaries) before you change how they do. A new language server needs a test that shows it runs nothing a hostile repository plants.
+- **Only `lsp`, `debug`, `marketplace`, `sidebar`, `code-review` and `skills-manager` may run programs from `PATH`**, without the entries a repository can fill. Read [Trust boundaries](docs/architecture.md#trust-boundaries) before you change how they do. A new language server needs a test that shows it runs nothing a hostile repository plants.
 - **A tool that reads and writes files itself** must emit `fs/observed` with the version it read, then ask `fs/edit-intent`. Otherwise `read-guard` refuses it on unread files.
 
 ### Packaging
@@ -112,10 +118,12 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `context`, `ghostty`, `model-switch`, `providers`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `auto`, `context`, `ghostty`, `model-switch`, `network`, `providers`, `router`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib/skills-runner.js` and its licenses in `skills-manager` | `bun scripts/build-skills-runner.ts` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |
 | `src/engine` in `lsp` | `bun scripts/copy-lsp.ts` |
 | `src/engine` in `marketplace` | `bun scripts/copy-hooks.ts` |
+| `src/model-facts.generated.ts` in `providers` | `bun scripts/sync-model-facts.ts` |
 | `pets/whale/spritesheet.png` in `pet` | `bun scripts/draw-whale.ts` |
 
 ## Add a plugin
@@ -124,7 +132,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 2. Add it to `dependencies` in `packages/bundle/package.json` and insert a row in `cordis.patch.yml`. Both are needed: the launcher links direct dependencies into the profile, which is the only place the compiled engine looks.
 3. Write its page: a title of at most 20 characters and a plain explanation in `locale/en.json`, `icon.svg`, and a 640x360 `preview.svg`. Name them in `package.json` as banner does. An SVG may not load anything. `description` in `package.json` is what `bundsh plugin list` shows.
 4. Check what it contacts and when.
-5. Write `README.md` in the package: what it gives the user, its commands, tools and settings, whether it is on by default, limits, what it contacts, and its origin. Add one row that links to it to the table under "Features" in the main README, and keep details out of there.
+5. Write `README.md` in the package: what it gives the user, its commands, tools and settings, whether it is on by default, limits, what it contacts, and its origin. Add one row that links to it to the table under "Features" in the main README and in `README.zh.md`, and keep details out of there.
 6. Add `tests/<name>.test.ts`, which must use the plugin in the real engine. `bun test` fails without it, and also checks steps 1 to 3 and 5.
 
 A plugin that most people will not want ships switched off: put `disabled: true` on its row. `bundsh plugin enable <name>` turns it on.

@@ -81,7 +81,7 @@ const CANONICAL_ID_MAP: Readonly<Record<string, string>> = {
 const EXISTING_CURATED_IDS = new Set([
   'ollama', 'lm-studio', 'llama-cpp', 'vllm', 'sglang', 'mlx-lm', 'koboldcpp', 'localai',
   'docker-model-runner', 'lemonade', 'mistral-rs', 'lmdeploy', 'xinference', 'tabbyapi', 'jan',
-  'litellm', 'bifrost',
+  'litellm', 'bifrost', 'omniroute',
   'openrouter', 'vercel-ai-gateway', 'huggingface', 'opencode', 'opencode-go', 'radius',
   'aimlapi', 'charm-hyper', 'cline-pass', 'commandcode', 'kilo', 'nanogpt', 'otari',
   'singularityapi-dev', 'zenmux',
@@ -396,6 +396,7 @@ async function main() {
     jan: '1337/v1',
     litellm: '4000/v1',
     bifrost: '8080/v1',
+    omniroute: '20128/v1',
   }
   for (const [id, port] of Object.entries(existingLocalPorts)) {
     seenEndpoints.add(`local:${id}|http://127.0.0.1:${port}`)

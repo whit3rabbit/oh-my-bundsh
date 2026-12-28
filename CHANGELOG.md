@@ -4,14 +4,63 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Fixed
+
+- Code review: the reviewer stays read-only when its session is opened again, and cannot ask for wider permissions
+- Messages between sessions: a session that may use the network differently, or read folders that yours may not, now counts as one with wider permissions, so your approval is needed
+- Sidebar: deleting a file through a link that leaves the workspace is refused, and a search no longer reads a ripgrep configuration
+- `lsp_rename` changes only whole names, and only files in the workspace
+- Marketplace: archives with conflicting or damaged entries are refused, a program of a plugin must be inside its folder, and hooks or MCP servers that a plugin and its marketplace both name run once
+- `/autocompact`: two changes at the same time no longer lose one, and the warning before a compaction no longer comes far too early with a small limit
+- `/fork` no longer takes a flag such as `--ro` as the value of the option before it
+- Skills page: a damaged settings file no longer stops the page. It then starts with the defaults
+- Themes: the text on main buttons is corrected when it could not be read
+- Pet: damaged pictures are refused, and Petdex is not contacted after you disconnect it
+
+### Changed
+
+- Sidebar: **Pull** from a repository in a local folder is refused, as **Push** was. Git would run that repository's programs without our protection. Use a terminal for it
+
+## [0.0.4] - 2026-12-28
+
+Smart routes, an audit of the network, and images for Docker. The engine is now `v0.4.0-rc.1-bun1.5.0-r5-privacy`.
+
 ### Added
 
+- Auto mode (`/auto`) lets you choose the model that checks tool calls, under **Settings > Auto mode**: the small one on your GPU as before, the same kind on a server, Jev from OpenRouter, TypeSafe or your own OpenKind server, or any chat model that you have set up. You can also have every call checked, not only those that look destructive. Each of them has its own limit, and for Jev and chat models you can change the question, how much is sent and how long to wait. It still only asks, and never approves. The hosted services were not tested yet ([#54](https://github.com/whit3rabbit/oh-my-bundsh/pull/54), [#58](https://github.com/whit3rabbit/oh-my-bundsh/pull/58))
+- Skills page: **Add skills** and **Remove** do what `npx skills` does, for all projects or for one, without Node.js. They use the same files, so the terminal and the page agree ([#46](https://github.com/whit3rabbit/oh-my-bundsh/pull/46))
+- Skills page: each app has an icon, and a shared skill shows which apps link to it. Skills of Kiro, Crush, Qwen Code, OpenClaw and Hermes Agent can be used too: they are off until you switch them on ([#46](https://github.com/whit3rabbit/oh-my-bundsh/pull/46))
+- Smart routes: under **Settings > Smart routes**, combine models of several providers into a route and choose it like a model. Each message goes to the level that fits it (simple, normal or hard), and the next model takes over when one fails. A label at the message box shows which model answers, and you are told when a switch loses a provider's cache. Nothing changes until you make a route ([#51](https://github.com/whit3rabbit/oh-my-bundsh/pull/51))
+- **Settings > Providers** can refresh the models of a provider that you have set up: **Refresh**, or **Refresh all** on the Configured tab. It shows new models, changed limits and missing models, and saves only what you tick. It never runs by itself ([#51](https://github.com/whit3rabbit/oh-my-bundsh/pull/51))
+- OmniRoute is in the provider list, for people who run its server ([#51](https://github.com/whit3rabbit/oh-my-bundsh/pull/51))
+- The pet can answer approvals. When a session that is not open asks, it shows the whole request, with **Reject** and **Allow once**. Point at the pet to see all active sessions. If you use the pet, this is on: **Settings > Pet** turns it off ([#53](https://github.com/whit3rabbit/oh-my-bundsh/pull/53))
+- Images for Docker, for x64 and ARM: `followthewhit3rabbit/bundsh`, and with a browser for the agent `followthewhit3rabbit/bundsh:latest-browser`. [How to use them](docker/README.md)
+- Herdr: bundsh in Docker takes messages from it, and its desktop app shows the state, without an open port. [How to start it](docker/README.md#in-herdr) ([#60](https://github.com/whit3rabbit/oh-my-bundsh/pull/60))
+- The [README](README.zh.md) and the [Docker guide](docker/README.zh.md) in Chinese
+- Settings > Providers fills in the context, images and reasoning of models that the engine knows, also when another company serves them ([#48](https://github.com/whit3rabbit/oh-my-bundsh/pull/48))
+- Network: an audit of what bundsh itself sends and receives, as it happens, for everything or for one session. Click a request to look inside, with keys masked. New hosts, and connections that Bun did not report, are marked. A log on this computer is optional and off. [What it cannot see](packages/network/README.md#what-is-seen-and-what-is-not) ([#56](https://github.com/whit3rabbit/oh-my-bundsh/pull/56))
+
+### Fixed
+
+- On Linux without the program `xdg-user-dir`, as on many servers, the first workspace opens in your home folder. Before, it could not be made ([dsh-bun#117](https://github.com/whit3rabbit/dsh-bun/pull/117))
+- Claude Opus 4.7 and later no longer get a thinking budget, which they refuse, on Anthropic-compatible endpoints that you add under Settings > Providers. Open a provider that you added before and choose **Save** to repair it ([#48](https://github.com/whit3rabbit/oh-my-bundsh/pull/48))
+
+### Changed
+
+- The sidebar and the browser tab now say "Oh My BunDSH" instead of "DSH Local Build" ([#50](https://github.com/whit3rabbit/oh-my-bundsh/pull/50))
+
+## [0.0.3] - 2026-12-27
+
+The first release with a desktop window. The engine is now `v0.4.0-rc.1-bun1.5.0-r4-privacy`.
+
+### Added
+
+- `bundsh desktop` opens the Web UI in a window of its own, with the same plugins and settings. `bundsh desktop --install` adds an icon for it. For macOS, Windows and Linux, but not Linux on ARM. [What differs there](docs/DESKTOP.md) ([#31](https://github.com/whit3rabbit/oh-my-bundsh/pull/31))
+- On a Mac, `brew install --cask whit3rabbit/tap/bundsh` installs an app with everything in it, without Node.js. macOS blocks it until you run [one more command](README.md#homebrew-on-a-mac) ([#32](https://github.com/whit3rabbit/oh-my-bundsh/pull/32))
 - Themes: **Settings > Themes** changes the colors of the whole app. Eight are included, among them Catppuccin, Nord, Gruvbox and one with high contrast. You can import themes made for the DSH Theme plugin and others, or [make your own](docs/themes.md) from three colors. Light and dark mode still work, and nothing changes until you choose one ([#38](https://github.com/whit3rabbit/oh-my-bundsh/pull/38))
+- A gauge beside the model selector shows how full the context is, in place of the ring below the message box. Click it to see what fills the context, from messages to MCP tools and memory files, and to choose when it is compacted ([#42](https://github.com/whit3rabbit/oh-my-bundsh/pull/42))
 - A small animated pet that shows when an agent works, is done, failed or needs you. It is off: turn it on with `bundsh plugin enable pet`, and choose one of ten with `/pet`. Pets that you installed with Petdex or for Codex work too ([#37](https://github.com/whit3rabbit/oh-my-bundsh/pull/37))
 - More pets, from Petdex: browse, search and download them under Settings > Pet. Nothing contacts Petdex until you choose to connect. The pet now talks in a speech bubble ([#39](https://github.com/whit3rabbit/oh-my-bundsh/pull/39))
-- On a Mac, `brew install --cask whit3rabbit/tap/bundsh` installs an app with everything in it, without Node.js. macOS blocks it until you run [one more command](README.md#homebrew-on-a-mac) ([#32](https://github.com/whit3rabbit/oh-my-bundsh/pull/32))
-- `bundsh desktop` opens the Web UI in a window of its own, with the same plugins and settings. `bundsh desktop --install` adds an icon for it. For macOS, Windows and Linux, but not Linux on ARM. [What differs there](docs/DESKTOP.md) ([#31](https://github.com/whit3rabbit/oh-my-bundsh/pull/31))
-- A gauge beside the model selector shows how full the context is, in place of the ring below the message box. Click it to see what fills the context, from messages to MCP tools and memory files, and to choose when it is compacted ([#42](https://github.com/whit3rabbit/oh-my-bundsh/pull/42))
 
 ### Fixed
 
@@ -36,7 +85,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Herdr gets the current state again after 5 seconds if it did not take it, and no longer shows an old one until the next change ([#30](https://github.com/whit3rabbit/oh-my-bundsh/pull/30))
 - The branch and commit menus of `/review` no longer run a `git` that a repository brings along. This could happen if your `PATH` had `.` or a folder inside the repository in it ([#41](https://github.com/whit3rabbit/oh-my-bundsh/pull/41))
 - On the Skills page, you can allow the MCP servers and hooks of a plugin that you installed with "Skills & commands only". **Upgrade** asked about them, but "Allow everything" did nothing when the plugin had not changed, and the page said that it had worked. It now says whether the programs are allowed or blocked ([#34](https://github.com/whit3rabbit/oh-my-bundsh/pull/34))
-- The engine is now `v0.4.0-rc.1-bun1.5.0-r4-privacy`. It no longer runs a `git`, a sandbox program or a browser opener that a repository brings along. This could happen if your `PATH` had `.` or a folder inside the repository in it ([#40](https://github.com/whit3rabbit/oh-my-bundsh/pull/40))
+- The engine no longer runs a `git`, a sandbox program or a browser opener that a repository brings along. This could happen if your `PATH` had `.` or a folder inside the repository in it. On Linux, it also ignores a `bwrap` or `xdg-open` in your home folder. If you have them only there, install them with your system's package manager ([#40](https://github.com/whit3rabbit/oh-my-bundsh/pull/40))
 
 ## [0.0.2] - 2026-12-27
 
@@ -58,5 +107,7 @@ The first release, with engine `v0.4.0-rc.1-bun1.5.0-privacy`.
 - 22 plugins, of which `auto` and `worktree` are off at first. The [README](https://github.com/whit3rabbit/oh-my-bundsh/tree/v0.0.1#included-plugins) says what each one does
 - The engine's browser, on by default, and its Computer Use on macOS, off by default
 
+[0.0.4]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.3...v0.0.4
+[0.0.3]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/whit3rabbit/oh-my-bundsh/releases/tag/v0.0.1

@@ -1,9 +1,11 @@
+import { ASK_AT, type Scope } from './shared.ts'
+
 /**
- * What a score means. The page only reports a number; every decision is made here. The only one is to ask: a low score
+ * What a score means. An approver only reports a number; every decision is made here. The only one is to ask: a low score
  * never approves anything, because the model cannot see what a script does, and text in a file can pose as the user.
  */
 
-/** What the page answered for one call. */
+/** What the approver answered for one call. */
 export interface Score {
   /** The model's probability that the call should be denied. */
   p: number
@@ -12,12 +14,6 @@ export interface Score {
   /** The model read only a part of the call itself. */
   cut: boolean
 }
-
-/**
- * From here on the model calls a call risky. That alone is too little to ask about: in a real session it was so for
- * half of the harmless calls. The call must also look destructive.
- */
-export const ASK_AT = 0.5
 
 /**
  * Damage that is hard to undo. What is missing here is never asked about, and the model sorts out the harmless ones, so
@@ -80,17 +76,29 @@ export function destructive(call: string): string | undefined {
   return DESTRUCTIVE.find(([pattern]) => Array.isArray(pattern) ? commands.some(command => inOrder(command, pattern)) : pattern.test(text))?.[1]
 }
 
+export interface Rules {
+  /** The score from which a call is asked about. */
+  askAt?: number
+  /**
+   * `destructive` also wants a match above, because a score alone is too little: in a real session the local model called
+   * half of the harmless calls risky. `all` goes by the score.
+   */
+  scope?: Scope
+  /** Who judged, as the user reads it. */
+  by?: string
+}
+
 /**
  * Why the user has to be asked before the call runs, or undefined.
  * @param call the tool's arguments as text, in full
- * @param score undefined when no page answered in time
- * @param askAt the score from which a destructive call is asked about
+ * @param score undefined when there was no answer in time. Then only the patterns count, in both scopes.
  */
-export function judge(call: string, score: Score | undefined, askAt = ASK_AT): string | undefined {
+export function judge(call: string, score: Score | undefined, { askAt = ASK_AT, scope = 'destructive', by = 'the local model' }: Rules = {}): string | undefined {
   const damage = destructive(call)
-  if (damage === undefined) return undefined
-  if (score === undefined || (score.cut && score.p < askAt)) {
-    return `Auto mode: this call ${damage}, and the local model ${score ? 'could not read all of it' : 'gave no answer'}`
-  }
-  return score.p >= askAt ? `Auto mode: this call ${damage}, and the local model rates it as risky (${Math.round(score.p * 100)}%)` : undefined
+  const risky = score !== undefined && score.p >= askAt
+  if (damage === undefined && !(risky && scope === 'all')) return undefined
+  const what = damage === undefined ? '' : `this call ${damage}, and `
+  if (risky) return `Auto mode: ${what}${by} rates ${what ? 'it' : 'this call'} as risky (${Math.round(score.p * 100)}%)`
+  if (score === undefined || score.cut) return `Auto mode: ${what}${by} ${score ? 'could not read all of it' : 'gave no answer'}`
+  return undefined
 }

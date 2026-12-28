@@ -15,6 +15,11 @@ under the same MIT license:
 
   Copyright (c) 2026 Cheaper Inference - Created by Diego Souza https://github.com/diegosouzapw
 
+The model facts in src/model-facts.generated.ts come from the catalog of pi-ai
+(https://github.com/earendil-works/pi), under the same MIT license:
+
+  Copyright (c) 2026 Earendil Inc.
+
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights

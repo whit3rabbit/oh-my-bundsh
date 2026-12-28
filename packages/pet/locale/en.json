@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Pet",
-    "description": "A small animated pet that shows what your sessions are doing. It speaks up when an agent needs you. Choose another one in Settings > Pet, or type /pet."
+    "description": "A small animated pet that shows what your sessions are doing. When an agent asks for approval, you can answer it there. Choose another one in Settings > Pet, or type /pet."
   }
 }

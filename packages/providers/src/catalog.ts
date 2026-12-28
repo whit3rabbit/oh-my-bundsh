@@ -54,6 +54,8 @@ const curatedOffers: readonly Offer[] = [
   // Gateways the user runs. The models behind them are not local, so they get the page's usual context window.
   { provider: 'litellm', displayName: 'LiteLLM', group: 'gateway', api: 'openai-completions', baseURL: 'http://127.0.0.1:4000/v1', keyless: true },
   { provider: 'bifrost', displayName: 'Bifrost', group: 'gateway', api: 'openai-completions', baseURL: 'http://127.0.0.1:8080/v1', keyless: true },
+  // It asks for a key only when its REQUIRE_API_KEY is on.
+  { provider: 'omniroute', displayName: 'OmniRoute', group: 'gateway', api: 'openai-completions', baseURL: 'http://127.0.0.1:20128/v1', keyless: true },
 
   shipped('openrouter', 'OpenRouter', 'https://openrouter.ai/settings/keys', { ...relay, label: 'has free models' }),
   shipped('vercel-ai-gateway', 'Vercel AI Gateway', 'https://vercel.com/ai-gateway', relay),

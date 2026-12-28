@@ -1,0 +1,11 @@
+{
+  "tools": { "cwd": "/workspace", "refuse": true, "steps": [
+    { "call": ["bash", { "command": "echo x > /workspace/inside && echo wrote-inside; echo x > ~/outside || echo denied-outside", "description": "try the sandbox" }] },
+    { "call": ["lsp_diagnostics", { "file_paths": ["a.ts"] }] },
+    { "call": ["lsp_diagnostics", { "file_paths": ["b.py"] }] },
+    { "call": ["ast_grep", { "pat": "const $A: number = $B", "path": "a.ts" }] },
+    { "call": ["browser_navigate", { "url": "http://localhost:8099/" }] },
+    { "call": ["browser_get_page_text", { "tabId": "t1" }] },
+    { "call": ["browser_navigate", { "url": "https://example.com/" }] }
+  ] }
+}
