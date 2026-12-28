@@ -109,11 +109,10 @@ bundsh
 The Web UI in a container, for x64 and ARM. The agent sees only the folder that you share, here the current one. Use the tag `latest-browser` if it should open web pages.
 
 ```sh
-docker run -d --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/workspace" followthewhit3rabbit/bundsh
-docker logs bundsh
+docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/workspace" followthewhit3rabbit/bundsh
 ```
 
-The log shows the address to open. [More about the images](docker/README.md): updates, HTTPS, your own tools, and what the container does not protect.
+It prints the address to open, and Ctrl+C stops it. **On a Mac, Docker Desktop needs [two more options](docker/README.md#on-a-mac)**, or the agent's shell commands cannot use your project. [More about the images](docker/README.md): updates, HTTPS, your own tools, and what the container does not protect.
 
 ### First start
 
