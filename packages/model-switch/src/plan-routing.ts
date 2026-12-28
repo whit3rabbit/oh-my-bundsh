@@ -12,7 +12,7 @@ import { PLAN_EXECUTION_ROUTE } from './label.ts'
 import { toSelectionConfig, type PlanPriorEntry, type PlanPriorRegistry } from './session-labels.ts'
 import { normalizeSelection, sameModelSelection, type ModelSelectionConfig } from './shared.ts'
 
-function toAgentSelection(selection: ModelSelectionConfig): ModelSelection {
+export function toAgentSelection(selection: ModelSelectionConfig): ModelSelection {
   return {
     provider: selection.provider,
     model: selection.model,
@@ -145,8 +145,15 @@ export function installPlanModelRouting(
   planPriors: PlanPriorRegistry,
   executions: PlanExecutions,
 ): void {
+  const hasProvider = (selection: ModelSelectionConfig): boolean => {
+    const llm = ctx.get('llm') as { listProviders?: () => readonly { id: string }[] } | undefined
+    if (llm?.listProviders === undefined) return true
+    return llm.listProviders().some(provider => provider.id === selection.provider)
+  }
   ctx.on('agent/disposed', ({ agent }) => {
-    planPriors.take(String(agent.session.header.id))
+    const id = String(agent.session.header.id)
+    executions.interrupt(id)
+    planPriors.take(id)
   })
   ctx.on('session/event', (session, event) => {
     if ((event as { type: string }).type !== 'plan/mode') return
@@ -163,6 +170,10 @@ export function installPlanModelRouting(
       const before = executions.interrupt(sessionId)
       const planning = getPlanningSelection() ?? before
       if (planning === undefined) return
+      if (!hasProvider(planning)) {
+        ctx.logger.warn('bundsh-model-switch: planning model %s/%s unavailable; keeping current model', planning.provider, planning.model)
+        return
+      }
 
       const prior = before ?? toSelectionConfig(agent.model.current())
       if (before === undefined && prior !== undefined && sameModelSelection(prior, planning)) return
@@ -197,6 +208,10 @@ export function installPlanModelRouting(
       if (planPriors.has(sessionId)) return
       const now = toSelectionConfig(agent.model.current())
       if (!sameModelSelection(now, saved.applied)) return
+      if (!hasProvider(saved.prior)) {
+        ctx.logger.warn('bundsh-model-switch: pre-plan model %s/%s unavailable; keeping current model', saved.prior.provider, saved.prior.model)
+        return
+      }
       try {
         agent.model.select(toAgentSelection(saved.prior))
       } catch (cause) {

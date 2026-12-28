@@ -37,9 +37,11 @@ export interface View {
 }
 
 export function viewOf(pressure: Pressure | undefined, breakdown: EngineBreakdown | undefined, usage: Usage | undefined): View | null {
-  const used = pressure?.projectedTokens ?? pressure?.pressureTokens
-  if (used === undefined || pressure?.contextWindow === undefined) return null
+  const rawUsed = pressure?.projectedTokens ?? pressure?.pressureTokens
+  if (rawUsed === undefined || pressure?.contextWindow === undefined) return null
   const limit = usage?.autoCompact?.limit ?? pressure.contextWindow
+  if (!Number.isFinite(limit) || limit <= 0) return null
+  const used = Math.max(0, rawUsed)
   const trigger = usage?.autoCompact?.trigger ?? limit
   const buffer = Math.max(0, Math.min(limit - trigger, limit - used))
   let rows: Row[]

@@ -126,6 +126,7 @@ export function createSelectionTranslationHandler(
       for await (const chunk of llm.stream({
         provider,
         model,
+        sessionId: sessionId as GenerateOptions['sessionId'],
         messages: [
           createUserMessage({
             content: [

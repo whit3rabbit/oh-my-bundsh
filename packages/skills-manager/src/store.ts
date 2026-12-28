@@ -35,18 +35,23 @@ export class ManagerStore {
   }
 
   read(): ManagerStateFile {
-    if (!existsSync(this.stateFile)) {
-      return { version: 1, disabledSkills: [], disabledSources: [], enabledSources: [], entryLocation: 'both' }
-    }
-    const raw = JSON.parse(readFileSync(this.stateFile, 'utf8')) as Partial<ManagerStateFile>
-    const loc = raw.entryLocation
-    const entryLocation: EntryLocation = loc === 'both' || loc === 'sidebar' || loc === 'settings' ? loc : 'both'
-    return {
-      version: 1,
-      disabledSkills: Array.isArray(raw.disabledSkills) ? raw.disabledSkills.filter((x): x is string => typeof x === 'string') : [],
-      disabledSources: Array.isArray(raw.disabledSources) ? raw.disabledSources.filter((x): x is string => typeof x === 'string') : [],
-      enabledSources: Array.isArray(raw.enabledSources) ? raw.enabledSources.filter((x): x is string => typeof x === 'string') : [],
-      entryLocation,
+    const empty: ManagerStateFile = { version: 1, disabledSkills: [], disabledSources: [], enabledSources: [], entryLocation: 'both' }
+    if (!existsSync(this.stateFile)) return empty
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(this.stateFile, 'utf8'))
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return empty
+      const raw = parsed as Partial<ManagerStateFile>
+      const loc = raw.entryLocation
+      const entryLocation: EntryLocation = loc === 'both' || loc === 'sidebar' || loc === 'settings' ? loc : 'both'
+      return {
+        version: 1,
+        disabledSkills: Array.isArray(raw.disabledSkills) ? raw.disabledSkills.filter((x): x is string => typeof x === 'string') : [],
+        disabledSources: Array.isArray(raw.disabledSources) ? raw.disabledSources.filter((x): x is string => typeof x === 'string') : [],
+        enabledSources: Array.isArray(raw.enabledSources) ? raw.enabledSources.filter((x): x is string => typeof x === 'string') : [],
+        entryLocation,
+      }
+    } catch {
+      return empty
     }
   }
 
@@ -138,7 +143,12 @@ export class ManagerStore {
       renameSync(filesDir, target)
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error
-      cpSync(filesDir, target, { recursive: true })
+      try {
+        cpSync(filesDir, target, { recursive: true })
+      } catch (copyError) {
+        rmSync(target, { recursive: true, force: true })
+        throw copyError
+      }
     }
     rmSync(itemDir, { recursive: true, force: true })
     return { name: safeName, path: target, scope: meta.scope }

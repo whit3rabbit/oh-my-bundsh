@@ -45,12 +45,27 @@ export function limitReviewers(ctx: Context): Starting {
       }
     }
     const { systemPrompt, tools } = agent.ctx
+    const { session } = agent
     // The shell stays, because a review needs git. The sandbox stops commands, and any other tool, from writing.
-    // The session log keeps this, so it needs saying once.
-    if (isNew) agent.session.append('sandbox/mode', { mode: 'read-only', source: 'delegation' })
+    // Always enforce read-only on start and cold resume, and refuse any later event trying to widen it.
+    if (ctx.sandboxPolicy.overrideOf(session) !== 'read-only') session.append('sandbox/mode', { mode: 'read-only', source: 'delegation' })
+    agent.ctx.on('internal/dispatch', (_mode, eventName, args) => {
+      if (eventName !== 'session/event') return
+      const [changed, event] = args as [typeof session, { type: string; data?: { mode?: string } }]
+      if (changed !== session || event.type !== 'sandbox/mode' || event.data?.mode === 'read-only') return
+      throw new Error('The code reviewer is read-only, and its sandbox stays read-only.')
+    }, { global: true })
     tools.restrict({ allow: ALLOWED_TOOLS.filter(name => tools.getRegistration(name, agent) !== undefined) })
     // restrict() leaves alone what a plugin registers for this one agent. A guard covers every call.
-    tools.guard(({ name }) => ALLOWED_TOOLS.includes(name) ? undefined : `The code reviewer may not use ${name}.`)
+    tools.guard(({ name, arguments: args }) => {
+      if (!ALLOWED_TOOLS.includes(name)) return `The code reviewer may not use ${name}.`
+      const wanted = (args as { sandbox_permissions?: unknown } | null | undefined)?.sandbox_permissions
+      if (wanted !== undefined && wanted !== 'read-only') return 'The code reviewer may not ask for wider permissions.'
+      if ((name === 'bash' || name === 'pwsh') && (ctx.shell.sandboxMode === undefined || ctx.sandboxPolicy.resolve({ session }).mode !== 'read-only')) {
+        return `The code reviewer may not use ${name}, because commands do not run in a read-only sandbox here.`
+      }
+      return undefined
+    })
     systemPrompt.section({
       name: PERSONA_PREFIX_SECTION,
       order: systemPrompt.getSectionOrder('DEPLOYMENT_PERSONA_PREFIX'),

@@ -16,11 +16,19 @@ const hasShape = (node: Schema): boolean => SHAPES.some(key => Object.hasOwn(nod
 
 export function repair(schema: Schema, dialect: 'openai' | 'local'): Schema {
   const local = dialect === 'local'
+  // Compute which local definitions change under rewrite (including transitively through nested $refs)
+  // so inverted keywords referencing a widened definition are dropped.
+  let changedDefs: ReadonlySet<string> = new Set()
+  changedDefs = findChangedDefs(schema, rewriteNode)
   // OpenAI refuses these at the root, and older llama.cpp ignores the properties beside them.
   const plain = schema.type === 'object' && !['$ref', 'anyOf', 'oneOf', 'allOf', ...local ? [] : ['enum', 'const', 'not']].some(key => Object.hasOwn(schema, key))
   if (plain) return rewrite(schema) as Schema
   const { enum: _enum, const: _const, not: _not, ...root } = rootObject(schema)[0]
   return rewrite(root) as Schema
+
+  function rewriteNode(value: unknown, alone = true): unknown {
+    return rewrite(value, alone)
+  }
 
   /** @param alone - whether this describes a whole value. A part of a description, such as `{ required: ['a'] }` in `allOf`, needs no shape. */
   function rewrite(value: unknown, alone = true): unknown {
@@ -37,7 +45,7 @@ export function repair(schema: Schema, dialect: 'openai' | 'local'): Schema {
       if (next[key] === undefined) delete next[key]
     }
     for (const key of INVERTED) {
-      if (node[key] === undefined || rewrite(node[key], false) === node[key]) continue
+      if (node[key] === undefined || (rewrite(node[key], false) === node[key] && !referencesChangedDef(node[key], changedDefs))) continue
       for (const dropped of key === 'if' ? ['if', 'then', 'else'] : key === 'contains' ? ['contains', 'minContains', 'maxContains'] : [key]) delete next[dropped]
     }
     for (const key of ['then', 'else']) if (next[key] !== undefined) next[key] = rewrite(next[key], false)
@@ -55,8 +63,9 @@ export function repair(schema: Schema, dialect: 'openai' | 'local'): Schema {
       if (kept.length < patterns.length) {
         if (kept.length === 0) delete next.patternProperties
         else next.patternProperties = Object.fromEntries(kept)
-        // It would forbid the names that the dropped pattern allows.
+        // They would forbid the names that the dropped pattern allows.
         delete next.additionalProperties
+        delete next.unevaluatedProperties
       }
     }
     if (!local) repairForOpenAI(node, next)
@@ -79,6 +88,72 @@ export function repair(schema: Schema, dialect: 'openai' | 'local'): Schema {
     // Older llama.cpp only takes patterns for the whole string.
     return isJavaScriptOnly(pattern) || (local && !/^\^[^]*\$$/u.test(pattern))
   }
+}
+
+function escapePointer(segment: string): string {
+  return encodeURIComponent(segment.replaceAll('~', '~0').replaceAll('/', '~1'))
+}
+
+function collectRefs(value: unknown, out: Set<string>, seen = new Set<object>()): void {
+  if (typeof value !== 'object' || value === null || seen.has(value)) return
+  seen.add(value)
+  if (Array.isArray(value)) {
+    for (const item of value) collectRefs(item, out, seen)
+    return
+  }
+  const node = value as Schema
+  if (typeof node.$ref === 'string' && node.$ref.startsWith('#/')) out.add(node.$ref)
+  for (const child of Object.values(node)) collectRefs(child, out, seen)
+}
+
+function findChangedDefs(root: Schema, rewrite: (value: unknown, alone?: boolean) => unknown): Set<string> {
+  const defs = new Map<string, Schema>()
+  const changed = new Set<string>()
+  const edges = new Map<string, Set<string>>()
+  const visitContainer = (container: unknown, prefix: string): void => {
+    if (!isSchema(container)) return
+    for (const [name, def] of Object.entries(container)) {
+      if (!isSchema(def)) continue
+      const pointer = `#/${prefix}/${escapePointer(name)}`
+      defs.set(pointer, def)
+      const refs = new Set<string>()
+      collectRefs(def, refs)
+      edges.set(pointer, refs)
+      if (isSchema(def.$defs)) visitContainer(def.$defs, `${prefix}/${escapePointer(name)}/$defs`)
+      if (isSchema(def.definitions)) visitContainer(def.definitions, `${prefix}/${escapePointer(name)}/definitions`)
+    }
+  }
+  visitContainer(root.$defs, '$defs')
+  visitContainer(root.definitions, 'definitions')
+  if (defs.size === 0) return changed
+  for (const [pointer, def] of defs) {
+    if (rewrite(def, true) !== def) changed.add(pointer)
+  }
+  if (changed.size === 0) return changed
+  // Propagate backwards: any def that references a changed def is also changed.
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const [pointer, refs] of edges) {
+      if (changed.has(pointer)) continue
+      for (const ref of refs) {
+        if (changed.has(ref)) {
+          changed.add(pointer)
+          grew = true
+          break
+        }
+      }
+    }
+  }
+  return changed
+}
+
+function referencesChangedDef(value: unknown, changedDefs: ReadonlySet<string>): boolean {
+  if (changedDefs.size === 0) return false
+  const refs = new Set<string>()
+  collectRefs(value, refs)
+  for (const ref of refs) if (changedDefs.has(ref)) return true
+  return false
 }
 
 /** Whether alternatives only add to the object they are in, as in "a or b is required". Older llama.cpp then forgets the object. */

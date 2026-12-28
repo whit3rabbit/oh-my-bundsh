@@ -425,8 +425,8 @@ function gitPayload(scope: SessionScope, worktree: string | undefined, extra: Re
 
 /** One external-open request from the file tree. */
 type OpenExternalPayload
-  = | { action: 'reveal', path: string }
-    | { action: 'url', url: string }
+  = | { action: 'reveal', path: string, sessionId?: string, cwd?: string }
+    | { action: 'url', url: string, sessionId?: string, cwd?: string }
 
 /** The host route's success shape. */
 interface OpenExternalResult { started: boolean }
@@ -436,7 +436,7 @@ interface OpenExternalResult { started: boolean }
  * the DSH host can be a headless remote server with no editor or DISPLAY.
  * Local editor URLs and reveal actions still belong to the host opener.
  */
-function shouldOpenExternalOnClient(payload: OpenExternalPayload): payload is { action: 'url', url: string } {
+function shouldOpenExternalOnClient(payload: OpenExternalPayload): payload is { action: 'url', url: string, sessionId?: string, cwd?: string } {
   if (payload.action !== 'url')
     return false
   let parsed: URL

@@ -103,13 +103,18 @@ export function apply(ctx: Context): void {
     }
   }
 
+  let catalogInFlight: Promise<ModelCatalogLike> | undefined
   const access: ModelCatalogAccess = {
-    async loadCatalog() {
-      const result = await remote.models.catalog()
-      if (!result.ok) {
-        throw new Error(`${result.error.code}: ${result.error.message}`)
-      }
-      return result.value
+    loadCatalog() {
+      if (catalogInFlight !== undefined) return catalogInFlight
+      catalogInFlight = (async () => {
+        const result = await remote.models.catalog()
+        if (!result.ok) {
+          throw new Error(`${result.error.code}: ${result.error.message}`)
+        }
+        return result.value
+      })().finally(() => { catalogInFlight = undefined })
+      return catalogInFlight
     },
     currentSelection,
   }

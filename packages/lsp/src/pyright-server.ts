@@ -25,19 +25,36 @@ function messages(each: (message: { method?: string; params?: { message?: unknow
 
 let listed = false
 const held: Buffer[] = []
+let fallbackTimer: ReturnType<typeof setTimeout> | undefined
+
+const release = (): void => {
+  if (listed) return
+  listed = true
+  if (fallbackTimer !== undefined) {
+    clearTimeout(fallbackTimer)
+    fallbackTimer = undefined
+  }
+  for (const raw of held.splice(0)) input.write(raw)
+}
 
 const input = new PassThrough()
 const receive = messages((message, raw) => {
   if (!listed && (message.method === 'textDocument/references' || message.method === 'textDocument/rename')) held.push(raw)
   else input.write(raw)
+  if (!listed && message.method === 'initialized' && fallbackTimer === undefined) {
+    fallbackTimer = setTimeout(release, 5_000)
+    fallbackTimer.unref?.()
+  }
 })
-process.stdin.on('data', receive).on('end', () => input.end())
+process.stdin.on('data', (chunk: Uint8Array) => {
+  if (listed) input.write(chunk)
+  else receive(chunk)
+}).on('end', () => input.end())
 Object.defineProperty(process, 'stdin', { value: input })
 
 const watch = messages(({ method, params }) => {
   if (method !== 'window/logMessage' || !/^(?:Found \d+ source files?|No source files found\.)$/u.test(String(params?.message))) return
-  listed = true
-  for (const raw of held.splice(0)) input.write(raw)
+  release()
 })
 const write = process.stdout.write.bind(process.stdout) as (...args: unknown[]) => boolean
 process.stdout.write = ((chunk: string | Uint8Array, ...rest: unknown[]) => {

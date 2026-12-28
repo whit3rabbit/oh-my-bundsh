@@ -737,4 +737,9 @@ describe('in the real engine', () => {
     expect(mover!.results[1]).toContain('scripted-sibling')
     expect(mover!.results[2]).toContain('hello')
   }, 60_000)
+
+  test('parseForkArgs does not consume flags like --ro as missing option values', () => {
+    expect(parseForkArgs('--branch --ro inspect auth')).toEqual({ error: 'Missing value for --branch.' })
+    expect(parseForkArgs('--from --ro inspect auth')).toEqual({ error: 'Missing value for --from.' })
+  })
 })

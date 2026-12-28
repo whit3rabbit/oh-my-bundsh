@@ -35,6 +35,7 @@ export function buildEffortChoices(
   const offered = hidesOff
     ? reasoning.efforts.filter(effort => effort.id !== 'off' || effort.id === reasoning.defaultEffort)
     : reasoning.efforts
+  if (offered.length === 0) return []
   return [
     ...(reasoning.defaultEffort === undefined
       ? [{ key: 'provider-default', effort: undefined, label: providerDefaultLabel }]

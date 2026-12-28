@@ -481,12 +481,12 @@ export function EditorHost(props: {
     if (target === undefined)
       return Promise.resolve(false)
     if (target.kind === 'reveal') {
-      return accepted(api.openExternal({ action: 'reveal', path: absolute }))
+      return accepted(api.openExternal({ action: 'reveal', path: absolute, sessionId: scope.sessionId, cwd: scope.cwd }))
     }
     const url = openWithUrl(target, absolute, openWithConfig)
     if (url === undefined)
       return Promise.resolve(false)
-    return accepted(api.openExternal({ action: 'url', url }))
+    return accepted(api.openExternal({ action: 'url', url, sessionId: scope.sessionId, cwd: scope.cwd }))
   }
 
   /**

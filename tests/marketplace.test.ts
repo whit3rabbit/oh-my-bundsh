@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { delimiter, dirname, join } from 'node:path'
 import { parseCatalog, parseSource } from '../packages/marketplace/src/catalog.ts'
 import { trustedPath } from '../packages/marketplace/src/download.ts'
-import { describePrograms, readPlugin } from '../packages/marketplace/src/plugin.ts'
+import { describePrograms, frontmatter, readPlugin } from '../packages/marketplace/src/plugin.ts'
 import { fenced } from '../packages/marketplace/src/shared.ts'
 import { Store } from '../packages/marketplace/src/state.ts'
 import { readTar } from '../packages/marketplace/src/tar.ts'
@@ -538,4 +538,10 @@ describe('/skills', () => {
     expect(texts(it)[0]).toContain('- one: installed')
     expect(readdirSync(join(home, 'skills/one'))).toEqual(['SKILL.md'])
   }, 60_000)
+
+  test('frontmatter ignores mid-document horizontal rules', () => {
+    const doc = 'Intro\n\n---\nname: fake\ndescription: fake\n---\n\nOutro\n'
+    expect(frontmatter(doc)).toEqual({ data: {}, body: doc })
+    expect(() => frontmatter(doc, true)).toThrow(/does not start with/)
+  })
 })

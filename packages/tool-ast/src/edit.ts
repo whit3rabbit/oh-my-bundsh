@@ -102,7 +102,9 @@ export function registerEdit(ctx: Context, limits: Limits): void {
       plans.push({
         target, path, version: info.version, content: result.content,
         changes: result.applied.map(({ line, text, rewrite }) => ({
-          path, line, before: clip(text, limits.maxTextBytes), after: clip(rewrite?.text ?? '', limits.maxTextBytes),
+          path, line,
+          before: clip(rewrite ? before.subarray(rewrite.start, rewrite.end).toString() : text, limits.maxTextBytes),
+          after: clip(rewrite?.text ?? '', limits.maxTextBytes),
         })),
       })
     }

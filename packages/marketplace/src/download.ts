@@ -1,6 +1,6 @@
 /** Gets the files of a repository or folder. Nothing from it runs, and nothing is written outside a temporary folder. */
 import { createHash } from 'node:crypto'
-import { lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
@@ -167,19 +167,45 @@ export function write(files: Tree['files'], folder: string): void {
   }
 }
 
+function canonical(path: string): string {
+  try {
+    return realpathSync.native(path)
+  } catch {
+    return path
+  }
+}
+
+function fold(path: string): string {
+  return process.platform === 'darwin' || process.platform === 'win32' ? path.toLowerCase() : path
+}
+
 /**
  * The entries of `path` that a repository cannot fill. Inside the working directory anything can be planted, and `bun run`
  * adds node_modules/.bin of that directory and all above it. The same rule as in @bundsh/debug and @bundsh/lsp.
  */
 export function trustedPath(path: string, cwd: string, home = homedir()): string {
   // Started from the home directory or above, everything the user installed would count as inside.
-  const repository = contains(cwd, home) ? undefined : cwd
-  return path.split(delimiter).filter(entry => isAbsolute(entry)
-    && !(repository !== undefined && contains(repository, entry))
-    && !/[\\/]node_modules[\\/]\.bin[\\/]?$/u.test(entry)).join(delimiter)
+  const repositories = contains(cwd, home) ? [] : [...new Set([cwd, canonical(cwd)])]
+  const isNodeModulesBin = (entry: string): boolean => /[\\/]node_modules[\\/]\.bin[\\/]?$/u.test(entry)
+  return path.split(delimiter).filter((entry) => {
+    if (!isAbsolute(entry)) return false
+    const real = canonical(entry)
+    return !isNodeModulesBin(entry) && !isNodeModulesBin(real)
+      && !repositories.some(repository => contains(repository, entry) || contains(repository, real))
+  }).join(delimiter)
 }
 
 export function contains(parent: string, path: string): boolean {
-  const between = relative(parent, path)
+  const between = relative(fold(parent), fold(path))
   return between === '' || (between !== '..' && !between.startsWith(`..${sep}`) && !isAbsolute(between))
+}
+
+/** Verify `path` is a real non-symlink entry contained canonically inside `root`. */
+export function localChild(root: string, relPath: string): string | undefined {
+  const candidate = join(root, relPath)
+  const info = lstatSync(candidate, { throwIfNoEntry: false })
+  if (info === undefined || info.isSymbolicLink()) return undefined
+  const realRoot = canonical(root)
+  const realCandidate = canonical(candidate)
+  return contains(realRoot, realCandidate) ? realCandidate : undefined
 }

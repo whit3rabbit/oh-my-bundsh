@@ -92,7 +92,11 @@ export class Skills {
     for (const plugin of this.plugins) {
       const prefix = (plugin.id.split('@')[0] ?? '').toLowerCase().replace(/[^a-z0-9]+/gu, '-')
       for (const part of plugin.skills) {
-        const name = [part.name, `${prefix}-${part.name}`].find(candidate => !names.has(candidate) && !this.commands.has(candidate))
+        const prefixed = `${prefix}-${part.name}`
+        const truncated = prefix.length > 0 && prefixed.length > 64
+          ? `${prefix.slice(0, Math.max(1, 64 - 1 - part.name.length)).replace(/-+$/u, '')}-${part.name}`
+          : prefixed
+        const name = [part.name, truncated].find(candidate => isSkillName(candidate) && !names.has(candidate) && !this.commands.has(candidate))
         if (name !== undefined) names.set(name, { plugin, part })
       }
     }

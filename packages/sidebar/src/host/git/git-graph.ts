@@ -63,14 +63,14 @@ function cursorOf(value: unknown): { fingerprint: string, offset: number } | und
   catch { return fail('Invalid graph cursor') }
 }
 
-async function snapshotOf(root: string, branch: string | undefined, author: string | undefined) {
+async function snapshotOf(root: string, branch: string | undefined, author: string | undefined, signal?: AbortSignal) {
   const raw = await readGit(root, [
     'for-each-ref',
     '--sort=refname',
     '--format=%(refname)%00%(objectname)',
     'refs/heads/',
     'refs/remotes/',
-  ])
+  ], false, false, signal)
   const branches: GitGraphBranch[] = raw.trimEnd().split('\n').filter(Boolean).map((line) => {
     const [ref, hashFull] = line.split('\0')
     if (!ref || !hashFull || !OID.test(hashFull))
@@ -89,8 +89,8 @@ async function snapshotOf(root: string, branch: string | undefined, author: stri
     '--verify',
     '--quiet',
     'HEAD',
-  ], true)).trim()
-  const symbolicHead = (await readGit(root, ['symbolic-ref', '--quiet', 'HEAD'], true)).trim()
+  ], true, false, signal)).trim()
+  const symbolicHead = (await readGit(root, ['symbolic-ref', '--quiet', 'HEAD'], true, false, signal)).trim()
   if (head && !OID.test(head))
     fail('Invalid HEAD', 'git-error')
   if (!head && (!symbolicHead || branches.some(item => item.ref === symbolicHead)))
@@ -315,8 +315,8 @@ async function historySnapshot(root: string): Promise<string> {
 export interface GitHistoryOptions { cursor?: string, count?: number }
 export interface GitHistoryResult { isRepo: boolean, root?: string, entries: GitGraphEntry[], hasMore: boolean, nextCursor?: string, snapshot: string }
 
-async function readRepoRoot(cwd: string): Promise<string> {
-  return gitPathToHost((await readGit(cwd, ['rev-parse', '--show-toplevel'])).trim())
+async function readRepoRoot(cwd: string, signal?: AbortSignal): Promise<string> {
+  return gitPathToHost((await readGit(cwd, ['rev-parse', '--show-toplevel'], false, false, signal)).trim())
 }
 
 /** 图形界面超过分支上限时读取提交列表，并校验引用、HEAD 和浅克隆边界。 */
@@ -432,7 +432,7 @@ export async function gitGraph(cwd: string, options: GitGraphOptions = {}, selec
   try {
     // Probe strictly first: existing discovery deliberately swallows errors;
     // graph must not turn permissions, broken Git or timeout into an empty UI.
-    root = await readRepoRoot(cwd)
+    root = await readRepoRoot(cwd, signal)
     if (selectedRepo !== undefined)
       root = await repoRoot(cwd, selectedRepo)
   }
@@ -454,9 +454,9 @@ export async function gitGraph(cwd: string, options: GitGraphOptions = {}, selec
         snapshot: '',
       }
     }
-    root = await readRepoRoot(root)
+    root = await readRepoRoot(root, signal)
   }
-  const before = await snapshotOf(root, branch, authorKey)
+  const before = await snapshotOf(root, branch, authorKey, signal)
   if (cursor && cursor.fingerprint !== before.fingerprint)
     fail('Graph changed; refresh', 'graph-stale')
   if (branch !== undefined && !before.selected)
@@ -484,7 +484,7 @@ export async function gitGraph(cwd: string, options: GitGraphOptions = {}, selec
       '--format=%H%x00%P%x00%an%x00%ai%x00%s%x00%B%x00',
       ...before.tips,
       '--',
-    ])
+    ], false, false, signal)
     // Git separates records with LF; only strip it from the next OID, never
     // from message fields. NUL framing preserves multiline/control text.
     const fields = output.split('\0')
@@ -506,7 +506,7 @@ export async function gitGraph(cwd: string, options: GitGraphOptions = {}, selec
     }
   }
   const authors = await inventory
-  const after = await snapshotOf(root, branch, authorKey)
+  const after = await snapshotOf(root, branch, authorKey, signal)
   if (after.fingerprint !== before.fingerprint)
     fail('Graph changed; refresh', 'graph-stale')
   const hasMore = entries.length > limit

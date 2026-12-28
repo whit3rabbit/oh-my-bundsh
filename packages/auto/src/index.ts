@@ -101,6 +101,7 @@ export function apply(ctx: Context, config: Live): void {
       const built = buildInput(agent.session.snapshotEvents(), { id: exec.callId, tool: exec.name, args: exec.arguments }, by.approver === 'bert')
       score = await (local ? broker.score(built, exec.signal) : hosted.score(by, built, exec.signal))
     }
+    if (exec.signal.aborted) return { kind: 'cancel' }
     const reason = judge(call, score, { askAt: limitOf(by), scope: by.scope, by: nameOf(by) })
     const entry: Entry = { tool: exec.name, ...asked && { by: by.approver }, ...score && { p: score.p, complete: score.complete }, ms: Math.round(performance.now() - started), result: 'run' }
     judged.set(exec.token, entry)

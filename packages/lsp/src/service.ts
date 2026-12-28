@@ -13,6 +13,7 @@ export interface FreshLspOptions {
 export class FreshLsp extends Lsp {
   private slow: ReadonlySet<string>
   private changes: Changes
+  private extensionSet: ReadonlySet<string>
   private extensionKey: string
   private unavailableReason?: (filePath: string) => string | undefined
 
@@ -20,6 +21,7 @@ export class FreshLsp extends Lsp {
     super(ctx)
     const sorted = [...new Set(config.extensions)].sort()
     this.slow = new Set(config.slow)
+    this.extensionSet = new Set(sorted.map(ext => ext.toLowerCase()))
     this.extensionKey = sorted.join('\0')
     this.changes = new Changes(sorted)
     this.unavailableReason = config.unavailableReason
@@ -30,6 +32,7 @@ export class FreshLsp extends Lsp {
     const sorted = [...new Set(config.extensions)].sort()
     const key = sorted.join('\0')
     this.slow = new Set(config.slow)
+    this.extensionSet = new Set(sorted.map(ext => ext.toLowerCase()))
     if (key !== this.extensionKey) {
       this.extensionKey = key
       this.changes = new Changes(sorted)
@@ -37,22 +40,38 @@ export class FreshLsp extends Lsp {
     this.unavailableReason = config.unavailableReason
   }
 
+  private hasExtension(filePath: string): boolean {
+    const ext = /\.[^.\\/]*$/u.exec(filePath)?.[0].toLowerCase()
+    return ext !== undefined && this.extensionSet.has(ext)
+  }
+
   override registerProvider(provider: LspProvider): () => void {
     return super.registerProvider(this.slow.has(provider.id) ? patient(provider) : provider)
   }
 
   override async query(...[request, signal]: Parameters<Lsp['query']>): ReturnType<Lsp['query']> {
-    await this.refresh(request.workspaceRoot, signal)
+    if (this.hasExtension(request.filePath)) await this.refresh(request.workspaceRoot, signal)
     return await this.withUnavailableReason(request.filePath, () => super.query(request, signal))
   }
 
   override async diagnose(...[request, signal]: Parameters<Lsp['diagnose']>): ReturnType<Lsp['diagnose']> {
-    await this.requireFresh(request.workspaceRoot, signal)
+    if (this.hasExtension(request.filePath)) await this.requireFresh(request.workspaceRoot, signal)
     return await this.withUnavailableReason(request.filePath, () => super.diagnose(request, signal))
   }
 
+  /** Diagnose using an already-refreshed workspace baseline (avoids rescanning per file in batch checks). */
+  async diagnoseFresh(...[request, signal]: Parameters<Lsp['diagnose']>): ReturnType<Lsp['diagnose']> {
+    return await this.withUnavailableReason(request.filePath, () => super.diagnose(request, signal))
+  }
+
+  /** Scan and deliver file-change notifications once before a batch of diagnoseFresh calls. */
+  async syncWorkspace(workspaceRoot: string, filePaths: readonly string[], signal?: AbortSignal): Promise<void> {
+    if (!filePaths.some(path => this.hasExtension(path))) return
+    await this.requireFresh(workspaceRoot, signal)
+  }
+
   override async rename(...[request, signal]: Parameters<Lsp['rename']>): ReturnType<Lsp['rename']> {
-    await this.requireFresh(request.workspaceRoot, signal)
+    if (this.hasExtension(request.filePath)) await this.requireFresh(request.workspaceRoot, signal)
     return await this.withUnavailableReason(request.filePath, () => super.rename(request, signal))
   }
 
@@ -68,12 +87,23 @@ export class FreshLsp extends Lsp {
     }
   }
 
+  private refreshLocks = new Map<string, Promise<boolean>>()
+
   /** @returns whether the servers now know the files as they are. */
-  private async refresh(workspaceRoot: string, signal?: AbortSignal): Promise<boolean> {
-    const changes = await this.changes.since(workspaceRoot)
-    if (changes === undefined) return false
-    await this.filesChanged(workspaceRoot, changes, signal)
-    return true
+  private refresh(workspaceRoot: string, signal?: AbortSignal): Promise<boolean> {
+    const previous = this.refreshLocks.get(workspaceRoot) ?? Promise.resolve(true)
+    const run = previous.then(async () => {
+      const prepared = await this.changes.prepare(workspaceRoot)
+      if (prepared.changes === undefined) return false
+      await this.filesChanged(workspaceRoot, prepared.changes, signal)
+      prepared.commit()
+      return true
+    })
+    const tail = run.then(() => true, () => true)
+    this.refreshLocks.set(workspaceRoot, tail)
+    return run.finally(() => {
+      if (this.refreshLocks.get(workspaceRoot) === tail) this.refreshLocks.delete(workspaceRoot)
+    })
   }
 
   /** An old location is easy to notice. An old "no errors", or edits to old code, are not. */

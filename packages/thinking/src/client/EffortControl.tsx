@@ -130,8 +130,10 @@ export function EffortControl({
 
   useEffect(() => {
     if (!open) {
-      uncommitted.current = false
-      setPreviewIndex(null)
+      if (uncommitted.current) {
+        uncommitted.current = false
+        setPreviewIndex(null)
+      }
       setDragPos(null)
       return
     }
@@ -211,8 +213,14 @@ export function EffortControl({
           })
         }
       })
-      .catch(() => {
-        if (seq === commitSeq.current) setPreviewIndex(null)
+      .catch((cause: unknown) => {
+        if (seq !== commitSeq.current) return
+        setPreviewIndex(null)
+        toastSeq.current += 1
+        setToast({
+          seq: toastSeq.current,
+          text: cause instanceof Error ? cause.message : String(cause),
+        })
       })
       .finally(() => {
         if (seq === commitSeq.current) setSubmitting(false)
@@ -230,6 +238,8 @@ export function EffortControl({
 
   const onTriggerClick = (event: MouseEvent<HTMLButtonElement>): void => {
     if (event.shiftKey) {
+      if (choices.length <= 1) return
+      if (state.pending !== null && (state.pending.provider !== current.provider || state.pending.model !== current.model)) return
       const baseEffort = previewIndex !== null
         ? choices[valueIndex]?.effort
         : state.pending !== null

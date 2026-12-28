@@ -185,15 +185,16 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     const previous = activeFork
     activeFork = undefined
     if (previous !== undefined) await previous.dispose()
+    if (disposed) return []
 
-    currentRecords = records
     const extensionsOf = (ids: readonly string[]): string[] =>
       ids.flatMap(id => Object.keys(ready[id]?.extensionToLanguage ?? {})).sort()
     const allExtensions = extensionsOf(Object.keys(ready))
+    const nextUnavailableReason = (filePath: string): string | undefined => describeUnavailable(records, filePath)
     freshLsp.configure({
       slow,
       extensions: allExtensions,
-      unavailableReason: filePath => describeUnavailable(currentRecords, filePath),
+      unavailableReason: nextUnavailableReason,
     })
 
     if (Object.keys(ready).length > 0) {
@@ -211,15 +212,31 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       activeFork = fork
       try {
         await fork.await()
+        if (disposed) {
+          activeFork = undefined
+          await fork.dispose()
+          return []
+        }
       } catch (error) {
         activeFork = undefined
         await fork.dispose()
+        const failedRecords = records.map(record => record.status === 'active'
+          ? { ...record, status: 'invalid' as const, reason: error instanceof Error ? error.message : String(error) }
+          : record)
+        currentRecords = failedRecords
+        freshLsp.configure({
+          slow: [],
+          extensions: [],
+          unavailableReason: filePath => describeUnavailable(currentRecords, filePath),
+        })
         throw error
       }
     }
+    currentRecords = records
     return currentRecords
   }
 
+  let disposed = false
   function reload(): Promise<readonly ServerRecord[]> {
     const next = reloadQueue.then(mountRuntime, mountRuntime)
     reloadQueue = next
@@ -227,6 +244,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   }
 
   ctx.effect(() => () => {
+    disposed = true
     const fork = activeFork
     activeFork = undefined
     if (fork !== undefined) return fork.dispose()

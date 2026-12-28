@@ -727,4 +727,32 @@ describe('real engine integration', () => {
     expect(result.checkpointTexts.some(t => t.includes('Overflow recovery summary.'))).toBe(true)
     expect(result.hookLog.some(h => h.event === 'PreCompact' && h.trigger === 'overflow')).toBe(true)
   }, 60_000)
+
+  test('regression: concurrent SettingsStore updates do not lose fields', async () => {
+    const store = new SettingsStore(temp())
+    await Promise.all([
+      store.update({ autoCompactWindow: 150_000 }),
+      store.update({ autoCompactPct: 60 }),
+      store.update({ mode: 'full' }),
+    ])
+    expect(store.read()).toEqual({ autoCompactWindow: 150_000, autoCompactPct: 60, mode: 'full' })
+  })
+
+  test('regression: warnThreshold stays sensible at low percentages on >=100k models', () => {
+    const budgets = computeBudgets({
+      modelContextWindow: 128_000,
+      reservedOutputTokens: 16_000,
+      clampToStockBasic: false,
+      settings: {
+        compactDisabled: false,
+        autoCompactEnabled: true,
+        autoCompactPct: 10,
+        mode: 'reactive',
+        sources: { enabled: 'default', window: 'model', pct: 'settings' },
+      },
+    })
+    expect(budgets.threshold).toBe(11_200)
+    expect(budgets.warnThreshold).toBeGreaterThan(1)
+    expect(budgets.warnThreshold).toBeLessThan(budgets.threshold)
+  })
 })

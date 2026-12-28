@@ -2,7 +2,7 @@
  * Serves the pets on this computer to the page: ours, those downloaded here, and those that Petdex or Codex installed in
  * the user's home folder. client.js does the rest. petdex.ts goes online, and only after the user connected it.
  */
-import { open, readdir, readFile, realpath, stat } from 'node:fs/promises'
+import { open, readdir, realpath } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
@@ -66,9 +66,21 @@ async function sheet<T>(source: Source, id: string, use: (type: string, read: ()
 
 async function describe(source: Source, id: string): Promise<{ name: string; by?: string }> {
   try {
-    const file = join(folders[source], id, 'pet.json')
-    const { size } = await stat(file)
-    const { displayName, author } = size > 64 * 1024 ? {} : JSON.parse(await readFile(file, 'utf8')) as { displayName?: unknown; author?: unknown }
+    const root = await realpath(folders[source]).catch(() => undefined)
+    if (root === undefined) return { name: id }
+    const path = await realpath(join(root, id, 'pet.json')).catch(() => undefined)
+    if (!path?.startsWith(join(root, id) + sep)) return { name: id }
+    const handle = await open(path, 'r').catch(() => undefined)
+    if (!handle) return { name: id }
+    let raw: string
+    try {
+      const file = await handle.stat()
+      if (!file.isFile() || file.size > 64 * 1024) return { name: id }
+      raw = await handle.readFile('utf8')
+    } finally {
+      await handle.close()
+    }
+    const { displayName, author } = JSON.parse(raw) as { displayName?: unknown; author?: unknown }
     const text = (value: unknown): string | undefined => typeof value === 'string' && value.trim() ? value.trim().slice(0, 40) : undefined
     const by = text(author)
     return { name: text(displayName) ?? id, ...by && { by } }
@@ -91,7 +103,15 @@ export async function listPets(): Promise<Pet[]> {
 type Send = (type: string, body: Buffer | string, cache: string) => true
 
 async function answer(petdex: Petdex, req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const { pathname, searchParams } = new URL(req.url ?? '', 'http://localhost')
+  let url: URL
+  try {
+    url = new URL(req.url ?? '', 'http://localhost')
+  } catch {
+    res.writeHead(400)
+    res.end()
+    return
+  }
+  const { pathname, searchParams } = url
   const [, , source, id, ...rest] = pathname.split('/')
   const send: Send = (type, body, cache) => {
     res.writeHead(200, { 'content-type': type, 'x-content-type-options': 'nosniff', 'cache-control': cache })

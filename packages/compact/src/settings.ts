@@ -91,6 +91,7 @@ function sanitizeSettings(raw: unknown): CompactSettings {
 
 export class SettingsStore {
   readonly file: string
+  #writeQueue: Promise<unknown> = Promise.resolve()
 
   constructor(
     dshHome: string,
@@ -109,19 +110,29 @@ export class SettingsStore {
     }
   }
 
-  async update(patch: Partial<CompactSettings>): Promise<CompactSettings> {
-    const next: CompactSettings = { ...this.read() }
-    for (const [key, value] of Object.entries(patch) as [keyof CompactSettings, unknown][]) {
-      if (value === undefined) delete next[key]
-      else (next as Record<string, unknown>)[key] = value
-    }
-    await writeFileAtomic(this.file, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
-    return next
+  #enqueue<T>(action: () => Promise<T>): Promise<T> {
+    const task = this.#writeQueue.then(action)
+    this.#writeQueue = task.then(() => undefined, () => undefined)
+    return task
   }
 
-  async reset(): Promise<CompactSettings> {
-    await writeFileAtomic(this.file, '{}\n', { mode: 0o600 })
-    return {}
+  update(patch: Partial<CompactSettings>): Promise<CompactSettings> {
+    return this.#enqueue(async () => {
+      const next: CompactSettings = { ...this.read() }
+      for (const [key, value] of Object.entries(patch) as [keyof CompactSettings, unknown][]) {
+        if (value === undefined) delete next[key]
+        else (next as Record<string, unknown>)[key] = value
+      }
+      await writeFileAtomic(this.file, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
+      return next
+    })
+  }
+
+  reset(): Promise<CompactSettings> {
+    return this.#enqueue(async () => {
+      await writeFileAtomic(this.file, '{}\n', { mode: 0o600 })
+      return {}
+    })
   }
 
   resolve(

@@ -30,6 +30,8 @@ let revisions: Record<string, number>
 /** What each server lists. An error is a server that fails. */
 let served: Record<string, object[] | Error>
 let asked: Record<string, unknown>[]
+/** The engine answers after this. */
+let answer: Promise<void>
 
 beforeAll(() => {
   window = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
@@ -67,6 +69,7 @@ beforeEach(async () => {
   revisions = {}
   served = {}
   asked = []
+  answer = Promise.resolve()
   const container = window.document.body.appendChild(window.document.createElement('div'))
   root = requireReact('react-dom/client').createRoot(container)
   root.render(requireReact('react').createElement(page))
@@ -78,7 +81,7 @@ afterEach(() => {
 })
 
 const view = () => ({ writable: true, namespaces: Object.entries(structuredClone(settings)).map(([ns, value]) => ({ ns, value, user: value, base: {}, revision: revisions[ns] ?? 0 })) })
-const forms = { ensure: async () => {}, getSnapshot: () => ({ view: view() }), acceptView: () => {} }
+const forms = { ensure: () => answer, getSnapshot: () => ({ view: view() }), acceptView: () => {} }
 
 /** Refuses a call that leaves an argument out, like the engine's own client. */
 function engine() {
@@ -154,6 +157,20 @@ async function openOllama(): Promise<void> {
   (await button('Fetch models')).click()
   await until(() => all('.bpv-model-row').length === 2)
 }
+
+test('no provider can be opened before the page knows which ones are set up', async () => {
+  const { promise, resolve } = Promise.withResolvers<void>()
+  answer = promise
+  root.unmount()
+  root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
+  root.render(requireReact('react').createElement(page))
+  await until(() => window.document.body.textContent?.includes('Loading provider catalog'))
+  // The catalog is there after this, and the settings are not.
+  await Bun.sleep(100)
+  expect(all('.bpv-card')).toEqual([])
+  resolve()
+  await until(() => card('Ollama'))
+})
 
 test('the first provider is saved together with its default model', async () => {
   await openOllama()

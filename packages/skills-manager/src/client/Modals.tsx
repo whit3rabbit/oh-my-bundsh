@@ -1,5 +1,5 @@
 /** Modals for skill details, creation, import, plugin approval, and Git skill selection. */
-import { useState, type ChangeEvent, type DragEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import type { NpxAddResult, NpxPreview, PluginPreview, SkillDetail, SkillItem, UploadFilePayload, WorkspaceInfo } from '../types.ts'
 import { apiPost, fileToBase64 } from './api.ts'
 import type { DshPrimitives } from './dsh-types.ts'
@@ -22,13 +22,31 @@ export function SkillDetailModal({
   onTrash: (detail: SkillDetail) => void
 }) {
   const [copied, setCopied] = useState(false)
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  useEffect(() => () => {
+    if (copyTimerRef.current !== undefined) clearTimeout(copyTimerRef.current)
+  }, [])
+
+  useEffect(() => {
+    if (copyTimerRef.current !== undefined) {
+      clearTimeout(copyTimerRef.current)
+      copyTimerRef.current = undefined
+    }
+    setCopied(false)
+  }, [detail?.id])
+
   if (!detail) return null
 
   const copyBody = (): void => {
     void navigator.clipboard?.writeText(detail.body).then(() => {
       setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-    })
+      if (copyTimerRef.current !== undefined) clearTimeout(copyTimerRef.current)
+      copyTimerRef.current = setTimeout(() => {
+        copyTimerRef.current = undefined
+        setCopied(false)
+      }, 1500)
+    }).catch(() => {})
   }
 
   return (

@@ -16,6 +16,7 @@ import { constants } from 'node:fs'
 import { access, lstat, readFile, realpath } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { trustedPath, trustedProgram } from '../trusted-path.ts'
+import { resolveMsysDrivePath } from '../session-path.ts'
 
 /** The parts of the engine's sandbox used here. */
 export interface GitSandbox {
@@ -65,6 +66,8 @@ const FIXED = [
   'push.recurseSubmodules=no',
   'maintenance.auto=false',
   'gc.auto=0',
+  'pull.rebase=false',
+  'sequence.editor=:',
 ]
 
 /** Variables that would point Git at another repository or add configuration. */
@@ -124,6 +127,7 @@ function environment(cwd: string): NodeJS.ProcessEnv {
     GIT_TERMINAL_PROMPT: '0',
     // `:` is the one editor that Git does not start.
     GIT_EDITOR: ':',
+    GIT_SEQUENCE_EDITOR: ':',
   }
 }
 
@@ -219,7 +223,7 @@ async function hookOf(git: string, cwd: string, env: NodeJS.ProcessEnv, names: r
   if (configured !== undefined)
     return configured.value
   // Without our own core.hooksPath, to learn where Git would look. `rev-parse` runs no hook.
-  const folder = (await ask(git, cwd, ['rev-parse', '--git-path', 'hooks'], env, ['core.fsmonitor=false'])).trim()
+  const folder = resolveMsysDrivePath((await ask(git, cwd, ['rev-parse', '--git-path', 'hooks'], env, ['core.fsmonitor=false'])).trim())
   for (const name of names) {
     const usable = await access(resolve(cwd, folder, name), process.platform === 'win32' ? constants.F_OK : constants.X_OK).then(() => true, () => false)
     if (usable)
@@ -238,7 +242,7 @@ interface Layout { files: string, own: string, common: string }
 
 async function layoutOf(git: string, cwd: string, env: NodeJS.ProcessEnv): Promise<Layout> {
   const lines = (await ask(git, cwd, ['rev-parse', '--show-toplevel', '--git-dir', '--git-common-dir'], env)).trim().split(/\r?\n/)
-  const [files, own, common] = await Promise.all([0, 1, 2].map(index => realpath(resolve(cwd, lines[index] ?? ''))))
+  const [files, own, common] = await Promise.all([0, 1, 2].map(index => realpath(resolve(cwd, resolveMsysDrivePath(lines[index] ?? '')))))
   return { files: files as string, own: own as string, common: common as string }
 }
 
@@ -324,8 +328,9 @@ export async function guardedGit(cwd: string, args: readonly string[]): Promise<
   // Reading must not go online, which it would in a clone that left objects out.
   if (read)
     env.GIT_NO_LAZY_FETCH = '1'
-  // Git pushes into a folder by running the repository there, with its hooks.
-  if (command === 'push')
+  // Local `file://` remotes run git-upload-pack/git-receive-pack without our config overrides or hooks.
+  const partial = write !== undefined && found.some(({ key }) => PARTIAL.test(key))
+  if (command === 'push' || command === 'pull' || partial)
     overrides.push('protocol.file.allow=never')
   const policy: SandboxPolicy = read || command === 'init'
     ? { mode: read ? 'read-only' : 'workspace-write', workspaceRoot: read ? cwd : await realpath(cwd) }

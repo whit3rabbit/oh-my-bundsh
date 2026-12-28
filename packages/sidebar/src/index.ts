@@ -100,6 +100,7 @@ export function apply(ctx: Context, config?: SidebarConfig): void {
     const connection = (providerCtx as Context).connection
     const call = connection.admit
     admit = req => admitted(call.call(connection, req))
+    return () => { admit = undefined }
   })
   const fence = (req: SidebarHttpRequest): boolean => {
     if (admit !== undefined)
