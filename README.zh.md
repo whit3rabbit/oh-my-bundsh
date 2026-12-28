@@ -94,7 +94,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 本节介绍当前分支的功能。尚未发布的功能见[更新日志](CHANGELOG.md)。
 
-![31 个自带插件，按任务分组。其中 27 个默认开启，worktree、pet、genui 和 auto 默认关闭。](assets/features.svg)
+![29 个自带插件，按任务分组。其中 25 个默认开启，worktree、pet、genui 和 auto 默认关闭。](assets/features.svg)
 
 在**插件 > Oh My BunDSH** 下开启或关闭插件。`bundsh plugin list` 还会列出 `browser`，它来自 [dsh-bun](#built-into-the-engine)。只有想让 agent 操作网页时，才需要基于 Chromium 的浏览器。
 
@@ -107,8 +107,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [router](packages/router/README.md) | 在**设置 > Smart routes** 中把多个模型组合成一条路由，然后像选择模型一样选择它。它按难度为每条消息选择模型，并可在模型失败时换用另一个。 |
 | [system-prompt](packages/system-prompt/README.md) | 在**设置 > System prompt** 中查看、修改和重置系统提示词的开头，其中可以加入日期。 |
 | [thinking](packages/thinking/README.md) | 用滑块、快捷键或 `/effort` 调整推理强度。 |
-| [context](packages/context/README.md) | 查看上下文窗口被什么占用，并设置触发摘要的阈值。 |
-| [speed](packages/speed/README.md) | 在消息框旁查看模型每秒输出多少 token。 |
+| [context](packages/context/README.md) | 查看上下文窗口被什么占用，设置触发摘要的阈值，并查看模型每秒输出多少 token。 |
 | [compact](packages/compact/README.md) | 用 `/compact` 或 `/autocompact` 为长对话生成摘要。 |
 | [schema-compat](packages/schema-compat/README.md) | 为 Kimi、Gemini 和 OpenAI 等提供商调整 MCP 工具的 schema。 |
 
@@ -132,8 +131,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | --- | --- |
 | [dispatch](packages/dispatch/README.md) | 用 `/team`、`/agents`、`/fork` 和 `/talk` 委派任务、fork 对话，以及向其他会话发送消息。 |
 | [session-search](packages/session-search/README.md) | 查找同一目录下以往的会话。 |
-| [stats](packages/stats/README.md) | 查看每个轮次或步骤的 token 用量、缓存命中和耗时。 |
-| [session-info](packages/session-info/README.md) | 在 Trajectory 旁边或右侧边栏打开 **Session info**：查看每次运行的模型调用和工具调用、各自的 token 用量和缓存命中、同一时间线上的网络请求、当前生效的提示词和工具，以及存储的事件。 |
+| [session-info](packages/session-info/README.md) | 在 Trajectory 旁边或右侧边栏打开 **Session info**：查看每次运行的模型调用和工具调用、各自的 token 用量和缓存命中、同一时间线上的网络请求、当前生效的提示词和工具，以及存储的事件。**Statistics** 标签页显示每个轮次或步骤的 token 用量、缓存命中和耗时。 |
 | [network](packages/network/README.md) | 审计 BunDSH 自身发送和接收的内容。查看每个请求的内部，发现新主机，并可选择保留日志。 |
 | [herdr](packages/herdr/README.md) | 在 Herdr 中查看状态和收发消息。 |
 

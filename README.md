@@ -82,7 +82,7 @@ A `.env` file in your project is not read, because a repository could use it to 
 
 This overview covers the current branch. See the [changelog](CHANGELOG.md) for features awaiting release.
 
-![31 bundled plugins grouped by task. 27 start enabled. Worktree, pet, genui, and auto are off by default.](assets/features.svg)
+![29 bundled plugins grouped by task. 25 start enabled. Worktree, pet, genui, and auto are off by default.](assets/features.svg)
 
 Switch plugins on or off under **Plugins > Oh My BunDSH**. `bundsh plugin list` also shows `browser`. It comes from [dsh-bun](#built-into-the-engine). You only need a Chromium-based browser if you want the agent to operate web pages.
 
@@ -95,8 +95,7 @@ Switch plugins on or off under **Plugins > Oh My BunDSH**. `bundsh plugin list` 
 | [router](packages/router/README.md) | Combine models under **Settings > Smart routes**. Choose the route like a model. It matches each message to a model by difficulty and can switch models on failure. |
 | [system-prompt](packages/system-prompt/README.md) | Read, change and reset the start of the system prompt under **Settings > System prompt**. It can include the date. |
 | [thinking](packages/thinking/README.md) | Adjust reasoning effort with the slider, a shortcut or `/effort`. |
-| [context](packages/context/README.md) | See what fills the context window and set the threshold for summaries. |
-| [speed](packages/speed/README.md) | See how many tokens per second the model writes, beside the message box. |
+| [context](packages/context/README.md) | See what fills the context window, set the threshold for summaries, and see how many tokens per second the model writes. |
 | [compact](packages/compact/README.md) | Summarize long conversations with `/compact` or `/autocompact`. |
 | [schema-compat](packages/schema-compat/README.md) | Adapt MCP tool schemas for providers such as Kimi, Gemini and OpenAI. |
 
@@ -120,8 +119,7 @@ If Ghostty fails to start, the right sidebar falls back to xterm.js until you re
 | --- | --- |
 | [dispatch](packages/dispatch/README.md) | Delegate tasks, fork conversations, and message other sessions with `/team`, `/agents`, `/fork` and `/talk`. |
 | [session-search](packages/session-search/README.md) | Look up earlier sessions in the same directory. |
-| [stats](packages/stats/README.md) | Check token use, cache hits, and elapsed time per turn or step. |
-| [session-info](packages/session-info/README.md) | Open **Session info** next to Trajectory, or in the right sidebar: each run with its model and tool calls, the tokens and cache hits of each, its network requests on the same timeline, the prompt and tools in effect, and the stored events. |
+| [session-info](packages/session-info/README.md) | Open **Session info** next to Trajectory, or in the right sidebar: each run with its model and tool calls, the tokens and cache hits of each, its network requests on the same timeline, the prompt and tools in effect, and the stored events. The **Statistics** tab has the tokens, cache hits and elapsed time per turn or step. |
 | [network](packages/network/README.md) | Audit what BunDSH itself sends and receives. Look inside each request, spot new hosts, and keep an optional log. |
 | [herdr](packages/herdr/README.md) | Check status and exchange messages from Herdr. |
 

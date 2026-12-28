@@ -2,6 +2,12 @@
 
 What changes for people who use `bundsh`. The newest version is first, and the dates are those on npm (UTC). Changes that only matter to maintainers are in the [pull requests](https://github.com/whit3rabbit/oh-my-bundsh/pulls?q=is%3Apr+is%3Amerged).
 
+## Unreleased
+
+### Changed
+
+- Two plugins are now part of others, so there are 29 instead of 31. The speed in tokens per second belongs to `context`, and the **Statistics** tab to `session-info`. Both work as before, but can no longer be turned off alone. If you had turned off `speed` or `stats`, it is on again: to hide it, turn off the plugin that it belongs to now
+
 ## [0.0.6] - 2026-12-28
 
 The model's speed beside the message box, cards with charts and calculators in the chat, and forks nested under their session. The engine is new.

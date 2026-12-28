@@ -10,7 +10,8 @@
   <text x="32" y="64" class="h">See what fills</text>
   <text x="32" y="96" class="h">the context</text>
   <text x="32" y="126" class="s">Messages, tools, skills and files,</text>
-  <text x="32" y="146" class="s">and when they are summed up</text>
+  <text x="32" y="146" class="s">and when they are summed up.</text>
+  <text x="32" y="174" class="s">And how fast the model writes</text>
   <rect x="280.5" y="24.5" width="328" height="250" rx="12" class="card"/>
   <text x="300" y="54" class="b">Context</text>
   <text x="362" y="54" class="s">42% used</text>
@@ -45,6 +46,8 @@
   <text x="536" y="252" text-anchor="end">~199.6K</text>
   <text x="588" y="252" text-anchor="end" class="s">49.9%</text>
   <rect x="280.5" y="292.5" width="328" height="44" rx="12" class="card"/>
+  <rect x="392" y="301" width="76" height="26" rx="8" fill="#e8edff"/>
+  <text x="430" y="319" text-anchor="middle" class="b">42 tok/s</text>
   <rect x="482" y="308" width="30" height="13" rx="6.5" fill="none" stroke="#4d6bfe" stroke-width="1.8"/>
   <rect x="485" y="311" width="11" height="7" rx="3.5" fill="#4d6bfe"/>
   <text x="526" y="319">Model</text>

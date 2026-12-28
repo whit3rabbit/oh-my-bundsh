@@ -2,7 +2,9 @@
 
 Shows what a session did and what it sent: each of its runs with its model calls and tool calls, the tokens, cache hits and errors of each, the system prompt and tools the model has, and the stored data behind the chat. It only reads: it changes nothing of a session, and the model gets no tool for it.
 
-It is on by default. To turn it off, run `bundsh plugin disable session-info` and restart `bundsh`.
+It also turns on the engine's [Statistics tab](#statistics).
+
+Both are on by default. To turn them off, run `bundsh plugin disable session-info` and restart `bundsh`.
 
 ## Where to find it
 
@@ -18,6 +20,18 @@ Open a session and choose **Session info** above the chat, next to **Trajectory*
 | Data | The session's record, and every event as the engine stored it, newest first, each opening to its JSON. |
 
 In **Trace** and **Data**, **Load earlier entries** fetches the next page of older entries. A run that is still at work grows as the session runs, and its calls without a result run on to now.
+
+## Statistics
+
+A tab of its own beside Chat and Trajectory. For each turn, and each step in it, it shows:
+
+- context and output tokens, and the share read from the cache
+- time to the first token, and output speed
+- time spent in the model and in tools
+
+It shows the session that is open, and tokens, not money. A provider that does not report token use leaves those columns empty.
+
+The tab is the engine's own ([dsh-experimental-client-ui-stats](https://github.com/whit3rabbit/dsh-bun/tree/privacy/packages/experimental/client-ui-stats)), which it marks as experimental and leaves out by default. The "Developer tools" bundle on the engine's Plugins page contains it too. Having both on shows one tab. If the engine cannot load it, Session info works without it.
 
 ## What it reads, and what it does not
 
@@ -41,6 +55,8 @@ Its routes answer only the signed-in owner. They send the text of the session's 
 `src/host.ts` reads a session's event log in one pass and summarizes it: `indexOf()` finds what an entry needs from entries that may be on another page, `entryOf()` makes one small `Entry` per event, `detailOf()` folds the system messages into the prompt in effect, and `overviewOf()` gathers the session's facts. `src/trace.ts` is pure and builds the trace on the page from the entries it has loaded, so the trace grows as earlier pages arrive.
 
 `src/network.ts` is pure too. It places the requests in the runs and matches them with the calls. They come from the optional service `bundshNetwork` of `@bundsh/network`, because plugins may not import each other.
+
+`src/statistics.ts` turns on the Statistics tab with an entry in the engine's loader, which is kept in memory and never written to a file.
 
 The browser half registers one component twice, as a view of the conversation (the slot `conversation.view`) and as a tab type of the engine's sidebar on the right (`ctx.sidebarRightTabs`). It is committed in `lib`, because the browser cannot load TypeScript. After a change in `packages/session-info/src/client`, `src/trace.ts`, `src/network.ts`, `src/shared.ts` or `src/format.ts`, run `bun scripts/build-session-info.ts`. `tests/session-info.test.ts` fails when `lib` is out of date.
 

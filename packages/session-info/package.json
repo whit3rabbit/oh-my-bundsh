@@ -1,7 +1,7 @@
 {
   "name": "@bundsh/session-info",
   "version": "0.0.1",
-  "description": "Shows what a session did and what it sent: each run with its model and tool calls, tokens, cache hits and errors, the system prompt and tools in effect, and the stored data",
+  "description": "Shows what a session did and what it sent: each run with its model and tool calls, tokens, cache hits and errors, the system prompt and tools in effect, and the stored data. Also adds the Statistics tab",
   "icon": "./icon.svg",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/session-info" },

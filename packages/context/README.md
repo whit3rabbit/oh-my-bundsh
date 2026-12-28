@@ -7,7 +7,9 @@ A ring and a percentage beside the model picker that show how full the context i
   <img src="assets/popup-light.png" width="460" alt="The popup above the message box. 30% of a 400K context is used. A bar and a list show the share of messages, MCP tools, system tools, system prompt, MCP server instructions, skills and memory files, then the autocompact buffer and the free space. The list of MCP tools is open, with the tokens of each.">
 </picture>
 
-It is on by default. To turn it off, run `bundsh plugin disable context` and restart `bundsh`. The engine's ring then comes back.
+Left of it stands [how fast the model writes](#speed), in tokens per second.
+
+Both are on by default. To turn them off, run `bundsh plugin disable context` and restart `bundsh`. The engine's ring then comes back.
 
 ## The popup
 
@@ -24,9 +26,29 @@ The choice is the same setting as `/autocompact`, for all sessions, and comes fr
 - Only windows that have an effect are offered: past its own threshold the engine compacts first.
 - It cannot be changed here while `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, `DISABLE_AUTO_COMPACT` or `DISABLE_COMPACT` is set.
 
+## Speed
+
+It works with every model. With a local one, it tells you whether a model, a quantization or a setting is fast enough.
+
+| Shown | Meaning |
+| --- | --- |
+| `~38 tok/s` | The reply that is arriving, over the last 5 seconds. It appears after one second and changes twice a second |
+| `42 tok/s` | The last reply, from its first token to its end, with the token count of the provider |
+
+Point at it, or click it, for the model, the number of tokens, how long they took, and how long you waited for the first one. That wait is mostly the time that a local model needs to read the prompt.
+
+A reply is one answer of the model. A turn with tool calls has several, and the time that the tools take does not count.
+
+The engine's own number, below the message box, is the average of the whole session. The [Statistics tab](../session-info#statistics) has every turn and step.
+
+- **`~` means estimated.** Providers count the tokens only at the end. Until then, 4 characters are one token, or 1.5 in Chinese, Japanese and Korean, corrected by the count of the reply before. After a reply, `~` stays if the provider sent no count, as some local servers do.
+- **Thinking that the provider does not show** is left out where the provider says how many tokens it was. Otherwise the number is too high.
+- A reply that came all at once, or has fewer than 5 tokens, is not measured. The one before it stays.
+- The speed includes the network. It is what you get, not what the server could do.
+
 ## Privacy
 
-Makes no network requests, except from the page to the engine that serves it.
+Makes no network requests, except from the page to the engine that serves it. The speed is measured in the page, from events that it already has, and is not saved.
 
 ## For developers
 
@@ -34,4 +56,6 @@ Makes no network requests, except from the page to the engine that serves it.
 
 `src/client` registers in the engine's `conversation.composer.meter` slot, which removes the ring. An engine without that slot keeps its ring, and the gauge does not appear.
 
-The browser cannot load TypeScript, so its build is committed in `lib`. After a change in `src/client`, run `bun scripts/build-context.ts`.
+The speed does not need that slot. `src/meter.ts` measures it. It follows the session's `eventSource`, not `useTrajectory`: that hook has the same numbers, but it keeps the whole Trajectory view up to date for as long as the session is open.
+
+The browser cannot load TypeScript, so its build is committed in `lib`. After a change in `src/client` or `src/meter.ts`, run `bun scripts/build-context.ts`.
