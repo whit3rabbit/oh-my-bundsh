@@ -30,6 +30,8 @@ RUN --mount=type=bind,from=install,source=/engine,target=/engine set -eu; \
 # It belongs to root, so the agent cannot change it.
 COPY --from=install /install/node_modules /opt/bundsh/node_modules
 COPY --chmod=755 bin/ /usr/local/bin/
+# The first workspace, see bin/xdg-user-dir.
+RUN mkdir -p /opt/bundsh/documents/deepseek-harness && ln -s /workspace /opt/bundsh/documents/deepseek-harness/default-workspace
 # Without a browser behind it, the agent would get tools that cannot work.
 RUN test -e /usr/bin/chromium-headless-shell || rm /usr/local/bin/chromium
 ENV BUNDSH_DSH_BIN=/opt/dsh/dsh
