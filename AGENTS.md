@@ -37,6 +37,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `debug` | Runs programs in a debugger. It must never do more than the shell tool may |
 | `dispatch` | Child agents and messages between sessions: `dispatch_task`, `/team`, `/talk`, `/fork` and more. A read-only task must keep its limits, and a model may never make a session with wider permissions act without the user's approval. See [Trust boundaries](docs/architecture.md#trust-boundaries) |
 | `gallery` | The "Oh My BunDSH" group on the Plugins page. Its pictures must come from the packages, never from an address |
+| `genui` | The skill `ui-cards` and the view of ` ```ui ` blocks: charts, tables and calculators in the chat. Off by default. A card is untrusted: nothing may happen without a click, and a click may only change the card, add to the message box or open a website. genui must stay in its worker, which is stopped after a second. Keep `skill.md` short: the model pays for it |
 | `ghostty` | Draws the sidebar's shell tabs with Ghostty. If it cannot start, the engine's own terminal must take over |
 | `herdr` | Reports idle, working or blocked to Herdr, and turns text typed there into a session's messages |
 | `lsp` | `lsp`, `lsp_diagnostics` and `lsp_rename`: code navigation, errors and renames |
@@ -118,8 +119,9 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `auto`, `context`, `ghostty`, `model-switch`, `network`, `providers`, `router`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `auto`, `context`, `genui`, `ghostty`, `model-switch`, `network`, `providers`, `router`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `lib/skills-runner.js` and its licenses in `skills-manager` | `bun scripts/build-skills-runner.ts` |
+| `src/vendor` in `genui` | `bun scripts/copy-genui.ts <genui checkout>` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |
 | `src/engine` in `lsp` | `bun scripts/copy-lsp.ts` |
 | `src/engine` in `marketplace` | `bun scripts/copy-hooks.ts` |

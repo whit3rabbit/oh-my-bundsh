@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Added
+
+- Cards: the model can answer with charts, comparison tables and small calculators whose numbers follow a slider, drawn in the chat. Off by default: turn on **Cards** on the Plugins page, or run `bundsh plugin enable genui`. It adds about 55 tokens to a session, and about 850 more once the model draws a card. [What it can do](packages/genui/README.md)
+
 ## [0.0.4] - 2026-12-28
 
 Smart routes, an audit of the network, and images for Docker. The engine is now `v0.4.0-rc.1-bun1.5.0-r5-privacy`.

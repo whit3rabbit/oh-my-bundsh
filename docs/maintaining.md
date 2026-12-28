@@ -12,6 +12,7 @@ How to move to a new engine and how to publish a release. What users get, and wh
    ```sh
    bun run engine:build
    bun scripts/build-context.ts
+   bun scripts/build-genui.ts
    bun scripts/build-ghostty.ts
    bun scripts/build-model-switch.ts
    bun scripts/build-network.ts

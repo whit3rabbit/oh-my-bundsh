@@ -1,0 +1,998 @@
+{
+ "root": "Col",
+ "components": {
+  "Col": {
+   "signature": "Col(children: Node[], gap?: number, align?: \"start\" | \"center\" | \"end\" | \"stretch\")",
+   "description": "Vertical layout. Without gap it spaces blocks like an article."
+  },
+  "Row": {
+   "signature": "Row(children: Node[], gap?: number, align?: \"start\" | \"center\" | \"end\" | \"stretch\", justify?: \"start\" | \"center\" | \"end\" | \"between\", wrap?: boolean)",
+   "description": "Horizontal layout; items are vertically centered."
+  },
+  "Grid": {
+   "signature": "Grid(children: Node[], columns?: number, minChildWidth?: number, gap?: number)",
+   "description": "Equal columns, 1 to 12 (default 2). With minChildWidth (px), columns drop on narrow screens."
+  },
+  "Card": {
+   "signature": "Card(children: Node[], variant?: \"outline\" | \"soft\", gap?: number, padding?: number)",
+   "description": "Panel with a border; soft is a filled panel for summaries."
+  },
+  "Divider": {
+   "signature": "Divider()",
+   "description": "A thin horizontal rule between blocks."
+  },
+  "Title": {
+   "signature": "Title(text: string, size?: \"sm\" | \"md\" | \"lg\" | \"xl\" | \"2xl\" | \"3xl\", color?: Color)",
+   "description": "Heading; md for a card title, lg for a section, 2xl for a big number."
+  },
+  "Text": {
+   "signature": "Text(text: string | Node[], size?: \"xs\" | \"sm\" | \"md\" | \"lg\", color?: Color, weight?: \"normal\" | \"medium\" | \"semibold\", italic?: boolean, lineThrough?: boolean, tabularNums?: boolean, maxLines?: number)",
+   "description": "Paragraph; supports **bold**, *italic*, `code` and [links](https://…). text may be a list mixing strings and inline components: [Icon(\"clock\", \"sm\"), \" 25 min · \", Badge(\"Easy\")]."
+  },
+  "Caption": {
+   "signature": "Caption(text: string, color?: Color)",
+   "description": "Small secondary text."
+  },
+  "Badge": {
+   "signature": "Badge(text: string, color?: \"neutral\" | \"info\" | \"success\" | \"warning\" | \"danger\" | \"purple\" | \"pink\", icon?: string)",
+   "description": "Pill tag; icon is an optional leading lucide name."
+  },
+  "Link": {
+   "signature": "Link(text: string, url: string)",
+   "description": "Opens an http(s) URL in a new tab."
+  },
+  "List": {
+   "signature": "List(items: (string | ListItem)[], marker?: \"bullet\" | \"number\" | \"none\", timeline?: boolean)",
+   "description": "timeline joins the markers with a line."
+  },
+  "Button": {
+   "signature": "Button(label: string, action?: ActionExpression, variant?: \"solid\" | \"outline\" | \"soft\" | \"ghost\", color?: \"primary\" | \"danger\" | \"success\", size?: \"sm\" | \"md\" | \"lg\", icon?: string, disabled?: boolean, block?: boolean)",
+   "description": "icon is a lucide name. Without an action it sends its label to the assistant."
+  },
+  "Input": {
+   "signature": "Input(value: $binding<string | number>, label?: string, type?: \"text\" | \"number\", placeholder?: string, rules?: Rules)",
+   "description": "Text or number field; a number field stores numbers, and null when emptied."
+  },
+  "Select": {
+   "signature": "Select(value: $binding<string>, options: (string | {value: string, label: string})[], label?: string, placeholder?: string, rules?: Rules)",
+   "description": "Dropdown, for long option lists."
+  },
+  "SegmentedControl": {
+   "signature": "SegmentedControl(value: $binding<string>, options: (string | {value: string, label: string})[], block?: boolean)",
+   "description": "2 to 4 short choices in a row."
+  },
+  "Slider": {
+   "signature": "Slider(value: $binding<number>, min: number, max: number, step?: number, label?: string, unit?: string, marks?: {value: number, label: string}[])",
+   "description": "Shows label and value; unit like \"%\" or \"$\" formats the value."
+  },
+  "Checkbox": {
+   "signature": "Checkbox(checked: $binding<boolean>, label: string, lineThrough?: boolean, rules?: Rules)",
+   "description": "lineThrough strikes the label when checked, for to-do lists. rules takes only required."
+  },
+  "Table": {
+   "signature": "Table(columns: string[], rows: any[][])",
+   "description": "Each row lists its cells in column order; a cell may be a component. Number columns align right."
+  },
+  "Chart": {
+   "signature": "Chart(type: \"bar\" | \"line\" | \"area\" | \"pie\" | \"donut\" | \"scatter\", data: Record<string, string | number>[], x?: string, series?: string[], format?: \"number\" | \"percent\", stacked?: boolean, height?: number)",
+   "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). format applies to pie and donut only: \"percent\" shows each slice as a share of the total, \"number\" its value. stacked stacks bar and area series. height sets the plot height in px; pie and donut ignore it and size themselves."
+  }
+ },
+ "functions": {
+  "Pow": {
+   "signature": "Pow(base: number, exponent: number) → number",
+   "description": "base raised to exponent"
+  },
+  "Payment": {
+   "signature": "Payment(principal: number, rate: number, periods: number) → number",
+   "description": "Payment per period that repays principal over periods at rate percent per period, e.g. a 30-year loan at 6% a year: @Payment(300000, 6 / 12, 360)"
+  },
+  "Format": {
+   "signature": "Format(value: number, kind?: \"number\" | \"currency\" | \"percent\" | \"compact\", decimals?: number, currency?: string) → string",
+   "description": "Number as text: \"number\" 12,345.6, \"currency\" $12,345.68 (currency is a code like \"EUR\"), \"percent\" 45 -> 45%, \"compact\" 1.2M ($1.2M with a currency)"
+  }
+ },
+ "schema": {
+  "properties": {
+   "Col": {
+    "$ref": "#/$defs/Col"
+   },
+   "Row": {
+    "$ref": "#/$defs/Row"
+   },
+   "Grid": {
+    "$ref": "#/$defs/Grid"
+   },
+   "Card": {
+    "$ref": "#/$defs/Card"
+   },
+   "Divider": {
+    "$ref": "#/$defs/Divider"
+   },
+   "Title": {
+    "$ref": "#/$defs/Title"
+   },
+   "Text": {
+    "$ref": "#/$defs/Text"
+   },
+   "Caption": {
+    "$ref": "#/$defs/Caption"
+   },
+   "Badge": {
+    "$ref": "#/$defs/Badge"
+   },
+   "Link": {
+    "$ref": "#/$defs/Link"
+   },
+   "List": {
+    "$ref": "#/$defs/List"
+   },
+   "Button": {
+    "$ref": "#/$defs/Button"
+   },
+   "Input": {
+    "$ref": "#/$defs/Input"
+   },
+   "Select": {
+    "$ref": "#/$defs/Select"
+   },
+   "SegmentedControl": {
+    "$ref": "#/$defs/SegmentedControl"
+   },
+   "Slider": {
+    "$ref": "#/$defs/Slider"
+   },
+   "Checkbox": {
+    "$ref": "#/$defs/Checkbox"
+   },
+   "Table": {
+    "$ref": "#/$defs/Table"
+   },
+   "Chart": {
+    "$ref": "#/$defs/Chart"
+   }
+  },
+  "functions": {
+   "Pow": {
+    "description": "base raised to exponent",
+    "params": {
+     "type": "object",
+     "properties": {
+      "base": {
+       "type": "number"
+      },
+      "exponent": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "base",
+      "exponent"
+     ],
+     "additionalProperties": false
+    },
+    "returns": {
+     "type": "number"
+    }
+   },
+   "Payment": {
+    "description": "Payment per period that repays principal over periods at rate percent per period, e.g. a 30-year loan at 6% a year: @Payment(300000, 6 / 12, 360)",
+    "params": {
+     "type": "object",
+     "properties": {
+      "principal": {
+       "type": "number"
+      },
+      "rate": {
+       "type": "number"
+      },
+      "periods": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "principal",
+      "rate",
+      "periods"
+     ],
+     "additionalProperties": false
+    },
+    "returns": {
+     "type": "number"
+    }
+   },
+   "Format": {
+    "description": "Number as text: \"number\" 12,345.6, \"currency\" $12,345.68 (currency is a code like \"EUR\"), \"percent\" 45 -> 45%, \"compact\" 1.2M ($1.2M with a currency)",
+    "params": {
+     "type": "object",
+     "properties": {
+      "value": {
+       "type": "number"
+      },
+      "kind": {
+       "type": "string",
+       "enum": [
+        "number",
+        "currency",
+        "percent",
+        "compact"
+       ]
+      },
+      "decimals": {
+       "type": "number"
+      },
+      "currency": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "value"
+     ],
+     "additionalProperties": false
+    },
+    "returns": {
+     "type": "string"
+    }
+   }
+  },
+  "$defs": {
+   "Col": {
+    "type": "object",
+    "properties": {
+     "children": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/Node"
+      }
+     },
+     "gap": {
+      "type": "number"
+     },
+     "align": {
+      "type": "string",
+      "enum": [
+       "start",
+       "center",
+       "end",
+       "stretch"
+      ]
+     }
+    },
+    "required": [
+     "children"
+    ],
+    "additionalProperties": false,
+    "description": "Vertical layout. Without gap it spaces blocks like an article."
+   },
+   "Node": {},
+   "Row": {
+    "type": "object",
+    "properties": {
+     "children": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/Node"
+      }
+     },
+     "gap": {
+      "type": "number"
+     },
+     "align": {
+      "type": "string",
+      "enum": [
+       "start",
+       "center",
+       "end",
+       "stretch"
+      ]
+     },
+     "justify": {
+      "type": "string",
+      "enum": [
+       "start",
+       "center",
+       "end",
+       "between"
+      ]
+     },
+     "wrap": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "children"
+    ],
+    "additionalProperties": false,
+    "description": "Horizontal layout; items are vertically centered."
+   },
+   "Color": {
+    "type": "string"
+   },
+   "Grid": {
+    "type": "object",
+    "properties": {
+     "children": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/Node"
+      }
+     },
+     "columns": {
+      "type": "number"
+     },
+     "minChildWidth": {
+      "type": "number"
+     },
+     "gap": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "children"
+    ],
+    "additionalProperties": false,
+    "description": "Equal columns, 1 to 12 (default 2). With minChildWidth (px), columns drop on narrow screens."
+   },
+   "Card": {
+    "type": "object",
+    "properties": {
+     "children": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/Node"
+      }
+     },
+     "variant": {
+      "type": "string",
+      "enum": [
+       "outline",
+       "soft"
+      ]
+     },
+     "gap": {
+      "type": "number"
+     },
+     "padding": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "children"
+    ],
+    "additionalProperties": false,
+    "description": "Panel with a border; soft is a filled panel for summaries."
+   },
+   "Divider": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false,
+    "description": "A thin horizontal rule between blocks."
+   },
+   "Title": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "number"
+       }
+      ]
+     },
+     "size": {
+      "type": "string",
+      "enum": [
+       "sm",
+       "md",
+       "lg",
+       "xl",
+       "2xl",
+       "3xl"
+      ]
+     },
+     "color": {
+      "$ref": "#/$defs/Color"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "additionalProperties": false,
+    "description": "Heading; md for a card title, lg for a section, 2xl for a big number."
+   },
+   "Text": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/Node"
+        }
+       },
+       {
+        "type": "number"
+       }
+      ]
+     },
+     "size": {
+      "type": "string",
+      "enum": [
+       "xs",
+       "sm",
+       "md",
+       "lg"
+      ]
+     },
+     "color": {
+      "$ref": "#/$defs/Color"
+     },
+     "weight": {
+      "type": "string",
+      "enum": [
+       "normal",
+       "medium",
+       "semibold"
+      ]
+     },
+     "italic": {
+      "type": "boolean"
+     },
+     "lineThrough": {
+      "type": "boolean"
+     },
+     "tabularNums": {
+      "type": "boolean"
+     },
+     "maxLines": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "additionalProperties": false,
+    "description": "Paragraph; supports **bold**, *italic*, `code` and [links](https://…). text may be a list mixing strings and inline components: [Icon(\"clock\", \"sm\"), \" 25 min · \", Badge(\"Easy\")]."
+   },
+   "Caption": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "number"
+       }
+      ]
+     },
+     "color": {
+      "$ref": "#/$defs/Color"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "additionalProperties": false,
+    "description": "Small secondary text."
+   },
+   "Badge": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "number"
+       }
+      ]
+     },
+     "color": {
+      "type": "string",
+      "enum": [
+       "neutral",
+       "info",
+       "success",
+       "warning",
+       "danger",
+       "purple",
+       "pink"
+      ]
+     },
+     "icon": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "additionalProperties": false,
+    "description": "Pill tag; icon is an optional leading lucide name."
+   },
+   "Link": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "text",
+     "url"
+    ],
+    "additionalProperties": false,
+    "description": "Opens an http(s) URL in a new tab."
+   },
+   "List": {
+    "type": "object",
+    "properties": {
+     "items": {
+      "type": "array",
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        }
+       ]
+      }
+     },
+     "marker": {
+      "type": "string",
+      "enum": [
+       "bullet",
+       "number",
+       "none"
+      ]
+     },
+     "timeline": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "additionalProperties": false,
+    "description": "timeline joins the markers with a line."
+   },
+   "Button": {
+    "type": "object",
+    "properties": {
+     "label": {
+      "type": "string"
+     },
+     "action": {
+      "$ref": "#/$defs/ActionExpression"
+     },
+     "variant": {
+      "type": "string",
+      "enum": [
+       "solid",
+       "outline",
+       "soft",
+       "ghost"
+      ]
+     },
+     "color": {
+      "type": "string",
+      "enum": [
+       "primary",
+       "danger",
+       "success"
+      ]
+     },
+     "size": {
+      "type": "string",
+      "enum": [
+       "sm",
+       "md",
+       "lg"
+      ]
+     },
+     "icon": {
+      "type": "string"
+     },
+     "disabled": {
+      "type": "boolean"
+     },
+     "block": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "label"
+    ],
+    "additionalProperties": false,
+    "description": "icon is a lucide name. Without an action it sends its label to the assistant."
+   },
+   "ActionExpression": {
+    "anyOf": [
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "const": "open_url"
+       },
+       "url": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "type",
+       "url"
+      ],
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "const": "continue_conversation"
+       },
+       "context": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "type"
+      ],
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string"
+       },
+       "params": {
+        "type": "object",
+        "propertyNames": {
+         "type": "string"
+        },
+        "additionalProperties": {}
+       }
+      },
+      "required": [
+       "type"
+      ],
+      "additionalProperties": false
+     }
+    ]
+   },
+   "Input": {
+    "type": "object",
+    "properties": {
+     "value": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "number"
+       }
+      ]
+     },
+     "label": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "text",
+       "number"
+      ]
+     },
+     "placeholder": {
+      "type": "string"
+     },
+     "rules": {
+      "$ref": "#/$defs/Rules"
+     }
+    },
+    "required": [
+     "value"
+    ],
+    "additionalProperties": false,
+    "description": "Text or number field; a number field stores numbers, and null when emptied."
+   },
+   "Rules": {
+    "type": "object",
+    "properties": {
+     "required": {
+      "type": "boolean"
+     },
+     "email": {
+      "type": "boolean"
+     },
+     "url": {
+      "type": "boolean"
+     },
+     "numeric": {
+      "type": "boolean"
+     },
+     "min": {
+      "type": "number"
+     },
+     "max": {
+      "type": "number"
+     },
+     "minLength": {
+      "type": "number"
+     },
+     "maxLength": {
+      "type": "number"
+     },
+     "pattern": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   },
+   "Select": {
+    "type": "object",
+    "properties": {
+     "value": {
+      "type": "string"
+     },
+     "options": {
+      "type": "array",
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "object",
+         "properties": {
+          "value": {
+           "type": "string"
+          },
+          "label": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "value",
+          "label"
+         ],
+         "additionalProperties": false
+        }
+       ]
+      }
+     },
+     "label": {
+      "type": "string"
+     },
+     "placeholder": {
+      "type": "string"
+     },
+     "rules": {
+      "$ref": "#/$defs/Rules"
+     }
+    },
+    "required": [
+     "value",
+     "options"
+    ],
+    "additionalProperties": false,
+    "description": "Dropdown, for long option lists."
+   },
+   "SegmentedControl": {
+    "type": "object",
+    "properties": {
+     "value": {
+      "type": "string"
+     },
+     "options": {
+      "type": "array",
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "object",
+         "properties": {
+          "value": {
+           "type": "string"
+          },
+          "label": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "value",
+          "label"
+         ],
+         "additionalProperties": false
+        }
+       ]
+      }
+     },
+     "block": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "value",
+     "options"
+    ],
+    "additionalProperties": false,
+    "description": "2 to 4 short choices in a row."
+   },
+   "Slider": {
+    "type": "object",
+    "properties": {
+     "value": {
+      "type": "number"
+     },
+     "min": {
+      "type": "number"
+     },
+     "max": {
+      "type": "number"
+     },
+     "step": {
+      "type": "number"
+     },
+     "label": {
+      "type": "string"
+     },
+     "unit": {
+      "type": "string"
+     },
+     "marks": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "value": {
+         "type": "number"
+        },
+        "label": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "value",
+        "label"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "value",
+     "min",
+     "max"
+    ],
+    "additionalProperties": false,
+    "description": "Shows label and value; unit like \"%\" or \"$\" formats the value."
+   },
+   "Checkbox": {
+    "type": "object",
+    "properties": {
+     "checked": {
+      "type": "boolean"
+     },
+     "label": {
+      "type": "string"
+     },
+     "lineThrough": {
+      "type": "boolean"
+     },
+     "rules": {
+      "$ref": "#/$defs/Rules"
+     }
+    },
+    "required": [
+     "checked",
+     "label"
+    ],
+    "additionalProperties": false,
+    "description": "lineThrough strikes the label when checked, for to-do lists. rules takes only required."
+   },
+   "Table": {
+    "type": "object",
+    "properties": {
+     "columns": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "rows": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {}
+      }
+     }
+    },
+    "required": [
+     "columns",
+     "rows"
+    ],
+    "additionalProperties": false,
+    "description": "Each row lists its cells in column order; a cell may be a component. Number columns align right."
+   },
+   "Chart": {
+    "type": "object",
+    "properties": {
+     "type": {
+      "type": "string",
+      "enum": [
+       "bar",
+       "line",
+       "area",
+       "pie",
+       "donut",
+       "scatter"
+      ]
+     },
+     "data": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "propertyNames": {
+        "type": "string"
+       },
+       "additionalProperties": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "number"
+         }
+        ]
+       }
+      }
+     },
+     "x": {
+      "type": "string"
+     },
+     "series": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "format": {
+      "type": "string",
+      "enum": [
+       "number",
+       "percent",
+       "currency"
+      ]
+     },
+     "stacked": {
+      "type": "boolean"
+     },
+     "height": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "type",
+     "data"
+    ],
+    "additionalProperties": false,
+    "description": "Rows of data; x is the category key (a number key for scatter), series the value keys (default: every number key). format applies to pie and donut only: \"percent\" shows each slice as a share of the total, \"number\" its value. stacked stacks bar and area series. height sets the plot height in px; pie and donut ignore it and size themselves."
+   }
+  }
+ }
+}

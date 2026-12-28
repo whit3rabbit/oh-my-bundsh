@@ -19,6 +19,7 @@
     "@bundsh/debug": "workspace:*",
     "@bundsh/dispatch": "workspace:*",
     "@bundsh/gallery": "workspace:*",
+    "@bundsh/genui": "workspace:*",
     "@bundsh/ghostty": "workspace:*",
     "@bundsh/herdr": "workspace:*",
     "@bundsh/lsp": "workspace:*",

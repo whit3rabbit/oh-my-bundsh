@@ -82,7 +82,7 @@ A `.env` file in your project is not read, because a repository could use it to 
 
 This overview covers the current branch. See the [changelog](CHANGELOG.md) for features awaiting release.
 
-![27 bundled plugins grouped by task. 24 start enabled. Worktree, pet, and auto are off by default.](assets/features.svg)
+![28 bundled plugins grouped by task. 24 start enabled. Worktree, pet, genui, and auto are off by default.](assets/features.svg)
 
 Switch plugins on or off under **Plugins > Oh My BunDSH**. `bundsh plugin list` also shows `browser`. It comes from [dsh-bun](#built-into-the-engine). You only need a Chromium-based browser if you want the agent to operate web pages.
 
@@ -138,6 +138,7 @@ If Ghostty fails to start, the right sidebar falls back to xterm.js until you re
 | --- | --- |
 | [worktree](packages/worktree/README.md) | Give the agent a separate Git branch and working directory. |
 | [pet](packages/pet/README.md) | Hover over the pet to see active sessions. Review requests from other sessions and choose **Reject** or **Allow once**. Pick a pet with `/pet` or connect to [Petdex](https://petdex.dev) for more. |
+| [genui](packages/genui/README.md) | Get answers as cards you can use: charts, comparison tables, and calculators with sliders. Costs about 55 tokens until the model draws one. See `/ui-cards`. |
 | [auto](packages/auto/README.md) | **Experimental.** A model flags potentially destructive tool calls for your review. It runs on your own GPU, or you choose Jev or a chat model. It can miss risks and never approves calls. See `/auto`. |
 
 Choose which model checks tool calls under **Settings > Auto mode**. With the default model on your GPU, nothing leaves your computer. A hosted model gets the call, your messages, and earlier calls. See [what each choice sends](packages/auto/README.md#choose-who-checks).
