@@ -83,6 +83,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 - **A new worktree has an empty submodule.** Run `git submodule update --init --depth 1` and `bun run engine:build` in it first. Otherwise the type check reports missing modules in `packages/ghostty`, and tests that compare copied files fail.
 - **Keep tests out of `/tmp`.** The engine's sandbox lets programs write there, so a checkout under it fails tests that expect a refused write. On Linux the sandbox hides `/tmp`, so set `TMPDIR` to a folder elsewhere.
+- **A scripted turn can end before Herdr shows it.** The `herdr` plugin skips a state that lasts less than 100 ms, on purpose. A test that expects `working` needs a turn that lasts longer, such as `pause(1)`. If a test fails only sometimes, run its file alone several times before you blame the load.
 - **Two branches that merge cleanly can still break each other.** With several pull requests open, merge them in a scratch checkout and run the tests there. New rules in `tests/plugins.test.ts` apply to packages that another branch adds.
 - **A pattern that runs on a tool call must take linear time.** A call can hold a whole file, and matching blocks every session. Never put two "anything, then" parts in one regular expression. Look for the parts one after another, and test with a line of 200 KB.
 - **A call from the page to the engine needs every argument.** `ctx.remote.settings.mutate(ns, ops)` throws at run time: pass the revision, or `undefined` for none. Client types written by hand can hide this.
