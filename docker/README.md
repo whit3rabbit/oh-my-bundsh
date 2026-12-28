@@ -36,6 +36,19 @@ Landlock, the default sandbox, does not work on the folders that Docker Desktop 
 
 **Do not add them to `latest-browser` unless you open only trusted pages.** Chromium has no sandbox of its own there, and without the filter a web page that breaks out of it can do more. Keep the project in a Docker volume instead: replace `"$PWD:/workspace"` with `bundsh-project:/workspace`, and clone the project in the container.
 
+### In Herdr
+
+[Herdr](https://herdr.dev) works through the terminal, so the container needs no extra port and no Herdr of its own. Run it in one of Herdr's terminals, with two more options, and on a Mac also with [those above](#on-a-mac):
+
+```sh
+docker run -it --rm --name bundsh -e HERDR_ENV -e HC_TERMINAL_ID \
+  -p 127.0.0.1:3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/workspace" followthewhit3rabbit/bundsh
+```
+
+Messages that you or other agents type there [go to a session](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/packages/herdr/README.md#messages). Herdr's desktop app also shows whether bundsh is idle, working or blocked. The terminal program `herdr` does not, because it takes that only over its socket, which [must stay outside](#safety).
+
+This needs `-it`, so it does not work in the background. For Docker on another computer, open the terminal there with `herdr --remote`, which uses SSH (not tested).
+
 ### In Kubernetes, or without any sandbox
 
 The image needs no special permissions: it runs as user 1000, without capabilities, and under the default seccomp profile. On nodes with Linux 5.13 or newer and Landlock turned on, the agent's commands are sandboxed.
@@ -107,7 +120,7 @@ USER dsh
 
 - **The sandbox works with Docker's default settings**, except [on a Mac](#on-a-mac). Commands of the agent can write only to the project and temporary folders. That uses Landlock, which needs Linux 5.13 or newer. It limits neither reading nor the network. Without it, the agent's commands are refused. [dsh-bun](https://github.com/whit3rabbit/dsh-bun/blob/privacy/docker/README.md#sandbox) describes a stricter sandbox, which needs a less strict container.
 - **Chromium runs without its own sandbox**, because Docker's default settings block it. A page that breaks out of Chromium could read what the container's user can, your API keys included. Use the plain tag if you do not need a browser.
-- **Do not mount Docker's socket or your home folder.** The agent could then reach what the container keeps from it.
+- **Do not mount Docker's socket, Herdr's socket or your home folder.** The agent could then reach what the container keeps from it. Through Herdr's socket, for example, it could type commands into your other terminals.
 
 ## Limits
 

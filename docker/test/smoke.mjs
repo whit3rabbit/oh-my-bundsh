@@ -48,7 +48,8 @@ try {
   })).text()
   check(created.includes('"path":"/workspace"'), 'opens the project as the first workspace', created)
 
-  docker('run', '-d', '--name', name, '-p', '127.0.0.1::3080', '-v', `${name}:/home/dsh`,
+  // With a terminal, and the variable that says it is one of Herdr's.
+  docker('run', '-dt', '-e', 'HERDR_ENV=1', '--name', name, '-p', '127.0.0.1::3080', '-v', `${name}:/home/dsh`,
     '-v', `${here}:/test:ro`, '-v', `${resolve(here, '../../tests/fixtures')}:/fixtures:ro`, '--entrypoint', 'tini', image, '--', '/test/start.sh')
   await until(() => /scripted agents finished/u.test(logs()) && (logs().match(/^PROBE /gmu) ?? []).length === 2 && /token=/u.test(logs()), 'start')
   const output = logs()
@@ -68,6 +69,8 @@ try {
     check(page.includes('Shop') && text.includes('fresh pears'), 'the browser opens a page', `${page}\n${text}`)
     check(other.includes('Call browser_request_access'), 'and may ask for other sites, as outside of Docker', other)
   } else check(!tools.includes('browser_navigate'), 'offers no browser tools without a browser')
+
+  check(output.includes('Type a message here') && output.includes('\u001B]7501;state=working:app=bundsh'), 'takes messages from Herdr, and shows it the state')
 
   const { origin, cookie } = await signIn(name, output)
   const status = async (path, headers = {}) => (await fetch(origin + path, { headers, redirect: 'manual' })).status

@@ -21,7 +21,10 @@ export function apply(ctx: Context): void {
   if (HERDR_ENV === '1' && HERDR_PANE_ID && HERDR_SOCKET_PATH) {
     reporters.push(new Reporter(herdrPane(HERDR_SOCKET_PATH, HERDR_PANE_ID, resumeCommand(ctx.get('cmdlineArgs')?.get() ?? []))))
   }
-  if (HC_TERMINAL_ID && process.stdout.isTTY) reporters.push(new Reporter(desktopTerminal()))
+  // A container that was given only HERDR_ENV has the terminal but not the socket, which would let it type into every pane.
+  // Herdr's terminal program ignores the sequence, but messages work.
+  const withoutSocket = HERDR_ENV === '1' && !HERDR_SOCKET_PATH
+  if ((HC_TERMINAL_ID || withoutSocket) && process.stdout.isTTY) reporters.push(new Reporter(desktopTerminal()))
   if (reporters.length === 0) return
 
   // Before the first state, which tells other agents that they can send messages.
