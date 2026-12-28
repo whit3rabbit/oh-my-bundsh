@@ -7,6 +7,13 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 ### Added
 
 - **Settings > System prompt** shows the text that starts the system prompt. You can change it, add today's date with **Insert date**, and go back to the default. Nothing changes until you save a text ([#64](https://github.com/whit3rabbit/oh-my-bundsh/pull/64))
+- Session info: what a session did and sent, next to **Trajectory** above the chat, and as a tab of the right sidebar. It draws each run as a timeline of its model calls and tool calls. It shows the tokens and cache hits of each call, the system prompt and tools in effect, and what the next request holds. Every stored event is there as JSON. **Network** puts the requests that bundsh made on the same timeline, and leads from a request to the call that it ran in and back. It shows tokens, never money: the engine has no price for a model. [What it reads](packages/session-info/README.md#what-it-reads-and-what-it-does-not)
+
+### Changed
+
+- Network: the requests of one session are now in **Session info > Network**, and the tab in the right sidebar is gone. The Network page on the left still shows everything, and now also how much each request sent and received
+- The context gauge beside the model picker is now a ring with the percentage. The pill before it looked like a switch
+- Sidebar: **Pull** from a repository in a local folder is refused, as **Push** was. Git would run that repository's programs without our protection. Use a terminal for it
 
 ### Fixed
 
@@ -20,10 +27,6 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Skills page: a damaged settings file no longer stops the page. It then starts with the defaults
 - Themes: the text on main buttons is corrected when it could not be read
 - Pet: damaged pictures are refused, and Petdex is not contacted after you disconnect it
-
-### Changed
-
-- Sidebar: **Pull** from a repository in a local folder is refused, as **Push** was. Git would run that repository's programs without our protection. Use a terminal for it
 
 ## [0.0.4] - 2026-12-28
 

@@ -121,7 +121,9 @@ export interface Outcome extends Seen {
   /** What the user was asked to approve, with `approve` or `refuse`. */
   approvals: { toolName: string; reason?: string; result: string }[]
 }
-export type Step = { call: [string, Record<string, unknown>]; id?: string } | { write: [string, string] } | { say: string } | { hang: true } | { permissions: string }
+/** What a provider counted for one reply of the scripted model. */
+export interface Usage { inputTokens: number; outputTokens: number; cacheReadTokens?: number; cacheWriteTokens?: number; reasoningTokens?: number }
+export type Step = { call: [string, Record<string, unknown>]; id?: string; usage?: Usage } | { write: [string, string] } | { say: string; usage?: Usage } | { hang: true } | { permissions: string }
 export interface Scenario {
   cwd: string
   /** The agent is still open when bundsh ends. */

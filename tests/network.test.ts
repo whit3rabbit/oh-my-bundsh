@@ -8,11 +8,12 @@ import { Audit } from '../packages/network/src/audit.ts'
 import { Captures, MASK } from '../packages/network/src/capture.ts'
 import { codeOf, observe, type Ends } from '../packages/network/src/observe.ts'
 import { Poll } from '../packages/network/src/poll.ts'
+import { sessionEvents } from '../packages/network/src/service.ts'
 import { Settings } from '../packages/network/src/settings.ts'
 import { AUDIT_ROUTE, CLEAR_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STREAM_ROUTE, type Detail, type NetworkEvent, type StreamMessage } from '../packages/network/src/shared.ts'
 import type { Connection } from '../packages/network/src/sockets.ts'
 import { belongsTo, Store } from '../packages/network/src/store.ts'
-import { duration, hiddenIn, isLocal, isUnusual, lookups, matches, outcomeOf, ownerOf, receive, targetOf } from '../packages/network/src/view.ts'
+import { duration, hiddenIn, isLocal, isUnusual, lookups, matches, outcomeOf, ownerOf, receive, size, targetOf } from '../packages/network/src/view.ts'
 import { buildClient } from '../scripts/build-network.ts'
 import { bundsh, freshEnv, launch, open, packages, scripted, temp, type Scenario } from './helpers.ts'
 
@@ -57,11 +58,12 @@ describe('the engine\'s own requests', () => {
     })
     expect(failures).toEqual([])
     expect(events).toEqual([{
-      id: 1, at: expect.any(Number), session: 's', protocol: 'http', method: 'POST', host: 'localhost', port: server.port, state: 'done', status: 200, ms: expect.any(Number),
+      id: 1, at: expect.any(Number), session: 's', protocol: 'http', method: 'POST', host: 'localhost', port: server.port, state: 'done', status: 200, ms: expect.any(Number), sent: 39, received: expect.any(Number),
       address: expect.stringMatching(/^(?:::1|127\.0\.0\.1)$/u), addresses: [expect.any(String)],
     }])
     expect(ends).toEqual([{ address: events[0]!.address!, port: server.port!, localPort: expect.any(Number) }])
     const detail = inside(0)!
+    expect(events[0]!.received).toBe(detail.received!.bytes)
     expect(JSON.stringify(detail)).not.toContain('SECRET')
     expect(detail).toMatchObject({
       method: 'POST', url: `${url}/login?key=${MASK}&q=1`,
@@ -105,6 +107,7 @@ describe('the engine\'s own requests', () => {
     expect(inside(0)).toMatchObject({ url: `${url}/path`, requestHeaders: expect.arrayContaining([['cookie', MASK]]), responseHeaders: expect.any(Array) })
     // Not taken for empty.
     expect(inside(0)!.sent).toBeUndefined()
+    expect([events[0]!.sent, events[0]!.received]).toEqual([undefined, undefined])
     expect(events[1]).toMatchObject({ protocol: 'http', host: '127.0.0.1', port: 1, state: 'failed', error: 'ECONNREFUSED' })
     expect(events[2]).toMatchObject({ protocol: 'tcp', host: 'localhost', port: 1, state: 'failed', error: 'ECONNREFUSED' })
     expect(events[3]).toMatchObject({ host: 'nobody.invalid', state: 'failed', error: errors[1] })
@@ -260,6 +263,32 @@ describe('the memory', () => {
   })
 })
 
+describe('for other plugins', () => {
+  test('a session has its requests and those of its subagents, also from before a restart, read once', async () => {
+    const store = new Store()
+    const reads: unknown[] = []
+    let log: NetworkEvent[] = [{ id: 1, at: 20, session: 's', protocol: 'https', state: 'open', status: 200 }, { id: 1, at: 10, session: 's', protocol: 'https', state: 'failed' }]
+    const service = sessionEvents(store, { read: async (filter) => { reads.push(filter); return [...log] } }, async () => undefined, 100)
+    const mine = store.open({ session: 's', protocol: 'https' })
+    store.open({ session: 'child', parents: ['s'], protocol: 'https' })
+    store.open({ session: 'other', protocol: 'https' })
+    store.open({ protocol: 'tcp', incoming: true })
+    // What was open when the engine stopped is not open any more.
+    expect((await service.events('s')).map(({ at, session, state }) => [at < 100 ? at : 'now', session, state])).toEqual([[10, 's', 'failed'], [20, 's', 'done'], ['now', 's', 'open'], ['now', 'child', 'open']])
+    expect([service.revision('s'), service.revision('child'), service.revision('nobody')]).toEqual([2, 1, 0])
+    store.update(mine, { state: 'done' })
+    expect(service.revision('s')).toBe(3)
+    await service.events('s')
+    expect(reads).toEqual([{ session: 's', before: 100, limit: 1_000 }])
+    log = []
+    service.forget()
+    expect(await service.events('s')).toHaveLength(2)
+    service.stop()
+    store.open({ session: 's', protocol: 'https' })
+    expect(service.revision('s')).toBe(3)
+  })
+})
+
 describe('the log', () => {
   const event = (change: Partial<NetworkEvent> = {}): NetworkEvent => ({ id: 1, at: 5, protocol: 'https', host: 'example.com', port: 443, state: 'done', ...change })
 
@@ -276,7 +305,7 @@ describe('the log', () => {
     writeFileSync(join(directory, name!), '{"at":\nnull\n[]\n', { flag: 'a' })
     writeFileSync(join(directory, 'mine.txt'), 'x')
     const times = async (filter: Parameters<Audit['read']>[0]): Promise<number[]> => (await audit.read(filter)).map(({ at }) => at)
-    expect([await times({}), await times({ session: 'a' }), await times({ text: 'OTHER' }), await times({ text: '10.0.0.1' }), await times({ limit: 1 })]).toEqual([[3, 2, 1], [2, 1], [2], [3], [3]])
+    expect([await times({}), await times({ session: 'a' }), await times({ text: 'OTHER' }), await times({ text: '10.0.0.1' }), await times({ limit: 1 }), await times({ before: 3, limit: 1 })]).toEqual([[3, 2, 1], [2, 1], [2], [3], [3], [2]])
     expect(await audit.read({ session: 'c' })).toEqual([{ id: 1, at: 3, session: 'c', protocol: 'https', address: '10.0.0.1', port: 443, state: 'done' }])
     expect([(await audit.find(1, 2))?.session, await audit.find(2, 2), await audit.find(1, 9)]).toEqual(['b', undefined, undefined])
     await audit.clear()
@@ -368,6 +397,7 @@ describe('what the page shows', () => {
       { text: 'open', tone: 'open' }, { text: '200, open', tone: 'open' }, { text: '200', tone: 'done' }, { text: '404', tone: 'failed' }, { text: 'ECONNREFUSED', tone: 'failed' }, { text: 'closed', tone: 'done' },
     ])
     expect([12, 1_500, 120_000, 3_720_000].map(duration)).toEqual(['12 ms', '1.5 s', '2 min', '1 h 2 min'])
+    expect([12, 1_536, 3_145_728].map(size)).toEqual(['12 bytes', '1.5 KB', '3.0 MB'])
     const title = (id: string): string | undefined => ({ boss: 'Fix the login' })[id]
     expect([event(), event({ session: 'boss' }), event({ session: 'x' }), event({ session: 'x', parents: ['y', 'boss'] })].map(one => ownerOf(one, title))).toEqual(['No session', 'Fix the login', 'x', 'Subagent of Fix the login'])
   })

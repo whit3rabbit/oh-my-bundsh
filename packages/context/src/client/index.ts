@@ -1,5 +1,5 @@
 /**
- * Client entry for `@bundsh/context`: a pill in `conversation.input.right` that opens the popup, instead of the
+ * Client entry for `@bundsh/context`: a ring with a percentage in `conversation.input.right` that opens the popup, instead of the
  * engine's ring below the message box.
  */
 import type { Context } from '@deepseek-ai/cordis'
