@@ -12,6 +12,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - **Settings > Providers** can refresh the models of a provider that you have set up: **Refresh**, or **Refresh all** on the Configured tab. It shows new models, changed limits and missing models, and saves only what you tick. It never runs by itself ([#51](https://github.com/whit3rabbit/oh-my-bundsh/pull/51))
 - OmniRoute is in the provider list, for people who run its server ([#51](https://github.com/whit3rabbit/oh-my-bundsh/pull/51))
 - The pet can answer approvals. When a session that is not open asks, it shows the whole request, with **Reject** and **Allow once**. Point at the pet to see all active sessions. If you use the pet, this is on: **Settings > Pet** turns it off ([#53](https://github.com/whit3rabbit/oh-my-bundsh/pull/53))
+- Images for Docker, for x64 and ARM: `followthewhit3rabbit/bundsh`, and with a browser for the agent `followthewhit3rabbit/bundsh:latest-browser`. [How to use them](docker/README.md)
 - Settings > Providers fills in the context, images and reasoning of models that the engine knows, also when another company serves them ([#48](https://github.com/whit3rabbit/oh-my-bundsh/pull/48))
 - Network: see which hosts bundsh and the programs of your sessions connect to, as it happens, with their DNS lookups, for everything or for one session. A log on this computer is optional and off. [What it cannot see](packages/network/README.md#what-is-seen-and-what-is-not) ([#56](https://github.com/whit3rabbit/oh-my-bundsh/pull/56))
 

@@ -65,12 +65,21 @@ Push `v<version>` on the merge commit. No one is asked again, and npm never lets
 ### After it
 
 1. Install it from npm in an empty folder with an empty `BUNDSH_HOME`, and open the page. The `verify` job only runs `bundsh help`.
-2. Publish the notes: `gh release create v<version> --verify-tag --title "bundsh <version>" --notes-file <file>`. The pipeline does not. This starts `homebrew.yml`, so do it only when `verify` has passed.
+2. Publish the notes: `gh release create v<version> --verify-tag --title "bundsh <version>" --notes-file <file>`. The pipeline does not. This starts `homebrew.yml` and `docker.yml`, so do it only when `verify` has passed.
 3. When `homebrew.yml` has ended, install the cask on a Mac where `spctl --status` says that assessments are enabled, follow the README's `xattr` step, and open the app.
 
 ### Homebrew
 
 [homebrew.yml](../.github/workflows/homebrew.yml) makes the Mac app from what npm serves, adds it to the GitHub release, and commits the cask to `whit3rabbit/homebrew-tap`. It needs the secret `HOMEBREW_TAP_TOKEN`: a token that may write to the tap, and to nothing else. Never use it in `release.yml`. To run it again: `gh workflow run homebrew.yml -f version=<version>`. It keeps files that the release has already.
+
+### Docker Hub
+
+[docker.yml](../.github/workflows/docker.yml) builds four images from what npm serves, uses each, and publishes them to `followthewhit3rabbit/bundsh` when all four work. `latest` moves only for npm's newest version.
+
+- **To run it again:** `gh workflow run docker.yml -f version=<version>`. Do that for Debian's security updates too, after the same for that engine's images in `dsh-bun`.
+- **It needs dsh-bun's images** of the pinned engine, with the tags `<engine tag without v>` and `<the same>-browser`. The release run in `dsh-bun` makes them.
+- **Secrets:** `DOCKERHUB_USERNAME` (`followthewhit3rabbit`) and `DOCKERHUB_TOKEN`, in the environment `dockerhub`, which only `main` and `v*` tags may use. The token can write to every image of the account, so give this repository one of its own, and never use it in another job or in `release.yml`.
+- **The page on Docker Hub** is not updated by itself. Paste [docker/README.md](../docker/README.md) into it when that changes.
 
 ### When it fails
 

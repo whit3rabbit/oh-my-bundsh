@@ -1,0 +1,172 @@
+# Puts what npm serves on top of the engine's own image, uses the result on both processors, and publishes it to Docker Hub.
+# It is not part of release.yml, which npm trusts to publish: the token for Docker Hub must not be near that.
+name: Docker
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A version that is on npm, such as 0.0.3. Run it again for Debian's security updates, once dsh-bun's images have them
+        required: true
+  pull_request:
+    paths:
+      - .github/workflows/docker.yml
+      - docker/**
+      - packages/bundle/**
+      - packages/launcher/**
+      - scripts/pack-npm.ts
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The account has another name than the one on GitHub.
+  IMAGE: docker.io/followthewhit3rabbit/bundsh
+
+jobs:
+  versions:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.versions.outputs.version }}
+      engine: ${{ steps.versions.outputs.engine }}
+      latest: ${{ steps.versions.outputs.latest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The engine's license and notices are in it.
+          submodules: ${{ github.event_name == 'pull_request' }}
+      - name: Find the engine that this version uses
+        id: versions
+        env:
+          WANTED: ${{ inputs.version || github.event.release.tag_name }}
+        run: |
+          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+            version=$(jq -r .version packages/launcher/package.json)
+            engine=$(jq -r '.tag | ltrimstr("v")' packages/launcher/upstream.json)
+            latest=
+          else
+            version=${WANTED#v}
+            [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$version is not a version"; exit 1; }
+            engine=$(npm view "bundsh@$version" --json optionalDependencies | jq -er '."@bundsh/engine-linux-x64"')-privacy
+            # Making an older version again must not move the tag back.
+            latest=$([[ $(npm view bundsh version) == "$version" ]] && echo true || echo false)
+          fi
+          printf '%s\n' "version=$version" "engine=$engine" "latest=$latest" | tee -a "$GITHUB_OUTPUT"
+
+      # A pull request is tried with its own packages.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: github.event_name == 'pull_request'
+        with:
+          bun-version: 1.5.0
+      - if: github.event_name == 'pull_request'
+        run: |
+          bun install --frozen-lockfile
+          bun scripts/pack-npm.ts linux-x64 linux-arm64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'pull_request'
+        with:
+          name: npm
+          path: dist/npm
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  image:
+    needs: versions
+    name: ${{ matrix.variant }} (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [slim, browser]
+        arch: [amd64, arm64]
+    # Not emulated: the engine's sandbox does not work then.
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: github.event_name == 'pull_request'
+        with:
+          name: npm
+          path: npm
+      # npm would refuse the engine for the other processor.
+      - if: github.event_name == 'pull_request'
+        run: rm npm/bundsh-*-linux-${{ matrix.arch == 'arm64' && 'x64' || 'arm64' }}-*.tgz
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: docker
+          build-contexts: ${{ github.event_name == 'pull_request' && 'packages=npm' || '' }}
+          build-args: |
+            VERSION=${{ needs.versions.outputs.version }}
+            ENGINE=${{ needs.versions.outputs.engine }}
+            VARIANT=${{ matrix.variant == 'browser' && '-browser' || '' }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.versions.outputs.version }}
+            org.opencontainers.image.licenses=MIT
+          # Docker cannot load an image that has one.
+          provenance: false
+          # The same image twice: one to test, and one to publish as it is.
+          outputs: |
+            type=docker,name=bundsh:test
+            type=oci,dest=${{ runner.temp }}/${{ matrix.variant }}-${{ matrix.arch }}.tar,compression=zstd
+      - run: node docker/test/smoke.mjs bundsh:test ${{ matrix.variant }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: image-${{ matrix.variant }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/${{ matrix.variant }}-${{ matrix.arch }}.tar
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  # Only when all four images work. The token can write to every image of the account, so this job runs none of our code.
+  publish:
+    if: github.event_name != 'pull_request'
+    needs: [versions, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: dockerhub
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+          path: images
+          merge-multiple: true
+      - name: Log in to Docker Hub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: docker login --username "$DOCKERHUB_USERNAME" --password-stdin <<< "$DOCKERHUB_TOKEN"
+      - name: Push the images, then point the tags at them
+        env:
+          VERSION: ${{ needs.versions.outputs.version }}
+          LATEST: ${{ needs.versions.outputs.latest }}
+        run: |
+          declare -A digests
+          for file in slim-amd64 slim-arm64 browser-amd64 browser-arm64; do
+            digest=$(skopeo inspect --format '{{.Digest}}' "oci-archive:images/$file.tar")
+            skopeo copy --preserve-digests "oci-archive:images/$file.tar" "docker://$IMAGE@$digest"
+            digests[$file]=$IMAGE@$digest
+          done
+          for variant in slim browser; do
+            suffix=$([[ $variant == browser ]] && echo -browser || true)
+            tags=(--tag "$IMAGE:$VERSION$suffix")
+            if [[ $LATEST == true ]]; then tags+=(--tag "$IMAGE:latest$suffix"); fi
+            docker buildx imagetools create "${tags[@]}" "${digests[$variant-amd64]}" "${digests[$variant-arm64]}"
+          done
+      - if: always()
+        run: docker logout
