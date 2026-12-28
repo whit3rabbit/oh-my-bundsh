@@ -36,7 +36,6 @@
     "@bundsh/sidebar": "workspace:*",
     "@bundsh/skills-manager": "workspace:*",
     "@bundsh/speed": "workspace:*",
-    "@bundsh/stats": "workspace:*",
     "@bundsh/system-prompt": "workspace:*",
     "@bundsh/themes": "workspace:*",
     "@bundsh/thinking": "workspace:*",

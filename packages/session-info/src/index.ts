@@ -9,6 +9,7 @@ import type {} from '@deepseek-ai/dsh-session-store'
 import { afterOf, detailOf, indexOf, overviewOf, pageOf, type Index, type Seen } from './host.ts'
 import { networkOf } from './network.ts'
 import { INFO_ROUTE, PAGE_MAX, type NetworkService } from './shared.ts'
+import * as statistics from './statistics.ts'
 
 export const name = 'bundsh-session-info'
 export const inject = ['agents', 'sessions']
@@ -32,6 +33,8 @@ export function apply(ctx: Context): void {
     network = inner.get('bundshNetwork' as never) as NetworkService | undefined
     inner.effect(() => () => { network = undefined }, 'bundsh-session-info: network service')
   })
+
+  ctx.plugin(statistics)
 
   // `connection.fetch` lets only the signed-in owner in. A profile without a Web UI has none.
   ctx.inject(['connection' as never], (scope) => {
