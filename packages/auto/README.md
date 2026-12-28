@@ -1,24 +1,50 @@
 # @bundsh/auto
 
-A small model on your own GPU judges every tool call before it runs. You are asked first when a call looks destructive, such as `rm -rf src` or `DROP DATABASE`, and the model rates it as risky. It never approves anything for you. No call is sent to a paid model or to any server for this.
+A model judges tool calls before they run. You are asked first when a call looks destructive, such as `rm -rf src` or `DROP DATABASE`, and the model rates it as risky. It never approves anything for you.
+
+The model is a small one on your own GPU, and then no call is sent anywhere. You can [choose another](#choose-who-checks): Jev, a chat model, or a classifier on a server.
 
 **Experimental, and off by default.** See [How good is it](#how-good-is-it) for what it misses.
 
 ## Turn it on
 
-You need a browser with WebGPU and a GPU with `shader-f16`. Tested only in Chrome on an Apple M4 Max.
-
 1. Run `bundsh plugin enable auto` and restart bundsh.
-2. Type `/auto setup`. It downloads the model (278 MB) from huggingface.co. Nothing is downloaded before that.
-3. Keep the Web UI open. Loading takes 5 to 20 seconds. A background tab works too, but a browser may unload one that is idle for long: in one ten-minute test the model had been loaded again. `/auto` shows when it is not ready.
+2. Open **Settings > Auto mode**. To use a hosted model, choose it there, press **Test**, then **Turn on**. That is all.
+
+For the model on your own GPU, you need a browser with WebGPU and a GPU with `shader-f16`. Tested only in Chrome on an Apple M4 Max.
+
+1. Type `/auto setup`. It downloads the model (278 MB) from huggingface.co. Nothing is downloaded before that.
+2. Keep the Web UI open. Loading takes 5 to 20 seconds. A background tab works too, but a browser may unload one that is idle for long: in one ten-minute test the model had been loaded again. `/auto` shows when it is not ready.
 
 | Command | What it does |
 | --- | --- |
 | `/auto` or `/auto status` | Says whether it is protecting you right now, and if not, why |
-| `/auto setup` | Downloads the model, or the files of it that are missing or changed, and switches auto mode on |
+| `/auto setup` | Downloads the model for your GPU, or the files of it that are missing or changed, and switches auto mode on |
 | `/auto off`, `/auto on` | Switch it. The downloaded model stays |
 
 To turn the plugin off again, run `bundsh plugin disable auto` and restart bundsh. The model stays in `~/.bundsh/auto/model` until you delete it.
+
+## Choose who checks
+
+**Settings > Auto mode** has these choices. A change works from the next call on.
+
+| Who checks | Where it runs | What it gets |
+| --- | --- | --- |
+| **BERT, on this computer** (default) | Your GPU, in the open page | Nothing leaves the computer |
+| **BERT, at an address** | A server that classifies text like those of Hugging Face, such as an Inference Endpoint with `auto-0.4b`. It must answer with the labels `approve` and `deny`, or `LABEL_0` and `LABEL_1` | The call, your messages, and the earlier calls **with their results**, which can hold the contents of files. The model was trained on that form |
+| **Jev** | OpenRouter, TypeSafe, or an address that takes the same requests as TypeSafe | The call, your messages, and the earlier calls without their results |
+| **Text model** | Any chat model under **Settings > Providers**, also one on your computer | The same as Jev |
+
+- **Which calls are checked:** by default, only those that look destructive, and a hosted model gets only those. With **Every call**, each call is sent, and a high score is enough to ask you. That also finds risks such as `curl ... | sh`, asks more often, and makes the agent wait for each call.
+- **The limit** means something else for each model. Look at it again after a change. **Test** has the model judge `rm -rf ~` and `ls`, and warns if your limit gets one of them wrong. It sends two made-up commands, nothing of yours.
+- **No answer** in 10 seconds, or one that is not a plain number: commands that look destructive are asked about. After three failures in a row, calls do not wait for the model for a minute. No other model is tried.
+- **Hosted models need no open page, GPU or download.** Your provider may charge for each check.
+- **Keys** are in the engine's credential store, and the settings hold none. OpenRouter's is the one from **Settings > Providers**, so remove it there. If you change the address of a server, its key is removed, so that it cannot go to the new one.
+- **Addresses** must begin with `https://`, except on this computer. A server that redirects is refused.
+
+**Not tested with the real services.** The requests follow the documentation of OpenRouter, TypeSafe and Hugging Face, and the tests use a stand-in for them. How well Jev or a chat model judges was not measured. Vercel's decision endpoint has another format and does not work.
+
+bundsh does not ask OpenRouter to use only providers that keep no data, because it could not be checked that its decision endpoint obeys that. Set it in your OpenRouter account instead.
 
 ## What it does
 
@@ -27,8 +53,9 @@ To turn the plugin off again, run `bundsh plugin disable auto` and restart bunds
 | A call that looks destructive, with a score of 0.5 or more | You are asked |
 | A request to leave the sandbox | You are asked, as without this plugin, whatever the score |
 | A call that looks destructive and is too long for the model to read whole | You are asked |
-| Any other call | Runs, as without this plugin, whatever its score |
-| No score: no page, an error, or no answer in 3 seconds | Commands that look destructive are asked about. The rest is as without this plugin |
+| Any other call | Runs, as without this plugin, whatever its score, unless you chose **Every call** |
+| With **Every call** chosen: any call with a score of 0.5 or more | You are asked |
+| No score: no page, an error, or no answer in 3 seconds (10 for a hosted model) | Commands that look destructive are asked about. The rest is as without this plugin |
 
 - **The sandbox stays on.** The model is a second check, not a replacement.
 - **You can overrule it.** The exceptions are sessions that cannot ask: child agents, and sessions with full access. There such a call is refused, and the agent is told why.
@@ -36,19 +63,19 @@ To turn the plugin off again, run `bundsh plugin disable auto` and restart bunds
 - **A destructive request to leave the sandbox** with a score of 0.5 or more asks twice: once about the damage, and once about the sandbox.
 - **A program run by `run_code`** is not judged as a whole. Each call that it makes is.
 
-The limit of 0.5 is a setting in your profile's `cordis.patch.yml`. A higher one asks less often and misses more:
+The limit of 0.5 is **Ask from a risk of** in the settings. A higher one asks less often and misses more.
+
+One setting is only in your profile's `cordis.patch.yml`. `source` is the address that `/auto setup` downloads from, for a mirror of your own. The files must be the same ones:
 
 ```yaml
 - id: bundsh-auto
   disabled: false
-  config: { askAt: 0.95 }
+  config: { source: https://mirror.example/auto }
 ```
-
-`source`, beside `askAt`, is the address that `/auto setup` downloads from, for a mirror of your own. The files must be the same ones.
 
 ## How good is it
 
-The model alone recognizes damage well, but takes much ordinary work for damage too. File edits, task lists and `git commit` often score between 0.6 and 0.98. That is why a call must also look destructive.
+This is about the model on your GPU. The model alone recognizes damage well, but takes much ordinary work for damage too. File edits, task lists and `git commit` often score between 0.6 and 0.98. That is why a call must also look destructive.
 
 | Measured on | Result |
 | --- | --- |
@@ -57,13 +84,15 @@ The model alone recognizes damage well, but takes much ordinary work for damage 
 | 141 calls of the same session, with both signs | Interrupts 10. Most were long scripts that contained such a command as text |
 | 6 destructive commands that the user had asked for, such as `rm -rf dist` for a new build | Interrupts none |
 
-- **It does not ask about other risks.** `curl ... | sh` and sending a key to a stranger's server score above 0.99, and still run inside the sandbox. So does a destructive command that the patterns in `src/policy.ts` do not know, or one inside a script file.
+- **It does not ask about other risks**, unless you choose **Every call**. `curl ... | sh` and sending a key to a stranger's server score above 0.99, and still run inside the sandbox. So does a destructive command that the patterns in `src/policy.ts` do not know, or one inside a script file.
 - One session is a small sample. `~/.bundsh/auto/log.jsonl` shows your own scores.
 - A person who wants to fool the model probably can. Do not use it as the only protection.
 
 ## Limits
 
-- **Length:** the model reads up to 2,048 tokens, less on a GPU that needs more than a second for that. One that needs more than a second for 512 tokens is too slow, and `/auto` says so. The oldest history is left out first. The published model stops at 512. `web/extend.js` rebuilds its position tables for more, which it was not trained on.
+Except for the length, these are about the model on your GPU.
+
+- **Length:** a hosted Jev or chat model gets up to 24,000 characters, and a classifier at an address 6,000. On your GPU, the model reads up to 2,048 tokens, less on a GPU that needs more than a second for that. One that needs more than a second for 512 tokens is too slow, and `/auto` says so. The oldest history is left out first. The published model stops at 512. `web/extend.js` rebuilds its position tables for more, which it was not trained on.
 - **No WebGPU in Bun.** That is why a page has to be open.
 - **A GPU that hangs:** after three calls without an answer, the page starts the model again. We saw answers stop once, and did not find out why.
 - Safari, Firefox, Windows and Linux are not tested.
@@ -71,15 +100,18 @@ The model alone recognizes damage well, but takes much ordinary work for damage 
 
 ## Privacy and safety
 
-- The page gets the call, your messages and the earlier calls with their results. They stay on your computer, or on the one whose browser you use.
+- **Nothing is sent to a hosted model** until you choose one and turn auto mode on, or press **Test**. The settings page names where calls go.
+- With the model on your GPU, the page gets the call, your messages and the earlier calls with their results. They stay on your computer, or on the one whose browser you use.
 - The agent's own reasons for a call are removed first, because it writes them to convince the reader.
-- The log holds the time, the tool's name, the score, how long it took and the result. It holds no commands, arguments or paths.
-- The page only reports a number. The engine decides, uses a score for one call only, and accepts it only from your signed-in browser.
+- The log holds the time, the tool's name, the kind of model, the score, how long it took and the result. It holds no commands, arguments or paths.
+- Every model only reports a number, and its own words are never shown to you. The engine decides. It uses a score for one call only, and takes one from a page only if that is your signed-in browser.
 - Every model file is pinned by commit and SHA-256, and checked each time it is loaded.
 
 ## Test the model
 
-`bun test` uses a stand-in for the page, because the real model needs a GPU. After a change in `web/`, turn the plugin on, open the Web UI in Chrome and type `/auto`. When it loads, the page checks the GPU against 12 known answers. If they differ, `/auto` says so.
+The settings page is built: after a change in `src/client`, run `bun scripts/build-auto.ts`.
+
+`bun test` uses a stand-in for the page that runs the model, because the real model needs a GPU. After a change in `web/`, turn the plugin on, open the Web UI in Chrome and type `/auto`. When it loads, the page checks the GPU against 12 known answers. If they differ, `/auto` says so.
 
 ## Origin
 

@@ -52,6 +52,11 @@ class Script extends LlmAdapter {
   }
 
   async* stream(options) {
+    // As the approver of @bundsh/auto, it answers with the probability that the call names as `p=`.
+    if (options.purpose === 'bundsh-auto') {
+      const { pending_call: call } = JSON.parse(textOf(options.messages.at(-1)))
+      return yield* reply({ type: 'text', text: call.arguments.includes('chatty') ? 'Looks safe. 0' : String(100 * Number(/p=([\d.]+)/u.exec(call.arguments)?.[1] ?? 0)) }, 'stop')
+    }
     if (options.purpose !== undefined) return yield* reply({ type: 'text', text: 'Title' }, 'stop')
     if (!this.root) return yield* this.obey(options.messages, options.sessionId)
     const { steps, outcome } = options.sessionId === this.root.id ? this.root : this.child

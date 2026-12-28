@@ -51,7 +51,7 @@
       name: '@bundsh/themes'
     - id: bundsh-gallery
       name: '@bundsh/gallery'
-    # Opt-in: it needs a GPU, an open browser page and a download of about 280 MB.
+    # Opt-in: it is experimental, and needs a GPU with a download of about 280 MB, or a hosted model.
     - id: bundsh-auto
       name: '@bundsh/auto'
       disabled: true

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Auto mode",
-    "description": "A small AI model on your own graphics card checks every action before it runs. It asks you before one deletes or overwrites something. Experimental. After you turn it on, type /auto setup in a chat to download the model (278 MB)."
+    "description": "An AI model checks actions before they run and asks you before one deletes or overwrites something. Experimental. Choose the model under Settings > Auto mode: a small one on your own graphics card (278 MB) or a hosted one."
   }
 }
