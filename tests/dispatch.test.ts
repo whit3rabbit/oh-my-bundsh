@@ -604,6 +604,11 @@ describe('in the real engine', () => {
     }, 60_000)
   }
 
+  test('a task of /fork is stored under the session that started it, so the Web UI can nest it', async () => {
+    const task = { parentSession: 'probe-parent', origin: 'subagent' }
+    expect(await probe<unknown[]>('nested', { here: temp() })).toEqual([task, task])
+  }, 60_000)
+
   test('a parent that was closed and opened again hears of its child, and one that stayed open hears once', async () => {
     const r = await probe<{ ends: string[]; heard: string[] }>('reopened', { here: temp() })
     expect(r.ends).toEqual(['completed', 'completed'])
