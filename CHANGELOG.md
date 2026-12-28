@@ -4,10 +4,14 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+## [0.0.5] - 2026-12-28
+
+A view of what each session did, a system prompt that you can change, and many security fixes in the plugins. The engine is the same as in 0.0.4.
+
 ### Added
 
 - **Settings > System prompt** shows the text that starts the system prompt. You can change it, add today's date with **Insert date**, and go back to the default. Nothing changes until you save a text ([#64](https://github.com/whit3rabbit/oh-my-bundsh/pull/64))
-- Session info: what a session did and sent, next to **Trajectory** above the chat, and as a tab of the right sidebar. It draws each run as a timeline of its model calls and tool calls. It shows the tokens and cache hits of each call, the system prompt and tools in effect, and what the next request holds. Every stored event is there as JSON. **Network** puts the requests that bundsh made on the same timeline, and leads from a request to the call that it ran in and back. It shows tokens, never money: the engine has no price for a model. [What it reads](packages/session-info/README.md#what-it-reads-and-what-it-does-not)
+- Session info: what a session did and sent, next to **Trajectory** above the chat, and as a tab of the right sidebar. It draws each run as a timeline of its model calls and tool calls. It shows the tokens and cache hits of each call, the system prompt and tools in effect, and what the next request holds. Every stored event is there as JSON. **Network** puts the requests that bundsh made on the same timeline, and leads from a request to the call that it ran in and back. It shows tokens, never money: the engine has no price for a model. [What it reads](packages/session-info/README.md#what-it-reads-and-what-it-does-not) ([#62](https://github.com/whit3rabbit/oh-my-bundsh/pull/62))
 
 ### Changed
 
@@ -114,6 +118,7 @@ The first release, with engine `v0.4.0-rc.1-bun1.5.0-privacy`.
 - 22 plugins, of which `auto` and `worktree` are off at first. The [README](https://github.com/whit3rabbit/oh-my-bundsh/tree/v0.0.1#included-plugins) says what each one does
 - The engine's browser, on by default, and its Computer Use on macOS, off by default
 
+[0.0.5]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.1...v0.0.2
