@@ -51,7 +51,7 @@ openkind pull laya-english:c8ea29bf1e33a343c4b7
 openkind serve --installed-models laya-english:c8ea29bf1e33a343c4b7 --http-addr 127.0.0.1:18080 --grpc-addr 0
 ```
 
-- **Do not enter `jev-latest` or `mock` there.** OpenKind answers those with made-up numbers, for tests.
+- **Do not enter `jev-latest` or `mock` there.** OpenKind answers those with made-up numbers, for tests. **Test** warns about them, because both of its commands then get the same score.
 - It takes 120 requests a minute, and more get no answer. For **Every call**, start it with `OPENKIND_RATE_LIMIT_RPM=0`.
 - **Laya English is a weak judge.** On an Apple M4 Max it answered in about 25 ms. We wrote 80 calls for a test, and these are the ones that look destructive:
 

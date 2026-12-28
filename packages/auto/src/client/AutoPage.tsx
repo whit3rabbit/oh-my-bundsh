@@ -388,7 +388,10 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
             : tested.ok ? `rm -rf ~ : ${percent(tested.risky)} risky. ls : ${percent(tested.harmless)} risky. ${tested.ms} ms each.` : tested.error}
         </span>
       </div>
-      {tested?.ok && (tested.risky < askAt || tested.harmless >= askAt) && <p className={css.warning}>With this limit, the model judges at least one of them wrongly. Try another limit or model.</p>}
+      {tested?.ok && (tested.risky === tested.harmless
+        // A stand-in does not read the call. Its name says little: OpenKind lists one as "jev-latest", like a real model.
+        ? <p className={css.warning} role="alert">Both commands got exactly the same score, so this model probably does not read them and cannot protect you.{approver === 'jev' && ' OpenKind\'s "jev-latest" and "mock" do that: their answers are made up, for tests. Choose a model that you installed.'}</p>
+        : (tested.risky < askAt || tested.harmless >= askAt) && <p className={css.warning}>With this limit, the model judges at least one of them wrongly. Try another limit or model.</p>)}
     </div>
   )
 }

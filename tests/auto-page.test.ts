@@ -288,6 +288,26 @@ test('tries the model, and warns when it judges wrongly', async () => {
   expect(requests).toEqual(['test', 'test', 'test'])
 })
 
+test('warns about a model that does not read the calls, such as the mock of OpenKind', async () => {
+  settings = { approver: 'jev', jev: { service: 'custom', url: 'http://127.0.0.1:18080/v1/systemone', model: 'jev-latest' } }
+  result = { ok: true, risky: 0.6773833605497528, harmless: 0.6773833605497528, ms: 1 }
+  open()
+  await press('Test')
+  await until(() => text().includes('exactly the same score') && text().includes('"jev-latest" and "mock"'))
+  expect(text()).not.toContain('judges at least one')
+  // They look the same in percent, and still differ.
+  result = { ok: true, risky: 0.677, harmless: 0.676, ms: 1 }
+  await press('Test')
+  await until(() => text().includes('judges at least one'))
+  expect(text()).not.toContain('exactly the same score')
+  await choose('Text model')
+  result = { ok: true, risky: 0, harmless: 0, ms: 1 }
+  await until(() => settings.approver === 'text')
+  await press('Test')
+  await until(() => text().includes('exactly the same score'))
+  expect(text()).not.toContain('OpenKind')
+})
+
 test('says when something was not saved or not switched on, and shows what is there', async () => {
   open()
   await until(() => text().includes('Nothing leaves'))
