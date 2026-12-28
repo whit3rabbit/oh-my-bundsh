@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <style>
+    text { font: 14px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: #1f2a44 }
+    .h { font: 27px Georgia, "Times New Roman", serif }
+    .b { font-weight: 600 }
+    .s { font-size: 13px; fill: #7b86a0 }
+    .c { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
+    .w { fill: #fff } .a { fill: #4d6bfe } .g { fill: #1f8a5b } .r { fill: #c2453d } .o { fill: #a8701a }
+    .card { fill: #fff; stroke: #dfe5f3 } .soft { fill: #eef1fb } .line { stroke: #dfe5f3 } .arrow { stroke: #9aa6c4; stroke-width: 1.6; fill: none }
+  </style>
+  <rect width="640" height="360" fill="#f5f7fc"/>
+  <text x="32" y="62" class="h">Answers you can use</text>
+  <text x="32" y="90" class="s">Charts, tables and calculators in the chat, drawn on your computer</text>
+  <rect x="32" y="116" width="280" height="212" rx="12" class="card"/>
+  <text x="50" y="146" class="b">Weekly distance</text>
+  <text x="50" y="180" style="font-size:24px;font-weight:600">48 km</text>
+  <path d="M50 304H294" class="line"/>
+  <g class="a"><path d="M56 304V276a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v28Z"/><path d="M91 304V252a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v52Z"/><path d="M126 304V264a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v40Z"/><path d="M161 304V240a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v64Z"/><path d="M196 304V270a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v34Z"/><path d="M231 304V218a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v86Z"/><path d="M266 304V246a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v58Z"/></g>
+  <rect x="328" y="116" width="280" height="212" rx="12" class="card"/>
+  <text x="346" y="146" class="b">Team plan</text>
+  <text x="346" y="184" style="font-size:24px;font-weight:600">$348 / month</text>
+  <text x="346" y="222" class="s">Seats</text><text x="590" y="222" class="s" text-anchor="end">12</text>
+  <rect x="346" y="236" width="244" height="5" rx="2.5" class="soft"/>
+  <rect x="346" y="236" width="146" height="5" rx="2.5" class="a"/>
+  <circle cx="492" cy="238.500" r="8" class="a"/>
+  <rect x="346" y="270" width="112" height="32" rx="8" class="soft"/>
+  <text x="402" y="291" text-anchor="middle" style="font-size:13px">Ask about it</text>
+</svg>

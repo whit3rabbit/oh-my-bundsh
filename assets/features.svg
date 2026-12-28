@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="814" viewBox="0 0 960 814" role="img" aria-labelledby="title desc">
-  <title id="title">30 bundled plugins</title>
-  <desc id="desc">27 plugins start enabled. Worktree, pet, and auto are off by default.</desc>
+  <title id="title">31 bundled plugins</title>
+  <desc id="desc">27 plugins start enabled. Worktree, pet, genui, and auto are off by default.</desc>
   <style>
     text { font: 19px Arial, sans-serif; fill: #402536 }
     .heading { font: bold 25px Georgia, serif; fill: #91381e }
@@ -9,7 +9,7 @@
   </style>
   <rect width="960" height="814" rx="16" fill="#fff4da"/>
   <path fill="#402536" d="M0 16Q0 0 16 0H944Q960 0 960 16V76H0Z"/>
-  <text x="30" y="50" style="font:bold 35px Georgia,serif;fill:#fff4da">30 bundled plugins</text>
+  <text x="30" y="50" style="font:bold 35px Georgia,serif;fill:#fff4da">31 bundled plugins</text>
   <g transform="translate(667 22)">
     <rect width="55" height="32" rx="16" fill="#ffbb43"/>
     <circle cx="39" cy="16" r="11" fill="#402536"/>
@@ -60,19 +60,23 @@
     <text y="205"><tspan class="name">network</tspan><tspan x="176">See connections and DNS</tspan></text>
   </g>
   <path fill="#ffcc72" d="M0 705H960V798Q960 814 944 814H16Q0 814 0 798Z"/>
-  <text x="30" y="742" class="label">3 OFF BY</text>
+  <text x="30" y="742" class="label">4 OFF BY</text>
   <text x="30" y="767" class="label">DEFAULT</text>
-  <path stroke="#ad6638" d="M160 726V793M421 726V793M667 726V793"/>
-  <g transform="translate(188 748)">
+  <path stroke="#ad6638" d="M150 726V793M370 726V793M572 726V793M762 726V793"/>
+  <g transform="translate(168 748)">
     <text class="name">worktree</text>
     <text y="31">Isolate changes in Git</text>
   </g>
-  <g transform="translate(450 748)">
+  <g transform="translate(388 748)">
     <text class="name">pet</text>
     <text y="31">Show agent activity</text>
   </g>
-  <g transform="translate(696 748)">
+  <g transform="translate(590 748)">
+    <text class="name">genui</text>
+    <text y="31">Answer with cards</text>
+  </g>
+  <g transform="translate(780 748)">
     <text class="name">auto</text>
-    <text y="31">Flag risky tool calls</text>
+    <text y="31">Flag risky calls</text>
   </g>
 </svg>

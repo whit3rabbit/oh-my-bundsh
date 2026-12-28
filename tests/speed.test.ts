@@ -166,9 +166,14 @@ group('the text', () => {
   test('estimates Chinese by the character, and a line of 200 KB at once', () => {
     expect(estimateTokens(TWO)).toBe(2)
     expect(estimateTokens('你好世界吗呢')).toBe(4)
-    const started = performance.now()
-    estimateTokens('a你'.repeat(100_000))
-    expect(performance.now() - started).toBeLessThan(100)
+    const line = 'a你'.repeat(100_000)
+    // The fastest of some runs, because a busy computer can stop any one of them for longer than this.
+    const times = Array.from({ length: 5 }, () => {
+      const started = performance.now()
+      estimateTokens(line)
+      return performance.now() - started
+    })
+    expect(Math.min(...times)).toBeLessThan(100)
   })
 })
 

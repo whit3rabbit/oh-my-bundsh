@@ -94,7 +94,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 本节介绍当前分支的功能。尚未发布的功能见[更新日志](CHANGELOG.md)。
 
-![30 个自带插件，按任务分组。其中 27 个默认开启，worktree、pet 和 auto 默认关闭。](assets/features.svg)
+![31 个自带插件，按任务分组。其中 27 个默认开启，worktree、pet、genui 和 auto 默认关闭。](assets/features.svg)
 
 在**插件 > Oh My BunDSH** 下开启或关闭插件。`bundsh plugin list` 还会列出 `browser`，它来自 [dsh-bun](#built-into-the-engine)。只有想让 agent 操作网页时，才需要基于 Chromium 的浏览器。
 
@@ -153,6 +153,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | --- | --- |
 | [worktree](packages/worktree/README.md) | 让 agent 使用单独的 Git 分支和工作目录。 |
 | [pet](packages/pet/README.md) | 把鼠标悬停在宠物上，可以查看活动的会话。查看其他会话的请求，并选择 **Reject**（拒绝）或 **Allow once**（允许一次）。用 `/pet` 选择宠物，或连接 [Petdex](https://petdex.dev) 获取更多宠物。 |
+| [genui](packages/genui/README.md) | 让模型用可以操作的卡片回答：图表、对比表格和带滑块的计算器。在模型绘制卡片之前，只占用约 55 个 token。见 `/ui-cards`。 |
 | [auto](packages/auto/README.md) | **实验性功能。** 由一个模型标出可能有破坏性的工具调用，供你审查。它在你自己的 GPU 上运行，你也可以选用 Jev 或聊天模型。它可能漏掉风险，而且从不批准调用。见 `/auto`。 |
 
 在**设置 > Auto mode** 中选择由哪个模型检查工具调用。使用在你的 GPU 上运行的默认模型时，任何内容都不会离开你的电脑。托管模型会收到该调用、你的消息和之前的调用。请参阅[每种选择会发送什么](packages/auto/README.md#choose-who-checks)。
