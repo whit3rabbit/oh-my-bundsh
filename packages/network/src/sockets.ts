@@ -1,9 +1,12 @@
 /**
- * Reads the system's list of processes and sockets. On macOS this takes two programs of the system, which are named by
- * their full path, so that nothing in `PATH` or in a repository can stand in for them. Linux has files for it.
+ * Reads the system's list of processes and sockets, without starting a program. Linux shows it in `/proc`, which is the
+ * kernel's memory and not on the disk.
  */
 import { readdir, readFile, readlink } from 'node:fs/promises'
+import { toAddress } from './address.ts'
+import { mac } from './mac.ts'
 import type { Process } from './processes.ts'
+import { windows } from './windows.ts'
 
 export interface Connection {
   pid: number
@@ -19,75 +22,13 @@ export interface Reader {
   connections(pids: readonly number[]): Promise<Connection[]>
 }
 
+/** One for each system. None of them starts a program. */
 export const reader = (platform: NodeJS.Platform = process.platform): Reader | undefined =>
-  platform === 'darwin' ? { processes: macProcesses, connections: macConnections }
-    : platform === 'linux' ? { processes: linuxProcesses, connections: linuxConnections } : undefined
-
-/** An IPv4 address inside an IPv6 one, as IPv4. */
-const plain = (address: string): string => address.replace(/^::ffff:(?=\d+\.)/iu, '')
+  platform === 'darwin' ? mac : platform === 'win32' ? windows : platform === 'linux' ? { processes: linuxProcesses, connections: linuxConnections } : undefined
 
 /** Leave out what came in: the local port is one that the same process listens on. */
-function outgoing(connections: Connection[], listening: ReadonlySet<string>): Connection[] {
+export function outgoing(connections: Connection[], listening: ReadonlySet<string>): Connection[] {
   return connections.filter(({ pid, protocol, localPort }) => !listening.has(`${pid} ${protocol} ${localPort}`))
-}
-
-const TIMEOUT_MS = 5_000
-
-/** With `Bun.spawn`, which reports nothing to `observe.ts`, so that we do not watch ourselves. */
-async function run(command: string[]): Promise<string> {
-  const child = Bun.spawn(command, { env: { LC_ALL: 'C', TZ: 'UTC' }, cwd: '/', stdin: 'ignore', stdout: 'pipe', stderr: 'ignore', timeout: TIMEOUT_MS })
-  const text = await new Response(child.stdout).text()
-  await child.exited
-  if (child.signalCode) throw new Error(`${command[0]} took too long`)
-  return text
-}
-
-const macProcesses = async (): Promise<Map<number, Process>> => parsePs(await run(['/bin/ps', '-axo', 'pid=,ppid=,pgid=,lstart=,ucomm=']))
-
-const macConnections = async (pids: readonly number[]): Promise<Connection[]> =>
-  // It fails when one of the processes has ended or has no socket. What it prints is right even so.
-  parseLsof(await run(['/usr/sbin/lsof', '-nP', '-w', '-a', '-i', '-p', pids.join(','), '-F', 'pfPnT']))
-
-export function parsePs(text: string): Map<number, Process> {
-  const table = new Map<number, Process>()
-  for (const line of text.split('\n')) {
-    const [, pid, parent, group, start, name] = /^ *(\d+) +(\d+) +(\d+) +(\w{3} +\w{3} +\d+ [\d:]{8} \d{4}) +(\S.*)$/u.exec(line) ?? []
-    if (name !== undefined) table.set(Number(pid), { parent: Number(parent), group: Number(group), start: Date.parse(`${start} UTC`), name: name.trimEnd() })
-  }
-  return table
-}
-
-/** Split `1.2.3.4:80`, `[::1]:80` or `*:80`. */
-function endpoint(text: string): { address: string; port: number } {
-  const colon = text.lastIndexOf(':')
-  return { address: plain(text.slice(0, colon).replace(/^\[|\]$/gu, '').split('%')[0]!), port: Number(text.slice(colon + 1)) }
-}
-
-/** The output for other programs: a letter for each field, and a line for each. */
-export function parseLsof(text: string): Connection[] {
-  const connections: Connection[] = []
-  const listening = new Set<string>()
-  let pid = 0
-  let file: { protocol?: string; name?: string; state?: string } = {}
-  const finish = (): void => {
-    const protocol = file.protocol?.toLowerCase()
-    if ((protocol !== 'tcp' && protocol !== 'udp') || !file.name) return
-    const [local, remote] = file.name.split('->') as [string, string | undefined]
-    if (remote === undefined) {
-      if (file.state === 'LISTEN') listening.add(`${pid} ${protocol} ${endpoint(local).port}`)
-      return
-    }
-    const { address, port } = endpoint(remote)
-    if (port) connections.push({ pid, protocol, address, port, localPort: endpoint(local).port })
-  }
-  for (const line of text.split('\n')) {
-    const value = line.slice(1)
-    if (line[0] === 'p') { finish(); file = {}; pid = Number(value) } else if (line[0] === 'f') { finish(); file = {} } else if (line[0] === 'P') file.protocol = value
-    else if (line[0] === 'n') file.name = value
-    else if (line.startsWith('TST=')) file.state = value.slice(3)
-  }
-  finish()
-  return outgoing(connections, listening)
 }
 
 /** The numbers of all processes. */
@@ -168,11 +109,5 @@ export function parseNet(text: string, protocol: 'tcp' | 'udp'): Map<string, Net
 }
 
 /** The kernel prints an address as numbers of 32 bits, each with its bytes in reverse. */
-function fromHex(hex: string): string {
-  const bytes = (hex.match(/.{8}/gu) ?? []).flatMap(word => (word.match(/../gu) ?? []).reverse())
-  if (bytes.length === 4) return bytes.map(byte => Number.parseInt(byte, 16)).join('.')
-  const mapped = bytes.slice(0, 12).join('').toLowerCase() === '00000000000000000000ffff'
-  if (mapped) return bytes.slice(12).map(byte => Number.parseInt(byte, 16)).join('.')
-  // `URL` writes the short form.
-  return new URL(`http://[${bytes.join('').match(/.{4}/gu)!.join(':')}]`).hostname.slice(1, -1)
-}
+const fromHex = (hex: string): string =>
+  toAddress(Uint8Array.from((hex.match(/.{8}/gu) ?? []).flatMap(word => (word.match(/../gu) ?? []).reverse()), byte => Number.parseInt(byte, 16)))

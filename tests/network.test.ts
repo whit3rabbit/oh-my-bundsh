@@ -8,7 +8,7 @@ import { codeOf, observe, programName } from '../packages/network/src/observe.ts
 import { Poll } from '../packages/network/src/poll.ts'
 import { Processes, type Process } from '../packages/network/src/processes.ts'
 import { AUDIT_ROUTE, CLEAR_ROUTE, SETTINGS_ROUTE, STREAM_ROUTE, type AuditEntry, type NetworkEvent, type StreamMessage } from '../packages/network/src/shared.ts'
-import { parseLsof, parseNet, parsePs, parseStat, type Connection } from '../packages/network/src/sockets.ts'
+import { parseNet, parseStat, type Connection } from '../packages/network/src/sockets.ts'
 import { belongsTo, Store } from '../packages/network/src/store.ts'
 import { duration, hiddenIn, isLocal, lookups, matches, outcomeOf, ownerOf, receive, targetOf } from '../packages/network/src/view.ts'
 import { buildClient } from '../scripts/build-network.ts'
@@ -134,28 +134,6 @@ describe('programs', () => {
     expect(new Processes(10).owned(new Map([[2, at(3, 2)], [3, at(2, 3)]])).size).toBe(0)
   })
 
-  test('are read from ps', () => {
-    const table = parsePs('    1     0     1 Sat Dec 12 08:01:02 2026     launchd\n78587 78586 78586 Sun Dec 27 13:17:09 2026     Google Chrome He\nrubbish\n')
-    expect(Object.fromEntries(table)).toEqual({
-      1: { parent: 0, group: 1, start: Date.UTC(2026, 11, 12, 8, 1, 2), name: 'launchd' },
-      78587: { parent: 78586, group: 78586, start: Date.UTC(2026, 11, 27, 13, 17, 9), name: 'Google Chrome He' },
-    })
-  })
-
-  test('and lsof, without what others opened to them', () => {
-    const text = [
-      'p5', 'f3', 'PTCP', 'n[2001:db8::1]:50000->[2606:4700::1]:443', 'TST=ESTABLISHED', 'TQR=0',
-      'f4', 'PUDP', 'n192.168.1.2:5000->1.1.1.1:53', 'f5', 'PUDP', 'n*:5353',
-      'p6', 'f7', 'PTCP', 'n*:3000', 'TST=LISTEN', 'f8', 'PTCP', 'n127.0.0.1:3000->127.0.0.1:60000', 'TST=ESTABLISHED', 'f9', 'PTCP', 'n[::ffff:10.0.0.1]:51000->[::ffff:10.0.0.2]:80', 'TST=SYN_SENT', '',
-    ].join('\n')
-    expect(parseLsof(text)).toEqual([
-      { pid: 5, protocol: 'tcp', address: '2606:4700::1', port: 443, localPort: 50_000 },
-      { pid: 5, protocol: 'udp', address: '1.1.1.1', port: 53, localPort: 5_000 },
-      { pid: 6, protocol: 'tcp', address: '10.0.0.2', port: 80, localPort: 51_000 },
-    ])
-    expect(parseLsof('')).toEqual([])
-  })
-
   test('are read from /proc', () => {
     expect(parseStat('91 (a) b (c) S 90 90 33 0 -1 4194304 1 0 0 0 0 0 0 0 20 0 1 0 12345 1 1', 1_000_000)).toEqual({ parent: 90, group: 90, start: 1_123_450, name: 'a) b (c' })
     expect(parseStat('', 0)).toBeUndefined()
@@ -169,11 +147,7 @@ describe('programs', () => {
   })
 
   test('long lists take linear time', () => {
-    const lines = Array.from({ length: 50_000 }, (_, index) => `f${index}\nPTCP\nn10.0.0.1:${index % 60_000 + 1}->10.0.0.2:443\nTST=ESTABLISHED`).join('\n')
     const started = performance.now()
-    expect(parseLsof(`p1\n${lines}`)).toHaveLength(50_000)
-    parsePs(`1 1 1 ${' '.repeat(200_000)}`)
-    parsePs(`1 1 1 Sat Dec 12 08:01:02 2026 ${'x '.repeat(100_000)}`)
     const deep = new Map(Array.from({ length: 50_000 }, (_, index) => [index + 10, at(index + 9, 1)] as const))
     expect(new Processes(10).owned(deep).size).toBe(50_000)
     expect(performance.now() - started).toBeLessThan(2_000)
@@ -396,7 +370,7 @@ describe('in the real engine', () => {
       expect(new Set(list(two.events).map(({ session }) => session))).toEqual(new Set(['scripted-two']))
       for (const { id } of [curl, request]) expect(all.events.has(id)).toBe(true)
       expect(JSON.stringify(list(all.events))).not.toContain('SECRET')
-      expect(all.status()).toEqual({ audit: false, programs: process.platform !== 'win32' })
+      expect(all.status()).toEqual({ audit: false, programs: true })
     })
     // Nothing is saved before the user asks for it.
     expect(existsSync(join(env.BUNDSH_HOME as string, 'network'))).toBe(false)

@@ -118,7 +118,7 @@ If Ghostty fails to start, the right sidebar falls back to xterm.js until you re
 | [dispatch](packages/dispatch/README.md) | Delegate tasks, fork conversations, and message other sessions with `/team`, `/agents`, `/fork` and `/talk`. |
 | [session-search](packages/session-search/README.md) | Look up earlier sessions in the same directory. |
 | [stats](packages/stats/README.md) | Check token use, cache hits, and elapsed time per turn or step. |
-| [network](packages/network/README.md) | View live connections and DNS lookups across sessions or for one session. Logging is optional. On Windows, only BunDSH's own requests appear. |
+| [network](packages/network/README.md) | View live connections and DNS lookups across sessions or for one session. Logging is optional. |
 | [herdr](packages/herdr/README.md) | Check status and exchange messages from Herdr. |
 
 ### Skills and customization

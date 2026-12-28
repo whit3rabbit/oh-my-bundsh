@@ -99,7 +99,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Never pin an engine release older than `v0.4.0-alpha.1-bun1.5.0-r8-privacy`.** Older ones read a repository's `.env` or run its code. The `r` number starts again with each version, so compare the version first.
 - **Pushing a `v*` tag publishes to npm**, without another question, and a version can never be replaced. Follow [docs/maintaining.md](docs/maintaining.md#release).
 - **`bundsh setup` is the only launcher command that downloads**, and it must check the hash before it unpacks anything.
-- **A program that a plugin runs** comes from a pinned dependency. Never run one from `PATH` or the repository, and never let it read repository configuration that can load code. The one exception is `network`, which runs `/bin/ps` and `/usr/sbin/lsof` by these paths on macOS.
+- **A program that a plugin runs** comes from a pinned dependency. Never run one from `PATH` or the repository, and never let it read repository configuration that can load code.
 - **Only `lsp`, `debug`, `marketplace`, `sidebar`, `code-review` and `skills-manager` may run programs from `PATH`**, without the entries a repository can fill. Read [Trust boundaries](docs/architecture.md#trust-boundaries) before you change how they do. A new language server needs a test that shows it runs nothing a hostile repository plants.
 - **A tool that reads and writes files itself** must emit `fs/observed` with the version it read, then ask `fs/edit-intent`. Otherwise `read-guard` refuses it on unread files.
 

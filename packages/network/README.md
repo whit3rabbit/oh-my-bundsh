@@ -38,7 +38,7 @@ It is a record, not proof. An agent with full access can change these files, lik
 - A program that several sessions share, such as a language server, counts for the one that started it.
 - A connection that is used again needs no lookup. Behind a proxy, the proxy looks names up.
 - Pages in your browser are not covered, nor are commands on another computer over SSH.
-- On Windows, only bundsh's own requests are seen.
+- On Windows, a program's UDP is not seen, because Windows does not say who the other side is. A program that runs as another user, or as administrator, is not seen either.
 
 ## Privacy
 
@@ -48,6 +48,6 @@ It keeps hosts, addresses, ports, program names, HTTP status, error codes and ti
 
 ## For developers
 
-`src/observe.ts` listens to Bun's `diagnostics_channel` and replaces no function. `src/sockets.ts` reads `/proc` on Linux. On macOS it runs `/bin/ps` and `/usr/sbin/lsof`, by these paths and never from `PATH`. The engine's routes answer only the signed-in owner.
+`src/observe.ts` listens to Bun's `diagnostics_channel` and replaces no function. To see programs it starts none itself: `src/mac.ts` and `src/windows.ts` ask the system's own libraries through `bun:ffi`, and `src/sockets.ts` reads `/proc` on Linux, which is the kernel's memory and not on the disk. A wrong offset there gives wrong data without an error, so `tests/network-readers.test.ts` compares them with real sockets, and CI runs it on all three systems. The engine's routes answer only the signed-in owner.
 
 The browser cannot load TypeScript, so its build is committed in `lib`. After a change in `src/client`, `src/view.ts` or `src/shared.ts`, run `bun scripts/build-network.ts`.

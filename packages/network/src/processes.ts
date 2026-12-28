@@ -5,7 +5,7 @@ export interface Process {
   parent: number
   /** Its process group. The engine starts each program as the leader of a new one. */
   group: number
-  /** When it started, in milliseconds since 1970, to the second. */
+  /** When it started, in milliseconds since 1970, at least to the second. */
   start: number
   name: string
 }
@@ -49,6 +49,11 @@ export class Processes {
       // Otherwise the system gave the number to another program.
       return root && start <= root.at + TOLERANCE_MS ? root : undefined
     }
+    const rootBefore = ({ group, start }: Process): Root | undefined => {
+      const root = this.roots.get(group)
+      // Windows gives out the number of a parent again while its children live.
+      return root && start >= root.at - TOLERANCE_MS ? root : undefined
+    }
     const find = (pid: number): Owner | undefined => {
       const path: number[] = []
       let owner: Owner | undefined
@@ -61,7 +66,7 @@ export class Processes {
         found.set(at, undefined)
         const root = rootOf(at, process) ?? this.known.get(`${at} ${process.start}`)
           // Its parent ended. Its group still has the number of the program that the engine started, which nobody else gets while the group lives.
-          ?? (table.has(process.group) ? undefined : this.roots.get(process.group))
+          ?? (table.has(process.group) ? undefined : rootBefore(process))
         if (root) { owner = { ...root.session && { session: root.session }, ...root.parents && { parents: root.parents } }; break }
         at = process.parent
       }
