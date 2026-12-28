@@ -40,6 +40,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `lsp` | `lsp`, `lsp_diagnostics` and `lsp_rename`: code navigation, errors and renames |
 | `marketplace` | `/marketplace` and `/skills`: Claude Code plugins and skills from Git. The model must never get a tool for it, and no program of a plugin may run before the user allowed that exact version |
 | `model-switch` | Chooses the model for the main agent, subagents, planning and other work |
+| `network` | Connections and DNS lookups, live and in an optional log. It may only watch: never block, never go online itself, and never keep a path, query, header or command line. It polls only while its page is visible or its log is on |
 | `pet` | `/pet`: an animated pet that shows the state of all sessions. Off by default. It may look and open a session, never approve. It may contact Petdex only while the user has it connected, and only from `src/petdex.ts`. Pets from there and in the user's home folder are untrusted files. A new bundled pet needs a license from its author and a row in `THIRD-PARTY-NOTICES.md` |
 | `providers` | The provider catalog and its settings page. It has its own [AGENTS.md](packages/providers/AGENTS.md) |
 | `read-guard` | Turns on the engine's read-before-edit policy |
@@ -95,7 +96,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Never pin an engine release older than `v0.4.0-alpha.1-bun1.5.0-r8-privacy`.** Older ones read a repository's `.env` or run its code. The `r` number starts again with each version, so compare the version first.
 - **Pushing a `v*` tag publishes to npm**, without another question, and a version can never be replaced. Follow [docs/maintaining.md](docs/maintaining.md#release).
 - **`bundsh setup` is the only launcher command that downloads**, and it must check the hash before it unpacks anything.
-- **A program that a plugin runs** comes from a pinned dependency. Never run one from `PATH` or the repository, and never let it read repository configuration that can load code.
+- **A program that a plugin runs** comes from a pinned dependency. Never run one from `PATH` or the repository, and never let it read repository configuration that can load code. The one exception is `network`, which runs `/bin/ps` and `/usr/sbin/lsof` by these paths on macOS.
 - **Only `lsp`, `debug`, `marketplace`, `sidebar` and `code-review` may run programs from `PATH`**, without the entries a repository can fill. Read [Trust boundaries](docs/architecture.md#trust-boundaries) before you change how they do. A new language server needs a test that shows it runs nothing a hostile repository plants.
 - **A tool that reads and writes files itself** must emit `fs/observed` with the version it read, then ask `fs/edit-intent`. Otherwise `read-guard` refuses it on unread files.
 
@@ -112,7 +113,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `context`, `ghostty`, `model-switch`, `providers`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `context`, `ghostty`, `model-switch`, `network`, `providers`, `sidebar`, `skills-manager`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |
 | `src/engine` in `lsp` | `bun scripts/copy-lsp.ts` |
 | `src/engine` in `marketplace` | `bun scripts/copy-hooks.ts` |

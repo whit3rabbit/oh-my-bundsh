@@ -69,6 +69,7 @@
         "@bundsh/lsp": "workspace:*",
         "@bundsh/marketplace": "workspace:*",
         "@bundsh/model-switch": "workspace:*",
+        "@bundsh/network": "workspace:*",
         "@bundsh/pet": "workspace:*",
         "@bundsh/providers": "workspace:*",
         "@bundsh/read-guard": "workspace:*",
@@ -520,6 +521,28 @@
         "@deepseek-ai/schemastery",
       ],
     },
+    "packages/network": {
+      "name": "@bundsh/network",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.3.0",
+        "@deepseek-ai/dsh-agent": "0.4.0-rc.1",
+        "@deepseek-ai/dsh-session": "0.4.0-rc.1",
+        "@deepseek-ai/dsh-session-store": "0.4.0-rc.1",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.3.0",
+        "@deepseek-ai/dsh-agent": "^0.4.0-rc.1",
+        "@deepseek-ai/dsh-session": "^0.4.0-rc.1",
+        "@deepseek-ai/dsh-session-store": "^0.4.0-rc.1",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+        "@deepseek-ai/dsh-agent",
+        "@deepseek-ai/dsh-session",
+        "@deepseek-ai/dsh-session-store",
+      ],
+    },
     "packages/pet": {
       "name": "@bundsh/pet",
       "version": "0.0.1",
@@ -915,6 +938,8 @@
     "@bundsh/marketplace": ["@bundsh/marketplace@workspace:packages/marketplace"],
 
     "@bundsh/model-switch": ["@bundsh/model-switch@workspace:packages/model-switch"],
+
+    "@bundsh/network": ["@bundsh/network@workspace:packages/network"],
 
     "@bundsh/pet": ["@bundsh/pet@workspace:packages/pet"],
 

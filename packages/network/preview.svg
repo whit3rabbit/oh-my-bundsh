@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <style>
+    text { font: 14px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: #1f2a44 }
+    .h { font: 27px Georgia, "Times New Roman", serif }
+    .b { font-weight: 600 }
+    .s { font-size: 12px; fill: #7b86a0 }
+    .e { text-anchor: end } .r { fill: #d6455d }
+    .card { fill: #fff; stroke: #dfe5f3 } .line { stroke: #dfe5f3 }
+  </style>
+  <rect width="640" height="360" fill="#f5f7fc"/>
+  <text x="32" y="64" class="h">See what</text>
+  <text x="32" y="96" class="h">goes online</text>
+  <text x="32" y="126" class="s">Connections and DNS lookups,</text>
+  <text x="32" y="146" class="s">of everything or one session</text>
+  <rect x="260.5" y="24.5" width="348" height="312" rx="12" class="card"/>
+  <rect x="280" y="42" width="308" height="30" rx="8" fill="#eaeefa"/>
+  <rect x="283" y="45" width="100" height="24" rx="6" fill="#fff"/>
+  <text x="320" y="62" class="b">Live</text><text x="421" y="62">DNS</text><text x="519" y="62">Audit</text>
+  <text x="280" y="98" class="s">2 open, 4 in all</text>
+  <circle cx="284" cy="121" r="4" fill="#257de0"/>
+  <text x="298" y="126" class="b">api.example.com</text><text x="588" y="126" class="e">200, open</text>
+  <text x="298" y="144" class="s">14:02:11   bundsh   HTTPS   203.0.113.7</text>
+  <path class="line" d="M280 157L588 157"/>
+  <circle cx="284" cy="176" r="4" fill="#257de0"/>
+  <text x="298" y="181" class="b">198.51.100.24</text><text x="588" y="181" class="e">open</text>
+  <text x="298" y="199" class="s">14:02:09   git   TCP   sampled</text>
+  <path class="line" d="M280 212L588 212"/>
+  <circle cx="284" cy="231" r="4" fill="#9aa4bb"/>
+  <text x="298" y="236" class="b">docs.example.org</text><text x="588" y="236" class="e">200</text>
+  <text x="298" y="254" class="s">14:01:58   bundsh   HTTPS   192.0.2.80   212 ms</text>
+  <path class="line" d="M280 267L588 267"/>
+  <circle cx="284" cy="286" r="4" fill="#d6455d"/>
+  <text x="298" y="291" class="b">nowhere.example</text><text x="588" y="291" class="e r">ENOTFOUND</text>
+  <text x="298" y="309" class="s">14:01:40   bundsh   HTTPS   31 ms</text>
+</svg>

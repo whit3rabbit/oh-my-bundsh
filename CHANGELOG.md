@@ -12,6 +12,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - On a Mac, `brew install --cask whit3rabbit/tap/bundsh` installs an app with everything in it, without Node.js. macOS blocks it until you run [one more command](README.md#homebrew-on-a-mac) ([#32](https://github.com/whit3rabbit/oh-my-bundsh/pull/32))
 - `bundsh desktop` opens the Web UI in a window of its own, with the same plugins and settings. `bundsh desktop --install` adds an icon for it. For macOS, Windows and Linux, but not Linux on ARM. [What differs there](docs/DESKTOP.md) ([#31](https://github.com/whit3rabbit/oh-my-bundsh/pull/31))
 - A gauge beside the model selector shows how full the context is, in place of the ring below the message box. Click it to see what fills the context, from messages to MCP tools and memory files, and to choose when it is compacted ([#42](https://github.com/whit3rabbit/oh-my-bundsh/pull/42))
+- Network: see which hosts bundsh and the programs of your sessions connect to, as it happens, with their DNS lookups, for everything or for one session. A log on this computer is optional and off. [What it cannot see](packages/network/README.md#what-is-seen-and-what-is-not)
 
 ### Fixed
 

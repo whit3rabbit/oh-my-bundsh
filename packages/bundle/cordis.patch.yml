@@ -47,6 +47,8 @@
       name: '@bundsh/thinking'
     - id: bundsh-themes
       name: '@bundsh/themes'
+    - id: bundsh-network
+      name: '@bundsh/network'
     - id: bundsh-gallery
       name: '@bundsh/gallery'
     # Opt-in: it needs a GPU, an open browser page and a download of about 280 MB.

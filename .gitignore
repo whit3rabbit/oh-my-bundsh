@@ -12,6 +12,7 @@ coverage/
 packages/context/client.js
 packages/ghostty/client.js
 packages/model-switch/client.js
+packages/network/client.js
 packages/providers/client.js
 packages/sidebar/client.js
 packages/skills-manager/client.js
