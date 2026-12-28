@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Added
+
+- Session info: a tab of the right sidebar that shows what a session did and sent. It draws each run as a timeline of its model calls and tool calls. It shows the tokens and cache hits of each call, the system prompt and tools in effect, and what the next request holds. Every stored event is there as JSON. It shows tokens, never money: the engine has no price for a model. [What it reads](packages/session-info/README.md#what-it-reads-and-what-it-does-not)
+
 ## [0.0.4] - 2026-12-28
 
 Smart routes, an audit of the network, and images for Docker. The engine is now `v0.4.0-rc.1-bun1.5.0-r5-privacy`.

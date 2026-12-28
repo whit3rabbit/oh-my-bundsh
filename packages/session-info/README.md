@@ -1,0 +1,41 @@
+# @bundsh/session-info
+
+Shows what a session did and what it sent: each of its runs with its model calls and tool calls, the tokens, cache hits and errors of each, the system prompt and tools the model has, and the stored data behind the chat. It only reads: it changes nothing of a session, and the model gets no tool for it.
+
+It is on by default. To turn it off, run `bundsh plugin disable session-info` and restart `bundsh`.
+
+## Where to find it
+
+Open a session, press **+** in the sidebar on the right, and pick **Session info** from the list of tabs. When the list has no room for it, it is under **More**. The tab has five sections and a **Refresh** button.
+
+| Section | What it shows |
+| --- | --- |
+| Overview | Figures over the whole session: runs, model calls, tool calls, errors, input and output tokens and the cache hit rate. The session as the engine has it (its id, model, reasoning, folder, context window and state), the tokens of each model, the subagents it started, and the engine's own process. |
+| Trace | The same figures for the entries loaded, a chart of each model call's input with the part that came from the provider's cache, and the runs newest first. Each run is one turn, drawn as a waterfall: a model call from its step's start to its reply, a tool call from its call to its result, and a call a program made inside one. Markers stand between them: the prompt or the tools changing, a compaction, a retry, a notice added to the context. Open a row for its figures, and **Show entry** for the whole event as JSON. |
+| Prompt | The system prompt the model has, section by section in its order, with each section's estimated size and **Copy the prompt**. Then the tools declared to the model, each opening to its description and parameters. |
+| Context | What the next request sends, estimated by part (system prompt, tools, user, assistant, tool results) as one bar, the provider's own count of the last request, and every message of the context with its size. |
+| Data | The session's record, and every event as the engine stored it, newest first, each opening to its JSON. |
+
+In **Trace** and **Data**, **Load earlier entries** fetches the next page of older entries. A run that is still at work grows as the session runs, and its calls without a result run on to now.
+
+## What it reads, and what it does not
+
+- It reads the log of a session that is **open** in the engine. One that is closed answers "This session is not open."
+- The prompt is replayed from the system messages the session stored: what the model was sent, in its order. It is not a fresh render of what the next turn would send.
+- Sizes in **Prompt** and **Context** are estimated from characters, about four to a token. The tokens in **Overview**, **Trace** and the last request are the provider's own count.
+- There is no cost in tokens. The engine has no price for any model, so the tab shows tokens and cache, never money.
+- A reasoning-token count is shown only when every call of a sum reported one.
+
+## Privacy
+
+It makes no network request, except from the page to the engine that serves it, and only while its tab is on screen: it asks each second whether a running session moved, and more slowly when the session is at rest. It keeps nothing on disk.
+
+Its routes answer only the signed-in owner. They send the text of the session's prompt, its tool declarations and its stored events, which is what the tab is for: the same page already shows them in the chat and in the engine's own Trajectory view. It gives the model no tool, so nothing of it reaches a provider.
+
+## For developers
+
+`src/host.ts` reads a session's event log in one pass and summarizes it: `indexOf()` finds what an entry needs from entries that may be on another page, `entryOf()` makes one small `Entry` per event, `detailOf()` folds the system messages into the prompt in effect, and `overviewOf()` gathers the session's facts. `src/trace.ts` is pure and builds the trace on the page from the entries it has loaded, so the trace grows as earlier pages arrive.
+
+The browser half registers a page tab type in the engine's own sidebar on the right (`ctx.sidebarRightTabs`) and is committed in `lib`, because the browser cannot load TypeScript. After a change in `packages/session-info/src/client`, `src/trace.ts`, `src/shared.ts` or `src/format.ts`, run `bun scripts/build-session-info.ts`. `tests/session-info.test.ts` fails when `lib` is out of date.
+
+The idea and the sections follow the **Session Info** pane of [Pi Roam](https://github.com/earendil-works/pi), Earendil's app for the Pi coding agent. That package ships without a license, so none of its code is here: this is written for the engine's own event log, in this repository's style.

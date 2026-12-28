@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <style>
+    text { font: 13px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: #1f2a44 }
+    .h { font: 27px Georgia, "Times New Roman", serif }
+    .b { font-weight: 600 }
+    .s { font-size: 11px; fill: #7b86a0 }
+    .k { font-size: 10px; fill: #7b86a0 }
+    .m { font: 11px ui-monospace, Menlo, Consolas, monospace }
+    .e { text-anchor: end }
+    .card { fill: #fff; stroke: #dfe5f3 } .line { stroke: #dfe5f3 }
+    .fig { fill: #f7f9fd; stroke: #dfe5f3 }
+  </style>
+  <rect width="640" height="360" fill="#f5f7fc"/>
+  <text x="32" y="64" class="h">What a session</text>
+  <text x="32" y="96" class="h">did, and spent</text>
+  <text x="32" y="126" class="s">Each run with its model and tool calls,</text>
+  <text x="32" y="145" class="s">the tokens, cache hits and errors,</text>
+  <text x="32" y="164" class="s">the prompt in effect and the stored data.</text>
+  <rect x="244.5" y="16.5" width="372" height="328" rx="12" class="card"/>
+  <path d="M262 52.5h337" class="line"/>
+  <text x="262" y="44" class="b">Overview</text>
+  <text x="340" y="44" class="b" fill="#257de0">Trace</text>
+  <rect x="336" y="50" width="36" height="2" rx="1" fill="#257de0"/>
+  <text x="384" y="44">Prompt</text>
+  <text x="440" y="44">Context</text>
+  <text x="506" y="44">Data</text>
+
+  <rect x="262" y="66" width="74" height="40" rx="6" class="fig"/>
+  <text x="270" y="80" class="k">Runs</text><text x="270" y="97" class="b">1</text>
+  <rect x="342" y="66" width="84" height="40" rx="6" class="fig"/>
+  <text x="350" y="80" class="k">Model calls</text><text x="350" y="97" class="b">3</text>
+  <rect x="432" y="66" width="76" height="40" rx="6" class="fig"/>
+  <text x="440" y="80" class="k">Tool calls</text><text x="440" y="97" class="b">2</text>
+  <rect x="514" y="66" width="85" height="40" rx="6" class="fig"/>
+  <text x="522" y="80" class="k">Cache hit</text><text x="522" y="97" class="b">62%</text>
+
+  <text x="262" y="128" class="b">Context per request</text>
+  <text x="599" y="128" class="s e">the stronger shade came from the cache</text>
+  <rect x="300" y="152" width="22" height="46" fill="#b9d6f7"/><rect x="300" y="176" width="22" height="22" fill="#4a8fe6"/>
+  <rect x="330" y="140" width="22" height="58" fill="#b9d6f7"/><rect x="330" y="158" width="22" height="40" fill="#4a8fe6"/>
+  <rect x="360" y="136" width="22" height="62" fill="#b9d6f7"/><rect x="360" y="150" width="22" height="48" fill="#4a8fe6"/>
+  <path d="M262 198.5h337" class="line"/>
+
+  <text x="262" y="222" class="b">Runs</text>
+  <rect x="262" y="232" width="337" height="100" rx="6" class="fig"/>
+  <text x="272" y="248" class="m b">hi who are you?</text>
+  <text x="589" y="248" class="s e">14:02:11 · 9.2 s · 3/2</text>
+  <text x="278" y="266" class="m" fill="#4a8fe6">opus · 5.3K → 115</text>
+  <rect x="412" y="259" width="114" height="6" rx="2" fill="#4a8fe6"/><text x="589" y="266" class="s e">2.8 s</text>
+  <text x="278" y="284" class="m" fill="#2fae7d">read</text>
+  <rect x="521" y="277" width="5" height="6" rx="1.5" fill="#2fae7d"/><text x="589" y="284" class="s e">120 ms</text>
+  <text x="278" y="302" class="m" fill="#4a8fe6">opus · 7.3K → 75</text>
+  <rect x="466" y="295" width="60" height="6" rx="2" fill="#4a8fe6"/><text x="589" y="302" class="s e">2 s</text>
+  <text x="278" y="320" class="m" fill="#2fae7d">edit</text>
+  <rect x="521" y="313" width="5" height="6" rx="1.5" fill="#2fae7d"/><text x="589" y="320" class="s e">98 ms</text>
+</svg>

@@ -1,0 +1,527 @@
+/* The tab's look: its bar, the sections' blocks, figures, tables, folds, and the trace's chart and waterfall. */
+
+.tab,
+.pane {
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+}
+
+.tab {
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+}
+
+.toolbar > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.refresh {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+.refresh:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.note {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.faded {
+  color: var(--dsw-alias-label-tertiary);
+  font-weight: 400;
+}
+
+.error {
+  margin: 0;
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.mono {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+
+.link {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--dsw-alias-label-primary);
+  text-decoration: underline;
+}
+
+.link:disabled {
+  color: var(--dsw-alias-label-tertiary);
+  cursor: default;
+  text-decoration: none;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: 8px;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+}
+
+.figureLabel {
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.figureValue {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pairs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr);
+  column-gap: 12px;
+}
+
+.pair dt {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.pair dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th {
+  padding: 2px 6px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 600;
+  text-align: start;
+  white-space: nowrap;
+}
+
+/* Over its numbers: the rule above is more specific than .number. */
+.table th.number {
+  text-align: end;
+}
+
+.table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  vertical-align: top;
+}
+
+.number {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.fold {
+  min-width: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+}
+
+.foldTrigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  list-style: none;
+}
+
+.foldTrigger::-webkit-details-marker {
+  display: none;
+}
+
+.foldTrigger::before {
+  content: '';
+  flex: none;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 4px 0 4px 6px;
+  border-color: transparent transparent transparent var(--dsw-alias-label-tertiary);
+  transition: transform 0.1s;
+}
+
+.fold[open] > .foldTrigger::before {
+  transform: rotate(90deg);
+}
+
+.foldTrigger:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  border-radius: var(--dsw-radius-md);
+}
+
+.foldTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.foldPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 10px 10px 24px;
+  min-width: 0;
+}
+
+.raw {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rawBar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.copy {
+  padding: 2px 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm);
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.copy:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.pre {
+  margin: 0;
+  max-height: 32rem;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The trace */
+
+.chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 80px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  overflow-x: auto;
+}
+
+.chartBar {
+  position: relative;
+  flex: 1 0 3px;
+  max-width: 2.5rem;
+  min-height: 1px;
+  display: flex;
+  flex-direction: column-reverse;
+  background: var(--dsw-alias-state-business-tertiary);
+}
+
+.chartCached {
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.chartBar[data-error] {
+  background: var(--dsw-alias-state-error-secondary);
+}
+
+.chartBar[data-after]::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -2px;
+  top: -8px;
+  bottom: 0;
+  border-inline-start: 2px dashed var(--dsw-alias-border-l3);
+}
+
+.spans {
+  display: flex;
+  flex-direction: column;
+}
+
+.span {
+  display: grid;
+  /* The name keeps half: a model's name and its tokens are the row, and a narrow pane would cut the output count. */
+  grid-template-columns: minmax(8rem, 50%) minmax(0, 1fr) 3.5rem;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 6px;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.span:hover,
+.span[data-open] {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.spanName {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.spanName[data-depth='1'] {
+  padding-inline-start: 16px;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-tertiary);
+}
+
+.dot[data-kind='model'] {
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.dot[data-kind='tool'],
+.dot[data-kind='sub'] {
+  background: var(--dsw-alias-state-success-primary);
+}
+
+.dot[data-kind='waiting'] {
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+.dot[data-error] {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+.track {
+  position: relative;
+  height: 12px;
+}
+
+.bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  border-radius: 2px;
+}
+
+.bar[data-kind='model'] {
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.bar[data-kind='firstToken'] {
+  background: var(--dsw-alias-state-business-tertiary);
+}
+
+.bar[data-kind='tool'] {
+  background: var(--dsw-alias-state-success-primary);
+}
+
+/* A program's sub-call: the colour of the tool call around it, lighter, so that call stays the stronger bar. */
+.bar[data-kind='sub'] {
+  background: var(--dsw-alias-state-success-primary);
+  opacity: 0.5;
+}
+
+/* A call waiting for its result: striped on to the end of the track, its end not known. */
+.bar[data-kind='waiting'] {
+  background: repeating-linear-gradient(-45deg, var(--dsw-alias-state-warn-primary) 0 4px, var(--dsw-alias-state-warn-tertiary) 4px 8px);
+}
+
+.bar[data-error] {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+.spanTime {
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: end;
+}
+
+/* A marker is one line; its whole text is its tooltip. */
+.marker {
+  margin-inline-start: 6px;
+  padding: 2px 6px;
+  border-inline-start: 2px dashed var(--dsw-alias-border-l3);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail {
+  margin: 2px 0 8px 16px;
+  padding: 8px 10px;
+  border-inline-start: 2px solid var(--dsw-alias-border-l3);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail > p {
+  margin: 0;
+}
+
+/* The context of the next request, by part */
+
+.stack {
+  display: flex;
+  height: 20px;
+  border-radius: var(--dsw-radius-sm);
+  overflow: hidden;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.partSystem,
+.partTools,
+.partUser,
+.partAssistant,
+.partTool {
+  box-shadow: inset -1px 0 0 var(--dsw-alias-bg-base);
+}
+
+.partSystem {
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.partTools {
+  background: var(--dsw-alias-state-business-tertiary);
+}
+
+.partUser {
+  background: var(--dsw-alias-state-success-primary);
+}
+
+.partAssistant {
+  background: var(--dsw-alias-state-success-tertiary);
+}
+
+.partTool {
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-inline-end: 6px;
+  border-radius: 2px;
+}
