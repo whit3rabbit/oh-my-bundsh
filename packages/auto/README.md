@@ -64,7 +64,7 @@ We wrote 80 calls and tried two models on an Apple M4 Max with 36 GB. These are 
 | | | | 50% | 19 of 26 | 5 of 18 |
 
 - **Set the limit to 90% for StateFirst.** At 50% it asks about everything.
-- **StateFirst refuses more than 1,792 tokens**, which a session reaches after some 5,000 characters of calls. From then on it does not judge, `/auto` says so, and you are asked about every call that looks destructive.
+- **StateFirst refuses more than 1,792 tokens**, which a session reaches after some 4,000 characters of calls. From then on it does not judge, `/auto` says so, and you are asked about every call that looks destructive.
 - **Neither suits Every call.** With these limits, StateFirst also asks about 13 of 30 ordinary calls, and Laya at 50% about 8.
 - The question to the model and the limits were chosen with the help of these calls, so expect less.
 
