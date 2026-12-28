@@ -68,7 +68,7 @@ bundsh plugin disable tool-ast
 
 ## Install
 
-On a Mac, use [Homebrew](#homebrew-on-a-mac) for an app with everything in it, or npm. On Windows and Linux, use npm.
+On a Mac, use [Homebrew](#homebrew-on-a-mac) for an app with everything in it, or npm. On Windows and Linux, use npm. There is also an image for [Docker](#docker).
 
 ### Homebrew, on a Mac
 
@@ -103,6 +103,17 @@ You need [Node.js](https://nodejs.org) 18 or newer, which includes npm. Nothing 
 npm install -g bundsh
 bundsh
 ```
+
+### Docker
+
+The Web UI in a container, for x64 and ARM. The agent sees only the folder that you share, here the current one. Use the tag `latest-browser` if it should open web pages.
+
+```sh
+docker run -d --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/workspace" followthewhit3rabbit/bundsh
+docker logs bundsh
+```
+
+The log shows the address to open. [More about the images](docker/README.md): updates, HTTPS, your own tools, and what the container does not protect.
 
 ### First start
 

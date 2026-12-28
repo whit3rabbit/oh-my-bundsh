@@ -1,0 +1,8 @@
+- insert:
+    - id: docker-probe
+      name: '@fixture/docker-probe'
+    - id: scripted-agent
+      name: '@fixture/scripted-agent'
+      config:
+        scenarios: /test/scenarios.json
+        output: /tmp/outcomes.json

@@ -1,0 +1,94 @@
+# bundsh in Docker
+
+The Web UI of [Oh My BunDSH](https://github.com/whit3rabbit/oh-my-bundsh#readme), a private-by-default coding agent, with every plugin. For `linux/amd64` and `linux/arm64`, at [`followthewhit3rabbit/bundsh`](https://hub.docker.com/r/followthewhit3rabbit/bundsh).
+
+| Tag | What is in it | Download |
+| --- | --- | --- |
+| `latest` | bundsh, bash, git, curl, an SSH client, ripgrep, `bun` and `bunx` | About 190 MB |
+| `latest-browser` | The same, and Chromium for the [agent's browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) | About 330 MB |
+
+Each version of bundsh has its own tags too, such as `0.0.3` and `0.0.3-browser`.
+
+## Run it
+
+In the folder of your project:
+
+```sh
+docker run -d --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/workspace" followthewhit3rabbit/bundsh
+docker logs bundsh
+```
+
+Open the `http://localhost:3080/?token=...` address from the log, and add a provider in **Settings > Models**. **Whoever has the address can run commands in the container**, so keep it to yourself. The token changes with each start, and a browser that used one stays signed in.
+
+- **Your data** is in the volume `bundsh-home`: sessions, settings and API keys. It stays when you replace the container.
+- **Your project** is in `/workspace`. The container runs as user 1000, so on Linux that user must be allowed to write to the folder.
+- **A model server on your computer**, such as Ollama, is not at `localhost` in there. Use `host.docker.internal`, and on Linux add `--add-host host.docker.internal:host-gateway`. The server must accept connections from the container, not only from `localhost`.
+
+Other commands go to `bundsh`, or run a program of the image:
+
+```sh
+docker exec bundsh bundsh plugin enable worktree
+docker restart bundsh
+```
+
+**Update:** `docker pull followthewhit3rabbit/bundsh`, then `docker rm -f bundsh` and the first command again.
+
+## Settings
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DSH_PUBLIC_URL` | `http://localhost:3080/` | The address that the log shows. Set it when you publish another port |
+| `DSH_TRUSTED_HOSTS` | None | Host names that browsers may use, separated by spaces |
+| `DSH_PERMISSION_MODE` | `workspace-write` | `read-only`, `workspace-write` or `danger-full-access` |
+
+What starts with `-` after the name of the image goes to the Web UI. To reach it from another computer, use HTTPS: put a proxy in front, or give it a certificate:
+
+```sh
+docker run -d --name bundsh -p 3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/workspace" -v /path/to/certs:/certs:ro \
+  -e DSH_PUBLIC_URL=https://bundsh.example:3080/ -e DSH_TRUSTED_HOSTS=bundsh.example \
+  followthewhit3rabbit/bundsh --tls-cert /certs/chain.pem --tls-key /certs/key.pem
+```
+
+## Add your own tools
+
+There is no Node.js, Python or compiler in the image, so the agent cannot run the tests of most projects. Add what yours needs:
+
+```dockerfile
+FROM followthewhit3rabbit/bundsh
+USER root
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends nodejs npm python3 python3-debugpy python3-venv \
+  && rm -rf /var/lib/apt/lists/*
+USER dsh
+```
+
+With `python3-debugpy`, the agent also gets the `debug` tool.
+
+## Safety
+
+- **The sandbox works with Docker's default settings.** Commands of the agent can write only to the project and temporary folders. That uses Landlock, which needs Linux 5.13 or newer. It limits neither reading nor the network. Without it, the agent's commands are refused. [dsh-bun](https://github.com/whit3rabbit/dsh-bun/blob/privacy/docker/README.md#sandbox) describes a stricter sandbox, which needs a less strict container.
+- **Chromium runs without its own sandbox**, because Docker's default settings block it. A page that breaks out of Chromium could read what the container's user can, your API keys included. Use the plain tag if you do not need a browser.
+- **Do not mount Docker's socket or your home folder.** The agent could then reach what the container keeps from it.
+
+## Limits
+
+- `bundsh desktop`, Computer Use and Office previews do not work here.
+- Only Debian's packages at the time of the build are in the image. An update of bundsh brings newer ones.
+
+## Build it
+
+From what npm serves. `ENGINE` is the tag in the `upstream.json` of that version, without the `v`:
+
+```sh
+docker build --build-arg VERSION=0.0.3 --build-arg ENGINE=0.4.0-rc.1-bun1.5.0-r4-privacy -t bundsh:test docker
+```
+
+From a clone, on ARM. On x64, use `linux-x64`. For the browser, add `--build-arg VARIANT=-browser`, and `browser` instead of `slim`:
+
+```sh
+bun scripts/pack-npm.ts linux-arm64
+docker build --build-context packages=dist/npm --build-arg ENGINE="$(jq -r '.tag | ltrimstr("v")' packages/launcher/upstream.json)" -t bundsh:test docker
+node docker/test/smoke.mjs bundsh:test slim
+```
+
+The test fails on an emulated processor, because Landlock is missing there.
