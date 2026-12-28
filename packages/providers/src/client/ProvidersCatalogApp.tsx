@@ -532,7 +532,8 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
         </div>
       )}
 
-      <div className="bpv-sections" hidden={!stateLoaded}>
+      {/* Not `hidden`, which the style of this list overrides. Before that, a saved provider would open as a new one. */}
+      {stateLoaded && <div className="bpv-sections">
         {tab === 'configured' && filteredCustomConfigured.length > 0 && (
           <div className="bpv-section">
             <div className="bpv-section-head">
@@ -651,7 +652,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
             </div>
           )
         })}
-      </div>
+      </div>}
 
       {removalModal}
     </section>
