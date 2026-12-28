@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Cards",
+    "description": "Lets the model answer with charts, comparison tables and small calculators that you can use in the chat. A card can only fill the message box, never send."
+  }
+}

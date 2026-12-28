@@ -67,6 +67,7 @@
         "@bundsh/debug": "workspace:*",
         "@bundsh/dispatch": "workspace:*",
         "@bundsh/gallery": "workspace:*",
+        "@bundsh/genui": "workspace:*",
         "@bundsh/ghostty": "workspace:*",
         "@bundsh/herdr": "workspace:*",
         "@bundsh/lsp": "workspace:*",
@@ -319,6 +320,22 @@
       },
       "optionalPeers": [
         "@deepseek-ai/cordis",
+      ],
+    },
+    "packages/genui": {
+      "name": "@bundsh/genui",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.3.0",
+        "@deepseek-ai/dsh-skill": "0.4.0-rc.1",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.3.0",
+        "@deepseek-ai/dsh-skill": "^0.4.0-rc.1",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+        "@deepseek-ai/dsh-skill",
       ],
     },
     "packages/ghostty": {
@@ -1001,6 +1018,8 @@
     "@bundsh/dispatch": ["@bundsh/dispatch@workspace:packages/dispatch"],
 
     "@bundsh/gallery": ["@bundsh/gallery@workspace:packages/gallery"],
+
+    "@bundsh/genui": ["@bundsh/genui@workspace:packages/genui"],
 
     "@bundsh/ghostty": ["@bundsh/ghostty@workspace:packages/ghostty"],
 

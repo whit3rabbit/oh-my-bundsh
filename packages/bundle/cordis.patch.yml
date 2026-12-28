@@ -65,3 +65,7 @@
     - id: bundsh-pet
       name: '@bundsh/pet'
       disabled: true
+    # Off, because it puts a line about cards into every session, and small models may use them badly.
+    - id: bundsh-genui
+      name: '@bundsh/genui'
+      disabled: true

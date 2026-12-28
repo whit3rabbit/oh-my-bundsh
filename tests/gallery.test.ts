@@ -10,7 +10,7 @@ interface Turned { application: string; enabled?: boolean; diagnostic?: string }
 interface Result { plugins: Plugin[]; switched: Record<string, [Turned, Turned]>; error?: string }
 
 const names = readdirSync(packages).filter(name => !['launcher', 'bundle'].includes(name))
-const optIn = ['auto', 'pet', 'worktree']
+const optIn = ['auto', 'genui', 'pet', 'worktree']
 const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/package.json'))('jsdom')
 
 describe('in the Web UI', () => {
