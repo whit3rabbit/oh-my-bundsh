@@ -12,7 +12,7 @@ Oh My BunDSH 是一个 coding agent（编程智能体），可以在浏览器或
 
 34 秒看完各个插件，有配乐：
 
-https://github.com/user-attachments/assets/a6283101-4a4a-48e2-a572-a255ba4a99d8
+https://github.com/user-attachments/assets/ab4d735b-622c-4a65-8b3f-2a1f491a9dcb
 
 界面会跟随浏览器的语言，也可以在设置中切换为中文。引擎和侧边栏已有中文，其他插件的页面目前大多只有英文，所以下文保留它们的英文名称。链接的文档大多也是英文。
 
