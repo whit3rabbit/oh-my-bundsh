@@ -16,7 +16,7 @@ import { argumentText, buildInput } from './input.ts'
 import type { Live } from './config.ts'
 import { megabytes, Model } from './model.ts'
 import { destructive, judge, type Score } from './policy.ts'
-import { API, destinationOf, isLocal, nameOf, readChoice, type Choice, type Status, type TestResult } from './shared.ts'
+import { API, destinationOf, isLocal, limitOf, nameOf, readChoice, type Choice, type Status, type TestResult } from './shared.ts'
 import { State, type Entry } from './state.ts'
 
 export const name = 'bundsh-auto'
@@ -101,7 +101,7 @@ export function apply(ctx: Context, config: Live): void {
       const built = buildInput(agent.session.snapshotEvents(), { id: exec.callId, tool: exec.name, args: exec.arguments }, by.approver === 'bert')
       score = await (local ? broker.score(built, exec.signal) : hosted.score(by, built, exec.signal))
     }
-    const reason = judge(call, score, { askAt: by.askAt, scope: by.scope, by: nameOf(by) })
+    const reason = judge(call, score, { askAt: limitOf(by), scope: by.scope, by: nameOf(by) })
     const entry: Entry = { tool: exec.name, ...asked && { by: by.approver }, ...score && { p: score.p, complete: score.complete }, ms: Math.round(performance.now() - started), result: 'run' }
     judged.set(exec.token, entry)
     if (!reason || decision.kind === 'ask') return decision

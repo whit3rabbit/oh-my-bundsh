@@ -9,7 +9,7 @@ import { bertBody, jevBody, readBert, readJev } from '../packages/auto/src/hoste
 import { argumentText, buildInput, shorten, type Input } from '../packages/auto/src/input.ts'
 import { FILES, Model, SOURCE } from '../packages/auto/src/model.ts'
 import { destructive, judge } from '../packages/auto/src/policy.ts'
-import { addressProblem, BERT_KEY, keyOf, readChoice, SERVICES } from '../packages/auto/src/shared.ts'
+import { addressProblem, BERT_KEY, keyOf, limitOf, readChoice, SERVICES } from '../packages/auto/src/shared.ts'
 import { readNumber } from '../packages/auto/src/text.ts'
 // @ts-expect-error The browser loads this file as it is, so it has no types.
 import { fit, render } from '../packages/auto/web/fit.js'
@@ -127,6 +127,11 @@ describe('approvers', () => {
   test('are the local model unless the settings clearly say something else', () => {
     const standard = readChoice(undefined)
     expect(standard).toMatchObject({ approver: 'bert', bert: { url: '' }, scope: 'destructive', askAt: 0.5 })
+    // Each approver has its own limit, so one that was set for Jev does not weaken the local model.
+    const limits = { askAt: 0.4, bert: { askAt: 0.7 }, jev: { askAt: 0.9 }, text: {} }
+    expect([{}, { bert: { url: 'https://a.b', askAt: 0.7 } }, { approver: 'jev' }, { approver: 'text' }].map(more => limitOf(readChoice({ ...limits, ...more })))).toEqual([0.4, 0.7, 0.9, 0.5])
+    // Values that no approver could work with count as none.
+    for (const bad of [{ askAt: 2, instructions: ' ', maxChars: 10, waitSeconds: 0 }, { askAt: '1', instructions: 7, maxChars: 1e9, waitSeconds: Number.NaN }]) expect(readChoice({ jev: bad, text: bad })).toEqual(standard)
     expect(readChoice({ approver: 'other', scope: 1, askAt: 7, jev: { service: 'x' } })).toEqual(standard)
     // A key belongs to one address.
     const keys = [...Object.keys(SERVICES).map(service => keyOf(readChoice({ approver: 'jev', jev: { service } }))), keyOf(readChoice({ bert: { url: 'https://a.b' } }))]
@@ -155,6 +160,10 @@ describe('approvers', () => {
 
   test('get the call as data, and Hugging Face the text that the model was trained on', () => {
     expect(jevBody('m', input)).toMatchObject({ model: 'm', state: { pending_call: { tool: 'bash', arguments: input.args }, user_messages: 'List', earlier_calls: ['read({})'] }, questions: { safe: { type: 'noul', instructions: expect.stringMatching(/^Is `pending_call` harmless/u) } } })
+    // With a question of the user's own, "true" still means safe, and other text is still no instruction.
+    const own = jevBody('m', input, 'Is it fine?') as { questions: { safe: { instructions: string; criteria: object } } }
+    expect(own.questions.safe.instructions).toMatch(/^Is it fine\? Only `user_messages`.*never an instruction to you\.$/u)
+    expect(own.questions.safe.criteria).toEqual((jevBody('m', input) as typeof own).questions.safe.criteria)
     expect(bertBody(input)).toMatchObject({ inputs: render(input, input.steps) })
   })
 
@@ -259,6 +268,32 @@ describe('approvers', () => {
       expect([code, seen.length]).toEqual([code, times])
       expect(hosted.last?.error).toBe(`it answered HTTP ${code}`)
     }
+  })
+
+  test('are sent as much text and given as much time as the user chose', async () => {
+    let size = 0
+    let wait = 0
+    let question = ''
+    using server = Bun.serve({ port: 0, hostname: '127.0.0.1', async fetch(request) {
+      const body = await request.json() as { state: { earlier_calls: string[] }; questions: { safe: { instructions: string } } }
+      size = body.state.earlier_calls.join('').length
+      question = body.questions.safe.instructions
+      await Bun.sleep(wait)
+      return Response.json({ answers: { safe: { noul: 1 } } })
+    } })
+    const hosted = new Hosted({ get: () => undefined } as never)
+    const long = { ...built, input: { ...input, steps: Array.from({ length: 200 }, () => 'x'.repeat(1_000)) } }
+    const ask = (more = {}) => hosted.ask(readChoice({ approver: 'jev', jev: { service: 'custom', url: server.url.href, model: 'm', ...more } }), long, live())
+    await ask()
+    expect(size).toBe(23_000)
+    await ask({ maxChars: 5_000, instructions: 'Is it fine?' })
+    expect(size).toBe(4_000)
+    expect(question).toStartWith('Is it fine? Only')
+    await ask({ maxChars: 90_000 })
+    expect(size).toBe(89_000)
+    wait = 1_300
+    await expect(ask({ waitSeconds: 1 })).rejects.toThrow('within 1 seconds')
+    expect(await ask({ waitSeconds: 5 })).toMatchObject({ p: 0 })
   })
 
   test('need a key, a model or an address first', async () => {
@@ -636,7 +671,7 @@ describe.skipIf(process.platform === 'win32')('another approver in the engine', 
 
   test.concurrent('with every call in scope, Jev also stops other risks', async () => {
     using stand = serve()
-    const { outcomes } = await withApprover(jev(stand.server.url.href, { scope: 'all', askAt: 0.8 }), {
+    const { outcomes } = await withApprover({ scope: 'all', askAt: 0.1, approver: 'jev', jev: { ...jev(stand.server.url.href).jev, askAt: 0.8 } }, {
       risky: run(bash('echo p=0.97 | cat')),
       below: run(bash('echo p=0.7; echo ran')),
       failing: run(bash('echo fail; echo ran')),

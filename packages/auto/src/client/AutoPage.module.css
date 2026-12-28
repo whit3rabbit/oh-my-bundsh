@@ -116,6 +116,30 @@
   font-size: 13px;
 }
 
+textarea.input {
+  height: auto;
+  padding: 6px 10px;
+  line-height: 20px;
+  resize: vertical;
+}
+
+.advanced summary {
+  width: fit-content;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.advanced[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.advanced[open] > :not(summary) {
+  margin-top: 12px;
+}
+
 .row .input {
   flex: 1 1 160px;
 }

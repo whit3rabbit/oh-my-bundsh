@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { API, AUTO_NS, BERT_KEY, SERVICES, addressProblem, destinationOf, isLocal, keyOf, readChoice, type Choice, type Kind, type Scope, type ServiceId, type Status, type TestResult } from '../shared.ts'
+import { API, AUTO_NS, BERT_KEY, INSTRUCTIONS, MAX_CHARS, SERVICES, WAIT_SECONDS, addressProblem, destinationOf, isLocal, keyOf, limitOf, readChoice, type Choice, type Kind, type Scope, type ServiceId, type Status, type TestResult, type Tuning } from '../shared.ts'
 import css from './AutoPage.module.css'
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: { code: string; message: string } }
@@ -49,6 +49,11 @@ function valueOf<T>(result: Result<T>): T {
 }
 const messageOf = (cause: unknown): string => cause instanceof Error ? cause.message : String(cause)
 const percent = (p: number): string => `${Math.round(p * 100)}%`
+
+const whole = ({ min, max }: { min: number; max: number }) => (value: string): string | undefined =>
+  /^\d{1,6}$/u.test(value) && Number(value) >= min && Number(value) <= max ? undefined : `A whole number from ${min} to ${max}`
+/** Another model's scores mean something else, so a limit does not follow to it. */
+const withoutLimit = <T extends Tuning>({ askAt: _askAt, ...rest }: T): Omit<T, 'askAt'> => rest
 
 async function request<T>(path: string, method: 'GET' | 'POST' = 'POST'): Promise<T> {
   const response = await fetch(`${API}/${path}`, { method, credentials: 'same-origin', ...method === 'POST' && { headers: { 'x-bundsh-auto': '1' } } })
@@ -147,6 +152,50 @@ function ModelPicker({ offers, onPick }: { offers: readonly Offer[]; onPick: (of
       </ul>
       {found.length === 0 && <p className={css.hint}>{offers.length === 0 ? 'No provider has a model yet. Add one under Settings > Providers.' : 'No model matches.'}</p>}
     </div>
+  )
+}
+
+const LABELS = {
+  jev: ['Question', 'Yes must mean that the call may run. The model gets the parts pending_call, user_messages and earlier_calls.'],
+  text: ['Rules', 'What should score high and what low. The format of the answer is added.'],
+} as const
+
+/** What to change for a model of one's own. A field that is emptied goes back to the default. */
+function Advanced({ of, tuning, disabled, onSave }: { of: 'jev' | 'text'; tuning: Tuning; disabled: boolean; onSave: (change: Pick<Tuning, 'instructions' | 'maxChars' | 'waitSeconds'>) => void }) {
+  const [label, hint] = LABELS[of]
+  const { instructions, maxChars, waitSeconds } = tuning
+  const changed = instructions !== undefined || maxChars !== undefined || waitSeconds !== undefined
+  const shown = instructions ?? INSTRUCTIONS[of]
+  const number = (value: string): number | undefined => value === '' ? undefined : Number(value)
+  return (
+    <details className={css.advanced}>
+      <summary>Advanced{changed ? ' (changed)' : ''}</summary>
+      <label className={css.field}>
+        <span>{label}</span>
+        <textarea
+          key={shown}
+          className={css.input}
+          aria-label={label}
+          defaultValue={shown}
+          disabled={disabled}
+          rows={of === 'jev' ? 3 : 8}
+          onBlur={(event) => {
+            const next = event.currentTarget.value.trim()
+            if (next === '') event.currentTarget.value = INSTRUCTIONS[of]
+            if (next !== shown) onSave({ instructions: next === '' || next === INSTRUCTIONS[of] ? undefined : next })
+          }}
+        />
+        <span className={css.hint}>{hint}</span>
+      </label>
+      <Field label="Longest text to send (characters)" value={maxChars === undefined ? '' : String(maxChars)} placeholder={String(MAX_CHARS.standard)} disabled={disabled} problem={whole(MAX_CHARS)} onSave={(value) => { onSave({ maxChars: number(value) }) }} />
+      <p className={css.hint}>The call, your messages and the calls before it. The oldest calls are left out first. Less is faster, and fits a model with a small window.</p>
+      <Field label="Wait for an answer (seconds)" value={waitSeconds === undefined ? '' : String(waitSeconds)} placeholder={String(WAIT_SECONDS.standard)} disabled={disabled} problem={whole(WAIT_SECONDS)} onSave={(value) => { onSave({ waitSeconds: number(value) }) }} />
+      <p className={css.hint}>The agent waits too. Without an answer, you are asked about calls that look destructive.</p>
+      <div className={css.row}>
+        <Button variant="outline" size="sm" disabled={disabled || !changed} onClick={() => { onSave({ instructions: undefined, maxChars: undefined, waitSeconds: undefined }) }}>Reset to defaults</Button>
+        <span className={css.hint}>After a change, press Test and look at the limit again.</span>
+      </div>
+    </details>
   )
 }
 
@@ -269,7 +318,8 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
 
   if (choice === null) return <div className={css.section}><h2 className={css.title}>Auto mode</h2>{error !== null && <p className={css.error} role="alert">{error}</p>}</div>
 
-  const { approver, bert, jev, text, scope, askAt } = choice
+  const { approver, bert, jev, text, scope } = choice
+  const askAt = limitOf(choice)
   const locked = !writable
   const key = keyOf(choice)
   const keyField = (of: string, optional: boolean): ReactNode => key !== undefined && (
@@ -332,17 +382,18 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
               <span>Service</span>
               <select className={css.input} aria-label="Service" disabled={locked} value={jev.service} onChange={(event) => {
                 const next = event.currentTarget.value as ServiceId
-                save(now => ({ jev: { ...now.jev, service: next, model: '' } }))
+                save(now => ({ jev: { ...withoutLimit(now.jev), service: next, model: '' } }))
               }}>
                 {Object.entries(SERVICES).map(([id, { name }]) => <option key={id} value={id}>{name}</option>)}
               </select>
             </label>
             {jev.service === 'custom' && (
-              <Field label="Address of Jev" value={jev.url} placeholder="https://.../v1/systemone" disabled={locked} problem={addressProblem} onSave={(url) => { moveTo(now => ({ jev: { ...now.jev, url } }), SERVICES.custom.key) }} />
+              <Field label="Address of Jev" value={jev.url} placeholder="https://.../v1/systemone" disabled={locked} problem={addressProblem} onSave={(url) => { moveTo(now => ({ jev: { ...withoutLimit(now.jev), url } }), SERVICES.custom.key) }} />
             )}
-            <Field label="Model name" value={jev.model} placeholder={service.model || 'As the service calls it'} disabled={locked} onSave={(model) => { save(now => ({ jev: { ...now.jev, model } })) }} />
+            <Field label="Model name" value={jev.model} placeholder={service.model || 'As the service calls it'} disabled={locked} onSave={(model) => { save(now => ({ jev: { ...withoutLimit(now.jev), model } })) }} />
             {keyField(service.name, jev.service === 'custom')}
             {jev.service === 'openrouter' && <p className={css.hint}>The same key as for OpenRouter under Settings &gt; Providers. OpenRouter's other decision models work too.</p>}
+            <Advanced of="jev" tuning={jev} disabled={locked} onSave={(change) => { save(now => ({ jev: { ...now.jev, ...change } })) }} />
           </>
         )}
         {approver === 'text' && (
@@ -353,7 +404,7 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
               {offer !== undefined && offer.efforts.length > 0 && (
                 <select className={css.input} aria-label="Thinking effort" disabled={locked} value={text.reasoningEffort ?? ''} onChange={(event) => {
                   const effort = event.currentTarget.value
-                  save(({ text: { provider, model } }) => ({ text: { provider, model, ...effort && { reasoningEffort: effort } } }))
+                  save(({ text: now }) => ({ text: { ...now, reasoningEffort: effort || undefined } }))
                 }}>
                   <option value="">Lowest effort</option>
                   {offer.efforts.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
@@ -361,8 +412,9 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
               )}
               <Button variant="outline" size="sm" disabled={locked || offers === null} aria-expanded={picking} onClick={() => { setPicking(!picking) }}>{picking ? 'Close' : 'Choose model'}</Button>
             </div>
-            {picking && offers !== null && <ModelPicker offers={offers} onPick={({ provider, model }) => { setPicking(false); save(() => ({ text: { provider, model } })) }} />}
-            <p className={css.hint}>The agent waits for each answer, up to 10 seconds. A small, fast model is enough.</p>
+            {picking && offers !== null && <ModelPicker offers={offers} onPick={({ provider, model }) => { setPicking(false); save(now => ({ text: { ...withoutLimit(now.text), provider, model, reasoningEffort: undefined } })) }} />}
+            <p className={css.hint}>The agent waits for each answer, up to {text.waitSeconds ?? WAIT_SECONDS.standard} seconds. A small, fast model is enough.</p>
+            <Advanced of="text" tuning={text} disabled={locked} onSave={(change) => { save(now => ({ text: { ...now.text, ...change } })) }} />
           </>
         )}
       </div>
@@ -371,13 +423,19 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
       {scope === 'all' && isLocal(choice) && <p className={css.hint}>The model on this computer took 49 of 88 harmless calls of a real session for risky. Expect many questions.</p>}
 
       <Field
+        // Otherwise the number that was typed for one approver can stay on the screen for the next.
+        key={`${approver} ${isLocal(choice)}`}
         label="Ask from a risk of (percent)"
         value={String(Math.round(askAt * 100))}
         disabled={locked}
-        problem={value => /^\d{1,3}$/u.test(value) && Number(value) <= 100 ? undefined : 'A whole number from 0 to 100'}
-        onSave={(value) => { if (value !== '') save(() => ({ askAt: Number(value) / 100 })) }}
+        problem={whole({ min: 0, max: 100 })}
+        onSave={(value) => {
+          if (value === '') return
+          const next = { askAt: Number(value) / 100 }
+          save(now => isLocal(now) ? next : { [now.approver]: { ...now[now.approver], ...next } })
+        }}
       />
-      <p className={css.hint}>A higher number asks less often and misses more. The same number means something else for another model, so look at it again after a change.</p>
+      <p className={css.hint}>A higher number asks less often and misses more. The same number means something else for another model, so each kind has its own, and another model or address starts at 50 again.</p>
 
       <p className={css.intro}><strong>What is sent: </strong>{sentence(choice)}</p>
 

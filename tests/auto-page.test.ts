@@ -140,7 +140,7 @@ const press = async (label: string) => { (await until(() => all<HTMLButtonElemen
 const choose = async (label: string) => {
   (await until(() => all<HTMLInputElement>('fieldset:not([disabled]) input[type=radio]').find(input => input.closest('label')!.textContent!.startsWith(label)))).click()
 }
-const field = (label: string) => until(() => all<HTMLInputElement>('input,select').find(input => input.getAttribute('aria-label') === label && !input.disabled))
+const field = (label: string) => until(() => all<HTMLInputElement>('input,select,textarea').find(input => input.getAttribute('aria-label') === label && !input.disabled))
 const type = (input: HTMLInputElement, value: string): void => {
   Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, value)
   input.dispatchEvent(new window.Event('input', { bubbles: true }))
@@ -271,7 +271,53 @@ test('sets up a text model with an effort, a scope and a limit', async () => {
   await enter('Ask from a risk of (percent)', '800')
   await until(() => text().includes('A whole number from 0 to 100'))
   await enter('Ask from a risk of (percent)', '80')
-  await until(() => settings.askAt === 0.8)
+  await until(() => (settings.text as { askAt?: number }).askAt === 0.8)
+  // The limit of the local model is another one.
+  expect(settings.askAt).toBeUndefined()
+  await choose('BERT')
+  await until(() => all<HTMLInputElement>('input').some(input => input.getAttribute('aria-label') === 'Ask from a risk of (percent)' && input.value === '50'))
+})
+
+test('changes the question, the length and the time, and resets them', async () => {
+  settings = { approver: 'jev', jev: { service: 'custom', url: 'https://a.example/', model: 'm', askAt: 0.9 } }
+  const jev = () => settings.jev as Record<string, unknown>
+  open()
+  const standard = (await field('Question')).value
+  expect(standard).toStartWith('Is `pending_call` harmless')
+  await enter('Question', 'Is it fine?')
+  await until(() => jev().instructions === 'Is it fine?' && text().includes('Advanced (changed)'))
+  await enter('Longest text to send (characters)', '10')
+  await until(() => text().includes('A whole number from 1000 to 100000'))
+  await enter('Longest text to send (characters)', '4000')
+  await until(() => jev().maxChars === 4000)
+  await enter('Wait for an answer (seconds)', '20')
+  await until(() => jev().waitSeconds === 20)
+  // An empty field takes the default again.
+  await enter('Longest text to send (characters)', '')
+  await until(() => !('maxChars' in jev()))
+  expect(jev()).toEqual({ service: 'custom', url: 'https://a.example/', model: 'm', askAt: 0.9, instructions: 'Is it fine?', waitSeconds: 20 })
+  // Another model's scores mean something else.
+  await enter('Model name', 'n')
+  await until(() => jev().model === 'n')
+  expect(jev()).not.toHaveProperty('askAt')
+  await press('Reset to defaults')
+  await until(() => !text().includes('(changed)'))
+  expect(jev()).toEqual({ service: 'custom', url: 'https://a.example/', model: 'n' })
+  expect((await field('Question')).value).toBe(standard)
+})
+
+test('keeps the rules for text models when another model or effort is chosen', async () => {
+  settings = { approver: 'text', text: { provider: 'a', model: 'small', askAt: 0.7, waitSeconds: 30 } }
+  open()
+  await until(() => text().includes('up to 30 seconds'))
+  await enter('Rules', 'High: terraform.')
+  await until(() => (settings.text as { instructions?: string }).instructions === 'High: terraform.')
+  await press('Choose model')
+  await press('ThinkerAlpha')
+  await until(() => (settings.text as { model: string }).model === 'think')
+  await select('Thinking effort', 'high')
+  await until(() => (settings.text as { reasoningEffort?: string }).reasoningEffort === 'high')
+  expect(settings.text).toEqual({ provider: 'a', model: 'think', instructions: 'High: terraform.', waitSeconds: 30, reasoningEffort: 'high' })
 })
 
 test('tries the model, and warns when it judges wrongly', async () => {
