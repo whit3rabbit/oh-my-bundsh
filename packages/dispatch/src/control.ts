@@ -21,8 +21,17 @@ const MAX_TRACKED_PARENTS = 64
 
 export function registerControlTools(ctx: Context, config: DispatchConfig): void {
   const pendingNotifications = new Map<SessionId, QueuedNotice[]>()
-  /** The root that owns each run. A session that was closed and opened again is a new Agent, which the engine does not notify. */
-  const owners = new Map<string, Agent>()
+  /** Identity token for each root Agent, so disposed Agents can be GC'd while reopened ones still mismatch. */
+  const tokens = new WeakMap<Agent, symbol>()
+  const tokenOf = (agent: Agent): symbol => {
+    let token = tokens.get(agent)
+    if (token === undefined) {
+      token = Symbol()
+      tokens.set(agent, token)
+    }
+    return token
+  }
+  const owners = new Map<string, symbol>()
 
   const rootOf = (agent: Agent | undefined): Agent | undefined => {
     try {
@@ -35,7 +44,7 @@ export function registerControlTools(ctx: Context, config: DispatchConfig): void
   ctx.on('subagent/start', (info) => {
     // An external child has no Agent here, but its parent does.
     const owner = rootOf(ctx.agents.get(info.id)) ?? rootOf(ctx.agents.get(info.parentSessionId))
-    if (owner !== undefined) owners.set(info.runId, owner)
+    if (owner !== undefined) owners.set(info.runId, tokenOf(owner))
   }, { global: true })
 
   ctx.on('subagent/end', (info) => {
@@ -45,7 +54,8 @@ export function registerControlTools(ctx: Context, config: DispatchConfig): void
     if (info.stopReason === 'aborted') return
     // dsh-subagent has already told a parent that is still in the tree that started the run.
     const parent = ctx.agents.get(info.parentSessionId)
-    if (parent !== undefined && (owner === undefined || rootOf(parent) === owner)) return
+    const parentRoot = parent === undefined ? undefined : rootOf(parent)
+    if (parent !== undefined && (owner === undefined || (parentRoot !== undefined && tokenOf(parentRoot) === owner))) return
     if (getWorkspaceRegistry(ctx)?.archivedSessionIds.includes(info.parentSessionId) === true) {
       pendingNotifications.delete(info.parentSessionId)
       return

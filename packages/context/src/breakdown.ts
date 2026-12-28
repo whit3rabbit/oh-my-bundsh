@@ -79,8 +79,21 @@ function addMemoryFiles(files: Map<string, Item>, message: SourcedMessage, token
   const changes = (Array.isArray(source.changes) ? source.changes as Record<string, unknown>[] : [])
     .filter((change): change is { path: string; action: string } => typeof change.path === 'string')
   const text = message.content.map(block => block.text ?? '').join('\n')
+  const findHeading = (path: string): number => {
+    const marker = `nstructions from: ${path}`
+    let from = 0
+    while (from <= text.length - marker.length) {
+      const at = text.indexOf(marker, from)
+      if (at < 0) return -1
+      const after = text[at + marker.length]
+      if (after === undefined || after === '\n' || after === '\r') return at
+      from = at + 1
+    }
+    return -1
+  }
   const starts = changes
-    .map(({ path }) => ({ path, at: text.indexOf(`nstructions from: ${path}`) }))
+    .filter(({ action }) => action !== 'remove')
+    .map(({ path }) => ({ path, at: findHeading(path) }))
     .filter(({ at }) => at >= 0)
     .sort((a, b) => a.at - b.at)
   const sizes = new Map(starts.map(({ path, at }, index) => {

@@ -631,6 +631,8 @@ async function handleFsWatchFrame(
     return
   try {
     const cwd = await activeWorktreeRootOf(ctx, sessionId, await sessionCwdOf(ctx, sessionId))
+    if (ws.readyState !== WebSocket.OPEN)
+      return
     const dir = resolveTarget(cwd, path)
     if (frame.op === 'unwatch') {
       watchers.remove(dir)

@@ -60,10 +60,16 @@ export class Servers {
   }
 
   /** Before the plugin's files are replaced or deleted. The next `sync` starts what should run. */
-  stop(id: string): void {
-    for (const [key, server] of this.running) {
-      if (server.id === id) this.end(key, server.stop)
-    }
+  stop(id: string): Promise<void> {
+    const work = this.queue.then(() => {
+      for (const [key, server] of this.running) {
+        if (server.id === id) this.end(key, server.stop)
+      }
+    }).catch((error: unknown) => {
+      this.ctx.logger.warn(`marketplace: ${String(error)}`)
+    })
+    this.queue = work
+    return work
   }
 
   private end(key: string, stop: () => void): void {
@@ -92,11 +98,16 @@ export class Servers {
     const started: string[] = []
     for (const [key, { id, entry }] of wanted) {
       if (this.running.has(key) || !this.host) continue
+      const waiter = Promise.withResolvers<void>()
+      this.starting.set(key, waiter)
       try {
-        this.running.set(key, { id, settings: JSON.stringify(entry), stop: this.host.mcpManager.register(key, entry) })
-        this.starting.set(key, Promise.withResolvers())
+        const stop = this.host.mcpManager.register(key, entry)
+        this.running.set(key, { id, settings: JSON.stringify(entry), stop })
         started.push(key)
-      } catch (error) { this.fail(key, error) }
+      } catch (error) {
+        this.starting.delete(key)
+        this.fail(key, error)
+      }
     }
     return started
   }
@@ -109,16 +120,27 @@ export class Servers {
 
   private async settings(plugin: Plugin, { command, args, env, url, headers }: ServerPart): Promise<McpServerRegistration> {
     const PATH = trustedPath(process.env.PATH ?? '', process.cwd())
-    const fill = (value: string): string => expand(value, plugin, PATH)
-    const table = (values: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, fill(value)]))
-    if (command === undefined) return { transport: 'streamable-http', url: fill(url ?? ''), headers: table(headers) }
-    const program = fill(command)
+    const credentials = this.ctx.get('credentials') as { describe?: (ref: string) => Promise<{ configured: boolean }> } | undefined
+    const hasCredential = async (name: string): Promise<boolean> => {
+      if (process.env[name]) return true
+      if (credentials?.describe === undefined) return false
+      try {
+        return (await credentials.describe(name)).configured
+      } catch {
+        return false
+      }
+    }
+    const fill = (value: string): Promise<string> => expand(value, plugin, PATH, hasCredential)
+    const table = async (values: Record<string, string>): Promise<Record<string, string>> =>
+      Object.fromEntries(await Promise.all(Object.entries(values).map(async ([key, value]) => [key, await fill(value)] as const)))
+    if (command === undefined) return { transport: 'streamable-http', url: await fill(url ?? ''), headers: await table(headers) }
+    const program = await fill(command)
     // Never looked up in the working directory: neither the program, nor what it starts itself.
     const path = isAbsolute(program) ? program : /[\\/]/u.test(program) ? insidePlugin(program, plugin.root)
       : await this.ctx.subprocess.resolveExecutable(program, { PATH }).catch(() => { throw new Error(`${program} is not installed`) })
     return {
-      transport: 'stdio', command: path, args: args.map(fill), cwd: plugin.root,
-      env: { PATH, CLAUDE_PLUGIN_ROOT: plugin.root, CLAUDE_PLUGIN_DATA: plugin.data, ...table(env) },
+      transport: 'stdio', command: path, args: await Promise.all(args.map(fill)), cwd: plugin.root,
+      env: { PATH, CLAUDE_PLUGIN_ROOT: plugin.root, CLAUDE_PLUGIN_DATA: plugin.data, ...await table(env) },
     }
   }
 }
@@ -131,14 +153,27 @@ export function serverName(id: string, server: string): string {
 }
 
 /** The engine looks up `credential` values when it connects: those that the user stored, then environment variables. */
-function expand(value: string, plugin: Plugin, PATH: string): string {
-  return value.replace(/\$\{([^}]*)\}/gu, (whole, inner: string) => {
-    if (inner === 'CLAUDE_PLUGIN_ROOT') return plugin.root
-    if (inner === 'CLAUDE_PLUGIN_DATA') return plugin.data
-    if (inner === 'PATH') return PATH
-    const [, name, fallback] = /^([a-z_]\w*)(?::-(.*))?$/isu.exec(inner) ?? []
-    // One server serves every session, so it has no project.
-    if (name === undefined || name.startsWith('CLAUDE_')) throw new Error(`it uses ${whole}, which is not supported`)
-    return fallback !== undefined && !process.env[name] ? fallback : `\${credential:${name}}`
-  })
+async function expand(value: string, plugin: Plugin, PATH: string, hasCredential: (name: string) => Promise<boolean>): Promise<string> {
+  const matches = [...value.matchAll(/\$\{([^}]*)\}/gu)]
+  if (matches.length === 0) return value
+  let out = ''
+  let last = 0
+  for (const match of matches) {
+    const [whole, inner = ''] = match
+    const index = match.index ?? 0
+    out += value.slice(last, index)
+    last = index + whole.length
+    if (inner.includes('${')) throw new Error(`it uses ${whole}, which is not supported`)
+    if (inner === 'CLAUDE_PLUGIN_ROOT') out += plugin.root
+    else if (inner === 'CLAUDE_PLUGIN_DATA') out += plugin.data
+    else if (inner === 'PATH') out += PATH
+    else {
+      const [, name, fallback] = /^([a-z_]\w*)(?::-(.*))?$/isu.exec(inner) ?? []
+      // One server serves every session, so it has no project.
+      if (name === undefined || name.startsWith('CLAUDE_')) throw new Error(`it uses ${whole}, which is not supported`)
+      out += fallback !== undefined && !(await hasCredential(name)) ? fallback : `\${credential:${name}}`
+    }
+  }
+  out += value.slice(last)
+  return out
 }

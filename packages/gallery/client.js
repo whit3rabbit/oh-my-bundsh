@@ -105,7 +105,10 @@ window.__ModuleLoader__.load({
           return () => { listeners.delete(listener) }
         },
       })
-      const refresh = () => { if (listeners.size > 0) void load() }
+      const refresh = () => {
+        problem = undefined
+        if (listeners.size > 0) void load()
+      }
 
       // Without these the engine calls itself "DSH Local Build", because its own name is only for DeepSeek's builds.
       ctx.slots.inject('sidebar.brand.name', () => ctx.slots.register({ name: 'sidebar.brand.name' }, () => PRODUCT))

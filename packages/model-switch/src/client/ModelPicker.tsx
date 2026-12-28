@@ -71,12 +71,15 @@ export function ModelPicker({
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
   const valueRef = useRef(value)
   const onChangeRef = useRef(onChange)
+  const disabledRef = useRef(disabled)
   const id = useId()
 
   valueRef.current = value
   onChangeRef.current = onChange
+  disabledRef.current = disabled
 
   const seedFromCurrent = (current: ModelSelectionConfig | undefined): void => {
+    if (disabledRef.current) return
     if (valueRef.current !== undefined) return
     if (current === undefined || !current.provider || !current.model) return
     onChangeRef.current({
@@ -197,13 +200,16 @@ export function ModelPicker({
     const items = itemRefs.current.filter((item): item is HTMLButtonElement => item !== null)
     if (items.length === 0) return
     const active = items.findIndex(item => item === document.activeElement)
-    const next = (Math.max(active, 0) + offset + items.length) % items.length
+    const next = active === -1
+      ? (offset > 0 ? 0 : items.length - 1)
+      : (active + offset + items.length) % items.length
     items[next]?.focus()
   }
 
   const onRootKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key === 'Escape' && open) {
       event.preventDefault()
+      event.stopPropagation()
       if (pane !== 'root') setPane('root')
       else close(true)
       return

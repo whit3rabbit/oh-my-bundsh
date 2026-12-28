@@ -26,8 +26,10 @@ export const megabytes = Math.round(Object.values(FILES).reduce((sum, [, bytes])
 
 export class Model {
   readonly #dir: string
-  constructor(home: string, private readonly source = SOURCE, private readonly files = FILES) {
+  readonly #source: string
+  constructor(home: string, source = SOURCE, private readonly files = FILES) {
     this.#dir = join(home, 'model', COMMIT)
+    this.#source = source.replace(/\/+$/u, '')
   }
 
   installed(): boolean {
@@ -52,7 +54,7 @@ export class Model {
       const target = join(this.#dir, name)
       const partial = `${target}.${process.pid}.partial`
       try {
-        const response = await fetch(`${this.source}/${name}`, { signal })
+        const response = await fetch(`${this.#source}/${name}`, { signal })
         if (!response.ok || !response.body) throw new Error(`${name}: the server answered HTTP ${response.status}`)
         const hash = createHash('sha256')
         const writer = Bun.file(partial).writer()

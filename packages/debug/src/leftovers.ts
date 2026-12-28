@@ -9,7 +9,7 @@ export const MARK = 'BUNDSH_DEBUG_SESSION'
 export interface Entry { pid: number; parent: number; group: number; started: string; marked: boolean }
 
 /** Every process of this machine. Empty where there is no way to ask. */
-function processes(mark: string): Entry[] {
+async function processes(mark: string): Promise<Entry[]> {
   const wanted = `${MARK}=${mark}`
   if (process.platform === 'linux') {
     return readdirSync('/proc').filter(name => /^\d+$/u.test(name)).flatMap((name) => {
@@ -33,8 +33,18 @@ function processes(mark: string): Entry[] {
     })
   }
   if (process.platform !== 'darwin') return []
-  const { stdout } = Bun.spawnSync(['/bin/ps', '-axwwE', '-o', 'pid=,ppid=,pgid=,lstart=,command='], { env: { LC_ALL: 'C' }, stdin: 'ignore', stderr: 'ignore', timeout: 5000 })
-  return stdout.toString().split('\n').flatMap((line) => {
+  const proc = Bun.spawn(['/bin/ps', '-axwwE', '-o', 'pid=,ppid=,pgid=,lstart=,command='], { env: { LC_ALL: 'C' }, stdin: 'ignore', stdout: 'pipe', stderr: 'ignore' })
+  const timer = setTimeout(() => { proc.kill() }, 5000)
+  let stdout = ''
+  try {
+    stdout = await new Response(proc.stdout).text()
+    await proc.exited
+  } catch {
+    return []
+  } finally {
+    clearTimeout(timer)
+  }
+  return stdout.split('\n').flatMap((line) => {
     const [, pid, parent, group, started, command] = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+\s+\S+\s+\S+\s+\S+\s+\S+)\s+(.*)$/u.exec(line) ?? []
     return pid === undefined ? [] : [{
       pid: Number(pid), parent: Number(parent), group: Number(group), started: started ?? '', marked: ` ${command} `.includes(` ${wanted} `),
@@ -60,14 +70,14 @@ export function family(all: Entry[], self = process.pid): Entry[] {
   return [...found].filter(({ pid, group }) => !protectedPid(pid) && !protectedGroup(group))
 }
 
-export const findFamily = (mark: string): Entry[] => family(processes(mark))
+export const findFamily = async (mark: string): Promise<Entry[]> => family(await processes(mark))
 
 /** End what is left of a session. `before` is what it consisted of when it was asked to end. */
-export function endLeftovers(mark: string, before: Entry[]): void {
+export async function endLeftovers(mark: string, before: Entry[]): Promise<void> {
   const known = new Set(before.map(({ pid, started }) => `${pid} ${started}`))
   // A process can start another one while we look, so look again.
   for (let round = 0; round < 5; round++) {
-    const all = processes(mark)
+    const all = await processes(mark)
     // The start time tells a process from a later one with the same number.
     const left = family(all.map(entry => known.has(`${entry.pid} ${entry.started}`) ? { ...entry, marked: true } : entry))
     if (left.length === 0) return
@@ -76,6 +86,6 @@ export function endLeftovers(mark: string, before: Entry[]): void {
         process.kill(pid, 'SIGKILL')
       } catch { /* gone already */ }
     }
-    Bun.sleepSync(20)
+    await Bun.sleep(20)
   }
 }

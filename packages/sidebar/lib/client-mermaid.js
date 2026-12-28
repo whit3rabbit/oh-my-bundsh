@@ -3236,6 +3236,7 @@ globalThis.__dshChunks__["mermaid"] = (require, collectStyle) => {
 		}, [scheduleRender]);
 		(0, react.useEffect)(() => () => {
 			generationRef.current += 1;
+			window.clearTimeout(copyTimer.current);
 		}, []);
 		const onCopy = (0, react.useCallback)(() => {
 			if (copied) return;

@@ -64,6 +64,7 @@ export function parseForkArgs(rawInput: string): ParsedForkArgs | { readonly err
       }
       if (rest.length === 0) return undefined
       const next = takeToken()
+      if (next.token.startsWith('-')) return undefined
       rest = next.remainder
       return next.token.length > 0 ? next.token : undefined
     }

@@ -62,10 +62,13 @@ export function nudge(color: Rgba, backgrounds: Rgba[], least: number): Rgba {
   const worst = (candidate: Rgba): number => Math.min(...backgrounds.map(background => contrast(candidate, background)))
   if (worst(color) >= least) return color
   const [first] = backgrounds
-  const target = first && isDark(first) ? WHITE : BLACK
-  for (let step = 1; step <= 20; step++) {
-    const candidate = mix(color, target, step / 20)
-    if (worst(candidate) >= least) return candidate
+  const preferred = first && isDark(first) ? WHITE : BLACK
+  const alternate = preferred === WHITE ? BLACK : WHITE
+  for (const target of [preferred, alternate]) {
+    for (let step = 1; step <= 20; step++) {
+      const candidate = mix(color, target, step / 20)
+      if (worst(candidate) >= least) return candidate
+    }
   }
-  return target
+  return worst(preferred) >= worst(alternate) ? preferred : alternate
 }

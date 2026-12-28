@@ -115,9 +115,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function parseFrontmatter(text: string): { data: Record<string, unknown>; body: string; hasBlock: boolean; yamlError?: string } {
-  const match = /^---\r?\n(.*?)^---[ \t]*(?:\r?\n|$)(.*)/msu.exec(text)
-  if (!match) return { data: {}, body: text, hasBlock: false }
-  const [, head = '', body = ''] = match
+  const openLen = text.startsWith('---\r\n') ? 5 : text.startsWith('---\n') ? 4 : 0
+  if (openLen === 0) return { data: {}, body: text, hasBlock: false }
+  const rest = text.slice(openLen)
+  const close = /^---[ \t]*(?:\r?\n|$)/mu.exec(rest)
+  if (!close) return { data: {}, body: text, hasBlock: false }
+  const head = rest.slice(0, close.index)
+  const body = rest.slice(close.index + close[0].length)
   try {
     const parsed = Bun.YAML.parse(head)
     if (isRecord(parsed)) return { data: parsed, body, hasBlock: true }
@@ -543,13 +547,13 @@ export function buildStateView(
   }
 
   // Also include project-level precedence? For global view we compute shadowing within global; for project view, include both.
-  const winners = new Map<string, string>()
+  const winners = new Map<string, RawDiscovered>()
   const sortedByRank = [...rawItems].sort((a, b) => a.root.rank - b.root.rank || a.name.localeCompare(b.name))
   for (const item of sortedByRank) {
     if (item.error) continue
     if (disabledSources.has(item.root.key)) continue
     if (isDisabled(item.name)) continue
-    if (!winners.has(item.name)) winners.set(item.name, item.root.label)
+    if (!winners.has(item.name)) winners.set(item.name, item)
   }
 
   const skills: SkillItem[] = rawItems.map((item) => {
@@ -564,9 +568,9 @@ export function buildStateView(
       status = 'disabled'
     } else {
       const winner = winners.get(item.name)
-      if (winner && winner !== item.root.label) {
+      if (winner && winner !== item) {
         status = 'shadowed'
-        shadowedBy = winner
+        shadowedBy = winner.root.label
       }
     }
     const truncated = truncateCatalogDescription(item.description)
@@ -712,7 +716,13 @@ export function readSkillDetail(
     let seen = 0
     // Links are listed but not followed: a repository can link a folder to itself or to `/`, and this walk blocks the host.
     const walk = (prefix: string): void => {
-      for (const entry of readdirSync(join(item.folder, prefix), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      let entries
+      try {
+        entries = readdirSync(join(item.folder, prefix), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))
+      } catch {
+        return
+      }
+      for (const entry of entries) {
         if (files.length >= MAX_LISTED_FILES || ++seen > MAX_LISTED_ENTRIES) return
         if (SKIP_DIRS.has(entry.name)) continue
         const rel = prefix ? `${prefix}/${entry.name}` : entry.name
@@ -857,7 +867,12 @@ export function importSkillUpload(
     } catch (error) {
       // A workspace can be on another volume than the home folder.
       if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error
-      cpSync(stagedSkill, target, { recursive: true })
+      try {
+        cpSync(stagedSkill, target, { recursive: true })
+      } catch (copyError) {
+        rmSync(target, { recursive: true, force: true })
+        throw copyError
+      }
     }
   } finally {
     rmSync(stage, { recursive: true, force: true })

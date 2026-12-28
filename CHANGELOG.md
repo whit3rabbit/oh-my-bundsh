@@ -12,6 +12,20 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 - Network: the requests of one session are now in **Session info > Network**, and the tab in the right sidebar is gone. The Network page on the left still shows everything, and now also how much each request sent and received
 - The context gauge beside the model picker is now a ring with the percentage. The pill before it looked like a switch
+- Sidebar: **Pull** from a repository in a local folder is refused, as **Push** was. Git would run that repository's programs without our protection. Use a terminal for it
+
+### Fixed
+
+- Code review: the reviewer stays read-only when its session is opened again, and cannot ask for wider permissions
+- Messages between sessions: a session that may use the network differently, or read folders that yours may not, now counts as one with wider permissions, so your approval is needed
+- Sidebar: deleting a file through a link that leaves the workspace is refused, and a search no longer reads a ripgrep configuration
+- `lsp_rename` changes only whole names, and only files in the workspace
+- Marketplace: archives with conflicting or damaged entries are refused, a program of a plugin must be inside its folder, and hooks or MCP servers that a plugin and its marketplace both name run once
+- `/autocompact`: two changes at the same time no longer lose one, and the warning before a compaction no longer comes far too early with a small limit
+- `/fork` no longer takes a flag such as `--ro` as the value of the option before it
+- Skills page: a damaged settings file no longer stops the page. It then starts with the defaults
+- Themes: the text on main buttons is corrected when it could not be read
+- Pet: damaged pictures are refused, and Petdex is not contacted after you disconnect it
 
 ## [0.0.4] - 2026-12-28
 

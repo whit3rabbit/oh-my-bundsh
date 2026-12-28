@@ -56,7 +56,7 @@ export function runHooks(ctx: Context, plugins: () => Plugin[]): void {
     const input = { session_id: agent.session.header.id, transcript_path: '', hook_event_name: event, cwd, ...payload }
     const outputs: HookOutput[] = []
     for (const { plugin, hook } of chosen) {
-      if (hook.async) detached.track(start(plugin, hook, agent, cwd, input, detached.signal))
+      if (hook.async) detached.track(quietly(start(plugin, hook, agent, cwd, input, detached.signal).then(() => undefined)))
       else outputs.push(await start(plugin, hook, agent, cwd, input, signal))
       signal.throwIfAborted()
     }

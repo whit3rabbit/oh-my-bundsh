@@ -70,8 +70,12 @@ export function mergeObject(node: Schema, root: Schema, followed: Followed, budg
   const { anyOf: _any, oneOf: _one, ...merged } = node
   const options: Schema[] = []
   const mergedFollowed = new Set(followed)
+  let truncated = false
   for (const branch of branchesOf(node)) {
-    if (budget.left <= 0) break
+    if (budget.left <= 0) {
+      truncated = true
+      break
+    }
     const [flat, seen] = flatten(branch, root, followed, budget)
     if (flat.type !== undefined && !typesOf(flat).includes('object')) continue
     const [option, further] = mergeObject(flat, root, seen, budget)
@@ -89,10 +93,12 @@ export function mergeObject(node: Schema, root: Schema, followed: Followed, budg
     }
   }
   merged.properties = { ...own, ...Object.fromEntries([...found].map(([name, schemas]) => [name, schemas.length === 1 ? schemas[0] : { anyOf: schemas }])) }
-  const requiredBy = options.map(({ required }) => Array.isArray(required) ? required : [])
-  const required = new Set([...Array.isArray(merged.required) ? merged.required : [], ...requiredBy[0]?.filter(name => requiredBy.every(names => names.includes(name))) ?? []])
-  if (required.size > 0) merged.required = [...required]
-  if (merged.additionalProperties === undefined && options.every(option => option.additionalProperties === false && option.patternProperties === undefined)) merged.additionalProperties = false
+  if (!truncated) {
+    const requiredBy = options.map(({ required }) => Array.isArray(required) ? required : [])
+    const required = new Set([...Array.isArray(merged.required) ? merged.required : [], ...requiredBy[0]?.filter(name => requiredBy.every(names => names.includes(name))) ?? []])
+    if (required.size > 0) merged.required = [...required]
+    if (merged.additionalProperties === undefined && options.every(option => option.additionalProperties === false && option.patternProperties === undefined)) merged.additionalProperties = false
+  }
   return [merged, mergedFollowed]
 }
 

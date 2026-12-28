@@ -154,9 +154,18 @@ describe('edits', () => {
   })
 
   test('that do not fit the text are refused', () => {
-    for (const edits of [[at(0, 1, 4, 'x')], [at(0, 0, 99, 'x')], [at(9, 0, 3, 'x')], [at(0, 0, 3, 'x'), at(0, 2, 5, 'x')]]) {
+    for (const edits of [
+      [at(0, 1, 4, 'x')],
+      [at(0, 0, 99, 'x')],
+      [at(9, 0, 3, 'x')],
+      [at(0, 0, 3, 'x'), at(0, 2, 5, 'x')],
+      [at(0, 6, 6, 'injected')],
+      [at(0, 0, 8, 'whole-file')],
+    ]) {
       expect(() => applyEdits('old text', edits, 'old', 'f')).toThrow('do not replace "old" in f')
     }
+    expect(() => applyEdits('const a = 1\nconst old = 2\n', [at(0, 6, 6, 'x')], 'old', 'f')).toThrow('do not replace "old" in f')
+    expect(() => applyEdits('const a = 1\nconst old = 2\n', [at(0, 0, 24, 'x')], 'old', 'f')).toThrow('do not replace "old" in f')
   })
 
   test('need a name at the position', () => {

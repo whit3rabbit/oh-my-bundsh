@@ -386,6 +386,8 @@ export class SmartCompactionEngine {
       throw error
     }
 
+    await this.firePostCompact(agent, 'auto', outcome.summaryText, signal)
+
     measurement = meter.measure(agent.session, header)
     if (measurement.totalTokens >= budgets.threshold) {
       if (!signal.aborted) {
@@ -411,7 +413,6 @@ export class SmartCompactionEngine {
     }
     this.warnedThreshold.delete(agent)
 
-    await this.firePostCompact(agent, 'auto', outcome.summaryText, signal)
     return outcome.result
   }
 
@@ -721,7 +722,7 @@ export class SmartCompactionEngine {
         } catch (error) {
           if (signal.aborted) throw error
           this.assertStable(session, prepared, wholeSurface)
-          const recovered = this.ctx.waterfall('compaction/summary-error', {
+          const recovered = await this.ctx.waterfall('compaction/summary-error', {
             session,
             sourceEventSeqs: prepared.inputSeqs,
             error,

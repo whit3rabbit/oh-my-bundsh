@@ -103,11 +103,22 @@ export function registerDiagnostics(ctx: Context, extensions: string): void {
       const workspaceRoot = exec.agent === undefined ? undefined : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
       if (workspaceRoot === undefined) throw new LspError('lsp_diagnostics needs a session with a workspace', 'LSP_WORKSPACE_REQUIRED')
       const files: Checked[] = []
+      const lsp = ctx.lsp as typeof ctx.lsp & {
+        syncWorkspace?(workspaceRoot: string, filePaths: readonly string[], signal?: AbortSignal): Promise<void>
+        diagnoseFresh?(request: { filePath: string; workspaceRoot: string }, signal?: AbortSignal): Promise<readonly LspDiagnostic[]>
+      }
+      let synced = false
+      if (typeof lsp.syncWorkspace === 'function' && typeof lsp.diagnoseFresh === 'function') {
+        await lsp.syncWorkspace(workspaceRoot, paths, exec.signal)
+        synced = true
+      }
       let room = MAX_PROBLEMS
       for (const filePath of paths) {
         const late = AbortSignal.timeout(FILE_MS)
+        const sig = exec.signal ? AbortSignal.any([exec.signal, late]) : late
         try {
-          const checked = summarize(filePath, await ctx.lsp.diagnose({ filePath, workspaceRoot }, exec.signal ? AbortSignal.any([exec.signal, late]) : late), room)
+          const found = synced ? await lsp.diagnoseFresh!({ filePath, workspaceRoot }, sig) : await ctx.lsp.diagnose({ filePath, workspaceRoot }, sig)
+          const checked = summarize(filePath, found, room)
           room -= checked.problems.length
           files.push(checked)
         } catch (error) {

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs
 import { dirname, join } from 'node:path'
 import type { CommandInvocation } from '@deepseek-ai/dsh-commands'
 import { CATALOG_FILES, describeSource, isName, parseCatalog, parseSource, type Catalog, type Entry, type Extras, type Source } from './catalog.ts'
-import { digest, fetchText, readFolder, subtree, write, type Snapshot } from './download.ts'
+import { digest, fetchText, localChild, readFolder, subtree, write, type Snapshot } from './download.ts'
 import { serverName, type Servers } from './mcp.ts'
 import { describePrograms, plain, readPlugin, type Plugin } from './plugin.ts'
 import { ask, fenced, register, snapshot, withScratch, type Shared } from './shared.ts'
@@ -100,7 +100,7 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
     if (!market) throw new Error('Its marketplace is gone.')
     if (market.source.type === 'local') {
       const root = market.source.path
-      const folder = source.paths.map(path => join(root, path)).find(path => existsSync(path))
+      const folder = source.paths.map(path => localChild(root, path)).find(path => path !== undefined)
       if (folder === undefined) throw new Error(`${root} has no folder ${source.paths[0]}.`)
       return readFolder(folder)
     }
@@ -154,15 +154,20 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
       const folder = store.folder(id, hash)
       mkdirSync(data, { recursive: true, mode: 0o700 })
       mkdirSync(dirname(folder), { recursive: true, mode: 0o700 })
-      servers.stop(id)
-      await store.update((state) => {
-        rmSync(folder, { recursive: true, force: true })
-        renameSync(staged, folder)
-        state.plugins[id] = {
-          commit: tree.commit, digest: hash, ...entry.version !== undefined && { version: entry.version }, enabled: state.plugins[id]?.enabled ?? true,
-          ...approved && { approved: hash }, extras, installed: state.plugins[id]?.installed ?? new Date().toISOString(),
-        }
-      })
+      await servers.stop(id)
+      try {
+        await store.update((state) => {
+          rmSync(folder, { recursive: true, force: true })
+          renameSync(staged, folder)
+          state.plugins[id] = {
+            commit: tree.commit, digest: hash, ...entry.version !== undefined && { version: entry.version }, enabled: state.plugins[id]?.enabled ?? true,
+            ...approved && { approved: hash }, extras, installed: state.plugins[id]?.installed ?? new Date().toISOString(),
+          }
+        })
+      } catch (error) {
+        await shared.refresh()
+        throw error
+      }
       await shared.refresh()
       if (before && before.digest !== hash) rmSync(store.folder(id, before.digest), { recursive: true, force: true })
       const names = [...skills.names()].filter(([, found]) => found.plugin.id === id).map(([name]) => `/${name}`)
@@ -265,7 +270,7 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
     async uninstall([text]) {
       const id = identify(text, 'installed')
       await store.update((state) => { delete state.plugins[id] })
-      servers.stop(id)
+      await servers.stop(id)
       await shared.refresh()
       rmSync(store.folder(id), { recursive: true, force: true })
       return `Uninstalled ${id}. Files it wrote for itself stay in ${store.data(id)}.`

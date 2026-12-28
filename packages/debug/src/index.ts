@@ -140,9 +140,11 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     const detach = agent.ctx.effect(() => () => end(agent), 'debug session')
     running.set(agent, { session, sandbox: boundary(policy), detach: () => { void detach() } })
     try {
+      const pythonBin = kind === 'python' ? await python(ctx, cwd, workdir, PATH) : undefined
+      if (running.get(agent)?.session !== session) throw new DebugError('Debug session was closed before launch', 'DEBUG_FAILED')
       await session.launch({
         adapter: adapters[kind], command: command.command, args: command.args ?? [],
-        target: { program, directory, module: args.module !== undefined, args: args.args ?? [], cwd, python: kind === 'python' ? await python(ctx, cwd, workdir, PATH) : undefined },
+        target: { program, directory, module: args.module !== undefined, args: args.args ?? [], cwd, python: pythonBin },
         env: { PATH }, breakpoints: locate(args.breakpoints, workdir), signal: exec.signal,
         confine: async (argv, temp) => policy.mode === 'danger-full-access' ? argv : (await ctx.sandbox.confine(argv, {
           ...policy, mode: 'workspace-write', additionalWritableRoots: [...policy.additionalWritableRoots ?? [], temp],
@@ -221,6 +223,8 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         }
         const current = running.get(agent)
         if (!current) throw new DebugError('No program is being debugged. Use launch first', 'DEBUG_NO_SESSION')
+        clearTimeout(current.idle)
+        current.idle = undefined
         const { session } = current
         if (args.action === 'stop') {
           await end(agent)
@@ -272,8 +276,17 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   }))
 }
 
-const boundary = ({ mode, workspaceRoot, additionalWritableRoots, network, denyReadPaths }: SandboxExecutionPolicy & { network?: unknown; denyReadPaths?: unknown }): string =>
-  JSON.stringify([mode, workspaceRoot, additionalWritableRoots ?? [], network ?? null, denyReadPaths ?? []])
+const stable = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(stable)
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const key of Object.keys(value).sort()) out[key] = stable((value as Record<string, unknown>)[key])
+    return out
+  }
+  return value
+}
+
+const boundary = (policy: SandboxExecutionPolicy): string => JSON.stringify(stable(policy))
 
 const locate = (breakpoints: Breakpoint[] = [], workdir: string): Breakpoint[] =>
   breakpoints.map(({ file, ...rest }) => ({ ...rest, file: resolve(workdir, file) }))

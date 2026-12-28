@@ -103,7 +103,7 @@ export function computeBudgets({
   const threshold = shouldClamp ? Math.min(wanted, Math.max(1, stockThreshold - 1)) : wanted
   const clampedByEngine = configured && threshold < wanted
 
-  const warnThreshold = Math.max(1, threshold - warnLead)
+  const warnThreshold = Math.max(1, threshold - Math.min(warnLead, Math.floor(threshold * 0.2)))
   const blockThreshold = Math.max(threshold, effectiveWindow - blockLead)
   const retainTokens = settings.mode === 'reactive'
     ? Math.min(MAX_REACTIVE_RETAIN_TOKENS, Math.floor(threshold * 0.15))

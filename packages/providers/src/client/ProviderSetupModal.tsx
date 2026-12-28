@@ -146,7 +146,8 @@ export function ProviderSetupView({
 
   const keyOptional = Boolean(
     (existing && (existing.keyRef === undefined || existing.key?.configured !== false))
-      || entry?.keyless === true,
+      || entry?.keyless === true
+      || (isCustom && api !== 'google-generative-ai'),
   )
 
   const contextFallback = entry?.contextWindow ?? UNKNOWN_CONTEXT_WINDOW
@@ -239,12 +240,13 @@ export function ProviderSetupView({
   const selectedIds = useMemo(() => new Set(selectedModels.map(m => m.id)), [selectedModels])
 
   const toggleModel = (model: EditableModel): void => {
-    setSelectedModels((prev) => {
-      const exists = prev.some(m => m.id === model.id)
-      const next = exists ? prev.filter(m => m.id !== model.id) : [...prev, model]
-      if (needsDefault && !defaultModel && next.length > 0) setDefaultModel(next[0]!.id)
-      return next
-    })
+    const exists = selectedModels.some(m => m.id === model.id)
+    const next = exists ? selectedModels.filter(m => m.id !== model.id) : [...selectedModels, model]
+    setSelectedModels(next)
+    const kept = next.some(m => m.id === defaultModel) ? defaultModel : ''
+    if (kept !== defaultModel || (needsDefault && !kept && next.length > 0)) {
+      setDefaultModel(needsDefault && !kept ? next[0]?.id ?? '' : kept)
+    }
   }
 
   const addManualModel = (): void => {
@@ -308,9 +310,9 @@ export function ProviderSetupView({
         // An earlier, half-finished save of a new provider may have recorded that it needs no key.
         signIn = { keyRef, wasKeyless: existing ? existing.keyless === true : storedId !== undefined }
       } else if (!isAlreadySaved) {
-        // A key that the reference already holds is used.
+        // Only reuse an existing stored credential for a known catalog entry; never silently attach one to a custom URL.
         const desc = await remote.credentials.describe([keyRef])
-        const held = desc.ok && desc.value[keyRef]?.configured === true
+        const held = entry !== undefined && desc.ok && desc.value[keyRef]?.configured === true
         signIn = held ? { keyRef, wasKeyless: storedId !== undefined } : 'keyless'
       } else if (!existing?.keyless && existing?.key?.configured === false && entry?.keyless === true) {
         signIn = 'keyless'
@@ -341,6 +343,7 @@ export function ProviderSetupView({
       const written = await remote.settings.mutate(ENDPOINTS_NS, ops, revision)
       if (!written.ok) {
         if (written.error.code === 'settings/conflict') {
+          await configForms.ensure({ refresh: true }).catch(() => {})
           setRevision(configForms.getSnapshot().view?.namespaces.find(n => n.ns === ENDPOINTS_NS)?.revision)
         }
         throw new Error(written.error.code === 'settings/conflict'
@@ -490,7 +493,7 @@ export function ProviderSetupView({
             placeholder={
               existing?.key?.configured
                 ? 'Stored — leave blank to keep existing key'
-                : entry?.keyless
+                : (entry?.keyless || (isCustom && keyOptional))
                   ? 'Optional'
                   : 'Paste API key'
             }
@@ -504,7 +507,7 @@ export function ProviderSetupView({
               ? 'This endpoint does not reference a stored key.'
               : existing?.key?.configured
                 ? `Stored under ${existing.keyRef}. Enter a new value to replace it.`
-                : entry?.keyless
+                : (entry?.keyless || (isCustom && keyOptional))
                   ? 'Leave empty to use it without a key.'
                   : 'Stored securely in the harness credential store.'}
           </p>

@@ -300,23 +300,27 @@ window.__ModuleLoader__.load({
       function place() {
         // Also tells the panel that the window has another size.
         // There is room beside the message box in a wide window. In others, start above it, not on its Send button.
-        const { right = 20, bottom = innerWidth < 1240 ? 140 : 20 } = memory.get()
+        const saved = memory.get()
+        const right = Number.isFinite(saved.right) ? saved.right : 20
+        const bottom = Number.isFinite(saved.bottom) ? saved.bottom : (innerWidth < 1240 ? 140 : 20)
         const at = { right: Math.max(0, Math.min(right, innerWidth - WIDTH)), bottom: Math.max(0, Math.min(bottom, innerHeight - HEIGHT - 28)) }
         Object.assign(button.style, { right: `${at.right}px`, bottom: `${at.bottom}px` })
         stage.set(at)
       }
 
+      let stopped = false
       function load() {
         const { pet, hidden } = memory.get()
+        if (stopped) return
         if (hidden || pet === shown) {
           play()
           return
         }
         const image = new Image()
         image.onload = () => {
-          if (memory.get().pet !== pet) return
+          if (stopped || memory.get().pet !== pet) return
           shown = pet
-          height = Math.round(image.naturalHeight / 208)
+          height = Math.max(2, Math.round(image.naturalHeight / 208))
           sprite.style.backgroundImage = `url("${image.src}")`
           sprite.style.backgroundSize = `800% ${height * 100}%`
           bubble.style.marginBottom = `${-Math.round(emptyAbove(image) * HEIGHT)}px`
@@ -324,7 +328,7 @@ window.__ModuleLoader__.load({
           play()
         }
         // The user removed it, for example with `petdex`.
-        image.onerror = () => { if (memory.get().pet === pet && pet !== DEFAULT) memory.set({ pet: DEFAULT }) }
+        image.onerror = () => { if (!stopped && memory.get().pet === pet && pet !== DEFAULT) memory.set({ pet: DEFAULT }) }
         image.src = `/bundsh-pet/${pet}`
       }
 
@@ -360,9 +364,9 @@ window.__ModuleLoader__.load({
         restart()
       })
       let dragged = false
-      const drop = () => {
+      const drop = (event) => {
         const to = drag?.to
-        dragged = to !== undefined
+        dragged = event.type === 'pointerup' && to !== undefined
         drag = undefined
         if (!to) return
         stage.set({ moving: false })
@@ -390,6 +394,7 @@ window.__ModuleLoader__.load({
       place()
       load()
       return () => {
+        stopped = true
         clearTimeout(timer)
         stage.stop()
         for (const wait of settling) clearTimeout(wait)
@@ -558,13 +563,22 @@ window.__ModuleLoader__.load({
       const canvas = useRef(null)
       useEffect(() => {
         let gone = false
+        const controller = new AbortController()
         void (async () => {
-          const sheet = await (await fetch(`/bundsh-pet/${pet}`)).blob()
+          const response = await fetch(`/bundsh-pet/${pet}`, { signal: controller.signal })
+          if (!response.ok) return
+          const sheet = await response.blob()
           const picture = await createImageBitmap(sheet, 0, 0, 192, 208)
-          if (!gone) canvas.current.getContext('2d').drawImage(picture, 0, 0)
-          picture.close()
+          try {
+            if (!gone) canvas.current?.getContext('2d')?.drawImage(picture, 0, 0)
+          } finally {
+            picture.close()
+          }
         })().catch(() => { /* The name is there. */ })
-        return () => { gone = true }
+        return () => {
+          gone = true
+          controller.abort()
+        }
       }, [pet])
       return h('canvas', { ref: canvas, width: 192, height: 208, 'aria-hidden': true })
     }
@@ -653,9 +667,9 @@ window.__ModuleLoader__.load({
               }), { key: 'get', 'aria-label': `Get ${name}` }))
           })),
           found && found.pets.length < found.total && h('div', { key: 'more' }, button(busy === 'more' ? 'Loading…' : 'Show more', () => run('more', async () => {
-            const { pets: next } = await ask(`online/search?q=${encodeURIComponent(query)}&from=${found.pets.length}`)
+            const { pets: next, total } = await ask(`online/search?q=${encodeURIComponent(query)}&from=${found.pets.length}`)
             // The search can have changed in the meantime.
-            setFound(now => now === found ? { ...found, pets: [...found.pets, ...next] } : now)
+            setFound(now => now === found ? { ...found, total, pets: [...found.pets, ...next] } : now)
           }))),
         ])
     }

@@ -235,4 +235,18 @@ describe('in the real engine', () => {
     await bundsh(env, 'plugin', 'disable', 'schema-compat')
     expect((await sent('kimi-k3', hostile, { env })).schema).toEqual(hostile)
   }, 60_000)
+
+  test('repair drops inverted keywords referencing widened definitions and drops unevaluatedProperties on patternProperties loss', () => {
+    const adapted = adapt({
+      type: 'object',
+      $defs: { forbidden: { type: 'string', pattern: '^(?!x).*$' } },
+      properties: {
+        x: { type: 'string', not: { $ref: '#/$defs/forbidden' } },
+      },
+      patternProperties: { '^(?!a).*$': { type: 'string' } },
+      unevaluatedProperties: false,
+    }, 'openai')
+    expect((adapted.properties as Record<string, Schema>).x).not.toHaveProperty('not')
+    expect(adapted).not.toHaveProperty('unevaluatedProperties')
+  })
 })

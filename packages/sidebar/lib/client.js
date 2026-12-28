@@ -8475,14 +8475,14 @@ window.__ModuleLoader__.load({
 				while (true) {
 					const { done, value } = await reader.read();
 					if (done) break;
-					total += value.byteLength;
-					if (total > left) {
+					if (value.byteLength > left) {
 						await reader.cancel();
 						return;
 					}
+					left -= value.byteLength;
+					total += value.byteLength;
 					chunks.push(value);
 				}
-				left -= total;
 				const bytes = new Uint8Array(total);
 				let offset = 0;
 				for (const chunk of chunks) {
@@ -22790,13 +22790,17 @@ window.__ModuleLoader__.load({
 				if (target === void 0) return Promise.resolve(false);
 				if (target.kind === "reveal") return accepted(api.openExternal({
 					action: "reveal",
-					path: absolute
+					path: absolute,
+					sessionId: scope.sessionId,
+					cwd: scope.cwd
 				}));
 				const url = openWithUrl(target, absolute, openWithConfig);
 				if (url === void 0) return Promise.resolve(false);
 				return accepted(api.openExternal({
 					action: "url",
-					url
+					url,
+					sessionId: scope.sessionId,
+					cwd: scope.cwd
 				}));
 			};
 			/**
