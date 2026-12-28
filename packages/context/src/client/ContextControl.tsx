@@ -1,4 +1,4 @@
-/** The pill beside the model picker, and the popup that says what fills the context. */
+/** The ring beside the model picker, and the popup that says what fills the context. */
 import { useEffect, useId, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from 'react'
 import type {} from '@deepseek-ai/dsh-token-meter/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -145,7 +145,7 @@ export function ContextControl({ sessionId, useProjection, useDocumentPortal }: 
   const menuRef = useRef<HTMLDivElement | null>(null)
   const id = useId()
   useDismissOnOutsidePointer(rootRef, open, setOpen, menuRef)
-  // Before the first answer the limit is unknown, and the pill would jump when it arrives.
+  // Before the first answer the limit is unknown, and the ring would jump when it arrives.
   const view = loaded === null ? null : viewOf(pressure, breakdown, loaded.usage)
   const shown = open && view !== null
 
@@ -184,7 +184,12 @@ export function ContextControl({ sessionId, useProjection, useDocumentPortal }: 
           aria-expanded={open}
           onClick={() => { setOpen(!open) }}
         >
-          <span className={css.pill} aria-hidden="true"><span style={{ width: used }} /></span>
+          <svg className={css.ring} viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="6" />
+            {/* A length of 100, so that a dash is a percentage. Round ends keep the first percent visible as a dot. */}
+            <circle cx="8" cy="8" r="6" pathLength={100} strokeDasharray={`${Math.min(view.percent, 100)} 100`} />
+          </svg>
+          <span aria-hidden="true">{used}</span>
         </button>
       </Tooltip>
       {open && (

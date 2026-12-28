@@ -16,6 +16,15 @@
   user-select: text;
 }
 
+/* The message box floats over the end of a view, so the view reaches below it and keeps that part empty. */
+.view {
+  isolation: isolate;
+  flex: 1 1 0;
+  height: auto;
+  margin-block: 1px calc(-1 * var(--dsh-composer-height, 152px));
+  padding-bottom: calc(var(--dsh-composer-height, 152px) + 8px);
+}
+
 .pane {
   display: flex;
   flex-direction: column;

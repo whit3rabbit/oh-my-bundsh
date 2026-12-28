@@ -1,6 +1,6 @@
 # @bundsh/context
 
-A small gauge beside the model picker that shows how full the context is. Click it to see what fills it. It takes the place of the engine's ring below the message box.
+A ring and a percentage beside the model picker that show how full the context is. Click it to see what fills it. It takes the place of the engine's ring below the message box.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/popup-dark.png">

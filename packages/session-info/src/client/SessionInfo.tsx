@@ -158,6 +158,11 @@ export function SessionInfoTab({ sessionId, useTabInfo }: PropsRuntime<'sidebar.
   return <div className={css.tab}><SessionInfo key={String(sessionId)} session={String(sessionId)} visible={tab.visible} /></div>
 }
 
+/** Beside Trajectory, in place of the chat. The engine mounts only the view that is open, so it is always on screen. */
+export function SessionInfoView({ sessionId }: PropsRuntime<'conversation.view'>) {
+  return <div className={`${css.tab} ${css.view}`}><SessionInfo key={String(sessionId)} session={String(sessionId)} visible /></div>
+}
+
 /** The pane of one session: its tabs and Refresh over the section shown. */
 function SessionInfo({ session, visible }: { session: string; visible: boolean }) {
   const id = useId()

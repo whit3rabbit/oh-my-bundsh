@@ -6,7 +6,7 @@ It is on by default. To turn it off, run `bundsh plugin disable session-info` an
 
 ## Where to find it
 
-Open a session, press **+** in the sidebar on the right, and pick **Session info** from the list of tabs. When the list has no room for it, it is under **More**. The tab has five sections and a **Refresh** button.
+Open a session and choose **Session info** above the chat, next to **Trajectory**. In a narrow window it is under **...** there. To keep the chat in view, open it in the sidebar on the right instead: press **+** and pick **Session info**, or look under **More**. Both show the same five sections and a **Refresh** button.
 
 | Section | What it shows |
 | --- | --- |
@@ -36,6 +36,6 @@ Its routes answer only the signed-in owner. They send the text of the session's 
 
 `src/host.ts` reads a session's event log in one pass and summarizes it: `indexOf()` finds what an entry needs from entries that may be on another page, `entryOf()` makes one small `Entry` per event, `detailOf()` folds the system messages into the prompt in effect, and `overviewOf()` gathers the session's facts. `src/trace.ts` is pure and builds the trace on the page from the entries it has loaded, so the trace grows as earlier pages arrive.
 
-The browser half registers a page tab type in the engine's own sidebar on the right (`ctx.sidebarRightTabs`) and is committed in `lib`, because the browser cannot load TypeScript. After a change in `packages/session-info/src/client`, `src/trace.ts`, `src/shared.ts` or `src/format.ts`, run `bun scripts/build-session-info.ts`. `tests/session-info.test.ts` fails when `lib` is out of date.
+The browser half registers one component twice, as a view of the conversation (the slot `conversation.view`) and as a tab type of the engine's sidebar on the right (`ctx.sidebarRightTabs`). It is committed in `lib`, because the browser cannot load TypeScript. After a change in `packages/session-info/src/client`, `src/trace.ts`, `src/shared.ts` or `src/format.ts`, run `bun scripts/build-session-info.ts`. `tests/session-info.test.ts` fails when `lib` is out of date.
 
 The idea and the sections follow the **Session Info** pane of [Pi Roam](https://github.com/earendil-works/pi), Earendil's app for the Pi coding agent. That package ships without a license, so none of its code is here: this is written for the engine's own event log, in this repository's style.
