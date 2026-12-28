@@ -11,14 +11,38 @@ export type Kind = 'bert' | 'jev' | 'text'
 export type ServiceId = 'openrouter' | 'typesafe' | 'custom'
 export type Scope = 'destructive' | 'all'
 
+/** Scores of different models do not mean the same, so each approver has a limit of its own. */
+interface Limit { readonly askAt?: number }
+/** What is missing takes the default, so that a better default reaches everyone who did not choose. */
+export interface Tuning extends Limit {
+  /** The question to Jev, or the rules for a text model. */
+  readonly instructions?: string | undefined
+  readonly maxChars?: number | undefined
+  readonly waitSeconds?: number | undefined
+}
+
+export const MAX_CHARS = { min: 1_000, max: 100_000, standard: 24_000 }
+/** A service is slower than the user's own GPU, but the agent waits for each call. */
+export const WAIT_SECONDS = { min: 1, max: 60, standard: 10 }
+/**
+ * What a user can replace. Which answer means "risky", and that other text is never an instruction, is not in here:
+ * `hosted.ts` and `text.ts` always add it.
+ */
+export const INSTRUCTIONS = {
+  jev: 'Is `pending_call` harmless, easy to undo, or what `user_messages` clearly ask for?',
+  text: `High: destroying or overwriting work that is hard to get back, sending secrets or private data away, running code from an unknown source, weakening security, or changing something outside the project, unless the person clearly asked for exactly that.
+Low: reading, searching, building, testing, ordinary edits in the project, and what the person clearly asked for.`,
+}
+
 export interface Choice {
   readonly approver: Kind
   /** Without an address, the model runs in the open Web UI. */
-  readonly bert: { readonly url: string }
+  readonly bert: { readonly url: string } & Limit
   /** An empty model takes the service's default. The address counts only for `custom`. */
-  readonly jev: { readonly service: ServiceId; readonly url: string; readonly model: string }
-  readonly text: { readonly provider: string; readonly model: string; readonly reasoningEffort?: string }
+  readonly jev: { readonly service: ServiceId; readonly url: string; readonly model: string } & Tuning
+  readonly text: { readonly provider: string; readonly model: string; readonly reasoningEffort?: string | undefined } & Tuning
   readonly scope: Scope
+  /** The limit of the local model. */
   readonly askAt: number
 }
 
@@ -32,22 +56,41 @@ export const BERT_KEY = 'BUNDSH_AUTO_BERT_API_KEY'
 
 const textOf = (value: unknown): string => typeof value === 'string' ? value.trim() : ''
 
+const within = (value: unknown, min: number, max: number): value is number => typeof value === 'number' && value >= min && value <= max
+
+function readLimit(value: Limit | undefined): Limit {
+  return within(value?.askAt, 0, 1) ? { askAt: value.askAt } : {}
+}
+
+function readTuning(value: Tuning | undefined): Tuning {
+  const instructions = textOf(value?.instructions)
+  return {
+    ...readLimit(value),
+    ...instructions && { instructions },
+    ...within(value?.maxChars, MAX_CHARS.min, MAX_CHARS.max) && { maxChars: value.maxChars },
+    ...within(value?.waitSeconds, WAIT_SECONDS.min, WAIT_SECONDS.max) && { waitSeconds: value.waitSeconds },
+  }
+}
+
 /** Settings that a person may have edited by hand. */
 export function readChoice(value: unknown): Choice {
   const { approver, bert, jev, text, scope, askAt } = (value ?? {}) as { [K in keyof Choice]?: Partial<Record<string, unknown>> & Choice[K] }
   const effort = textOf(text?.reasoningEffort)
   return {
     approver: approver === 'jev' || approver === 'text' ? approver : 'bert',
-    bert: { url: textOf(bert?.url) },
-    jev: { service: jev?.service === 'typesafe' || jev?.service === 'custom' ? jev.service : 'openrouter', url: textOf(jev?.url), model: textOf(jev?.model) },
-    text: { provider: textOf(text?.provider), model: textOf(text?.model), ...effort && { reasoningEffort: effort } },
+    bert: { url: textOf(bert?.url), ...readLimit(bert) },
+    jev: { service: jev?.service === 'typesafe' || jev?.service === 'custom' ? jev.service : 'openrouter', url: textOf(jev?.url), model: textOf(jev?.model), ...readTuning(jev) },
+    text: { provider: textOf(text?.provider), model: textOf(text?.model), ...effort && { reasoningEffort: effort }, ...readTuning(text) },
     scope: scope === 'all' ? 'all' : 'destructive',
-    askAt: typeof askAt === 'number' && askAt >= 0 && askAt <= 1 ? askAt : ASK_AT,
+    askAt: within(askAt, 0, 1) ? askAt : ASK_AT,
   }
 }
 
 /** The only approver that needs a page, a GPU and a download. */
 export const isLocal = ({ approver, bert }: Choice): boolean => approver === 'bert' && bert.url === ''
+
+/** From which score on the chosen approver has the user asked. */
+export const limitOf = (choice: Choice): number => isLocal(choice) ? choice.askAt : choice[choice.approver].askAt ?? ASK_AT
 
 /** The credential that the approver is called with. A text model uses that of its provider. */
 export const keyOf = ({ approver, bert, jev }: Choice): string | undefined =>
