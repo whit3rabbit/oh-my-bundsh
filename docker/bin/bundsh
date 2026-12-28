@@ -1,0 +1,5 @@
+#!/bin/sh
+# Does what packages/launcher/bin/bundsh.cjs does in Node, which the image does not have.
+package=/opt/bundsh/node_modules/bundsh
+# Bun would otherwise load .env and bunfig.toml from the current directory, which may be an untrusted repository.
+BUN_BE_BUN=1 exec /opt/dsh/dsh --no-env-file "--config=$package/bin/bunfig.toml" "$package/src/cli.ts" "$@"
