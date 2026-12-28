@@ -14,6 +14,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - OmniRoute is in the provider list, for people who run its server ([#51](https://github.com/whit3rabbit/oh-my-bundsh/pull/51))
 - The pet can answer approvals. When a session that is not open asks, it shows the whole request, with **Reject** and **Allow once**. Point at the pet to see all active sessions. If you use the pet, this is on: **Settings > Pet** turns it off ([#53](https://github.com/whit3rabbit/oh-my-bundsh/pull/53))
 - Images for Docker, for x64 and ARM: `followthewhit3rabbit/bundsh`, and with a browser for the agent `followthewhit3rabbit/bundsh:latest-browser`. [How to use them](docker/README.md)
+- The [README](README.zh.md) and the [Docker guide](docker/README.zh.md) in Chinese
 - Settings > Providers fills in the context, images and reasoning of models that the engine knows, also when another company serves them ([#48](https://github.com/whit3rabbit/oh-my-bundsh/pull/48))
 
 ### Fixed

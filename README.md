@@ -4,6 +4,8 @@
 
 # Oh My BunDSH
 
+English | [中文](README.zh.md)
+
 A coding agent with useful plugins already turned on, private by default. Built on DeepSeek Harness and Bun.
 
 It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/tree/privacy) and adds its own plugins. You choose the model provider. No DeepSeek account is needed.
