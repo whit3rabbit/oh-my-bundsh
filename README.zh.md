@@ -152,7 +152,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [pet](packages/pet/README.md) | 把鼠标悬停在宠物上，可以查看活动的会话。查看其他会话的请求，并选择 **Reject**（拒绝）或 **Allow once**（允许一次）。用 `/pet` 选择宠物，或连接 [Petdex](https://petdex.dev) 获取更多宠物。 |
 | [auto](packages/auto/README.md) | **实验性功能。** 由一个模型标出可能有破坏性的工具调用，供你审查。它在你自己的 GPU 上运行，你也可以选用 Jev 或聊天模型。它可能漏掉风险，而且从不批准调用。见 `/auto`。 |
 
-[提议中的 Auto mode 设置](https://github.com/whit3rabbit/oh-my-bundsh/pull/54)将允许你选择本地或远程模型来检查工具调用。远程检查会把会话数据发送给所选的提供商。
+在**设置 > Auto mode** 中选择由哪个模型检查工具调用。使用在你的 GPU 上运行的默认模型时，任何内容都不会离开你的电脑。托管模型会收到该调用、你的消息和之前的调用。请参阅[每种选择会发送什么](packages/auto/README.md#choose-who-checks)。
 
 <a id="built-into-the-engine"></a>
 
