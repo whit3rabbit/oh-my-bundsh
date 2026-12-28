@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Added
+
+- **Settings > System prompt** shows the text that starts the system prompt. You can change it, add today's date with **Insert date**, and go back to the default. Nothing changes until you save a text
+
 ## [0.0.4] - 2026-12-28
 
 Smart routes, an audit of the network, and images for Docker. The engine is now `v0.4.0-rc.1-bun1.5.0-r5-privacy`.

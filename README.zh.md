@@ -94,7 +94,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 本节介绍当前分支的功能。尚未发布的功能见[更新日志](CHANGELOG.md)。
 
-![27 个自带插件，按任务分组。其中 24 个默认开启，worktree、pet 和 auto 默认关闭。](assets/features.svg)
+![28 个自带插件，按任务分组。其中 25 个默认开启，worktree、pet 和 auto 默认关闭。](assets/features.svg)
 
 在**插件 > Oh My BunDSH** 下开启或关闭插件。`bundsh plugin list` 还会列出 `browser`，它来自 [dsh-bun](#built-into-the-engine)。只有想让 agent 操作网页时，才需要基于 Chromium 的浏览器。
 
@@ -105,6 +105,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [providers](packages/providers/README.md) | 连接本地服务器、OmniRoute 等网关和托管提供商。在**设置 > Providers** 中刷新模型列表，并选择要保存的变动。 |
 | [model-switch](packages/model-switch/README.md) | 为制定计划、编写代码、subagent 和后台任务分别选择模型。 |
 | [router](packages/router/README.md) | 在**设置 > Smart routes** 中把多个模型组合成一条路由，然后像选择模型一样选择它。它按难度为每条消息选择模型，并可在模型失败时换用另一个。 |
+| [system-prompt](packages/system-prompt/README.md) | 在**设置 > System prompt** 中查看、修改和重置系统提示词的开头，其中可以加入日期。 |
 | [thinking](packages/thinking/README.md) | 用滑块、快捷键或 `/effort` 调整推理强度。 |
 | [context](packages/context/README.md) | 查看上下文窗口被什么占用，并设置触发摘要的阈值。 |
 | [compact](packages/compact/README.md) | 用 `/compact` 或 `/autocompact` 为长对话生成摘要。 |

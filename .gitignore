@@ -18,6 +18,7 @@ packages/providers/client.js
 packages/router/client.js
 packages/sidebar/client.js
 packages/skills-manager/client.js
+packages/system-prompt/client.js
 packages/themes/client.js
 packages/thinking/client.js
 
