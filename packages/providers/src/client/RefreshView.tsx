@@ -12,14 +12,14 @@ import {
   saveModelsOp,
   type LimitField,
   type ModelDiff,
+  type NewModelRules,
   type RefreshAnswer,
 } from './refresh.ts'
 
 export interface RefreshResult {
   readonly id: string
   readonly displayName: string
-  /** For new models whose context the server does not state. */
-  readonly contextFallback: number | undefined
+  readonly newModels: NewModelRules
   readonly answer: RefreshAnswer
 }
 
@@ -47,7 +47,7 @@ function reviewOf(results: readonly RefreshResult[], row: SettingsNamespaceView 
     // Removed while its server was being asked.
     if (!saved) return []
     const served = 'served' in result.answer ? result.answer.served : []
-    return [{ ...result, saved, diff: diffModels(saved, served, result.contextFallback) }]
+    return [{ ...result, saved, diff: diffModels(saved, served, result.newModels) }]
   })
 }
 

@@ -8,7 +8,7 @@ import { packages } from './helpers.ts'
 
 interface Op { op: 'set' | 'unset'; path: string[]; value?: unknown }
 type Component = (props: Record<string, unknown>) => unknown
-interface Profile { apiKeyEnv?: string; keyless?: boolean; baseURL: string; models: { id: string; contextWindow?: number; maxTokens?: number }[] }
+interface Profile { apiKeyEnv?: string; keyless?: boolean; baseURL: string; models: { id: string; contextWindow?: number; maxTokens?: number; compat?: unknown }[] }
 
 const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/package.json'))('jsdom')
 // The sidebar has a React with a matching React DOM.
@@ -23,6 +23,8 @@ let root: { render(node: unknown): void; unmount(): void }
 let settings: Record<string, Record<string, any>>
 let keys: Record<string, string>
 let refuse: string | undefined
+/** What a server lists that is not in `served`. */
+let listing: object[]
 /** Counts the writes of each namespace, as the engine does. */
 let revisions: Record<string, number>
 /** What each server lists. An error is a server that fails. */
@@ -61,6 +63,7 @@ beforeEach(async () => {
   settings = { 'llm-pi-ai': { providers: {} }, 'agent-default-model': {} }
   keys = {}
   refuse = undefined
+  listing = [{ id: 'model-a', contextWindow: 65_536 }, { id: 'model-b', contextWindow: 65_536 }]
   revisions = {}
   served = {}
   asked = []
@@ -92,7 +95,7 @@ function engine() {
       })))),
       discoverModels: call(2, (_ns: string, request: Record<string, unknown>) => {
         asked.push(request)
-        const list = served[String(request.provider)] ?? [{ id: 'model-a', contextWindow: 65_536 }, { id: 'model-b', contextWindow: 65_536 }]
+        const list = served[String(request.provider)] ?? listing
         return list instanceof Error ? { ok: false, error: { message: list.message } } : ok(list)
       }),
     },
@@ -249,6 +252,40 @@ test('only an offer of free models is marked as free', async () => {
   expect(await chips('kilo', 'Kilo Gateway')).toEqual({ 'free models without a key': 'bpv-badge-free', 'prompts may be logged': 'bpv-badge-warn' })
 })
 
+const efforts = { low: 'low', medium: 'medium', high: 'high' }
+
+test('models that are known are filled in for a hosted provider, fetched or typed', async () => {
+  keys.UMANS_API_KEY = 'stored-key'
+  listing = [{ id: 'claude-opus-5-6' }, { id: 'claude-sonnet-5-6', contextWindow: 200_000 }, { id: 'their-own' }]
+  type(all<HTMLInputElement>('.bpv-search')[0]!, 'umans');
+  (await until(() => card('Umans AI'))).click()
+  type(await until(() => all<HTMLInputElement>('#bpv-key')[0]), 'secret-key');
+  (await button('Fetch models')).click()
+  await until(() => all('.bpv-model-row').length === 3)
+  for (const { id } of listing as { id: string }[]) await choose(id)
+  type(await until(() => all<HTMLInputElement>('input[placeholder*="odel ID"]')[0]), 'claude-haiku-4-5');
+  (await button('Add')).click()
+  await until(() => all('.bpv-model-row').length === 4);
+  (await button('Save')).click()
+  await saved()
+  const known = { input: ['text', 'image'], reasoningEfforts: efforts }
+  expect(settings['llm-pi-ai']!.providers.umans.models).toEqual([
+    { id: 'claude-opus-5-6', contextWindow: 1_000_000, ...known, compat: { forceAdaptiveThinking: true } },
+    { id: 'claude-sonnet-5-6', contextWindow: 200_000, ...known, compat: { forceAdaptiveThinking: true } },
+    { id: 'their-own', contextWindow: 128_000 },
+    { id: 'claude-haiku-4-5', contextWindow: 200_000, ...known },
+  ])
+})
+
+test('a local server is not said to serve all that the model supports', async () => {
+  listing = [{ id: 'qwen3.8-27b' }, { id: 'model-b' }]
+  await openOllama()
+  await choose('qwen3.8-27b');
+  (await button('Save')).click()
+  await saved()
+  expect(ollama().models).toEqual([{ id: 'qwen3.8-27b', contextWindow: 32_768 }])
+})
+
 /** Saves providers behind the page's back, then shows the page anew on its Configured tab. */
 async function configured(providers: Record<string, object>): Promise<void> {
   settings['llm-pi-ai']!.providers = providers
@@ -300,6 +337,20 @@ test('Refresh shows new, changed and missing models, and saves only what is tick
     ...before,
     models: [{ ...before.models[0]!, maxTokens: 4_000 }, before.models[1]!, before.models[2]!, { id: 'fresh', name: 'Fresh', contextWindow: 32_768 }],
   })
+})
+
+test('Refresh completes a new model as the form does', async () => {
+  await configured({ umans: { api: 'anthropic-messages', baseURL: 'https://api.code.umans.ai', apiKeyEnv: 'UMANS_API_KEY', models: [{ id: 'old' }] } })
+  served.umans = [{ id: 'old' }, { id: 'claude-opus-5-6' }];
+  (await button('Refresh')).click()
+  await refreshView()
+  await tick('claude-opus-5-6');
+  (await button('Save')).click()
+  await saved()
+  expect(settings['llm-pi-ai']!.providers.umans.models).toEqual([
+    { id: 'old' },
+    { id: 'claude-opus-5-6', contextWindow: 1_000_000, input: ['text', 'image'], reasoningEfforts: efforts, compat: { forceAdaptiveThinking: true } },
+  ])
 })
 
 test('Refresh removes a missing model only when it is ticked, and never the last one', async () => {

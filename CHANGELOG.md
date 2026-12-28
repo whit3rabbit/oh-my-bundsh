@@ -7,9 +7,21 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 ### Added
 
 - Auto mode (`/auto`) lets you choose the model that checks tool calls, under **Settings > Auto mode**: the small one on your GPU as before, the same kind on a server, Jev from OpenRouter or TypeSafe, or any chat model that you have set up. You can also have every call checked, not only those that look destructive. It still only asks, and never approves. Jev and servers were not tested with the real services yet
+- Skills page: **Add skills** and **Remove** do what `npx skills` does, for all projects or for one, without Node.js. They use the same files, so the terminal and the page agree ([#46](https://github.com/whit3rabbit/oh-my-bundsh/pull/46))
+- Skills page: each app has an icon, and a shared skill shows which apps link to it. Skills of Kiro, Crush, Qwen Code, OpenClaw and Hermes Agent can be used too: they are off until you switch them on ([#46](https://github.com/whit3rabbit/oh-my-bundsh/pull/46))
 - Smart routes: under **Settings > Smart routes**, combine models of several providers into a route and choose it like a model. Each message goes to the level that fits it (simple, normal or hard), and the next model takes over when one fails. A label at the message box shows which model answers, and you are told when a switch loses a provider's cache. Nothing changes until you make a route ([#51](https://github.com/whit3rabbit/oh-my-bundsh/pull/51))
 - **Settings > Providers** can refresh the models of a provider that you have set up: **Refresh**, or **Refresh all** on the Configured tab. It shows new models, changed limits and missing models, and saves only what you tick. It never runs by itself ([#51](https://github.com/whit3rabbit/oh-my-bundsh/pull/51))
 - OmniRoute is in the provider list, for people who run its server ([#51](https://github.com/whit3rabbit/oh-my-bundsh/pull/51))
+- The pet can answer approvals. When a session that is not open asks, it shows the whole request, with **Reject** and **Allow once**. Point at the pet to see all active sessions. If you use the pet, this is on: **Settings > Pet** turns it off ([#53](https://github.com/whit3rabbit/oh-my-bundsh/pull/53))
+- Settings > Providers fills in the context, images and reasoning of models that the engine knows, also when another company serves them ([#48](https://github.com/whit3rabbit/oh-my-bundsh/pull/48))
+
+### Fixed
+
+- Claude Opus 4.7 and later no longer get a thinking budget, which they refuse, on Anthropic-compatible endpoints that you add under Settings > Providers. Open a provider that you added before and choose **Save** to repair it ([#48](https://github.com/whit3rabbit/oh-my-bundsh/pull/48))
+
+### Changed
+
+- The sidebar and the browser tab now say "Oh My BunDSH" instead of "DSH Local Build" ([#50](https://github.com/whit3rabbit/oh-my-bundsh/pull/50))
 
 ## [0.0.3] - 2026-12-27
 

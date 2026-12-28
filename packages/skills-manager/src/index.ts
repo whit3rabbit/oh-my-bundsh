@@ -11,6 +11,8 @@ import type {} from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-client-connection'
 import type {} from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-skill'
+import type {} from '@deepseek-ai/dsh-subprocess'
+import { NpxSkills } from './npx-skills.ts'
 import { SkillsManagerProvider } from './provider.ts'
 import { registerRoutes } from './routes.ts'
 import { ManagerStore } from './store.ts'
@@ -41,9 +43,16 @@ export function apply(ctx: Context): void {
     }, 'bundsh-skills-manager: marketplace bridge')
   })
 
+  // Optional: without it, the page has no buttons for `npx skills`.
+  let npx: NpxSkills | undefined
+  ctx.inject(['subprocess'], (inner) => {
+    npx = new NpxSkills(inner, store)
+    inner.effect(() => () => { npx = undefined }, 'bundsh-skills-manager: npx skills')
+  })
+
   // Optional HTTP routes: headless profiles without `connection` still boot cleanly.
   ctx.inject(['connection' as never], (inner) => {
-    const dispose = registerRoutes(inner, store, provider, () => bridge)
+    const dispose = registerRoutes(inner, store, provider, () => bridge, () => npx)
     inner.effect(() => dispose, 'bundsh-skills-manager: routes')
   })
 }

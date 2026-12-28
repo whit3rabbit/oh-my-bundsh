@@ -10,6 +10,10 @@ It runs the [privacy edition of dsh-bun](https://github.com/whit3rabbit/dsh-bun/
 
 > **Early.** Expect changes, and read [Known limits](#known-limits).
 
+A tour of the plugins in 34 seconds, with music:
+
+https://github.com/user-attachments/assets/69e36aea-6bf6-47e4-b047-23a6046643c6
+
 ## Features
 
 Each feature is a plugin that you can switch off. All are on from the first start, except those marked **off**. The links explain what a plugin does, its settings and its limits.
@@ -22,7 +26,7 @@ Each feature is a plugin that you can switch off. All are on from the first star
 | [themes](packages/themes/README.md) | Color themes for the whole app: eight to choose from, import of those made for other DSH plugins, and your own from three colors. Nothing changes until you choose one | |
 | [thinking](packages/thinking/README.md) | Change how long the model thinks, with a slider beside the message box, a command or a shortcut | `/effort` |
 | [marketplace](packages/marketplace/README.md) | Install Claude Code plugins and skills from Git repositories. You approve their programs before they run | `/marketplace`, `/skills` |
-| [skills-manager](packages/skills-manager/README.md) | A page to browse, create, import and switch off skills, including those of Claude Code, Codex, Cursor and others | |
+| [skills-manager](packages/skills-manager/README.md) | A page to browse, create, import and switch off skills, including those of Claude Code, Codex, Cursor and others, and to add and remove them as `npx skills` does | |
 | [lsp](packages/lsp/README.md) | The agent finds definitions, references and type errors, and renames symbols, with real language servers. TypeScript, JavaScript and Python work at once | `/lsp` |
 | [tool-ast](packages/tool-ast/README.md) | The agent searches and rewrites code by syntax instead of text | |
 | [debug](packages/debug/README.md) | The agent sets breakpoints, steps and reads variables, once you have installed a debugger for your language | |
@@ -39,7 +43,7 @@ Each feature is a plugin that you can switch off. All are on from the first star
 | [herdr](packages/herdr/README.md) | Status and messages in the Herdr terminal program and desktop app. Does nothing elsewhere | |
 | [gallery](packages/gallery/README.md) | These plugins on the **Plugins** page, each with an explanation, a picture and a switch | |
 | [banner](packages/banner/README.md) | The plugin version in the terminal at startup. The smallest working plugin, to copy for your own | |
-| [pet](packages/pet/README.md) | **Off.** A small animated pet that shows when an agent works, is done, failed or needs you. Ten to choose from, and thousands more on [Petdex](https://petdex.dev) if you connect to it | `/pet`, Settings > Pet |
+| [pet](packages/pet/README.md) | **Off.** A small animated pet that shows when an agent works, is done, failed or needs you, and lets you approve or reject what other sessions ask for. Ten to choose from, and thousands more on [Petdex](https://petdex.dev) if you connect to it | `/pet`, Settings > Pet |
 | [worktree](packages/worktree/README.md) | **Off.** The agent works on its own branch in a Git worktree, while your files stay as they are | |
 | [auto](packages/auto/README.md) | **Off, experimental.** A model judges tool calls, and asks you about those that look destructive. It runs on your own GPU, or you choose Jev or a chat model. It misses some, and never approves anything | `/auto` |
 

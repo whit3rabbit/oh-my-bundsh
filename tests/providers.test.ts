@@ -8,17 +8,20 @@ import {
   filterProviders,
   groupProviders,
   headersFromRecord,
+  isLoopback,
   normalizeBaseURL,
   parseTokens,
   recordFromHeaders,
   splitLabelChips,
   validateApiKey,
+  withFacts,
 } from '../packages/providers/src/client/filter.ts'
 import { addedKey, applyDiff, askAll, canRefresh, changedKey, diffModels, discoveryRequest, missingKey, savedModels } from '../packages/providers/src/client/refresh.ts'
 import { applyDefaultHeaders } from '../packages/providers/src/index.ts'
 import { offers } from '../packages/providers/src/offers.ts'
 import { CATALOG_ROUTE, ICONS_PREFIX } from '../packages/providers/src/routes.ts'
 import { buildClient } from '../scripts/build-providers.ts'
+import { factsFile, factsSource } from '../scripts/sync-model-facts.ts'
 import { bundsh, freshEnv, launch, open, packages, temp } from './helpers.ts'
 
 interface Entry { provider: string; displayName: string; declared?: boolean; offer?: { group: string; label?: string; baseURL?: string } }
@@ -188,6 +191,40 @@ test('client filter, grouping, validation, and header ops work cleanly', () => {
   expect(ops).toContainEqual({ op: 'set', path: ['providers', 'meldport', 'baseURL'], value: 'https://api.meldport.com/v1' })
 })
 
+test('the model facts match the submodule (if not, run `bun scripts/sync-model-facts.ts`)', async () => {
+  expect(readFileSync(factsFile, 'utf8')).toBe(await factsSource())
+})
+
+test('a known model is filled in, whoever serves it, and what the endpoint said wins', () => {
+  const efforts = { low: 'low', medium: 'medium', high: 'high' }
+  // No output limit: the engine would send it with every request.
+  expect(withFacts({ id: 'anthropic/claude-opus-4.8:batch' })).toEqual({ id: 'anthropic/claude-opus-4.8:batch', contextWindow: 1_000_000, input: ['text', 'image'], reasoningEfforts: efforts })
+  expect(withFacts({ id: 'deepseek-v4-pro' })).toEqual({ id: 'deepseek-v4-pro', contextWindow: 1_000_000, reasoningEfforts: efforts })
+  const said = { id: 'claude-opus-5-6', contextWindow: 64_000, input: ['text'], reasoningEfforts: false } as const
+  expect(withFacts(said)).toEqual(said)
+  // The last is a size of Ollama's, not the model that is named like the part before the colon. Bedrock's ids say nothing about adaptive thinking.
+  for (const id of ['my-own-model', 'constructor', 'claude-opus-5-6-tuned', 'us.anthropic.claude-opus-5', 'kimi-k3:27b']) expect(withFacts({ id })).toEqual({ id })
+  expect(['http://127.0.0.1:1234/v1', 'http://localhost/v1', 'http://[::1]:80', 'https://api.example.com', 'https://localhost.example.com', ''].map(isLoopback)).toEqual([true, true, true, false, false, false])
+})
+
+test('adaptive thinking is saved only for the protocol that has it, and never over a choice', () => {
+  const saved = (api: string, model: { id: string; compat?: Record<string, unknown> }, isCatalog = false): unknown => {
+    const ops = buildEndpointOps({
+      id: 'x', isCatalog, api, baseURL: 'https://api.example.com', displayName: 'X', signIn: undefined, compat: undefined, headers: undefined, clearHeaders: false, models: [model], defaultContextWindow: 128_000,
+    })
+    return (ops.find(op => op.path.at(-1) === 'models') as { value: { compat?: unknown }[] }).value[0]!.compat
+  }
+  const id = 'claude-opus-5-6'
+  expect(saved('anthropic-messages', { id })).toEqual({ forceAdaptiveThinking: true })
+  expect(saved('anthropic-messages', { id, compat: { supportsTemperature: false } })).toEqual({ supportsTemperature: false, forceAdaptiveThinking: true })
+  expect(saved('anthropic-messages', { id, compat: { forceAdaptiveThinking: false } })).toEqual({ forceAdaptiveThinking: false })
+  expect(saved('anthropic-messages', { id: 'claude-haiku-4-5' })).toBeUndefined()
+  expect(saved('openai-completions', { id, compat: { forceAdaptiveThinking: true } })).toBeUndefined()
+  expect(saved('openai-completions', { id, compat: { supportsStore: false } })).toEqual({ supportsStore: false })
+  // The engine has the facts of a provider that it ships.
+  expect(saved('', { id }, true)).toBeUndefined()
+})
+
 test('an OmniRoute server is one of the gateways the user runs', () => {
   // The list converted from OmniRoute must not bring a second one.
   const found = catalog.filter(entry => /omniroute/iu.test(entry.provider + entry.displayName))
@@ -207,15 +244,15 @@ test('the README states how many providers there are', () => {
 
 test('a refresh compares the saved models with the listed ones', () => {
   const saved = [{ id: 'a', contextWindow: 8_000, compat: { x: 1 } }, { id: 'b' }, { id: 'c', maxTokens: 100 }]
-  const diff = diffModels(saved, [{ id: 'a', contextWindow: 16_000, maxTokens: 500 }, { id: 'c' }, { id: 'd', name: 'd' }, { id: 'd', name: 'again' }, { id: 'e', name: 'E', contextWindow: 1, inputModalities: ['text'] }], 32_768)
+  const diff = diffModels(saved, [{ id: 'a', contextWindow: 16_000, maxTokens: 500 }, { id: 'c' }, { id: 'd', name: 'd' }, { id: 'd', name: 'again' }, { id: 'e', name: 'E', contextWindow: 1, inputModalities: ['text'] }], { contextFallback: 32_768 })
   expect(diff).toEqual({
     added: [{ id: 'd', contextWindow: 32_768 }, { id: 'e', name: 'E', contextWindow: 1, input: ['text'] }],
     // A server that states no limit for `c` says nothing about the saved one.
     changed: [{ id: 'a', field: 'contextWindow', saved: 8_000, served: 16_000 }, { id: 'a', field: 'maxTokens', saved: undefined, served: 500 }],
     missing: [{ id: 'b' }],
   })
-  expect(diffModels(saved, [], 32_768)).toEqual({ added: [], changed: [], missing: [] })
-  expect(diffModels([], [{ id: 'x' }], undefined).added).toEqual([{ id: 'x' }])
+  expect(diffModels(saved, [], { contextFallback: 32_768 })).toEqual({ added: [], changed: [], missing: [] })
+  expect(diffModels([], [{ id: 'x' }], { contextFallback: undefined }).added).toEqual([{ id: 'x' }])
 
   expect(applyDiff(saved, diff, new Set())).toEqual(saved)
   const next = applyDiff(saved, diff, new Set([addedKey('e'), changedKey({ id: 'a', field: 'maxTokens' }), missingKey('b')]))
@@ -223,6 +260,21 @@ test('a refresh compares the saved models with the listed ones', () => {
   expect(next[1]).toBe(saved[2]!)
   // A key of one kind must not act as another.
   expect(applyDiff(saved, diff, new Set([missingKey('a'), addedKey('b'), missingKey('d')]))).toEqual(saved)
+})
+
+test('a refresh completes a new model as the form does, and leaves the saved ones alone', () => {
+  const [opus, haiku] = [{ id: 'claude-opus-5-6' }, { id: 'claude-haiku-4-5' }]
+  const known = { input: ['text', 'image'], reasoningEfforts: { low: 'low', medium: 'medium', high: 'high' } }
+  const added = (rules: object) => diffModels([], [opus, haiku], { contextFallback: 128_000, ...rules }).added
+  // Reasoning without the adaptive setting would make every request with an effort fail.
+  expect(added({ known: true, api: 'anthropic-messages' })).toEqual([
+    { ...opus, contextWindow: 1_000_000, ...known, compat: { forceAdaptiveThinking: true } },
+    { ...haiku, contextWindow: 200_000, ...known },
+  ])
+  expect(added({ known: true, api: 'openai-completions' })[0]).toEqual({ ...opus, contextWindow: 1_000_000, ...known })
+  expect(added({ known: false, api: 'openai-completions' })[0]).toEqual({ ...opus, contextWindow: 128_000 })
+  // Facts are not something the server said, so they are no change to a saved model.
+  expect(diffModels([opus], [opus], { contextFallback: 128_000, known: true, api: 'anthropic-messages' })).toEqual({ added: [], changed: [], missing: [] })
 })
 
 test('a refresh reads the saved list and asks by the name of the provider', () => {
@@ -342,6 +394,45 @@ test.concurrent('a local server gets requests it understands', async () => {
   // OpenAI's own fields, which strict servers refuse.
   for (const field of ['store', 'max_completion_tokens', 'reasoning_effort']) expect(body).not.toHaveProperty(field)
 }, 60_000)
+
+/** What the form saves for one model of an Anthropic-compatible endpoint, with Reasoning on. */
+function anthropicProfile(baseURL: string, id: string): Record<string, unknown> {
+  const ops = buildEndpointOps({
+    id: 'claude-gateway', isCatalog: false, api: 'anthropic-messages', baseURL, displayName: 'Gateway', signIn: 'keyless', compat: undefined, headers: undefined, clearHeaders: false,
+    models: [{ id, reasoningEfforts: { low: 'low', medium: 'medium', high: 'high' } }], defaultContextWindow: 200_000,
+  })
+  return Object.fromEntries(ops.flatMap(op => op.op === 'set' ? [[op.path.at(-1), op.value]] : []))
+}
+
+// Newer models refuse a thinking budget, and older ones refuse anything else.
+for (const [model, effort, thinking] of [['claude-opus-5-6', 'high', 'adaptive'], ['anthropic/claude-opus-4.8', 'high', 'adaptive'], ['claude-haiku-4-5', 'high', 'enabled'], ['claude-opus-5-6', undefined, undefined]] as const) {
+  test.concurrent(`${model} on another company's endpoint, with ${effort ?? 'no'} effort chosen, thinks in the way it accepts`, async () => {
+    const requests: { tools?: unknown[]; thinking?: { type: string; budget_tokens?: number }; output_config?: { effort: string } }[] = []
+    using server = Bun.serve({
+      port: 0,
+      hostname: '127.0.0.1',
+      async fetch(request) {
+        requests.push(await request.json() as typeof requests[0])
+        const events = [
+          { type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } },
+          { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+          { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Hi' } },
+          { type: 'content_block_stop', index: 0 },
+          { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 1 } },
+          { type: 'message_stop' },
+        ]
+        return new Response(events.map(event => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } })
+      },
+    })
+    const profile = { ...anthropicProfile(`http://127.0.0.1:${server.port}`, model), ...effort && { reasoning: effort } }
+    await directory(freshEnv(), { provider: 'claude-gateway', model, cwd: temp() }, [{ id: 'llm-pi-ai', config: { providers: { 'claude-gateway': profile } } }])
+    const sent = requests.find(request => request.tools)!
+    expect(sent.thinking?.type).toBe(thinking)
+    if (!thinking) expect(sent.output_config).toBeUndefined()
+    else if (thinking === 'adaptive') expect([sent.output_config?.effort, sent.thinking?.budget_tokens]).toEqual(['high', undefined])
+    else expect(sent.thinking?.budget_tokens).toBeGreaterThan(0)
+  }, 60_000)
+}
 
 /** A model server that greets, and keeps what it was sent. */
 function greeter() {

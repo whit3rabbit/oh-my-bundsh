@@ -18,11 +18,24 @@ bundsh plugin enable pet
 
 If several are true, the first in this table wins. When a turn ends, the pet also jumps or shows that it failed, once.
 
-- **Click it** to open the session that the bubble is about. It never approves or answers anything.
+- **Click it** to open the session that the bubble is about.
+- **Point at it** to see up to six active sessions, the most urgent first. Click one to open it.
 - **Drag it** to where you want it.
 - **Type `/pet`** to choose another one, or to hide it and show it again. **Settings > Pet** does the same with pictures.
 
 The choice, the place and whether it is hidden are kept in the page's own storage. The browser and the desktop window therefore each remember their own.
+
+## Approvals
+
+When a session that is not open asks for approval, the pet shows what it wants to do, with **Reject**, **Allow once** and **Open**. The open session shows its own request, as always. This covers every approval of the engine, also those that plugins such as [auto](../auto) and [dispatch](../dispatch) ask for. It is on while the pet is on. **Settings > Pet** turns it off.
+
+- **You see all of it.** The card shows the tool and every argument, not a summary. Invisible characters appear as codes such as `\u{202e}`. If it is long, scroll to the end to unlock **Allow once**.
+- **If the pet cannot show all of it,** you can only reject or open it. This happens for calls inside `run_code` and those over 20,000 characters.
+- **Only once.** There is no "always allow". The engine records the answer as if you gave it in the session.
+- **No accidents.** The buttons are locked for the first 0.6 seconds, and the card never takes the keyboard from what you type.
+- **× or Escape** puts it aside without an answer. Point at the pet to see it again.
+
+Questions and plans can only be opened. The consent for a Claude Code plugin's programs stays in [marketplace](../marketplace).
 
 ## Pets
 
@@ -55,8 +68,15 @@ A sheet has 8 columns of 192x208 pixels and 9 rows, so it is 1536x1872. The rows
 
 ## Limits
 
+- It can answer only while the page is open.
+- A touch screen shows requests, but not the list of sessions.
+- If one session asks for several things at once, you see one after another.
 - It stays inside the page or window. It cannot sit on top of other programs.
 - It shows a failure in the session that you are looking at only for a moment, because the page already shows it to you.
+
+## Origin
+
+The code is ours. The idea of a mascot that answers approvals and lists sessions comes from [WaveMascot](https://github.com/Marescaa/wavemascot) by Francisco Maresca. No code or pictures of it are used.
 
 ## Change the whale
 

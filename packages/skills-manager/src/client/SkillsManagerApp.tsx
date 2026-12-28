@@ -1,15 +1,26 @@
 /** Main Skills Manager view shared by the sidebar panel and Settings section. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { EntryLocation, ManagerStateView, SkillDetail, SkillItem, TrashItem } from '../types.ts'
+import type { EntryLocation, ManagerStateView, NpxRemoveResult, NpxSkill, SkillDetail, SkillItem, TrashItem } from '../types.ts'
 import { apiGet, apiPost } from './api.ts'
 import { localDay } from './date.ts'
 import type { DshPrimitives } from './dsh-types.ts'
 import { MarketplaceTab } from './MarketplaceTab.tsx'
-import { canTrash, CreateSkillModal, ImportSkillModal, SkillDetailModal } from './Modals.tsx'
+import { AddNpxSkillsModal, canTrash, CreateSkillModal, ImportSkillModal, SkillDetailModal } from './Modals.tsx'
+import { SourceIcon } from './SourceIcon.tsx'
 import { ensureStyles } from './styles.ts'
 
 type TabKey = 'global' | 'project' | 'marketplace' | 'trash'
 type StatusFilter = 'all' | 'enabled' | 'disabled' | 'invalid'
+
+/** The other apps that use the same copy of a skill, through a link. */
+function LinkedApps({ labels }: { labels: { key: string; label: string }[] }) {
+  const text = `Also in ${labels.map(({ label }) => label).join(', ')}`
+  return (
+    <span className="bsm-linked" role="img" aria-label={text} title={text}>
+      {labels.map(({ key, label }) => <SourceIcon key={key} source={key} label={label} size={13} />)}
+    </span>
+  )
+}
 
 export function SkillsManagerApp({
   ui,
@@ -37,6 +48,10 @@ export function SkillsManagerApp({
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [refreshNonce, setRefreshNonce] = useState(0)
   const loadSeqRef = useRef(0)
+  /** What `npx skills` installed. Empty until it is known, and when it cannot be: the page works without it. */
+  const [npx, setNpx] = useState<NpxSkill[]>([])
+  const [showAdd, setShowAdd] = useState(false)
+  const npxSeqRef = useRef(0)
 
   const notify = useCallback((text: string, ok?: boolean) => {
     setNotice({ text, ok })
@@ -72,10 +87,24 @@ export function SkillsManagerApp({
     if (tab !== 'marketplace') void loadState(tab)
   }, [tab, workspace, loadState])
 
+  const project = tab === 'project' ? workspace || state?.workspace : undefined
+  const loadNpx = useCallback(async () => {
+    const seq = ++npxSeqRef.current
+    setNpx([])
+    if (tab !== 'global' && project === undefined) return
+    const place = project === undefined ? { scope: 'global' } : { scope: 'project', workspace: project }
+    const { skills } = await apiPost<{ skills: NpxSkill[] }>('/npx/list', place).catch(() => ({ skills: [] }))
+    if (seq === npxSeqRef.current) setNpx(skills)
+  }, [tab, project])
+  useEffect(() => { void loadNpx() }, [loadNpx])
+
   const refresh = useCallback(() => {
     if (tab === 'marketplace') setRefreshNonce(n => n + 1)
-    else void loadState(tab)
-  }, [tab, loadState])
+    else {
+      void loadState(tab)
+      void loadNpx()
+    }
+  }, [tab, loadState, loadNpx])
 
   const toggleGroup = (key: string): void => {
     setCollapsed((prev) => {
@@ -145,6 +174,26 @@ export function SkillsManagerApp({
     }
   }
 
+  const removeNpx = async (skill: NpxSkill): Promise<void> => {
+    if (!window.confirm([
+      `Remove "${skill.name}", installed from ${skill.source}?`,
+      skill.apps.length > 0 ? `These apps lose it too: ${skill.apps.join(', ')}.` : '',
+      skill.edited ? 'You changed the installed files. Your changes are lost.' : '',
+      'It is deleted, not moved to Trash.',
+    ].filter(Boolean).join('\n\n'))) return
+    setBusyKey(`npx:${skill.name}`)
+    try {
+      await apiPost<NpxRemoveResult>('/npx/remove', { ...project === undefined ? { scope: 'global' } : { scope: 'project', workspace: project }, name: skill.name })
+      setDetail(null)
+      notify(`Removed "${skill.name}".`, true)
+      await Promise.all([loadState(tab), loadNpx()])
+    } catch (err) {
+      notify(err instanceof Error ? err.message : String(err), false)
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
   const restoreTrash = async (item: TrashItem): Promise<void> => {
     setBusyKey(`restore:${item.id}`)
     try {
@@ -188,6 +237,8 @@ export function SkillsManagerApp({
     }))
     .filter(({ root, skills }) => skills.length > 0 || (root.exists && !q && statusFilter === 'all') || root.writable)
 
+  const labelOf = (key: string): string => state?.roots.find(root => root.key === key)?.label ?? key
+  const sharedLabel = labelOf(tab === 'project' ? 'project-agents' : 'agents')
   const summary = state?.summary
   const workspaces = state?.workspaces ?? []
 
@@ -214,6 +265,9 @@ export function SkillsManagerApp({
           />
           <ui.Button variant="outline" size="sm" onClick={refresh} disabled={loading && tab !== 'marketplace'}>Refresh</ui.Button>
           <ui.Button variant="outline" size="sm" onClick={() => setShowImport(true)}>Import</ui.Button>
+          {(tab === 'global' || project !== undefined) && (
+            <ui.Button variant="outline" size="sm" onClick={() => setShowAdd(true)}>Add skills</ui.Button>
+          )}
           <ui.Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>Create skill</ui.Button>
         </div>
       </div>
@@ -265,6 +319,7 @@ export function SkillsManagerApp({
                 <div className="bsm-row-main">
                   <div className="bsm-row-top">
                     <span className="bsm-skill-name">{item.name}</span>
+                    <SourceIcon source={item.rootKey} label={item.rootLabel} size={14} />
                     <ui.Tag tone="neutral">{item.rootLabel}</ui.Tag>
                     <ui.Tag tone="outline">{localDay(item.deletedAt)}</ui.Tag>
                   </div>
@@ -352,8 +407,10 @@ export function SkillsManagerApp({
                         <div className={`bsm-group-head${isCollapsed ? ' bsm-group-head-collapsed' : ''}`}>
                           <button type="button" className="bsm-group-toggle" onClick={() => toggleGroup(root.key)}>
                             <span className={`bsm-chev${isCollapsed ? '' : ' bsm-chev-open'}`}>▸</span>
+                            <SourceIcon source={root.key} label={root.label} />
                             <span className="bsm-group-title">{root.label}</span>
                             <ui.Tag tone="neutral">{skills.length}</ui.Tag>
+                            {root.linked > 0 && <ui.Tag tone="outline">+{root.linked} linked from {sharedLabel}</ui.Tag>}
                             {!root.writable && <ui.Tag tone="outline">Read-only</ui.Tag>}
                             <span className="bsm-group-path">{root.path}</span>
                           </button>
@@ -375,7 +432,9 @@ export function SkillsManagerApp({
                               <div className="bsm-row" style={{ color: 'var(--dsw-alias-label-tertiary)', fontSize: 12 }}>
                                 No skills in this folder yet.
                               </div>
-                            ) : skills.map(item => (
+                            ) : skills.map((item) => {
+                              const added = npx.find(skill => item.kind === 'bundle' && skill.folders.includes(item.folder))
+                              return (
                               <div key={item.id} className="bsm-row">
                                 <div className="bsm-row-main">
                                   <div className="bsm-row-top">
@@ -391,6 +450,9 @@ export function SkillsManagerApp({
                                     {item.kind === 'flat' && <ui.Tag tone="outline">Flat .md</ui.Tag>}
                                     {item.provenance && <ui.Tag tone="outline">{item.provenance.source}</ui.Tag>}
                                     {item.provenance?.edited && <ui.Tag tone="warning">Edited</ui.Tag>}
+                                    {added && <ui.Tag tone="outline">{added.source}</ui.Tag>}
+                                    {added?.edited && <ui.Tag tone="warning">Edited</ui.Tag>}
+                                    {item.linkedFrom && <LinkedApps labels={item.linkedFrom.map(key => ({ key, label: labelOf(key) }))} />}
                                   </div>
                                   <div className="bsm-skill-desc">{item.description}</div>
                                   {item.error && <div className="bsm-skill-err">{item.error}</div>}
@@ -399,6 +461,16 @@ export function SkillsManagerApp({
                                   <ui.Button variant="ghost" size="sm" onClick={() => void openDetail(item)}>
                                     Details
                                   </ui.Button>
+                                  {added && (
+                                    <ui.Button
+                                      variant="ghost"
+                                      size="sm"
+                                      disabled={busyKey !== null}
+                                      onClick={() => void removeNpx(added)}
+                                    >
+                                      {busyKey === `npx:${added.name}` ? 'Removing…' : 'Remove'}
+                                    </ui.Button>
+                                  )}
                                   {canTrash(item) && (
                                     <ui.Button
                                       variant="ghost"
@@ -420,7 +492,8 @@ export function SkillsManagerApp({
                                   )}
                                 </div>
                               </div>
-                            ))}
+                              )
+                            })}
                           </div>
                         )}
                       </div>
@@ -439,6 +512,18 @@ export function SkillsManagerApp({
         onClose={() => setDetail(null)}
         onTrash={item => void moveToTrash(item)}
       />
+      {showAdd && (
+        <AddNpxSkillsModal
+          ui={ui}
+          workspace={project === undefined ? undefined : workspaces.find(item => item.path === project) ?? { path: project, label: project }}
+          onClose={() => setShowAdd(false)}
+          onDone={(message, ok) => {
+            notify(message, ok)
+            void loadState(tab)
+            void loadNpx()
+          }}
+        />
+      )}
       {/* Mounted only while open: each takes its start values from the current tab. */}
       {showCreate && (
         <CreateSkillModal

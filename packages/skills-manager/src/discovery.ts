@@ -6,16 +6,16 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  realpathSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { isSkillName } from '@deepseek-ai/dsh-skill'
-import type { ManagerStore } from './store.ts'
+import { isWithin, safeRealpath, staysInside } from './paths.ts'
+import { offSources, type ManagerStore } from './store.ts'
 import { estimateTokens, truncateCatalogDescription } from './token-count.ts'
 import type {
   CreateSkillRequest,
@@ -74,8 +74,14 @@ export function globalRoots(): RootSpec[] {
     { key: 'antigravity', label: 'Google Antigravity', path: join(userHome, '.gemini', 'antigravity', 'skills'), scope: 'global', rank: 530, writable: false, external: true },
     { key: 'opencode', label: 'OpenCode', path: join(userHome, '.config', 'opencode', 'skills'), scope: 'global', rank: 535, writable: false, external: true },
     { key: 'copilot', label: 'GitHub Copilot', path: join(userHome, '.copilot', 'skills'), scope: 'global', rank: 540, writable: false, external: true },
-    { key: 'windsurf', label: 'Windsurf', path: join(userHome, '.codeium', 'windsurf', 'skills'), scope: 'global', rank: 544, writable: false, external: true },
-    { key: 'roo', label: 'Roo Code', path: join(userHome, '.roo', 'skills'), scope: 'global', rank: 548, writable: false, external: true },
+    { key: 'windsurf', label: 'Windsurf', path: join(userHome, '.codeium', 'windsurf', 'skills'), scope: 'global', rank: 542, writable: false, external: true },
+    { key: 'roo', label: 'Roo Code', path: join(userHome, '.roo', 'skills'), scope: 'global', rank: 544, writable: false, external: true },
+    // All of these stay below the marketplace's 550. They are off until the user turns them on: see OPT_IN_SOURCES.
+    { key: 'kiro', label: 'Kiro', path: join(userHome, '.kiro', 'skills'), scope: 'global', rank: 545, writable: false, external: true },
+    { key: 'crush', label: 'Crush', path: join(userHome, '.config', 'crush', 'skills'), scope: 'global', rank: 546, writable: false, external: true },
+    { key: 'qwen', label: 'Qwen Code', path: join(userHome, '.qwen', 'skills'), scope: 'global', rank: 547, writable: false, external: true },
+    { key: 'openclaw', label: 'OpenClaw', path: join(userHome, '.openclaw', 'skills'), scope: 'global', rank: 548, writable: false, external: true },
+    { key: 'hermes', label: 'Hermes Agent', path: join(userHome, '.hermes', 'skills'), scope: 'global', rank: 549, writable: false, external: true },
   ]
 }
 
@@ -91,6 +97,8 @@ export function projectRoots(workspacePath: string): RootSpec[] {
     { key: 'project-opencode', label: 'Project OpenCode', path: join(root, '.opencode', 'skills'), scope: 'project', rank: 250, writable: false, external: true },
     { key: 'project-windsurf', label: 'Project Windsurf', path: join(root, '.windsurf', 'skills'), scope: 'project', rank: 260, writable: false, external: true },
     { key: 'project-roo', label: 'Project Roo Code', path: join(root, '.roo', 'skills'), scope: 'project', rank: 270, writable: false, external: true },
+    { key: 'project-kiro', label: 'Project Kiro', path: join(root, '.kiro', 'skills'), scope: 'project', rank: 280, writable: false, external: true },
+    { key: 'project-qwen', label: 'Project Qwen Code', path: join(root, '.qwen', 'skills'), scope: 'project', rank: 290, writable: false, external: true },
   ].map((spec): RootSpec => ({ ...spec, scope: 'project', boundary: root }))
 }
 
@@ -100,11 +108,6 @@ export function findProjectRoot(cwd: string): string {
     current = dirname(current)
   }
   return existsSync(join(current, '.git')) ? current : resolve(cwd)
-}
-
-export function isWithin(parent: string, child: string): boolean {
-  const rel = relative(parent, child)
-  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -205,20 +208,6 @@ export interface RawDiscovered {
   error?: string
   root: RootSpec
   provenance?: SkillProvenance
-}
-
-function safeRealpath(path: string): string | undefined {
-  try { return realpathSync(path) } catch { return undefined }
-}
-
-/** Whether `path`, or the nearest parent that exists, really is inside `boundary` once links are followed. */
-function staysInside(boundary: string, path: string): boolean {
-  let existing = path
-  // lstat, so that a dangling link counts as existing and is refused below.
-  while (!lstatSync(existing, { throwIfNoEntry: false }) && existing !== dirname(existing)) existing = dirname(existing)
-  const real = safeRealpath(existing)
-  const realBoundary = safeRealpath(boundary)
-  return real !== undefined && realBoundary !== undefined && isWithin(realBoundary, real)
 }
 
 /** Read a skill that a scan found. The file may have become a link out of its root since then. */
@@ -422,6 +411,31 @@ export function replaceDisabledNativeSkills(
   return replaced
 }
 
+/**
+ * Which sources link to each skill of the shared folder, by the real path of the skill. `npx skills` installs a skill
+ * there once and links it into the other apps. The scan of those apps leaves such links out, as the shared copy is
+ * already listed. Only paths are compared here: nothing is read through a link.
+ */
+function linksToShared(roots: RootSpec[], shared: RawDiscovered[]): Map<string, string[]> {
+  const links = new Map<string, string[]>()
+  for (const item of shared) {
+    const real = item.kind === 'bundle' ? safeRealpath(item.folder) : undefined
+    if (real) links.set(real, [])
+  }
+  if (links.size === 0) return links
+  for (const root of roots) {
+    if (!root.external || (root.boundary !== undefined && !staysInside(root.boundary, root.path))) continue
+    let entries
+    try { entries = readdirSync(root.path, { withFileTypes: true }) } catch { continue }
+    for (const entry of entries) {
+      const real = entry.isSymbolicLink() ? safeRealpath(join(root.path, entry.name)) : undefined
+      const apps = real === undefined ? undefined : links.get(real)
+      if (apps && !apps.includes(root.key)) apps.push(root.key)
+    }
+  }
+  return links
+}
+
 export function buildStateView(
   store: ManagerStore,
   scope: SkillScope,
@@ -430,7 +444,7 @@ export function buildStateView(
   bridge: MarketplaceBridge | undefined,
 ): ManagerStateView {
   const state = store.read()
-  const disabledSources = new Set(state.disabledSources)
+  const disabledSources = offSources(state)
   const mpSnap = bridge?.snapshot()
   const mpDisabled = new Set(mpSnap?.disabledSkills ?? [])
   const localDisabled = new Set(state.disabledSkills)
@@ -460,6 +474,8 @@ export function buildStateView(
     rawItems.push(...found)
   }
 
+  const links = linksToShared(roots, rawItems.filter(item => item.root.key === 'agents' || item.root.key === 'project-agents'))
+
   const rootInfos: RootInfo[] = roots.map(root => ({
     key: root.key,
     label: root.label,
@@ -471,6 +487,7 @@ export function buildStateView(
     enabled: !disabledSources.has(root.key),
     exists: statSync(root.path, { throwIfNoEntry: false })?.isDirectory() ?? false,
     count: rawItems.filter(item => item.root.key === root.key).length,
+    linked: [...links.values()].filter(apps => apps.includes(root.key)).length,
   }))
 
   // Add marketplace plugin skills into the global view when bridge is active.
@@ -520,6 +537,7 @@ export function buildStateView(
         enabled: !disabledSources.has(mpRoot.key),
         exists: true,
         count: mpItems.length,
+        linked: 0,
       })
     }
   }
@@ -552,6 +570,7 @@ export function buildStateView(
       }
     }
     const truncated = truncateCatalogDescription(item.description)
+    const linkedFrom = item.root.key === 'agents' || item.root.key === 'project-agents' ? links.get(safeRealpath(item.folder) ?? '') : undefined
     return {
       id: `${item.root.key}:${item.root.key === 'marketplace' ? `${item.provenance?.pluginId ?? ''}:${item.name}` : relative(item.root.path, item.path).split(sep).join('/')}:${item.name}`,
       name: item.name,
@@ -576,6 +595,7 @@ export function buildStateView(
         userInvocable: item.userInvocable,
       },
       descriptionTokens: estimateTokens(truncated),
+      ...linkedFrom && linkedFrom.length > 0 && { linkedFrom },
       ...item.provenance && { provenance: item.provenance },
     }
   })
