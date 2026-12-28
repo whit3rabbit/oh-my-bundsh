@@ -94,7 +94,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 本节介绍当前分支的功能。尚未发布的功能见[更新日志](CHANGELOG.md)。
 
-![30 个自带插件，按任务分组。其中 26 个默认开启，worktree、pet、genui 和 auto 默认关闭。](assets/features.svg)
+![31 个自带插件，按任务分组。其中 27 个默认开启，worktree、pet、genui 和 auto 默认关闭。](assets/features.svg)
 
 在**插件 > Oh My BunDSH** 下开启或关闭插件。`bundsh plugin list` 还会列出 `browser`，它来自 [dsh-bun](#built-into-the-engine)。只有想让 agent 操作网页时，才需要基于 Chromium 的浏览器。
 
@@ -108,6 +108,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [system-prompt](packages/system-prompt/README.md) | 在**设置 > System prompt** 中查看、修改和重置系统提示词的开头，其中可以加入日期。 |
 | [thinking](packages/thinking/README.md) | 用滑块、快捷键或 `/effort` 调整推理强度。 |
 | [context](packages/context/README.md) | 查看上下文窗口被什么占用，并设置触发摘要的阈值。 |
+| [speed](packages/speed/README.md) | 在消息框旁查看模型每秒输出多少 token。 |
 | [compact](packages/compact/README.md) | 用 `/compact` 或 `/autocompact` 为长对话生成摘要。 |
 | [schema-compat](packages/schema-compat/README.md) | 为 Kimi、Gemini 和 OpenAI 等提供商调整 MCP 工具的 schema。 |
 

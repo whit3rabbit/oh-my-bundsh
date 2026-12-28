@@ -1,0 +1,31 @@
+.speed {
+  display: inline-block;
+  vertical-align: top;
+  padding: 0 6px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 28px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.speed[data-bundsh-speed='live'] {
+  color: var(--dsw-alias-label-primary);
+}
+
+/* On a phone the unit would push the controls onto a second line. The explanation still names it. */
+@media (max-width: 480px) {
+  .speed {
+    padding: 0 2px;
+  }
+
+  .unit {
+    font-size: 0;
+  }
+
+  .unit::after {
+    content: '\a0t/s';
+    font-size: 12px;
+  }
+}

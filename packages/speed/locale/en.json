@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Token speed",
+    "description": "Shows beside the message box how many tokens per second the model writes, while it writes and for its last reply. Handy to compare local models. Point at it for the time to the first token."
+  }
+}

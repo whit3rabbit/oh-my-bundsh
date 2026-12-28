@@ -6,6 +6,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Added
 
+- The speed of the model in tokens per second, beside the message box: live while it writes, then for its last reply. Point at it for the number of tokens and the time to the first one. Turn it off with `bundsh plugin disable speed` ([#69](https://github.com/whit3rabbit/oh-my-bundsh/pull/69))
 - Cards: the model can answer with charts, comparison tables and small calculators whose numbers follow a slider, drawn in the chat. Off by default: turn on **Cards** on the Plugins page, or run `bundsh plugin enable genui`. It adds about 55 tokens to a session, and about 850 more once the model draws a card. [What it can do](packages/genui/README.md) ([#65](https://github.com/whit3rabbit/oh-my-bundsh/pull/65))
 - Forks and tasks are indented under the session they came from, in the list on the left. The arrow in front of a session hides everything under it, and stays as you left it. This covers **Fork session**, `/fork` and the agent's helpers. Sessions that you forked with **Fork session** before this version stay where they were, because their source was not saved ([#67](https://github.com/whit3rabbit/oh-my-bundsh/pull/67))
 
