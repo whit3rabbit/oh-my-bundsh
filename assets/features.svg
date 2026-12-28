@@ -1,21 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="748" viewBox="0 0 960 748" role="img" aria-labelledby="title desc">
-  <title id="title">29 bundled plugins</title>
-  <desc id="desc">25 plugins start enabled. Worktree, pet, genui, and auto are off by default.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="781" viewBox="0 0 960 781" role="img" aria-labelledby="title desc">
+  <title id="title">30 bundled plugins</title>
+  <desc id="desc">26 plugins start enabled. Worktree, pet, genui, and auto are off by default.</desc>
   <style>
     text { font: 19px Arial, sans-serif; fill: #402536 }
     .heading { font: bold 25px Georgia, serif; fill: #91381e }
     .name { font: bold 18px Menlo, Consolas, monospace }
     .label { font: bold 16px Arial, sans-serif; letter-spacing: 1.4px }
   </style>
-  <rect width="960" height="748" rx="16" fill="#fff4da"/>
+  <rect width="960" height="781" rx="16" fill="#fff4da"/>
   <path fill="#402536" d="M0 16Q0 0 16 0H944Q960 0 960 16V76H0Z"/>
-  <text x="30" y="50" style="font:bold 35px Georgia,serif;fill:#fff4da">29 bundled plugins</text>
+  <text x="30" y="50" style="font:bold 35px Georgia,serif;fill:#fff4da">30 bundled plugins</text>
   <g transform="translate(667 22)">
     <rect width="55" height="32" rx="16" fill="#ffbb43"/>
     <circle cx="39" cy="16" r="11" fill="#402536"/>
-    <text x="69" y="22" class="label" style="fill:#fff4da">25 ON BY DEFAULT</text>
+    <text x="69" y="22" class="label" style="fill:#fff4da">26 ON BY DEFAULT</text>
   </g>
-  <path stroke="#d3b99b" d="M477 99V618"/>
+  <path stroke="#d3b99b" d="M477 99V651"/>
   <g transform="translate(30 116)">
     <text class="heading">Models and context</text>
     <path stroke="#c99473" d="M0 12H435"/>
@@ -26,6 +26,7 @@
     <text y="172"><tspan class="name">compact</tspan><tspan x="176">Summarize long chats</tspan></text>
     <text y="205"><tspan class="name">schema-compat</tspan><tspan x="176">Adapt MCP schemas</tspan></text>
     <text y="238"><tspan class="name">router</tspan><tspan x="176">Route by task difficulty</tspan></text>
+    <text y="271"><tspan class="name">system-prompt</tspan><tspan x="176">Edit the system prompt</tspan></text>
   </g>
   <g transform="translate(495 116)">
     <text class="heading">Coding and review</text>
@@ -38,7 +39,7 @@
     <text y="205"><tspan class="name">code-review</tspan><tspan x="176">Run a read-only review</tspan></text>
     <text y="238"><tspan class="name">read-guard</tspan><tspan x="176">Require reads before edits</tspan></text>
   </g>
-  <g transform="translate(30 401)">
+  <g transform="translate(30 434)">
     <text class="heading">Skills and customization</text>
     <path stroke="#c99473" d="M0 12H435"/>
     <text y="40"><tspan class="name">marketplace</tspan><tspan x="176">Install plugins from Git</tspan></text>
@@ -47,7 +48,7 @@
     <text y="139"><tspan class="name">gallery</tspan><tspan x="176">Browse bundled plugins</tspan></text>
     <text y="172"><tspan class="name">banner</tspan><tspan x="176">Show version at startup</tspan></text>
   </g>
-  <g transform="translate(495 401)">
+  <g transform="translate(495 434)">
     <text class="heading">Agents and sessions</text>
     <path stroke="#c99473" d="M0 12H435"/>
     <text y="40"><tspan class="name">dispatch</tspan><tspan x="176">Delegate tasks to agents</tspan></text>
@@ -57,23 +58,23 @@
     <text y="172"><tspan class="name">herdr</tspan><tspan x="176">Send updates to Herdr</tspan></text>
     <text y="205"><tspan class="name">network</tspan><tspan x="176">See connections and DNS</tspan></text>
   </g>
-  <path fill="#ffcc72" d="M0 639H960V732Q960 748 944 748H16Q0 748 0 732Z"/>
-  <text x="30" y="676" class="label">4 OFF BY</text>
-  <text x="30" y="701" class="label">DEFAULT</text>
-  <path stroke="#ad6638" d="M150 660V727M370 660V727M572 660V727M762 660V727"/>
-  <g transform="translate(168 682)">
+  <path fill="#ffcc72" d="M0 672H960V765Q960 781 944 781H16Q0 781 0 765Z"/>
+  <text x="30" y="709" class="label">4 OFF BY</text>
+  <text x="30" y="734" class="label">DEFAULT</text>
+  <path stroke="#ad6638" d="M150 693V760M370 693V760M572 693V760M762 693V760"/>
+  <g transform="translate(168 715)">
     <text class="name">worktree</text>
     <text y="31">Isolate changes in Git</text>
   </g>
-  <g transform="translate(388 682)">
+  <g transform="translate(388 715)">
     <text class="name">pet</text>
     <text y="31">Show agent activity</text>
   </g>
-  <g transform="translate(590 682)">
+  <g transform="translate(590 715)">
     <text class="name">genui</text>
     <text y="31">Answer with cards</text>
   </g>
-  <g transform="translate(780 682)">
+  <g transform="translate(780 715)">
     <text class="name">auto</text>
     <text y="31">Flag risky calls</text>
   </g>

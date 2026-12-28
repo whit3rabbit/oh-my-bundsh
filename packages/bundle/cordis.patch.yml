@@ -19,6 +19,8 @@
       name: '@bundsh/model-switch'
     - id: bundsh-router
       name: '@bundsh/router'
+    - id: bundsh-system-prompt
+      name: '@bundsh/system-prompt'
     - id: bundsh-ghostty
       name: '@bundsh/ghostty'
     - id: bundsh-herdr
