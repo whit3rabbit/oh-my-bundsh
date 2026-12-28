@@ -1,0 +1,37 @@
+{
+  "name": "@bundsh/system-prompt",
+  "version": "0.0.1",
+  "description": "A settings page to read, change and reset the text that starts the system prompt",
+  "icon": "./icon.svg",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/system-prompt" },
+  "publishConfig": { "access": "public" },
+  "type": "module",
+  "exports": { ".": "./index.js", "./client": "./lib/client.js", "./locale/*.json": "./locale/*.json", "./package.json": "./package.json" },
+  "files": ["index.js", "icon.svg", "preview.svg", "locale", "src", "lib", "LICENSE", "README.md"],
+  "engines": { "bun": ">=1.5.0", "dsh": "^0.4.0-rc.1" },
+  "dsh": {
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-api-remotes"
+      ],
+      "platform": "web"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.3.0",
+    "@deepseek-ai/dsh-system-prompt": "^0.4.0-rc.1",
+    "@deepseek-ai/schemastery": "~3.21.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": { "optional": true },
+    "@deepseek-ai/dsh-system-prompt": { "optional": true },
+    "@deepseek-ai/schemastery": { "optional": true }
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/dsh-system-prompt": "0.4.0-rc.1",
+    "@deepseek-ai/schemastery": "3.21.0"
+  }
+}

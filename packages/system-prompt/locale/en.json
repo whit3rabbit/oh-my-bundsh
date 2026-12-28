@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "System prompt",
+    "description": "Shows the text that starts the system prompt, and lets you change it in Settings. You can add today's date, and go back to the default at any time. Nothing changes until you save a text."
+  }
+}
