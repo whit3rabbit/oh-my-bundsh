@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-commands'
 import { workspaceOf, type Engine } from './engine.ts'
+import { serveMcp, type WebServer } from './mcp.ts'
 import { registerRoutes, type RouteHost } from './routes.ts'
 import { Runs } from './runs.ts'
 import { STATUSES } from './shared.ts'
@@ -57,8 +58,9 @@ export function apply(ctx: Context): void {
     },
   })
 
-  // A profile without a Web UI has no `connection`.
-  ctx.inject(['connection' as never], (scope) => {
-    registerRoutes(scope as Context & { connection: RouteHost }, { engine, store, runs, pages, boardsChanged })
+  // A profile without a Web UI has neither.
+  ctx.inject(['connection', 'webServer'] as never[], (scope) => {
+    const mcp = serveMcp(scope as Context & { webServer: WebServer }, engine, store)
+    registerRoutes(scope as Context & { connection: RouteHost }, { engine, store, runs, pages, boardsChanged, mcp })
   })
 }

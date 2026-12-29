@@ -25,6 +25,7 @@ let changes: Change[]
 /** What the engine says instead of making the next change. */
 let refusal: string | undefined
 let opened: string[]
+let copied: string[]
 
 class Stream {
   static readonly CLOSED = 2
@@ -52,8 +53,9 @@ beforeAll(() => {
     fetch: async (url: string, init?: { body?: string }) => {
       if (init?.body) {
         if (refusal) return Response.json({ error: refusal }, { status: 409 })
-        changes.push(JSON.parse(init.body) as Change)
-        return Response.json({})
+        const change = JSON.parse(init.body) as Change
+        changes.push(change)
+        return Response.json(change.action === 'mcp-on' ? { token: `token-${changes.length}` } : {})
       }
       const id = Number(new URL(url, 'http://127.0.0.1/').searchParams.get('id'))
       const found = snapshot.cards.find(entry => entry.id === id)
@@ -67,6 +69,7 @@ beforeAll(() => {
     Tag: ({ children }: Record<string, unknown>) => React.createElement('span', null, children),
     Modal: ({ title, children, footer }: Record<string, unknown>) => React.createElement('div', { role: 'dialog' }, React.createElement('h2', null, title), children, footer),
     IconChecklistOutlineRegular: () => null,
+    writeClipboard: async (text: string) => { copied.push(text); return true },
   }
   let load: { factory(require: (name: string) => unknown): { apply(ctx: unknown): void } } | undefined
   Object.assign(window, { __ModuleLoader__: { load: (module: typeof load) => { load = module } } })
@@ -87,12 +90,13 @@ afterAll(() => {
 })
 
 beforeEach(() => {
-  snapshot = { workspaces: [{ id: 'w', title: 'Project', board: true }], cards: [], waiting: [] }
+  snapshot = { workspaces: [{ id: 'w', title: 'Project', board: true, mcp: false }], cards: [], waiting: [] }
   bodies = {}
   comments = []
   changes = []
   refusal = undefined
   opened = []
+  copied = []
   window.localStorage.clear()
   root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
 })
@@ -131,11 +135,11 @@ const drop = async (id: number, column: string) => {
 }
 
 test('creates a board, then a card', async () => {
-  snapshot = { ...snapshot, workspaces: [{ id: 'w', title: 'Project', board: false }] }
+  snapshot = { ...snapshot, workspaces: [{ id: 'w', title: 'Project', board: false, mcp: false }] }
   show()
   await press('Create a board')
   await until(() => changes.length === 1)
-  snapshot = { ...snapshot, workspaces: [{ id: 'w', title: 'Project', board: true }] }
+  snapshot = { ...snapshot, workspaces: [{ id: 'w', title: 'Project', board: true, mcp: false }] }
   for (const stream of Stream.open) stream.send()
   await press('New card')
   await type('Title', 'Fix the login')
@@ -215,4 +219,32 @@ test('a card is deleted only after a second click, and a refusal is shown', asyn
   refusal = 'No longer there.'
   await press('Delete for good')
   await until(() => dialog().includes('No longer there.'))
+})
+
+test('shows a token for agents outside once, and can replace and revoke it', async () => {
+  snapshot = { ...snapshot, mcp: 'http://127.0.0.1:3080/mcp/kanban' }
+  show()
+  await press('Outside agents')
+  await until(() => dialog().includes('They cannot start, finish, archive or delete a card.'))
+  expect(changes).toEqual([])
+  await press('Turn on')
+  await until(() => dialog().includes('token-1'))
+  await press('Copy: Claude Code')
+  await until(() => copied.length === 1)
+  expect(copied).toEqual(['claude mcp add --transport http bundsh-kanban http://127.0.0.1:3080/mcp/kanban --header \'Authorization: Bearer ${BUNDSH_KANBAN_TOKEN}\''])
+  await press('Make a new token')
+  await until(() => dialog().includes('token-2') && !dialog().includes('token-1'))
+  await press('Turn off')
+  await until(() => !dialog().includes('token-2') && dialog().includes('Turn on'))
+  expect(changes.map(({ action }) => action)).toEqual(['mcp-on', 'mcp-on', 'mcp-off'])
+})
+
+test('a token that was made earlier is not shown, and without a local address none can be made', async () => {
+  snapshot = { ...snapshot, workspaces: [{ id: 'w', title: 'Project', board: true, mcp: true }] }
+  show()
+  await press('Outside agents: on')
+  await until(() => dialog().includes('The token was shown when it was made') && dialog().includes('This works only while bundsh listens on this computer alone'))
+  expect(all<HTMLButtonElement>('button').map(button => button.textContent)).not.toContain('Make a new token')
+  await press('Turn off')
+  await until(() => changes.length === 1)
 })
