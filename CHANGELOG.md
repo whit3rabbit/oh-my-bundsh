@@ -8,6 +8,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 - Notifications of your system when a session finishes, fails or needs you while you look at something else. They show the session's title, never its messages. Off until you switch them on under **Settings > General > Notifications**. Not tested in the window of `bundsh desktop`
 
+### Changed
+
+- **Network** is now a globe above **Settings**, not a row among the pages in the sidebar on the left.
+
 ### Fixed
 
 - Plugins page: the pictures of several plugins show their present look and labels. The icon of **Context** is a ring, like its gauge

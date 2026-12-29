@@ -6,7 +6,7 @@ It is on by default. To turn it off, run `bundsh plugin disable network` and res
 
 ## Where to find it
 
-**Network** in the sidebar on the left shows everything. For one session with its subagents, open **Session info > Network**, which puts the requests beside the model calls and tool calls. That needs the [session-info](../session-info/README.md) plugin.
+The globe above **Settings**, at the foot of the sidebar on the left, opens **Network**, which shows everything. For one session with its subagents, open **Session info > Network**, which puts the requests beside the model calls and tool calls. That needs the [session-info](../session-info/README.md) plugin.
 
 The page has three views. The filter looks for a host or address. Connections that stay on this computer are hidden until you tick **This computer**.
 
