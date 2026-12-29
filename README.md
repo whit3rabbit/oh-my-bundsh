@@ -63,7 +63,7 @@ Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them
 
 ## Features
 
-![31 bundled plugins grouped by task. 27 start enabled. Worktree, pet, genui, and auto are off by default.](assets/features.svg)
+![32 bundled plugins grouped by task. 28 start enabled. Worktree, pet, genui, and auto are off by default.](assets/features.svg)
 
 Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [changelog](CHANGELOG.md) says which version brought what, and what is not released yet.
 
@@ -106,6 +106,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [session-info](packages/session-info/README.md) | See what a session did and sent, on one timeline. |
 | [network](packages/network/README.md) | Audit what BunDSH itself sends and receives. |
 | [herdr](packages/herdr/README.md) | Check status and exchange messages from Herdr. |
+| [notify](packages/notify/README.md) | Hear from your system when a session finishes or needs you. |
 
 ### Skills and customization
 
