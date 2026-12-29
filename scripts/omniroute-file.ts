@@ -132,6 +132,9 @@ export function extractSet(source: string, name: string): Set<string> {
   return ids
 }
 
+/** Leaves out each sentence that names OmniRoute: a hint about its own settings is wrong in bundsh. */
+export const withoutOmniRoute = (text: string): string => text.split(/(?<=[.!?])\s+/u).filter(sentence => !/omniroute/iu.test(sentence)).join(' ')
+
 /** The map `LOCAL_SVG_ALIASES` of OmniRoute's `ProviderIcon.tsx`. */
 export function extractAliases(source: string): Record<string, string> {
   const listed = /const LOCAL_SVG_ALIASES[^=]*=\s*\{([\s\S]*?)\}/u.exec(source)?.[1] ?? ''

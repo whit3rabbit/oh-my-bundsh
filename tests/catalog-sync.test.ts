@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { takeChanges } from '../scripts/catalog-changes.ts'
-import { extractAliases, extractSet, FILE, ICONS, isNewer, newestRelease, parseCatalog, renderCatalog, svgProblem, type Catalog } from '../scripts/omniroute-file.ts'
+import { extractAliases, extractSet, FILE, ICONS, isNewer, newestRelease, parseCatalog, renderCatalog, svgProblem, withoutOmniRoute, type Catalog } from '../scripts/omniroute-file.ts'
 import { temp } from './helpers.ts'
 
 const root = resolve(import.meta.dir, '..')
@@ -142,6 +142,12 @@ test('nothing handed over is no change', () => {
   handOver(from, () => {})
   expect(takeChanges(from, repo)).toBeUndefined()
   expect(existsSync(join(repo, ICONS, 'ollama.svg'))).toBe(true)
+})
+
+test('a hint about the settings of OmniRoute itself is left out', () => {
+  expect(withoutOmniRoute('Create a key (fr_...) on the dashboard, then paste it here. Headless: set OMNIROUTE_PROVIDER_ENV_KEYS=true.')).toBe('Create a key (fr_...) on the dashboard, then paste it here.')
+  expect(withoutOmniRoute('Only with OmniRoute')).toBe('')
+  expect(withoutOmniRoute('Free tier: 10 requests a minute')).toBe('Free tier: 10 requests a minute')
 })
 
 test('a list that OmniRoute renamed stops the sync, instead of letting everything through', () => {

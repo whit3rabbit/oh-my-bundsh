@@ -12,7 +12,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { OmniRouteEnrichment, OmniRouteProviderEntry, ProviderApi, ProviderGroup } from '../packages/providers/src/types.ts'
-import { checkCatalog, extractAliases, extractSet, FILE, ICONS, renderCatalog, svgProblem } from './omniroute-file.ts'
+import { checkCatalog, extractAliases, extractSet, FILE, ICONS, renderCatalog, svgProblem, withoutOmniRoute } from './omniroute-file.ts'
 
 const ROOT = resolve(import.meta.dir, '..')
 const OUT_TS = join(ROOT, FILE)
@@ -290,7 +290,7 @@ function isChinaProvider(id: string, omniId: string, baseURL: string, website: s
 
 function truncateNote(text: string | undefined, max = 320): string | undefined {
   if (!text || typeof text !== 'string') return undefined
-  let clean = text
+  const clean = withoutOmniRoute(text
     .replace(/\s+/gu, ' ')
     .replace(/OmniRoute does not count this offer yet\.\s*/giu, '')
     .replace(/,?\s*not OmniRoute\./giu, '.')
@@ -299,7 +299,7 @@ function truncateNote(text: string | undefined, max = 320): string | undefined {
     .replace(/\bOmniRoute targets\b/giu, 'Targets')
     .replace(/\bOmniRoute supports\b/giu, 'Supports')
     .replace(/\bOmniRoute streams upstream and returns JSON/giu, 'Streams upstream')
-    .trim()
+    .trim())
   if (!clean) return undefined
   return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`
 }
