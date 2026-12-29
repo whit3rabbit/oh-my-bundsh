@@ -19,12 +19,12 @@ const USAGE = 'Usage: /kanban [on | add <title>]'
 export function apply(ctx: Context): void {
   const engine = ctx as unknown as Engine
   const store = new BoardStore(join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'kanban'), { pid: process.pid, instance: randomUUID() })
-  ctx.effect(() => () => { store.close() }, 'bundsh-kanban: store')
   store.recover()
 
   const pages = new Set<() => void>()
   const changed = (): void => { for (const send of pages) send() }
   ctx.effect(() => store.onChange(changed), 'bundsh-kanban: changes')
+  ctx.on('domain/changed' as never, (change: { domain?: string }) => { if (change?.domain === 'workspace') changed() }, { global: true })
   const runs = new Runs(engine, store, changed)
   runs.follow(ctx)
   const boardsChanged = registerTool(ctx, engine, store)
@@ -61,4 +61,5 @@ export function apply(ctx: Context): void {
   ctx.inject(['connection' as never], (scope) => {
     registerRoutes(scope as Context & { connection: RouteHost }, { engine, store, runs, pages, boardsChanged })
   })
+  ctx.effect(() => () => { store.close() }, 'bundsh-kanban: store')
 }

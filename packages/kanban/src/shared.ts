@@ -3,6 +3,7 @@
 export const STREAM_ROUTE = '/api/bundsh-kanban/stream'
 export const CARD_ROUTE = '/api/bundsh-kanban/card'
 export const CHANGE_ROUTE = '/api/bundsh-kanban/change'
+export const CLIENT_MARKER_HEADER = 'x-bundsh-kanban'
 
 export const STATUSES = ['todo', 'running', 'blocked', 'review', 'done'] as const
 export type Status = (typeof STATUSES)[number]
@@ -57,7 +58,8 @@ export type Change =
   | { readonly action: 'edit'; readonly id: number; readonly revision: number; readonly title?: string; readonly body?: string }
   | { readonly action: 'move'; readonly id: number; readonly revision: number; readonly status: Status; readonly before?: number }
   | { readonly action: 'archive'; readonly id: number; readonly revision: number; readonly archived: boolean }
-  | { readonly action: 'delete' | 'start'; readonly id: number; readonly revision: number }
+  | { readonly action: 'delete'; readonly id: number; readonly revision: number }
+  | { readonly action: 'start'; readonly id: number; readonly revision: number; readonly mode?: string }
   | { readonly action: 'comment'; readonly id: number; readonly text: string }
 
 /** Characters that show nothing or reorder what is around them could hide part of a text from the person who approves it. */

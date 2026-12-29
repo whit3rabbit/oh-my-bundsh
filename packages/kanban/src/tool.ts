@@ -14,13 +14,17 @@ const PAGE = 50
 const who = (actor: Actor, own: string): string => actor.kind === 'user' ? 'user' : actor.session === own ? 'this session' : `agent ${actor.session}`
 
 function line(card: CardSummary, own: string): string {
-  return `#${card.id} [${card.status}] ${card.title} (revision ${card.revision}, text by ${who(card.editor, own)}${card.comments ? `, ${card.comments} comments` : ''}${card.block ? `, blocked: ${card.block.kind}` : ''})`
+  return `#${card.id} [${card.status}]${card.archived ? ' [archived]' : ''} ${card.title} (revision ${card.revision}, text by ${who(card.editor, own)}${card.comments ? `, ${card.comments} comments` : ''}${card.block ? `, blocked: ${card.block.kind}` : ''})`
 }
 
 /** Returns what to call when a board was made or deleted. */
 export function registerTool(ctx: Context, engine: Engine, store: BoardStore): () => void {
   const tools = new AgentToolRegistry()
   const sync = (agent: Agent): void => {
+    if (agent.session.header.origin === 'subagent' && engine.sandboxPolicy.overrideOf?.(agent.session) === 'read-only') {
+      tools.set(agent, [])
+      return
+    }
     const workspace = workspaceOf(engine, agent.session)
     tools.set(agent, workspace && store.hasBoard(workspace.id) ? [TOOL] : [])
   }
@@ -66,18 +70,28 @@ export function registerTool(ctx: Context, engine: Engine, store: BoardStore): (
       switch (args.action) {
         case 'list': {
           const cards = store.list(workspace, args.status ? { status: args.status } : {})
-          const start = args.after === undefined ? 0 : cards.findIndex(card => card.id === args.after) + 1
+          let start = 0
+          if (args.after !== undefined) {
+            const index = cards.findIndex(card => card.id === args.after)
+            if (index === -1) throw new BoardError('not-found', `Card ${args.after} is no longer in this list. Call list again without after.`)
+            start = index + 1
+          }
           const page = cards.slice(start, start + PAGE)
           const left = cards.length - start - page.length
-          return [...page.map(card => line(card, root)), ...left > 0 ? [`${left} more. Continue with after: ${page.at(-1)?.id}.`] : [], ...cards.length === 0 ? ['No cards.'] : []].join('\n')
+          if (page.length === 0) return args.after === undefined ? 'No cards.' : 'No more cards.'
+          return [...page.map(card => line(card, root)), ...left > 0 ? [`${left} more. Continue with after: ${page.at(-1)?.id}.`] : []].join('\n')
         }
         case 'show': {
           const card = store.get(need('id', args.id), workspace)
+          const allComments = store.comments(card.id)
+          const shown = allComments.slice(-20)
+          const omitted = allComments.length - shown.length
           return [
             line(card, root),
             ...card.block ? [`Blocked: ${card.block.reason}`] : [],
             '', card.body || '(no text)',
-            ...store.comments(card.id).slice(-20).map(({ author, text }) => `\nComment by ${who(author, root)}:\n${text}`),
+            ...omitted > 0 ? [`\n(${omitted} earlier comments omitted; showing latest ${shown.length} of ${allComments.length})`] : [],
+            ...shown.map(({ author, text }) => `\nComment by ${who(author, root)}:\n${text}`),
             ...store.runs(card.id).slice(-1).flatMap(({ summary }) => summary ? [`\nEnd of the latest run:\n${summary}`] : []),
           ].join('\n')
         }
@@ -93,12 +107,18 @@ export function registerTool(ctx: Context, engine: Engine, store: BoardStore): (
           const kind = need('kind', args.kind)
           if (!reason || reason.length > LIMITS.reason) throw new ToolArgsError([`text must have 1 to ${LIMITS.reason} characters`])
           const card = own()
-          store.settle(root, 'blocked', { block: { kind, reason }, actor })
+          if (!store.settle(root, 'blocked', { block: { kind, reason }, actor })) {
+            throw new BoardError('conflict', `Card ${card.id} is no longer running.`)
+          }
           return `#${card.id} is blocked. End your turn now; the user will answer in this session.`
         }
         case 'request_review': {
+          const summary = args.text?.trim() || undefined
+          if (summary && summary.length > LIMITS.summary) throw new ToolArgsError([`text must have at most ${LIMITS.summary} characters`])
           const card = own()
-          store.settle(root, 'review', { actor, ...args.text && { summary: args.text } })
+          if (!store.settle(root, 'review', { actor, ...summary && { summary } })) {
+            throw new BoardError('conflict', `Card ${card.id} is no longer running.`)
+          }
           return `#${card.id} is ready for review.`
         }
       }
