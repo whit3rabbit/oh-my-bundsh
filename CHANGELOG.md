@@ -6,7 +6,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Added
 
-- `/init` has the agent read your project and write `AGENTS.md`, or improve the one it has. Add what matters to you: `/init We never edit files in gen/ by hand`. [How it works](packages/init/README.md)
+- `/init` has the agent read your project and write `AGENTS.md`, or improve the one it has. It leaves `CLAUDE.md` alone unless you ask for it. Add what matters to you: `/init We never edit files in gen/ by hand`. [How it works](packages/init/README.md)
 
 ## [0.0.7] - 2026-12-29
 
