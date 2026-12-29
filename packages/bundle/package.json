@@ -22,6 +22,7 @@
     "@bundsh/genui": "workspace:*",
     "@bundsh/ghostty": "workspace:*",
     "@bundsh/herdr": "workspace:*",
+    "@bundsh/init": "workspace:*",
     "@bundsh/kanban": "workspace:*",
     "@bundsh/lsp": "workspace:*",
     "@bundsh/marketplace": "workspace:*",

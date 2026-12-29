@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Added
+
+- `/init` has the agent read your project and write `AGENTS.md`, or improve the one it has. Add what matters to you: `/init We never edit files in gen/ by hand`. [How it works](packages/init/README.md)
+
 ## [0.0.7] - 2026-12-29
 
 A kanban board whose cards start sessions, undo for what a turn did to your files, comments on a diff, the cost of a session, notifications, and a page for MCP servers. The engine is new.

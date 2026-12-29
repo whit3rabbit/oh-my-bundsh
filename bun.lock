@@ -70,6 +70,7 @@
         "@bundsh/genui": "workspace:*",
         "@bundsh/ghostty": "workspace:*",
         "@bundsh/herdr": "workspace:*",
+        "@bundsh/init": "workspace:*",
         "@bundsh/kanban": "workspace:*",
         "@bundsh/lsp": "workspace:*",
         "@bundsh/marketplace": "workspace:*",
@@ -377,6 +378,25 @@
         "@deepseek-ai/dsh-agent",
         "@deepseek-ai/dsh-cmdline",
         "@deepseek-ai/dsh-subagent",
+      ],
+    },
+    "packages/init": {
+      "name": "@bundsh/init",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.3.0",
+        "@deepseek-ai/dsh-commands": "0.4.0-rc.1",
+        "@deepseek-ai/dsh-llm": "0.4.0-rc.1",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.3.0",
+        "@deepseek-ai/dsh-commands": "^0.4.0-rc.1",
+        "@deepseek-ai/dsh-llm": "^0.4.0-rc.1",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+        "@deepseek-ai/dsh-commands",
+        "@deepseek-ai/dsh-llm",
       ],
     },
     "packages/kanban": {
@@ -1138,6 +1158,8 @@
     "@bundsh/ghostty": ["@bundsh/ghostty@workspace:packages/ghostty"],
 
     "@bundsh/herdr": ["@bundsh/herdr@workspace:packages/herdr"],
+
+    "@bundsh/init": ["@bundsh/init@workspace:packages/init"],
 
     "@bundsh/kanban": ["@bundsh/kanban@workspace:packages/kanban"],
 
