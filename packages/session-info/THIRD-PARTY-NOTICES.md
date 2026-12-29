@@ -1,6 +1,11 @@
+# Third-party notices
+
+`prices.json` is made from the prices of [models.dev](https://models.dev) ([source](https://github.com/anomalyco/models.dev)) by `scripts/sync-prices.ts`. Its `date` says when. It holds the provider ids, their addresses, the model ids and their prices.
+
+```text
 MIT License
 
-Copyright (c) 2026 Oh My BunDSH Contributors
+Copyright (c) 2025 models.dev
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -19,3 +24,4 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```

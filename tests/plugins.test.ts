@@ -1,6 +1,6 @@
 /** The rules every plugin must meet. It covers a new package in packages/ without a change here. */
 import { describe, expect, test } from 'bun:test'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { withOverride } from '../packages/launcher/src/plugins.ts'
 import { bundsh, freshEnv, launch, packages } from './helpers.ts'
@@ -127,6 +127,42 @@ describe('turning a plugin on or off', () => {
     expect(withOverride('', 'bundsh-a', true, false)).toBe('- id: bundsh-a\n  disabled: false\n')
     expect(withOverride('- id: bundsh-a\n  disabled: false\n', 'bundsh-a', false, false)).toBe('')
   })
+
+  test.concurrent('forgets a plugin that is part of another one now, and nothing else', async () => {
+    const env = freshEnv()
+    await bundsh(env, 'plugin', 'list')
+    const profile = join(env.BUNDSH_HOME as string, 'profiles/bundsh')
+    const file = join(profile, 'cordis.patch.yml')
+    const scope = join(profile, 'node_modules/@bundsh')
+    const mine = '# mine\n- id: bundsh-banner\n  disabled: true\n'
+    writeFileSync(file, `${mine}- id: bundsh-speed\n  disabled: true\n- id: bundsh-stats\n  disabled: true\n`)
+    symlinkSync(join(profile, 'gone'), join(scope, 'speed'), 'junction')
+    // The user's own package of that name.
+    mkdirSync(join(scope, 'stats'))
+    const { stdout, stderr } = await bundsh(env, 'plugin', 'list')
+    expect(stdout).toMatch(/^on +context /mu)
+    expect(stdout).toMatch(/^on +session-info /mu)
+    expect(stdout).toMatch(/^off +banner /mu)
+    expect(stderr).not.toContain('not found')
+    expect(readFileSync(file, 'utf8')).toBe(mine)
+    expect(readdirSync(scope)).not.toContain('speed')
+    expect(existsSync(join(scope, 'stats'))).toBe(true)
+    for (const name of ['speed', 'bundsh-speed', '@bundsh/speed']) {
+      const { code, stderr } = await bundsh(env, 'plugin', 'disable', name)
+      expect([name, code, stderr]).toEqual([name, 1, expect.stringContaining('speed is part of context now')])
+    }
+    expect((await bundsh(env, 'plugin', 'disable', 'constructor')).stderr).toContain('no plugin named "constructor"')
+    expect(readFileSync(file, 'utf8')).toBe(mine)
+    // The Plugins page writes one list on a line.
+    writeFileSync(file, '[ { id: bundsh-stats, disabled: true } ]\n')
+    await bundsh(env, 'plugin', 'list')
+    expect(existsSync(file)).toBe(false)
+    // An entry that says more is the user's.
+    const more = '- id: bundsh-stats\n  disabled: true\n  config: {}\n'
+    writeFileSync(file, more)
+    await bundsh(env, 'plugin', 'list')
+    expect(readFileSync(file, 'utf8')).toBe(more)
+  }, 60_000)
 
   test.concurrent('refuses, and changes nothing, when the user wrote another override', async () => {
     const env = freshEnv()
