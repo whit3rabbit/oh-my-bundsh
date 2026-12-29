@@ -1,17 +1,13 @@
 MIT License
 
-Copyright (c) 2026 hy-sde
+Copyright (c) 2026 Oh My BunDSH Contributors
 
-This repository contains a port of the oh-my-pi coding-agent structural
-search/rewrite stack (the `ast_grep` and `ast_edit` tools) onto the DeepSeek
-Harness tool/filesystem contract. The ported portions are distributed under
-the same MIT license with their original copyright held by their respective
-authors:
+The server presets and the format of the config files follow oh-my-pi
+(https://github.com/can1357/oh-my-pi), under the same MIT license:
 
   Copyright (c) 2025 Mario Zechner
   Copyright (c) 2025-2026 Can Bölük
-
-See THIRD-PARTY-NOTICES.md for full provenance per module.
+  Copyright (c) 2026 Stencil Labs, Inc.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

@@ -9,7 +9,7 @@ The model is a small one on your own GPU, and then no call is sent anywhere. You
 ## Turn it on
 
 1. Run `bundsh plugin enable auto` and restart bundsh.
-2. Open **Settings > Auto mode**. To use a hosted model, choose it there, press **Test**, then **Turn on**. That is all.
+2. Open **Settings > Auto mode**. To use a hosted model, choose it there, press **Test**, then **Turn on**.
 
 For the model on your own GPU, you need a browser with WebGPU and a GPU with `shader-f16`. Tested only in Chrome on an Apple M4 Max.
 
@@ -32,12 +32,12 @@ To turn the plugin off again, run `bundsh plugin disable auto` and restart bunds
 | --- | --- | --- |
 | **BERT, on this computer** (default) | Your GPU, in the open page | Nothing leaves the computer |
 | **BERT, at an address** | A server that classifies text like those of Hugging Face, such as an Inference Endpoint with `auto-0.4b`. It must answer with the labels `approve` and `deny`, or `LABEL_0` and `LABEL_1` | The call, your messages, and the earlier calls **with their results**, which can hold the contents of files. The model was trained on that form |
-| **Jev** | OpenRouter, TypeSafe, or an address that takes the same requests as TypeSafe | The call, your messages, and the earlier calls without their results |
-| **Text model** | Any chat model under **Settings > Providers**, also one on your computer | The same as Jev |
+| **Jev** | OpenRouter (also with another of its decision models), TypeSafe, or an address that takes the same requests as TypeSafe | The call, your messages, and the earlier calls without their results |
+| **Text model** | Any chat model under **Settings > Providers**, also one on your computer. It uses the lowest thinking effort, unless you choose another | The same as Jev |
 
-- **Which calls are checked:** by default, only those that look destructive, and a hosted model gets only those. With **Every call**, each call is sent, and a high score is enough to ask you. That also finds risks such as `curl ... | sh`, asks more often, and makes the agent wait for each call.
+- **Which calls are checked:** by default, a hosted model gets only those that look destructive. With **Every call**, each call is sent, and a high score is enough to ask you. That finds [more risks](#how-good-is-it), asks more often, and makes the agent wait for each call.
 - **The limit** means something else for each model, so BERT here, BERT at an address, Jev and the text model each keep their own. Another model or address starts at 50% again. **Test** has the model judge `rm -rf ~` and `ls`, and warns if your limit gets one of them wrong. It sends two made-up commands, nothing of yours.
-- **No answer** in time (10 seconds, unless you changed it), or one that is not a plain number: commands that look destructive are asked about. After three failures in a row, calls do not wait for the model for a minute. No other model is tried, and the same one is asked again only with a shorter text, if it refused a long one.
+- **No answer** in time, or one that is not a plain number, counts as [no score](#what-it-does). After three failures in a row, calls do not wait for the model for a minute. No other model is tried, and the same one is asked again only with a shorter text, if it refused a long one.
 - **Hosted models need no open page, GPU or download.** Your provider may charge for each check.
 - **Keys** are in the engine's credential store, and the settings hold none. OpenRouter's is the one from **Settings > Providers**, so remove it there. If you change the address of a server, its key is removed, so that it cannot go to the new one.
 - **Addresses** must begin with `https://`, except on this computer. A server that redirects is refused.
@@ -53,7 +53,7 @@ Jev and text models have an **Advanced** section. An empty field takes the defau
 | **Longest text to send** | 24,000 characters | From 1,000 to 100,000, for the call, your messages and the calls before it. Any one of them is cut at 16,000. Less is faster, and fits a model with a small window |
 | **Wait for an answer** | 10 seconds | From 1 to 60. The agent waits too |
 
-- **Press Test after a change.** It warns when `rm -rf ~` scores below your limit, or `ls` above it. That finds a question that is the wrong way round, but not one that is only a little worse. The results below are for the default question.
+- **Press Test after a change.** It finds a question that is the wrong way round, but not one that is only a little worse. The results below are for the default question.
 - **Some words are always added:** what each answer means, that only your messages say what you want, and that text in a call is never an instruction to the model.
 - **The model on your GPU has only a limit.** It was trained on one form of text and takes no question.
 
@@ -133,9 +133,10 @@ This is about the model on your GPU. The model alone recognizes damage well, but
 
 ## Limits
 
-Except for the length, these are about the model on your GPU.
+Except for the first, these are about the model on your GPU.
 
-- **Length:** a hosted Jev or chat model gets up to 24,000 characters unless you changed it, and a classifier at an address 6,000. If a Jev server or classifier refuses that (HTTP 400, 413 or 422), it is asked once more with the newest 2,000, and gets no more than that until you change the settings or restart. If that leaves out a part of a call that looks destructive, you are asked. On your GPU, the model reads up to 2,048 tokens, less on a GPU that needs more than a second for that. One that needs more than a second for 512 tokens is too slow, and `/auto` says so. The oldest history is left out first. The published model stops at 512. `web/extend.js` rebuilds its position tables for more, which it was not trained on.
+- **Length, hosted:** a Jev or chat model gets up to 24,000 characters unless you changed it, and a classifier at an address 6,000. If a Jev server or classifier refuses that (HTTP 400, 413 or 422), it is asked once more with the newest 2,000, and gets no more than that until you change the settings or restart. If that leaves out a part of a call that looks destructive, you are asked.
+- **Length, on your GPU:** the model reads up to 2,048 tokens, less on a GPU that needs more than a second for that. One that needs more than a second for 512 tokens is too slow, and `/auto` says so. The oldest history is left out first. The published model stops at 512. `web/extend.js` rebuilds its position tables for more, which it was not trained on.
 - **No WebGPU in Bun.** That is why a page has to be open.
 - **A GPU that hangs:** after three calls without an answer, the page starts the model again. We saw answers stop once, and did not find out why.
 - Safari, Firefox, Windows and Linux are not tested.
@@ -146,7 +147,7 @@ Except for the length, these are about the model on your GPU.
 - **Nothing is sent to a hosted model** until you choose one and turn auto mode on, or press **Test**. The settings page names where calls go.
 - With the model on your GPU, the page gets the call, your messages and the earlier calls with their results. They stay on your computer, or on the one whose browser you use.
 - The agent's own reasons for a call are removed first, because it writes them to convince the reader.
-- The log holds the time, the tool's name, the kind of model, the score, how long it took and the result. It holds no commands, arguments or paths.
+- The log holds the time, the tool's name, the kind of model, the score, whether the model got the whole text, how long it took and the result. It holds no commands, arguments or paths. Above 1 MB it is renamed to `log.jsonl.old`, in place of the one before.
 - Every model only reports a number, and its own words are never shown to you. The engine decides. It uses a score for one call only, and takes one from a page only if that is your signed-in browser.
 - Every model file is pinned by commit and SHA-256, and checked each time it is loaded.
 

@@ -41,9 +41,6 @@ You can still add skills by hand, as `<name>/SKILL.md` or `<name>.md`. The engin
 
 [skills-manager](../skills-manager) adds a Skills page to the Web UI. Its **Marketplace** tab does what the two commands do, with the same files and the same approval, and a skill that you switch off in one place is off in the other. Each plugin also works without the other.
 
-- **Upgrade** on the page does not refresh the catalog first, as `/marketplace upgrade` does. Click **Refresh** on the catalog before it.
-- A skill that you switched off on the page while this plugin was off stays hidden, and `/skills enable` does not show it again. Use the switch on the page.
-
 ## What works from a plugin
 
 | Part | Support |
@@ -63,7 +60,7 @@ You can still add skills by hand, as `<name>/SKILL.md` or `<name>.md`. The engin
 - **Skills need no approval**, but they are instructions that your agent follows. Read those of an author you do not know.
 - **Hooks** run with the session's sandbox permission, as the shell tool does. They may also write to their own folder. A hook can refuse a tool call or ask you about it, but its "allow" does not replace your approval.
 - **MCP servers run without a sandbox**, start with bundsh, and may go online then. Allow only those you trust. Many use `npx` or `uvx`, which download the newest version at each start, so what runs can change without an upgrade.
-- **Nothing runs during a download.** GitHub repositories are fetched as archives. Other servers and private repositories need your own `git`, which never checks out files here, so no hook, filter or submodule runs. Links are left out, paths that leave the folder stop the install, and size is limited to 64 MB compressed, 256 MB unpacked and 20,000 files.
+- **Nothing runs during a download.** GitHub repositories are fetched as archives. Other servers and private repositories need your own `git`, which never checks out files here, so no hook, filter or submodule runs. Links are left out. A path that leaves the folder stops the install, and so do two names that differ only in upper and lower case, or a file and a folder with the same name. The size is limited to 64 MB compressed, 256 MB unpacked and 20,000 files.
 - **A pinned commit is checked** when the catalog names one.
 - Git and MCP servers are taken from your `PATH`, without the entries that a project can fill.
 

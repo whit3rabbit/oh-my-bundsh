@@ -1,6 +1,6 @@
 # bundsh
 
-The `bundsh` command: it finds the engine, prepares the profile with the default plugins, and starts the Web UI.
+The `bundsh` command: it finds the engine, prepares the profile with the default plugins, and starts the Web UI, in the browser or with `bundsh desktop` in a window of its own.
 
 ```sh
 npm install -g bundsh
@@ -16,7 +16,10 @@ The [main README](https://github.com/whit3rabbit/oh-my-bundsh#readme) is the one
 | `src/engine.ts` | Finds the engine, or downloads it for `bundsh setup` |
 | `src/profile.ts` | Prepares the engine's profile in the state directory |
 | `src/plugins.ts` | `bundsh plugin list`, `enable` and `disable` |
+| `src/desktop.ts` | `bundsh desktop`: opens the engine's window around this launcher, and makes its icon |
 | `src/uninstall.ts` | `bundsh uninstall` |
-| `upstream.json` | The pinned engine release, with a SHA-256 for each platform |
+| `upstream.json` | The pinned engine release, with a SHA-256 of the engine and of the window for each platform. Linux on ARM has no window |
+
+Of its commands, only `bundsh setup` downloads anything, and it checks the SHA-256 before it unpacks the engine.
 
 [Architecture](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/docs/architecture.md) explains what happens at start.

@@ -23,15 +23,15 @@ A window or a percentage can only make it compact earlier. It starts somewhat be
 
 It also compacts:
 
-- When the provider refuses a request as too long, or a reply is cut off because the context is nearly full. It then sends the request again, once. `/autocompact off` does not turn this off.
-- When you switch to a model with a window that is too small for the conversation. If that fails, the switch is refused with an error.
+- When the provider refuses a request as too long, or a reply is cut off because the context is nearly full. It then sends the request again, once. `/autocompact off` does not turn this off, but `DISABLE_COMPACT` does.
+- When you switch to a model with a window that is too small for the conversation. If that fails, the switch is refused with an error. `/autocompact off` and both `DISABLE_` variables turn this off.
 
 Before an automatic summary, it cuts the middle out of long tool results, unless the session has the `minimal` or `chat` preset. If that frees enough room, there is no summary.
 
 ## What stays
 
 - **`/compact`** replaces everything the model has answered with the summary alone. Tool results that it has not read yet stay.
-- **Automatic, `reactive`** (the default) keeps the newest turns as they are, after the summary: about 15% of the trigger, at most 24,000 tokens. If one turn fills the context, so that nothing older is left to summarize, it replaces everything answered.
+- **Automatic, `reactive`** (the default) keeps the newest turns as they are, after the summary: about 15% of the trigger, at most 24,000 tokens. If nothing older is left to summarize, or the context would still be over the trigger, it replaces everything answered.
 - **Automatic, `full`** replaces everything answered, and quotes the newest messages and tool calls as text, at most 16% of the window and 32,768 tokens.
 - After a request that was too long, or on a switch to a model with a smaller window, `reactive` does not keep the newest turns either.
 
@@ -45,7 +45,7 @@ The engine has a compactor of its own, which a plugin cannot switch off yet. Thi
 
 Automatic summaries pause:
 
-- After 3 failures in a row, or 1 if no summary request fits the model, even a shortened one.
+- After 3 failures in a row, or 1 if no summary request fits the model, even a shortened one. A summary that leaves the context over the trigger is a failure too.
 - When the context fills up again within 3 replies of the model, 3 times in a row.
 
 `/compact` ends the pause. So does another model.

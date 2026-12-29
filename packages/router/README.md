@@ -31,9 +31,9 @@ You can still choose any model directly. A route changes nothing for sessions th
 
 ## When a model fails
 
-The next model takes over before you see anything if a provider reports a rate limit, a used-up quota, a refused key, an unknown model, or a server or network error. The failed one then rests: 30 seconds after a server or network error, a minute after a rate limit, 10 minutes after the others, or as long as the provider says, up to an hour. If all of them rest, they are tried anyway.
+The next model takes over before you see anything if a provider reports a rate limit, a used-up quota, a refused key, an unknown model, or a server or network error. The failed one then rests: 30 seconds after a server or network error, a minute after a rate limit, 10 minutes after the others, or as long as the provider says, up to an hour. After a refused key or a used-up account, all models of that provider rest. If all of them rest, they are tried anyway.
 
-Another model is **not** asked when a provider refuses the content, when the request itself is wrong, or when you stop the agent. If the connection breaks in the middle of an answer, the engine repeats that step, and the route then uses another model.
+Another model is **not** asked when a provider refuses the content, when the request itself is wrong, or when you stop the agent. If a provider says that the conversation is too long, only a larger model takes over, and without one the engine compacts the conversation. If the connection breaks in the middle of an answer, the engine repeats that step, and the route then uses another model.
 
 ## What you see
 

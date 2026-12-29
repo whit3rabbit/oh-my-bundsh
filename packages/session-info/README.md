@@ -51,6 +51,7 @@ If you gave a provider another address, the address decides whose prices count. 
 
 A tab of its own beside Chat and Trajectory. For each turn, and each step in it, it shows:
 
+- what started the turn, and the tools that each step called
 - context and output tokens, and the share read from the cache
 - time to the first token, and output speed
 - time spent in the model and in tools

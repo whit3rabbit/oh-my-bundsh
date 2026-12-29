@@ -32,10 +32,10 @@
   <text x="354" y="204" class="s">Name</text>
   <text x="420" y="204">Ollama</text>
   <path class="line" d="M354 216L590 216"/>
-  <text x="354" y="238" class="s">Address</text>
+  <text x="354" y="238" class="s">Base URL</text>
   <text x="420" y="238" class="c">localhost:11434</text>
   <path class="line" d="M354 250L590 250"/>
-  <text x="354" y="272" class="s">Key</text>
+  <text x="354" y="272" class="s">API key</text>
   <text x="420" y="272">not needed</text>
   <path d="M354 293L358 297L365 288" stroke="#1f8a5b" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="374" y="298" class="g">Ready to pick a model</text>

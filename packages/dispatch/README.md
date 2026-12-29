@@ -15,7 +15,7 @@ Lets the agent hand work to helpers that run in the background, and lets your se
 | --- | --- |
 | `--ro` | A read-only task. Cannot be combined with the worktree options |
 | `--worktree` | Works in a Git worktree of its own. Without it, the task works in your files |
-| `--name <name>` | A short name for the task |
+| `--name <name>` | A short name for the task: up to 32 lower-case letters, digits or hyphens, starting with a letter |
 | `--branch <branch>`, `--from <ref>` | The new branch, and where it starts. Both imply `--worktree` |
 
 It is on by default. To turn it off, run `bundsh plugin disable dispatch` and restart `bundsh`.
@@ -94,7 +94,7 @@ Set these under `config` for the `bundsh-dispatch` row in your profile's `cordis
 | --- | --- | --- |
 | `defaultWaitSeconds` | `30` | How long `read_transcript` waits if the agent does not say, `0` to `300` |
 | `maxTranscriptBytes` | `24576` | Largest transcript in bytes, at least `1024` |
-| `maxPendingNotices` | `32` | Results kept for each closed session, `1` to `256` |
+| `maxPendingNotices` | `32` | Results kept for each closed session, `1` to `256`. They are kept for at most 64 sessions |
 
 ## For developers
 

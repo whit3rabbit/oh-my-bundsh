@@ -64,4 +64,5 @@ With a window from an older release, save before you close a file or the window.
 ## Not checked
 
 - Copy and paste, and opening a link.
+- Whether the window can show the notifications of `notify`.
 - Everything on Windows and Linux, including whether `confirm()` shows its dialog there.

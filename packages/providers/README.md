@@ -18,7 +18,7 @@ It is on by default. To turn it off, run `bundsh plugin disable providers` and r
 - Choose a provider to enter its key and models. You can also change its address and name, set the context, output limit, images and reasoning of each model, and choose the default model. The key goes to the engine's credential store.
 - **Known models are filled in:** context, images and reasoning, for hosted providers and gateways. What the provider's own list says wins, and you can change each value before you save. See [Known models](#known-models).
 - Under **Custom Headers** you can add HTTP headers that are sent with every request to that provider. They are saved in your settings as plain text, so do not put a key there.
-- For a server that is not in the list, use **+ Custom provider** (or **OpenAI-compatible (Chat Completions)** in **Settings → Models**). It also speaks OpenAI Responses, Anthropic Messages and Google Gemini.
+- For a server that is not in the list, use **+ Custom provider** (or **OpenAI-compatible (Chat Completions)** in **Settings → Models**). It also speaks OpenAI Responses, Anthropic Messages and Google Gemini. Only Google Gemini needs a key there: with the others you can leave it empty.
 
 ### Refresh the models of a provider
 
@@ -78,7 +78,7 @@ Zen (pay for what you use) and Go (subscription) are both in the list. Create a 
 
 The engine knows about 620 models, but uses that only for the company that it ships them for. On any other endpoint, `claude-opus-5-6` would get a context of 128K, no images and no reasoning. The page fills in what the engine knows, by the exact name of the model.
 
-- **Claude Opus 4.6, Sonnet 4.6 and later** also get the setting `forceAdaptiveThinking` on Anthropic-compatible endpoints. Without it the engine sends a thinking budget, which Opus 4.7 and later refuse. To repair a provider that you added before, open it and choose **Save**.
+- **Claude Opus 4.6, Sonnet 4.6 and later**, and some models of other companies, also get the setting `forceAdaptiveThinking` on Anthropic-compatible endpoints. Without it the engine sends a thinking budget, which Opus 4.7 and later refuse. To repair a provider that you added before, open it and choose **Save**.
 - The context is the smallest that any host has for the model. A gateway may still allow less, so lower it if requests fail.
 - Reasoning only offers the levels. Nothing about it is sent until you choose one.
 - Not filled in: servers on this machine, which often run a model with less than it supports, the output limit, and models that are newer than the engine.

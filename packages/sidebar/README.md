@@ -17,7 +17,7 @@ It is on by default. To turn it all off, run `bundsh plugin disable sidebar` and
 
 ## The tool for the model
 
-`sidebar_open` lets the agent show you a file or a folder in the sidebar of its session. It is off until you turn on **Inject the sidebar-open tool for the model** in **Settings > Side card > General**.
+`sidebar_open` lets the agent show you a file or a folder in the sidebar of its session. Unless the session has full access, it refuses paths outside the workspace and the other folders that the session may write to. It is off until you turn on **Inject the sidebar-open tool for the model** in **Settings > Side card > General**.
 
 The tool also accepts an `http` or `https` address, but nothing opens then: it needs the engine's Browser tab for the desktop app, which is off in the Web UI. The agent is told that the request was sent.
 
@@ -39,7 +39,7 @@ A repository's configuration can name programs for Git to run, and an agent may 
 
 ## What it can reach
 
-- **Your files:** like the engine's terminal, the panels can open, change and delete any file that you can, also outside the workspace. Deleting is permanent: there is no trash. The editor does not save through a link, to a file or a folder, that leads out of the workspace, and an upload asks before it replaces files. Only a browser that is signed in to `bundsh` can ask for it. The model cannot: `sidebar_open` only opens a tab.
+- **Your files:** like the engine's terminal, the panels can open, change and delete any file that you can, also outside the workspace. Deleting is permanent: there is no trash. The editor does not save through a link, to a file or a folder, that leads out of the workspace, and an upload asks before it replaces files. Only a browser that is signed in to `bundsh` as its owner can ask for it. The model cannot: `sidebar_open` only opens a tab.
 - **The network:** nothing at startup. Git goes online when you push or pull, or when a change such as switching branches needs files that a partial clone or Git LFS has not downloaded yet. Translating, rewriting and suggesting a commit message send the text or the diff to the provider of the session's model. For commit messages you can choose another model in the settings. A Markdown or HTML preview loads the images it names from the web, and an HTML preview runs that page's scripts, in a frame that cannot reach `bundsh`. Those scripts can read, and send, the CSS, scripts, images, fonts and media that the page names in its own folder and below, up to 64 MB. They get nothing else, such as `.env`, and nothing through a link that leads out of that folder.
 - **Programs:** `git`, `fd` or `rg`, `zip` or `tar`, and the system's opener, from `PATH` without the entries that a repository can fill. Only `git` runs in the sandbox. The engine's own `rg` comes before yours, and `fd` and `rg` are also looked for in the usual folders, such as `/opt/homebrew/bin`. Without both, search still works, but slower.
 

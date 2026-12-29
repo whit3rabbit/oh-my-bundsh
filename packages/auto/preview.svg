@@ -10,7 +10,7 @@
   </style>
   <rect width="640" height="360" fill="#f5f7fc"/>
   <text x="32" y="84" class="h">A second look at every action</text>
-  <text x="32" y="112" class="s">A small model on your own computer decides when to ask you</text>
+  <text x="32" y="112" class="s">An AI model checks each action and asks you about risky ones</text>
   <rect x="32.5" y="146.5" width="226" height="166" rx="12" class="card"/>
   <text x="50" y="174" class="s">The agent wants to run</text>
   <rect x="50" y="186" width="190" height="30" rx="8" class="soft"/>

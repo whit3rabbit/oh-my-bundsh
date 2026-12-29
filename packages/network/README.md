@@ -38,7 +38,9 @@ It is a record, not proof. An agent with full access can read and change these f
 
 They are masked before they are shown or saved: in headers, in the address and in JSON fields with names such as `authorization`, `api_key` or `access_token`, and wherever the same key appears again in that request. **A secret in the middle of a text, such as in a file that the agent read, is not recognized.**
 
-## What is not seen
+## What is seen and what is not
+
+It sees the connections of bundsh itself, its plugins included: those that Bun reports, and those in the system's list. Not seen, or only in part:
 
 - **Programs that bundsh starts**, such as shell commands, language servers, MCP servers that run on this computer, and the agent's browser. They make connections of their own.
 - The content of WebSockets, and of requests made through `node:http`. Their address, headers and status are shown.
