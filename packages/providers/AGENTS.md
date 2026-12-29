@@ -8,6 +8,9 @@ What users see is in [README.md](README.md). These are the rules for changing it
 - **Never save a placeholder key such as `none`.** The engine sends it as it is, and hosted services refuse it.
 - **The local servers come first** in the catalog.
 - **Fill in what a model can do, never how a host wants to be asked.** The same model needs another `thinkingFormat` on each host. Adaptive thinking for Claude is the only exception.
+- **What fills in a model, in this order:** the server, the engine's facts, the list of `session-info`. Never for a server on this machine.
+- **An unknown price shows nothing**, never 0.
+- **Only Refresh may ask for a newer list**, and not for a server of the user's own.
 
 ## Generated files
 

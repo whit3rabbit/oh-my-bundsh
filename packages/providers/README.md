@@ -16,6 +16,7 @@ It is on by default. To turn it off, run `bundsh plugin disable providers` and r
 - Filter by tab: **All**, **Local**, **Free Tier**, **Gateways**, **Hosted** and **Configured**. Local servers always come first. **All** shows 12 gateways and 12 hosted services until you search or choose **Show all**.
 - **Hide unofficial** leaves out entries that are marked as unofficial, except those you have set up.
 - Choose a provider to enter its key and models. You can also change its address and name, set the context, output limit, images and reasoning of each model, and choose the default model. The key goes to the engine's credential store.
+- **Prices are beside the models**, input and output for a million tokens, from **Settings > Prices**. A model without one has no known price, which does not mean that it is free. They need the [session-info](../session-info/README.md) plugin.
 - **Known models are filled in:** context, images and reasoning, for hosted providers and gateways. What the provider's own list says wins, and you can change each value before you save. See [Known models](#known-models).
 - Under **Custom Headers** you can add HTTP headers that are sent with every request to that provider. They are saved in your settings as plain text, so do not put a key there.
 - For a server that is not in the list, use **+ Custom provider** (or **OpenAI-compatible (Chat Completions)** in **Settings → Models**). It also speaks OpenAI Responses, Anthropic Messages and Google Gemini. Only Google Gemini needs a key there: with the others you can leave it empty.
@@ -30,6 +31,7 @@ A saved list of models stays as it is until you change it. To see what a server 
 | Changed limits | The context or output limit that the server states now replaces the saved one. The page cannot know if you typed the saved one, so it shows both |
 | Missing | The model is removed. A server may still accept a model that it does not list |
 
+- **Refresh** also downloads the list of models and prices from models.dev, if yours is more than a day old. It does not for a server of your own, and the page works without it.
 - Nothing is ticked at first. **Save** writes only what you ticked, and leaves the other models, the key, the address and the headers alone.
 - An empty reply changes nothing. **Refresh all** asks 4 servers at a time, and a server that fails or does not answer in 30 seconds does not stop the others.
 - If the settings changed elsewhere in the meantime, nothing is saved. Go back and refresh again.
@@ -67,7 +69,7 @@ Zen (pay for what you use) and Go (subscription) are both in the list. Create a 
 
 ## Behavior
 
-- The plugin contacts nothing at startup and adds no model. The page contacts a server only when you click **Fetch models**, **Refresh** or **Refresh all**, never on a schedule (for the 35 services whose models the engine ships, the list is there without that, except for OpenRouter).
+- The plugin contacts nothing at startup and adds no model. The page goes online only when you click **Fetch models**, **Refresh** or **Refresh all**, never on a schedule (for the 35 services whose models the engine ships, the list is there without that, except for OpenRouter).
 - Local servers are not searched for. Each entry has the server's default address on this machine; change it if yours differs.
 - **Load local models with a context of at least 32K tokens.** The first message of a new session is about 15,000 tokens before you add anything, so a server set to 4K or 8K cannot run the agent.
 - 62 entries are labeled "China-based company". The engine's privacy settings hide 17 of them, and this list shows them again. The label says where the company is based, not where its servers are.
@@ -76,17 +78,18 @@ Zen (pay for what you use) and Go (subscription) are both in the list. Create a 
 
 ## Known models
 
-The engine knows about 620 models, but uses that only for the company that it ships them for. On any other endpoint, `claude-opus-5-6` would get a context of 128K, no images and no reasoning. The page fills in what the engine knows, by the exact name of the model.
+The engine knows about 620 models, but uses that only for the company that it ships them for. On any other endpoint, `claude-opus-5-6` would get a context of 128K, no images and no reasoning. The page fills in what the engine knows, by the exact name of the model. For models that are newer than the engine it uses the list from models.dev that comes with [session-info](../session-info/README.md), about 2,500 models.
 
 - **Claude Opus 4.6, Sonnet 4.6 and later**, and some models of other companies, also get the setting `forceAdaptiveThinking` on Anthropic-compatible endpoints. Without it the engine sends a thinking budget, which Opus 4.7 and later refuse. To repair a provider that you added before, open it and choose **Save**.
+- What the server says comes first, then the engine, then the list.
 - The context is the smallest that any host has for the model. A gateway may still allow less, so lower it if requests fail.
 - Reasoning only offers the levels. Nothing about it is sent until you choose one.
-- Not filled in: servers on this machine, which often run a model with less than it supports, the output limit, and models that are newer than the engine.
+- Not filled in: servers on this machine, which often run a model with less than it supports, and the output limit. A new Claude model gets no reasoning until Anthropic's own entry in the list says how it wants to be asked.
 - Models added under **Settings → Models** do not get this.
 
 ## For developers
 
-- The browser gets the list from `/api/bundsh-providers/catalog` and the icons from `/api/bundsh-providers/icons/<slug>.svg`. Both routes are local and need the page's sign-in.
+- The browser gets the providers from `/api/bundsh-providers/catalog`, the icons from `/api/bundsh-providers/icons/<slug>.svg`, and prices and facts of models from `/api/bundsh-providers/models`. These routes are local and need the page's sign-in. The last one asks the optional service `bundshModelList` of `@bundsh/session-info`, because plugins may not import each other.
 - Custom headers are stored under `providers.<id>.headers` in the `llm-pi-ai` settings. One entry comes with a header, Meldport (`X-Meldport-Funding: promo`). The form fills it in, and the plugin also adds it through `llm-pi-ai/request-headers` when the request does not set it.
 - `src/model-facts.generated.ts` comes from the model catalog of the engine's submodule. Only what all hosts agree on is in it. The form of a request, such as `thinkingFormat`, depends on the host and not on the model, so the page never guesses it from a name.
 - The conversion from OmniRoute drops headers that pose as another app or name one (`User-Agent`, `HTTP-Referer`, `X-Title`, `X-Pplx-Integration`), and referral parameters that name OmniRoute (`utm_source`, `aff` and others). No address in the list has a parameter now.

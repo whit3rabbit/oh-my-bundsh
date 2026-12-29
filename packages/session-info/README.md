@@ -34,7 +34,7 @@ An estimate in US dollars, of the session, each model, each run and each model c
 The prices are under **Settings > Prices**:
 
 - **A list ships with bundsh**, from [models.dev](https://models.dev), and the page shows its date. It has the prices of each provider separately, OpenRouter among them, so the price of one host is never used for another.
-- **Update prices** downloads the present list.
+- **Update prices** downloads the present list. So does **Refresh** under **Settings > Providers**, when yours is more than a day old. That page shows the prices beside the models.
 - **Update them for me** does that when you open Session info and the list is more than a day old. Off by default.
 - **Your own prices** come before the list. Many providers are not in it. A model on your own computer has no price until you set one.
 
@@ -72,7 +72,7 @@ The tab is the engine's own ([dsh-experimental-client-ui-stats](https://github.c
 
 ## Privacy
 
-It contacts one address, `https://models.dev/api.json`, and only when you click **Update prices**, or open Session info after you turned on **Update them for me**. It downloads the whole list, so models.dev does not learn which providers or models you use. Your address is visible to it, as with any website.
+It contacts one address, `https://models.dev/api.json`, and only when you click **Update prices**, or **Refresh** a hosted provider under **Settings > Providers**, or open Session info after you turned on **Update them for me**. It downloads the whole list, so models.dev does not learn which providers or models you use. Your address is visible to it, as with any website.
 
 The page asks the engine that serves it each second whether a running session moved, and more slowly when the session is at rest, only while its tab is on screen. On disk it keeps the downloaded list, your own prices and that switch, in `prices` in the state directory, and nothing of a session.
 

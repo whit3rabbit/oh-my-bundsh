@@ -9,6 +9,8 @@ import {
   groupProviders,
   headersFromRecord,
   isLoopback,
+  compatFor,
+  priceText,
   normalizeBaseURL,
   parseTokens,
   recordFromHeaders,
@@ -19,7 +21,7 @@ import {
 import { addedKey, applyDiff, askAll, canRefresh, changedKey, diffModels, discoveryRequest, missingKey, savedModels } from '../packages/providers/src/client/refresh.ts'
 import { applyDefaultHeaders } from '../packages/providers/src/index.ts'
 import { offers } from '../packages/providers/src/offers.ts'
-import { CATALOG_ROUTE, ICONS_PREFIX } from '../packages/providers/src/routes.ts'
+import { CATALOG_ROUTE, ICONS_PREFIX, MODELS_ROUTE } from '../packages/providers/src/routes.ts'
 import { buildClient } from '../scripts/build-providers.ts'
 import { factsFile, factsSource } from '../scripts/sync-model-facts.ts'
 import { bundsh, freshEnv, launch, open, packages, temp } from './helpers.ts'
@@ -207,6 +209,19 @@ test('a known model is filled in, whoever serves it, and what the endpoint said 
   expect(['http://127.0.0.1:1234/v1', 'http://localhost/v1', 'http://[::1]:80', 'https://api.example.com', 'https://localhost.example.com', ''].map(isLoopback)).toEqual([true, true, true, false, false, false])
 })
 
+test('the shared list fills in what the engine does not know', () => {
+  const about = { 'claude-next-9': { facts: [700_000, 'ria'] }, 'claude-opus-5-6': { facts: [1, ''] }, priced: { price: { input: 1, output: 2 } } } as const
+  const efforts = { low: 'low', medium: 'medium', high: 'high' }
+  expect(withFacts({ id: 'claude-next-9' }, about)).toEqual({ id: 'claude-next-9', contextWindow: 700_000, input: ['text', 'image'], reasoningEfforts: efforts })
+  expect(withFacts({ id: 'claude-next-9', contextWindow: 5 }, about).contextWindow).toBe(5)
+  expect(withFacts({ id: 'claude-opus-5-6' }, about).contextWindow).toBe(1_000_000)
+  for (const id of ['priced', 'constructor']) expect(withFacts({ id }, about)).toEqual({ id })
+  // Without it, an effort on a new Claude model would make every request fail.
+  expect(compatFor({ id: 'claude-next-9' }, 'anthropic-messages', about)).toEqual({ forceAdaptiveThinking: true })
+  expect(compatFor({ id: 'claude-next-9' }, 'openai-completions', about)).toBeUndefined()
+  expect([priceText({ input: 5, output: 25 }), priceText({ input: 0.00001, output: 1234.5 })]).toEqual(['$5 in, $25 out', '$0.00001 in, $1,234.5 out'])
+})
+
 test('adaptive thinking is saved only for the protocol that has it, and never over a choice', () => {
   const saved = (api: string, model: { id: string; compat?: Record<string, unknown> }, isCatalog = false): unknown => {
     const ops = buildEndpointOps({
@@ -364,13 +379,28 @@ test.concurrent('serves client bundle, catalog JSON, and local SVG icons with au
 
     const unauth = await fetch(new URL(CATALOG_ROUTE, catRes.url))
     expect([401, 403]).toContain(unauth.status)
+
+    // From the list of session-info, in the real engine.
+    const ask = (body: unknown, type = 'application/json') => get(MODELS_ROUTE, { method: 'POST', headers: { 'content-type': type }, body: JSON.stringify(body) })
+    const { models } = await (await ask({ provider: 'mine', baseURL: 'https://api.openai.com/v1', models: ['gpt-5.6', 'no-such-model'] })).json() as { models: Record<string, unknown> }
+    expect(models).toEqual({ 'gpt-5.6': { price: { input: expect.any(Number), output: expect.any(Number) }, facts: [expect.any(Number), expect.any(String)] } })
+    expect((await ask({ provider: 'mine', models: [] }, 'text/plain')).status).toBe(415)
+    for (const wrong of [null, {}, { provider: 1, models: [] }, { provider: 'a', models: 'gpt' }, { provider: 'a', models: [1] }, { provider: 'a', models: ['x'.repeat(301)] }, { provider: 'a', baseURL: 5, models: [] }, { provider: 'a', models: Array(10_001).fill('a') }]) expect((await ask(wrong)).status).toBe(400)
+    expect((await fetch(new URL(MODELS_ROUTE, catRes.url), { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"provider":"a","models":[]}' })).status).not.toBe(200)
+  })
+
+  // Each plugin works without the other.
+  expect((await bundsh(env, 'plugin', 'disable', 'session-info')).code).toBe(0)
+  await open(env, async (_page, get) => {
+    const answer = await get(MODELS_ROUTE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"provider":"openai","models":["gpt-5.6"]}' })
+    expect(await answer.json()).toEqual({ models: {} })
   })
 
   expect((await bundsh(env, 'plugin', 'disable', 'providers')).code).toBe(0)
   await open(env, async (page) => {
     expect(page).not.toContain('@bundsh/providers')
   })
-}, 60_000)
+}, 90_000)
 
 test.concurrent('a local server gets requests it understands', async () => {
   const requests: { path: string; key: string | null; body: Record<string, unknown> & { messages: { role: string }[] } }[] = []
