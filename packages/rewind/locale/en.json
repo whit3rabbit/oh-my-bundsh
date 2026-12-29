@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Undo a turn",
-    "description": "Puts the files back as they were before a turn, and lets you edit its message in a new session. Type /undo and /redo, or use the button below an answer."
-  }
-}

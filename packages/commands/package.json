@@ -1,13 +1,13 @@
 {
-  "name": "@bundsh/rewind",
+  "name": "@bundsh/commands",
   "version": "0.0.1",
-  "description": "/undo and /redo: put the files back as they were before a turn, and edit its message",
+  "description": "/init writes AGENTS.md. /undo and /redo take back what a turn did to your files, and bring it back",
   "icon": "./icon.svg",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git",
-    "directory": "packages/rewind"
+    "directory": "packages/commands"
   },
   "publishConfig": {
     "access": "public"

@@ -1,5 +1,6 @@
 /** What both halves of the plugin agree on. */
 
+/** It and the other ids that start with `bundsh-rewind` are from when this was a plugin of its own. Stored sessions hold one of them. */
 export const REWIND_ROUTE = '/api/bundsh-rewind'
 
 export interface FileView {

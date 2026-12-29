@@ -135,11 +135,12 @@ describe('turning a plugin on or off', () => {
     const file = join(profile, 'cordis.patch.yml')
     const scope = join(profile, 'node_modules/@bundsh')
     const mine = '# mine\n- id: bundsh-banner\n  disabled: true\n'
-    writeFileSync(file, `${mine}- id: bundsh-speed\n  disabled: true\n- id: bundsh-stats\n  disabled: true\n`)
+    writeFileSync(file, `${mine}- id: bundsh-rewind\n  disabled: true\n- id: bundsh-speed\n  disabled: true\n- id: bundsh-stats\n  disabled: true\n`)
     symlinkSync(join(profile, 'gone'), join(scope, 'speed'), 'junction')
     // The user's own package of that name.
     mkdirSync(join(scope, 'stats'))
     const { stdout, stderr } = await bundsh(env, 'plugin', 'list')
+    expect(stdout).toMatch(/^on +commands /mu)
     expect(stdout).toMatch(/^on +context /mu)
     expect(stdout).toMatch(/^on +session-info /mu)
     expect(stdout).toMatch(/^off +banner /mu)

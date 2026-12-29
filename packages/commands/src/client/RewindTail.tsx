@@ -3,7 +3,7 @@ import { useEffect, useId, useState } from 'react'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { describe, files, REWIND_ROUTE, type FilesView, type FileView, type Outcome, type TurnView } from '../shared.ts'
+import { describe, files, REWIND_ROUTE, type FilesView, type FileView, type Outcome, type TurnView } from '../rewind/shared.ts'
 import css from './RewindTail.module.css'
 
 export interface RewindInjected {
