@@ -131,8 +131,32 @@ jobs:
             fi
           done
 
-  verify:
+  served:
     needs: [pack, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions: {}
+    steps:
+      - name: Wait until npm serves every package
+        env:
+          VERSION: ${{ needs.pack.outputs.version }}
+        run: |
+          # npm leaves out an engine or a window that it does not serve yet, without an error. The jobs of verify
+          # would not notice that for a system that they do not run on.
+          for try in {1..40}; do
+            packages=$(npm view "bundsh@$VERSION" --json optionalDependencies | jq -r 'to_entries[] | "\(.key)@\(.value)"') || packages=
+            missing=
+            for package in $packages; do
+              file=$(npm view "$package" dist.tarball) && [[ $file ]] && curl --fail --silent --head --output /dev/null "$file" || missing+=" $package"
+            done
+            [[ $packages && ! $missing ]] && exit 0
+            echo "Not served yet:${missing:- bundsh@$VERSION}"
+            sleep 30
+          done
+          exit 1
+
+  verify:
+    needs: [pack, served]
     name: verify (${{ matrix.os }})
     strategy:
       fail-fast: false
