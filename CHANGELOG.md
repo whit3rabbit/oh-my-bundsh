@@ -8,6 +8,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 - Session info estimates what a session, a model, a run and a call cost, in US dollars. **Settings > Prices** shows how old the prices are and updates them from models.dev when you click. It can also do that for you once a day, which is off by default, and takes prices of your own. A cost that is not known says so
 - Notifications of your system when a session finishes, fails or needs you while you look at something else. They show the session's title, never its messages. Off until you switch them on under **Settings > General > Notifications**. Not tested in the window of `bundsh desktop`
+- Comments on the lines of a diff in the sidebar. **Add to message** puts them into the message box, with the file and the lines they are about
 
 ### Changed
 
