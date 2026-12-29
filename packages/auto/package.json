@@ -1,7 +1,7 @@
 {
   "name": "@bundsh/auto",
   "version": "0.0.1",
-  "description": "/auto: a local model on your GPU judges tool calls and asks about destructive ones",
+  "description": "/auto: a model on your GPU, or a hosted one, judges tool calls and asks about destructive ones",
   "icon": "./icon.svg",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/auto" },

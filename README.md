@@ -182,7 +182,7 @@ Starting `bundsh` makes no outside requests in our test, which watches the first
 
 These go online when you use them:
 
-- Your model provider, and refreshing its model list
+- Your model provider, and refreshing its model list. **Refresh** on a hosted provider also gets prices from models.dev, at most once a day
 - Web search, web fetch, and the agent's browser. Once you allow one public site, its pages can load from, and send to, any public address
 - Git network operations, and web content in file previews
 - `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, and the Marketplace tab of the Skills page
