@@ -27,6 +27,10 @@ let refuse: string | undefined
 let listing: object[]
 /** Counts the writes of each namespace, as the engine does. */
 let revisions: Record<string, number>
+/** What the shared list says about models, or an error when it cannot be reached. */
+let about: Record<string, object> | Error
+/** What the page asked the host about the shared list. */
+let lists: { route: string; body: Record<string, unknown> }[]
 /** What each server lists. An error is a server that fails. */
 let served: Record<string, object[] | Error>
 let asked: Record<string, unknown>[]
@@ -37,7 +41,13 @@ beforeAll(() => {
   window = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
   Object.assign(globals, {
     window, document: window.document, HTMLElement: window.HTMLElement, Node: window.Node,
-    fetch: async () => Response.json({ ok: true, data: catalog }),
+    fetch: async (route: string, init?: { body: string }) => {
+      if (route.endsWith('/catalog')) return Response.json({ ok: true, data: catalog })
+      const body = JSON.parse(init!.body) as Record<string, unknown>
+      lists.push({ route: route.replace('/api/bundsh-providers/', ''), body })
+      if (about instanceof Error) throw about
+      return Response.json({ models: about })
+    },
   })
   const React = requireReact('react')
   const primitives = {
@@ -69,6 +79,8 @@ beforeEach(async () => {
   revisions = {}
   served = {}
   asked = []
+  about = {}
+  lists = []
   answer = Promise.resolve()
   const container = window.document.body.appendChild(window.document.createElement('div'))
   root = requireReact('react-dom/client').createRoot(container)
@@ -440,4 +452,80 @@ test('Refresh all asks every server it can, and one that fails does not stop the
   expect(providers.litellm!.models).toEqual([{ id: 'old' }, { id: 'new-b', contextWindow: 128_000 }])
   expect(providers.vllm).toEqual(profile(2))
   expect(providers.openrouter).toEqual({ apiKeyEnv: 'OPENROUTER_API_KEY' } as unknown as Profile)
+})
+
+const newClaude = { price: { input: 5, output: 25 }, facts: [700_000, 'ria'] }
+
+test('prices are beside the models, and the list fills in a model that the engine does not know', async () => {
+  about = { 'claude-next-9': newClaude, 'claude-opus-5-6': { price: { input: 0.125, output: 0 }, facts: [1, ''] }, typed: { facts: [9_000, ''] } }
+  keys.UMANS_API_KEY = 'stored-key'
+  listing = [{ id: 'claude-next-9' }, { id: 'claude-opus-5-6' }, { id: 'constructor' }]
+  type(all<HTMLInputElement>('.bpv-search')[0]!, 'umans');
+  (await until(() => card('Umans AI'))).click()
+  type(await until(() => all<HTMLInputElement>('#bpv-key')[0]), 'secret-key');
+  (await button('Fetch models')).click()
+  await until(() => all('.bpv-model-row').length === 3)
+  // Only what is known is shown. A price of nothing would say that the model is free.
+  expect(all('.bpv-model-row').map(row => row.querySelector('.bpv-model-price')?.textContent)).toEqual(['$5 in, $25 out', '$0.125 in, $0 out', undefined])
+  expect(lists).toEqual([{ route: 'models', body: { provider: 'umans', baseURL: 'https://api.code.umans.ai', models: ['claude-next-9', 'claude-opus-5-6', 'constructor'] } }])
+  for (const id of ['claude-next-9', 'claude-opus-5-6']) (await until(() => all('.bpv-model-row').find(row => row.querySelector('.bpv-model-id')?.textContent === id))).querySelector('input')!.click()
+  type(await until(() => all<HTMLInputElement>('input[placeholder*="odel ID"]')[0]), 'typed');
+  (await button('Add')).click()
+  await until(() => all('.bpv-model-row').length === 4);
+  (await button('Save')).click()
+  await saved()
+  const known = { input: ['text', 'image'], reasoningEfforts: efforts, compat: { forceAdaptiveThinking: true } }
+  expect(settings['llm-pi-ai']!.providers.umans.models).toEqual([
+    { id: 'claude-next-9', contextWindow: 700_000, ...known },
+    // What the engine knows comes before the list.
+    { id: 'claude-opus-5-6', contextWindow: 1_000_000, ...known },
+    { id: 'typed', contextWindow: 9_000 },
+  ])
+})
+
+test('a local server gets nothing from the list but a price of the user', async () => {
+  about = { 'model-a': { price: { input: 1, output: 2 }, facts: [700_000, 'ri'] } }
+  listing = [{ id: 'model-a' }, { id: 'model-b' }]
+  await openOllama()
+  expect(all('.bpv-model-price').map(price => price.textContent)).toEqual(['$1 in, $2 out'])
+  all('.bpv-model-row')[0]!.querySelector('input')!.click();
+  (await button('Save')).click()
+  await saved()
+  expect(ollama().models).toEqual([{ id: 'model-a', contextWindow: 32_768 }])
+})
+
+test('Refresh asks for a newer list, but not for a server on this machine', async () => {
+  const [remote, local] = [
+    { api: 'anthropic-messages', baseURL: 'https://api.code.umans.ai', apiKeyEnv: 'UMANS_API_KEY', models: [{ id: 'old' }] },
+    { api: 'openai-completions', baseURL: 'http://127.0.0.1:1/v1', keyless: true, models: [{ id: 'old' }] },
+  ]
+  // Ollama on another computer at home is no reason to go online either.
+  await configured({ litellm: local, ollama: { ...local, baseURL: 'http://192.168.1.5:11434/v1' } });
+  (await button('Refresh all (2)')).click()
+  await refreshView()
+  expect(lists.map(({ route }) => route)).toEqual(['models', 'models'])
+
+  about = { 'claude-next-9': newClaude }
+  lists = []
+  served.umans = [{ id: 'old' }, { id: 'claude-next-9' }]
+  await configured({ umans: remote });
+  (await button('Refresh')).click()
+  await refreshView()
+  // The newer list first, or the page would show the old one.
+  expect(lists.map(({ route }) => route)).toEqual(['models/refresh', 'models'])
+  expect(rows('New')).toEqual(['claude-next-9$5 in, $25 out'])
+  await tick('claude-next-9$5 in, $25 out');
+  (await button('Save')).click()
+  await saved()
+  expect(settings['llm-pi-ai']!.providers.umans.models[1]).toEqual({ id: 'claude-next-9', contextWindow: 700_000, input: ['text', 'image'], reasoningEfforts: efforts, compat: { forceAdaptiveThinking: true } })
+})
+
+test('Refresh works without the list', async () => {
+  about = new Error('no session-info')
+  await configured({ umans: { api: 'anthropic-messages', baseURL: 'https://api.code.umans.ai', apiKeyEnv: 'UMANS_API_KEY', models: [{ id: 'old' }] } })
+  served.umans = [{ id: 'old' }, { id: 'claude-next-9' }];
+  (await button('Refresh')).click()
+  await refreshView()
+  expect(errors()).toEqual([])
+  expect(rows('New')).toEqual(['claude-next-9'])
 })

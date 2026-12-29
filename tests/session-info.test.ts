@@ -6,7 +6,7 @@ import { contextOf, INFO_ROUTE, type Detail, type Entry, type Inside, type Netwo
 import { endOf, isFailed, keyOf, lanesOf, marksOf, networkOf, outcomeOf, placeAll, subagentOf } from '../packages/session-info/src/network.ts'
 import { addressesOf } from '../packages/session-info/src/index.ts'
 import { PriceStore } from '../packages/session-info/src/price-store.ts'
-import { costOf, priceIn, providerIn, readList } from '../packages/session-info/src/prices.ts'
+import { costOf, factsIn, priceIn, providerIn, readList } from '../packages/session-info/src/prices.ts'
 import { traceOf } from '../packages/session-info/src/trace.ts'
 import { buildClient } from '../scripts/build-session-info.ts'
 import { bundsh, freshEnv, launch, open, packages, scripted, temp, type Step } from './helpers.ts'
@@ -181,6 +181,63 @@ describe('prices', () => {
   test('add up in a trace, with the calls that are not in it', () => {
     const { totals } = traceOf([entries.start(1, 0), entries.model(2, 1000, { cost: 0.25 }), entries.model(3, 2000, { cost: 0.5 }), entries.model(4, 3000)])
     expect(totals.cost).toEqual({ usd: 0.75, unknown: 1 })
+  })
+
+  test('come with what a model can do, where all hosts agree', () => {
+    const model = (context: number, more: object = {}): object => ({ limit: { context }, modalities: { input: ['text', 'image'], output: ['text'] }, reasoning: true, ...more })
+    const effort = { reasoning_options: [{ type: 'effort' }] }
+    const budget = { reasoning_options: [{ type: 'effort' }, { type: 'budget_tokens' }] }
+    const { facts } = readList({
+      anthropic: { models: { 'claude-new-9': model(1000, effort), 'claude-old-1': model(1000, budget) } },
+      a: { models: { 'x/Some.Model:free': model(900), 'claude-new-9': model(800), 'claude-only-here': model(500), draws: model(100, { modalities: { input: ['text'], output: ['image'] } }) } },
+      b: { models: { 'some-model': model(700, { modalities: { input: ['text'], output: ['text'] } }), odd: model(-5), odder: { limit: { context: '9' } }, none: null } },
+    }, '2026-12-28')
+    // A Claude model that Anthropic does not list may refuse the thinking that the engine would ask for.
+    expect({ ...facts }).toEqual({ 'claude-new-9': [800, 'ria'], 'claude-old-1': [1000, 'ri'], 'some-model': [700, 'r'], 'claude-only-here': [500, 'i'] })
+    expect(factsIn({ ...list, facts }, 'openrouter/some.model')).toEqual([700, 'r'])
+    for (const damaged of [undefined, {}, { 'some-model': 5 }, { 'some-model': ['1', 'r'] }, { 'some-model': [1, 'r"x'] }]) expect(factsIn({ ...list, facts: damaged as never }, 'some-model')).toBeUndefined()
+    expect(factsIn({ ...list, facts }, 'constructor')).toBeUndefined()
+  })
+
+  test('name a model as the Providers page does', () => {
+    const body = (plugin: string): string => readFileSync(join(packages, plugin, 'src/model-key.ts'), 'utf8').replace(/^\/\*\*.*?\*\/\n/su, '')
+    expect(body('session-info')).toBe(body('providers'))
+  })
+
+  test('are there for other plugins, and are fetched for them at most once a day', async () => {
+    let asked = 0
+    let up = true
+    const fresh = { ...answer, openai: { models: { gpt: { ...answer.openai.models.gpt, limit: { context: 5000 }, modalities: { input: ['text'], output: ['text'] } } } } }
+    const server = Bun.serve({ port: 0, fetch: () => { asked++; return up ? Response.json(fresh) : new Response('no', { status: 503 }) } })
+    try {
+      const home = temp()
+      const shipped = JSON.parse(readFileSync(join(packages, 'session-info/prices.json'), 'utf8')) as typeof list
+      // As if the list that ships were older than a day, whenever this runs.
+      const later = Date.parse(shipped.date) + 3 * 86_400_000
+      const store = new PriceStore(home, server.url.href, () => later)
+      up = false
+      await store.refresh()
+      await store.refresh()
+      expect([asked, store.status().fetched]).toEqual([1, false])
+      up = true
+      const again = new PriceStore(home, server.url.href, () => later)
+      await again.refresh()
+      await again.refresh()
+      expect([asked, again.status().fetched]).toEqual([2, true])
+      expect(again.about('openai', undefined, ['gpt', 'none', '__proto__'])).toEqual({ gpt: { price: { input: 2, output: 8 }, facts: [5000, ''] } })
+      expect(again.about('mine', 'http://127.0.0.1:1/v1', ['gpt'])).toEqual({ gpt: { facts: [5000, ''] } })
+      again.setOwn('mine/gpt', { input: 1, output: 3, cacheRead: null, cacheWrite: null })
+      expect(again.about('mine', 'http://127.0.0.1:1/v1', ['gpt']).gpt?.price).toEqual({ input: 1, output: 3 })
+      // A list that an older bundsh fetched has no facts. Those that ship are still right.
+      const file = join(home, 'list.json')
+      const { facts: _facts, ...old } = JSON.parse(readFileSync(file, 'utf8')) as typeof list
+      writeFileSync(file, JSON.stringify(old))
+      const upgraded = new PriceStore(home, server.url.href)
+      expect(upgraded.status().fetched).toBe(true)
+      expect(upgraded.about('mine', undefined, ['claude-opus-5-6'])['claude-opus-5-6']?.facts).toEqual([expect.any(Number), 'ria'])
+    } finally {
+      await server.stop(true)
+    }
   })
 
   test('that ship are complete enough for the providers most people use', () => {

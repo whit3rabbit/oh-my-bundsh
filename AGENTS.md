@@ -20,6 +20,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `docs/maintaining.md` | Updating the engine, pinning its release, publishing to npm, Homebrew and Docker Hub |
 | `README.zh.md`, `docker/README.zh.md` | The Chinese versions. Change both languages in the same commit. `tests/translations.test.ts` compares their structure, commands and links, not the meaning. Use the terms in `upstream/dsh-bun/docs/i18n/terminology.md` |
 | `CHANGELOG.md` | What changed for users in each version. Add a line under "Unreleased" with every change that they notice |
+| `sync-catalog.yml`, `scripts/catalog-changes.ts` | The weekly pull request with providers, models and prices. It runs OmniRoute's code in a sandbox. The job that can write must only read what comes out, never import or run it |
 | `scripts/pack-npm.ts`, `scripts/check-install.mjs` | Make the npm packages in `dist/npm`, and install and use them as a user would, without Bun |
 | `scripts/pack-cask.ts` | Makes the Mac app for Homebrew from the npm packages. `packaging/homebrew/bundsh.rb` is the cask, and `homebrew.yml` publishes both |
 | `docker` | The images for Docker Hub: bundsh from npm, on top of dsh-bun's own images. `docker.yml` tests and publishes them. The agent's sandbox must work with Docker's default settings, except on folders shared from a Mac |
@@ -52,7 +53,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `read-guard` | Turns on the engine's read-before-edit policy |
 | `router` | Smart routes: chooses a model for each message by how demanding it is, and another when one fails. It must not ask another model after a refusal, and its status must never hold the text of a message. It registers no provider until a route exists |
 | `schema-compat` | Adapts the sent copy of tool schemas to each endpoint. A rewrite may accept more than the original, never less, and must not edit its input |
-| `session-info` | **Session info**, a view beside Trajectory and a tab of the right sidebar: a session's runs with their model and tool calls, tokens, the prompt and tools in effect, and its stored events, read from its log, and its requests. It may only read a session: no tool for the model, and nothing of a session written to disk. It estimates the cost from a price list: an unknown price must never show as 0 or be taken from another host. It may go online only for that list, on a click or once the user turned on updates, and never at startup. It reaches `network` only through an optional service. Requests are matched to calls by time, so it must never present a match as certain when several calls ran. It also turns on the engine's Statistics tab, and must work without it |
+| `session-info` | **Session info**, a view beside Trajectory and a tab of the right sidebar: a session's runs with their model and tool calls, tokens, the prompt and tools in effect, and its stored events, read from its log, and its requests. It may only read a session: no tool for the model, and nothing of a session written to disk. It estimates the cost from a price list: an unknown price must never show as 0 or be taken from another host. It may go online only for that list, on a click or once the user turned on updates, and never at startup. `providers` gets the list through the service `bundshModelList`. It reaches `network` only through an optional service. Requests are matched to calls by time, so it must never present a match as certain when several calls ran. It also turns on the engine's Statistics tab, and must work without it |
 | `session-search` | Turns on the engine's session search, and makes a search wait for its index |
 | `sidebar` | Files, editor, Git, tasks and terminals beside the chat. Every Git command must go through `guardedGit()`, so that nothing a repository names can run |
 | `skills-manager` | Skills page: browse, toggle, create, import and trash, and add and remove as `npx skills` does. It must never run `npx`, and never delete a skill that is not in the lock file. It reaches `marketplace` only through an optional service |
@@ -133,6 +134,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 | `src/engine` in `mcp` | `bun scripts/copy-mcp.ts` |
 | `prices.json` in `session-info` | `bun scripts/sync-prices.ts` (goes online) |
 | `src/model-facts.generated.ts` in `providers` | `bun scripts/sync-model-facts.ts` |
+| `src/omniroute.generated.ts` and `assets/icons` in `providers` | `bun --no-install scripts/sync-omniroute-providers.ts` (runs OmniRoute's code) |
 | `pets/whale/spritesheet.png` in `pet` | `bun scripts/draw-whale.ts` |
 
 ## Add a plugin

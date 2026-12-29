@@ -97,6 +97,7 @@ const CSS = `
 .bpv-model-item{display:flex;flex-direction:column;gap:4px;padding:6px 8px;border-radius:6px;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2)}
 .bpv-model-row{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px}
 .bpv-model-id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.bpv-model-price{flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary)}
 .bpv-model-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-left:22px;font-size:11px;color:var(--dsw-alias-label-secondary)}
 .bpv-model-num{width:76px;height:24px;font-size:11px;padding:0 6px}
 .bpv-action-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:0.5px solid var(--dsw-alias-border-l2)}

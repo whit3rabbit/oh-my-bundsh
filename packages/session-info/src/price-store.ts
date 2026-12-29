@@ -1,8 +1,8 @@
 /** The prices in use: the list that ships with bundsh or a newer one that the user fetched, and the user's own prices. */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { isList, isRate, priceIn, readList, type PriceList } from './prices.ts'
-import type { OwnPrice, Price, PriceStatus } from './shared.ts'
+import { factsIn, isList, isRate, priceIn, readList, type PriceList } from './prices.ts'
+import type { About, ModelListService, OwnPrice, Price, PriceStatus } from './shared.ts'
 
 const SOURCE = 'https://models.dev/api.json'
 /** It is 7.5 MB today. */
@@ -40,7 +40,7 @@ async function textOf(response: Response): Promise<string> {
   return text + decoder.decode()
 }
 
-export class PriceStore {
+export class PriceStore implements ModelListService {
   #list: PriceList | undefined
   #fetched = false
   #at = 0
@@ -51,7 +51,7 @@ export class PriceStore {
   #running: Promise<void> | undefined
   readonly #stop = new AbortController()
 
-  constructor(private readonly directory: string, private readonly source = SOURCE) {
+  constructor(private readonly directory: string, private readonly source = SOURCE, private readonly now: () => number = Date.now) {
     const saved = read(join(directory, 'settings.json'))
     if (!isObject(saved)) return
     this.#auto = saved.auto === true
@@ -71,7 +71,8 @@ export class PriceStore {
     const newer = this.#at > 0 ? read(join(this.directory, 'list.json')) : undefined
     // A new bundsh may bring a list that is newer than the last one fetched.
     this.#fetched = isList(newer) && newer.date >= bundled.date
-    return this.#list = this.#fetched ? newer as PriceList : bundled
+    // One that an older bundsh fetched does not say what the models can do.
+    return this.#list = this.#fetched ? { facts: bundled.facts, ...newer as PriceList } : bundled
   }
 
   get date(): string { return this.#prices.date }
@@ -79,6 +80,17 @@ export class PriceStore {
   price(provider: string, model: string, address: string | undefined): Price | undefined {
     const own = this.#own.get(`${provider}/${model}`)
     return own === undefined ? priceIn(this.#prices, provider, address, model) : { ...own, larger: [], from: 'own' }
+  }
+
+  about(provider: string, address: string | undefined, models: readonly string[]): Record<string, About> {
+    const found: Record<string, About> = {}
+    for (const model of models) {
+      const price = this.price(provider, model, address)
+      const facts = factsIn(this.#prices, model)
+      if (price === undefined && facts === undefined) continue
+      found[model] = { ...(price === undefined ? {} : { price: { input: price.input, output: price.output } }), ...(facts === undefined ? {} : { facts }) }
+    }
+    return found
   }
 
   status(): PriceStatus {
@@ -108,8 +120,13 @@ export class PriceStore {
 
   /** The user looks at a session. Fetches a list only when they asked for that, and theirs is older than a day. */
   looked(): void {
-    const now = Date.now()
+    const now = this.now()
     if (this.#auto && now - this.#at > DAY_MS && now - this.#tried > RETRY_MS) void this.update()
+  }
+
+  async refresh(): Promise<void> {
+    const now = this.now()
+    if (now - Math.max(this.#at, Date.parse(this.date)) > DAY_MS && now - this.#tried > RETRY_MS) await this.update()
   }
 
   /** Fetches the list. It sends nothing about the user. A failure stays in the status, and the old list in use. */
@@ -123,11 +140,11 @@ export class PriceStore {
   stop(): void { this.#stop.abort() }
 
   async #update(): Promise<void> {
-    this.#tried = Date.now()
+    this.#tried = this.now()
     // Its address is fixed, and so is where it may lead.
     const response = await fetch(this.source, { redirect: 'error', credentials: 'omit', signal: AbortSignal.any([this.#stop.signal, AbortSignal.timeout(TIMEOUT_MS)]) })
     if (!response.ok) throw new Error(`models.dev answered ${response.status}.`)
-    const now = Date.now()
+    const now = this.now()
     const list = readList(JSON.parse(await textOf(response)), new Date(now).toISOString().slice(0, 10))
     if (!isList(list)) throw new Error('models.dev sent no prices.')
     this.#save('list.json', list)
