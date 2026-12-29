@@ -51,6 +51,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `pet` | `/pet`: an animated pet that shows the state of all sessions. Off by default. It may answer an approval only on the user's click, once, and allow it only after the whole request was on the screen. It never answers questions or plans. It may contact Petdex only while the user has it connected, and only from `src/petdex.ts`. Pets from there and in the user's home folder are untrusted files. A new bundled pet needs a license from its author and a row in `THIRD-PARTY-NOTICES.md` |
 | `providers` | The provider catalog and its settings page. It has its own [AGENTS.md](packages/providers/AGENTS.md) |
 | `read-guard` | Turns on the engine's read-before-edit policy |
+| `rewind` | `/undo`, `/redo` and a button below an answer: put the files of a turn back. Only the user may start it, after seeing the list. It may write a file only while it holds exactly what the turn left there, and never through a link or outside the session's folder. The model must hear of it, and must not count as having read the new content |
 | `router` | Smart routes: chooses a model for each message by how demanding it is, and another when one fails. It must not ask another model after a refusal, and its status must never hold the text of a message. It registers no provider until a route exists |
 | `schema-compat` | Adapts the sent copy of tool schemas to each endpoint. A rewrite may accept more than the original, never less, and must not edit its input |
 | `session-info` | **Session info**, a view beside Trajectory and a tab of the right sidebar: a session's runs with their model and tool calls, tokens, the prompt and tools in effect, and its stored events, read from its log, and its requests. It may only read a session: no tool for the model, and nothing of a session written to disk. It estimates the cost from a price list: an unknown price must never show as 0 or be taken from another host. It may go online only for that list, on a click or once the user turned on updates, and never at startup. `providers` gets the list through the service `bundshModelList`. It reaches `network` only through an optional service. Requests are matched to calls by time, so it must never present a match as certain when several calls ran. It also turns on the engine's Statistics tab, and must work without it |
@@ -125,7 +126,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `auto`, `context`, `genui`, `ghostty`, `kanban`, `mcp`, `model-switch`, `network`, `notify`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `auto`, `context`, `genui`, `ghostty`, `kanban`, `mcp`, `model-switch`, `network`, `notify`, `providers`, `rewind`, `router`, `session-info`, `sidebar`, `skills-manager`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `lib/skills-runner.js` and its licenses in `skills-manager` | `bun scripts/build-skills-runner.ts` |
 | `src/vendor` in `genui` | `bun scripts/copy-genui.ts <genui checkout>` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |

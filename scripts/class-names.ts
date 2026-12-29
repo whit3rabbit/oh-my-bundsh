@@ -3,15 +3,15 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /**
- * The engine's build derives the prefix of a CSS class from the absolute path of its file, so each checkout would build a
- * different `lib`. Name the prefix after the file instead: `prefix`, then the name of the style sheet. `dirs` are the
+ * The engine's build derives the prefix of a CSS class from the path of its file, seen from the engine's own checkout.
+ * Name the prefix after the file instead, so that `lib` does not change with either: `prefix`, then the name of the style sheet. `dirs` are the
  * folders with the style sheets, `upstream` is the engine's checkout, whose lightningcss made the names.
  */
 export async function fixClassNames(outDir: string, upstream: string, dirs: string[], prefix: string): Promise<void> {
   const { transform } = await import(Bun.resolveSync('lightningcss', join(upstream, 'packages/client')))
   const prefixes = dirs.flatMap(dir => readdirSync(dir).filter(name => name.endsWith('.module.css')).flatMap((name) => {
     const filename = join(dir, name)
-    const { exports } = transform({ filename, code: readFileSync(filename), cssModules: { pattern: '[hash]_[local]' } })
+    const { exports } = transform({ filename, projectRoot: upstream, code: readFileSync(filename), cssModules: { pattern: '[hash]_[local]' } })
     const first = Object.entries(exports as Record<string, { name: string }>)[0]
     if (!first) return []
     const [local, { name: full }] = first
