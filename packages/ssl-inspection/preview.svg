@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <style>
+    text { font: 14px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: #1f2a44 }
+    .h { font: 27px Georgia, "Times New Roman", serif }
+    .b { font-weight: 600 }
+    .s { font-size: 12px; fill: #7b86a0 }
+    .m { font: 12px Menlo, Consolas, monospace }
+    .c { text-anchor: middle }
+    .card { fill: #fff; stroke: #dfe5f3 } .box { fill: #f5f7fc; stroke: #dfe5f3 }
+  </style>
+  <rect width="640" height="360" fill="#f5f7fc"/>
+  <text x="32" y="64" class="h">Look inside</text>
+  <text x="32" y="96" class="h">HTTPS</text>
+  <text x="32" y="126" class="s">Pause what a program sends,</text>
+  <text x="32" y="146" class="s">change it, or drop it</text>
+  <rect x="260.5" y="24.5" width="348" height="312" rx="12" class="card"/>
+  <rect x="280" y="42" width="308" height="30" rx="8" fill="#eaeefa"/>
+  <rect x="383" y="45" width="102" height="24" rx="6" fill="#fff"/>
+  <text x="332" y="62" class="c">Requests</text><text x="434" y="62" class="b c">Paused (1)</text><text x="537" y="62" class="c">Setup</text>
+  <text x="280" y="102" class="b">https://api.example.com</text>
+  <rect x="280.5" y="114.5" width="62" height="28" rx="6" class="box"/><text x="290" y="133" class="m">POST</text>
+  <rect x="350.5" y="114.5" width="237" height="28" rx="6" class="box"/><text x="360" y="133" class="m">/v1/messages</text>
+  <text x="280" y="168" class="s">Headers</text>
+  <rect x="280.5" y="176.5" width="107" height="28" rx="6" class="box"/><text x="290" y="195" class="m">x-api-key</text>
+  <rect x="395.5" y="176.5" width="192" height="28" rx="6" class="box"/><text x="405" y="195" class="m">[masked]</text>
+  <text x="280" y="228" class="s">Body</text>
+  <rect x="280.5" y="236.5" width="307" height="42" rx="6" class="box"/><text x="290" y="262" class="m">{ "stream": false }</text>
+  <rect x="280" y="292" width="82" height="28" rx="8" fill="#257de0"/><text x="321" y="311" class="c" style="fill:#fff">Forward</text>
+  <rect x="370.5" y="292.5" width="60" height="27" rx="8" class="card"/><text x="400" y="311" class="c">Drop</text>
+</svg>

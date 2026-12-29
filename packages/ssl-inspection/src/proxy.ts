@@ -1,0 +1,422 @@
+/**
+ * An HTTP proxy on 127.0.0.1 that opens up HTTPS with certificates of its own. Programs use it only when the user gives
+ * them its address. It always checks the certificate of the server, and never accepts one that is wrong.
+ *
+ * It runs inside the engine, so an error that nobody catches would stop bundsh. Whatever can throw on what a program or a
+ * server sent is therefore inside `attempt`, and every socket and request has a listener for errors.
+ */
+import http, { type ClientRequest, type IncomingMessage, type ServerResponse } from 'node:http'
+import https from 'node:https'
+import net, { type AddressInfo, type Socket } from 'node:net'
+import { TLSSocket } from 'node:tls'
+import type { CertificateAuthority } from './ca.ts'
+import { pairs } from './capture.ts'
+import { MAX_BODY, type Intercept, type Outgoing } from './intercept.ts'
+import type { Log } from './log.ts'
+import type { Exchange, TlsInfo } from './shared.ts'
+import { bare, matchesHost, targetOf } from './view.ts'
+
+export interface ProxyOptions {
+  ca: CertificateAuthority
+  log: Log
+  intercept: Intercept
+  passthrough: () => readonly string[]
+  /** What the server's certificate is checked against, for tests. */
+  serverCa?: string
+  maxConnections?: number
+  /** How long a program may take to agree on encryption, and a server to answer a connection. */
+  connectMs?: number
+}
+
+interface Target { secure: boolean; host: string; port: number; sni?: string }
+
+/** Those are about one connection, and there are two. */
+const HOP_BY_HOP = ['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'proxy-connection', 'te', 'trailer', 'transfer-encoding', 'upgrade']
+/** The first byte of every connection with TLS. */
+const TLS_HANDSHAKE = 0x16
+const NOBODY = 'HTTP/1.1 502 Bad Gateway\r\n\r\n'
+
+/** Only a code. A message can hold the address with its path. */
+export function codeOf(error: unknown): string {
+  const { code, name } = (error ?? {}) as { code?: unknown; name?: unknown }
+  return [code, name].find((value): value is string => typeof value === 'string' && /^\w{1,64}$/u.test(value)) ?? 'unknown'
+}
+
+function outgoing(rows: readonly [string, string][]): Record<string, string | string[]> {
+  const named = rows.filter(([name]) => name.toLowerCase() === 'connection').flatMap(([, value]) => value.toLowerCase().split(',').map(part => part.trim()))
+  const skipped = new Set([...HOP_BY_HOP, ...named])
+  const kept = new Map<string, [string, string[]]>()
+  for (const [name, value] of rows) {
+    const key = name.toLowerCase()
+    if (skipped.has(key)) continue
+    const known = kept.get(key)
+    if (!known) kept.set(key, [name, [value]])
+    // Two of these would let the proxy and the server read the request in different ways.
+    else if (key !== 'host' && key !== 'content-length') known[1].push(value)
+  }
+  return Object.fromEntries([...kept.values()].map(([name, values]) => [name, values.length === 1 ? values[0]! : values]))
+}
+
+function tlsOf(socket: TLSSocket, sni: string | undefined): TlsInfo {
+  const { issuer, valid_to: validTo } = socket.getPeerCertificate(false) ?? {}
+  const by = issuer?.CN ?? issuer?.O
+  const values = { version: socket.getProtocol(), cipher: socket.getCipher()?.name, sni, alpn: socket.alpnProtocol, issuer: by, validTo }
+  return Object.fromEntries(Object.entries(values).filter(([, value]) => typeof value === 'string' && value !== '')) as TlsInfo
+}
+
+/** The start of a body, up to `MAX_BODY`. A longer one is stopped there. Undefined when the program gave up. */
+function startOf(request: IncomingMessage, gone: AbortSignal): Promise<{ body: Buffer; whole: boolean } | undefined> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = []
+    let length = 0
+    const finish = (whole?: boolean): void => {
+      request.off('data', take).off('end', end).off('error', leave)
+      gone.removeEventListener('abort', leave)
+      resolve(whole === undefined ? undefined : { body: Buffer.concat(chunks), whole })
+    }
+    const take = (chunk: Buffer): void => {
+      chunks.push(chunk)
+      length += chunk.length
+      if (length <= MAX_BODY) return
+      request.pause()
+      finish(false)
+    }
+    const end = (): void => { finish(true) }
+    const leave = (): void => { finish() }
+    gone.addEventListener('abort', leave, { once: true })
+    request.on('data', take).once('end', end).once('error', leave)
+  })
+}
+
+export class InspectionProxy {
+  private server: http.Server | undefined
+  private inner: http.Server | undefined
+  private listening: number | undefined
+  private readonly sockets = new Set<Socket>()
+  private readonly tunnels = new WeakMap<object, Target>()
+  /** Starting and stopping take a moment, so each waits for the one before. */
+  private work: Promise<unknown> = Promise.resolve()
+
+  constructor(private readonly options: ProxyOptions) {}
+
+  get port(): number | undefined { return this.listening }
+
+  /** The variables that send a program through the proxy. curl reads only the small letters for `http`. */
+  env(): Record<string, string> | undefined {
+    const ca = this.options.ca.info()
+    if (this.listening === undefined || !ca) return undefined
+    const address = `http://127.0.0.1:${this.listening}`
+    const none = 'localhost,127.0.0.1,::1'
+    return {
+      HTTP_PROXY: address, HTTPS_PROXY: address, NO_PROXY: none, http_proxy: address, https_proxy: address, no_proxy: none,
+      // Without the first, Node goes past the proxy and says nothing.
+      NODE_USE_ENV_PROXY: '1', NODE_EXTRA_CA_CERTS: ca.certificatePath, DENO_CERT: ca.certificatePath,
+      SSL_CERT_FILE: ca.bundlePath, REQUESTS_CA_BUNDLE: ca.bundlePath, CURL_CA_BUNDLE: ca.bundlePath, GIT_SSL_CAINFO: ca.bundlePath,
+    }
+  }
+
+  browserFlags(): string | undefined {
+    const hash = this.options.ca.leafKeyHash()
+    return this.listening === undefined || !hash ? undefined : `--proxy-server=http://127.0.0.1:${this.listening} --ignore-certificate-errors-spki-list=${hash}`
+  }
+
+  /** Port 0 lets the system choose. One that runs on another port moves. */
+  start(port: number): Promise<void> {
+    return this.queue(async () => {
+      if (this.listening !== undefined && (port === 0 || port === this.listening)) return
+      await this.close()
+      const inner = http.createServer((request, response) => {
+        const target = this.tunnels.get(request.socket)
+        if (target) this.take(request, response, target, request.url ?? '/')
+        else response.destroy()
+      })
+      const server = http.createServer((request, response) => { this.plain(request, response) })
+      for (const each of [inner, server]) each.on('clientError', (_, socket) => { socket.destroy() })
+      server.on('connection', (socket: Socket) => {
+        if (this.sockets.size >= (this.options.maxConnections ?? 1_000)) socket.destroy()
+        else this.track(socket)
+      })
+      server.on('connect', (request: IncomingMessage, socket: Socket, head: Buffer) => {
+        socket.on('error', () => { socket.destroy() })
+        try { this.connect(request, socket, head) } catch { socket.destroy() }
+      })
+      await new Promise<void>((resolve, reject) => {
+        server.once('error', reject)
+        server.listen(port, '127.0.0.1', () => {
+          server.off('error', reject)
+          resolve()
+        })
+      })
+      this.server = server
+      this.inner = inner
+      this.listening = (server.address() as AddressInfo).port
+    })
+  }
+
+  stop(): Promise<void> {
+    return this.queue(() => this.close())
+  }
+
+  private async close(): Promise<void> {
+    const servers = [this.server, this.inner]
+    this.server = this.inner = this.listening = undefined
+    for (const socket of this.sockets) socket.destroy()
+    await Promise.all(servers.map(server => server && new Promise<void>((resolve) => { server.close(() => { resolve() }) })))
+  }
+
+  private queue(run: () => Promise<void>): Promise<void> {
+    const result = this.work.then(run)
+    this.work = result.catch(() => {})
+    return result
+  }
+
+  private track(socket: Socket): void {
+    this.sockets.add(socket)
+    socket.on('error', () => { socket.destroy() })
+    socket.once('close', () => { this.sockets.delete(socket) })
+  }
+
+  /** It would connect to itself again and again. */
+  private isSelf({ host, port }: Target): boolean {
+    return port === this.listening && (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host === '::' || host === '0.0.0.0' || host.startsWith('127.') || host.startsWith('::ffff:'))
+  }
+
+  /** `http://`, where the program sends the whole address. A web page cannot do that, so it gets no further than here. */
+  private plain(request: IncomingMessage, response: ServerResponse): void {
+    const refuse = (status: number, text: string): void => { response.writeHead(status, { 'content-type': 'text/plain', connection: 'close' }).end(`${text}\n`) }
+    const url = /^http:\/\//iu.test(request.url ?? '') ? URL.parse(request.url!) : null
+    if (!url) {
+      refuse(400, 'This is the proxy of SSL inspection in bundsh. It expects a whole http:// address.')
+      return
+    }
+    const target = { secure: false, host: bare(url.hostname), port: Number(url.port) || 80 }
+    if (this.isSelf(target)) refuse(403, 'This address is the proxy itself.')
+    else this.take(request, response, target, `${url.pathname}${url.search}`)
+  }
+
+  private connect(request: IncomingMessage, socket: Socket, head: Buffer): void {
+    const url = URL.parse(`http://${request.url ?? ''}`)
+    // `URL` leaves out port 80, which is the one of `http`.
+    const port = Number(url?.port) || (/:80$/u.test(request.url ?? '') ? 80 : 443)
+    const target = { secure: true, host: bare(url?.hostname ?? ''), port }
+    if (!url || !target.host) socket.end('HTTP/1.1 400 Bad Request\r\n\r\n')
+    else if (this.isSelf(target)) socket.end('HTTP/1.1 403 Forbidden\r\n\r\n')
+    else if (matchesHost(target.host, this.options.passthrough())) this.passOn(target, socket, head)
+    else this.tunnel(target, socket, head)
+  }
+
+  private passOn({ host, port }: Target, socket: Socket, head: Buffer): void {
+    const { log } = this.options
+    const exchange = log.open({ protocol: 'https', host, port, passthrough: true })
+    const server = net.connect({ host, port })
+    this.track(server)
+    server.setTimeout(this.options.connectMs ?? 30_000, () => { server.destroy(Object.assign(new Error('Too slow'), { code: 'ETIMEDOUT' })) })
+    server.once('connect', () => {
+      server.setTimeout(0)
+      if (server.remoteAddress) log.update(exchange, { address: server.remoteAddress })
+      socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+      server.write(head)
+      exchange.sent += head.length
+      socket.on('data', (chunk) => { exchange.sent += chunk.length })
+      server.on('data', (chunk) => { exchange.received += chunk.length })
+      socket.pipe(server).pipe(socket)
+    })
+    server.on('error', (error) => {
+      log.update(exchange, { state: 'failed', error: codeOf(error) })
+      if (!socket.destroyed) socket.end(NOBODY)
+    })
+    for (const [one, other] of [[server, socket], [socket, server]] as const) {
+      one.once('close', () => {
+        log.update(exchange, { state: 'done' })
+        // What was written last must still arrive.
+        if (other.writableEnded) return
+        other.end()
+      })
+    }
+  }
+
+  /** Node asks for a tunnel for `http://` as well, so only the first byte tells whether what follows is encrypted. */
+  private tunnel(target: Target, socket: Socket, head: Buffer): void {
+    const timer = setTimeout(() => { socket.destroy() }, this.options.connectMs ?? 30_000)
+    socket.once('close', () => { clearTimeout(timer) })
+    const begin = (first: Buffer): void => {
+      clearTimeout(timer)
+      socket.pause()
+      socket.unshift(first)
+      try {
+        if (first[0] === TLS_HANDSHAKE) this.openUp(target, socket)
+        else {
+          this.tunnels.set(socket, { ...target, secure: false })
+          this.inner?.emit('connection', socket)
+          socket.resume()
+        }
+      } catch { socket.destroy() }
+    }
+    socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+    if (head.length > 0) begin(head)
+    else socket.once('data', begin)
+  }
+
+  private openUp(target: Target, socket: Socket): void {
+    const { ca, log } = this.options
+    const failed = (error: string, rejected = false): void => {
+      log.update(log.open({ protocol: 'https', host: target.host, port: target.port, ...rejected && { rejected } }), { state: 'failed', error })
+      socket.destroy()
+    }
+    let context
+    try { context = ca.issue(target.host).context } catch (error) {
+      failed(codeOf(error))
+      return
+    }
+    const tunnel: Target = { ...target }
+    const secure = new TLSSocket(socket, {
+      isServer: true, secureContext: context, ALPNProtocols: ['http/1.1'],
+      SNICallback: (name, answer) => {
+        try {
+          if (name) tunnel.sni = bare(name)
+          answer(null, ca.issue(name || target.host).context)
+        } catch (error) { answer(error as Error) }
+      },
+    })
+    let ready = false
+    const timer = setTimeout(() => { secure.destroy() }, this.options.connectMs ?? 30_000)
+    secure.once('secure', () => {
+      ready = true
+      clearTimeout(timer)
+    })
+    secure.once('close', () => { clearTimeout(timer) })
+    secure.on('error', () => {
+      // Programs that do not trust our certificate end the connection here.
+      if (!ready) failed('CERTIFICATE_REJECTED', true)
+      ready = true
+      secure.destroy()
+    })
+    this.track(secure)
+    this.tunnels.set(secure, tunnel)
+    this.inner?.emit('connection', secure)
+  }
+
+  private take(request: IncomingMessage, response: ServerResponse, target: Target, path: string): void {
+    const { host, port, secure, sni } = target
+    const { log } = this.options
+    const method = request.method ?? 'GET'
+    const exchange = log.open({ protocol: secure ? 'https' : 'http', method, host, port, ...sni && { tls: { sni } } })
+    request.on('error', () => {})
+    response.on('error', () => {})
+    this.exchange(request, response, target, exchange, { method, path, headers: pairs(request.rawHeaders), body: Buffer.alloc(0), whole: false })
+      .catch((error: unknown) => { this.fail(exchange, response, codeOf(error)) })
+  }
+
+  /** Tells the program, too, unless it already has a part of the answer. */
+  private fail(exchange: Exchange, response: ServerResponse, error: string, status = 502, text = `The server cannot be reached: ${error}`): void {
+    this.options.log.update(exchange, { state: 'failed', error })
+    if (response.headersSent) response.destroy()
+    // The rest of what the program sends would be taken for the next request.
+    else if (!response.destroyed) response.writeHead(status, { 'content-type': 'text/plain', connection: 'close' }).end(`${text}\n`)
+  }
+
+  private async exchange(source: IncomingMessage, response: ServerResponse, target: Target, exchange: Exchange, sent: Outgoing): Promise<void> {
+    const { intercept, log } = this.options
+    const gone = new AbortController()
+    response.once('close', () => { if (!response.writableFinished) gone.abort() })
+    let request = sent
+    if (intercept.wants(target.host)) {
+      const start = await startOf(source, gone.signal)
+      if (!start) {
+        this.fail(exchange, response, 'ABORTED')
+        return
+      }
+      log.update(exchange, { intercept: 'paused' })
+      const decision = await intercept.hold(exchange, { ...sent, ...start }, gone.signal)
+      if (decision.action === 'gone') this.fail(exchange, response, 'ABORTED')
+      else if (decision.action === 'full') this.fail(exchange, response, 'TOO_MANY_PAUSED', 503, 'Too many requests are paused in SSL inspection of bundsh.')
+      else if (decision.action === 'drop') {
+        log.update(exchange, { intercept: 'dropped' })
+        this.fail(exchange, response, 'DROPPED', 403, 'Dropped in SSL inspection of bundsh.')
+      }
+      if (decision.action !== 'forward') return
+      request = decision.request
+      log.update(exchange, { method: request.method, intercept: decision.changed ? 'changed' : 'forwarded' })
+    }
+    this.send(source, response, target, exchange, request, gone.signal)
+  }
+
+  private send(source: IncomingMessage, response: ServerResponse, { secure, host, port, sni }: Target, exchange: Exchange, { method, path, headers: rows, body, whole }: Outgoing, gone: AbortSignal): void {
+    const { log, serverCa } = this.options
+    const { id, at } = exchange
+    log.captures.start(id, at, method, `${secure ? 'https' : 'http'}://${targetOf(exchange)}${path}`, rows)
+    const headers = outgoing(rows)
+    const names = new Map(Object.keys(headers).map(name => [name.toLowerCase(), name]))
+    if (!names.has('host')) headers.host = targetOf(exchange)
+    if (whole) {
+      const length = names.get('content-length')
+      if (length !== undefined) delete headers[length]
+      if (length !== undefined || body.length > 0) headers['content-length'] = String(body.length)
+    }
+    const name = sni ?? host
+    // Its own connection each time, so that nothing of one program gets to another.
+    const options = { host, port, method, path, headers, agent: false as const, setHost: false }
+    const server = secure
+      ? https.request({ ...options, ...!net.isIP(name) && { servername: name }, rejectUnauthorized: true, ...serverCa !== undefined && { ca: serverCa } })
+      : http.request(options)
+    const failed = (error: unknown): void => {
+      this.fail(exchange, response, codeOf(error))
+      server.destroy()
+    }
+    const attempt = <A extends unknown[]>(run: (...args: A) => void) => (...args: A): void => { try { run(...args) } catch (error) { failed(error) } }
+    server.on('error', failed)
+    // Nobody asked the server for this, and without a listener the request would never end.
+    server.on('upgrade', (_, socket) => {
+      socket.destroy()
+      failed({ code: 'UNEXPECTED_UPGRADE' })
+    })
+    const leave = (): void => {
+      log.update(exchange, { state: 'failed', error: 'ABORTED' })
+      server.destroy()
+    }
+    if (gone.aborted) {
+      leave()
+      return
+    }
+    gone.addEventListener('abort', leave, { once: true })
+    this.follow(server, exchange, secure ? name : undefined, failed)
+    server.on('response', attempt((answer: IncomingMessage) => {
+      answer.on('error', failed)
+      const rows = pairs(answer.rawHeaders)
+      log.captures.respond(id, rows)
+      log.update(exchange, { status: answer.statusCode ?? 502 })
+      response.writeHead(answer.statusCode ?? 502, answer.statusMessage, outgoing(rows))
+      // An event stream can start with nothing.
+      response.flushHeaders()
+      answer.on('data', (chunk: Buffer) => { log.add(exchange, 'received', chunk) })
+      answer.once('end', () => { log.update(exchange, { state: 'done' }) })
+      answer.once('close', () => { if (!answer.complete) failed({ code: 'ECONNRESET' }) })
+      answer.pipe(response)
+    }))
+    if (body.length > 0) {
+      log.add(exchange, 'sent', body)
+      server.write(body)
+    }
+    if (whole) server.end()
+    else {
+      source.on('data', (chunk: Buffer) => { log.add(exchange, 'sent', chunk) })
+      source.pipe(server)
+    }
+  }
+
+  /** What the connection to the server is, and that it does not take for ever. */
+  private follow(server: ClientRequest, exchange: Exchange, sni: string | undefined, failed: (error: unknown) => void): void {
+    const { log } = this.options
+    const timer = setTimeout(() => { failed({ code: 'ETIMEDOUT' }) }, this.options.connectMs ?? 30_000)
+    server.once('close', () => { clearTimeout(timer) })
+    server.once('socket', (socket) => {
+      this.track(socket)
+      const ready = (): void => {
+        clearTimeout(timer)
+        if (socket.remoteAddress) log.update(exchange, { address: socket.remoteAddress })
+        if (socket instanceof TLSSocket) log.update(exchange, { tls: tlsOf(socket, sni && !net.isIP(sni) ? sni : undefined) })
+      }
+      socket.once(sni === undefined ? 'connect' : 'secureConnect', () => { try { ready() } catch { /* It is only shown. */ } })
+    })
+  }
+}

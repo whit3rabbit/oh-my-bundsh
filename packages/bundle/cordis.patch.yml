@@ -75,3 +75,7 @@
     - id: bundsh-genui
       name: '@bundsh/genui'
       disabled: true
+    # Off, because it is a tool for debugging that opens up encrypted connections.
+    - id: bundsh-ssl-inspection
+      name: '@bundsh/ssl-inspection'
+      disabled: true

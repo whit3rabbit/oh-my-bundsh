@@ -42,7 +42,7 @@ They are masked before they are shown or saved: in headers, in the address and i
 
 It sees the connections of bundsh itself, its plugins included: those that Bun reports, and those in the system's list. Not seen, or only in part:
 
-- **Programs that bundsh starts**, such as shell commands, language servers, MCP servers that run on this computer, and the agent's browser. They make connections of their own.
+- **Programs that bundsh starts**, such as shell commands, language servers, MCP servers that run on this computer, and the agent's browser. They make connections of their own. For those that you start yourself, there is the [ssl-inspection](../ssl-inspection/README.md) plugin, which is off by default.
 - The content of WebSockets, and of requests made through `node:http`. Their address, headers and status are shown.
 - Connections made with neither `fetch` nor `node:http` have only a host and port.
 - More than the first 256 KB of what was sent or received, and content that is not text.
