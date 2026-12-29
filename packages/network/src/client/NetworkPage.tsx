@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button, Input, Modal, SegmentedControl, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { AUDIT_ROUTE, CLEAR_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STREAM_ROUTE, type Body, type Detail, type NetworkEvent, type Status, type StreamMessage } from '../shared.ts'
-import { duration, hiddenIn, isLocal, isUnusual, lookups, matches, outcomeOf, ownerOf, receive, size, targetOf, type Filter } from '../view.ts'
+import { curlOf, duration, hiddenIn, isUnusual, lookups, matches, outcomeOf, ownerOf, receive, size, targetOf, type Filter } from '../view.ts'
 import css from './NetworkPage.module.css'
 
 type View = 'live' | 'dns' | 'audit'
@@ -67,6 +67,8 @@ function useLive(): Live {
   return live
 }
 
+const TLS_ROWS = [['version', 'Version'], ['cipher', 'Cipher'], ['sni', 'Server name'], ['alpn', 'ALPN'], ['issuer', 'Issuer'], ['validTo', 'Valid until']] as const
+
 const clock = (at: number): string => new Date(at).toLocaleTimeString()
 const dateAndClock = (at: number): string => new Date(at).toLocaleString()
 
@@ -99,7 +101,8 @@ function Content({ title, body }: { title: string; body: Body }) {
 function Inside({ event }: { event: NetworkEvent }) {
   const [detail, setDetail] = useState<Detail | undefined>(undefined)
   const [error, setError] = useState<string | undefined>(undefined)
-  const { id, at, state, status } = event
+  const { id, at, state, status, tls = {} } = event
+  const [copied, setCopied] = useState(false)
   // Again when the answer starts and ends, because there is more to see then.
   useEffect(() => {
     const stop = new AbortController()
@@ -115,13 +118,23 @@ function Inside({ event }: { event: NetworkEvent }) {
   }, [id, at, state, status])
   if (error && !detail) return <p className={css.inside}>{error}</p>
   if (!detail) return <p className={css.inside}>Loading</p>
+  const curl = curlOf(detail)
+  const copy = (): void => {
+    navigator.clipboard?.writeText(curl!).then(() => {
+      setCopied(true)
+      setTimeout(() => { setCopied(false) }, 1_500)
+    }, () => {})
+  }
+  const agreed = TLS_ROWS.flatMap(([key, name]): [string, string][] => tls[key] ? [[name, tls[key]]] : [])
   return (
     <div className={css.inside}>
       <p className={css.url}><strong>{detail.method}</strong> {detail.url}</p>
+      {curl !== undefined && <div><Button size="sm" variant="outline" onClick={copy}>{copied ? 'Copied' : 'Copy as cURL'}</Button></div>}
       {detail.sent ? <Content title="Sent" body={detail.sent} /> : <p>Bun does not report the content of this kind of request.</p>}
       {detail.received && <Content title="Received" body={detail.received} />}
       <Headers title="Sent headers" rows={detail.requestHeaders} />
       {detail.responseHeaders && <Headers title="Received headers" rows={detail.responseHeaders} />}
+      {agreed.length > 0 && <Headers title="TLS" rows={agreed} />}
     </div>
   )
 }
@@ -169,18 +182,21 @@ function Rows({ events, title, time, empty }: { events: readonly NetworkEvent[];
 function LiveView({ live, filter, title }: { live: Live; filter: Filter; title: Title }) {
   const [paused, setPaused] = useState<ReadonlyMap<number, NetworkEvent> | undefined>(undefined)
   const [unusualOnly, setUnusualOnly] = useState(false)
+  const [failedOnly, setFailedOnly] = useState(false)
   const events = paused ?? live.events
   const shown = useMemo(() => [...events.values()].filter(event => matches(event, filter)).reverse(), [events, filter])
+  const rows = shown.filter(event => (!unusualOnly || isUnusual(event)) && (!failedOnly || outcomeOf(event).tone === 'failed'))
   const open = shown.filter(event => event.state === 'open')
   const hidden = hiddenIn(events.values(), filter)
   return (
     <>
       <div className={css.bar}>
         <span className={css.count} aria-live="off">{open.length} open, {shown.length} in all{hidden > 0 && `, ${hidden} on this computer hidden`}</span>
+        <Button size="sm" variant="outline" onClick={() => { setFailedOnly(!failedOnly) }}>{failedOnly ? 'Show all' : 'Only failed'}</Button>
         <Button size="sm" variant="outline" onClick={() => { setUnusualOnly(!unusualOnly) }}>{unusualOnly ? 'Show all' : 'Only unusual'}</Button>
         <Button size="sm" variant="outline" onClick={() => { setPaused(paused ? undefined : live.events) }}>{paused ? 'Resume' : 'Pause'}</Button>
       </div>
-      <Rows events={unusualOnly ? shown.filter(isUnusual) : shown} title={title} time={clock} empty={unusualOnly ? 'Nothing unusual: no new host, nobody who connected to bundsh, and nothing that Bun did not report.' : filter.text.trim() ? 'Nothing matches the filter.' : hidden > 0 ? 'Only connections on this computer so far. Tick This computer to see them.' : 'Nothing yet. Requests appear here as they happen.'} />
+      <Rows events={rows} title={title} time={clock} empty={failedOnly ? 'Nothing that failed.' : unusualOnly ? 'Nothing unusual: no new host, nobody who connected to bundsh, and nothing that Bun did not report.' : filter.text.trim() ? 'Nothing matches the filter.' : hidden > 0 ? 'Only connections on this computer so far. Tick This computer to see them.' : 'Nothing yet. Requests appear here as they happen.'} />
     </>
   )
 }
@@ -214,12 +230,13 @@ function AuditView({ status, filter, title }: { status: Status | undefined; filt
   const [asking, setAsking] = useState(false)
   const [asked, setAsked] = useState(0)
   const text = filter.text.trim()
+  const local = filter.local ? '1' : '0'
   const on = status?.audit ?? false
 
   useEffect(() => {
     const stop = new AbortController()
     const timer = setTimeout(() => {
-      fetch(`${AUDIT_ROUTE}?${query({ text })}`, { credentials: 'same-origin', signal: stop.signal })
+      fetch(`${AUDIT_ROUTE}?${query({ text, local })}`, { credentials: 'same-origin', signal: stop.signal })
         .then(async (response) => {
           if (!response.ok) throw new Error(`The engine answered ${response.status}.`)
           setEntries((await response.json() as { entries: NetworkEvent[] }).entries)
@@ -231,7 +248,7 @@ function AuditView({ status, filter, title }: { status: Status | undefined; filt
       clearTimeout(timer)
       stop.abort()
     }
-  }, [text, on, asked])
+  }, [text, local, on, asked])
 
   const change = (route: string, body: object): void => {
     setBusy(true)
@@ -240,8 +257,7 @@ function AuditView({ status, filter, title }: { status: Status | undefined; filt
       .then(() => { setAsked(count => count + 1) }, (reason: unknown) => { setError(reason instanceof Error ? reason.message : String(reason)) })
       .finally(() => { setBusy(false) })
   }
-  const shown = entries?.filter(entry => filter.local || !isLocal(entry)) ?? []
-  const hidden = hiddenIn(entries ?? [], filter)
+  const shown = entries ?? []
   return (
     <>
       <div className={css.setting}>
@@ -263,9 +279,9 @@ function AuditView({ status, filter, title }: { status: Status | undefined; filt
       {status?.auditError && <p className={css.error} role="alert">The log cannot be written: {status.auditError}. bundsh tries again with the next connection.</p>}
       {error && <p className={css.error} role="alert">{error}</p>}
       <div className={css.bar}>
-        <span className={css.count}>{entries ? `${shown.length} saved` : 'Loading'}{hidden > 0 && `, ${hidden} on this computer hidden`}</span>
+        <span className={css.count}>{entries ? `${shown.length} saved` : 'Loading'}{!filter.local && ', without those on this computer'}</span>
         <Button size="sm" variant="outline" onClick={() => { setAsked(asked + 1) }}>Refresh</Button>
-        <a className={css.link} href={`${AUDIT_ROUTE}?${query({ text, export: '1' })}`} download>Export</a>
+        <a className={css.link} href={`${AUDIT_ROUTE}?${query({ text, local, export: '1' })}`} download>Export</a>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => { setAsking(true) }}>Clear</Button>
       </div>
       {entries && <Rows events={shown} title={title} time={dateAndClock} empty={on ? 'Nothing saved that matches yet.' : 'The log is off and has nothing that matches.'} />}

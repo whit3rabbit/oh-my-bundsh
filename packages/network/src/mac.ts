@@ -29,8 +29,9 @@ async function sockets(pid: number): Promise<Connection[]> {
   const found: Row[] = []
   const socket = new Uint8Array(SOCKET_SIZE)
   let length = system().proc_pidinfo(pid, PROC_PIDLISTFDS, 0, files, files.byteLength)
-  // A full list may be cut off.
-  while (length >= files.byteLength) {
+  // A full list may be cut off. Cap growth to avoid looping indefinitely.
+  for (let attempt = 0; length >= files.byteLength; attempt++) {
+    if (attempt >= 8) throw new Error('macOS open file list exceeded maximum buffer size')
     files = new Int32Array(files.length * 2)
     length = system().proc_pidinfo(pid, PROC_PIDLISTFDS, 0, files, files.byteLength)
   }
