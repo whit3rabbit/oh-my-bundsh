@@ -55,6 +55,8 @@
       name: '@bundsh/themes'
     - id: bundsh-network
       name: '@bundsh/network'
+    - id: bundsh-notify
+      name: '@bundsh/notify'
     - id: bundsh-session-info
       name: '@bundsh/session-info'
     - id: bundsh-kanban

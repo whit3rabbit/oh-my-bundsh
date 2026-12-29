@@ -27,6 +27,7 @@
     "@bundsh/marketplace": "workspace:*",
     "@bundsh/model-switch": "workspace:*",
     "@bundsh/network": "workspace:*",
+    "@bundsh/notify": "workspace:*",
     "@bundsh/pet": "workspace:*",
     "@bundsh/providers": "workspace:*",
     "@bundsh/read-guard": "workspace:*",

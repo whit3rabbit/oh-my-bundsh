@@ -7,6 +7,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 ### Added
 
 - Kanban: a board for each workspace, on the left under **Kanban**. Start a session from a card, and the card moves to **Review** when the session is done, or to **Blocked** when it needs you. Agents can add cards and comments, but only you start and finish them. Nothing changes for agents until you create a board. Turn it off with `bundsh plugin disable kanban`. [How it works](packages/kanban/README.md)
+- Notifications of your system when a session finishes, fails or needs you while you look at something else. They show the session's title, never its messages. Off until you switch them on under **Settings > General > Notifications**. Not tested in the window of `bundsh desktop`
 
 ### Fixed
 

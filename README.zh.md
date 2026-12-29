@@ -73,7 +73,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ## 功能
 
-![32 个自带插件，按任务分组。其中 28 个默认开启，worktree、pet、genui 和 auto 默认关闭。](assets/features.svg)
+![33 个自带插件，按任务分组。其中 29 个默认开启，worktree、pet、genui 和 auto 默认关闭。](assets/features.svg)
 
 在**插件 > Oh My BunDSH** 下开关插件，或使用 `bundsh plugin`。[更新日志](CHANGELOG.md)说明各版本带来了什么，以及哪些内容尚未发布。
 
@@ -117,6 +117,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [session-info](packages/session-info/README.md) | 在一条时间线上查看会话做了什么、发送了什么。 |
 | [network](packages/network/README.md) | 审计 BunDSH 自身发送和接收的内容。 |
 | [herdr](packages/herdr/README.md) | 在 Herdr 中查看状态和收发消息。 |
+| [notify](packages/notify/README.md) | 会话完成或需要你处理时，通过系统通知告诉你。 |
 
 ### skill 与个性化
 
@@ -145,6 +146,9 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 - **[agent 的浏览器](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.zh.md)，默认开启。** agent 在独立的会话中使用你的 Chrome、Edge、Brave 或 Chromium，不带你的登录状态。你可以观看，也可以接管操作。访问新的公开网站或专用网络地址之前，它会先询问。用 `bundsh plugin disable browser` 关闭它。
 - **[自动电脑操作](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/computer-use/cua/README.zh.md)，默认关闭，仅限 macOS。** agent 操作你的桌面应用，每个应用都会先征求你的同意。它会让每次请求增加约 6,000 个 token，对 32K 的上下文窗口来说太多。
+- **[自动化任务](https://github.com/whit3rabbit/dsh-bun/blob/privacy/docs/user/guide/schedule.zh.md)。** 让 agent 稍后或定期执行某件事，并在单独的页面中管理。
+- **[计划模式](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/plan/plan-mode/README.zh.md)和 [goal](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/goal/command-goal/README.zh.md)。** 用 `/plan` 在开始工作前先批准计划，或用 `/goal` 为会话设定目标。
+- **[导出](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/session-query/session-log-export/README.zh.md)。** 将会话复制为 Markdown，或用 `/export` 下载完整内容。
 - **[在你自己的应用中打开](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/host/open-in-app/README.zh.md)。** 用你常用的终端或编辑器打开会话的文件夹。
 - **[默认保护隐私](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md)。** 没有遥测，不需要 DeepSeek 账号，网页搜索不需要密钥。
 
