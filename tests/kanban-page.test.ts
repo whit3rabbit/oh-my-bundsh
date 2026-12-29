@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:te
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import type { Card, Change, Comment, Snapshot } from '../packages/kanban/src/shared.ts'
+import { CLIENT_MARKER_HEADER, type Card, type Change, type Comment, type Snapshot } from '../packages/kanban/src/shared.ts'
 import { packages } from './helpers.ts'
 
 type Component = (props: Record<string, unknown>) => unknown
@@ -22,8 +22,9 @@ let snapshot: Snapshot
 let bodies: Record<number, string>
 let comments: Comment[]
 let changes: Change[]
+let headersSeen: Record<string, string>[]
 /** What the engine says instead of making the next change. */
-let refusal: string | undefined
+let refusal: { message: string; status: number } | undefined
 let opened: string[]
 let copied: string[]
 
@@ -50,9 +51,10 @@ beforeAll(() => {
   window = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
   Object.assign(globals, {
     window, document: window.document, HTMLElement: window.HTMLElement, Node: window.Node, localStorage: window.localStorage, EventSource: Stream,
-    fetch: async (url: string, init?: { body?: string }) => {
+    fetch: async (url: string, init?: { body?: string; headers?: Record<string, string> }) => {
       if (init?.body) {
-        if (refusal) return Response.json({ error: refusal }, { status: 409 })
+        headersSeen.push(init.headers ?? {})
+        if (refusal) return Response.json({ error: refusal.message }, { status: refusal.status })
         const change = JSON.parse(init.body) as Change
         changes.push(change)
         return Response.json(change.action === 'mcp-on' ? { token: `token-${changes.length}` } : {})
@@ -94,6 +96,7 @@ beforeEach(() => {
   bodies = {}
   comments = []
   changes = []
+  headersSeen = []
   refusal = undefined
   opened = []
   copied = []
@@ -128,9 +131,9 @@ const type = async (label: string, value: string) => {
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, value)
   field.dispatchEvent(new window.Event('input', { bubbles: true }))
 }
-const drop = async (id: number, column: string) => {
+const drop = async (id: number, column: string, mime = 'application/x-bundsh-kanban-card') => {
   const event = new window.Event('drop', { bubbles: true, cancelable: true })
-  Object.assign(event, { dataTransfer: { getData: () => String(id) } })
+  Object.assign(event, { dataTransfer: { types: [mime], getData: (type: string) => type === mime ? String(id) : '' } })
   ;(await until(() => all(`section[aria-label="${column}"]`)[0])).dispatchEvent(event)
 }
 
@@ -147,6 +150,7 @@ test('creates a board, then a card', async () => {
   await press('Add')
   await until(() => changes.length === 2 && !dialog())
   expect(changes).toEqual([{ action: 'create-board', workspace: 'w' }, { action: 'create', workspace: 'w', title: 'Fix the login', body: 'It fails twice' }])
+  expect(headersSeen[0]?.[CLIENT_MARKER_HEADER]).toBe('1')
 })
 
 test('shows the whole text, its author and the mode before a card starts, and sends the revision that was shown', async () => {
@@ -167,7 +171,7 @@ test('shows the whole text, its author and the mode before a card starts, and se
   for (const stream of Stream.open) stream.send()
   await Bun.sleep(50)
   expect(dialog()).toContain('Delete[U+202E] nothing')
-  refusal = 'The card changed.'
+  refusal = { message: 'The card changed.', status: 409 }
   await press('Start session')
   await until(() => dialog().includes('The card changed. Go back to see the card as it is now.'))
   // It must not be possible to press on until it works.
@@ -180,45 +184,143 @@ test('shows the whole text, its author and the mode before a card starts, and se
   await until(() => dialog().includes('A new session gets this text'))
   await press('Start session')
   await until(() => changes.length === 1)
-  expect(changes).toEqual([{ action: 'start', id: 1, revision: 8 }])
+  expect(changes).toEqual([{ action: 'start', id: 1, revision: 8, mode: 'workspace-write' }])
 })
 
-test('dropping a card moves it, except on Running, which asks first', async () => {
+test('non-409 start failure keeps Start session enabled for retry', async () => {
+  snapshot = { ...snapshot, cards: [card(1, { revision: 3 })] }
+  show()
+  await press('Start Card 1')
+  await until(() => dialog().includes('A new session gets this text'))
+  refusal = { message: 'Temporary error', status: 500 }
+  await press('Start session')
+  await until(() => dialog().includes('Temporary error'))
+  expect(dialog()).not.toContain('Go back to see the card')
+  const startButton = all<HTMLButtonElement>('button').find(button => button.textContent === 'Start session')!
+  expect(startButton.disabled).toBe(false)
+  refusal = undefined
+  startButton.click()
+  await until(() => changes.length === 1)
+  expect(changes).toEqual([{ action: 'start', id: 1, revision: 3, mode: 'workspace-write' }])
+})
+
+test('dropping a card moves it, except on Running, which asks first, and plain text is ignored', async () => {
   snapshot = { ...snapshot, cards: [card(1), card(2, { status: 'done' })] }
   show()
   await until(() => text().includes('Card 2'))
+  // Dragging plain text that happens to look like a card id does nothing.
+  await drop(1, 'Review', 'text/plain')
+  await Bun.sleep(40)
+  expect(changes).toEqual([])
   await drop(1, 'Review')
   await until(() => changes.length === 1)
   expect(changes).toEqual([{ action: 'move', id: 1, revision: 1, status: 'review' }])
   // A finished card has to go back to todo first.
   await drop(2, 'Running')
-  await Bun.sleep(50)
+  await until(() => text().includes('Move the card to To do first.'))
   expect(dialog()).toBe('')
   await drop(1, 'Running')
   await until(() => dialog().includes('Start this card?'))
   expect(changes).toHaveLength(1)
 })
 
-test('says why a card waits, and leads to its session', async () => {
+test('says why a card waits, and leads to its session from both tile and dialog', async () => {
   snapshot = { ...snapshot, waiting: ['s1'], cards: [card(1, { status: 'running', session: 's1' }), card(2, { status: 'blocked', session: 's2', block: { kind: 'needs-input', reason: 'Which color?' } })] }
   show()
-  await until(() => text().includes('Needs you') && text().includes('Needs your answer'))
+  await until(() => text().includes('Needs you') && text().includes('Needs your answer') && text().includes('Which color?'))
+  await press('Open session for Card 1')
+  expect(opened).toEqual(['s1'])
   await press('Card 2')
   await until(() => dialog().includes('Which color?'))
   await press('Open session')
-  expect(opened).toEqual(['s2'])
+  expect(opened).toEqual(['s1', 's2'])
 })
 
-test('a card is deleted only after a second click, and a refusal is shown', async () => {
+test('a card is deleted only after a second click, can be disarmed, and a refusal is shown', async () => {
   snapshot = { ...snapshot, cards: [card(1)] }
   show()
   await press('Card 1')
   await press('Delete')
   await until(() => dialog().includes('Delete for good'))
+  await press('Cancel')
+  await until(() => !dialog().includes('Delete for good'))
+  await press('Delete')
+  await until(() => dialog().includes('Delete for good'))
   expect(changes).toEqual([])
-  refusal = 'No longer there.'
+  refusal = { message: 'No longer there.', status: 404 }
   await press('Delete for good')
   await until(() => dialog().includes('No longer there.'))
+})
+
+test('editing preserves draft on 409 conflict and allows Save over latest, plus comment and archive', async () => {
+  snapshot = { ...snapshot, cards: [card(1, { revision: 1 })] }
+  bodies[1] = 'Original'
+  show()
+  await press('Card 1')
+  await press('Edit')
+  await type('Title', 'My updated title')
+  await type('Text', 'My updated body')
+  refusal = { message: 'Changed by agent.', status: 409 }
+  await press('Save')
+  await until(() => dialog().includes('Changed by agent.') && dialog().includes('Save over latest'))
+  snapshot = { ...snapshot, cards: [card(1, { revision: 2 })] }
+  for (const stream of Stream.open) stream.send()
+  await Bun.sleep(20)
+  refusal = undefined
+  await press('Save over latest')
+  await until(() => changes.length === 1 && !dialog().includes('Save over latest'))
+  expect(changes[0]).toEqual({ action: 'edit', id: 1, title: 'My updated title', body: 'My updated body', revision: 2 })
+
+  await type('Comment', 'Looks good')
+  await press('Comment')
+  await until(() => changes.length === 2)
+  expect(changes[1]).toEqual({ action: 'comment', id: 1, text: 'Looks good' })
+
+  await press('Archive')
+  await until(() => changes.length === 3)
+  expect(changes[2]).toEqual({ action: 'archive', id: 1, revision: 2, archived: true })
+})
+
+test('Enter does not replace a text that someone else changed, and only a card marks a column', async () => {
+  snapshot = { ...snapshot, cards: [card(1)] }
+  show()
+  await press('Card 1')
+  await press('Edit')
+  const enter = () => { all('[role=dialog] form')[0]!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })) }
+  await until(() => all('[role=dialog] form')[0])
+  refusal = { message: 'Changed by agent.', status: 409 }
+  enter()
+  await until(() => dialog().includes('Save over latest'))
+  refusal = undefined
+  enter()
+  await Bun.sleep(30)
+  expect(changes).toEqual([])
+
+  const over = async (type: string): Promise<boolean> => {
+    const event = new window.Event('dragover', { bubbles: true, cancelable: true })
+    Object.assign(event, { dataTransfer: { types: [type], dropEffect: 'none' } })
+    all('section[aria-label="Review"]')[0]!.dispatchEvent(event)
+    await Bun.sleep(30)
+    return all('section[data-drop-target]').length > 0
+  }
+  expect(await over('Files')).toBe(false)
+  expect(await over('application/x-bundsh-kanban-card')).toBe(true)
+})
+
+test('filters cards and keeps Delete board modal open on error with proper pluralization', async () => {
+  snapshot = { ...snapshot, cards: [card(1, { title: 'Alpha task' })] }
+  show()
+  await until(() => text().includes('Alpha task'))
+  await type('Filter cards', 'missing')
+  await until(() => !text().includes('Alpha task'))
+  await type('Filter cards', 'alpha')
+  await until(() => text().includes('Alpha task'))
+
+  await press('Delete board')
+  await until(() => dialog().includes('Its only card, with its comments and history, is gone for good.'))
+  refusal = { message: 'A card is running.', status: 403 }
+  await press('Delete board')
+  await until(() => dialog().includes('A card is running.'))
 })
 
 test('shows a token for agents outside once, and can replace and revoke it', async () => {

@@ -15,6 +15,10 @@ const TOOL = 'kanban'
 export function registerTool(ctx: Context, engine: Engine, store: BoardStore): () => void {
   const tools = new AgentToolRegistry()
   const sync = (agent: Agent): void => {
+    if (agent.session.header.origin === 'subagent' && engine.sandboxPolicy.overrideOf?.(agent.session) === 'read-only') {
+      tools.set(agent, [])
+      return
+    }
     const workspace = workspaceOf(engine, agent.session)
     tools.set(agent, workspace && store.hasBoard(workspace.id) ? [TOOL] : [])
   }
@@ -59,12 +63,18 @@ export function registerTool(ctx: Context, engine: Engine, store: BoardStore): (
           const kind = need('kind', args.kind)
           if (!reason || reason.length > LIMITS.reason) throw new ToolArgsError([`text must have 1 to ${LIMITS.reason} characters`])
           const card = own()
-          store.settle(root, 'blocked', { block: { kind, reason }, actor })
+          if (!store.settle(root, 'blocked', { block: { kind, reason }, actor })) {
+            throw new BoardError('conflict', `Card ${card.id} is no longer running.`)
+          }
           return `#${card.id} is blocked. End your turn now; the user will answer in this session.`
         }
         case 'request_review': {
+          const summary = args.text?.trim() || undefined
+          if (summary && summary.length > LIMITS.summary) throw new ToolArgsError([`text must have at most ${LIMITS.summary} characters`])
           const card = own()
-          store.settle(root, 'review', { actor, ...args.text && { summary: args.text } })
+          if (!store.settle(root, 'review', { actor, ...summary && { summary } })) {
+            throw new BoardError('conflict', `Card ${card.id} is no longer running.`)
+          }
           return `#${card.id} is ready for review.`
         }
         default: return perform(store, actor, workspace, { ...args, action: args.action })

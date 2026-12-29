@@ -12,7 +12,7 @@ type End = Extract<SessionEvent, { type: 'turn/end' }>['data']['reason']
 function blockOf(reason: End): Block | undefined {
   switch (reason.kind) {
     case 'completed': return undefined
-    case 'error': return { kind: 'error', reason: reason.error.message }
+    case 'error': return { kind: 'error', reason: reason.error.message || 'The session failed.' }
     case 'aborted': return { kind: 'stopped', reason: 'The session was stopped.' }
     case 'max-tokens': return { kind: 'error', reason: 'The answer reached the limit of the model.' }
     default: return { kind: 'stopped', reason: 'The session ended before it was done.' }
@@ -22,17 +22,22 @@ function blockOf(reason: End): Block | undefined {
 export class Runs {
   /** How the latest turn of a session ended, and its last words, until the session rests. */
   private readonly ends = new Map<string, { reason?: End; text?: string }>()
-  /** Which waits are open, by session. The page shows such a card as one that needs the user. */
-  private readonly waits = new Map<string, Set<unknown>>()
+  /** Which waits are open, by pause id. The page shows such a card as one that needs the user. */
+  private readonly waits = new Map<unknown, { readonly root: string; readonly agent: string }>()
 
   constructor(private readonly engine: Engine, private readonly store: BoardStore, private readonly changed: () => void) {}
 
-  waiting(): string[] {
-    return [...this.waits.keys()]
+  waiting(sessions?: ReadonlySet<string>): string[] {
+    const roots = new Set<string>()
+    for (const { root } of this.waits.values()) if (!sessions || sessions.has(root)) roots.add(root)
+    return [...roots]
   }
 
   /** Only a click of the user may lead here. `revision` is that of the text they saw. */
-  async start(id: number, revision: number, signal: AbortSignal): Promise<Card> {
+  async start(id: number, revision: number, signal: AbortSignal, expectedMode?: string): Promise<Card> {
+    if (expectedMode !== undefined && this.engine.sandboxPolicy.defaultMode !== expectedMode) {
+      throw new BoardError('conflict', `The default sandbox mode changed to ${this.engine.sandboxPolicy.defaultMode}.`)
+    }
     const { card, run, undo } = this.store.claim(id, revision)
     try {
       if (!this.engine.workspaceRegistry.get(card.workspace)) throw new BoardError('not-found', 'The workspace of this card is gone.')
@@ -53,6 +58,7 @@ export class Runs {
     ctx.on('session/event', (session, event) => {
       if (event.type !== 'turn/end' && event.type !== 'assistant/message') return
       if (session.header.origin === 'subagent') return
+      if (!this.store.cardOfSession(session.id)) return
       const end = this.ends.get(session.id) ?? {}
       if (event.type === 'turn/end') end.reason = event.data.reason
       else end.text = event.data.message.content.flatMap(block => block.type === 'text' ? [block.text] : []).join('\n').trim() || end.text
@@ -74,17 +80,26 @@ export class Runs {
     ctx.on('agent/paused', ({ agent, id }) => {
       // A question of a child agent is one for the card, too.
       const root = rootOf(this.engine, agent.session).id
-      this.waits.set(root, (this.waits.get(root) ?? new Set()).add(id))
+      if (!this.store.cardOfSession(root)) return
+      this.waits.set(id, { root, agent: agent.id })
       this.changed()
     }, { global: true })
     ctx.on('agent/resumed', ({ id }) => {
-      for (const [session, open] of this.waits) if (open.delete(id) && open.size === 0) this.waits.delete(session)
-      this.changed()
+      if (this.waits.delete(id)) this.changed()
     }, { global: true })
     ctx.on('agent/disposed', ({ agent }) => {
       this.ends.delete(agent.id)
-      if (this.waits.delete(agent.id)) this.changed()
-      this.store.settle(agent.id, 'blocked', { block: { kind: 'interrupted', reason: 'The session was closed while it worked.' } })
+      let removed = false
+      for (const [id, entry] of this.waits) {
+        if (entry.agent === agent.id || entry.root === agent.id) {
+          this.waits.delete(id)
+          removed = true
+        }
+      }
+      if (removed) this.changed()
+      if (agent.session.header.origin !== 'subagent') {
+        this.store.settle(agent.id, 'blocked', { block: { kind: 'interrupted', reason: 'The session was closed while it worked.' } })
+      }
     }, { global: true })
   }
 }

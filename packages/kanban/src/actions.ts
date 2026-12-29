@@ -20,6 +20,7 @@ export const FIELDS = {
 } as const
 
 const PAGE = 50
+const SHOWN_COMMENTS = 20
 
 const same = (one: Actor, other: Actor): boolean => one.kind === 'agent' && other.kind === 'agent' && one.session === other.session
 function who(actor: Actor, self: Actor): string {
@@ -29,7 +30,7 @@ function who(actor: Actor, self: Actor): string {
 }
 
 function line(card: CardSummary, self: Actor): string {
-  return `#${card.id} [${card.status}] revision ${card.revision}, text by ${who(card.editor, self)}${card.comments ? `, ${card.comments} comments` : ''}${card.block ? `, blocked: ${card.block.kind}` : ''}: ${spellOut(card.title)}`
+  return `#${card.id} [${card.status}]${card.archived ? ' [archived]' : ''} revision ${card.revision}, text by ${who(card.editor, self)}${card.comments ? `, ${card.comments} comments` : ''}${card.block ? `, blocked: ${card.block.kind}` : ''}: ${spellOut(card.title)}`
 }
 
 /** Marks each line that someone wrote, so that no text can pass for a line of this tool, such as who wrote a comment. */
@@ -45,18 +46,22 @@ export function perform(store: BoardStore, actor: Actor, workspace: string, args
     case 'list': {
       const cards = store.list(workspace, args.status ? { status: args.status } : {})
       const start = args.after === undefined ? 0 : cards.findIndex(card => card.id === args.after) + 1
-      if (args.after !== undefined && start === 0) throw new BoardError('invalid', `Card ${args.after} is no longer in this list. List it again from the start.`)
+      if (args.after !== undefined && start === 0) throw new BoardError('not-found', `Card ${args.after} is no longer in this list. Call list again without after.`)
       const page = cards.slice(start, start + PAGE)
       const left = cards.length - start - page.length
-      return [...page.map(card => line(card, actor)), ...left > 0 ? [`${left} more. Continue with after: ${page.at(-1)?.id}.`] : [], ...cards.length === 0 ? ['No cards.'] : []].join('\n')
+      if (page.length === 0) return args.after === undefined ? 'No cards.' : 'No more cards.'
+      return [...page.map(card => line(card, actor)), ...left > 0 ? [`${left} more. Continue with after: ${page.at(-1)?.id}.`] : []].join('\n')
     }
     case 'show': {
       const card = store.get(need('id', args.id), workspace)
+      const comments = store.comments(card.id)
+      const omitted = comments.length - SHOWN_COMMENTS
       return [
         line(card, actor),
         ...card.block ? ['Blocked:', quote(card.block.reason)] : [],
         '', card.body ? quote(card.body) : '(no text)',
-        ...store.comments(card.id).slice(-20).map(({ author, text }) => `\nComment by ${who(author, actor)}:\n${quote(text)}`),
+        ...omitted > 0 ? [`\n(${omitted} earlier comments omitted; showing latest ${SHOWN_COMMENTS} of ${comments.length})`] : [],
+        ...comments.slice(-SHOWN_COMMENTS).map(({ author, text }) => `\nComment by ${who(author, actor)}:\n${quote(text)}`),
         ...store.runs(card.id).slice(-1).flatMap(({ summary }) => summary ? [`\nEnd of the latest run:\n${quote(summary)}`] : []),
       ].join('\n')
     }

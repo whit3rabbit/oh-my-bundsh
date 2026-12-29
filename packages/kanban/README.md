@@ -14,7 +14,7 @@ Open **Kanban** on the left, choose a workspace and press **Create a board**, or
 | `/kanban on` | Creates the board of this workspace |
 | `/kanban add <title>` | Adds a card to **To do** |
 
-Drag a card to move it, or open it and choose the column there. Dropping one on **Running** asks as **Start** does.
+Drag a card to move it, or open it and choose the column there. Dropping one on **Running** asks as **Start** does. **Filter cards** looks in the number, title, author and the reason of a blocked card. Enter in a title saves, and Cmd or Ctrl with Enter in a text.
 
 | Column | What it means |
 | --- | --- |
@@ -26,21 +26,21 @@ Drag a card to move it, or open it and choose the column there. Dropping one on 
 
 ## Start a card
 
-**Start** first shows the whole text that will be sent, who wrote it, and the sandbox mode of the new session, which is that of any new session. Characters that hide or reorder text are spelled out, such as `[U+202E]`. If the card changes while you read, it does not start.
+**Start** first shows the whole text that will be sent, who wrote it, and the sandbox mode of the new session, which is that of any new session. Characters that hide or reorder text are spelled out, such as `[U+202E]`. If the card or that sandbox mode changes while you read, it does not start.
 
 Only the title and the text are sent. Comments are not: an agent could add one after you looked. Copy what matters into the text.
 
-To answer a blocked card, press **Open session** and write there. The card runs on. **Start again** begins a new session instead.
+To answer a blocked card, press **Open session** and write there. The card runs on. **Start again** begins a new session instead. If you moved a running card to another column yourself, its session no longer moves it.
 
 If `bundsh` ends while a card is running, the card is blocked as **Interrupted** at the next start. Nothing starts again by itself.
 
 ## What agents can do
 
-In a workspace with a board, agents get one tool, `kanban`. In others they do not, so it costs nothing there.
+In a workspace with a board, agents get one tool, `kanban`. In others they do not, so it costs nothing there. Read-only child agents do not get it either.
 
 | Action | Limit |
 | --- | --- |
-| `list`, `show`, `create`, `comment` | Only on the board of their own workspace |
+| `list`, `show`, `create`, `comment` | Only on the board of their own workspace, and no comments on archived cards |
 | `edit` | Only cards in **To do** |
 | `block`, `request_review` | Only the card that their own session was started from, while it runs |
 
@@ -70,7 +70,7 @@ Versions 2026-07-28, 2025-11-25 and 2025-06-18 of MCP are supported, over Stream
 
 It contacts nothing. What a card says goes to your model provider only when you start it, or when an agent reads the board. A program that you let in with **Outside agents** can send what it reads to its own provider.
 
-Cards are stored in `kanban/board.db` in `~/.bundsh`, never in the repository, and only your user account can read the file. The sandbox does not hide it from an agent's commands, because it limits writing and not reading. The page's routes answer only the signed-in owner. Of a token, only its SHA-256 hash is stored.
+Cards are stored in `kanban/board.db` in `~/.bundsh`, which is made with your first board, never in the repository, and only your user account can read the file. The sandbox does not hide it from an agent's commands, because it limits writing and not reading. The page's routes answer only the signed-in owner. Of a token, only its SHA-256 hash is stored.
 
 ## For developers
 

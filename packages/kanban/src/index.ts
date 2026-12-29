@@ -20,12 +20,14 @@ const USAGE = 'Usage: /kanban [on | add <title>]'
 export function apply(ctx: Context): void {
   const engine = ctx as unknown as Engine
   const store = new BoardStore(join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'kanban'), { pid: process.pid, instance: randomUUID() })
+  // Registered first, because the engine undoes these in reverse: the store closes after everything that uses it.
   ctx.effect(() => () => { store.close() }, 'bundsh-kanban: store')
   store.recover()
 
   const pages = new Set<() => void>()
   const changed = (): void => { for (const send of pages) send() }
   ctx.effect(() => store.onChange(changed), 'bundsh-kanban: changes')
+  ctx.on('domain/changed' as never, (change: { domain?: string }) => { if (change?.domain === 'workspace') changed() }, { global: true })
   const runs = new Runs(engine, store, changed)
   runs.follow(ctx)
   const boardsChanged = registerTool(ctx, engine, store)

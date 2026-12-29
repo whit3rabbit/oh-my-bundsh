@@ -7,7 +7,7 @@ export interface Workspace { readonly id: string; readonly title: string; readon
 /** Their packages would add dozens of dependencies for the sake of these types. */
 export interface Engine {
   agents: { get(id: string): Agent | undefined; list(): readonly Agent[] }
-  sandboxPolicy: { readonly defaultMode: string }
+  sandboxPolicy: { readonly defaultMode: string; overrideOf?(session: Session): string | undefined }
   sessionController: {
     create(request: { workspaceId: string }): Promise<{ sessionId: string }>
     prompt(request: { sessionId: string; requestId: string; mode: 'queue'; content: { type: 'text'; text: string }[] }, signal: AbortSignal): Promise<unknown>

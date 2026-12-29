@@ -36,6 +36,11 @@
   margin-left: auto;
 }
 
+.filter {
+  width: 160px;
+  max-width: 100%;
+}
+
 .select,
 .text {
   box-sizing: border-box;
@@ -69,9 +74,14 @@
   gap: 8px;
   min-height: 120px;
   padding: 10px;
-  overflow-y: auto;
+  overflow: hidden;
+  border: 1px solid transparent;
   border-radius: 12px;
   background: var(--dsw-alias-bg-module-platform);
+}
+
+.column[data-drop-target] {
+  border-color: var(--dsw-alias-state-business-primary);
 }
 
 .column h2,
@@ -100,7 +110,9 @@
 
 /* The space under the last card belongs to the column, to drop a card there. */
 .cards {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .card {
@@ -111,6 +123,22 @@
   border: 1px solid var(--dsw-alias-border-l1);
   border-radius: var(--dsw-radius-sm);
   background: var(--dsw-alias-bg-base);
+}
+
+.card[data-drop-before] {
+  border-top: 2px solid var(--dsw-alias-state-business-primary);
+}
+
+.reason {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .card[draggable='true'] {
