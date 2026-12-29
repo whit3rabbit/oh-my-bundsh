@@ -1,10 +1,10 @@
 {
-  "name": "@bundsh/speed",
+  "name": "@bundsh/notify",
   "version": "0.0.1",
-  "description": "How fast the model writes, in tokens per second, beside the message box",
+  "description": "Notifications of your system when a session finishes, fails or needs you",
   "icon": "./icon.svg",
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/speed" },
+  "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/notify" },
   "publishConfig": { "access": "public" },
   "type": "module",
   "exports": { ".": "./index.js", "./client": "./lib/client.js", "./locale/*.json": "./locale/*.json", "./package.json": "./package.json" },
@@ -13,7 +13,13 @@
   "dsh": {
     "client": {
       "inject": [
-        "@deepseek-ai/dsh-client-ui-conversation"
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-ui-primitives",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-session-status",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-workspace"
       ],
       "platform": "web"
     }

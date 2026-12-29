@@ -16,8 +16,9 @@ async function answer<T>(response: Response): Promise<T> {
 
 export const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-export async function send(change: Change): Promise<void> {
-  await answer(await fetch(CHANGE_ROUTE, {
+/** Only `mcp-on` answers with something that the page needs: the token, which is never shown again. */
+export async function send(change: Change): Promise<{ token?: string }> {
+  return answer(await fetch(CHANGE_ROUTE, {
     method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', [CLIENT_MARKER_HEADER]: '1' }, body: JSON.stringify(change),
   }))
 }

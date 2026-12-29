@@ -17,11 +17,11 @@ How to move to a new engine and how to publish a release. What users get, and wh
    bun scripts/build-kanban.ts
    bun scripts/build-model-switch.ts
    bun scripts/build-network.ts
+   bun scripts/build-notify.ts
    bun scripts/sync-model-facts.ts
    bun scripts/build-providers.ts
    bun scripts/build-sidebar.ts
    bun scripts/build-skills-manager.ts
-   bun scripts/build-speed.ts
    bun scripts/build-system-prompt.ts
    bun scripts/build-themes.ts
    bun scripts/build-thinking.ts
@@ -57,10 +57,11 @@ The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.
 
 1. Raise `version` in `packages/launcher/package.json`, and the same line in `bun.lock`.
 2. In `CHANGELOG.md`, move what is under "Unreleased" to the new version with its date. Write what a user notices.
-3. After a change to the launcher, the bundle or a plugin's `package.json`: `bun scripts/pack-npm.ts <your platform> && node scripts/check-install.mjs`.
-4. Check that the pinned engine is the newest finished `-privacy` release: `bun scripts/engine.ts pin --check`. The release fails otherwise.
-5. Check that every package in the table above is on npm, with `npm view <name> version`. A new one must be [added by hand](#add-a-package-to-npm) first.
-6. Merge when the checks of the pull request pass. They pack and install on all five systems too, if it changes one of the paths in `release.yml`. A version change does.
+3. Run `bun scripts/sync-prices.ts`, so that the new version has present prices. Look at the diff: a provider that is gone, or a price that is ten times another, is a mistake in the source.
+4. After a change to the launcher, the bundle or a plugin's `package.json`: `bun scripts/pack-npm.ts <your platform> && node scripts/check-install.mjs`.
+5. Check that the pinned engine is the newest finished `-privacy` release: `bun scripts/engine.ts pin --check`. The release fails otherwise.
+6. Check that every package in the table above is on npm, with `npm view <name> version`. A new one must be [added by hand](#add-a-package-to-npm) first.
+7. Merge when the checks of the pull request pass. They pack and install on all five systems too, if it changes one of the paths in `release.yml`. A version change does.
 
 ### The tag publishes
 

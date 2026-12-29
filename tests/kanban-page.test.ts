@@ -26,6 +26,7 @@ let headersSeen: Record<string, string>[]
 /** What the engine says instead of making the next change. */
 let refusal: { message: string; status: number } | undefined
 let opened: string[]
+let copied: string[]
 
 class Stream {
   static readonly CLOSED = 2
@@ -54,8 +55,9 @@ beforeAll(() => {
       if (init?.body) {
         headersSeen.push(init.headers ?? {})
         if (refusal) return Response.json({ error: refusal.message }, { status: refusal.status })
-        changes.push(JSON.parse(init.body) as Change)
-        return Response.json({})
+        const change = JSON.parse(init.body) as Change
+        changes.push(change)
+        return Response.json(change.action === 'mcp-on' ? { token: `token-${changes.length}` } : {})
       }
       const id = Number(new URL(url, 'http://127.0.0.1/').searchParams.get('id'))
       const found = snapshot.cards.find(entry => entry.id === id)
@@ -69,6 +71,7 @@ beforeAll(() => {
     Tag: ({ children }: Record<string, unknown>) => React.createElement('span', null, children),
     Modal: ({ title, children, footer }: Record<string, unknown>) => React.createElement('div', { role: 'dialog' }, React.createElement('h2', null, title), children, footer),
     IconChecklistOutlineRegular: () => null,
+    writeClipboard: async (text: string) => { copied.push(text); return true },
   }
   let load: { factory(require: (name: string) => unknown): { apply(ctx: unknown): void } } | undefined
   Object.assign(window, { __ModuleLoader__: { load: (module: typeof load) => { load = module } } })
@@ -89,13 +92,14 @@ afterAll(() => {
 })
 
 beforeEach(() => {
-  snapshot = { workspaces: [{ id: 'w', title: 'Project', board: true }], cards: [], waiting: [] }
+  snapshot = { workspaces: [{ id: 'w', title: 'Project', board: true, mcp: false }], cards: [], waiting: [] }
   bodies = {}
   comments = []
   changes = []
   headersSeen = []
   refusal = undefined
   opened = []
+  copied = []
   window.localStorage.clear()
   root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
 })
@@ -129,16 +133,16 @@ const type = async (label: string, value: string) => {
 }
 const drop = async (id: number, column: string, mime = 'application/x-bundsh-kanban-card') => {
   const event = new window.Event('drop', { bubbles: true, cancelable: true })
-  Object.assign(event, { dataTransfer: { getData: (type: string) => type === mime ? String(id) : '' } })
+  Object.assign(event, { dataTransfer: { types: [mime], getData: (type: string) => type === mime ? String(id) : '' } })
   ;(await until(() => all(`section[aria-label="${column}"]`)[0])).dispatchEvent(event)
 }
 
 test('creates a board, then a card', async () => {
-  snapshot = { ...snapshot, workspaces: [{ id: 'w', title: 'Project', board: false }] }
+  snapshot = { ...snapshot, workspaces: [{ id: 'w', title: 'Project', board: false, mcp: false }] }
   show()
   await press('Create a board')
   await until(() => changes.length === 1)
-  snapshot = { ...snapshot, workspaces: [{ id: 'w', title: 'Project', board: true }] }
+  snapshot = { ...snapshot, workspaces: [{ id: 'w', title: 'Project', board: true, mcp: false }] }
   for (const stream of Stream.open) stream.send()
   await press('New card')
   await type('Title', 'Fix the login')
@@ -277,6 +281,32 @@ test('editing preserves draft on 409 conflict and allows Save over latest, plus 
   expect(changes[2]).toEqual({ action: 'archive', id: 1, revision: 2, archived: true })
 })
 
+test('Enter does not replace a text that someone else changed, and only a card marks a column', async () => {
+  snapshot = { ...snapshot, cards: [card(1)] }
+  show()
+  await press('Card 1')
+  await press('Edit')
+  const enter = () => { all('[role=dialog] form')[0]!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })) }
+  await until(() => all('[role=dialog] form')[0])
+  refusal = { message: 'Changed by agent.', status: 409 }
+  enter()
+  await until(() => dialog().includes('Save over latest'))
+  refusal = undefined
+  enter()
+  await Bun.sleep(30)
+  expect(changes).toEqual([])
+
+  const over = async (type: string): Promise<boolean> => {
+    const event = new window.Event('dragover', { bubbles: true, cancelable: true })
+    Object.assign(event, { dataTransfer: { types: [type], dropEffect: 'none' } })
+    all('section[aria-label="Review"]')[0]!.dispatchEvent(event)
+    await Bun.sleep(30)
+    return all('section[data-drop-target]').length > 0
+  }
+  expect(await over('Files')).toBe(false)
+  expect(await over('application/x-bundsh-kanban-card')).toBe(true)
+})
+
 test('filters cards and keeps Delete board modal open on error with proper pluralization', async () => {
   snapshot = { ...snapshot, cards: [card(1, { title: 'Alpha task' })] }
   show()
@@ -287,8 +317,36 @@ test('filters cards and keeps Delete board modal open on error with proper plura
   await until(() => text().includes('Alpha task'))
 
   await press('Delete board')
-  await until(() => dialog().includes('All 1 card'))
+  await until(() => dialog().includes('Its only card, with its comments and history, is gone for good.'))
   refusal = { message: 'A card is running.', status: 403 }
   await press('Delete board')
   await until(() => dialog().includes('A card is running.'))
+})
+
+test('shows a token for agents outside once, and can replace and revoke it', async () => {
+  snapshot = { ...snapshot, mcp: 'http://127.0.0.1:3080/mcp/kanban' }
+  show()
+  await press('Outside agents')
+  await until(() => dialog().includes('They cannot start, finish, archive or delete a card.'))
+  expect(changes).toEqual([])
+  await press('Turn on')
+  await until(() => dialog().includes('token-1'))
+  await press('Copy: Claude Code')
+  await until(() => copied.length === 1)
+  expect(copied).toEqual(['claude mcp add --transport http bundsh-kanban http://127.0.0.1:3080/mcp/kanban --header \'Authorization: Bearer ${BUNDSH_KANBAN_TOKEN}\''])
+  await press('Make a new token')
+  await until(() => dialog().includes('token-2') && !dialog().includes('token-1'))
+  await press('Turn off')
+  await until(() => !dialog().includes('token-2') && dialog().includes('Turn on'))
+  expect(changes.map(({ action }) => action)).toEqual(['mcp-on', 'mcp-on', 'mcp-off'])
+})
+
+test('a token that was made earlier is not shown, and without a local address none can be made', async () => {
+  snapshot = { ...snapshot, workspaces: [{ id: 'w', title: 'Project', board: true, mcp: true }] }
+  show()
+  await press('Outside agents: on')
+  await until(() => dialog().includes('The token was shown when it was made') && dialog().includes('This works only while bundsh listens on this computer alone'))
+  expect(all<HTMLButtonElement>('button').map(button => button.textContent)).not.toContain('Make a new token')
+  await press('Turn off')
+  await until(() => changes.length === 1)
 })

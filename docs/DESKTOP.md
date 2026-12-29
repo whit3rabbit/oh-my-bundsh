@@ -19,7 +19,7 @@ The Mac was locked, so nobody watched the window. Its page is suspended in that 
 | `session-search`, `dispatch` | An agent used one tool of each. There was nothing to find |
 | `auto`, `marketplace`, `compact`, `dispatch`, `thinking` | Their slash commands answer |
 | `debug`, `browser` | Their tools are offered to the agent. Not used |
-| `banner`, `code-review`, `herdr`, `schema-compat`, `stats` | Switched on, and the engine started without an error. Not used |
+| `banner`, `code-review`, `herdr`, `schema-compat`, the Statistics tab (then a plugin of its own) | Switched on, and the engine started without an error. Not used |
 
 - **`auto` did not judge a call here**, because its model is a download of 278 MB. The page has what it needs: WebGPU with `shader-f16`.
 - **`context` was added after this and is not in the table.** Nobody has used it in the window.
@@ -64,4 +64,5 @@ With a window from an older release, save before you close a file or the window.
 ## Not checked
 
 - Copy and paste, and opening a link.
+- Whether the window can show the notifications of `notify`.
 - Everything on Windows and Linux, including whether `confirm()` shows its dialog there.

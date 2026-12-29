@@ -1,7 +1,7 @@
 /**
- * Build what the browser loads for `packages/speed`, with the engine's own build settings. Browsers cannot load
+ * Build what the browser loads for `packages/notify`, with the engine's own build settings. Browsers cannot load
  * TypeScript, so unlike most other packages this one ships the result in `lib`. Run it after `engine:update` and after
- * any change to `packages/speed/src/client` or to the files beside it that it imports; tests/speed.test.ts fails
+ * any change to `packages/notify/src/client` or to the files beside it that it imports; tests/notify.test.ts fails
  * when `lib` is out of date.
  */
 import { mkdirSync, readdirSync, rmSync } from 'node:fs'
@@ -10,7 +10,7 @@ import { fixClassNames } from './class-names.ts'
 
 const root = resolve(import.meta.dir, '..')
 const upstream = join(root, 'upstream/dsh-bun')
-const plugin = join(root, 'packages/speed')
+const plugin = join(root, 'packages/notify')
 
 /** Compile into `outDir`. */
 export async function buildClient(outDir: string): Promise<void> {
@@ -26,7 +26,7 @@ export async function buildClient(outDir: string): Promise<void> {
     logLevel: 'warn',
     sourcemap: false,
   })
-  await fixClassNames(outDir, upstream, [join(plugin, 'src/client')], 'bundsh-speed-')
+  await fixClassNames(outDir, upstream, [join(plugin, 'src/client')], 'bundsh-notify-')
 }
 
 if (import.meta.main) {
@@ -34,5 +34,5 @@ if (import.meta.main) {
   rmSync(lib, { recursive: true, force: true })
   mkdirSync(lib, { recursive: true })
   await buildClient(lib)
-  for (const name of readdirSync(lib)) console.log(`packages/speed/lib/${name}  ${Bun.file(join(lib, name)).size} bytes`)
+  for (const name of readdirSync(lib)) console.log(`packages/notify/lib/${name}  ${Bun.file(join(lib, name)).size} bytes`)
 }

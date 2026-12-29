@@ -16,12 +16,12 @@ packages/ghostty/client.js
 packages/kanban/client.js
 packages/model-switch/client.js
 packages/network/client.js
+packages/notify/client.js
 packages/providers/client.js
 packages/router/client.js
 packages/session-info/client.js
 packages/sidebar/client.js
 packages/skills-manager/client.js
-packages/speed/client.js
 packages/system-prompt/client.js
 packages/themes/client.js
 packages/thinking/client.js

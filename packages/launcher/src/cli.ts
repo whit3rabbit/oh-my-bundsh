@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs'
 import { checkLibraries, findDesktop, hasIcon, installIcon, removeIcon, writeLaunchFile } from './desktop.ts'
 import { bundshHome, findEngine, hasOtherEngine, installedEngine, installEngine, packagedEngine, releaseUrl } from './engine.ts'
-import { listPlugins, pluginHint, setPlugin } from './plugins.ts'
+import { forgetMerged, listPlugins, pluginHint, setPlugin } from './plugins.ts'
 import { hasOwnPlugins, PROFILE, prepareProfile } from './profile.ts'
 import { purge, purgeable, removeInstallation } from './uninstall.ts'
 
@@ -154,6 +154,7 @@ async function main(args: string[]): Promise<number> {
   }
   if (args[0] === 'desktop') return desktop(home, args.slice(1))
   const isNew = prepareProfile(home)
+  forgetMerged(home)
   if (isNew && args[0] !== 'plugin') console.error(pluginHint())
   if (args[0] !== 'plugin') return start(engine, home, ['--profile', PROFILE, ...args])
   return await plugin(engine, home, args.slice(1)) ?? start(engine, home, ['plugin', '--profile', PROFILE, ...args.slice(1)])

@@ -63,7 +63,7 @@ Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them
 
 ## Features
 
-![32 bundled plugins grouped by task. 28 start enabled. Worktree, pet, genui, and auto are off by default.](assets/features.svg)
+![31 bundled plugins grouped by task. 27 start enabled. Worktree, pet, genui, and auto are off by default.](assets/features.svg)
 
 Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [changelog](CHANGELOG.md) says which version brought what, and what is not released yet.
 
@@ -79,8 +79,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [router](packages/router/README.md) | Let a smart route pick a model by difficulty, and another when one fails. |
 | [system-prompt](packages/system-prompt/README.md) | Read, change and reset the start of the system prompt. |
 | [thinking](packages/thinking/README.md) | Set the reasoning effort with a slider, a shortcut or `/effort`. |
-| [context](packages/context/README.md) | See what fills the context window, and when it is summarized. |
-| [speed](packages/speed/README.md) | See how many tokens per second the model writes. |
+| [context](packages/context/README.md) | See what fills the context window, when it is summarized, and how many tokens per second the model writes. |
 | [compact](packages/compact/README.md) | Summarize long conversations with `/compact` or `/autocompact`. |
 | [schema-compat](packages/schema-compat/README.md) | Adapt MCP tool schemas for Kimi, Gemini, OpenAI and others. |
 
@@ -103,10 +102,10 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [dispatch](packages/dispatch/README.md) | Delegate tasks, fork conversations and message other sessions. |
 | [kanban](packages/kanban/README.md) | Keep a board for each workspace, and start sessions from its cards. |
 | [session-search](packages/session-search/README.md) | Let the agent look up earlier sessions in the same directory. |
-| [stats](packages/stats/README.md) | Check tokens, cache hits and time per turn or step. |
-| [session-info](packages/session-info/README.md) | See what a session did and sent, on one timeline. |
+| [session-info](packages/session-info/README.md) | See what a session did, sent and cost, on one timeline, with tokens and time per turn or step. |
 | [network](packages/network/README.md) | Audit what BunDSH itself sends and receives. |
 | [herdr](packages/herdr/README.md) | Check status and exchange messages from Herdr. |
+| [notify](packages/notify/README.md) | Hear from your system when a session finishes or needs you. |
 
 ### Skills and customization
 
@@ -133,6 +132,9 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 - **[Agent browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md), on by default.** The agent uses your Chrome, Edge, Brave, or Chromium in a separate session without your sign-ins. You can watch or take over. It asks before it visits a new public site or private network address. Turn it off with `bundsh plugin disable browser`.
 - **[Computer use](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/computer-use/cua/README.md), off, on macOS only.** The agent operates your desktop apps and asks about each one first. It adds about 6,000 tokens to each request, too many for a 32K context window.
+- **[Automation tasks](https://github.com/whit3rabbit/dsh-bun/blob/privacy/docs/user/guide/schedule.md).** Ask the agent to do something later or again and again, and manage it on a page of its own.
+- **[Plan mode](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/plan/plan-mode/README.md) and [goals](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/goal/command-goal/README.md).** Approve a plan before the work starts with `/plan`, or give a session a goal with `/goal`.
+- **[Export](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/session-query/session-log-export/README.md).** Copy a session as Markdown, or download all of it with `/export`.
 - **[Open in your own apps](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/host/open-in-app/README.md).** Open a session's folder in the terminal or editor that you use.
 - **[Private by default](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md).** No telemetry, no DeepSeek account, and web search without a key.
 
@@ -183,6 +185,7 @@ These go online when you use them:
 - Git network operations, and web content in file previews
 - `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, and the Marketplace tab of the Skills page
 - `/auto setup`, Auto mode with a hosted model, and **Settings > Pet** after you connect to Petdex
+- **Settings > Prices** when you update the prices, and Session info once you turned on automatic updates there
 
 The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.
 

@@ -1,12 +1,14 @@
 /**
- * Client entry for `@bundsh/context`: a ring with a percentage in `conversation.input.right` that opens the popup, instead of the
- * engine's ring below the message box.
+ * Client entry for `@bundsh/context`: two gauges in `conversation.input.right`. A ring with a percentage opens the popup and
+ * takes the place of the engine's ring below the message box. The speed of the model is left of the other controls.
  */
 import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import { ContextControl } from './ContextControl.tsx'
+import { Speed, type SpeedInjected } from './Speed.tsx'
 
 export const inject = ['slots']
 
@@ -15,5 +17,17 @@ export function apply(ctx: Context): void {
   ctx.slots.inject('conversation.composer.meter', function* () {
     yield ctx.slots.register({ name: 'conversation.composer.meter' }, () => null)
     yield ctx.slots.register({ name: 'conversation.input.right', id: 'bundsh-context', order: 10 }, ContextControl)
+  })
+
+  // On its own, so that neither gauge is missing because of what only the other one needs.
+  ctx.inject(['sessions'], (scope) => {
+    scope.slots.inject('conversation.input.right', () => scope.slots.register({
+      name: 'conversation.input.right',
+      id: 'bundsh-speed',
+      // First, because its width changes: the controls after it then stay in place.
+      order: -10,
+      // Not `useTrajectory`, which has these numbers too: it would keep the whole Trajectory view up to date in every session.
+      inject: (sessionId): SpeedInjected => ({ events: scope.sessions.binding(sessionId)?.eventSource }),
+    }, Speed))
   })
 }

@@ -1,0 +1,53 @@
+/** Client entry for `@bundsh/notify`: watches the engine's status table, and adds the switches to the General settings. */
+import type { Context } from '@deepseek-ai/cordis'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type {} from '@deepseek-ai/dsh-api-session-controller/client'
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import type {} from '@deepseek-ai/dsh-client-ui-session-status/client'
+import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
+import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
+import { Watcher } from '../watcher.ts'
+import { Row } from './Row.tsx'
+import { allowed, notify } from './settings.ts'
+
+export const inject = ['slots', 'sessions', 'uiSession', 'uiSession:sessionStatus', 'uiWorkspace']
+
+export function apply(ctx: Context): void {
+  ctx.slots.inject('settings.general.group.notifications.item', () => ctx.slots.register({
+    name: 'settings.general.group.notifications.item', id: 'bundsh-notify', order: 0,
+  }, Row))
+
+  ctx.effect(() => {
+    const status = ctx.uiSession.sessionStatus
+    const rowOf = (id: SessionId) => ctx.sessions.list.getSnapshot().byId[id]
+    const tabs = new BroadcastChannel('bundsh-notify')
+    const watcher = new Watcher<SessionId>(status.getSnapshot(), {
+      viewing: id => document.visibilityState === 'visible' && document.hasFocus() && (rowOf(id)?.retainedBy.mainView ?? 0) > 0,
+      isChild: (id) => {
+        const origin = rowOf(id)?.origin
+        return origin === 'subagent' || origin === 'side'
+      },
+      show(id, reason) {
+        if (!allowed()) return undefined
+        // Only the title of the session: a lock screen shows this to everyone, and what the request says is on the page.
+        const shown = notify(reason, { body: (rowOf(id)?.displayTitle || 'A session').slice(0, 120), tag: `bundsh-notify:${id}` })
+        if (!shown) return undefined
+        shown.onclick = () => {
+          window.focus()
+          shown.close()
+          // It opens the session and nothing else. The answer is given on the page.
+          ctx.uiWorkspace.openSession(ctx.sessions.subagentAddress(id) ?? id)
+        }
+        return () => { shown.close() }
+      },
+      tell: (id) => { tabs.postMessage(id) },
+    })
+    tabs.onmessage = ({ data }) => { if (typeof data === 'string') watcher.told(data as SessionId) }
+    const unsubscribe = status.subscribe(() => { watcher.update(status.getSnapshot()) })
+    return () => {
+      unsubscribe()
+      watcher.stop()
+      tabs.close()
+    }
+  }, 'bundsh-notify: watch the sessions')
+}

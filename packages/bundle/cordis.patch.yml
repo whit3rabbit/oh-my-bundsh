@@ -41,12 +41,8 @@
       name: '@bundsh/compact'
     - id: bundsh-context
       name: '@bundsh/context'
-    - id: bundsh-speed
-      name: '@bundsh/speed'
     - id: bundsh-read-guard
       name: '@bundsh/read-guard'
-    - id: bundsh-stats
-      name: '@bundsh/stats'
     - id: bundsh-sidebar
       name: '@bundsh/sidebar'
     - id: bundsh-thinking
@@ -55,6 +51,8 @@
       name: '@bundsh/themes'
     - id: bundsh-network
       name: '@bundsh/network'
+    - id: bundsh-notify
+      name: '@bundsh/notify'
     - id: bundsh-session-info
       name: '@bundsh/session-info'
     - id: bundsh-kanban

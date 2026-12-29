@@ -33,29 +33,28 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `banner` | Smallest working plugin. Copy it to start a new one |
 | `code-review` | `/review`. Its reviewer must stay unable to write |
 | `compact` | `/compact` and `/autocompact` |
-| `context` | A gauge beside the model picker, whose popup says what fills the context. Its routes send counts and names, never the text of a message. It reaches `compact` only through an optional service |
+| `context` | Two gauges beside the model picker. The popup of one says what fills the context. Its routes send counts and names, never the text of a message. It reaches `compact` only through an optional service. The other shows tokens per second. An estimate must always show `~`. It must not subscribe to `useTrajectory`, which would keep that view up to date in every session |
 | `debug` | Runs programs in a debugger. It must never do more than the shell tool may |
 | `dispatch` | Child agents and messages between sessions: `dispatch_task`, `/team`, `/talk`, `/fork` and more. A read-only task must keep its limits, and a model may never make a session with wider permissions act without the user's approval. See [Trust boundaries](docs/architecture.md#trust-boundaries) |
 | `gallery` | The "Oh My BunDSH" group on the Plugins page. Its pictures must come from the packages, never from an address |
 | `genui` | The skill `ui-cards` and the view of ` ```ui ` blocks: charts, tables and calculators in the chat. Off by default. A card is untrusted: nothing may happen without a click, and a click may only change the card, add to the message box or open a website. genui must stay in its worker, which is stopped after a second. Keep `skill.md` short: the model pays for it |
 | `ghostty` | Draws the sidebar's shell tabs with Ghostty. If it cannot start, the engine's own terminal must take over |
 | `herdr` | Reports idle, working or blocked to Herdr, and turns text typed there into a session's messages |
-| `kanban` | A board for each workspace, `/kanban`, and one tool that exists only where the user made a board. Only a click of the user may start a card, with exactly the text that was shown, and only the user may finish, archive or delete one. `store.ts` enforces that, not the tool. Comments are never sent to a session, and nothing starts by itself |
+| `kanban` | A board for each workspace, `/kanban`, and one tool that exists only where the user made a board. Only a click of the user may start a card, with exactly the text that was shown, and only the user may finish, archive or delete one. `store.ts` enforces that, not the tool. Comments are never sent to a session, and nothing starts by itself. Agents outside bundsh reach a board only over `/mcp/kanban`, which the engine's sign-in does not protect: it exists only while the user has a token for it, and `admit()` in `mcp.ts` checks computer, `Host` and token before it reads the body, and again after |
 | `lsp` | `lsp`, `lsp_diagnostics` and `lsp_rename`: code navigation, errors and renames |
 | `marketplace` | `/marketplace` and `/skills`: Claude Code plugins and skills from Git. The model must never get a tool for it, and no program of a plugin may run before the user allowed that exact version |
 | `model-switch` | Chooses the model for the main agent, subagents, planning and other work |
 | `network` | An audit of what bundsh itself sends and receives, with DNS lookups and an optional log. It may only watch: never block, and never go online itself. Paths, headers and content leave `capture.ts` only masked, never enter the list or its log, and are saved only after the user turned that on too. It reads the system's connections only while its page is visible or its log is on. Other plugins get the requests of a session through its service `bundshNetwork` |
+| `notify` | System notifications when a session finishes, fails or needs the user. Silent until the user switches it on. A lock screen can show them, so they may hold only the session's title and the reason, never text of a message or request. A click may open the session, never answer |
 | `pet` | `/pet`: an animated pet that shows the state of all sessions. Off by default. It may answer an approval only on the user's click, once, and allow it only after the whole request was on the screen. It never answers questions or plans. It may contact Petdex only while the user has it connected, and only from `src/petdex.ts`. Pets from there and in the user's home folder are untrusted files. A new bundled pet needs a license from its author and a row in `THIRD-PARTY-NOTICES.md` |
 | `providers` | The provider catalog and its settings page. It has its own [AGENTS.md](packages/providers/AGENTS.md) |
 | `read-guard` | Turns on the engine's read-before-edit policy |
 | `router` | Smart routes: chooses a model for each message by how demanding it is, and another when one fails. It must not ask another model after a refusal, and its status must never hold the text of a message. It registers no provider until a route exists |
 | `schema-compat` | Adapts the sent copy of tool schemas to each endpoint. A rewrite may accept more than the original, never less, and must not edit its input |
-| `session-info` | **Session info**, a view beside Trajectory and a tab of the right sidebar: a session's runs with their model and tool calls, tokens, the prompt and tools in effect, and its stored events, read from its log, and its requests. It may only read: no tool for the model, and nothing written to disk. It reaches `network` only through an optional service. Requests are matched to calls by time, so it must never present a match as certain when several calls ran |
+| `session-info` | **Session info**, a view beside Trajectory and a tab of the right sidebar: a session's runs with their model and tool calls, tokens, the prompt and tools in effect, and its stored events, read from its log, and its requests. It may only read a session: no tool for the model, and nothing of a session written to disk. It estimates the cost from a price list: an unknown price must never show as 0 or be taken from another host. It may go online only for that list, on a click or once the user turned on updates, and never at startup. It reaches `network` only through an optional service. Requests are matched to calls by time, so it must never present a match as certain when several calls ran. It also turns on the engine's Statistics tab, and must work without it |
 | `session-search` | Turns on the engine's session search, and makes a search wait for its index |
 | `sidebar` | Files, editor, Git, tasks and terminals beside the chat. Every Git command must go through `guardedGit()`, so that nothing a repository names can run |
 | `skills-manager` | Skills page: browse, toggle, create, import and trash, and add and remove as `npx skills` does. It must never run `npx`, and never delete a skill that is not in the lock file. It reaches `marketplace` only through an optional service |
-| `speed` | Tokens per second beside the message box. An estimate must always show `~`. It must not subscribe to `useTrajectory`, which would keep that view up to date in every session |
-| `stats` | Turns on the engine's Statistics tab |
 | `system-prompt` | **Settings > System prompt**: the start of the system prompt, which the user can change and reset. Without a saved text it must change nothing. It replaces only the engine's opener and the stock model line, never the persona of a mode or a child agent, and no text may make a message fail |
 | `themes` | **Settings > Themes** and the format [`bundsh-theme/v1`](docs/themes.md). Never keep or send the text of a theme's value, only what `hex()` or `parseRadius()` wrote. It must refuse main text that cannot be read, which could hide an approval |
 | `thinking` | `/effort`, a control in the composer and a shortcut for the thinking effort |
@@ -124,12 +123,13 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `auto`, `context`, `genui`, `ghostty`, `kanban`, `model-switch`, `network`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `speed`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `auto`, `context`, `genui`, `ghostty`, `kanban`, `model-switch`, `network`, `notify`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `lib/skills-runner.js` and its licenses in `skills-manager` | `bun scripts/build-skills-runner.ts` |
 | `src/vendor` in `genui` | `bun scripts/copy-genui.ts <genui checkout>` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |
 | `src/engine` in `lsp` | `bun scripts/copy-lsp.ts` |
 | `src/engine` in `marketplace` | `bun scripts/copy-hooks.ts` |
+| `prices.json` in `session-info` | `bun scripts/sync-prices.ts` (goes online) |
 | `src/model-facts.generated.ts` in `providers` | `bun scripts/sync-model-facts.ts` |
 | `pets/whale/spritesheet.png` in `pet` | `bun scripts/draw-whale.ts` |
 
