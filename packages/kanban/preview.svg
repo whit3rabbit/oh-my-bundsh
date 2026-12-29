@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <style>
+    text { font: 13px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: #1f2a44 }
+    .h { font: 27px Georgia, "Times New Roman", serif }
+    .b { font-weight: 600 }
+    .s { font-size: 12px; fill: #7b86a0 }
+    .col { fill: #eaeefa } .card { fill: #fff; stroke: #dfe5f3 } .tag { fill: #fff3d6 }
+  </style>
+  <rect width="640" height="360" fill="#f5f7fc"/>
+  <text x="32" y="58" class="h">A board that starts sessions</text>
+  <text x="32" y="84" class="s">You start and finish the cards. Agents can add some.</text>
+  <rect x="32" y="108" width="136" height="224" rx="12" class="col"/>
+  <rect x="178" y="108" width="136" height="224" rx="12" class="col"/>
+  <rect x="324" y="108" width="136" height="224" rx="12" class="col"/>
+  <rect x="470" y="108" width="138" height="224" rx="12" class="col"/>
+  <text x="44" y="132" class="b">To do</text><text x="190" y="132" class="b">Running</text>
+  <text x="336" y="132" class="b">Blocked</text><text x="482" y="132" class="b">Review</text>
+  <rect x="42.5" y="144.5" width="115" height="76" rx="8" class="card"/>
+  <text x="52" y="166">Update the docs</text><text x="52" y="184" class="s">by an agent</text>
+  <rect x="52" y="192" width="44" height="20" rx="6" fill="#257de0"/><text x="60" y="206" style="fill:#fff;font-size:12px">Start</text>
+  <rect x="42.5" y="230.5" width="115" height="48" rx="8" class="card"/>
+  <text x="52" y="252">Add an index</text><text x="52" y="269" class="s">1 comment</text>
+  <rect x="188.5" y="144.5" width="115" height="60" rx="8" class="card"/>
+  <text x="198" y="166">Fix the login</text>
+  <rect x="198" y="175" width="78" height="20" rx="10" class="tag"/><text x="207" y="189" style="font-size:12px">Needs you</text>
+  <rect x="334.5" y="144.5" width="115" height="60" rx="8" class="card"/>
+  <text x="344" y="166">Pick a color</text><text x="344" y="190" class="s">Which one?</text>
+  <rect x="480.5" y="144.5" width="117" height="48" rx="8" class="card"/>
+  <text x="490" y="166">Faster search</text><text x="490" y="183" class="s">Ready for you</text>
+</svg>

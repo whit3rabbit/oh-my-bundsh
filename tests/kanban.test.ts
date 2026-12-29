@@ -1,0 +1,305 @@
+import { describe, expect, test } from 'bun:test'
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { CARD_ROUTE, CHANGE_ROUTE, STREAM_ROUTE, spellOut, type Actor, type Card, type CardDetail, type CardSummary, type Change, type Snapshot } from '../packages/kanban/src/shared.ts'
+import { BoardError, BoardStore, LIMITS } from '../packages/kanban/src/store.ts'
+import { buildClient } from '../scripts/build-kanban.ts'
+import { freshEnv, launch, open, scripted, temp, type Scenario } from './helpers.ts'
+
+const USER: Actor = { kind: 'user' }
+const AGENT: Actor = { kind: 'agent', session: 's1' }
+
+async function until<T>(find: () => T | undefined | false | Promise<T | undefined | false>, ms = 10_000): Promise<T> {
+  for (const deadline = Date.now() + ms; Date.now() < deadline;) {
+    const found = await find()
+    if (found) return found
+    await Bun.sleep(25)
+  }
+  throw new Error('It never happened')
+}
+const refusal = (run: () => unknown): string => {
+  try { run() } catch (error) { if (error instanceof BoardError) return error.code; throw error }
+  return 'allowed'
+}
+
+describe('the store', () => {
+  const store = (directory = temp(), owner = { pid: process.pid, instance: 'a' }): BoardStore => new BoardStore(directory, owner)
+  const board = (): BoardStore => { const one = store(); one.createBoard('w'); return one }
+
+  test.skipIf(process.platform === 'win32')('keeps its files to the user', () => {
+    const directory = join(temp(), 'kanban')
+    store(directory).createBoard('w')
+    expect((statSync(directory).mode & 0o777).toString(8)).toBe('700')
+    for (const file of ['board.db', 'board.db-wal', 'board.db-shm']) expect((statSync(join(directory, file)).mode & 0o777).toString(8)).toBe('600')
+  })
+
+  test('two processes cannot both change the same card, and each sees what the other did', () => {
+    const directory = temp()
+    const [one, two] = [store(directory), store(directory, { pid: process.pid, instance: 'b' })]
+    one.createBoard('w')
+    const card = one.create(USER, 'w', 'First')
+    const version = two.version()
+    expect(one.edit(USER, card.id, 1, { title: 'Mine' }).revision).toBe(2)
+    expect(two.version()).not.toBe(version)
+    try {
+      two.edit(USER, card.id, 1, { title: 'Theirs' })
+      throw new Error('It was allowed')
+    } catch (error) {
+      expect(error).toMatchObject({ code: 'conflict', card: { title: 'Mine', revision: 2 } })
+    }
+    expect(refusal(() => two.claim(card.id, 1))).toBe('conflict')
+    two.claim(card.id, 2)
+    expect(refusal(() => one.claim(card.id, 3))).toBe('forbidden')
+  })
+
+  test('an agent may write in todo and nowhere else, and only on its own board', () => {
+    const one = board()
+    const card = one.create(USER, 'w', ' Fix\n the  bug ', 'Text')
+    expect(card).toMatchObject({ title: 'Fix the bug', author: USER, editor: USER })
+    // The text is an agent's now, and says so.
+    expect(one.edit(AGENT, card.id, 1, { body: 'Other text' }, 'w')).toMatchObject({ author: USER, editor: AGENT, revision: 2 })
+    for (const run of [() => one.edit(AGENT, card.id, 2, { title: 'x' }, 'other'), () => one.comment(AGENT, card.id, 'x', 'other'), () => one.get(card.id, 'other')]) expect(refusal(run)).toBe('not-found')
+    one.claim(card.id, 2)
+    expect(refusal(() => one.edit(AGENT, card.id, 3, { title: 'x' }, 'w'))).toBe('forbidden')
+    one.comment(AGENT, card.id, 'Still allowed', 'w')
+    expect(one.get(card.id)).toMatchObject({ comments: 1, revision: 3 })
+    // It settles only the card of its own session.
+    expect(one.settle('s1', 'review', { actor: AGENT })).toBeUndefined()
+    expect(one.get(card.id).status).toBe('running')
+  })
+
+  test('a card runs only through a claim, which can be given back', () => {
+    const one = board()
+    const card = one.create(USER, 'w', 'Card')
+    expect(refusal(() => one.move(card.id, 1, 'running'))).toBe('forbidden')
+    const { run, undo } = one.claim(card.id, 1)
+    one.attach(run, 's1')
+    undo()
+    expect(one.get(card.id)).toMatchObject({ status: 'todo' })
+    expect(one.runs(card.id)).toEqual([])
+    const again = one.claim(card.id, one.get(card.id).revision)
+    one.attach(again.run, 's1')
+    for (const act of [() => one.delete(card.id, one.get(card.id).revision), () => one.archive(card.id, one.get(card.id).revision, true), () => one.deleteBoard('w')]) expect(refusal(act)).toBe('forbidden')
+    // The user takes it away while it runs, so how the session ends no longer matters.
+    one.move(card.id, one.get(card.id).revision, 'done')
+    expect(one.settle('s1', 'review')).toBeUndefined()
+    expect(one.resume('s1')).toBeUndefined()
+    expect(one.get(card.id).status).toBe('done')
+    expect(refusal(() => one.claim(card.id, one.get(card.id).revision))).toBe('forbidden')
+  })
+
+  test('a card that waits goes on in its session, also as the same run', () => {
+    const one = board()
+    const card = one.create(USER, 'w', 'Card')
+    one.attach(one.claim(card.id, 1).run, 's1')
+    expect(one.settle('s1', 'blocked', { block: { kind: 'needs-input', reason: 'Which one?' }, actor: AGENT })).toMatchObject({ status: 'blocked', block: { kind: 'needs-input', reason: 'Which one?' } })
+    expect(one.resume('s1')?.block).toBeUndefined()
+    expect(one.settle('s1', 'review', { summary: 'x'.repeat(5_000) })?.status).toBe('review')
+    expect(one.runs(card.id)).toEqual([{ id: 1, session: 's1', startedAt: expect.any(Number), endedAt: expect.any(Number), outcome: 'review', summary: expect.any(String) }])
+    expect(one.runs(card.id)[0]!.summary).toHaveLength(LIMITS.summary)
+  })
+
+  test('after a crash its cards are blocked, but not those of a bundsh that still runs', async () => {
+    const directory = temp()
+    const other = Bun.spawn(['sleep', '60'])
+    const start = (owner: { pid: number; instance: string }): number => {
+      const one = store(directory, owner)
+      one.createBoard('w')
+      const { id } = one.create(USER, 'w', 'Card')
+      one.claim(id, 1)
+      one.close()
+      return id
+    }
+    const [living, dead, reused] = [start({ pid: other.pid, instance: 'x' }), start({ pid: 2 ** 22 + 1, instance: 'y' }), start({ pid: process.pid, instance: 'earlier' })]
+    const one = store(directory)
+    expect(one.recover()).toBe(2)
+    expect(one.get(living).status).toBe('running')
+    for (const id of [dead, reused]) expect(one.get(id)).toMatchObject({ status: 'blocked', block: { kind: 'interrupted' } })
+    other.kill()
+    await other.exited
+    expect(one.recover()).toBe(1)
+    expect(one.recover()).toBe(0)
+  })
+
+  test('keeps the order that the user gave', () => {
+    const one = board()
+    const [a, b, c] = ['a', 'b', 'c'].map(title => one.create(USER, 'w', title)) as [Card, Card, Card]
+    one.move(c.id, 1, 'todo', a.id)
+    expect(one.list('w').map(card => card.title)).toEqual(['c', 'a', 'b'])
+    one.move(a.id, 1, 'done')
+    one.move(b.id, 1, 'done', a.id)
+    expect(one.list('w', { status: 'done' }).map(card => card.title)).toEqual(['b', 'a'])
+  })
+
+  test('has limits, and keeps a card that was archived', () => {
+    const one = board()
+    expect(refusal(() => one.create(AGENT, 'w', '  '))).toBe('invalid')
+    expect(refusal(() => one.create(AGENT, 'w', 'x'.repeat(LIMITS.title + 1)))).toBe('invalid')
+    expect(refusal(() => one.create(AGENT, 'w', 'x', 'x'.repeat(LIMITS.body + 1)))).toBe('invalid')
+    expect(refusal(() => one.create(AGENT, 'elsewhere', 'x'))).toBe('not-found')
+    for (let index = 0; index < LIMITS.cards; index++) one.create(AGENT, 'w', `Card ${index}`)
+    expect(refusal(() => one.create(AGENT, 'w', 'One more'))).toBe('invalid')
+    one.archive(1, 1, true)
+    expect([one.list('w').length, one.list('w', { archived: true }).length]).toEqual([LIMITS.cards - 1, LIMITS.cards])
+    one.deleteBoard('w')
+    expect([one.hasBoard('w'), one.list('w').length]).toEqual([false, 0])
+  })
+})
+
+test('characters that hide or reorder text are spelled out', () => {
+  expect(spellOut('Fix\n\tthis\u202E now\u200B\u{E0041}é')).toBe('Fix\n\tthis[U+202E] now[U+200B][U+E0041]é')
+})
+
+/** Sessions repeat what they are told, or make the tool call that it holds. `folder` is a workspace, which otherwise the Web UI makes when it opens. */
+function withWorkspace(env: Record<string, string | undefined>, folder: string, scenarios: Record<string, Scenario> = {}): ReturnType<typeof scripted> {
+  const plugin = join(env.BUNDSH_HOME as string, 'profiles/bundsh/node_modules/@fixture/workspace')
+  mkdirSync(plugin, { recursive: true })
+  writeFileSync(join(plugin, 'package.json'), '{ "name": "@fixture/workspace", "version": "0.0.0", "type": "module", "main": "./index.js" }')
+  writeFileSync(join(plugin, 'index.js'), `export const name = 'workspace'
+export const inject = ['workspaceRegistry']
+export async function apply(ctx, { folder }) { await ctx.workspaceRegistry.create(folder) }`)
+  return scripted(env, scenarios, [
+    { id: 'agent-default-model', config: { provider: 'scripted', model: 'scripted' } },
+    { insert: [{ id: 'fixture-workspace', name: '@fixture/workspace', config: { folder } }] },
+  ])
+}
+
+/** What the page does, through its own routes. */
+function page(get: (path: string, init?: RequestInit) => Promise<Response>) {
+  const change = async (body: Change): Promise<{ status: number; body: Card & { error?: string } }> => {
+    const response = await get(CHANGE_ROUTE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    return { status: response.status, body: await response.json() as Card & { error?: string } }
+  }
+  const snapshot = async (workspace = ''): Promise<Snapshot> => {
+    const stop = new AbortController()
+    const response = await get(`${STREAM_ROUTE}?workspace=${workspace}`, { signal: stop.signal })
+    const { value } = await response.body!.getReader().read()
+    stop.abort()
+    return JSON.parse(new TextDecoder().decode(value).slice('data: '.length)) as Snapshot
+  }
+  const detail = async (id: number): Promise<CardDetail> => (await get(`${CARD_ROUTE}?id=${id}`)).json() as Promise<CardDetail>
+  const reach = (id: number, status: string): Promise<CardDetail> => until(async () => { const found = await detail(id); return found.card.status === status && found })
+  /** A new card whose session makes this tool call, or answers with its title. */
+  const run = async (workspace: string, title: string | [string, object], body?: string): Promise<Card> => {
+    const { body: card } = await change({ action: 'create', workspace, title: typeof title === 'string' ? title : JSON.stringify(title), ...body && { body } })
+    expect(await change({ action: 'start', id: card.id, revision: card.revision })).toMatchObject({ status: 200 })
+    return card
+  }
+  return { change, snapshot, detail, reach, run }
+}
+
+test.concurrent('a click starts a session, which moves the card, and what an agent may not do is refused', async () => {
+  const env = freshEnv()
+  await open(env, async (_, get) => {
+    const { change, snapshot, detail, reach, run } = page(get)
+    const { id: workspace, board } = await until(async () => (await snapshot()).workspaces[0])
+    expect(board).toBe(false)
+    expect(await change({ action: 'create', workspace, title: 'Too early' })).toMatchObject({ status: 404 })
+    await change({ action: 'create-board', workspace })
+    expect((await snapshot(workspace)).workspaces[0]?.board).toBe(true)
+
+    // What was on the screen is what starts, or nothing.
+    const { body: card } = await change({ action: 'create', workspace, title: 'Say hello', body: 'In one word' })
+    await change({ action: 'comment', id: card.id, text: 'A comment that is not sent' })
+    await change({ action: 'edit', id: card.id, revision: 1, body: 'In two words' })
+    expect(await change({ action: 'start', id: card.id, revision: 1 })).toMatchObject({ status: 409 })
+    expect(await change({ action: 'move', id: card.id, revision: 2, status: 'running' })).toMatchObject({ status: 403 })
+    expect(await change({ action: 'start', id: card.id, revision: 2 })).toMatchObject({ status: 200 })
+    const done = await reach(card.id, 'review')
+    expect(done.runs).toMatchObject([{ outcome: 'review', summary: 'You said Say hello\n\nIn two words' }])
+    expect(done.mode).toBe('workspace-write')
+    expect(done.history.map(({ actor, what }) => `${actor.kind} ${what}`)).toEqual(['user created', 'user changed the text', 'user started', 'system is ready for review'])
+
+    // An agent stops its own card, and the end of its turn does not move it on.
+    const asks = await run(workspace, ['kanban', { action: 'block', kind: 'needs-input', text: 'Which color?' }])
+    expect((await reach(asks.id, 'blocked')).card).toMatchObject({ block: { kind: 'needs-input', reason: 'Which color?' } })
+    await Bun.sleep(500)
+    expect((await detail(asks.id)).card.status).toBe('blocked')
+
+    // It cannot move the card of another session, and finds out why.
+    const other = await run(workspace, ['kanban', { action: 'block', id: card.id, kind: 'failed', text: 'x' }])
+    await reach(other.id, 'review')
+    expect((await detail(card.id)).card.status).toBe('review')
+
+    // Its card says who wrote it.
+    const writes = await run(workspace, ['kanban', { action: 'create', title: 'From an agent' }])
+    const { runs } = await reach(writes.id, 'review')
+    const made = (await snapshot(workspace)).cards.find(({ title }) => title === 'From an agent') as CardSummary
+    expect(made).toMatchObject({ status: 'todo', author: { kind: 'agent', session: runs[0]!.session } })
+
+    // A shell command that takes a while, so that the card can be seen running and then waits for the user.
+    const slow = await run(workspace, ['bash', { command: 'sleep 1', description: 'Wait' }])
+    expect((await detail(slow.id)).card.status).toBe('running')
+    expect(await change({ action: 'delete', id: slow.id, revision: 2 })).toMatchObject({ status: 403 })
+    await reach(slow.id, 'review')
+    const question = await run(workspace, ['ask_user_question', { questions: [{ id: 'a', header: 'H', question: 'Q?', options: [{ label: 'A', description: 'a' }, { label: 'B', description: 'b' }] }] }])
+    await until(async () => { const { waiting, cards } = await snapshot(workspace); return waiting.includes(cards.find(({ id }) => id === question.id)?.session ?? '-') })
+
+    expect((await get(CHANGE_ROUTE, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{"action":"delete-board"}' })).status).toBe(415)
+    expect((await fetch(new URL(CARD_ROUTE, (await get('/')).url))).status).toBe(401)
+  }, withWorkspace(env, temp()).args)
+}, 90_000)
+
+test.concurrent('a failed start leaves the card as it was, and an error blocks it', async () => {
+  const env = freshEnv()
+  await open(env, async (_, get) => {
+    const { change, snapshot, detail, reach, run } = page(get)
+    const { id: workspace } = await until(async () => (await snapshot()).workspaces[0])
+    await change({ action: 'create-board', workspace })
+    // The scripted plugin makes the engine refuse this message.
+    const { body: refused } = await change({ action: 'create', workspace, title: 'Refuse this' })
+    expect(await change({ action: 'start', id: refused.id, revision: 1 })).toMatchObject({ status: 500, body: { error: 'The engine refused it' } })
+    expect(await detail(refused.id)).toMatchObject({ card: { status: 'todo' }, runs: [] })
+    // Text that looks like a tool call but is none makes the scripted model fail.
+    const failed = await run(workspace, '[not a call')
+    expect((await reach(failed.id, 'blocked')).card.block).toMatchObject({ kind: 'error' })
+  }, withWorkspace(env, temp()).args)
+}, 60_000)
+
+test.concurrent.skipIf(process.platform === 'win32')('a card that was running when bundsh ended is blocked at the next start', async () => {
+  const env = freshEnv()
+  const { args } = withWorkspace(env, temp())
+  let id = 0
+  await open(env, async (_, get) => {
+    const { change, snapshot, detail, run } = page(get)
+    const { id: workspace } = await until(async () => (await snapshot()).workspaces[0])
+    await change({ action: 'create-board', workspace })
+    id = (await run(workspace, ['bash', { command: 'sleep 30', description: 'Wait' }])).id
+    expect((await detail(id)).card.status).toBe('running')
+  }, args)
+  await open(env, async (_, get) => {
+    expect((await page(get).detail(id)).card).toMatchObject({ status: 'blocked', block: { kind: expect.stringMatching(/interrupted|stopped/u) } })
+  }, args)
+}, 60_000)
+
+test.concurrent('agents get the tool once the user made a board, and lose it with the board', async () => {
+  const env = freshEnv()
+  const cwd = temp()
+  const steps: Scenario['steps'] = [{ call: ['kanban', { action: 'list' }] }, { say: 'Listed' }]
+  const { args, output } = withWorkspace(env, cwd, {
+    before: { cwd, commands: ['/kanban add x', { send: 'Go' }], steps: [{ say: 'Nothing' }] },
+    after: { cwd, commands: ['/kanban on', '/kanban add Paint  it', '/kanban', '/kanban what', { send: 'Go' }], steps },
+    elsewhere: { cwd: temp(), commands: ['/kanban on', { send: 'Go' }], steps: [{ say: 'Nothing' }] },
+  })
+  const app = launch({ env, args, cwd })
+  try { await app.until('scripted agents finished') } finally { await app.stop() }
+  const { before, after, elsewhere } = await Bun.file(output).json()
+  expect(before.replies[0].text).toContain('has no board yet')
+  expect(before.tools).not.toContain('kanban')
+  expect(after.replies.map(({ kind, text }: { kind: string; text: string }) => `${kind} ${text}`)).toEqual([
+    expect.stringContaining('has a board'), 'success Added card 1: Paint it', expect.stringContaining('1 todo, 0 running'), expect.stringContaining('error Usage'),
+  ])
+  expect(after.tools).toContain('kanban')
+  expect(after.results).toEqual(['#1 [todo] Paint it (revision 1, text by user)'])
+  // A folder that is no workspace has no board.
+  expect(elsewhere.replies[0]).toMatchObject({ kind: 'error' })
+  expect(elsewhere.tools).not.toContain('kanban')
+}, 60_000)
+
+test.concurrent('lib is up to date', async () => {
+  const [out, lib] = [temp(), join(import.meta.dir, '../packages/kanban/lib')]
+  await buildClient(out)
+  expect(readdirSync(out).sort()).toEqual(readdirSync(lib).sort())
+  // Not toEqual: its message would hold both files.
+  for (const name of readdirSync(lib)) expect([name, readFileSync(join(out, name), 'utf8') === readFileSync(join(lib, name), 'utf8')]).toEqual([name, true])
+}, 60_000)
