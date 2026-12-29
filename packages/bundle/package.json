@@ -25,6 +25,7 @@
     "@bundsh/kanban": "workspace:*",
     "@bundsh/lsp": "workspace:*",
     "@bundsh/marketplace": "workspace:*",
+    "@bundsh/mcp": "workspace:*",
     "@bundsh/model-switch": "workspace:*",
     "@bundsh/network": "workspace:*",
     "@bundsh/notify": "workspace:*",

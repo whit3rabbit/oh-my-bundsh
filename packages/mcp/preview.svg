@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <style>
+    text { font: 14px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: #1f2a44 }
+    .h { font: 27px Georgia, "Times New Roman", serif }
+    .s { font-size: 13px; fill: #7b86a0 }
+    .c { font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #7b86a0 }
+    .b { font-weight: 600 }
+    .card { fill: #fff; stroke: #dfe5f3 }
+  </style>
+  <rect width="640" height="360" fill="#f5f7fc"/>
+  <text x="32" y="72" class="h">More tools for the agent</text>
+  <text x="32" y="100" class="s">Add, test and switch MCP servers</text>
+  <rect x="32.5" y="126.5" width="575" height="62" rx="9" class="card"/>
+  <circle cx="54" cy="150" r="5" fill="#2fb7b0"/>
+  <text x="70" y="155" class="b">issues</text>
+  <text x="70" y="175" class="c">https://issues.example.com/mcp</text>
+  <text x="546" y="155" text-anchor="end" class="s">12 tools</text>
+  <rect x="558" y="141" width="34" height="20" rx="10" fill="#4d6bfe"/><circle cx="582" cy="151" r="7" fill="#fff"/>
+  <rect x="32.5" y="198.5" width="575" height="62" rx="9" class="card"/>
+  <circle cx="54" cy="222" r="5" fill="#2fb7b0"/>
+  <text x="70" y="227" class="b">notes</text>
+  <text x="70" y="247" class="c">npx -y notes-server</text>
+  <text x="546" y="227" text-anchor="end" class="s">4 tools</text>
+  <rect x="558" y="213" width="34" height="20" rx="10" fill="#4d6bfe"/><circle cx="582" cy="223" r="7" fill="#fff"/>
+  <rect x="32.5" y="270.5" width="575" height="62" rx="9" class="card"/>
+  <circle cx="54" cy="294" r="5" fill="#b9c2d6"/>
+  <text x="70" y="299" class="b">database</text>
+  <text x="70" y="319" class="c">/usr/local/bin/db-server --read-only</text>
+  <text x="546" y="299" text-anchor="end" class="s">Off</text>
+  <rect x="558" y="285" width="34" height="20" rx="10" fill="#d5dbea"/><circle cx="568" cy="295" r="7" fill="#fff"/>
+</svg>
