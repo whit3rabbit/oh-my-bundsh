@@ -13,7 +13,7 @@ It is on by default. To turn it off, run `bundsh plugin disable thinking` and re
 ## Behavior
 
 - The levels are the ones that the current model offers. For a model without any, the slider is hidden and `/effort` says so.
-- **A change also becomes the default for new sessions**, together with the current model, as it does in the engine's model selector.
+- **A change also becomes the default for new sessions**, together with the current model, as it does in the engine's model selector. `/effort` in the session of a helper agent changes only that session.
 - Dragging shows a preview and is saved when you let go. The slider stays open while you adjust it, and closes with Esc or a click outside.
 - Each level has its own color, for light and dark. If your system asks for reduced motion, the animations are off.
 - For a local or custom model, bundsh does not know the levels. Turn on **Reasoning levels** for it in **Settings → Models**, or **Reasoning** in **Settings → Providers**. Both add low, medium and high. Other levels go in the model's `reasoningEfforts` setting.

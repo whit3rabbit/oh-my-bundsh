@@ -196,7 +196,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 以下功能在你使用时会联网：
 
-- 你的模型提供商，以及刷新它的模型列表
+- 你的模型提供商，以及刷新它的模型列表。对托管提供商点击 **Refresh** 时，还会从 models.dev 获取价格，每天最多一次
 - 网页搜索、网页抓取和 agent 的浏览器。一旦你允许了一个公开网站，它的页面就可以从任何公网地址加载内容，也可以向任何公网地址发送内容
 - Git 网络操作，以及文件预览中的网页内容
 - `bundsh setup`、`bundsh plugin`、`/marketplace`、`/skills add` 和 `update`，以及 Skills 页面的 Marketplace 标签页
