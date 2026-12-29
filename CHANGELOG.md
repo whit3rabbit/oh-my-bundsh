@@ -9,12 +9,14 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Kanban: a board for each workspace, on the left under **Kanban**. Start a session from a card, and the card moves to **Review** when the session is done, or to **Blocked** when it needs you. Agents can add cards and comments, but only you start and finish them. Nothing changes for agents until you create a board. Turn it off with `bundsh plugin disable kanban`. [How it works](packages/kanban/README.md)
 - Session info estimates what a session, a model, a run and a call cost, in US dollars. **Settings > Prices** shows how old the prices are and updates them from models.dev when you click. It can also do that for you once a day, which is off by default, and takes prices of your own. A cost that is not known says so
 - Notifications of your system when a session finishes, fails or needs you while you look at something else. They show the session's title, never its messages. Off until you switch them on under **Settings > General > Notifications**. Not tested in the window of `bundsh desktop`
+- **MCP**, below **Skills** in the sidebar on the left: add MCP servers, sign in, test, switch and remove them. Until now you had to edit the profile by hand. Servers that you added there, and those of Claude Code plugins, are on the page too. [How it works](packages/mcp/README.md)
 
 - `/undo` puts the files back as they were before the last turn, and `/redo` brings the changes back. **Undo changes** below an answer does the same for any turn, and can open its message in a new session to change it. You see the list first, and a file that changed since then stays as it is. It covers what the engine recorded since bundsh started
 
 ### Changed
 
-- Two plugins are now part of others, so there are 32 with the new `kanban`, `notify` and `rewind`, instead of 34. The speed in tokens per second belongs to `context`, and the **Statistics** tab to `session-info`. Both work as before, but can no longer be turned off alone. If you had turned off `speed` or `stats`, it is on again: to hide it, turn off the plugin that it belongs to now
+- **Network** is now a globe above **Settings**, not a row among the pages in the sidebar on the left.
+- Two plugins are now part of others, so there are 33 with the new `kanban`, `mcp`, `notify` and `rewind`, instead of 35. The speed in tokens per second belongs to `context`, and the **Statistics** tab to `session-info`. Both work as before, but can no longer be turned off alone. If you had turned off `speed` or `stats`, it is on again: to hide it, turn off the plugin that it belongs to now
 
 ### Fixed
 
