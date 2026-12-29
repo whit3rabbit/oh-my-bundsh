@@ -102,6 +102,32 @@ The design is modeled on compaction in Claude Code.
 
 The model writes an `<analysis>` before the `<summary>`. Only the summary goes back into the conversation, inside `<compacted-summary>`. A summary that is not smaller than what it replaces is refused.
 
+### Why it works this way
+
+In December 2026 we compared this plugin with 12 papers. None gave a reason to replace the summary, but three choices rest on them. No paper tested this plugin, and we have not measured it with a real model: our tests show what is kept and sent, not that agents finish more tasks.
+
+**Your messages are copied by code, not listed by the model.** [Transparent Context Compaction](https://arxiv.org/abs/2610.20116v2) compared the summary of the coding agent Pi with a method that keeps the text of the conversation, says what was removed and can look it up. On four models, agents kept to earlier agreements 11 to 21 percentage points more often with it.
+- We keep only the user's messages, because the words of 58 of the 61 agreements made in conversation came from the user. The summary has to carry the other 3.
+- The author built the method that won, and did not test its three parts separately. With all questions counted, the lead on the smallest model shrinks to about 5 points, which could be chance.
+
+**Old tool results are cut only when that saves the summary.** [The Complexity Trap](https://arxiv.org/abs/2508.21433v3) hid all but the newest tool results. That solved about as many tasks as summaries did, and cost between 25% less and 10% more, in 5 setups. So a cut can stand in for a summary. A cut before a summary only takes text away from it, and [ends the provider's cache reuse](https://github.com/whit3rabbit/dsh-bun/blob/6d95136734192a347f2fff1902ad4a6c525fe137/packages/compaction/compaction-basic/README.md#trimming-oversized-tool-outputs) from the first result that changed.
+
+Results that the model has not read stay whole for a similar reason. In [AgentDiet](https://arxiv.org/abs/2509.23586v2), shortening a step at once solved 59 of 100 tasks, and waiting two steps solved 65.
+
+**The summary names the tools that read the originals.** The method in the first paper does this too. In [MemGPT](https://arxiv.org/abs/2310.08560v2), search in old messages raised correct answers about earlier chats from 32% to 93% with GPT-4, but those questions were written to need it. How often agents use the tools here is not known.
+
+The numbers are our own judgment, not from a paper: 70% of the trigger, and 6% of the window, 16,000 tokens and 8,000 characters for your messages.
+
+What we left out:
+
+| Paper | Why |
+| --- | --- |
+| [CliffCompaction](https://arxiv.org/abs/2609.26779v1) | The most interesting alternative. It needs no model, and beat summaries by 3 to 7 points on Terminal-Bench. But it forgets everything after two compactions except the first message, and you may set a rule later than that. The "50% cheaper" is against no compaction |
+| [RECAP](https://arxiv.org/abs/2609.40118v1), [AttnCompress](https://arxiv.org/abs/2609.08318v1) | They need the attention weights of a model, which providers do not send, or a second model on your computer. In five repeated runs, AttnCompress led a summary by 1 point, with a spread of about 2 |
+| [LLMLingua-2](https://arxiv.org/abs/2403.12968v2) | Drops single words, with a model trained on meeting transcripts. In the RECAP paper it scored below a summary in all 4 comparisons |
+| [Parallel Compaction](https://arxiv.org/abs/2605.23296v1) | Several requests write the summary at once. Only 14 of 32 setups finished sooner |
+| [Context-Folding](https://arxiv.org/abs/2510.11967v1), [AgentFold](https://arxiv.org/abs/2510.24699v1), [C-DIC](https://arxiv.org/abs/2606.12411v1) | They need a model that was trained for it |
+
 ### Hooks
 
 The plugin emits two Cordis events: `bundsh-compact/pre-compact` (waterfall), which can refuse or add instructions, and `bundsh-compact/post-compact` (serial), which gets the summary. The trigger is `manual`, `auto` or `overflow`. [marketplace](../marketplace) listens to them, to run the `PreCompact` and `PostCompact` hooks of Claude Code plugins that you allowed.
