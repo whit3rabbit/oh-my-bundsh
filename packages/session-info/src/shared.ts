@@ -38,6 +38,20 @@ export interface Price extends OwnPrice {
   /** `own` when the user typed it. */
   from: 'list' | 'own'
 }
+/** What a model can do: its context, and `r` for reasoning, `i` for images, `a` for Anthropic's adaptive thinking. */
+export type Facts = readonly [contextWindow: number, flags: string]
+/** What is known about a model at one address. Nothing is left out as if it were zero. */
+export interface About { price?: Pick<OwnPrice, 'input' | 'output'>; facts?: Facts }
+/**
+ * The list for other plugins, as the service `bundshModelList`. `packages/providers` describes the part it uses, because
+ * plugins may not import each other.
+ */
+export interface ModelListService {
+  /** Contacts nothing. Without an address the name decides whose prices count. */
+  about(provider: string, address: string | undefined, models: readonly string[]): Record<string, About>
+  /** Fetches a newer list if this one is older than a day. Only for a click of the user. Never rejects. */
+  refresh(): Promise<void>
+}
 /** What Settings > Prices shows. */
 export interface PriceStatus {
   date: string

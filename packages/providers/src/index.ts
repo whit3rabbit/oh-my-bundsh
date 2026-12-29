@@ -6,7 +6,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { headersByProvider } from './catalog.ts'
 import { offers, type Offer } from './offers.ts'
-import { registerRoutes } from './routes.ts'
+import { registerRoutes, type ModelList } from './routes.ts'
 
 export const name = 'bundsh-providers'
 
@@ -51,9 +51,15 @@ export function apply(ctx: Context): void {
     return resolved
   }), 'bundsh-providers: default headers')
 
+  let list: ModelList | undefined
+  ctx.inject(['bundshModelList' as never], (inner) => {
+    list = inner.get('bundshModelList' as never) as ModelList | undefined
+    inner.effect(() => () => { list = undefined }, 'bundsh-providers: model list')
+  })
+
   // Optional authenticated HTTP routes for the browser half; headless profiles without `connection` boot cleanly.
   ctx.inject(['connection' as never], (inner) => {
-    const dispose = registerRoutes(inner)
+    const dispose = registerRoutes(inner, () => list)
     inner.effect(() => dispose, 'bundsh-providers: routes')
   })
 }

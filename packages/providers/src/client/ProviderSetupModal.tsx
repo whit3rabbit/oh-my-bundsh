@@ -34,6 +34,8 @@ import {
   type EndpointSignIn,
   type HeaderRow,
 } from './filter.ts'
+import { aboutModels, NOTHING_KNOWN, type AboutModels } from './model-list.ts'
+import { ModelPrice } from './ModelPrice.tsx'
 import { ProviderIcon } from './ProviderIcon.tsx'
 import { ENGINE_LIST_NOTE } from './refresh.ts'
 
@@ -128,6 +130,9 @@ export function ProviderSetupView({
   const [listedModels, setListedModels] = useState<EditableModel[]>([])
   const [modelFilter, setModelFilter] = useState<string>('')
   const [manualModel, setManualModel] = useState<string>('')
+  /** What the shared list says, and for which address: another host has other prices. */
+  const [learned, setLearned] = useState<{ readonly address: string; readonly about: AboutModels }>({ address: '', about: NOTHING_KNOWN })
+  const [adding, setAdding] = useState<boolean>(false)
   const [listing, setListing] = useState<'idle' | 'loading' | 'loaded'>('idle')
   const [listingError, setListingError] = useState<string | undefined>()
   const [defaultModel, setDefaultModel] = useState<string>('')
@@ -153,6 +158,19 @@ export function ProviderSetupView({
   const contextFallback = entry?.contextWindow ?? UNKNOWN_CONTEXT_WINDOW
   // The engine has the facts of the models it ships.
   const knowsModels = !isShipped && servesInFull(entry, baseURL)
+
+  const address = httpUrl(baseURL) ? normalizeBaseURL(api, baseURL) : ''
+  const about = learned.address === address ? learned.about : NOTHING_KNOWN
+  const learn = async (ids: readonly string[]): Promise<AboutModels> => {
+    const found = await aboutModels(existing?.id ?? entry?.provider ?? 'custom', address, ids)
+    if (mountedRef.current) setLearned(prev => ({ address, about: prev.address === address ? { ...prev.about, ...found } : found }))
+    return found
+  }
+  useEffect(() => {
+    void learn((existing?.models ?? []).map(model => model.id))
+    // Only for the models that are saved. Others are looked up as they come.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Escape returns to the catalog list (unless a confirmation modal is currently open above us).
   useEffect(() => {
@@ -202,12 +220,14 @@ export function ProviderSetupView({
         if (!silent) setListingError(answer.error.message)
         return
       }
+      const found = await learn(answer.value.map(model => model.id))
+      if (!mountedRef.current || seq !== fetchSeqRef.current) return
       const mapped: EditableModel[] = isShipped && !isLiveShipped
         ? answer.value.map((m: DiscoveredModel) => ({
             id: m.id,
             ...(m.name && m.name !== m.id ? { name: m.name } : {}),
           }))
-        : answer.value.map((m: DiscoveredModel) => modelFromListing(m, isShipped ? undefined : contextFallback, knowsModels))
+        : answer.value.map((m: DiscoveredModel) => modelFromListing(m, isShipped ? undefined : contextFallback, knowsModels, found))
       setListedModels(mapped)
       setListing('loaded')
     } catch (cause) {
@@ -249,14 +269,18 @@ export function ProviderSetupView({
     }
   }
 
-  const addManualModel = (): void => {
+  const addManualModel = async (): Promise<void> => {
     const id = manualModel.trim()
-    if (!id) return
-    if (!selectedIds.has(id)) {
-      setSelectedModels(prev => [...prev, modelFromListing({ id }, isShipped ? undefined : contextFallback, knowsModels)])
-      if (needsDefault && !defaultModel) setDefaultModel(id)
-    }
+    if (!id || adding) return
     setManualModel('')
+    if (selectedIds.has(id)) return
+    // Save waits for this too, or it would leave the model out.
+    setAdding(true)
+    const found = await learn([id])
+    if (!mountedRef.current) return
+    setAdding(false)
+    setSelectedModels(prev => prev.some(m => m.id === id) ? prev : [...prev, modelFromListing({ id }, isShipped ? undefined : contextFallback, knowsModels, found)])
+    if (needsDefault && !defaultModel) setDefaultModel(id)
   }
 
   const updateModel = (id: string, patch: Partial<EditableModel>): void => {
@@ -268,7 +292,7 @@ export function ProviderSetupView({
   const offeredDefault = offeredDefaults.some(m => m.id === defaultModel) ? defaultModel : ''
 
   const handleSave = async (): Promise<void> => {
-    if (!writable || saving) return
+    if (!writable || saving || adding) return
     setError(undefined)
 
     if (!isShipped) {
@@ -337,6 +361,7 @@ export function ProviderSetupView({
         headers: parsedHeaders.record,
         clearHeaders: Boolean(existing?.headers && !parsedHeaders.record),
         models: selectedModels,
+        about,
         defaultContextWindow: contextFallback,
       })
 
@@ -551,10 +576,10 @@ export function ProviderSetupView({
                 disabled={saving}
                 onChange={e => setManualModel(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') { e.preventDefault(); addManualModel() }
+                  if (e.key === 'Enter') { e.preventDefault(); void addManualModel() }
                 }}
               />
-              <ui.Button variant="outline" size="sm" type="button" disabled={saving || !manualModel.trim()} onClick={addManualModel}>
+              <ui.Button variant="outline" size="sm" type="button" disabled={saving || adding || !manualModel.trim()} onClick={() => void addManualModel()}>
                 Add
               </ui.Button>
             </div>
@@ -586,6 +611,7 @@ export function ProviderSetupView({
                       <span className="bpv-model-id" title={model.id}>
                         {model.name ? `${model.name} (${model.id})` : model.id}
                       </span>
+                      <ModelPrice about={about} model={model.id} />
                     </label>
                     {checked && (
                       <div className="bpv-model-controls">
@@ -741,7 +767,7 @@ export function ProviderSetupView({
             <ui.Button variant="outline" size="sm" type="button" disabled={saving} onClick={onClose}>
               Cancel
             </ui.Button>
-            <ui.Button variant="primary" size="sm" type="submit" disabled={saving || !writable}>
+            <ui.Button variant="primary" size="sm" type="submit" disabled={saving || adding || !writable}>
               {saving ? 'Saving…' : 'Save'}
             </ui.Button>
           </div>

@@ -3,6 +3,7 @@
  * Kept free of React/DOM/Node imports so unit tests can exercise every rule directly.
  */
 import type { DiscoveredModel, SettingsNamespaceView, SettingsPathOp } from './dsh-types.ts'
+import type { AboutModels } from './model-list.ts'
 import { asObject, compatFor, modelFromListing, normalizeBaseURL, type EditableModel } from './filter.ts'
 
 /** Shown where a provider has no Refresh button. */
@@ -68,11 +69,13 @@ export interface NewModelRules {
   readonly known?: boolean
   /** Undefined for a provider the engine ships, whose requests the engine shapes itself. */
   readonly api?: string
+  /** What the shared list says about the listed models. */
+  readonly about?: AboutModels
 }
 
-function newModel(listed: DiscoveredModel, { contextFallback, known, api }: NewModelRules): EditableModel {
-  const model = modelFromListing(listed, contextFallback, known)
-  const compat = api === undefined ? undefined : compatFor(model, api)
+function newModel(listed: DiscoveredModel, { contextFallback, known, api, about }: NewModelRules): EditableModel {
+  const model = modelFromListing(listed, contextFallback, known, about)
+  const compat = api === undefined ? undefined : compatFor(model, api, about)
   return compat ? { ...model, compat } : model
 }
 

@@ -3,6 +3,7 @@
  * Kept free of React/DOM/Node imports so unit tests can exercise every rule directly.
  */
 import { modelFacts } from '../model-facts.generated.ts'
+import { aboutOf, NOTHING_KNOWN, type About, type AboutModels } from './model-list.ts'
 import { modelKey } from '../model-key.ts'
 import type { ProviderApi, ProviderCatalogEntry, ProviderGroup } from '../types.ts'
 import type { DiscoveredModel, SettingsPathOp } from './dsh-types.ts'
@@ -220,7 +221,7 @@ export function asObject(value: unknown): Record<string, unknown> | undefined {
  * A listed model as the settings keep it. With `known`, what the server does not state comes from the model facts.
  * Without a fallback, a limit that is still not known stays unset.
  */
-export function modelFromListing(m: DiscoveredModel, contextFallback: number | undefined, known = false): EditableModel {
+export function modelFromListing(m: DiscoveredModel, contextFallback: number | undefined, known = false, about = NOTHING_KNOWN): EditableModel {
   const stated: EditableModel = {
     id: m.id,
     ...(m.name && m.name !== m.id ? { name: m.name } : {}),
@@ -228,7 +229,7 @@ export function modelFromListing(m: DiscoveredModel, contextFallback: number | u
     ...(m.maxTokens !== undefined ? { maxTokens: m.maxTokens } : {}),
     ...(m.inputModalities && m.inputModalities.length > 0 ? { input: [...m.inputModalities] } : {}),
   }
-  const model = known ? withFacts(stated) : stated
+  const model = known ? withFacts(stated, about) : stated
   return model.contextWindow === undefined && contextFallback !== undefined ? { ...model, contextWindow: contextFallback } : model
 }
 
@@ -287,17 +288,24 @@ function signInOps(signIn: EndpointSignIn | undefined, at: (field: string) => re
   ]
 }
 
-function factsOf(id: string): readonly [contextWindow: number, flags: string] | undefined {
+/** The engine's own word comes first. The list has the models that are newer than the engine. */
+function factsOf(id: string, about: AboutModels): About['facts'] {
   const key = modelKey(id)
-  return Object.hasOwn(modelFacts, key) ? modelFacts[key] : undefined
+  return Object.hasOwn(modelFacts, key) ? modelFacts[key] : aboutOf(about, id)?.facts
+}
+
+/** A small price keeps its digits, because a rounded one would look free. */
+export function priceText({ input, output }: NonNullable<About['price']>): string {
+  const dollars = (value: number): string => `$${value.toLocaleString('en-US', { maximumSignificantDigits: 6 })}`
+  return `${dollars(input)} in, ${dollars(output)} out`
 }
 
 /**
  * Fill in what is known about a model, whoever serves it. What the endpoint said wins. The output limit is left out,
  * because the engine would send it with every request.
  */
-export function withFacts(model: EditableModel): EditableModel {
-  const facts = factsOf(model.id)
+export function withFacts(model: EditableModel, about = NOTHING_KNOWN): EditableModel {
+  const facts = factsOf(model.id, about)
   if (!facts) return model
   const [contextWindow, flags] = facts
   return {
@@ -325,10 +333,10 @@ export function isLoopback(baseURL: string): boolean {
  * Newer Claude models refuse a thinking budget, which is what the engine sends to an endpoint it does not know. Only
  * Anthropic's protocol has this setting, and the engine refuses a profile that has it with another one.
  */
-export function compatFor(model: EditableModel, api: string): EditableModel['compat'] {
+export function compatFor(model: EditableModel, api: string, about = NOTHING_KNOWN): EditableModel['compat'] {
   const { forceAdaptiveThinking, ...others } = model.compat ?? {}
   const adaptive = api === 'anthropic-messages'
-    ? forceAdaptiveThinking ?? (factsOf(model.id)?.[1].includes('a') ? true : undefined)
+    ? forceAdaptiveThinking ?? (factsOf(model.id, about)?.[1].includes('a') ? true : undefined)
     : undefined
   const compat = { ...others, ...(adaptive === undefined ? {} : { forceAdaptiveThinking: adaptive }) }
   return Object.keys(compat).length > 0 ? compat : undefined
@@ -347,6 +355,7 @@ export function buildEndpointOps(params: {
   headers: Readonly<Record<string, string>> | undefined
   clearHeaders: boolean
   models: readonly EditableModel[]
+  about?: AboutModels
   defaultContextWindow: number
 }): SettingsPathOp[] {
   const at = (field: string): readonly string[] => ['providers', params.id, field]
@@ -357,7 +366,7 @@ export function buildEndpointOps(params: {
   const name = params.displayName.trim() || (!params.isCatalog ? hostOf(normalizedBase) : '')
 
   const cleanModels = params.models.map((m) => {
-    const entry: Record<string, unknown> = params.isCatalog ? { ...m } : { ...m, compat: compatFor(m, params.api) }
+    const entry: Record<string, unknown> = params.isCatalog ? { ...m } : { ...m, compat: compatFor(m, params.api, params.about) }
     if (!params.isCatalog && entry.contextWindow === undefined) {
       entry.contextWindow = params.defaultContextWindow
     }

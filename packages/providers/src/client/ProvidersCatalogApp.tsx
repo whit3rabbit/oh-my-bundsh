@@ -16,11 +16,14 @@ import {
   filterProviders,
   groupProviders,
   hostOf,
+  isLoopback,
   keyRefFor,
+  normalizeBaseURL,
   servesInFull,
   UNKNOWN_CONTEXT_WINDOW,
   type ProviderFilterTab,
 } from './filter.ts'
+import { aboutModels, refreshList } from './model-list.ts'
 import { ProviderIcon } from './ProviderIcon.tsx'
 import { ProviderSetupView, type ExistingEndpoint } from './ProviderSetupModal.tsx'
 import { askAll, canRefresh, discoveryRequest, ENGINE_LIST_NOTE, REFRESH_LIMIT, savedModels, type RefreshAnswer } from './refresh.ts'
@@ -121,6 +124,9 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
 
   /** Providers whose servers have not answered yet. */
   const [asking, setAsking] = useState<ReadonlySet<string>>(new Set())
+  /** The shared list is on its way, which can take longer than the servers. */
+  const [listing, setListing] = useState<boolean>(false)
+  const refreshing = asking.size > 0 || listing
   const [refreshed, setRefreshed] = useState<readonly RefreshResult[] | undefined>()
 
   const loadCatalog = useCallback(async (): Promise<void> => {
@@ -276,8 +282,13 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
   const refreshable = useMemo(() => [...configured.values()].filter(canRefresh), [configured])
 
   const handleRefresh = async (providers: readonly ExistingEndpoint[]): Promise<void> => {
-    if (asking.size > 0) return
+    if (refreshing) return
     setAsking(new Set(providers.map(p => p.id)))
+    const entryOf = (id: string): ProviderCatalogEntry | undefined => entries.find(e => e.provider === id)
+    // Someone who only uses models of their own must not go online for this.
+    const wanted = providers.some(({ id, baseURL }) => servesInFull(entryOf(id), baseURL) && !isLoopback(baseURL))
+    setListing(wanted)
+    const list = wanted ? refreshList() : undefined
     const answers = new Map<string, RefreshAnswer>()
     await askAll(providers, REFRESH_LIMIT, async (provider) => {
       answers.set(provider.id, await askForModels(remote, provider))
@@ -287,18 +298,23 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
         return next
       })
     })
-    setRefreshed(providers.map(({ id, displayName, declared, api, baseURL }) => {
-      const entry = entries.find(e => e.provider === id)
+    await list
+    const results = await Promise.all(providers.map(async ({ id, displayName, declared, api, baseURL }): Promise<RefreshResult> => {
+      const entry = entryOf(id)
+      const answer = answers.get(id)!
+      const about = await aboutModels(id, baseURL ? normalizeBaseURL(api ?? '', baseURL) : '', 'served' in answer ? answer.served.map(model => model.id) : [])
       return {
         id,
         displayName,
         // What the form gives a new model. The engine knows the models of the providers it ships.
         newModels: declared === false
-          ? { contextFallback: undefined }
-          : { contextFallback: entry?.contextWindow ?? UNKNOWN_CONTEXT_WINDOW, known: servesInFull(entry, baseURL), api },
-        answer: answers.get(id)!,
+          ? { contextFallback: undefined, about }
+          : { contextFallback: entry?.contextWindow ?? UNKNOWN_CONTEXT_WINDOW, known: servesInFull(entry, baseURL), api, about },
+        answer,
       }
     }))
+    setListing(false)
+    setRefreshed(results)
   }
 
   const refreshControl = (provider: ExistingEndpoint) => (
@@ -307,7 +323,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
         <ui.Button
           variant="ghost"
           size="sm"
-          disabled={!writable || asking.size > 0}
+          disabled={!writable || refreshing}
           aria-label={`Refresh models of ${provider.displayName}`}
           onClick={() => void handleRefresh([provider])}
         >
@@ -426,7 +442,8 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
           <h2 className="bpv-title">Providers</h2>
           <p className="bpv-subtitle">
             Local LLMs first, plus {entries.length || '300+'} API-key gateways and hosted providers with offline icons.
-            Nothing is contacted until you fetch or refresh models, or send a prompt.
+            Nothing is contacted until you fetch or refresh models, or send a prompt. Refresh also gets newer prices from
+            models.dev, at most once a day, but not for servers of your own.
           </p>
         </div>
         <div className="bpv-header-actions">
@@ -434,11 +451,11 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
             <ui.Button
               variant="outline"
               size="sm"
-              disabled={!writable || asking.size > 0}
+              disabled={!writable || refreshing}
               title="Ask these servers which models they have now. Nothing is saved until you choose."
               onClick={() => void handleRefresh(refreshable)}
             >
-              {asking.size > 0 ? `Refreshing, ${asking.size} left…` : `Refresh all (${refreshable.length})`}
+              {asking.size > 0 ? `Refreshing, ${asking.size} left…` : listing ? 'Updating prices…' : `Refresh all (${refreshable.length})`}
             </ui.Button>
           )}
           <ui.Button variant="outline" size="sm" disabled={!writable} onClick={() => setActiveTarget({ kind: 'custom' })}>

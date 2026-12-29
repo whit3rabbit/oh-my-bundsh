@@ -1,6 +1,6 @@
 /**
  * Unified provider catalog combining our curated base list (from oh-my-pi and `feat/free-providers`)
- * with OmniRoute `release/v3.8.57` enrichment metadata and additional compatible providers.
+ * with OmniRoute enrichment metadata and additional compatible providers.
  *
  * Local servers are always placed first, followed by gateways/aggregators, then hosted providers.
  */

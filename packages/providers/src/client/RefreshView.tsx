@@ -2,6 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { ClientRemote, ConfigFormsDescribe, DshPrimitives, SettingsNamespaceView } from './dsh-types.ts'
 import { ENDPOINTS_NS, formatTokensShort, type EditableModel } from './filter.ts'
+import { ModelPrice } from './ModelPrice.tsx'
 import {
   addedKey,
   applyDiff,
@@ -112,7 +113,7 @@ export function RefreshView({ ui, remote, configForms, results, onClose, onSaved
     }
   }
 
-  const group = (review: Review, title: string, hint: string, rows: readonly { key: string; text: ReactNode; title: string }[]) => rows.length > 0 && (
+  const group = (review: Review, title: string, hint: string, rows: readonly { key: string; text: ReactNode; title: string; model?: string }[]) => rows.length > 0 && (
     <div className="bpv-field" role="group" aria-label={`${title}: ${review.displayName}`}>
       <span className="bpv-label">{title} ({rows.length})</span>
       <p className="bpv-hint">{hint}</p>
@@ -127,6 +128,7 @@ export function RefreshView({ ui, remote, configForms, results, onClose, onSaved
                 onChange={() => toggle(review.id, row.key)}
               />
               <span className="bpv-model-id" title={row.title}>{row.text}</span>
+              {row.model !== undefined && <ModelPrice about={review.newModels.about} model={row.model} />}
             </label>
           </div>
         ))}
@@ -145,7 +147,7 @@ export function RefreshView({ ui, remote, configForms, results, onClose, onSaved
           <p className="bpv-hint">No list is saved, so every model of the engine's own list is offered. If you add models here, only those are offered.</p>
         )}
         {group(review, 'New', 'Tick a model to add it.', diff.added.map(model => ({
-          key: addedKey(model.id), title: model.id, text: modelLabel(model),
+          key: addedKey(model.id), title: model.id, text: modelLabel(model), model: model.id,
         })))}
         {group(review, 'Changed limits', 'Saved, then what the server states now. Tick to use the new one. The saved one may be one you typed.', diff.changed.map(change => ({
           key: changedKey(change),

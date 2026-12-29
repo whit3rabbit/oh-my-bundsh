@@ -3,10 +3,11 @@
  * MIT License — Copyright (c) 2026 Cheaper Inference - Created by Diego Souza.
  *
  * Do not edit by hand. Regenerate with:
- *   bun scripts/sync-omniroute-providers.ts --from <omniroute-checkout>
+ *   bun scripts/sync-omniroute-providers.ts --from <omniroute-checkout> --version <release>
  */
 import type { OmniRouteEnrichment, OmniRouteProviderEntry } from './types.ts'
 
+export const OMNIROUTE_VERSION = "release/v3.8.57"
 export const OMNIROUTE_COMMIT = "e6471d5d364fd1bd804d94f193e7ee77696b9658"
 
 /** Enrichment metadata (icons, colors, free-tier notes, aliases, headers) for our curated providers. */
