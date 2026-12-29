@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Added
+
+- Session info estimates what a session, a model, a run and a call cost, in US dollars. **Settings > Prices** shows how old the prices are and updates them from models.dev when you click. It can also do that for you once a day, which is off by default, and takes prices of your own. A cost that is not known says so
+
 ### Changed
 
 - Two plugins are now part of others, so there are 29 instead of 31. The speed in tokens per second belongs to `context`, and the **Statistics** tab to `session-info`. Both work as before, but can no longer be turned off alone. If you had turned off `speed` or `stats`, it is on again: to hide it, turn off the plugin that it belongs to now

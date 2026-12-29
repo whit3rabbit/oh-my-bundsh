@@ -1,14 +1,18 @@
 /**
  * @bundsh/session-info: what a session did and what it sent, in a tab of the right sidebar. This half reads; `src/client`
- * shows. It changes nothing of a session, gives the model no tool, and its routes answer only the signed-in owner.
+ * shows. It changes nothing of a session, gives the model no tool, and its routes answer only the signed-in owner. It goes
+ * online only for a newer list of prices, when the user asks for one.
  */
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-agent'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-session-store'
-import { afterOf, detailOf, indexOf, overviewOf, pageOf, type Index, type Seen } from './host.ts'
+import { afterOf, detailOf, indexOf, overviewOf, pageOf, type Index, type PriceOf, type Seen } from './host.ts'
 import { networkOf } from './network.ts'
-import { INFO_ROUTE, PAGE_MAX, type NetworkService } from './shared.ts'
+import { ownPrice, PriceStore } from './price-store.ts'
+import { INFO_ROUTE, PAGE_MAX, type NetworkService, type Price } from './shared.ts'
 import * as statistics from './statistics.ts'
 
 export const name = 'bundsh-session-info'
@@ -27,6 +31,19 @@ interface ApiRouteHost {
 
 const reply = (status: number, body: object): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
 
+interface SettingsService { describe(options: { redactSecrets: boolean }): readonly { ns: string; value: unknown }[] }
+
+/** The address that the user set for each provider, if any. */
+export function addressesOf(settings: SettingsService | undefined): ReadonlyMap<string, string> {
+  const found = new Map<string, string>()
+  for (const { ns, value } of settings?.describe({ redactSecrets: true }) ?? []) {
+    if (ns !== 'llm-pi-ai') continue
+    const { providers } = (value ?? {}) as { providers?: Record<string, { baseURL?: unknown } | null> }
+    for (const [id, profile] of Object.entries(providers ?? {})) if (typeof profile?.baseURL === 'string') found.set(id, profile.baseURL)
+  }
+  return found
+}
+
 export function apply(ctx: Context): void {
   let network: NetworkService | undefined
   ctx.inject(['bundshNetwork' as never], (inner) => {
@@ -36,16 +53,35 @@ export function apply(ctx: Context): void {
 
   ctx.plugin(statistics)
 
+  const prices = new PriceStore(join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'prices'))
+  ctx.effect(() => () => { prices.stop() }, 'bundsh-session-info: prices')
+  let settings: SettingsService | undefined
+  ctx.inject(['settings' as never], (inner) => {
+    settings = (inner as unknown as { settings: SettingsService }).settings
+    inner.effect(() => () => { settings = undefined }, 'bundsh-session-info: settings service')
+  })
+  /** Finds prices for one answer, each once. */
+  const pricer = (): PriceOf => {
+    const addresses = addressesOf(settings)
+    const found = new Map<string, Price | undefined>()
+    return (provider, model) => {
+      const key = `${provider}/${model}`
+      if (!found.has(key)) found.set(key, prices.price(provider, model, addresses.get(provider)))
+      return found.get(key)
+    }
+  }
+
   // `connection.fetch` lets only the signed-in owner in. A profile without a Web UI has none.
   ctx.inject(['connection' as never], (scope) => {
     const { connection } = scope as Context & { connection: ApiRouteHost }
     /** The session asked for, with its whole log read once and what the pass found in it. */
-    const open = async (request: Request): Promise<{ session: Session; events: readonly Seen[]; index: Index } | Response> => {
+    const open = async (request: Request): Promise<{ session: Session; events: readonly Seen[]; index: Index; priceOf: PriceOf } | Response> => {
       const id = new URL(request.url).searchParams.get('session') ?? ''
       const session = ctx.sessions.get(id as SessionId)
       if (session === undefined) return reply(404, { error: 'This session is not open.' })
       const events = await session.readEvents() as unknown as readonly Seen[]
-      return { session, events, index: indexOf(events) }
+      const priceOf = pricer()
+      return { session, events, index: indexOf(events, priceOf), priceOf }
     }
     /** A whole number in the query, or a refusal. */
     const whole = (params: URLSearchParams, name: string, min: number, max: number, fallback: number): number | Response => {
@@ -68,8 +104,9 @@ export function apply(ctx: Context): void {
       methods: ['GET'],
       requestBody: 'buffered',
       fetch: serve(async (request) => {
+        prices.looked()
         const found = await open(request)
-        return found instanceof Response ? found : reply(200, overviewOf(ctx, found.session, found.events, found.index))
+        return found instanceof Response ? found : reply(200, overviewOf(ctx, found.session, found.events, found.index, prices.date))
       }),
     }), 'bundsh-session-info: overview route')
     scope.effect(() => connection.fetch.register({
@@ -95,12 +132,12 @@ export function apply(ctx: Context): void {
         if (params.has('after')) {
           const after = whole(params, 'after', 0, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)
           if (after instanceof Response) return after
-          return reply(200, afterOf(found.events, found.index, after, limit))
+          return reply(200, afterOf(found.events, found.index, after, limit, found.priceOf))
         }
         // Sequence numbers start at zero, so `before=0` asks for nothing and gets nothing.
         const before = whole(params, 'before', 0, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)
         if (before instanceof Response) return before
-        return reply(200, pageOf(found.events, found.index, before === Number.MAX_SAFE_INTEGER ? undefined : before, limit))
+        return reply(200, pageOf(found.events, found.index, before === Number.MAX_SAFE_INTEGER ? undefined : before, limit, found.priceOf))
       }),
     }), 'bundsh-session-info: entries route')
     scope.effect(() => connection.fetch.register({
@@ -114,6 +151,41 @@ export function apply(ctx: Context): void {
         return session === undefined ? reply(404, { error: 'This session is not open.' }) : reply(200, { seq: session.seq, state: ctx.agents.get(session.header.id)?.status ?? null, network: network?.revision(id) ?? null })
       }),
     }), 'bundsh-session-info: state route')
+    scope.effect(() => connection.fetch.register({
+      path: `${INFO_ROUTE}/prices`,
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: serve(async () => reply(200, prices.status())),
+    }), 'bundsh-session-info: prices route')
+    const post = (route: string, run: (body: Record<string, unknown>) => Response | Promise<Response>): void => {
+      scope.effect(() => connection.fetch.register({
+        path: `${INFO_ROUTE}/${route}`,
+        methods: ['POST'],
+        requestBody: 'buffered',
+        fetch: serve(async (request) => {
+          // Another site can only send this type after a preflight, which the engine does not answer.
+          if (request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') return reply(415, { error: 'Expected JSON.' })
+          const body = await request.json().catch(() => undefined) as unknown
+          return body !== null && typeof body === 'object' ? run(body as Record<string, unknown>) : reply(400, { error: 'Expected an object.' })
+        }),
+      }), `bundsh-session-info: ${route} route`)
+    }
+    post('prices/update', async () => {
+      await prices.update()
+      return reply(200, prices.status())
+    })
+    post('prices/settings', ({ auto }) => {
+      if (typeof auto !== 'boolean') return reply(400, { error: 'Expected auto to be true or false.' })
+      prices.setAuto(auto)
+      return reply(200, prices.status())
+    })
+    // With a price it is set, and with null it is taken away.
+    post('prices/own', ({ model, price }) => {
+      const wanted = price === null ? undefined : ownPrice(price)
+      if (price !== null && wanted === undefined) return reply(400, { error: 'A price is a number of dollars for a million tokens, from 0 to 100,000.' })
+      if (typeof model !== 'string' || !prices.setOwn(model, wanted)) return reply(400, { error: 'Name the model as provider/model.' })
+      return reply(200, prices.status())
+    })
     const off = (): Response => reply(404, { error: 'The network plugin is off.' })
     scope.effect(() => connection.fetch.register({
       path: `${INFO_ROUTE}/network`,

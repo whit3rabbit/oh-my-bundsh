@@ -131,7 +131,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | --- | --- |
 | [dispatch](packages/dispatch/README.md) | 用 `/team`、`/agents`、`/fork` 和 `/talk` 委派任务、fork 对话，以及向其他会话发送消息。 |
 | [session-search](packages/session-search/README.md) | 查找同一目录下以往的会话。 |
-| [session-info](packages/session-info/README.md) | 在 Trajectory 旁边或右侧边栏打开 **Session info**：查看每次运行的模型调用和工具调用、各自的 token 用量和缓存命中、同一时间线上的网络请求、当前生效的提示词和工具，以及存储的事件。**Statistics** 标签页显示每个轮次或步骤的 token 用量、缓存命中和耗时。 |
+| [session-info](packages/session-info/README.md) | 在 Trajectory 旁边或右侧边栏打开 **Session info**：查看每次运行的模型调用和工具调用、各自的 token 用量、缓存命中和估算费用、同一时间线上的网络请求、当前生效的提示词和工具，以及存储的事件。**Statistics** 标签页显示每个轮次或步骤的 token 用量、缓存命中和耗时。 |
 | [network](packages/network/README.md) | 审计 BunDSH 自身发送和接收的内容。查看每个请求的内部，发现新主机，并可选择保留日志。 |
 | [herdr](packages/herdr/README.md) | 在 Herdr 中查看状态和收发消息。 |
 
@@ -220,6 +220,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 - `bundsh setup`、`bundsh plugin`、`/marketplace`、`/skills add` 和 `update`、Skills 页面的 Marketplace 标签页，以及 `/auto setup`
 - Auto mode，前提是你为它选择了托管模型
 - 刷新提供商的模型列表，以及连接 Petdex 后的**设置 > Pet**
+- 更新价格时的**设置 > Prices**，以及在那里开启自动更新后的 Session info
 - 你的模型提供商、Git 网络操作，以及文件预览中的网页内容
 - 网页搜索、网页抓取，以及你允许 agent 的浏览器打开的网站
 

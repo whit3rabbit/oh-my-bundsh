@@ -7,8 +7,9 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-agent'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-session-store'
+import { costOf, withCall } from './prices.ts'
 import { plus } from './trace.ts'
-import { NO_USAGE, NO_TOTALS, PREVIEW_CHARS, type Child, type ContextMessage, type Detail, type Entry, type ModelUsage, type Overview, type Page, type Process, type PromptSection, type Totals, type Usage } from './shared.ts'
+import { NO_COST, NO_USAGE, NO_TOTALS, PREVIEW_CHARS, type Child, type ContextMessage, type Detail, type Entry, type ModelUsage, type Overview, type Page, type Process, type Price, type PromptSection, type Totals, type Usage } from './shared.ts'
 
 /**
  * The part of an event that is read here. The engine's own type is wider and plugins add kinds to it, so each branch
@@ -33,6 +34,9 @@ interface Config { provider?: string; model?: string }
 
 /** The tokens of one model call as the engine stores them, under the provider's names. A count that is missing was not reported. */
 interface StoredUsage { inputTokens?: number; outputTokens?: number; cacheReadTokens?: number; cacheWriteTokens?: number; reasoningTokens?: number }
+
+/** The price of a model, or nothing when it is not known. */
+export type PriceOf = (provider: string, model: string) => Price | undefined
 
 /** What a pass over the log finds for the entries it summarizes. */
 export interface Index {
@@ -126,7 +130,7 @@ function failureOf(event: Seen, d: Data): string | null {
 }
 
 /** One pass over the log, for everything that an entry needs from entries that may be on another page. */
-export function indexOf(events: readonly Seen[]): Index {
+export function indexOf(events: readonly Seen[], priceOf: PriceOf): Index {
   const index: Index = { calls: new Map(), subs: new Map(), steps: new Map(), attempts: new Map(), children: new Map(), models: new Map(), turns: 0, totals: { ...NO_TOTALS, usage: NO_USAGE }, last: null, compaction: null }
   let config: Config = {}
   // The failed calls of the turn being read, so that a turn that failed by them is not counted again.
@@ -175,10 +179,14 @@ export function indexOf(events: readonly Seen[]): Index {
     }
     if (event.type === 'assistant/message' || event.type === 'assistant/attempt') {
       const source = d.message?.source
-      const key = `${source?.provider ?? config.provider ?? ''}/${source?.model ?? config.model ?? ''}`
+      const [provider, model] = [source?.provider ?? config.provider ?? '', source?.model ?? config.model ?? '']
+      const key = `${provider}/${model}`
       const usage = usageOf(d.usage ?? (lastChunk(d.stream ?? [], 'usage')?.usage as StoredUsage | undefined))
       const before = index.models.get(key)
-      index.models.set(key, { model: key, calls: (before?.calls ?? 0) + 1, usage: plus(before?.usage ?? NO_USAGE, usage) })
+      const price = before === undefined ? priceOf(provider, model) : before.price ?? undefined
+      const cost = costOf(usage, price)
+      index.models.set(key, { model: key, calls: (before?.calls ?? 0) + 1, usage: plus(before?.usage ?? NO_USAGE, usage), cost: withCall(before?.cost ?? NO_COST, cost), price: price ?? null })
+      index.totals.cost = withCall(index.totals.cost, cost)
       index.totals.modelCalls += 1
       index.totals.usage = plus(index.totals.usage, usage)
       if (failureOf(event, d) !== null) {
@@ -204,7 +212,7 @@ function dataOf(event: Seen): Data {
 }
 
 /** `event` as an entry. */
-export function entryOf(event: Seen, index: Index): Entry {
+export function entryOf(event: Seen, index: Index, priceOf: PriceOf): Entry {
   const base = { seq: event.seq, time: event.time, type: event.type }
   const d = dataOf(event)
   switch (event.type) {
@@ -232,12 +240,13 @@ export function entryOf(event: Seen, index: Index): Entry {
       const text = blocks.filter((block) => block.type === 'text').map((block) => block.text ?? '').join('')
       const calls = blocks.filter((block) => block.type === 'tool-call').map((block) => ({ id: block.id ?? '', name: block.name ?? '', bytes: bytesOf(block.arguments ?? '') }))
       const first = firstTokenOf(stream)
+      const [provider, model] = [source?.provider ?? config?.provider ?? '', source?.model ?? config?.model ?? '']
+      const usage = usageOf(d.usage ?? (lastChunk(stream, 'usage')?.usage as StoredUsage | undefined))
       return {
-        ...base, kind: 'model', turn: d.turn ?? 0, step: d.step ?? 0,
-        provider: source?.provider ?? config?.provider ?? '', model: source?.model ?? config?.model ?? '',
+        ...base, kind: 'model', turn: d.turn ?? 0, step: d.step ?? 0, provider, model,
         durationMs: stepStart === undefined ? null : Math.max(0, event.time - stepStart),
         firstTokenMs: first === null || stepStart === undefined ? null : Math.max(0, first - stepStart),
-        usage: usageOf(d.usage ?? (lastChunk(stream, 'usage')?.usage as StoredUsage | undefined)),
+        usage, cost: costOf(usage, priceOf(provider, model)),
         stopReason: (finish?.reason as { kind?: string } | undefined)?.kind ?? 'none',
         error: failureOf(event, d),
         textChars: text.length,
@@ -290,17 +299,17 @@ export function entryOf(event: Seen, index: Index): Entry {
 }
 
 /** The entries before `before` (none: the newest), `limit` of them, oldest first. */
-export function pageOf(events: readonly Seen[], index: Index, before: number | undefined, limit: number): Page {
+export function pageOf(events: readonly Seen[], index: Index, before: number | undefined, limit: number, priceOf: PriceOf): Page {
   const earlier = before === undefined ? events : events.filter((event) => event.seq < before)
   const page = earlier.slice(-limit)
-  return { entries: page.map((event) => entryOf(event, index)), more: earlier.length > page.length }
+  return { entries: page.map((event) => entryOf(event, index, priceOf)), more: earlier.length > page.length }
 }
 
 /** The entries after `after`, `limit` of them, oldest first: what a running session added. */
-export function afterOf(events: readonly Seen[], index: Index, after: number, limit: number): Page {
+export function afterOf(events: readonly Seen[], index: Index, after: number, limit: number, priceOf: PriceOf): Page {
   const later = events.filter((event) => event.seq > after)
   const page = later.slice(0, limit)
-  return { entries: page.map((event) => entryOf(event, index)), more: later.length > page.length }
+  return { entries: page.map((event) => entryOf(event, index, priceOf)), more: later.length > page.length }
 }
 
 /** The prompt and the tools the model has now, and what the next request sends. */
@@ -358,7 +367,7 @@ export function detailOf(session: Session, events: readonly Seen[], index: Index
 }
 
 /** The session as the engine has it now. */
-export function overviewOf(ctx: Context, session: Session, events: readonly Seen[], index: Index): Overview {
+export function overviewOf(ctx: Context, session: Session, events: readonly Seen[], index: Index, pricesFrom: string): Overview {
   const header = session.header
   const config = session.requestHeader()?.config
   const state = (id: SessionId): string | null => ctx.agents.get(id)?.status ?? null
@@ -375,6 +384,7 @@ export function overviewOf(ctx: Context, session: Session, events: readonly Seen
     totals: index.totals,
     children: [...index.children.values()].map((child) => ({ ...child, state: state(child.id as SessionId) })),
     models: [...index.models.values()],
+    pricesFrom,
     process,
   }
 }

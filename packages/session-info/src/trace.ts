@@ -5,7 +5,8 @@
  * compaction, a retry. Pure, so that the page builds it from the entries it has loaded, and the trace grows as earlier
  * pages arrive.
  */
-import { contextOf, type Entry, type Marker, NO_TOTALS, NO_USAGE, type Request, type Run, type Span, type SubCallEntry, type Totals, type Trace, type ToolCallEntry, type Usage } from './shared.ts'
+import { withCall } from './prices.ts'
+import { contextOf, type Entry, type Marker, NO_COST, NO_TOTALS, NO_USAGE, type Request, type Run, type Span, type SubCallEntry, type Totals, type Trace, type ToolCallEntry, type Usage } from './shared.ts'
 
 /** A run being built: its rows grow and its end moves. */
 interface Open {
@@ -159,10 +160,12 @@ function finished(run: Open): Run {
   let toolCalls = 0
   let errors = 0
   let usage = NO_USAGE
+  let cost = NO_COST
   for (const span of spans) {
     if (span.kind === 'model') {
       modelCalls += 1
       usage = plus(usage, span.data.usage)
+      cost = withCall(cost, span.data.cost)
       if (span.data.error !== null) errors += 1
     } else if (span.kind === 'tool') {
       toolCalls += 1
@@ -171,7 +174,7 @@ function finished(run: Open): Run {
   }
   // A turn can fail before any call is made, as when its folder is gone. That is one error, not one more for each failed call.
   if (run.failed && errors === 0) errors += 1
-  return { ...run, spans, totals: { modelCalls, toolCalls, errors, usage } }
+  return { ...run, spans, totals: { modelCalls, toolCalls, errors, usage, cost } }
 }
 
 /** When a row begins. */
@@ -197,5 +200,5 @@ export function plus(a: Usage, b: Usage): Usage {
 
 /** Every one of `all` summed. */
 export function sum(all: readonly Totals[]): Totals {
-  return all.reduce<Totals>((whole, part) => ({ modelCalls: whole.modelCalls + part.modelCalls, toolCalls: whole.toolCalls + part.toolCalls, errors: whole.errors + part.errors, usage: plus(whole.usage, part.usage) }), NO_TOTALS)
+  return all.reduce<Totals>((whole, part) => ({ modelCalls: whole.modelCalls + part.modelCalls, toolCalls: whole.toolCalls + part.toolCalls, errors: whole.errors + part.errors, usage: plus(whole.usage, part.usage), cost: { usd: whole.cost.usd + part.cost.usd, unknown: whole.cost.unknown + part.cost.unknown } }), NO_TOTALS)
 }
