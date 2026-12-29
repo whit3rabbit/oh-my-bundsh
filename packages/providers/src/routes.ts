@@ -1,6 +1,8 @@
 /**
- * Authenticated read-only HTTP routes for `@bundsh/providers`:
+ * Authenticated HTTP routes for `@bundsh/providers`:
  *   - `GET /api/bundsh-providers/catalog` — returns the unified provider catalog JSON
+ *   - `POST /api/bundsh-providers/models` — what the shared list says about models. Contacts nothing
+ *   - `POST /api/bundsh-providers/models/refresh` — fetches a newer list, for a click on Refresh
  *   - `GET /api/bundsh-providers/icons/<slug>.svg` — serves vendored local SVG icons
  *
  * Uses `ctx.connection.fetch.register` exact path matching so every route is owner-authenticated
@@ -14,6 +16,8 @@ import { catalog } from './catalog.ts'
 
 export const API_PREFIX = '/api/bundsh-providers'
 export const CATALOG_ROUTE = `${API_PREFIX}/catalog`
+export const MODELS_ROUTE = `${API_PREFIX}/models`
+export const REFRESH_ROUTE = `${MODELS_ROUTE}/refresh`
 export const ICONS_PREFIX = `${API_PREFIX}/icons`
 
 const ICONS_DIR = resolve(import.meta.dir, '../assets/icons')
@@ -23,14 +27,34 @@ interface ConnectionFetch {
   fetch?: {
     register: (route: {
       path: string
-      methods: ('GET' | 'HEAD')[]
+      methods: ('GET' | 'HEAD' | 'POST')[]
       requestBody: 'buffered'
       fetch: (request: Request) => Promise<Response>
     }) => () => Promise<void>
   }
 }
 
-export function registerRoutes(ctx: Context): () => void {
+/** What is used here of the service `bundshModelList`. `packages/session-info/src/shared.ts` describes it. */
+export interface ModelList {
+  about(provider: string, address: string | undefined, models: readonly string[]): Record<string, object>
+  refresh(): Promise<void>
+}
+
+/** More than any host lists. */
+const MODELS_MAX = 10_000
+const TEXT_MAX = 300
+const isText = (value: unknown): value is string => typeof value === 'string' && value.length <= TEXT_MAX
+const reply = (status: number, body: object): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
+
+/** Answers a POST of JSON. Another site can only send that type after a preflight, which the engine does not answer. */
+const post = (run: (body: Record<string, unknown>) => Response | Promise<Response>) => async (request: Request): Promise<Response> => {
+  if (request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') return reply(415, { error: 'Expected JSON.' })
+  const body = await request.json().catch(() => undefined) as unknown
+  return body !== null && typeof body === 'object' ? run(body as Record<string, unknown>) : reply(400, { error: 'Expected an object.' })
+}
+
+/** `list` is undefined while `@bundsh/session-info` is off. */
+export function registerRoutes(ctx: Context, list: () => ModelList | undefined): () => void {
   const connection = ctx.get('connection') as ConnectionFetch | undefined
   if (!connection?.fetch?.register) return () => {}
 
@@ -51,6 +75,27 @@ export function registerRoutes(ctx: Context): () => void {
         'cache-control': 'no-store',
         'content-length': catalogLength,
       },
+    }),
+  }))
+
+  disposers.push(connection.fetch.register({
+    path: MODELS_ROUTE,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: post(({ provider, baseURL, models }) => {
+      if (!isText(provider) || !(baseURL === undefined || isText(baseURL)) || !Array.isArray(models) || models.length > MODELS_MAX || !models.every(isText)) {
+        return reply(400, { error: 'Expected a provider, its models and perhaps its address.' })
+      }
+      return reply(200, { models: list()?.about(provider, baseURL, models) ?? {} })
+    }),
+  }))
+  disposers.push(connection.fetch.register({
+    path: REFRESH_ROUTE,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: post(async () => {
+      await list()?.refresh()
+      return reply(200, {})
     }),
   }))
 

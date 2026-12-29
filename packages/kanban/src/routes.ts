@@ -2,13 +2,13 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Engine } from './engine.ts'
 import type { Runs } from './runs.ts'
-import { CARD_ROUTE, CHANGE_ROUTE, STATUSES, STREAM_ROUTE, type Actor, type CardDetail, type Snapshot, type Status } from './shared.ts'
+import { CARD_ROUTE, CHANGE_ROUTE, CLIENT_MARKER_HEADER, STATUSES, STREAM_ROUTE, type Actor, type CardDetail, type Snapshot, type Status } from './shared.ts'
 import { BoardError, type BoardStore } from './store.ts'
 
 export interface RouteHost {
   fetch: { register(route: { path: string; methods: readonly string[]; requestBody: 'buffered'; fetch: (request: Request) => Promise<Response> }): () => void }
 }
-interface Parts { engine: Engine; store: BoardStore; runs: Runs; pages: Set<() => void>; boardsChanged: () => void }
+interface Parts { engine: Engine; store: BoardStore; runs: Runs; pages: Set<() => void>; boardsChanged: () => void; mcp: () => string | undefined }
 
 const SEND_MS = 100
 const PING_MS = 20_000
@@ -25,25 +25,40 @@ function failure(error: unknown): Response {
   return reply(500, { error: error instanceof Error ? error.message : String(error) })
 }
 
-export function registerRoutes(ctx: Context & { connection: RouteHost }, { engine, store, runs, pages, boardsChanged }: Parts): void {
+const withAddress = (mcp: string | undefined): { mcp?: string } => mcp === undefined ? {} : { mcp }
+
+export function registerRoutes(ctx: Context & { connection: RouteHost }, { engine, store, runs, pages, boardsChanged, mcp }: Parts): void {
   const { workspaceRegistry: workspaces } = engine
   const closers = new Set<() => void>()
   ctx.effect(() => () => { for (const close of [...closers]) close() }, 'bundsh-kanban: pages')
 
-  const snapshot = (workspace: string | null): Snapshot => ({
-    workspaces: workspaces.list().map(({ id, title }) => ({ id, title, board: store.hasBoard(id) })),
-    cards: workspace && workspaces.get(workspace) ? store.list(workspace, { archived: true }) : [],
-    waiting: runs.waiting(),
-  })
+  const snapshot = (workspace: string | null): Snapshot => {
+    const cards = workspace && workspaces.get(workspace) ? store.list(workspace, { archived: true }) : []
+    const sessions = new Set(cards.flatMap(card => card.session ? [card.session] : []))
+    return {
+      ...withAddress(mcp()),
+      workspaces: workspaces.list().map(({ id, title }) => ({ id, title, board: store.hasBoard(id), mcp: store.hasToken(id) })),
+      cards,
+      waiting: runs.waiting(sessions),
+    }
+  }
 
   function stream(request: Request): Response {
     const workspace = new URL(request.url).searchParams.get('workspace')
     const text = new TextEncoder()
+    const wsKey = (): string => workspaces.list().map(w => `${w.id}:${w.title}`).join('\n')
     let close = (): void => {}
     return new Response(new ReadableStream<Uint8Array>({
       start(controller) {
         let timer: ReturnType<typeof setTimeout> | undefined
-        const send = (): void => { controller.enqueue(text.encode(`data: ${JSON.stringify(snapshot(workspace))}\n\n`)) }
+        const write = (chunk: string): void => {
+          try {
+            controller.enqueue(text.encode(chunk))
+          } catch {
+            close()
+          }
+        }
+        const send = (): void => { write(`data: ${JSON.stringify(snapshot(workspace))}\n\n`) }
         const soon = (): void => {
           timer ??= setTimeout(() => {
             timer = undefined
@@ -53,12 +68,19 @@ export function registerRoutes(ctx: Context & { connection: RouteHost }, { engin
         send()
         pages.add(soon)
         let version = store.version()
+        let ws = wsKey()
         const look = setInterval(() => {
-          const now = store.version()
-          if (now !== version) soon()
-          version = now
+          try {
+            const now = store.version()
+            const nextWs = wsKey()
+            if (now !== version || nextWs !== ws) soon()
+            version = now
+            ws = nextWs
+          } catch {
+            close()
+          }
         }, LOOK_MS)
-        const ping = setInterval(() => { controller.enqueue(text.encode(':\n\n')) }, PING_MS)
+        const ping = setInterval(() => { write(':\n\n') }, PING_MS)
         closers.add(close = () => {
           if (!closers.delete(close)) return
           pages.delete(soon)
@@ -75,14 +97,25 @@ export function registerRoutes(ctx: Context & { connection: RouteHost }, { engin
   }
 
   function detail(request: Request): Response {
-    const id = Number(new URL(request.url).searchParams.get('id'))
+    const raw = new URL(request.url).searchParams.get('id')
+    const id = raw && raw.trim() ? Number(raw) : NaN
+    if (!Number.isSafeInteger(id) || id <= 0) throw new BoardError('invalid', 'Expected id to be a positive whole number.')
     const card = store.get(id)
     return reply(200, { card, comments: store.comments(id), runs: store.runs(id), history: store.history(id), mode: engine.sandboxPolicy.defaultMode } satisfies CardDetail)
   }
 
   async function change(request: Request): Promise<Response> {
+    if (request.headers.get(CLIENT_MARKER_HEADER) !== '1') return reply(403, { error: 'Missing required client marker header.' })
+    const origin = request.headers.get('origin')
+    if (origin) {
+      if (!URL.canParse(origin)) return reply(403, { error: 'Cross-origin request rejected.' })
+      const originUrl = new URL(origin)
+      const rawHost = request.headers.get('host') ?? new URL(request.url).host
+      const hostUrl = URL.canParse(`${originUrl.protocol}//${rawHost}`) ? new URL(`${originUrl.protocol}//${rawHost}`) : undefined
+      if (!hostUrl || originUrl.host !== hostUrl.host) return reply(403, { error: 'Cross-origin request rejected.' })
+    }
     // Another site can only send this type after a preflight, which the engine does not answer.
-    if (request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') return reply(415, { error: 'Expected JSON.' })
+    if ((request.headers.get('content-type') ?? '').split(';', 1)[0]?.trim().toLowerCase() !== 'application/json') return reply(415, { error: 'Expected JSON.' })
     const body = (await request.json().catch(() => undefined) ?? {}) as Record<string, unknown>
     const text = (name: string): string => {
       if (typeof body[name] !== 'string') throw new BoardError('invalid', `Expected ${name} to be text.`)
@@ -91,6 +124,10 @@ export function registerRoutes(ctx: Context & { connection: RouteHost }, { engin
     const number = (name: string): number => {
       if (!Number.isSafeInteger(body[name])) throw new BoardError('invalid', `Expected ${name} to be a whole number.`)
       return body[name] as number
+    }
+    const bool = (name: string): boolean => {
+      if (typeof body[name] !== 'boolean') throw new BoardError('invalid', `Expected ${name} to be true or false.`)
+      return body[name]
     }
     const optional = <T>(name: string, read: (name: string) => T): T | undefined => body[name] === undefined ? undefined : read(name)
     const workspace = (): string => {
@@ -107,6 +144,14 @@ export function registerRoutes(ctx: Context & { connection: RouteHost }, { engin
         store.deleteBoard(text('workspace'))
         boardsChanged()
         return reply(200, {})
+      case 'mcp-on': {
+        const id = workspace()
+        if (mcp() === undefined) throw new BoardError('forbidden', 'Agents outside bundsh can reach a board only if bundsh listens on this computer alone.')
+        return reply(200, { token: store.createToken(id) })
+      }
+      case 'mcp-off':
+        store.revokeToken(text('workspace'))
+        return reply(200, {})
       case 'create': return reply(200, store.create(USER, workspace(), text('title'), optional('body', text)))
       case 'edit': {
         const [title, words] = [optional('title', text), optional('body', text)]
@@ -117,13 +162,13 @@ export function registerRoutes(ctx: Context & { connection: RouteHost }, { engin
         if (!STATUSES.includes(status)) throw new BoardError('invalid', 'There is no such column.')
         return reply(200, store.move(number('id'), number('revision'), status, optional('before', number)))
       }
-      case 'archive': return reply(200, store.archive(number('id'), number('revision'), body.archived !== false))
+      case 'archive': return reply(200, store.archive(number('id'), number('revision'), bool('archived')))
       case 'delete':
         store.delete(number('id'), number('revision'))
         return reply(200, {})
       case 'comment': return reply(200, store.comment(USER, number('id'), text('text')))
       // Not tied to the request: a page that is closed right after the click must not stop the start half way.
-      case 'start': return reply(200, await runs.start(number('id'), number('revision'), AbortSignal.timeout(60_000)))
+      case 'start': return reply(200, await runs.start(number('id'), number('revision'), AbortSignal.timeout(60_000), optional('mode', text)))
       default: throw new BoardError('invalid', 'There is no such action.')
     }
   }

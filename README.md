@@ -63,7 +63,7 @@ Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them
 
 ## Features
 
-![32 bundled plugins grouped by task. 28 start enabled. Worktree, pet, genui, and auto are off by default.](assets/features.svg)
+![33 bundled plugins grouped by task. 29 start enabled. Worktree, pet, genui, and auto are off by default.](assets/features.svg)
 
 Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [changelog](CHANGELOG.md) says which version brought what, and what is not released yet.
 
@@ -94,6 +94,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [debug](packages/debug/README.md) | Set breakpoints, step through code and inspect variables. |
 | [code-review](packages/code-review/README.md) | Get changes reviewed by a read-only agent with `/review`. |
 | [read-guard](packages/read-guard/README.md) | Make the agent read a file before it edits it. |
+| [rewind](packages/rewind/README.md) | Put files back as they were before a turn with `/undo`, and bring the changes back with `/redo`. |
 
 ### Agents and sessions
 

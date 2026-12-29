@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-commands'
 import { workspaceOf, type Engine } from './engine.ts'
+import { serveMcp, type WebServer } from './mcp.ts'
 import { registerRoutes, type RouteHost } from './routes.ts'
 import { Runs } from './runs.ts'
 import { STATUSES } from './shared.ts'
@@ -19,12 +20,14 @@ const USAGE = 'Usage: /kanban [on | add <title>]'
 export function apply(ctx: Context): void {
   const engine = ctx as unknown as Engine
   const store = new BoardStore(join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'kanban'), { pid: process.pid, instance: randomUUID() })
+  // Registered first, because the engine undoes these in reverse: the store closes after everything that uses it.
   ctx.effect(() => () => { store.close() }, 'bundsh-kanban: store')
   store.recover()
 
   const pages = new Set<() => void>()
   const changed = (): void => { for (const send of pages) send() }
   ctx.effect(() => store.onChange(changed), 'bundsh-kanban: changes')
+  ctx.on('domain/changed' as never, (change: { domain?: string }) => { if (change?.domain === 'workspace') changed() }, { global: true })
   const runs = new Runs(engine, store, changed)
   runs.follow(ctx)
   const boardsChanged = registerTool(ctx, engine, store)
@@ -57,8 +60,9 @@ export function apply(ctx: Context): void {
     },
   })
 
-  // A profile without a Web UI has no `connection`.
-  ctx.inject(['connection' as never], (scope) => {
-    registerRoutes(scope as Context & { connection: RouteHost }, { engine, store, runs, pages, boardsChanged })
+  // A profile without a Web UI has neither.
+  ctx.inject(['connection', 'webServer'] as never[], (scope) => {
+    const mcp = serveMcp(scope as Context & { webServer: WebServer }, engine, store)
+    registerRoutes(scope as Context & { connection: RouteHost }, { engine, store, runs, pages, boardsChanged, mcp })
   })
 }

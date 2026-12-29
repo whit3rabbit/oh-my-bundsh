@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { compileExcludePatterns } from '../packages/sidebar/src/host/fs/exclude-patterns.ts'
 import { createWorkspaceFile, existingUploadTargets, mkdirWorkspaceEntry, removeWorkspaceEntry, writeWorkspaceText, writeWorkspaceUpload } from '../packages/sidebar/src/host/fs/fs-operations.ts'
 import { lastLineBreakEnd } from '../packages/sidebar/src/host/fs/text-encoding.ts'
+import { addComment, buildCommentsInsert, commentsOf, gitCommentSource, linesOf, removeComments, updateComment } from '../packages/sidebar/src/client/diff/diff-comments.ts'
 import { conversationModelRoute, writtenRepoOf } from '../packages/sidebar/src/host/git/git-suggest.ts'
 import { buildSidebar } from '../scripts/build-sidebar.ts'
 import { bundsh, freshEnv, launch, open, packages, scripted, temp } from './helpers.ts'
@@ -204,6 +205,51 @@ test('text goes to the model of the session, not to the default one', () => {
 test('a linked worktree decides where a Git change goes, before the selected repository', () => {
   expect(writtenRepoOf({ repoRoot: '/work' })).toBe('/work')
   expect(writtenRepoOf({ repoRoot: '/work', worktree: '/work-linked' })).toBeUndefined()
+})
+
+describe('comments on a diff', () => {
+  const source = { path: 'src/a.ts', numbered: true }
+  const gone = { kind: 'del', oldLine: 7, text: 'old()' } as const
+  const added = { kind: 'add', newLine: 7, text: 'next()' } as const
+  const same = { kind: 'context', oldLine: 8, newLine: 8, text: 'same()' } as const
+
+  test('go into the message with their place, their lines and the text', () => {
+    const insert = buildCommentsInsert([
+      { ...source, id: 1, rows: [gone, added, same], text: ' Keep the old one. ' },
+      { ...source, commit: 'abc1234', id: 2, rows: [gone], text: 'Why?' },
+    ], '2 comments')
+    expect(insert).toEqual({ label: '2 comments', text: [
+      'Comments on the diff:', '',
+      'src/a.ts, line 7-8:', '```diff', '-old()', '+next()', ' same()', '```', 'Keep the old one.', '',
+      'src/a.ts, removed line 7, in commit abc1234:', '```diff', '-old()', '```', 'Why?',
+    ].join('\n') })
+  })
+
+  test('name no line when the diff does not count from the start of the file', () => {
+    expect(linesOf({ rows: [added], numbered: false })).toBe('')
+    expect(buildCommentsInsert([{ ...source, numbered: false, id: 1, rows: [added], text: 'x' }], '').text).toContain('\nsrc/a.ts:\n')
+  })
+
+  test('a line cannot end its own quote, and a huge one is cut', () => {
+    const { text } = buildCommentsInsert([{ ...source, id: 1, rows: [{ ...added, text: '````' }, { ...added, text: 'x'.repeat(200_000) }], text: 'x' }], '')
+    expect(text.match(/^`{5}/gmu)).toHaveLength(2)
+    expect(text.length).toBeLessThan(1000)
+  })
+
+  test('name a file from the folder of the session, not from its repository', () => {
+    const scope = { sessionId: 's', cwd: '/work' }
+    expect(gitCommentSource({ kind: 'worktree', path: 'a.ts', staged: false, repoRoot: '/work/sub' }, scope, 'a.ts').path).toBe('sub/a.ts')
+    expect(gitCommentSource({ kind: 'commit', hash: 'abc1234', hashFull: 'abc1234f', subject: 'x' }, scope, 'src/a.ts')).toEqual({ path: 'src/a.ts', commit: 'abc1234', numbered: true })
+  })
+
+  test('stay with their session', () => {
+    const id = addComment('one', source, [added])
+    expect(updateComment('one', id, { text: 'hello' })).toBe(true)
+    expect(updateComment('two', id, { text: 'other' })).toBe(false)
+    expect(commentsOf('one').map(comment => comment.text)).toEqual(['hello'])
+    removeComments('one', [id])
+    expect(commentsOf('one')).toEqual([])
+  })
 })
 
 describe('uploading a file', () => {

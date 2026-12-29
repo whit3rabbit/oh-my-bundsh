@@ -16,7 +16,7 @@ const css = '.terminal .row { color: red }\n.terminal.wide { color: blue }\n'
 function build(label: string, hash: RegExp): { sheets: string, out: string, css: string } {
   for (let i = 0; i < 100_000; i++) {
     const sheets = join(root, `${label}-${i}`)
-    const { code, exports } = transform({ filename: join(sheets, 'page.module.css'), code: Buffer.from(css), cssModules: { pattern: '[hash]_[local]' } })
+    const { code, exports } = transform({ filename: join(sheets, 'page.module.css'), projectRoot: upstream, code: Buffer.from(css), cssModules: { pattern: '[hash]_[local]' } })
     if (!hash.test(exports.terminal.name)) continue
     const out = join(sheets, 'out')
     mkdirSync(out, { recursive: true })

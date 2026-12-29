@@ -30,6 +30,8 @@ import { IconCloseOutlineRegular, IconFolderOpenOutlineRegular, IconRefreshOutli
  * strip-less preview keeps the button in the diff head (its only row).
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { DiffCommentTray } from '../diff/diff-comment-tray.tsx'
+import { gitCommentSource } from '../diff/diff-comments.ts'
 import { DiffFiles } from '../diff/diff-files.tsx'
 import { DiffRows, ReadRows } from '../diff/diff-rows.tsx'
 import diffCss from '../diff/diff.module.css'
@@ -45,7 +47,7 @@ import { LazyMermaidMarkdown } from '../editor/mermaid-lazy.tsx'
 import { PdfView } from '../editor/pdf-view.tsx'
 import { useMarkdownSurface } from '../editor/use-markdown-surface.ts'
 import { createOpenInApp } from '../explorer/open-in-app.ts'
-import { baseName, resolveSidebarPath } from '../explorer/paths.ts'
+import { baseName, relativeTo, resolveSidebarPath } from '../explorer/paths.ts'
 import { t } from '../locales/index.ts'
 import { api, htmlUrl } from '../shell/api.ts'
 import { hostHttpBase } from '../shell/desktop-env.ts'
@@ -507,6 +509,18 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
     ? []
     : diffOf(op, prior)), [op, prior])
   const opSegments = useMemo(() => buildDiffSegments(opRows), [opRows])
+  const opComment = target.kind === 'op'
+    ? {
+        sessionId: scope.sessionId,
+        source: {
+          path: scope.cwd === undefined
+            ? target.path
+            : relativeTo(scope.cwd, target.path),
+          // Without the file as it was, `diffOf` compares only the edited passage.
+          numbered: op?.kind === 'write' || (prior !== undefined && op?.edit !== undefined && prior.includes(op.edit.oldString)),
+        },
+      }
+    : undefined
   const opStats = useMemo(() => diffStats(opSegments), [opSegments])
   const opReadLines = useMemo(
     () => (op?.kind === 'read' && op.read !== undefined
@@ -1076,7 +1090,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
                         {op !== null && op.kind === 'write'
                           && prior === undefined
                           && <Notice kind="hint" tone="inline">{t('changesPriorUnknown')}</Notice>}
-                        <DiffRows key={fileOpId(target.op)} segments={opSegments} lang={opLang} />
+                        <DiffRows key={fileOpId(target.op)} segments={opSegments} lang={opLang} comment={opComment} />
                       </div>
                     )
                   : loading
@@ -1107,6 +1121,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
                                   ? target.ref.path
                                   : undefined}
                                 untrackedContent={untracked}
+                                comment={{ sessionId: scope.sessionId, sourceOf: path => gitCommentSource(target.ref, scope, path) }}
                               />
                             )}
                             {diffText === '' && untracked === undefined && (
@@ -1115,6 +1130,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
                           </div>
                         ))
           : (bodyOf(active) ?? <PaneEmpty text={t('changesNoContent')} />)}
+      {active === 'diff' && <DiffCommentTray ctx={ctx} sessionId={scope.sessionId} />}
     </div>
   )
 }

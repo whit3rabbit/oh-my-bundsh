@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <style>
+    text { font: 14px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: #1f2a44 }
+    .h { font: 27px Georgia, "Times New Roman", serif }
+    .s { font-size: 13px; fill: #7b86a0 }
+    .w { fill: #fff; font-weight: 600 }
+    .card { fill: #fff; stroke: #dfe5f3 }
+  </style>
+  <rect width="640" height="360" fill="#f5f7fc"/>
+  <text x="32" y="64" class="h">Take back a turn</text>
+  <text x="32" y="94" class="s">See the files first. What you changed since then stays.</text>
+  <rect x="32.500" y="122.500" width="575" height="176" rx="14" class="card"/>
+  <text x="56" y="156">src/cart.ts</text><text x="584" y="156" class="s" text-anchor="end">put back</text>
+  <text x="56" y="184">src/rounding.ts</text><text x="584" y="184" class="s" text-anchor="end">delete</text>
+  <text x="56" y="212" class="s">README.md</text><text x="584" y="212" class="s" text-anchor="end">stays: it changed since</text>
+  <rect x="56" y="240" width="112" height="34" rx="9" fill="#4a65e8"/>
+  <text x="112" y="262" class="w" text-anchor="middle">Undo 2 files</text>
+  <rect x="180.500" y="240.500" width="290" height="33" rx="9" class="card"/>
+  <text x="325" y="262" text-anchor="middle">Undo and edit message in a new session</text>
+  <text x="32" y="332" class="s">Or type /undo and /redo.</text>
+</svg>

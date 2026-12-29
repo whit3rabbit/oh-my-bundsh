@@ -1,6 +1,7 @@
 /**
  * Ask every hosted address in `packages/providers/src/offers.ts` whether it exists. Run by hand, never by the tests: it
- * contacts about 60 companies. It sends no key, so a pass means that the endpoint is there, not that a chat works.
+ * contacts hundreds of companies, or only the providers that you name. It sends no key, so a pass means that the endpoint
+ * is there, not that a chat works.
  */
 import { offers, type Offer } from '../packages/providers/src/offers.ts'
 
@@ -54,12 +55,18 @@ async function check({ provider, api, baseURL, keyURL, keyless, group }: Offer):
   return [...problems.map(text => `FAIL ${provider}: ${text}`), ...notes.map(text => `note ${provider}: ${text}`)]
 }
 
-const queue = [...offers]
+const named = process.argv.slice(2)
+const chosen = named.length === 0 ? offers : named.map((id) => {
+  const offer = offers.find(({ provider }) => provider === id)
+  if (offer === undefined) throw new Error(`There is no provider ${id}`)
+  return offer
+})
+const queue = [...chosen]
 const lines: string[] = []
 await Promise.all(Array.from({ length: 12 }, async () => {
   for (let offer = queue.shift(); offer; offer = queue.shift()) lines.push(...await check(offer))
 }))
 console.log(lines.sort().join('\n'))
 const failures = lines.filter(line => line.startsWith('FAIL')).length
-console.log(`${offers.length} providers, ${failures} problems`)
+console.log(`${chosen.length} providers, ${failures} problems`)
 process.exitCode = failures ? 1 : 0

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { DiffCommentSource } from './diff-comments.ts'
 import type { DiffFile, DiffRow, FoldSegment, ParsedDiff } from './rows.ts'
 import clsx from 'clsx'
 /**
@@ -117,9 +118,11 @@ export interface DiffFilesProps {
    *  untracked additions always carry theirs).
    */
   resolveFold?: (file: DiffFile, segment: FoldSegment) => Promise<readonly DiffRow[]>
+  /** Offers comments on the lines. `sourceOf` gets the file's path as the diff names it. */
+  comment?: { sessionId: string, sourceOf: (path: string) => DiffCommentSource }
 }
 
-export function DiffFiles({ diff, parsed: provided, untrackedPath, untrackedContent, resolveFold }: DiffFilesProps) {
+export function DiffFiles({ diff, parsed: provided, untrackedPath, untrackedContent, resolveFold, comment }: DiffFilesProps) {
   const parsed = useMemo(() => {
     if (untrackedPath !== undefined) {
       return {
@@ -231,6 +234,9 @@ export function DiffFiles({ diff, parsed: provided, untrackedPath, untrackedCont
             resolveFold={resolveFold !== undefined
               ? segment => loadFold(file, segment)
               : undefined}
+            comment={comment === undefined
+              ? undefined
+              : { sessionId: comment.sessionId, source: comment.sourceOf(to === '/dev/null' ? from : to) }}
           />
         )}
       </div>

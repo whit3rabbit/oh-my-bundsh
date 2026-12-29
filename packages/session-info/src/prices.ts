@@ -1,8 +1,10 @@
 /**
  * What a model call costs, from a list of prices. The list comes from models.dev, which has them per provider: hosts
- * charge differently for one model, so a price is never taken from another host. Pure.
+ * charge differently for one model, so a price is never taken from another host. It also says what a model can do, which
+ * is the same everywhere. Pure.
  */
-import type { Cost, Price, Usage } from './shared.ts'
+import { modelKey } from './model-key.ts'
+import type { Cost, Facts, Price, Usage } from './shared.ts'
 
 /** In US dollars for a million tokens: input, output, cache read, cache write. Null where the list names none. */
 type Rates = readonly [input: number, output: number, cacheRead: number | null, cacheWrite: number | null]
@@ -12,17 +14,66 @@ export interface PriceList {
   /** The day it was fetched, as `2026-12-28`. */
   date: string
   providers: Readonly<Record<string, { readonly api?: string; readonly models: Readonly<Record<string, Row>> }>>
+  /** By `modelKey()`. Lists that an older bundsh fetched have none. */
+  facts?: Readonly<Record<string, Facts>>
 }
 
 /** No model costs this much for a million tokens. A larger number is a mistake or an attack. */
 const MAX_RATE = 100_000
 const record = (value: unknown): Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
 export const isRate = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= MAX_RATE
+const isContext = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
 const rate = (value: unknown): number | null => isRate(value) ? value : null
 
 function ratesOf(value: unknown): Rates | undefined {
   const { input, output, cache_read, cache_write } = record(value)
   return isRate(input) && isRate(output) ? [input, output, rate(cache_read), rate(cache_write)] : undefined
+}
+
+/**
+ * What the models can do, by the rules of `scripts/sync-model-facts.ts`: the smallest context, because too low a number
+ * only compacts early and too high a number fails, and only the abilities that every host states.
+ */
+function readFacts(answer: Record<string, unknown>): Record<string, Facts> {
+  const found: Record<string, { context: number; reasoning: boolean; images: boolean }> = Object.create(null)
+  for (const provider of Object.values(answer)) {
+    for (const [id, about] of Object.entries(record(record(provider).models))) {
+      const { limit, modalities, reasoning } = record(about)
+      const { context } = record(limit)
+      const { input, output } = record(modalities)
+      if (!isContext(context) || !Array.isArray(output) || !output.includes('text')) continue
+      const key = modelKey(id)
+      const known = found[key] ?? { context, reasoning: true, images: true }
+      found[key] = {
+        context: Math.min(known.context, context),
+        reasoning: known.reasoning && reasoning === true,
+        images: known.images && Array.isArray(input) && input.includes('image'),
+      }
+    }
+  }
+  // Claude models without a thinking budget must be asked for adaptive thinking, and only Anthropic's own entry says
+  // which those are. Without its word a Claude model is not said to reason, because a wrong request is refused.
+  const claude = new Map<string, boolean>()
+  for (const [id, about] of Object.entries(record(record(answer.anthropic).models))) {
+    const options = record(about).reasoning_options
+    const types = (Array.isArray(options) ? options : []).map((option) => record(option).type)
+    if (types.length > 0) claude.set(modelKey(id), types.includes('effort') && !types.includes('budget_tokens'))
+  }
+  const facts: Record<string, Facts> = Object.create(null)
+  for (const key of Object.keys(found).sort()) {
+    const { context, reasoning, images } = found[key]!
+    const reasons = reasoning && (!key.includes('claude') || claude.has(key))
+    facts[key] = [context, `${reasons ? 'r' : ''}${images ? 'i' : ''}${reasons && claude.get(key) === true ? 'a' : ''}`]
+  }
+  return facts
+}
+
+/** What the list says about a model, whoever serves it. */
+export function factsIn({ facts }: PriceList, model: string): Facts | undefined {
+  const found = own(record(facts), modelKey(model))
+  if (!Array.isArray(found)) return undefined
+  const [context, flags] = found as unknown[]
+  return isContext(context) && typeof flags === 'string' && /^r?i?a?$/u.test(flags) ? [context, flags] : undefined
 }
 
 /** The prices in the answer of models.dev. Takes numbers, ids and addresses from it, and drops what is not one. */
@@ -48,7 +99,7 @@ export function readList(answer: unknown, date: string, keep: (id: string, api: 
     }
     if (Object.keys(models).length > 0) providers[id] = { ...(address === undefined ? {} : { api: address }), models }
   }
-  return { date, providers }
+  return { date, providers, facts: readFacts(record(answer)) }
 }
 
 /** Whether `value` is a list that this file wrote. A damaged one must not break the page. */

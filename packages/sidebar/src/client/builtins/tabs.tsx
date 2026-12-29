@@ -346,7 +346,7 @@ export function builtinTabs(ctx: Context, AgentCardBadges?: AgentCardBadgeCompon
       component: ({ scope, tab }) => (
         tab.diff === undefined
           ? null
-          : <DiffTab scope={scope} diff={tab.diff} />
+          : <DiffTab ctx={ctx} scope={scope} diff={tab.diff} />
       ),
     },
   ]

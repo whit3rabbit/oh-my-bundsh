@@ -91,3 +91,18 @@
 .tabBody { flex: 1; min-height: 0; overflow-y: auto; }
 .lineNo, .fileStats { font-variant-numeric: tabular-nums; }
 @media (pointer: coarse) { .file { min-height: 44px; } }
+
+/* Comments on lines. The button lies over the line numbers, so rows keep their width. */
+.row { position: relative; }
+.commentButton { position: absolute; left: 2px; top: 1px; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 4px; font: 700 12px/16px var(--ds-font-family-code, monospace); color: var(--dsw-alias-bg-base); background: var(--dsw-alias-state-business-primary); cursor: pointer; opacity: 0; user-select: none; }
+.row:hover .commentButton, .commentButton:focus-visible { opacity: 1; }
+.commentButton:focus-visible { outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent); outline-offset: 1px; }
+@media (hover: none) { .commentButton { opacity: 0.6; } }
+.comments { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-height: 50%; min-height: 0; padding: 8px 10px; border-top: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); }
+.commentList { align-self: stretch; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 2px; overflow-y: auto; }
+.comment { flex: none; display: flex; flex-direction: column; gap: 3px; }
+.commentHead { display: flex; align-items: center; gap: 6px; }
+.commentPlace { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-primary); font: 11px var(--ds-font-family-code, monospace); }
+.commentQuote { overflow: hidden; padding-left: 6px; border-left: 2px solid var(--dsw-alias-border-l1); color: var(--dsw-alias-label-secondary); font: 11px/16px var(--ds-font-family-code, monospace); white-space: pre; text-overflow: ellipsis; }
+/* The preview pane is low: the lines must stay in reach beside a comment. */
+.comment .commentText { min-height: 0; height: 38px; }

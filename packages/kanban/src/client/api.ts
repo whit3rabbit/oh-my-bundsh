@@ -1,20 +1,25 @@
 /** Talks to the plugin's routes. */
 import { useEffect, useState } from 'react'
-import { CARD_ROUTE, CHANGE_ROUTE, STREAM_ROUTE, type CardDetail, type Change, type Snapshot } from '../shared.ts'
+import { CARD_ROUTE, CHANGE_ROUTE, CLIENT_MARKER_HEADER, STREAM_ROUTE, type CardDetail, type Change, type Snapshot } from '../shared.ts'
 
 const RETRY_MS = 5_000
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) { super(message) }
+}
 
 async function answer<T>(response: Response): Promise<T> {
   if (response.ok) return await response.json() as T
   const { error } = await response.json().catch(() => ({})) as { error?: string }
-  throw new Error(error ?? `The engine answered ${response.status}.`)
+  throw new ApiError(error ?? `The engine answered ${response.status}.`, response.status)
 }
 
 export const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-export async function send(change: Change): Promise<void> {
-  await answer(await fetch(CHANGE_ROUTE, {
-    method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(change),
+/** Only `mcp-on` answers with something that the page needs: the token, which is never shown again. */
+export async function send(change: Change): Promise<{ token?: string }> {
+  return answer(await fetch(CHANGE_ROUTE, {
+    method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', [CLIENT_MARKER_HEADER]: '1' }, body: JSON.stringify(change),
   }))
 }
 
@@ -44,11 +49,18 @@ export function useBoard(workspace: string | undefined): Live {
     let timer: ReturnType<typeof setTimeout> | undefined
     const open = (): void => {
       source = new EventSource(`${STREAM_ROUTE}?${String(new URLSearchParams(workspace ? { workspace } : {}))}`)
-      source.onmessage = ({ data }: MessageEvent<string>) => { setLive({ snapshot: JSON.parse(data) as Snapshot, connected: true, of: workspace }) }
+      source.onmessage = ({ data }: MessageEvent<string>) => {
+        try {
+          setLive({ snapshot: JSON.parse(data) as Snapshot, connected: true, of: workspace })
+        } catch { /* Ignore malformed stream frame. */ }
+      }
       source.onerror = () => {
         setLive(before => ({ ...before, connected: false }))
         // The browser tries again after a lost connection, but not after an answer that is an error.
-        if (source.readyState === EventSource.CLOSED) timer = setTimeout(open, RETRY_MS)
+        if (source.readyState === EventSource.CLOSED) {
+          clearTimeout(timer)
+          timer = setTimeout(open, RETRY_MS)
+        }
       }
     }
     open()
