@@ -84,7 +84,7 @@ Its routes answer only the signed-in owner. They send the text of the session's 
 
 `src/network.ts` is pure too. It places the requests in the runs and matches them with the calls. They come from the optional service `bundshNetwork` of `@bundsh/network`, because plugins may not import each other.
 
-`src/prices.ts` reads the list and calculates. `src/price-store.ts` keeps and downloads it. `prices.json` ships with the package: `bun scripts/sync-prices.ts` writes it, and goes online for that. The engine has prices too, from its model catalog, but ignores them. They were older: twice the present price for two DeepSeek models on 2026-12-28.
+`src/prices.ts` reads the list and calculates. `src/price-store.ts` keeps and downloads it, and is the service `bundshModelList`, from which `@bundsh/providers` gets prices and what models can do. `prices.json` ships with the package: `bun scripts/sync-prices.ts` writes it, and goes online for that. Its `facts` hold, by the name of a model, the smallest context of any host and what all hosts agree that it can do. `src/model-key.ts` is a copy of the one in `providers`. The engine has prices too, from its model catalog, but ignores them. They were older: twice the present price for two DeepSeek models on 2026-12-28.
 
 `src/statistics.ts` turns on the Statistics tab with an entry in the engine's loader, which is kept in memory and never written to a file.
 
