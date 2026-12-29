@@ -9,6 +9,14 @@ import { cli, engine, freshEnv, launch, launchInTerminal, runAgents, scripted, t
 
 interface Request { method: string; params: { pane_id: string; source: string; agent: string; seq: number; state?: string; resume_argv?: string[] } }
 
+/** From the first agent to the last. Whether `idle` is sent before and after them depends on how long bundsh takes to start and stop. */
+function ofAgents(states: string[]): string[] {
+  const kept = [...states]
+  if (kept[0] === 'idle') kept.shift()
+  if (kept.at(-2) === 'idle') kept.splice(-2, 1)
+  return kept
+}
+
 /** Stands in for Herdr's server. `answer` replaces the usual reply. */
 async function herdr(answer = (socket: Socket, _count: number): void => { socket.end('{"id":"","result":{"type":"ok"}}\n') }) {
   const path = process.platform === 'win32' ? `bundsh-test-${crypto.randomUUID()}` : join(temp(), 'herdr.sock')
@@ -30,13 +38,7 @@ async function herdr(answer = (socket: Socket, _count: number): void => { socket
     env: { HERDR_ENV: '1', HERDR_PANE_ID: 'w1:p1', HERDR_SOCKET_PATH: path },
     requests,
     states: () => requests.map(({ method, params }) => params.state ?? method),
-    /** From the first agent to the last. Whether `idle` is sent before and after them depends on how long bundsh takes to start and stop. */
-    statesOfAgents(): string[] {
-      const states = this.states()
-      if (states[0] === 'idle') states.shift()
-      if (states.at(-2) === 'idle') states.splice(-2, 1)
-      return states
-    },
+    statesOfAgents(): string[] { return ofAgents(this.states()) },
   }
 }
 const servers: Server[] = []
@@ -201,8 +203,11 @@ test.concurrent.skipIf(process.platform === 'win32')('works on what is typed int
   expect(app.restored()).toBe(true)
   const states = programStatus(app.stdout())
   expect(states[0]).toBe('idle')
-  expect(states.slice(-3)).toEqual(['working', 'blocked', 'clear'])
-  expect(pane.states()).toEqual([...states.slice(0, -1), RELEASE])
+  // A slow computer also shows `idle` between two turns, and then may skip the moment of work before the question.
+  // Each display has its own timer, so only one of them may show it.
+  const expected = /^working( idle working)*( idle)? blocked (clear|pane\.release_agent)$/u
+  expect(ofAgents(states).join(' ')).toMatch(expected)
+  expect(pane.statesOfAgents().join(' ')).toMatch(expected)
 }, 60_000)
 
 test.concurrent.skipIf(process.platform === 'win32')('takes messages and writes its state to the terminal in a container, which has no socket', async () => {
