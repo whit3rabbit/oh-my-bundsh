@@ -428,7 +428,7 @@ export function directoryMention(relativePath: string): string | undefined {
  * changes cannot leave a captured root stale. Missing/unready membership or
  * an unrepresentable path is a logged no-op; never guess from session cwd.
  */
-function focusComposer(ctx: Context, sessionId: string): void {
+export function focusComposer(ctx: Context, sessionId: string): void {
   try {
     const actx = ctx.sessions.scope(sessionId)
     const conversation = ctx.get('conversation') as SidebarConversation | undefined

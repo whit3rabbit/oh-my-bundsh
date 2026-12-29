@@ -1,5 +1,6 @@
-import type { ReactElement, ReactNode } from 'react'
+import type { KeyboardEvent, ReactElement, ReactNode } from 'react'
 import type { CodeToken, TokenType } from './highlight.ts'
+import type { DiffCommentSource } from './diff-comments.ts'
 import type { DiffRow, DiffSegment, FoldSegment, InlineDiff } from './rows.ts'
 /**
  * The one diff renderer every file-change surface shares (the changes tab's
@@ -15,6 +16,7 @@ import type { DiffRow, DiffSegment, FoldSegment, InlineDiff } from './rows.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../locales/index.ts'
 import { ActionButton } from '../ui/index.ts'
+import { addComment, updateComment } from './diff-comments.ts'
 import css from './diff.module.css'
 import { hasBlockComment, isColored, scanLine } from './highlight.ts'
 import { coalesceInline, diffInline, MIN_FOLD } from './rows.ts'
@@ -137,10 +139,12 @@ export interface DiffRowsProps {
    *  unemitted gaps without a resolver — stay non-expandable markers.
    */
   resolveFold?: (segment: FoldSegment) => Promise<readonly DiffRow[]>
+  /** Offers a comment button on every line. Absent, the diff is only shown. */
+  comment?: { sessionId: string, source: DiffCommentSource }
 }
 
 /** One file's diff rows: fold chips between hunks, highlighted code rows. */
-export function DiffRows({ segments, lang, resolveFold }: DiffRowsProps) {
+export function DiffRows({ segments, lang, resolveFold, comment }: DiffRowsProps) {
   // Long diff lines fold to one ellipsized row; the set holds expanded row keys.
   const [expandedLines, setExpandedLines] = useState<ReadonlySet<string>>(new Set())
   // Hunk-fold segments expanded by index; default collapsed.
@@ -154,6 +158,8 @@ export function DiffRows({ segments, lang, resolveFold }: DiffRowsProps) {
   const [foldLoading, setFoldLoading] = useState<ReadonlySet<number>>(new Set())
   const [foldFailed, setFoldFailed] = useState<ReadonlySet<number>>(new Set())
   const foldEpoch = useRef(0)
+  // Where the last comment started: Shift and a click on another line of the same rows extends it.
+  const lastPick = useRef<{ rows: readonly DiffRow[], index: number, id: number } | null>(null)
   // Reset all folding when the segments identity changes (new target).
   useEffect(() => {
     setExpandedLines(new Set())
@@ -163,13 +169,28 @@ export function DiffRows({ segments, lang, resolveFold }: DiffRowsProps) {
     setFoldLoading(new Set())
     setFoldFailed(new Set())
     foldEpoch.current += 1
+    lastPick.current = null
   }, [segments])
 
   const inlineMap = useMemo(() => buildInlineMap(segments), [segments])
   const blockEntries = useMemo(() => diffBlockEntries(segments, lang), [segments, lang])
 
+  const pick = (rows: readonly DiffRow[], index: number, extend: boolean): void => {
+    if (comment === undefined)
+      return
+    const last = lastPick.current
+    if (extend && last !== null && last.rows === rows) {
+      const range = rows.slice(Math.min(last.index, index), Math.max(last.index, index) + 1).filter(row => row.kind !== 'meta')
+      if (updateComment(comment.sessionId, last.id, { rows: range }))
+        return
+    }
+    lastPick.current = { rows, index, id: addComment(comment.sessionId, comment.source, [rows[index]!]) }
+  }
+
   /** One diff row: colored sign + syntax-colored text, long-line fold toggle. */
-  const renderDiffRow = (row: DiffRow, rowKey: string): ReactElement => {
+  const renderDiffRow = (rows: readonly DiffRow[], index: number, segIndex: number): ReactElement => {
+    const row = rows[index]!
+    const rowKey = `${segIndex}-${String(index)}`
     if (row.kind === 'meta') {
       return (
         <div key={rowKey} className={css.row} data-kind="meta">
@@ -208,6 +229,22 @@ export function DiffRows({ segments, lang, resolveFold }: DiffRowsProps) {
           ? preview ?? row.text
           : undefined}
       >
+        {comment !== undefined && (
+          <button
+            type="button"
+            className={css.commentButton}
+            // One stop for the Tab key per file, not one per line: the arrow keys go through the lines.
+            tabIndex={segIndex === firstHunk && index === 0 ? 0 : -1}
+            aria-label={`${t('diffCommentAdd')} ${String(row.newLine ?? row.oldLine ?? '')}`}
+            title={t('diffCommentAdd')}
+            onClick={(event) => {
+              event.stopPropagation()
+              pick(rows, index, event.shiftKey)
+            }}
+          >
+            +
+          </button>
+        )}
         <span className={css.lineNo}>
           {row.oldLine !== undefined
             ? String(row.oldLine)
@@ -255,6 +292,7 @@ export function DiffRows({ segments, lang, resolveFold }: DiffRowsProps) {
     )
   }
 
+  const firstHunk = segments.findIndex(segment => segment.kind === 'hunk')
   let renderedRows = 0
   const renderSegment = (segment: DiffSegment, segIndex: number): ReactNode => {
     if (segment.kind === 'hunk') {
@@ -265,7 +303,7 @@ export function DiffRows({ segments, lang, resolveFold }: DiffRowsProps) {
       renderedRows += rows.length
       return (
         <div key={`hunk-${String(segIndex)}`}>
-          {rows.map((row, index) => renderDiffRow(row, `${segIndex}-${String(index)}`))}
+          {rows.map((_, index) => renderDiffRow(segment.rows, index, segIndex))}
         </div>
       )
     }
@@ -337,7 +375,7 @@ export function DiffRows({ segments, lang, resolveFold }: DiffRowsProps) {
             }}
       >
         {isExpanded && revealed !== undefined
-          ? revealed.map((row, index) => renderDiffRow(row, `${segIndex}-${String(index)}`))
+          ? revealed.map((_, index) => renderDiffRow(revealed, index, segIndex))
           : (
               <span className={css.foldMarker} title={t('changesContext')}>
                 {loading
@@ -349,9 +387,20 @@ export function DiffRows({ segments, lang, resolveFold }: DiffRowsProps) {
     )
   }
 
+  const moveFocus = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
+      return
+    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(`.${css.commentButton}`)]
+    const at = buttons.indexOf(event.target as HTMLButtonElement)
+    if (at === -1)
+      return
+    event.preventDefault()
+    buttons[at + (event.key === 'ArrowDown' ? 1 : -1)]?.focus()
+  }
+
   const parts = segments.map(renderSegment)
   return (
-    <div className={css.rows}>
+    <div className={css.rows} onKeyDown={comment === undefined ? undefined : moveFocus}>
       {parts}
       {renderedRows >= MAX_ROWS && !expandedAll && (
         <ActionButton size="sm" className={css.expand} onClick={() => { setExpandedAll(true) }}>

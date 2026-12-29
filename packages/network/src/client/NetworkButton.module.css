@@ -1,0 +1,32 @@
+/* As large as the engine's own controls in the collapsed sidebar. */
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+}
+
+/* The margin puts the globe exactly above the icon of Settings. */
+.button[data-wide] {
+  width: 32px;
+  height: 32px;
+  margin-inline-start: 4px;
+}
+
+.button:hover,
+.button[aria-current] {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.button:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}

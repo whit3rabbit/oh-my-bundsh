@@ -1,0 +1,86 @@
+{
+  "name": "@bundsh/mcp",
+  "version": "0.0.1",
+  "description": "A page to add, switch, test and remove MCP servers",
+  "icon": "./icon.svg",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git",
+    "directory": "packages/mcp"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "icon.svg",
+    "preview.svg",
+    "locale",
+    "src",
+    "lib",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "bun": ">=1.5.0",
+    "dsh": "^0.4.0-rc.1"
+  },
+  "dsh": {
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-primitives",
+        "@deepseek-ai/dsh-client-ui-connector-account"
+      ],
+      "platform": "web"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.3.0",
+    "@deepseek-ai/dsh-config-editor": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-credentials": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-mcp-account": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-mcp-manager": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-package-manifest": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-plugin-manager": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-subprocess": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-typert-protocol": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-util-values": "^0.4.0-rc.1",
+    "@deepseek-ai/schemastery": "~3.21.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": { "optional": true },
+    "@deepseek-ai/dsh-config-editor": { "optional": true },
+    "@deepseek-ai/dsh-credentials": { "optional": true },
+    "@deepseek-ai/dsh-mcp-account": { "optional": true },
+    "@deepseek-ai/dsh-mcp-manager": { "optional": true },
+    "@deepseek-ai/dsh-package-manifest": { "optional": true },
+    "@deepseek-ai/dsh-plugin-manager": { "optional": true },
+    "@deepseek-ai/dsh-subprocess": { "optional": true },
+    "@deepseek-ai/dsh-typert-protocol": { "optional": true },
+    "@deepseek-ai/dsh-util-values": { "optional": true },
+    "@deepseek-ai/schemastery": { "optional": true }
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/dsh-config-editor": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-credentials": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-mcp-account": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-mcp-manager": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-package-manifest": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-plugin-manager": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-subprocess": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-typert-protocol": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-util-values": "0.4.0-rc.1",
+    "@deepseek-ai/schemastery": "3.21.0"
+  }
+}

@@ -37,6 +37,8 @@
       name: '@bundsh/marketplace'
     - id: bundsh-skills-manager
       name: '@bundsh/skills-manager'
+    - id: bundsh-mcp
+      name: '@bundsh/mcp'
     - id: bundsh-compact
       name: '@bundsh/compact'
     - id: bundsh-context
