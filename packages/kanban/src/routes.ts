@@ -8,7 +8,7 @@ import { BoardError, type BoardStore } from './store.ts'
 export interface RouteHost {
   fetch: { register(route: { path: string; methods: readonly string[]; requestBody: 'buffered'; fetch: (request: Request) => Promise<Response> }): () => void }
 }
-interface Parts { engine: Engine; store: BoardStore; runs: Runs; pages: Set<() => void>; boardsChanged: () => void }
+interface Parts { engine: Engine; store: BoardStore; runs: Runs; pages: Set<() => void>; boardsChanged: () => void; mcp: () => string | undefined }
 
 const SEND_MS = 100
 const PING_MS = 20_000
@@ -25,13 +25,16 @@ function failure(error: unknown): Response {
   return reply(500, { error: error instanceof Error ? error.message : String(error) })
 }
 
-export function registerRoutes(ctx: Context & { connection: RouteHost }, { engine, store, runs, pages, boardsChanged }: Parts): void {
+const withAddress = (mcp: string | undefined): { mcp?: string } => mcp === undefined ? {} : { mcp }
+
+export function registerRoutes(ctx: Context & { connection: RouteHost }, { engine, store, runs, pages, boardsChanged, mcp }: Parts): void {
   const { workspaceRegistry: workspaces } = engine
   const closers = new Set<() => void>()
   ctx.effect(() => () => { for (const close of [...closers]) close() }, 'bundsh-kanban: pages')
 
   const snapshot = (workspace: string | null): Snapshot => ({
-    workspaces: workspaces.list().map(({ id, title }) => ({ id, title, board: store.hasBoard(id) })),
+    ...withAddress(mcp()),
+    workspaces: workspaces.list().map(({ id, title }) => ({ id, title, board: store.hasBoard(id), mcp: store.hasToken(id) })),
     cards: workspace && workspaces.get(workspace) ? store.list(workspace, { archived: true }) : [],
     waiting: runs.waiting(),
   })
@@ -106,6 +109,14 @@ export function registerRoutes(ctx: Context & { connection: RouteHost }, { engin
       case 'delete-board':
         store.deleteBoard(text('workspace'))
         boardsChanged()
+        return reply(200, {})
+      case 'mcp-on': {
+        const id = workspace()
+        if (mcp() === undefined) throw new BoardError('forbidden', 'Agents outside bundsh can reach a board only if bundsh listens on this computer alone.')
+        return reply(200, { token: store.createToken(id) })
+      }
+      case 'mcp-off':
+        store.revokeToken(text('workspace'))
         return reply(200, {})
       case 'create': return reply(200, store.create(USER, workspace(), text('title'), optional('body', text)))
       case 'edit': {

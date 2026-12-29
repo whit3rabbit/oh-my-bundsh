@@ -1,8 +1,8 @@
 /** The board of one workspace: five columns, and dialogs to write, read and start a card. */
 import { useEffect, useId, useState, type DragEvent, type ReactNode } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { Button, Input, Modal, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { STATUSES, spellOut, type Actor, type CardDetail, type CardSummary, type Change, type History, type Status } from '../shared.ts'
+import { Button, Input, Modal, Tag, writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { STATUSES, spellOut, type Actor, type CardDetail, type CardSummary, type Change, type History, type Status, type WorkspaceEntry } from '../shared.ts'
 import { messageOf, read, send, useBoard } from './api.ts'
 import css from './KanbanPage.module.css'
 
@@ -15,7 +15,7 @@ const BLOCKS: Record<string, string> = {
 const REMEMBERED = 'bundsh-kanban.workspace'
 const canStart = ({ status, archived }: CardSummary): boolean => !archived && status !== 'running' && status !== 'done'
 
-type Dialog = { kind: 'new' } | { kind: 'card' | 'start'; id: number } | { kind: 'delete-board' }
+type Dialog = { kind: 'new' } | { kind: 'card' | 'start'; id: number } | { kind: 'delete-board' | 'mcp' }
 type NameOf = (actor: History['actor']) => string
 /** Makes a change, and says whether it worked. A failure is shown at the top of the page or the dialog. */
 type Act = (change: Change) => Promise<boolean>
@@ -201,6 +201,63 @@ function CardDialog({ card, waiting, nameOf, titleOf, openSession, onClose, onSt
   )
 }
 
+function Copied({ label, text }: { label: string; text: string }) {
+  const [state, setState] = useState('Copy')
+  return (
+    <div className={css.bar}>
+      <span>{label}</span>
+      <Button size="sm" variant="outline" className={css.last} aria-label={`Copy: ${label}`} onClick={() => { void writeClipboard(text).then((done) => { setState(done ? 'Copied' : 'Could not copy') }) }}>{state}</Button>
+      <pre className={css.command} tabIndex={0}>{text}</pre>
+    </div>
+  )
+}
+
+/** Lets agents outside bundsh reach the board. The token is in this dialog and nowhere else, so closing it forgets it. */
+function OutsideAgents({ workspace, address, onClose }: { workspace: WorkspaceEntry; address: string | undefined; onClose: () => void }) {
+  const [token, setToken] = useState<string | undefined>(undefined)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | undefined>(undefined)
+  const change = (action: 'mcp-on' | 'mcp-off'): void => {
+    setBusy(true)
+    send({ action, workspace: workspace.id }).then(
+      (answer) => {
+        setToken(answer.token)
+        setError(undefined)
+      },
+      (reason: unknown) => { setError(messageOf(reason)) },
+    ).finally(() => { setBusy(false) })
+  }
+  const on = workspace.mcp || token !== undefined
+  return (
+    <Modal
+      open onClose={onClose} title={`Agents outside bundsh: ${workspace.title}`} closeLabel="Close" contentClassName={css.scroll as string}
+      footer={(
+        <>
+          {on && <Button variant="outline" className={css.danger} disabled={busy} onClick={() => { change('mcp-off') }}>Turn off</Button>}
+          {address && <Button variant={on ? 'outline' : 'primary'} disabled={busy} onClick={() => { change('mcp-on') }}>{on ? 'Make a new token' : 'Turn on'}</Button>}
+        </>
+      )}
+    >
+      <div className={css.form}>
+        <Problem text={error} />
+        <p className={css.note}>Claude Code, Codex and other programs on this computer can use this board over MCP. They can read all of it, including the end of what a session answered, add cards and comments, and change cards in To do. They cannot start, finish, archive or delete a card.</p>
+        {!address && <p className={css.warning} role="note">This works only while bundsh listens on this computer alone, which it does not now.</p>}
+        {on && !token && <p>It is on. The token was shown when it was made. If you lost it, make a new one: the old one stops working at once.</p>}
+        {on && token && address && (
+          <>
+            <p className={css.warning} role="note">Copy the token now. It is not shown again, and whoever has it can use this board.</p>
+            <Copied label="Token" text={token} />
+            <p className={css.note}>Set the variable BUNDSH_KANBAN_TOKEN to it where you start the program, so that it is in no command.</p>
+            <Copied label="Claude Code" text={`claude mcp add --transport http bundsh-kanban ${address} --header 'Authorization: Bearer \${BUNDSH_KANBAN_TOKEN}'`} />
+            <Copied label="Codex" text={`codex mcp add bundsh-kanban --url ${address} --bearer-token-env-var BUNDSH_KANBAN_TOKEN`} />
+            <Copied label="Address, for other programs" text={address} />
+          </>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
 function CardTile({ card, waiting, nameOf, onOpen, onStart, onDrop }: { card: CardSummary; waiting: boolean; nameOf: NameOf; onOpen: () => void; onStart: () => void; onDrop: (event: DragEvent) => void }) {
   return (
     <li
@@ -242,7 +299,7 @@ export function KanbanPage({ useSessions, openSession }: PropsRuntime<'main'> & 
     setChosen(id)
   }
   const titleOf = (session: string): string => sessions[session]?.displayTitle ?? 'A session that is gone'
-  const nameOf: NameOf = actor => actor.kind === 'user' ? 'you' : actor.kind === 'system' ? 'bundsh' : `the agent of “${titleOf(actor.session)}”`
+  const nameOf: NameOf = actor => actor.kind === 'user' ? 'you' : actor.kind === 'system' ? 'bundsh' : actor.kind === 'mcp' ? 'an agent outside bundsh' : `the agent of “${titleOf(actor.session)}”`
   const cards = (snapshot?.cards ?? []).filter(card => archive || !card.archived)
   const isWaiting = ({ session, status }: CardSummary): boolean => status === 'running' && session !== undefined && (snapshot?.waiting.includes(session) ?? false)
   const close = (): void => { setDialog(undefined) }
@@ -273,7 +330,8 @@ export function KanbanPage({ useSessions, openSession }: PropsRuntime<'main'> & 
           <>
             <Button size="sm" variant="primary" onClick={() => { setDialog({ kind: 'new' }) }}>New card</Button>
             <label className={css.note}><input type="checkbox" checked={archive} onChange={(event) => { setArchive(event.target.checked) }} /> Show archive</label>
-            <Button size="sm" className={css.last} onClick={() => { setDialog({ kind: 'delete-board' }) }}>Delete board</Button>
+            <Button size="sm" className={css.last} onClick={() => { setDialog({ kind: 'mcp' }) }}>Outside agents{workspace.mcp ? ': on' : ''}</Button>
+            <Button size="sm" onClick={() => { setDialog({ kind: 'delete-board' }) }}>Delete board</Button>
           </>
         )}
       </header>
@@ -309,6 +367,7 @@ export function KanbanPage({ useSessions, openSession }: PropsRuntime<'main'> & 
       {dialog?.kind === 'new' && workspace && <NewCard workspace={workspace.id} onClose={close} />}
       {dialog?.kind === 'card' && shown && <CardDialog key={shown.id} card={shown} waiting={isWaiting(shown)} nameOf={nameOf} titleOf={titleOf} openSession={openSession} onClose={close} onStart={() => { setDialog({ kind: 'start', id: shown.id }) }} />}
       {dialog?.kind === 'start' && <StartCard id={dialog.id} nameOf={nameOf} onClose={close} onBack={() => { setDialog({ kind: 'card', id: dialog.id }) }} />}
+      {dialog?.kind === 'mcp' && workspace?.board && <OutsideAgents workspace={workspace} address={snapshot?.mcp} onClose={close} />}
       {dialog?.kind === 'delete-board' && workspace && (
         <Modal
           open onClose={close} title={`Delete the board of ${workspace.title}?`} closeLabel="Close" tone="warning"
