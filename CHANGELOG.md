@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+## [0.0.7] - 2026-12-29
+
+A kanban board whose cards start sessions, undo for what a turn did to your files, comments on a diff, the cost of a session, notifications, and a page for MCP servers. The engine is new.
+
 ### Added
 
 - Kanban: a board for each workspace, on the left under **Kanban**. Start a session from a card, and the card moves to **Review** when the session is done, or to **Blocked** when it needs you. Agents can add cards and comments, but only you start and finish them. Nothing changes for agents until you create a board. Turn it off with `bundsh plugin disable kanban`. [How it works](packages/kanban/README.md)
@@ -11,7 +15,6 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Notifications of your system when a session finishes, fails or needs you while you look at something else. They show the session's title, never its messages. Off until you switch them on under **Settings > General > Notifications**. Not tested in the window of `bundsh desktop`
 - Comments on the lines of a diff in the sidebar. **Add to message** puts them into the message box, with the file and the lines they are about
 - **MCP**, below **Skills** in the sidebar on the left: add MCP servers, sign in, test, switch and remove them. Until now you had to edit the profile by hand. Servers that you added there, and those of Claude Code plugins, are on the page too. [How it works](packages/mcp/README.md)
-
 - `/undo` puts the files back as they were before the last turn, and `/redo` brings the changes back. **Undo changes** below an answer does the same for any turn, and can open its message in a new session to change it. You see the list first, and a file that changed since then stays as it is. It covers what the engine recorded since bundsh started
 
 ### Changed
@@ -21,6 +24,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Fixed
 
+- The agent's browser: dragging no longer starts in the wrong place, filling in a form reports what really happened, and what you type goes only to the page that you see. The engine is now `v0.4.0-rc.1-bun1.5.0-r7-privacy`
 - Plugins page: the pictures of several plugins show their present look and labels. The icon of **Context** is a ring, like its gauge
 
 ## [0.0.6] - 2026-12-28
@@ -147,6 +151,7 @@ The first release, with engine `v0.4.0-rc.1-bun1.5.0-privacy`.
 - 22 plugins, of which `auto` and `worktree` are off at first. The [README](https://github.com/whit3rabbit/oh-my-bundsh/tree/v0.0.1#included-plugins) says what each one does
 - The engine's browser, on by default, and its Computer Use on macOS, off by default
 
+[0.0.7]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.3...v0.0.4
