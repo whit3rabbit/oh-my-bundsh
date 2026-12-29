@@ -41,12 +41,12 @@ How to move to a new engine and how to publish a release. What users get, and wh
 
 **Once, before the first run:** turn on "Allow GitHub Actions to create and approve pull requests" under Settings > Actions > General of the repository. Without it the last step fails.
 
-To start it by hand: `gh workflow run sync-catalog.yml`. GitHub switches it off after 60 days without activity in the repository, and says so by email.
+To start it by hand: `gh workflow run sync-catalog.yml`. GitHub switches it off after 60 days without activity in the repository. Switch it on again on the Actions page.
 
 For each pull request:
 
 1. Look at **Changed addresses and headers** first. Users send their keys there, so each address must belong to the same company as before.
-2. Run the command in the description. It asks only the new addresses whether they exist. Put one that does not work, or that you do not trust, into `EXCLUDED_IDS` in `scripts/sync-omniroute-providers.ts` on `main`, and start the job again.
+2. Check out the branch and run the command in the description. It asks only the new addresses whether they exist. Put one that does not work, or that you do not trust, into `EXCLUDED_IDS` in `scripts/sync-omniroute-providers.ts` on `main`, and start the job again.
 3. Look at the prices that are listed as a mistake.
 4. Click **Approve workflows to run**. Merge when the tests pass.
 

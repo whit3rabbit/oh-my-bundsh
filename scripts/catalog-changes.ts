@@ -56,7 +56,7 @@ function describeCatalog(before: Catalog, after: Catalog): string {
     ...section('Changed addresses and headers', moved),
     ...section('Added', added.map(({ provider, displayName, baseURL, label }) => `- [ ] ${code(provider)} ${code(displayName)} ${code(baseURL)}${label ? ` ${code(label)}` : ''}`)),
     ...section('Removed', removed.map(({ provider, displayName }) => `- ${code(provider)} ${code(displayName)}`)),
-    ...contacts.length > 0 ? ['Nothing was contacted to make this. To ask only the new addresses whether they exist, without a key:', `\`\`\`sh\nbun scripts/check-providers.ts ${contacts.join(' ')}\n\`\`\``] : [],
+    ...contacts.length > 0 ? ['Nothing was contacted to make this. To ask only the new addresses whether they exist, without a key, run this on the branch of this pull request:', `\`\`\`sh\nbun scripts/check-providers.ts ${contacts.join(' ')}\n\`\`\``] : [],
     ...moved.length + added.length + removed.length === 0 ? ['Only notes, icons or colors changed.'] : [],
   ].join('\n\n')
 }
