@@ -73,7 +73,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ## 功能
 
-![34 个自带插件，按任务分组。其中 30 个默认开启，worktree、pet、genui 和 auto 默认关闭。](assets/features.svg)
+![33 个自带插件，按任务分组。其中 29 个默认开启，worktree、pet、genui 和 auto 默认关闭。](assets/features.svg)
 
 在**插件 > Oh My BunDSH** 下开关插件，或使用 `bundsh plugin`。[更新日志](CHANGELOG.md)说明各版本带来了什么，以及哪些内容尚未发布。
 
@@ -104,7 +104,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [debug](packages/debug/README.md) | 设置断点、单步执行代码和查看变量。 |
 | [code-review](packages/code-review/README.md) | 用 `/review` 让一个只读 agent 审查改动。 |
 | [read-guard](packages/read-guard/README.md) | 要求 agent 在编辑文件前先读取它。 |
-| [rewind](packages/rewind/README.md) | 用 `/undo` 把文件恢复到某个轮次之前的样子，用 `/redo` 找回改动。 |
+| [commands](packages/commands/README.md) | 用 `/init` 为项目编写 `AGENTS.md`，用 `/undo` 把文件恢复到某个轮次之前的样子，用 `/redo` 找回改动。 |
 
 ### agent 与会话
 
@@ -125,7 +125,6 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [marketplace](packages/marketplace/README.md) | 从 Git 安装 Claude Code 插件和 skill（技能）。程序须经你批准才会运行。 |
 | [skills-manager](packages/skills-manager/README.md) | 创建、导入、停用和共用 skill。 |
 | [mcp](packages/mcp/README.md) | 添加、测试、开关和移除 MCP 服务器。 |
-| [init](packages/init/README.md) | 用 `/init` 让 agent 为你的项目编写 `AGENTS.md`。 |
 | [themes](packages/themes/README.md) | 选择主题，导入主题，或用三种颜色制作主题。 |
 | [gallery](packages/gallery/README.md) | 在插件页面预览和开关插件。 |
 | [banner](packages/banner/README.md) | 启动时显示插件版本。可作为你自己插件的模板。 |

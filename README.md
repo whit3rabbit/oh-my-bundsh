@@ -63,7 +63,7 @@ Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them
 
 ## Features
 
-![34 bundled plugins grouped by task. 30 start enabled. Worktree, pet, genui, and auto are off by default.](assets/features.svg)
+![33 bundled plugins grouped by task. 29 start enabled. Worktree, pet, genui, and auto are off by default.](assets/features.svg)
 
 Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [changelog](CHANGELOG.md) says which version brought what, and what is not released yet.
 
@@ -94,7 +94,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [debug](packages/debug/README.md) | Set breakpoints, step through code and inspect variables. |
 | [code-review](packages/code-review/README.md) | Get changes reviewed by a read-only agent with `/review`. |
 | [read-guard](packages/read-guard/README.md) | Make the agent read a file before it edits it. |
-| [rewind](packages/rewind/README.md) | Put files back as they were before a turn with `/undo`, and bring the changes back with `/redo`. |
+| [commands](packages/commands/README.md) | Write `AGENTS.md` for a project with `/init`, put files back as they were before a turn with `/undo`, and bring the changes back with `/redo`. |
 
 ### Agents and sessions
 
@@ -115,7 +115,6 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [marketplace](packages/marketplace/README.md) | Install Claude Code plugins and skills from Git. You approve programs before they run. |
 | [skills-manager](packages/skills-manager/README.md) | Create, import, disable and share skills. |
 | [mcp](packages/mcp/README.md) | Add, test, switch and remove MCP servers. |
-| [init](packages/init/README.md) | Have the agent write `AGENTS.md` for your project with `/init`. |
 | [themes](packages/themes/README.md) | Choose a theme, import one or build one from three colors. |
 | [gallery](packages/gallery/README.md) | Preview and switch plugins on the Plugins page. |
 | [banner](packages/banner/README.md) | Show the plugin version at startup. A template for your own plugin. |

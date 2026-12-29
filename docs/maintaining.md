@@ -11,6 +11,7 @@ How to move to a new engine and how to publish a release. What users get, and wh
 
    ```sh
    bun run engine:build
+   bun scripts/build-commands.ts
    bun scripts/build-context.ts
    bun scripts/build-genui.ts
    bun scripts/build-ghostty.ts
@@ -21,7 +22,6 @@ How to move to a new engine and how to publish a release. What users get, and wh
    bun scripts/build-notify.ts
    bun scripts/sync-model-facts.ts
    bun scripts/build-providers.ts
-   bun scripts/build-rewind.ts
    bun scripts/build-sidebar.ts
    bun scripts/build-skills-manager.ts
    bun scripts/build-system-prompt.ts

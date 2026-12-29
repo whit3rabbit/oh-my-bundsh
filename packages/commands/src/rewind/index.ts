@@ -1,5 +1,5 @@
 /**
- * @bundsh/rewind: `/undo` and `/redo`, and the same below an answer. Only the user can start it: the model gets no tool, and
+ * `/undo` and `/redo`, and the same below an answer. Only the user can start it: the model gets no tool, and
  * the routes answer only the signed-in owner. It writes files only after they were listed and the user agreed.
  */
 import type { Context } from '@deepseek-ai/cordis'
@@ -12,8 +12,7 @@ import type {} from '@deepseek-ai/dsh-user-questions'
 import { Rewind, RewindError, type WorkspaceChanges } from './rewind.ts'
 import { describe, files, REWIND_ROUTE, type FilesView } from './shared.ts'
 
-export const name = 'bundsh-rewind'
-export const inject = ['agents', 'commands', 'fs', 'sessions', 'userQuestions', 'workspaceChanges']
+export const rewindServices = ['agents', 'commands', 'fs', 'sessions', 'userQuestions', 'workspaceChanges']
 
 /** Files named in a question. The rest are counted. */
 const SHOWN = 20
@@ -29,7 +28,7 @@ const reply = (status: number, body: object): Response => Response.json(body, { 
 const ACTIONS = { restore: 'put back', create: 'bring back', delete: 'delete', rename: 'rename back' }
 const AGAIN = { restore: 'change again', create: 'create again', delete: 'delete again', rename: 'rename again' }
 
-export function apply(ctx: Context): void {
+export function registerRewind(ctx: Context): void {
   const changes = (ctx as Context & { workspaceChanges: WorkspaceChanges }).workspaceChanges
   // Older engines keep the content but do not give it out.
   if (typeof changes.contents !== 'function') {
@@ -74,13 +73,13 @@ export function apply(ctx: Context): void {
     }
   }
   ctx.commands.register({
-    definitionId: brandString<CommandDefinitionId>('@bundsh/rewind/undo'),
+    definitionId: brandString<CommandDefinitionId>('@bundsh/commands/undo'),
     name: 'undo',
     description: 'Put the files back as they were before the last turn',
     handler: command('undo'),
   })
   ctx.commands.register({
-    definitionId: brandString<CommandDefinitionId>('@bundsh/rewind/redo'),
+    definitionId: brandString<CommandDefinitionId>('@bundsh/commands/redo'),
     name: 'redo',
     description: 'Bring back the changes to files that /undo took away',
     handler: command('redo'),

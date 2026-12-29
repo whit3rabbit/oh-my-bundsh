@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Slash commands",
+    "description": "Type /init to have the agent write AGENTS.md for your project. Type /undo to put the files back as they were before a turn, and /redo to bring the changes back."
+  }
+}

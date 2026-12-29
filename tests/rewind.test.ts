@@ -3,12 +3,12 @@ import { describe, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { repeatOf } from '../packages/rewind/src/rewind.ts'
-import { REWIND_ROUTE, type FilesView, type Outcome, type TurnView } from '../packages/rewind/src/shared.ts'
-import { buildClient } from '../scripts/build-rewind.ts'
+import { repeatOf } from '../packages/commands/src/rewind/rewind.ts'
+import { REWIND_ROUTE, type FilesView, type Outcome, type TurnView } from '../packages/commands/src/rewind/shared.ts'
+import { buildClient } from '../scripts/build-commands.ts'
 import { freshEnv, open, packages, runAgents, scripted, temp, type Scenario, type Step } from './helpers.ts'
 
-const lib = join(packages, 'rewind/lib')
+const lib = join(packages, 'commands/lib')
 const windows = process.platform === 'win32'
 
 function repository(files: Record<string, string>): string {
@@ -243,7 +243,7 @@ describe('in the real engine', () => {
 
   test('serves the browser half', async () => {
     await open(freshEnv(), async (page, get) => {
-      const url = /"id":"@bundsh\/rewind","url":"([^"]+)"/u.exec(page)?.[1]
+      const url = /"id":"@bundsh\/commands","url":"([^"]+)"/u.exec(page)?.[1]
       expect(url).toBeDefined()
       const served = await (await get(`/${url}`)).text()
       expect(served.startsWith(readFileSync(join(lib, 'client.js'), 'utf8').trimEnd().slice(0, 1_000))).toBe(true)

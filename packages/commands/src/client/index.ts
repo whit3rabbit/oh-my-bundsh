@@ -1,4 +1,4 @@
-/** Client entry for `@bundsh/rewind`: a button below each answer whose turn changed files. */
+/** Client entry for `@bundsh/commands`: a button below each answer whose turn changed files. */
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'

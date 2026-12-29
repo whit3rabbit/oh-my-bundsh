@@ -1,8 +1,8 @@
-/** /init, typed in the real engine. The scripted model does what a real one is asked to do. */
+/** /init and what the commands share. /undo and /redo have rewind.test.ts. Here /init is typed in the real engine. The scripted model does what a real one is asked to do. */
 import { expect, test } from 'bun:test'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { prompt } from '../packages/init/src/prompt.ts'
+import { prompt, registerInit } from '../packages/commands/src/init.ts'
 import { runAgents, temp } from './helpers.ts'
 
 test('/init starts a turn that can write AGENTS.md, and passes on what the user added', async () => {
@@ -31,10 +31,20 @@ test('/init starts a turn that can write AGENTS.md, and passes on what the user 
 test('a session that starts with /init has a message of the user, which smart routes and auto mode need', async () => {
   const { currentTurn } = await import('../packages/router/src/adapter.ts')
   const sent: unknown[] = []
-  const { apply } = await import('../packages/init/src/index.ts')
-  let handler: ((invocation: object) => unknown) | undefined
-  apply({ commands: { register: (command: { handler: typeof handler }) => { handler = command.handler } } } as never)
+    let handler: ((invocation: object) => unknown) | undefined
+  registerInit({ commands: { register: (command: { handler: typeof handler }) => { handler = command.handler } } } as never)
   handler?.({ agent: { followup: (message: unknown) => sent.push(message) }, rawInput: '' })
   expect(sent).toHaveLength(1)
   expect(currentTurn(sent as never)?.text).toBe(prompt(''))
 })
+
+test('/init works in an engine without what /undo needs', async () => {
+  const cwd = temp()
+  mkdirSync(join(cwd, '.git'))
+  const { init } = await runAgents(
+    { init: { cwd, commands: ['/undo', '/init', { until: 'agent' }], steps: [{ say: 'Nothing to do' }] } }, {},
+    [{ id: 'workspace-changes', disabled: true }],
+  )
+  expect(init?.replies).toEqual([{ kind: 'unknown' }, { kind: 'success' }])
+  expect(init?.heard).toEqual([prompt('')])
+}, 60_000)

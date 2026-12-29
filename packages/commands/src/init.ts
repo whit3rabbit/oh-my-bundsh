@@ -1,3 +1,8 @@
+/** /init: the agent reads the project and writes or improves its AGENTS.md. */
+import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-commands'
+import { createUserMessage } from '@deepseek-ai/dsh-llm'
+
 /** The chat shows this as the user's message, and names the session after it, so it is short and starts with what it does. */
 const PROMPT = `Write AGENTS.md for this project, the file that coding agents read at the start of every session.
 
@@ -20,4 +25,20 @@ At the end, tell me in a few lines what you wrote or changed, and what I should 
 
 export function prompt(notes: string): string {
   return notes === '' ? PROMPT : `${PROMPT}\n\nThis matters to me here:\n${notes}`
+}
+
+export function registerInit(ctx: Context): void {
+  ctx.commands.register({
+    name: 'init',
+    description: 'Have the agent read the project and write its AGENTS.md, or improve the one it has',
+    input: { hint: 'Leave empty, or say what matters in this project' },
+    handler({ agent, rawInput }) {
+      agent.followup(createUserMessage({
+        content: [{ type: 'text', text: prompt(rawInput.trim()) }],
+        // The user asked for this. Smart routes and auto mode look for the user's message, and would not count another kind.
+        source: { kind: 'user' },
+      }))
+      return { kind: 'success' }
+    },
+  })
 }

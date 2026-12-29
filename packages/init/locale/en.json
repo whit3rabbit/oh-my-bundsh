@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Project instructions",
-    "description": "Type /init, and the agent reads your project and writes AGENTS.md: the commands, structure and rules that every later session starts with. If you have one, it improves it."
-  }
-}

@@ -45,10 +45,8 @@
       name: '@bundsh/context'
     - id: bundsh-read-guard
       name: '@bundsh/read-guard'
-    - id: bundsh-init
-      name: '@bundsh/init'
-    - id: bundsh-rewind
-      name: '@bundsh/rewind'
+    - id: bundsh-commands
+      name: '@bundsh/commands'
     - id: bundsh-sidebar
       name: '@bundsh/sidebar'
     - id: bundsh-thinking
