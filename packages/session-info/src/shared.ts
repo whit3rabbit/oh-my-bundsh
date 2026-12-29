@@ -12,8 +12,8 @@ export const PAGE_MAX = 200
 export const PREVIEW_CHARS = 160
 
 /**
- * The tokens of one model reply, as the provider counted them. The three input counts do not overlap. There is no
- * price: the engine has none for any model, so this shows tokens and says nothing of money.
+ * The tokens of one model reply, as the provider counted them. The three input counts do not overlap, and the output
+ * includes the reasoning.
  */
 export interface Usage {
   /** What was sent that the provider had not cached. */
@@ -25,6 +25,31 @@ export interface Usage {
 }
 
 export const NO_USAGE: Usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: null }
+
+/** What model calls cost in US dollars, and how many of them are not in it, because their price or tokens are not known. */
+export interface Cost { usd: number; unknown: number }
+export const NO_COST: Cost = { usd: 0, unknown: 0 }
+
+/** In US dollars for a million tokens. A cache price is null when it is the same as for input. */
+export interface OwnPrice { input: number; output: number; cacheRead: number | null; cacheWrite: number | null }
+export interface Price extends OwnPrice {
+  /** What counts instead once the input of a call is larger than `size` tokens, smallest first. */
+  larger: readonly (OwnPrice & { size: number })[]
+  /** `own` when the user typed it. */
+  from: 'list' | 'own'
+}
+/** What Settings > Prices shows. */
+export interface PriceStatus {
+  date: string
+  /** False for the list that ships with bundsh. */
+  fetched: boolean
+  models: number
+  /** Whether looking at a session may fetch a newer list. */
+  auto: boolean
+  busy: boolean
+  error: string | null
+  own: readonly (OwnPrice & { model: string })[]
+}
 
 /** Everything a request sent: its fresh input, what it wrote to the cache and what it read from it. */
 export function contextOf(usage: Pick<Usage, 'input' | 'cacheRead' | 'cacheWrite'>): number {
@@ -53,6 +78,8 @@ export interface ModelEntry extends Base {
   durationMs: number | null
   firstTokenMs: number | null
   usage: Usage
+  /** In US dollars, estimated. Null when it is not known. */
+  cost: number | null
   stopReason: string
   error: string | null
   textChars: number
@@ -138,9 +165,9 @@ export type Span =
   | { kind: 'marker'; key: string; entry: number; at: number; marker: Marker }
 
 /** Sums over a run or the whole trace. */
-export interface Totals { modelCalls: number; toolCalls: number; errors: number; usage: Usage }
+export interface Totals { modelCalls: number; toolCalls: number; errors: number; usage: Usage; cost: Cost }
 
-export const NO_TOTALS: Totals = { modelCalls: 0, toolCalls: 0, errors: 0, usage: NO_USAGE }
+export const NO_TOTALS: Totals = { modelCalls: 0, toolCalls: 0, errors: 0, usage: NO_USAGE, cost: NO_COST }
 
 /** A turn and the work it started. */
 export interface Run {
@@ -198,7 +225,14 @@ export interface Context {
 export interface Detail { prompt: Prompt; context: Context }
 
 /** One model's usage over the whole session. */
-export interface ModelUsage { model: string; calls: number; usage: Usage }
+export interface ModelUsage {
+  model: string
+  calls: number
+  usage: Usage
+  cost: Cost
+  /** Null when it is not known. */
+  price: Price | null
+}
 
 /** A session the session started: a subagent. */
 export interface Child { id: string; name: string; mode: string; state: string | null }
@@ -228,6 +262,8 @@ export interface Overview {
   totals: Totals
   children: readonly Child[]
   models: readonly ModelUsage[]
+  /** The day of the price list. */
+  pricesFrom: string
   process: Process
 }
 

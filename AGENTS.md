@@ -33,7 +33,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `banner` | Smallest working plugin. Copy it to start a new one |
 | `code-review` | `/review`. Its reviewer must stay unable to write |
 | `compact` | `/compact` and `/autocompact` |
-| `context` | A gauge beside the model picker, whose popup says what fills the context. Its routes send counts and names, never the text of a message. It reaches `compact` only through an optional service |
+| `context` | Two gauges beside the model picker. The popup of one says what fills the context. Its routes send counts and names, never the text of a message. It reaches `compact` only through an optional service. The other shows tokens per second. An estimate must always show `~`. It must not subscribe to `useTrajectory`, which would keep that view up to date in every session |
 | `debug` | Runs programs in a debugger. It must never do more than the shell tool may |
 | `dispatch` | Child agents and messages between sessions: `dispatch_task`, `/team`, `/talk`, `/fork` and more. A read-only task must keep its limits, and a model may never make a session with wider permissions act without the user's approval. See [Trust boundaries](docs/architecture.md#trust-boundaries) |
 | `gallery` | The "Oh My BunDSH" group on the Plugins page. Its pictures must come from the packages, never from an address |
@@ -51,12 +51,10 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `read-guard` | Turns on the engine's read-before-edit policy |
 | `router` | Smart routes: chooses a model for each message by how demanding it is, and another when one fails. It must not ask another model after a refusal, and its status must never hold the text of a message. It registers no provider until a route exists |
 | `schema-compat` | Adapts the sent copy of tool schemas to each endpoint. A rewrite may accept more than the original, never less, and must not edit its input |
-| `session-info` | **Session info**, a view beside Trajectory and a tab of the right sidebar: a session's runs with their model and tool calls, tokens, the prompt and tools in effect, and its stored events, read from its log, and its requests. It may only read: no tool for the model, and nothing written to disk. It reaches `network` only through an optional service. Requests are matched to calls by time, so it must never present a match as certain when several calls ran |
+| `session-info` | **Session info**, a view beside Trajectory and a tab of the right sidebar: a session's runs with their model and tool calls, tokens, the prompt and tools in effect, and its stored events, read from its log, and its requests. It may only read a session: no tool for the model, and nothing of a session written to disk. It estimates the cost from a price list: an unknown price must never show as 0 or be taken from another host. It may go online only for that list, on a click or once the user turned on updates, and never at startup. It reaches `network` only through an optional service. Requests are matched to calls by time, so it must never present a match as certain when several calls ran. It also turns on the engine's Statistics tab, and must work without it |
 | `session-search` | Turns on the engine's session search, and makes a search wait for its index |
 | `sidebar` | Files, editor, Git, tasks and terminals beside the chat. Every Git command must go through `guardedGit()`, so that nothing a repository names can run |
 | `skills-manager` | Skills page: browse, toggle, create, import and trash, and add and remove as `npx skills` does. It must never run `npx`, and never delete a skill that is not in the lock file. It reaches `marketplace` only through an optional service |
-| `speed` | Tokens per second beside the message box. An estimate must always show `~`. It must not subscribe to `useTrajectory`, which would keep that view up to date in every session |
-| `stats` | Turns on the engine's Statistics tab |
 | `system-prompt` | **Settings > System prompt**: the start of the system prompt, which the user can change and reset. Without a saved text it must change nothing. It replaces only the engine's opener and the stock model line, never the persona of a mode or a child agent, and no text may make a message fail |
 | `themes` | **Settings > Themes** and the format [`bundsh-theme/v1`](docs/themes.md). Never keep or send the text of a theme's value, only what `hex()` or `parseRadius()` wrote. It must refuse main text that cannot be read, which could hide an approval |
 | `thinking` | `/effort`, a control in the composer and a shortcut for the thinking effort |
@@ -125,13 +123,14 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `auto`, `context`, `genui`, `ghostty`, `mcp`, `model-switch`, `network`, `notify`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `speed`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `auto`, `context`, `genui`, `ghostty`, `mcp`, `model-switch`, `network`, `notify`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `lib/skills-runner.js` and its licenses in `skills-manager` | `bun scripts/build-skills-runner.ts` |
 | `src/vendor` in `genui` | `bun scripts/copy-genui.ts <genui checkout>` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |
 | `src/engine` in `lsp` | `bun scripts/copy-lsp.ts` |
 | `src/engine` in `marketplace` | `bun scripts/copy-hooks.ts` |
 | `src/engine` in `mcp` | `bun scripts/copy-mcp.ts` |
+| `prices.json` in `session-info` | `bun scripts/sync-prices.ts` (goes online) |
 | `src/model-facts.generated.ts` in `providers` | `bun scripts/sync-model-facts.ts` |
 | `pets/whale/spritesheet.png` in `pet` | `bun scripts/draw-whale.ts` |
 

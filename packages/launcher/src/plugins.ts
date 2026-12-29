@@ -1,5 +1,5 @@
 /** Shows the plugins that ship with bundsh and turns each one on or off for this user. */
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, rmSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BROWSER_ROW, BUNDLE, PROFILE, profileDir, save as write, setBrowser } from './profile.ts'
@@ -35,6 +35,35 @@ function shipped(): Row[] {
 }
 
 const shortName = (id: string): string => id.replace(/^bundsh-/u, '')
+
+/** Plugins that are part of another one now. */
+const MERGED: Record<string, string> = { speed: 'context', stats: 'session-info' }
+
+/**
+ * Remove what an earlier version left in the profile for a plugin that is part of another one now: its link, which leads
+ * nowhere, and the switch, about which the engine would warn at every start. The plugin it moved into is not turned off
+ * instead, because the user never asked for that.
+ */
+export function forgetMerged(home: string): void {
+  const file = join(profileDir(home), 'cordis.patch.yml')
+  const before = existsSync(file) ? readFileSync(file, 'utf8') : ''
+  let text = before
+  for (const short of Object.keys(MERGED)) {
+    const link = join(profileDir(home), 'node_modules/@bundsh', short)
+    // A real directory is a package that the user installed.
+    if (lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      try {
+        unlinkSync(link)
+      } catch (error) {
+        // Another bundsh that started at the same time was faster.
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      }
+    }
+    const id = `bundsh-${short}`
+    if (text.includes(id)) text = withOverride(text, id, true, true)
+  }
+  if (text !== before) save(file, text)
+}
 
 /** Shown at the first start, because setup asks nothing. */
 export function pluginHint(): string {
@@ -92,6 +121,9 @@ function save(file: string, text: string): void {
 export async function setPlugin(engine: string, home: string, wanted: string, on: boolean): Promise<boolean> {
   const plugins = await listPlugins(engine, home)
   const plugin = plugins.find(({ id, short }) => [short, id, `@bundsh/${short}`].includes(wanted))
+  const short = shortName(wanted.replace(/^@bundsh\//u, ''))
+  const into = Object.hasOwn(MERGED, short) ? MERGED[short] : undefined
+  if (!plugin && into) throw new Error(`${short} is part of ${into} now. To turn both on or off, use: bundsh plugin enable ${into}, or disable ${into}`)
   if (!plugin) throw new Error(`no plugin named "${wanted}" ships with bundsh. Choose from: ${plugins.map(({ short }) => short).join(', ')}`)
   if (plugin.on === on) return false
   if (plugin.id === BROWSER_ROW) {

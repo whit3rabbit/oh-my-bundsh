@@ -120,6 +120,38 @@ describe('the numbers in the popup', () => {
   })
 })
 
+describe('the browser half', () => {
+  /** Runs it with only some of the engine's slots and services, and says which of our controls appear. */
+  function controls(slots: string[], services: string[]): string[] {
+    let load: { factory(require: (name: string) => unknown): { apply(ctx: object): void } } | undefined
+    const shown: string[] = []
+    new Function('window', 'document', clientBundle)({ __ModuleLoader__: { load: (module: typeof load) => { load = module } } }, undefined)
+    const ctx = {
+      sessions: { binding: () => undefined },
+      inject: (names: string[], run: (scope: object) => void) => { if (names.every(name => services.includes(name))) run(ctx) },
+      slots: {
+        inject: (name: string, run: () => unknown) => { if (slots.includes(name)) Array.from((run() ?? []) as Iterable<unknown>) },
+        register: ({ id }: { id?: string }) => { if (id) shown.push(id) },
+      },
+    }
+    load!.factory(() => ({})).apply(ctx)
+    return shown.sort()
+  }
+  const input = 'conversation.input.right'
+  const meter = 'conversation.composer.meter'
+
+  test('shows both gauges, and either one without what only the other needs', () => {
+    expect(controls([input, meter], ['sessions'])).toEqual(['bundsh-context', 'bundsh-speed'])
+    expect(controls([input], ['sessions'])).toEqual(['bundsh-speed'])
+    expect(controls([input, meter], [])).toEqual(['bundsh-context'])
+  })
+
+  test('keeps the class names of its two style sheets apart', () => {
+    expect(clientBundle).toContain('.bundsh-context-Speed_speed')
+    expect(clientBundle).toContain('.bundsh-context-ContextControl_trigger')
+  })
+})
+
 describe('in the real engine', () => {
   /** A session that stays open, and the page's way to ask about it. */
   async function withSession(env: Record<string, string | undefined>, use: (ask: (path: string, init?: RequestInit) => Promise<Response>, url: string) => Promise<void>): Promise<void> {

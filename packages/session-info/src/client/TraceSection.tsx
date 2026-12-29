@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { contextOf, INFO_ROUTE, type Entry, type Json, type Marker, type Network, type Request, type Run, type Span } from '../shared.ts'
 import { traceOf } from '../trace.ts'
 import { hostOf, isFailed, outcomeOf, placeAll, type Placed } from '../network.ts'
-import { bytes, clock, compact, count, duration, moment, percent } from '../format.ts'
+import { bytes, clock, compact, costText, count, dollars, duration, moment, percent } from '../format.ts'
 import type { Target } from './NetworkSection.tsx'
 import { Block, Figures, Fold, Json as JsonView, Mono, Pairs } from './parts.tsx'
 import css from './SessionInfo.module.css'
@@ -66,6 +66,7 @@ export function TraceSection({ entries, more, error, busy, live, session, earlie
         ['Input', compact(context)],
         ['Output', compact(totals.usage.output)],
         ['Cache hit', percent(totals.usage.cacheRead, context)],
+        ['Cost', costText(totals.cost, totals.modelCalls)],
       ]} />
       {more ? <p className={css.note}>Of the entries loaded so far. Load earlier entries to count them too.</p> : null}
       <Block title="Context per request" note="The input tokens of each model call. The stronger shade came from the provider's cache, and a dashed line stands before the first call after a compaction.">
@@ -126,6 +127,7 @@ function RunView({ run, live, open, session, requests, target, go }: {
       end={
         <span className={css.faded}>
           {clock(run.start)} · {duration(end - run.start)} · {count(run.totals.modelCalls)}/{count(run.totals.toolCalls)}
+          {run.totals.cost.unknown < run.totals.modelCalls ? ` · ${costText(run.totals.cost, run.totals.modelCalls)}` : null}
           {run.failed ? <span className={css.error}> · {run.reason}</span> : null}
           {!run.ended ? <span className={css.faded}> · open</span> : null}
         </span>
@@ -303,6 +305,7 @@ function detailPairs(span: Span): (readonly [string, ReactNode | null])[] {
         ['Cache write', count(data.usage.cacheWrite)],
         ['Output', count(data.usage.output)],
         ['Reasoning', data.usage.reasoning === null ? null : count(data.usage.reasoning)],
+        ['Cost', data.cost === null ? 'Unknown' : `~${dollars(data.cost)}`],
         ['Text', `${count(data.textChars)} characters`],
         ['Thinking', data.thinkingChars === 0 ? null : `${count(data.thinkingChars)} characters`],
         ['Calls', data.calls.length === 0 ? null : data.calls.map((call) => call.name).join(', ')],

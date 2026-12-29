@@ -85,8 +85,6 @@
         "@bundsh/session-search": "workspace:*",
         "@bundsh/sidebar": "workspace:*",
         "@bundsh/skills-manager": "workspace:*",
-        "@bundsh/speed": "workspace:*",
-        "@bundsh/stats": "workspace:*",
         "@bundsh/system-prompt": "workspace:*",
         "@bundsh/themes": "workspace:*",
         "@bundsh/thinking": "workspace:*",
@@ -894,32 +892,6 @@
         "@deepseek-ai/dsh-subprocess",
       ],
     },
-    "packages/speed": {
-      "name": "@bundsh/speed",
-      "version": "0.0.1",
-      "devDependencies": {
-        "@deepseek-ai/cordis": "4.3.0",
-      },
-      "peerDependencies": {
-        "@deepseek-ai/cordis": "~4.3.0",
-      },
-      "optionalPeers": [
-        "@deepseek-ai/cordis",
-      ],
-    },
-    "packages/stats": {
-      "name": "@bundsh/stats",
-      "version": "0.0.1",
-      "devDependencies": {
-        "@deepseek-ai/cordis": "4.3.0",
-      },
-      "peerDependencies": {
-        "@deepseek-ai/cordis": "~4.3.0",
-      },
-      "optionalPeers": [
-        "@deepseek-ai/cordis",
-      ],
-    },
     "packages/system-prompt": {
       "name": "@bundsh/system-prompt",
       "version": "0.0.1",
@@ -1126,10 +1098,6 @@
     "@bundsh/sidebar": ["@bundsh/sidebar@workspace:packages/sidebar"],
 
     "@bundsh/skills-manager": ["@bundsh/skills-manager@workspace:packages/skills-manager"],
-
-    "@bundsh/speed": ["@bundsh/speed@workspace:packages/speed"],
-
-    "@bundsh/stats": ["@bundsh/stats@workspace:packages/stats"],
 
     "@bundsh/system-prompt": ["@bundsh/system-prompt@workspace:packages/system-prompt"],
 

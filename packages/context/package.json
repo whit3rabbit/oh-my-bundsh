@@ -1,7 +1,7 @@
 {
   "name": "@bundsh/context",
   "version": "0.0.1",
-  "description": "What fills the context, in a popup beside the model picker, with a choice of when to compact",
+  "description": "What fills the context, in a popup beside the model picker, with a choice of when to compact, and how fast the model writes",
   "icon": "./icon.svg",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/context" },

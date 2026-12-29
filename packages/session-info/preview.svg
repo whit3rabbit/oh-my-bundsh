@@ -14,8 +14,11 @@
   <text x="32" y="64" class="h">What a session</text>
   <text x="32" y="96" class="h">did, and spent</text>
   <text x="32" y="126" class="s">Each run with its model and</text>
-  <text x="32" y="145" class="s">tool calls, the tokens and cache</text>
-  <text x="32" y="164" class="s">hits, and the prompt in effect</text>
+  <text x="32" y="145" class="s">tool calls, tokens, cache hits</text>
+  <text x="32" y="164" class="s">and estimated cost, and the</text>
+  <text x="32" y="183" class="s">prompt in effect.</text>
+  <text x="32" y="211" class="s">Statistics for each turn</text>
+  <text x="32" y="230" class="s">and step.</text>
   <rect x="244.5" y="16.5" width="372" height="328" rx="12" class="card"/>
   <path d="M262 52.5h337" class="line"/>
   <text x="262" y="44" class="b">Overview</text>

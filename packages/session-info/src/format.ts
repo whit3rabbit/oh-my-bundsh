@@ -1,4 +1,5 @@
 /** How the tab writes numbers, sizes and spans of time. Pure, so that both halves and the tests can use them. */
+import type { Cost } from './shared.ts'
 
 const PLAIN = new Intl.NumberFormat('en', { maximumFractionDigits: 0 })
 const SHORT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
@@ -13,6 +14,20 @@ export function count(n: number): string {
 /** A count made short: 20.2K, 1.2M. */
 export function compact(n: number): string {
   return SHORT.format(n)
+}
+
+/** An amount in US dollars, short: $12.34, $0.0042. */
+export function dollars(usd: number): string {
+  if (usd === 0) return '$0'
+  if (usd < 0.0001) return '<$0.0001'
+  return `$${new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: usd < 1 ? 4 : 2 }).format(usd)}`
+}
+
+/** What `calls` calls cost, never as if it were known when it is not. `~` because it is counted from a list, not from a bill. */
+export function costText(cost: Cost, calls: number): string {
+  if (calls === 0) return '—'
+  if (cost.unknown >= calls) return 'Unknown'
+  return `${cost.unknown > 0 ? 'over ' : ''}~${dollars(cost.usd)}`
 }
 
 /** A size in bytes, in the unit that fits it: 840 bytes, 12.5 KB, 1.2 MB. */

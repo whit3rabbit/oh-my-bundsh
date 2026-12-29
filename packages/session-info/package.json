@@ -1,19 +1,20 @@
 {
   "name": "@bundsh/session-info",
   "version": "0.0.1",
-  "description": "Shows what a session did and what it sent: each run with its model and tool calls, tokens, cache hits and errors, the system prompt and tools in effect, and the stored data",
+  "description": "Shows what a session did and what it sent: each run with its model and tool calls, tokens, estimated cost, cache hits and errors, the system prompt and tools in effect, and the stored data. Also adds the Statistics tab",
   "icon": "./icon.svg",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/session-info" },
   "publishConfig": { "access": "public" },
   "type": "module",
   "exports": { ".": "./index.js", "./client": "./lib/client.js", "./locale/*.json": "./locale/*.json", "./package.json": "./package.json" },
-  "files": ["index.js", "icon.svg", "preview.svg", "locale", "src", "lib"],
+  "files": ["index.js", "icon.svg", "preview.svg", "locale", "prices.json", "src", "lib", "THIRD-PARTY-NOTICES.md"],
   "engines": { "bun": ">=1.5.0", "dsh": "^0.4.0-rc.1" },
   "dsh": {
     "client": {
       "inject": [
         "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-settings",
         "@deepseek-ai/dsh-client-ui-sidebar-right",
         "@deepseek-ai/dsh-client-ui-primitives"
       ],

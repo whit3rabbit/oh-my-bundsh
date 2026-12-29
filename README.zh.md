@@ -73,7 +73,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ## 功能
 
-![33 个自带插件，按任务分组。其中 29 个默认开启，worktree、pet、genui 和 auto 默认关闭。](assets/features.svg)
+![31 个自带插件，按任务分组。其中 27 个默认开启，worktree、pet、genui 和 auto 默认关闭。](assets/features.svg)
 
 在**插件 > Oh My BunDSH** 下开关插件，或使用 `bundsh plugin`。[更新日志](CHANGELOG.md)说明各版本带来了什么，以及哪些内容尚未发布。
 
@@ -89,8 +89,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [router](packages/router/README.md) | 让智能路由按难度选择模型，并在模型失败时换用另一个。 |
 | [system-prompt](packages/system-prompt/README.md) | 查看、修改和重置系统提示词的开头。 |
 | [thinking](packages/thinking/README.md) | 用滑块、快捷键或 `/effort` 设置推理强度。 |
-| [context](packages/context/README.md) | 查看上下文窗口被什么占用，以及何时生成摘要。 |
-| [speed](packages/speed/README.md) | 查看模型每秒输出多少 token。 |
+| [context](packages/context/README.md) | 查看上下文窗口被什么占用、何时生成摘要，以及模型每秒输出多少 token。 |
 | [compact](packages/compact/README.md) | 用 `/compact` 或 `/autocompact` 为长对话生成摘要。 |
 | [schema-compat](packages/schema-compat/README.md) | 为 Kimi、Gemini、OpenAI 等调整 MCP 工具的 schema。 |
 
@@ -112,8 +111,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | --- | --- |
 | [dispatch](packages/dispatch/README.md) | 委派任务、fork 对话，以及向其他会话发送消息。 |
 | [session-search](packages/session-search/README.md) | 让 agent 查找同一目录下以往的会话。 |
-| [stats](packages/stats/README.md) | 查看每个轮次或步骤的 token 用量、缓存命中和耗时。 |
-| [session-info](packages/session-info/README.md) | 在一条时间线上查看会话做了什么、发送了什么。 |
+| [session-info](packages/session-info/README.md) | 在一条时间线上查看会话做了什么、发送了什么、花费多少，以及每个轮次或步骤的 token 用量和耗时。 |
 | [network](packages/network/README.md) | 审计 BunDSH 自身发送和接收的内容。 |
 | [herdr](packages/herdr/README.md) | 在 Herdr 中查看状态和收发消息。 |
 | [notify](packages/notify/README.md) | 会话完成或需要你处理时，通过系统通知告诉你。 |
@@ -201,6 +199,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 - Git 网络操作，以及文件预览中的网页内容
 - `bundsh setup`、`bundsh plugin`、`/marketplace`、`/skills add` 和 `update`，以及 Skills 页面的 Marketplace 标签页
 - `/auto setup`、使用托管模型的 Auto mode，以及连接 Petdex 后的**设置 > Pet**
+- 更新价格时的**设置 > Prices**，以及在那里开启自动更新后的 Session info
 
 详情见引擎的[隐私记录](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md)。
 

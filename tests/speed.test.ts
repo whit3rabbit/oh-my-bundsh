@@ -1,12 +1,6 @@
+/** The speed beside the message box, which `context` shows. tests/context.test.ts covers its browser build. */
 import { describe as group, expect, test } from 'bun:test'
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { describe, estimateTokens, formatSeconds, formatSpeed, Meter, speedOf, type Entry, type Reading } from '../packages/speed/src/meter.ts'
-import { buildClient } from '../scripts/build-speed.ts'
-import { freshEnv, open, packages, temp } from './helpers.ts'
-
-const lib = join(packages, 'speed/lib')
-const clientBundle = readFileSync(join(lib, 'client.js'), 'utf8')
+import { describe, estimateTokens, formatSeconds, formatSpeed, Meter, speedOf, type Entry, type Reading } from '../packages/context/src/meter.ts'
 
 /** Eight characters, so that it counts as two tokens. */
 const TWO = 'abcdefgh'
@@ -175,23 +169,4 @@ group('the text', () => {
     })
     expect(Math.min(...times)).toBeLessThan(100)
   })
-})
-
-group('in the real engine', () => {
-  test.concurrent('serves the browser half', async () => {
-    await open(freshEnv(), async (page, get) => {
-      const url = /"id":"@bundsh\/speed","url":"([^"]+)"/u.exec(page)?.[1]
-      expect(url).toBeDefined()
-      const served = await (await get(`/${url}`)).text()
-      expect(served.startsWith(clientBundle.trimEnd().slice(0, 1_000))).toBe(true)
-    })
-  }, 60_000)
-
-  test.concurrent('lib is up to date', async () => {
-    const out = temp()
-    await buildClient(out)
-    expect(readdirSync(out).sort()).toEqual(readdirSync(lib).sort())
-    // Not toEqual: its message would hold both files.
-    for (const name of readdirSync(lib)) expect([name, readFileSync(join(out, name), 'utf8') === readFileSync(join(lib, name), 'utf8')]).toEqual([name, true])
-  }, 60_000)
 })

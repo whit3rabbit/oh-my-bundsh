@@ -1,14 +1,14 @@
 /** The overview of a session, the prompt and tools in effect, the context of the next request, and the stored entries. */
 import { useEffect, useState, type ReactNode } from 'react'
-import { contextOf, type Detail, type Entry, type Json, type Network, type Overview, type Prompt, type Usage } from '../shared.ts'
-import { bytes, compact, count, duration, estimate, moment, percent } from '../format.ts'
+import { contextOf, type Detail, type Entry, type Json, type Network, type Overview, type Price, type Prompt, type Totals } from '../shared.ts'
+import { bytes, compact, costText, count, dollars, duration, estimate, moment, percent } from '../format.ts'
 import { Block, Copy, Figures, Fold, Json as JsonView, Mono, Pairs, Raw } from './parts.tsx'
 import { networkFigures, type Target } from './NetworkSection.tsx'
 import { fetchEvent } from './TraceSection.tsx'
 import css from './SessionInfo.module.css'
 
-/** The tokens of one usage, as the figures show them. */
-export function usageFigures(usage: Usage, modelCalls: number, toolCalls: number, errors: number): (readonly [string, ReactNode])[] {
+/** Sums, as the figures show them. */
+export function usageFigures({ usage, modelCalls, toolCalls, errors, cost }: Totals): (readonly [string, ReactNode])[] {
   const context = contextOf(usage)
   return [
     ['Model calls', count(modelCalls)],
@@ -17,7 +17,15 @@ export function usageFigures(usage: Usage, modelCalls: number, toolCalls: number
     ['Input', compact(context)],
     ['Output', compact(usage.output)],
     ['Cache hit', percent(usage.cacheRead, context)],
+    ['Cost', costText(cost, modelCalls)],
   ]
+}
+
+/** What a price is, for the pointer: the amounts for a million tokens. */
+function priceTitle(price: Price | null): string {
+  if (price === null) return 'No price is known for this model. You can set one under Settings > Prices.'
+  const { input, output, cacheRead, cacheWrite, larger, from } = price
+  return `${from === 'own' ? 'Your price' : 'From the price list'}, for a million tokens: input ${dollars(input)}, output ${dollars(output)}, cache read ${dollars(cacheRead ?? input)}, cache write ${dollars(cacheWrite ?? input)}${larger.length > 0 ? '. Calls with a large input cost more' : ''}`
 }
 
 /** The session as the engine has it, with its usage by model, its subagents and the engine's process. */
@@ -25,7 +33,7 @@ export function OverviewSection({ overview, network, go }: { overview: Overview;
   const { session, totals } = overview
   return (
     <>
-      <Figures figures={[['Runs', count(overview.turns)], ...usageFigures(totals.usage, totals.modelCalls, totals.toolCalls, totals.errors)]} />
+      <Figures figures={[['Runs', count(overview.turns)], ...usageFigures(totals)]} />
       {network === undefined || network.requests === 0 ? null : (
         <Block end={<button className={css.link} onClick={() => { go({ section: 'network' }) }} type="button">Open Network</button>} title="Network">
           <Figures figures={networkFigures(network)} />
@@ -48,13 +56,13 @@ export function OverviewSection({ overview, network, go }: { overview: Overview;
         ]} />
       </Block>
       {overview.models.length === 0 ? null : (
-        <Block title="Usage by model" note="Every model call in the session, failed and interrupted ones included.">
+        <Block title="Usage by model" note={`Every model call in the session, failed and interrupted ones included. Cost is an estimate with prices of ${overview.pricesFrom}, not your bill, and leaves out subagents. ${totals.cost.unknown > 0 ? `${count(totals.cost.unknown)} of ${count(totals.modelCalls)} calls are not in it: their price or tokens are not known. ` : ''}See Settings > Prices.`}>
           <table className={css.table}>
             <thead>
-              <tr><th>Model</th><th className={css.number}>Calls</th><th className={css.number}>Input</th><th className={css.number}>Cache read</th><th className={css.number}>Cache write</th><th className={css.number}>Output</th></tr>
+              <tr><th>Model</th><th className={css.number}>Calls</th><th className={css.number}>Input</th><th className={css.number}>Cache read</th><th className={css.number}>Cache write</th><th className={css.number}>Output</th><th className={css.number}>Cost</th></tr>
             </thead>
             <tbody>
-              {overview.models.map(({ model, calls, usage }) => (
+              {overview.models.map(({ model, calls, usage, cost, price }) => (
                 <tr key={model}>
                   <td className={css.mono}>{model}</td>
                   <td className={css.number}>{count(calls)}</td>
@@ -62,6 +70,7 @@ export function OverviewSection({ overview, network, go }: { overview: Overview;
                   <td className={css.number}>{compact(usage.cacheRead)}</td>
                   <td className={css.number}>{compact(usage.cacheWrite)}</td>
                   <td className={css.number}>{compact(usage.output)}</td>
+                  <td className={css.number} title={priceTitle(price)}>{costText(cost, calls)}</td>
                 </tr>
               ))}
             </tbody>
