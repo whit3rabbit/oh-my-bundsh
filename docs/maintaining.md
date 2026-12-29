@@ -79,7 +79,7 @@ The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.
 
 ### Before the tag
 
-1. Raise `version` in `packages/launcher/package.json`, and the same line in `bun.lock`.
+1. Raise `version` in `packages/launcher/package.json`, and the same line in `bun.lock`. Put the version and its engine into the examples of `docker/README.md` and `docker/README.zh.md` too.
 2. In `CHANGELOG.md`, move what is under "Unreleased" to the new version with its date. Write what a user notices.
 3. Merge the open pull request of [the weekly sync](#the-weekly-sync), or start it first, so that the new version has present providers and prices.
 4. After a change to the launcher, the bundle or a plugin's `package.json`: `bun scripts/pack-npm.ts <your platform> && node scripts/check-install.mjs`.
@@ -115,7 +115,7 @@ Push `v<version>` on the merge commit. No one is asked again, and npm never lets
 - **Start the failed jobs again** with `gh run rerun <id> --failed`, once the whole run has ended. `publish` skips what is on npm already. The files that `pack` made are kept for 3 days.
 - **Before anything is on npm,** the tag may move to a fixed commit. After that, release a new version.
 - **`publish` gets a 404 on upload:** npm does not accept the job. Each of the ten packages needs a trusted publisher on npmjs.com. It names the repository `whit3rabbit/oh-my-bundsh`, the workflow `release.yml` and the environment `npm`, and has permission to publish. npm does not check what you enter there.
-- **`verify` fails after `publish` passed:** the version is out. npm can take more than 10 minutes to serve every package. Check that each engine's file can be downloaded, then start `verify` again.
+- **`served` or `verify` fails after `publish` passed:** the version is out. npm can take more than 10 minutes to serve every package. `served` waits at least 20 minutes for all of them and names those that are missing. Start the failed jobs again.
 - **A Mac job is cancelled after 15 minutes without a step:** GitHub had no runner free. Start it again. That can take several tries, and `macos-26` has the [same shortage](https://github.com/actions/runner-images/issues/15291) as `macos-15`. Two jobs can be done on your own Apple silicon Mac:
   - `verify`: run `npx --yes --cache "$(mktemp -d)" bundsh@<version> help` outside the repository. If it prints the help, publish the notes. The run stays marked as failed.
   - `homebrew.yml`: [make the cask by hand](#make-the-cask-by-hand).
