@@ -57,6 +57,8 @@
       name: '@bundsh/network'
     - id: bundsh-session-info
       name: '@bundsh/session-info'
+    - id: bundsh-kanban
+      name: '@bundsh/kanban'
     - id: bundsh-gallery
       name: '@bundsh/gallery'
     # Opt-in: it is experimental, and needs a GPU with a download of about 280 MB, or a hosted model.

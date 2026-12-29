@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Added
+
+- Kanban: a board for each workspace, on the left under **Kanban**. Start a session from a card, and the card moves to **Review** when the session is done, or to **Blocked** when it needs you. Agents can add cards and comments, but only you start and finish them. Nothing changes for agents until you create a board. Turn it off with `bundsh plugin disable kanban`. [How it works](packages/kanban/README.md)
+
 ### Fixed
 
 - Plugins page: the pictures of several plugins show their present look and labels. The icon of **Context** is a ring, like its gauge

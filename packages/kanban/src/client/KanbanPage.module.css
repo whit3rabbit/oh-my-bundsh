@@ -1,0 +1,220 @@
+.main {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  padding: 28px 24px;
+  overflow: auto;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* The window buttons of the Mac app lie over the page. */
+:global([data-platform='darwin']) .main {
+  padding-top: calc(28px + var(--dsh-frame-top-clearance, 0px));
+}
+
+.head,
+.bar,
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.head h1 {
+  margin: 0 4px 0 0;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 28px;
+}
+
+.last {
+  margin-left: auto;
+}
+
+.select,
+.text {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-base);
+  color: inherit;
+  font: inherit;
+}
+
+.text {
+  width: 100%;
+  padding: 8px 12px;
+  resize: vertical;
+}
+
+.board {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(5, minmax(200px, 1fr));
+  gap: 12px;
+  min-height: 0;
+  overflow-x: auto;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 120px;
+  padding: 10px;
+  overflow-y: auto;
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-module-platform);
+}
+
+.column h2,
+.form h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.count,
+.facts,
+.note,
+.history {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.cards,
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The space under the last card belongs to the column, to drop a card there. */
+.cards {
+  flex: 1 0 auto;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-base);
+}
+
+.card[draggable='true'] {
+  cursor: grab;
+}
+
+.card[data-archived] {
+  opacity: 0.6;
+}
+
+.title,
+.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.title {
+  font-weight: 500;
+}
+
+.title:hover,
+.link:hover {
+  text-decoration: underline;
+}
+
+.title:focus-visible,
+.link:focus-visible,
+.select:focus-visible,
+.text:focus-visible,
+.sent:focus-visible,
+.history summary:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
+
+.facts {
+  font-size: 12px;
+}
+
+.start {
+  margin-left: auto;
+}
+
+.own {
+  align-self: flex-start;
+}
+
+.scroll {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.form,
+.form section {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.form p,
+.form pre,
+.error {
+  margin: 0;
+}
+
+.body,
+.sent {
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sent {
+  padding: 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm);
+}
+
+.warning {
+  padding: 8px 12px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-state-warn-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.error,
+.danger {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.empty {
+  max-width: 480px;
+  margin: 48px auto;
+  color: var(--dsw-alias-label-secondary);
+  text-align: center;
+}
+
+.history summary {
+  cursor: pointer;
+}
