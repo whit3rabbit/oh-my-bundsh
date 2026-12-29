@@ -26,16 +26,22 @@ It also compacts:
 - When the provider refuses a request as too long, or a reply is cut off because the context is nearly full. It then sends the request again, once. `/autocompact off` does not turn this off, but `DISABLE_COMPACT` does.
 - When you switch to a model with a window that is too small for the conversation. If that fails, the switch is refused with an error. `/autocompact off` and both `DISABLE_` variables turn this off.
 
-Before an automatic summary, it cuts the middle out of long tool results, unless the session has the `minimal` or `chat` preset. If that frees enough room, there is no summary.
+There is no summary when it is enough to cut the middle out of old, long tool results. That must bring the context down to 70% of the trigger, or below the trigger if a summary could not reach 70% either, as in a small window. Otherwise the results stay whole, so that the summary reads all of them and the provider's cache can be used. Sessions with the `minimal` or `chat` preset never cut.
+
+A result that the model has not read yet is cut only if the context does not fit otherwise, or after a request that was too long.
 
 ## What stays
 
 - **`/compact`** replaces everything the model has answered with the summary alone. Tool results that it has not read yet stay.
-- **Automatic, `reactive`** (the default) keeps the newest turns as they are, after the summary: about 15% of the trigger, at most 24,000 tokens. If nothing older is left to summarize, or the context would still be over the trigger, it replaces everything answered.
+- **Automatic, `reactive`** (the default) keeps the newest turns as they are, after the summary: about 15% of the trigger, at most 24,000 tokens. If nothing older is left to summarize, or the context would still be over 70% of the trigger, it replaces everything answered.
 - **Automatic, `full`** replaces everything answered, and quotes the newest messages and tool calls as text, at most 16% of the window and 32,768 tokens.
 - After a request that was too long, or on a switch to a model with a smaller window, `reactive` does not keep the newest turns either.
 
-The summary has 9 sections: your request, technical concepts, files and code, errors and fixes, problem solving, all your messages, pending tasks, current work and the next step. The model is told to carry over security rules that you stated word for word. It is still a summary by a model, so it can miss something.
+The summary has 9 sections: your request, technical concepts, files and code, errors and fixes, problem solving, your feedback and constraints, pending tasks, current work and the next step. It is written by a model, so it can miss something.
+
+**Your own messages** are therefore kept beside it, copied word for word from the session log and not from an earlier summary, however often the session is compacted. They get at most 6% of the window and 16,000 tokens. A message over 8,000 characters loses its middle, or a shorter one if there is little room. If they do not all fit, the first and the newest stay. Messages from other agents, webhooks and schedules are not among them.
+
+The rest is still in the session log. If [session-search](../session-search) is on, the summary tells the agent which tools read it, and a tool result that was cut names its original.
 
 ## Off does not stop the engine
 
@@ -95,6 +101,32 @@ The design is modeled on compaction in Claude Code.
 4. If the request is too large, long tool results are shortened first. Then the oldest messages are left out, up to 3 times. An earlier summary at the start stays.
 
 The model writes an `<analysis>` before the `<summary>`. Only the summary goes back into the conversation, inside `<compacted-summary>`. A summary that is not smaller than what it replaces is refused.
+
+### Why it works this way
+
+In December 2026 we compared this plugin with 12 papers. None gave a reason to replace the summary, but three choices rest on them. No paper tested this plugin, and we have not measured it with a real model: our tests show what is kept and sent, not that agents finish more tasks.
+
+**Your messages are copied by code, not listed by the model.** [Transparent Context Compaction](https://arxiv.org/abs/2610.20116v2) compared the summary of the coding agent Pi with a method that keeps the text of the conversation, says what was removed and can look it up. On four models, agents kept to earlier agreements 11 to 21 percentage points more often with it.
+- We keep only the user's messages, because the words of 58 of the 61 agreements made in conversation came from the user. The summary has to carry the other 3.
+- The author built the method that won, and did not test its three parts separately. With all questions counted, the lead on the smallest model shrinks to about 5 points, which could be chance.
+
+**Old tool results are cut only when that saves the summary.** [The Complexity Trap](https://arxiv.org/abs/2508.21433v3) hid all but the newest tool results. That solved about as many tasks as summaries did, and cost between 25% less and 10% more, in 5 setups. So a cut can stand in for a summary. A cut before a summary only takes text away from it, and [ends the provider's cache reuse](https://github.com/whit3rabbit/dsh-bun/blob/6d95136734192a347f2fff1902ad4a6c525fe137/packages/compaction/compaction-basic/README.md#trimming-oversized-tool-outputs) from the first result that changed.
+
+Results that the model has not read stay whole for a similar reason. In [AgentDiet](https://arxiv.org/abs/2509.23586v2), shortening a step at once solved 59 of 100 tasks, and waiting two steps solved 65.
+
+**The summary names the tools that read the originals.** The method in the first paper does this too. In [MemGPT](https://arxiv.org/abs/2310.08560v2), search in old messages raised correct answers about earlier chats from 32% to 93% with GPT-4, but those questions were written to need it. How often agents use the tools here is not known.
+
+The numbers are our own judgment, not from a paper: 70% of the trigger, and 6% of the window, 16,000 tokens and 8,000 characters for your messages.
+
+What we left out:
+
+| Paper | Why |
+| --- | --- |
+| [CliffCompaction](https://arxiv.org/abs/2609.26779v1) | The most interesting alternative. It needs no model, and beat summaries by 3 to 7 points on Terminal-Bench. But it forgets everything after two compactions except the first message, and you may set a rule later than that. The "50% cheaper" is against no compaction |
+| [RECAP](https://arxiv.org/abs/2609.40118v1), [AttnCompress](https://arxiv.org/abs/2609.08318v1) | They need the attention weights of a model, which providers do not send, or a second model on your computer. In five repeated runs, AttnCompress led a summary by 1 point, with a spread of about 2 |
+| [LLMLingua-2](https://arxiv.org/abs/2403.12968v2) | Drops single words, with a model trained on meeting transcripts. In the RECAP paper it scored below a summary in all 4 comparisons |
+| [Parallel Compaction](https://arxiv.org/abs/2605.23296v1) | Several requests write the summary at once. Only 14 of 32 setups finished sooner |
+| [Context-Folding](https://arxiv.org/abs/2510.11967v1), [AgentFold](https://arxiv.org/abs/2510.24699v1), [C-DIC](https://arxiv.org/abs/2606.12411v1) | They need a model that was trained for it |
 
 ### Hooks
 

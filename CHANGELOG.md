@@ -21,11 +21,13 @@ A kanban board whose cards start sessions, undo for what a turn did to your file
 
 ### Changed
 
+- Compaction keeps your own messages word for word beside the summary, up to a limit, however often a session is compacted. Until now the model copied them, and could leave out a rule. The summary also tells the agent how to look up what was left out. [What stays](packages/compact/README.md#what-stays)
 - **Network** is now a globe above **Settings**, not a row among the pages in the sidebar on the left.
 - Two plugins are now part of others, so there are 33 with the new `kanban`, `mcp`, `notify` and `rewind`, instead of 35. The speed in tokens per second belongs to `context`, and the **Statistics** tab to `session-info`. Both work as before, but can no longer be turned off alone. If you had turned off `speed` or `stats`, it is on again: to hide it, turn off the plugin that it belongs to now
 
 ### Fixed
 
+- Automatic compaction no longer cuts the middle out of a tool result that the model has not read yet, unless nothing else makes room. A summary now reads tool results whole and can use the provider's cache, as the engine's own does
 - The agent's browser: dragging no longer starts in the wrong place, filling in a form reports what really happened, and what you type goes only to the page that you see. The engine is now `v0.4.0-rc.1-bun1.5.0-r7-privacy`
 - Plugins page: the pictures of several plugins show their present look and labels. The icon of **Context** is a ring, like its gauge
 

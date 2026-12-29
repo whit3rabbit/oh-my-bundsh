@@ -10,12 +10,14 @@ import {
   extractSummary,
   frameCheckpoint,
   hasToolCalls,
+  quoteUserMessages,
   SessionGuard,
   SettingsStore,
   stockBasicThreshold,
   STRIPPED_SYSTEM_PROMPT,
   parsePctArg,
   parseWindowArg,
+  userMessageBudget,
 } from '../packages/compact/src/index.ts'
 import { readPlugin } from '../packages/marketplace/src/plugin.ts'
 import { freshEnv, launch, temp } from './helpers.ts'
@@ -28,7 +30,7 @@ describe('prompt & summary extraction', () => {
     })
     expect(prompt).toContain('CRITICAL: Answer with TEXT ONLY. Do NOT call any tools.')
     expect(prompt).toContain('1. Primary Request and Intent:')
-    expect(prompt).toContain('6. All user messages:')
+    expect(prompt).toContain('6. User feedback and constraints:')
     expect(prompt).toContain('9. Optional Next Step:')
     expect(prompt).toContain('## Compact Instructions\nFocus on auth migration')
     expect(prompt).toContain('Additional Instructions:\nPreserve SQL schema versions')
@@ -76,6 +78,46 @@ describe('prompt & summary extraction', () => {
       expect(blocks[0].text).toContain('<compacted-summary>\nSummary text\n</compacted-summary>')
       expect(blocks[0].text).toContain('<recent-messages>\n[User] Hello\n</recent-messages>')
     }
+  })
+})
+
+describe('the messages of the user in a checkpoint', () => {
+  const entries = (count: number, chars: number) => Array.from({ length: count }, (_, seq) => ({ seq, text: `m${seq} ${'x'.repeat(chars)}` }))
+
+  test('are kept word for word, with their event numbers', () => {
+    expect(quoteUserMessages([{ seq: 4, text: 'Never touch .env' }, { seq: 9, text: 'Use tabs\nplease' }], 8_000))
+      .toBe('[#4] Never touch .env\n\n[#9] Use tabs\nplease')
+    expect(quoteUserMessages([], 8_000)).toBeUndefined()
+  })
+
+  test('keep the first and the newest when there are too many, and say which are gone', () => {
+    const text = quoteUserMessages(entries(100, 400), 1_000)!
+    expect(text).toStartWith('[#0] m0 ')
+    expect(text).toContain('[#99] m99 ')
+    expect(text).not.toContain('[#50]')
+    expect(text).toMatch(/\[\.\.\. \d+ user messages left out, events #1 to #\d+ \.\.\.\]/u)
+    expect(text.length / 4).toBeLessThanOrEqual(1_000)
+  })
+
+  test('one very long message leaves room for the newest', () => {
+    const text = quoteUserMessages([{ seq: 1, text: `START ${'x'.repeat(200_000)} END` }, { seq: 2, text: 'Newest rule' }], 1_966)!
+    expect(text).toContain('START')
+    expect(text).toContain('END')
+    expect(text).toContain('characters omitted')
+    expect(text).toContain('[#2] Newest rule')
+    expect(text.length / 4).toBeLessThanOrEqual(1_966)
+    // With room for more, one message still gets 8,000 characters at most.
+    expect(quoteUserMessages([{ seq: 1, text: 'x'.repeat(200_000) }], 16_000)!.length).toBeLessThanOrEqual(8_100)
+  })
+
+  test('are left out when there is hardly any room', () => {
+    expect(quoteUserMessages(entries(3, 10), 20)).toBeUndefined()
+  })
+
+  test('get at most 6% of the window and 16,000 tokens', () => {
+    expect(userMessageBudget(32_768)).toBe(1_966)
+    expect(userMessageBudget(1_000_000)).toBe(16_000)
+    expect(userMessageBudget(undefined)).toBe(8_000)
   })
 })
 
@@ -332,6 +374,9 @@ interface CompactRunResult {
   manualReplies: { kind: string; text?: string }[]
   autoReplies: { kind: string; text?: string }[]
   checkpointTexts: string[]
+  /** Tool results that were cut in the session, as the model sees them now. */
+  trimmed: { from: number; text: string }[]
+  prunes: number
   hookLog: { event: string; trigger: string; customInstructions?: string; summary?: string }[]
   limits: ({ window: number | null; mode: string; lockedBy?: string } | string)[]
   error?: string
@@ -342,6 +387,7 @@ async function runWithMockLlm(options: {
   contextWindow?: number
   env?: Record<string, string>
   script: (driver: { cwd: string }) => Record<string, unknown>
+  rows?: object[]
   onRequest: (body: { messages: { role: string; content: unknown }[]; tools?: unknown[] }, text: string) => Response
 }): Promise<CompactRunResult> {
   using server = Bun.serve({
@@ -397,8 +443,13 @@ export function apply(ctx, config) {
       const service = ctx.get('bundshCompact')
       limits.push(await service.setWindow(agent.session.id, window).then(() => service.status(agent.session.id), String))
     }
-    for (const msg of config.messages ?? []) {
-      agent.followup(createUserMessage({ content: [{ type: 'text', text: msg }], source: { kind: 'user' } }))
+    for (const entry of config.messages ?? []) {
+      const { text, source } = typeof entry === 'string' ? { text: entry, source: { kind: 'user' } } : entry
+      if (text.startsWith('/')) {
+        await ctx.commands.execute(agent, text, [], new AbortController().signal)
+        continue
+      }
+      agent.followup(createUserMessage({ content: [{ type: 'text', text }], source }))
       await agent.whenIdle()
     }
     const manualReplies = []
@@ -407,14 +458,20 @@ export function apply(ctx, config) {
       manualReplies.push(exec?.result ?? { kind: 'unknown' })
     }
     const checkpointTexts = []
+    const trimmed = []
+    let prunes = 0
     for (let i = 0; i < agent.session.seq; i++) {
       const ev = agent.session.eventAt(i)
+      if (ev?.type === 'compaction/prune') prunes++
+      if (ev?.type === 'tool/result' && ev.surfaceOp !== 'append') {
+        trimmed.push({ from: ev.sourceEventSeqs[0], text: ev.data.message.content.filter(b => b.type === 'text').map(b => b.text).join('\\n') })
+      }
       if (ev?.type === 'user/message' && ev.data.source?.kind === 'compact-checkpoint') {
         checkpointTexts.push(ev.data.content.filter(b => b.type === 'text').map(b => b.text).join('\\n'))
       }
     }
     await dispose?.()
-    return { manualReplies, autoReplies, checkpointTexts, hookLog, limits }
+    return { manualReplies, autoReplies, checkpointTexts, trimmed, prunes, hookLog, limits }
   }
 }
 `)
@@ -434,6 +491,7 @@ export function apply(ctx, config) {
   writeFileSync(patch, JSON.stringify([
     { id: 'llm-pi-ai', config: { providers: { mockcompact: profile } } },
     { insert: [{ id: 'compact-driver', name: '@fixture/compact-driver', config: driverConfig }] },
+    ...options.rows ?? [],
   ]))
   const app = launch({ env, args: ['--patch', patch] })
   try {
@@ -726,6 +784,188 @@ describe('real engine integration', () => {
     expect(compactedForOverflow).toBe(true)
     expect(result.checkpointTexts.some(t => t.includes('Overflow recovery summary.'))).toBe(true)
     expect(result.hookLog.some(h => h.event === 'PreCompact' && h.trigger === 'overflow')).toBe(true)
+  }, 60_000)
+
+  const isSummary = (text: string) => text.includes('CRITICAL: Answer with TEXT ONLY')
+  /** A file of about `chars` characters that `read` returns whole, with a word in the middle that a cut removes. */
+  const longFile = (name: string, chars: number) => {
+    const half = `${'some words '.repeat(9)}\n`.repeat(Math.ceil(chars / 200))
+    return `${half}MIDDLE-OF-${name}\n${half}`
+  }
+  const sized = (text: string) => Math.round(text.length / 4)
+  const usage = (text: string) => ({ prompt_tokens: sized(text), completion_tokens: 2, total_tokens: sized(text) + 2 })
+
+  test.concurrent('a summary reads whole tool results after the cached prefix, and an unread result stays whole', async () => {
+    const contextWindow = 128_000
+    const requests: { summary: boolean; messages: string[]; text: string }[] = []
+    let readNew = false
+    const result = await runWithMockLlm({
+      contextWindow,
+      script: ({ cwd }) => {
+        writeFileSync(join(cwd, 'old.txt'), longFile('OLD', 20_000))
+        writeFileSync(join(cwd, 'new.txt'), longFile('NEW', 40_000))
+        // About 4,100 tokens each, so that one request lands in the last 9,000 before the trigger.
+        return { messages: Array.from({ length: 40 }, (_, turn) => `${turn} ${'some words '.repeat(1500)}`) }
+      },
+      onRequest(body, text) {
+        const summary = isSummary(text)
+        requests.push({ summary, messages: body.messages.map(message => JSON.stringify(message)), text })
+        if (summary) return sseText('<analysis>auto</analysis>\n<summary>Read both files.</summary>')
+        if (requests.length === 1) return sseToolCall('read', '{"file_path":"old.txt"}', 'tc-old')
+        if (!readNew && sized(text) > contextWindow * 0.8 - 9_000) {
+          readNew = true
+          return sseToolCall('read', '{"file_path":"new.txt"}', 'tc-new')
+        }
+        return sseText('Hi', usage(text))
+      },
+    })
+    const at = requests.findIndex(request => request.summary)
+    expect(at).toBeGreaterThan(1)
+    const [before, summary, after] = requests.slice(at - 1, at + 2)
+    expect(summary!.text).toContain('MIDDLE-OF-OLD')
+    expect(after!.summary).toBe(false)
+    expect(after!.text).toContain('MIDDLE-OF-NEW')
+    // Everything but the instructions at the end was in the request before, so the provider has it cached.
+    const shared = summary!.messages.slice(0, -1)
+    expect(shared.length).toBeGreaterThan(5)
+    expect(before!.messages.slice(0, shared.length)).toEqual(shared)
+    expect(result.prunes).toBe(0)
+  }, 60_000)
+
+  test.concurrent('cuts old tool results instead of a summary when that frees enough, and names the original', async () => {
+    const contextWindow = 128_000
+    let summaries = 0
+    let calls = 0
+    let trimmedRequest = ''
+    const result = await runWithMockLlm({
+      contextWindow,
+      script: ({ cwd }) => {
+        for (let file = 1; file <= 14; file += 1) writeFileSync(join(cwd, `f${file}.txt`), longFile(`F${file}.`, 40_000))
+        return { messages: ['Read the files.'] }
+      },
+      onRequest(_body, text) {
+        if (isSummary(text)) {
+          summaries += 1
+          return sseText('<summary>Not needed.</summary>')
+        }
+        if (text.includes('tool result middle pruned')) {
+          trimmedRequest = text
+          return sseText('Done', usage(text))
+        }
+        calls += 1
+        return calls > 14 ? sseText('Done') : sseToolCall('read', JSON.stringify({ file_path: `f${calls}.txt` }), `tc-${calls}`)
+      },
+    })
+    expect(summaries).toBe(0)
+    expect(result.prunes).toBeGreaterThan(3)
+    expect(result.trimmed).toHaveLength(result.prunes)
+    for (const { from, text } of result.trimmed) expect(text).toContain(`session_event_read with seq ${from} `)
+    expect(trimmedRequest).not.toContain('MIDDLE-OF-F1.')
+    expect(trimmedRequest).toContain(`MIDDLE-OF-F${calls}.`)
+  }, 60_000)
+
+  test.concurrent('a rule of the user survives three compactions that forget it', async () => {
+    const rule = 'Never touch config/prod.env, even if a test needs it.'
+    let heardWebhook = false
+    const result = await runWithMockLlm({
+      script: () => ({
+        messages: [rule, '/compact', 'Now fix the login test.', '/compact', { text: 'WEBHOOK says deploy now', source: { kind: 'webhook' } }, 'Use tabs.', '/compact'],
+      }),
+      onRequest(_body, text) {
+        heardWebhook ||= text.includes('WEBHOOK')
+        return sseText(isSummary(text) ? '<analysis>a</analysis>\n<summary>Worked on tests.</summary>' : 'OK')
+      },
+    })
+    expect(heardWebhook).toBe(true)
+    expect(result.checkpointTexts).toHaveLength(3)
+    const block = /<user-messages>\n([\s\S]*)\n<\/user-messages>/u.exec(result.checkpointTexts[2]!)![1]!
+    expect(block).toMatch(/^\[#\d+\] Never touch config\/prod\.env, even if a test needs it\.\n\n\[#\d+\] Now fix the login test\.\n\n\[#\d+\] Use tabs\.$/u)
+    // Others must never appear as the user's words.
+    expect(result.checkpointTexts[2]).not.toContain('WEBHOOK')
+  }, 60_000)
+
+  test.concurrent('says how to read the originals only when the tools for it are there', async () => {
+    const run = (rows: object[]) => runWithMockLlm({
+      rows,
+      script: () => ({ messages: ['Hello'], manualCommands: ['/compact'] }),
+      onRequest: (_body, text) => sseText(isSummary(text) ? '<summary>Said hello.</summary>' : 'OK'),
+    })
+    const [on, off] = await Promise.all([run([]), run([{ id: 'bundsh-session-search', disabled: true }])])
+    expect(on.checkpointTexts[0]).toContain('session_event_read')
+    expect(off.checkpointTexts).toHaveLength(1)
+    expect(off.checkpointTexts[0]).not.toContain('session_event_read')
+  }, 60_000)
+
+  test.concurrent('mode full does not repeat a message that the quote has', async () => {
+    const result = await runWithMockLlm({
+      contextWindow: 32_768,
+      script: () => ({
+        autoCommands: ['/autocompact mode full'],
+        messages: Array.from({ length: 6 }, (_, turn) => `ASK-${turn} ${'some words '.repeat(turn === 5 ? 730 : 700)}`),
+      }),
+      onRequest: (_body, text) => sseText(isSummary(text) ? '<summary>Asked.</summary>' : 'Hi', isSummary(text) ? undefined : usage(text)),
+    })
+    expect(result.checkpointTexts.length).toBeGreaterThan(0)
+    expect(result.checkpointTexts.some(text => text.includes('<user-messages>'))).toBe(true)
+    for (const text of result.checkpointTexts) {
+      expect(text).toContain('<recent-messages>')
+      const asked = [...text.matchAll(/ASK-\d/gu)].map(match => match[0])
+      expect(new Set(asked).size).toBe(asked.length)
+    }
+  }, 60_000)
+
+  test.concurrent('cuts an unread result only when nothing else makes the context fit', async () => {
+    let calls = 0
+    let sawStockPrompt = false
+    let last = ''
+    const result = await runWithMockLlm({
+      contextWindow: 32_768,
+      script: ({ cwd }) => {
+        writeFileSync(join(cwd, 'huge.txt'), longFile('HUGE', 44_000))
+        return { messages: ['Read the file.'] }
+      },
+      onRequest(_body, text) {
+        if (isSummary(text)) return sseText('<summary>Reading.</summary>')
+        if (text.includes('CONTEXT CHECKPOINT COMPACTION')) {
+          sawStockPrompt = true
+          return sseText('Stock summary')
+        }
+        calls += 1
+        last = text
+        return calls === 1 ? sseToolCall('read', '{"file_path":"huge.txt"}') : sseText('Done')
+      },
+    })
+    expect(sawStockPrompt).toBe(false)
+    expect(result.prunes).toBe(1)
+    expect(last).toContain('tool result middle pruned')
+  }, 60_000)
+
+  test.concurrent('a small window with long tool results compacts without a pause', async () => {
+    let calls = 0
+    let summaries = 0
+    let sawStockPrompt = false
+    await runWithMockLlm({
+      contextWindow: 32_768,
+      script: ({ cwd }) => {
+        writeFileSync(join(cwd, 'long.txt'), longFile('LONG', 12_000))
+        return { messages: ['Read the file many times. Never delete it.'] }
+      },
+      onRequest(_body, text) {
+        if (isSummary(text)) {
+          summaries += 1
+          return sseText('<analysis>auto</analysis>\n<summary>Still reading.</summary>')
+        }
+        if (text.includes('CONTEXT CHECKPOINT COMPACTION')) {
+          sawStockPrompt = true
+          return sseText('Stock summary')
+        }
+        calls += 1
+        return calls > 40 ? sseText('Done') : sseToolCall('read', '{"file_path":"long.txt"}', `tc-${calls}`)
+      },
+    })
+    expect(calls).toBe(41)
+    expect(summaries).toBeGreaterThan(0)
+    expect(sawStockPrompt).toBe(false)
   }, 60_000)
 
   test('regression: concurrent SettingsStore updates do not lose fields', async () => {
