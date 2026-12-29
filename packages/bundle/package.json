@@ -30,6 +30,7 @@
     "@bundsh/pet": "workspace:*",
     "@bundsh/providers": "workspace:*",
     "@bundsh/read-guard": "workspace:*",
+    "@bundsh/rewind": "workspace:*",
     "@bundsh/router": "workspace:*",
     "@bundsh/schema-compat": "workspace:*",
     "@bundsh/session-info": "workspace:*",

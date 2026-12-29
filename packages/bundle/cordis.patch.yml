@@ -43,6 +43,8 @@
       name: '@bundsh/context'
     - id: bundsh-read-guard
       name: '@bundsh/read-guard'
+    - id: bundsh-rewind
+      name: '@bundsh/rewind'
     - id: bundsh-sidebar
       name: '@bundsh/sidebar'
     - id: bundsh-thinking

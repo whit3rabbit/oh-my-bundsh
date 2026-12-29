@@ -73,7 +73,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ## 功能
 
-![30 个自带插件，按任务分组。其中 26 个默认开启，worktree、pet、genui 和 auto 默认关闭。](assets/features.svg)
+![31 个自带插件，按任务分组。其中 27 个默认开启，worktree、pet、genui 和 auto 默认关闭。](assets/features.svg)
 
 在**插件 > Oh My BunDSH** 下开关插件，或使用 `bundsh plugin`。[更新日志](CHANGELOG.md)说明各版本带来了什么，以及哪些内容尚未发布。
 
@@ -104,6 +104,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [debug](packages/debug/README.md) | 设置断点、单步执行代码和查看变量。 |
 | [code-review](packages/code-review/README.md) | 用 `/review` 让一个只读 agent 审查改动。 |
 | [read-guard](packages/read-guard/README.md) | 要求 agent 在编辑文件前先读取它。 |
+| [rewind](packages/rewind/README.md) | 用 `/undo` 把文件恢复到某个轮次之前的样子，用 `/redo` 找回改动。 |
 
 ### agent 与会话
 

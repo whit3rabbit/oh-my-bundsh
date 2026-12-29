@@ -1,0 +1,72 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.panel {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.files {
+  max-height: 240px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.files li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.files li[data-blocked] {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.what {
+  flex: none;
+  max-width: 60%;
+  color: var(--dsw-alias-label-secondary);
+  text-align: right;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.note {
+  margin: 8px 0 0;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.said {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+}
+
+.said:empty {
+  display: none;
+}
+
+.said[data-error] {
+  color: var(--dsw-alias-state-error-primary);
+}
