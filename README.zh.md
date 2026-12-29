@@ -73,7 +73,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ## 功能
 
-![30 个自带插件，按任务分组。其中 26 个默认开启，worktree、pet、genui 和 auto 默认关闭。](assets/features.svg)
+![31 个自带插件，按任务分组。其中 27 个默认开启，worktree、pet、genui 和 auto 默认关闭。](assets/features.svg)
 
 在**插件 > Oh My BunDSH** 下开关插件，或使用 `bundsh plugin`。[更新日志](CHANGELOG.md)说明各版本带来了什么，以及哪些内容尚未发布。
 
@@ -110,6 +110,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | 插件 | 作用 |
 | --- | --- |
 | [dispatch](packages/dispatch/README.md) | 委派任务、fork 对话，以及向其他会话发送消息。 |
+| [kanban](packages/kanban/README.md) | 为每个工作区维护一个看板，并从卡片启动会话。 |
 | [session-search](packages/session-search/README.md) | 让 agent 查找同一目录下以往的会话。 |
 | [session-info](packages/session-info/README.md) | 在一条时间线上查看会话做了什么、发送了什么、花费多少，以及每个轮次或步骤的 token 用量和耗时。 |
 | [network](packages/network/README.md) | 审计 BunDSH 自身发送和接收的内容。 |

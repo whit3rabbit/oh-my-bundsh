@@ -1,0 +1,140 @@
+/** What the page reads and changes. `connection.fetch` lets only the signed-in owner in, so every change here is the user's. */
+import type { Context } from '@deepseek-ai/cordis'
+import type { Engine } from './engine.ts'
+import type { Runs } from './runs.ts'
+import { CARD_ROUTE, CHANGE_ROUTE, STATUSES, STREAM_ROUTE, type Actor, type CardDetail, type Snapshot, type Status } from './shared.ts'
+import { BoardError, type BoardStore } from './store.ts'
+
+export interface RouteHost {
+  fetch: { register(route: { path: string; methods: readonly string[]; requestBody: 'buffered'; fetch: (request: Request) => Promise<Response> }): () => void }
+}
+interface Parts { engine: Engine; store: BoardStore; runs: Runs; pages: Set<() => void>; boardsChanged: () => void }
+
+const SEND_MS = 100
+const PING_MS = 20_000
+/** How often an open page looks for changes of another bundsh process. */
+const LOOK_MS = 2_000
+const USER: Actor = { kind: 'user' }
+const CODES = { 'not-found': 404, conflict: 409, forbidden: 403, invalid: 400 } as const
+
+const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
+const reply = (status: number, body: unknown): Response => Response.json(body, { status, headers })
+
+function failure(error: unknown): Response {
+  if (error instanceof BoardError) return reply(CODES[error.code], { error: error.message })
+  return reply(500, { error: error instanceof Error ? error.message : String(error) })
+}
+
+export function registerRoutes(ctx: Context & { connection: RouteHost }, { engine, store, runs, pages, boardsChanged }: Parts): void {
+  const { workspaceRegistry: workspaces } = engine
+  const closers = new Set<() => void>()
+  ctx.effect(() => () => { for (const close of [...closers]) close() }, 'bundsh-kanban: pages')
+
+  const snapshot = (workspace: string | null): Snapshot => ({
+    workspaces: workspaces.list().map(({ id, title }) => ({ id, title, board: store.hasBoard(id) })),
+    cards: workspace && workspaces.get(workspace) ? store.list(workspace, { archived: true }) : [],
+    waiting: runs.waiting(),
+  })
+
+  function stream(request: Request): Response {
+    const workspace = new URL(request.url).searchParams.get('workspace')
+    const text = new TextEncoder()
+    let close = (): void => {}
+    return new Response(new ReadableStream<Uint8Array>({
+      start(controller) {
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const send = (): void => { controller.enqueue(text.encode(`data: ${JSON.stringify(snapshot(workspace))}\n\n`)) }
+        const soon = (): void => {
+          timer ??= setTimeout(() => {
+            timer = undefined
+            send()
+          }, SEND_MS)
+        }
+        send()
+        pages.add(soon)
+        let version = store.version()
+        const look = setInterval(() => {
+          const now = store.version()
+          if (now !== version) soon()
+          version = now
+        }, LOOK_MS)
+        const ping = setInterval(() => { controller.enqueue(text.encode(':\n\n')) }, PING_MS)
+        closers.add(close = () => {
+          if (!closers.delete(close)) return
+          pages.delete(soon)
+          clearTimeout(timer)
+          clearInterval(look)
+          clearInterval(ping)
+          try { controller.close() } catch { /* The page closed it. */ }
+        })
+        request.signal.addEventListener('abort', close, { once: true })
+        if (request.signal.aborted) close()
+      },
+      cancel() { close() },
+    }), { headers: { ...headers, 'content-type': 'text/event-stream', 'x-accel-buffering': 'no' } })
+  }
+
+  function detail(request: Request): Response {
+    const id = Number(new URL(request.url).searchParams.get('id'))
+    const card = store.get(id)
+    return reply(200, { card, comments: store.comments(id), runs: store.runs(id), history: store.history(id), mode: engine.sandboxPolicy.defaultMode } satisfies CardDetail)
+  }
+
+  async function change(request: Request): Promise<Response> {
+    // Another site can only send this type after a preflight, which the engine does not answer.
+    if (request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') return reply(415, { error: 'Expected JSON.' })
+    const body = (await request.json().catch(() => undefined) ?? {}) as Record<string, unknown>
+    const text = (name: string): string => {
+      if (typeof body[name] !== 'string') throw new BoardError('invalid', `Expected ${name} to be text.`)
+      return body[name]
+    }
+    const number = (name: string): number => {
+      if (!Number.isSafeInteger(body[name])) throw new BoardError('invalid', `Expected ${name} to be a whole number.`)
+      return body[name] as number
+    }
+    const optional = <T>(name: string, read: (name: string) => T): T | undefined => body[name] === undefined ? undefined : read(name)
+    const workspace = (): string => {
+      const id = text('workspace')
+      if (!workspaces.get(id)) throw new BoardError('not-found', 'There is no such workspace.')
+      return id
+    }
+    switch (body.action) {
+      case 'create-board':
+        store.createBoard(workspace())
+        boardsChanged()
+        return reply(200, {})
+      case 'delete-board':
+        store.deleteBoard(text('workspace'))
+        boardsChanged()
+        return reply(200, {})
+      case 'create': return reply(200, store.create(USER, workspace(), text('title'), optional('body', text)))
+      case 'edit': {
+        const [title, words] = [optional('title', text), optional('body', text)]
+        return reply(200, store.edit(USER, number('id'), number('revision'), { ...title !== undefined && { title }, ...words !== undefined && { body: words } }))
+      }
+      case 'move': {
+        const status = text('status') as Status
+        if (!STATUSES.includes(status)) throw new BoardError('invalid', 'There is no such column.')
+        return reply(200, store.move(number('id'), number('revision'), status, optional('before', number)))
+      }
+      case 'archive': return reply(200, store.archive(number('id'), number('revision'), body.archived !== false))
+      case 'delete':
+        store.delete(number('id'), number('revision'))
+        return reply(200, {})
+      case 'comment': return reply(200, store.comment(USER, number('id'), text('text')))
+      // Not tied to the request: a page that is closed right after the click must not stop the start half way.
+      case 'start': return reply(200, await runs.start(number('id'), number('revision'), AbortSignal.timeout(60_000)))
+      default: throw new BoardError('invalid', 'There is no such action.')
+    }
+  }
+
+  const register = (path: string, method: string, run: (request: Request) => Response | Promise<Response>): void => {
+    ctx.effect(() => ctx.connection.fetch.register({
+      path, methods: [method], requestBody: 'buffered',
+      fetch: async (request) => { try { return await run(request) } catch (error) { return failure(error) } },
+    }), `bundsh-kanban: ${path}`)
+  }
+  register(STREAM_ROUTE, 'GET', stream)
+  register(CARD_ROUTE, 'GET', detail)
+  register(CHANGE_ROUTE, 'POST', change)
+}
