@@ -1,3 +1,4 @@
+import type { Context } from '../../shared/context-types.ts'
 import type { SessionScope } from '../shell/api.ts'
 import type { SidebarDiffRef } from '../shell/state.ts'
 /**
@@ -13,14 +14,17 @@ import type { SidebarDiffRef } from '../shell/state.ts'
  * rendering goes through the shared {@link DiffFiles} renderer.
  */
 import { IconRefreshOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { DiffCommentTray } from '../diff/diff-comment-tray.tsx'
+import { gitCommentSource } from '../diff/diff-comments.ts'
 import { DiffFiles } from '../diff/diff-files.tsx'
 import css from '../diff/diff.module.css'
 import { useGitDiffTarget } from '../diff/use-git-diff.ts'
 import { t } from '../locales/index.ts'
 import { IconButton, Notice } from '../ui/index.ts'
 
-export function DiffTab(props: { scope: SessionScope, diff: SidebarDiffRef }) {
-  const { scope, diff } = props
+export function DiffTab(props: { ctx: Context, scope: SessionScope, diff: SidebarDiffRef }) {
+  const { ctx, scope, diff } = props
+  const comment = { sessionId: scope.sessionId, sourceOf: (path: string) => gitCommentSource(diff, scope, path) }
   const { loading, error, diffText, untracked, refresh, resolveFold } = useGitDiffTarget(diff, scope)
 
   return (
@@ -64,15 +68,17 @@ export function DiffTab(props: { scope: SessionScope, diff: SidebarDiffRef }) {
                       ? diff.path
                       : ''}
                     untrackedContent={untracked}
+                    comment={comment}
                   />
                 )
-              : <DiffFiles diff={diffText} resolveFold={resolveFold} />}
+              : <DiffFiles diff={diffText} resolveFold={resolveFold} comment={comment} />}
             {diffText === '' && untracked === undefined && (
               <Notice kind="empty" tone="page">{t('diffEmpty')}</Notice>
             )}
           </>
         )}
       </div>
+      <DiffCommentTray ctx={ctx} sessionId={scope.sessionId} />
     </div>
   )
 }

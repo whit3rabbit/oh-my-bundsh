@@ -672,6 +672,12 @@ window.__ModuleLoader__.load({
 			cancel: "取消",
 			diffEmpty: "没有文本差异",
 			diffLoadError: "加载差异失败",
+			diffCommentAdd: "评论此行（按住 Shift 点击可选择多行）",
+			diffComments: "diff 评论（{count}）",
+			diffCommentPlaceholder: "需要改什么？",
+			diffCommentInsert: "添加到消息",
+			diffCommentRemove: "移除评论",
+			diffCommentFailed: "无法写入消息框。",
 			diffBinary: "二进制",
 			diffAdded: "新增",
 			diffDeleted: "删除",
@@ -1475,6 +1481,12 @@ window.__ModuleLoader__.load({
 			cancel: "Cancel",
 			diffEmpty: "No text changes",
 			diffLoadError: "Failed to load diff",
+			diffCommentAdd: "Comment on this line (Shift+click another line for a range)",
+			diffComments: "Diff comments ({count})",
+			diffCommentPlaceholder: "What should change?",
+			diffCommentInsert: "Add to message",
+			diffCommentRemove: "Remove comment",
+			diffCommentFailed: "The message box cannot be reached.",
 			diffBinary: "Binary",
 			diffAdded: "Added",
 			diffDeleted: "Deleted",
@@ -5192,9 +5204,9 @@ window.__ModuleLoader__.load({
 		}
 		let source;
 		let snapshot = 0;
-		const listeners$3 = /* @__PURE__ */ new Set();
+		const listeners$4 = /* @__PURE__ */ new Set();
 		function emit() {
-			for (const listener of listeners$3) listener();
+			for (const listener of listeners$4) listener();
 		}
 		function reread() {
 			const next = computeInset(source);
@@ -5216,9 +5228,9 @@ window.__ModuleLoader__.load({
 		}
 		/** Subscribe to geometry changes; returns the disposer. */
 		function subscribeViewportInset(listener) {
-			listeners$3.add(listener);
+			listeners$4.add(listener);
 			return () => {
-				listeners$3.delete(listener);
+				listeners$4.delete(listener);
 			};
 		}
 		/** React consumer: the inset, re-rendering only when the shell band changes. */
@@ -6391,9 +6403,411 @@ window.__ModuleLoader__.load({
 			] });
 		}
 		//#endregion
+		//#region src/client/sidechat/conversation-draft.ts
+		/**
+		* The separating space an append needs on its left — one space, but never
+		* doubled against existing whitespace. Both the string append and the span
+		* channel (which does no splice math of its own) obey this single rule. A
+		* blank draft takes no separator: it is replaced outright.
+		*/
+		function leadFor(draft) {
+			if (draft.trim() === "") return "";
+			return /\s$/.test(draft) ? "" : " ";
+		}
+		/** `draft` with `text` appended behind one separating space when needed. */
+		function appendText(draft, text) {
+			return `${draft}${leadFor(draft)}${text}`;
+		}
+		/**
+		* Fold one clipboard-projection offset to its detect-projection twin.
+		*
+		* The host maintains two coordinate systems over the same document: the
+		* clipboard projection (`InputState.draft`, `occurrences`) expands every chip
+		* to its whole `clipboardText`, while the detect projection — the one every
+		* insert/replace event's `span` must speak — collapses each chip to a single
+		* placeholder character. Deriving a span from a draft offset without folding
+		* therefore overshoots by `length - 1` per chip, and the host rejects the
+		* out-of-range span (`applied = false`) — the second chip insert of a session
+		* would silently fail.
+		*
+		* An offset inside a chip's expansion snaps to that chip's trailing edge: the
+		* host only ever replaces whole chips, never splits one. An offset exactly at
+		* a chip's START resolves to the position BEFORE the chip — the host's own
+		* `detectOffsetOfClipboardOffset` reads that case as "inside" and returns the
+		* trailing edge, which would move a caret one chip too far right.
+		*/
+		function foldClipboardOffset(draft, occurrences, offset) {
+			const target = Math.max(0, Math.min(offset, draft.length));
+			let shrink = 0;
+			for (const occurrence of occurrences) {
+				if (target >= occurrence.offset + occurrence.length) {
+					shrink += occurrence.length - 1;
+					continue;
+				}
+				if (target > occurrence.offset) return occurrence.offset - shrink + 1;
+				break;
+			}
+			return target - shrink;
+		}
+		/**
+		* The detect-projection offset that appends at the document end, or
+		* `undefined` when it cannot be derived.
+		*
+		* `foldClipboardOffset` alone is not enough: a command chip (`/goal `, present
+		* while `phase === 'claimed'`) collapses to one detect character but never
+		* appears in `occurrences` — the host only collects reference chips. The chip
+		* covers `claim.token.trimEnd()`; its separator remains a separate text node,
+		* so only the command's own characters
+		* fold away and one placeholder takes their place.
+		*/
+		function appendOffset(snapshot) {
+			const { draft, claim } = snapshot;
+			const occurrences = snapshot.occurrences ?? [];
+			const token = snapshot.phase === "claimed" && claim !== void 0 && draft.startsWith(claim.token.trimEnd()) ? claim.token.trimEnd() : "";
+			if (token === "") return foldClipboardOffset(draft, occurrences, draft.length);
+			const rest = draft.slice(token.length);
+			return 1 + foldClipboardOffset(rest, occurrences.filter((occurrence) => occurrence.offset >= token.length).map((occurrence) => ({
+				offset: occurrence.offset - token.length,
+				length: occurrence.length
+			})), rest.length);
+		}
+		/**
+		* Mint one reference chip through the host's own `insertReference` — the
+		* same facade method the native `@` picker's event listener calls, so the
+		* composer shows a compact chip while the model receives `reference.text`.
+		* The host runs its own admission-phase and revision guards and reports
+		* whether the edit applied.
+		*
+		* The chip's `clipboardText` is the compact `label`, not the full payload —
+		* see {@link PendingReference.clipboardText}.
+		*
+		* Returns false when the host refused the insert (stale revision, a frozen
+		* submission phase, or no chip channel at all) so the caller can fall back.
+		*/
+		function insertDraftReference(ctx, sessionId, reference) {
+			let before;
+			try {
+				const actx = ctx.sessions.scope(sessionId);
+				if (actx === void 0) return false;
+				const conversation = ctx.get("conversation");
+				if (conversation === void 0) return false;
+				const input = conversation.input.for(actx);
+				const snapshot = input.state.getSnapshot();
+				if (input.insertReference === void 0 || snapshot.draftRev === void 0) return false;
+				if (snapshot.phase === "adjudicating" || snapshot.phase === "submitting") return false;
+				const at = appendOffset(snapshot);
+				if (at === void 0) return false;
+				let rev = snapshot.draftRev;
+				let start = at;
+				if (leadFor(snapshot.draft) !== "") {
+					actx.emit("slash/input-insert-text", {
+						text: " ",
+						span: {
+							draftRev: rev,
+							start: at,
+							end: at
+						}
+					});
+					const afterSpace = input.state.getSnapshot();
+					if (afterSpace.draftRev === rev) return false;
+					rev = afterSpace.draftRev ?? rev;
+					start = at + 1;
+				}
+				before = rev;
+				const chip = {
+					source: reference.source ?? "reference",
+					ref: reference.ref ?? ("text" in reference ? reference.text : reference.label),
+					label: reference.label,
+					...reference.appearance === void 0 ? {} : { appearance: reference.appearance },
+					clipboardText: reference.clipboardText ?? reference.label
+				};
+				return input.insertReference(chip, {
+					draftRev: rev,
+					start,
+					end: start
+				});
+			} catch (error) {
+				console.warn("[bundsh-sidebar] reference chip insert failed:", error);
+				return revisionChanged(ctx, sessionId, before);
+			}
+		}
+		/**
+		* Whether the session's draft revision moved past `revision` — the only
+		* trustworthy success signal after an exception swallowed the host's answer.
+		* A missing service or snapshot counts as "no evidence of success".
+		*/
+		function revisionChanged(ctx, sessionId, revision) {
+			try {
+				const actx = ctx.sessions.scope(sessionId);
+				if (actx === void 0) return false;
+				const now = (ctx.get("conversation")?.input.for(actx))?.state.getSnapshot().draftRev;
+				if (now === void 0 || revision === void 0) return false;
+				return now !== revision;
+			} catch {
+				return false;
+			}
+		}
+		/**
+		* Append `text` to the session's composer draft. Returns false — and logs —
+		* when the conversation service or the session scope is unavailable.
+		*
+		* The host composer is a Lexical contenteditable with no caret API on this
+		* face, so this appends at the end; a mid-draft insert would need the caret
+		* the host does not publish here.
+		*/
+		function appendToDraft(ctx, sessionId, text) {
+			let before;
+			try {
+				const actx = ctx.sessions.scope(sessionId);
+				if (actx === void 0) {
+					console.warn("[bundsh-sidebar] draft insert skipped: no session scope", sessionId);
+					return false;
+				}
+				const conversation = ctx.get("conversation");
+				if (conversation === void 0) {
+					console.warn("[bundsh-sidebar] draft insert skipped: conversation service unavailable");
+					return false;
+				}
+				const input = conversation.input.for(actx);
+				const snapshot = input.state.getSnapshot();
+				if (snapshot.phase === "adjudicating" || snapshot.phase === "submitting") return false;
+				before = snapshot.draftRev;
+				const draft = snapshot.draft;
+				if ((snapshot.occurrences ?? []).length > 0 || snapshot.phase === "claimed") {
+					const at = appendOffset(snapshot);
+					if (snapshot.draftRev === void 0 || at === void 0) {
+						console.warn("[bundsh-sidebar] draft insert skipped: chip draft without a revision");
+						return false;
+					}
+					actx.emit("slash/input-insert-text", {
+						text: `${leadFor(draft)}${text}`,
+						span: {
+							draftRev: snapshot.draftRev,
+							start: at,
+							end: at
+						}
+					});
+					return input.state.getSnapshot().draftRev !== snapshot.draftRev;
+				}
+				input.setDraft(appendText(draft, text));
+				return true;
+			} catch (error) {
+				console.warn("[bundsh-sidebar] draft insert failed:", error);
+				return revisionChanged(ctx, sessionId, before);
+			}
+		}
+		/**
+		* Insert one reference as a chip, degrading to its plain-text form when the
+		* host has no chip channel or refuses the insert. This is the ONE place the
+		* fallback policy lives: the explorer's `@` button and the viewer selection
+		* popup both come through here.
+		*/
+		function insertReferenceOrText(ctx, sessionId, reference) {
+			return insertDraftReference(ctx, sessionId, reference) || appendToDraft(ctx, sessionId, reference.text);
+		}
+		/**
+		* The DSH `@` spelling for one relative path, mirroring the host grammar
+		* (`formatFileMention` in `@deepseek-ai/dsh-file-reference`): plain when
+		* there is no whitespace, quoted when there is, and `undefined` when the
+		* path contains a control character or an embedded quote the editor grammar
+		* cannot represent.
+		*
+		* Files and folders share this one constructor so the quoting rule cannot
+		* drift between them. A folder spells the trailing slash *inside* the quotes
+		* (`@"my dir/"`, `@docs/`): the host's folder token matcher
+		* (`FOLDER_REF_RE` in `dsh-client-ui-conversation`) only accepts a quoted
+		* directory once the quote closes, and the message bubble's tokenizer
+		* (`@"[^"\n]+"` in `dsh-client-ui-primitives`) only classifies a closed
+		* quoted token as a folder — unquoted `@my dir/` decorates as a file chip
+		* covering just `my`. The host's own picker emits the *open* form
+		* (`@"my dir/`) while the user is still descending through completion; a
+		* programmatic reference is a finished mention, so it closes the quote.
+		*/
+		function mentionFor(relativePath, kind) {
+			const path = relativePath.replace(/[\\/]+$/, "");
+			if (/[\u0000-\u001F\u007F-\u009F"]/u.test(path)) return void 0;
+			const target = kind === "folder" ? `${path}/` : path;
+			return {
+				mention: /\s/u.test(target) ? `@"${target}"` : `@${target}`,
+				label: baseName$1(path)
+			};
+		}
+		/**
+		* A complete directory token (`@docs/`, `@"my dir/"`): the explorer inserts a
+		* finished mention, so the trailing slash sits inside the closing quote.
+		* Separators normalize to '/' first (the fs-tree spelling); the spelling
+		* itself is {@link mentionFor}'s single job, folder kind — this helper adds no
+		* quoting rule of its own.
+		*/
+		function directoryMention(relativePath) {
+			return mentionFor(relativePath.replace(/\\/g, "/"), "folder")?.mention;
+		}
+		/**
+		* Insert an explorer entry using WorkspaceView.path, selected by exact
+		* session membership (the same lookup as the native conversation shell).
+		* Read the public workspace snapshot at click time so reconnects and session
+		* changes cannot leave a captured root stale. Missing/unready membership or
+		* an unrepresentable path is a logged no-op; never guess from session cwd.
+		*/
+		function focusComposer(ctx, sessionId) {
+			try {
+				const actx = ctx.sessions.scope(sessionId);
+				const conversation = ctx.get("conversation");
+				(actx === void 0 ? void 0 : conversation?.input.for(actx))?.focus?.();
+			} catch {}
+		}
+		function insertWorkspaceReference(ctx, sessionId, path, isDir) {
+			try {
+				const snapshot = ctx.get("workspaces")?.list.getSnapshot();
+				const relative = workspaceRelativePath(snapshot?.phase === "ready" && snapshot.state === "idle" ? snapshot.items.find((workspace) => workspace.sessionIds.includes(sessionId))?.path : void 0, path);
+				if (relative === void 0) {
+					console.warn("[bundsh-sidebar] reference insert skipped: workspace root unavailable or path outside workspace");
+					return false;
+				}
+				if (isDir) {
+					const mention = directoryMention(relative);
+					if (mention === void 0) {
+						console.warn("[bundsh-sidebar] reference insert skipped: path cannot be represented as a mention");
+						return false;
+					}
+					const inserted = appendToDraft(ctx, sessionId, `${mention} `);
+					if (inserted) focusComposer(ctx, sessionId);
+					return inserted;
+				}
+				const file = mentionFor(relative, "file");
+				if (file === void 0) {
+					console.warn("[bundsh-sidebar] reference insert skipped: path cannot be represented as a mention");
+					return false;
+				}
+				const inserted = insertReferenceOrText(ctx, sessionId, {
+					label: file.label,
+					text: file.mention,
+					clipboardText: file.mention,
+					appearance: "file"
+				});
+				if (inserted) focusComposer(ctx, sessionId);
+				return inserted;
+			} catch (error) {
+				console.warn("[bundsh-sidebar] workspace-reference insert failed:", error);
+				return false;
+			}
+		}
+		//#endregion
+		//#region src/client/diff/diff-comments.ts
+		/**
+		* Comments on lines of a diff, collected until the user puts them into the
+		* message. They live in this page only: a reload drops them, and nothing is
+		* sent or written to disk.
+		*
+		* They belong to the session and not to a diff view, because a view is rebuilt
+		* whenever its file changes, and the agent may be changing it while the user
+		* types. For the same reason a comment keeps a copy of its lines.
+		*/
+		/** The source of a path in a Git diff, which counts from the repository and not from the session's folder. */
+		function gitCommentSource(ref, scope, path) {
+			const absolute = resolveSidebarPath(ref.repoRoot ?? ref.worktree ?? scope.cwd, path);
+			return {
+				path: scope.cwd === void 0 ? absolute : relativeTo(scope.cwd, absolute),
+				...ref.kind === "commit" ? { commit: ref.hash } : {},
+				numbered: true
+			};
+		}
+		/** Enough to find the place again. The model can read the file for the rest. */
+		const MAX_QUOTED_ROWS = 40;
+		const MAX_QUOTED_CHARS = 500;
+		const EMPTY$2 = [];
+		const bySession = /* @__PURE__ */ new Map();
+		const listeners$3 = /* @__PURE__ */ new Set();
+		let nextId = 1;
+		function write(sessionId, comments) {
+			if (comments.length === 0) bySession.delete(sessionId);
+			else bySession.set(sessionId, comments);
+			for (const listener of listeners$3) listener();
+		}
+		function commentsOf(sessionId) {
+			return bySession.get(sessionId) ?? EMPTY$2;
+		}
+		function subscribe$1(listener) {
+			listeners$3.add(listener);
+			return () => {
+				listeners$3.delete(listener);
+			};
+		}
+		function useDiffComments(sessionId) {
+			return (0, react.useSyncExternalStore)(subscribe$1, () => commentsOf(sessionId));
+		}
+		/** Start an empty comment on these rows. Returns its id, by which its rows and text can change. */
+		function addComment(sessionId, source, rows) {
+			const id = nextId++;
+			write(sessionId, [...commentsOf(sessionId), {
+				...source,
+				id,
+				rows,
+				text: ""
+			}]);
+			return id;
+		}
+		/** Returns false when the comment is gone. */
+		function updateComment(sessionId, id, change) {
+			const comments = commentsOf(sessionId);
+			if (!comments.some((comment) => comment.id === id)) return false;
+			write(sessionId, comments.map((comment) => comment.id === id ? {
+				...comment,
+				...change
+			} : comment));
+			return true;
+		}
+		function removeComments(sessionId, ids) {
+			write(sessionId, commentsOf(sessionId).filter((comment) => !ids.includes(comment.id)));
+		}
+		function span(numbers) {
+			const first = numbers[0];
+			const last = numbers.at(-1);
+			return first === last ? String(first) : `${first}-${last}`;
+		}
+		/** `12-14`, or `-12` for lines that are gone. Empty when the numbers are not those of the file. */
+		function linesOf({ rows, numbered }) {
+			if (!numbered) return "";
+			const now = rows.flatMap((row) => row.newLine ?? []);
+			if (now.length > 0) return span(now);
+			const before = rows.flatMap((row) => row.oldLine ?? []);
+			return before.length > 0 ? `-${span(before)}` : "";
+		}
+		/** Written for the model, so it stays English. */
+		function placeOf(comment) {
+			const lines = linesOf(comment);
+			const where = lines === "" ? "" : lines.startsWith("-") ? `, removed line ${lines.slice(1)}` : `, line ${lines}`;
+			return `${comment.path}${where}${comment.commit === void 0 ? "" : `, in commit ${comment.commit}`}`;
+		}
+		function quoteOf(rows) {
+			const quoted = rows.slice(0, MAX_QUOTED_ROWS).map((row) => {
+				return `${row.oldLine === void 0 ? "+" : row.newLine === void 0 ? "-" : " "}${row.text.length > MAX_QUOTED_CHARS ? `${row.text.slice(0, MAX_QUOTED_CHARS)}…` : row.text}`;
+			});
+			if (rows.length > MAX_QUOTED_ROWS) quoted.push("…");
+			const body = quoted.join("\n");
+			const longest = (body.match(/`+/g) ?? []).reduce((most, run) => Math.max(most, run.length), 2);
+			const fence = "`".repeat(longest + 1);
+			return `${fence}diff\n${body}\n${fence}`;
+		}
+		/** What goes into the message for these comments, as one reference. */
+		function buildCommentsInsert(comments, label) {
+			return {
+				label,
+				text: `Comments on the diff:\n\n${comments.map((comment) => `${placeOf(comment)}:\n${quoteOf(comment.rows)}\n${comment.text.trim()}`).join("\n\n")}`
+			};
+		}
+		//#endregion
 		//#region \0bundsh-css:src/client/diff/diff.module.css.mjs
-		collectStyle("@bundsh/sidebar/diff.module.css", ".oEvX-a_rows{font-family:var(--ds-font-family-code,monospace);padding:4px 0 8px;font-size:11px}.oEvX-a_row{cursor:default;align-items:flex-start;gap:5px;padding:0 10px;line-height:18px;display:flex}.oEvX-a_row[data-folded=true]{cursor:pointer}.oEvX-a_lineNo{width:2.5em;color:var(--dsw-alias-label-tertiary);text-align:right;user-select:none;flex:none;font-size:10px}.oEvX-a_sign{text-align:center;user-select:none;flex:none;width:1em;font-weight:700}.oEvX-a_row[data-kind=del] .oEvX-a_sign,.oEvX-a_row[data-kind=del] .oEvX-a_text{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row[data-kind=add] .oEvX-a_sign,.oEvX-a_row[data-kind=add] .oEvX-a_text{color:var(--dsw-alias-state-success-primary)}.oEvX-a_row[data-kind=mod] .oEvX-a_sign,.oEvX-a_row[data-kind=mod] .oEvX-a_text{color:var(--dsw-alias-state-business-primary)}.oEvX-a_row[data-kind=context] .oEvX-a_sign,.oEvX-a_row[data-kind=context] .oEvX-a_text{color:var(--dsw-alias-label-secondary)}.oEvX-a_row[data-kind=read] .oEvX-a_text{color:var(--dsw-alias-label-primary)}.oEvX-a_row[data-kind=del]{background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent)}.oEvX-a_row[data-kind=add]{background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, transparent)}.oEvX-a_row[data-kind=mod]{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 8%, transparent)}.oEvX-a_row .oEvX-a_text{white-space:pre-wrap;word-break:break-word;flex:1;min-width:0}.oEvX-a_row[data-folded=true] .oEvX-a_text{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.oEvX-a_row[data-kind=meta] .oEvX-a_metaText{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_inlineChange{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 26%, transparent);border-radius:3px;padding:0 1px}.oEvX-a_tokComment{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_tokKeyword{color:color-mix(in oklab, var(--dsw-alias-state-business-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokString{color:color-mix(in oklab, var(--dsw-alias-state-success-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_tokType{color:color-mix(in oklab, var(--dsw-alias-brand-primary) 60%, var(--dsw-alias-state-success-primary))}.oEvX-a_tokNumber{color:var(--dsw-alias-state-warn-primary)}.oEvX-a_tokFunction{color:color-mix(in oklab, var(--dsw-alias-state-warn-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokMacro{color:color-mix(in oklab, var(--dsw-alias-state-error-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_foldRow{padding:0 10px}.oEvX-a_foldRow[data-expandable=true]{cursor:pointer}.oEvX-a_foldRow[data-expandable=true]:hover{background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_foldRow[data-expanded=true]{cursor:default;padding:0}.oEvX-a_foldRow[data-expanded=true] .oEvX-a_foldMarker{display:none}.oEvX-a_foldMarker{color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-interactive-bg-hover);border-radius:4px;align-items:center;gap:5px;margin:2px 0;padding:2px 7px;display:inline-flex}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker{color:var(--dsw-alias-label-secondary)}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker:before{content:\"›\";color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out)}.oEvX-a_expand{width:calc(100% - 20px);margin:4px 10px;display:flex}.oEvX-a_files{flex-direction:column;display:flex}.oEvX-a_fileBlock{border-bottom:1px solid var(--dsw-alias-border-l1);flex-direction:column;display:flex}.oEvX-a_file{width:100%;font:inherit;text-align:left;cursor:pointer;background:0 0;border:0;align-items:center;gap:6px;padding:6px 10px;font-size:11px;display:flex}.oEvX-a_file:disabled{cursor:default}.oEvX-a_file:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_fileChevron{width:12px;color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out);flex:none}.oEvX-a_fileChevronExpanded{transform:rotate(90deg)}.oEvX-a_filePath{font-family:var(--ds-font-family-code,monospace);color:var(--dsw-alias-label-primary);word-break:break-all;min-width:0}.oEvX-a_fileOld{text-overflow:ellipsis;white-space:nowrap;max-width:40%;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,monospace);flex:none;overflow:hidden}.oEvX-a_fileTag{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);border-radius:4px;flex:none;padding:0 5px;font-size:10px;line-height:16px}.oEvX-a_fileStats{font:var(--dsw-font-xxxs-11);flex:none;gap:5px;margin-left:auto;display:inline-flex}.oEvX-a_statAdd{color:var(--dsw-alias-state-success-primary)}.oEvX-a_statDel{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row:focus-visible,.oEvX-a_foldRow:focus-visible,.oEvX-a_file:focus-visible,.oEvX-a_expand:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){.oEvX-a_fileChevron{transition:none}}.oEvX-a_tab{min-width:0;height:100%;min-height:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);background:var(--dsw-alias-bg-base);flex-direction:column;display:flex}.oEvX-a_tabHeader{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:8px;min-height:36px;padding:0 8px 0 12px;display:flex}.oEvX-a_tabTitle{text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;overflow:hidden}.oEvX-a_tabBody{flex:1;min-height:0;overflow-y:auto}.oEvX-a_lineNo,.oEvX-a_fileStats{font-variant-numeric:tabular-nums}@media (pointer:coarse){.oEvX-a_file{min-height:44px}}");
+		collectStyle("@bundsh/sidebar/diff.module.css", ".oEvX-a_rows{font-family:var(--ds-font-family-code,monospace);padding:4px 0 8px;font-size:11px}.oEvX-a_row{cursor:default;align-items:flex-start;gap:5px;padding:0 10px;line-height:18px;display:flex}.oEvX-a_row[data-folded=true]{cursor:pointer}.oEvX-a_lineNo{width:2.5em;color:var(--dsw-alias-label-tertiary);text-align:right;user-select:none;flex:none;font-size:10px}.oEvX-a_sign{text-align:center;user-select:none;flex:none;width:1em;font-weight:700}.oEvX-a_row[data-kind=del] .oEvX-a_sign,.oEvX-a_row[data-kind=del] .oEvX-a_text{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row[data-kind=add] .oEvX-a_sign,.oEvX-a_row[data-kind=add] .oEvX-a_text{color:var(--dsw-alias-state-success-primary)}.oEvX-a_row[data-kind=mod] .oEvX-a_sign,.oEvX-a_row[data-kind=mod] .oEvX-a_text{color:var(--dsw-alias-state-business-primary)}.oEvX-a_row[data-kind=context] .oEvX-a_sign,.oEvX-a_row[data-kind=context] .oEvX-a_text{color:var(--dsw-alias-label-secondary)}.oEvX-a_row[data-kind=read] .oEvX-a_text{color:var(--dsw-alias-label-primary)}.oEvX-a_row[data-kind=del]{background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent)}.oEvX-a_row[data-kind=add]{background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, transparent)}.oEvX-a_row[data-kind=mod]{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 8%, transparent)}.oEvX-a_row .oEvX-a_text{white-space:pre-wrap;word-break:break-word;flex:1;min-width:0}.oEvX-a_row[data-folded=true] .oEvX-a_text{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.oEvX-a_row[data-kind=meta] .oEvX-a_metaText{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_inlineChange{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 26%, transparent);border-radius:3px;padding:0 1px}.oEvX-a_tokComment{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_tokKeyword{color:color-mix(in oklab, var(--dsw-alias-state-business-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokString{color:color-mix(in oklab, var(--dsw-alias-state-success-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_tokType{color:color-mix(in oklab, var(--dsw-alias-brand-primary) 60%, var(--dsw-alias-state-success-primary))}.oEvX-a_tokNumber{color:var(--dsw-alias-state-warn-primary)}.oEvX-a_tokFunction{color:color-mix(in oklab, var(--dsw-alias-state-warn-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokMacro{color:color-mix(in oklab, var(--dsw-alias-state-error-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_foldRow{padding:0 10px}.oEvX-a_foldRow[data-expandable=true]{cursor:pointer}.oEvX-a_foldRow[data-expandable=true]:hover{background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_foldRow[data-expanded=true]{cursor:default;padding:0}.oEvX-a_foldRow[data-expanded=true] .oEvX-a_foldMarker{display:none}.oEvX-a_foldMarker{color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-interactive-bg-hover);border-radius:4px;align-items:center;gap:5px;margin:2px 0;padding:2px 7px;display:inline-flex}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker{color:var(--dsw-alias-label-secondary)}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker:before{content:\"›\";color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out)}.oEvX-a_expand{width:calc(100% - 20px);margin:4px 10px;display:flex}.oEvX-a_files{flex-direction:column;display:flex}.oEvX-a_fileBlock{border-bottom:1px solid var(--dsw-alias-border-l1);flex-direction:column;display:flex}.oEvX-a_file{width:100%;font:inherit;text-align:left;cursor:pointer;background:0 0;border:0;align-items:center;gap:6px;padding:6px 10px;font-size:11px;display:flex}.oEvX-a_file:disabled{cursor:default}.oEvX-a_file:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_fileChevron{width:12px;color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out);flex:none}.oEvX-a_fileChevronExpanded{transform:rotate(90deg)}.oEvX-a_filePath{font-family:var(--ds-font-family-code,monospace);color:var(--dsw-alias-label-primary);word-break:break-all;min-width:0}.oEvX-a_fileOld{text-overflow:ellipsis;white-space:nowrap;max-width:40%;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,monospace);flex:none;overflow:hidden}.oEvX-a_fileTag{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);border-radius:4px;flex:none;padding:0 5px;font-size:10px;line-height:16px}.oEvX-a_fileStats{font:var(--dsw-font-xxxs-11);flex:none;gap:5px;margin-left:auto;display:inline-flex}.oEvX-a_statAdd{color:var(--dsw-alias-state-success-primary)}.oEvX-a_statDel{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row:focus-visible,.oEvX-a_foldRow:focus-visible,.oEvX-a_file:focus-visible,.oEvX-a_expand:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){.oEvX-a_fileChevron{transition:none}}.oEvX-a_tab{min-width:0;height:100%;min-height:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);background:var(--dsw-alias-bg-base);flex-direction:column;display:flex}.oEvX-a_tabHeader{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:8px;min-height:36px;padding:0 8px 0 12px;display:flex}.oEvX-a_tabTitle{text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;overflow:hidden}.oEvX-a_tabBody{flex:1;min-height:0;overflow-y:auto}.oEvX-a_lineNo,.oEvX-a_fileStats{font-variant-numeric:tabular-nums}@media (pointer:coarse){.oEvX-a_file{min-height:44px}}.oEvX-a_row{position:relative}.oEvX-a_commentButton{width:16px;height:16px;font:700 12px/16px var(--ds-font-family-code,monospace);color:var(--dsw-alias-bg-base);background:var(--dsw-alias-state-business-primary);cursor:pointer;opacity:0;user-select:none;border:0;border-radius:4px;padding:0;position:absolute;top:1px;left:2px}.oEvX-a_row:hover .oEvX-a_commentButton,.oEvX-a_commentButton:focus-visible{opacity:1}.oEvX-a_commentButton:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:1px}@media (hover:none){.oEvX-a_commentButton{opacity:.6}}.oEvX-a_comments{border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);flex-direction:column;flex:none;align-items:flex-end;gap:6px;min-height:0;max-height:50%;padding:8px 10px;display:flex}.oEvX-a_commentList{flex-direction:column;align-self:stretch;gap:8px;min-height:0;padding:2px;display:flex;overflow-y:auto}.oEvX-a_comment{flex-direction:column;flex:none;gap:3px;display:flex}.oEvX-a_commentHead{align-items:center;gap:6px;display:flex}.oEvX-a_commentPlace{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-primary);font:11px var(--ds-font-family-code,monospace);flex:1;overflow:hidden}.oEvX-a_commentQuote{border-left:2px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font:11px/16px var(--ds-font-family-code,monospace);white-space:pre;text-overflow:ellipsis;padding-left:6px;overflow:hidden}.oEvX-a_comment .oEvX-a_commentText{height:38px;min-height:0}");
 		var diff_module_css_default = {
+			"comment": ["oEvX-a_comment"].join(" "),
+			"commentButton": ["oEvX-a_commentButton"].join(" "),
+			"commentHead": ["oEvX-a_commentHead"].join(" "),
+			"commentList": ["oEvX-a_commentList"].join(" "),
+			"commentPlace": ["oEvX-a_commentPlace"].join(" "),
+			"commentQuote": ["oEvX-a_commentQuote"].join(" "),
+			"commentText": ["oEvX-a_commentText"].join(" "),
+			"comments": ["oEvX-a_comments"].join(" "),
 			"expand": ["oEvX-a_expand"].join(" "),
 			"file": ["oEvX-a_file"].join(" "),
 			"fileBlock": ["oEvX-a_fileBlock"].join(" "),
@@ -6427,6 +6841,98 @@ window.__ModuleLoader__.load({
 			"tokString": ["oEvX-a_tokString"].join(" "),
 			"tokType": ["oEvX-a_tokType"].join(" ")
 		};
+		//#endregion
+		//#region src/client/diff/diff-comment-tray.tsx
+		/**
+		* The comments of a session, under the diff they were made in. Every diff view
+		* of the session shows all of them, so none is forgotten in a closed tab.
+		*/
+		function DiffCommentTray({ ctx, sessionId }) {
+			const comments = useDiffComments(sessionId);
+			const [failed, setFailed] = (0, react.useState)(false);
+			const list = (0, react.useRef)(null);
+			const newest = comments.at(-1);
+			const seen = (0, react.useRef)(newest);
+			(0, react.useEffect)(() => {
+				if (newest === void 0) return;
+				const before = seen.current;
+				if (before !== void 0 && newest.id < before.id) return;
+				seen.current = newest;
+				if (newest.rows !== before?.rows) list.current?.querySelector("[data-comment]:last-child textarea")?.focus();
+			}, [newest]);
+			if (comments.length === 0) return null;
+			const written = comments.filter((comment) => comment.text.trim() !== "");
+			const insert = () => {
+				const done = insertReferenceOrText(ctx, sessionId, buildCommentsInsert(written, t("diffComments", { count: written.length })));
+				setFailed(!done);
+				if (!done) return;
+				removeComments(sessionId, written.map((comment) => comment.id));
+				focusComposer(ctx, sessionId);
+			};
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("section", {
+				className: diff_module_css_default.comments,
+				"aria-label": t("diffComments", { count: comments.length }),
+				children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: diff_module_css_default.commentList,
+						ref: list,
+						children: comments.map((comment) => {
+							const lines = linesOf(comment);
+							const place = `${comment.path}${lines === "" ? "" : `:${lines}`}${comment.commit === void 0 ? "" : ` @ ${comment.commit}`}`;
+							return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								className: diff_module_css_default.comment,
+								"data-comment": "",
+								children: [
+									/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+										className: diff_module_css_default.commentHead,
+										children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+											className: diff_module_css_default.commentPlace,
+											title: place,
+											children: place
+										}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconButton, {
+											size: "sm",
+											icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconCloseOutlineRegular, { size: 12 }),
+											label: t("diffCommentRemove"),
+											onClick: () => {
+												removeComments(sessionId, [comment.id]);
+											}
+										})]
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+										className: diff_module_css_default.commentQuote,
+										children: comment.rows.map((row) => row.text.slice(0, 200)).slice(0, 3).join("\n")
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(TextArea, {
+										noDrag: true,
+										className: diff_module_css_default.commentText,
+										rows: 2,
+										value: comment.text,
+										"aria-label": `${t("diffCommentPlaceholder")} ${place}`,
+										placeholder: t("diffCommentPlaceholder"),
+										onChange: (event) => {
+											updateComment(sessionId, comment.id, { text: event.target.value });
+										}
+									})
+								]
+							}, comment.id);
+						})
+					}),
+					failed && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+						kind: "error",
+						tone: "inline",
+						role: "alert",
+						children: t("diffCommentFailed")
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+						size: "sm",
+						variant: "primary",
+						disabled: written.length === 0,
+						onClick: insert,
+						children: t("diffCommentInsert")
+					})
+				]
+			});
+		}
 		//#endregion
 		//#region src/client/diff/highlight.ts
 		/** Token classes that imply their own color; `plain` inherits the row color. */
@@ -7599,7 +8105,7 @@ window.__ModuleLoader__.load({
 			return entries;
 		}
 		/** One file's diff rows: fold chips between hunks, highlighted code rows. */
-		function DiffRows({ segments, lang, resolveFold }) {
+		function DiffRows({ segments, lang, resolveFold, comment }) {
 			const [expandedLines, setExpandedLines] = (0, react.useState)(/* @__PURE__ */ new Set());
 			const [expandedFolds, setExpandedFolds] = (0, react.useState)(/* @__PURE__ */ new Set());
 			const [expandedAll, setExpandedAll] = (0, react.useState)(false);
@@ -7607,6 +8113,7 @@ window.__ModuleLoader__.load({
 			const [foldLoading, setFoldLoading] = (0, react.useState)(/* @__PURE__ */ new Set());
 			const [foldFailed, setFoldFailed] = (0, react.useState)(/* @__PURE__ */ new Set());
 			const foldEpoch = (0, react.useRef)(0);
+			const lastPick = (0, react.useRef)(null);
 			(0, react.useEffect)(() => {
 				setExpandedLines(/* @__PURE__ */ new Set());
 				setExpandedFolds(/* @__PURE__ */ new Set());
@@ -7615,11 +8122,27 @@ window.__ModuleLoader__.load({
 				setFoldLoading(/* @__PURE__ */ new Set());
 				setFoldFailed(/* @__PURE__ */ new Set());
 				foldEpoch.current += 1;
+				lastPick.current = null;
 			}, [segments]);
 			const inlineMap = (0, react.useMemo)(() => buildInlineMap(segments), [segments]);
 			const blockEntries = (0, react.useMemo)(() => diffBlockEntries(segments, lang), [segments, lang]);
+			const pick = (rows, index, extend) => {
+				if (comment === void 0) return;
+				const last = lastPick.current;
+				if (extend && last !== null && last.rows === rows) {
+					const range = rows.slice(Math.min(last.index, index), Math.max(last.index, index) + 1).filter((row) => row.kind !== "meta");
+					if (updateComment(comment.sessionId, last.id, { rows: range })) return;
+				}
+				lastPick.current = {
+					rows,
+					index,
+					id: addComment(comment.sessionId, comment.source, [rows[index]])
+				};
+			};
 			/** One diff row: colored sign + syntax-colored text, long-line fold toggle. */
-			const renderDiffRow = (row, rowKey) => {
+			const renderDiffRow = (rows, index, segIndex) => {
+				const row = rows[index];
+				const rowKey = `${segIndex}-${String(index)}`;
 				if (row.kind === "meta") return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 					className: diff_module_css_default.row,
 					"data-kind": "meta",
@@ -7646,6 +8169,18 @@ window.__ModuleLoader__.load({
 					} : void 0,
 					title: isFolded ? preview ?? row.text : void 0,
 					children: [
+						comment !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: diff_module_css_default.commentButton,
+							tabIndex: segIndex === firstHunk && index === 0 ? 0 : -1,
+							"aria-label": `${t("diffCommentAdd")} ${String(row.newLine ?? row.oldLine ?? "")}`,
+							title: t("diffCommentAdd"),
+							onClick: (event) => {
+								event.stopPropagation();
+								pick(rows, index, event.shiftKey);
+							},
+							children: "+"
+						}),
 						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 							className: diff_module_css_default.lineNo,
 							children: row.oldLine !== void 0 ? String(row.oldLine) : ""
@@ -7678,12 +8213,13 @@ window.__ModuleLoader__.load({
 					]
 				}, rowKey);
 			};
+			const firstHunk = segments.findIndex((segment) => segment.kind === "hunk");
 			let renderedRows = 0;
 			const renderSegment = (segment, segIndex) => {
 				if (segment.kind === "hunk") {
 					const rows = !expandedAll && renderedRows + segment.rows.length > MAX_ROWS ? segment.rows.slice(0, Math.max(MAX_ROWS - renderedRows, 0)) : segment.rows;
 					renderedRows += rows.length;
-					return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", { children: rows.map((row, index) => renderDiffRow(row, `${segIndex}-${String(index)}`)) }, `hunk-${String(segIndex)}`);
+					return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", { children: rows.map((_, index) => renderDiffRow(segment.rows, index, segIndex)) }, `hunk-${String(segIndex)}`);
 				}
 				if (foldFailed.has(segIndex)) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 					className: diff_module_css_default.foldRow,
@@ -7741,16 +8277,25 @@ window.__ModuleLoader__.load({
 							setFoldFailed((prev) => new Set(prev).add(segIndex));
 						});
 					},
-					children: isExpanded && revealed !== void 0 ? revealed.map((row, index) => renderDiffRow(row, `${segIndex}-${String(index)}`)) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+					children: isExpanded && revealed !== void 0 ? revealed.map((_, index) => renderDiffRow(revealed, index, segIndex)) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 						className: diff_module_css_default.foldMarker,
 						title: t("changesContext"),
 						children: loading ? t("changesFoldLoading") : t("changesFold", { count: segment.count })
 					})
 				}, `fold-${String(segIndex)}`);
 			};
+			const moveFocus = (event) => {
+				if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+				const buttons = [...event.currentTarget.querySelectorAll(`.${diff_module_css_default.commentButton}`)];
+				const at = buttons.indexOf(event.target);
+				if (at === -1) return;
+				event.preventDefault();
+				buttons[at + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
+			};
 			const parts = segments.map(renderSegment);
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: diff_module_css_default.rows,
+				onKeyDown: comment === void 0 ? void 0 : moveFocus,
 				children: [parts, renderedRows >= MAX_ROWS && !expandedAll && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
 					size: "sm",
 					className: diff_module_css_default.expand,
@@ -7854,7 +8399,7 @@ window.__ModuleLoader__.load({
 			};
 			return null;
 		}
-		function DiffFiles({ diff, parsed: provided, untrackedPath, untrackedContent, resolveFold }) {
+		function DiffFiles({ diff, parsed: provided, untrackedPath, untrackedContent, resolveFold, comment }) {
 			const parsed = (0, react.useMemo)(() => {
 				if (untrackedPath !== void 0) return { files: [untrackedFile(untrackedPath, untrackedContent ?? "")] };
 				return provided ?? parseUnifiedDiff(diff);
@@ -7948,7 +8493,11 @@ window.__ModuleLoader__.load({
 					}), expandable && fileExpanded && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffRows, {
 						segments,
 						lang: langOfPath(to),
-						resolveFold: resolveFold !== void 0 ? (segment) => loadFold(file, segment) : void 0
+						resolveFold: resolveFold !== void 0 ? (segment) => loadFold(file, segment) : void 0,
+						comment: comment === void 0 ? void 0 : {
+							sessionId: comment.sessionId,
+							source: comment.sourceOf(to === "/dev/null" ? from : to)
+						}
 					})]
 				}, `file-${String(fileIndex)}`);
 			};
@@ -11660,6 +12209,13 @@ window.__ModuleLoader__.load({
 			const opLang = (0, react.useMemo)(() => target.kind === "op" ? langOfPath(target.path) : void 0, [target]);
 			const opRows = (0, react.useMemo)(() => op === null ? [] : diffOf(op, prior), [op, prior]);
 			const opSegments = (0, react.useMemo)(() => buildDiffSegments(opRows), [opRows]);
+			const opComment = target.kind === "op" ? {
+				sessionId: scope.sessionId,
+				source: {
+					path: scope.cwd === void 0 ? target.path : relativeTo(scope.cwd, target.path),
+					numbered: op?.kind === "write" || prior !== void 0 && op?.edit !== void 0 && prior.includes(op.edit.oldString)
+				}
+			} : void 0;
 			const opStats = (0, react.useMemo)(() => diffStats(opSegments), [opSegments]);
 			const opReadLines = (0, react.useMemo)(() => op?.kind === "read" && op.read !== void 0 ? parseReadLines(op.read) : [], [op]);
 			/**
@@ -12144,7 +12700,8 @@ window.__ModuleLoader__.load({
 							children: t("changesPriorUnknown")
 						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffRows, {
 							segments: opSegments,
-							lang: opLang
+							lang: opLang,
+							comment: opComment
 						}, fileOpId(target.op))]
 					}) : loading ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 						className: changes_module_css_default.paneBody,
@@ -12171,13 +12728,21 @@ window.__ModuleLoader__.load({
 							parsed: untracked === void 0 ? gitParsed ?? void 0 : void 0,
 							resolveFold,
 							untrackedPath: untracked !== void 0 && target.ref.kind === "worktree" ? target.ref.path : void 0,
-							untrackedContent: untracked
+							untrackedContent: untracked,
+							comment: {
+								sessionId: scope.sessionId,
+								sourceOf: (path) => gitCommentSource(target.ref, scope, path)
+							}
 						}), diffText === "" && untracked === void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
 							kind: "empty",
 							tone: "page",
 							children: t("diffEmpty")
 						})]
-					}) : bodyOf(active) ?? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(PaneEmpty, { text: t("changesNoContent") })
+					}) : bodyOf(active) ?? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(PaneEmpty, { text: t("changesNoContent") }),
+					active === "diff" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffCommentTray, {
+						ctx,
+						sessionId: scope.sessionId
+					})
 				]
 			});
 		}
@@ -15829,57 +16394,70 @@ window.__ModuleLoader__.load({
 		* rendering goes through the shared {@link DiffFiles} renderer.
 		*/
 		function DiffTab(props) {
-			const { scope, diff } = props;
+			const { ctx, scope, diff } = props;
+			const comment = {
+				sessionId: scope.sessionId,
+				sourceOf: (path) => gitCommentSource(diff, scope, path)
+			};
 			const { loading, error, diffText, untracked, refresh, resolveFold } = useGitDiffTarget(diff, scope);
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: diff_module_css_default.tab,
-				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-					className: diff_module_css_default.tabHeader,
-					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-						className: diff_module_css_default.tabTitle,
-						title: diff.kind === "worktree" ? diff.path : `${diff.hash} ${diff.subject}`,
-						children: diff.kind === "worktree" ? diff.path : `${diff.hash} ${diff.subject}`
-					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconButton, {
-						size: "sm",
-						icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconRefreshOutlineRegular, { size: 14 }),
-						label: t("refresh"),
-						disabled: loading,
-						onClick: refresh
-					})]
-				}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-					className: diff_module_css_default.tabBody,
-					"aria-busy": loading,
-					children: [
-						loading && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
-							kind: "loading",
-							tone: "page",
-							children: t("loading")
-						}),
-						!loading && error !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(Notice, {
-							kind: "error",
-							tone: "page",
-							role: "alert",
-							children: [
-								t("diffLoadError"),
-								":",
-								" ",
-								error
-							]
-						}),
-						!loading && error === null && diffText !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [untracked !== void 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffFiles, {
-							diff: "",
-							untrackedPath: diff.kind === "worktree" ? diff.path : "",
-							untrackedContent: untracked
-						}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffFiles, {
-							diff: diffText,
-							resolveFold
-						}), diffText === "" && untracked === void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
-							kind: "empty",
-							tone: "page",
-							children: t("diffEmpty")
-						})] })
-					]
-				})]
+				children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: diff_module_css_default.tabHeader,
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+							className: diff_module_css_default.tabTitle,
+							title: diff.kind === "worktree" ? diff.path : `${diff.hash} ${diff.subject}`,
+							children: diff.kind === "worktree" ? diff.path : `${diff.hash} ${diff.subject}`
+						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconButton, {
+							size: "sm",
+							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconRefreshOutlineRegular, { size: 14 }),
+							label: t("refresh"),
+							disabled: loading,
+							onClick: refresh
+						})]
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: diff_module_css_default.tabBody,
+						"aria-busy": loading,
+						children: [
+							loading && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+								kind: "loading",
+								tone: "page",
+								children: t("loading")
+							}),
+							!loading && error !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(Notice, {
+								kind: "error",
+								tone: "page",
+								role: "alert",
+								children: [
+									t("diffLoadError"),
+									":",
+									" ",
+									error
+								]
+							}),
+							!loading && error === null && diffText !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [untracked !== void 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffFiles, {
+								diff: "",
+								untrackedPath: diff.kind === "worktree" ? diff.path : "",
+								untrackedContent: untracked,
+								comment
+							}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffFiles, {
+								diff: diffText,
+								resolveFold,
+								comment
+							}), diffText === "" && untracked === void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+								kind: "empty",
+								tone: "page",
+								children: t("diffEmpty")
+							})] })
+						]
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffCommentTray, {
+						ctx,
+						sessionId: scope.sessionId
+					})
+				]
 			});
 		}
 		//#endregion
@@ -32174,6 +32752,7 @@ window.__ModuleLoader__.load({
 					hidden: true,
 					dedupeKey: (tab) => tab.id,
 					component: ({ scope, tab }) => tab.diff === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffTab, {
+						ctx,
 						scope,
 						diff: tab.diff
 					})
@@ -36161,296 +36740,6 @@ window.__ModuleLoader__.load({
 				};
 			}, [slot, visible]);
 			return slot?.cwd ?? summaryCwd;
-		}
-		//#endregion
-		//#region src/client/sidechat/conversation-draft.ts
-		/**
-		* The separating space an append needs on its left — one space, but never
-		* doubled against existing whitespace. Both the string append and the span
-		* channel (which does no splice math of its own) obey this single rule. A
-		* blank draft takes no separator: it is replaced outright.
-		*/
-		function leadFor(draft) {
-			if (draft.trim() === "") return "";
-			return /\s$/.test(draft) ? "" : " ";
-		}
-		/** `draft` with `text` appended behind one separating space when needed. */
-		function appendText(draft, text) {
-			return `${draft}${leadFor(draft)}${text}`;
-		}
-		/**
-		* Fold one clipboard-projection offset to its detect-projection twin.
-		*
-		* The host maintains two coordinate systems over the same document: the
-		* clipboard projection (`InputState.draft`, `occurrences`) expands every chip
-		* to its whole `clipboardText`, while the detect projection — the one every
-		* insert/replace event's `span` must speak — collapses each chip to a single
-		* placeholder character. Deriving a span from a draft offset without folding
-		* therefore overshoots by `length - 1` per chip, and the host rejects the
-		* out-of-range span (`applied = false`) — the second chip insert of a session
-		* would silently fail.
-		*
-		* An offset inside a chip's expansion snaps to that chip's trailing edge: the
-		* host only ever replaces whole chips, never splits one. An offset exactly at
-		* a chip's START resolves to the position BEFORE the chip — the host's own
-		* `detectOffsetOfClipboardOffset` reads that case as "inside" and returns the
-		* trailing edge, which would move a caret one chip too far right.
-		*/
-		function foldClipboardOffset(draft, occurrences, offset) {
-			const target = Math.max(0, Math.min(offset, draft.length));
-			let shrink = 0;
-			for (const occurrence of occurrences) {
-				if (target >= occurrence.offset + occurrence.length) {
-					shrink += occurrence.length - 1;
-					continue;
-				}
-				if (target > occurrence.offset) return occurrence.offset - shrink + 1;
-				break;
-			}
-			return target - shrink;
-		}
-		/**
-		* The detect-projection offset that appends at the document end, or
-		* `undefined` when it cannot be derived.
-		*
-		* `foldClipboardOffset` alone is not enough: a command chip (`/goal `, present
-		* while `phase === 'claimed'`) collapses to one detect character but never
-		* appears in `occurrences` — the host only collects reference chips. The chip
-		* covers `claim.token.trimEnd()`; its separator remains a separate text node,
-		* so only the command's own characters
-		* fold away and one placeholder takes their place.
-		*/
-		function appendOffset(snapshot) {
-			const { draft, claim } = snapshot;
-			const occurrences = snapshot.occurrences ?? [];
-			const token = snapshot.phase === "claimed" && claim !== void 0 && draft.startsWith(claim.token.trimEnd()) ? claim.token.trimEnd() : "";
-			if (token === "") return foldClipboardOffset(draft, occurrences, draft.length);
-			const rest = draft.slice(token.length);
-			return 1 + foldClipboardOffset(rest, occurrences.filter((occurrence) => occurrence.offset >= token.length).map((occurrence) => ({
-				offset: occurrence.offset - token.length,
-				length: occurrence.length
-			})), rest.length);
-		}
-		/**
-		* Mint one reference chip through the host's own `insertReference` — the
-		* same facade method the native `@` picker's event listener calls, so the
-		* composer shows a compact chip while the model receives `reference.text`.
-		* The host runs its own admission-phase and revision guards and reports
-		* whether the edit applied.
-		*
-		* The chip's `clipboardText` is the compact `label`, not the full payload —
-		* see {@link PendingReference.clipboardText}.
-		*
-		* Returns false when the host refused the insert (stale revision, a frozen
-		* submission phase, or no chip channel at all) so the caller can fall back.
-		*/
-		function insertDraftReference(ctx, sessionId, reference) {
-			let before;
-			try {
-				const actx = ctx.sessions.scope(sessionId);
-				if (actx === void 0) return false;
-				const conversation = ctx.get("conversation");
-				if (conversation === void 0) return false;
-				const input = conversation.input.for(actx);
-				const snapshot = input.state.getSnapshot();
-				if (input.insertReference === void 0 || snapshot.draftRev === void 0) return false;
-				if (snapshot.phase === "adjudicating" || snapshot.phase === "submitting") return false;
-				const at = appendOffset(snapshot);
-				if (at === void 0) return false;
-				let rev = snapshot.draftRev;
-				let start = at;
-				if (leadFor(snapshot.draft) !== "") {
-					actx.emit("slash/input-insert-text", {
-						text: " ",
-						span: {
-							draftRev: rev,
-							start: at,
-							end: at
-						}
-					});
-					const afterSpace = input.state.getSnapshot();
-					if (afterSpace.draftRev === rev) return false;
-					rev = afterSpace.draftRev ?? rev;
-					start = at + 1;
-				}
-				before = rev;
-				const chip = {
-					source: reference.source ?? "reference",
-					ref: reference.ref ?? ("text" in reference ? reference.text : reference.label),
-					label: reference.label,
-					...reference.appearance === void 0 ? {} : { appearance: reference.appearance },
-					clipboardText: reference.clipboardText ?? reference.label
-				};
-				return input.insertReference(chip, {
-					draftRev: rev,
-					start,
-					end: start
-				});
-			} catch (error) {
-				console.warn("[bundsh-sidebar] reference chip insert failed:", error);
-				return revisionChanged(ctx, sessionId, before);
-			}
-		}
-		/**
-		* Whether the session's draft revision moved past `revision` — the only
-		* trustworthy success signal after an exception swallowed the host's answer.
-		* A missing service or snapshot counts as "no evidence of success".
-		*/
-		function revisionChanged(ctx, sessionId, revision) {
-			try {
-				const actx = ctx.sessions.scope(sessionId);
-				if (actx === void 0) return false;
-				const now = (ctx.get("conversation")?.input.for(actx))?.state.getSnapshot().draftRev;
-				if (now === void 0 || revision === void 0) return false;
-				return now !== revision;
-			} catch {
-				return false;
-			}
-		}
-		/**
-		* Append `text` to the session's composer draft. Returns false — and logs —
-		* when the conversation service or the session scope is unavailable.
-		*
-		* The host composer is a Lexical contenteditable with no caret API on this
-		* face, so this appends at the end; a mid-draft insert would need the caret
-		* the host does not publish here.
-		*/
-		function appendToDraft(ctx, sessionId, text) {
-			let before;
-			try {
-				const actx = ctx.sessions.scope(sessionId);
-				if (actx === void 0) {
-					console.warn("[bundsh-sidebar] draft insert skipped: no session scope", sessionId);
-					return false;
-				}
-				const conversation = ctx.get("conversation");
-				if (conversation === void 0) {
-					console.warn("[bundsh-sidebar] draft insert skipped: conversation service unavailable");
-					return false;
-				}
-				const input = conversation.input.for(actx);
-				const snapshot = input.state.getSnapshot();
-				if (snapshot.phase === "adjudicating" || snapshot.phase === "submitting") return false;
-				before = snapshot.draftRev;
-				const draft = snapshot.draft;
-				if ((snapshot.occurrences ?? []).length > 0 || snapshot.phase === "claimed") {
-					const at = appendOffset(snapshot);
-					if (snapshot.draftRev === void 0 || at === void 0) {
-						console.warn("[bundsh-sidebar] draft insert skipped: chip draft without a revision");
-						return false;
-					}
-					actx.emit("slash/input-insert-text", {
-						text: `${leadFor(draft)}${text}`,
-						span: {
-							draftRev: snapshot.draftRev,
-							start: at,
-							end: at
-						}
-					});
-					return input.state.getSnapshot().draftRev !== snapshot.draftRev;
-				}
-				input.setDraft(appendText(draft, text));
-				return true;
-			} catch (error) {
-				console.warn("[bundsh-sidebar] draft insert failed:", error);
-				return revisionChanged(ctx, sessionId, before);
-			}
-		}
-		/**
-		* Insert one reference as a chip, degrading to its plain-text form when the
-		* host has no chip channel or refuses the insert. This is the ONE place the
-		* fallback policy lives: the explorer's `@` button and the viewer selection
-		* popup both come through here.
-		*/
-		function insertReferenceOrText(ctx, sessionId, reference) {
-			return insertDraftReference(ctx, sessionId, reference) || appendToDraft(ctx, sessionId, reference.text);
-		}
-		/**
-		* The DSH `@` spelling for one relative path, mirroring the host grammar
-		* (`formatFileMention` in `@deepseek-ai/dsh-file-reference`): plain when
-		* there is no whitespace, quoted when there is, and `undefined` when the
-		* path contains a control character or an embedded quote the editor grammar
-		* cannot represent.
-		*
-		* Files and folders share this one constructor so the quoting rule cannot
-		* drift between them. A folder spells the trailing slash *inside* the quotes
-		* (`@"my dir/"`, `@docs/`): the host's folder token matcher
-		* (`FOLDER_REF_RE` in `dsh-client-ui-conversation`) only accepts a quoted
-		* directory once the quote closes, and the message bubble's tokenizer
-		* (`@"[^"\n]+"` in `dsh-client-ui-primitives`) only classifies a closed
-		* quoted token as a folder — unquoted `@my dir/` decorates as a file chip
-		* covering just `my`. The host's own picker emits the *open* form
-		* (`@"my dir/`) while the user is still descending through completion; a
-		* programmatic reference is a finished mention, so it closes the quote.
-		*/
-		function mentionFor(relativePath, kind) {
-			const path = relativePath.replace(/[\\/]+$/, "");
-			if (/[\u0000-\u001F\u007F-\u009F"]/u.test(path)) return void 0;
-			const target = kind === "folder" ? `${path}/` : path;
-			return {
-				mention: /\s/u.test(target) ? `@"${target}"` : `@${target}`,
-				label: baseName$1(path)
-			};
-		}
-		/**
-		* A complete directory token (`@docs/`, `@"my dir/"`): the explorer inserts a
-		* finished mention, so the trailing slash sits inside the closing quote.
-		* Separators normalize to '/' first (the fs-tree spelling); the spelling
-		* itself is {@link mentionFor}'s single job, folder kind — this helper adds no
-		* quoting rule of its own.
-		*/
-		function directoryMention(relativePath) {
-			return mentionFor(relativePath.replace(/\\/g, "/"), "folder")?.mention;
-		}
-		/**
-		* Insert an explorer entry using WorkspaceView.path, selected by exact
-		* session membership (the same lookup as the native conversation shell).
-		* Read the public workspace snapshot at click time so reconnects and session
-		* changes cannot leave a captured root stale. Missing/unready membership or
-		* an unrepresentable path is a logged no-op; never guess from session cwd.
-		*/
-		function focusComposer(ctx, sessionId) {
-			try {
-				const actx = ctx.sessions.scope(sessionId);
-				const conversation = ctx.get("conversation");
-				(actx === void 0 ? void 0 : conversation?.input.for(actx))?.focus?.();
-			} catch {}
-		}
-		function insertWorkspaceReference(ctx, sessionId, path, isDir) {
-			try {
-				const snapshot = ctx.get("workspaces")?.list.getSnapshot();
-				const relative = workspaceRelativePath(snapshot?.phase === "ready" && snapshot.state === "idle" ? snapshot.items.find((workspace) => workspace.sessionIds.includes(sessionId))?.path : void 0, path);
-				if (relative === void 0) {
-					console.warn("[bundsh-sidebar] reference insert skipped: workspace root unavailable or path outside workspace");
-					return false;
-				}
-				if (isDir) {
-					const mention = directoryMention(relative);
-					if (mention === void 0) {
-						console.warn("[bundsh-sidebar] reference insert skipped: path cannot be represented as a mention");
-						return false;
-					}
-					const inserted = appendToDraft(ctx, sessionId, `${mention} `);
-					if (inserted) focusComposer(ctx, sessionId);
-					return inserted;
-				}
-				const file = mentionFor(relative, "file");
-				if (file === void 0) {
-					console.warn("[bundsh-sidebar] reference insert skipped: path cannot be represented as a mention");
-					return false;
-				}
-				const inserted = insertReferenceOrText(ctx, sessionId, {
-					label: file.label,
-					text: file.mention,
-					clipboardText: file.mention,
-					appearance: "file"
-				});
-				if (inserted) focusComposer(ctx, sessionId);
-				return inserted;
-			} catch (error) {
-				console.warn("[bundsh-sidebar] workspace-reference insert failed:", error);
-				return false;
-			}
 		}
 		//#endregion
 		//#region src/client/sidechat/path-in-chat.ts

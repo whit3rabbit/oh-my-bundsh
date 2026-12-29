@@ -11,6 +11,8 @@ Files, an editor, Git, tasks and terminals beside the chat, in the right sidebar
 
 Select text in the editor or a preview to quote it in your message, translate it or have it rewritten. While this plugin is on, its Files tab and its start page of the right sidebar take the place of the engine's.
 
+In a diff of the Git or the Session view, point at a line and click **+** to comment on it. Shift and a click on another line takes the lines between as well. With the keyboard, Tab reaches the first line and the arrow keys the others. **Add to message** puts your comments into the message box with the file, the line numbers and the lines, and nothing is sent until you send the message. Until then they are in this page only, so a reload loses them. Line numbers are left out where the sidebar knows only the edited passage, not the file. The engine's own view of a turn's changes, which opens from the chat, has no comments.
+
 Settings are under **Settings > Side card**. There you can also switch off single tabs and file viewers, or get the engine's start page back.
 
 It is on by default. To turn it all off, run `bundsh plugin disable sidebar` and restart `bundsh`.
