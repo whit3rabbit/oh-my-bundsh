@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Oh My BunDSH is a launcher plus default plugins on top of `whit3rabbit/dsh-bun` (branch `privacy`), which is a Git submodule. This repository holds no harness code of its own, except the generated `src/engine` copies in `ghostty`, `lsp` and `marketplace`.
+Oh My BunDSH is a launcher plus default plugins on top of `whit3rabbit/dsh-bun` (branch `privacy`), which is a Git submodule. This repository holds no harness code of its own, except the generated `src/engine` copies in `ghostty`, `lsp`, `marketplace` and `mcp`.
 
 Read [docs/architecture.md](docs/architecture.md) before you add a package, or change what the launcher, bundle or profile is responsible for. Update it in the same commit when one of those changes.
 
@@ -44,6 +44,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `kanban` | A board for each workspace, `/kanban`, and one tool that exists only where the user made a board. Only a click of the user may start a card, with exactly the text that was shown, and only the user may finish, archive or delete one. `store.ts` enforces that, not the tool. Comments are never sent to a session, and nothing starts by itself |
 | `lsp` | `lsp`, `lsp_diagnostics` and `lsp_rename`: code navigation, errors and renames |
 | `marketplace` | `/marketplace` and `/skills`: Claude Code plugins and skills from Git. The model must never get a tool for it, and no program of a plugin may run before the user allowed that exact version |
+| `mcp` | **MCP**, below Skills: MCP servers as rows of the profile. A local one runs outside the sandbox, so it may start only after the user saw the whole command, and never from the folder that bundsh was started in. The model must never get a tool for it, and no secret may reach the page or the profile's patch file |
 | `model-switch` | Chooses the model for the main agent, subagents, planning and other work |
 | `network` | An audit of what bundsh itself sends and receives, with DNS lookups and an optional log. It may only watch: never block, and never go online itself. Paths, headers and content leave `capture.ts` only masked, never enter the list or its log, and are saved only after the user turned that on too. It reads the system's connections only while its page is visible or its log is on. Other plugins get the requests of a session through its service `bundshNetwork` |
 | `notify` | System notifications when a session finishes, fails or needs the user. Silent until the user switches it on. A lock screen can show them, so they may hold only the session's title and the reason, never text of a message or request. A click may open the session, never answer |
@@ -92,7 +93,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Two branches that merge cleanly can still break each other.** With several pull requests open, merge them in a scratch checkout and run the tests there. New rules in `tests/plugins.test.ts` apply to packages that another branch adds.
 - **A pattern that runs on a tool call must take linear time.** A call can hold a whole file, and matching blocks every session. Never put two "anything, then" parts in one regular expression. Look for the parts one after another, and test with a line of 200 KB.
 - **A call from the page to the engine needs every argument.** `ctx.remote.settings.mutate(ns, ops)` throws at run time: pass the revision, or `undefined` for none. Client types written by hand can hide this.
-- **`bun test` opens only the Auto mode, Kanban, Providers, Skills, Smart routes, System prompt and Themes pages**, in jsdom. Copy `tests/providers-page.test.ts` for others. After a change to browser code, use the page in the real app with an empty `BUNDSH_HOME`. Save, change and remove something, then read what was written to the profile.
+- **`bun test` opens only the Auto mode, Kanban, MCP, Providers, Skills, Smart routes, System prompt and Themes pages**, in jsdom. Copy `tests/providers-page.test.ts` for others. After a change to browser code, use the page in the real app with an empty `BUNDSH_HOME`. Save, change and remove something, then read what was written to the profile.
 - **A misspelled color token fails silently.** `var(--dsw-alias-x,#3b82f6)` shows the fallback, and no theme reaches it. `tests/themes.test.ts` compares the names in the browser builds with the engine's.
 - **Green checks do not show that a new package is missing on npm.** A new `@bundsh/engine-*` or `@bundsh/desktop-*` must be [added to npm by hand](docs/maintaining.md#add-a-package-to-npm) before the tag, or the release stops half way.
 - **A script must not contain a path of your computer.** This repository is public. Take the path as an argument.
@@ -124,12 +125,13 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `auto`, `context`, `genui`, `ghostty`, `kanban`, `model-switch`, `network`, `notify`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `auto`, `context`, `genui`, `ghostty`, `kanban`, `mcp`, `model-switch`, `network`, `notify`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `lib/skills-runner.js` and its licenses in `skills-manager` | `bun scripts/build-skills-runner.ts` |
 | `src/vendor` in `genui` | `bun scripts/copy-genui.ts <genui checkout>` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |
 | `src/engine` in `lsp` | `bun scripts/copy-lsp.ts` |
 | `src/engine` in `marketplace` | `bun scripts/copy-hooks.ts` |
+| `src/engine` in `mcp` | `bun scripts/copy-mcp.ts` |
 | `prices.json` in `session-info` | `bun scripts/sync-prices.ts` (goes online) |
 | `src/model-facts.generated.ts` in `providers` | `bun scripts/sync-model-facts.ts` |
 | `src/omniroute.generated.ts` and `assets/icons` in `providers` | `bun --no-install scripts/sync-omniroute-providers.ts` (runs OmniRoute's code) |

@@ -63,7 +63,7 @@ Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them
 
 ## Features
 
-![31 bundled plugins grouped by task. 27 start enabled. Worktree, pet, genui, and auto are off by default.](assets/features.svg)
+![32 bundled plugins grouped by task. 28 start enabled. Worktree, pet, genui, and auto are off by default.](assets/features.svg)
 
 Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [changelog](CHANGELOG.md) says which version brought what, and what is not released yet.
 
@@ -113,6 +113,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | --- | --- |
 | [marketplace](packages/marketplace/README.md) | Install Claude Code plugins and skills from Git. You approve programs before they run. |
 | [skills-manager](packages/skills-manager/README.md) | Create, import, disable and share skills. |
+| [mcp](packages/mcp/README.md) | Add, test, switch and remove MCP servers. |
 | [themes](packages/themes/README.md) | Choose a theme, import one or build one from three colors. |
 | [gallery](packages/gallery/README.md) | Preview and switch plugins on the Plugins page. |
 | [banner](packages/banner/README.md) | Show the plugin version at startup. A template for your own plugin. |

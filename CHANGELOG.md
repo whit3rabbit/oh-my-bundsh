@@ -10,10 +10,12 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Session info estimates what a session, a model, a run and a call cost, in US dollars. **Settings > Prices** shows how old the prices are and updates them from models.dev when you click. It can also do that for you once a day, which is off by default, and takes prices of your own. A cost that is not known says so
 - Providers shows what each model costs, beside its name. Models that are newer than the engine get their real context, images and reasoning, instead of 128K and nothing else. **Refresh** also gets newer prices from models.dev, at most once a day, and not for servers of your own
 - Notifications of your system when a session finishes, fails or needs you while you look at something else. They show the session's title, never its messages. Off until you switch them on under **Settings > General > Notifications**. Not tested in the window of `bundsh desktop`
+- **MCP**, below **Skills** in the sidebar on the left: add MCP servers, sign in, test, switch and remove them. Until now you had to edit the profile by hand. Servers that you added there, and those of Claude Code plugins, are on the page too. [How it works](packages/mcp/README.md)
 
 ### Changed
 
-- Two plugins are now part of others, so there are 31 with the new `kanban` and `notify`, instead of 33. The speed in tokens per second belongs to `context`, and the **Statistics** tab to `session-info`. Both work as before, but can no longer be turned off alone. If you had turned off `speed` or `stats`, it is on again: to hide it, turn off the plugin that it belongs to now
+- **Network** is now a globe above **Settings**, not a row among the pages in the sidebar on the left.
+- Two plugins are now part of others, so there are 32 with the new `kanban`, `mcp` and `notify`, instead of 34. The speed in tokens per second belongs to `context`, and the **Statistics** tab to `session-info`. Both work as before, but can no longer be turned off alone. If you had turned off `speed` or `stats`, it is on again: to hide it, turn off the plugin that it belongs to now
 
 ### Fixed
 
