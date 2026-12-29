@@ -133,6 +133,9 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 - **[Agent browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md), on by default.** The agent uses your Chrome, Edge, Brave, or Chromium in a separate session without your sign-ins. You can watch or take over. It asks before it visits a new public site or private network address. Turn it off with `bundsh plugin disable browser`.
 - **[Computer use](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/computer-use/cua/README.md), off, on macOS only.** The agent operates your desktop apps and asks about each one first. It adds about 6,000 tokens to each request, too many for a 32K context window.
+- **[Automation tasks](https://github.com/whit3rabbit/dsh-bun/blob/privacy/docs/user/guide/schedule.md).** Ask the agent to do something later or again and again, and manage it on a page of its own.
+- **[Plan mode](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/plan/plan-mode/README.md) and [goals](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/goal/command-goal/README.md).** Approve a plan before the work starts with `/plan`, or give a session a goal with `/goal`.
+- **[Export](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/session-query/session-log-export/README.md).** Copy a session as Markdown, or download all of it with `/export`.
 - **[Open in your own apps](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/host/open-in-app/README.md).** Open a session's folder in the terminal or editor that you use.
 - **[Private by default](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md).** No telemetry, no DeepSeek account, and web search without a key.
 
