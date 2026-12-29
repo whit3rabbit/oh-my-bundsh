@@ -5,7 +5,7 @@ How to move to a new engine and how to publish a release. What users get, and wh
 ## Update the engine
 
 1. Run `bun run engine:update`. It moves the submodule to the newest `privacy` commit. Plain `git submodule update --remote` fails in a shallow clone.
-2. Run `bun scripts/copy-lsp.ts` and `bun scripts/copy-hooks.ts`.
+2. Run `bun scripts/copy-lsp.ts`, `bun scripts/copy-hooks.ts` and `bun scripts/copy-mcp.ts`.
 3. If the DSH version changed, update `engines.dsh` and the `@deepseek-ai/*` versions in each plugin. The engine skips a bundle whose range does not match and only prints a warning.
 4. Build and test:
 
@@ -14,6 +14,7 @@ How to move to a new engine and how to publish a release. What users get, and wh
    bun scripts/build-context.ts
    bun scripts/build-genui.ts
    bun scripts/build-ghostty.ts
+   bun scripts/build-mcp.ts
    bun scripts/build-model-switch.ts
    bun scripts/build-network.ts
    bun scripts/build-notify.ts

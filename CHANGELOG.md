@@ -7,6 +7,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 ### Added
 
 - Notifications of your system when a session finishes, fails or needs you while you look at something else. They show the session's title, never its messages. Off until you switch them on under **Settings > General > Notifications**. Not tested in the window of `bundsh desktop`
+- **MCP**, below **Skills** in the sidebar on the left: add MCP servers, sign in, test, switch and remove them. Until now you had to edit the profile by hand. Servers that you added there, and those of Claude Code plugins, are on the page too. [How it works](packages/mcp/README.md)
 
 ### Changed
 
