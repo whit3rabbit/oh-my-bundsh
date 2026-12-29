@@ -55,6 +55,7 @@ export function apply(ctx: Context): void {
 
   const prices = new PriceStore(join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'prices'))
   ctx.effect(() => () => { prices.stop() }, 'bundsh-session-info: prices')
+  ctx.provide('bundshModelList' as never, prices as never)
   let settings: SettingsService | undefined
   ctx.inject(['settings' as never], (inner) => {
     settings = (inner as unknown as { settings: SettingsService }).settings

@@ -1,0 +1,188 @@
+# Each week, opens or updates one pull request with new providers from OmniRoute, and new models and prices from
+# models.dev. It never merges. OmniRoute's list is code, so the job that runs it has no network, and hands over only files
+# that the last job reads as data. No other job may run what it made.
+name: Sync catalog
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-catalog
+
+jobs:
+  omniroute:
+    # Forks have no use for it.
+    if: github.repository == 'whit3rabbit/oh-my-bundsh'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      commit: ${{ steps.release.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+          # release.yml would get what is in the cache.
+          no-cache: true
+
+      - name: Find the newest release of OmniRoute
+        id: release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun scripts/omniroute-release.ts >> "$GITHUB_OUTPUT"
+
+      - name: Get its code
+        if: steps.release.outputs.commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: cheaper-inference/OmniRoute
+          ref: ${{ steps.release.outputs.commit }}
+          path: omniroute
+          persist-credentials: false
+          sparse-checkout: |
+            open-sse
+            src
+            public/providers
+
+      # The only package that their list needs is one that bun.lock has already.
+      - name: Install dependencies
+        if: steps.release.outputs.commit
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          mkdir omniroute/node_modules
+          ln -s "$PWD"/node_modules/.bun/zod@*/node_modules/zod omniroute/node_modules/zod
+          sudo apt-get update -q
+          sudo apt-get install -yq bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      # It sees no network, no other process and no variable, and can write only the two results. Of the system it gets
+      # only /usr: a socket such as Docker's would let it out.
+      - name: Convert its list, which runs its code
+        if: steps.release.outputs.commit
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          bun=$(realpath "$(command -v bun)")
+          bwrap --unshare-all --die-with-parent --new-session --cap-drop ALL --clearenv --setenv PATH /usr/bin:/bin --setenv HOME /tmp \
+            --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 --dev /dev --proc /proc --tmpfs /tmp \
+            --ro-bind "$bun" "$bun" --ro-bind "$PWD" "$PWD" --chdir "$PWD" \
+            --bind "$PWD/packages/providers/src" "$PWD/packages/providers/src" \
+            --bind "$PWD/packages/providers/assets" "$PWD/packages/providers/assets" \
+            "$bun" --no-install --no-env-file scripts/sync-omniroute-providers.ts --from omniroute --version "$TAG"
+
+      - name: Collect the results
+        if: steps.release.outputs.commit
+        run: |
+          # The upload would follow a link, and anyone can download what it uploads.
+          if [[ -n $(find packages/providers/src packages/providers/assets -type l) ]]; then echo "::error::The results hold a link"; exit 1; fi
+          mkdir result
+          cp packages/providers/src/omniroute.generated.ts result/
+          cp -R packages/providers/assets/icons result/icons
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.release.outputs.commit
+        with:
+          name: omniroute
+          path: result
+          retention-days: 3
+          if-no-files-found: error
+
+  prices:
+    if: github.repository == 'whit3rabbit/oh-my-bundsh'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+          no-cache: true
+      # Only for the names of the providers that the engine ships, so nothing is compiled.
+      - name: Install the engine's dependencies
+        working-directory: upstream/dsh-bun
+        run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun scripts/sync-prices.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prices
+          path: packages/session-info/prices.json
+          retention-days: 3
+          if-no-files-found: error
+
+  pull-request:
+    needs: [omniroute, prices]
+    # One source that fails must not hold up the other.
+    if: ${{ !cancelled() && (needs.omniroute.result == 'success' && needs.omniroute.outputs.commit || needs.prices.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      BRANCH: automation/catalog
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+          no-cache: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.omniroute.result == 'success' && needs.omniroute.outputs.commit
+        with:
+          name: omniroute
+          path: ${{ runner.temp }}/synced/omniroute
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.prices.result == 'success'
+        with:
+          name: prices
+          path: ${{ runner.temp }}/synced/prices
+
+      # It checks them, and never runs them. Nothing after this step may either.
+      - name: Take over the files
+        run: bun scripts/catalog-changes.ts "$RUNNER_TEMP/synced" "$RUNNER_TEMP/description.md"
+
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [[ ! -f $RUNNER_TEMP/description.md ]]; then echo "Nothing changed"; exit 0; fi
+          bot="github-actions[bot]@users.noreply.github.com"
+          files=(packages/providers/src/omniroute.generated.ts packages/providers/assets/icons packages/session-info/prices.json)
+          git config user.name "github-actions[bot]"
+          git config user.email "$bot"
+          git add -A -- "${files[@]}"
+          git commit -qm "Sync the provider catalog, models and prices"
+
+          there=origin/$BRANCH
+          if git rev-parse -q --verify "$there" > /dev/null; then
+            others=$(git log --no-merges --format='%h %ae' "origin/main..$there" | grep -vF "$bot" || true)
+            if [[ -n $others ]]; then
+              echo "::error::Someone else committed to $BRANCH, so it stays as it is. Merge or delete it first."
+              exit 1
+            fi
+          fi
+          # Each push needs a click before the tests run again.
+          if ! git diff --quiet HEAD "$there" -- "${files[@]}" 2> /dev/null; then
+            gh auth setup-git
+            git push --force-with-lease origin "HEAD:refs/heads/$BRANCH"
+          fi
+
+          number=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          if [[ -n $number ]]; then
+            gh pr edit "$number" --body-file "$RUNNER_TEMP/description.md"
+          else
+            gh pr create --head "$BRANCH" --base main --title "Sync the provider catalog, models and prices" --body-file "$RUNNER_TEMP/description.md"
+          fi

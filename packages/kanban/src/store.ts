@@ -3,12 +3,13 @@
  * new way to reach the board cannot forget one. Several bundsh processes may share the file.
  */
 import { Database } from 'bun:sqlite'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { closeSync, mkdirSync, openSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Actor, Block, Card, CardSummary, Comment, History, Run, Status } from './shared.ts'
 
 /** Agents can write here without a question, so nothing may grow without an end. */
-export const LIMITS = { title: 200, body: 20_000, comment: 10_000, reason: 1_000, summary: 2_000, cards: 1_000, comments: 200 }
+export const LIMITS = { title: 200, body: 20_000, comment: 10_000, reason: 1_000, summary: 2_000, cards: 1_000, comments: 200, events: 500 }
 
 export type Refusal = 'not-found' | 'conflict' | 'forbidden' | 'invalid'
 export class BoardError extends Error {
@@ -49,6 +50,10 @@ const MIGRATIONS = [`
     at INTEGER NOT NULL, actor TEXT NOT NULL, what TEXT NOT NULL
   ) STRICT;
   CREATE INDEX events_by_card ON events(card);
+`, `
+  CREATE TABLE tokens (
+    workspace TEXT PRIMARY KEY REFERENCES boards(workspace) ON DELETE CASCADE, hash TEXT NOT NULL, created_at INTEGER NOT NULL
+  ) STRICT;
 `]
 
 interface Row {
@@ -75,6 +80,8 @@ function checked(name: string, value: string, limit: number, empty = false): str
   if (text.length > limit) throw new BoardError('invalid', `The ${name} has ${text.length} characters. At most ${limit} fit.`)
   return text
 }
+/** Enough for a token of 256 random bits, which nobody can guess from its hash. */
+const hashOf = (token: string): Buffer => createHash('sha256').update(token).digest()
 const oneLine = (title: string): string => checked('title', title.replace(/\s+/gu, ' '), LIMITS.title)
 const cut = (text: string, limit: number): string => text.length > limit ? `${text.slice(0, limit - 1)}…` : text
 
@@ -143,6 +150,40 @@ export class BoardStore {
     })
   }
 
+  /** Only for the user: a new token for agents outside bundsh, in place of an earlier one. It is returned once and never stored. */
+  createToken(workspace: string): string {
+    const token = `bundsh_kanban_${randomBytes(32).toString('base64url')}`
+    this.write(() => {
+      if (!this.hasBoard(workspace)) throw new BoardError('not-found', 'This workspace has no board.')
+      this.db.query('INSERT OR REPLACE INTO tokens VALUES (?, ?, ?)').run(workspace, hashOf(token).toString('hex'), Date.now())
+    })
+    return token
+  }
+
+  /** Only for the user. */
+  revokeToken(workspace: string): void {
+    this.write(() => { this.db.query('DELETE FROM tokens WHERE workspace = ?').run(workspace) })
+  }
+
+  hasToken(workspace: string): boolean {
+    return this.db.query('SELECT 1 FROM tokens WHERE workspace = ?').get(workspace) !== null
+  }
+
+  hasTokens(): boolean {
+    return this.db.query('SELECT 1 FROM tokens LIMIT 1').get() !== null
+  }
+
+  /** Read from the file each time, so that a token is refused as soon as any bundsh revoked it. */
+  workspaceOfToken(token: string): string | undefined {
+    const given = hashOf(token)
+    let found: string | undefined
+    // All are compared, each in constant time, so that the time says nothing about any of them.
+    for (const { workspace, hash } of this.db.query('SELECT workspace, hash FROM tokens').all() as { workspace: string; hash: string }[]) {
+      if (timingSafeEqual(Buffer.from(hash, 'hex'), given)) found = workspace
+    }
+    return found
+  }
+
   list(workspace: string, { archived = false, status }: { archived?: boolean; status?: Status } = {}): CardSummary[] {
     const rows = this.db.query(`SELECT ${COLUMNS} FROM cards WHERE workspace = ? AND archived <= ? ORDER BY position, id`).all(workspace, archived ? 1 : 0) as Row[]
     return rows.filter(row => status === undefined || row.status === status).map(summaryOf)
@@ -195,6 +236,8 @@ export class BoardStore {
     return this.write(() => {
       const card = this.expect(id, revision, workspace)
       if (actor.kind !== 'user' && (card.status !== 'todo' || card.archived)) throw new BoardError('forbidden', 'Agents can change the text only of cards in todo. Add a comment instead.')
+      // The text stays that of whoever wrote it.
+      if ((title ?? card.title) === card.title && (body ?? card.body) === card.body) return card
       this.db.query('UPDATE cards SET title = ?, body = ?, editor = ? WHERE id = ?').run(title ?? card.title, body ?? card.body, JSON.stringify(actor), id)
       return this.touched(id, actor, 'changed the text')
     })
@@ -334,6 +377,7 @@ export class BoardStore {
 
   private log(id: number, actor: Actor | undefined, what: string): void {
     this.db.query('INSERT INTO events (card, at, actor, what) VALUES (?, ?, ?, ?)').run(id, Date.now(), JSON.stringify(actor ?? { kind: 'system' }), what)
+    this.db.query('DELETE FROM events WHERE card = ?1 AND id <= (SELECT id FROM events WHERE card = ?1 ORDER BY id DESC LIMIT 1 OFFSET ?2)').run(id, LIMITS.events)
   }
 
   /** `immediate` takes the lock before the first read, so that no other process can change what a rule was checked against. */

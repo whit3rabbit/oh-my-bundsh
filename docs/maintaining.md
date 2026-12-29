@@ -33,6 +33,28 @@ How to move to a new engine and how to publish a release. What users get, and wh
 5. If the test says that the engine's terminal changed, carry the change over to `packages/ghostty/src/client` and update the hash in the test.
 6. Commit the new submodule pointer.
 
+## The weekly sync
+
+[sync-catalog.yml](../.github/workflows/sync-catalog.yml) runs on Mondays. It opens one pull request from the branch `automation/catalog`, or updates the one that is open, with:
+
+- **Providers** from the newest release of OmniRoute, once it is newer than the commit in `omniroute.generated.ts`
+- **Models and prices** from models.dev, in `prices.json`
+
+**Once, before the first run:** turn on "Allow GitHub Actions to create and approve pull requests" under Settings > Actions > General of the repository. Without it the last step fails.
+
+To start it by hand: `gh workflow run sync-catalog.yml`. GitHub switches it off after 60 days without activity in the repository. Switch it on again on the Actions page.
+
+For each pull request:
+
+1. Look at **Changed addresses and headers** first. Users send their keys there, so each address must belong to the same company as before.
+2. Check out the branch and run the command in the description. It asks only the new addresses whether they exist. Put one that does not work, or that you do not trust, into `EXCLUDED_IDS` in `scripts/sync-omniroute-providers.ts` on `main`, and start the job again.
+3. Look at the prices that are listed as a mistake.
+4. Click **Approve workflows to run**. Merge when the tests pass.
+
+Do not commit to its branch: the job then stops, so that it cannot overwrite your work. If you close a pull request without merging, the next run opens another.
+
+When the job `omniroute` fails, OmniRoute has probably renamed something or needs another npm package. The message says which. The prices still arrive.
+
 ## Pin the engine release
 
 The release that npm and `bundsh setup` use is separate from the submodule. It is in `packages/launcher/upstream.json`.
@@ -59,7 +81,7 @@ The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.
 
 1. Raise `version` in `packages/launcher/package.json`, and the same line in `bun.lock`.
 2. In `CHANGELOG.md`, move what is under "Unreleased" to the new version with its date. Write what a user notices.
-3. Run `bun scripts/sync-prices.ts`, so that the new version has present prices. Look at the diff: a provider that is gone, or a price that is ten times another, is a mistake in the source.
+3. Merge the open pull request of [the weekly sync](#the-weekly-sync), or start it first, so that the new version has present providers and prices.
 4. After a change to the launcher, the bundle or a plugin's `package.json`: `bun scripts/pack-npm.ts <your platform> && node scripts/check-install.mjs`.
 5. Check that the pinned engine is the newest finished `-privacy` release: `bun scripts/engine.ts pin --check`. The release fails otherwise.
 6. Check that every package in the table above is on npm, with `npm view <name> version`. A new one must be [added by hand](#add-a-package-to-npm) first.
