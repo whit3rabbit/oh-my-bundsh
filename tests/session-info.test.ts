@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { compact, duration, estimate, percent } from '../packages/session-info/src/format.ts'
-import { contextOf, INFO_ROUTE, type Detail, type Entry, type Inside, type Network, type NetworkEvent, type Overview, type Page, type State, type Usage } from '../packages/session-info/src/shared.ts'
+import { compact, costText, dollars, duration, estimate, percent } from '../packages/session-info/src/format.ts'
+import { contextOf, INFO_ROUTE, type Detail, type Entry, type Inside, type Network, type NetworkEvent, type Overview, type Page, type PriceStatus, type State, type Usage } from '../packages/session-info/src/shared.ts'
 import { endOf, isFailed, keyOf, lanesOf, marksOf, networkOf, outcomeOf, placeAll, subagentOf } from '../packages/session-info/src/network.ts'
+import { addressesOf } from '../packages/session-info/src/index.ts'
+import { PriceStore } from '../packages/session-info/src/price-store.ts'
+import { costOf, priceIn, providerIn, readList } from '../packages/session-info/src/prices.ts'
 import { traceOf } from '../packages/session-info/src/trace.ts'
 import { buildClient } from '../scripts/build-session-info.ts'
 import { bundsh, freshEnv, launch, open, packages, scripted, temp, type Step } from './helpers.ts'
@@ -20,7 +23,7 @@ const entries = {
   input: (seq: number, time: number, preview: string, fromUser = true): Entry => ({ kind: 'input', seq, time, type: 'user/message', fromUser, preview, chars: preview.length, images: 0 }),
   model: (seq: number, time: number, extra: Partial<Extract<Entry, { kind: 'model' }>> = {}): Entry => ({
     kind: 'model', seq, time, type: 'assistant/message', turn: 1, step: 1, provider: 'p', model: 'm', durationMs: 1000, firstTokenMs: 200,
-    usage: usage(), stopReason: 'tool-calls', error: null, textChars: 0, thinkingChars: 0, calls: [], preview: '', attempt: false, ...extra,
+    usage: usage(), cost: null, stopReason: 'tool-calls', error: null, textChars: 0, thinkingChars: 0, calls: [], preview: '', attempt: false, ...extra,
   }),
   call: (seq: number, time: number, callId: string, name = 'read'): Entry => ({ kind: 'tool-call', seq, time, type: 'tool/call', callId, name, bytes: 12 }),
   result: (seq: number, time: number, callId: string, extra: Partial<Extract<Entry, { kind: 'tool-result' }>> = {}): Entry => ({
@@ -45,7 +48,7 @@ describe('the trace', () => {
     const [run] = trace.runs
     expect(run).toMatchObject({ entry: 1, turn: 1, input: 'hi there', start: 0, end: 1120, ended: true, failed: false, reason: 'completed' })
     expect(run!.spans.map((span) => [span.kind, span.entry, span.kind === 'marker' ? span.at : span.start])).toEqual([['model', 3, 0], ['tool', 5, 1010]])
-    expect(run!.totals).toEqual({ modelCalls: 1, toolCalls: 1, errors: 0, usage: usage() })
+    expect(run!.totals).toEqual({ modelCalls: 1, toolCalls: 1, errors: 0, usage: usage(), cost: { usd: 0, unknown: 1 } })
     expect(trace.totals).toEqual(run!.totals)
     expect(trace.requests).toEqual([{ entry: 3, context: 100, cacheRead: 90, cacheWrite: 0, after: null, error: false }])
   })
@@ -124,6 +127,120 @@ describe('the figures', () => {
     expect([840, 2400, 192_000].map(duration)).toEqual(['840 ms', '2.4 s', '3 min 12 s'])
     expect(estimate(8000)).toBe('~2K tokens')
     expect([percent(6200, 10_000), percent(0, 0)]).toEqual(['62%', '—'])
+  })
+})
+
+describe('prices', () => {
+  const answer = {
+    openai: { models: { gpt: { cost: { input: 2, output: 8, cache_read: 0.5, tiers: [{ input: 4, output: 12, cache_read: 1, tier: { type: 'context', size: 1000 } }] } } } },
+    zai: { api: 'https://api.z.ai/api/paas/v4', models: { glm: { cost: { input: 1, output: 2 } } } },
+    'zai-coding-plan': { api: 'https://api.z.ai/api/coding/paas/v4', models: { glm: { cost: { input: 0, output: 0 } } } },
+    deepseek: { api: 'https://api.deepseek.com', models: { chat: { cost: { input: 0.15, output: 0.6, cache_read: 0.003 } } } },
+    bad: { api: 'not an address', models: { a: { cost: { input: -1, output: 1 } }, b: { cost: { input: '1', output: 1 } }, c: { cost: { input: 1e9, output: 1 } }, d: {}, e: null } },
+    none: null,
+  }
+  const list = readList(answer, '2026-12-28')
+  const gpt = priceIn(list, 'openai', undefined, 'gpt')
+
+  test('are read from the list, and what is no price is left out', () => {
+    expect(Object.keys(list.providers)).toEqual(['openai', 'zai', 'zai-coding-plan', 'deepseek'])
+    expect(readList('nonsense', '2026-12-28').providers).toEqual({})
+    const odd = readList(JSON.parse('{"__proto__":{"models":{"constructor":{"cost":{"input":1,"output":1}}}}}'), '2026-12-28')
+    expect(priceIn(odd, '__proto__', undefined, 'constructor')).toMatchObject({ input: 1 })
+    expect(priceIn(list, 'openai', undefined, 'constructor')).toBeUndefined()
+    expect(priceIn(list, 'toString', undefined, 'gpt')).toBeUndefined()
+  })
+
+  test('charge each kind of token once, by hand', () => {
+    // 100 at $2, 200 at $0.50, 50 without a price of its own at $2, 10 at $8, for a million each.
+    expect(costOf({ input: 100, cacheRead: 200, cacheWrite: 50, output: 10, reasoning: 5 }, gpt)).toBeCloseTo((200 + 100 + 100 + 80) / 1e6, 12)
+    // Over 1,000 tokens of input, cached ones included, the whole call costs more.
+    expect(costOf({ input: 1, cacheRead: 1000, cacheWrite: 0, output: 1, reasoning: null }, gpt)).toBeCloseTo((4 + 1000 + 12) / 1e6, 12)
+    expect(costOf({ input: 0, cacheRead: 1000, cacheWrite: 0, output: 1, reasoning: null }, gpt)).toBeCloseTo((500 + 8) / 1e6, 12)
+  })
+
+  test('are unknown without a price or without tokens, never zero', () => {
+    expect(costOf(usage(), undefined)).toBeNull()
+    expect(costOf({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: null }, gpt)).toBeNull()
+    expect([costText({ usd: 0, unknown: 2 }, 2), costText({ usd: 1.5, unknown: 1 }, 2), costText({ usd: 1.5, unknown: 0 }, 2), costText({ usd: 0, unknown: 0 }, 2), costText({ usd: 0, unknown: 0 }, 0)])
+      .toEqual(['Unknown', 'over ~$1.50', '~$1.50', '~$0', '—'])
+    expect([dollars(1234.5), dollars(0.0042), dollars(0.00001), dollars(0.3)]).toEqual(['$1,234.50', '$0.0042', '<$0.0001', '$0.30'])
+  })
+
+  test('belong to who is at the address, not to the name', () => {
+    expect(providerIn(list, 'openai', undefined)).toBe('openai')
+    expect(providerIn(list, 'openai', 'http://127.0.0.1:8080/v1')).toBeUndefined()
+    expect(providerIn(list, 'mine', 'https://api.openai.com/v1')).toBe('openai')
+    expect(providerIn({ ...list, providers: { ...list.providers, togetherai: list.providers.openai! } }, 'together', undefined)).toBe('togetherai')
+    // Pay as you go and the subscription share a host.
+    expect(providerIn(list, 'mine', 'https://api.z.ai/api/paas/v4/')).toBe('zai')
+    expect(providerIn(list, 'mine', 'https://api.z.ai/api/coding/paas/v4')).toBe('zai-coding-plan')
+    expect(providerIn(list, 'mine', 'https://api.z.ai/other')).toBeUndefined()
+  })
+
+  test('add up in a trace, with the calls that are not in it', () => {
+    const { totals } = traceOf([entries.start(1, 0), entries.model(2, 1000, { cost: 0.25 }), entries.model(3, 2000, { cost: 0.5 }), entries.model(4, 3000)])
+    expect(totals.cost).toEqual({ usd: 0.75, unknown: 1 })
+  })
+
+  test('that ship are complete enough for the providers most people use', () => {
+    const shipped = new PriceStore(temp())
+    const { providers } = JSON.parse(readFileSync(join(packages, 'session-info/prices.json'), 'utf8')) as typeof list
+    for (const id of ['openai', 'anthropic', 'google', 'deepseek', 'openrouter', 'mistral', 'groq', 'xai', 'fireworks-ai', 'togetherai', 'vercel']) expect([id, Object.keys(providers[id]?.models ?? {}).length > 0]).toEqual([id, true])
+    expect(shipped.status()).toMatchObject({ fetched: false, auto: false, busy: false, error: null, own: [] })
+    expect(shipped.status().models).toBeGreaterThan(5000)
+  })
+
+  test('are fetched only when asked, survive a restart, and a failure keeps the old ones', async () => {
+    let asked: unknown[] = []
+    let body: string | undefined = JSON.stringify(answer)
+    const server = Bun.serve({ port: 0, fetch: (request) => { asked.push([request.method, new URL(request.url).pathname + new URL(request.url).search, request.headers.get('cookie')]); return body === undefined ? new Response('no', { status: 503 }) : new Response(body) } })
+    try {
+      const home = temp()
+      const store = new PriceStore(home, server.url.href)
+      store.looked()
+      expect(store.price('openai', 'gpt', undefined)).toBeUndefined()
+      expect(asked).toHaveLength(0)
+      await Promise.all([store.update(), store.update()])
+      expect(asked).toEqual([['GET', '/', null]])
+      expect(store.price('openai', 'gpt', undefined)).toMatchObject({ input: 2, from: 'list' })
+      const again = new PriceStore(home, server.url.href)
+      expect(again.status()).toMatchObject({ fetched: true, models: 4 })
+      for (const wrong of [undefined, '{}', 'not json']) {
+        body = wrong
+        await again.update()
+        expect(again.status().error).toBeTruthy()
+        expect(again.price('openai', 'gpt', undefined)).toMatchObject({ input: 2 })
+      }
+      // Turned on, but fetched a moment ago. Then as if it were two days ago.
+      again.setAuto(true)
+      asked = []
+      again.looked()
+      expect(asked).toHaveLength(0)
+      body = JSON.stringify(answer)
+      const file = join(home, 'settings.json')
+      writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), fetchedAt: Date.now() - 2 * 86_400_000 }))
+      const later = new PriceStore(home, server.url.href)
+      later.looked()
+      later.looked()
+      await later.update()
+      expect(asked).toHaveLength(1)
+    } finally {
+      await server.stop(true)
+    }
+  })
+
+  test('that the user typed come before the list, and can be taken away', () => {
+    const home = temp()
+    const store = new PriceStore(home)
+    expect(store.setOwn('local/some/model', { input: 1, output: 2, cacheRead: null, cacheWrite: null })).toBe(true)
+    expect(store.setOwn('no-provider', { input: 1, output: 2, cacheRead: null, cacheWrite: null })).toBe(false)
+    const again = new PriceStore(home)
+    expect(again.price('local', 'some/model', 'http://127.0.0.1:1/v1')).toEqual({ input: 1, output: 2, cacheRead: null, cacheWrite: null, larger: [], from: 'own' })
+    again.setOwn('local/some/model', undefined)
+    expect(again.price('local', 'some/model', undefined)).toBeUndefined()
+    writeFileSync(join(home, 'settings.json'), '{"auto":"yes","own":{"a/b":{"input":"1"},"c/d":null}}')
+    expect(new PriceStore(home).status()).toMatchObject({ auto: false, own: [] })
   })
 })
 
@@ -234,7 +351,7 @@ describe('in the real engine', () => {
       expect(overview.turns).toBe(2)
       // One call reported reasoning tokens and the others did not, so the sum has none.
       expect(overview.totals).toMatchObject({ modelCalls: 4, toolCalls: 2, errors: 1, usage: { input: 2300, output: 90, cacheRead: 11_200, cacheWrite: 200, reasoning: null } })
-      expect(overview.models).toEqual([{ model: 'scripted/scripted', calls: 4, usage: { input: 2300, output: 90, cacheRead: 11_200, cacheWrite: 200, reasoning: null } }])
+      expect(overview.models).toEqual([{ model: 'scripted/scripted', calls: 4, usage: { input: 2300, output: 90, cacheRead: 11_200, cacheWrite: 200, reasoning: null }, cost: { usd: 0, unknown: 4 }, price: null }])
       expect(overview.process.pid).toBeGreaterThan(0)
       // The engine is its own process, not the one that runs the tests.
       expect(overview.process.pid).not.toBe(process.pid)
@@ -327,6 +444,48 @@ describe('in the real engine', () => {
       expect(await (await ask(route('state'))).json() as State).toEqual(before)
       expect(outcome.tools.some((tool) => /session-info|session_info/u.test(tool))).toBe(false)
     })
+  }, 60_000)
+
+  test.concurrent('estimates the cost once the user has set a price, and refuses what is none', async () => {
+    await withSession(freshEnv({ HOME: temp() }), async (ask) => {
+      const post = (path: string, body: unknown, type = 'application/json'): Promise<Response> => ask(`${INFO_ROUTE}/${path}`, { method: 'POST', headers: { 'content-type': type }, body: JSON.stringify(body) })
+      const price = { input: 10, output: 100, cacheRead: 1, cacheWrite: null }
+      expect((await post('prices/own', { model: 'scripted/scripted', price }, 'text/plain')).status).toBe(415)
+      for (const wrong of [{ model: 'scripted/scripted' }, { model: 'scripted', price }, { model: 'scripted/scripted', price: { ...price, input: -1 } }]) expect((await post('prices/own', wrong)).status).toBe(400)
+      const status = await (await post('prices/own', { model: 'scripted/scripted', price })).json() as PriceStatus
+      expect(status).toMatchObject({ auto: false, fetched: false, own: [{ model: 'scripted/scripted', ...price }] })
+      const overview = await (await ask(route('overview'))).json() as Overview
+      // 2,300 and the 200 written to the cache at $10, 11,200 at $1, 90 at $100. The reply without tokens is not in it.
+      expect(overview.totals.cost).toEqual({ usd: expect.closeTo((25_000 + 11_200 + 9_000) / 1e6, 10), unknown: 1 })
+      expect(overview.models[0]).toMatchObject({ price: { from: 'own' }, cost: { unknown: 1 } })
+      const { entries: found } = await (await ask(route('entries'))).json() as Page
+      const costs = found.flatMap(entry => entry.kind === 'model' ? [entry.cost] : [])
+      expect(costs.reduce<number>((sum, cost) => sum + (cost ?? 0), 0)).toBeCloseTo(overview.totals.cost.usd, 10)
+      expect(costs).toContain(null)
+    })
+  }, 60_000)
+
+  test.concurrent('learns from the engine which address the user gave a provider', async () => {
+    const env = freshEnv({ HOME: temp() })
+    const probe = join(env.BUNDSH_HOME as string, 'profiles/bundsh/node_modules/@fixture/settings-probe')
+    mkdirSync(probe, { recursive: true })
+    writeFileSync(join(probe, 'package.json'), '{ "name": "@fixture/settings-probe", "version": "0.0.0", "type": "module", "main": "./index.js" }')
+    writeFileSync(join(probe, 'index.js'), `export const inject = ['settings']
+export function apply(ctx) { setTimeout(() => console.log('described ' + JSON.stringify(ctx.settings.describe({ redactSecrets: true }).filter(({ ns }) => ns.startsWith('llm-')).map(({ ns, value }) => ({ ns, value }))) + ' end'), 1000) }`)
+    const patch = join(temp(), 'patch.yml')
+    writeFileSync(patch, JSON.stringify([
+      { id: 'llm-pi-ai', config: { providers: { openai: { baseURL: 'http://127.0.0.1:9/v1', apiKeyEnv: 'NONE' }, anthropic: { apiKeyEnv: 'NONE' } } } },
+      { insert: [{ id: 'settings-probe', name: '@fixture/settings-probe' }] },
+    ]))
+    const app = launch({ env, args: ['--patch', patch] })
+    try {
+      await app.until(' end')
+      const found = /described (.*) end/u.exec(app.stdout() + app.stderr())![1]!
+      const addresses = addressesOf({ describe: () => JSON.parse(found) as { ns: string; value: unknown }[] })
+      expect(Object.fromEntries(addresses)).toEqual({ openai: 'http://127.0.0.1:9/v1' })
+    } finally {
+      await app.stop()
+    }
   }, 60_000)
 
   test.concurrent('lets only the signed-in owner in', async () => {

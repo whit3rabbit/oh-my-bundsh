@@ -135,7 +135,7 @@ It must be off until the user configures it: a silent switch from a local to a h
 | Shell command rules | No "always ask before `git push`" | Plugin | S | `tools/pre-execute` can deny or ask. Only tighten: never let a rule skip an approval. The one exception is `auto`, which the user has to turn on |
 | GitHub and GitLab | No structured PR, issue and CI tool | Engine, then a review | M | `dsh-bun` has a forge bundle for change requests, checks and diffs, which uses the signed-in `gh`. Our build leaves it out because it contacts other services. Look at shipping it switched off before we write our own. The agent can already run `gh` in the shell |
 | `/commit` | No split into atomic commits | Plugin | M | A marketplace plugin already covers a plain `/commit` |
-| Spending limit | No cost shown, no budget | Plugin (tokens), Engine (money) | S to M | `agent/pre-step` can stop a turn: a prototype with a limit of two steps did. The engine discards the catalog's prices |
+| Spending limit | `session-info` estimates the cost, but there is no budget | Plugin | S to M | `agent/pre-step` can stop a turn: a prototype with a limit of two steps did. A model without a price cannot be limited in money |
 | Claude Code agents | `marketplace` skips a plugin's agents | Plugin, unproven | M | Convert them to the engine's presets |
 | Model handoff (omp `/prewalk`) | A strong model cannot plan and then pass the work to a cheaper one | Unproven | M | Could cut cost. Related to model fallback. Only between models the user chose, so that a local session never moves to a hosted model unasked |
 | Session handoff (omp `/handoff`) | No way to continue long work in a clean session with a summary | Plugin, unproven | S | Reuse the summary of `compact` |
@@ -237,7 +237,6 @@ omp builds most of its features in, so this lists tools, commands and modes, not
 | Let `agent/request-finish` retry with another model | Model fallback | P1 |
 | Hook on the sent copy of messages, and one to restore tool arguments | Reversible secret redaction | P2 |
 | Create `rewind` sessions, with a control in the Web UI | Conversation rewind | P2 |
-| Keep model prices from the catalog | Spending limit in money | P2 |
 | `compaction/before-auto` event | Turning automatic compaction fully off in `compact` | P2 |
 | Send no key to an endpoint saved without one ([dsh-bun#89](https://github.com/whit3rabbit/dsh-bun/pull/89)) | Kilo's free models without an account | Done in `v0.4.0-alpha.2-bun1.5.0-r2-privacy` |
 | Leave Zen's free models out of the `opencode` list | The model menu offers models that OpenCode refuses to other clients | P3 |

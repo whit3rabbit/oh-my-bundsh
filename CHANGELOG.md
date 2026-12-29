@@ -6,7 +6,12 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Added
 
+- Session info estimates what a session, a model, a run and a call cost, in US dollars. **Settings > Prices** shows how old the prices are and updates them from models.dev when you click. It can also do that for you once a day, which is off by default, and takes prices of your own. A cost that is not known says so
 - Notifications of your system when a session finishes, fails or needs you while you look at something else. They show the session's title, never its messages. Off until you switch them on under **Settings > General > Notifications**. Not tested in the window of `bundsh desktop`
+
+### Changed
+
+- Two plugins are now part of others, so there are 30 with the new `notify`, instead of 32. The speed in tokens per second belongs to `context`, and the **Statistics** tab to `session-info`. Both work as before, but can no longer be turned off alone. If you had turned off `speed` or `stats`, it is on again: to hide it, turn off the plugin that it belongs to now
 
 ### Fixed
 
