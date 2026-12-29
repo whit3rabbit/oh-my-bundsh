@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Kanban",
+    "description": "A board for each workspace. Start a session from a card and see it move to review, or to blocked when it needs you. Agents can add cards and comments, but only you start and finish them."
+  }
+}

@@ -34,7 +34,9 @@ test('nothing changes until a text is saved', async () => {
 test('a text replaces the opener and the model line, and leaves everything else', async () => {
   const before = await runAgents(scenarios())
   const day = formatDate(new Date())
-  const outcomes = await runAgents(scenarios(), {}, withText('You are Ada, on {{model}}. Today is {{date}}.\nKeep {{other}}, {{ x }} and {{ as they are.'))
+  // `bun test` runs in UTC, and the engine in the zone of the computer, where it can be another day.
+  const zone = { TZ: Intl.DateTimeFormat().resolvedOptions().timeZone }
+  const outcomes = await runAgents(scenarios(), zone, withText('You are Ada, on {{model}}. Today is {{date}}.\nKeep {{other}}, {{ x }} and {{ as they are.'))
   // The test may run over midnight.
   const text = [day, formatDate(new Date())].map(date => `You are Ada, on scripted. Today is ${date}.\nKeep {{other}}, {{ x }} and {{ as they are.`).find(candidate => outcomes.standard!.system.startsWith(candidate))
   expect(text).toBeDefined()
