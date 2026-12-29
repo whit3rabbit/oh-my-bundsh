@@ -275,7 +275,7 @@ export function cutMiddleText(text: string, limits: ToolResultLimits): string {
  * Self-contained Unicode-code-point middle pruner for tool-result blocks.
  * Used for shrinking oversized summary requests even when no preset pruner exists.
  */
-export function shortenToolResult(blocks: readonly ContentBlock[], limits: ToolResultLimits): ContentBlock[] | null {
+export function shortenToolResult(blocks: readonly ContentBlock[], limits: ToolResultLimits, note = PRUNE_MARKER): ContentBlock[] | null {
   let totalChars = 0
   for (const block of blocks) {
     if (block.type === 'text') totalChars += Array.from(block.text).length
@@ -300,7 +300,7 @@ export function shortenToolResult(blocks: readonly ContentBlock[], limits: ToolR
     const headEnd = Math.min(points.length, Math.max(0, removedStart - blockStart))
     const tailStart = Math.min(points.length, Math.max(0, removedEnd - blockStart))
     const intersects = blockStart < removedEnd && blockEnd > removedStart
-    const marker = intersects && !markerInserted ? PRUNE_MARKER : ''
+    const marker = intersects && !markerInserted ? note : ''
     if (marker.length > 0) markerInserted = true
     const text = points.slice(0, headEnd).join('') + marker + points.slice(tailStart).join('')
     if (text.length > 0) pruned.push({ ...block, text })
@@ -319,6 +319,48 @@ export function shortenedResultMessage(
   if (message?.role !== 'tool') return undefined
   const content = shortenToolResult(message.content, limits)
   return content === null ? undefined : freezeMessage<ToolResultMessage>({ ...message, content })
+}
+
+export interface ToolResultTrim {
+  readonly seq: SessionSeq
+  readonly event: SessionEvent<'tool/result'>
+  readonly original: ToolResultMessage
+  readonly message: ToolResultMessage
+}
+
+/**
+ * What cutting the long tool results among `seqs` would free. Writes nothing. A result that was cut before is left
+ * alone, so that the marker always names the original.
+ */
+export function planTrim(
+  session: Session,
+  nodes: TokenMeasurement['nodes'],
+  seqs: readonly SessionSeq[],
+  limits: ToolResultLimits,
+  price: (message: Message) => number,
+  recoverable: boolean,
+): { readonly trims: readonly ToolResultTrim[]; readonly freedTokens: number } {
+  const eligible = new Set(seqs)
+  const trims: ToolResultTrim[] = []
+  let freedTokens = 0
+  for (const node of nodes) {
+    if (!eligible.has(node.seq)) continue
+    const event = surfaceEvent(session, node.seq)
+    if (event.type !== 'tool/result' || event.surfaceOp !== 'append') continue
+    const original = session.deriveEventMessage(event)
+    if (original?.role !== 'tool') continue
+    const note = recoverable
+      ? `\n\n[... tool result middle pruned: session_event_read with seq ${node.seq} returns the original ...]\n\n`
+      : PRUNE_MARKER
+    const content = shortenToolResult(original.content, limits, note)
+    if (content === null) continue
+    const message = freezeMessage<ToolResultMessage>({ ...original, content })
+    const freed = node.heuristicTokens - price(message)
+    if (freed <= 0) continue
+    trims.push({ seq: node.seq, event, original, message })
+    freedTokens += freed
+  }
+  return { trims, freedTokens }
 }
 
 const DIALOGUE_SOURCE_KINDS: ReadonlySet<string> = new Set([
@@ -352,6 +394,71 @@ function contentText(content: readonly ContentBlock[], fileText: FileTextFn): st
     }
   }
   return parts.join('\n').trim()
+}
+
+/** Only these are the user's own words. Agents, webhooks and schedules also write user-role messages. */
+const USER_SOURCE_KINDS: ReadonlySet<string> = new Set(['user', 'user-question-reply'])
+
+export interface UserText {
+  readonly seq: number
+  readonly text: string
+}
+
+/**
+ * The user's own messages behind a span, oldest first. An earlier checkpoint leads to the messages that it replaced, so
+ * they are copied from the originals each time, and never from a summary. Following references, not the whole log,
+ * leaves out messages that are no longer part of the conversation.
+ */
+export function collectUserMessages(session: Session, seqs: readonly SessionSeq[], fileText: FileTextFn): UserText[] {
+  const found: UserText[] = []
+  const visited = new Set<SessionSeq>()
+  const waiting = [...seqs].reverse()
+  while (waiting.length > 0) {
+    const seq = waiting.pop()!
+    if (visited.has(seq)) continue
+    visited.add(seq)
+    const event = session.eventAt(seq)
+    if (event?.type !== 'user/message') continue
+    if (isCompactCheckpointSource(event.data.source)) {
+      waiting.push(...[...event.sourceEventSeqs ?? []].reverse())
+      continue
+    }
+    if (!USER_SOURCE_KINDS.has(event.data.source.kind)) continue
+    const message = session.deriveEventMessage(event)
+    const text = message === null ? '' : contentText(message.content, fileText)
+    if (text.length > 0) found.push({ seq, text })
+  }
+  return found
+}
+
+const MAX_USER_MESSAGE_CHARS = 8_000
+/** Below this, a cut message would be mostly the note about the cut. */
+const MIN_USER_MESSAGE_CHARS = 400
+
+/** The messages as text within a budget. The first and the newest stay: the task, and what applies now. */
+export function quoteUserMessages(messages: readonly UserText[], budgetTokens: number): string | undefined {
+  // Half of the room at most, so that one long message never crowds out the newest.
+  const most = Math.min(MAX_USER_MESSAGE_CHARS, Math.floor(budgetTokens * CHARS_PER_TOKEN * 0.45))
+  if (messages.length === 0 || most < MIN_USER_MESSAGE_CHARS) return undefined
+  const limits = { thresholdChars: most, headChars: Math.floor(most * 0.7), tailChars: Math.floor(most * 0.2) }
+  const render = ({ seq, text }: UserText) => `[#${seq}] ${cutMiddleText(text, limits)}`
+  const first = render(messages[0]!)
+  // The separators, and the line that says what was left out.
+  let room = budgetTokens * CHARS_PER_TOKEN - first.length - 100
+  const newest: string[] = []
+  let from = messages.length
+  while (from > 1) {
+    const text = render(messages[from - 1]!)
+    room -= text.length + 2
+    if (room < 0) break
+    newest.push(text)
+    from -= 1
+  }
+  const left = from - 1
+  const gap = left === 0
+    ? []
+    : [`[... ${left} user messages left out, events #${messages[1]!.seq} to #${messages[from - 1]!.seq} ...]`]
+  return [first, ...gap, ...newest.reverse()].join('\n\n')
 }
 
 /**

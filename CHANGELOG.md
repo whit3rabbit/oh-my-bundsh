@@ -13,11 +13,13 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Changed
 
+- Compaction keeps your own messages word for word beside the summary, up to a limit, however often a session is compacted. Until now the model copied them, and could leave out a rule. The summary also tells the agent how to look up what was left out. [What stays](packages/compact/README.md#what-stays)
 - **Network** is now a globe above **Settings**, not a row among the pages in the sidebar on the left.
 - Two plugins are now part of others, so there are 32 with the new `kanban`, `mcp` and `notify`, instead of 34. The speed in tokens per second belongs to `context`, and the **Statistics** tab to `session-info`. Both work as before, but can no longer be turned off alone. If you had turned off `speed` or `stats`, it is on again: to hide it, turn off the plugin that it belongs to now
 
 ### Fixed
 
+- Automatic compaction no longer cuts the middle out of a tool result that the model has not read yet, unless nothing else makes room. A summary now reads tool results whole and can use the provider's cache, as the engine's own does
 - Plugins page: the pictures of several plugins show their present look and labels. The icon of **Context** is a ring, like its gauge
 
 ## [0.0.6] - 2026-12-28

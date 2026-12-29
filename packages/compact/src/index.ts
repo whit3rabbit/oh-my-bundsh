@@ -35,7 +35,9 @@ export {
   stockBasicThreshold,
   THRASH_LIMIT,
   THRASH_STEP_WINDOW,
+  userMessageBudget,
 } from './policy.ts'
+export { quoteUserMessages } from './range.ts'
 export {
   formatTokens,
   isTruthyEnv,

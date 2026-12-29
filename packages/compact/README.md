@@ -26,16 +26,22 @@ It also compacts:
 - When the provider refuses a request as too long, or a reply is cut off because the context is nearly full. It then sends the request again, once. `/autocompact off` does not turn this off, but `DISABLE_COMPACT` does.
 - When you switch to a model with a window that is too small for the conversation. If that fails, the switch is refused with an error. `/autocompact off` and both `DISABLE_` variables turn this off.
 
-Before an automatic summary, it cuts the middle out of long tool results, unless the session has the `minimal` or `chat` preset. If that frees enough room, there is no summary.
+There is no summary when it is enough to cut the middle out of old, long tool results. That must bring the context down to 70% of the trigger, or below the trigger if a summary could not reach 70% either, as in a small window. Otherwise the results stay whole, so that the summary reads all of them and the provider's cache can be used. Sessions with the `minimal` or `chat` preset never cut.
+
+A result that the model has not read yet is cut only if the context does not fit otherwise, or after a request that was too long.
 
 ## What stays
 
 - **`/compact`** replaces everything the model has answered with the summary alone. Tool results that it has not read yet stay.
-- **Automatic, `reactive`** (the default) keeps the newest turns as they are, after the summary: about 15% of the trigger, at most 24,000 tokens. If nothing older is left to summarize, or the context would still be over the trigger, it replaces everything answered.
+- **Automatic, `reactive`** (the default) keeps the newest turns as they are, after the summary: about 15% of the trigger, at most 24,000 tokens. If nothing older is left to summarize, or the context would still be over 70% of the trigger, it replaces everything answered.
 - **Automatic, `full`** replaces everything answered, and quotes the newest messages and tool calls as text, at most 16% of the window and 32,768 tokens.
 - After a request that was too long, or on a switch to a model with a smaller window, `reactive` does not keep the newest turns either.
 
-The summary has 9 sections: your request, technical concepts, files and code, errors and fixes, problem solving, all your messages, pending tasks, current work and the next step. The model is told to carry over security rules that you stated word for word. It is still a summary by a model, so it can miss something.
+The summary has 9 sections: your request, technical concepts, files and code, errors and fixes, problem solving, your feedback and constraints, pending tasks, current work and the next step. It is written by a model, so it can miss something.
+
+**Your own messages** are therefore kept beside it, copied word for word from the session log and not from an earlier summary, however often the session is compacted. They get at most 6% of the window and 16,000 tokens. A message over 8,000 characters loses its middle, or a shorter one if there is little room. If they do not all fit, the first and the newest stay. Messages from other agents, webhooks and schedules are not among them.
+
+The rest is still in the session log. If [session-search](../session-search) is on, the summary tells the agent which tools read it, and a tool result that was cut names its original.
 
 ## Off does not stop the engine
 

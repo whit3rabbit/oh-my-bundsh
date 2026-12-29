@@ -29,23 +29,27 @@ import {
 import type { EpochHeader, Session, SessionEvent, SessionSeq } from '@deepseek-ai/dsh-session'
 import type { TokenMeasurement } from '@deepseek-ai/dsh-token-meter'
 import { runPostCompactHooks, runPreCompactHooks, type HookTrigger } from './hooks.ts'
-import { computeBudgets, SessionGuard, type BudgetInput, type CompactBudgets } from './policy.ts'
+import { computeBudgets, SessionGuard, TRIM_TARGET_RATIO, userMessageBudget, type BudgetInput, type CompactBudgets } from './policy.ts'
 import { buildCompactPrompt, frameCheckpoint } from './prompt.ts'
 import {
   assertNoActiveCompaction,
   buildReplayInput,
+  collectUserMessages,
   DEFAULT_TOOL_RESULT_LIMITS,
   estimateToolsTokens,
   inspectCompactionEntryState,
   OMISSION_NOTE_TOKENS,
   oldestToOmit,
+  planTrim,
   quoteRecentDialogue,
+  quoteUserMessages,
   selectCompactRange,
   shortenedResultMessage,
   systemHead,
   validateSurfaceRegion,
   type SurfaceRangeSelection,
   type ToolResultLimits,
+  type ToolResultTrim,
 } from './range.ts'
 import { formatTokens, type CompactConfigDefaults, type ResolvedSettings, type SettingsStore } from './settings.ts'
 import {
@@ -87,6 +91,7 @@ interface TransactionOptions {
   readonly hookInstructions?: string
   readonly sourceCommandId?: CommandId
   readonly quoteTokens: number
+  readonly userMessageTokens: number
   readonly checkpointLimitTokens?: number
   readonly maxSummaryOmissions: number
   readonly toolResultLimits: ToolResultLimits
@@ -151,6 +156,12 @@ function inputLimit(error: unknown, prepared: PreparedCompaction): number | unde
     return Math.floor(prepared.input.inputTokens / 2)
   }
   return undefined
+}
+
+/** The engine's tools for reading earlier events, which `@bundsh/session-search` turns on and the user can turn off. */
+function canReadEvents(session: Session): boolean {
+  const names = new Set(session.requestHeader()?.tools?.map(tool => tool.name))
+  return names.has('session_event_search') && names.has('session_event_read')
 }
 
 function throwManualFailure(failure: TransactionFailure): never {
@@ -284,6 +295,27 @@ export class SmartCompactionEngine {
     return next()
   }
 
+  /** The engine's protocol for a cut: the price of the replaced event, then its replacement right after it. */
+  private commitTrims(session: Session, trims: readonly ToolResultTrim[]): void {
+    for (const { seq, event, original, message } of trims) {
+      session.append('compaction/prune', {
+        shadowedRange: { start: seq, end: seq },
+        shadowedSeqs: [seq],
+        shadowedTokenCount: this.ctx.tokenMeter.estimateMessage(original),
+      })
+      session.append('tool/result', { ...event.data, message }, {
+        surfaceOp: { op: 'replace', startSeq: seq, endSeq: seq },
+        sourceEventSeqs: [seq],
+      })
+    }
+  }
+
+  private userMessageTokens(session: Session, settings: ResolvedSettings): number {
+    const window = session.requestContext()?.contextWindow
+    const chosen = settings.autoCompactWindow
+    return userMessageBudget(typeof chosen === 'number' && window !== undefined ? Math.min(chosen, window) : window)
+  }
+
   private async runPressureCheck(
     agent: Agent,
     header: EpochHeader,
@@ -316,14 +348,39 @@ export class SmartCompactionEngine {
 
     assertNoActiveCompaction(agent.session, 'automatic compaction')
 
-    const pruner = this.prunerFor(agent)
-    if (pruner !== undefined) {
-      pruner.pruneSession(agent.session)
-      measurement = meter.measure(agent.session, header)
+    const roomy = Math.floor(budgets.threshold * TRIM_TARGET_RATIO)
+    const leftAfter = (selected: SurfaceRangeSelection): number => measurement.totalTokens - selected.tokens
+    let range = selectCompactRange(agent.session, measurement, {
+      retainTokens: requireBelowThreshold ? 0 : budgets.retainTokens,
+      keepUnread: true,
+    })
+    // In a small window, kept turns would fill it again within a few replies.
+    if (range?.strategy === 'reactive' && leftAfter(range) > roomy) {
+      range = selectCompactRange(agent.session, measurement, { retainTokens: 0, keepUnread: true }) ?? range
     }
-    if (measurement.totalTokens < budgets.threshold) return null
-
+    const pruner = this.prunerFor(agent)
     const paused = this.guard.isPaused(agent, targetKey)
+
+    // Cutting old results ends the provider's cache reuse from the first one on, and a summary should read them whole.
+    // So cut only when that leaves enough room to be worth it. If a summary would not either, or a pause means that
+    // this plugin will not write one, any room will do.
+    if (range !== null && pruner !== undefined) {
+      const { trims, freedTokens } = planTrim(
+        agent.session,
+        measurement.nodes,
+        range.shadowedSeqs,
+        pruner.config,
+        message => meter.estimateMessage(message),
+        canReadEvents(agent.session),
+      )
+      const target = leftAfter(range) > roomy || (paused !== null && !requireBelowThreshold) ? budgets.threshold - 1 : roomy
+      if (trims.length > 0 && measurement.totalTokens - freedTokens <= target) {
+        this.commitTrims(agent.session, trims)
+        this.ctx.logger.info(`compact: cut ${trims.length} old tool results (~${formatTokens(freedTokens)} tokens), no summary needed`)
+        return null
+      }
+    }
+
     if (paused !== null && !requireBelowThreshold) {
       this.ctx.logger.warn(
         paused === 'thrashing'
@@ -341,18 +398,10 @@ export class SmartCompactionEngine {
       return null
     }
 
-    let range = selectCompactRange(agent.session, measurement, {
-      retainTokens: requireBelowThreshold ? 0 : budgets.retainTokens,
-      keepUnread: true,
-    })
-    if (range !== null && range.strategy === 'reactive' && measurement.totalTokens - range.tokens >= budgets.threshold) {
-      range = selectCompactRange(agent.session, measurement, {
-        retainTokens: 0,
-        keepUnread: true,
-      }) ?? range
-    }
     if (range === null) {
-      if (!requireBelowThreshold) return null
+      pruner?.pruneSession(agent.session)
+      measurement = meter.measure(agent.session, header)
+      if (!requireBelowThreshold || measurement.totalTokens < budgets.threshold) return null
       throw new Error(
         `no safe compaction range can reduce context below threshold (${measurement.totalTokens} >= ${budgets.threshold})`,
       )
@@ -369,6 +418,7 @@ export class SmartCompactionEngine {
         trigger: 'auto',
         ...(hookInstructions ? { hookInstructions } : {}),
         quoteTokens,
+        userMessageTokens: userMessageBudget(budgets.window),
         checkpointLimitTokens: budgets.threshold - (measurement.totalTokens - range.tokens),
         maxSummaryOmissions: this.maxSummaryOmissions,
         toolResultLimits: this.toolResultLimits,
@@ -389,6 +439,11 @@ export class SmartCompactionEngine {
     await this.firePostCompact(agent, 'auto', outcome.summaryText, signal)
 
     measurement = meter.measure(agent.session, header)
+    if (measurement.totalTokens >= budgets.threshold && pruner !== undefined) {
+      // What is left are the kept turns and unread results, which only a cut can make smaller.
+      pruner.pruneSession(agent.session)
+      measurement = meter.measure(agent.session, header)
+    }
     if (measurement.totalTokens >= budgets.threshold) {
       if (!signal.aborted) {
         const opened = this.guard.recordFailure(agent, targetKey, false)
@@ -458,6 +513,7 @@ export class SmartCompactionEngine {
           trigger: 'overflow',
           ...(hookInstructions ? { hookInstructions } : {}),
           quoteTokens: 0,
+          userMessageTokens: this.userMessageTokens(agent.session, settings),
           maxSummaryOmissions: this.maxSummaryOmissions,
           toolResultLimits: this.toolResultLimits,
         }, signal)
@@ -533,6 +589,7 @@ export class SmartCompactionEngine {
             ...(hookInstructions ? { hookInstructions } : {}),
             ...(sourceCommandId === undefined ? {} : { sourceCommandId }),
             quoteTokens: 0,
+            userMessageTokens: this.userMessageTokens(agent.session, settings),
             maxSummaryOmissions: this.maxSummaryOmissions,
             toolResultLimits: this.toolResultLimits,
             flush: async () => { await this.ctx.sessions.flush(agent.session) },
@@ -763,38 +820,53 @@ export class SmartCompactionEngine {
       }
 
       const source = compactCheckpointSource(compactionId, options.sourceCommandId)
-      const frame = (recent?: string): UserMessage => createUserMessage({
-        content: frameCheckpoint(summaryResult.summaryText, recent),
-        source,
-      })
+      const fileText = (ref: Parameters<typeof this.ctx.llm.fileRequestText>[0]): string => this.ctx.llm.fileRequestText(ref)
+      const recoverable = canReadEvents(session)
+      const written = collectUserMessages(session, prepared.shadowedSeqs, fileText)
       const replaced = buildReplayInput(session, prepared.shadowedSeqs).messages
-      const quote = (budget: number): string | undefined => quoteRecentDialogue(
-        replaced,
-        budget,
-        message => this.ctx.tokenMeter.estimateMessage(message),
-        ref => this.ctx.llm.fileRequestText(ref),
-        options.toolResultLimits,
-      )
-      const recent = quote(options.quoteTokens)
-      let checkpointMessage = frame(recent)
-      let framedTokens = this.ctx.tokenMeter.estimateMessage(checkpointMessage)
-      const limitTokens = Math.min(
-        prepared.shadowedRouteTokenCount,
-        options.checkpointLimitTokens ?? Number.POSITIVE_INFINITY,
-      )
-      if (recent !== undefined && framedTokens >= limitTokens) {
-        checkpointMessage = frame()
-        framedTokens = this.ctx.tokenMeter.estimateMessage(checkpointMessage)
-        const shorter = quote(Math.floor((limitTokens - framedTokens) / 2))
-        if (shorter !== undefined) {
-          const candidate = frame(shorter)
-          const candidateTokens = this.ctx.tokenMeter.estimateMessage(candidate)
-          if (candidateTokens < limitTokens) {
-            checkpointMessage = candidate
-            framedTokens = candidateTokens
-          }
-        }
+      const frame = (quoteTokens: number, userTokens: number): { message: UserMessage; tokens: number } => {
+        const recent = quoteRecentDialogue(
+          replaced,
+          quoteTokens,
+          message => this.ctx.tokenMeter.estimateMessage(message),
+          fileText,
+          options.toolResultLimits,
+        )
+        const unquoted = recent === undefined ? written : written.filter(({ text }) => !recent.includes(`[User] ${text}`))
+        const userMessages = quoteUserMessages(unquoted, userTokens)
+        const message = createUserMessage({
+          content: frameCheckpoint(summaryResult.summaryText, recent, {
+            ...(userMessages === undefined ? {} : { userMessages }),
+            recoverable,
+          }),
+          source,
+        })
+        return { message, tokens: this.ctx.tokenMeter.estimateMessage(message) }
       }
+      const bare = frame(0, 0)
+      const wanted = options.checkpointLimitTokens ?? Number.POSITIVE_INFINITY
+      // If even the summary alone is over the trigger, giving up the user's messages would not help either.
+      const reachable = bare.tokens < wanted
+      const limitTokens = reachable ? Math.min(prepared.shadowedRouteTokenCount, wanted) : prepared.shadowedRouteTokenCount
+      const quoteTokens = reachable ? options.quoteTokens : 0
+      // The user's words are worth more than the quote, so the quote gives way first.
+      const smaller = [
+        () => frame(quoteTokens, options.userMessageTokens),
+        () => {
+          const { tokens } = frame(0, options.userMessageTokens)
+          return frame(Math.min(quoteTokens, Math.floor((limitTokens - tokens) / 2)), options.userMessageTokens)
+        },
+        () => frame(0, options.userMessageTokens),
+        () => frame(0, Math.min(options.userMessageTokens, Math.floor((limitTokens - bare.tokens) / 2))),
+      ]
+      let checkpoint = bare
+      for (const attempt of smaller) {
+        const candidate = attempt()
+        if (candidate.tokens >= limitTokens) continue
+        checkpoint = candidate
+        break
+      }
+      const { message: checkpointMessage, tokens: framedTokens } = checkpoint
       if (framedTokens >= prepared.shadowedRouteTokenCount) {
         throw new Error(
           `summary is not smaller than the shadowed content (${framedTokens} estimated framed tokens >= ${prepared.shadowedRouteTokenCount})`,

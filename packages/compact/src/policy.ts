@@ -13,6 +13,11 @@ export const THRASH_LIMIT = 3
 export const THRASH_STEP_WINDOW = 3
 export const MAX_REACTIVE_RETAIN_TOKENS = 24_000
 export const MAX_QUOTE_TOKENS = 32_768
+export const MAX_USER_MESSAGE_TOKENS = 16_000
+/** For a model whose window is not known. */
+export const DEFAULT_USER_MESSAGE_TOKENS = 8_000
+/** A cut that lands above this share of the threshold would be due again a few steps later, and each one costs the cache. */
+export const TRIM_TARGET_RATIO = 0.7
 /** The defaults of `@deepseek-ai/dsh-compaction-basic`, which exports neither. */
 export const STOCK_THRESHOLD_RATIO = 0.8
 export const STOCK_MAX_THRESHOLD_TOKENS = 400_000
@@ -50,6 +55,11 @@ export interface CompactBudgets {
   retainTokens: number
   /** Recent dialogue quoted as text inside the checkpoint in full mode. */
   quoteTokens: number
+}
+
+/** Room in a checkpoint for the user's own messages. */
+export function userMessageBudget(window: number | undefined): number {
+  return window === undefined ? DEFAULT_USER_MESSAGE_TOKENS : Math.min(MAX_USER_MESSAGE_TOKENS, Math.floor(window * 0.06))
 }
 
 export function stockBasicThreshold(modelContextWindow: number): number {
