@@ -1,12 +1,12 @@
 # @bundsh/providers
 
-A list of 345 local servers, gateways and hosted services to choose your model provider from, each with its address already filled in. Search it under **Settings → Providers**, or use the same list on the engine's own page: **Settings → Models → Add endpoint**.
+A list of more than 300 local servers, gateways and hosted services to choose your model provider from, each with its address already filled in. Search it under **Settings → Providers**, or use the same list on the engine's own page: **Settings → Models → Add endpoint**.
 
 | Group | Providers | You enter |
 | --- | --- | --- |
-| Local servers (19) | Ollama, LM Studio, llama.cpp, vLLM, Llamafile, oobabooga, GPT4All, NVIDIA Triton and 11 more | Models. For TabbyAPI and Jan, a key too |
-| Gateways (176) | OpenRouter, Vercel AI Gateway, LiteLLM, Kilo Gateway and 172 more | A key, except for LiteLLM, Bifrost and OmniRoute, which you run yourself, and Kilo's free models |
-| Hosted (150) | OpenAI, Anthropic, Groq, DeepInfra, Mistral and 145 more | A key |
+| Local servers | Ollama, LM Studio, llama.cpp, vLLM, Llamafile, oobabooga, GPT4All, NVIDIA Triton and others | Models. For TabbyAPI and Jan, a key too |
+| Gateways | OpenRouter, Vercel AI Gateway, LiteLLM, Kilo Gateway and many others | A key, except for LiteLLM, Bifrost and OmniRoute, which you run yourself, and Kilo's free models |
+| Hosted | OpenAI, Anthropic, Groq, DeepInfra, Mistral and many others | A key |
 
 It is on by default. To turn it off, run `bundsh plugin disable providers` and restart `bundsh`.
 
@@ -72,7 +72,7 @@ Zen (pay for what you use) and Go (subscription) are both in the list. Create a 
 - The plugin contacts nothing at startup and adds no model. The page goes online only when you click **Fetch models**, **Refresh** or **Refresh all**, never on a schedule (for the 35 services whose models the engine ships, the list is there without that, except for OpenRouter).
 - Local servers are not searched for. Each entry has the server's default address on this machine; change it if yours differs.
 - **Load local models with a context of at least 32K tokens.** The first message of a new session is about 15,000 tokens before you add anything, so a server set to 4K or 8K cannot run the agent.
-- 62 entries are labeled "China-based company". The engine's privacy settings hide 17 of them, and this list shows them again. The label says where the company is based, not where its servers are.
+- Some entries are labeled "China-based company". The engine's privacy settings hide a part of them, and this list shows them again. The label says where the company is based, not where its servers are.
 - Icons are files in this package, never loaded from another site. A provider without one gets its initials on a color.
 - Your prompts go to the provider that you choose, under its terms. The **Free Tier** tab and its notes are what OmniRoute states. We did not check each of them.
 
@@ -103,21 +103,23 @@ The engine knows about 620 models, but uses that only for the company that it sh
 
 ## Change the list or rebuild
 
-Edit [src/catalog.ts](src/catalog.ts) for curated entries, or resync from an OmniRoute checkout:
+Edit [src/catalog.ts](src/catalog.ts) for curated entries. What comes from OmniRoute is synced each week with its newest release, through a [pull request](../../docs/maintaining.md#the-weekly-sync). To do that by hand, with a checkout that has the package `zod`:
 
 ```sh
-bun scripts/sync-omniroute-providers.ts --from /path/to/omniroute
-bun scripts/build-providers.ts
+bun --no-install scripts/sync-omniroute-providers.ts --from /path/to/omniroute --version v3.8.57
 ```
 
-To check that every hosted address in the list still exists (not those that the engine ships), run the script below. It sends no key and expects to be refused, so a pass does not mean that a chat works. It also opens each key page. It contacts hundreds of companies, so run it by hand only:
+This runs OmniRoute's code. The browser build does not hold the list, so it stays as it is.
+
+To check that every hosted address in the list still exists (not those that the engine ships), run the script below. It sends no key and expects to be refused, so a pass does not mean that a chat works. It also opens each key page. It contacts hundreds of companies, so run it by hand only, or name the providers that you want:
 
 ```sh
 bun scripts/check-providers.ts
+bun scripts/check-providers.ts groq venice
 ```
 
 ## Origin
 
 - Base hosted names, addresses and most key pages come from [oh-my-pi](https://github.com/can1357/oh-my-pi) at commit `3766207235cff9469925705895436938820722e6` (MIT, see [LICENSE](LICENSE)).
-- Additional provider definitions, free-tier metadata, aliases, colors, and vendored SVG icons in `src/omniroute.generated.ts` and `assets/icons/` come from [OmniRoute](https://github.com/cheaper-inference/OmniRoute) `release/v3.8.57` at commit `e6471d5d364fd1bd804d94f193e7ee77696b9658` (MIT, see [LICENSE](LICENSE)).
+- Additional provider definitions, free-tier metadata, aliases, colors, and vendored SVG icons in `src/omniroute.generated.ts` and `assets/icons/` come from [OmniRoute](https://github.com/cheaper-inference/OmniRoute) (MIT, see [LICENSE](LICENSE)). The release and commit are at the top of that file.
 - The facts in `src/model-facts.generated.ts` come from the catalog of [pi-ai](https://github.com/earendil-works/pi), in the version that the engine uses (MIT).

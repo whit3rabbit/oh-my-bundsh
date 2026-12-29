@@ -47,7 +47,7 @@ export interface ProviderCatalogEntry extends Offer {
   curated?: boolean
 }
 
-/** Raw enrichment record generated from OmniRoute `release/v3.8.57`. */
+/** Raw enrichment record generated from OmniRoute. */
 export interface OmniRouteEnrichment {
   /** Canonical `@bundsh/providers` id that this OmniRoute entry maps onto. */
   provider: string
@@ -65,7 +65,7 @@ export interface OmniRouteEnrichment {
   textIcon?: string
 }
 
-/** Raw new provider entry generated from OmniRoute `release/v3.8.57`. */
+/** Raw new provider entry generated from OmniRoute. */
 export interface OmniRouteProviderEntry extends ProviderCatalogEntry {
   /** Original OmniRoute provider id. */
   omniId: string

@@ -1,6 +1,6 @@
 /**
  * The providers the Models page lists, derived from `catalog.ts`. Names, addresses and key pages come from
- * oh-my-pi's provider catalog and OmniRoute `release/v3.8.57`, except where README.md says otherwise.
+ * oh-my-pi's provider catalog and OmniRoute, except where README.md says otherwise.
  * After a change, run `bun scripts/check-providers.ts`.
  */
 import { catalog } from './catalog.ts'

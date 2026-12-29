@@ -248,13 +248,10 @@ test('an OmniRoute server is one of the gateways the user runs', () => {
   expect(found[0]!.contextWindow).toBeUndefined()
 })
 
-test('the README states how many providers there are', () => {
-  const readme = readFileSync(join(packages, 'providers/README.md'), 'utf8')
-  const count = (group: string) => catalog.filter(entry => entry.group === group).length
-  expect(readme).toContain(`A list of ${catalog.length} local servers`)
-  expect(readme).toContain(`| Local servers (${count('local')}) |`)
-  expect(readme).toContain(`| Gateways (${count('gateway')}) |`)
-  expect(readme).toContain(`| Hosted (${count('hosted')}) |`)
+test('the README does not promise more providers than there are', () => {
+  // Rounded, so that the weekly sync does not make it wrong.
+  const stated = /A list of more than (\d+) local servers/u.exec(readFileSync(join(packages, 'providers/README.md'), 'utf8'))?.[1]
+  expect(catalog.length).toBeGreaterThan(Number(stated))
 })
 
 test('a refresh compares the saved models with the listed ones', () => {

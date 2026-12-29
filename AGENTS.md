@@ -20,6 +20,7 @@ Read [docs/architecture.md](docs/architecture.md) before you add a package, or c
 | `docs/maintaining.md` | Updating the engine, pinning its release, publishing to npm, Homebrew and Docker Hub |
 | `README.zh.md`, `docker/README.zh.md` | The Chinese versions. Change both languages in the same commit. `tests/translations.test.ts` compares their structure, commands and links, not the meaning. Use the terms in `upstream/dsh-bun/docs/i18n/terminology.md` |
 | `CHANGELOG.md` | What changed for users in each version. Add a line under "Unreleased" with every change that they notice |
+| `sync-catalog.yml`, `scripts/catalog-changes.ts` | The weekly pull request with providers, models and prices. It runs OmniRoute's code in a sandbox. The job that can write must only read what comes out, never import or run it |
 | `scripts/pack-npm.ts`, `scripts/check-install.mjs` | Make the npm packages in `dist/npm`, and install and use them as a user would, without Bun |
 | `scripts/pack-cask.ts` | Makes the Mac app for Homebrew from the npm packages. `packaging/homebrew/bundsh.rb` is the cask, and `homebrew.yml` publishes both |
 | `docker` | The images for Docker Hub: bundsh from npm, on top of dsh-bun's own images. `docker.yml` tests and publishes them. The agent's sandbox must work with Docker's default settings, except on folders shared from a Mac |
@@ -131,6 +132,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 | `src/engine` in `marketplace` | `bun scripts/copy-hooks.ts` |
 | `prices.json` in `session-info` | `bun scripts/sync-prices.ts` (goes online) |
 | `src/model-facts.generated.ts` in `providers` | `bun scripts/sync-model-facts.ts` |
+| `src/omniroute.generated.ts` and `assets/icons` in `providers` | `bun --no-install scripts/sync-omniroute-providers.ts` (runs OmniRoute's code) |
 | `pets/whale/spritesheet.png` in `pet` | `bun scripts/draw-whale.ts` |
 
 ## Add a plugin

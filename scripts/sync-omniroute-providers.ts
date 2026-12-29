@@ -1,46 +1,31 @@
 /**
- * Deterministic converter from an OmniRoute checkout (`release/v3.8.57`) into:
+ * Deterministic converter from an OmniRoute checkout into:
  *   1. `packages/providers/src/omniroute.generated.ts`
  *   2. `packages/providers/assets/icons/*.svg` (vendored local SVGs only — no CDN calls)
  *
  * Usage:
- *   bun scripts/sync-omniroute-providers.ts --from /path/to/omniroute
+ *   bun --no-install scripts/sync-omniroute-providers.ts --from /path/to/omniroute --version v3.8.57
+ *
+ * It runs OmniRoute's code, because their list is code. `.github/workflows/sync-catalog.yml` does that without a network
+ * and without a token. The checkout needs the package `zod`, and nothing else.
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { OmniRouteEnrichment, OmniRouteProviderEntry, ProviderApi, ProviderGroup } from '../packages/providers/src/types.ts'
+import { checkCatalog, extractAliases, extractSet, FILE, ICONS, renderCatalog, svgProblem } from './omniroute-file.ts'
 
 const ROOT = resolve(import.meta.dir, '..')
-const OUT_TS = join(ROOT, 'packages/providers/src/omniroute.generated.ts')
-const OUT_ICONS = join(ROOT, 'packages/providers/assets/icons')
+const OUT_TS = join(ROOT, FILE)
+const OUT_ICONS = join(ROOT, ICONS)
 
-function parseArgs(): string {
-  const idx = process.argv.indexOf('--from')
-  if (idx !== -1 && process.argv[idx + 1]) return resolve(process.argv[idx + 1]!)
-  throw new Error('Usage: bun scripts/sync-omniroute-providers.ts --from /path/to/omniroute')
-}
-
-/** Extract string literals from a `export const NAME = new Set([...])` declaration in TS source. */
-function extractSet(src: string, name: string): Set<string> {
-  const re = new RegExp(`export const ${name}\\s*=\\s*new Set\\(\\[([\\s\\S]*?)\\]\\)`, 'u')
-  const match = re.exec(src)
-  if (!match) return new Set()
-  const out = new Set<string>()
-  for (const m of match[1]!.matchAll(/["']([^"']+)["']/gu)) {
-    out.add(m[1]!)
+function parseArgs(): { from: string; version: string } {
+  const value = (name: string): string => {
+    const index = process.argv.indexOf(name)
+    const given = index === -1 ? undefined : process.argv[index + 1]
+    if (!given) throw new Error('Usage: bun --no-install scripts/sync-omniroute-providers.ts --from /path/to/omniroute --version v3.8.57')
+    return given
   }
-  return out
-}
-
-/** Extract `LOCAL_SVG_ALIASES` map from OmniRoute's `ProviderIcon.tsx`. */
-function extractSvgAliases(src: string): Record<string, string> {
-  const match = /const LOCAL_SVG_ALIASES[^=]*=\s*\{([\s\S]*?)\}/u.exec(src)
-  if (!match) return {}
-  const out: Record<string, string> = {}
-  for (const m of match[1]!.matchAll(/["']?([a-z0-9-]+)["']?\s*:\s*["']([a-z0-9-]+)["']/gu)) {
-    out[m[1]!] = m[2]!
-  }
-  return out
+  return { from: resolve(value('--from')), version: value('--version') }
 }
 
 /** Map OmniRoute provider IDs to our existing canonical `@bundsh/providers` IDs. */
@@ -320,7 +305,7 @@ function truncateNote(text: string | undefined, max = 320): string | undefined {
 }
 
 async function main() {
-  const omniRoot = parseArgs()
+  const { from: omniRoot, version } = parseArgs()
   if (!existsSync(join(omniRoot, 'open-sse/config/providers/index.ts'))) {
     throw new Error(`OmniRoute checkout not found at ${omniRoot}`)
   }
@@ -340,7 +325,7 @@ async function main() {
   const aggregatorIds = extractSet(providersTsSrc, 'AGGREGATOR_PROVIDER_IDS')
   const imageOnlyIds = extractSet(providersTsSrc, 'IMAGE_ONLY_PROVIDER_IDS')
   const embedOnlyIds = extractSet(providersTsSrc, 'EMBEDDING_RERANK_PROVIDER_IDS')
-  const svgAliases = extractSvgAliases(iconTsxSrc)
+  const svgAliases = extractAliases(iconTsxSrc)
 
   const gatewayFileIds = new Set<string>()
   for (const val of Object.values(gatewaysMod)) {
@@ -356,7 +341,8 @@ async function main() {
   }
 
   const iconDir = join(omniRoot, 'public/providers')
-  const svgFiles = readdirSync(iconDir).filter(f => f.endsWith('.svg'))
+  // One that may not be used is left out, and its provider gets its initials.
+  const svgFiles = readdirSync(iconDir).filter(f => f.endsWith('.svg') && svgProblem(readFileSync(join(iconDir, f), 'utf8')) === undefined)
   const svgSet = new Set(svgFiles.map(f => f.slice(0, -4).toLowerCase()))
 
   // Track used icons and existing URLs for deduplication
@@ -683,6 +669,12 @@ async function main() {
   entries.sort((a, b) => groupOrder[a.group] - groupOrder[b.group] || a.displayName.localeCompare(b.displayName))
   const sortedEnrichments = Object.fromEntries(Object.entries(enrichments).sort(([a], [b]) => a.localeCompare(b)))
 
+  const catalog = { version, commit, enrichments: sortedEnrichments, providers: entries }
+  checkCatalog(catalog)
+  // A change in how OmniRoute writes its list looks like providers that are gone.
+  const present = [...readFileSync(OUT_TS, 'utf8').matchAll(/^    "displayName": /gmu)].length
+  if (entries.length < present * 0.8) throw new Error(`Only ${entries.length} providers would be left of ${present}. If that is right, change this check.`)
+
   // Clean & copy only the referenced SVGs into packages/providers/assets/icons
   rmSync(OUT_ICONS, { recursive: true, force: true })
   mkdirSync(OUT_ICONS, { recursive: true })
@@ -695,25 +687,7 @@ async function main() {
     }
   }
 
-  const output = `/**
- * Auto-generated from OmniRoute \`release/v3.8.57\` (commit \`${commit}\`).
- * MIT License — Copyright (c) 2026 Cheaper Inference - Created by Diego Souza.
- *
- * Do not edit by hand. Regenerate with:
- *   bun scripts/sync-omniroute-providers.ts --from <omniroute-checkout>
- */
-import type { OmniRouteEnrichment, OmniRouteProviderEntry } from './types.ts'
-
-export const OMNIROUTE_COMMIT = ${JSON.stringify(commit)}
-
-/** Enrichment metadata (icons, colors, free-tier notes, aliases, headers) for our curated providers. */
-export const omniRouteEnrichments: Readonly<Record<string, OmniRouteEnrichment>> = ${JSON.stringify(sortedEnrichments, null, 2)}
-
-/** Additional compatible providers converted from OmniRoute (audio, OAuth, web-cookie, search, and non-matching APIs excluded). */
-export const omniRouteProviders: readonly OmniRouteProviderEntry[] = ${JSON.stringify(entries, null, 2)}
-`
-
-  writeFileSync(OUT_TS, output, 'utf8')
+  writeFileSync(OUT_TS, renderCatalog(catalog), 'utf8')
   console.log(JSON.stringify({ commit, stats, enrichments: Object.keys(sortedEnrichments).length, added: entries.length, copiedIcons }, null, 2))
 }
 

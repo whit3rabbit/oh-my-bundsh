@@ -20,6 +20,6 @@ Never edit these. Run the script and commit the result.
 | --- | --- |
 | `lib/` | `bun scripts/build-providers.ts` |
 | `src/model-facts.generated.ts` | `bun scripts/sync-model-facts.ts`, after each engine update, then the build |
-| `src/omniroute.generated.ts`, `assets/icons/` | `bun scripts/sync-omniroute-providers.ts --from <OmniRoute checkout>` |
+| `src/omniroute.generated.ts`, `assets/icons/` | `bun --no-install scripts/sync-omniroute-providers.ts --from <OmniRoute checkout> --version <release>`, which `sync-catalog.yml` does each week. It runs their code |
 
-After a change to the catalog, run `bun scripts/check-providers.ts`. It contacts every hosted provider, which is hundreds of companies.
+After a change to the catalog, run `bun scripts/check-providers.ts` with the ids that changed. Without ids it contacts every hosted provider, which is hundreds of companies.
