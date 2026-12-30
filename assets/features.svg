@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="862" viewBox="0 0 960 862" role="img" aria-labelledby="title desc">
-  <title id="title">33 bundled plugins</title>
-  <desc id="desc">29 plugins start enabled. Worktree, pet, genui, and auto are off by default.</desc>
+  <title id="title">34 bundled plugins</title>
+  <desc id="desc">29 plugins start enabled. Worktree, pet, genui, auto, and ssl-inspection are off by default.</desc>
   <style>
     text { font: 18px Arial, sans-serif; fill: #402536 }
     .heading { font: bold 24px Georgia, serif; fill: #91381e }
@@ -9,7 +9,7 @@
   </style>
   <rect width="960" height="862" rx="16" fill="#fff4da"/>
   <path fill="#402536" d="M0 16Q0 0 16 0H944Q960 0 960 16V76H0Z"/>
-  <text x="30" y="50" style="font:bold 35px Georgia,serif;fill:#fff4da">33 bundled plugins</text>
+  <text x="30" y="50" style="font:bold 35px Georgia,serif;fill:#fff4da">34 bundled plugins</text>
   <g transform="translate(667 22)">
     <rect width="55" height="32" rx="16" fill="#ffbb43"/>
     <circle cx="39" cy="16" r="11" fill="#402536"/>
@@ -63,27 +63,32 @@
   </g>
   <g transform="translate(0 -12)">
   <path fill="#ffcc72" d="M0 770H960V858Q960 874 944 874H16Q0 874 0 858Z"/>
-  <text x="30" y="816" class="label">4 OFF BY</text>
+  <text x="30" y="816" class="label">5 OFF BY</text>
   <text x="30" y="840" class="label">DEFAULT</text>
   <path stroke="#ad6638" d="M146 792V852"/>
-  <g transform="translate(160 814)">
+  <g transform="translate(156 814)">
     <g transform="translate(0 -19) scale(0.7222)" fill="none"><defs><linearGradient id="a28" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b28" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><path d="M11 10V26M11 20C11 16 25 19 25 13" stroke="#6E9BF5" stroke-width="2.6" stroke-linecap="round" fill="none"/><circle cx="11" cy="9" r="4" fill="url(#a28)"/><circle cx="11" cy="27" r="4" fill="url(#a28)"/><circle cx="25" cy="11" r="4" fill="url(#b28)"/></g><text x="34" class="name">worktree</text>
-    <text y="31" style="font-size:17px">Isolate Git changes</text>
+    <text y="31" style="font-size:14px">Isolate Git changes</text>
   </g>
-  <path stroke="#ad6638" d="M350 792V852"/>
-  <g transform="translate(364 814)">
+  <path stroke="#ad6638" d="M298 792V852"/>
+  <g transform="translate(308 814)">
     <g transform="translate(0 -19) scale(0.7222)" fill="none"><defs><linearGradient id="a29" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b29" x1="18" y1="4" x2="18" y2="12" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><path d="M20 11C20 7 16.5 5 14.5 6.5M20 11C20 7 23.500 5 25.500 6.500" stroke="url(#b29)" stroke-width="2.4" stroke-linecap="round"/><path d="M4 9.500C6.500 9 8 10 8.500 12C9.500 10.500 11 10 12.500 10.500C12.500 13 11.500 14.500 10 15.500L10 18L7 18C7 14.500 4 13 4 9.500Z" fill="url(#a29)"/><rect x="6" y="13" width="25" height="17" rx="8.500" fill="url(#a29)"/><path d="M9.500 25H27.500C26 28.500 24 30 21.500 30H15.500C13 30 11 28.500 9.500 25Z" fill="#D6EEFF"/><circle cx="15" cy="19" r="1.700" fill="#fff"/><circle cx="23" cy="19" r="1.700" fill="#fff"/></g><text x="34" class="name">pet</text>
-    <text y="31" style="font-size:17px">Watch your sessions</text>
+    <text y="31" style="font-size:14px">Watch your sessions</text>
   </g>
-  <path stroke="#ad6638" d="M554 792V852"/>
-  <g transform="translate(568 814)">
+  <path stroke="#ad6638" d="M450 792V852"/>
+  <g transform="translate(460 814)">
     <g transform="translate(0 -19) scale(0.7222)" fill="none"><defs><linearGradient id="a30" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b30" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><rect x="5" y="6" width="26" height="24" rx="5" fill="url(#a30)"/><path d="M11 18V21M16 13V21M21 15.5V21" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M10 26H26" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/><circle cx="21" cy="26" r="3" fill="url(#b30)" stroke="#fff" stroke-width="1.5"/></g><text x="34" class="name">genui</text>
-    <text y="31" style="font-size:17px">Get answers as cards</text>
+    <text y="31" style="font-size:14px">Get answers as cards</text>
   </g>
-  <path stroke="#ad6638" d="M758 792V852"/>
-  <g transform="translate(772 814)">
+  <path stroke="#ad6638" d="M602 792V852"/>
+  <g transform="translate(612 814)">
     <g transform="translate(0 -19) scale(0.7222)" fill="none"><defs><linearGradient id="a31" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient></defs><path d="M18 5.5L28.5 9V17C28.5 23.3 24.2 28.6 18 30.5C11.8 28.6 7.5 23.3 7.5 17V9L18 5.5Z" fill="url(#a31)"/><path d="M19.6 10.5L13.2 19H17.2L16.2 25L22.8 16.4H18.7L19.6 10.5Z" fill="#fff"/></g><text x="34" class="name">auto</text>
-    <text y="31" style="font-size:17px">Flag risky tool calls</text>
+    <text y="31" style="font-size:14px">Flag risky tool calls</text>
+  </g>
+  <path stroke="#ad6638" d="M754 792V852"/>
+  <g transform="translate(764 814)">
+    <g transform="translate(0 -19) scale(0.7222)" fill="none"><defs><linearGradient id="a93" x1="18" y1="4" x2="18" y2="32" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b93" x1="24" y1="18" x2="24" y2="33" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><path d="M16 4.5L27 8.5V16C27 23 22.5 28 16 31C9.5 28 5 23 5 16V8.5Z" stroke="url(#a93)" stroke-width="2.6" stroke-linejoin="round"/><circle cx="22" cy="22" r="6" fill="#fff" stroke="url(#b93)" stroke-width="2.6"/><path d="M26.5 26.5L31.5 31.5" stroke="url(#b93)" stroke-width="3" stroke-linecap="round"/></g><text x="36" class="name">ssl-inspection</text>
+    <text y="31" style="font-size:14px">See HTTPS traffic</text>
   </g>
   </g>
 </svg>

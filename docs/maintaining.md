@@ -24,6 +24,7 @@ How to move to a new engine and how to publish a release. What users get, and wh
    bun scripts/build-providers.ts
    bun scripts/build-sidebar.ts
    bun scripts/build-skills-manager.ts
+   bun scripts/build-ssl-inspection.ts
    bun scripts/build-system-prompt.ts
    bun scripts/build-themes.ts
    bun scripts/build-thinking.ts

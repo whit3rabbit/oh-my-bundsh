@@ -63,7 +63,7 @@ Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them
 
 ## Features
 
-![33 bundled plugins grouped by task. 29 start enabled. Worktree, pet, genui, and auto are off by default.](assets/features.svg)
+![34 bundled plugins grouped by task. 29 start enabled. Worktree, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
 
 Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [changelog](CHANGELOG.md) says which version brought what, and what is not released yet.
 
@@ -126,6 +126,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [worktree](packages/worktree/README.md) | Give the agent a Git branch and directory of its own. |
 | [pet](packages/pet/README.md) | Keep a pet that shows your sessions and lets you answer their requests. |
 | [genui](packages/genui/README.md) | Get answers as charts, tables and calculators. |
+| [ssl-inspection](packages/ssl-inspection/README.md) | See, pause and change what other programs send over HTTPS, through a proxy on your computer. |
 | [auto](packages/auto/README.md) | **Experimental.** Have a model flag destructive tool calls for your review. It can miss risks. A hosted model [gets the call and your messages](packages/auto/README.md#choose-who-checks). |
 
 </details>
@@ -188,6 +189,7 @@ These go online when you use them:
 - `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, and the Marketplace tab of the Skills page
 - `/auto setup`, Auto mode with a hosted model, and **Settings > Pet** after you connect to Petdex
 - **Settings > Prices** when you update the prices, and Session info once you turned on automatic updates there
+- The proxy of SSL inspection, once you turn it on, for the programs that you send through it
 
 The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.
 

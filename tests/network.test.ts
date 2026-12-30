@@ -3,17 +3,18 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import http from 'node:http'
 import net from 'node:net'
 import { join } from 'node:path'
+import type { TLSSocket } from 'node:tls'
 import { brotliCompressSync, gzipSync, zstdCompressSync } from 'node:zlib'
 import { Audit } from '../packages/network/src/audit.ts'
 import { Captures, MASK } from '../packages/network/src/capture.ts'
-import { codeOf, observe, type Ends } from '../packages/network/src/observe.ts'
+import { codeOf, observe, tlsInfoOf, type Ends } from '../packages/network/src/observe.ts'
 import { Poll } from '../packages/network/src/poll.ts'
 import { sessionEvents } from '../packages/network/src/service.ts'
 import { Settings } from '../packages/network/src/settings.ts'
 import { AUDIT_ROUTE, CLEAR_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STREAM_ROUTE, type Detail, type NetworkEvent, type StreamMessage } from '../packages/network/src/shared.ts'
 import type { Connection } from '../packages/network/src/sockets.ts'
 import { belongsTo, Store } from '../packages/network/src/store.ts'
-import { duration, hiddenIn, isLocal, isUnusual, lookups, matches, outcomeOf, ownerOf, receive, size, targetOf } from '../packages/network/src/view.ts'
+import { curlOf, duration, hiddenIn, isLocal, isUnusual, lookups, matches, outcomeOf, ownerOf, receive, size, targetOf } from '../packages/network/src/view.ts'
 import { buildClient } from '../scripts/build-network.ts'
 import { bundsh, freshEnv, launch, open, packages, scripted, temp, type Scenario } from './helpers.ts'
 
@@ -113,6 +114,35 @@ describe('the engine\'s own requests', () => {
     expect(events[3]).toMatchObject({ host: 'nobody.invalid', state: 'failed', error: errors[1] })
   })
 
+  test('one that uses an open connection again has its address too', async () => {
+    const { events } = await watch(async () => {
+      for (let count = 0; count < 2; count++) await (await fetch(url)).text()
+    })
+    expect(events).toHaveLength(2)
+    expect(events[0]!.address).toBeDefined()
+    expect(events[1]!.address).toBe(events[0]!.address!)
+  })
+
+  test.skipIf(process.platform === 'win32')('one to a socket file is not on the network', async () => {
+    const path = join(temp(), 'a.sock')
+    const local = http.createServer((_, answer) => { answer.end('ok') })
+    await new Promise<void>((resolve) => { local.listen(path, resolve) })
+    const { events, failures } = await watch(() => new Promise((resolve) => { http.get({ socketPath: path }, (answer) => { answer.resume().on('close', resolve) }) }))
+    local.close()
+    expect([events, failures]).toEqual([[], []])
+  })
+
+  test('an encrypted one says what was agreed on, and an address is no server name', () => {
+    const socket = (servername?: string): TLSSocket => ({
+      servername, alpnProtocol: false, getProtocol: () => 'TLSv1.3', getCipher: () => ({ name: 'TLS_AES_128_GCM_SHA256' }),
+      getPeerCertificate: () => ({ issuer: { O: 'Example', CN: 'Example CA' }, valid_to: 'Jan  1 00:00:00 2030 GMT' }),
+    }) as unknown as TLSSocket
+    const agreed = { version: 'TLSv1.3', cipher: 'TLS_AES_128_GCM_SHA256', issuer: 'Example CA', validTo: 'Jan  1 00:00:00 2030 GMT' }
+    expect(tlsInfoOf(socket('a.example'), 'b.example')).toEqual({ ...agreed, sni: 'a.example' })
+    expect(tlsInfoOf(socket(), 'b.example')).toEqual({ ...agreed, sni: 'b.example' })
+    expect(tlsInfoOf(socket(), '192.0.2.1')).toEqual(agreed)
+  })
+
   test('an error in the watcher reaches nobody else', async () => {
     const failures: unknown[] = []
     const stop = observe(new Store(), new Captures(), () => { throw new Error('broken') }, () => {}, (error) => { failures.push(error) })
@@ -186,8 +216,36 @@ describe('what is inside', () => {
     expect(captures.detail(1, 5)!.sent!.text).toBe(`{"note":"${MASK}, then ${MASK}"}`)
   })
 
+  test('never has a key that is known by its form, wherever it is', () => {
+    const pem = (label: string): string => `-----BEGIN ${label}-----\nU0VDUkVU\n-----END ${label}-----`
+    const keys = ['Bearer SECRET12345', 'Basic U0VDUkVUOng=', 'sk-ant-api03-SECRETSECRETSECRET', 'sk-proj-SECRETSECRETSECRET1234', `ghp_${'SECRET'.repeat(5)}`, 'AKIASECRETSECRETSECR', `AIza${'SECRET'.repeat(6)}`, pem('PRIVATE KEY'), pem('RSA PRIVATE KEY')]
+    for (const key of keys) {
+      for (const text of [`before ${key} after`, JSON.stringify({ note: `before ${key} after` })]) {
+        const shown = inside(text).received!.text!
+        expect([key, shown]).not.toEqual([key, expect.stringMatching(/SECRET|U0VDUkVU/u)])
+        expect(shown).toMatch(/before .* after/su)
+      }
+    }
+    // Something that only starts like a header must not hide the real one behind it.
+    for (const start of ['-----BEGIN ', '-----BEGIN A', '-----BEGIN x\n', '-----BEGIN CERTIFICATE-----\nabc\n', `-----BEGIN ${'A'.repeat(200)}\n`]) expect(inside(start + pem('EC PRIVATE KEY')).received!.text).not.toContain('U0VDUkVU')
+    expect(inside(pem('PRIVATE KEY').slice(0, 40)).received!.text).not.toContain('U0VD')
+    for (const plain of [pem('CERTIFICATE'), 'Basic information', 'task-management-for-everyone']) expect(inside(plain).received!.text).toBe(plain)
+    const captures = new Captures()
+    captures.start(1, 5, 'GET', 'https://a.example/?api_key=SECRET%2BA%3D', [])
+    captures.add(1, 'received', 'you sent SECRET%2BA%3D, which is SECRET+A=')
+    expect(JSON.stringify(captures.detail(1, 5))).not.toContain('SECRET')
+  })
+
+  test('can be copied as a command, but only when all that was sent is known', () => {
+    const detail: Detail = { method: 'POST', url: `https://a.example/?key=${MASK}`, requestHeaders: [['Host', 'a.example'], ['Content-Length', '4'], ['X-Note', "it's"]], sent: { text: "a'b", bytes: 3 } }
+    expect(curlOf(detail)).toBe(`curl -g -X 'POST' 'https://a.example/?key=${MASK}' -H 'X-Note: it'\\''s' --data-raw 'a'\\''b'`)
+    expect(curlOf({ ...detail, sent: { bytes: 0, text: '' } })).not.toContain('--data-raw')
+    const { sent: _, ...unknown } = detail
+    for (const partial of [unknown, { ...detail, sent: { bytes: 5 } }, { ...detail, sent: { text: 'a', bytes: 5, cut: true as const } }, { ...detail, requestHeaders: [['Content-Encoding', 'gzip']] as [string, string][] }]) expect(curlOf(partial)).toBeUndefined()
+  })
+
   test('takes linear time to mask', () => {
-    for (const text of ['"'.repeat(200_000), '"a":'.repeat(50_000), '\\"'.repeat(100_000), 'a'.repeat(200_000), '&a.'.repeat(70_000), `"token":"${'\\'.repeat(200_000)}`, '/bot1'.repeat(40_000)]) {
+    for (const text of ['-----BEGIN '.repeat(20_000), '-----BEGIN PRIVATE KEY-----'.repeat(8_000), '-----BEGIN A-----'.repeat(12_000), 'sk-'.repeat(70_000), 'Bearer '.repeat(30_000), `Bearer ${'a'.repeat(200_000)}`, '"'.repeat(200_000), '"a":'.repeat(50_000), '\\"'.repeat(100_000), 'a'.repeat(200_000), '&a.'.repeat(70_000), `"token":"${'\\'.repeat(200_000)}`, '/bot1'.repeat(40_000)]) {
       const started = performance.now()
       expect(inside(text).received).toBeDefined()
       expect(performance.now() - started).toBeLessThan(1_000)
@@ -241,11 +299,15 @@ describe('new hosts', () => {
     expect(one.content).toBe(false)
     one.set({ audit: true, content: true })
     one.first(draft('b.example'))
+    one.flush()
     const two = make()
     expect([two.audit, two.content, two.first(draft('a.example')), two.first(draft('b.example')), two.first(draft('c.example'))]).toEqual([true, true, false, false, true])
     two.forget()
+    two.first(draft('d.example'))
     two.set({ audit: false })
-    expect([two.content, make().first(draft('a.example'))]).toEqual([false, true])
+    // What waited to be written must not turn the log on again.
+    two.flush()
+    expect([make().audit, two.content, make().first(draft('a.example'))]).toEqual([false, false, true])
     if (process.platform !== 'win32') expect(statSync(join(directory, 'state.json')).mode & 0o777).toBe(0o600)
     writeFileSync(join(directory, 'state.json'), '{"audit":')
     expect(make().audit).toBe(false)
@@ -317,6 +379,14 @@ describe('the log', () => {
     expect([(await audit.find(1, 2))?.session, await audit.find(2, 2), await audit.find(1, 9)]).toEqual(['b', undefined, undefined])
     await audit.clear()
     expect(readdirSync(directory)).toEqual(['mine.txt'])
+  })
+
+  test('leaves out this computer before it counts, so that others are not pushed out', async () => {
+    const audit = new Audit(join(temp(), 'audit'), () => {})
+    audit.add(event({ at: 1 }))
+    for (let at = 2; at < 10; at++) audit.add(event({ at, host: 'localhost', address: '127.0.0.1' }))
+    expect((await audit.flush(), await audit.read({ limit: 3 })).map(({ at }) => at)).toEqual([9, 8, 7])
+    expect((await audit.read({ limit: 3, local: false })).map(({ at }) => at)).toEqual([1])
   })
 
   test('drops what is too old or too much', async () => {
@@ -515,6 +585,7 @@ describe('in the real engine', () => {
       // Only the list, until the user wants more.
       expect(existsSync(join(directory, '../content'))).toBe(false)
       expect(entry).toMatchObject({ session: 'scripted-one', host: 'localhost', state: 'done', status: 200 })
+      for (const more of ['', '&export=1']) expect(await (await ask(`${AUDIT_ROUTE}?local=0${more}`)).text()).not.toContain('localhost')
       const exported = await ask(`${AUDIT_ROUTE}?export=1&text=localhost`)
       expect(exported.headers.get('content-disposition')).toContain('attachment')
       expect((await exported.text()).trim().split('\n').map(line => JSON.parse(line) as NetworkEvent)).toContainEqual(entry)

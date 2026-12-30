@@ -12,7 +12,7 @@ The page has three views. The filter looks for a host or address. Connections th
 
 | View | What it shows |
 | --- | --- |
-| Live | Requests and connections, the latest first. Click a request to see its address, headers, what was sent and what came back. **Only unusual** leaves those with one of the marks below. **Pause** holds the list still. |
+| Live | Requests and connections, the latest first. Click a request to see its address, headers, what was sent and what came back, and to copy it as a `curl` command for bash or zsh. Keys stay `[masked]` in that command, so put yours in. **Only failed** leaves errors, and **Only unusual** those with one of the marks below. **Pause** holds the list still. |
 | DNS | Each name that bundsh looked up, with its addresses, how often, and when last. |
 | Audit | The saved log. It is off until you turn it on. |
 
@@ -36,13 +36,13 @@ It is a record, not proof. An agent with full access can read and change these f
 
 ## Keys and tokens
 
-They are masked before they are shown or saved: in headers, in the address and in JSON fields with names such as `authorization`, `api_key` or `access_token`, and wherever the same key appears again in that request. **A secret in the middle of a text, such as in a file that the agent read, is not recognized.**
+They are masked before they are shown or saved: in headers, in the address and in JSON fields with names such as `authorization`, `api_key`, `access_token` or `session_id`, and wherever the same key appears again in that request. Also private keys in PEM, what follows `Bearer` or `Basic`, and keys that start like those of Anthropic, OpenAI, GitHub, AWS or Google. **Any other secret in the middle of a text, such as in a file that the agent read, is not recognized.**
 
 ## What is seen and what is not
 
 It sees the connections of bundsh itself, its plugins included: those that Bun reports, and those in the system's list. Not seen, or only in part:
 
-- **Programs that bundsh starts**, such as shell commands, language servers, MCP servers that run on this computer, and the agent's browser. They make connections of their own.
+- **Programs that bundsh starts**, such as shell commands, language servers, MCP servers that run on this computer, and the agent's browser. They make connections of their own. For those that you start yourself, there is the [ssl-inspection](../ssl-inspection/README.md) plugin, which is off by default.
 - The content of WebSockets, and of requests made through `node:http`. Their address, headers and status are shown.
 - Connections made with neither `fetch` nor `node:http` have only a host and port.
 - More than the first 256 KB of what was sent or received, and content that is not text.

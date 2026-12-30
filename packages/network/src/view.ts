@@ -1,5 +1,5 @@
 /** What the page shows, worked out from the events. */
-import type { NetworkEvent, StreamMessage } from './shared.ts'
+import type { Detail, NetworkEvent, StreamMessage } from './shared.ts'
 
 /** As many as the engine keeps. */
 const MAX_KEPT = 5_000
@@ -105,4 +105,18 @@ export function ownerOf({ session, parents }: NetworkEvent, title: (id: string) 
   if (!parents?.length) return title(session) ?? session
   const boss = parents.at(-1)!
   return `Subagent of ${title(boss) ?? boss}`
+}
+
+const quoted = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`
+
+/** The request as a command for bash or zsh, still masked. Undefined when what was sent is not known as it was sent. */
+export function curlOf({ method, url, requestHeaders, sent }: Detail): string | undefined {
+  if (!sent || sent.cut || (sent.bytes > 0 && sent.text === undefined)) return undefined
+  if (requestHeaders.some(([name]) => name.toLowerCase() === 'content-encoding')) return undefined
+  return [
+    // Without `-g`, curl takes `[masked]` for a range.
+    `curl -g -X ${quoted(method)} ${quoted(url)}`,
+    ...requestHeaders.filter(([name]) => !/^(?:content-length|host)$/iu.test(name)).map(([name, value]) => `-H ${quoted(`${name}: ${value}`)}`),
+    ...sent.text ? [`--data-raw ${quoted(sent.text)}`] : [],
+  ].join(' ')
 }

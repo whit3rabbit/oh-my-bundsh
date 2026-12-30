@@ -1,0 +1,175 @@
+/** Uses the committed browser half of SSL inspection in jsdom, with a stand-in for the engine. */
+import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import type { State } from '../packages/ssl-inspection/src/shared.ts'
+import { packages } from './helpers.ts'
+
+type Props = Record<string, unknown>
+type Component = (props: Props) => unknown
+interface Registration { name: string; key?: string; id?: string; inject?: () => object }
+
+const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/package.json'))('jsdom')
+// The sidebar has a React with a matching React DOM.
+const requireReact = createRequire(join(packages, 'sidebar/package.json'))
+const names = ['window', 'document', 'HTMLElement', 'Node', 'fetch']
+const globals = globalThis as Record<string, unknown>
+const before = Object.fromEntries(names.map(name => [name, globals[name]]))
+const slots = new Map<string, { options: Registration; component: Component }>()
+const selected: string[] = []
+let window: Window & typeof globalThis
+
+const idle: State = { running: false, waiting: 0, revision: 1, wantedPort: 0, autoStart: false, mode: 'memory', passthrough: [], intercepting: false, interceptHosts: [], exchanges: [] }
+const running: State = {
+  ...idle, running: true, port: 5_000, env: { HTTPS_PROXY: 'http://127.0.0.1:5000' }, browserFlags: '--flags',
+  ca: { mode: 'memory', subject: 'CN=Test', fingerprint: 'AB:CD', notAfter: '2030-01-01T00:00:00.000Z', certificatePath: '/ca.pem', bundlePath: '/bundle.pem' },
+}
+let state = idle
+let sent: { route: string; body: Record<string, unknown> }[] = []
+let refuse: string | undefined
+
+beforeAll(() => {
+  window = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
+  Object.assign(globals, { window, document: window.document, HTMLElement: window.HTMLElement, Node: window.Node })
+  globals.fetch = async (url: string, init: RequestInit = {}): Promise<Response> => {
+    const [route, query] = url.split('/api/bundsh-ssl-inspection/')[1]!.split('?') as [string, string | undefined]
+    if (init.method === 'POST') {
+      sent.push({ route, body: JSON.parse(String(init.body)) as Record<string, unknown> })
+      return refuse === undefined ? Response.json(state) : Response.json({ error: refuse }, { status: 400 })
+    }
+    if (query === 'brief=1') return Response.json({ running: state.running, waiting: state.waiting })
+    return query === `since=${state.revision}` ? new Response(null, { status: 204 }) : Response.json(state)
+  }
+  const { createElement: h } = requireReact('react')
+  const primitives = {
+    Tooltip: ({ children }: Props) => children,
+    IconShieldOutlineRegular: () => h('svg'),
+    Button: ({ variant: _, size: __, ...rest }: Props) => h('button', { type: 'button', ...rest }),
+    Input: (props: Props) => h('input', props),
+    Tag: ({ children }: Props) => h('span', null, children),
+    Switch: ({ checked, onChange, label, disabled }: Props) => h('button', { role: 'switch', 'aria-checked': checked, 'aria-label': label, disabled, onClick: () => { (onChange as (next: boolean) => void)(!checked) } }),
+    SegmentedControl: ({ options, onChange }: Props) => (options as { value: string; label: string }[]).map(({ value, label }) => h('button', { key: value, role: 'tab', onClick: () => { (onChange as (next: string) => void)(value) } }, label)),
+    Modal: ({ open, title, children, footer }: Props) => open ? h('div', { role: 'dialog', 'aria-label': title }, children, footer) : null,
+  }
+  let load: { factory(require: (name: string) => unknown): { apply(ctx: unknown): void } } | undefined
+  Object.assign(window, { __ModuleLoader__: { load: (module: typeof load) => { load = module } } })
+  new Function('window', readFileSync(join(packages, 'ssl-inspection/lib/client.js'), 'utf8'))(window)
+  load!.factory(name => name.startsWith('@deepseek-ai/') ? primitives : requireReact(name)).apply({
+    layout: { selectPanel: (id: string) => { selected.push(id) } },
+    slots: {
+      inject: (_name: string, add: () => void) => { add() },
+      register: (options: Registration, component: Component) => { slots.set(options.name, { options, component }) },
+    },
+  })
+})
+beforeEach(() => {
+  state = idle
+  sent = []
+  refuse = undefined
+})
+afterAll(() => {
+  for (const [name, old] of Object.entries(before)) {
+    if (old === undefined) delete globals[name]
+    else globals[name] = old
+  }
+})
+
+const settle = (ms = 30): Promise<void> => Bun.sleep(ms)
+const all = <T extends Element>(selector: string): T[] => [...window.document.querySelectorAll<T>(selector)]
+const labelled = <T extends HTMLElement = HTMLButtonElement>(label: string): T => all<T>('[aria-label]').find(element => element.getAttribute('aria-label') === label)!
+const button = (text: string): HTMLButtonElement | undefined => all<HTMLButtonElement>('button').find(({ textContent }) => textContent === text)
+async function click(element: HTMLElement | undefined): Promise<void> {
+  element!.click()
+  await settle()
+}
+async function type(element: HTMLInputElement | HTMLTextAreaElement, value: string): Promise<void> {
+  // React listens to the setter of the element itself.
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), 'value')!.set!.call(element, value)
+  element.dispatchEvent(new window.Event('input', { bubbles: true }))
+  await settle(5)
+}
+async function shown(slot: string, props: Props, use: () => Promise<void>): Promise<void> {
+  const root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
+  const { options, component } = slots.get(slot)!
+  root.render(requireReact('react').createElement(component, { ...options.inject?.(), ...props }))
+  await settle(50)
+  try { await use() } finally { root.unmount() }
+}
+const page = (use: () => Promise<void>): Promise<void> => shown('main', {}, use)
+
+test('is an icon at the foot of the sidebar that says when the proxy is on', async () => {
+  const props = { wide: true, usePanelInfo: (select: (info: object) => unknown) => select({ activePanelId: null }) }
+  await shown('sidebar.footer.action', props, async () => {
+    await click(labelled('SSL inspection'))
+    expect(selected).toEqual([slots.get('main')!.options.key!])
+  })
+  state = { ...running, waiting: 2 }
+  await shown('sidebar.footer.action', props, async () => { expect(labelled('SSL inspection, 2 paused')).toBeDefined() })
+})
+
+test('turns the proxy on only on a click, and shows why it did not work', async () => {
+  await page(async () => {
+    expect([sent, labelled('Proxy').getAttribute('aria-checked')]).toEqual([[], 'false'])
+    refuse = 'Another program uses this port.'
+    await click(labelled('Proxy'))
+    expect(sent).toEqual([{ route: 'settings', body: { running: true } }])
+    expect(all('[role=alert]').map(({ textContent }) => textContent)).toEqual(['Another program uses this port.'])
+  })
+})
+
+test('sends only what the user changed in a request that waits, and keeps it while the engine is asked again', async () => {
+  const paused = { id: 7, protocol: 'https' as const, host: 'a.example', port: 443, method: 'POST', path: '/v1?key=[masked]', headers: [['x-token', '[masked]'], ['x-token', '[masked]'], ['b', '2']] as [string, string][], body: { text: '{}', bytes: 2 }, editable: true }
+  state = { ...running, intercepting: true, waiting: 1, paused }
+  await page(async () => {
+    await click(button('Paused (1)'))
+    await click(all<HTMLButtonElement>('button').find(element => element.getAttribute('aria-label') === 'Remove x-token'))
+    await type(labelled<HTMLInputElement>('Value of b'), '3')
+    state = { ...state, revision: 2, waiting: 2 }
+    await settle(1_200)
+    expect(labelled<HTMLInputElement>('Value of b').value).toBe('3')
+    refuse = 'This cannot be sent.'
+    await click(button('Forward'))
+    expect(sent).toEqual([{ route: 'decide', body: { action: 'forward', id: 7, edit: { headers: [{ name: 'x-token', value: '[masked]', from: 1 }, { name: 'b', value: '3', from: 2 }] } } }])
+    // It still waits, with what the user typed.
+    expect([labelled<HTMLInputElement>('Value of b').value, all('[role=alert]').length]).toEqual(['3', 1])
+    refuse = undefined
+    state = { ...state, revision: 3, waiting: 1, paused: { ...paused, id: 8 } }
+    await click(button('Drop'))
+    expect(sent.at(-1)).toEqual({ route: 'decide', body: { action: 'drop', id: 7 } })
+    expect(labelled<HTMLInputElement>('Value of b').value).toBe('2')
+    await click(button('Forward'))
+    expect(sent.at(-1)!.body).toEqual({ action: 'forward', id: 8, edit: {} })
+  })
+})
+
+test('asks before it deletes a key, and tells how to stop trusting it', async () => {
+  state = { ...running, mode: 'saved', ca: { ...running.ca!, mode: 'saved' } }
+  await page(async () => {
+    await click(button('Setup'))
+    expect(window.document.body.textContent).toContain(`export HTTPS_PROXY='http://127.0.0.1:5000'`)
+    for (const [open, yes, route, body] of [
+      [labelled('Save the certificate'), 'Delete the saved key', 'settings', { mode: 'memory' }], [button('Replace'), 'Replace', 'ca', { action: 'replace' }], [button('Delete'), 'Delete', 'ca', { action: 'delete' }],
+    ] as const) {
+      const already = sent.length
+      await click(open)
+      const dialog = all<HTMLElement>('[role=dialog]')[0]!
+      expect([dialog.textContent!.includes('delete-certificate -t -Z ABCD'), sent.length]).toEqual([true, already])
+      await click([...dialog.querySelectorAll('button')].find(({ textContent }) => textContent === yes))
+      expect(sent.at(-1)).toEqual({ route, body })
+      expect(all('[role=dialog]')).toHaveLength(0)
+    }
+  })
+})
+
+test('offers to leave a host alone whose program refuses our certificate, and keeps the others', async () => {
+  const failed = { id: 1, at: 1, protocol: 'https' as const, host: 'pinned.example', port: 443, sent: 0, received: 0, state: 'failed' as const, error: 'CERTIFICATE_REJECTED', rejected: true as const }
+  state = { ...running, passthrough: ['bank.example'], exchanges: [failed] }
+  await page(async () => {
+    expect(window.document.body.textContent).toContain('certificate refused')
+    await click(button('Do not open up this host'))
+    expect(sent).toEqual([{ route: 'settings', body: { passthrough: ['bank.example', 'pinned.example'] } }])
+  })
+  state = { ...state, passthrough: ['*.example'] }
+  await page(async () => { expect(button('Do not open up this host')).toBeUndefined() })
+})

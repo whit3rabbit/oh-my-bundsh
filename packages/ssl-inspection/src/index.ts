@@ -1,0 +1,201 @@
+/**
+ * @bundsh/ssl-inspection: a proxy on this computer that shows the user what other programs send over HTTPS, and lets them
+ * stop and change it. It ships switched off, and does nothing until the user turns the proxy on. The model gets no tool.
+ */
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import type { Context } from '@deepseek-ai/cordis'
+import { CertificateAuthority } from './ca.ts'
+import { Intercept } from './intercept.ts'
+import { Log } from './log.ts'
+import { codeOf, InspectionProxy } from './proxy.ts'
+import { isPort, Settings } from './settings.ts'
+import {
+  CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
+  type Brief, type Edit, type SettingsChange, type State,
+} from './shared.ts'
+
+export const name = 'bundsh-ssl-inspection'
+
+interface ApiRouteHost {
+  fetch: {
+    register(route: { path: string; methods: readonly string[]; requestBody: 'buffered'; fetch: (request: Request) => Promise<Response> }): () => void
+  }
+}
+
+const MAX_SHOWN = 300
+
+const headers = { 'cache-control': 'no-store' }
+const reply = (status: number, body: object): Response => Response.json(body, { status, headers })
+
+/** What the page may send. The first thing that is wrong, in words. */
+function wrongIn(change: Record<string, unknown>): string | undefined {
+  const { mode, port, ...rest } = change
+  if (mode !== undefined && mode !== 'memory' && mode !== 'saved') return 'mode must be memory or saved.'
+  if (port !== undefined && !isPort(port)) return 'The port must be 0, or between 1024 and 65535.'
+  for (const [key, value] of Object.entries(rest)) {
+    if (['running', 'autoStart', 'intercepting'].includes(key)) {
+      if (typeof value !== 'boolean') return `${key} must be true or false.`
+    } else if (['passthrough', 'interceptHosts'].includes(key)) {
+      if (!Array.isArray(value) || !value.every(host => typeof host === 'string')) return `${key} must be a list of hosts.`
+    } else return `${key} is unknown.`
+  }
+  return undefined
+}
+
+function isEdit(edit: unknown): edit is Edit {
+  if (typeof edit !== 'object' || edit === null) return false
+  const { method, path, headers: rows, body } = edit as Record<string, unknown>
+  return [method, path, body].every(value => value === undefined || typeof value === 'string') && (rows === undefined || (Array.isArray(rows) && rows.every((row: unknown) => {
+    const { name: key, value, from } = (row ?? {}) as Record<string, unknown>
+    return typeof key === 'string' && typeof value === 'string' && (from === undefined || Number.isInteger(from))
+  })))
+}
+
+export function apply(ctx: Context): void {
+  const home = join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'ssl-inspection')
+  const settings = new Settings(home)
+  const log = new Log()
+  const ca = new CertificateAuthority(home)
+  /** Moves with what the log does not know of. */
+  let changes = 0
+  let error: string | undefined
+  const intercept = new Intercept(() => settings.saved.interceptHosts, () => { changes++ })
+  const proxy = new InspectionProxy({ ca, log, intercept, passthrough: () => settings.saved.passthrough })
+
+  const brief = (): Brief => ({ running: proxy.port !== undefined, waiting: intercept.count })
+  const state = (): State => {
+    const info = ca.info()
+    const env = proxy.env()
+    const browserFlags = proxy.browserFlags()
+    const paused = intercept.next()
+    const { autoStart, port, mode, passthrough, interceptHosts } = settings.saved
+    return {
+      ...brief(), revision: log.revision + changes, ...proxy.port !== undefined && { port: proxy.port }, wantedPort: port, autoStart, mode, passthrough,
+      intercepting: intercept.on, interceptHosts, ...info && { ca: info }, ...env && { env }, ...browserFlags && { browserFlags }, ...error !== undefined && { error },
+      exchanges: log.latest(MAX_SHOWN), ...paused && { paused },
+    }
+  }
+
+  async function start(): Promise<void> {
+    ca.open(settings.saved.mode)
+    await proxy.start(settings.saved.port)
+  }
+  const stop = async (): Promise<void> => {
+    // Not forwarded: the user may stop the proxy just to keep a request from going out.
+    intercept.dropAll()
+    await proxy.stop()
+  }
+
+  /** One change after the other, because two pages can be open. */
+  let work: Promise<unknown> = Promise.resolve()
+  function inTurn<T>(run: () => Promise<T>): Promise<T> {
+    const result = work.then(run).finally(() => { changes++ })
+    work = result.catch(() => {})
+    return result
+  }
+  /** What goes wrong stays on the page until the next change. */
+  const attempt = (run: () => Promise<void>): Promise<Response> => inTurn(async () => {
+    error = undefined
+    try {
+      await run()
+      return reply(200, state())
+    } catch (reason) {
+      const code = codeOf(reason)
+      error = code === 'EADDRINUSE' ? 'Another program uses this port.' : reason instanceof Error ? reason.message : code
+      return reply(500, { error })
+    }
+  })
+
+  async function change({ running, intercepting, ...saved }: SettingsChange): Promise<void> {
+    const before = settings.saved
+    settings.set(saved)
+    if (settings.saved.mode !== before.mode) {
+      // The user does not want a key in a file any more, so none stays there.
+      if (before.mode === 'saved') ca.remove()
+      else ca.close()
+    }
+    if (intercepting !== undefined) {
+      intercept.on = intercepting
+      if (!intercepting) intercept.forwardAll()
+    }
+    if (running === false) await stop()
+    else if (running === true || (proxy.port !== undefined && (settings.saved.mode !== before.mode || settings.saved.port !== before.port))) await start()
+  }
+
+  ctx.effect(() => {
+    if (settings.saved.mode === 'saved') {
+      try { ca.load() } catch { /* Starting the proxy tells what is wrong. */ }
+    }
+    if (settings.saved.autoStart) void attempt(start)
+    return async () => {
+      await inTurn(stop)
+      ca.close()
+    }
+  }, 'bundsh-ssl-inspection: proxy')
+
+  // `connection.fetch` lets only the signed-in owner in. A profile without a Web UI has none.
+  ctx.inject(['connection' as never], (scope) => {
+    const { connection } = scope as Context & { connection: ApiRouteHost }
+    const route = (method: 'GET' | 'POST', path: string, run: (request: Request) => Response | Promise<Response>): void => {
+      scope.effect(() => connection.fetch.register({ path, methods: [method], requestBody: 'buffered', fetch: async request => run(request) }), `bundsh-ssl-inspection: ${path}`)
+    }
+    const post = (path: string, run: (body: Record<string, unknown>) => Response | Promise<Response>): void => {
+      route('POST', path, async (request) => {
+        // Another site can only send this type after a preflight, which the engine does not answer.
+        if (request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') return reply(415, { error: 'Expected JSON.' })
+        const body = await request.json().catch(() => undefined) as unknown
+        if (typeof body !== 'object' || body === null || Array.isArray(body)) return reply(400, { error: 'Expected an object.' })
+        return run(body as Record<string, unknown>)
+      })
+    }
+
+    route('GET', STATE_ROUTE, (request) => {
+      const { searchParams } = new URL(request.url)
+      if (searchParams.has('brief')) return reply(200, brief())
+      const now = state()
+      // The page asks each second, and mostly nothing happened.
+      return searchParams.get('since') === String(now.revision) ? new Response(null, { status: 204, headers }) : reply(200, now)
+    })
+    route('GET', DETAIL_ROUTE, (request) => {
+      const { searchParams } = new URL(request.url)
+      const detail = log.captures.detail(Number(searchParams.get('id')), Number(searchParams.get('at')))
+      return detail ? reply(200, detail) : reply(404, { error: 'What was inside is not kept any more.' })
+    })
+    route('GET', CERTIFICATE_ROUTE, () => {
+      const pem = ca.certificate()
+      if (!pem) return reply(404, { error: 'There is no certificate yet.' })
+      return new Response(pem, { headers: { ...headers, 'content-type': 'application/x-pem-file', 'content-disposition': 'attachment; filename="bundsh-ssl-inspection.pem"' } })
+    })
+    post(SETTINGS_ROUTE, (body) => {
+      const wrong = wrongIn(body)
+      return wrong === undefined ? attempt(() => change(body as SettingsChange)) : reply(400, { error: wrong })
+    })
+    post(CA_ROUTE, ({ action }) => {
+      if (action === 'replace') return ca.info() ? attempt(async () => { ca.rotate() }) : reply(404, { error: 'There is no certificate yet.' })
+      if (action !== 'delete') return reply(400, { error: 'action must be replace or delete.' })
+      return attempt(async () => {
+        await stop()
+        ca.remove()
+      })
+    })
+    post(DECIDE_ROUTE, ({ action, id, edit = {} }) => {
+      if (action === 'forward-all') intercept.forwardAll()
+      else if (action === 'drop-all') intercept.dropAll()
+      else if ((action !== 'forward' && action !== 'drop') || !Number.isInteger(id) || !isEdit(edit)) return reply(400, { error: 'Expected an action and the number of a request.' })
+      else {
+        let found: boolean
+        try { found = action === 'drop' ? intercept.drop(id as number) : intercept.forward(id as number, edit) } catch (reason) {
+          // It still waits, so the user can correct it.
+          return reply(400, { error: (reason as Error).message })
+        }
+        if (!found) return reply(404, { error: 'This request does not wait any more.' })
+      }
+      return reply(200, state())
+    })
+    post(CLEAR_ROUTE, () => {
+      log.clear()
+      return reply(200, state())
+    })
+  })
+}
