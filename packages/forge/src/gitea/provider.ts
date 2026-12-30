@@ -4,7 +4,7 @@ import type {
   ForgeCheckFailures, ForgeCheckLog, ForgeCodeProvider, ForgeCommit, ForgeCommitList, ForgeDiscussionProvider, ForgeFailure, ForgeProvider, ForgeReadiness,
   ForgeRepository, ForgeStatusProvider,
 } from '@deepseek-ai/dsh-experimental-forge/types'
-import { GiteaApi, isFailure, type Gt } from './gt.ts'
+import { GiteaApi, isFailure, pool, type Gt } from './gt.ts'
 import { checksOf, fields, jobOf, list, pullOf, snapshotOf, text, time, withAttachments, type Checks, type Pull } from './read.ts'
 import { addComment, giteaActions, giteaReview, readActivity, type Reads } from './writes.ts'
 import { apiPath, filePath, isCommit, repositoryOf, requestOf, requestPath, requestUrl, webUrl } from './urls.ts'
@@ -27,15 +27,6 @@ const STALE: ForgeFailure = { code: 'stale', message: 'the pull request has new 
 
 function commits(...names: readonly string[]): void {
   for (const name of names) if (!isCommit(name)) throw new Error(`not a commit: ${JSON.stringify(name)}`)
-}
-
-/** Runs `task` on every item, at most `limit` at a time, and ends only when all have. */
-async function pool<T>(items: readonly T[], limit: number, task: (item: T, index: number) => Promise<void>): Promise<void> {
-  const queue = [...items.entries()]
-  const work = async (): Promise<void> => { for (let next = queue.shift(); next; next = queue.shift()) await task(next[1], next[0]) }
-  const ended = await Promise.allSettled(Array.from({ length: Math.min(limit, items.length) }, work))
-  const failed = ended.find(result => result.status === 'rejected')
-  if (failed) throw failed.reason
 }
 
 export function giteaProvider(gt: Gt, served: readonly string[], engine: Engine): ForgeProvider {
@@ -203,7 +194,19 @@ export function giteaProvider(gt: Gt, served: readonly string[], engine: Engine)
     },
   }
 
-  const reads: Reads = { pull: readPull, snapshot: (ref, signal) => snapshot(ref, true, signal), runId }
+  async function findByHead(repository: ForgeRepository, branch: string, signal: AbortSignal): Promise<readonly ChangeRequestRef[] | ForgeFailure> {
+    const path = `${apiPath(repository)}/pulls?state=open&sort=recentupdate&limit=${PAGE}&head=${encodeURIComponent(branch)}`
+    const pages = refused(repository.host) ?? await api.pages(repository.host, path, OPEN_PAGES, signal)
+    if (isFailure(pages)) return pages
+    // Not every version knows `head`, and Forgejo finds the branches of forks with it too.
+    return pages.flatMap(list).flatMap((pull) => {
+      const [head, base] = [fields(pull.head), fields(pull.base)]
+      const own = head.ref === branch && head.repo_id === base.repo_id && fields(base.repo).default_branch !== branch
+      return own && typeof pull.number === 'number' ? [{ repository, number: pull.number }] : []
+    })
+  }
+
+  const reads: Reads = { pull: readPull, snapshot: (ref, signal) => snapshot(ref, true, signal), runId, findByHead }
 
   const discussion: ForgeDiscussionProvider = {
     async readDescription(ref, signal): Promise<ChangeRequestDescription | ForgeFailure> {
@@ -237,17 +240,7 @@ export function giteaProvider(gt: Gt, served: readonly string[], engine: Engine)
       return ref && !refused(ref.repository.host) ? ref : undefined
     },
     changeRequestUrl: requestUrl,
-    async findByHead(repository, branch, signal) {
-      const path = `${apiPath(repository)}/pulls?state=open&sort=recentupdate&limit=${PAGE}&head=${encodeURIComponent(branch)}`
-      const pages = refused(repository.host) ?? await api.pages(repository.host, path, OPEN_PAGES, signal)
-      if (isFailure(pages)) return pages
-      // Not every version knows `head`, and Forgejo finds the branches of forks with it too.
-      return pages.flatMap(list).flatMap((pull) => {
-        const [head, base] = [fields(pull.head), fields(pull.base)]
-        const own = head.ref === branch && head.repo_id === base.repo_id && fields(base.repo).default_branch !== branch
-        return own && typeof pull.number === 'number' ? [{ repository, number: pull.number }] : []
-      })
-    },
+    findByHead,
     async readiness(host, signal): Promise<ForgeReadiness> {
       const answer = refused(host) ?? await api.json(host, 'user', signal)
       if (!('code' in answer)) return { state: 'ready', message: null, signIn: null }

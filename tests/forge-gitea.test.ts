@@ -269,6 +269,109 @@ describe('a click of the user', () => {
   })
 })
 
+describe('review threads', () => {
+  const review = (id: number, more = {}) => ({ id, state: 'COMMENT', user: user('one'), comments_count: 1, commit_id: HEAD, ...more })
+  const comment = (id: number, more = {}) => ({ id, body: `Text ${id}`, user: user('one'), path: 'a.ts', created_at: '2026-12-29T12:00:00Z', diff_hunk: '@@', ...more })
+  const read = async (version: string, reviews: unknown[], comments: Record<number, Answer>, more: Record<string, Answer> = {}) => {
+    const answers = Object.fromEntries(Object.entries(comments).map(([id, list]) => [`${at}/pulls/160/reviews/${id}/comments`, list]))
+    const read = await server({ ...usual, [`${at}/pulls/160/reviews`]: reviews, version: { version }, ...answers, ...more }).provider.review!.read!(ref, HEAD, signal)
+    if ('code' in read) throw new Error(read.code)
+    return read
+  }
+
+  test('are put together by the first comment on Gitea 29, which knows where they are now', async () => {
+    const line = (at: number | null, original: number, more = {}) => ({ side: 'RIGHT', line: at, original_line: original, original_commit_id: MIDDLE, ...more })
+    const { threads, truncated } = await read('29.0.0', [review(1), review(2), review(3, { state: 'PENDING' }), review(4, { comments_count: 0 })], {
+      1: [comment(10, line(7, 5, { start_line: 6, original_start_line: 4, start_side: 'RIGHT' })), comment(11, { ...line(null, 5), side: 'LEFT', resolver: user('me') }), comment(12, line(5, 5, { start_line: 2, start_side: 'LEFT' }))],
+      2: [comment(20, line(7, 5, { in_reply_to_id: 10, body: 'See ![x](/attachments/1)' })), comment(21, { path: null })], 3: [comment(30, line(1, 1))],
+    })
+    expect(truncated).toBe(false)
+    expect(threads.map(({ id, side, current, original, resolved, viewerCanReply, comments }) => [id, side, current, original, resolved, viewerCanReply, comments.map(({ id, pending }) => [id, pending])])).toEqual([
+      ['10', 'R', { commit: HEAD, startLine: 6, endLine: 7 }, { commit: MIDDLE, startLine: 4, endLine: 5 }, false, true, [['10', false], ['20', false]]],
+      ['11', 'L', null, { commit: MIDDLE, startLine: 5, endLine: 5 }, true, true, [['11', false]]],
+      ['12', 'R', { commit: HEAD, startLine: 5, endLine: 5 }, { commit: MIDDLE, startLine: 5, endLine: 5 }, false, true, [['12', false]]],
+      ['30', 'R', { commit: HEAD, startLine: 1, endLine: 1 }, { commit: MIDDLE, startLine: 1, endLine: 1 }, false, false, [['30', true]]],
+    ] as never)
+    expect(threads[0]!.comments[1]!.body).toBe('See ![x](https://gitea.com/attachments/1)')
+  })
+
+  test('are put together by their line on Gitea 29 too, when they are older than it', async () => {
+    // As gitea.com sends them.
+    const old = (id: number, original_line: number, more = {}) => comment(id, { side: 'RIGHT', line: null, original_line, original_commit_id: '', commit_id: BASE, ...more })
+    const { threads } = await read('29.0.0+dev-888', [review(1, { commit_id: MIDDLE }), review(2)], { 1: [old(10, 251), old(11, 251), old(12, 9)], 2: [old(20, 251, { original_commit_id: HEAD, in_reply_to_id: 11 })] })
+    expect(threads.map(({ original, comments }) => [original, comments.map(({ id }) => id)])).toEqual([
+      [{ commit: MIDDLE, startLine: 251, endLine: 251 }, ['10', '11', '20']], [{ commit: MIDDLE, startLine: 9, endLine: 9 }, ['12']],
+    ] as never)
+  })
+
+  test('are put together by their line on older servers, and count as current only on the newest commit', async () => {
+    const all = [[review(1, { commit_id: MIDDLE }), review(2)], { 1: [comment(10, { position: 3 })], 2: [comment(20, { position: 3 }), comment(21, { position: 0, original_position: 4, extra_lines_count: 2 })] }] as const
+    const { threads } = await read('28.5.0', [...all[0]], all[1])
+    expect(threads.map(({ id, side, current, original, comments, viewerCanReply }) => [id, side, current, original, comments.length, viewerCanReply])).toEqual([
+      ['10', 'R', null, { commit: MIDDLE, startLine: 3, endLine: 3 }, 2, true],
+      ['21', 'L', { commit: HEAD, startLine: 4, endLine: 6 }, { commit: HEAD, startLine: 4, endLine: 6 }, 1, true],
+    ] as never)
+    const forgejo = await read('30.0.1+gitea-1.22.0', [...all[0]], all[1])
+    expect(forgejo.threads.map(({ viewerCanReply }) => viewerCanReply)).toEqual([false, false])
+  })
+
+  test('are read only for the newest commit, and not in part without saying so', async () => {
+    const { provider, paths } = server(usual)
+    expect(await provider.review!.read!(ref, MIDDLE, signal)).toMatchObject({ code: 'stale' })
+    expect(paths()).toHaveLength(1)
+    await expect(read('29.0.0', [review(1), review(2)], { 1: [comment(10)] })).rejects.toThrow('not-found')
+    const many = Array.from({ length: 61 }, (_, index) => review(index + 1))
+    const { threads, truncated } = await read('28.5.0', many, Object.fromEntries(many.map(({ id }) => [id, [comment(id, { position: id })]])))
+    expect([threads.length, String(threads[0]!.id), truncated]).toEqual([60, '2', true])
+    expect(await snapshot({ [`${at}/pulls/160/reviews`]: [review(1)] })).toMatchObject({ unresolvedThreads: 0, threadsTruncated: true })
+    expect(await snapshot({ [`${at}/pulls/160/reviews`]: [review(1, { comments_count: 0 })] })).toMatchObject({ threadsTruncated: false })
+  })
+
+  test('leave every decision in the form for a review', async () => {
+    expect(await read('29.0.0', [], {})).toMatchObject({ threads: [], viewerCanReview: false, reviewEvents: ['comment', 'approve', 'request-changes'] })
+    expect(await read('29.0.0', [], {}, { [`${at}/pulls/160`]: pull({ is_locked: true }) })).toMatchObject({ reviewEvents: [] })
+  })
+
+  test('take a reply, and nothing else', async () => {
+    const path = `${at}/pulls/160/comments/10/replies`
+    const { provider, writes } = server({ ...usual, [`POST ${path}`]: { id: 11 } })
+    const write = (more: object) => provider.review!.write!(ref, { kind: 'reply', thread: '10', body: 'Because.', pending: false, headSha: HEAD, ...more } as never, signal)
+    expect(await write({})).toEqual({ ok: true })
+    expect(await write({ headSha: MIDDLE })).toMatchObject({ code: 'stale' })
+    expect(await write({ thread: '../../merge' })).toMatchObject({ code: 'failed' })
+    expect(await write({ pending: true })).toMatchObject({ code: 'unsupported' })
+    expect(await write({ kind: 'resolve', resolved: true })).toMatchObject({ code: 'unsupported' })
+    expect(writes).toEqual([{ method: 'POST', path, body: { body: 'Because.' } }])
+  })
+})
+
+describe('a new pull request', () => {
+  const wanted = { head: 'topic', base: 'main', title: 'Add it', body: 'Why.', draft: false }
+  const path = `POST ${at}/pulls`
+  const opened = pull({ number: 9, head: { ref: 'topic', repo_id: 7 } })
+  const create = async (answers: Record<string, Answer>, more = {}) => {
+    const { provider, writes } = server({ [`${at}/pulls`]: [], ...answers })
+    const result = await provider.actions.create!(repository, { ...wanted, ...more }, signal)
+    return [result.ok ? [result.ref.number, result.existing] : result.code, writes.map(({ body }) => (body as { title: string }).title)]
+  }
+
+  test('is opened once, and not when the branch has one', async () => {
+    expect(await create({ [path]: { number: 30 } })).toEqual([[30, false], ['Add it']])
+    expect(await create({ [path]: { number: 30 } }, { draft: true })).toEqual([[30, false], ['WIP: Add it']])
+    expect(await create({ [`${at}/pulls`]: [opened] })).toEqual([[9, true], []])
+    expect(await create({ [`${at}/pulls`]: missing(401) })).toEqual(['unauthenticated', []])
+  })
+
+  test('is told apart: refused, opened by another program meanwhile, or not known', async () => {
+    let asked = 0
+    expect(await create({ [path]: missing(409), [`${at}/pulls`]: () => asked++ === 0 ? [] : [opened] })).toEqual([[9, true], ['Add it']])
+    expect(await create({ [path]: missing(409) })).toEqual(['failed', ['Add it']])
+    expect(await create({ [path]: missing(422) })).toEqual(['failed', ['Add it']])
+    expect(await create({ [path]: LOST })).toEqual(['unknown', ['Add it']])
+    expect(await create({ [path]: {} })).toEqual(['unknown', ['Add it']])
+  })
+})
+
 describe('the log of a failed check', () => {
   const failed = (url: string) => ({ ...usual, [`${at}/commits/${HEAD}/status`]: combined([check('Test / unit (pull_request)', 'failure', url), check('fine', 'success', '')]) })
   const read = async (answers: Record<string, Answer>) => {

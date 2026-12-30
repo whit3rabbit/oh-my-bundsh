@@ -51,7 +51,7 @@ export function apply(ctx: Context, config: Config): void {
   ctx.commands.register({
     name: 'review',
     description: 'Have a separate agent review your changes. It cannot change files.',
-    input: { hint: 'Leave empty to choose what to review, or say what to look at' },
+    input: { hint: 'Leave empty to choose, or give a pull request (#12) or say what to look at' },
     handler({ agent, rawInput }) {
       if (active.has(agent.id)) return { kind: 'error', text: 'A review is already running in this session. Wait for it, or use /review-cancel.' }
       const controller = new AbortController()
