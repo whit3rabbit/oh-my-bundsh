@@ -5,6 +5,7 @@ Reviews your code with a separate agent that cannot change files.
 | Command | What it does |
 | --- | --- |
 | `/review` | Asks what to review: uncommitted changes, changes against a base branch, one commit, or something you describe |
+| `/review #12`, `/review !12`, `/review <address>` | Reviews a pull request on GitHub or Gitea, or a merge request on GitLab. You can add what to look at, such as `/review #12 mind the error handling` |
 | `/review <request>` | Reviews what you describe |
 | `/review-status` | Shows the last report of this session, also after a restart |
 | `/review-cancel` | Stops the running review |
@@ -14,6 +15,8 @@ The review runs in the background, one at a time for each session. The report ar
 It is on by default. To turn it off, run `bundsh plugin disable code-review` and restart `bundsh`.
 
 The menus list the 30 newest branches or commits, and you can type another one. If your local base branch is behind the one it tracks, the review compares with that one.
+
+Pull and merge requests need the plugin [GitHub & GitLab](../forge), which is off by default, and your sign-in with `gh`, `glab` or `gt`. The reviewer gets the diff in its task, up to 150,000 characters. The report's title names the files that were left out or cut. Nothing is written to the host.
 
 ## What the reviewer can do
 
@@ -44,7 +47,7 @@ To review with another model of the same provider, set `model` in your profile's
 
 The last report of each session is saved in `~/.bundsh/code-review`, readable only by you.
 
-The plugin contacts nothing itself. What the reviewer reads goes to the provider of its model.
+The plugin contacts nothing itself. For a pull or merge request, the forge plugin runs `gh`, `glab` or `gt`. What the reviewer reads goes to the provider of its model.
 
 ## Origin
 
@@ -52,6 +55,7 @@ Derived from [MichengAI/dsh-code-review](https://github.com/MichengAI/dsh-code-r
 
 Changed here:
 
+- `/review` takes a pull or merge request.
 - The reviewer is read-only. In the original it can edit files if your session can.
 - It always gets the standard tools, so `/review` also works in a chat session.
 - The menus cannot run programs named in a repository's `.git/config`.

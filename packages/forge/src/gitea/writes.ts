@@ -1,10 +1,11 @@
 /** What a click of the user changes on Gitea. Each request is sent once, and names the commit that the user saw where one matters. */
 import type {
-  ChangeRequestActivity, ChangeRequestActivityItem, ChangeRequestRef, ChangeRequestSnapshot, ForgeActionFailure, ForgeActionProvider, ForgeFailure, ForgeLineComment,
-  ForgeReviewProvider, ForgeReviewResult,
+  ChangeRequestActivity, ChangeRequestActivityItem, ChangeRequestRef, ChangeRequestSnapshot, ForgeActionFailure, ForgeActionProvider, ForgeCreateResult, ForgeFailure, ForgeLineComment,
+  ForgeRepository, ForgeReviewProvider, ForgeReviewResult,
 } from '@deepseek-ai/dsh-experimental-forge/types'
 import { isFailure, type GiteaApi } from './gt.ts'
 import { VERDICTS, actorOf, fields, jobOf, list, text, time, web, withAttachments, type Pull } from './read.ts'
+import { giteaVersion, readThreads, writeThread } from './threads.ts'
 import { apiPath, isCommit, requestPath, requestUrl } from './urls.ts'
 
 /** What the provider lends to the writes. */
@@ -12,6 +13,7 @@ export interface Reads {
   pull(ref: ChangeRequestRef, signal: AbortSignal): Promise<Pull | ForgeFailure>
   /** With all checks. */
   snapshot(ref: ChangeRequestRef, signal: AbortSignal): Promise<ChangeRequestSnapshot | ForgeFailure>
+  findByHead(repository: ForgeRepository, branch: string, signal: AbortSignal): Promise<readonly ChangeRequestRef[] | ForgeFailure>
   runId(ref: ChangeRequestRef, sha: string, run: number, signal: AbortSignal): Promise<number | ForgeFailure>
 }
 
@@ -27,6 +29,20 @@ const before = ({ code, message }: ForgeFailure): ForgeActionFailure => ({ code:
 
 export function giteaActions(api: GiteaApi, reads: Reads): ForgeActionProvider {
   return {
+    async create(repository, { head, base, title, body, draft }, signal): Promise<ForgeCreateResult> {
+      const open = await reads.findByHead(repository, head, signal)
+      if (isFailure(open)) return { ok: false, ...before(open) }
+      if (open[0] !== undefined) return { ok: true, ref: open[0], existing: true }
+      const sent = await api.write(repository.host, 'POST', `${apiPath(repository)}/pulls`, { head, base, title: draft ? `WIP: ${title}` : title, body }, signal)
+      if ('code' in sent) {
+        // Another program may have opened one in between.
+        const now = sent.status === 409 ? await reads.findByHead(repository, head, signal) : []
+        return !isFailure(now) && now[0] !== undefined ? { ok: true, ref: now[0], existing: true } : { ok: false, code: sent.code, message: sent.message }
+      }
+      const { number } = fields(sent.body)
+      return typeof number === 'number' && Number.isSafeInteger(number) && number > 0 ? { ok: true, ref: { repository, number }, existing: false }
+        : { ok: false, code: 'unknown', message: 'the server sent an unexpected answer' }
+    },
     async merge(ref, { method, headSha }, signal) {
       const pull = await reads.pull(ref, signal)
       if (isFailure(pull)) return before(pull)
@@ -79,20 +95,20 @@ export function giteaActions(api: GiteaApi, reads: Reads): ForgeActionProvider {
 }
 
 export function giteaReview(api: GiteaApi, reads: Reads): ForgeReviewProvider {
-  /** Lines from `startLine` to `endLine` need Gitea 29. An older server would put the comment nowhere. */
-  const takesRanges = async (host: string, signal: AbortSignal): Promise<boolean> => {
-    const answer = await api.json(host, 'version', signal)
-    if ('code' in answer) return false
-    const version = String(fields(answer.body).version)
-    // Forgejo counts its own versions, and names the one of Gitea after a plus sign.
-    return !version.includes('+gitea') && Number(/^v?(\d+)\./u.exec(version)?.[1] ?? 0) >= 29
-  }
   const lineOf = ({ path, side, startLine, endLine, body }: ForgeLineComment): object => startLine < endLine
     ? { path, body, line: endLine, side: side === 'L' ? 'LEFT' : 'RIGHT', start_line: startLine }
     : { path, body, [side === 'L' ? 'old_position' : 'new_position']: endLine }
   const EVENTS = { 'comment': 'COMMENT', 'approve': 'APPROVED', 'request-changes': 'REQUEST_CHANGES' } as const
 
   return {
+    async read(ref, headSha, signal) {
+      const pull = await reads.pull(ref, signal)
+      return isFailure(pull) ? pull : pull.headSha === headSha ? readThreads(api, pull, ref, signal) : { code: 'stale', message: STALE.message }
+    },
+    async write(ref, write, signal) {
+      const pull = await reads.pull(ref, signal)
+      return isFailure(pull) ? { ok: false, code: pull.code === 'stale' ? 'stale' : 'failed', message: pull.message } : writeThread(api, pull, ref, write, signal)
+    },
     async submit(ref, request, signal): Promise<ForgeReviewResult> {
       const refuse = ({ code, message }: ForgeActionFailure): ForgeReviewResult => ({ ok: false, code: code === 'unauthenticated' ? 'failed' : code, message })
       const { host } = ref.repository
@@ -100,7 +116,8 @@ export function giteaReview(api: GiteaApi, reads: Reads): ForgeReviewProvider {
       if (isFailure(pull)) return refuse(before(pull))
       if (pull.headSha !== request.headSha) return refuse(STALE)
       const [event, body, comments] = request.kind === 'comment' ? ['comment', '', [request.comment]] as const : [request.event, request.body, request.comments] as const
-      if (comments.some(({ startLine, endLine }) => startLine < endLine) && !await takesRanges(host, signal)) {
+      if (comments.some(({ startLine, endLine }) => startLine < endLine) && await giteaVersion(api, host, signal) < 29) {
+        // It would put the comment nowhere.
         return refuse({ code: 'failed', message: 'This server takes comments on a single line only.' })
       }
       const sent = await api.write(host, 'POST', `${requestPath(ref)}/reviews`, { event: EVENTS[event], body, commit_id: request.headSha, comments: comments.map(lineOf) }, signal)
