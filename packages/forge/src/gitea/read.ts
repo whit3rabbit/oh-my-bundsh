@@ -1,6 +1,6 @@
 /** Reads the server's JSON into the engine's terms. What the server sends is not trusted to have the documented shape. */
 import type {
-  ChangeRequestCheck, ChangeRequestRef, ChangeRequestReviewer, ChangeRequestSnapshot, CheckState, ChecksRollup, Mergeability, ReviewDecision, ReviewVerdict,
+  ChangeRequestCheck, ForgeCheckId, ForgeCommentAuthor, MergeMethod, ChangeRequestRef, ChangeRequestReviewer, ChangeRequestSnapshot, CheckState, ChecksRollup, Mergeability, ReviewDecision, ReviewVerdict,
 } from '@deepseek-ai/dsh-experimental-forge/types'
 import { isCommit, requestUrl, webUrl } from './urls.ts'
 
@@ -11,7 +11,7 @@ export const text = (value: unknown): string | null => typeof value === 'string'
 const count = (value: unknown): number => typeof value === 'number' && Number.isFinite(value) ? value : 0
 /** Go writes the year 1 for a time that is not known. */
 export const time = (value: unknown): string | null => typeof value === 'string' && !value.startsWith('0001-') && Number.isFinite(Date.parse(value)) ? value : null
-const web = (value: unknown): string | null => typeof value === 'string' && /^https?:\/\//iu.test(value) ? value : null
+export const web = (value: unknown): string | null => typeof value === 'string' && /^https?:\/\//iu.test(value) ? value : null
 
 /** What we need of a pull request, or undefined when the server sent something else. */
 export interface Pull {
@@ -33,6 +33,13 @@ export interface Pull {
   readonly createdAt: string
   readonly updatedAt: string
   readonly closedAt: string | null
+  readonly closedBy: unknown
+  readonly locked: boolean
+  readonly archived: boolean
+  /** Whether the signed-in user may write to the repository. A protected branch can still refuse. */
+  readonly canPush: boolean
+  /** What the repository allows, its usual one first. */
+  readonly methods: readonly MergeMethod[]
 }
 
 export function pullOf(value: unknown): Pull | undefined {
@@ -41,6 +48,9 @@ export function pullOf(value: unknown): Pull | undefined {
   const [title, headSha, headRef, baseBranch, createdAt, updatedAt] = [text(pull.title), text(head.sha), text(head.ref), text(base.ref), time(pull.created_at), time(pull.updated_at)]
   if (title === null || headSha === null || !isCommit(headSha) || headRef === null || baseBranch === null || createdAt === null || updatedAt === null) return undefined
   const mergeBase = text(pull.merge_base)
+  const repo = fields(base.repo)
+  const rights = fields(repo.permissions)
+  const allowed = ([['merge', repo.allow_merge_commits], ['squash', repo.allow_squash_merge], ['rebase', repo.allow_rebase]] as const).flatMap(([method, allow]) => allow === true ? [method] : [])
   return {
     title, headSha, baseBranch, createdAt, updatedAt,
     body: text(pull.body) ?? '',
@@ -57,6 +67,11 @@ export function pullOf(value: unknown): Pull | undefined {
     requestedTeams: list(pull.requested_reviewers_teams),
     labels: list(pull.labels),
     closedAt: time(pull.merged_at) ?? time(pull.closed_at),
+    closedBy: pull.merged_by,
+    locked: pull.is_locked === true,
+    archived: repo.archived === true,
+    canPush: rights.push === true || rights.admin === true,
+    methods: allowed.toSorted((a, b) => Number(b === repo.default_merge_style) - Number(a === repo.default_merge_style)),
   }
 }
 
@@ -75,9 +90,10 @@ export function checksOf(pages: readonly unknown[], { repository }: ChangeReques
     const target = text(status.target_url)
     // Gitea's own jobs have an address without the server, others have a whole one.
     const url = target?.startsWith('/') === true && !target.startsWith('//') ? `https://${repository.host}${target}` : web(target)
-    const [, workflow, job] = url !== null && jobOf(url, repository) !== undefined ? /^(.+?) \/ (.+)$/su.exec(context) ?? [] : []
+    const own = url === null ? undefined : jobOf(url, repository)
+    const [, workflow, job] = own !== undefined ? /^(.+?) \/ (.+)$/su.exec(context) ?? [] : []
     return {
-      name: job ?? context, workflow: workflow ?? null, state, url, rerun: null,
+      name: job ?? context, workflow: workflow ?? null, state, url, rerun: own === undefined ? null : `run ${own.run}` as ForgeCheckId,
       startedAt: state === 'pending' ? time(status.created_at) : null,
       completedAt: state === 'pending' ? null : time(status.updated_at),
     }
@@ -99,7 +115,15 @@ export function jobOf(url: string, repository: ChangeRequestRef['repository']): 
   return run === undefined ? undefined : { run: Number(run), job: Number(job) }
 }
 
-const VERDICTS: Record<string, ReviewVerdict> = { APPROVED: 'approved', REQUEST_CHANGES: 'changes-requested', COMMENT: 'commented' }
+export const VERDICTS: Record<string, ReviewVerdict> = { APPROVED: 'approved', REQUEST_CHANGES: 'changes-requested', COMMENT: 'commented' }
+
+export function actorOf(value: unknown): ForgeCommentAuthor | null {
+  const who = person(fields(value))
+  return who === undefined ? null : { login: who.login, avatarUrl: who.avatarUrl, bot: who.kind === 'bot' } as ForgeCommentAuthor
+}
+
+/** An attachment is named without the server. */
+export const withAttachments = (body: string, host: string): string => body.replaceAll(/(\]\(|\bsrc=")(?=\/attachments\/)/gu, `$1https://${host}`)
 
 function person(user: Fields): Pick<ChangeRequestReviewer, 'kind' | 'login' | 'avatarUrl'> | undefined {
   const login = text(user.login)
@@ -154,16 +178,19 @@ export function mergeabilityOf(pull: Pull, now: number): Mergeability {
   return pull.draft || now - Date.parse(pull.updatedAt) < CHECKING ? 'unknown' : 'conflicting'
 }
 
-/** It never offers a change, because this provider only reads. */
 export function snapshotOf(ref: ChangeRequestRef, pull: Pull, { checks, truncated, rollup }: Checks, reviews: readonly Fields[], reviewsTruncated: boolean, now = Date.now()): ChangeRequestSnapshot {
   const { reviewers, decision } = reviewersOf(pull, reviews)
+  const mergeability = mergeabilityOf(pull, now)
+  const canWrite = pull.canPush && !pull.archived
   return {
     ref, url: requestUrl(ref), title: pull.title, state: pull.state, draft: pull.draft, author: pull.author,
     headBranch: pull.headBranch, headSha: pull.headSha, baseBranch: pull.baseBranch, ...pull.mergeBase !== undefined && { baseSha: pull.mergeBase },
     additions: pull.additions, deletions: pull.deletions,
-    mergeability: mergeabilityOf(pull, now), mergeReady: false, mergeMethods: [], branchUpdates: [],
+    mergeability,
+    // The server does not say here what the branch still asks for. It refuses the merge then, and says why.
+    mergeReady: canWrite && mergeability === 'mergeable' && !pull.draft && pull.methods.length > 0, mergeMethods: canWrite ? pull.methods : [], branchUpdates: [],
     reviewDecision: decision, reviewers, reviewersTruncated: reviewsTruncated, canRequestReviews: false,
-    checks, checksRollup: rollup, checksTruncated: truncated, canRerunChecks: false,
+    checks, checksRollup: rollup, checksTruncated: truncated, canRerunChecks: canWrite,
     unresolvedThreads: 0, threadsTruncated: false, closingIssues: [], closingIssuesTruncated: false,
     updatedAt: pull.updatedAt, closedAt: pull.closedAt,
   }

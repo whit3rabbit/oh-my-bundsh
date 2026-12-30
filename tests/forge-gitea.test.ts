@@ -31,16 +31,22 @@ const commit = (sha: string, parent: string, message: string) => ({ sha, parents
 
 type Answer = unknown
 const missing = (status: number): Answer => ({ failed: status })
+/** Sent, and no answer came. */
+const LOST: Answer = Symbol('lost')
 
 /** Answers by path without the query. `calls` has every request. */
 function server(answers: Record<string, Answer | ((query: URLSearchParams) => Answer)>, hosts = ['gitea.com']) {
   const calls: string[][] = []
-  const gt: Gt = async (args) => {
+  const writes: { method: string; path: string; body: unknown }[] = []
+  const gt: Gt = async (args, _signal, input) => {
     calls.push([...args])
     const [path = '', query] = args[4]!.split('?')
-    const found = answers[path]
+    const method = args.includes('-X') ? args[args.indexOf('-X') + 1]! : 'GET'
+    if (method !== 'GET') writes.push({ method, path, body: input === undefined ? undefined : JSON.parse(input) })
+    const found = answers[method === 'GET' ? path : `${method} ${path}`]
     let answer = typeof found === 'function' ? (found as (query: URLSearchParams) => Answer)(new URLSearchParams(query)) : found
     if (answer === undefined) answer = missing(404)
+    if (answer === LOST) return { code: 'unavailable', message: 'gt did not end within 30 seconds' }
     const status = (answer as { failed?: number } | null)?.failed
     if (status !== undefined) return { code: status === 401 ? 4 : 1, stdout: '{"message":"no"}', stderr: `${JSON.stringify({ error: { code: 1, kind: status === 401 ? 'authentication' : 'failure', message: `HTTP ${status}`, status } })}\n` }
     return { code: 0, stderr: '', stdout: typeof answer === 'string' ? answer : JSON.stringify(args.includes('--slurp') ? [answer] : answer) }
@@ -49,7 +55,7 @@ function server(answers: Record<string, Answer | ((query: URLSearchParams) => An
     changeRequestKey: ({ repository: { host, owner, name }, number }) => `${host}/${owner}/${name}/${number}` as never,
     checkLogExcerpt: log => ({ excerpt: log }) as never,
   })
-  return { provider, calls, paths: () => calls.map(args => args[4]!) }
+  return { provider, calls, writes, paths: () => calls.map(args => args[4]!) }
 }
 const usual = { [`${at}/pulls/160`]: pull(), [`${at}/pulls/160/reviews`]: [], [`${at}/commits/${HEAD}/status`]: combined([]) }
 async function snapshot(answers: Record<string, Answer>): Promise<ChangeRequestSnapshot> {
@@ -59,7 +65,7 @@ async function snapshot(answers: Record<string, Answer>): Promise<ChangeRequestS
 }
 
 describe('a pull request', () => {
-  test('is read with its checks and reviewers, and offers nothing that would change it', async () => {
+  test('is read with its checks and reviewers, and offers no change without the right to write', async () => {
     const read = await snapshot({
       [`${at}/pulls/160`]: pull({ requested_reviewers: [user('asked'), user('one'), user('two')], requested_reviewers_teams: [{ name: 'core', organization: { username: 'gitea' } }] }),
       [`${at}/pulls/160/reviews`]: [
@@ -84,7 +90,7 @@ describe('a pull request', () => {
       ['user', 'asked', true, null], ['user', 'one', false, 'approved'], ['user', 'two', true, 'dismissed'], ['team', 'gitea/core', true, null],
     ])
     expect(read.checks.map(({ workflow, name, state, url, rerun }) => [workflow, name, state, url, rerun])).toEqual([
-      ['Test', 'Integration Test (pull_request)', 'success', 'https://gitea.com/gitea/cli/actions/runs/1559413/jobs/2454160', null],
+      ['Test', 'Integration Test (pull_request)', 'success', 'https://gitea.com/gitea/cli/actions/runs/1559413/jobs/2454160', 'run 1559413'],
       [null, 'ci / build', 'pending', 'https://ci.example/1', null],
       [null, 'bad', 'failure', null, null], [null, 'worse', 'neutral', null, null],
     ])
@@ -118,22 +124,148 @@ describe('a pull request', () => {
     ]))
   })
 
-  test('cannot be changed', async () => {
-    const { provider, calls } = server(usual)
-    const { actions, discussion, review, viewer } = provider
-    expect(await actions.merge(ref, {} as never, signal)).toMatchObject({ code: 'failed' })
-    expect(await actions.markReady(ref, signal)).toMatchObject({ code: 'failed' })
-    expect(Object.keys(actions)).toEqual(['markReady', 'merge'])
-    expect([discussion?.addComment, review, viewer]).toEqual([undefined, undefined, undefined])
-    expect(calls).toEqual([])
-  })
-
   test('has a description, with its pictures at the server', async () => {
     const { provider } = server({ ...usual, [`${at}/pulls/160`]: pull({ body: 'See ![x](/attachments/1) and <img src="/attachments/2"> [y](https://a.example/attachments/3)' }) })
     expect(await provider.discussion!.readDescription!(ref, signal)).toMatchObject({
       body: 'See ![x](https://gitea.com/attachments/1) and <img src="https://gitea.com/attachments/2"> [y](https://a.example/attachments/3)',
       labels: [{ name: 'bug', color: 'ee0701' }, { name: 'odd', color: null }],
     })
+  })
+})
+
+describe('a click of the user', () => {
+  const writable = (more = {}, repo = {}) => pull({ ...more, base: { label: 'main', ref: 'main', sha: 'b'.repeat(64), repo_id: 7, repo: { default_branch: 'main', permissions: { push: true }, allow_merge_commits: true, allow_squash_merge: true, allow_rebase: false, default_merge_style: 'squash', ...repo } } })
+  const own = { ...usual, [`${at}/pulls/160`]: writable() }
+  const line = (more = {}) => ({ path: 'a.ts', side: 'R' as const, startLine: 3, endLine: 3, body: 'Why?', ...more })
+
+  test('is offered only to someone who may write, and as the repository allows', async () => {
+    const offer = async (answer: Answer) => {
+      const { mergeReady, mergeMethods, canRerunChecks } = await snapshot({ [`${at}/pulls/160`]: answer })
+      return [mergeReady, mergeMethods, canRerunChecks]
+    }
+    expect(await offer(writable())).toEqual([true, ['squash', 'merge'], true])
+    expect(await offer(writable({ draft: true }))).toEqual([false, ['squash', 'merge'], true])
+    expect(await offer(writable({ mergeable: false }))).toEqual([false, ['squash', 'merge'], true])
+    expect(await offer(writable({ state: 'closed' }))).toEqual([false, ['squash', 'merge'], true])
+    expect(await offer(writable({}, { archived: true }))).toEqual([false, [], false])
+    expect(await offer(writable({}, { permissions: { push: false, pull: true } }))).toEqual([false, [], false])
+  })
+
+  test('merges exactly the commit that was shown, and never past the rules of the server', async () => {
+    const path = `${at}/pulls/160/merge`
+    const { provider, writes, calls } = server({ ...own, [`POST ${path}`]: '' })
+    expect(await provider.actions.merge(ref, { method: 'squash', headSha: HEAD }, signal)).toBeUndefined()
+    expect(writes).toEqual([{ method: 'POST', path, body: { do: 'squash', head_commit_id: HEAD, delete_branch_after_merge: false } }])
+    // Others on the computer can see the arguments.
+    expect(calls.at(-1)!.join(' ')).not.toContain(HEAD)
+  })
+
+  test('sends nothing when the commit that was shown is not the newest', async () => {
+    const { provider: { actions, review }, writes } = server(own)
+    expect(await actions.merge(ref, { method: 'merge', headSha: MIDDLE }, signal)).toMatchObject({ code: 'stale' })
+    expect(await actions.merge(ref, {} as never, signal)).toMatchObject({ code: 'stale' })
+    expect(await actions.rerunChecks!(ref, { headSha: MIDDLE }, signal)).toMatchObject({ code: 'stale' })
+    expect(await review!.submit!(ref, { kind: 'review', event: 'approve', body: '', comments: [], headSha: MIDDLE }, signal)).toMatchObject({ ok: false, code: 'stale' })
+    expect(writes).toEqual([])
+  })
+
+  test('is told apart: refused, too late, or not known', async () => {
+    const merge = async (answer: Answer, now: string = HEAD) => {
+      let asked = 0
+      const { provider, writes } = server({ ...own, [`${at}/pulls/160`]: () => asked++ === 0 ? writable() : writable({ head: { ref: 'feat/winget', sha: now } }), [`POST ${at}/pulls/160/merge`]: answer })
+      const failure = await provider.actions.merge(ref, { method: 'merge', headSha: HEAD }, signal)
+      expect(writes).toHaveLength(1)
+      return failure?.code
+    }
+    expect([await merge(missing(405)), await merge(missing(401)), await merge(missing(409)), await merge(missing(409), MIDDLE), await merge(missing(502)), await merge(LOST)])
+      .toEqual(['failed', 'unauthenticated', 'failed', 'stale', 'unknown', 'unknown'])
+  })
+
+  test('does not reach a server that is not in the list', async () => {
+    const { provider: { actions, review, discussion }, calls } = server(own, ['git.example'])
+    const headSha = HEAD
+    expect(await actions.merge(ref, { method: 'merge', headSha }, signal)).toMatchObject({ code: 'failed' })
+    expect(await actions.markReady(ref, signal)).toMatchObject({ code: 'failed' })
+    expect(await actions.rerunChecks!(ref, { headSha }, signal)).toMatchObject({ code: 'failed' })
+    expect(await review!.submit!(ref, { kind: 'comment', comment: line(), headSha }, signal)).toMatchObject({ code: 'failed' })
+    expect(await discussion!.addComment!(ref, 'x', signal)).toMatchObject({ code: 'failed' })
+    expect(calls).toEqual([])
+  })
+
+  test('sends a review with its comments for the commit that was read', async () => {
+    const path = `${at}/pulls/160/reviews`
+    const url = 'https://gitea.com/gitea/cli/pulls/160#issuecomment-1'
+    const { provider, writes } = server({ ...own, [`POST ${path}`]: { id: 1, html_url: url } })
+    const submit = provider.review!.submit!
+    expect(await submit(ref, { kind: 'review', event: 'request-changes', body: 'Not yet.', comments: [line(), line({ side: 'L', startLine: 9, endLine: 9 })], headSha: HEAD }, signal)).toEqual({ ok: true, url })
+    expect(await submit(ref, { kind: 'comment', comment: line(), headSha: HEAD }, signal)).toMatchObject({ ok: true })
+    expect(writes).toEqual([
+      { method: 'POST', path, body: { event: 'REQUEST_CHANGES', body: 'Not yet.', commit_id: HEAD, comments: [{ path: 'a.ts', body: 'Why?', new_position: 3 }, { path: 'a.ts', body: 'Why?', old_position: 9 }] } },
+      { method: 'POST', path, body: { event: 'COMMENT', body: '', commit_id: HEAD, comments: [{ path: 'a.ts', body: 'Why?', new_position: 3 }] } },
+    ])
+  })
+
+  test('comments on several lines only where the server knows them', async () => {
+    const path = `${at}/pulls/160/reviews`
+    const submit = async (version: string) => {
+      const { provider, writes } = server({ ...own, version: { version }, [`POST ${path}`]: { html_url: 'javascript:alert(1)' } })
+      return [await provider.review!.submit!(ref, { kind: 'comment', comment: line({ startLine: 2 }), headSha: HEAD }, signal), writes.map(({ body }) => (body as { comments: unknown }).comments)]
+    }
+    expect(await submit('29.0.0+dev-1')).toEqual([{ ok: true, url: 'https://gitea.com/gitea/cli/pulls/160' }, [[{ path: 'a.ts', body: 'Why?', line: 3, side: 'RIGHT', start_line: 2 }]]])
+    for (const old of ['28.5.0', '30.0.1+gitea-1.22.0', 'odd']) expect(await submit(old)).toMatchObject([{ ok: false, code: 'failed' }, []])
+  })
+
+  test('runs failed checks again, once for each run that has ended', async () => {
+    const runs = (...of: [string, string, number][]) => ({ [`${at}/commits/${HEAD}/status`]: combined(of.map(([name, state, run], job) => check(name, state, `/gitea/cli/actions/runs/${run}/jobs/${job}`))) })
+    const run = (id: number, html = id) => ({ id, head_sha: HEAD, html_url: `https://gitea.com/gitea/cli/actions/runs/${html}` })
+    const again = (id: number) => `POST ${at}/actions/runs/${id}/rerun-failed-jobs`
+    const rerun = async (answers: Record<string, Answer>) => {
+      const { provider, writes } = server({ ...own, ...answers })
+      return [await provider.actions.rerunChecks!(ref, { headSha: HEAD }, signal), writes.map(({ path }) => path.split('/').at(-2))]
+    }
+    const failed = runs(['a / 1', 'failure', 50], ['a / 2', 'failure', 50], ['b / 1', 'failure', 51], ['b / 2', 'pending', 51], ['c / 1', 'success', 52])
+    expect(await rerun({ ...failed, [`${at}/actions/runs/50`]: run(50), [again(50)]: '' })).toEqual([undefined, ['50']])
+    // Here the address has the number of the run, and run 50 is another one.
+    const listed = { [`${at}/actions/runs`]: { workflow_runs: [{ id: 802, run_number: 50, head_sha: HEAD }] } }
+    expect(await rerun({ ...failed, ...listed, [`${at}/actions/runs/50`]: run(50, 7), [again(802)]: '' })).toEqual([undefined, ['802']])
+    expect(await rerun(failed)).toMatchObject([{ code: 'failed' }, []])
+    expect(await rerun(runs(['a / 1', 'success', 50]))).toMatchObject([{ code: 'failed' }, []])
+    const two = { ...runs(['a / 1', 'failure', 50], ['b / 1', 'failure', 51]), [`${at}/actions/runs/50`]: run(50), [`${at}/actions/runs/51`]: run(51), [again(50)]: '' }
+    expect(await rerun(two)).toMatchObject([{ code: 'failed', message: expect.stringMatching(/^1 of 2 runs started again, then: This server cannot/u) }, ['50', '51']])
+  })
+
+  test('marks a draft as ready through its title', async () => {
+    const ready = async (title: string, after = {}) => {
+      const { provider, writes } = server({ ...own, [`${at}/pulls/160`]: writable({ title, draft: true }), [`PATCH ${at}/pulls/160`]: writable(after) })
+      return [(await provider.actions.markReady(ref, signal))?.code, writes.map(({ body }) => body)]
+    }
+    expect(await ready('WIP: Add it')).toEqual([undefined, [{ title: 'Add it' }]])
+    expect(await ready('[wip] Add it', { draft: true })).toEqual(['failed', [{ title: 'Add it' }]])
+    expect(await ready('Entwurf: Add it')).toEqual(['failed', []])
+    const { provider, writes } = server(own)
+    expect([await provider.actions.markReady(ref, signal), writes]).toEqual([undefined, []])
+  })
+
+  test('adds a comment, which the activity then has', async () => {
+    const path = `${at}/issues/160/comments`
+    const { provider, writes } = server({
+      ...own, [`POST ${path}`]: { id: 1 },
+      [path]: [{ id: 1, user: user('one'), body: 'See ![x](/attachments/1)', html_url: 'javascript:alert(1)', created_at: '2026-12-29T12:00:00Z' }, { body: 'no time' }],
+      [`${at}/pulls/160/reviews`]: [
+        { id: 2, user: user('two'), state: 'APPROVED', body: '', comments_count: 2, submitted_at: '2026-12-29T13:00:00Z', html_url: 'https://gitea.com/x' },
+        { id: 3, user: user('me'), state: 'PENDING', body: 'secret', submitted_at: '2026-12-29T13:00:00Z' }, { id: 4, user: user('two'), state: 'REQUEST_REVIEW', submitted_at: '2026-12-29T13:00:00Z' },
+      ],
+      [`${at}/pulls/160/commits`]: [commit(HEAD, BASE, 'First\n\nMore')],
+    })
+    expect(await provider.discussion!.addComment!(ref, '-X DELETE "quoted"\n', signal)).toBeUndefined()
+    expect(writes).toEqual([{ method: 'POST', path, body: { body: '-X DELETE "quoted"\n' } }])
+    expect(await provider.discussion!.readActivity!(ref, signal)).toMatchObject({ truncated: false, viewerCanComment: true, items: [
+      { kind: 'commit', sha: HEAD, title: 'First' },
+      { kind: 'comment', body: 'See ![x](https://gitea.com/attachments/1)', url: null, actor: { login: 'one' } },
+      { kind: 'review', verdict: 'approved', comments: 2, actor: { login: 'two' } },
+    ] })
+    const locked = server({ ...usual, [`${at}/pulls/160`]: pull({ is_locked: true }), [path]: [], [`${at}/pulls/160/commits`]: [] })
+    expect(await locked.provider.discussion!.readActivity!(ref, signal)).toMatchObject({ viewerCanComment: false })
   })
 })
 
@@ -262,6 +394,14 @@ describe.skipIf(process.platform === 'win32')('gt', () => {
     expect([cwd, args]).toEqual([parse(homedir()).root, '--no-input api user'])
     expect(env.filter(line => line.startsWith('GITEA_')).sort()).toEqual(['GITEA_CLI_CONFIG_DIR=/own', 'GITEA_CLI_ERROR_FORMAT=json', 'GITEA_CLI_NO_EXTENSIONS=1', 'GITEA_CLI_NO_UPDATE_NOTIFIER=1'])
     expect(ran.stdout).not.toMatch(/secret-|evil/u)
+  })
+
+  test('reads what it should send from its input, also when it does not want it', async () => {
+    const body = JSON.stringify({ body: 'é'.repeat(200_000) })
+    const ran = await gtRunner(program('cat').path)(['api', 'x', '--input', '-'], signal, body)
+    expect(ran).toMatchObject({ code: 0, stdout: body })
+    expect(await gtRunner(program('exit 3').path)(['x'], signal, body)).toMatchObject({ code: 3 })
+    expect(await gtRunner(program('cat; echo end').path)(['x'], signal)).toMatchObject({ stdout: 'end\n' })
   })
 
   test('is missing, too slow, too long or stopped', async () => {

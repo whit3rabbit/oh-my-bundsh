@@ -1,11 +1,12 @@
-/** Gitea, and Forgejo as far as it answers the same, as a provider of the engine's `ctx.forge`. It only reads. */
+/** Gitea, and Forgejo as far as it answers the same, as a provider of the engine's `ctx.forge`. What changes something is in `writes.ts`. */
 import type {
-  ChangeRequestDescription, ChangeRequestKey, ChangeRequestRef, ChangeRequestSnapshot, ForgeActionFailure, ForgeActionProvider, ForgeCheckFailure,
+  ChangeRequestDescription, ChangeRequestKey, ChangeRequestRef, ChangeRequestSnapshot, ForgeCheckFailure,
   ForgeCheckFailures, ForgeCheckLog, ForgeCodeProvider, ForgeCommit, ForgeCommitList, ForgeDiscussionProvider, ForgeFailure, ForgeProvider, ForgeReadiness,
   ForgeRepository, ForgeStatusProvider,
 } from '@deepseek-ai/dsh-experimental-forge/types'
 import { GiteaApi, isFailure, type Gt } from './gt.ts'
-import { checksOf, fields, jobOf, list, pullOf, snapshotOf, text, time, type Checks, type Pull } from './read.ts'
+import { checksOf, fields, jobOf, list, pullOf, snapshotOf, text, time, withAttachments, type Checks, type Pull } from './read.ts'
+import { addComment, giteaActions, giteaReview, readActivity, type Reads } from './writes.ts'
 import { apiPath, filePath, isCommit, repositoryOf, requestOf, requestPath, requestUrl, webUrl } from './urls.ts'
 
 /** From the engine's forge package, which cannot be imported outside of it. */
@@ -23,7 +24,6 @@ const MAX_FAILURES = 6
 
 const UNEXPECTED: ForgeFailure = { code: 'unavailable', message: 'the server sent an unexpected answer' }
 const STALE: ForgeFailure = { code: 'stale', message: 'the pull request has new commits' }
-const READ_ONLY: ForgeActionFailure = { code: 'failed', message: 'bundsh can only read pull requests on Gitea. Open it on the website to change it.' }
 
 function commits(...names: readonly string[]): void {
   for (const name of names) if (!isCommit(name)) throw new Error(`not a commit: ${JSON.stringify(name)}`)
@@ -71,6 +71,25 @@ export function giteaProvider(gt: Gt, served: readonly string[], engine: Engine)
     return snapshotOf(ref, pull, checks, reviews.flatMap(list), reviews.length === REVIEW_PAGES)
   }
 
+  /** The id of a run whose address has its number in the repository. */
+  async function runByNumber(ref: ChangeRequestRef, sha: string, number: number, signal: AbortSignal): Promise<number | ForgeFailure> {
+    const runs = await api.json(ref.repository.host, `${apiPath(ref.repository)}/actions/runs?head_sha=${sha}&limit=${PAGE}`, signal)
+    if ('code' in runs) return runs
+    const run = list(fields(runs.body).workflow_runs)
+      .find(entry => (entry.index_in_repo ?? entry.run_number) === number && (entry.commit_sha ?? entry.head_sha) === sha)
+    return typeof run?.id === 'number' ? run.id : { code: 'not-found', message: 'the server does not list the run of this check' }
+  }
+
+  /** The id of a run, from what its address has: the id in new versions, the number in others. */
+  async function runId(ref: ChangeRequestRef, sha: string, run: number, signal: AbortSignal): Promise<number | ForgeFailure> {
+    const direct = await api.json(ref.repository.host, `${apiPath(ref.repository)}/actions/runs/${run}`, signal)
+    if ('code' in direct) return direct.code === 'not-found' ? runByNumber(ref, sha, run, signal) : direct
+    const found = fields(direct.body)
+    // Where addresses have numbers, another run can have this id. Its own address then has another number.
+    const same = found.id === run && found.head_sha === sha && String(found.html_url).endsWith(`/actions/runs/${run}`)
+    return same ? run : runByNumber(ref, sha, run, signal)
+  }
+
   /**
    * The id that the server knows a job by. In Gitea, the address of the check has it. In Forgejo and older versions the
    * address has the number of the run and the place of the job in it. A log is only taken from a job that fits the check.
@@ -85,12 +104,9 @@ export function giteaProvider(gt: Gt, served: readonly string[], engine: Engine)
       const job = fields(direct.body)
       if (fits(job) && job.run_id === at.run && (job.head_sha === undefined || job.head_sha === sha)) return job.id
     } else if (direct.code !== 'not-found') return direct
-    const runs = await api.json(host, `${actions}/runs?head_sha=${sha}&limit=${PAGE}`, signal)
-    if ('code' in runs) return runs
-    const run = list(fields(runs.body).workflow_runs)
-      .find(entry => (entry.index_in_repo ?? entry.run_number) === at.run && (entry.commit_sha ?? entry.head_sha) === sha)
-    if (typeof run?.id !== 'number') return { code: 'not-found', message: 'the server does not list the run of this check' }
-    const jobs = await api.json(host, `${actions}/runs/${run.id}/jobs`, signal)
+    const run = await runByNumber(ref, sha, at.run, signal)
+    if (typeof run !== 'number') return run
+    const jobs = await api.json(host, `${actions}/runs/${run}/jobs`, signal)
     if ('code' in jobs) return jobs
     const job = list(Array.isArray(jobs.body) ? jobs.body : fields(jobs.body).jobs)[at.job]
     return fits(job) ? job.id : { code: 'not-found', message: 'the server does not list the job of this check' }
@@ -187,15 +203,14 @@ export function giteaProvider(gt: Gt, served: readonly string[], engine: Engine)
     },
   }
 
-  const actions: ForgeActionProvider = { markReady: async () => READ_ONLY, merge: async () => READ_ONLY }
+  const reads: Reads = { pull: readPull, snapshot: (ref, signal) => snapshot(ref, true, signal), runId }
 
   const discussion: ForgeDiscussionProvider = {
     async readDescription(ref, signal): Promise<ChangeRequestDescription | ForgeFailure> {
       const pull = await readPull(ref, signal)
       if (isFailure(pull)) return pull
       return {
-        // An attachment is named without the server.
-        body: pull.body.replaceAll(/(\]\(|\bsrc=")(?=\/attachments\/)/gu, `$1https://${ref.repository.host}`),
+        body: withAttachments(pull.body, ref.repository.host),
         labels: pull.labels.flatMap((label) => {
           const name = text(label.name)
           return name === null ? [] : [{ name, color: /^#?([0-9a-f]{6})$/iu.exec(String(label.color))?.[1]?.toLowerCase() ?? null }]
@@ -203,10 +218,16 @@ export function giteaProvider(gt: Gt, served: readonly string[], engine: Engine)
         labelsTruncated: false, images: {}, imagesExpireAt: null, createdAt: pull.createdAt,
       }
     },
+    readActivity: (ref, signal) => readActivity(api, reads, ref, signal),
+    addComment: async (ref, body, signal) => {
+      const failure = refused(ref.repository.host)
+      return failure ? { code: 'failed', message: failure.message } : addComment(api, ref, body, signal)
+    },
   }
 
   return {
-    forge: 'gitea', label: 'Gitea', changeRequestNoun: 'pull-request', hosts, status, actions, code, discussion,
+    forge: 'gitea', label: 'Gitea', changeRequestNoun: 'pull-request', hosts, status, code, discussion,
+    actions: giteaActions(api, reads), review: giteaReview(api, reads),
     repositoryFromRemote(url): ForgeRepository | undefined {
       const repository = repositoryOf(url)
       return repository && !refused(repository.host) ? repository : undefined
