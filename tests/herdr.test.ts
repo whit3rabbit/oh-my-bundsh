@@ -38,7 +38,8 @@ async function herdr(answer = (socket: Socket, _count: number): void => { socket
     env: { HERDR_ENV: '1', HERDR_PANE_ID: 'w1:p1', HERDR_SOCKET_PATH: path },
     requests,
     states: () => requests.map(({ method, params }) => params.state ?? method),
-    statesOfAgents(): string[] { return ofAgents(this.states()) },
+    /** Without repeats: on a slow computer an answer can take more than the second that the plugin waits, and then it sends the state again. */
+    statesOfAgents(): string[] { return ofAgents(this.states().filter((state, index, all) => state !== all[index - 1])) },
   }
 }
 const servers: Server[] = []
