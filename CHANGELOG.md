@@ -8,8 +8,11 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 - `/init` has the agent read your project and write `AGENTS.md`, or improve the one it has. It leaves `CLAUDE.md` alone unless you ask for it. Add what matters to you: `/init We never edit files in gen/ by hand`. [How it works](packages/commands/README.md#init)
 
+- **Network** shows the TLS version, cipher and certificate of a request, copies it as a `curl` command, and can list only what failed
+
 ### Changed
 
+- **Network** and **Session info** also mask keys that show what they are, such as `sk-` or a private key, wherever they stand in a text. A connection that is used again shows its address, and **This computer** also applies to the audit and its export
 - `/undo` and `/redo` now belong to the plugin `commands`, together with `/init`. They work as before. If you had turned off `rewind`, they are on again: to turn off all three, use `bundsh plugin disable commands`
 
 ## [0.0.7] - 2026-12-29

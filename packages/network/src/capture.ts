@@ -3,9 +3,9 @@
  * encrypted. Nothing leaves this file unmasked.
  */
 import { brotliDecompressSync, constants, inflateSync, unzipSync, zstdDecompressSync } from 'node:zlib'
+import { isSecretName, MASK, maskText, secretsOf, type Headers } from './mask.ts'
 import type { Body, Detail } from './shared.ts'
 
-type Headers = [string, string][]
 interface Content { chunks: Buffer[]; kept: number; bytes: number }
 interface Capture { at: number; method: string; url: string; request: Headers; response?: Headers; sent?: Content; received?: Content }
 
@@ -15,37 +15,6 @@ const MAX_TOTAL = 32 * 1024 * 1024
 /** A small compressed body can hold a huge one. */
 const MAX_UNPACKED = 8 * 1024 * 1024
 const MAX_TEXT = 512 * 1024
-
-export const MASK = '[masked]'
-const SECRET_NAME = /auth|cookie|token|secret|passw|api-?_?key|credential|signature|session|^(?:key|code|sig)$|[-_]key$/iu
-/** Narrower, because a body has many names that only look like these, such as `max_tokens`. */
-const SECRET_FIELD = /(?:token|secret|password|passwd|api-?_?key|access-?_?key|private-?_?key|credentials?|authorization|cookie)$/iu
-/** Shorter ones would also hide ordinary words. */
-const MIN_SECRET = 8
-
-/** Every pattern has a length limit where two could compete, so that a long text takes linear time. */
-function mask(text: string, secrets: Iterable<string>): string {
-  let result = text
-  for (const secret of secrets) result = result.replaceAll(secret, MASK)
-  return result
-    .replaceAll(/"([\w.-]{1,64})"(\s{0,8}:\s{0,8})"(?:[^"\\]|\\.)+/gu, (all, name: string, between: string) => SECRET_FIELD.test(name) ? `"${name}"${between}"${MASK}` : all)
-    .replaceAll(/([?&]|^)([\w.%-]{1,64})=[^&\s"'<>]+/gmu, (all, before: string, name: string) => SECRET_NAME.test(name) ? `${before}${name}=${MASK}` : all)
-    // Telegram has the key in the path.
-    .replaceAll(/\/bot\d{1,20}:[\w-]+/gu, `/bot${MASK}`)
-}
-
-/** What must not be seen anywhere else in the same request either. */
-function secretsOf({ url, request, response }: Capture): Set<string> {
-  const values = [...request, ...response ?? []].flatMap(([name, value]) => {
-    if (!SECRET_NAME.test(name)) return []
-    // The rest of a new cookie are plain words, such as `HttpOnly`.
-    return name.toLowerCase() === 'set-cookie' ? [value.split(';')[0]!] : value.split(/[\s;,]+/u)
-  })
-  try {
-    for (const [name, value] of new URL(url).searchParams) if (SECRET_NAME.test(name)) values.push(value)
-  } catch { /* Then it has none that we could name. */ }
-  return new Set(values.flatMap(value => [value, value.slice(value.indexOf('=') + 1)]).filter(value => value.length >= MIN_SECRET))
-}
 
 function unpack(bytes: Buffer, encoding: string): Buffer {
   // Only the start may be here, or the reply still runs, so an end that is missing is no error.
@@ -68,7 +37,7 @@ function bodyOf(content: Content, headers: Headers, secrets: Set<string>): Body 
     // The cut can go through a letter.
     const text = new TextDecoder('utf-8', { fatal: true }).decode(plain, { stream: !whole })
     // Masked first, so that a cut cannot leave the start of a key.
-    const masked = mask(text, secrets)
+    const masked = maskText(text, secrets)
     return { text: masked.slice(0, MAX_TEXT), bytes, ...(!whole || masked.length > MAX_TEXT) && { cut: true } }
   } catch {
     return { bytes }
@@ -116,11 +85,11 @@ export class Captures {
   detail(id: number, at: number): Detail | undefined {
     const capture = this.captures.get(id)
     if (!capture || capture.at !== at) return undefined
-    const secrets = secretsOf(capture)
-    const clean = (headers: Headers): Headers => headers.map(([name, value]) => [name, SECRET_NAME.test(name) ? MASK : mask(value, secrets)])
+    const secrets = secretsOf(capture.url, [...capture.request, ...capture.response ?? []])
+    const clean = (headers: Headers): Headers => headers.map(([name, value]) => [name, isSecretName(name) ? MASK : maskText(value, secrets)])
     const { method, url, request, response, sent, received } = capture
     return {
-      method, url: mask(url, secrets), requestHeaders: clean(request), ...response && { responseHeaders: clean(response) },
+      method, url: maskText(url, secrets), requestHeaders: clean(request), ...response && { responseHeaders: clean(response) },
       ...sent && { sent: bodyOf(sent, request, secrets) }, ...received && { received: bodyOf(received, response ?? [], secrets) },
     }
   }

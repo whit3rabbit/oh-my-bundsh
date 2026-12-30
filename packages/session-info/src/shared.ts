@@ -287,6 +287,15 @@ export type Json = null | boolean | number | string | readonly Json[] | { readon
 /** How many requests one answer holds at most, the newest. Its figures count all of them. */
 export const REQUESTS_MAX = 1_000
 
+export interface TlsInfo {
+  version?: string
+  cipher?: string
+  sni?: string
+  alpn?: string
+  issuer?: string
+  validTo?: string
+}
+
 /**
  * One request or connection of bundsh itself. This and the next two are the part of the optional service
  * `bundshNetwork` that is used here. `packages/network/src/shared.ts` describes them; plugins may not import each other.
@@ -303,6 +312,7 @@ export interface NetworkEvent {
   address?: string
   port?: number
   first?: true
+  tls?: TlsInfo
   state: 'open' | 'done' | 'failed'
   status?: number
   error?: string

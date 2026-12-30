@@ -6,8 +6,9 @@ import { subscribe, unsubscribe } from 'node:diagnostics_channel'
 import { errorMonitor } from 'node:events'
 import type { ClientRequest, IncomingMessage } from 'node:http'
 import { isIP, type Socket } from 'node:net'
+import type { TLSSocket } from 'node:tls'
 import { type Captures, pairs } from './capture.ts'
-import type { NetworkEvent } from './shared.ts'
+import type { NetworkEvent, TlsInfo } from './shared.ts'
 import type { Store } from './store.ts'
 
 export type Owner = Pick<NetworkEvent, 'session' | 'parents'>
@@ -17,6 +18,7 @@ export type Ends = { address: string; port: number; localPort: number }
 interface FetchRequest { origin: unknown; method: string; path: string; headers: unknown }
 
 const ports: Record<string, number> = { 'http:': 80, 'https:': 443 }
+const MAX_ADDRESSES = 2_000
 
 /** Only a code. A message can hold the address with its path. */
 export function codeOf(error: unknown): string {
@@ -28,14 +30,51 @@ export function codeOf(error: unknown): string {
 /** A host as people write it: without the brackets of an IPv6 address. */
 export const bare = (host: string): string => host.replace(/^\[|\]$/gu, '').slice(0, 253).toLowerCase()
 
+/** What the handshake settled. */
+export function tlsInfoOf(socket: TLSSocket, sni?: string): TlsInfo {
+  const version = socket.getProtocol() ?? undefined
+  const rawCipher = socket.getCipher()?.name
+  const cipher = typeof rawCipher === 'string' && rawCipher.length > 0 ? rawCipher : undefined
+  const alpn = typeof socket.alpnProtocol === 'string' && socket.alpnProtocol.length > 0 ? socket.alpnProtocol : undefined
+  const peer = socket.getPeerCertificate(false)
+  const issuer = peer?.issuer?.CN ?? peer?.issuer?.O
+  const validTo = typeof peer?.valid_to === 'string' ? peer.valid_to : undefined
+  const servername = sni ?? (socket as TLSSocket & { servername?: string }).servername
+  return {
+    ...version && { version },
+    ...cipher && { cipher },
+    ...servername && { sni: servername },
+    ...alpn && { alpn },
+    ...typeof issuer === 'string' && issuer.length > 0 && { issuer },
+    ...validTo && { validTo },
+  }
+}
+
+/** Where a request of `node:http` or `node:https` goes. */
+function parseRequestUrl(request: ClientRequest): URL | undefined {
+  const protocol = request.protocol === 'https:' || request.protocol === 'http:' ? request.protocol : 'http:'
+  const rawHeader = request.getHeader('host')
+  const rawHost = Array.isArray(rawHeader) ? rawHeader[0] : rawHeader ?? request.host
+  if (typeof rawHost !== 'string' || rawHost.length === 0) return undefined
+  // Bracket unbracketed IPv6 literals (more than one colon without brackets).
+  const host = !rawHost.startsWith('[') && rawHost.indexOf(':') !== rawHost.lastIndexOf(':') ? `[${rawHost}]` : rawHost
+  try {
+    return new URL(`${protocol}//${host}`)
+  } catch {
+    return undefined
+  }
+}
+
 /** What a socket learned before anyone knew what it is for. */
-interface Tracked { host?: string; addresses: string[]; event?: NetworkEvent }
+interface Tracked { host?: string; addresses: string[]; event?: NetworkEvent; http?: boolean }
 
 export function observe(store: Store, captures: Captures, owner: () => Owner, connected: (ends: Ends) => void, failed: (error: unknown) => void): () => void {
   /** The requests that run, by the object that Bun passes to every event of one. */
   const requests = new WeakMap<object, NetworkEvent>()
   /** Those without an answer yet, by host and port, because the events of a connection do not say which request it is for. */
   const waiting = new Map<string, NetworkEvent[]>()
+  /** The latest address of a host and port, for a request on a connection that was already open. */
+  const lastAddress = new Map<string, string>()
   const sockets = new WeakMap<object, Tracked>()
 
   const guard = <A extends unknown[]>(run: (...args: A) => void) => (...args: A): void => { try { run(...args) } catch (error) { failed(error) } }
@@ -43,6 +82,11 @@ export function observe(store: Store, captures: Captures, owner: () => Owner, co
     if (remoteAddress && remotePort && localPort) connected({ address: remoteAddress, port: remotePort, localPort })
   }
   const keyOf = (host: string, port: number | undefined): string => `${bare(host)} ${port}`
+  const rememberAddress = (key: string, address: string): void => {
+    lastAddress.delete(key)
+    lastAddress.set(key, address)
+    if (lastAddress.size > MAX_ADDRESSES) lastAddress.delete(lastAddress.keys().next().value!)
+  }
   const stopWaiting = (event: NetworkEvent): void => {
     const key = keyOf(event.host ?? '', event.port)
     const rest = waiting.get(key)?.filter(other => other !== event) ?? []
@@ -75,7 +119,9 @@ export function observe(store: Store, captures: Captures, owner: () => Owner, co
     'undici:client:connected': ({ connectParams, socket }: { connectParams: { hostname: string; port: string; protocol: string }; socket?: Socket }) => {
       if (socket) tell(socket)
       const address = socket?.remoteAddress
-      const event = waiting.get(keyOf(connectParams.hostname, Number(connectParams.port) || ports[connectParams.protocol]))?.find(({ address: known }) => known === undefined)
+      const key = keyOf(connectParams.hostname, Number(connectParams.port) || ports[connectParams.protocol])
+      if (address) rememberAddress(key, address)
+      const event = waiting.get(key)?.find(({ address: known }) => known === undefined)
       if (event && address) store.update(event, { address, ...isIP(event.host!) ? {} : { addresses: [address] } })
     },
     'undici:request:bodyChunkSent': (message: { request: object; chunk: string | Uint8Array }) => {
@@ -87,7 +133,8 @@ export function observe(store: Store, captures: Captures, owner: () => Owner, co
       if (!event) return
       stopWaiting(event)
       captures.respond(event.id, pairs(message.response.headers))
-      store.update(event, { status: message.response.statusCode })
+      const cached = event.address === undefined ? lastAddress.get(keyOf(event.host ?? '', event.port)) : undefined
+      store.update(event, { status: message.response.statusCode, ...cached !== undefined && { address: cached } })
     },
     'undici:request:bodyChunkReceived': (message: { request: object; chunk: Uint8Array }) => {
       const event = eventOf(message)
@@ -95,7 +142,9 @@ export function observe(store: Store, captures: Captures, owner: () => Owner, co
     },
     'undici:request:trailers': (message) => {
       const event = eventOf(message)
-      if (event) store.update(event, { state: 'done' })
+      if (!event) return
+      stopWaiting(event)
+      store.update(event, { state: 'done' })
     },
     'undici:request:error': (message) => {
       const event = eventOf(message)
@@ -106,8 +155,10 @@ export function observe(store: Store, captures: Captures, owner: () => Owner, co
 
     // `node:http` and `node:https`. Bun does not report their content, and reading it here would take it from its reader.
     'http.client.request.start': ({ request }: { request: ClientRequest }) => {
-      const secure = request.protocol === 'https:'
-      const url = new URL(`${request.protocol}//${String(request.getHeader('host') ?? request.host)}`)
+      if ((request as ClientRequest & { socketPath?: string }).socketPath) return
+      const url = parseRequestUrl(request)
+      if (!url) return
+      const secure = url.protocol === 'https:'
       const event = store.open({
         ...owner(), protocol: secure ? 'https' : 'http', method: request.method, host: bare(url.hostname), port: Number(url.port) || ports[url.protocol],
       })
@@ -115,10 +166,24 @@ export function observe(store: Store, captures: Captures, owner: () => Owner, co
       captures.start(event.id, event.at, request.method, `${url.origin}${request.path}`, Object.entries(request.getHeaders()).map(([name, value]) => [name, String(value)]), false)
       const join = (socket: Socket): void => {
         const known = sockets.get(socket)
-        if (known) known.event ??= event
+        if (known) {
+          known.http = true
+          // Reassign on keep-alive reuse so a later request doesn't stay bound to the first one.
+          known.event = event
+        }
         const address = socket.remoteAddress
         // One that is used again needed no lookup.
         if (address) store.update(event, { address })
+        if ('encrypted' in socket && (socket as TLSSocket).encrypted) {
+          const tlsSocket = socket as TLSSocket
+          if (tlsSocket.authorized && tlsSocket.getCipher()?.name) {
+            store.update(event, { tls: tlsInfoOf(tlsSocket, event.host) })
+          } else {
+            tlsSocket.once('secureConnect', guard(() => {
+              store.update(event, { tls: tlsInfoOf(tlsSocket, event.host) })
+            }))
+          }
+        }
       }
       if (request.socket) join(request.socket)
       else request.once('socket', guard(join))
@@ -150,15 +215,28 @@ export function observe(store: Store, captures: Captures, owner: () => Owner, co
       }))
       socket.on('connect', guard(() => {
         tell(socket)
-        if (socket.remoteAddress) begin(socket.remoteAddress, socket.remotePort)
+        if (!socket.remoteAddress) return
+        if (known.http) {
+          if (known.event) store.update(known.event, { address: socket.remoteAddress, ...known.addresses.length > 0 && { addresses: known.addresses } })
+        } else {
+          begin(socket.remoteAddress, socket.remotePort)
+        }
       }))
+      if ('encrypted' in socket && (socket as TLSSocket).encrypted) {
+        const tlsSocket = socket as TLSSocket
+        tlsSocket.on('secureConnect', guard(() => {
+          if (known.event) store.update(known.event, { tls: tlsInfoOf(tlsSocket, known.host) })
+        }))
+      }
       // A plain `error` listener would hide an error that nobody handles.
       socket.on(errorMonitor, guard((error: Error & { port?: number; address?: string; errors?: { port?: number; address?: string }[] }) => {
         const { port, address } = error.errors?.[0] ?? error
         if (!known.event && !known.host && !port) return
         store.update(begin(port ? address : undefined, port), { state: 'failed', error: codeOf(error) })
       }))
-      socket.on('close', guard(() => { if (known.event) store.update(known.event, { state: 'done' }) }))
+      socket.on('close', guard(() => {
+        if (known.event) store.update(known.event, { state: 'done' })
+      }))
     },
   }
 

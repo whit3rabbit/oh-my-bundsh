@@ -263,6 +263,7 @@ function RequestDetail({ placed: { event, calls }, subagent, go, look }: { place
         ['Sent', sizeOf(event.sent)],
         ['Received', sizeOf(event.received)],
         ['Protocol', `${event.protocol.toUpperCase()}${event.method === undefined ? '' : ` ${event.method}`}`],
+        ['TLS', event.tls ? [event.tls.version, event.tls.cipher, event.tls.sni ? `SNI ${event.tls.sni}` : undefined].filter(Boolean).join(' · ') || null : null],
         ['Address', event.address === undefined ? null : <Mono key="address">{event.address}{event.port === undefined ? '' : ` port ${event.port}`}</Mono>],
         ['New host', event.first === true ? 'Yes, the first contact with it' : null],
       ]} />
@@ -275,11 +276,17 @@ function RequestDetail({ placed: { event, calls }, subagent, go, look }: { place
   )
 }
 
+/** Pretty-prints complete JSON bodies while leaving streaming/truncated or non-JSON content as-is. */
+function readableBody({ text = '', cut }: NonNullable<Inside['sent']>): string {
+  if (cut || !/^\s*[[{]/u.test(text)) return text
+  try { return JSON.stringify(JSON.parse(text), undefined, 2) } catch { return text }
+}
+
 /** What was sent and what came back. Keys and tokens were masked before it left the network plugin. */
 function InsideView({ inside }: { inside: Inside }) {
   const content = (title: string, body: Inside['sent']): ReactNode => body === undefined ? null : (
     <Block title={title}>
-      {body.bytes === 0 ? <p className={css.note}>Nothing</p> : body.text === undefined ? <p className={css.note}>{bytes(body.bytes)} that are not text</p> : <Raw text={body.text} />}
+      {body.bytes === 0 ? <p className={css.note}>Nothing</p> : body.text === undefined ? <p className={css.note}>{bytes(body.bytes)} that are not text</p> : <Raw text={readableBody(body)} />}
       {body.cut ? <p className={css.note}>Only the start. All of it was {bytes(body.bytes)}.</p> : null}
     </Block>
   )

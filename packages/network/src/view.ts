@@ -1,5 +1,5 @@
 /** What the page shows, worked out from the events. */
-import type { NetworkEvent, StreamMessage } from './shared.ts'
+import type { Detail, NetworkEvent, StreamMessage } from './shared.ts'
 
 /** As many as the engine keeps. */
 const MAX_KEPT = 5_000
@@ -105,4 +105,16 @@ export function ownerOf({ session, parents }: NetworkEvent, title: (id: string) 
   if (!parents?.length) return title(session) ?? session
   const boss = parents.at(-1)!
   return `Subagent of ${title(boss) ?? boss}`
+}
+
+const quoted = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`
+
+/** The request as a command for a shell. What was masked stays masked, so the user puts the key in. */
+export function curlOf({ method, url, requestHeaders, sent }: Detail): string {
+  return [
+    // Without the first, curl takes the brackets of an IPv6 address or a mask for a range.
+    `curl --globoff -X ${quoted(method)} ${quoted(url)}`,
+    ...requestHeaders.filter(([name]) => !/^(?:host|content-length|connection)$/iu.test(name)).map(([name, value]) => `-H ${quoted(`${name}: ${value}`)}`),
+    ...sent?.text && !sent.cut ? [`--data-raw ${quoted(sent.text)}`] : [],
+  ].join(' ')
 }

@@ -5,7 +5,8 @@ import net from 'node:net'
 import { join } from 'node:path'
 import { brotliCompressSync, gzipSync, zstdCompressSync } from 'node:zlib'
 import { Audit } from '../packages/network/src/audit.ts'
-import { Captures, MASK } from '../packages/network/src/capture.ts'
+import { Captures } from '../packages/network/src/capture.ts'
+import { MASK } from '../packages/network/src/mask.ts'
 import { codeOf, observe, type Ends } from '../packages/network/src/observe.ts'
 import { Poll } from '../packages/network/src/poll.ts'
 import { sessionEvents } from '../packages/network/src/service.ts'
@@ -13,7 +14,7 @@ import { Settings } from '../packages/network/src/settings.ts'
 import { AUDIT_ROUTE, CLEAR_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STREAM_ROUTE, type Detail, type NetworkEvent, type StreamMessage } from '../packages/network/src/shared.ts'
 import type { Connection } from '../packages/network/src/sockets.ts'
 import { belongsTo, Store } from '../packages/network/src/store.ts'
-import { duration, hiddenIn, isLocal, isUnusual, lookups, matches, outcomeOf, ownerOf, receive, size, targetOf } from '../packages/network/src/view.ts'
+import { curlOf, duration, hiddenIn, isLocal, isUnusual, lookups, matches, outcomeOf, ownerOf, receive, size, targetOf } from '../packages/network/src/view.ts'
 import { buildClient } from '../scripts/build-network.ts'
 import { bundsh, freshEnv, launch, open, packages, scripted, temp, type Scenario } from './helpers.ts'
 
@@ -113,6 +114,23 @@ describe('the engine\'s own requests', () => {
     expect(events[3]).toMatchObject({ host: 'nobody.invalid', state: 'failed', error: errors[1] })
   })
 
+  test('a connection that is used again still has its address, and a socket file is not the network', async () => {
+    const path = join(temp(), 'a.sock')
+    const local = http.createServer((_, response) => { response.end('ok') })
+    await new Promise<void>((resolve) => { local.listen(path, resolve) })
+    try {
+      const { events, failures } = await watch(async () => {
+        await (await fetch(url)).text()
+        await (await fetch(url)).text()
+        await new Promise<void>((resolve, reject) => { http.get({ socketPath: path, path: '/' }, (response) => { response.resume().once('end', resolve) }).on('error', reject) })
+      })
+      expect(failures).toEqual([])
+      expect(events).toHaveLength(2)
+      expect(events[0]!.address).toBeDefined()
+      expect(events[1]!.address).toBe(events[0]!.address!)
+    } finally { local.close() }
+  })
+
   test('an error in the watcher reaches nobody else', async () => {
     const failures: unknown[] = []
     const stop = observe(new Store(), new Captures(), () => { throw new Error('broken') }, () => {}, (error) => { failures.push(error) })
@@ -179,8 +197,22 @@ describe('what is inside', () => {
     expect(detail.url).toEndWith('&page=2')
   })
 
+  test('never has keys that show what they are, nor the rest of a private key', () => {
+    const key = '-----BEGIN RSA PRIVATE KEY-----\nMIIEow+SECRETKEYDATA\n-----END RSA PRIVATE KEY-----'
+    const encoded = encodeURIComponent('SECRET+KEY=1')
+    const captures = new Captures()
+    captures.start(1, 5, 'POST', `https://a.example/?api_key=${encoded}`, [])
+    captures.add(1, 'sent', JSON.stringify({ jwt: 'eyJSECRET.a.b', note: `Bearer SECRETabc123 sk-proj-SECRET7890abcdefghij ghp_SECRET7890abcdefghij12 raw=${encoded}` }))
+    // The first one never ends, which must not hide the second from us.
+    captures.add(1, 'received', `see -----BEGIN here, then ${key} and Basic understanding of tokens`)
+    const detail = captures.detail(1, 5)!
+    expect(JSON.stringify(detail)).not.toContain('SECRET')
+    expect(detail.received!.text).toBe(`see -----BEGIN here, then -----BEGIN RSA PRIVATE KEY-----${MASK}-----END RSA PRIVATE KEY----- and Basic understanding of tokens`)
+    expect(inside(key.slice(0, 50)).received!.text).toBe(`-----BEGIN RSA PRIVATE KEY-----${MASK}`)
+  })
+
   test('takes linear time to mask', () => {
-    for (const text of ['"'.repeat(200_000), '"a":'.repeat(50_000), '\\"'.repeat(100_000), 'a'.repeat(200_000), '&a.'.repeat(70_000), `"token":"${'\\'.repeat(200_000)}`, '/bot1'.repeat(40_000)]) {
+    for (const text of ['-----BEGIN '.repeat(18_000), '-----BEGIN RSA PRIVATE KEY-----'.repeat(6_500), 'Bearer '.repeat(28_000), `Bearer ${'a'.repeat(200_000)}`, '"'.repeat(200_000), '"a":'.repeat(50_000), '\\"'.repeat(100_000), 'a'.repeat(200_000), '&a.'.repeat(70_000), `"token":"${'\\'.repeat(200_000)}`, '/bot1'.repeat(40_000)]) {
       const started = performance.now()
       expect(inside(text).received).toBeDefined()
       expect(performance.now() - started).toBeLessThan(1_000)
@@ -223,7 +255,7 @@ describe('the comparison with the system', () => {
 })
 
 describe('new hosts', () => {
-  test('are remembered over a restart only with the log on', () => {
+  test('are remembered over a restart only with the log on', async () => {
     const directory = join(temp(), 'network')
     const make = (): Settings => new Settings(directory, () => {})
     const draft = (host: string): { protocol: 'https'; host: string } => ({ protocol: 'https', host })
@@ -234,6 +266,8 @@ describe('new hosts', () => {
     expect(one.content).toBe(false)
     one.set({ audit: true, content: true })
     one.first(draft('b.example'))
+    // New hosts are saved a moment later, all at once.
+    await one.flush()
     const two = make()
     expect([two.audit, two.content, two.first(draft('a.example')), two.first(draft('b.example')), two.first(draft('c.example'))]).toEqual([true, true, false, false, true])
     two.forget()
@@ -312,6 +346,19 @@ describe('the log', () => {
     expect(readdirSync(directory)).toEqual(['mine.txt'])
   })
 
+  test('leaves out this computer before it counts, and finds a line whatever its order', async () => {
+    const directory = temp()
+    const audit = new Audit(directory, () => {})
+    const at = Date.now()
+    audit.add(event({ id: 1, at, host: 'far.example' }))
+    for (let id = 2; id < 20; id++) audit.add(event({ id, at: at + id, host: 'localhost', address: '127.0.0.1' }))
+    await audit.flush()
+    expect((await audit.read({ limit: 5 })).map(({ host }) => host)).toEqual(Array.from({ length: 5 }, () => 'localhost'))
+    expect((await audit.read({ limit: 5, local: false })).map(({ host }) => host)).toEqual(['far.example'])
+    writeFileSync(join(directory, readdirSync(directory)[0]!), `${JSON.stringify({ state: 'done', host: 'b.example', at: at + 99, protocol: 'https', id: 77 })}\n`, { flag: 'a' })
+    expect((await audit.find(77, at + 99))?.host).toBe('b.example')
+  })
+
   test('drops what is too old or too much', async () => {
     const directory = temp()
     for (const day of ['2020-01-01.001', '2020-01-01.002']) writeFileSync(join(directory, `${day}.jsonl`), '{"at":1,"state":"done"}\n')
@@ -352,6 +399,11 @@ describe('what the page shows', () => {
     expect([...receive(second, { reset: true, events: [event({ id: 9 })], status }).keys()]).toEqual([9])
     const many = receive(second, { events: Array.from({ length: 5_000 }, (_, index) => event({ id: index + 10 })), status })
     expect([many.size, many.has(3), many.has(5_009)]).toEqual([5_000, false, true])
+  })
+
+  test('a request can be copied as a command, without its key', () => {
+    expect(curlOf({ method: 'POST', url: "https://[::1]/?q=it's&key=[masked]", requestHeaders: [['Host', 'a'], ['Authorization', '[masked]'], ['Content-Length', '2']], sent: { text: "{'}", bytes: 3 } }))
+      .toBe(`curl --globoff -X 'POST' 'https://[::1]/?q=it'\\''s&key=[masked]' -H 'Authorization: [masked]' --data-raw '{'\\''}'`)
   })
 
   test('the port is left out where the protocol says it', () => {
@@ -511,6 +563,8 @@ describe('in the real engine', () => {
       const exported = await ask(`${AUDIT_ROUTE}?export=1&text=localhost`)
       expect(exported.headers.get('content-disposition')).toContain('attachment')
       expect((await exported.text()).trim().split('\n').map(line => JSON.parse(line) as NetworkEvent)).toContainEqual(entry)
+      const far = await (await ask(`${AUDIT_ROUTE}?local=0`)).json() as { entries: NetworkEvent[] }
+      expect(far.entries.some(({ host }) => host === 'localhost')).toBe(false)
       expect(readdirSync(directory).map(name => readFileSync(join(directory, name), 'utf8')).join('')).not.toContain('SECRET')
       expect((await ask(CLEAR_ROUTE, json({}))).status).toBe(200)
       expect(readdirSync(directory)).toEqual([])

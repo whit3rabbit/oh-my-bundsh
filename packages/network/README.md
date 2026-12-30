@@ -12,7 +12,7 @@ The page has three views. The filter looks for a host or address. Connections th
 
 | View | What it shows |
 | --- | --- |
-| Live | Requests and connections, the latest first. Click a request to see its address, headers, what was sent and what came back. **Only unusual** leaves those with one of the marks below. **Pause** holds the list still. |
+| Live | Requests and connections, the latest first. Click a request to see its address, headers, what was sent and what came back. A request over HTTPS also shows its TLS version, cipher and certificate, and **Copy as cURL** copies it as a command, with the keys masked. **Only unusual** leaves those with one of the marks below, and **Only failed** those that failed. **Pause** holds the list still. |
 | DNS | Each name that bundsh looked up, with its addresses, how often, and when last. |
 | Audit | The saved log. It is off until you turn it on. |
 
@@ -36,7 +36,7 @@ It is a record, not proof. An agent with full access can read and change these f
 
 ## Keys and tokens
 
-They are masked before they are shown or saved: in headers, in the address and in JSON fields with names such as `authorization`, `api_key` or `access_token`, and wherever the same key appears again in that request. **A secret in the middle of a text, such as in a file that the agent read, is not recognized.**
+They are masked before they are shown or saved: in headers, in the address and in JSON fields with names such as `authorization`, `api_key` or `access_token`, and wherever the same key appears again in that request. Keys that show what they are, such as `sk-`, `ghp_`, `Bearer` or a private key, are masked anywhere in a text. **Any other secret in the middle of a text, such as in a file that the agent read, is not recognized.**
 
 ## What is seen and what is not
 
@@ -56,7 +56,7 @@ It makes no network request, except from the page to the engine that serves it. 
 
 ## For developers
 
-`src/observe.ts` listens to Bun's `diagnostics_channel` and replaces no function. Bun hands over a request before it is encrypted, so this needs no certificate. `src/capture.ts` keeps the content and masks it, and nothing leaves that file unmasked.
+`src/observe.ts` listens to Bun's `diagnostics_channel` and replaces no function. Bun hands over a request before it is encrypted, so this needs no certificate. `src/capture.ts` keeps the content and masks it with `src/mask.ts`, and nothing leaves that file unmasked.
 
 `src/poll.ts` compares this with the system's list of our own connections, and starts no program for it: `src/mac.ts` and `src/windows.ts` ask the system's libraries through `bun:ffi`, and `src/sockets.ts` reads `/proc` on Linux, which is the kernel's memory and not on the disk. A wrong offset there gives wrong data without an error, so `tests/network-readers.test.ts` compares them with real sockets, and CI runs it on all three systems. The engine's routes answer only the signed-in owner.
 
