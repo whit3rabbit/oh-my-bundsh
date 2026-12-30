@@ -1,0 +1,170 @@
+/** Starts a run on an entry, and shows what the runs did, their limits, and a button to stop one. */
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Button, Input, Modal, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { LIMIT_RANGES, RUNS_ROUTE, type Limits, type Prepared, type Run, type RunChange, type RunStatus, type RunsView } from '../shared.ts'
+import { messageOf, post } from './api.ts'
+import css from './InboxPage.module.css'
+
+const LOOK_MS = 10_000
+const LOOK_WHILE_ONE_WORKS_MS = 1_500
+const NAMES: Record<RunStatus, string> = {
+  starting: 'Starting', running: 'Running', done: 'Finished', 'needs-you': 'Needs you', limit: 'Limit reached', stopped: 'Stopped', failed: 'Failed', interrupted: 'Interrupted',
+}
+const LIMIT_NAMES: Record<keyof Limits, string> = { runs: 'Runs in 24 hours', minutes: 'Minutes for one run', tokens: 'Tokens in 24 hours' }
+const count = (number: number): string => number.toLocaleString('en-US')
+
+export function useRuns(visible: boolean): { view: RunsView | undefined; error: string | undefined; show: (view: RunsView) => void; change: (change: RunChange) => Promise<boolean> } {
+  const [view, setView] = useState<RunsView>()
+  const [error, setError] = useState<string>()
+  /** Only the last answer counts: an earlier one may not know a change. */
+  const latest = useRef(0)
+  const change = useCallback(async (wanted: RunChange): Promise<boolean> => {
+    const turn = ++latest.current
+    try {
+      const next = await post<RunsView>(RUNS_ROUTE, wanted)
+      if (turn === latest.current) setView(next)
+      setError(undefined)
+      return true
+    } catch (failure) {
+      setError(messageOf(failure))
+      return false
+    }
+  }, [])
+  const show = useCallback((next: RunsView): void => { latest.current++; setView(next) }, [])
+  const works = view?.runs.some(({ endedAt }) => endedAt === null) ?? false
+  useEffect(() => {
+    if (!visible) return
+    void change({ action: 'view' })
+    const timer = setInterval(() => { void change({ action: 'view' }) }, works ? LOOK_WHILE_ONE_WORKS_MS : LOOK_MS)
+    return () => { clearInterval(timer) }
+  }, [visible, works, change])
+  return { view, error, show, change }
+}
+
+export function RunDialog({ entry, view, onClose, onStarted }: { entry: { key: string; id: string; name: string }; view: RunsView; onClose: () => void; onStarted: (view: RunsView) => void }): ReactNode {
+  const [prepared, setPrepared] = useState<Prepared>()
+  const [error, setError] = useState<string>()
+  const [busy, setBusy] = useState(false)
+  const [chosen, setChosen] = useState<string>()
+  const { key, id, name } = entry
+  useEffect(() => {
+    let gone = false
+    post<Prepared>(RUNS_ROUTE, { action: 'prepare', key, id } satisfies RunChange).then(
+      (answer) => { if (!gone) setPrepared(answer) },
+      (failure: unknown) => { if (!gone) setError(messageOf(failure)) },
+    )
+    return () => { gone = true }
+  }, [key, id])
+  const { workspaces, limits } = view
+  // Never a guess: in the wrong workspace, the agent would work on another project.
+  const likely = workspaces.length === 1 ? workspaces[0] : workspaces.find(({ title }) => title.toLowerCase() === name.toLowerCase())
+  const workspace = workspaces.find(other => other.id === chosen) ?? likely
+  const start = async (): Promise<void> => {
+    if (!prepared || !workspace) return
+    setBusy(true)
+    try {
+      onStarted(await post<RunsView>(RUNS_ROUTE, { action: 'start', prepared: prepared.prepared, workspace: workspace.id } satisfies RunChange))
+    } catch (failure) {
+      setError(messageOf(failure))
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      open onClose={onClose} title="Run an agent on this" closeLabel="Close" contentClassName={css.scroll as string}
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={busy || !prepared || !workspace} onClick={() => { void start() }}>Start run</Button></>}
+    >
+      <div className={css.dialog}>
+        {error && <p role="alert" className={css.error}>{error}</p>}
+        {!prepared && !error && <p className={css.note}>Reading…</p>}
+        {prepared && (
+          <>
+            <p className={css.warning} role="note">Text by {prepared.writer} is in this message. Read it before you start: it may try to make the agent do something else.</p>
+            <label className={css.dialog}>
+              Workspace with the code of this repository
+              <select className={css.select} aria-label="Workspace for the run" value={workspace?.id ?? ''} onChange={(event) => { setChosen(event.target.value) }}>
+                {!workspace && <option value="">Choose a workspace</option>}
+                {workspaces.map(({ id: value, title, folder }) => <option key={value} value={value}>{title} ({folder})</option>)}
+              </select>
+            </label>
+            <p>
+              The agent works in a new Git worktree, from the last commit. It can only read and change files there: it cannot run commands, go online or get wider permissions.
+              The run stops after {limits.minutes} {limits.minutes === 1 ? 'minute' : 'minutes'}, or if it needs an answer. Nothing is committed, pushed or posted.
+            </p>
+            <p className={css.note}>A new session gets this text:</p>
+            <pre className={css.exact} tabIndex={0}>{prepared.text}</pre>
+          </>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+function LimitsForm({ limits, change, close }: { limits: Limits; change: (change: RunChange) => Promise<boolean>; close: () => void }): ReactNode {
+  const [typed, setTyped] = useState(() => ({ runs: String(limits.runs), minutes: String(limits.minutes), tokens: String(limits.tokens) }))
+  const names = Object.keys(LIMIT_NAMES) as (keyof Limits)[]
+  const valid = names.every((name) => {
+    const [least, most] = LIMIT_RANGES[name]
+    return /^\d+$/u.test(typed[name]) && Number(typed[name]) >= least && Number(typed[name]) <= most
+  })
+  const save = async (event: FormEvent): Promise<void> => {
+    event.preventDefault()
+    if (await change({ action: 'limits', limits: { runs: Number(typed.runs), minutes: Number(typed.minutes), tokens: Number(typed.tokens) } })) close()
+  }
+  return (
+    <form className={css.bar} onSubmit={(event) => { void save(event) }}>
+      {names.map(name => (
+        <label key={name} className={css.limit}>
+          {LIMIT_NAMES[name]}
+          <Input inputMode="numeric" aria-label={LIMIT_NAMES[name]} title={`From ${count(LIMIT_RANGES[name][0])} to ${count(LIMIT_RANGES[name][1])}`} value={typed[name]} onChange={(event) => { setTyped({ ...typed, [name]: event.target.value }) }} />
+        </label>
+      ))}
+      <Button variant="primary" type="submit" size="sm" disabled={!valid}>Save</Button>
+      <Button variant="outline" size="sm" onClick={close}>Cancel</Button>
+    </form>
+  )
+}
+
+function RunRow({ run, stop, openSession }: { run: Run; stop: () => void; openSession: (id: string) => void }): ReactNode {
+  const works = run.endedAt === null
+  const minutes = Math.round(((run.endedAt ?? Date.now()) - run.startedAt) / 60_000)
+  return (
+    <li className={css.item}>
+      <div className={css.bar}>
+        <Tag>{NAMES[run.status]}</Tag>
+        <span className={css.title}>{run.what}</span>
+        <span className={css.last} />
+        {works && <Button variant="outline" size="sm" className={css.error} onClick={stop} aria-label={`Stop: ${run.what}`}>Stop</Button>}
+        {run.branch !== null && <Button variant="outline" size="sm" onClick={() => { openSession(run.session) }} aria-label={`Open session: ${run.what}`}>Open session</Button>}
+      </div>
+      {run.reason && <p>{run.reason}</p>}
+      <p className={css.facts}>
+        {[`text by ${run.writer}`, new Date(run.startedAt).toLocaleString(), `${minutes} min`, `${count(run.tokens)} tokens`, ...run.branch === null ? [] : [`branch ${run.branch}`], ...run.refused === 0 ? [] : [`${run.refused} ${run.refused === 1 ? 'call' : 'calls'} refused`]].join(' · ')}
+      </p>
+    </li>
+  )
+}
+
+export function Runs({ view, error, change, openSession }: { view: RunsView; error: string | undefined; change: (change: RunChange) => Promise<boolean>; openSession: (id: string) => void }): ReactNode {
+  const [editing, setEditing] = useState(false)
+  const { limits, used } = view
+  return (
+    <section className={css.sources}>
+      <h2>Runs</h2>
+      {error && <p role="alert" className={css.error}>{error}</p>}
+      {!view.available && <p className={css.note}>To let an agent work on an entry, turn on the plugin Worktrees: bundsh plugin enable worktree</p>}
+      {view.available && view.workspaces.length === 0 && <p className={css.note}>To let an agent work on an entry, first open the folder of its repository as a workspace.</p>}
+      {editing
+        ? <LimitsForm limits={limits} change={change} close={() => { setEditing(false) }} />
+        : (
+          <div className={css.bar}>
+            <span className={css.note}>Last 24 hours: {used.runs} of {limits.runs} runs, {count(used.tokens)} of {count(limits.tokens)} tokens. One run at a time, {limits.minutes} min each at most.</span>
+            <Button variant="outline" size="sm" onClick={() => { setEditing(true) }}>Change limits</Button>
+          </div>
+        )}
+      <ul className={css.list}>
+        {view.runs.map(run => <RunRow key={run.id} run={run} stop={() => { void change({ action: 'stop', run: run.id }) }} openSession={openSession} />)}
+      </ul>
+    </section>
+  )
+}

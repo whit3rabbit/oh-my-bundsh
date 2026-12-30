@@ -1,0 +1,176 @@
+/**
+ * Which runs there were, who asked for them and what they used, and the limits. In SQLite, because several bundsh
+ * processes share the limits. A row names an entry of the inbox, but never holds its text.
+ */
+import { Database } from 'bun:sqlite'
+import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
+import { join } from 'node:path'
+import { LIMIT_RANGES, type Limits, type Run, type RunStatus } from './shared.ts'
+import { InboxError } from './store.ts'
+
+const DAY_MS = 24 * 60 * 60_000
+const SHOWN = 20
+const DEFAULTS: Limits = { runs: 10, minutes: 30, tokens: 5_000_000 }
+
+/** Each entry brings the file from its index to the next version. Never change one that was released. */
+const MIGRATIONS = [`
+  CREATE TABLE runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, session TEXT NOT NULL UNIQUE, repository TEXT NOT NULL, entry TEXT NOT NULL, what TEXT NOT NULL,
+    writer TEXT NOT NULL, writer_id TEXT, started_by TEXT NOT NULL, workspace TEXT NOT NULL, worktree TEXT, branch TEXT,
+    started_at INTEGER NOT NULL, ended_at INTEGER, status TEXT NOT NULL, reason TEXT,
+    tokens INTEGER NOT NULL DEFAULT 0, refused INTEGER NOT NULL DEFAULT 0, stop INTEGER NOT NULL DEFAULT 0
+  ) STRICT;
+  CREATE INDEX runs_by_time ON runs(started_at);
+  CREATE TABLE limits (id INTEGER PRIMARY KEY CHECK (id = 1), runs INTEGER NOT NULL, minutes INTEGER NOT NULL, tokens INTEGER NOT NULL) STRICT;
+`]
+
+export interface NewRun {
+  readonly session: string; readonly repository: string; readonly entry: string; readonly what: string
+  readonly writer: string; readonly writerId: string | null; readonly workspace: string
+}
+interface Row {
+  id: number; what: string; writer: string; session: string; branch: string | null; started_at: number; ended_at: number | null
+  status: RunStatus; reason: string | null; tokens: number; refused: number
+}
+
+export class RunLog {
+  #db: Database | undefined
+  /** Held while a run of this process works. It ends with the process, however that ends. */
+  #lock: Database | undefined
+
+  constructor(private readonly directory: string, private readonly now: () => number = Date.now) {}
+
+  get #file(): string { return join(this.directory, 'runs.db') }
+
+  /** @param make - whether to make the file. Until the first run there is none. */
+  #open(make: boolean): Database | undefined {
+    if (this.#db) return this.#db
+    if (!make && !existsSync(this.#file)) return undefined
+    mkdirSync(this.directory, { recursive: true, mode: 0o700 })
+    // SQLite would make them readable for everyone.
+    for (const file of [this.#file, this.#lockFile]) closeSync(openSync(file, 'a', 0o600))
+    const db = new Database(this.#file, { strict: true })
+    try {
+      db.run('PRAGMA busy_timeout = 5000')
+      db.run('PRAGMA journal_mode = WAL')
+      db.transaction(() => {
+        const { user_version: version } = db.query('PRAGMA user_version').get() as { user_version: number }
+        if (version > MIGRATIONS.length) throw new InboxError('The log of the runs was written by a newer version of bundsh.')
+        for (const migration of MIGRATIONS.slice(version)) db.run(migration)
+        db.run(`PRAGMA user_version = ${MIGRATIONS.length}`)
+      }).immediate()
+    } catch (error) {
+      db.close()
+      throw error
+    }
+    return this.#db = db
+  }
+
+  get #lockFile(): string { return join(this.directory, 'run.lock') }
+
+  /** @returns whether no process has a run now. */
+  #take(): Database | undefined {
+    const lock = new Database(this.#lockFile, { readwrite: true, create: false })
+    try {
+      lock.run('BEGIN EXCLUSIVE')
+      return lock
+    } catch {
+      lock.close()
+      return undefined
+    }
+  }
+
+  close(): void {
+    this.#lock?.close()
+    this.#db?.close()
+    this.#lock = this.#db = undefined
+  }
+
+  /** Rows of a bundsh that ended while its run worked. */
+  #recover(db: Database): void {
+    if (this.#lock || db.query('SELECT 1 FROM runs WHERE ended_at IS NULL').get() === null) return
+    const lock = this.#take()
+    if (!lock) return
+    try {
+      db.query(`UPDATE runs SET status = 'interrupted', reason = 'bundsh ended while it worked.', ended_at = ? WHERE ended_at IS NULL`).run(this.now())
+    } finally {
+      lock.close()
+    }
+  }
+
+  limits(): Limits {
+    return this.#open(false)?.query('SELECT runs, minutes, tokens FROM limits').get() as Limits | null ?? DEFAULTS
+  }
+
+  setLimits(limits: Limits): void {
+    for (const [name, [least, most]] of Object.entries(LIMIT_RANGES) as [keyof Limits, readonly [number, number]][]) {
+      if (!Number.isSafeInteger(limits[name]) || limits[name] < least || limits[name] > most) throw new InboxError(`The limit for ${name} must be a whole number from ${least} to ${most}.`)
+    }
+    this.#open(true)!.query('INSERT OR REPLACE INTO limits (id, runs, minutes, tokens) VALUES (1, ?, ?, ?)').run(limits.runs, limits.minutes, limits.tokens)
+  }
+
+  used(): { runs: number; tokens: number } {
+    return this.#open(false)?.query('SELECT count(*) AS runs, coalesce(sum(tokens), 0) AS tokens FROM runs WHERE started_at > ?').get(this.now() - DAY_MS) as { runs: number; tokens: number } | null ?? { runs: 0, tokens: 0 }
+  }
+
+  list(): Run[] {
+    const db = this.#open(false)
+    if (!db) return []
+    this.#recover(db)
+    const rows = db.query('SELECT * FROM runs ORDER BY id DESC LIMIT ?').all(SHOWN) as Row[]
+    return rows.map(({ id, what, writer, session, branch, started_at: startedAt, ended_at: endedAt, status, reason, tokens, refused }) => ({ id, what, writer, session, branch, startedAt, endedAt, status, reason, tokens, refused }))
+  }
+
+  /** Only one run works at a time, in all processes together, and none starts once a limit is reached. */
+  begin(run: NewRun): number {
+    const db = this.#open(true)!
+    this.#recover(db)
+    const lock = this.#lock ? undefined : this.#take()
+    if (!lock) throw new InboxError('Another run works now. Wait for it, or stop it.')
+    try {
+      const [{ runs, tokens }, limits] = [this.used(), this.limits()]
+      if (runs >= limits.runs) throw new InboxError(`There were ${runs} runs in the last 24 hours, which is the limit you set.`)
+      if (tokens >= limits.tokens) throw new InboxError(`The runs of the last 24 hours used ${tokens.toLocaleString('en-US')} tokens, which is over the limit you set.`)
+      const { id } = db.query(`INSERT INTO runs (session, repository, entry, what, writer, writer_id, started_by, workspace, started_at, status)
+        VALUES (?, ?, ?, ?, ?, ?, 'user', ?, ?, 'starting') RETURNING id`).get(run.session, run.repository, run.entry, run.what, run.writer, run.writerId, run.workspace, this.now()) as { id: number }
+      this.#lock = lock
+      return id
+    } catch (error) {
+      lock.close()
+      throw error
+    }
+  }
+
+  place(id: number, worktree: string, branch: string): void {
+    this.#open(false)?.query('UPDATE runs SET worktree = ?, branch = ? WHERE id = ?').run(worktree, branch, id)
+  }
+  working(id: number): void {
+    this.#open(false)?.query(`UPDATE runs SET status = 'running' WHERE id = ? AND ended_at IS NULL`).run(id)
+  }
+  count(id: number, { tokens = 0, refused = 0 }: { tokens?: number; refused?: number }): void {
+    this.#open(false)?.query('UPDATE runs SET tokens = tokens + ?, refused = refused + ? WHERE id = ?').run(tokens, refused, id)
+  }
+
+  /** The worktree of a session, or undefined if the log does not know it. */
+  worktreeOf(session: string): string | undefined {
+    return (this.#open(false)?.query('SELECT worktree FROM runs WHERE session = ?').get(session) as { worktree: string | null } | null)?.worktree ?? undefined
+  }
+
+  /** The run can belong to another process, which looks for this. */
+  askToStop(id: number): void {
+    this.#open(false)?.query('UPDATE runs SET stop = 1 WHERE id = ? AND ended_at IS NULL').run(id)
+  }
+  mustStop(id: number): boolean {
+    return (this.#open(false)?.query('SELECT stop FROM runs WHERE id = ?').get(id) as { stop: number } | null)?.stop === 1
+  }
+
+  /** @returns only after which another run may start. */
+  end(id: number, status: RunStatus, reason?: string): void {
+    try {
+      this.#open(false)?.query('UPDATE runs SET status = ?, reason = ?, ended_at = ? WHERE id = ? AND ended_at IS NULL').run(status, reason ?? null, this.now(), id)
+    } finally {
+      this.#lock?.close()
+      this.#lock = undefined
+    }
+  }
+}
