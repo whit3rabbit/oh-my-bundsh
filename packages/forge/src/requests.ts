@@ -1,6 +1,6 @@
 /**
  * Finds the pull or merge request that a tool call or `/review` means, and reads it through the engine's forge service,
- * which runs `gh` and `glab`.
+ * which runs `gh`, `glab` and `gt`.
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -30,6 +30,7 @@ export interface Snapshot {
   readonly checksRollup: string
   readonly checksTruncated: boolean
   readonly unresolvedThreads: number
+  readonly threadsTruncated: boolean
 }
 
 export interface Thread {
@@ -151,7 +152,7 @@ export class Requests {
       if (value === undefined || value.checkout.state === 'pending') throw new Error('The repository could not be read. Try again.')
       if (value.checkout.state === 'failed') throw new Error(`Git could not read the repository: ${value.checkout.message}`)
       if (value.checkout.state !== 'ready') throw new Error('This session does not work in a Git repository. Give the full address of the request.')
-      if (value.repository === null) throw new Error('No remote of this repository is on a known GitHub or GitLab host. The user can add hosts under Settings > GitHub & GitLab.')
+      if (value.repository === null) throw new Error('No remote of this repository is on a known GitHub, GitLab or Gitea host. The user can add hosts under Settings > GitHub & GitLab.')
       return { repository: value.repository, branch: value.checkout.checkout.branch }
     } finally {
       stop.abort()

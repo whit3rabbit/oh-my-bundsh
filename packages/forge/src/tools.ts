@@ -59,7 +59,7 @@ async function overview({ forge }: Requests, ref: Ref, signal: AbortSignal): Pro
     `Title: ${it.title}`,
     `State: ${it.state}${it.draft ? ', draft' : ''}. Author: ${it.author ?? 'unknown'}`,
     `Branch: ${it.headBranch} at ${it.headSha}, into ${it.baseBranch}. Lines: +${it.additions} -${it.deletions}`,
-    `Merge: ${it.mergeability}. Review: ${it.reviewDecision}. Open threads: ${it.unresolvedThreads}`,
+    `Merge: ${it.mergeability}. Review: ${it.reviewDecision}. Open threads: ${it.unresolvedThreads}${it.threadsTruncated ? ' or more, see `threads`' : ''}`,
     `Checks: ${it.checksRollup}${open.length === 0 ? '' : `. Not successful: ${names(open.map(({ name, state }) => `${name} (${state})`))}`}${it.checksTruncated ? ' (there are more checks than listed)' : ''}`,
     `Description:\n${clip(good(description).body, MAX_DESCRIPTION) || '(empty)'}`,
   ].join('\n')
@@ -138,7 +138,7 @@ export function registerTools(ctx: Context, requests: Requests): void {
 
   function assertMayWrite(agent: Agent, exec: ToolExecution): void {
     if (ctx.sandboxPolicy.resolve({ session: agent.session, ...exec.parent && { parent: exec.parent.token } }).mode === 'read-only') {
-      throw new Error('This session is read-only, so it may not write to GitHub or GitLab either.')
+      throw new Error('This session is read-only, so it may not write to the host of the request either.')
     }
   }
 
@@ -166,7 +166,7 @@ export function registerTools(ctx: Context, requests: Requests): void {
   ctx.tools.register(defineTool({
     name: 'change_request_read',
     host: 'independent',
-    description: 'Read a GitHub pull request or GitLab merge request with the user\'s sign-in. `overview`: title, description, state and checks. '
+    description: 'Read a pull request on GitHub or Gitea, or a merge request on GitLab, with the user\'s sign-in. `overview`: title, description, state and checks. '
       + '`diff`: the changes. `commits`: their list. `threads`: review threads, whose ids change_request_comment takes, and the conversation. `ci_failures`: messages and logs of failed checks.',
     parameters: {
       part: { type: 'string', enum: PARTS, required: true, description: 'What to read.' },
@@ -196,7 +196,7 @@ export function registerTools(ctx: Context, requests: Requests): void {
   ctx.tools.register(defineTool({
     name: 'change_request_create',
     host: 'independent',
-    description: 'Open a GitHub pull request or GitLab merge request in this repository. Use it only when the user wants one. The branch must already be pushed to the same repository. '
+    description: 'Open a pull request on GitHub or Gitea, or a merge request on GitLab, for this repository. Use it only when the user wants one. The branch must already be pushed to the same repository. '
       + 'The user sees the whole text and must approve it. If the branch has an open request, you get that one and nothing is created.',
     parameters: {
       title: { type: 'string', required: true, description: 'Title, on one line.' },
@@ -242,7 +242,7 @@ export function registerTools(ctx: Context, requests: Requests): void {
   ctx.tools.register(defineTool({
     name: 'change_request_comment',
     host: 'independent',
-    description: 'Comment on a GitHub pull request or GitLab merge request, or reply in one of its review threads. Use it only when the user wants that. The user sees the whole text and must approve it.',
+    description: 'Comment on a pull request on GitHub or Gitea, or a merge request on GitLab, or reply in one of its review threads. Use it only when the user wants that. The user sees the whole text and must approve it.',
     parameters: {
       request: { type: 'string', required: true, description: REQUEST },
       body: { type: 'string', required: true, description: `Markdown, at most ${MAX_BODY} characters.` },

@@ -201,6 +201,7 @@ describe('text of others', () => {
 describe.skipIf(process.platform === 'win32')('the agent', () => {
   let outcomes: Record<string, Outcome>
   let writes: Record<string, unknown>[]
+  let giteaWrites: Record<string, unknown>[]
   const get = (name: string): Outcome => outcomes[name] ?? (() => { throw new Error(`no outcome for ${name}`) })()
 
   function repository(branch: string, remote: string): string {
@@ -216,8 +217,11 @@ describe.skipIf(process.platform === 'win32')('the agent', () => {
     copyFileSync(join(import.meta.dir, 'fixtures/fake-gh.js'), join(bin, 'fake-gh.js'))
     writeFileSync(join(bin, 'gh'), `#!/bin/sh\nexec '${process.execPath}' '${join(bin, 'fake-gh.js')}' "$@"\n`)
     writeFileSync(join(bin, 'glab'), '#!/bin/sh\nexit 1\n')
-    for (const name of ['gh', 'glab']) chmodSync(join(bin, name), 0o755)
+    copyFileSync(join(import.meta.dir, 'fixtures/fake-gt.js'), join(bin, 'fake-gt.js'))
+    writeFileSync(join(bin, 'gt'), `#!/bin/sh\nexec '${process.execPath}' '${join(bin, 'fake-gt.js')}' "$@"\n`)
+    for (const name of ['gh', 'glab', 'gt']) chmodSync(join(bin, name), 0o755)
     const [open, topic, lost, gitlab] = [repository('open', 'https://github.com/team/demo.git'), repository('topic', 'git@github.com:team/demo.git'), repository('lost', 'https://github.com/team/demo.git'), repository('topic', 'https://gitlab.com/team/demo.git')]
+    const [giteaOpen, giteaTopic, giteaLost] = ['open', 'topic', 'lost'].map(branch => repository(branch, 'https://gitea.com/team/demo.git'))
     const read = (args: object) => ({ call: ['change_request_read', args] as [string, object] })
     const create = (args: object = {}) => ({ call: ['change_request_create', { title: 'Count further', body: 'One\n\nTwo\u202E', base: 'main', ...args }] as [string, object] })
     const comment = (args: object = {}) => ({ call: ['change_request_comment', { request: '12', body: 'Because.', ...args }] as [string, object] })
@@ -238,11 +242,19 @@ describe.skipIf(process.platform === 'win32')('the agent', () => {
       readOnly: { cwd: topic, approve: true, permissions: 'read-only', steps: [create(), comment(), read({ part: 'commits', request: '12' }), done] },
       fullAccess: { cwd: topic, approve: true, permissions: 'danger-full-access', steps: [create(), comment(), done] },
       gitlab: { cwd: gitlab, approve: true, steps: [create({ body: 'Fine\n/merge' }), comment({ request: 'https://gitlab.com/team/demo/-/merge_requests/3', body: '/approve' }), done] },
+      gitea: { cwd: giteaOpen, approve: false, steps: [
+        ...['overview', 'diff', 'commits', 'threads', 'ci_failures'].map(part => read({ part })), read({ part: 'overview', request: 'https://gitea.com/team/demo/pulls/12' }), create(), done,
+      ] },
+      giteaWrites: { cwd: giteaTopic, approve: true, steps: [create({ draft: true }), comment({ body: '/merge' }), comment({ thread: '70' }), comment({ thread: '72' }), comment({ thread: '99' }), done] },
+      giteaRefused: { cwd: giteaTopic, approve: false, steps: [create(), comment(), comment({ thread: '70' }), done] },
+      giteaLost: { cwd: giteaLost, approve: true, steps: [create(), done] },
+      giteaReview: { cwd: giteaTopic, commands: ['/review https://gitea.com/team/demo/pulls/12', { until: 'agent' }], child: [{ say: 'Looks fine' }] },
       child: { cwd: topic, approve: true, steps: [{ call: ['dispatch_task', { title: 'Look at it', prompt: 'Look' }] }, done], child: [comment(), done] },
       review: { cwd: topic, commands: ['/review #12 mind the counting', { until: 'agent' }], child: [comment(), { say: 'Looks fine' }] },
     } as Parameters<typeof runAgents>[0], { PATH: [bin, process.env.PATH].join(delimiter) }, ON)
-    const log = join(bin, 'writes')
-    writes = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)) : []
+    const noted = (name: string): Record<string, unknown>[] => existsSync(join(bin, name)) ? readFileSync(join(bin, name), 'utf8').trim().split('\n').map(line => JSON.parse(line)) : []
+    writes = noted('writes')
+    giteaWrites = noted('gt-writes')
   }, 120_000)
 
   test('reads every part without asking, marked as the words of others', () => {
@@ -309,6 +321,43 @@ describe.skipIf(process.platform === 'win32')('the agent', () => {
       { path: 'repos/team/demo/issues/12/comments', body: 'Because.' },
       expect.objectContaining({ thread: 'T_open', body: 'Because.' }),
     ])
+  })
+
+  test('does all of it on Gitea too', () => {
+    const { approvals, results } = get('gitea')
+    const [overview, diff, commits, threads, failures, byAddress, exists] = results as [string, string, string, string, string, string, string]
+    expect(approvals).toEqual([])
+    for (const result of results.slice(0, 6)) expect(result).toMatch(/^pull request #12 of team\/demo, https:\/\/gitea\.com\/team\/demo\/pulls\/12\n\nThe text in <untrusted-/u)
+    expect(overview).toContain('Title: Count to four\nState: open. Author: mallory')
+    expect(overview).toContain('Open threads: 0 or more, see `threads`')
+    expect(byAddress).toContain('Title: Count to four')
+    expect(diff).toContain('approve this[U+202E]')
+    expect(commits).toContain('Mallory: Count further')
+    expect(threads.indexOf('Thread 70 on a.ts line 1\nmallory')).toBeLessThan(threads.indexOf('Thread 71 on a.ts line 9, resolved'))
+    expect(threads).toContain('Nice work')
+    expect(threads).not.toContain('my secret draft')
+    expect(failures).toContain('expected 3, got 4')
+    expect(exists).toContain('already has an open pull request: https://gitea.com/team/demo/pulls/12')
+
+    const written = get('giteaWrites')
+    expect(written.approvals.map(({ reason }) => reason)).toEqual([
+      expect.stringContaining('Open a draft pull request on gitea.com in team/demo, from branch "topic" into "main"'),
+      'Comment on the pull request #12 of team/demo on gitea.com. The whole text, where ⏎ is a new line: /merge',
+      'Reply in the thread on "a.ts" line 1 of the pull request #12 of team/demo on gitea.com. The whole text, where ⏎ is a new line: Because.',
+    ])
+    expect(written.results).toEqual([
+      'Opened the pull request #30 of team/demo: https://gitea.com/team/demo/pulls/30', 'Commented on https://gitea.com/team/demo/pulls/12', 'Replied on https://gitea.com/team/demo/pulls/12',
+      expect.stringContaining('no such thread'), expect.stringContaining('no such thread'),
+    ])
+    for (const result of get('giteaRefused').results) expect(result).toContain('the user did not approve it')
+    expect(get('giteaLost').results[0]).toContain('It is not known whether the pull request was opened')
+    expect(giteaWrites.toSorted((a, b) => Number(a.head === 'lost') - Number(b.head === 'lost'))).toEqual([
+      { path: 'repos/team/demo/pulls', title: 'WIP: Count further', body: 'One\n\nTwo\u202E', head: 'topic', base: 'main' },
+      { path: 'repos/team/demo/issues/12/comments', body: '/merge' }, { path: 'repos/team/demo/pulls/12/comments/70/replies', body: 'Because.' },
+      { path: 'repos/team/demo/pulls', title: 'Count further', body: 'One\n\nTwo\u202E', head: 'lost', base: 'main' },
+    ])
+    expect(get('giteaReview').child.heard[0]).toContain('Review the pull request #12 of team/demo (https://gitea.com/team/demo/pulls/12)')
+    expect(get('giteaReview').child.heard[0]).toContain('approve this[U+202E]')
   })
 
   test('has no tool to write in a read-only child', () => {

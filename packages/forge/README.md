@@ -49,7 +49,7 @@ It works the same in the browser and in the desktop window. The [Docker image](.
 
 ## Gitea
 
-You can follow a pull request in its session, or paste its address into the search of **Code review**: state, conflicts, reviewers, checks, description, activity, commits and changes. You can also comment, send a review with comments on lines, mark a draft as ready, run failed checks again and merge.
+You can follow a pull request in its session, or paste its address into the search of **Code review**: state, conflicts, reviewers, checks, description, activity, commits and changes. You can also comment, send a review with comments on lines, read review threads and reply in them, mark a draft as ready, run failed checks again and merge.
 
 - **A merge names the commit that you saw.** With newer commits, nothing happens and the page says so. The same goes for a review and for running checks again.
 - **The rules of the repository stay in force.** bundsh never asks the server to ignore them. The panel cannot see all of them, so **Merge** can be there and the server still refuses, with its reason.
@@ -59,16 +59,18 @@ You can follow a pull request in its session, or paste its address into the sear
 These work only on some servers:
 
 - A comment on several lines needs Gitea 29. Older ones take a single line.
-- **Ready for review** removes `WIP:` or a similar word from the title, because Gitea marks drafts that way. A server with words of its own needs the website.
+- Before Gitea 29, a thread on an older commit is shown as outdated, because the server does not say whether its lines are still there. Threads on the same line are shown as one.
+- **Ready for review** removes `WIP:` or a similar word from the title, because Gitea marks drafts that way, and a new draft starts with `WIP:`. A server with words of its own needs the website.
 
 These are missing:
 
-- The lists on the **Code review** page, and review threads: you can write a comment on a line, but not read, answer or resolve one here. The panel does not say how many threads are open.
+- The lists on the **Code review** page.
+- Resolving a review thread, and editing or deleting a comment. The panel shows `0+` open threads where there can be some, because counting them takes many requests.
 - Asking people to review, updating a branch, closing, opening again, and merging by itself later.
 - Changes between any two commits, where the server does not support it. The whole request and a single commit, unless it is a merge, always work.
 - Servers without HTTPS, or under a path such as `example.com/gitea`.
 
-Forgejo is a try: what it shares with Gitea may work with `gt`, and nothing is promised. Failed checks cannot run again there.
+Forgejo is a try: what it shares with Gitea may work with `gt`, and nothing is promised. Failed checks cannot run again there, and nobody can reply in a thread.
 
 ## Hosts of your company
 
@@ -106,6 +108,6 @@ A page that is hidden for 30 seconds stops asking.
 ## For developers
 
 - [src/index.ts](src/index.ts) starts five packages of the engine: [forge](https://github.com/whit3rabbit/dsh-bun/tree/privacy/packages/experimental/forge), `forge-session`, `forge-github`, `forge-gitlab` and `client-ui-forge`. They must be in the engine's executable.
-- [src/gitea](src/gitea) is our own provider for the engine's `ctx.forge`. `gt.ts` is the only file that starts a program, `read.ts` turns answers into the engine's terms, `provider.ts` has the requests that read, and `writes.ts` those that change something. It can also read the logs of failed checks, which no page shows yet. It is written after `forge-gitlab` of the engine and copies nothing from it.
+- [src/gitea](src/gitea) is our own provider for the engine's `ctx.forge`. `gt.ts` is the only file that starts a program, `read.ts` turns answers into the engine's terms, `threads.ts` puts review threads together, `provider.ts` has the other requests that read, and `writes.ts` those that change something. It can also read the logs of failed checks, which no page shows yet. It is written after `forge-gitlab` of the engine and copies nothing from it.
 - [src/tools.ts](src/tools.ts) has the agent's tools. [src/requests.ts](src/requests.ts) finds and reads requests, and offers the service `bundshForge` to code-review.
 - The browser cannot load TypeScript, so its build is committed in `lib`. After a change in `src/client`, `src/shared.ts` or `src/view.ts`, run `bun scripts/build-forge.ts`.

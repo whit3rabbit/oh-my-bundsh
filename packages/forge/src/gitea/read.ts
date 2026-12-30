@@ -191,7 +191,9 @@ export function snapshotOf(ref: ChangeRequestRef, pull: Pull, { checks, truncate
     mergeReady: canWrite && mergeability === 'mergeable' && !pull.draft && pull.methods.length > 0, mergeMethods: canWrite ? pull.methods : [], branchUpdates: [],
     reviewDecision: decision, reviewers, reviewersTruncated: reviewsTruncated, canRequestReviews: false,
     checks, checksRollup: rollup, checksTruncated: truncated, canRerunChecks: canWrite,
-    unresolvedThreads: 0, threadsTruncated: false, closingIssues: [], closingIssuesTruncated: false,
+    unresolvedThreads: 0,
+    // Counting them takes a request for each review. So the page shows "0+" where there can be some.
+    threadsTruncated: reviewsTruncated || reviews.some(review => count(review.comments_count) > 0), closingIssues: [], closingIssuesTruncated: false,
     updatedAt: pull.updatedAt, closedAt: pull.closedAt,
   }
 }
