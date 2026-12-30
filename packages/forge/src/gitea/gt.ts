@@ -2,11 +2,11 @@
 import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
 import { parse } from 'node:path'
-import type { ForgeFailure } from '@deepseek-ai/dsh-experimental-forge/types'
+import type { ForgeActionFailure, ForgeFailure } from '@deepseek-ai/dsh-experimental-forge/types'
 
 export interface Ran { readonly code: number | null; readonly stdout: string; readonly stderr: string }
-/** Rejects only when `signal` ends it. */
-export type Gt = (args: readonly string[], signal: AbortSignal) => Promise<Ran | ForgeFailure>
+/** Rejects only when `signal` ends it. `input` is what the program reads. */
+export type Gt = (args: readonly string[], signal: AbortSignal, input?: string) => Promise<Ran | ForgeFailure>
 
 const TIMEOUT = 30_000
 const MAX_BYTES = 8 * 1024 * 1024
@@ -19,7 +19,7 @@ const SECRET = /TOKEN|SECRET|PASSWORD|API_?KEY/iu
  * @param limits - for tests.
  */
 export function gtRunner(trustedPath: () => Promise<string>, { timeout = TIMEOUT, maxBytes = MAX_BYTES } = {}): Gt {
-  return async (args, signal) => {
+  return async (args, signal, input) => {
     const PATH = await trustedPath()
     const file = Bun.which('gt', { PATH })
     if (file === null) return { code: 'tool-missing', message: 'gt was not found' }
@@ -33,7 +33,7 @@ export function gtRunner(trustedPath: () => Promise<string>, { timeout = TIMEOUT
     return new Promise((resolve, reject) => {
       // In the root folder, so that no checkout chooses the server. A group of its own, to stop its helpers with it.
       const group = process.platform !== 'win32'
-      const child = spawn(file, args, { cwd: parse(homedir()).root, env, detached: group, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+      const child = spawn(file, args, { cwd: parse(homedir()).root, env, detached: group, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
       const chunks = { stdout: [] as Buffer[], stderr: [] as Buffer[] }
       const text = (stream: keyof typeof chunks): string => Buffer.concat(chunks[stream]).toString('utf8')
       let bytes = 0
@@ -58,25 +58,26 @@ export function gtRunner(trustedPath: () => Promise<string>, { timeout = TIMEOUT
           if (bytes > maxBytes) { stop(); resolve({ code: 'too-large', message: `the answer has more than ${maxBytes} bytes` }) }
         })
       }
+      // It may have ended without reading.
+      child.stdin.on('error', () => {})
+      child.stdin.end(input ?? '')
       child.on('error', (error) => { finish(); resolve({ code: 'unavailable', message: `gt could not start: ${error.message}` }) })
       child.on('close', (code) => { finish(); resolve({ code, stdout: text('stdout'), stderr: text('stderr') }) })
     })
   }
 }
 
-/** Why a request failed, from the JSON that `gt` writes to its error output. */
-export function failureOf({ code, stderr }: Ran): ForgeFailure {
+/** Why a request failed, from the JSON that `gt` writes to its error output, with the status that the server answered. */
+export function failureOf({ code, stderr }: Ran): ForgeFailure & { readonly status?: number } {
   for (const line of stderr.trimEnd().split('\n').reverse()) {
     if (!line.startsWith('{')) continue
     try {
       const { error } = JSON.parse(line) as { error?: { kind?: unknown; message?: unknown; status?: unknown } }
       if (typeof error?.message !== 'string') continue
-      const { kind, message, status } = error
-      if (status === 401 || kind === 'authentication') return { code: 'unauthenticated', message }
-      if (status === 404) return { code: 'not-found', message }
-      if (status === 413) return { code: 'too-large', message }
-      if (status === 429) return { code: 'rate-limited', message }
-      return { code: 'unavailable', message }
+      const { kind, message } = error
+      const status = typeof error.status === 'number' ? error.status : undefined
+      const why = status === 401 || kind === 'authentication' ? 'unauthenticated' : ({ 404: 'not-found', 413: 'too-large', 429: 'rate-limited' } as const)[status ?? 0] ?? 'unavailable'
+      return { code: why, message, ...status !== undefined && { status } }
     } catch { /* Another line may hold it. */ }
   }
   return { code: 'unavailable', message: stderr.trim().split('\n').at(-1)?.slice(0, 500) || `gt ended with status ${code}` }
@@ -84,7 +85,7 @@ export function failureOf({ code, stderr }: Ran): ForgeFailure {
 
 export const isFailure = (value: unknown): value is ForgeFailure => typeof value === 'object' && value !== null && 'code' in value && 'message' in value
 
-/** Reads from one server at a time. Nothing here can write: `gt api` sends a GET unless it gets a method or a field. */
+/** Asks one server at a time. Only `write()` can change something: `gt api` sends a GET unless it gets a method or a field. */
 export class GiteaApi {
   readonly #gt: Gt
   constructor(gt: Gt) { this.#gt = gt }
@@ -103,6 +104,26 @@ export class GiteaApi {
       return { body: JSON.parse(text) }
     } catch {
       return { code: 'unavailable', message: 'the server sent something that is not JSON' }
+    }
+  }
+
+  /**
+   * Sends a change once. `gt` repeats only requests that read. `body` goes through standard input, because everyone on the
+   * computer can see the arguments of a program.
+   */
+  async write(host: string, method: 'POST' | 'PATCH', path: string, body: object | undefined, signal: AbortSignal): Promise<{ readonly body: unknown } | ForgeActionFailure & { readonly status?: number }> {
+    const ran = await this.#gt(['--no-input', '--host', host, 'api', path, '-X', method, ...body ? ['--input', '-'] : []], signal, body && JSON.stringify(body))
+    // Without an answer nobody knows whether it arrived.
+    if ('message' in ran) return { code: ran.code === 'tool-missing' ? 'failed' : 'unknown', message: ran.message }
+    if (ran.code !== 0) {
+      const { code, message, status } = failureOf(ran)
+      const refused = status !== undefined && status >= 400 && status < 500
+      return { code: code === 'unauthenticated' ? code : refused ? 'failed' : 'unknown', message, ...status !== undefined && { status } }
+    }
+    try {
+      return { body: JSON.parse(ran.stdout) }
+    } catch {
+      return { body: undefined }
     }
   }
 

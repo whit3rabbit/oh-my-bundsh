@@ -122,7 +122,7 @@ export function HostsPage({ remote, onChanged }: PropsRuntime<'settings.section'
       <h2 className={css.title}>GitHub &amp; GitLab</h2>
       <p className={css.intro}>
         github.com, gitlab.com and gitea.com work without settings. Add the hosts of your company here, one on each line, and sign in to each in a terminal.
-        bundsh uses the sign-in of <code>gh</code>, <code>glab</code> and <code>gt</code>, and stores no token. Pull requests on Gitea can be read here, but not changed.
+        bundsh uses the sign-in of <code>gh</code>, <code>glab</code> and <code>gt</code>, and stores no token.
       </p>
       {error !== null && <p className={css.error} role="alert">{error}</p>}
       {!writable && <p className={css.hint}>These settings are read-only here.</p>}
