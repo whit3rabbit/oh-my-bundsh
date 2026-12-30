@@ -218,7 +218,7 @@ describe('what is inside', () => {
 
   test('never has a key that is known by its form, wherever it is', () => {
     const pem = (label: string): string => `-----BEGIN ${label}-----\nU0VDUkVU\n-----END ${label}-----`
-    const keys = ['Bearer SECRET12345', 'Basic U0VDUkVUOng=', 'sk-ant-api03-SECRETSECRETSECRET', 'sk-proj-SECRETSECRETSECRET1234', `ghp_${'SECRET'.repeat(5)}`, 'AKIASECRETSECRETSECR', `AIza${'SECRET'.repeat(6)}`, pem('PRIVATE KEY'), pem('RSA PRIVATE KEY')]
+    const keys = ['Bearer SECRET12345', 'Basic U0VDUkVUOng=', 'sk-ant-api03-SECRETSECRETSECRET', 'sk-proj-SECRETSECRETSECRET1234', `ghp_${'SECRET'.repeat(5)}`, 'AKIASECRETSECRETSECR', `AIza${'SECRET'.repeat(6)}`, pem('PRIVATE KEY'), pem('RSA PRIVATE KEY'), pem('PGP PRIVATE KEY BLOCK')]
     for (const key of keys) {
       for (const text of [`before ${key} after`, JSON.stringify({ note: `before ${key} after` })]) {
         const shown = inside(text).received!.text!
@@ -236,16 +236,65 @@ describe('what is inside', () => {
     expect(JSON.stringify(captures.detail(1, 5))).not.toContain('SECRET')
   })
 
+  test('never has such a key at the start of a line in JSON, where the line break is a letter', () => {
+    for (const key of ['Bearer SECRET12345', 'Basic U0VDUkVUOng=', 'sk-ant-api03-SECRETSECRETSECRET', `ghp_${'SECRET'.repeat(5)}`, `github_pat_${'SECRET'.repeat(5)}`, 'AKIASECRETSECRETSECR', `AIza${'SECRET'.repeat(6)}`]) {
+      for (const between of ['\n', '\t', '\r\n', '\f', '\u001b']) {
+        const once = JSON.stringify({ note: `before${between}${key}${between}after` })
+        for (const text of [once, JSON.stringify({ arguments: once })]) {
+          const shown = inside(text).received!.text!
+          expect([key, shown]).not.toEqual([key, expect.stringMatching(/SECRET|U0VDUkVU/u)])
+          expect(shown).toMatch(/before.*after/u)
+          expect(() => { JSON.parse(shown) }).not.toThrow()
+        }
+      }
+    }
+  })
+
+  test('never has the secret fields of JSON inside a text, such as the arguments of a tool', () => {
+    let text = JSON.stringify({ first: '', api_key: 'SECRET', max_tokens: 5, note: 'say "api_key" twice', password: 'SEC"RET\\', path: 'C:\\a', token: '', last: 'kept' }, undefined, 1)
+    for (let depth = 1; depth <= 4; depth++) {
+      text = JSON.stringify({ arguments: text, after: 'kept too' })
+      let shown = JSON.parse(inside(text).received!.text!)
+      for (let level = 0; level < depth; level++) {
+        expect(shown.after).toBe('kept too')
+        shown = JSON.parse(shown.arguments)
+      }
+      expect(shown).toEqual({ first: '', api_key: MASK, max_tokens: 5, note: 'say "api_key" twice', password: MASK, path: 'C:\\a', token: '', last: 'kept' })
+    }
+    // Cut off, so all the rest may be the key.
+    expect(inside('{"arguments":"{\\"api_key\\":\\"SECRET').received!.text).toBe(`{"arguments":"{\\"api_key\\":\\"${MASK}`)
+  })
+
+  test('never has the start of a key that the limit cut off', () => {
+    const cut = (body: string, keys: string[], limit = body.length): string => {
+      const captures = new Captures(limit)
+      captures.start(1, 5, 'POST', 'https://a.example/', keys.map(key => ['X-Api-Key', key]))
+      captures.add(1, 'sent', `${body}more`)
+      return captures.detail(1, 5)!.sent!.text!
+    }
+    const key = 'plain-SECRET-key'
+    for (let length = 1; length <= key.length; length++) expect(cut(`you sent ${key.slice(0, length)}`, [key])).toBe(`you sent ${MASK}`)
+    expect(cut('you sent this', [key])).toBe('you sent this')
+    // One key is the start of the other, and one ends as the other starts.
+    expect(cut(`x ${key}.RES`, [key, `${key}.REST-OF-IT`])).toBe(`x ${MASK}`)
+    expect(cut(`x ${key}`, [key, 'key-of-another'])).toBe(`x ${MASK}`)
+    const line = 'x'.repeat(200_000)
+    const started = performance.now()
+    expect(cut(`${line} ${key.slice(0, 9)}`, [key])).toBe(`${line} ${MASK}`)
+    expect(cut(`${'a'.repeat(200_000)}b`, [`${'a'.repeat(100_000)}c`])).toEndWith('ab')
+    expect(performance.now() - started).toBeLessThan(1_000)
+  })
+
   test('can be copied as a command, but only when all that was sent is known', () => {
-    const detail: Detail = { method: 'POST', url: `https://a.example/?key=${MASK}`, requestHeaders: [['Host', 'a.example'], ['Content-Length', '4'], ['X-Note', "it's"]], sent: { text: "a'b", bytes: 3 } }
-    expect(curlOf(detail)).toBe(`curl -g -X 'POST' 'https://a.example/?key=${MASK}' -H 'X-Note: it'\\''s' --data-raw 'a'\\''b'`)
+    const detail: Detail = { method: 'POST', url: `https://a.example/?key=${MASK}`, requestHeaders: [['Host', 'a.example'], ['Content-Length', '4'], ['Accept-Encoding', 'gzip, zstd'], ['X-Note', "it's"]], sent: { text: "a'b", bytes: 3 } }
+    expect(curlOf(detail)).toBe(`curl -g --compressed -X 'POST' 'https://a.example/?key=${MASK}' -H 'X-Note: it'\\''s' --data-raw 'a'\\''b'`)
     expect(curlOf({ ...detail, sent: { bytes: 0, text: '' } })).not.toContain('--data-raw')
     const { sent: _, ...unknown } = detail
     for (const partial of [unknown, { ...detail, sent: { bytes: 5 } }, { ...detail, sent: { text: 'a', bytes: 5, cut: true as const } }, { ...detail, requestHeaders: [['Content-Encoding', 'gzip']] as [string, string][] }]) expect(curlOf(partial)).toBeUndefined()
   })
 
   test('takes linear time to mask', () => {
-    for (const text of ['-----BEGIN '.repeat(20_000), '-----BEGIN PRIVATE KEY-----'.repeat(8_000), '-----BEGIN A-----'.repeat(12_000), 'sk-'.repeat(70_000), 'Bearer '.repeat(30_000), `Bearer ${'a'.repeat(200_000)}`, '"'.repeat(200_000), '"a":'.repeat(50_000), '\\"'.repeat(100_000), 'a'.repeat(200_000), '&a.'.repeat(70_000), `"token":"${'\\'.repeat(200_000)}`, '/bot1'.repeat(40_000)]) {
+    for (const text of ['-----BEGIN '.repeat(20_000), '-----BEGIN PRIVATE KEY-----'.repeat(8_000), '-----BEGIN A-----'.repeat(12_000), 'sk-'.repeat(70_000), 'Bearer '.repeat(30_000), `Bearer ${'a'.repeat(200_000)}`, '"'.repeat(200_000), '"a":'.repeat(50_000), '\\"'.repeat(100_000), 'a'.repeat(200_000), '&a.'.repeat(70_000), `"token":"${'\\'.repeat(200_000)}`, '/bot1'.repeat(40_000), '\\nsk-'.repeat(50_000), '\\nBearer '.repeat(20_000), '\\'.repeat(200_000), '\\"api_key\\":'.repeat(15_000), '\\"api_key\\":\\"'.repeat(15_000), `\\"api_key\\":\\"${'\\'.repeat(200_000)}`, `\\"api_key\\":\\"${'\\\\\\"'.repeat(50_000)}`]) {
       const started = performance.now()
       expect(inside(text).received).toBeDefined()
       expect(performance.now() - started).toBeLessThan(1_000)
