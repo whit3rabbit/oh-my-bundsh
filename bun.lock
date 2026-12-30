@@ -360,14 +360,23 @@
       "version": "0.0.1",
       "devDependencies": {
         "@deepseek-ai/cordis": "4.3.0",
+        "@deepseek-ai/dsh-agent": "0.4.0-rc.1",
+        "@deepseek-ai/dsh-sandbox-policy": "0.4.0-rc.1",
+        "@deepseek-ai/dsh-tools": "0.4.0-rc.1",
         "@deepseek-ai/schemastery": "3.21.0",
       },
       "peerDependencies": {
         "@deepseek-ai/cordis": "~4.3.0",
+        "@deepseek-ai/dsh-agent": "^0.4.0-rc.1",
+        "@deepseek-ai/dsh-sandbox-policy": "^0.4.0-rc.1",
+        "@deepseek-ai/dsh-tools": "^0.4.0-rc.1",
         "@deepseek-ai/schemastery": "~3.21.0",
       },
       "optionalPeers": [
         "@deepseek-ai/cordis",
+        "@deepseek-ai/dsh-agent",
+        "@deepseek-ai/dsh-sandbox-policy",
+        "@deepseek-ai/dsh-tools",
         "@deepseek-ai/schemastery",
       ],
     },
