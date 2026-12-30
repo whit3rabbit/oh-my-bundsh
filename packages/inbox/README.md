@@ -72,7 +72,7 @@ Under **Runs** are the last 20 runs: the entry, who wrote it, how it ended, the 
 
 The inbox can write to the host as the account that it looks for, never as you. This needs a token of that account:
 
-1. Use a separate account, and give it only the right to write in the repository: **Write** on GitHub and Gitea, **Developer** on GitLab. An account that can manage the repository is refused, and so is the one that you are signed in with.
+1. Use a separate account, and give it only the right to write in the repository: **Write** on GitHub and Gitea, **Developer** on GitLab. An account that can manage the repository is refused, and so is the one that you are signed in with. It is also refused if the host does not say what it may do. On GitLab, it must therefore be a member of the project or of a group with access, also for a comment in a public project. Roles that your company made itself are not checked.
 2. Signed in as that account, make a token: on GitHub a fine-grained one for this repository with write access to Contents, Issues and Pull requests, on GitLab one with the scope `api`, on Gitea one with write access to repository and issue and read access to user.
 3. In **Inbox**, press **Add token** at the repository, and **Check and save**. All repositories on that host with the same account use it.
 
@@ -85,12 +85,13 @@ Then a run that is over has two more buttons. Both first show everything that wi
 
 - **Read all of it.** The agent wrote it after it read text of others. On many hosts, CI runs the code of a new branch at once, and can have the secrets of the repository.
 - What you saw is what is sent, also if a file changes in the meantime.
-- A draft is refused if the run changed a file that starts programs or steers agents: CI files, `.github`, Git hooks, `.gitattributes`, settings of editors, `AGENTS.md`, `CLAUDE.md` and the like. Look at such changes, and push them yourself. This cannot find everything: CI also runs the scripts and tests of the project itself.
+- A draft is refused if the run changed a file that starts programs or steers agents: CI files, `.github`, `CODEOWNERS`, Git hooks, `.gitattributes`, settings of editors, `AGENTS.md`, `CLAUDE.md` and the like, also under a name that macOS or Windows takes for the same. Look at such changes, and push them yourself. This cannot find everything: CI also runs the scripts and tests of the project itself, so `package.json` and `.npmrc` are not refused.
 - Text or files with something new that looks like a key are refused, and lines that GitLab would run as a command, such as `/merge`.
 - Only files that the agent wrote with its tools are sent, not others that you changed in the worktree. If you deleted one of them, it is left out.
 - The host must have the commit that the run started from, so push it first. If the default branch lacks commits before it, the page says so, because the draft shows them too.
-- Each is sent once. If no answer comes, the page says that it is not clear, and does not try again by itself.
+- Each is sent once. If no answer comes, the page says that it is not clear, and does not try again by itself. If something was sent or tried since you opened the text, also in another window, you must open it again first.
 - It cannot merge, approve, close, delete, force, or write to a branch that exists.
+- **Another bot could still do that for it.** Some bots take a comment as an order, such as `@dependabot merge` or `bors r+`, and may obey this account because it can write. No list of such commands can be complete, so nothing is refused for that. Look for them before you send.
 - Forks, files over 1 MB, files of Git LFS and files that are not text are not supported.
 
 ## When it goes online

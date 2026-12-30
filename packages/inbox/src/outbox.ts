@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { isInside } from './confine.ts'
 import { diffOf, reveal } from './diff.ts'
 import type { Bot, Proposal } from './engine.ts'
-import type { Origin, RunLog } from './log.ts'
+import { isUnclear, type Origin, type RunLog } from './log.ts'
 import type { Letter, SendChange, Sent } from './shared.ts'
 import { InboxError, type Store, type Watched } from './store.ts'
 
@@ -84,7 +84,7 @@ export class Outbox {
   async #prepare(run: number, kind: 'reply' | 'draft'): Promise<Letter> {
     const origin = this.log.origin(run)
     if (!origin) throw new InboxError('That run has nothing to send, or still works.')
-    if (origin[kind] !== null && origin[kind] !== 'unknown') throw new InboxError(kind === 'reply' ? 'This run was answered already.' : 'There is a draft of this run already.')
+    if (origin[kind] !== null && !isUnclear(origin[kind])) throw new InboxError(kind === 'reply' ? 'This run was answered already.' : 'There is a draft of this run already.')
     const watched = this.#watched(origin.repository)
     const { repository, account } = watched
     const branch = `bundsh/inbox-${run}-${origin.session.slice(-8)}`
@@ -101,7 +101,7 @@ export class Outbox {
     this.#prepared.set(prepared, { run, origin, watched, draft })
     for (const old of [...this.#prepared.keys()].slice(0, -MAX_PREPARED)) this.#prepared.delete(old)
     return {
-      prepared, kind, account, what: origin.what, host: repository.host, again: origin[kind] === 'unknown',
+      prepared, kind, account, what: origin.what, host: repository.host, again: isUnclear(origin[kind]),
       title: draft ? `Work on ${origin.what.split(' of ')[0]}` : '', text: reveal(this.answers.get(origin.session) ?? ''),
       draft: draft ? { branch, target: draft.proposal.target, ahead: draft.proposal.ahead, files: draft.proposal.files.map(({ path, before, after }) => ({ path, isNew: before === null, diff: diffOf(before ?? '', after) })) } : null,
     }
@@ -118,7 +118,11 @@ export class Outbox {
     const kind = draft ? 'draft' : 'reply'
     this.#busy.add(run)
     try {
-      if (!this.log.sending(run, kind)) throw new InboxError('This was sent already.')
+      const mark = this.log.sending(run, kind, origin[kind])
+      if (mark === undefined) {
+        this.#prepared.delete(prepared)
+        throw new InboxError('Since you opened this, something was sent already, or may have been. Close this, and open it again to see what is known.')
+      }
       try {
         const url = draft
           ? await draft.proposal.open(draft.branch, title, text, this.#signal())
@@ -129,7 +133,7 @@ export class Outbox {
       } catch (error) {
         const { outcome } = Object(error) as { outcome?: string }
         // After a refusal, the user can correct the text and send it again.
-        if (outcome === 'none') this.log.sent(run, kind, origin[kind])
+        if (outcome === 'none') this.log.refused(run, kind, mark, origin[kind])
         else {
           this.#prepared.delete(prepared)
           if (outcome === 'branch') this.log.sent(run, kind, `branch ${draft!.branch}`)

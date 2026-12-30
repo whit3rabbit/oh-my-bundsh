@@ -1,6 +1,6 @@
 /** What the inbox sends as the separate account: the rules, the requests to each kind of host, and what happens after a failure. */
 import { describe, expect, test } from 'bun:test'
-import { mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Bot, BotError, keyOf, type Credentials } from '../packages/forge/src/bot.ts'
 import { checkText, hasKey, isPath, isProtected } from '../packages/forge/src/bot-rules.ts'
@@ -26,6 +26,24 @@ describe('the rules', () => {
     for (const path of ['src/a.ts', 'README.md', 'github/a', 'agents.ts', '.gitignore', 'docs/claude.html']) expect([path, isProtected(path)]).toEqual([path, false])
     for (const path of ['', '/a', 'a//b', '../a', 'a/./b', 'a\\b', 'a\nb', 'a\u202eb']) expect([path, isPath(path)]).toEqual([path, false])
     expect(isPath('src/ä b.ts')).toBe(true)
+  })
+
+  test('a protected file cannot go under another name that a system or a reader takes for it', () => {
+    const sendable = (path: string): boolean => isPath(path) && !isProtected(path)
+    const names = [
+      'CODEOWNERS', 'docs/CODEOWNERS', '.junie/guidelines.md', '.amazonq/rules/x.md', '.aider.conf.yml',
+      '.hu\u017fky/pre-commit', 'agent\u017f.md', '.\u212airo/x', '\uff0egithub/x',
+      '.claude./settings.json', '.claude /settings.json', 'AGENTS.md.', 'AGENTS.md ', 'AGENTS.md::$DATA', '.git::$INDEX_ALLOCATION/x', 'GITHUB~1/workflows/x.yml', 'AGENTS~1.MD',
+      '.git\u200dhub/workflows/x.yml', '.git\u200chub/x', '.github\ufe0f/x', 'AGENTS\u00ad.md',
+    ]
+    expect(names.filter(sendable)).toEqual([])
+    // CI runs these too, but so it does with any script of the project. The page says that.
+    expect(['package.json', '.npmrc', 'src/a.b.ts', 'src/stra\u00dfe.ts', 'docs/\u65e5\u672c.md', 'a~b.ts', 'notes~.txt', '.env.example'].filter(path => !sendable(path))).toEqual([])
+  })
+  test.skipIf(process.platform !== 'darwin')('macOS opens such a name', () => {
+    const root = temp()
+    mkdirSync(join(root, '.hu\u017fky'))
+    expect(existsSync(join(root, '.husky'))).toBe(true)
   })
 
   test('find a key that is new, but not one that the file had', () => {
@@ -110,8 +128,8 @@ function host(forge: 'github' | 'gitlab' | 'gitea', { login = 'helper', own = 'm
     const at = path.replace(`${repo}/`, '')
     const file = FILES[decodeURIComponent(at.replace(/^(?:contents|repository\/files|git\/blobs)\//u, ''))]
     const json = (value: unknown, status = 200): Response => Response.json(value, { status })
-    if (path === 'user') return json(forge === 'gitlab' ? { username: login } : { login })
-    if (path === repo) return json({ default_branch: 'main', permissions: forge === 'gitlab' ? { project_access: { access_level: admin ? 40 : 30 }, group_access: null } : { admin, push: true } })
+    if (path === 'user') return json(forge === 'gitlab' ? { username: login, id: 7 } : { login })
+    if (path === repo) return json({ default_branch: 'main', permissions: { github: { admin, maintain: admin, push: true }, gitea: { admin, push: true }, gitlab: { project_access: null, group_access: null } }[forge] })
     if (request.method === 'GET') {
       if (at === `git/commits/${BASE}` || at === `repository/commits/${BASE}`) return json({ sha: BASE, tree: { sha: 'root' } })
       if (at === 'git/trees/root') return json({ truncated: false, tree: [{ path: 'src', mode: '040000', sha: 'src' }, { path: 'link', mode: '120000', sha: 'l' }, ...Object.entries(FILES).filter(([name]) => !name.includes('/')).map(([name, { mode }]) => ({ path: name, mode: mode ?? '100644', sha: name }))] })
@@ -121,6 +139,7 @@ function host(forge: 'github' | 'gitlab' | 'gitea', { login = 'helper', own = 'm
         if (!at.startsWith('git/')) expect(query).toBe(`ref=${BASE}`)
         return json({ type: 'file', sha: 'blob', blob_id: 'blob', size: file.text.length, content: b64(file.text) })
       }
+      if (forge === 'gitlab' && at === 'members/all/7') return json({ id: 7, access_level: admin ? 40 : 30 })
       if (/^(?:issues|merge_requests)\/12$/u.test(at)) return json({ web_url: `${page}/-/${at}` })
       return json({ message: 'Not Found' }, 404)
     }
@@ -160,6 +179,19 @@ describe.each(['github', 'gitlab', 'gitea'] as const)('on %s', (forge) => {
     expect(await bot.has(repository, 'helper')).toBe(false)
     expect(await failure(bot.comment(repository, 'helper', thread, 'Done', signal))).toEqual(['none', expect.stringContaining('There is no token')])
     expect(writes()).toEqual([])
+  })
+
+  test('nothing is sent while the host does not say what the account may do', async () => {
+    const silent = {
+      github: [{}, { permissions: null }, { permissions: { push: true } }, { permissions: { admin: false, push: true } }],
+      gitea: [{}, { permissions: null }, { permissions: { push: true } }],
+      gitlab: [{ message: '404 Not found' }, {}, { id: 7 }, { id: 8, access_level: 30 }, { id: 7, access_level: '30' }],
+    }[forge]
+    for (const said of silent) {
+      const { bot, repository, writes } = host(forge, { answer: ({ url }) => url === (forge === 'gitlab' ? 'projects/team%2Fdemo/members/all/7' : 'repos/team/demo') ? Response.json(said, { status: 'message' in said ? 404 : 200 }) : undefined })
+      for (const work of [() => bot.comment(repository, 'helper', thread, 'Done', signal), () => bot.save(repository, 'helper', TOKEN, signal), () => bot.compare(repository, 'helper', BASE, [{ path: 'src/a.ts', text: 'x' }], signal)]) expect([said, await failure(work())]).toEqual([said, ['none', expect.stringContaining('does not say what @helper may do')]])
+      expect(writes()).toEqual([])
+    }
   })
 
   test('a draft is one commit on the commit of the run, in a new branch, with exactly the files that were compared', async () => {
@@ -220,9 +252,28 @@ describe.each(['github', 'gitlab', 'gitea'] as const)('on %s', (forge) => {
     expect(await comment(() => new Response(null, { status: 302, headers: { location: 'https://evil.example' } }))).toEqual(['none', expect.stringContaining('another address')])
     for (const lost of [() => new Response('bad gateway', { status: 502 }), () => new Error('socket closed'), () => new Response('<html>')]) expect(await comment(lost)).toEqual(['unknown', expect.stringContaining('not clear')])
 
+    // Only a clear refusal of the first step can be tried again.
+    let first: (() => Response) | undefined
+    const tried = async (): Promise<{ open: () => Promise<[string, string]>; writes: () => unknown[] }> => {
+      const { bot, repository, writes } = host(forge, { answer: ({ method }) => { const now = method === 'POST' ? first : undefined; if (now) first = undefined; return now?.() } })
+      const proposal = await bot.compare(repository, 'helper', BASE, [{ path: 'src/a.ts', text: 'x' }], signal)
+      return { open: () => failure(proposal.open('bundsh/x', 'T', '', signal)), writes }
+    }
+    const no = await tried()
+    first = () => Response.json({ message: 'try later' }, { status: 403 })
+    expect(await no.open()).toEqual(['none', expect.stringContaining('try later')])
+    expect(await no.open()).toEqual(['sent', ''])
+    expect(await no.open()).toEqual(['none', expect.stringContaining('already')])
+    const lost = await tried()
+    first = () => new Response('bad gateway', { status: 502 })
+    expect((await lost.open())[0]).toBe('unknown')
+    expect(await lost.open()).toEqual(['none', expect.stringContaining('already')])
+    expect(lost.writes()).toHaveLength(1)
+
     const refused = host(forge, { answer: ({ method, url }) => method === 'POST' && /pulls$|merge_requests$/u.test(url) ? Response.json({ message: 'no drafts here' }, { status: 422 }) : undefined })
     const proposal = await refused.bot.compare(refused.repository, 'helper', BASE, [{ path: 'src/a.ts', text: 'x' }], signal)
     expect(await failure(proposal.open('bundsh/x', 'T', '', signal))).toEqual(['branch', expect.stringContaining('no drafts here')])
+    expect(await failure(proposal.open('bundsh/x', 'T', '', signal))).toEqual(['none', expect.stringContaining('already')])
   })
 })
 
@@ -244,12 +295,13 @@ test('GitHub itself has its interface at another address, and each account and h
 
 describe('the outbox', () => {
   function setting(outcome?: 'none' | 'branch' | 'unknown') {
+    const folder = temp()
     const root = realpathSync.native(temp())
     writeFileSync(join(root, 'a.ts'), 'shown\n')
     const repository = { forge: 'github', host: 'github.com', owner: 'team', name: 'demo' }
     const store = new Store(temp())
     store.add(repository, 'helper')
-    const log = new RunLog(temp())
+    const log = new RunLog(folder)
     const session = newSessionId()
     const run = log.begin({ session, repository: 'github.com/team/demo', entry: 'comment:1', what: 'issue #12 of team/demo', writer: 'ann on github.com', writerId: '1', workspace: 'w', number: 12, request: false })
     log.place(run, root, 'dsh-1', BASE)
@@ -268,7 +320,9 @@ describe('the outbox', () => {
       compare: async (_repository, _account, base, files): Promise<Proposal> => ({ target: 'main', ahead: 0, files: files.map(({ path, text }) => ({ path, before: null, after: text })), open: async (branch, title, body) => send([base, files, branch, title, body]) }),
     }
     const outbox = new Outbox(store, log, () => bot, new Map([[session, 'I did it\u202e']]), signal)
-    return { root, store, log, run, session, sent, state, outbox, letter: async (action: 'reply' | 'draft') => await outbox.change({ action, run }) as Letter, send: async (prepared: string, title = 'T', text = 'Hi') => await outbox.change({ action: 'send', prepared, title, text }) as Sent }
+    // Another bundsh with the same home.
+    const other = (): { outbox: Outbox; close: () => void } => { const own = new RunLog(folder); return { outbox: new Outbox(store, own, () => bot, new Map(), signal), close: () => { own.close() } } }
+    return { other, root, store, log, run, session, sent, state, outbox, letter: async (action: 'reply' | 'draft') => await outbox.change({ action, run }) as Letter, send: async (prepared: string, title = 'T', text = 'Hi') => await outbox.change({ action: 'send', prepared, title, text }) as Sent }
   }
 
   test('sends what was shown, also when the file changes afterwards, and once', async () => {
@@ -320,6 +374,45 @@ describe('the outbox', () => {
     const before = sent.length
     await expect(send(again.prepared)).rejects.toThrow('not in the inbox')
     expect(sent).toHaveLength(before)
+    log.close()
+  })
+
+  test('sends only while the log says what the user was shown, also between two processes', async () => {
+    const { other, log, run, session, sent, state, letter, send } = setting('unknown')
+    log.wrote(session, 'a.ts')
+    log.end(run, 'done')
+    const second = other()
+    const elsewhere = async (prepared: string) => await second.outbox.change({ action: 'send', prepared, title: 'T', text: 'Hi' })
+    const [one, two] = [await letter('reply'), await letter('reply')]
+    const three = await second.outbox.change({ action: 'reply', run }) as Letter
+    expect([one.again, two.again, three.again]).toEqual([false, false, false])
+    await expect(send(one.prepared)).rejects.toThrow('failed: unknown')
+    // The others did not warn about that one. A refusal of theirs must not make the log forget it either.
+    state.outcome = 'none'
+    await expect(send(two.prepared)).rejects.toThrow('open it again')
+    await expect(elsewhere(three.prepared)).rejects.toThrow('open it again')
+    expect(sent).toHaveLength(1)
+    expect(log.list()[0]!.reply).toBe('unknown')
+
+    // Both of these warn about the first try, but not about each other.
+    const [four, five] = [await letter('reply'), await second.outbox.change({ action: 'reply', run }) as Letter]
+    expect([four.again, five.again]).toEqual([true, true])
+    state.outcome = 'unknown'
+    await expect(send(four.prepared)).rejects.toThrow('failed: unknown')
+    await expect(elsewhere(five.prepared)).rejects.toThrow('open it again')
+    expect(sent).toHaveLength(2)
+    second.close()
+
+    // What a try leaves in the log never covers what another one learned meanwhile.
+    const before = log.origin(run)!.reply
+    const first = log.sending(run, 'reply', before)!
+    const later = log.sending(run, 'reply', first)!
+    log.refused(run, 'reply', first, null)
+    expect(log.origin(run)!.reply).toBe(later)
+    log.sent(run, 'reply', 'https://github.com/x')
+    log.refused(run, 'reply', later, first)
+    expect(log.origin(run)!.reply).toBe('https://github.com/x')
+    expect(log.sending(run, 'reply', 'https://github.com/x')).toBeUndefined()
     log.close()
   })
 

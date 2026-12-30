@@ -27,7 +27,7 @@ export interface Proposal {
   /** Commits of the base that are not in `target`, so the draft would show them too. */
   readonly ahead: number
   readonly files: readonly ChangedFile[]
-  /** Once. Sends exactly `files`. */
+  /** Sends exactly `files`, once. After a refusal that changed nothing, it can be tried again. */
   open(branch: string, title: string, body: string, signal: AbortSignal): Promise<string>
 }
 
@@ -120,7 +120,12 @@ export class Bot {
         const now = await this.#signedIn(repository, account, sending)
         this.#allowed(now.token, body, title)
         open = true
-        await this.#once(() => now.api.push(from, branch, title, changed, sending))
+        try {
+          await this.#once(() => now.api.push(from, branch, title, changed, sending))
+        } catch (error) {
+          if (error instanceof BotError && error.outcome === 'none') open = false
+          throw error
+        }
         try {
           return await now.api.draft(branch, from.target, title, body, sending)
         } catch (error) {
@@ -161,6 +166,7 @@ export class Bot {
       const [who, admin, own] = await Promise.all([api.who(signal), api.isAdmin(signal), this.own(repository, signal)])
       if (!same(who.login, account)) throw new BotError(`That token belongs to @${who.login}, not to @${account}.`, 'none')
       if (same(who.login, own)) throw new BotError(`You are signed in as @${own} yourself. The inbox writes only with a separate account, so that others can tell you apart and it cannot do what you can.`, 'none')
+      if (!who.admin && admin === undefined) throw new BotError(`${host} does not say what @${who.login} may do in ${owner}/${name}. ${forge === 'gitlab' ? 'Make it a member with the role Developer' : 'Give it the right to write'}, and check that its token may read that.`, 'none')
       if (who.admin || admin) throw new BotError(`@${who.login} may manage ${owner}/${name}. Give it only the right to write, so that it cannot change the rules that protect your branches.`, 'none')
       return api
     } catch (error) {

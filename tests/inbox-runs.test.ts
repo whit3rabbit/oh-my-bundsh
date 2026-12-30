@@ -414,7 +414,7 @@ test.skipIf(windows)('after a run, a click sends an answer and a draft as the se
       const at = path.replace('repos/team/demo/', '')
       const page = `https://${host}/team/demo`
       const answers: Record<string, unknown> = {
-        'GET user': { login: 'helper' }, 'GET repos/team/demo': { default_branch: 'main', permissions: { admin: false, push: true } },
+        'GET user': { login: 'helper' }, 'GET repos/team/demo': { default_branch: 'main', permissions: { admin: false, maintain: false, push: true } },
         [`GET git/commits/${commit}`]: { tree: { sha: 't' } }, 'GET git/trees/t': { tree: [{ path: 'a.txt', mode: '100644', sha: 'a' }] }, 'GET git/blobs/a': { size: 9, content: Buffer.from('original\n').toString('base64') },
         [`GET compare/main...${commit}?per_page=1`]: { ahead_by: 0 },
         'POST issues/1/comments': { html_url: `${page}/issues/1#c` }, 'POST git/trees': { sha: 't2' }, 'POST git/commits': { sha: 'c2' }, 'POST git/refs': {}, 'POST pulls': { html_url: `${page}/pull/2` },

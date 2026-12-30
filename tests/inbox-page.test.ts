@@ -289,7 +289,7 @@ test('a draft shows every change, warns, and is sent only by its own button, wit
   show()
   await press('Open a draft: issue #12 of team/demo')
   await until(() => text().includes('src/a.ts'))
-  for (const part of ['The agent wrote this after it read text by ann on github.com', 'with its secrets', 'no answer came', '2 commits that main does not have', '-<i>old</i>', 'b.ts (new)', 'bundsh/inbox-1-x']) expect(text()).toContain(part)
+  for (const part of ['The agent wrote this after it read text by ann on github.com', 'with its secrets', '@dependabot merge', 'no answer came', '2 commits that main does not have', '-<i>old</i>', 'b.ts (new)', 'bundsh/inbox-1-x']) expect(text()).toContain(part)
   expect(sent).toEqual([{ action: 'draft', run: 1 }])
   // The changes come before the fields, and their number before the changes: nobody should miss them.
   expect(text()).toContain('It changes 2 files. Every changed line is shown here: src/a.ts, b.ts.')

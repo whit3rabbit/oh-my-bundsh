@@ -17,28 +17,41 @@ const KEYS = new RegExp([
   ].join('|')})`,
 ].join('|'), 'giu')
 
-/** Folders and files that decide what CI, Git, an editor or an agent runs. Compared without case, as macOS and Windows do. */
+/** Folders and files that decide what CI, Git, an editor or an agent runs, or who must review. Compared by `fold()`. */
 const FOLDERS = new Set([
   '.github', '.gitlab', '.gitea', '.forgejo', '.circleci', '.buildkite', '.woodpecker', '.teamcity', '.azure-pipelines',
   '.husky', '.githooks', '.git-hooks', '.vscode', '.idea', '.devcontainer', '.zed',
-  '.claude', '.claude-plugin', '.agents', '.codex', '.cursor', '.gemini', '.windsurf', '.continue', '.roo', '.clinerules', '.opencode', '.kiro', '.dsh', '.bundsh', '.git',
+  '.claude', '.claude-plugin', '.agents', '.codex', '.cursor', '.gemini', '.windsurf', '.continue', '.roo', '.clinerules', '.opencode', '.kiro', '.junie', '.amazonq', '.dsh', '.bundsh', '.git',
 ])
 const FILES = new Set([
+  'codeowners',
   'jenkinsfile', 'appveyor.yml', '.appveyor.yml', 'bitbucket-pipelines.yml', 'cloudbuild.yaml', 'cloudbuild.yml', 'buildspec.yml',
   '.gitattributes', '.gitmodules', '.gitconfig', '.lfsconfig', '.envrc',
   'agents.md', 'agents.override.md', 'claude.md', 'claude.local.md', 'gemini.md', 'copilot-instructions.md', 'skill.md', '.cursorrules', '.windsurfrules', '.clinerules', '.roorules', '.mcp.json', 'mcp.json',
 ])
-const STARTS = ['.gitlab-ci', 'azure-pipelines', '.travis.', '.drone.', '.woodpecker.', '.cirrus.', '.pre-commit-config.', 'lefthook', '.lefthook', '.huskyrc', '.lintstagedrc', 'jenkinsfile.']
+const STARTS = ['.gitlab-ci', 'azure-pipelines', '.travis.', '.drone.', '.woodpecker.', '.cirrus.', '.pre-commit-config.', 'lefthook', '.lefthook', '.huskyrc', '.aider.', '.lintstagedrc', 'jenkinsfile.']
+
+/**
+ * Names that macOS and Windows take for the same get the same text. Lower case alone is not enough: both open `.hu\u017fky`
+ * as `.husky`. It may join more names than they do, which only refuses more.
+ */
+const fold = (path: string): string => path.normalize('NFKC').toUpperCase().toLowerCase().normalize('NFKC')
 
 /** Whether a file can start programs, or tell an agent what to do, once it is on the host. */
 export function isProtected(path: string): boolean {
-  const parts = path.toLowerCase().split('/')
+  const parts = fold(path).split('/')
   const name = parts.pop()!
   return parts.some(part => FOLDERS.has(part)) || FILES.has(name) || STARTS.some(start => name.startsWith(start))
 }
 
+/**
+ * A name that is another one on Windows, or looks like another one: a dot or space at the end is dropped there, a colon
+ * starts a stream of the file, `GITHUB~1` is the short name of `.github`, and nobody sees a joiner.
+ */
+const DISGUISED = /[.\s]$|:|^[^.]{1,6}~\d|\p{Default_Ignorable_Code_Point}/u
+
 /** A path as the hosts take it, which leads nowhere else on any system. */
-export const isPath = (path: string): boolean => path.length <= 1_000 && reveal(path) === path && !/[\\\n\t]/u.test(path) && path.split('/').every(part => part !== '' && part !== '.' && part !== '..')
+export const isPath = (path: string): boolean => path.length <= 1_000 && reveal(path) === path && !/[\\\n\t]/u.test(path) && path.split('/').every(part => part !== '' && !DISGUISED.test(part))
 
 /** Whether `text` has something that looks like a key and is not in `known`. */
 export function hasKey(text: string, token: string, known = ''): boolean {
@@ -50,7 +63,10 @@ export function hasKey(text: string, token: string, known = ''): boolean {
 const MAX_TITLE = 250
 const MAX_BODY = 50_000
 
-/** @throws why a title or text is not sent. */
+/**
+ * It cannot know the commands of other bots, such as `@dependabot merge`, so the page warns about those.
+ * @throws why a title or text is not sent.
+ */
 export function checkText(token: string, body: string, title?: string): void {
   if (title !== undefined) {
     if (title.trim() === '' || title.length > MAX_TITLE || /[\r\n]/u.test(title)) throw new Error(`The title must be one line of at most ${MAX_TITLE} characters.`)

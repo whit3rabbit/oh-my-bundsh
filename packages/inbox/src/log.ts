@@ -26,7 +26,7 @@ const MIGRATIONS = [`
   ALTER TABLE runs ADD COLUMN number INTEGER;
   ALTER TABLE runs ADD COLUMN request INTEGER;
   ALTER TABLE runs ADD COLUMN base TEXT;
-  -- The address of what was sent, 'unknown' from the moment it is on its way, or null.
+  -- The address of what was sent, 'unknown' with a mark from the moment it is on its way, or null.
   ALTER TABLE runs ADD COLUMN reply TEXT;
   ALTER TABLE runs ADD COLUMN draft TEXT;
   CREATE TABLE written (run INTEGER NOT NULL REFERENCES runs(id), path TEXT NOT NULL, PRIMARY KEY (run, path)) STRICT, WITHOUT ROWID;
@@ -48,6 +48,11 @@ interface Row {
   status: RunStatus; reason: string | null; tokens: number; refused: number
   repository: string; files: number; reply: string | null; draft: string | null
 }
+
+const UNKNOWN = 'unknown'
+/** Whether the user should look at the host first: something was on its way, and nobody knows whether it arrived. */
+export const isUnclear = (where: string | null): boolean => where?.split(' ')[0] === UNKNOWN
+const withoutMark = (where: string | null): string | null => isUnclear(where) ? UNKNOWN : where
 
 export class RunLog {
   #db: Database | undefined
@@ -134,7 +139,7 @@ export class RunLog {
     if (!db) return []
     this.#recover(db)
     const rows = db.query('SELECT *, (SELECT count(*) FROM written WHERE run = id) AS files FROM runs ORDER BY id DESC LIMIT ?').all(SHOWN) as Row[]
-    return rows.map(({ id, what, writer, session, branch, started_at: startedAt, ended_at: endedAt, status, reason, tokens, refused, repository, files, reply, draft }) => ({ id, what, writer, session, branch, startedAt, endedAt, status, reason, tokens, refused, repository, files, reply, draft }))
+    return rows.map(({ id, what, writer, session, branch, started_at: startedAt, ended_at: endedAt, status, reason, tokens, refused, repository, files, reply, draft }) => ({ id, what, writer, session, branch, startedAt, endedAt, status, reason, tokens, refused, repository, files, reply: withoutMark(reply), draft: withoutMark(draft) }))
   }
 
   /** Only one run works at a time, in all processes together, and none starts once a limit is reached. */
@@ -174,13 +179,22 @@ export class RunLog {
   }
   /**
    * Before it is sent, so that a bundsh that ends meanwhile leaves "unknown" and not "nothing was sent".
-   * @returns whether nobody sent one yet.
+   * One step, because another window or bundsh can send at the same time.
+   * @param shown - what `origin()` said when the user was shown the text.
+   * @returns the mark of this try, or undefined if something was sent or tried since.
    */
-  sending(id: number, what: 'reply' | 'draft'): boolean {
-    return this.#open(false)?.query(`UPDATE runs SET ${what} = 'unknown' WHERE id = ? AND (${what} IS NULL OR ${what} = 'unknown')`).run(id).changes === 1
+  sending(id: number, what: 'reply' | 'draft', shown: string | null): string | undefined {
+    if (shown !== null && !isUnclear(shown)) return undefined
+    // Each try has its own, or two that both followed the same unclear one would not see each other.
+    const mark = `${UNKNOWN} ${crypto.randomUUID()}`
+    return this.#open(false)?.query(`UPDATE runs SET ${what} = ? WHERE id = ? AND ${what} IS ?`).run(mark, id, shown).changes === 1 ? mark : undefined
   }
-  /** @param where - an address, or null if the host refused. */
-  sent(id: number, what: 'reply' | 'draft', where: string | null): void {
+  /** The host refused, so the log says again what it said before this try, unless something else was sent or tried since. */
+  refused(id: number, what: 'reply' | 'draft', mark: string, before: string | null): void {
+    this.#open(false)?.query(`UPDATE runs SET ${what} = ? WHERE id = ? AND ${what} = ?`).run(before, id, mark)
+  }
+  /** @param where - an address. It counts whatever others tried meanwhile. */
+  sent(id: number, what: 'reply' | 'draft', where: string): void {
     this.#open(false)?.query(`UPDATE runs SET ${what} = ? WHERE id = ?`).run(where, id)
   }
   working(id: number): void {

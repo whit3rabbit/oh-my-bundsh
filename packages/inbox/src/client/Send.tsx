@@ -117,6 +117,7 @@ export function SendDialog({ run, kind, onClose, onSent }: { run: Run; kind: 're
           <>
             <p className={css.warning} role="note">
               The agent wrote this after it read text by {run.writer}. Read all of it: everyone who can see {letter.what} on {letter.host} will see it.
+              {' '}Other bots there may take a line as an order, such as <code>@dependabot merge</code>, and this account may write. Nothing here can recognize all of those.
               {draft && ' CI of the repository may run the code of the new branch at once, with its secrets.'}
             </p>
             {letter.again && <p className={css.error}>Something was sent before, and no answer came. Look at the host first, or it may be there twice.</p>}

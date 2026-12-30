@@ -23,8 +23,8 @@ type Changed = ChangedFile & { readonly old: Base | undefined }
 
 export interface Api {
   who(signal: AbortSignal): Promise<{ login: string; admin: boolean }>
-  /** Whether it may change the settings of the repository. */
-  isAdmin(signal: AbortSignal): Promise<boolean>
+  /** Whether it may change the settings of the repository, or undefined if the host does not say. */
+  isAdmin(signal: AbortSignal): Promise<boolean | undefined>
   comment(thread: Thread, body: string, signal: AbortSignal): Promise<string>
   /** @returns undefined if the host has no such commit. */
   base(sha: string, signal: AbortSignal): Promise<From | undefined>
@@ -73,7 +73,7 @@ export function apiOf(repository: Repository, ask: Ask): Api {
 }
 
 /** What GitHub and Gitea have in common. */
-function shared(root: string, ask: Ask): Pick<Api, 'who' | 'isAdmin' | 'comment'> & { target(signal: AbortSignal): Promise<string> } {
+function shared(root: string, ask: Ask, rights: readonly string[]): Pick<Api, 'who' | 'isAdmin' | 'comment'> & { target(signal: AbortSignal): Promise<string> } {
   const about = async (signal: AbortSignal): Promise<Readonly<Record<string, unknown>>> => fields(await ask('GET', root, undefined, signal))
   return {
     async who(signal) {
@@ -81,8 +81,9 @@ function shared(root: string, ask: Ask): Pick<Api, 'who' | 'isAdmin' | 'comment'
       return { login: need(user.login, 'account'), admin: user.site_admin === true || user.is_admin === true }
     },
     async isAdmin(signal) {
-      const { admin, maintain } = fields((await about(signal)).permissions)
-      return admin === true || maintain === true
+      const permissions = fields((await about(signal)).permissions)
+      const held = rights.map(right => permissions[right])
+      return held.includes(true) ? true : held.every(right => right === false) ? false : undefined
     },
     async comment({ number }, body, signal) {
       return web(fields(await ask('POST', `${root}/issues/${number}/comments`, { body }, signal)).html_url) ?? ''
@@ -92,7 +93,7 @@ function shared(root: string, ask: Ask): Pick<Api, 'who' | 'isAdmin' | 'comment'
 }
 
 function github(root: string, ask: Ask): Api {
-  const { target, ...common } = shared(root, ask)
+  const { target, ...common } = shared(root, ask, ['admin', 'maintain'])
   return {
     ...common,
     async base(sha, signal) {
@@ -143,7 +144,7 @@ function github(root: string, ask: Ask): Api {
 }
 
 function gitea(root: string, ask: Ask): Api {
-  const { target, ...common } = shared(root, ask)
+  const { target, ...common } = shared(root, ask, ['admin'])
   return {
     ...common,
     async base(sha, signal) {
@@ -192,8 +193,13 @@ function gitlab(root: string, ask: Ask): Api {
       return { login: need(user.username, 'account'), admin: user.is_admin === true }
     },
     async isAdmin(signal) {
-      const { project_access: project, group_access: group } = fields((await about(signal)).permissions)
-      return [project, group].some(access => Number(fields(access).access_level) >= MAINTAINER)
+      // `permissions` of the project leaves out groups that were invited. This is the level that GitLab enforces, from all
+      // of them. An account finds itself here if it is a member in any way, so "not found" is no answer to trust.
+      const id = Number(fields(await ask('GET', 'user', undefined, signal)).id)
+      if (!Number.isSafeInteger(id)) return undefined
+      const member = await orMissing(ask('GET', `${root}/members/all/${id}`, undefined, signal))
+      const { id: found, access_level: level } = fields(member)
+      return found === id && typeof level === 'number' ? level >= MAINTAINER : undefined
     },
     async comment({ number, request }, body, signal) {
       const kind = request ? 'merge_requests' : 'issues'
