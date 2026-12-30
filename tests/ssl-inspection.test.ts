@@ -422,8 +422,9 @@ describe('the proxy', () => {
       silent.resume().write(`CONNECT 127.0.0.1:${securePort} HTTP/1.1\r\n\r\n`)
       expect(await closed(silent)).toBe(true)
       const many = await Promise.all(Array.from({ length: 12 }, open))
-      many.forEach(socket => socket.resume())
-      expect(await closed(many.at(-1)!)).toBe(true)
+      // Linux hands over a connection only once something arrived on it, so silent ones would never be counted there.
+      for (const socket of many) socket.resume().write('GET / HTTP/1.1\r\n')
+      await until(() => many.filter(socket => socket.destroyed || socket.readableEnded).length === 4, 3_000)
       for (const socket of many) socket.destroy()
       await until(async () => (await ask(port, '/').catch(() => undefined))?.status === 200)
     }, { connectMs: 300, maxConnections: 8 })
