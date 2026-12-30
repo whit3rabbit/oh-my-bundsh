@@ -36,7 +36,8 @@ describe('in the Web UI', () => {
     url = /dsh web: (\S+)/u.exec(app.stdout())?.[1] ?? ''
     const cookie = (await fetch(url, { redirect: 'manual' })).headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
     request = (path, init) => fetch(new URL(path, url), { ...init, headers: { cookie } })
-  }, 60_000)
+    // Each plugin takes the engine up to a second on a slow computer, so all of them take longer with every new one.
+  }, 60_000 + names.length * 2_000)
   afterAll(async () => { await app.stop() })
 
   test('the engine finds a title, an explanation and an icon for every plugin, also for one that is off', () => {
