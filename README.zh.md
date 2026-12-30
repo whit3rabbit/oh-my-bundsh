@@ -73,7 +73,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ## 功能
 
-![33 个自带插件，按任务分组。其中 29 个默认开启，worktree、pet、genui 和 auto 默认关闭。](assets/features.svg)
+![34 个自带插件，按任务分组。其中 29 个默认开启，worktree、pet、genui、auto 和 ssl-inspection 默认关闭。](assets/features.svg)
 
 在**插件 > Oh My BunDSH** 下开关插件，或使用 `bundsh plugin`。[更新日志](CHANGELOG.md)说明各版本带来了什么，以及哪些内容尚未发布。
 
@@ -136,6 +136,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [worktree](packages/worktree/README.md) | 让 agent 使用单独的 Git 分支和目录。 |
 | [pet](packages/pet/README.md) | 养一只宠物，它显示你的会话状态，并让你回应会话的请求。 |
 | [genui](packages/genui/README.md) | 让模型用图表、表格和计算器回答。 |
+| [ssl-inspection](packages/ssl-inspection/README.md) | 通过你电脑上的代理，查看、暂停和修改其他程序通过 HTTPS 发送的内容。 |
 | [auto](packages/auto/README.md) | **实验性功能。** 由一个模型标出有破坏性的工具调用，供你审查。它可能漏掉风险。托管模型会[收到该调用和你的消息](packages/auto/README.md#choose-who-checks)。 |
 
 </details>
@@ -202,6 +203,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 - `bundsh setup`、`bundsh plugin`、`/marketplace`、`/skills add` 和 `update`，以及 Skills 页面的 Marketplace 标签页
 - `/auto setup`、使用托管模型的 Auto mode，以及连接 Petdex 后的**设置 > Pet**
 - 更新价格时的**设置 > Prices**，以及在那里开启自动更新后的 Session info
+- SSL inspection 的代理：在你开启它之后，为你让其经过代理的程序联网
 
 详情见引擎的[隐私记录](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md)。
 
