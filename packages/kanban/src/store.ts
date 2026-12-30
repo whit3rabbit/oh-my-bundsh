@@ -330,7 +330,8 @@ export class BoardStore {
     return rows.map(row => ({ ...row, actor: JSON.parse(row.actor) as History['actor'] }))
   }
 
-  create(actor: Actor, workspace: string, title: string, body = ''): Card {
+  /** @param maker - who made the card, if somebody else wrote its text. */
+  create(actor: Actor, workspace: string, title: string, body = '', maker = actor): Card {
     const [name, text] = [oneLine(writtenBy(actor, title)), checked('text', writtenBy(actor, body), LIMITS.body, true)]
     if (!this.open()) throw new BoardError('not-found', 'This workspace has no board.')
     return this.write((db) => {
@@ -340,7 +341,7 @@ export class BoardStore {
       const [by, now] = [JSON.stringify(actor), Date.now()]
       const { id } = db.query(`INSERT INTO cards (workspace, title, body, status, position, revision, author, editor, created_at, updated_at)
         VALUES (?, ?, ?, 'todo', ?, 1, ?, ?, ?, ?) RETURNING id`).get(workspace, name, text, last + 1, by, by, now, now) as { id: number }
-      this.log(db, id, actor, 'created')
+      this.log(db, id, maker, 'created')
       return this.get(id)
     })
   }

@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-commands'
+import { cardsOf } from './cards.ts'
 import { workspaceOf, type Engine } from './engine.ts'
 import { serveMcp, type WebServer } from './mcp.ts'
 import { registerRoutes, type RouteHost } from './routes.ts'
@@ -31,6 +32,7 @@ export function apply(ctx: Context): void {
   const runs = new Runs(engine, store, changed)
   runs.follow(ctx)
   const boardsChanged = registerTool(ctx, engine, store)
+  ctx.provide('bundshKanbanCards' as never, cardsOf(engine, store) as never)
 
   ctx.commands.register({
     name: 'kanban',

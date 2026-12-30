@@ -1,5 +1,6 @@
 /** Reads the repositories of the user, and keeps what it read in memory only. */
-import type { EventReader, ForgeEvent } from './engine.ts'
+import { cardOf } from './card.ts'
+import type { Cards, EventReader, ForgeEvent } from './engine.ts'
 import { itemOf } from './mention.ts'
 import { DAYS, type Change, type Snapshot, type Source } from './shared.ts'
 import { InboxError, keyOf, type Store } from './store.ts'
@@ -16,8 +17,8 @@ export class Inbox {
   readonly #checked = new Map<string, Checked>()
   readonly #running = new Map<string, Promise<void>>()
 
-  /** @param reader - asked for each time: the forge plugin can be turned on and off. */
-  constructor(private readonly store: Store, private readonly reader: () => EventReader | undefined, private readonly stopped: AbortSignal, private readonly now: () => number = Date.now) {}
+  /** @param reader - asked for each time, as `cards` is: the plugins behind them can be turned on and off. */
+  constructor(private readonly store: Store, private readonly reader: () => EventReader | undefined, private readonly cards: () => Cards | undefined, private readonly stopped: AbortSignal, private readonly now: () => number = Date.now) {}
 
   /** @param again - whether to ask the hosts even if the last answer is fresh. */
   async read(again: boolean): Promise<Snapshot> {
@@ -32,7 +33,8 @@ export class Inbox {
     return this.#snapshot(reader !== undefined)
   }
 
-  change(change: Change): void {
+  /** @returns the number of the card, if one was made. */
+  change(change: Change): number | undefined {
     switch (change.action) {
       case 'add': {
         const reader = this.reader()
@@ -51,7 +53,30 @@ export class Inbox {
         return
       case 'done':
         this.store.mark(change.key, change.id, change.done)
+        return
+      case 'card': return this.#card(change)
     }
+  }
+
+  /** Only a click of the user may lead here. Nothing in it waits, so two clicks cannot make two cards. */
+  #card({ key, id, board }: Extract<Change, { action: 'card' }>): number {
+    const cards = this.cards()
+    if (cards === undefined) throw new InboxError('Turn on the plugin Kanban first.')
+    const watched = this.store.list().find(entry => entry.key === key)
+    const { events = [], since = 0 } = this.#checked.get(key) ?? {}
+    const event = events.find(other => other.id === id)
+    const item = watched && event && itemOf(event, watched.account, since, new Set())
+    if (!item) throw new InboxError('That entry is not in the inbox any more. Press Check now.')
+    const old = watched.cards[id]
+    if (old !== undefined && cards.has(old)) throw new InboxError(`Card ${old} was made of it already.`)
+    let card: number
+    try {
+      card = cards.add(board, cardOf(watched.repository, watched.account, item.reason, event))
+    } catch (error) {
+      throw new InboxError(error instanceof Error ? error.message : String(error))
+    }
+    this.store.mark(key, id, true, card)
+    return card
   }
 
   #check(reader: EventReader, key: string, repository: Source['repository'], again: boolean): Promise<void> {
@@ -76,11 +101,12 @@ export class Inbox {
   }
 
   #snapshot(available: boolean): Snapshot {
-    const sources = this.store.list().map(({ key, repository, account, done }): Source => {
+    const cards = this.cards()
+    const sources = this.store.list().map(({ key, repository, account, done, cards: made }): Source => {
       const { events = [], truncated = false, since = 0, checkedAt = null, error = null } = this.#checked.get(key) ?? {}
       const ids = new Set(done)
-      return { key, repository, account, truncated, checkedAt, error, items: events.flatMap(event => itemOf(event, account, since, ids) ?? []) }
+      return { key, repository, account, truncated, checkedAt, error, items: events.flatMap(event => itemOf(event, account, since, ids, made[event.id] !== undefined && cards?.has(made[event.id]!) ? made[event.id] : null) ?? []) }
     })
-    return { available, sources }
+    return { available, boards: cards?.boards() ?? null, sources }
   }
 }

@@ -22,7 +22,7 @@ let looks: boolean[]
 let refusal: string | undefined
 
 const item = (id: string, more: Partial<Item> = {}): Item => ({
-  id, reason: 'mention', number: 12, request: false, title: `Title ${id}`, open: true, url: 'https://github.com/team/demo/issues/12', author: { login: 'ann', bot: false }, text: 'Hi @helper', at: '2026-12-29T10:00:00.000Z', edited: false, done: false, ...more,
+  id, reason: 'mention', number: 12, request: false, title: `Title ${id}`, open: true, url: 'https://github.com/team/demo/issues/12', author: { login: 'ann', bot: false }, text: 'Hi @helper', at: '2026-12-29T10:00:00.000Z', edited: false, done: false, card: null, ...more,
 })
 const source = (more: Partial<Source> = {}): Source => ({ key: 'github.com/team/demo', repository: { forge: 'github', host: 'github.com', owner: 'team', name: 'demo' }, account: 'helper', items: [], truncated: false, checkedAt: 1, error: null, ...more })
 
@@ -36,7 +36,7 @@ beforeAll(() => {
       if (url !== CHANGE_ROUTE) { looks.push(body.again); return Response.json(snapshot) }
       if (refusal) return Response.json({ error: refusal }, { status: 400 })
       changes.push(body)
-      return Response.json({})
+      return Response.json(body.action === 'card' ? { card: 7 } : {})
     },
   })
   const React = requireReact('react')
@@ -60,7 +60,7 @@ afterAll(() => {
   }
 })
 beforeEach(() => {
-  snapshot = { available: true, sources: [] }
+  snapshot = { available: true, boards: null, sources: [] }
   changes = []
   looks = []
   refusal = undefined
@@ -98,7 +98,7 @@ test('adds a repository, shows a refusal, and keeps what was typed then', async 
   await until(() => text().includes(refusal!))
   expect(all<HTMLInputElement>('input')[0]!.value).toBe('https://github.com/team/demo')
   refusal = undefined
-  snapshot = { available: true, sources: [source()] }
+  snapshot = { available: true, boards: null, sources: [source()] }
   await press('Add')
   await until(() => text().includes('github.com/team/demo'))
   expect(changes).toEqual([{ action: 'add', address: 'https://github.com/team/demo', account: 'helper' }])
@@ -107,7 +107,7 @@ test('adds a repository, shows a refusal, and keeps what was typed then', async 
 })
 
 test('shows the newest first, as text, and hides what is done', async () => {
-  snapshot = { available: true, sources: [
+  snapshot = { available: true, boards: null, sources: [
     source({ items: [item('comment:1', { text: '<b>bold</b>', edited: true }), item('comment:2', { done: true, title: 'Old one' })] }),
     source({ key: 'gitlab.com/a/b', repository: { forge: 'gitlab', host: 'gitlab.com', owner: 'a', name: 'b' }, items: [item('request:5', { number: 5, request: true, reason: 'assigned', title: '', at: '2026-12-30T10:00:00.000Z', author: { login: 'ci', bot: true }, open: false })] }),
   ] }
@@ -129,8 +129,38 @@ test('shows the newest first, as text, and hides what is done', async () => {
   await until(() => looks.includes(true))
 })
 
+test('makes a card on a board that the user can see, and never guesses one', async () => {
+  const boards = [{ id: 'w1', title: 'Website' }, { id: 'w2', title: 'Notes' }]
+  snapshot = { available: true, boards, sources: [source({ items: [item('comment:1'), item('comment:2', { card: 3 })] })] }
+  show()
+  await until(() => text().includes('card #3'))
+  // Not again while there is a card.
+  expect(all('button').filter(button => button.textContent === 'Make a card')).toHaveLength(1)
+  await press('Make a card: Title comment:1')
+  const board = await until(() => all<HTMLSelectElement>('select')[0])
+  expect(board.value).toBe('')
+  expect(all<HTMLButtonElement>('button').find(button => button.textContent === 'Add to To do')!.disabled).toBe(true)
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(board), 'value')!.set!.call(board, 'w2')
+  board.dispatchEvent(new window.Event('change', { bubbles: true }))
+  expect(changes).toEqual([])
+  await press('Add to To do')
+  await until(() => text().includes('Card #7 is in To do on the board of Notes.'))
+  expect(changes).toEqual([{ action: 'card', key: 'github.com/team/demo', id: 'comment:1', board: 'w2' }])
+})
+
+test('chooses the board with the name of the repository, and says when there is none', async () => {
+  snapshot = { available: true, boards: [{ id: 'w1', title: 'Website' }, { id: 'w2', title: 'Demo' }], sources: [source({ items: [item('comment:1')] })] }
+  show()
+  await press('Make a card: Title comment:1')
+  expect((await until(() => all<HTMLSelectElement>('select')[0])).value).toBe('w2')
+  snapshot = { ...snapshot, boards: [] }
+  await press('Check now')
+  await until(() => text().includes('first create a board under Kanban'))
+  expect(all('button').some(button => button.textContent === 'Make a card')).toBe(false)
+})
+
 test('asks before it removes a repository, and says why a check failed', async () => {
-  snapshot = { available: true, sources: [source({ error: 'You are not signed in.', truncated: true })] }
+  snapshot = { available: true, boards: null, sources: [source({ error: 'You are not signed in.', truncated: true })] }
   show()
   await until(() => text().includes('You are not signed in.'))
   expect(text()).toContain('some of it was not read')
@@ -146,7 +176,7 @@ test('asks before it removes a repository, and says why a check failed', async (
 })
 
 test('without the forge plugin it says how to turn it on', async () => {
-  snapshot = { available: false, sources: [source()] }
+  snapshot = { available: false, boards: null, sources: [source()] }
   show()
   await until(() => text().includes('bundsh plugin enable forge'))
   expect(all('form')).toEqual([])

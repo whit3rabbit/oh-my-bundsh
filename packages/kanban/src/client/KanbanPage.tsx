@@ -126,8 +126,8 @@ function useDetail(id: number, moved: string): { detail: CardDetail | undefined;
   return { detail: state.detail, error: state.error, loading: state.loading }
 }
 
-/** Also when the user changed it last: they may have corrected one word of an agent's text. */
-const byAgent = ({ author, editor }: { author: Actor; editor: Actor }): boolean => author.kind !== 'user' || editor.kind !== 'user'
+/** Also when the user changed it last: they may have corrected one word of somebody else's text. */
+const byOthers = ({ author, editor }: { author: Actor; editor: Actor }): boolean => author.kind !== 'user' || editor.kind !== 'user'
 const writtenBy = ({ author, editor }: { author: Actor; editor: Actor }, nameOf: NameOf): string => {
   const [first, last] = [nameOf(author), nameOf(editor)]
   return first === last ? `Written by ${first}` : `Written by ${first}, last changed by ${last}`
@@ -155,7 +155,7 @@ function StartCard({ id, nameOf, onClose, onBack }: { id: number; nameOf: NameOf
         {card && (
           <>
             <p className={css.note}>A new session gets this text as your message. It works with the permissions of any new session (<strong>{detail.mode}</strong>). Comments are not sent.</p>
-            {byAgent(card) && <p className={css.warning} role="note">{writtenBy(card, nameOf)}. Read the text before you start it.</p>}
+            {byOthers(card) && <p className={css.warning} role="note">{writtenBy(card, nameOf)}. Read the text before you start it.</p>}
             <pre className={css.sent} tabIndex={0}>{spellOut(card.body ? `${card.title}\n\n${card.body}` : card.title)}</pre>
           </>
         )}
@@ -359,7 +359,7 @@ function CardTile({ card, waiting, dropBefore, nameOf, onOpen, onStart, onOpenSe
         <span>#{card.id}</span>
         {waiting && <Tag>Needs you</Tag>}
         {card.block && <Tag>{BLOCKS[card.block.kind]}</Tag>}
-        {byAgent(card) && <span title={writtenBy(card, nameOf)}>by an agent</span>}
+        {byOthers(card) && <span title={writtenBy(card, nameOf)}>by {card.author.kind === 'person' ? spellOut(card.author.login) : 'an agent'}</span>}
         {card.comments > 0 && <span>{card.comments} {card.comments === 1 ? 'comment' : 'comments'}</span>}
         {card.status === 'todo' && canStart(card) && <Button size="sm" variant="outline" className={css.start} aria-label={`Start ${labelTitle}`} onClick={onStart}>Start</Button>}
         {card.status !== 'todo' && !card.archived && card.session && <Button size="sm" variant="outline" className={css.start} aria-label={`Open session for ${labelTitle}`} onClick={onOpenSession}>Open</Button>}
@@ -394,7 +394,7 @@ export function KanbanPage({ useSessions, openSession }: PropsRuntime<'main'> & 
     setChosen(id)
   }
   const titleOf = (session: string): string => sessions[session]?.displayTitle ?? 'A session that is gone'
-  const nameOf: NameOf = actor => actor.kind === 'user' ? 'you' : actor.kind === 'system' ? 'bundsh' : actor.kind === 'mcp' ? 'an agent outside bundsh' : `the agent of “${titleOf(actor.session)}”`
+  const nameOf: NameOf = actor => actor.kind === 'user' ? 'you' : actor.kind === 'system' ? 'bundsh' : actor.kind === 'mcp' ? 'an agent outside bundsh' : actor.kind === 'person' ? spellOut(`${actor.login} on ${actor.host}`) : `the agent of “${titleOf(actor.session)}”`
   const allCards = snapshot?.cards ?? []
   const query = filter.trim().toLowerCase()
   const visibleCards = allCards.filter((card) => {

@@ -35,7 +35,7 @@ export function mentions(body: string, account: string): boolean {
 const same = (a: string | undefined, b: string): boolean => a?.toLowerCase() === b.toLowerCase()
 
 /** @param since - a description that is older does not count as news, even if somebody answered it today. */
-export function itemOf(event: ForgeEvent, account: string, since: number, done: ReadonlySet<string>): Item | undefined {
+export function itemOf(event: ForgeEvent, account: string, since: number, done: ReadonlySet<string>, card: number | null = null): Item | undefined {
   const assigned = event.kind === 'subject' && event.open && event.assignees.some(login => same(login, account))
   const mentioned = !same(event.author?.login, account) && Date.parse(event.at) >= since && mentions(event.body, account)
   if (!assigned && !mentioned) return undefined
@@ -43,6 +43,6 @@ export function itemOf(event: ForgeEvent, account: string, since: number, done: 
   const text = body.trim()
   return {
     id, reason: mentioned ? 'mention' : 'assigned', number, request, title, open, url, author: author && { login: author.login, bot: author.bot },
-    text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT).replace(/[\uD800-\uDBFF]$/u, '')}…` : text, at, edited, done: done.has(id),
+    text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT).replace(/[\uD800-\uDBFF]$/u, '')}…` : text, at, edited, done: done.has(id), card,
   }
 }
