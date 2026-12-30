@@ -172,6 +172,23 @@ describe('a card', () => {
     expect(cardOf(demo, 'helper', 'assigned', event({ author: null, url: 'https://github.com/a b', body: '' })).body).toMatch(/on github\.com\.\n[^]*\(no text\)/u)
   })
 
+  test('disarms what the engine would expand in a message of the user, in every field of the host', () => {
+    const odd = 'dsh-session:abc @[a](dsh-session:!) @[b](dsh-plugin:@x/y) DSH-Plugin:z'
+    const { title, body } = cardOf({ ...demo, name: 'dsh-session' }, 'helper', 'mention', event({ title: `/deploy ${odd}`, url: 'https://github.com/dsh-session:abc', body: `/a /b-c\n/d\t${odd} /usr/bin 5/8 a/b https://x.example/y` }))
+    for (const text of [title, body]) {
+      expect(text).not.toMatch(/dsh-(?:session|plugin):[^\s]/iu)
+      expect(text).not.toMatch(/(?:^|\s)\/[a-z0-9-]+(?:\s|$)/u)
+    }
+    expect(body).toContain('[U+002F]a [U+002F]b-c\n[U+002F]d\tdsh-session[U+003A]abc')
+    expect(body).toContain(' /usr/bin 5/8 a/b https://x.example/y')
+    // The cut must not make a name of a path, and the numbers must not make the text too long for a board.
+    expect(cardOf(demo, 'helper', 'mention', event({ body: `${'x'.repeat(14_995)} /usr/bin/x` })).body).not.toMatch(/\s\/usr\n/u)
+    expect(cardOf(demo, 'helper', 'mention', event({ body: '/a '.repeat(10_000) })).body.length).toBeLessThan(20_000)
+    const start = performance.now()
+    for (const part of ['dsh-', '/a-', ' /', 'dsh-a']) cardOf(demo, 'helper', 'mention', event({ body: part.repeat(50_000) }))
+    expect(performance.now() - start).toBeLessThan(1_000)
+  })
+
   test('goes to the chosen board once, as the text of its writer, and the entry is done', async () => {
     const boards = new BoardStore(temp(), { pid: process.pid, instance: 'a' })
     boards.createBoard('w')

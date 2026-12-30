@@ -2,9 +2,11 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import type { Cards, EventReader } from './engine.ts'
+import type { Cards, Engine, EventReader, Worktrees } from './engine.ts'
 import { Inbox } from './inbox.ts'
-import { CHANGE_ROUTE, CLIENT_MARKER_HEADER, LIST_ROUTE, type Change } from './shared.ts'
+import { RunLog } from './log.ts'
+import { Runs } from './runs.ts'
+import { CHANGE_ROUTE, CLIENT_MARKER_HEADER, LIST_ROUTE, RUNS_ROUTE, type Change, type RunChange } from './shared.ts'
 import { InboxError, Store } from './store.ts'
 
 interface RouteHost {
@@ -27,6 +29,17 @@ function changeOf(value: unknown): Change | undefined {
   return undefined
 }
 
+function runChangeOf(value: unknown): RunChange | undefined {
+  const { action, key, id, prepared, workspace, run, limits } = Object(value) as Record<string, unknown>
+  if (action === 'view') return { action }
+  if (action === 'prepare' && typeof key === 'string' && typeof id === 'string') return { action, key, id }
+  if (action === 'start' && typeof prepared === 'string' && typeof workspace === 'string') return { action, prepared, workspace }
+  if (action === 'stop' && typeof run === 'number' && Number.isSafeInteger(run)) return { action, run }
+  const { runs, minutes, tokens } = Object(limits) as Record<string, unknown>
+  if (action === 'limits' && typeof runs === 'number' && typeof minutes === 'number' && typeof tokens === 'number') return { action, limits: { runs, minutes, tokens } }
+  return undefined
+}
+
 /** Another site can send neither the header nor this type without a preflight, which the engine does not answer. */
 const fromPage = (request: Request): boolean => request.headers.get(CLIENT_MARKER_HEADER) === '1'
   && (request.headers.get('content-type') ?? '').split(';', 1)[0]!.trim().toLowerCase() === 'application/json'
@@ -34,9 +47,17 @@ const fromPage = (request: Request): boolean => request.headers.get(CLIENT_MARKE
 export function apply(ctx: Context): void {
   const stop = new AbortController()
   ctx.effect(() => () => { stop.abort() }, 'bundsh-inbox: checks')
-  const store = new Store(join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'inbox'))
+  const directory = join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'inbox')
+  const store = new Store(directory)
   const service = <T>(key: string) => (): T | undefined => (ctx.get as (key: string) => unknown)(key) as T | undefined
   const inbox = new Inbox(store, service<EventReader>('bundshForgeEvents'), service<Cards>('bundshKanbanCards'), stop.signal)
+
+  let runs: Runs | undefined
+  ctx.inject(['agents', 'sandboxPolicy', 'sessionController', 'tools', 'workspaceRegistry'] as never[], (scope) => {
+    runs = new Runs(scope as unknown as Engine, inbox, store, new RunLog(directory), service<Worktrees>('worktrees'))
+    runs.follow(scope)
+    scope.effect(() => () => { runs = undefined }, 'bundsh-inbox: runs service')
+  })
 
   // `connection.fetch` lets only the signed-in owner in. A profile without a Web UI has none.
   ctx.inject(['connection'] as never[], (scope) => {
@@ -61,6 +82,12 @@ export function apply(ctx: Context): void {
       if (change === undefined) return reply(400, { error: 'There is no such change.' })
       const card = inbox.change(change)
       return reply(200, card === undefined ? {} : { card })
+    })
+    register(RUNS_ROUTE, async (request) => {
+      const change = runChangeOf(await request.json().catch(() => undefined))
+      if (change === undefined) return reply(400, { error: 'There is no such change.' })
+      if (runs === undefined) return reply(503, { error: 'The engine is still starting.' })
+      return reply(200, runs.change(change))
     })
   })
 }

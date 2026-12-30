@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:te
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { CHANGE_ROUTE, CLIENT_MARKER_HEADER, type Change, type Item, type Snapshot, type Source } from '../packages/inbox/src/shared.ts'
+import { CHANGE_ROUTE, CLIENT_MARKER_HEADER, RUNS_ROUTE, type Change, type Item, type Run, type RunChange, type RunsView, type Snapshot, type Source } from '../packages/inbox/src/shared.ts'
 import { packages } from './helpers.ts'
 
 const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/package.json'))('jsdom')
@@ -20,10 +20,14 @@ let snapshot: Snapshot
 let changes: Change[]
 let looks: boolean[]
 let refusal: string | undefined
+let view: RunsView
+let asked: RunChange[]
+let opened: string[]
 
 const item = (id: string, more: Partial<Item> = {}): Item => ({
   id, reason: 'mention', number: 12, request: false, title: `Title ${id}`, open: true, url: 'https://github.com/team/demo/issues/12', author: { login: 'ann', bot: false }, text: 'Hi @helper', at: '2026-12-29T10:00:00.000Z', edited: false, done: false, card: null, ...more,
 })
+const run = (more: Partial<Run> = {}): Run => ({ id: 1, what: 'issue #12 of team/demo', writer: 'ann on github.com', session: 's1', branch: 'dsh-1', startedAt: Date.now(), endedAt: null, status: 'running', reason: null, tokens: 1234, refused: 0, ...more })
 const source = (more: Partial<Source> = {}): Source => ({ key: 'github.com/team/demo', repository: { forge: 'github', host: 'github.com', owner: 'team', name: 'demo' }, account: 'helper', items: [], truncated: false, checkedAt: 1, error: null, ...more })
 
 beforeAll(() => {
@@ -33,6 +37,14 @@ beforeAll(() => {
     fetch: async (url: string, init: { body: string; headers: Record<string, string> }) => {
       if (init.headers[CLIENT_MARKER_HEADER] !== '1') return Response.json({ error: 'no marker' }, { status: 403 })
       const body = JSON.parse(init.body)
+      if (url === RUNS_ROUTE) {
+        if (body.action === 'view') return Response.json(view)
+        if (refusal) return Response.json({ error: refusal }, { status: 400 })
+        asked.push(body)
+        if (body.action === 'prepare') return Response.json({ prepared: 'p1', text: 'The whole <b>text</b>', writer: 'ann on github.com' })
+        if (body.action === 'start') view = { ...view, runs: [run()] }
+        return Response.json(view)
+      }
       if (url !== CHANGE_ROUTE) { looks.push(body.again); return Response.json(snapshot) }
       if (refusal) return Response.json({ error: refusal }, { status: 400 })
       changes.push(body)
@@ -43,6 +55,7 @@ beforeAll(() => {
   const primitives = {
     Button: ({ variant: _variant, size: _size, ...props }: Record<string, unknown>) => React.createElement('button', { type: 'button', ...props }),
     Input: (props: Record<string, unknown>) => React.createElement('input', props),
+    Modal: ({ title, children, footer }: Record<string, unknown>) => React.createElement('div', { role: 'dialog' }, React.createElement('h2', null, title), children, footer),
     Tag: ({ children }: Record<string, unknown>) => React.createElement('span', null, children),
     IconMailReadOutlineRegular: () => null,
   }
@@ -62,6 +75,9 @@ afterAll(() => {
 beforeEach(() => {
   snapshot = { available: true, boards: null, sources: [] }
   changes = []
+  asked = []
+  opened = []
+  view = { available: false, workspaces: [], limits: { runs: 10, minutes: 30, tokens: 5_000_000 }, used: { runs: 0, tokens: 0 }, runs: [] }
   looks = []
   refusal = undefined
   root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
@@ -71,7 +87,7 @@ afterEach(() => {
   window.document.body.replaceChildren()
 })
 
-const show = () => { root.render(requireReact('react').createElement(Page)) }
+const show = () => { root.render(requireReact('react').createElement(Page, { openSession: (id: string) => { opened.push(id) } })) }
 const text = () => window.document.body.textContent ?? ''
 const all = <T extends HTMLElement>(selector: string): T[] => [...window.document.querySelectorAll<T>(selector)]
 async function until<T>(find: () => T | undefined | null | false): Promise<T> {
@@ -81,6 +97,10 @@ async function until<T>(find: () => T | undefined | null | false): Promise<T> {
     await Bun.sleep(10)
   }
   throw new Error(`Not on the page, which says: ${text().slice(0, 800)}`)
+}
+const choose = (field: HTMLSelectElement, value: string) => {
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, value)
+  field.dispatchEvent(new window.Event('change', { bubbles: true }))
 }
 const press = async (label: string) => { (await until(() => all<HTMLButtonElement>('button').find(button => !button.disabled && (button.getAttribute('aria-label') ?? button.textContent) === label))).click() }
 const type = async (label: string, value: string) => {
@@ -140,8 +160,7 @@ test('makes a card on a board that the user can see, and never guesses one', asy
   const board = await until(() => all<HTMLSelectElement>('select')[0])
   expect(board.value).toBe('')
   expect(all<HTMLButtonElement>('button').find(button => button.textContent === 'Add to To do')!.disabled).toBe(true)
-  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(board), 'value')!.set!.call(board, 'w2')
-  board.dispatchEvent(new window.Event('change', { bubbles: true }))
+  choose(board, 'w2')
   expect(changes).toEqual([])
   await press('Add to To do')
   await until(() => text().includes('Card #7 is in To do on the board of Notes.'))
@@ -180,4 +199,46 @@ test('without the forge plugin it says how to turn it on', async () => {
   show()
   await until(() => text().includes('bundsh plugin enable forge'))
   expect(all('form')).toEqual([])
+})
+
+test('starts a run only after the whole text was shown and a workspace was chosen, and can stop it', async () => {
+  snapshot = { available: true, boards: null, sources: [source({ items: [item('comment:1')] })] }
+  view = { ...view, available: true, workspaces: [{ id: 'w1', title: 'Website', folder: '/code/website' }, { id: 'w2', title: 'Notes', folder: '/code/notes' }] }
+  show()
+  await press('Run: Title comment:1')
+  await until(() => text().includes('The whole <b>text</b>'))
+  expect(text()).toContain('Text by ann on github.com is in this message.')
+  expect(text()).toContain('In a browser, opening its session loads the images')
+  const workspace = all<HTMLSelectElement>('select')[0]!
+  expect(workspace.value).toBe('')
+  expect(all<HTMLButtonElement>('button').find(button => button.textContent === 'Start run')!.disabled).toBe(true)
+  choose(workspace, 'w2')
+  refusal = 'Another run works now. Wait for it, or stop it.'
+  await press('Start run')
+  await until(() => text().includes(refusal!))
+  refusal = undefined
+  await press('Start run')
+  await until(() => !all('[role=dialog]').length && text().includes('1,234 tokens'))
+  await press('Open session: issue #12 of team/demo')
+  await press('Stop: issue #12 of team/demo')
+  await until(() => asked.length === 3)
+  expect(asked).toEqual([{ action: 'prepare', key: 'github.com/team/demo', id: 'comment:1' }, { action: 'start', prepared: 'p1', workspace: 'w2' }, { action: 'stop', run: 1 }])
+  expect(opened).toEqual(['s1'])
+})
+
+test('shows how runs ended, and changes the limits only to numbers that are allowed', async () => {
+  snapshot = { available: true, boards: null, sources: [source({ items: [item('comment:1')] })] }
+  view = { ...view, runs: [run({ id: 2, status: 'limit', reason: 'It worked for 30 minutes.', endedAt: Date.now(), refused: 2 }), run({ status: 'failed', reason: 'No worktree.', branch: null, endedAt: Date.now() })] }
+  show()
+  await until(() => text().includes('2 calls refused'))
+  expect(text()).toContain('bundsh plugin enable worktree')
+  expect(text()).toContain('In a browser, opening the session of a run loads the images')
+  expect(all('button').filter(button => /^(?:Run|Stop|Open session)/u.test(button.textContent ?? '')).map(button => button.textContent)).toEqual(['Open session'])
+  await press('Change limits')
+  await type('Runs in 24 hours', '0')
+  expect(all<HTMLButtonElement>('button').find(button => button.textContent === 'Save')!.disabled).toBe(true)
+  await type('Runs in 24 hours', '3')
+  await press('Save')
+  await until(() => asked.length === 1)
+  expect(asked).toEqual([{ action: 'limits', limits: { runs: 3, minutes: 30, tokens: 5_000_000 } }])
 })
