@@ -1,6 +1,7 @@
 /** The everyday commands beside commit, push and pull: fetch, branches, amend, stashes, and giving up a merge. */
-import type { GitStash } from '../../shared/review-types.ts'
+import type { GitHooks, GitStash } from '../../shared/review-types.ts'
 import { currentOperation, GitCommandError, repoRoot, runGit, writeRoot } from './git.ts'
+import { allowHooks, forgetHooks, repositoryHooks } from './guard.ts'
 
 export const refuse = (message: string, command: string): never => { throw new GitCommandError(message, 'git-error', command) }
 
@@ -114,4 +115,19 @@ export async function abort(cwd: string, operation: string, selected?: string): 
   if ((operation !== 'merge' && operation !== 'cherry-pick' && operation !== 'revert') || await currentOperation(root) !== operation)
     return refuse(`No ${operation} is under way any more.`, 'abort')
   await runGit(root, [operation, '--abort'])
+}
+
+const asCommandError = (error: unknown): never => refuse(error instanceof Error ? error.message : String(error), 'hooks')
+
+/** The hooks of the repository that a commit or push here would start. */
+export async function hooks(cwd: string, selected?: string): Promise<GitHooks> {
+  return repositoryHooks(await writeRoot(cwd, selected)).catch(asCommandError)
+}
+
+export async function allow(cwd: string, fingerprint: string, selected?: string): Promise<void> {
+  await allowHooks(await writeRoot(cwd, selected), fingerprint).catch(asCommandError)
+}
+
+export async function forget(cwd: string, selected?: string): Promise<void> {
+  await forgetHooks(await writeRoot(cwd, selected)).catch(asCommandError)
 }

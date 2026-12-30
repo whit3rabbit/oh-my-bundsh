@@ -11,7 +11,7 @@ import { eventReader, type EventSource } from './events.ts'
 import { gtRunner } from './gitea/gt.ts'
 import { giteaProvider } from './gitea/provider.ts'
 import { Requests, type Changes } from './requests.ts'
-import { HOST, PUBLIC, served, type Hosts } from './shared.ts'
+import { HOST, PROGRAMS, PROGRAMS_ROUTE, PUBLIC, served, type Hosts, type Installed } from './shared.ts'
 import { registerTools } from './tools.ts'
 
 /** The part of the engine's loader that we use. */
@@ -23,6 +23,7 @@ interface Loader {
 }
 
 interface Services {
+  connection: { fetch: { register(route: { path: string; methods: readonly string[]; requestBody: 'buffered'; fetch: (request: Request) => Promise<Response> }): () => void } }
   forge: { register(provider: ForgeProvider): ForgeRegistrationHandle } & EventSource
   subprocess: { trustedPathEnv(directories: readonly string[]): Promise<Readonly<Record<string, string>>> }
 }
@@ -94,6 +95,19 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
       const { credentials } = inner as unknown as { credentials: Credentials }
       inner.provide('bundshForgeBot' as never, new Bot(forge, credentials, (repository, signal) => reader.own(repository, signal)) as never)
     })
+  })
+
+  // For the settings page. It only looks for them, so that opening the page starts nothing and does not go online.
+  ctx.inject(['connection', 'subprocess'] as never, (scope) => {
+    const { connection, subprocess } = scope as unknown as Services
+    scope.effect(() => connection.fetch.register({
+      path: PROGRAMS_ROUTE, methods: ['GET'], requestBody: 'buffered',
+      fetch: async () => {
+        const { PATH = '' } = await subprocess.trustedPathEnv([])
+        const installed = Object.fromEntries(PROGRAMS.map(program => [program, Bun.which(program, { PATH }) !== null])) as Installed
+        return Response.json(installed, { headers: { 'cache-control': 'no-store' } })
+      },
+    }), 'bundsh-forge: programs')
   })
 
   ctx.inject(['forge', 'forge:status', 'forge:code', 'forge:review', 'forge:discussion', 'forge:actions', 'forgePanel', 'sandboxPolicy', 'tools'] as never[], (inner) => {

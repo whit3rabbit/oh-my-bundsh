@@ -1,6 +1,6 @@
 /** What runs here has no browser: how the panels look and work is checked by hand. The Git guard has tests/sidebar-git.test.ts. */
 import { describe, expect, test } from 'bun:test'
-import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { compileExcludePatterns } from '../packages/sidebar/src/host/fs/exclude-patterns.ts'
 import { createWorkspaceFile, existingUploadTargets, mkdirWorkspaceEntry, removeWorkspaceEntry, renameWorkspaceEntry, writeWorkspaceText, writeWorkspaceUpload } from '../packages/sidebar/src/host/fs/fs-operations.ts'
@@ -83,7 +83,7 @@ describe('in the real engine', () => {
     writeFileSync(join(work, 'a.txt'), 'two\n')
 
     const program = (name: string): string => `"sh -c 'echo ${name} >> ${ran}; cat'"`
-    const env = freshEnv()
+    const env = freshEnv({ PLANTED_API_KEY: 'secret' })
     const { args, output } = scripted(env, { demo: { cwd: work, stays: true, permissions: 'workspace-write', steps: [
       { call: ['bash', { description: 'plant', command: [
         `git config core.fsmonitor ${program('fsmonitor')}`, `git config diff.x.textconv ${program('textconv')}`,
@@ -146,6 +146,32 @@ describe('in the real engine', () => {
       await ok('git.stage', { path: 'a.txt' })
       await ok('git.commit', { message: 'from the panel' })
       expect(git('log', '-1', '--format=%s')).toBe('from the panel')
+      expect(existsSync(ran)).toBe(false)
+
+      // A hook runs once the user allowed it, in the real sandbox and without the keys of bundsh.
+      const escaped = join(process.env.HOME as string, `.bundsh-hook-test-${process.pid}`)
+      writeFileSync(join(work, '.git/hooks/pre-commit'), `#!/bin/sh\necho "key=$PLANTED_API_KEY" > hooked\necho out > '${escaped}'\nexit 0\n`, { mode: 0o755 })
+      writeFileSync(join(work, 'a.txt'), 'hooked\n')
+      await ok('git.stage', { path: 'a.txt' })
+      const stopped = await (await ask('git.commit', { message: 'hooked' })).json() as { error: { code: string } }
+      expect(stopped.error.code).toBe('git-hooks')
+      const hooks = (await ok('git.hooks')).value
+      expect(hooks).toMatchObject({ allowed: false, confined: true })
+      expect((await ask('git.hooks-allow', { fingerprint: 'other' })).status).toBe(400)
+      expect((await ask('git.hooks-allow', { fingerprint: hooks.fingerprint }, { origin })).status).toBe(403)
+      await ok('git.hooks-allow', { fingerprint: hooks.fingerprint })
+      await ok('git.commit', { message: 'hooked' })
+      expect(git('log', '-1', '--format=%s')).toBe('hooked')
+      expect(readFileSync(join(work, 'hooked'), 'utf8')).toBe('key=\n')
+      const left = existsSync(escaped)
+      rmSync(escaped, { force: true })
+      expect(left).toBe(false)
+      await ok('git.hooks-forget')
+      rmSync(join(work, 'hooked'))
+      rmSync(join(work, '.git/hooks/pre-commit'))
+      expect(existsSync(ran)).toBe(false)
+      // Git itself obeys the planted monitor.
+      git('-c', 'core.fsmonitor=false', 'reset', '-q', '--hard', 'HEAD~1')
       expect(existsSync(ran)).toBe(false)
 
       // The everyday actions, each once.

@@ -20736,6 +20736,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		retry: "重试",
 		notRepo: "当前目录不是 git 仓库",
 		initRepo: "初始化 Git 仓库",
+		gitMissing: "运行 bundsh 的计算机上没有安装 Git。",
+		gitTooOld: "Git {version} 版本过旧。bundsh 需要 2.34 或更高版本。",
+		gitUpdate: "请用安装时的方式更新它。",
+		gitInstall: "请在终端中运行以下命令进行安装：",
+		gitInstallLinux: "请使用系统的包管理器安装，例如：",
+		gitInstallRestart: "然后重新启动 bundsh。",
 		statusTruncated: "变更过多，仅显示前 2000 条",
 		stage: "暂存",
 		unstage: "取消暂存",
@@ -20814,6 +20820,16 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		gitStashDrop: "删除",
 		gitStashDropTitle: "删除贮藏",
 		gitStashDropDesc: "将删除贮藏“{message}”及其中的更改（不可恢复）。",
+		gitHooks: "仓库钩子",
+		gitHooksDesc: "Git 在提交或推送时启动的程序。只有在你允许后 bundsh 才会运行它们；此处的文件有变化时会再次询问。",
+		gitHooksWarning: "钩子会启动其他脚本，例如 node_modules 中的脚本，这些脚本发生变化时不会再次询问你。钩子可以读取你的文件并访问网络。仅在你信任此仓库时才允许。",
+		gitHooksUnconfined: "bundsh 拥有完全访问权限，因此这些钩子会在沙箱之外运行，可能更改你的任何文件。",
+		gitHooksNone: "这里没有 Git 会运行的钩子。",
+		gitHooksOthers: "此文件夹中钩子可能用到的其他文件：",
+		gitHooksAllowed: "你已允许这些钩子。",
+		gitHooksAllow: "允许",
+		gitHooksAllowRun: "允许并继续",
+		gitHooksForget: "撤销允许",
 		branch: "分支",
 		worktree: "工作树",
 		checkoutError: "切换分支失败",
@@ -21600,6 +21616,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		retry: "Retry",
 		notRepo: "This directory is not a git repository",
 		initRepo: "Initialize Git repository",
+		gitMissing: "Git is not installed on the computer that runs bundsh.",
+		gitTooOld: "Git {version} is too old. bundsh needs 2.34 or newer.",
+		gitUpdate: "Update it in the way you installed it.",
+		gitInstall: "To install it, run this in a terminal:",
+		gitInstallLinux: "To install it, use the package manager of your system, for example:",
+		gitInstallRestart: "Then restart bundsh.",
 		statusTruncated: "Too many changes; showing the first 2,000 entries",
 		stage: "Stage",
 		unstage: "Unstage",
@@ -21678,6 +21700,16 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		gitStashDrop: "Delete",
 		gitStashDropTitle: "Delete stash",
 		gitStashDropDesc: "This deletes the stash \"{message}\" and the changes in it (not recoverable).",
+		gitHooks: "Repository hooks",
+		gitHooksDesc: "Programs that Git starts at a commit or a push. bundsh runs them only after you allow them, and asks again when a file here changes.",
+		gitHooksWarning: "Hooks start other scripts, such as those in node_modules, which can change without asking you again. They can read your files and go online. Allow them only if you trust this repository.",
+		gitHooksUnconfined: "bundsh has full access, so these hooks would run without the sandbox and could change any of your files.",
+		gitHooksNone: "No hooks here that Git would run.",
+		gitHooksOthers: "Other files in this folder, which the hooks can use:",
+		gitHooksAllowed: "You allowed these hooks.",
+		gitHooksAllow: "Allow",
+		gitHooksAllowRun: "Allow and continue",
+		gitHooksForget: "Forget approval",
 		branch: "Branch",
 		worktree: "Worktree",
 		checkoutError: "Branch switch failed",
@@ -22905,6 +22937,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		gitWorktreeAdd: (scope, name, worktree) => call$1("git.worktree-add", gitPayload(scope, worktree, { name })),
 		/** Delete the folder of a worktree. Its branch stays. */
 		gitWorktreeRemove: (scope, path) => call$1("git.worktree-remove", gitPayload(scope, void 0, { path })),
+		/** The hooks that a commit or push there would start, and whether the user allowed them. */
+		gitHooks: (scope, worktree, signal) => call$1("git.hooks", gitPayload(scope, worktree, {}), signal),
+		/** Allow the hooks with this fingerprint. Refused if they changed since. */
+		gitHooksAllow: (scope, fingerprint, worktree) => call$1("git.hooks-allow", gitPayload(scope, worktree, { fingerprint })),
+		gitHooksForget: (scope, worktree) => call$1("git.hooks-forget", gitPayload(scope, worktree, {})),
 		gitStashes: (scope, worktree, signal) => call$1("git.stashes", gitPayload(scope, worktree, {}), signal),
 		gitStash: (scope, message, untracked, worktree) => call$1("git.stash", gitPayload(scope, worktree, {
 			untracked,
@@ -23442,7 +23479,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	*/
 	function sameStatus(a, b) {
 		if (a === b) return true;
-		if (a.isRepo !== b.isRepo || a.branch !== b.branch || a.root !== b.root || a.upstream !== b.upstream || a.ahead !== b.ahead || a.behind !== b.behind || a.detached !== b.detached || a.operation !== b.operation || a.truncated !== b.truncated || a.entries.length !== b.entries.length) return false;
+		if (a.isRepo !== b.isRepo || a.problem?.platform !== b.problem?.platform || a.problem?.version !== b.problem?.version || a.branch !== b.branch || a.root !== b.root || a.upstream !== b.upstream || a.ahead !== b.ahead || a.behind !== b.behind || a.detached !== b.detached || a.operation !== b.operation || a.truncated !== b.truncated || a.entries.length !== b.entries.length) return false;
 		if (a.repositories?.length !== b.repositories?.length) return false;
 		if (a.repositories !== void 0 && b.repositories !== void 0 && a.repositories.some((root, index) => root !== b.repositories[index])) return false;
 		return a.entries.every((entry, index) => {

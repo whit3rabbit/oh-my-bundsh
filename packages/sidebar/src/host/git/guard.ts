@@ -9,14 +9,22 @@
  * write nothing, and writes only to the repository.
  *
  * The same agent can also make a folder point at another repository of the user. A write stops there too.
+ *
+ * Hooks are the exception: those that check a commit or a push run after the user allowed exactly these files, in the
+ * same sandbox and without the keys and tokens in the environment. See `hooks.ts`.
  */
+import type { GitHooks } from '../../shared/review-types.ts'
+import type { HookApprovals } from './hooks.ts'
 import type { SandboxExecutionPolicy, SandboxPolicy } from '@deepseek-ai/dsh-sandbox'
 import { execFile } from 'node:child_process'
 import { constants } from 'node:fs'
 import { access, lstat, readFile, realpath } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { trustedPath, trustedProgram } from '../trusted-path.ts'
+import { scrubbedParentEnv } from '@deepseek-ai/dsh-subprocess'
+import { trustedPath } from '../trusted-path.ts'
 import { resolveMsysDrivePath } from '../session-path.ts'
+import { readHooks } from './hooks.ts'
+import { findGit } from './installed.ts'
 
 /** The parts of the engine's sandbox used here. */
 export interface GitSandbox {
@@ -32,7 +40,17 @@ export function useSandbox(provider: GitSandbox | undefined): void {
   sandbox = provider
 }
 
+let approvals: HookApprovals | undefined
+
+/** Set where the approvals of hooks are kept. Without it, no hook is allowed. */
+export function useHookApprovals(store: HookApprovals | undefined): void {
+  approvals = store
+}
+
 export class GitRefusedError extends Error {}
+
+/** The user can still allow the hooks that made a command stop. */
+export class GitHooksError extends GitRefusedError {}
 
 export interface GitLaunch {
   command: string
@@ -136,8 +154,8 @@ function prefix(cwd: string, overrides: readonly string[]): string[] {
   return ['-C', cwd, '--no-pager', '--no-optional-locks', ...overrides.flatMap(override => ['-c', override])]
 }
 
-function environment(cwd: string): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env }
+function environment(cwd: string, base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...base }
   for (const name of CLEARED) delete env[name]
   return {
     ...env,
@@ -237,20 +255,58 @@ function ownConnection(found: readonly Setting[]): string[] {
   return overrides
 }
 
-async function hookOf(git: string, cwd: string, env: NodeJS.ProcessEnv, names: readonly string[], found: readonly Setting[]): Promise<string | undefined> {
+/** Where Git looks for hooks. Without our own core.hooksPath, which would be the answer. `rev-parse` runs no hook. */
+async function hooksFolder(git: string, cwd: string, env: NodeJS.ProcessEnv): Promise<string> {
+  // Only the line break that Git adds, because a name may end with a space.
+  const reported = (await ask(git, cwd, ['rev-parse', '--git-path', 'hooks'], env, ['core.fsmonitor=false'])).replace(/\r?\n$/u, '')
+  return resolve(cwd, resolveMsysDrivePath(reported))
+}
+
+/** The first hook that a command would start. `folder` is missing for one that the configuration defines. */
+async function hookOf(git: string, cwd: string, env: NodeJS.ProcessEnv, names: readonly string[], found: readonly Setting[]): Promise<{ name: string, folder?: string } | undefined> {
   if (names.length === 0)
     return undefined
   const configured = found.find(({ key, value }) => /^hook\..*\.event$/su.test(key) && names.includes(value))
   if (configured !== undefined)
-    return configured.value
-  // Without our own core.hooksPath, to learn where Git would look. `rev-parse` runs no hook.
-  const folder = resolveMsysDrivePath((await ask(git, cwd, ['rev-parse', '--git-path', 'hooks'], env, ['core.fsmonitor=false'])).trim())
+    return { name: configured.value }
+  const folder = await hooksFolder(git, cwd, env)
   for (const name of names) {
-    const usable = await access(resolve(cwd, folder, name), process.platform === 'win32' ? constants.F_OK : constants.X_OK).then(() => true, () => false)
+    const usable = await access(join(folder, name), process.platform === 'win32' ? constants.F_OK : constants.X_OK).then(() => true, () => false)
     if (usable)
-      return name
+      return { name, folder }
   }
   return undefined
+}
+
+async function gitFor(cwd: string): Promise<string> {
+  const found = await findGit(cwd)
+  if ('git' in found)
+    return found.git
+  const { version } = found.problem
+  throw new GitRefusedError(version === undefined ? 'Git is not installed' : `Git ${version} is too old`)
+}
+
+/** The hooks of a repository, for the user to look at. */
+export async function repositoryHooks(cwd: string): Promise<GitHooks> {
+  const git = await gitFor(cwd)
+  const hooks = await readHooks(cwd, await hooksFolder(git, cwd, environment(cwd)))
+  const { folder, files, fingerprint } = hooks
+  return { folder, files, fingerprint, allowed: approvals?.has(hooks) ?? false, confined: sandbox?.policy?.().mode !== 'danger-full-access' }
+}
+
+/** Allow the hooks that the user saw. */
+export async function allowHooks(cwd: string, fingerprint: string): Promise<void> {
+  const git = await gitFor(cwd)
+  if (approvals === undefined)
+    throw new GitRefusedError('Hooks cannot be allowed now')
+  const hooks = await readHooks(cwd, await hooksFolder(git, cwd, environment(cwd)))
+  if (hooks.fingerprint !== fingerprint)
+    throw new GitRefusedError('The hooks changed after you opened them, so they were not allowed. Look at them again.')
+  approvals.allow(hooks)
+}
+
+export async function forgetHooks(cwd: string): Promise<void> {
+  approvals?.forget(await realpath(cwd))
 }
 
 export function inside(parent: string, child: string): boolean {
@@ -289,9 +345,7 @@ async function belongs(cwd: string, { files, own, common }: Layout, found: reado
 
 /** Whether `other` is a checkout of the repository in `cwd`, which the list of worktrees in `cwd` claims. */
 export async function sameRepository(cwd: string, other: string): Promise<boolean> {
-  const git = trustedProgram('git', cwd)
-  if (git === undefined)
-    return false
+  const git = await gitFor(cwd)
   const [here, there] = await Promise.all([cwd, other].map(folder => layoutOf(git, folder, environment(folder))))
   return here?.common === there?.common
 }
@@ -317,10 +371,9 @@ async function writable(git: string, cwd: string, env: NodeJS.ProcessEnv, found:
 export async function guardedGit(cwd: string, args: readonly string[]): Promise<GitLaunch> {
   const at = args.findIndex(argument => !argument.startsWith('-'))
   const command = args[at] ?? ''
-  const git = trustedProgram('git', cwd)
-  if (git === undefined)
-    throw new GitRefusedError('git was not found on PATH')
-  const env = environment(cwd)
+  const git = await gitFor(cwd)
+  let env = environment(cwd)
+  let hook: Awaited<ReturnType<typeof hookOf>>
   const read = onlyReads(args, at)
   const write = read ? undefined : WRITES[command]
   if (!read && write === undefined)
@@ -340,9 +393,9 @@ export async function guardedGit(cwd: string, args: readonly string[]): Promise<
         refuse(`sets ${named.key}`, command)
       // Giving up a merge, pick or revert makes no commit. Only as the one argument: `-m --abort` is a message.
       const aborts = args.length === at + 2 && args[at + 1] === '--abort'
-      const hook = await hookOf(git, cwd, env, aborts ? [] : write.hooks, found)
-      if (hook !== undefined)
-        refuse(`has a ${hook} hook`, command)
+      hook = await hookOf(git, cwd, env, aborts ? [] : write.hooks, found)
+      if (hook !== undefined && hook.folder === undefined)
+        refuse(`sets a ${hook.name} hook in its configuration`, command)
       if (!keys.includes(NETWORK)) {
         overrides.push(...ownConnection(found))
         // In case the repository turns into a partial clone after this check.
@@ -361,5 +414,15 @@ export async function guardedGit(cwd: string, args: readonly string[]): Promise<
   const policy: SandboxPolicy = read || command === 'init'
     ? { mode: read ? 'read-only' : 'workspace-write', workspaceRoot: read ? cwd : await realpath(cwd) }
     : await writable(git, cwd, env, found)
+  // Last, so that as little time as possible is left to change a file after this look at it.
+  if (hook?.folder !== undefined) {
+    const hooks = await readHooks(cwd, hook.folder)
+    if (approvals?.has(hooks) !== true)
+      throw new GitHooksError(`This repository has a ${hook.name} hook that you have not allowed as it is now. Look at it under "Repository hooks" in the menu of the Git tab, or use git ${command} in a terminal.`)
+    const { GIT_NO_LAZY_FETCH } = env
+    env = { ...environment(cwd, scrubbedParentEnv()), ...(GIT_NO_LAZY_FETCH === undefined ? {} : { GIT_NO_LAZY_FETCH }) }
+    // The last one counts.
+    overrides.push(`core.hooksPath=${hooks.folder}`)
+  }
   return confined([git, ...prefix(cwd, overrides), ...args.slice(0, at + 1), ...FLAGS[command] ?? [], ...args.slice(at + 1)], policy, env)
 }

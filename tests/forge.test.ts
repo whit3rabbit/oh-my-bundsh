@@ -1,3 +1,4 @@
+import { programLines } from '../packages/launcher/src/programs.ts'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join, parse } from 'node:path'
@@ -38,8 +39,10 @@ test('while it is off, nothing of it is on the page and no program runs', async 
 
 test('while it is on, the page gets the panel of the engine and our half, and the agent three tools', async () => {
   const { env } = programs()
-  await bundsh(env, 'plugin', 'enable', 'forge')
+  const { stdout } = await bundsh(env, 'plugin', 'enable', 'forge')
+  expect(stdout).toMatch(/^ {2}gh +GitHub: found$/mu)
   await open(env, async (page, get) => {
+    expect(await (await get('/api/bundsh-forge/programs')).json()).toMatchObject({ gh: true, glab: true, gt: true })
     for (const id of [PANEL, '@bundsh/forge']) {
       const url = new RegExp(`"id":"${id}","url":"([^"]+)"`, 'u').exec(page)?.[1]
       expect((await get(`/${url}`)).status).toBe(200)
@@ -152,6 +155,14 @@ describe('the label', () => {
   test('opens nothing but web pages', () => {
     expect(['https://github.com/a', 'http://git.example/a', 'javascript:alert(1)', 'file:///etc/passwd', ''].map(isWebPage)).toEqual([true, true, false, false, false])
   })
+})
+
+test('turning a plugin on names the programs that are missing', () => {
+  const programs = [{ command: 'gh', purpose: 'GitHub', page: 'https://a.example' }, { command: 'glab', purpose: 'GitLab', page: 'https://b.example' }]
+  expect(programLines(programs, command => command === 'gh')).toEqual([
+    'It uses programs that you install yourself:', '  gh    GitHub: found', '  glab  GitLab: not found, see https://b.example',
+  ])
+  expect(programLines([])).toEqual([])
 })
 
 describe('text of others', () => {
