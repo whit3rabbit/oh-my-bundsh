@@ -233,9 +233,11 @@ export class InspectionProxy {
     const { log } = this.options
     const exchange = log.open({ protocol: 'https', host, port, passthrough: true })
     const server = net.connect({ host, port })
+    let open = false
     this.track(server)
     server.setTimeout(this.options.connectMs ?? 30_000, () => { server.destroy(Object.assign(new Error('Too slow'), { code: 'ETIMEDOUT' })) })
     server.once('connect', () => {
+      open = true
       server.setTimeout(0)
       if (server.remoteAddress) log.update(exchange, { address: server.remoteAddress })
       socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
@@ -247,16 +249,19 @@ export class InspectionProxy {
     })
     server.on('error', (error) => {
       log.update(exchange, { state: 'failed', error: codeOf(error) })
-      if (!socket.destroyed) socket.end(NOBODY)
+      // Later, it would be taken for a part of what the server sent.
+      if (!open && !socket.destroyed) socket.end(NOBODY)
     })
-    for (const [one, other] of [[server, socket], [socket, server]] as const) {
-      one.once('close', () => {
-        log.update(exchange, { state: 'done' })
-        // What was written last must still arrive.
-        if (other.writableEnded) return
-        other.end()
-      })
-    }
+    server.once('close', () => {
+      log.update(exchange, { state: 'done' })
+      // What was written last must still arrive.
+      if (!socket.writableEnded) socket.end()
+    })
+    // Not only when it finished asking. A server that goes on sending would otherwise do so for ever, to nobody.
+    socket.once('close', () => {
+      log.update(exchange, { state: 'done' })
+      server.destroySoon()
+    })
   }
 
   /** Node asks for a tunnel for `http://` as well, so only the first byte tells whether what follows is encrypted. */
@@ -378,12 +383,16 @@ export class InspectionProxy {
       const length = names.get('content-length')
       if (length !== undefined) delete headers[length]
       if (length !== undefined || body.length > 0) headers['content-length'] = String(body.length)
+    } else if (!names.has('content-length') && (source.headers['transfer-encoding'] ?? source.headers['content-length']) !== undefined) {
+      // Bun does this by itself only for methods that usually have a body. Without it, the server takes the body for the next request.
+      headers['transfer-encoding'] = 'chunked'
     }
     const name = sni ?? host
     // Its own connection each time, so that nothing of one program gets to another.
     const options = { host, port, method, path, headers, agent: false as const, setHost: false }
+    // An address has no name to send. It must be empty then, or the certificate would be checked against the `Host` header.
     const server = secure
-      ? https.request({ ...options, ...!net.isIP(name) && { servername: name }, rejectUnauthorized: true, ...serverCa !== undefined && { ca: serverCa } })
+      ? https.request({ ...options, servername: net.isIP(name) ? '' : name, rejectUnauthorized: true, ...serverCa !== undefined && { ca: serverCa } })
       : http.request(options)
     const failed = (error: unknown): void => {
       this.fail(exchange, response, codeOf(error))

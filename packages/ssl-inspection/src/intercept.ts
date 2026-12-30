@@ -86,6 +86,8 @@ export class Intercept {
   /** `gone` ends it when the program gives up. */
   hold(exchange: Exchange, request: Outgoing, gone: AbortSignal): Promise<Decision> {
     if (gone.aborted) return Promise.resolve({ action: 'gone' })
+    // Turned off while the body still arrived, so nobody would let it go any more.
+    if (!this.on) return Promise.resolve({ action: 'forward', request, changed: false })
     if (this.waiting.size >= MAX_WAITING) return Promise.resolve({ action: 'full' })
     const { id } = exchange
     return new Promise((resolve) => {
