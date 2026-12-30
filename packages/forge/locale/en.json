@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "GitHub & GitLab",
+    "description": "Shows pull requests and merge requests beside the chat, with their checks, review comments and merge button. It uses the gh and glab programs that you are signed in to."
+  }
+}

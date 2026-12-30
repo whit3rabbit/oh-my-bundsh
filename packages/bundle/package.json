@@ -19,6 +19,7 @@
     "@bundsh/context": "workspace:*",
     "@bundsh/debug": "workspace:*",
     "@bundsh/dispatch": "workspace:*",
+    "@bundsh/forge": "workspace:*",
     "@bundsh/gallery": "workspace:*",
     "@bundsh/genui": "workspace:*",
     "@bundsh/ghostty": "workspace:*",

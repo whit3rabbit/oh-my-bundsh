@@ -6,8 +6,8 @@
 
 | 标签 | 内容 | 下载大小 |
 | --- | --- | --- |
-| `latest` | bundsh、bash、git、curl、SSH 客户端、ripgrep、`bun` 和 `bunx` | 约 190 MB |
-| `latest-browser` | 与上面相同，另有供 [agent 的浏览器](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.zh.md)使用的 Chromium | 约 330 MB |
+| `latest` | bundsh、bash、git、curl、SSH 客户端、ripgrep、`gh`、`glab`、`bun` 和 `bunx` | 约 225 MB |
+| `latest-browser` | 与上面相同，另有供 [agent 的浏览器](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.zh.md)使用的 Chromium | 约 365 MB |
 
 bundsh 的每个版本也有自己的标签，例如 `0.0.7` 和 `0.0.7-browser`。
 
@@ -76,6 +76,21 @@ docker exec bundsh bundsh plugin enable worktree
 
 **更新**：运行 `docker pull followthewhit3rabbit/bundsh`，然后停止并重新启动。如果容器在后台运行，必须先用 `docker rm -f bundsh` 移除它。
 
+### GitHub 和 GitLab
+
+镜像中包含 `gh` 和 `glab`。在 bundsh 运行时登录你需要的那一个，然后启用 [GitHub & GitLab](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/packages/forge/README.md) 插件：
+
+```sh
+docker exec -it bundsh gh auth login
+docker exec -it bundsh glab auth login
+docker exec bundsh bundsh plugin enable forge
+```
+
+之后请重启容器，每次更改插件后都需要这样做。如果要让 Git 本身也通过 HTTPS 使用该登录信息，还要运行 `docker exec bundsh gh auth setup-git`。
+
+- **登录信息是卷 `bundsh-home` 中的一个文件**，没有加密，因为容器中没有钥匙串。agent 可以读取它。请使用只能访问所需仓库的令牌，以限制 agent 能做的事。
+- **`GH_TOKEN` 或 `GITLAB_TOKEN` 中的令牌不会传给该插件。** 引擎不会把这类名称的变量传给它启动的程序。请改用上面的方式登录。
+
 ## 设置
 
 | 变量 | 默认值 | 含义 |
@@ -129,7 +144,7 @@ USER dsh
 ## 限制
 
 - `bundsh desktop`、自动电脑操作和 Office 预览在这里不可用。
-- 镜像中的 Debian 软件包停留在构建时的版本。更新 bundsh 会带来更新的软件包。
+- 镜像中的 Debian 软件包停留在构建时的版本，`gh` 和 `glab` 也各只有一个版本。更新 bundsh 会带来更新的版本。
 
 ## 构建镜像
 

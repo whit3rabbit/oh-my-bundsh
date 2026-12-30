@@ -38,6 +38,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `context` | Two gauges beside the model picker. The popup of one says what fills the context. Its routes send counts and names, never the text of a message. It reaches `compact` only through an optional service. The other shows tokens per second. An estimate must always show `~`. It must not subscribe to `useTrajectory`, which would keep that view up to date in every session |
 | `debug` | Runs programs in a debugger. It must never do more than the shell tool may |
 | `dispatch` | Child agents and messages between sessions: `dispatch_task`, `/team`, `/talk`, `/fork` and more. A read-only task must keep its limits, and a model may never make a session with wider permissions act without the user's approval. See [Trust boundaries](docs/architecture.md#trust-boundaries) |
+| `forge` | Starts the engine's own GitHub and GitLab parts: a review page, a panel for each session, and our settings for more hosts. Off by default, and then nothing of it runs. It must never load the engine's `forge-bundle`, whose worktree service clashes with `worktree`. **Fix** may only write into the message box. It stores no token: `gh` and `glab` keep theirs |
 | `gallery` | The "Oh My BunDSH" group on the Plugins page. Its pictures must come from the packages, never from an address |
 | `genui` | The skill `ui-cards` and the view of ` ```ui ` blocks: charts, tables and calculators in the chat. Off by default. A card is untrusted: nothing may happen without a click, and a click may only change the card, add to the message box or open a website. genui must stay in its worker, which is stopped after a second. Keep `skill.md` short: the model pays for it |
 | `git-settings` | **Settings > Git**: name and email, SSH keys, tokens and a few settings of Git. It may write only what the page showed, and only the settings in `KEYS`, because others name programs that Git starts. A token goes only through standard input to `gh`, `glab` or Git's credential store, and never into a log, an answer or a file of ours. It never reads a private key. The model must never get a tool for it |
@@ -112,7 +113,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Pushing a `v*` tag publishes to npm**, without another question, and a version can never be replaced. Follow [docs/maintaining.md](docs/maintaining.md#release).
 - **`bundsh setup` is the only launcher command that downloads**, and it must check the hash before it unpacks anything.
 - **A program that a plugin runs** comes from a pinned dependency. Never run one from `PATH` or the repository, and never let it read repository configuration that can load code.
-- **Only `lsp`, `debug`, `marketplace`, `sidebar`, `code-review`, `skills-manager` and `git-settings` may run programs from `PATH`**, without the entries a repository can fill. Read [Trust boundaries](docs/architecture.md#trust-boundaries) before you change how they do. A new language server needs a test that shows it runs nothing a hostile repository plants.
+- **Only `lsp`, `debug`, `marketplace`, `sidebar`, `code-review`, `skills-manager`, `git-settings` and `forge` may run programs from `PATH`**, without the entries a repository can fill. Read [Trust boundaries](docs/architecture.md#trust-boundaries) before you change how they do. A new language server needs a test that shows it runs nothing a hostile repository plants.
 - **A tool that reads and writes files itself** must emit `fs/observed` with the version it read, then ask `fs/edit-intent`. Otherwise `read-guard` refuses it on unread files.
 
 ### Packaging
@@ -128,7 +129,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `auto`, `commands`, `context`, `genui`, `ghostty`, `git-settings`, `kanban`, `mcp`, `model-switch`, `network`, `notify`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `ssl-inspection`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `auto`, `commands`, `context`, `forge`, `genui`, `ghostty`, `git-settings`, `kanban`, `mcp`, `model-switch`, `network`, `notify`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `ssl-inspection`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `lib/skills-runner.js` and its licenses in `skills-manager` | `bun scripts/build-skills-runner.ts` |
 | `src/vendor` in `genui` | `bun scripts/copy-genui.ts <genui checkout>` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |

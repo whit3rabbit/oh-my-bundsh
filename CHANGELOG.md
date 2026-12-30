@@ -6,6 +6,8 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Added
 
+- **GitHub & GitLab**, off by default: pull requests and merge requests beside the chat, with their checks, diff, review comments and merge button, and a **Code review** page with those that wait for you. A label by the message box shows the checks, and **Fix** writes a message about failed ones for you to send. It uses your sign-in of `gh` and `glab`. Turn it on with `bundsh plugin enable forge`. [How it works](packages/forge/README.md)
+- The Docker images have `gh` and `glab`, for the GitHub & GitLab plugin and for the agent. The download grows by about 35 MB. [How to sign in](docker/README.md#github-and-gitlab)
 - **Settings > Git**: set your name and email, make and choose SSH keys, sign commits, and sign in to GitHub, GitLab or another host with a token, for all repositories or one. You see each change before it is saved. Tokens go to `gh`, `glab` or Git's credential store, and bundsh keeps no copy. [What it changes](packages/git-settings/README.md)
 - `/init` has the agent read your project and write `AGENTS.md`, or improve the one it has. It leaves `CLAUDE.md` alone unless you ask for it. Add what matters to you: `/init We never edit files in gen/ by hand`. [How it works](packages/commands/README.md#init)
 - **Network** copies a request as a `curl` command, filters for what failed, and shows what an encrypted connection agreed on where Bun reports it. The log and its export leave out connections on this computer unless you tick **This computer**

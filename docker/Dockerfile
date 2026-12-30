@@ -3,6 +3,28 @@
 # variant, Chromium. README.md has the commands to build it.
 ARG ENGINE
 ARG VARIANT=
+ARG TARGETARCH
+
+# For the forge plugin and the agent's shell. Debian's versions are years old. To update one, change its version, and the
+# hashes to those in the checksums file of its release.
+FROM scratch AS archives-amd64
+ADD --checksum=sha256:09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz /gh.tar.gz
+ADD --checksum=sha256:0147da1669cc0833533cc31d444294a9cac14577637eb181a327383c7a063893 https://gitlab.com/gitlab-org/cli/-/releases/v1.141.0/downloads/glab_1.141.0_linux_amd64.tar.gz /glab.tar.gz
+
+FROM scratch AS archives-arm64
+ADD --checksum=sha256:46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02 https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_arm64.tar.gz /gh.tar.gz
+ADD --checksum=sha256:0ecd71faac5a744fbf0abd35224d2bda3a008f6211effd7190020c1f461d0e5e https://gitlab.com/gitlab-org/cli/-/releases/v1.141.0/downloads/glab_1.141.0_linux_arm64.tar.gz /glab.tar.gz
+
+FROM archives-${TARGETARCH} AS archives
+
+FROM node:22-trixie-slim AS programs
+RUN --mount=type=bind,from=archives,target=/archives set -eu; \
+  for name in gh glab; do \
+    mkdir "/tmp/$name"; \
+    tar -xzf "/archives/$name.tar.gz" -C "/tmp/$name"; \
+    install -D -m 755 "$(find "/tmp/$name" -type f -path "*bin/$name")" "/programs/bin/$name"; \
+    install -D -m 644 "$(find "/tmp/$name" -type f -name LICENSE)" "/programs/share/doc/$name/LICENSE"; \
+  done
 
 # The build context `packages` can take its place, with the files that scripts/pack-npm.ts made. Otherwise npm serves them.
 FROM scratch AS packages
@@ -32,6 +54,9 @@ COPY --from=install /install/node_modules /opt/bundsh/node_modules
 COPY --chmod=755 bin/ /usr/local/bin/
 # The first workspace, see bin/xdg-user-dir.
 RUN mkdir -p /opt/bundsh/documents/deepseek-harness && ln -s /workspace /opt/bundsh/documents/deepseek-harness/default-workspace
+COPY --from=programs /programs/ /usr/local/
+# Neither may report its use, or look for a new version of itself.
+ENV GH_TELEMETRY=false GH_NO_UPDATE_NOTIFIER=1 GLAB_SEND_TELEMETRY=false GLAB_CHECK_UPDATE=false
 # Without a browser behind it, the agent would get tools that cannot work.
 RUN test -e /usr/bin/chromium-headless-shell || rm /usr/local/bin/chromium
 ENV BUNDSH_DSH_BIN=/opt/dsh/dsh
