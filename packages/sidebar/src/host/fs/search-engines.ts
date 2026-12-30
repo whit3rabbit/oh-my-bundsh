@@ -151,6 +151,13 @@ export const SKIP_DIR_NAMES: readonly string[] = [
 ]
 
 /**
+ * Folders that are skipped at any depth, but only with this parent: `.agents`
+ *  also holds skills and other files that people look for. The Git tab and the
+ *  engine's worktree tools put worktrees here, so each would repeat every file.
+ */
+export const SKIP_DIR_PATHS: readonly string[] = ['.agents/worktrees']
+
+/**
  * A timeout means the tree is too big, not that the binary is broken —
  *  it must not disable the engine for every other search root.
  */
@@ -284,6 +291,8 @@ export function fdArgv(cap: number, query: string, type?: 'd'): string[] {
     '--hidden',
     '--no-ignore',
     ...SKIP_DIR_NAMES.flatMap(name => ['--exclude', name]),
+    // Without `**/`, a pattern with a slash holds only at the search root.
+    ...SKIP_DIR_PATHS.flatMap(path => ['--exclude', `**/${path}`]),
     '--fixed-strings',
     '--ignore-case',
     ...(type === undefined
@@ -312,7 +321,7 @@ export function fdArgv(cap: number, query: string, type?: 'd'): string[] {
  *  --exclude and the plain walk both skip it without the extra glob.
  */
 export function rgArgv(query: string): string[] {
-  const skipGlobs = SKIP_DIR_NAMES.flatMap(name => [
+  const skipGlobs = [...SKIP_DIR_NAMES, ...SKIP_DIR_PATHS].flatMap(name => [
     '--iglob',
     `!**/${name}/**`,
     '--iglob',
@@ -324,7 +333,6 @@ export function rgArgv(query: string): string[] {
     '--no-config',
     '--hidden',
     '--no-ignore',
-    ...skipGlobs,
     // Three query globs. The slash-free form matches BASENAMES only (rg
     // follows gitignore semantics — no '/' in the pattern means basename
     // match, verified on real rg 15: 'util/helper.ts' never matches
@@ -340,6 +348,9 @@ export function rgArgv(query: string): string[] {
     `**/*${escaped}*/*`,
     '--iglob',
     `**/*${escaped}*/**`,
+    // Last, because the last glob that matches wins: a query such as 'agents'
+    // or 'modules' would otherwise bring a skipped folder back.
+    ...skipGlobs,
     '--path-separator',
     '/',
     '.',

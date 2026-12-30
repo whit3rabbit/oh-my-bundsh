@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { abort, amend, applyStash, createBranch, deleteBranch, dropStash, fetchRemote, renameBranch, stash, stashes } from '../packages/sidebar/src/host/git/actions.ts'
@@ -8,6 +8,7 @@ import * as git from '../packages/sidebar/src/host/git/git.ts'
 import { gitGraph, gitHistory } from '../packages/sidebar/src/host/git/git-graph.ts'
 import { useSandbox } from '../packages/sidebar/src/host/git/guard.ts'
 import { applyHunk, fileDiff, type HunkAction } from '../packages/sidebar/src/host/git/hunks.ts'
+import { addWorktree, removeWorktree } from '../packages/sidebar/src/host/git/worktrees.ts'
 
 // Everything here is configuration that a repository, or an agent that may write to one, can plant. No operation of
 // the panel may run it. The sandbox is a stand-in that confines nothing, so what these tests show is that Git never
@@ -544,6 +545,133 @@ describe('everyday actions', () => {
     for (const policy of confined.filter(policy => policy.mode !== 'read-only')) expect(policy).toEqual({ mode: 'workspace-write', workspaceRoot: work, additionalWritableRoots: [] })
     raw(work, 'config', 'merge.x.driver', sh('merge'))
     await expect(applyStash(work, (await stashes(work))[0]!.id)).rejects.toThrow(/merge\.x\.driver.*terminal/s)
+  })
+})
+
+describe('worktrees', () => {
+  const at = (name: string): string => join(work, '.agents/worktrees', name)
+  const branches = (): string[] => raw(work, 'branch', '--format=%(refname:short)').split('\n')
+  const add = async (name: string, cwd = work): Promise<string> => (await addWorktree(cwd, name)).path
+  const remove = async (path: string, busy: string[] = [], cwd = work): Promise<void> => removeWorktree(cwd, path, busy)
+
+  test('create one for a new branch, for one that exists and for one of a remote, and remove them', async () => {
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    expect(await add('feat/ä')).toBe(at('feat/ä'))
+    expect(raw(at('feat/ä'), 'branch', '--show-current')).toBe('feat/ä')
+    expect(raw(at('feat/ä'), 'status', '--porcelain')).toBe('')
+    expect(readFileSync(join(at('feat/ä'), 'a.txt'), 'utf8')).toBe('one\n')
+    // The checkout itself keeps its branch and changes, and does not see the new folder.
+    expect(raw(work, 'status', '--porcelain')).toBe('M a.txt')
+    expect(raw(work, 'branch', '--show-current')).toBe('main')
+    raw(work, 'commit', '-qam', 'second')
+    raw(work, 'branch', 'there', 'HEAD~1')
+    raw(work, 'remote', 'add', 'origin', 'https://example.invalid/x.git')
+    raw(work, 'update-ref', 'refs/remotes/origin/far', 'HEAD~1')
+    await add('there')
+    await add('far')
+    for (const name of ['there', 'far']) expect(raw(at(name), 'log', '-1', '--format=%s')).toBe('first')
+    expect(raw(at('far'), 'rev-parse', '--abbrev-ref', '@{upstream}')).toBe('origin/far')
+    // From a worktree, a new branch starts at its commit, and the folder is still that of the main checkout.
+    expect(await add('next', at('there'))).toBe(at('next'))
+    expect(raw(at('next'), 'log', '-1', '--format=%s')).toBe('first')
+    expect((await git.worktrees(work)).map(entry => [entry.branch, entry.main])).toEqual([['main', true], ['far', false], ['feat/ä', false], ['next', false], ['there', false]])
+    for (const name of ['feat/ä', 'there', 'far', 'next']) {
+      await remove(at(name))
+      expect(existsSync(at(name))).toBe(false)
+    }
+    expect(await git.worktrees(work)).toHaveLength(1)
+    expect(branches()).toEqual(['far', 'feat/ä', 'main', 'next', 'there'])
+    expect(await add('there')).toBe(at('there'))
+  })
+
+  test('refuse a name or folder that leads elsewhere', async () => {
+    for (const name of ['', '-f', '@{-1}', '../x', 'a/../../x', '/x', 'a//b', '.git', 'a/.b', 'a b', 'x..y', 'a\\b', 'c:d', 'HEAD', 'x.lock', '*']) await expect(add(name)).rejects.toThrow()
+    await expect(add('main')).rejects.toThrow('already')
+    expect(branches()).toEqual(['main'])
+    expect(await git.worktrees(work)).toHaveLength(1)
+    await add('a')
+    raw(at('a'), 'switch', '-qc', 'other')
+    raw(work, 'branch', '-d', 'a')
+    await expect(add('a/b')).rejects.toThrow('already in the folder')
+    const outside = `${work}-outside`
+    mkdirSync(outside)
+    symlinkSync(outside, at('link'))
+    await expect(add('link/x')).rejects.toThrow('not a folder')
+    rmSync(join(work, '.agents'), { recursive: true })
+    symlinkSync(outside, join(work, '.agents'))
+    await expect(add('x')).rejects.toThrow('not a folder')
+    expect(readdirSync(outside)).toEqual([])
+    rmSync(join(work, '.agents'))
+    for (const remote of ['one', 'two']) raw(work, 'update-ref', `refs/remotes/${remote}/both`, 'HEAD')
+    await expect(add('both')).rejects.toThrow('Several remotes')
+  })
+
+  test('keep a worktree where removing it could lose work', async () => {
+    const path = await add('b')
+    const refused = async (why: string, target = path, busy: string[] = [], cwd = work): Promise<void> => {
+      await expect(remove(target, busy, cwd)).rejects.toThrow(why)
+      expect(existsSync(join(target, 'a.txt'))).toBe(true)
+    }
+    await refused('main checkout', work, [], path)
+    await refused('this session', path, [], path)
+    await refused('working in it', path, [join(path, 'deep')])
+    writeFileSync(join(path, 'new.txt'), 'new\n')
+    await refused('not committed')
+    raw(path, 'add', '.')
+    await refused('not committed')
+    raw(path, 'commit', '-qm', 'only here')
+    await refused('no other branch')
+    raw(path, 'switch', '-q', '--detach')
+    raw(work, 'branch', '-f', 'b', 'main')
+    await refused('no other branch')
+    raw(path, 'switch', '-qC', 'b')
+    // A remote branch that has the commits is enough.
+    raw(work, 'update-ref', 'refs/remotes/origin/b', 'b')
+    raw(path, 'worktree', 'add', '-q', join(path, 'inner'), '-b', 'inner')
+    writeFileSync(join(work, '.git/info/exclude'), 'inner\n')
+    await refused('another worktree')
+    raw(work, 'worktree', 'remove', join(path, 'inner'))
+    raw(work, 'worktree', 'lock', path)
+    await refused('locked')
+    raw(work, 'worktree', 'unlock', path)
+    const outside = `${work}-elsewhere`
+    raw(work, 'worktree', 'add', '-q', outside, '-b', 'elsewhere')
+    await refused('outside the folder', outside)
+    await expect(remove(`${work}-unknown`)).rejects.toThrow('unknown linked worktree')
+    await remove(path, [work, outside])
+    expect(existsSync(path)).toBe(false)
+  })
+
+  test('start nothing that the repository names, and write only to it', async () => {
+    for (const [key, value] of [['core.fsmonitor', sh('fsmonitor')], ['core.pager', sh('pager')], ['core.editor', sh('editor')]] as const) raw(work, 'config', key, value)
+    for (const hook of ['post-checkout', 'reference-transaction', 'post-index-change']) script(join(work, '.git/hooks', hook), hook)
+    rmSync(ran, { force: true })
+    confined.length = 0
+    const path = await add('b')
+    await remove(path)
+    expect(canaries()).toEqual([])
+    const writes = confined.filter(policy => policy.mode !== 'read-only')
+    const main = { mode: 'workspace-write', workspaceRoot: work, additionalWritableRoots: [] }
+    expect(writes).toEqual([main, { mode: 'workspace-write', workspaceRoot: path, additionalWritableRoots: [join(work, '.git')] }, main])
+  })
+
+  test('stop at a filter, also one that only the worktree has', async () => {
+    raw(work, 'config', 'filter.x.smudge', sh('smudge'))
+    await expect(add('b')).rejects.toThrow(/filter\.x\.smudge.*terminal/s)
+    expect(branches()).toEqual(['main'])
+    raw(work, 'config', '--unset', 'filter.x.smudge')
+    const path = await add('b')
+    writeFileSync(join(work, 'planted'), `[filter "x"]\n\tclean = "${sh('clean')}"\n\tsmudge = "${sh('smudge')}"\n`)
+    writeFileSync(join(work, '.git/info/exclude'), 'planted\n')
+    raw(work, 'config', 'includeIf.onbranch:b.path', '../planted')
+    raw(work, 'config', 'includeIf.onbranch:c.path', '../planted')
+    // Git compares a file whose time changed, and asks the filter for it.
+    writeFileSync(join(path, 'a.txt'), 'one\n')
+    rmSync(ran, { force: true })
+    await expect(remove(path)).rejects.toThrow(/filter\.x\..*terminal/s)
+    expect(existsSync(path)).toBe(true)
+    await expect(add('c')).rejects.toThrow(/was made.*filter\.x\./s)
+    expect(canaries()).toEqual([])
   })
 })
 

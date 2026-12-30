@@ -478,6 +478,10 @@ const DirRow = memo((props: {
  */
 type CommitRow = Pick<GitLogEntry, 'hash' | 'hashFull' | 'subject'>
 
+/** The engine's services that open a session in a folder. Not every host has them. */
+interface WorkspacesFace { create: (input: { path: string }) => Promise<{ workspaceId: string }> }
+interface NavigationFace { openWorkspace: (workspaceId: string) => Promise<void> }
+
 export interface GitLensProps {
   scope: SessionScope
   onOpenFile: (path: string) => void
@@ -775,6 +779,7 @@ export function GitLens(props: GitLensProps) {
   // second key (and a second 2.5s `git status` poll) for the same answer the
   // file tree already subscribes to. Only a LINKED checkout narrows the key.
   const primaryWorktree = worktrees.find(entry => entry.current)?.path
+  const shownWorktree = worktrees.find(entry => entry.path === (selectedWorktree ?? primaryWorktree))
   const statusWorktree = selectedWorktree !== undefined && selectedWorktree !== primaryWorktree
     ? selectedWorktree
     : undefined
@@ -1169,6 +1174,47 @@ export function GitLens(props: GitLensProps) {
       confirmLabel: t('gitBranchCreateConfirm'),
       value: '',
       onConfirm: (name) => { void runAction(() => api.gitBranchCreate(gitScope, name, selectedWorktree)) },
+    })
+  }
+
+  const workspaces = ctx?.get('workspaces') as unknown as WorkspacesFace | undefined
+  const navigation = ctx?.get('uiWorkspace') as unknown as NavigationFace | undefined
+  const canOpenSession = workspaces !== undefined && navigation !== undefined
+  const openSession = async (path: string): Promise<void> => {
+    try {
+      const { workspaceId } = await workspaces!.create({ path })
+      await navigation!.openWorkspace(workspaceId)
+    }
+    catch (reason) { throw new Error(`${t('gitWorktreeOpenError')}: ${errorMessage(reason)}`, { cause: reason }) }
+  }
+
+  const createWorktree = (): void => {
+    const gitScope = gitScopeNow()
+    setNaming({
+      title: t('gitWorktreeCreate'),
+      description: t('gitWorktreeCreateDesc'),
+      confirmLabel: t('gitWorktreeCreateConfirm'),
+      value: '',
+      ...(canOpenSession ? { option: t('gitWorktreeOpenAfter') } : {}),
+      onConfirm: (name, open) => {
+        const generation = scopeGen.current
+        void runAction(async () => {
+          const { path } = await api.gitWorktreeAdd(gitScope, name, selectedWorktree)
+          // The user may have gone to another session meanwhile. Do not pull them away from it.
+          if (canOpenSession && open && generation === scopeGen.current)
+            await openSession(path)
+        })
+      },
+    })
+  }
+
+  const removeWorktree = (target: GitWorktree): void => {
+    const gitScope = gitScopeNow()
+    runConfirmed({
+      title: t('gitWorktreeRemove'),
+      description: t('gitWorktreeRemoveDesc', { path: target.path, branch: target.branch }),
+      confirmLabel: t('gitWorktreeRemove'),
+      onConfirm: () => api.gitWorktreeRemove(gitScope, target.path),
     })
   }
 
@@ -1808,12 +1854,26 @@ export function GitLens(props: GitLensProps) {
                                     },
                                   ]
                                 : []),
-                              ...(worktrees.length > 1
+                              ...(shownWorktree !== undefined
                                 ? [
                                     {
                                       id: 'worktrees',
                                       label: t('worktree'),
-                                      submenu: worktrees.map(entry => ({ id: `worktree:${entry.path}`, label: `${entry.branch || t('gitDetached')} · ${baseName(entry.path)} (${entry.changes})`, disabled: busy || suggesting })),
+                                      submenu: [
+                                        ...(worktrees.length > 1
+                                          ? [
+                                              ...worktrees.map(entry => ({ id: `worktree:${entry.path}`, label: `${entry.branch || t('gitDetached')} · ${baseName(entry.path)} (${entry.changes})`, disabled: busy || suggesting })),
+                                              { type: 'separator' as const, id: 'sep-worktree' },
+                                            ]
+                                          : []),
+                                        { id: 'worktree-create', label: `${t('gitWorktreeCreate')}…`, disabled: busy || suggesting },
+                                        ...(canOpenSession && !shownWorktree.current
+                                          ? [{ id: 'worktree-open', label: t('gitWorktreeOpen'), disabled: busy || suggesting }]
+                                          : []),
+                                        ...(!shownWorktree.current && !shownWorktree.main
+                                          ? [{ id: 'worktree-remove', label: `${t('gitWorktreeRemove')}…`, disabled: busy || suggesting }]
+                                          : []),
+                                      ],
                                     },
                                   ]
                                 : []),
@@ -1836,6 +1896,12 @@ export function GitLens(props: GitLensProps) {
                                 renameBranch()
                               else if (id.startsWith('delete:'))
                                 deleteBranch(id.slice(7))
+                              else if (id === 'worktree-create')
+                                createWorktree()
+                              else if (id === 'worktree-open')
+                                void runAction(() => openSession(shownWorktree!.path))
+                              else if (id === 'worktree-remove')
+                                removeWorktree(shownWorktree!)
                               else if (id.startsWith('worktree:'))
                                 chooseWorktree(id.slice(9))
                             }}

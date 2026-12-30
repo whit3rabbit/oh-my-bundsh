@@ -2,7 +2,7 @@
 import type { GitStash } from '../../shared/review-types.ts'
 import { currentOperation, GitCommandError, repoRoot, runGit, writeRoot } from './git.ts'
 
-const refuse = (message: string, command: string): never => { throw new GitCommandError(message, 'git-error', command) }
+export const refuse = (message: string, command: string): never => { throw new GitCommandError(message, 'git-error', command) }
 
 /** Update the remote branches. It changes no file and no branch of the user. */
 export async function fetchRemote(cwd: string, selected?: string): Promise<void> {
@@ -10,7 +10,7 @@ export async function fetchRemote(cwd: string, selected?: string): Promise<void>
 }
 
 /** `switch -c` would read a name like `-x` as an option, and `@{-1}` stands for another branch. Git checks the rest. */
-function branchName(name: string): string {
+export function branchName(name: string): string {
   return name === '' || name.startsWith('-') || name.includes('@{')
     ? refuse(`"${name}" cannot be the name of a branch`, 'branch')
     : name

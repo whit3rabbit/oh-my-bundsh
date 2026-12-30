@@ -1,4 +1,4 @@
-import type { Context } from '../../shared/context-types.ts'
+import type { Context, SidebarAgentsService } from '../../shared/context-types.ts'
 import type { GitGraphOptions } from '../../shared/git-types.ts'
 import type { ArchiveTasks } from '../archive/archive-route.ts'
 import type { ResolvedSidebarConfig } from '../config.ts'
@@ -31,11 +31,12 @@ import {
 } from '../fs/fs-operations.ts'
 import { readPage, readText } from '../fs/fs-read.ts'
 import { searchFiles } from '../fs/fs-search.ts'
-import { createProbeGate, listDirectory, messageOf, parentOf, rootLabel } from '../fs/fs-tree.ts'
+import { createProbeGate, listDirectory, messageOf, parentOf, requireAbsolute, rootLabel } from '../fs/fs-tree.ts'
 import { launchExternal } from '../fs/open-external.ts'
 import { resolveTarget } from '../fs/path-security.ts'
 import { abort, amend, applyStash, createBranch, deleteBranch, dropStash, fetchRemote, renameBranch, stash, stashes } from '../git/actions.ts'
 import { branchChanges, branchDiff } from '../git/branch-changes.ts'
+import { addWorktree, removeWorktree } from '../git/worktrees.ts'
 import { applyHunk, fileDiff } from '../git/hunks.ts'
 import { createChangesOpsApi } from '../git/changes-ops.ts'
 import {
@@ -396,6 +397,14 @@ export function buildApi(
         ? await git.repoRoot(cwd, selected).catch(() => cwd)
         : cwd
       return git.worktrees(base)
+    },
+    'git.worktree-add': async payload => addWorktree((await gitCwdOf(payload)).cwd, requireString(payload, 'name'), writtenRepoOf(payload)),
+    'git.worktree-remove': async (payload) => {
+      const { cwd } = await cwdOf(payload)
+      const agents = (ctx.get('agents') as SidebarAgentsService | undefined)?.list() ?? []
+      const busy = agents.filter(agent => agent.status !== 'idle').map(agent => ctx.workingDirectory.get(agent.session))
+      await removeWorktree(cwd, requireAbsolute(requireString(payload, 'path')), busy, selectedRepoOf(payload))
+      return { ok: true }
     },
     'git.init': async (payload) => {
       const { cwd } = await cwdOf(payload)

@@ -88,6 +88,8 @@ export interface GitWorktree {
   branch: string
   /** Whether this checkout contains the session cwd. */
   current: boolean
+  /** The checkout that the others are linked to. It cannot be removed. */
+  main: boolean
   /** Number of staged + unstaged status rows (a file changed on both sides counts once). */
   changes: number
 }
@@ -1456,7 +1458,7 @@ let worktreeListSupportsZ: boolean | undefined
  * Prunable records point at missing paths and are deliberately excluded from
  * both the selector and the command-target allowlist.
  */
-async function listedWorktrees(cwd: string): Promise<GitWorktreeRecord[]> {
+export async function listedWorktrees(cwd: string): Promise<GitWorktreeRecord[]> {
   let raw: string
   if (worktreeListSupportsZ === false) {
     raw = await runGit(cwd, ['worktree', 'list', '--porcelain'])
@@ -1521,8 +1523,10 @@ export async function worktrees(cwd: string): Promise<GitWorktree[]> {
     return []
   const currentRoot = await repoRoot(cwd)
   const listed = await listedWorktrees(cwd)
-  const rows = await Promise.all(listed.map(async (entry): Promise<GitWorktree> => ({
+  const rows = await Promise.all(listed.map(async (entry, index): Promise<GitWorktree> => ({
     path: entry.path,
+    // Git lists the main one first.
+    main: index === 0,
     branch: entry.branch,
     current: pathIdentity(entry.path) === pathIdentity(currentRoot),
     // One stale/permission-raced linked checkout must not hide the valid

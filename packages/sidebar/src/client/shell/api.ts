@@ -111,6 +111,7 @@ export interface GitWorktree {
   path: string
   branch: string
   current: boolean
+  main: boolean
   changes: number
 }
 
@@ -668,6 +669,12 @@ export const api = {
     call<{ ok: true }>('git.branch-rename', gitPayload(scope, worktree, { branch, name })),
   gitBranchDelete: (scope: SessionScope, branch: string, worktree?: string) =>
     call<{ ok: true }>('git.branch-delete', gitPayload(scope, worktree, { branch })),
+  /** Check out a branch in a folder of its own, and create the branch if there is none. */
+  gitWorktreeAdd: (scope: SessionScope, name: string, worktree?: string) =>
+    call<{ path: string }>('git.worktree-add', gitPayload(scope, worktree, { name })),
+  /** Delete the folder of a worktree. Its branch stays. */
+  gitWorktreeRemove: (scope: SessionScope, path: string) =>
+    call<{ ok: true }>('git.worktree-remove', gitPayload(scope, undefined, { path })),
   gitStashes: (scope: SessionScope, worktree?: string, signal?: AbortSignal) =>
     call<GitStash[]>('git.stashes', gitPayload(scope, worktree, {}), signal),
   gitStash: (scope: SessionScope, message: string | undefined, untracked: boolean, worktree?: string) =>

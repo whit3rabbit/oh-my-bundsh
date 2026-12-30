@@ -52,7 +52,7 @@ import { isAbsolute, join, sep } from 'node:path'
 import { SidebarError } from '../wire.ts'
 import { resolveTarget } from './path-security.ts'
 import { debugLog } from './search-debug.ts'
-import { runEngine, SKIP_DIR_NAMES, usableEngines } from './search-engines.ts'
+import { runEngine, SKIP_DIR_NAMES, SKIP_DIR_PATHS, usableEngines } from './search-engines.ts'
 
 /**
  * One search: the paths of the matching entries (root-relative,
@@ -99,6 +99,12 @@ const DEFAULT_MAX_VISITED = 100_000
  * excludes cover as well.
  */
 const SEARCH_SKIP_DIRS = new Set(SKIP_DIR_NAMES)
+
+/** Whether a root-relative path is one of {@link SKIP_DIR_PATHS}, at any depth. */
+function isSkippedPath(relativePath: string): boolean {
+  const path = `/${relativePath.split(sep).join('/').toLowerCase()}`
+  return SKIP_DIR_PATHS.some(skipped => path.endsWith(`/${skipped}`))
+}
 
 /** Shorten an absolute search root for log lines: ~/ for the config home. */
 function relRoot(root: string): string {
@@ -268,6 +274,8 @@ export async function searchFilesPlain(root: string, query: string, opts: FsSear
       const relativePath = relDir === ''
         ? dirent.name
         : `${relDir}${sep}${dirent.name}`
+      if (isSkippedPath(relativePath))
+        continue
       const absolute = join(dir, dirent.name)
       // The user's exclude list removes entries from search exactly like the
       // tree listing (no match, no descent).

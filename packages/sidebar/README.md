@@ -27,6 +27,11 @@ The **⋯** menu of the changes has the rest:
 - **Amend last commit** adds what is staged to the last commit. If you typed a commit message, it replaces the old one. It is refused if a remote branch already has the commit, as far as your last fetch, pull or push shows.
 - **Stashes** puts your uncommitted changes aside, lists the newest 100 stashes, and applies or deletes one. Applying keeps the stash. All worktrees of a repository share the list.
 - **Create branch**, **Rename this branch** and **Delete branch**. Git refuses to delete a branch with commits that are not merged. All of this is only on your computer: a branch on the remote stays as it is.
+- **Worktree**: a worktree is another folder of the same repository with a branch of its own, so two sessions can work without getting in each other's way.
+  - Choose one to see and commit its changes here. **New session in this worktree** opens a session there.
+  - **New worktree** asks for a branch. If there is none of that name on your computer or on a remote, it is created from the last commit of the checkout shown. The folder is `.agents/worktrees/<branch>` in the main checkout, which Git ignores and where the tools of the [worktree](../worktree) plugin look too. What you have not committed, dependencies such as `node_modules`, and submodules are not in it.
+  - **Remove this worktree** deletes the folder, also files that Git ignores, such as `.env`. It asks first, and the branch stays. It is refused while the worktree has changes that are not committed, commits that no other branch has (a remote one counts, as far as your last fetch shows), another worktree inside, or a session at work. Use a terminal for a worktree outside the folder of the repository.
+  - While the `worktree` plugin is off, and always on Windows, the agent of a session in a worktree needs your approval to commit, because the repository's `.git` is outside its folder. On Windows, create worktrees in a terminal.
 
 While a merge, cherry-pick or revert is not finished, a line above the changes says so and offers to abort it. A rebase has to be finished or aborted in a terminal.
 
