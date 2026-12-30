@@ -107,6 +107,8 @@ export interface State extends Brief {
   /** The variables that send a program through the proxy. */
   env?: Record<string, string>
   browserFlags?: string
+  /** For browsers, which ask for it. It is also in `env`. */
+  login?: { user: string; password: string }
   error?: string
   /** The latest first. */
   exchanges: Exchange[]

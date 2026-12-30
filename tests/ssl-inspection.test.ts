@@ -14,7 +14,7 @@ import { CertificateAuthority } from '../packages/ssl-inspection/src/ca.ts'
 import { MASK } from '../packages/ssl-inspection/src/capture.ts'
 import { Intercept, MAX_BODY } from '../packages/ssl-inspection/src/intercept.ts'
 import { Log } from '../packages/ssl-inspection/src/log.ts'
-import { InspectionProxy, type ProxyOptions } from '../packages/ssl-inspection/src/proxy.ts'
+import { InspectionProxy, USER, type ProxyOptions } from '../packages/ssl-inspection/src/proxy.ts'
 import { isPort, Settings } from '../packages/ssl-inspection/src/settings.ts'
 import {
   CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
@@ -82,12 +82,16 @@ afterAll(() => {
   serverCa.close()
 })
 
+const PASSWORD = 'right'
+const credential = (password = PASSWORD): string => `Basic ${Buffer.from(`${USER}:${password}`).toString('base64')}`
+const admitted = { 'proxy-authorization': credential() }
+
 interface Running { proxy: InspectionProxy; ca: CertificateAuthority; log: Log; intercept: Intercept; port: number; hosts: string[]; passthrough: string[] }
 
 async function running(use: (all: Running) => Promise<void>, more: Partial<ProxyOptions> = {}): Promise<void> {
   const [ca, log, hosts, passthrough]: [CertificateAuthority, Log, string[], string[]] = [new CertificateAuthority(temp()), new Log(), [], []]
   const intercept = new Intercept(() => hosts, () => {})
-  const proxy = new InspectionProxy({ ca, log, intercept, passthrough: () => passthrough, serverCa: serverCa.certificate()!, ...more })
+  const proxy = new InspectionProxy({ ca, log, intercept, passthrough: () => passthrough, password: () => PASSWORD, serverCa: serverCa.certificate()!, ...more })
   ca.open('memory')
   await proxy.start(0)
   try { await use({ proxy, ca, log, intercept, port: proxy.port!, hosts, passthrough }) } finally {
@@ -96,15 +100,15 @@ async function running(use: (all: Running) => Promise<void>, more: Partial<Proxy
   }
 }
 
-interface Sent { method?: string; headers?: Record<string, string | string[]>; body?: string | Buffer; trust?: string | undefined; servername?: string }
+interface Sent { method?: string; headers?: Record<string, string | string[]>; body?: string | Buffer; trust?: string | undefined; servername?: string; password?: string }
 interface Got { status: number; body: string; issuer?: string; cookies: string[] }
 
 /** Through the proxy, as curl does it: `CONNECT` for https, and the whole address for http. */
-async function ask(port: number, path: string, { method = 'GET', headers = {}, body, trust, servername }: Sent = {}, target = `127.0.0.1:${trust === undefined ? plainPort : securePort}`): Promise<Got> {
+async function ask(port: number, path: string, { method = 'GET', headers = {}, body, trust, servername, password }: Sent = {}, target = `127.0.0.1:${trust === undefined ? plainPort : securePort}`): Promise<Got> {
   let socket: tls.TLSSocket | undefined
   if (trust !== undefined) {
     const raw = await new Promise<net.Socket>((resolve, reject) => {
-      http.request({ host: '127.0.0.1', port, method: 'CONNECT', path: target }).on('connect', (response, tunnel) => {
+      http.request({ host: '127.0.0.1', port, method: 'CONNECT', path: target, headers: { 'proxy-authorization': credential(password) } }).on('connect', (response, tunnel) => {
         if (response.statusCode === 200) resolve(tunnel)
         else reject(new Error(`CONNECT ${response.statusCode}`))
       }).on('error', reject).end()
@@ -118,7 +122,7 @@ async function ask(port: number, path: string, { method = 'GET', headers = {}, b
     const request = http.request({
       // With `agent: false`, Node would open a connection of its own.
       ...socket ? { createConnection: () => socket, path } : { host: '127.0.0.1', port, path: `http://${target}${path}`, agent: false },
-      method, headers: { host: target, ...headers },
+      method, headers: { host: target, ...!socket && { 'proxy-authorization': credential(password) }, ...headers },
     }, (response) => {
       let text = ''
       response.on('data', (chunk) => { text += String(chunk) }).on('error', reject)
@@ -328,10 +332,31 @@ describe('the proxy', () => {
     // Node takes some seconds to start with the variable, also without a proxy.
   }, 30_000)
 
+  test.skipIf(!unix || !Bun.which('git'))('keeps Git from saving the password', async () => {
+    await running(async ({ proxy }) => {
+      const directory = temp()
+      const [config, calls] = [join(directory, 'config'), join(directory, 'calls')]
+      writeFileSync(config, `[credential]\n\thelper = "!f() { echo $1 >> '${calls}'; }; f"\n`)
+      const used = async (env: Record<string, string>): Promise<string> => {
+        const before = heard.length
+        // The answer is not one of Git, so it fails, but only after it used the password.
+        await Bun.spawn(['git', 'ls-remote', `http://127.0.0.1:${plainPort}/repository`], {
+          env: { ...process.env, ...env, NO_PROXY: '', no_proxy: '', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: config, GIT_TERMINAL_PROMPT: '0' }, stdout: 'ignore', stderr: 'ignore',
+        }).exited
+        expect(heard.length).toBeGreaterThan(before)
+        return existsSync(calls) ? readFileSync(calls, 'utf8') : ''
+      }
+      const env = proxy.env()!
+      expect(await used(env)).toBe('')
+      // Without our setting it does.
+      expect(await used({ ...env, GIT_CONFIG_COUNT: '0' })).toContain('store')
+    })
+  }, 20_000)
+
   test('opens a tunnel for http as well, which Node asks for', async () => {
     await running(async ({ port, log, intercept }) => {
       const tunnel = await new Promise<net.Socket>((resolve, reject) => {
-        http.request({ host: '127.0.0.1', port, method: 'CONNECT', path: `127.0.0.1:${plainPort}` }).on('connect', (_, socket) => { resolve(socket) }).on('error', reject).end()
+        http.request({ host: '127.0.0.1', port, method: 'CONNECT', path: `127.0.0.1:${plainPort}`, headers: admitted }).on('connect', (_, socket) => { resolve(socket) }).on('error', reject).end()
       })
       let text = ''
       tunnel.on('data', (chunk) => { text += String(chunk) }).on('error', () => {})
@@ -381,6 +406,40 @@ describe('the proxy', () => {
     })
   })
 
+  test('lets nobody in without its password, and gives it to no server', async () => {
+    await running(async ({ port, log, ca, intercept, passthrough }) => {
+      const before = heard.length
+      const answerTo = (text: string): Promise<string> => new Promise((resolve) => {
+        const socket = net.connect(port, '127.0.0.1', () => { socket.write(text) }).on('error', () => {})
+        let got = ''
+        socket.on('data', (chunk) => { got += String(chunk) }).on('close', () => { resolve(got) })
+      })
+      passthrough.push('*.example')
+      const lines = ['', ...['wrong', '', 'right2', 'righ'].map(credential), `Basic ${PASSWORD}`, `Bearer ${PASSWORD}`, 'Basic'].map(value => value && `Proxy-Authorization: ${value}\r\n`)
+      for (const line of lines) {
+        const requests = [
+          `CONNECT 127.0.0.1:${securePort} HTTP/1.1\r\n${line}\r\n`, `CONNECT listed.example:443 HTTP/1.1\r\n${line}\r\n`,
+          `POST http://127.0.0.1:${plainPort}/denied HTTP/1.1\r\nHost: a\r\nContent-Length: 2\r\n${line}\r\nhi`,
+          `GET http://127.0.0.1:${plainPort}/denied HTTP/1.1\r\nHost: a\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n${line}\r\n`,
+        ]
+        for (const got of await Promise.all(requests.map(answerTo))) expect(got).toMatch(/^HTTP\/1\.1 407 [\s\S]*\r\nproxy-authenticate: Basic realm=/iu)
+      }
+      expect([heard.length, log.latest(1)]).toEqual([before, []])
+      // With it, the server does not hear of it, nor does the page.
+      intercept.on = true
+      for (const trust of [undefined, ca.certificate()!]) {
+        const answered = ask(port, '/allowed', { trust })
+        const shown = await until(() => intercept.next())
+        expect(headerOf(shown, 'proxy-authorization')).toEqual([])
+        intercept.forward(shown.id, {})
+        expect((await answered).status).toBe(200)
+        expect(headerOf(last(), 'proxy-authorization')).toEqual([])
+        const [exchange] = log.latest(1)
+        expect(headerOf({ headers: log.captures.detail(exchange!.id, exchange!.at)!.requestHeaders }, 'proxy-authorization')).toEqual([])
+      }
+    })
+  })
+
   test('refuses itself and what a web page can send', async () => {
     await running(async ({ port, log }) => {
       for (const name of ['127.0.0.1', 'localhost', '[::1]']) await expect(ask(port, '/', { trust: '' }, `${name}:${port}`)).rejects.toThrow('403')
@@ -402,12 +461,13 @@ describe('the proxy', () => {
       await new Promise<void>((resolve) => { switches.listen(0, '127.0.0.1', resolve) })
       expect((await ask(port, '/', {}, `127.0.0.1:${(switches.address() as AddressInfo).port}`)).status).toBe(502)
       switches.close()
-      const request = http.request({ host: '127.0.0.1', port, path: `http://127.0.0.1:${plainPort}/slow` }, (response) => { response.once('data', () => { request.destroy() }) }).on('error', () => {})
+      const request = http.request({ host: '127.0.0.1', port, path: `http://127.0.0.1:${plainPort}/slow`, headers: admitted }, (response) => { response.once('data', () => { request.destroy() }) }).on('error', () => {})
       request.end()
       expect(await until(() => log.latest(1).find(({ error }) => error === 'ABORTED'))).toMatchObject({ state: 'failed', status: 200 })
       expect((await ask(port, '/', {}, '127.0.0.1:1')).status).toBe(502)
       // Bytes that are no request.
-      for (const bytes of ['\0\0\0', 'GET http://127.0.0.1:1/\x01 HTTP/1.1\r\n\r\n', 'CONNECT  HTTP/1.1\r\n\r\n', 'CONNECT a:99999 HTTP/1.1\r\n\r\n', `CONNECT 127.0.0.1:${securePort} HTTP/1.1\r\n\r\nno encryption here`]) {
+      const line = `Proxy-Authorization: ${credential()}\r\n`
+      for (const bytes of ['\0\0\0', `GET http://127.0.0.1:1/\x01 HTTP/1.1\r\n${line}\r\n`, `CONNECT  HTTP/1.1\r\n${line}\r\n`, `CONNECT a:99999 HTTP/1.1\r\n${line}\r\n`, `CONNECT 127.0.0.1:${securePort} HTTP/1.1\r\n${line}\r\nno encryption here`, 'CONNECT a:1 HTTP/1.1\r\nProxy-Authorization: Basic\r\n\r\n']) {
         await new Promise<void>((resolve) => { const socket = net.connect(port, '127.0.0.1', () => { socket.end(bytes) }).on('close', () => { resolve() }).on('error', () => {}).resume() })
       }
       expect((await ask(port, '/still', { trust })).status).toBe(200)
@@ -419,7 +479,7 @@ describe('the proxy', () => {
       const open = (): Promise<net.Socket> => new Promise((resolve) => { const socket = net.connect(port, '127.0.0.1', () => { resolve(socket) }).on('error', () => {}) })
       const closed = (socket: net.Socket): Promise<boolean> => until(() => socket.destroyed || socket.readableEnded, 3_000).then(() => true)
       const silent = await open()
-      silent.resume().write(`CONNECT 127.0.0.1:${securePort} HTTP/1.1\r\n\r\n`)
+      silent.resume().write(`CONNECT 127.0.0.1:${securePort} HTTP/1.1\r\nProxy-Authorization: ${credential()}\r\n\r\n`)
       expect(await closed(silent)).toBe(true)
       const many = await Promise.all(Array.from({ length: 12 }, open))
       // Linux hands over a connection only once something arrived on it, so silent ones would never be counted there.
@@ -462,7 +522,7 @@ describe('the proxy', () => {
     const stop = observe(store, new NetworkCaptures(), () => ({}), () => {}, () => {})
     try {
       await running(async ({ port }) => {
-        const child = Bun.spawn(['curl', '-s', '-x', `http://127.0.0.1:${port}`, `http://127.0.0.1:${plainPort}/x`], { stdout: 'ignore' })
+        const child = Bun.spawn(['curl', '-s', '-x', `http://${USER}:${PASSWORD}@127.0.0.1:${port}`, `http://127.0.0.1:${plainPort}/x`], { stdout: 'ignore' })
         await child.exited
         expect(await until(() => store.all().find(event => event.port === plainPort && event.state === 'done'))).toMatchObject({ protocol: 'http', host: '127.0.0.1', status: 200 })
       })
@@ -564,7 +624,7 @@ describe('a paused request', () => {
     await running(async ({ port, intercept, proxy, log }) => {
       intercept.on = true
       const before = heard.length
-      const request = http.request({ host: '127.0.0.1', port, path: `http://127.0.0.1:${plainPort}/given-up` }).on('error', () => {})
+      const request = http.request({ host: '127.0.0.1', port, path: `http://127.0.0.1:${plainPort}/given-up`, headers: admitted }).on('error', () => {})
       request.end()
       await paused(intercept)
       request.destroy()
@@ -617,6 +677,40 @@ describe('the page', () => {
     if (unix) expect([directory, join(directory, 'state.json')].map(mode)).toEqual([0o700, 0o600])
     writeFileSync(join(directory, 'state.json'), '{"autoStart":1,"port":1,"mode":"x","passthrough":[1],"interceptHosts":"a"}')
     expect(new Settings(directory).saved).toEqual({ autoStart: false, port: 0, mode: 'memory', passthrough: [], interceptHosts: [] })
+  })
+
+  test('keeps its password in a file only beside a saved key, and makes a new one with a new certificate', () => {
+    const directory = join(temp(), 'ssl-inspection')
+    const file = join(directory, 'state.json')
+    const one = new Settings(directory)
+    const [first, other] = [one.password, new Settings(directory).password]
+    expect([first, other]).toEqual([expect.stringMatching(/^[\w-]{32}$/u), expect.not.stringMatching(first)])
+    one.set({ port: 8_888 })
+    one.set({}, true)
+    expect([one.password === first, readFileSync(file, 'utf8').includes('password')]).toEqual([false, false])
+    const memory = one.password
+    one.set({ mode: 'saved' })
+    const saved = one.password
+    expect(saved).not.toBe(memory)
+    one.set({ port: 0 })
+    expect([one.password, new Settings(directory).password]).toEqual([saved, saved])
+    one.set({}, true)
+    expect(one.password).not.toBe(saved)
+    expect(new Settings(directory).password).toBe(one.password)
+    // One that is missing, is not ours or could be read by others is replaced, but not before the proxy starts.
+    const good = readFileSync(file, 'utf8')
+    const { password: _, ...without } = JSON.parse(good) as Record<string, unknown>
+    for (const [text, rights] of [[JSON.stringify(without), 0o600], [JSON.stringify({ ...without, password: 'a@b' }), 0o600], ...unix ? [[good, 0o644] as const] : []] as const) {
+      writeFileSync(file, text)
+      chmodSync(file, rights)
+      const next = new Settings(directory)
+      expect([next.password === one.password, next.password.length, readFileSync(file, 'utf8')]).toEqual([false, 32, text])
+      next.set({})
+      expect(new Settings(directory).password).toBe(next.password)
+      if (unix) expect(mode(file)).toBe(0o600)
+    }
+    one.set({ mode: 'memory' })
+    expect(readFileSync(file, 'utf8')).not.toContain('password')
   })
 
   test('masks as the network plugin does', () => {
@@ -681,13 +775,15 @@ describe('in the real engine', () => {
     const env = await on()
     await start(env, async ({ ask, send, state }) => {
       const begun = await (await send(SETTINGS_ROUTE, { running: true, intercepting: true })).json() as State
-      expect(begun).toMatchObject({ running: true, intercepting: true, ca: { mode: 'memory' }, env: { HTTPS_PROXY: `http://127.0.0.1:${begun.port}` } })
+      expect(begun).toMatchObject({ running: true, intercepting: true, ca: { mode: 'memory' }, login: { user: USER }, env: { HTTPS_PROXY: `http://${USER}:${begun.login!.password}@127.0.0.1:${begun.port}` } })
+      const { password } = begun.login!
+      expect((await ask0(begun.port!, '/engine-denied', 'wrong')).status).toBe(407)
       const certificate = await (await ask(CERTIFICATE_ROUTE)).text()
       expect(certificate).toContain('BEGIN CERTIFICATE')
       expect(certificate + JSON.stringify(begun)).not.toContain('PRIVATE')
       expect(readdirSync(folder(env)).some(name => name === 'ca')).toBe(false)
 
-      const answered = ask0(begun.port!, '/engine?key=SECRET-QUERY')
+      const answered = ask0(begun.port!, '/engine?key=SECRET-QUERY', password)
       const waiting = await until(async () => { const now = await state(); return now.paused && now })
       expect(await (await ask(`${STATE_ROUTE}?brief=1`)).json()).toEqual({ running: true, waiting: 1 })
       expect((await ask(`${STATE_ROUTE}?since=${waiting.revision}`)).status).toBe(204)
@@ -708,22 +804,22 @@ describe('in the real engine', () => {
       expect([detail.url, done.intercept]).toEqual([`http://127.0.0.1:${plainPort}/engine?key=${MASK}`, 'changed'])
       expect((await (await send(CLEAR_ROUTE, {})).json() as State).exchanges).toEqual([])
       expect((await ask(`${DETAIL_ROUTE}?id=${done.id}&at=${done.at}`)).status).toBe(404)
-      const second = ask0(begun.port!, '/off')
+      const second = ask0(begun.port!, '/off', password)
       await until(async () => (await state()).waiting === 1)
       expect((await (await send(SETTINGS_ROUTE, { intercepting: false })).json() as State).waiting).toBe(0)
       expect((await second).status).toBe(200)
       // Stopping sends nothing that the user did not let go.
       await send(SETTINGS_ROUTE, { intercepting: true })
-      const third = ask0(begun.port!, '/engine-stopped').catch(() => undefined)
+      const third = ask0(begun.port!, '/engine-stopped', password).catch(() => undefined)
       await until(async () => (await state()).waiting === 1)
       expect(await (await send(SETTINGS_ROUTE, { running: false })).json()).toMatchObject({ running: false, waiting: 0 })
       expect((await third)?.status ?? 403).toBe(403)
       const { port } = await (await send(SETTINGS_ROUTE, { running: true })).json() as State
-      const fourth = ask0(port!, '/engine-stopped').catch(() => undefined)
+      const fourth = ask0(port!, '/engine-stopped', password).catch(() => undefined)
       await until(async () => (await state()).waiting === 1)
       void fourth
     })
-    expect(heard.some(({ url }) => url === '/engine-stopped')).toBe(false)
+    expect(heard.some(({ url }) => ['/engine-stopped', '/engine-denied'].includes(url))).toBe(false)
     expect(readdirSync(folder(env))).toEqual([])
   }, 60_000)
 
@@ -743,20 +839,24 @@ describe('in the real engine', () => {
     expect(readdirSync(folder(env)).sort()).toEqual(['ca', 'state.json'])
     await start(env, async ({ send, state }) => {
       const now = await until(async () => { const one = await state(); return one.running && one })
-      expect(now).toMatchObject({ port, intercepting: false, ca: { fingerprint: first!.ca!.fingerprint } })
+      expect(now).toMatchObject({ port, intercepting: false, ca: { fingerprint: first!.ca!.fingerprint }, login: first!.login })
       const replaced = await (await send(CA_ROUTE, { action: 'replace' })).json() as State
       expect(replaced.ca!.fingerprint).not.toBe(first!.ca!.fingerprint)
+      expect(replaced.login!.password).not.toBe(first!.login!.password)
+      expect([(await ask0(port, '/', first!.login!.password)).status, (await ask0(port, '/', replaced.login!.password)).status]).toEqual([407, 200])
       // The key does not stay in its file.
       const memory = await (await send(SETTINGS_ROUTE, { mode: 'memory' })).json() as State
       expect(memory).toMatchObject({ running: true, ca: { mode: 'memory' } })
       expect(existsSync(join(folder(env), 'ca'))).toBe(false)
+      expect(memory.login!.password).not.toBe(replaced.login!.password)
+      expect(readFileSync(join(folder(env), 'state.json'), 'utf8')).not.toContain('password')
       const gone = await (await send(CA_ROUTE, { action: 'delete' })).json() as State
-      expect([gone.running, gone.ca, gone.env]).toEqual([false, undefined, undefined])
+      expect([gone.running, gone.ca, gone.env, gone.login]).toEqual([false, undefined, undefined, undefined])
     })
     expect(readdirSync(folder(env))).toEqual(['state.json'])
   }, 60_000)
 
-  const ask0 = (port: number, path: string): Promise<Got> => ask(port, path)
+  const ask0 = (port: number, path: string, password: string): Promise<Got> => ask(port, path, { password })
 
   test.concurrent('lib is up to date', async () => {
     const out = temp()

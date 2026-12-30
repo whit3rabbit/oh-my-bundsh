@@ -28,9 +28,9 @@ function Command({ title, text }: { title: string; text: string }) {
 type Question = 'replace' | 'delete' | 'memory'
 
 const QUESTIONS: Record<Question, { title: string; text: string; yes: string }> = {
-  replace: { title: 'Replace the certificate?', text: 'Programs and browsers that trust the present one refuse the new one until you set them up again.', yes: 'Replace' },
+  replace: { title: 'Replace the certificate?', text: 'Programs and browsers that trust the present one refuse the new one until you set them up again. The password changes, too.', yes: 'Replace' },
   delete: { title: 'Delete the certificate?', text: 'This stops the proxy and deletes the key. The next start makes a new one.', yes: 'Delete' },
-  memory: { title: 'Keep the key only in memory?', text: 'This deletes the saved key and makes a new certificate, which is gone when bundsh stops.', yes: 'Delete the saved key' },
+  memory: { title: 'Keep the key only in memory?', text: 'This deletes the saved key and password and makes new ones, which are gone when bundsh stops.', yes: 'Delete the saved key' },
 }
 
 export function SetupView({ state, busy, send }: { state: State } & Pick<Inspection, 'busy' | 'send'>) {
@@ -40,7 +40,7 @@ export function SetupView({ state, busy, send }: { state: State } & Pick<Inspect
   // Requests can add to the list, too, but this view does not exist then, so it starts right each time.
   const [hosts, setHosts] = useState(passed)
   const [question, setQuestion] = useState<Question | undefined>(undefined)
-  const { ca, env, browserFlags } = state
+  const { ca, env, browserFlags, login } = state
   const commands = ca?.mode === 'saved' ? trustCommands(ca) : undefined
   const wantedPort = port.trim() === '' ? 0 : Number(port)
   const asked = question && QUESTIONS[question]
@@ -54,10 +54,11 @@ export function SetupView({ state, busy, send }: { state: State } & Pick<Inspect
       {env
         ? (
             <div className={css.inside}>
-              <p>Run these in a terminal, then start the program there. They are valid only in that terminal.</p>
+              <p>Run these in a terminal, then start the program there. They are valid only in that terminal. They hold the password of the proxy, so do not share them.</p>
               <SegmentedControl id="bundsh-ssl-shell" value={shell} onChange={setShell} label="Shell" options={[{ value: 'posix', label: 'bash and zsh' }, { value: 'fish', label: 'fish' }, { value: 'powershell', label: 'PowerShell' }]} />
               <div id={`bundsh-ssl-shell-${shell}-panel`} role="tabpanel" aria-labelledby={`bundsh-ssl-shell-${shell}`}><Command title="For a program" text={setVariables(env, shell)} /></div>
               {browserFlags !== undefined && <Command title="For Chrome or Chromium, with a profile of its own (add --user-data-dir)" text={browserFlags} />}
+              {login && <p>The browser then asks for a name and a password: <code>{login.user}</code> and <code>{login.password}</code></p>}
             </div>
           )
         : <p className={css.empty}>Turn the proxy on to see how a program uses it.</p>}
@@ -65,7 +66,7 @@ export function SetupView({ state, busy, send }: { state: State } & Pick<Inspect
       <div className={css.setting}>
         <div>
           <strong>Save the certificate</strong>
-          <p>So that programs that trust it still do after a restart. Its key is then in a file, which every program of yours can read, and also an agent with only reading rights. If your system trusts the certificate, whoever has the key can pretend to be any website to you.</p>
+          <p>So that programs that trust it still do after a restart. Its key and the password of the proxy are then in files, which every program of yours can read, and also an agent with only reading rights. If your system trusts the certificate, whoever has the key can pretend to be any website to you.</p>
         </div>
         <Switch checked={state.mode === 'saved'} disabled={busy} label="Save the certificate" onChange={(on) => { if (on) void send(SETTINGS_ROUTE, { mode: 'saved' }); else setQuestion('memory') }} />
       </div>
