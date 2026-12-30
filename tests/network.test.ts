@@ -211,8 +211,8 @@ describe('what is inside', () => {
 
   test('masks the whole of a key that starts with another one', () => {
     const captures = new Captures()
-    captures.start(1, 5, 'POST', 'https://api.example/', [['Cookie', 'sid=8f3a61c2d9'], ['X-Session-Token', '8f3a61c2d9.REST-OF-IT']])
-    captures.add(1, 'sent', '{"note":"8f3a61c2d9.REST-OF-IT, then 8f3a61c2d9"}')
+    captures.start(1, 5, 'POST', 'https://api.example/', [['Cookie', 'sid=SECRET-AA'], ['X-Session-Token', 'SECRET-AA.REST-OF-IT']])
+    captures.add(1, 'sent', '{"note":"SECRET-AA.REST-OF-IT, then SECRET-AA"}')
     expect(captures.detail(1, 5)!.sent!.text).toBe(`{"note":"${MASK}, then ${MASK}"}`)
   })
 
