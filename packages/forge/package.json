@@ -1,7 +1,7 @@
 {
   "name": "@bundsh/forge",
   "version": "0.0.1",
-  "description": "Pull requests and merge requests beside the chat: status, checks, review and merge, through your own gh and glab",
+  "description": "Pull requests and merge requests beside the chat: status, checks, review and merge, through your own gh, glab and gt",
   "icon": "./icon.svg",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/forge" },

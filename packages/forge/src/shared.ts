@@ -5,19 +5,21 @@ export const FORGE_NS = 'bundsh-forge'
 /** A host name with an optional port, as the engine's providers accept it. */
 export const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d+)?$/iu
 
-export const PUBLIC = { github: 'github.com', gitlab: 'gitlab.com' } as const
+export const PUBLIC = { github: 'github.com', gitlab: 'gitlab.com', gitea: 'gitea.com' } as const
 
 export interface Hosts {
   readonly github: readonly string[]
   readonly gitlab: readonly string[]
+  readonly gitea: readonly string[]
 }
 
-/** What each provider serves. A host has one provider, or the engine refuses both lists. */
-export function served({ github, gitlab }: Hosts): Hosts {
+/** What each provider serves. A host has one provider, or the engine refuses the later list. */
+export function served({ github, gitlab, gitea }: Hosts): Hosts {
   const clean = (hosts: readonly string[], taken: readonly string[]): string[] =>
     [...new Set(hosts.map(host => host.toLowerCase()))].filter(host => !taken.includes(host))
-  const first = clean([PUBLIC.github, ...github], [PUBLIC.gitlab])
-  return { github: first, gitlab: clean([PUBLIC.gitlab, ...gitlab], first) }
+  const first = clean([PUBLIC.github, ...github], [PUBLIC.gitlab, PUBLIC.gitea])
+  const second = clean([PUBLIC.gitlab, ...gitlab], [...first, PUBLIC.gitea])
+  return { github: first, gitlab: second, gitea: clean([PUBLIC.gitea, ...gitea], [...first, ...second]) }
 }
 
 /** Reads what the user typed: names between spaces, commas or lines. An address is cut down to its host. */

@@ -1,4 +1,4 @@
-/** Settings > GitHub & GitLab: hosts other than github.com and gitlab.com. */
+/** Settings > GitHub & GitLab: hosts other than github.com, gitlab.com and gitea.com. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -22,8 +22,9 @@ export interface HostsPageInjected {
 }
 
 const FIELDS = [
-  { key: 'githubHosts', label: 'GitHub Enterprise hosts', example: 'github.example.com', command: 'gh', standard: PUBLIC.github },
-  { key: 'gitlabHosts', label: 'Self-managed GitLab hosts', example: 'gitlab.example.com', command: 'glab', standard: PUBLIC.gitlab },
+  { key: 'githubHosts', label: 'GitHub Enterprise hosts', example: 'github.example.com', signIn: 'gh auth login --hostname', product: 'GitHub', standard: PUBLIC.github },
+  { key: 'gitlabHosts', label: 'Self-managed GitLab hosts', example: 'gitlab.example.com', signIn: 'glab auth login --hostname', product: 'GitLab', standard: PUBLIC.gitlab },
+  { key: 'giteaHosts', label: 'Gitea hosts', example: 'gitea.example.com', signIn: 'gt auth login --host', product: 'Gitea', standard: PUBLIC.gitea },
 ] as const
 type Key = (typeof FIELDS)[number]['key']
 type Texts = Record<Key, string>
@@ -40,20 +41,25 @@ function textsIn(value: unknown): Texts {
     const hosts = (value as Partial<Record<Key, unknown>> | null | undefined)?.[key]
     return Array.isArray(hosts) ? hosts.join('\n') : ''
   }
-  return { githubHosts: list('githubHosts'), gitlabHosts: list('gitlabHosts') }
+  return { githubHosts: list('githubHosts'), gitlabHosts: list('gitlabHosts'), giteaHosts: list('giteaHosts') }
 }
 
 /** Says what is wrong, or gives the lists to save. */
 function check(texts: Texts): string | Record<Key, string[]> {
-  const lists = { githubHosts: parseHosts(texts.githubHosts), gitlabHosts: parseHosts(texts.gitlabHosts) }
-  for (const { key, label } of FIELDS) {
-    const [wrong] = lists[key].wrong
+  const lists = { githubHosts: parseHosts(texts.githubHosts), gitlabHosts: parseHosts(texts.gitlabHosts), giteaHosts: parseHosts(texts.giteaHosts) }
+  const result: Record<Key, string[]> = { githubHosts: [], gitlabHosts: [], giteaHosts: [] }
+  const owner = new Map<string, string>(FIELDS.map(({ product, standard }) => [standard, product]))
+  for (const { key, label, product, standard } of FIELDS) {
+    const { hosts, wrong: [wrong] } = lists[key]
     if (wrong !== undefined) return `${label}: "${wrong}" is not a host name.`
+    for (const host of hosts) {
+      const other = owner.get(host)
+      if (other !== undefined && other !== product) return `${host} cannot be a ${other} and a ${product} host.`
+      owner.set(host, product)
+    }
+    result[key] = hosts.filter(host => host !== standard)
   }
-  const github = lists.githubHosts.hosts.filter(host => host !== PUBLIC.github)
-  const gitlab = lists.gitlabHosts.hosts.filter(host => host !== PUBLIC.gitlab)
-  const both = [PUBLIC.github, ...github].find(host => gitlab.includes(host)) ?? github.find(host => host === PUBLIC.gitlab)
-  return both === undefined ? { githubHosts: github, gitlabHosts: gitlab } : `${both} cannot be a GitHub and a GitLab host.`
+  return result
 }
 
 export function HostsPage({ remote, onChanged }: PropsRuntime<'settings.section'> & Partial<HostsPageInjected>) {
@@ -115,14 +121,14 @@ export function HostsPage({ remote, onChanged }: PropsRuntime<'settings.section'
     <div className={css.section}>
       <h2 className={css.title}>GitHub &amp; GitLab</h2>
       <p className={css.intro}>
-        github.com and gitlab.com work without settings. Add the hosts of your company here, one on each line, and sign in to each in a terminal.
-        bundsh uses the sign-in of <code>gh</code> and <code>glab</code>, and stores no token.
+        github.com, gitlab.com and gitea.com work without settings. Add the hosts of your company here, one on each line, and sign in to each in a terminal.
+        bundsh uses the sign-in of <code>gh</code>, <code>glab</code> and <code>gt</code>, and stores no token. Pull requests on Gitea can be read here, but not changed.
       </p>
       {error !== null && <p className={css.error} role="alert">{error}</p>}
       {!writable && <p className={css.hint}>These settings are read-only here.</p>}
       {saved !== null && (
         <>
-          {FIELDS.map(({ key, label, example, command, standard }) => (
+          {FIELDS.map(({ key, label, example, signIn, standard }) => (
             <div key={key} className={css.field}>
               <label className={css.label} htmlFor={`${FORGE_NS}-${key}`}>{label}</label>
               <textarea
@@ -135,7 +141,7 @@ export function HostsPage({ remote, onChanged }: PropsRuntime<'settings.section'
                 value={draft[key] ?? saved[key]}
                 onChange={(event) => { const text = event.currentTarget.value; setDraft(old => ({ ...old, [key]: text })) }}
               />
-              <p className={css.hint}>Sign in with <code>{`${command} auth login --hostname ${example}`}</code>. {standard} is always included.</p>
+              <p className={css.hint}>Sign in with <code>{`${signIn} ${example}`}</code>. {standard} is always included.</p>
             </div>
           ))}
           <div className={css.actions}>

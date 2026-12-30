@@ -6,8 +6,8 @@ The Web UI of [Oh My BunDSH](https://github.com/whit3rabbit/oh-my-bundsh#readme)
 
 | Tag | What is in it | Download |
 | --- | --- | --- |
-| `latest` | bundsh, bash, git, curl, an SSH client, ripgrep, `gh`, `glab`, `bun` and `bunx` | About 225 MB |
-| `latest-browser` | The same, and Chromium for the [agent's browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) | About 365 MB |
+| `latest` | bundsh, bash, git, curl, an SSH client, ripgrep, `gh`, `glab`, `gt`, `bun` and `bunx` | About 235 MB |
+| `latest-browser` | The same, and Chromium for the [agent's browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) | About 375 MB |
 
 Each version of bundsh has its own tags too, such as `0.0.7` and `0.0.7-browser`.
 
@@ -74,20 +74,21 @@ A change to the plugins needs a restart.
 
 **Update:** `docker pull followthewhit3rabbit/bundsh`, then stop it and start it again. One in the background must be removed first, with `docker rm -f bundsh`.
 
-### GitHub and GitLab
+### GitHub, GitLab and Gitea
 
-`gh` and `glab` are in the image. Sign in to the one you need while bundsh runs, then turn on the [GitHub & GitLab](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/packages/forge/README.md) plugin:
+`gh`, `glab` and `gt` are in the image. Sign in to the one you need while bundsh runs, then turn on the [GitHub & GitLab](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/packages/forge/README.md) plugin:
 
 ```sh
 docker exec -it bundsh gh auth login
 docker exec -it bundsh glab auth login
+docker exec -it bundsh gt auth login
 docker exec bundsh bundsh plugin enable forge
 ```
 
 Restart the container after that, as for every change to the plugins. For Git itself to use the sign-in over HTTPS, also run `docker exec bundsh gh auth setup-git`.
 
 - **The sign-in is a file in the volume `bundsh-home`**, not encrypted, because a container has no keychain. The agent can read it. A token that can reach only the repositories you need limits what it can do.
-- **A token in `GH_TOKEN` or `GITLAB_TOKEN` does not reach the plugin.** The engine keeps variables with such names from the programs that it starts. Sign in as above instead.
+- **A token in `GH_TOKEN`, `GITLAB_TOKEN` or `GITEA_TOKEN` does not reach the plugin.** The engine keeps variables with such names from the programs that it starts. Sign in as above instead.
 
 ## Settings
 
@@ -140,7 +141,7 @@ USER dsh
 ## Limits
 
 - `bundsh desktop`, Computer Use and Office previews do not work here.
-- Only Debian's packages at the time of the build are in the image, and one version of `gh` and `glab`. An update of bundsh brings newer ones.
+- Only Debian's packages at the time of the build are in the image, and one version of `gh`, `glab` and `gt`. An update of bundsh brings newer ones.
 
 ## Build it
 

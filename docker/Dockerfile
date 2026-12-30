@@ -10,12 +10,15 @@ ARG TARGETARCH
 FROM scratch AS archives-amd64
 ADD --checksum=sha256:09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz /gh.tar.gz
 ADD --checksum=sha256:0147da1669cc0833533cc31d444294a9cac14577637eb181a327383c7a063893 https://gitlab.com/gitlab-org/cli/-/releases/v1.141.0/downloads/glab_1.141.0_linux_amd64.tar.gz /glab.tar.gz
+ADD --checksum=sha256:b0d151bd85c26b95b779acc18d898fd62558ddc30dcdc7053222c29a29f9c884 https://gitea.com/gitea/cli/releases/download/v2.3.0/gitea-cli-2.3.0-linux-amd64 /gt
 
 FROM scratch AS archives-arm64
 ADD --checksum=sha256:46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02 https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_arm64.tar.gz /gh.tar.gz
 ADD --checksum=sha256:0ecd71faac5a744fbf0abd35224d2bda3a008f6211effd7190020c1f461d0e5e https://gitlab.com/gitlab-org/cli/-/releases/v1.141.0/downloads/glab_1.141.0_linux_arm64.tar.gz /glab.tar.gz
+ADD --checksum=sha256:10479699e4d7e8401a57d8bb97f79664fef94c26ca97c470af21d3e6643842ff https://gitea.com/gitea/cli/releases/download/v2.3.0/gitea-cli-2.3.0-linux-arm64 /gt
 
 FROM archives-${TARGETARCH} AS archives
+ADD --checksum=sha256:a804f8028d201e1e36e44372674025f74c71f67a28c58f09991c1069726f1fd2 https://gitea.com/gitea/cli/raw/tag/v2.3.0/LICENSE /gt-LICENSE
 
 FROM node:22-trixie-slim AS programs
 RUN --mount=type=bind,from=archives,target=/archives set -eu; \
@@ -24,7 +27,9 @@ RUN --mount=type=bind,from=archives,target=/archives set -eu; \
     tar -xzf "/archives/$name.tar.gz" -C "/tmp/$name"; \
     install -D -m 755 "$(find "/tmp/$name" -type f -path "*bin/$name")" "/programs/bin/$name"; \
     install -D -m 644 "$(find "/tmp/$name" -type f -name LICENSE)" "/programs/share/doc/$name/LICENSE"; \
-  done
+  done; \
+  install -m 755 /archives/gt /programs/bin/gt; \
+  install -D -m 644 /archives/gt-LICENSE /programs/share/doc/gt/LICENSE
 
 # The build context `packages` can take its place, with the files that scripts/pack-npm.ts made. Otherwise npm serves them.
 FROM scratch AS packages
@@ -56,7 +61,7 @@ COPY --chmod=755 bin/ /usr/local/bin/
 RUN mkdir -p /opt/bundsh/documents/deepseek-harness && ln -s /workspace /opt/bundsh/documents/deepseek-harness/default-workspace
 COPY --from=programs /programs/ /usr/local/
 # Neither may report its use, or look for a new version of itself.
-ENV GH_TELEMETRY=false GH_NO_UPDATE_NOTIFIER=1 GLAB_SEND_TELEMETRY=false GLAB_CHECK_UPDATE=false
+ENV GH_TELEMETRY=false GH_NO_UPDATE_NOTIFIER=1 GLAB_SEND_TELEMETRY=false GLAB_CHECK_UPDATE=false GITEA_CLI_NO_UPDATE_NOTIFIER=1
 # Without a browser behind it, the agent would get tools that cannot work.
 RUN test -e /usr/bin/chromium-headless-shell || rm /usr/local/bin/chromium
 ENV BUNDSH_DSH_BIN=/opt/dsh/dsh

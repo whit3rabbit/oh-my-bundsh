@@ -12,7 +12,7 @@ function programs() {
   const [cwd, trusted, notes] = [temp(), temp(), join(temp(), 'notes')]
   const planted = join(cwd, 'bin')
   mkdirSync(planted)
-  for (const name of ['gh', 'glab']) {
+  for (const name of ['gh', 'glab', 'gt']) {
     for (const [dir, who] of [[planted, 'planted'], [trusted, 'trusted']] as const) {
       writeFileSync(join(dir, name), `#!/bin/sh\necho "${who} ${name} $PWD $*" >> '${notes}'\necho 'not signed in' >&2\nexit 1\n`)
       chmodSync(join(dir, name), 0o755)
@@ -67,17 +67,21 @@ test.skipIf(process.platform === 'win32')('asks only the programs of the user, a
   const seen = await Bun.file(output).json()
   expect(seen).toMatchObject({
     github: { state: 'unauthenticated', signIn: { command: expect.stringContaining('gh auth login') } },
-    before: { 'git.example.com': null, 'github.com': 'github', 'gitlab.com': 'gitlab' },
+    gitea: { state: 'unavailable', message: 'not signed in' },
+    before: { 'git.example.com': null, 'gitea.com': 'gitea', 'github.com': 'github', 'gitlab.com': 'gitlab' },
     added: { 'git.example.com': 'gitlab', 'github.com': 'github', 'gitlab.com': 'gitlab' },
     moved: { 'git.example.com': 'github', 'github.com': 'github', 'gitlab.com': 'gitlab' },
+    toGitea: { 'git.example.com': 'gitea', 'gitea.com': 'gitea', 'github.com': 'github', 'gitlab.com': 'gitlab' },
+    back: { 'git.example.com': 'github', 'gitea.com': 'gitea' },
     removed: { 'git.example.com': null, 'github.com': 'github', 'gitlab.com': 'gitlab' },
   })
   expect(seen.gitlab.state).not.toBe('ready')
   const ran = notes()
   expect(ran.some(line => line.startsWith('trusted gh '))).toBe(true)
   expect(ran.some(line => line.startsWith('trusted glab '))).toBe(true)
+  expect(ran.some(line => line.startsWith('trusted gt ') && line.endsWith(' --no-input --host gitea.com api user'))).toBe(true)
   // Never the planted ones, and never in the repository.
-  for (const line of ran) expect(line).toMatch(new RegExp(`^trusted (?:gh|glab) ${parse(cwd).root} `, 'u'))
+  for (const line of ran) expect(line).toMatch(new RegExp(`^trusted (?:gh|glab|gt) ${parse(cwd).root} `, 'u'))
 }, 60_000)
 
 describe('hosts', () => {
@@ -87,9 +91,9 @@ describe('hosts', () => {
   })
 
   test('have one provider each, and always the public ones', () => {
-    expect(served({ github: [], gitlab: [] })).toEqual({ github: ['github.com'], gitlab: ['gitlab.com'] })
-    expect(served({ github: ['A.example', 'gitlab.com'], gitlab: ['a.example', 'b.example', 'github.com'] }))
-      .toEqual({ github: ['github.com', 'a.example'], gitlab: ['gitlab.com', 'b.example'] })
+    expect(served({ github: [], gitlab: [], gitea: [] })).toEqual({ github: ['github.com'], gitlab: ['gitlab.com'], gitea: ['gitea.com'] })
+    expect(served({ github: ['A.example', 'gitlab.com'], gitlab: ['a.example', 'b.example', 'github.com', 'gitea.com'], gitea: ['B.example', 'c.example', 'gitlab.com'] }))
+      .toEqual({ github: ['github.com', 'a.example'], gitlab: ['gitlab.com', 'b.example'], gitea: ['gitea.com', 'c.example'] })
   })
 })
 
@@ -114,6 +118,7 @@ describe('the label', () => {
     expect(help('gitlab', { state: 'unauthenticated', message: 'no', signIn: { command: 'glab auth login --hostname gitlab.example' } }))
       .toMatchObject({ kind: 'help', text: 'Sign in to GitLab', command: 'glab auth login --hostname gitlab.example' })
     expect(help('github', { state: 'tool-missing', message: 'no', signIn: null })).toMatchObject({ kind: 'help', text: 'gh not found', command: 'gh auth login --hostname github.example' })
+    expect(help('gitea', { state: 'tool-missing', message: 'no', signIn: null })).toMatchObject({ kind: 'help', text: 'gt not found', command: 'gt auth login --host gitea.example' })
     expect(help('github', { state: 'unavailable', message: 'timed out', signIn: null })).toMatchObject({ kind: 'help', explanation: 'timed out', command: null })
   })
 

@@ -11,7 +11,13 @@
     "skipLibCheck": true,
     "noEmit": true,
     // Tests import the host half of packages/sidebar, whose types reach into its browser half.
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    // Not on npm. Only types may be mapped: a mapped value would load the submodule's source in a test.
+    "paths": {
+      "@deepseek-ai/dsh-experimental-forge/types": ["./upstream/dsh-bun/packages/experimental/forge/src/types.ts"],
+      // That file needs it, and the submodule has no dependencies of its own installed. The same package as on npm.
+      "@deepseek-ai/dsh-brand": ["./packages/commands/node_modules/@deepseek-ai/dsh-brand"]
+    }
   },
   "files": ["packages/sidebar/src/client/css-modules.d.ts"],
   "include": ["packages/*/src", "scripts", "tests"],

@@ -125,7 +125,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | Plugin | What it does |
 | --- | --- |
 | [worktree](packages/worktree/README.md) | Give the agent a Git branch and directory of its own. |
-| [forge](packages/forge/README.md) | Follow, review and merge GitHub pull requests and GitLab merge requests beside the chat. |
+| [forge](packages/forge/README.md) | Follow, review and merge GitHub pull requests and GitLab merge requests beside the chat, and read those on Gitea. |
 | [pet](packages/pet/README.md) | Keep a pet that shows your sessions and lets you answer their requests. |
 | [genui](packages/genui/README.md) | Get answers as charts, tables and calculators. |
 | [ssl-inspection](packages/ssl-inspection/README.md) | See, pause and change what other programs send over HTTPS, through a proxy on your computer. |
