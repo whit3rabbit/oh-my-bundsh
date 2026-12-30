@@ -1,4 +1,5 @@
-import type { ChildProcess } from 'node:child_process'
+import type { ChildProcess, ChildProcessByStdio } from 'node:child_process'
+import type { Readable, Writable } from 'node:stream'
 import type { GitCommitInfo, GitRepository, GitRepositoryHead } from '../../shared/git-types.ts'
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -15,7 +16,7 @@ import { readFileSync } from 'node:fs'
  * Commits use the user's git global identity untouched (never sets
  * user.name/user.email).
  */
-import { lstat, readdir, realpath } from 'node:fs/promises'
+import { readFile, lstat, readdir, realpath } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { resolveMsysDrivePath } from '../session-path.ts'
 import { guardedGit, sameRepository, writesRepository } from './guard.ts'
@@ -66,7 +67,7 @@ export interface GitStatusResult {
   ahead?: number
   behind?: number
   detached?: boolean
-  operation?: 'merge' | 'rebase'
+  operation?: 'merge' | 'rebase' | 'cherry-pick' | 'revert'
   entries: GitStatusEntry[]
   /**
    * True when the working tree had more rows than `GIT_STATUS_LIMIT`; the
@@ -87,6 +88,8 @@ export interface GitWorktree {
   branch: string
   /** Whether this checkout contains the session cwd. */
   current: boolean
+  /** The checkout that the others are linked to. It cannot be removed. */
+  main: boolean
   /** Number of staged + unstaged status rows (a file changed on both sides counts once). */
   changes: number
 }
@@ -472,6 +475,10 @@ export interface RunGitOptions {
    * is fine, {@link parsePorcelainZ} already tolerates one.
    */
   maxNulFields?: number
+  /** What the command reads from its standard input. */
+  input?: Buffer
+  /** `latin1` keeps every byte of the output, one character each. */
+  encoding?: 'utf8' | 'latin1'
 }
 
 /**
@@ -628,7 +635,10 @@ export async function runGit(cwd: string, args: string[], timeoutMs?: number, op
     throw new GitCommandError(error instanceof Error ? error.message : String(error), 'git-error', args.join(' '))
   })
   return new Promise<string>((resolvePromise, reject) => {
-    const child = spawn(launch.command, launch.args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: launch.env })
+    const child = spawn(launch.command, launch.args, { stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'], windowsHide: true, env: launch.env }) as ChildProcessByStdio<Writable | null, Readable, Readable>
+    // Git may end before it read everything. Its exit code then says why.
+    child.stdin?.on('error', () => {})
+    child.stdin?.end(options.input)
     // Decoded once at the end: a chunk can stop in the middle of a character.
     const stdout: Buffer[] = []
     let outBytes = 0
@@ -737,7 +747,7 @@ export async function runGit(cwd: string, args: string[], timeoutMs?: number, op
       clearTimeout(timer)
       clearTimeout(grace)
       if (fieldCapped || code === 0) {
-        resolvePromise(Buffer.concat(stdout).toString('utf8'))
+        resolvePromise(Buffer.concat(stdout).toString(options.encoding ?? 'utf8'))
       }
       else if (timedOut) {
         rejectTimeout()
@@ -754,7 +764,7 @@ export async function runGit(cwd: string, args: string[], timeoutMs?: number, op
  *  `[1]` 当 pathspec 通配符，连 `a1.txt` 一起丢弃/暂存（改动不可恢复）。
  *  选项必须前置在子命令前才是 git 全局选项。
  */
-function literalPathspec(path: string | readonly string[] | undefined): string[] {
+export function literalPathspec(path: string | readonly string[] | undefined): string[] {
   return path === undefined
     ? []
     : ['--literal-pathspecs']
@@ -1068,7 +1078,7 @@ export async function repoRoot(cwd: string, selected?: string): Promise<string> 
 }
 
 /** Like {@link repoRoot}, but never another repository than the selected one: the change would land there. */
-async function writeRoot(cwd: string, selected?: string): Promise<string> {
+export async function writeRoot(cwd: string, selected?: string): Promise<string> {
   const root = await repoRoot(cwd, selected)
   if (selected !== undefined && pathIdentity(root) !== pathIdentity(selected))
     throw new GitCommandError(`the selected repository "${selected}" is no longer in this workspace`, 'git-error', 'rev-parse')
@@ -1091,16 +1101,22 @@ export async function currentBranch(cwd: string): Promise<string> {
  * directory shared by linked worktrees). `git am` also uses rebase-apply, but
  * only a rebase creates its `rebasing` marker.
  */
-async function currentOperation(cwd: string): Promise<GitStatusResult['operation']> {
+export async function currentOperation(cwd: string): Promise<GitStatusResult['operation']> {
   const gitDir = gitPathToHost((await runGit(cwd, ['rev-parse', '--absolute-git-dir'])).trim(), cwd)
   const names = await readdir(gitDir)
   if (names.includes('rebase-merge')
     || (names.includes('rebase-apply') && (await readdir(join(gitDir, 'rebase-apply')).catch((): string[] => [])).includes('rebasing'))) {
     return 'rebase'
   }
+  // Of several commits, one may be done and the next not started. Then only the list of what is left says so.
+  const [next] = names.includes('sequencer')
+    ? (await readFile(join(gitDir, 'sequencer/todo'), 'utf8').catch(() => '')).split(' ', 1)
+    : []
   return names.includes('MERGE_HEAD')
     ? 'merge'
-    : undefined
+    : names.includes('CHERRY_PICK_HEAD') || next === 'pick'
+      ? 'cherry-pick'
+      : names.includes('REVERT_HEAD') || next === 'revert' ? 'revert' : undefined
 }
 
 /**
@@ -1442,7 +1458,7 @@ let worktreeListSupportsZ: boolean | undefined
  * Prunable records point at missing paths and are deliberately excluded from
  * both the selector and the command-target allowlist.
  */
-async function listedWorktrees(cwd: string): Promise<GitWorktreeRecord[]> {
+export async function listedWorktrees(cwd: string): Promise<GitWorktreeRecord[]> {
   let raw: string
   if (worktreeListSupportsZ === false) {
     raw = await runGit(cwd, ['worktree', 'list', '--porcelain'])
@@ -1507,8 +1523,10 @@ export async function worktrees(cwd: string): Promise<GitWorktree[]> {
     return []
   const currentRoot = await repoRoot(cwd)
   const listed = await listedWorktrees(cwd)
-  const rows = await Promise.all(listed.map(async (entry): Promise<GitWorktree> => ({
+  const rows = await Promise.all(listed.map(async (entry, index): Promise<GitWorktree> => ({
     path: entry.path,
+    // Git lists the main one first.
+    main: index === 0,
     branch: entry.branch,
     current: pathIdentity(entry.path) === pathIdentity(currentRoot),
     // One stale/permission-raced linked checkout must not hide the valid
@@ -1651,15 +1669,31 @@ export async function stage(cwd: string, path: string | undefined, selected?: st
   await runGit(root, ['update-index', '--add', '--', ...inner])
 }
 
+/** Where the staged renames into `path`, a file or a folder, came from. */
+async function renamedFrom(root: string, path: string): Promise<string[]> {
+  const fields = (await runGit(root, ['diff', '--cached', '--name-status', '-z', '-M', '--diff-filter=R'])).split('\0')
+  const folder = `${path.replace(/\/$/u, '')}/`
+  const found: string[] = []
+  // Each is `R<score>`, the old and the new path.
+  for (let index = 0; index + 2 < fields.length; index += 3) {
+    if (fields[index + 2] === path || fields[index + 2]!.startsWith(folder))
+      found.push(fields[index + 1]!)
+  }
+  return found
+}
+
 /** Unstage paths (all when path is undefined). */
 export async function unstage(cwd: string, path: string | undefined, selected?: string): Promise<void> {
-  await runGit(await writeRoot(cwd, selected), [
+  const root = await writeRoot(cwd, selected)
+  await runGit(root, [
     ...literalPathspec(path),
     'reset',
     '-q',
     '--',
     // Always with a path: without one, `git reset` also ends a merge that is under way.
     path ?? '.',
+    // The panel shows a rename as one row. Without its old path, that one would stay staged as deleted.
+    ...(path === undefined ? [] : await renamedFrom(root, path)),
   ])
 }
 

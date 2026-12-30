@@ -36,7 +36,10 @@ import { DiffFiles } from '../diff/diff-files.tsx'
 import { DiffRows, ReadRows } from '../diff/diff-rows.tsx'
 import diffCss from '../diff/diff.module.css'
 import { langOfPath } from '../diff/highlight.ts'
-import { buildDiffSegments, diffLines, diffStats, displayPath, parseUnifiedDiff, unifiedSegments } from '../diff/rows.ts'
+import { buildDiffSegments, diffLines, diffStats, displayPath, unifiedSegments } from '../diff/rows.ts'
+import { SplitToggle } from '../diff/split-toggle.tsx'
+import { useDiffLayout } from '../diff/use-diff-layout.ts'
+import { useHunkActions } from '../diff/hunk-actions.tsx'
 import { useGitDiffTarget } from '../diff/use-git-diff.ts'
 import { BinaryDownload } from '../editor/binary-download.tsx'
 import { HtmlPreviewFrame } from '../editor/html-preview-frame.tsx'
@@ -53,6 +56,7 @@ import { api, htmlUrl } from '../shell/api.ts'
 import { hostHttpBase } from '../shell/desktop-env.ts'
 import { createFrameBatcher } from '../shell/frame-batcher.ts'
 import { redactText } from '../shell/redact.ts'
+import { diffRootOf, shortRef } from '../shell/state.ts'
 import { Chip, IconButton, Notice, StatusBadge, Tabs } from '../ui/index.ts'
 import css from './changes.module.css'
 import { fileOpId, parseReadContent, parseReadLines } from './ops.ts'
@@ -209,6 +213,12 @@ function MdReadingView(props: { text: string, ctx: Context, scope: SessionScope,
 
 /** The diff tab a git preview expands into (the shell owns placement). */
 export function diffTabOf(ref: SidebarDiffRef): SidebarTab {
+  if (ref.kind === 'branch' || ref.kind === 'turn') {
+    const id = ref.kind === 'branch'
+      ? `diff:b:${encodeURIComponent(ref.repoRoot ?? '')}:${encodeURIComponent(ref.worktree ?? '')}:${ref.mergeBase}:${ref.path}`
+      : `diff:t:${ref.seq}:${ref.index}`
+    return { id, type: 'diff', title: baseName(ref.path), diff: ref }
+  }
   if (ref.kind === 'worktree') {
     return {
       id: `diff:w:${encodeURIComponent(ref.worktree ?? '')}:${ref.staged ? 's' : 'u'}:${ref.path}`,
@@ -279,10 +289,10 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
     ? target.ref
     : null
   /**
-   * The git target when it is a WORKTREE file (the only git target with a
-   *  content view, and the only one carrying a `path`).
+   * The git target when it is one file that exists now: every kind but a
+   *  commit. Its content view reads the live file.
    */
-  const gitWorktree = gitRef !== null && gitRef.kind === 'worktree'
+  const gitLive = gitRef !== null && gitRef.kind !== 'commit'
     ? gitRef
     : null
   /**
@@ -292,7 +302,10 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
   const gitCommit = gitRef !== null && gitRef.kind === 'commit'
     ? gitRef
     : null
-  const { loading, error, diffText, untracked, refresh, resolveFold } = useGitDiffTarget(gitRef, scope)
+  const loaded = useGitDiffTarget(gitRef, scope)
+  const { loading, error, parsed, untracked, refresh, resolveFold } = loaded
+  const hunks = useHunkActions(gitRef, scope, loaded)
+  const layout = useDiffLayout()
   /**
    * The host's "open / reveal outside the GUI" capability. Probed once per
    *  pane: a desktop-less deployment hides the two exits instead of offering
@@ -322,8 +335,8 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
   //    `isError` do not change under redaction), so the loaders below can
   //    defer their work for views that are not on screen. ──────────────────
   /** The path the content view is about: a worktree file's, or an op's. */
-  const targetPath = gitWorktree !== null
-    ? gitWorktree.path
+  const targetPath = gitLive !== null
+    ? gitLive.path
     : target.kind === 'op'
       ? target.path
       : ''
@@ -331,7 +344,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
    * A target whose content view may RENDER: a non-error op, or a worktree
    *  file (the plugin's renderers are the reason the content tab exists).
    */
-  const renderable = (target.kind === 'op' && !target.op.isError) || gitWorktree !== null
+  const renderable = (target.kind === 'op' && !target.op.isError) || gitLive !== null
   const mdOp = renderable && /\.(md|markdown|mdx)$/i.test(targetPath)
   const htmlOp = renderable && /\.(html?)$/i.test(targetPath)
   const pdfOp = renderable && /\.pdf$/i.test(targetPath)
@@ -352,7 +365,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
    *  file itself, next to its patch).
    */
   const hasContentTab = target.kind === 'git'
-    ? target.ref.kind === 'worktree' || target.ref.kind === 'commit'
+    ? true
     : opKind !== null && !opError && (opKind === 'read' || mdOp || htmlOp || pdfOp)
   const hasDiffTab = target.kind === 'git' || (opKind !== null && (opKind !== 'read' || opError))
   /**
@@ -405,14 +418,14 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
   // keep bytes read before the file changed, and it has no other reload path.
   const [refreshSeq, setRefreshSeq] = useState(0)
   useEffect(() => {
-    if (gitWorktree === null) { setGitContent({ status: 'idle' }); return }
+    if (gitLive === null) { setGitContent({ status: 'idle' }); return }
     // Deferred until the content view is the one on screen: opening a file to
     // read its DIFF must not pull the whole document.
     if (active !== 'content')
       return
     const controller = new AbortController()
     setGitContent({ status: 'loading' })
-    api.fsRead(scope, resolveSidebarPath(gitWorktree.repoRoot ?? gitWorktree.worktree ?? scope.cwd, gitWorktree.path), controller.signal)
+    api.fsRead(scope, resolveSidebarPath(diffRootOf(gitLive, scope.cwd), gitLive.path), controller.signal)
       .then((result) => {
         if (controller.signal.aborted)
           return
@@ -433,7 +446,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
         })
       })
     return () => { controller.abort() }
-  }, [gitWorktree, scope, active, refreshSeq])
+  }, [gitLive, scope, active, refreshSeq])
 
   // ── Op target material (pure snapshots; the prior content came with the
   //    target so a running op shows what is already known). ────────────────
@@ -536,7 +549,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
    *  targets, the file on disk for a git worktree file.
    */
   const contentSrc = useMemo(() => {
-    if (gitWorktree !== null) {
+    if (gitLive !== null) {
       return gitContent.status === 'text'
         ? gitContent.text
         : ''
@@ -555,7 +568,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
     }
     return ''
   }, [
-    gitWorktree,
+    gitLive,
     target.kind,
     op,
     prior,
@@ -568,10 +581,10 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
    */
   const contentPath = targetPath
   const contentAbs = useMemo(
-    () => (gitWorktree !== null
-      ? resolveSidebarPath(gitWorktree.repoRoot ?? gitWorktree.worktree ?? scope.cwd, gitWorktree.path)
+    () => (gitLive !== null
+      ? resolveSidebarPath(diffRootOf(gitLive, scope.cwd), gitLive.path)
       : resolveSidebarPath(scope.cwd, contentPath)),
-    [gitWorktree, scope, contentPath],
+    [gitLive, scope, contentPath],
   )
   /**
    * Source lines: a read keeps its ORIGINAL numbering (`opReadLines`), a
@@ -606,11 +619,9 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
    * read it. Parsing an ≤8MB patch twice on the UI thread (once here for the
    * stats, once inside DiffFiles) was visible when a large commit was opened.
    */
-  const gitParsed = useMemo(() => {
-    if (target.kind !== 'git' || diffText === null || diffText === '')
-      return null
-    return parseUnifiedDiff(diffText)
-  }, [target.kind, diffText])
+  const gitParsed = parsed !== null && parsed.files.length > 0
+    ? parsed
+    : null
   // Header stats for git targets come off that shared parse.
   const gitStats = useMemo(() => {
     if (gitParsed === null)
@@ -779,9 +790,9 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
 
   const title = target.kind === 'op'
     ? target.path
-    : target.ref.kind === 'worktree'
-      ? target.ref.path
-      : `${target.ref.hash} ${target.ref.subject}`
+    : target.ref.kind === 'commit'
+      ? `${target.ref.hash} ${target.ref.subject}`
+      : target.ref.path
   /**
    * The head's own caption: on a commit's content tab it names the FILE being
    *  read, not the commit (the hash badge already carries the commit).
@@ -923,7 +934,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
                               <ReadRows lines={commitLines} lang={langOfPath(commitFile.path)} />
                             </div>
                           ))
-            : gitWorktree !== null
+            : gitLive !== null
               ? (gitContent.status === 'loading' || gitContent.status === 'idle'
                   ? <div className={css.paneBody}><Notice kind="loading" tone="page">{t('loading')}</Notice></div>
                   : gitContent.status === 'error'
@@ -941,7 +952,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
                       ? <div className={css.paneBody}><BinaryDownload scope={scope} path={contentAbs} /></div>
                       : (
                           <div className={css.paneBody}>
-                            <ReadRows lines={contentLines} lang={langOfPath(gitWorktree.path)} />
+                            <ReadRows lines={contentLines} lang={langOfPath(gitLive.path)} />
                           </div>
                         ))
               : (
@@ -957,7 +968,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
   )
 
   return (
-    <div className={css.diffPane} style={{ height: paneHeight }}>
+    <div ref={layout.ref} className={css.diffPane} style={{ height: paneHeight }}>
       {handle}
       {strip}
       <div className={css.diffHead}>
@@ -972,13 +983,19 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
         )}
         {target.kind === 'git' && target.ref.kind === 'worktree' && (
           <StatusBadge tone="neutral">
-            {target.ref.staged
+            {(loaded.staged ?? target.ref.staged)
               ? t('staged')
               : t('unstaged')}
           </StatusBadge>
         )}
         {target.kind === 'git' && target.ref.kind === 'commit' && (
           <StatusBadge tone="neutral">{target.ref.hash}</StatusBadge>
+        )}
+        {target.kind === 'git' && target.ref.kind === 'branch' && (
+          <StatusBadge tone="neutral">{shortRef(target.ref.base)}</StatusBadge>
+        )}
+        {target.kind === 'git' && target.ref.kind === 'turn' && (
+          <StatusBadge tone="neutral">{t('changesTurn', { turn: target.ref.turn })}</StatusBadge>
         )}
         <span className={css.diffPath} title={paneTitle}>{paneTitle}</span>
         {active === 'diff' && stats !== null && (stats.added > 0 || stats.deleted > 0) && (
@@ -1019,7 +1036,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
             />
           </>
         )}
-        {(gitWorktree !== null || target.kind === 'op') && contentAbs !== '' && appReady && (
+        {(gitLive !== null || target.kind === 'op') && contentAbs !== '' && appReady && (
           <>
             <IconButton
               size="sm"
@@ -1065,6 +1082,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
             onClick={() => { setContentRaw(value => !value) }}
           />
         )}
+        {active === 'diff' && opKind !== 'read' && !opError && <SplitToggle layout={layout} />}
         {hasStrip ? null : closeButton}
       </div>
       {active === 'content'
@@ -1090,7 +1108,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
                         {op !== null && op.kind === 'write'
                           && prior === undefined
                           && <Notice kind="hint" tone="inline">{t('changesPriorUnknown')}</Notice>}
-                        <DiffRows key={fileOpId(target.op)} segments={opSegments} lang={opLang} comment={opComment} />
+                        <DiffRows key={fileOpId(target.op)} segments={opSegments} lang={opLang} comment={opComment} split={layout.split} />
                       </div>
                     )
                   : loading
@@ -1108,23 +1126,23 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
                         )
                       : (
                           <div className={css.paneBody}>
+                            {hunks.notice}
                             {/* The untracked fallback has NO diff text (git diff never
                           lists the file): its content is the whole render. */}
-                            {((diffText !== null && diffText !== '') || untracked !== undefined) && (
+                            {(gitParsed !== null || untracked !== undefined) && (
                               <DiffFiles
-                                diff={diffText ?? ''}
-                                parsed={untracked === undefined
-                                  ? gitParsed ?? undefined
-                                  : undefined}
+                                parsed={gitParsed}
+                                split={layout.split}
+                                hunkBar={hunks.bar}
                                 resolveFold={resolveFold}
-                                untrackedPath={untracked !== undefined && target.ref.kind === 'worktree'
+                                untrackedPath={untracked !== undefined && target.ref.kind !== 'commit'
                                   ? target.ref.path
                                   : undefined}
                                 untrackedContent={untracked}
                                 comment={{ sessionId: scope.sessionId, sourceOf: path => gitCommentSource(target.ref, scope, path) }}
                               />
                             )}
-                            {diffText === '' && untracked === undefined && (
+                            {parsed !== null && gitParsed === null && untracked === undefined && (
                               <Notice kind="empty" tone="page">{t('diffEmpty')}</Notice>
                             )}
                           </div>

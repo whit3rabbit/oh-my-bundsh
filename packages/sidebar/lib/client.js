@@ -628,11 +628,66 @@ window.__ModuleLoader__.load({
 			pull: "拉取",
 			pushError: "推送失败",
 			pullError: "拉取失败",
+			gitFetch: "获取",
+			gitFetchError: "获取失败",
+			gitAmend: "修补上次提交",
+			gitAmendDesc: "将修改提交“{subject}”：加入 {count} 个文件的已暂存更改，并保留原有提交信息。",
+			gitAmendMessageDesc: "将修改提交“{subject}”：加入 {count} 个文件的已暂存更改，并改用新的提交信息“{message}”。",
+			gitBranchName: "分支名称",
+			gitBranchCreate: "创建分支",
+			gitBranchCreateConfirm: "创建并切换",
+			gitBranchRename: "重命名当前分支",
+			gitBranchRenameConfirm: "重命名",
+			gitBranchDelete: "删除分支",
+			gitBranchDeleteDesc: "将删除本机上的分支“{branch}”。如果其中有未合并的提交，Git 会拒绝删除。",
+			gitUnfinished: "有未完成的 {operation}。",
+			gitAbort: "中止 {operation}",
+			gitAbortDesc: "将放弃 {operation}，并把文件恢复到开始之前的状态。已解决的冲突会丢失。",
+			gitWorktreeCreate: "新建工作树",
+			gitWorktreeCreateDesc: "工作树是同一仓库的另一个独立文件夹，有自己的分支，你现在的文件保持不变。输入新分支或已有分支的名称。新分支从所示检出的最后一次提交开始。",
+			gitWorktreeCreateConfirm: "创建",
+			gitWorktreeOpenAfter: "在其中打开会话",
+			gitWorktreeOpen: "在此工作树中新建会话",
+			gitWorktreeOpenError: "无法打开会话",
+			gitWorktreeRemove: "移除此工作树",
+			gitWorktreeRemoveDesc: "将删除文件夹“{path}”及其中的所有内容，包括 Git 忽略的文件，例如 .env（不可恢复）。分支“{branch}”会保留。在该文件夹中的会话将无法继续工作。",
+			gitStashes: "贮藏",
+			gitStashDesc: "贮藏会把未提交的更改暂时收起，直到你应用它。同一仓库的所有工作树共用此列表。",
+			gitStashMessage: "说明（可选）",
+			gitStashUntracked: "包括新文件",
+			gitStashSave: "贮藏更改",
+			gitStashNone: "没有贮藏",
+			gitStashApply: "应用",
+			gitStashDrop: "删除",
+			gitStashDropTitle: "删除贮藏",
+			gitStashDropDesc: "将删除贮藏“{message}”及其中的更改（不可恢复）。",
 			branch: "分支",
 			worktree: "工作树",
 			checkoutError: "切换分支失败",
 			history: "历史",
 			changes: "Git",
+			changesViewLabel: "要显示的更改",
+			changesViewWorking: "工作区",
+			changesViewBranch: "分支",
+			changesViewTurn: "上一轮",
+			changesViewAgainst: "对比分支",
+			changesBranchHint: "自该分支从 {base} 分出以来的所有更改，包括尚未提交的内容",
+			changesBranchNoBase: "没有可对比的其他分支",
+			changesBranchNoCommon: "该分支与 {base} 没有共同的提交",
+			changesBranchEmpty: "自 {base} 以来没有更改",
+			changesTruncated: "仅显示前 {count} 个文件",
+			changesTurn: "第 {turn} 轮",
+			changesTurnHint: "最近一次改动文件的那一轮中发生的更改。仅包含 bundsh 启动后的轮次。",
+			changesTurnEmpty: "bundsh 启动后还没有任何一轮改动过文件",
+			changesChip: "{root} 中尚未提交的更改。点击打开。",
+			diffSplit: "并排",
+			diffSplitHint: "并排显示旧行和新行",
+			diffSplitNarrow: "面板太窄，无法显示两列",
+			hunkStage: "暂存此块",
+			hunkUnstage: "取消暂存此块",
+			hunkDiscard: "放弃此块",
+			hunkDiscardDesc: "将丢弃「{path}」中这一块的工作区修改（不可恢复）。",
+			diffTooLarge: "文件过大，无法对比",
 			changesGitLens: "Git",
 			graphAllBranches: "所有分支",
 			graphAuto: "自动",
@@ -1437,11 +1492,66 @@ window.__ModuleLoader__.load({
 			pull: "Pull",
 			pushError: "Push failed",
 			pullError: "Pull failed",
+			gitFetch: "Fetch",
+			gitFetchError: "Fetch failed",
+			gitAmend: "Amend last commit",
+			gitAmendDesc: "This changes the commit \"{subject}\": it gets what is staged (files: {count}) and keeps its message.",
+			gitAmendMessageDesc: "This changes the commit \"{subject}\": it gets what is staged (files: {count}) and the new message \"{message}\".",
+			gitBranchName: "Branch name",
+			gitBranchCreate: "Create branch",
+			gitBranchCreateConfirm: "Create and switch",
+			gitBranchRename: "Rename this branch",
+			gitBranchRenameConfirm: "Rename",
+			gitBranchDelete: "Delete branch",
+			gitBranchDeleteDesc: "This deletes the branch \"{branch}\" on this computer. Git refuses if it has commits that are not merged.",
+			gitUnfinished: "A {operation} is not finished.",
+			gitAbort: "Abort {operation}",
+			gitAbortDesc: "This gives up the {operation} and brings the files back to how they were before it. Conflicts that you resolved are lost.",
+			gitWorktreeCreate: "New worktree",
+			gitWorktreeCreateDesc: "A worktree is another folder of the same repository with a branch of its own. Your files here stay as they are. Enter the name of a new branch, or of one that exists. A new branch starts at the last commit of the checkout shown.",
+			gitWorktreeCreateConfirm: "Create",
+			gitWorktreeOpenAfter: "Open a session in it",
+			gitWorktreeOpen: "New session in this worktree",
+			gitWorktreeOpenError: "Could not open a session",
+			gitWorktreeRemove: "Remove this worktree",
+			gitWorktreeRemoveDesc: "This deletes the folder \"{path}\" with everything in it, including files that Git ignores, such as .env (not recoverable). The branch \"{branch}\" stays. Sessions in that folder can no longer work.",
+			gitStashes: "Stashes",
+			gitStashDesc: "A stash puts your uncommitted changes aside until you apply it. All worktrees of a repository share the list.",
+			gitStashMessage: "Message (optional)",
+			gitStashUntracked: "Include new files",
+			gitStashSave: "Stash changes",
+			gitStashNone: "No stashes",
+			gitStashApply: "Apply",
+			gitStashDrop: "Delete",
+			gitStashDropTitle: "Delete stash",
+			gitStashDropDesc: "This deletes the stash \"{message}\" and the changes in it (not recoverable).",
 			branch: "Branch",
 			worktree: "Worktree",
 			checkoutError: "Branch switch failed",
 			history: "History",
 			changes: "Git",
+			changesViewLabel: "Changes to show",
+			changesViewWorking: "Working tree",
+			changesViewBranch: "Branch",
+			changesViewTurn: "Last turn",
+			changesViewAgainst: "Compare with",
+			changesBranchHint: "Everything since this branch left {base}, including what is not committed yet",
+			changesBranchNoBase: "There is no other branch to compare with",
+			changesBranchNoCommon: "This branch has no commit in common with {base}",
+			changesBranchEmpty: "No changes since {base}",
+			changesTruncated: "Only the first {count} files are shown",
+			changesTurn: "Turn {turn}",
+			changesTurnHint: "What changed in the files during the last turn that changed any. Known only for turns since bundsh started.",
+			changesTurnEmpty: "No turn has changed files since bundsh started",
+			changesChip: "Changes in {root} that are not committed. Click to open them.",
+			diffSplit: "Split",
+			diffSplitHint: "Show the old and the new lines side by side",
+			diffSplitNarrow: "The panel is too narrow for two columns",
+			hunkStage: "Stage hunk",
+			hunkUnstage: "Unstage hunk",
+			hunkDiscard: "Discard hunk",
+			hunkDiscardDesc: "This discards the changes of this hunk in \"{path}\" from the worktree (not recoverable).",
+			diffTooLarge: "This file is too large to compare",
 			changesGitLens: "Git",
 			graphAllBranches: "All branches",
 			graphAuto: "Auto",
@@ -2734,10 +2844,26 @@ window.__ModuleLoader__.load({
 			gitWorktrees: (scope, signal) => call("git.worktrees", scopePayload(scope, {}), signal),
 			gitInit: (scope) => call("git.init", scopePayload(scope, {})),
 			gitStatus: (scope, worktree, signal) => call("git.status", gitPayload(scope, worktree, {}), signal),
+			/** `version` names this exact diff, and is there only if its hunks can be staged one by one. */
 			gitDiff: (scope, path, staged, worktree, signal) => call("git.diff", gitPayload(scope, worktree, {
 				...path !== void 0 ? { path } : {},
 				staged
 			}), signal),
+			/** What the branch changed since it left `base` (a full ref name; the host picks the usual one without it). */
+			gitBranchChanges: (scope, base, worktree, signal) => call("git.branch-changes", gitPayload(scope, worktree, base === void 0 ? {} : { base }), signal),
+			gitBranchDiff: (scope, file, worktree, signal) => call("git.branch-diff", gitPayload(scope, worktree, file), signal),
+			/** The last turn that changed files, or null when none did since the engine started. */
+			lastTurn: (scope, signal) => call("changes.turn", scopePayload(scope, {}), signal),
+			turnDiff: (scope, seq, index, signal) => call("changes.turn-diff", scopePayload(scope, {
+				seq,
+				index
+			}), signal),
+			turnContents: (scope, seq, index, signal) => call("changes.turn-contents", scopePayload(scope, {
+				seq,
+				index
+			}), signal),
+			/** Stage, unstage or discard one hunk of the diff `version`. Refused if the file changed since. */
+			gitHunk: (scope, hunk, worktree) => call("git.hunk", gitPayload(scope, worktree, hunk)),
 			gitStage: (scope, path, worktree) => call("git.stage", gitPayload(scope, worktree, { ...path !== void 0 ? { path } : {} })),
 			gitUnstage: (scope, path, worktree) => call("git.unstage", gitPayload(scope, worktree, { ...path !== void 0 ? { path } : {} })),
 			gitCommit: (scope, message, worktree) => call("git.commit", gitPayload(scope, worktree, { message })),
@@ -2771,6 +2897,29 @@ window.__ModuleLoader__.load({
 			gitCommitModel: (scope, signal) => call("git.commit-model", scopePayload(scope, {}), signal),
 			gitBranch: (scope, worktree, signal) => call("git.branch", gitPayload(scope, worktree, {}), signal),
 			gitRepositories: (scope, signal) => call("git.repositories", scopePayload(scope, {}), signal),
+			/** Update the remote branches. Goes online, so only on the user's click. */
+			gitFetch: (scope, worktree) => call("git.fetch", gitPayload(scope, worktree, {})),
+			/** Put the staged changes into the last commit, with its own message or another. */
+			gitAmend: (scope, message, worktree) => call("git.amend", gitPayload(scope, worktree, message === void 0 ? {} : { message })),
+			gitBranchCreate: (scope, name, worktree) => call("git.branch-create", gitPayload(scope, worktree, { name })),
+			gitBranchRename: (scope, branch, name, worktree) => call("git.branch-rename", gitPayload(scope, worktree, {
+				branch,
+				name
+			})),
+			gitBranchDelete: (scope, branch, worktree) => call("git.branch-delete", gitPayload(scope, worktree, { branch })),
+			/** Check out a branch in a folder of its own, and create the branch if there is none. */
+			gitWorktreeAdd: (scope, name, worktree) => call("git.worktree-add", gitPayload(scope, worktree, { name })),
+			/** Delete the folder of a worktree. Its branch stays. */
+			gitWorktreeRemove: (scope, path) => call("git.worktree-remove", gitPayload(scope, void 0, { path })),
+			gitStashes: (scope, worktree, signal) => call("git.stashes", gitPayload(scope, worktree, {}), signal),
+			gitStash: (scope, message, untracked, worktree) => call("git.stash", gitPayload(scope, worktree, {
+				untracked,
+				...message === void 0 ? {} : { message }
+			})),
+			gitStashApply: (scope, id, worktree) => call("git.stash-apply", gitPayload(scope, worktree, { id })),
+			gitStashDrop: (scope, id, worktree) => call("git.stash-drop", gitPayload(scope, worktree, { id })),
+			/** Give up an unfinished merge, cherry-pick or revert. */
+			gitAbort: (scope, operation, worktree) => call("git.abort", gitPayload(scope, worktree, { operation })),
 			gitPublish: (scope, worktree) => call("git.publish", gitPayload(scope, worktree, {})),
 			gitCheckout: (scope, branch, worktree) => call("git.checkout", gitPayload(scope, worktree, { branch })),
 			/** Read-only topological history; stale cursors require a fresh first page. */
@@ -3189,7 +3338,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0bundsh-css:src/client/ui/kit.module.css.mjs
-		collectStyle("@bundsh/sidebar/kit.module.css", ".kh0qWW_button{appearance:none;box-sizing:border-box;justify-content:center;align-items:center;gap:var(--ds-sidebar-space-2);min-height:var(--ds-sidebar-control-height);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);color:var(--dsw-alias-label-secondary);font:inherit;white-space:nowrap;cursor:pointer;background:0 0;padding:4px 12px;font-size:13px;line-height:20px;display:inline-flex;position:relative}.kh0qWW_buttonSm{min-height:var(--ds-sidebar-control-sm);padding:2px 8px;font-size:12px}.kh0qWW_buttonXs{gap:var(--ds-sidebar-space-1);min-height:22px;padding:1px 6px;font-size:11px;line-height:16px}.kh0qWW_buttonLabel{justify-content:center;align-items:center;gap:var(--ds-sidebar-space-2);display:inline-flex}.kh0qWW_button:hover:not(:disabled):not([aria-disabled=true]){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.kh0qWW_buttonPrimary{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);border-color:#0000;}.kh0qWW_buttonPrimary:hover:not(:disabled):not([aria-disabled=true]){background:var(--dsw-alias-button-primary-hover);color:var(--dsw-alias-label-primary-foreground)}.kh0qWW_buttonGhost{border-color:#0000}.kh0qWW_buttonLink{min-height:0;color:var(--dsw-alias-link);background:0 0;border:0;border-radius:2px;padding:0;text-decoration:none}.kh0qWW_buttonLink:hover:not(:disabled):not([aria-disabled=true]){color:var(--dsw-alias-link);background:0 0;text-decoration:underline}.kh0qWW_button:disabled,.kh0qWW_button[aria-disabled=true]{opacity:.4;cursor:default}.kh0qWW_button:focus-visible,.kh0qWW_input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}.kh0qWW_button[aria-busy=true]>.kh0qWW_buttonLabel{opacity:0}.kh0qWW_buttonSpinner{justify-content:center;align-items:center;display:flex;position:absolute;inset:0}.kh0qWW_input{appearance:none;box-sizing:border-box;min-width:0;max-width:100%;min-height:var(--ds-sidebar-control-height);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;padding:5px 8px;font-size:13px;line-height:20px}.kh0qWW_input:disabled{opacity:.4;cursor:default}.kh0qWW_input[aria-invalid=true]{border-color:var(--dsw-alias-state-error-primary)}@media (pointer:coarse){.kh0qWW_button,.kh0qWW_input{min-height:44px}}.kh0qWW_iconButton{appearance:none;box-sizing:border-box;color:var(--dsw-alias-label-secondary);cursor:pointer;border-radius:var(--ds-sidebar-radius);background:0 0;border:none;flex:none;justify-content:center;align-items:center;padding:0;display:inline-flex}.kh0qWW_iconButtonMd{width:var(--ds-sidebar-icon-size);height:var(--ds-sidebar-icon-size)}.kh0qWW_iconButtonSm{width:var(--ds-sidebar-control-sm);height:var(--ds-sidebar-control-sm);border-radius:var(--ds-sidebar-radius)}.kh0qWW_iconButtonXs{border-radius:4px;width:20px;height:20px}.kh0qWW_iconButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.kh0qWW_iconButton:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px}.kh0qWW_iconButton:disabled{opacity:.4;cursor:default}.kh0qWW_iconButtonActive{color:var(--dsw-alias-state-business-primary)}.kh0qWW_iconButtonDanger{color:var(--dsw-alias-state-error-primary)}@media (pointer:coarse){.kh0qWW_iconButton{width:44px;height:44px}}.kh0qWW_chip{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);height:22px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);white-space:nowrap;cursor:pointer;background:0 0;align-items:center;gap:4px;padding:0 8px;display:inline-flex}.kh0qWW_chip:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.kh0qWW_chip:disabled{opacity:.4;cursor:default}.kh0qWW_chipActive,.kh0qWW_chipActive:hover{background:var(--dsw-alias-interactive-bg-hover-accent);color:var(--dsw-alias-label-primary);border-width:0;padding:0 9px}.kh0qWW_chipLabel{text-overflow:ellipsis;min-width:0;overflow:hidden}.kh0qWW_chipCount{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}.kh0qWW_chipActive .kh0qWW_chipCount{color:var(--dsw-alias-label-secondary)}.kh0qWW_sectionHeader{box-sizing:border-box;border-bottom:1px solid var(--dsw-alias-border-l1);width:100%;height:28px;font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-secondary);align-items:center;gap:6px;padding:0 12px;display:flex}.kh0qWW_sectionLabel{text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow:hidden}.kh0qWW_sectionCount{font:var(--dsw-font-xxxs-11);font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);flex:none}.kh0qWW_sectionAction{flex:none;align-items:center;margin-left:auto;display:inline-flex}.kh0qWW_notice{box-sizing:border-box;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);white-space:pre-wrap}.kh0qWW_noticeWell{padding:4px 12px 8px}.kh0qWW_noticePage{text-align:center;padding:16px}.kh0qWW_noticeInline{padding:0;font-size:12px;line-height:1.45}.kh0qWW_noticeError{color:var(--dsw-alias-state-error-primary)}.kh0qWW_noticeWarn{color:var(--dsw-alias-state-warn-primary)}.kh0qWW_noticeHint{color:var(--dsw-alias-label-tertiary)}.kh0qWW_confirmDialog.kh0qWW_confirmDialog{border:1px solid var(--dsw-alias-border-l2);box-shadow:none;gap:var(--ds-sidebar-space-4);border-radius:var(--ds-sidebar-window-radius);background:var(--dsw-alias-bg-layer-1);max-height:100%;padding-bottom:0}.kh0qWW_dialogSm.kh0qWW_dialogSm{width:min(420px,100vw - 32px);max-width:100%}.kh0qWW_dialogMd.kh0qWW_dialogMd{width:min(560px,100vw - 32px);max-width:100%}.kh0qWW_dialogLg.kh0qWW_dialogLg{width:min(calc(var(--ds-sidebar-content-width) + var(--ds-sidebar-gutter) * 2), 100%);max-width:100%}.kh0qWW_confirmContent{flex:auto;min-height:0;overflow-y:auto}.kh0qWW_confirmContent>div:first-child{padding:var(--ds-sidebar-gutter)}.kh0qWW_confirmContent>div:last-child{padding:0 var(--ds-sidebar-gutter);margin-top:0}.kh0qWW_confirmDialog>:last-child{padding:var(--ds-sidebar-space-3) var(--ds-sidebar-gutter);border-top:1px solid var(--dsw-alias-border-l1);flex:none}.kh0qWW_confirmAction{min-height:var(--ds-sidebar-control-height)}.kh0qWW_confirmDanger{--dsw-alias-button-primary-fill:var(--dsw-alias-state-error-primary);--dsw-alias-label-primary-foreground:light-dark(var(--dsw-alias-label-primary),var(--dsw-alias-bg-base));--dsw-alias-button-primary-hover:color-mix(in srgb, var(--dsw-alias-state-error-primary) 88%, light-dark(var(--dsw-alias-bg-base),var(--dsw-alias-label-primary)))}.kh0qWW_confirmDesc{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);margin:0;font-size:13px;line-height:20px}.kh0qWW_dialogBody{gap:var(--ds-sidebar-space-3);flex-direction:column;min-width:0;display:flex}@media (pointer:coarse){.kh0qWW_confirmAction{min-height:44px}.kh0qWW_confirmContent>div:first-child>button{width:44px;height:44px}}.kh0qWW_statusBadge{font:var(--dsw-font-xxxs-strong-11);font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary);border-radius:2px;flex:none;align-items:center;gap:4px;padding:0 4px;display:inline-flex}.kh0qWW_statusBadgeLeading{flex:none;align-items:center;display:inline-flex}.kh0qWW_statusBadgeSoft{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);background:var(--dsw-alias-bg-base);height:20px;padding:0 6px}.kh0qWW_statusBadge[data-tone=modified],.kh0qWW_statusBadge[data-tone=warn]{color:var(--dsw-alias-state-warn-primary)}.kh0qWW_statusBadge[data-tone=added],.kh0qWW_statusBadge[data-tone=untracked],.kh0qWW_statusBadge[data-tone=success]{color:var(--ds-sidebar-success-ink)}.kh0qWW_statusBadge[data-tone=deleted],.kh0qWW_statusBadge[data-tone=conflict],.kh0qWW_statusBadge[data-tone=error]{color:var(--dsw-alias-state-error-primary)}.kh0qWW_statusBadge[data-tone=renamed],.kh0qWW_statusBadge[data-tone=write],.kh0qWW_statusBadge[data-tone=business]{color:var(--dsw-alias-state-business-primary)}.kh0qWW_statusBadge[data-tone=read]{color:var(--dsw-alias-state-success-primary)}.kh0qWW_statusBadge[data-tone=edit]{color:var(--dsw-alias-state-warn-primary)}.kh0qWW_statusBadge[data-tone=neutral]{color:var(--dsw-alias-label-tertiary)}.kh0qWW_statusBadgeSoft[data-tone=business]{border-color:color-mix(in srgb, var(--dsw-alias-state-business-primary) 30%, var(--dsw-alias-border-l2));background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 10%, var(--dsw-alias-bg-base))}.kh0qWW_statusBadgeSoft[data-tone=success]{border-color:color-mix(in srgb, var(--ds-sidebar-success-ink) 28%, var(--dsw-alias-border-l2));background:color-mix(in srgb, var(--ds-sidebar-success-fill) 9%, var(--dsw-alias-bg-base))}.kh0qWW_statusBadgeSoft[data-tone=warn]{border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 32%, var(--dsw-alias-border-l2));background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, var(--dsw-alias-bg-base))}.kh0qWW_statusBadgeSoft[data-tone=error]{border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 32%, var(--dsw-alias-border-l2));background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, var(--dsw-alias-bg-base))}.kh0qWW_downloadLink{align-items:center;gap:var(--ds-sidebar-space-2);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);cursor:pointer;transition:background var(--ds-transition-duration-slow) var(--ds-ease-in-out), border-color var(--ds-transition-duration-slow) var(--ds-ease-in-out);border-radius:6px;padding:6px 14px;text-decoration:none;display:inline-flex}.kh0qWW_downloadLink:hover{background:var(--dsw-alias-interactive-bg-hover)}.kh0qWW_downloadLink:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.kh0qWW_downloadLinkInline{color:inherit;font:inherit;background:0 0;border:0;border-radius:0;padding:0;text-decoration:underline}.kh0qWW_downloadLinkInline:hover{background:0 0}.kh0qWW_fileChip{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);min-width:0;max-width:100%;height:22px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);align-items:center;gap:6px;padding:0 8px;display:inline-flex}.kh0qWW_fileChipIcon{flex:none;display:inline-flex}.kh0qWW_fileChipName{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.kh0qWW_fileChipSize{color:var(--dsw-alias-label-tertiary);flex:none}.kh0qWW_fileChip[data-unavailable=true]{opacity:.4}");
+		collectStyle("@bundsh/sidebar/kit.module.css", ".kh0qWW_button{appearance:none;box-sizing:border-box;justify-content:center;align-items:center;gap:var(--ds-sidebar-space-2);min-height:var(--ds-sidebar-control-height);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);color:var(--dsw-alias-label-secondary);font:inherit;white-space:nowrap;cursor:pointer;background:0 0;padding:4px 12px;font-size:13px;line-height:20px;display:inline-flex;position:relative}.kh0qWW_buttonSm{min-height:var(--ds-sidebar-control-sm);padding:2px 8px;font-size:12px}.kh0qWW_buttonXs{gap:var(--ds-sidebar-space-1);min-height:22px;padding:1px 6px;font-size:11px;line-height:16px}.kh0qWW_buttonLabel{justify-content:center;align-items:center;gap:var(--ds-sidebar-space-2);display:inline-flex}.kh0qWW_button:hover:not(:disabled):not([aria-disabled=true]){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.kh0qWW_buttonPrimary{background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);border-color:#0000;}.kh0qWW_buttonPrimary:hover:not(:disabled):not([aria-disabled=true]){background:var(--dsw-alias-button-primary-hover);color:var(--dsw-alias-label-primary-foreground)}.kh0qWW_buttonGhost{border-color:#0000}.kh0qWW_buttonLink{min-height:0;color:var(--dsw-alias-link);background:0 0;border:0;border-radius:2px;padding:0;text-decoration:none}.kh0qWW_buttonLink:hover:not(:disabled):not([aria-disabled=true]){color:var(--dsw-alias-link);background:0 0;text-decoration:underline}.kh0qWW_button:disabled,.kh0qWW_button[aria-disabled=true]{opacity:.4;cursor:default}.kh0qWW_button:focus-visible,.kh0qWW_input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}.kh0qWW_button[aria-busy=true]>.kh0qWW_buttonLabel{opacity:0}.kh0qWW_buttonSpinner{justify-content:center;align-items:center;display:flex;position:absolute;inset:0}.kh0qWW_input{appearance:none;box-sizing:border-box;min-width:0;max-width:100%;min-height:var(--ds-sidebar-control-height);border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;padding:5px 8px;font-size:13px;line-height:20px}.kh0qWW_input:disabled{opacity:.4;cursor:default}.kh0qWW_input[aria-invalid=true]{border-color:var(--dsw-alias-state-error-primary)}@media (pointer:coarse){.kh0qWW_button,.kh0qWW_input{min-height:44px}}.kh0qWW_iconButton{appearance:none;box-sizing:border-box;color:var(--dsw-alias-label-secondary);cursor:pointer;border-radius:var(--ds-sidebar-radius);background:0 0;border:none;flex:none;justify-content:center;align-items:center;padding:0;display:inline-flex}.kh0qWW_iconButtonMd{width:var(--ds-sidebar-icon-size);height:var(--ds-sidebar-icon-size)}.kh0qWW_iconButtonSm{width:var(--ds-sidebar-control-sm);height:var(--ds-sidebar-control-sm);border-radius:var(--ds-sidebar-radius)}.kh0qWW_iconButtonXs{border-radius:4px;width:20px;height:20px}.kh0qWW_iconButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.kh0qWW_iconButton:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px}.kh0qWW_iconButton:disabled{opacity:.4;cursor:default}.kh0qWW_iconButtonActive{color:var(--dsw-alias-state-business-primary)}.kh0qWW_iconButtonDanger{color:var(--dsw-alias-state-error-primary)}@media (pointer:coarse){.kh0qWW_iconButton{width:44px;height:44px}}.kh0qWW_chip{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);height:22px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);white-space:nowrap;cursor:pointer;background:0 0;align-items:center;gap:4px;padding:0 8px;display:inline-flex}.kh0qWW_chip:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.kh0qWW_chip:disabled{opacity:.4;cursor:default}.kh0qWW_chipActive,.kh0qWW_chipActive:hover{background:var(--dsw-alias-interactive-bg-hover-accent);color:var(--dsw-alias-label-primary);border-width:0;padding:0 9px}.kh0qWW_chipLabel{text-overflow:ellipsis;min-width:0;overflow:hidden}.kh0qWW_chipCount{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}.kh0qWW_chipActive .kh0qWW_chipCount{color:var(--dsw-alias-label-secondary)}.kh0qWW_sectionHeader{box-sizing:border-box;border-bottom:1px solid var(--dsw-alias-border-l1);width:100%;height:28px;font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-secondary);align-items:center;gap:6px;padding:0 12px;display:flex}.kh0qWW_sectionLabel{text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow:hidden}.kh0qWW_sectionCount{font:var(--dsw-font-xxxs-11);font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);flex:none}.kh0qWW_sectionAction{flex:none;align-items:center;margin-left:auto;display:inline-flex}.kh0qWW_notice{box-sizing:border-box;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);white-space:pre-wrap}.kh0qWW_noticeWell{padding:4px 12px 8px}.kh0qWW_noticePage{text-align:center;padding:16px}.kh0qWW_noticeInline{padding:0;font-size:12px;line-height:1.45}.kh0qWW_noticeError{color:var(--dsw-alias-state-error-primary)}.kh0qWW_noticeWarn{color:var(--dsw-alias-state-warn-primary)}.kh0qWW_noticeHint{color:var(--dsw-alias-label-tertiary)}.kh0qWW_confirmDialog.kh0qWW_confirmDialog{border:1px solid var(--dsw-alias-border-l2);box-shadow:none;gap:var(--ds-sidebar-space-4);border-radius:var(--ds-sidebar-window-radius);background:var(--dsw-alias-bg-layer-1);max-height:100%;padding-bottom:0}.kh0qWW_dialogSm.kh0qWW_dialogSm{width:min(420px,100vw - 32px);max-width:100%}.kh0qWW_dialogMd.kh0qWW_dialogMd{width:min(560px,100vw - 32px);max-width:100%}.kh0qWW_dialogLg.kh0qWW_dialogLg{width:min(calc(var(--ds-sidebar-content-width) + var(--ds-sidebar-gutter) * 2), 100%);max-width:100%}.kh0qWW_confirmContent{flex:auto;min-height:0;overflow-y:auto}.kh0qWW_confirmContent>div:first-child{padding:var(--ds-sidebar-gutter)}.kh0qWW_confirmContent>div:last-child{padding:0 var(--ds-sidebar-gutter);margin-top:0}.kh0qWW_confirmDialog>:last-child{padding:var(--ds-sidebar-space-3) var(--ds-sidebar-gutter);border-top:1px solid var(--dsw-alias-border-l1);flex:none}.kh0qWW_confirmAction{min-height:var(--ds-sidebar-control-height)}.kh0qWW_confirmDanger{--dsw-alias-button-primary-fill:var(--dsw-alias-state-error-primary);--dsw-alias-label-primary-foreground:light-dark(var(--dsw-alias-label-primary),var(--dsw-alias-bg-base));--dsw-alias-button-primary-hover:color-mix(in srgb, var(--dsw-alias-state-error-primary) 88%, light-dark(var(--dsw-alias-bg-base),var(--dsw-alias-label-primary)))}.kh0qWW_confirmDesc{overflow-wrap:anywhere;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);margin:0;font-size:13px;line-height:20px}.kh0qWW_dialogBody{gap:var(--ds-sidebar-space-3);flex-direction:column;min-width:0;display:flex}@media (pointer:coarse){.kh0qWW_confirmAction{min-height:44px}.kh0qWW_confirmContent>div:first-child>button{width:44px;height:44px}}.kh0qWW_statusBadge{font:var(--dsw-font-xxxs-strong-11);font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary);border-radius:2px;flex:none;align-items:center;gap:4px;padding:0 4px;display:inline-flex}.kh0qWW_statusBadgeLeading{flex:none;align-items:center;display:inline-flex}.kh0qWW_statusBadgeSoft{border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);background:var(--dsw-alias-bg-base);height:20px;padding:0 6px}.kh0qWW_statusBadge[data-tone=modified],.kh0qWW_statusBadge[data-tone=warn]{color:var(--dsw-alias-state-warn-primary)}.kh0qWW_statusBadge[data-tone=added],.kh0qWW_statusBadge[data-tone=untracked],.kh0qWW_statusBadge[data-tone=success]{color:var(--ds-sidebar-success-ink)}.kh0qWW_statusBadge[data-tone=deleted],.kh0qWW_statusBadge[data-tone=conflict],.kh0qWW_statusBadge[data-tone=error]{color:var(--dsw-alias-state-error-primary)}.kh0qWW_statusBadge[data-tone=renamed],.kh0qWW_statusBadge[data-tone=write],.kh0qWW_statusBadge[data-tone=business]{color:var(--dsw-alias-state-business-primary)}.kh0qWW_statusBadge[data-tone=read]{color:var(--dsw-alias-state-success-primary)}.kh0qWW_statusBadge[data-tone=edit]{color:var(--dsw-alias-state-warn-primary)}.kh0qWW_statusBadge[data-tone=neutral]{color:var(--dsw-alias-label-tertiary)}.kh0qWW_statusBadgeSoft[data-tone=business]{border-color:color-mix(in srgb, var(--dsw-alias-state-business-primary) 30%, var(--dsw-alias-border-l2));background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 10%, var(--dsw-alias-bg-base))}.kh0qWW_statusBadgeSoft[data-tone=success]{border-color:color-mix(in srgb, var(--ds-sidebar-success-ink) 28%, var(--dsw-alias-border-l2));background:color-mix(in srgb, var(--ds-sidebar-success-fill) 9%, var(--dsw-alias-bg-base))}.kh0qWW_statusBadgeSoft[data-tone=warn]{border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 32%, var(--dsw-alias-border-l2));background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, var(--dsw-alias-bg-base))}.kh0qWW_statusBadgeSoft[data-tone=error]{border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 32%, var(--dsw-alias-border-l2));background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, var(--dsw-alias-bg-base))}.kh0qWW_downloadLink{align-items:center;gap:var(--ds-sidebar-space-2);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);cursor:pointer;transition:background var(--ds-transition-duration-slow) var(--ds-ease-in-out), border-color var(--ds-transition-duration-slow) var(--ds-ease-in-out);border-radius:6px;padding:6px 14px;text-decoration:none;display:inline-flex}.kh0qWW_downloadLink:hover{background:var(--dsw-alias-interactive-bg-hover)}.kh0qWW_downloadLink:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.kh0qWW_downloadLinkInline{color:inherit;font:inherit;background:0 0;border:0;border-radius:0;padding:0;text-decoration:underline}.kh0qWW_downloadLinkInline:hover{background:0 0}.kh0qWW_fileChip{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--ds-sidebar-radius);min-width:0;max-width:100%;height:22px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);align-items:center;gap:6px;padding:0 8px;display:inline-flex}.kh0qWW_fileChipIcon{flex:none;display:inline-flex}.kh0qWW_fileChipName{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.kh0qWW_fileChipSize{color:var(--dsw-alias-label-tertiary);flex:none}.kh0qWW_fileChip[data-unavailable=true]{opacity:.4}");
 		var kit_module_css_default = {
 			"button": ["kh0qWW_button"].join(" "),
 			"buttonGhost": ["kh0qWW_buttonGhost"].join(" "),
@@ -5015,13 +5164,14 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0bundsh-css:src/client/changes/changes.module.css.mjs
-		collectStyle("@bundsh/sidebar/changes.module.css", ".Ovls3a_root{background:var(--dsw-alias-bg-base);height:100%;min-height:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);flex-direction:column;display:flex}.Ovls3a_head{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:stretch;gap:8px;height:36px;padding:0 8px 0 12px;display:flex}.Ovls3a_headAction{align-self:center;margin-left:auto}.Ovls3a_lensTabs{flex:none;align-items:stretch;gap:24px;min-width:0;display:flex}.Ovls3a_lensTab{font:var(--dsw-font-xs-13);color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:none;align-items:center;padding:0;font-weight:500;display:inline-flex;position:relative}.Ovls3a_lensTab:after{content:\"\";background:0 0;border-radius:2px;height:2px;position:absolute;bottom:-1px;left:0;right:0}.Ovls3a_lensTab[aria-selected=true]{color:var(--dsw-alias-state-business-primary)}.Ovls3a_lensTab[aria-selected=true]:after{background:var(--dsw-alias-state-business-primary)}.Ovls3a_lensTab:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-2px}.Ovls3a_lensBody{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_lensBody[hidden]{display:none}.Ovls3a_git{flex-direction:column;flex:1;min-width:0;min-height:0;padding-top:6px;display:flex}.Ovls3a_gitScroll{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow:hidden auto}.Ovls3a_changesSection{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow:hidden}.Ovls3a_repositoriesSection{flex-direction:column;flex:none;min-width:0;max-height:308px;display:flex;overflow:hidden}.Ovls3a_changesBody{flex-direction:column;flex:1;min-height:0;display:flex;overflow:hidden}.Ovls3a_changesSection [data-scm-changes]{flex:1;min-height:0;overflow-y:auto}.Ovls3a_graphSection{flex-direction:column;flex:1;min-height:248px;display:flex;overflow:hidden}.Ovls3a_graphArea{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_scmHeader{border-top:0;align-items:center;min-height:28px;padding:0;display:flex}.Ovls3a_scmHeader h3 button,.Ovls3a_group .Ovls3a_groupHeader h3 button{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);padding:0 6px}.Ovls3a_scmHeader h3 button:hover,.Ovls3a_scmHeader h3 button:active,.Ovls3a_group .Ovls3a_groupHeader h3 button:hover,.Ovls3a_group .Ovls3a_groupHeader h3 button:active{color:var(--dsw-alias-label-primary);background:0 0}.Ovls3a_scmActions{opacity:0;align-items:center;gap:2px;display:flex}.Ovls3a_scmHeader:hover .Ovls3a_scmActions,.Ovls3a_scmHeader:focus-within .Ovls3a_scmActions{opacity:1}@media (hover:none){.Ovls3a_scmActions{opacity:1}}.Ovls3a_gitFooter{border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);flex:none;min-width:0;position:sticky;bottom:0}.Ovls3a_footerRow{align-items:center;min-width:0;min-height:28px;display:flex}.Ovls3a_actionError{white-space:normal;align-items:flex-start;gap:6px;display:flex}.Ovls3a_actionErrorText{white-space:pre-wrap;overflow-wrap:anywhere;flex:1;min-width:0}.Ovls3a_branchMenu{flex:1;min-width:0;display:flex}.Ovls3a_branchButton,.Ovls3a_syncButton{min-width:0;min-height:28px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);cursor:pointer;background:0 0;border:none;align-items:center;gap:5px;padding:3px 8px;display:flex}.Ovls3a_branchButton{text-align:left;flex:1}.Ovls3a_syncButton{max-width:55%}.Ovls3a_branchButton svg,.Ovls3a_syncButton svg{flex:none}.Ovls3a_branchButton span,.Ovls3a_syncButton span{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.Ovls3a_branchButton:hover:not(:disabled),.Ovls3a_syncButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_branchButton:disabled,.Ovls3a_syncButton:disabled{opacity:.45;cursor:default}.Ovls3a_footerRow .Ovls3a_branchButton,.Ovls3a_footerRow .Ovls3a_syncButton{border-radius:var(--dsw-radius-sm);min-height:28px;font:var(--dsw-font-xxxs-11);border:0;padding:3px 8px}.Ovls3a_footerRow .Ovls3a_branchButton{text-align:left;flex:1;justify-content:flex-start}.Ovls3a_footerRow .Ovls3a_syncButton{justify-content:flex-end}.Ovls3a_group{flex-direction:column;padding-bottom:2px;display:flex}.Ovls3a_group .Ovls3a_groupHeader{z-index:2;background:var(--dsw-alias-bg-base);border-top:0;gap:4px;position:sticky;top:0}.Ovls3a_countPill{box-sizing:border-box;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-interactive-bg-hover);min-width:20px;height:20px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-strong-11);font-variant-numeric:tabular-nums;flex:none;justify-content:center;align-items:center;padding:0 4px;font-size:10px;line-height:1;display:inline-flex}.Ovls3a_group .Ovls3a_headerAction{opacity:0;transition:opacity .12s var(--ds-ease-in-out)}.Ovls3a_group .Ovls3a_groupHeader:hover .Ovls3a_headerAction,.Ovls3a_group .Ovls3a_groupHeader:focus-within .Ovls3a_headerAction{opacity:1}@media (hover:none){.Ovls3a_group .Ovls3a_headerAction{opacity:1}}.Ovls3a_tree{flex-direction:column;display:flex}.Ovls3a_dirRow{min-width:0;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer;text-align:left;background:0 0;border:none;flex:1;align-items:center;gap:6px;padding:0;display:flex}.Ovls3a_dirRow:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.Ovls3a_chevron{color:var(--dsw-alias-label-tertiary);transition:transform .14s var(--ds-ease-in-out);flex:none;display:inline-flex}.Ovls3a_chevron[data-open=true]{transform:rotate(90deg)}.Ovls3a_dirLabel{flex:1;align-items:center;min-width:0;display:flex}.Ovls3a_dirPath{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);flex:0 auto;overflow:hidden}.Ovls3a_dirName{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);flex:0 auto;overflow:hidden}.Ovls3a_row{min-height:28px;animation:Ovls3a_dsh-row-in .15s var(--ds-ease-in-out);align-items:center;gap:6px;padding:0 6px;display:flex;position:relative}.Ovls3a_row:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_row[data-selected=true],.Ovls3a_opRow[data-selected=true]{background:var(--dsw-alias-interactive-bg-active)}.Ovls3a_row[data-selected=true]:before,.Ovls3a_opRow[data-selected=true]:before{content:\"\";background:var(--dsw-alias-state-business-primary);border-radius:1px;width:2px;position:absolute;top:4px;bottom:4px;left:0}.Ovls3a_guide{border-left:1px solid var(--dsw-alias-border-l1);width:0;position:absolute;top:0;bottom:0}.Ovls3a_rowMain{cursor:pointer;text-align:left;background:0 0;border:none;flex:1;align-items:center;gap:6px;min-width:0;padding:0;display:flex}.Ovls3a_rowMain:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.Ovls3a_rowIcon{flex:none;align-items:center;display:inline-flex}.Ovls3a_rowName{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);flex:1;overflow:hidden}.Ovls3a_lineCounts{font:var(--dsw-font-xxxs-11);font-family:var(--ds-font-family-code,monospace);font-variant-numeric:tabular-nums;flex:none;gap:5px;display:inline-flex}.Ovls3a_lineNote{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);white-space:nowrap;flex:none}.Ovls3a_row .Ovls3a_rowAction,.Ovls3a_group .Ovls3a_headerAction{width:20px;height:20px}.Ovls3a_row .Ovls3a_rowDiscard{margin-right:-4px}.Ovls3a_row:not(:hover):not(:focus-within) .Ovls3a_rowAction{opacity:0}@media (hover:none){.Ovls3a_row:not(:hover):not(:focus-within) .Ovls3a_rowAction{opacity:1}}.Ovls3a_messageBox{padding:4px 8px 8px;display:flex}.Ovls3a_commitInputWrap{box-sizing:border-box;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);flex:1;align-items:center;gap:6px;min-width:0;min-height:32px;padding:0 4px 0 8px;display:flex;position:relative}.Ovls3a_commitInputWrap:focus-within{border-color:var(--dsw-alias-state-business-primary)}.Ovls3a_commitInputWrap .Ovls3a_commitInput:focus-visible{outline:none}.Ovls3a_commitInput{min-width:0;height:22px;min-height:22px;max-height:132px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-s-14);resize:none;background:0 0;border:none;outline:none;flex:1;margin:4px 0;padding:0;line-height:22px;overflow-y:hidden}.Ovls3a_commitInput::placeholder{color:var(--dsw-alias-label-dimmed)}.Ovls3a_commitInput:disabled{opacity:.5}.Ovls3a_commitInput[data-message-busy=true]{color:#0000;caret-color:#0000}.Ovls3a_commitBusyText{pointer-events:none;font:var(--dsw-font-s-14);background-image:linear-gradient(90deg, var(--dsw-alias-label-tertiary) 0%, var(--dsw-alias-label-primary) 50%, var(--dsw-alias-label-tertiary) 100%);color:#0000;background-size:200% 100%;-webkit-background-clip:text;background-clip:text;align-items:center;padding:0 8px;line-height:22px;animation:2.6s linear infinite Ovls3a_commitSweep;display:flex;position:absolute;inset:0 38px 0 0}@keyframes Ovls3a_commitSweep{0%{background-position:200% 0}to{background-position:-200% 0}}@media (prefers-reduced-motion:reduce){.Ovls3a_commitBusyText{animation:none}}.Ovls3a_suggestButton{width:24px;height:24px;color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:none;border-radius:8px;flex:none;justify-content:center;align-self:flex-start;align-items:center;margin-top:3px;padding:0;display:inline-flex}.Ovls3a_suggestButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.Ovls3a_suggestButton:disabled{opacity:.45;cursor:default}.Ovls3a_commitModel{gap:var(--ds-sidebar-space-3);flex-direction:column;padding:0;display:flex}.Ovls3a_commitSettingRow{border-bottom:0;padding:0}.Ovls3a_commitModelMenuRoot{width:100%;display:block}.Ovls3a_commitModelBox{display:block}.Ovls3a_commitModelCurrent{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);overflow-wrap:anywhere;margin-bottom:4px}.Ovls3a_commitModelInput{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);width:100%;height:26px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:6px;padding:0 6px}.Ovls3a_commitModelInput:disabled{opacity:.45;cursor:default}.Ovls3a_commitModelOption{box-sizing:border-box;width:100%;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);text-align:left;cursor:pointer;background:0 0;border:none;border-radius:4px;align-items:center;gap:8px;padding:4px 6px;display:flex}.Ovls3a_commitModelOption:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_commitModelOptionText{text-overflow:ellipsis;white-space:nowrap;flex:auto;min-width:0;overflow:hidden}.Ovls3a_commitModelOptionNote{white-space:nowrap;min-width:max-content;color:var(--dsw-alias-label-tertiary);flex:none}.Ovls3a_session{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_filterRow{flex-wrap:wrap;flex:none;gap:4px;padding:6px 12px;display:flex}.Ovls3a_sessionList{flex-direction:column;flex:1;gap:4px;min-height:0;margin-top:4px;padding:0 6px 10px;display:flex;overflow-y:auto}.Ovls3a_filePath{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,monospace);flex:1;font-size:11px;overflow:hidden}.Ovls3a_opRow{width:100%;min-height:24px;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;text-align:left;background:0 0;border:0;border-radius:4px;align-items:center;gap:6px;padding:0 5px;font-size:11px;display:flex;position:relative}.Ovls3a_opRow:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_opRow[data-op-error=true]{box-shadow:inset 2px 0 0 var(--dsw-alias-state-error-primary)}.Ovls3a_opMeta{white-space:nowrap;flex:none;align-items:baseline;gap:8px;min-width:0;margin-left:auto;display:inline-flex}.Ovls3a_opTime{color:var(--dsw-alias-label-tertiary);flex:none;font-size:10px}.Ovls3a_opFlag{color:var(--dsw-alias-state-business-primary);flex:none;font-size:10px}.Ovls3a_opFlagError{color:var(--dsw-alias-state-error-primary);flex:none;font-size:10px}.Ovls3a_opSize{color:var(--dsw-alias-label-tertiary);font-size:10px;font-family:var(--ds-font-family-code,monospace);flex:none}.Ovls3a_redactBanner{font:var(--dsw-font-xxxs-strong-11);color:var(--dsw-alias-state-warn-primary);background:var(--dsw-alias-interactive-bg-hover);white-space:nowrap;border-radius:2px;flex:none;padding:2px 8px}.Ovls3a_mdBody{font:var(--dsw-font-xs-13);min-height:0;padding:12px 16px 20px;line-height:1.6;overflow-y:auto}.Ovls3a_htmlPane{flex:1;min-height:0;display:flex}.Ovls3a_htmlFrame{background:var(--dsw-alias-bg-base);border:none;flex:1;width:100%}.Ovls3a_diffPane{border-top:1px solid var(--dsw-alias-border-l1);flex-direction:column;flex:none;min-height:0;display:flex}.Ovls3a_dragHandle{cursor:ns-resize;background:var(--dsw-alias-bg-base);flex:none;height:8px;position:relative}.Ovls3a_dragHandle:after{content:\"\";background:var(--dsw-alias-border-l2);border-radius:1px;width:36px;height:2px;position:absolute;top:3px;left:calc(50% - 18px)}.Ovls3a_dragHandle:hover:after,.Ovls3a_dragHandle:focus-visible:after{background:var(--dsw-alias-state-business-primary)}.Ovls3a_paneStrip{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:2px;height:28px;padding:0 8px;display:flex}.Ovls3a_paneTabs{flex:auto;align-items:center;gap:2px;min-width:0;height:100%;display:flex}.Ovls3a_paneTab{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-strong-11);white-space:nowrap;cursor:pointer;background:0 0;border:none;border-bottom:2px solid #0000;align-self:stretch;align-items:center;padding:0 8px;display:inline-flex}.Ovls3a_paneTab:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.Ovls3a_paneTab[data-active=true]{color:var(--dsw-alias-label-primary);border-bottom-color:var(--dsw-alias-brand-primary)}.Ovls3a_paneTab:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-2px}.Ovls3a_altBody{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_diffHead{border-bottom:1px solid var(--dsw-alias-border-l1);align-items:center;gap:6px;padding:3px 8px 3px 10px;display:flex}.Ovls3a_diffPath{font-family:var(--ds-font-family-code,monospace);white-space:nowrap;text-overflow:ellipsis;color:var(--dsw-alias-label-primary);direction:rtl;flex:1;min-width:0;font-size:11px;overflow:hidden}.Ovls3a_diffStats{font-size:10px;font-family:var(--ds-font-family-code,monospace);flex:none;gap:5px;display:inline-flex}.Ovls3a_paneBody{flex:1;min-height:0;overflow-y:auto}.Ovls3a_readError{border-left:3px solid var(--dsw-alias-state-error-primary);word-break:break-word;margin:6px 8px;padding:6px 10px}.Ovls3a_paneGone{border-top:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:8px;padding:8px 12px;display:flex}@keyframes Ovls3a_dsh-row-in{0%{opacity:0}}.Ovls3a_opRow:focus-visible,.Ovls3a_branchButton:focus-visible,.Ovls3a_syncButton:focus-visible,.Ovls3a_suggestButton:focus-visible,.Ovls3a_select:focus-visible,.Ovls3a_dragHandle:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){.Ovls3a_row{animation:none}}");
+		collectStyle("@bundsh/sidebar/changes.module.css", ".Ovls3a_root{background:var(--dsw-alias-bg-base);height:100%;min-height:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);flex-direction:column;display:flex}.Ovls3a_head{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:stretch;gap:8px;height:36px;padding:0 8px 0 12px;display:flex}.Ovls3a_headAction{align-self:center;margin-left:auto}.Ovls3a_lensTabs{flex:none;align-items:stretch;gap:24px;min-width:0;display:flex}.Ovls3a_lensTab{font:var(--dsw-font-xs-13);color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:none;align-items:center;padding:0;font-weight:500;display:inline-flex;position:relative}.Ovls3a_lensTab:after{content:\"\";background:0 0;border-radius:2px;height:2px;position:absolute;bottom:-1px;left:0;right:0}.Ovls3a_lensTab[aria-selected=true]{color:var(--dsw-alias-state-business-primary)}.Ovls3a_lensTab[aria-selected=true]:after{background:var(--dsw-alias-state-business-primary)}.Ovls3a_lensTab:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-2px}.Ovls3a_lensBody{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_lensBody[hidden]{display:none}.Ovls3a_git{flex-direction:column;flex:1;min-width:0;min-height:0;padding-top:6px;display:flex}.Ovls3a_gitScroll{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow:hidden auto}.Ovls3a_changesSection{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow:hidden}.Ovls3a_repositoriesSection{flex-direction:column;flex:none;min-width:0;max-height:308px;display:flex;overflow:hidden}.Ovls3a_changesBody{flex-direction:column;flex:1;min-height:0;display:flex;overflow:hidden}.Ovls3a_changesSection [data-scm-changes]{flex:1;min-height:0;overflow-y:auto}.Ovls3a_graphSection{flex-direction:column;flex:1;min-height:248px;display:flex;overflow:hidden}.Ovls3a_graphArea{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_scmHeader{border-top:0;align-items:center;min-height:28px;padding:0;display:flex}.Ovls3a_scmHeader h3 button,.Ovls3a_group .Ovls3a_groupHeader h3 button{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);padding:0 6px}.Ovls3a_scmHeader h3 button:hover,.Ovls3a_scmHeader h3 button:active,.Ovls3a_group .Ovls3a_groupHeader h3 button:hover,.Ovls3a_group .Ovls3a_groupHeader h3 button:active{color:var(--dsw-alias-label-primary);background:0 0}.Ovls3a_scmActions{opacity:0;align-items:center;gap:2px;display:flex}.Ovls3a_scmHeader:hover .Ovls3a_scmActions,.Ovls3a_scmHeader:focus-within .Ovls3a_scmActions{opacity:1}@media (hover:none){.Ovls3a_scmActions{opacity:1}}.Ovls3a_gitFooter{border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);flex:none;min-width:0;position:sticky;bottom:0}.Ovls3a_footerRow{align-items:center;min-width:0;min-height:28px;display:flex}.Ovls3a_actionError{white-space:normal;align-items:flex-start;gap:6px;display:flex}.Ovls3a_actionErrorText{white-space:pre-wrap;overflow-wrap:anywhere;flex:1;min-width:0}.Ovls3a_branchMenu{flex:1;min-width:0;display:flex}.Ovls3a_branchButton,.Ovls3a_syncButton{min-width:0;min-height:28px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);cursor:pointer;background:0 0;border:none;align-items:center;gap:5px;padding:3px 8px;display:flex}.Ovls3a_branchButton{text-align:left;flex:1}.Ovls3a_syncButton{max-width:55%}.Ovls3a_branchButton svg,.Ovls3a_syncButton svg{flex:none}.Ovls3a_branchButton span,.Ovls3a_syncButton span{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.Ovls3a_branchButton:hover:not(:disabled),.Ovls3a_syncButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_branchButton:disabled,.Ovls3a_syncButton:disabled{opacity:.45;cursor:default}.Ovls3a_footerRow .Ovls3a_branchButton,.Ovls3a_footerRow .Ovls3a_syncButton{border-radius:var(--dsw-radius-sm);min-height:28px;font:var(--dsw-font-xxxs-11);border:0;padding:3px 8px}.Ovls3a_footerRow .Ovls3a_branchButton{text-align:left;flex:1;justify-content:flex-start}.Ovls3a_footerRow .Ovls3a_syncButton{justify-content:flex-end}.Ovls3a_group{flex-direction:column;padding-bottom:2px;display:flex}.Ovls3a_group .Ovls3a_groupHeader{z-index:2;background:var(--dsw-alias-bg-base);border-top:0;gap:4px;position:sticky;top:0}.Ovls3a_countPill{box-sizing:border-box;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-interactive-bg-hover);min-width:20px;height:20px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-strong-11);font-variant-numeric:tabular-nums;flex:none;justify-content:center;align-items:center;padding:0 4px;font-size:10px;line-height:1;display:inline-flex}.Ovls3a_group .Ovls3a_headerAction{opacity:0;transition:opacity .12s var(--ds-ease-in-out)}.Ovls3a_group .Ovls3a_groupHeader:hover .Ovls3a_headerAction,.Ovls3a_group .Ovls3a_groupHeader:focus-within .Ovls3a_headerAction{opacity:1}@media (hover:none){.Ovls3a_group .Ovls3a_headerAction{opacity:1}}.Ovls3a_tree{flex-direction:column;display:flex}.Ovls3a_dirRow{min-width:0;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer;text-align:left;background:0 0;border:none;flex:1;align-items:center;gap:6px;padding:0;display:flex}.Ovls3a_dirRow:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.Ovls3a_chevron{color:var(--dsw-alias-label-tertiary);transition:transform .14s var(--ds-ease-in-out);flex:none;display:inline-flex}.Ovls3a_chevron[data-open=true]{transform:rotate(90deg)}.Ovls3a_dirLabel{flex:1;align-items:center;min-width:0;display:flex}.Ovls3a_dirPath{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);flex:0 auto;overflow:hidden}.Ovls3a_dirName{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);flex:0 auto;overflow:hidden}.Ovls3a_row{min-height:28px;animation:Ovls3a_dsh-row-in .15s var(--ds-ease-in-out);align-items:center;gap:6px;padding:0 6px;display:flex;position:relative}.Ovls3a_row:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_row[data-selected=true],.Ovls3a_opRow[data-selected=true]{background:var(--dsw-alias-interactive-bg-active)}.Ovls3a_row[data-selected=true]:before,.Ovls3a_opRow[data-selected=true]:before{content:\"\";background:var(--dsw-alias-state-business-primary);border-radius:1px;width:2px;position:absolute;top:4px;bottom:4px;left:0}.Ovls3a_guide{border-left:1px solid var(--dsw-alias-border-l1);width:0;position:absolute;top:0;bottom:0}.Ovls3a_rowMain{cursor:pointer;text-align:left;background:0 0;border:none;flex:1;align-items:center;gap:6px;min-width:0;padding:0;display:flex}.Ovls3a_rowMain:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.Ovls3a_rowIcon{flex:none;align-items:center;display:inline-flex}.Ovls3a_rowName{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);flex:1;overflow:hidden}.Ovls3a_lineCounts{font:var(--dsw-font-xxxs-11);font-family:var(--ds-font-family-code,monospace);font-variant-numeric:tabular-nums;flex:none;gap:5px;display:inline-flex}.Ovls3a_lineNote{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);white-space:nowrap;flex:none}.Ovls3a_row .Ovls3a_rowAction,.Ovls3a_group .Ovls3a_headerAction{width:20px;height:20px}.Ovls3a_row .Ovls3a_rowDiscard{margin-right:-4px}.Ovls3a_row:not(:hover):not(:focus-within) .Ovls3a_rowAction{opacity:0}@media (hover:none){.Ovls3a_row:not(:hover):not(:focus-within) .Ovls3a_rowAction{opacity:1}}.Ovls3a_messageBox{padding:4px 8px 8px;display:flex}.Ovls3a_commitInputWrap{box-sizing:border-box;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);flex:1;align-items:center;gap:6px;min-width:0;min-height:32px;padding:0 4px 0 8px;display:flex;position:relative}.Ovls3a_commitInputWrap:focus-within{border-color:var(--dsw-alias-state-business-primary)}.Ovls3a_commitInputWrap .Ovls3a_commitInput:focus-visible{outline:none}.Ovls3a_commitInput{min-width:0;height:22px;min-height:22px;max-height:132px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-s-14);resize:none;background:0 0;border:none;outline:none;flex:1;margin:4px 0;padding:0;line-height:22px;overflow-y:hidden}.Ovls3a_commitInput::placeholder{color:var(--dsw-alias-label-dimmed)}.Ovls3a_commitInput:disabled{opacity:.5}.Ovls3a_commitInput[data-message-busy=true]{color:#0000;caret-color:#0000}.Ovls3a_commitBusyText{pointer-events:none;font:var(--dsw-font-s-14);background-image:linear-gradient(90deg, var(--dsw-alias-label-tertiary) 0%, var(--dsw-alias-label-primary) 50%, var(--dsw-alias-label-tertiary) 100%);color:#0000;background-size:200% 100%;-webkit-background-clip:text;background-clip:text;align-items:center;padding:0 8px;line-height:22px;animation:2.6s linear infinite Ovls3a_commitSweep;display:flex;position:absolute;inset:0 38px 0 0}@keyframes Ovls3a_commitSweep{0%{background-position:200% 0}to{background-position:-200% 0}}@media (prefers-reduced-motion:reduce){.Ovls3a_commitBusyText{animation:none}}.Ovls3a_suggestButton{width:24px;height:24px;color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:none;border-radius:8px;flex:none;justify-content:center;align-self:flex-start;align-items:center;margin-top:3px;padding:0;display:inline-flex}.Ovls3a_suggestButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.Ovls3a_suggestButton:disabled{opacity:.45;cursor:default}.Ovls3a_commitModel{gap:var(--ds-sidebar-space-3);flex-direction:column;padding:0;display:flex}.Ovls3a_commitSettingRow{border-bottom:0;padding:0}.Ovls3a_commitModelMenuRoot{width:100%;display:block}.Ovls3a_commitModelBox{display:block}.Ovls3a_commitModelCurrent{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);overflow-wrap:anywhere;margin-bottom:4px}.Ovls3a_commitModelInput{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);width:100%;height:26px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:6px;padding:0 6px}.Ovls3a_commitModelInput:disabled{opacity:.45;cursor:default}.Ovls3a_commitModelOption{box-sizing:border-box;width:100%;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);text-align:left;cursor:pointer;background:0 0;border:none;border-radius:4px;align-items:center;gap:8px;padding:4px 6px;display:flex}.Ovls3a_commitModelOption:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_commitModelOptionText{text-overflow:ellipsis;white-space:nowrap;flex:auto;min-width:0;overflow:hidden}.Ovls3a_commitModelOptionNote{white-space:nowrap;min-width:max-content;color:var(--dsw-alias-label-tertiary);flex:none}.Ovls3a_session{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_filterRow{flex-wrap:wrap;flex:none;gap:4px;padding:6px 12px;display:flex}.Ovls3a_sessionList{flex-direction:column;flex:1;gap:4px;min-height:0;margin-top:4px;padding:0 6px 10px;display:flex;overflow-y:auto}.Ovls3a_filePath{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,monospace);flex:1;font-size:11px;overflow:hidden}.Ovls3a_opRow{width:100%;min-height:24px;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;text-align:left;background:0 0;border:0;border-radius:4px;align-items:center;gap:6px;padding:0 5px;font-size:11px;display:flex;position:relative}.Ovls3a_opRow:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_opRow[data-op-error=true]{box-shadow:inset 2px 0 0 var(--dsw-alias-state-error-primary)}.Ovls3a_opMeta{white-space:nowrap;flex:none;align-items:baseline;gap:8px;min-width:0;margin-left:auto;display:inline-flex}.Ovls3a_opTime{color:var(--dsw-alias-label-tertiary);flex:none;font-size:10px}.Ovls3a_opFlag{color:var(--dsw-alias-state-business-primary);flex:none;font-size:10px}.Ovls3a_opFlagError{color:var(--dsw-alias-state-error-primary);flex:none;font-size:10px}.Ovls3a_opSize{color:var(--dsw-alias-label-tertiary);font-size:10px;font-family:var(--ds-font-family-code,monospace);flex:none}.Ovls3a_redactBanner{font:var(--dsw-font-xxxs-strong-11);color:var(--dsw-alias-state-warn-primary);background:var(--dsw-alias-interactive-bg-hover);white-space:nowrap;border-radius:2px;flex:none;padding:2px 8px}.Ovls3a_mdBody{font:var(--dsw-font-xs-13);min-height:0;padding:12px 16px 20px;line-height:1.6;overflow-y:auto}.Ovls3a_htmlPane{flex:1;min-height:0;display:flex}.Ovls3a_htmlFrame{background:var(--dsw-alias-bg-base);border:none;flex:1;width:100%}.Ovls3a_diffPane{border-top:1px solid var(--dsw-alias-border-l1);flex-direction:column;flex:none;min-height:0;display:flex}.Ovls3a_dragHandle{cursor:ns-resize;background:var(--dsw-alias-bg-base);flex:none;height:8px;position:relative}.Ovls3a_dragHandle:after{content:\"\";background:var(--dsw-alias-border-l2);border-radius:1px;width:36px;height:2px;position:absolute;top:3px;left:calc(50% - 18px)}.Ovls3a_dragHandle:hover:after,.Ovls3a_dragHandle:focus-visible:after{background:var(--dsw-alias-state-business-primary)}.Ovls3a_paneStrip{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:2px;height:28px;padding:0 8px;display:flex}.Ovls3a_paneTabs{flex:auto;align-items:center;gap:2px;min-width:0;height:100%;display:flex}.Ovls3a_paneTab{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-strong-11);white-space:nowrap;cursor:pointer;background:0 0;border:none;border-bottom:2px solid #0000;align-self:stretch;align-items:center;padding:0 8px;display:inline-flex}.Ovls3a_paneTab:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.Ovls3a_paneTab[data-active=true]{color:var(--dsw-alias-label-primary);border-bottom-color:var(--dsw-alias-brand-primary)}.Ovls3a_paneTab:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-2px}.Ovls3a_altBody{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_diffHead{border-bottom:1px solid var(--dsw-alias-border-l1);align-items:center;gap:6px;padding:3px 8px 3px 10px;display:flex}.Ovls3a_diffPath{font-family:var(--ds-font-family-code,monospace);white-space:nowrap;text-overflow:ellipsis;color:var(--dsw-alias-label-primary);direction:rtl;flex:1;min-width:0;font-size:11px;overflow:hidden}.Ovls3a_diffStats{font-size:10px;font-family:var(--ds-font-family-code,monospace);flex:none;gap:5px;display:inline-flex}.Ovls3a_paneBody{flex:1;min-height:0;overflow-y:auto}.Ovls3a_readError{border-left:3px solid var(--dsw-alias-state-error-primary);word-break:break-word;margin:6px 8px;padding:6px 10px}.Ovls3a_paneGone{border-top:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:8px;padding:8px 12px;display:flex}@keyframes Ovls3a_dsh-row-in{0%{opacity:0}}.Ovls3a_opRow:focus-visible,.Ovls3a_branchButton:focus-visible,.Ovls3a_syncButton:focus-visible,.Ovls3a_suggestButton:focus-visible,.Ovls3a_select:focus-visible,.Ovls3a_dragHandle:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){.Ovls3a_row{animation:none}}.Ovls3a_viewTabs{margin:0 6px 6px}.Ovls3a_reviewHead{justify-content:space-between;align-items:center;gap:8px;min-height:28px;padding:0 8px 4px;display:flex}.Ovls3a_reviewHead:empty{display:none}.Ovls3a_reviewBase{width:auto;min-width:0}.Ovls3a_reviewAgainst{white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-secondary);align-items:center;gap:6px;display:flex}.Ovls3a_composerChip{border-radius:var(--dsw-radius-sm);min-width:0;height:28px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;background:0 0;border:0;align-items:center;gap:5px;padding:0 6px;display:inline-flex}.Ovls3a_composerChip:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_composerChip:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.Ovls3a_composerChip svg{flex:none}.Ovls3a_composerChip [data-sign=add]{color:var(--dsw-alias-state-success-primary)}.Ovls3a_composerChip [data-sign=del]{color:var(--dsw-alias-state-error-primary)}.Ovls3a_composerBranch{text-overflow:ellipsis;max-width:100px;overflow:hidden}.Ovls3a_branchName{margin-bottom:4px}.Ovls3a_stashForm{gap:8px;display:flex}.Ovls3a_stashForm>input{flex:1;min-width:0}.Ovls3a_stashOption{color:var(--dsw-alias-label-secondary);align-items:center;gap:8px;font-size:12px;display:flex}.Ovls3a_stashList{border-top:1px solid var(--dsw-alias-border-l1);flex-direction:column;max-height:40vh;margin:0;padding:0;list-style:none;display:flex;overflow-y:auto}.Ovls3a_stashRow{border-bottom:1px solid var(--dsw-alias-border-l1);align-items:center;gap:8px;padding:6px 0;font-size:12px;display:flex}.Ovls3a_stashText{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-primary);flex:1;overflow:hidden}.Ovls3a_stashTime{color:var(--dsw-alias-label-tertiary);flex:none}.Ovls3a_operation{justify-content:space-between;align-items:center;gap:8px;display:flex}");
 		var changes_module_css_default = {
 			"actionError": ["Ovls3a_actionError"].join(" "),
 			"actionErrorText": ["Ovls3a_actionErrorText"].join(" "),
 			"altBody": ["Ovls3a_altBody"].join(" "),
 			"branchButton": ["Ovls3a_branchButton"].join(" "),
 			"branchMenu": ["Ovls3a_branchMenu"].join(" "),
+			"branchName": ["Ovls3a_branchName"].join(" "),
 			"changesBody": ["Ovls3a_changesBody"].join(" "),
 			"changesSection": ["Ovls3a_changesSection"].join(" "),
 			"chevron": ["Ovls3a_chevron"].join(" "),
@@ -5038,6 +5188,8 @@ window.__ModuleLoader__.load({
 			"commitModelOptionText": ["Ovls3a_commitModelOptionText"].join(" "),
 			"commitSettingRow": ["Ovls3a_commitSettingRow"].join(" "),
 			"commitSweep": ["Ovls3a_commitSweep"].join(" "),
+			"composerBranch": ["Ovls3a_composerBranch"].join(" "),
+			"composerChip": ["Ovls3a_composerChip"].join(" "),
 			"countPill": ["Ovls3a_countPill"].join(" "),
 			"diffHead": ["Ovls3a_diffHead"].join(" "),
 			"diffPane": ["Ovls3a_diffPane"].join(" "),
@@ -5078,6 +5230,7 @@ window.__ModuleLoader__.load({
 			"opRow": ["Ovls3a_opRow"].join(" "),
 			"opSize": ["Ovls3a_opSize"].join(" "),
 			"opTime": ["Ovls3a_opTime"].join(" "),
+			"operation": ["Ovls3a_operation"].join(" "),
 			"paneBody": ["Ovls3a_paneBody"].join(" "),
 			"paneGone": ["Ovls3a_paneGone"].join(" "),
 			"paneStrip": ["Ovls3a_paneStrip"].join(" "),
@@ -5086,6 +5239,9 @@ window.__ModuleLoader__.load({
 			"readError": ["Ovls3a_readError"].join(" "),
 			"redactBanner": ["Ovls3a_redactBanner"].join(" "),
 			"repositoriesSection": ["Ovls3a_repositoriesSection"].join(" "),
+			"reviewAgainst": ["Ovls3a_reviewAgainst"].join(" "),
+			"reviewBase": ["Ovls3a_reviewBase"].join(" "),
+			"reviewHead": ["Ovls3a_reviewHead"].join(" "),
 			"root": ["Ovls3a_root"].join(" "),
 			"row": ["Ovls3a_row"].join(" "),
 			"rowAction": ["Ovls3a_rowAction"].join(" "),
@@ -5098,9 +5254,16 @@ window.__ModuleLoader__.load({
 			"select": ["Ovls3a_select"].join(" "),
 			"session": ["Ovls3a_session"].join(" "),
 			"sessionList": ["Ovls3a_sessionList"].join(" "),
+			"stashForm": ["Ovls3a_stashForm"].join(" "),
+			"stashList": ["Ovls3a_stashList"].join(" "),
+			"stashOption": ["Ovls3a_stashOption"].join(" "),
+			"stashRow": ["Ovls3a_stashRow"].join(" "),
+			"stashText": ["Ovls3a_stashText"].join(" "),
+			"stashTime": ["Ovls3a_stashTime"].join(" "),
 			"suggestButton": ["Ovls3a_suggestButton"].join(" "),
 			"syncButton": ["Ovls3a_syncButton"].join(" "),
-			"tree": ["Ovls3a_tree"].join(" ")
+			"tree": ["Ovls3a_tree"].join(" "),
+			"viewTabs": ["Ovls3a_viewTabs"].join(" ")
 		};
 		//#endregion
 		//#region src/client/editor/markdown-labels.tsx
@@ -5215,9 +5378,9 @@ window.__ModuleLoader__.load({
 		}
 		let source;
 		let snapshot = 0;
-		const listeners$4 = /* @__PURE__ */ new Set();
+		const listeners$5 = /* @__PURE__ */ new Set();
 		function emit() {
-			for (const listener of listeners$4) listener();
+			for (const listener of listeners$5) listener();
 		}
 		function reread() {
 			const next = computeInset(source);
@@ -5239,9 +5402,9 @@ window.__ModuleLoader__.load({
 		}
 		/** Subscribe to geometry changes; returns the disposer. */
 		function subscribeViewportInset(listener) {
-			listeners$4.add(listener);
+			listeners$5.add(listener);
 			return () => {
-				listeners$4.delete(listener);
+				listeners$5.delete(listener);
 			};
 		}
 		/** React consumer: the inset, re-rendering only when the shell band changes. */
@@ -6704,6 +6867,1081 @@ window.__ModuleLoader__.load({
 			}
 		}
 		//#endregion
+		//#region src/shared/prefs-shared.ts
+		/** The Timeline feature's plugin-owned settings key under `pluginSettings`. */
+		const TIMELINE_PREFS_ID = "timeline";
+		/** Whether Better Sidebar covers the official Timeline tab body. */
+		const TIMELINE_TAKEOVER_SETTING = "takeover";
+		/** Auto-fold aggressiveness for completed Timeline tasks (`stage` = highest). */
+		const TIMELINE_FOLD_LEVEL_SETTING = "foldLevel";
+		const TIMELINE_FOLD_LEVEL_DEFAULT = "stage";
+		/** Normalize a stored Timeline takeover flag (absent or non-false = enabled). */
+		function parseTimelineTakeover(value) {
+			return value !== false;
+		}
+		/** Normalize a stored Timeline fold level (defaults to highest-level `'stage'`). */
+		function parseTimelineFoldLevel(value) {
+			if (value === "stage" || value === "leaf" || value === "none") return value;
+			return TIMELINE_FOLD_LEVEL_DEFAULT;
+		}
+		/** The stock exclude list (VS Code ships a similar files.exclude default). */
+		const EXPLORER_EXCLUDE_DEFAULTS = [".DS_Store", "Thumbs.db"];
+		/** Fallback prefs used whenever the settings document is unreachable or malformed. */
+		const SIDEBAR_PREFS_DEFAULTS = {
+			autoOpenSubagent: true,
+			autoOpenJobs: true,
+			autoCollapseAfterIdle: false,
+			tasksViewMode: "graph",
+			tasksAutoFoldSettled: true,
+			tasksAutoFoldBranches: true,
+			tasksAutoFoldIdle: true,
+			jobsAutoCollapse: true,
+			mobileNoAutoOpen: true,
+			mobileDefaultTree: true,
+			agentOpenTools: false,
+			editorExplorer: false,
+			editorGitGutter: true,
+			imageMeasureTools: false,
+			explorerExclude: [...EXPLORER_EXCLUDE_DEFAULTS],
+			customCss: "",
+			tabsEnabled: {},
+			viewersEnabled: {},
+			pluginSettings: {},
+			guideRows: 6,
+			guideOrder: [],
+			guideHidden: {},
+			guideAlign: "center",
+			guideTakeover: true
+		};
+		//#endregion
+		//#region src/client/shell/state.ts
+		/**
+		* Per-session sidebar state: the bottom workbench's split-pane tree, open
+		* tabs, and the explorer expansion set. One state instance per conversation
+		* id, persisted to localStorage under `dsh-sidebar:v1:<id>` so a reload
+		* restores the exact layout of the session it belongs to — switching
+		* conversations swaps the whole state (memory + isolation).
+		*
+		* The split tree is a recursive structure: a leaf holds a tab group, a split
+		* divides the space row- or column-wise with fractional sizes. All tree
+		* operations are pure functions over the node, unit-tested in tests/state.spec.ts.
+		*/
+		/** The folder that the paths of a diff start from. */
+		function diffRootOf(ref, cwd) {
+			return ref.kind === "turn" ? ref.cwd : ref.repoRoot ?? ref.worktree ?? cwd;
+		}
+		/** `origin/main` for `refs/remotes/origin/main`. */
+		function shortRef(name) {
+			return name.replace(/^refs\/(?:heads|remotes)\//u, "");
+		}
+		let nextIdCounter = 0;
+		/** Unique pane/tab id within one state instance. */
+		function uid(prefix) {
+			nextIdCounter += 1;
+			return `${prefix}:${nextIdCounter}`;
+		}
+		/**
+		* Mint a fresh uid-based tab id. The `'editor:' + path` convention only
+		*  covers openSidebarFile opens (per-path dedupe); opens that must not
+		*  dedupe (the tree's "open to the side") mint through here.
+		*/
+		function mintTabId() {
+			return uid("tab");
+		}
+		/**
+		* The largest numeric suffix across a raw persisted state's counter ids
+		* (`pane:N` / `tab:N` / `split:N`). The uid counter is module-global and
+		* resets on every reload, so a split minted AFTER a reload would collide
+		* with the persisted ids (a fresh "pane:1" beside the persisted "pane:1");
+		* mapLeaf would then visit BOTH leaves and every open would land in both
+		* panes of the split. Seeding the counter past the persisted ids keeps
+		* fresh ids disjoint.
+		*/
+		function maxCounterId(parsed) {
+			let max = 0;
+			const consider = (id) => {
+				if (typeof id !== "string") return;
+				const match = /^(?:pane|tab|split):(\d+)$/.exec(id);
+				if (match !== null) max = Math.max(max, Number(match[1]));
+			};
+			const walk = (node) => {
+				if (node === null || typeof node !== "object") return;
+				const record = node;
+				consider(record.id);
+				if (Array.isArray(record.tabs)) {
+					for (const tab of record.tabs) if (tab !== null && typeof tab === "object") consider(tab.id);
+				}
+				if (Array.isArray(record.children)) for (const child of record.children) walk(child);
+			};
+			walk(parsed?.bottomSplits);
+			return max;
+		}
+		/**
+		* A fresh default state: one empty pane in the bottom workbench, closed.
+		* (The right column belongs to DSH's native Sidebar, so this plugin's own
+		* layout has nothing to seed — its welcome cards offer the openable types on
+		* first expansion.)
+		*/
+		function makeDefaultState() {
+			const bottomLeaf = {
+				kind: "leaf",
+				id: uid("pane"),
+				tabs: [],
+				active: null
+			};
+			return {
+				activePane: bottomLeaf.id,
+				nextBrowser: 1,
+				expanded: [],
+				revealed: [],
+				unread: [],
+				bottomOpen: false,
+				bottomHeight: 220,
+				bottomSplits: bottomLeaf
+			};
+		}
+		/** Walk the tree and apply `visit` to the leaf with the given id. */
+		function mapLeaf(node, paneId, visit) {
+			if (node.kind === "leaf") {
+				if (node.id === paneId) {
+					const copy = {
+						...node,
+						tabs: [...node.tabs]
+					};
+					visit(copy);
+					return copy;
+				}
+				return node;
+			}
+			const split = node;
+			return {
+				...split,
+				sizes: [...split.sizes],
+				children: split.children.map((child) => mapLeaf(child, paneId, visit))
+			};
+		}
+		/** The first leaf of the tree (fallback pane when activePane is gone). */
+		function firstLeaf(node) {
+			if (node.kind === "leaf") return node;
+			return firstLeaf(node.children[0]);
+		}
+		/** Find the leaf containing a tab id, if any. */
+		function leafWithTab(node, tabId) {
+			if (node.kind === "leaf") return node.tabs.some((tab) => tab.id === tabId) ? node : void 0;
+			for (const child of node.children) {
+				const found = leafWithTab(child, tabId);
+				if (found !== void 0) return found;
+			}
+		}
+		/** All leaves of the tree, depth-first. */
+		function allLeaves(node) {
+			if (node.kind === "leaf") return [node];
+			return node.children.flatMap(allLeaves);
+		}
+		/** Whether a tab is open anywhere in the session's workbench. */
+		function tabOpenIn(state, tabId) {
+			return allLeaves(state.bottomSplits).some((leaf) => leaf.tabs.some((tab) => tab.id === tabId));
+		}
+		/**
+		* Split a leaf by inserting a fresh leaf holding `tab` beside it — the
+		* VSCode drag-to-edge gesture. `dir` is the split direction ('row' for
+		* left/right, 'col' for up/down); `front` places the new leaf first (left/
+		* up) or second (right/down).
+		* @returns the new tree plus the fresh leaf's id (the drop's active pane).
+		*/
+		function insertLeafAt(node, paneId, dir, tab, front) {
+			const fresh = {
+				kind: "leaf",
+				id: uid("pane"),
+				tabs: [tab],
+				active: tab.id
+			};
+			const leafId = fresh.id;
+			return {
+				node: mapLeaf(node, paneId, (leaf) => {
+					const target = { ...leaf };
+					const split = {
+						kind: "split",
+						id: uid("split"),
+						dir,
+						sizes: [.5, .5],
+						children: front ? [fresh, target] : [target, fresh]
+					};
+					Object.assign(leaf, split);
+				}),
+				leafId
+			};
+		}
+		/**
+		* The VSCode drag gesture: move a tab out of its pane and either merge it
+		* into the target pane (center) or split the target pane with the tab in a
+		* fresh leaf (edge). The source pane collapses when it empties.
+		*/
+		function moveTabToEdge(state, fromPane, tabId, toPane, zone) {
+			if (fromPane === toPane && zone === "center") return moveTab(state, fromPane, tabId, toPane, -1);
+			const node = state.bottomSplits;
+			const source = leafWithTab(node, tabId);
+			if (source === void 0) return state;
+			const tab = source.tabs.find((candidate) => candidate.id === tabId);
+			if (zone === "center") {
+				let emptied = false;
+				let splits = mapLeaf(node, source.id, (leaf) => {
+					leaf.tabs = leaf.tabs.filter((candidate) => candidate.id !== tabId);
+					if (leaf.active === tabId) leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null;
+					if (leaf.tabs.length === 0) emptied = true;
+				});
+				if (emptied) splits = removeLeafAt(splits, source.id);
+				splits = mapLeaf(splits, toPane, (leaf) => {
+					leaf.tabs = [...leaf.tabs, tab];
+					leaf.active = tab.id;
+				});
+				return {
+					...state,
+					bottomSplits: splits,
+					activePane: toPane
+				};
+			}
+			const inserted = insertLeafAt(node, toPane, zone === "left" || zone === "right" ? "row" : "col", tab, zone === "left" || zone === "up");
+			let emptied = false;
+			let splits = mapLeaf(inserted.node, source.id, (leaf) => {
+				leaf.tabs = leaf.tabs.filter((candidate) => candidate.id !== tabId);
+				if (leaf.active === tabId) leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null;
+				if (leaf.tabs.length === 0) emptied = true;
+			});
+			if (emptied) splits = removeLeafAt(splits, source.id);
+			return {
+				...state,
+				bottomSplits: splits,
+				activePane: inserted.leafId
+			};
+		}
+		/**
+		* Remove a leaf from the tree. A split left with one child promotes that
+		* child; removing the last leaf yields an empty leaf.
+		*/
+		function removeLeafAt(node, paneId) {
+			if (node.kind === "leaf") return node.id === paneId ? {
+				...node,
+				tabs: [],
+				active: null
+			} : node;
+			const children = node.children.filter((child) => !(child.kind === "leaf" && child.id === paneId));
+			if (children.length === node.children.length) return {
+				...node,
+				sizes: [...node.sizes],
+				children: node.children.map((child) => removeLeafAt(child, paneId))
+			};
+			if (children.length === 1) return children[0];
+			return {
+				...node,
+				sizes: [...node.sizes],
+				children
+			};
+		}
+		/** Close a tab; an emptied leaf is removed (unless it is the only pane). */
+		function closeTab(state, paneId, tabId) {
+			const key = "bottomSplits";
+			let emptied = false;
+			const splits = mapLeaf(state[key], paneId, (leaf) => {
+				leaf.tabs = leaf.tabs.filter((tab) => tab.id !== tabId);
+				if (leaf.active === tabId) leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null;
+				if (leaf.tabs.length === 0) emptied = true;
+			});
+			return {
+				...state,
+				[key]: emptied ? removeLeafAt(splits, paneId) : splits
+			};
+		}
+		/** Activate a tab in its pane (the pane's own tree). */
+		function activateTab(state, paneId, tabId) {
+			const key = "bottomSplits";
+			return {
+				...state,
+				activePane: paneId,
+				[key]: mapLeaf(state[key], paneId, (leaf) => {
+					if (leaf.tabs.some((tab) => tab.id === tabId)) leaf.active = tabId;
+				})
+			};
+		}
+		/**
+		* Mark one tab TYPE as having a page the reader has not looked at yet (the
+		* dot drawn on its tab). Identity-preserving when it is already marked, so a
+		* repeat activation does not churn the store (and therefore localStorage).
+		*/
+		function markUnread(state, type) {
+			return state.unread.includes(type) ? state : {
+				...state,
+				unread: [...state.unread, type]
+			};
+		}
+		/** Clear one tab type's unread mark (the reader just looked at its page). */
+		function clearUnread(state, type) {
+			if (!state.unread.includes(type)) return state;
+			return {
+				...state,
+				unread: state.unread.filter((entry) => entry !== type)
+			};
+		}
+		/** Whether one tab type is currently marked unread. */
+		function isUnread(state, type) {
+			return state !== void 0 && state.unread.includes(type);
+		}
+		/**
+		* Update the display fields of one open tab (title / path / meta) without
+		*  re-opening it. The browser tab persists its current URL and hostname
+		*  title through this reducer so a reload restores the visited page. A
+		*  missing tab id is a no-op. The tab may live in either tree or a free
+		*  window.
+		*
+		*  A PATH CHANGE is a new open: the transient landing line (#826) is dropped
+		*  with it. `line` belongs to the navigation that delivered the file, not to
+		*  the tab — an in-place switch or a rename that kept it would send the next
+		*  file to the previous file's line (and force a markdown file into the
+		*  editor, which is how the reader gets stuck).
+		*/
+		function patchTab(state, tabId, patch) {
+			let changed = false;
+			const apply = (tab) => {
+				changed = true;
+				return {
+					...tab,
+					...patch.title !== void 0 ? { title: patch.title } : {},
+					...patch.path !== void 0 ? { path: patch.path } : {},
+					...patch.meta !== void 0 ? { meta: patch.meta } : {},
+					...patch.path !== void 0 && patch.path !== tab.path && tab.line !== void 0 ? { line: void 0 } : {}
+				};
+			};
+			const walk = (node) => {
+				if (node.kind === "leaf") {
+					const tabs = node.tabs.map((tab) => tab.id === tabId ? apply(tab) : tab);
+					return tabs === node.tabs ? node : {
+						...node,
+						tabs
+					};
+				}
+				const children = node.children.map(walk);
+				return children === node.children ? node : {
+					...node,
+					children
+				};
+			};
+			const bottomSplits = walk(state.bottomSplits);
+			return changed ? {
+				...state,
+				bottomSplits
+			} : state;
+		}
+		/**
+		* Land a tab in the workbench's first pane — the plugin's own opens (its
+		* bottom-panel + menu, and every open when no native surface is installed):
+		* the plugin owns no right column any more (DSH's native sidebar is the
+		* right one), so the bottom workbench is the only tree.
+		* @param state - the session state.
+		* @param tab - the tab to land.
+		* @returns the next state, with the bottom panel open.
+		*/
+		function openTabInBottomPane(state, tab) {
+			const targetId = firstLeaf(state.bottomSplits).id;
+			for (const leaf of allLeaves(state.bottomSplits)) {
+				const existing = leaf.tabs.find((candidate) => candidate.id === tab.id);
+				if (existing !== void 0) return activateTab(state, leaf.id, existing.id);
+			}
+			return {
+				...state,
+				bottomOpen: true,
+				activePane: targetId,
+				bottomSplits: mapLeaf(state.bottomSplits, targetId, (leaf) => {
+					leaf.tabs = [...leaf.tabs, tab];
+					leaf.active = tab.id;
+				})
+			};
+		}
+		/**
+		* 在底部工作台窗格之间移动标签，或在同一窗格内重排。
+		* index 对应移动前的目标标签位置，-1 表示追加。
+		*/
+		function moveTab(state, fromPane, tabId, toPane, index = -1) {
+			if (fromPane === toPane) {
+				const source = leafWithTab(state.bottomSplits, tabId);
+				if (source?.id !== fromPane) return state;
+				const sourceIndex = source.tabs.findIndex((tab) => tab.id === tabId);
+				const tabs = source.tabs.filter((tab) => tab.id !== tabId);
+				const insertAt = index < 0 || index > source.tabs.length ? tabs.length : sourceIndex < index ? index - 1 : index;
+				tabs.splice(insertAt, 0, source.tabs[sourceIndex]);
+				const splits = mapLeaf(state.bottomSplits, fromPane, (leaf) => {
+					leaf.tabs = tabs;
+					leaf.active = tabId;
+				});
+				return {
+					...state,
+					bottomSplits: splits,
+					activePane: fromPane
+				};
+			}
+			const fromKey = "bottomSplits";
+			let moved;
+			let emptied = false;
+			let splits = mapLeaf(state[fromKey], fromPane, (leaf) => {
+				const found = leaf.tabs.find((tab) => tab.id === tabId);
+				if (found === void 0) return;
+				moved = found;
+				leaf.tabs = leaf.tabs.filter((tab) => tab.id !== tabId);
+				if (leaf.active === tabId) leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null;
+				if (leaf.tabs.length === 0) emptied = true;
+			});
+			if (moved === void 0) return state;
+			if (emptied) splits = removeLeafAt(splits, fromPane);
+			splits = mapLeaf(splits, toPane, (leaf) => {
+				const insertAt = index >= 0 && index <= leaf.tabs.length ? index : leaf.tabs.length;
+				leaf.tabs = [
+					...leaf.tabs.slice(0, insertAt),
+					moved,
+					...leaf.tabs.slice(insertAt)
+				];
+				leaf.active = moved.id;
+			});
+			return {
+				...state,
+				[fromKey]: splits,
+				activePane: toPane
+			};
+		}
+		/**
+		* Open a diff tab the VSCode way: an existing instance of the same change is
+		* focused wherever it lives; otherwise the tab joins the first pane that
+		* already holds diff tabs (diff panes are sticky — repeated clicks stack
+		* there); on the FIRST diff of a layout the source pane splits vertically so
+		* the diff lands in a fresh pane below it ("默认在下半栏新增一个").
+		*
+		* This is split-tree placement surgery, not registry dispatch: the diff tab
+		* descriptor's `dedupeKey` is `(tab) => tab.id`, and the existing-instance
+		* check below is exactly that rule — the two agree by construction (asserted
+		* in tests). Diff tabs minted by the Git view carry change-derived ids, so
+		* the id check is the per-change dedupe.
+		* @returns the new state, with the diff pane active.
+		*/
+		function openDiffTab(state, sourcePaneId, tab) {
+			const existingLeaf = leafWithTab(state.bottomSplits, tab.id);
+			if (existingLeaf !== void 0) return activateTab(state, existingLeaf.id, tab.id);
+			const diffLeaf = allLeaves(state.bottomSplits).find((leaf) => leaf.tabs.some((candidate) => candidate.type === "diff"));
+			if (diffLeaf !== void 0) return {
+				...state,
+				activePane: diffLeaf.id,
+				bottomSplits: mapLeaf(state.bottomSplits, diffLeaf.id, (leaf) => {
+					leaf.tabs = [...leaf.tabs, tab];
+					leaf.active = tab.id;
+				})
+			};
+			if (!allLeaves(state.bottomSplits).some((leaf) => leaf.id === sourcePaneId)) return openTabInBottomPane(state, tab);
+			const result = insertLeafAt(state.bottomSplits, sourcePaneId, "col", tab, false);
+			return {
+				...state,
+				bottomSplits: result.node,
+				activePane: result.leafId
+			};
+		}
+		/** Expand/collapse the bottom workbench. */
+		function toggleBottomPanel(state) {
+			return {
+				...state,
+				bottomOpen: !state.bottomOpen
+			};
+		}
+		/**
+		* Set the bottom workbench height (clamped to the contract range). The
+		* upper bound leaves the conversation column at least {@link CONVERSATION_MIN}
+		* tall — without the cap the workbench could swallow the whole viewport and
+		* squeeze the conversation to zero height.
+		*/
+		function setBottomHeight(state, height) {
+			const viewport = typeof window !== "undefined" ? window.innerHeight : Infinity;
+			const max = Math.max(120, viewport - 280);
+			return {
+				...state,
+				bottomHeight: Math.min(max, Math.max(120, Math.round(height)))
+			};
+		}
+		/** Toggle a directory in the explorer expansion set. */
+		function toggleExpanded(state, path) {
+			const expanded = state.expanded.includes(path) ? state.expanded.filter((item) => item !== path) : [...state.expanded, path];
+			return {
+				...state,
+				expanded
+			};
+		}
+		/**
+		* The absolute ancestor directories between the explorer root (`cwd`) and each
+		* given path, EXCLUDING the paths themselves: the levels a lazy tree must have
+		* expanded before those rows can exist. Empty strings and non-strings are
+		* skipped; the result is de-duplicated in first-seen order.
+		* @param cwd - the explorer's root (session working directory).
+		* @param files - absolute paths whose ancestors are wanted.
+		*/
+		function ancestorDirs(cwd, files) {
+			const found = /* @__PURE__ */ new Set();
+			const rootParts = (cwd ?? "").split(/[\\/]+/).filter((part) => part !== "");
+			for (const file of files) {
+				if (typeof file !== "string" || file === "") continue;
+				const parts = file.split(/[\\/]+/).filter((part) => part !== "" && part !== ".");
+				const separator = file.includes("\\") ? "\\" : "/";
+				const prefix = file.startsWith("/") ? "/" : file.startsWith("\\\\") ? "\\\\" : file.startsWith("\\") ? "\\" : "";
+				for (let i = rootParts.length; i < parts.length - 1; i++) found.add(prefix + parts.slice(0, i + 1).join(separator));
+			}
+			return [...found];
+		}
+		/** Adjust one split divider: `i` is the left/top child index, delta in fractions. */
+		function resizeSplit(node, splitId, index, delta) {
+			if (node.kind === "leaf") return node;
+			if (node.id === splitId) {
+				const sizes = [...node.sizes];
+				const left = Math.min(.92, Math.max(.08, sizes[index] + delta));
+				const right = Math.min(.92, Math.max(.08, sizes[index + 1] - delta));
+				sizes[index] = left;
+				sizes[index + 1] = right;
+				return {
+					...node,
+					sizes
+				};
+			}
+			return {
+				...node,
+				sizes: [...node.sizes],
+				children: node.children.map((child) => resizeSplit(child, splitId, index, delta))
+			};
+		}
+		/**
+		* State-level {@link resizeSplit} route: the divider may live in either
+		*  tree (split ids are globally unique).
+		*/
+		function resizeSplitIn(state, splitId, index, delta) {
+			const key = "bottomSplits";
+			return {
+				...state,
+				[key]: resizeSplit(state[key], splitId, index, delta)
+			};
+		}
+		const STORAGE_PREFIX$1 = "dsh-sidebar:v1";
+		/**
+		* URL escape hatch (#369): loading the app with `?dsh-sidebar-reset` drops
+		* the persisted layout for the session instead of restoring it. When a
+		* restored tab hangs the page on mount (the #369 freeze loop), reloading
+		* into the same state replays the hang forever; this param starts from the
+		* default layout and clears the stored copy, breaking the loop. Persisting
+		* resumes as soon as the param is gone from the URL.
+		*/
+		const RESET_PARAM = "dsh-sidebar-reset";
+		/** Whether the current page load asked for a persisted-state reset. */
+		function resetRequested() {
+			try {
+				return new URLSearchParams(window.location.search).has(RESET_PARAM);
+			} catch {
+				return false;
+			}
+		}
+		function loadState(sessionId) {
+			const reset = resetRequested();
+			if (reset) try {
+				localStorage.removeItem(`${STORAGE_PREFIX$1}:${sessionId}`);
+			} catch {}
+			if (!reset) try {
+				const raw = localStorage.getItem(`${STORAGE_PREFIX$1}:${sessionId}`);
+				if (raw !== null) {
+					const parsed = JSON.parse(raw);
+					nextIdCounter = maxCounterId(parsed);
+					const sanitized = sanitizeState(parsed);
+					if (sanitized !== void 0) return sanitized;
+				}
+			} catch {}
+			return makeDefaultState();
+		}
+		/**
+		* Structural validation of one persisted state. A malformed or stale shape
+		* (older layouts, hand-edited storage) must fall back to the default instead
+		* of crashing the panel on every reload; the restored width is also clamped
+		* to the current viewport so a stale fullscreen width can never crush the
+		* app shell (margin-right larger than the window) or cover the whole screen.
+		* @returns a clean state, or undefined to fall back to the default.
+		*/
+		function sanitizeState(parsed) {
+			if (parsed === null || typeof parsed !== "object") return void 0;
+			const record = parsed;
+			const nextBrowser = typeof record.nextBrowser === "number" && Number.isInteger(record.nextBrowser) && record.nextBrowser >= 1 ? record.nextBrowser : 1;
+			if (typeof record.activePane !== "string" && record.activePane !== null) return void 0;
+			if (!Array.isArray(record.expanded) || record.expanded.some((item) => typeof item !== "string")) return void 0;
+			const unread = Array.isArray(record.unread) ? record.unread.filter((item) => typeof item === "string") : [];
+			const seen = /* @__PURE__ */ new Set();
+			const reid = /* @__PURE__ */ new Map();
+			const bottomOpen = record.bottomOpen === true;
+			const maxHeight = typeof window !== "undefined" ? window.innerHeight : Infinity;
+			const bottomCap = Math.max(120, maxHeight - 280);
+			const rawHeight = typeof record.bottomHeight === "number" && Number.isFinite(record.bottomHeight) ? record.bottomHeight : 220;
+			const bottomHeight = Math.min(bottomCap, Math.max(120, Math.round(rawHeight)));
+			const bottomSplits = pruneEmptyPanes(sanitizeNode(record.bottomSplits, seen, reid) ?? {
+				kind: "leaf",
+				id: uid("pane"),
+				tabs: [],
+				active: null
+			});
+			const requestedActivePane = typeof record.activePane === "string" ? reid.get(record.activePane) ?? record.activePane : null;
+			return {
+				activePane: requestedActivePane === null ? null : allLeaves(bottomSplits).some((leaf) => leaf.id === requestedActivePane) ? requestedActivePane : firstLeaf(bottomSplits).id,
+				nextBrowser,
+				expanded: record.expanded,
+				revealed: [],
+				unread,
+				bottomOpen,
+				bottomHeight,
+				bottomSplits
+			};
+		}
+		/** Collapse persisted split panes left empty after ephemeral diff tabs are dropped. */
+		function pruneEmptyPanes(node) {
+			const leaves = allLeaves(node);
+			if (!leaves.some((leaf) => leaf.tabs.length > 0)) return node;
+			return leaves.reduce((tree, leaf) => leaf.tabs.length === 0 ? removeLeafAt(tree, leaf.id) : tree, node);
+		}
+		/**
+		* One tree node id, deduplicated against the ids already seen in this
+		* state. Duplicates are exactly the pre-seeding counter-reset corruption
+		* (a "pane:1"/"split:1" minted after a reload beside the persisted ones):
+		* keeping both would make mapLeaf visit two leaves at once and every open
+		* would land in both panes, so the repeat gets a fresh id.
+		* @returns the id to use (the original, or a fresh uid for repeats).
+		*/
+		function uniqueNodeId(id, seen, reid) {
+			if (!seen.has(id)) {
+				seen.add(id);
+				return id;
+			}
+			const fresh = uid(/^split:\d+$/.test(id) ? "split" : "pane");
+			seen.add(fresh);
+			reid.set(id, fresh);
+			return fresh;
+		}
+		/**
+		* Validate one persisted tab record. @returns the clean tab, `'diff'` for an
+		* ephemeral diff tab (dropped everywhere — diff tabs never survive a reload),
+		* or undefined when the record is malformed (structural corruption when it
+		* comes from a split-tree leaf; a malformed FLOAT tab only drops the window).
+		*/
+		function sanitizePersistedTab(tab) {
+			if (tab === null || typeof tab !== "object") return void 0;
+			const candidate = tab;
+			if (typeof candidate.id !== "string" || typeof candidate.title !== "string") return void 0;
+			if (candidate.type === "diff") return "diff";
+			if (typeof candidate.type !== "string") return void 0;
+			if (candidate.type === "explorer") {
+				const meta = candidate.meta !== null && typeof candidate.meta === "object" && !Array.isArray(candidate.meta) ? candidate.meta : void 0;
+				return {
+					id: candidate.id,
+					type: "editor",
+					title: "Files",
+					meta: {
+						treeOpen: true,
+						...meta
+					}
+				};
+			}
+			return {
+				id: candidate.id,
+				type: candidate.type,
+				title: candidate.title,
+				...typeof candidate.path === "string" ? { path: candidate.path } : {},
+				...candidate.meta !== void 0 ? { meta: candidate.meta } : {}
+			};
+		}
+		/** Validate one split-tree node (leaf or split) and rebuild it cleanly. */
+		function sanitizeNode(node, seen, reid) {
+			if (node === null || typeof node !== "object") return void 0;
+			const record = node;
+			if (record.kind === "leaf") {
+				if (typeof record.id !== "string" || !Array.isArray(record.tabs)) return void 0;
+				const tabs = [];
+				let droppedDiff = false;
+				for (const tab of record.tabs) {
+					const clean = sanitizePersistedTab(tab);
+					if (clean === void 0) return void 0;
+					if (clean === "diff") {
+						droppedDiff = true;
+						continue;
+					}
+					tabs.push(clean);
+				}
+				const active = typeof record.active === "string" ? record.active : null;
+				if (active !== null && !tabs.some((tab) => tab.id === active) && !droppedDiff) return void 0;
+				return {
+					kind: "leaf",
+					id: uniqueNodeId(record.id, seen, reid),
+					tabs,
+					active: active !== null && tabs.some((tab) => tab.id === active) ? active : null
+				};
+			}
+			if (record.kind === "split") {
+				if (typeof record.id !== "string" || record.dir !== "row" && record.dir !== "col") return void 0;
+				if (!Array.isArray(record.children) || !Array.isArray(record.sizes)) return void 0;
+				const children = [];
+				for (const child of record.children) {
+					const clean = sanitizeNode(child, seen, reid);
+					if (clean === void 0) return void 0;
+					children.push(clean);
+				}
+				if (children.length < 2) return void 0;
+				if (record.sizes.length !== children.length || record.sizes.some((size) => typeof size !== "number" || !Number.isFinite(size) || size <= 0)) return;
+				return {
+					kind: "split",
+					id: uniqueNodeId(record.id, seen, reid),
+					dir: record.dir,
+					sizes: record.sizes,
+					children
+				};
+			}
+		}
+		/**
+		* How many session states stay in memory at once. `bySession` used to grow for
+		* the life of the page — nothing deleted an entry — which under the host's
+		* `keepMounted` tab bodies means one permanent entry per conversation ever
+		* visited. The CURRENT session is always kept; everything else is an LRU of
+		* the most recently touched sessions. Eviction is transparent: the state also
+		* lives in localStorage (a pending debounced write is flushed first), so
+		* switching back to an evicted session reloads exactly what was there.
+		*/
+		const SESSION_STATE_CAP = 32;
+		/** The session-scoped store: one state per conversation, localStorage-backed. */
+		var SidebarStore = class {
+			bySession = /* @__PURE__ */ new Map();
+			snapshot = {
+				sessionId: void 0,
+				state: void 0,
+				prefs: { ...SIDEBAR_PREFS_DEFAULTS }
+			};
+			listeners = /* @__PURE__ */ new Set();
+			/**
+			* Per-session persist debounce timers (v0.12.0+: one per session, so a
+			*  targeted open never cancels another session's pending write).
+			*/
+			persistTimers = /* @__PURE__ */ new Map();
+			/**
+			* The `getSessionStates()` answer, rebuilt on the next read after a write.
+			* Callers use the map as a memo input / `useSyncExternalStore` value, so a
+			* fresh copy per call invalidated every downstream memo on each render.
+			*/
+			sessionStatesCache;
+			/** User-facing side card prefs seeding brand-new session states (defaults until the settings RPC resolves). */
+			prefs = { ...SIDEBAR_PREFS_DEFAULTS };
+			/**
+			* Whether a REAL settings document has been applied yet. The seed defaults
+			* above are not the user's choice: both background auto-open switches
+			* (`autoOpenSubagent` / `autoOpenJobs`) default to ON, so a store still on
+			* the seed values would open the Tasks page against a switch the user turned
+			* OFF. `setPrefs` is only ever called with an answer from the settings read
+			* (in-time, late, or its documented defaults fallback) or with a settings
+			* write, so its first call is the moment the choice is actually known. The
+			* two auto-open triggers gate on this (#923: a remote/tablet client spends
+			* seconds on the settings route, and a feed transition in that window
+			* expanded the column with no gesture).
+			*/
+			prefsReady = false;
+			/**
+			* External disable (the dsh-web-ui family's aionui-panel provider choice):
+			* while true the sidebar must not mount at all. Not part of the snapshot —
+			* nothing renders on it; the mount gate and the intercept predicates read
+			* it directly.
+			*/
+			suspended = false;
+			/**
+			* Set the external-disable flag (from the settings route) and remember it
+			* for the mount gate and the intercept predicates.
+			*/
+			setSuspended(suspended) {
+				this.suspended = suspended;
+			}
+			/** Whether the sidebar is externally disabled (aionui-panel chosen). */
+			getSuspended() {
+				return this.suspended;
+			}
+			/**
+			* Replace the side card prefs (the settings RPC result / settings page
+			* write). Notifies like any store change: the snapshot carries the prefs,
+			* so consumers that gate on enable switches (the + menu, derived flows)
+			* re-render with the new values immediately.
+			*/
+			setPrefs(prefs) {
+				this.prefs = { ...prefs };
+				this.prefsReady = true;
+				this.snapshot = {
+					...this.snapshot,
+					prefs: this.prefs
+				};
+				this.notify();
+			}
+			/** The current side card prefs (seeds new sessions; persisted states win). */
+			getPrefs() {
+				return { ...this.prefs };
+			}
+			/**
+			* Whether {@link setPrefs} has applied a real settings document yet. False
+			* means {@link getPrefs} still returns {@link SIDEBAR_PREFS_DEFAULTS}: their
+			* ON values for the auto-open switches are NOT the user's choice, so the
+			* background auto-open triggers must not act on them (see the field).
+			*/
+			isPrefsReady() {
+				return this.prefsReady;
+			}
+			/** Select a session (or none); loads its persisted state. */
+			setSession(sessionId) {
+				if (this.snapshot.sessionId === sessionId) return;
+				if (sessionId === void 0) this.snapshot = {
+					sessionId: void 0,
+					state: void 0,
+					prefs: this.prefs
+				};
+				else {
+					const cached = this.bySession.get(sessionId);
+					const state = cached ?? loadState(sessionId);
+					if (cached !== void 0) nextIdCounter = maxCounterId(state);
+					this.snapshot = {
+						sessionId,
+						state,
+						prefs: this.prefs
+					};
+					this.putSession(sessionId, state);
+				}
+				this.notify();
+			}
+			subscribe(listener) {
+				this.listeners.add(listener);
+				return () => {
+					this.listeners.delete(listener);
+				};
+			}
+			/**
+			* Mark one tab type as unread in the CURRENT session (the dot on its tab).
+			*
+			* Reached from the background-activation path alone, so it refuses to
+			* notify when there is nothing to draw: a repeat mark keeps the state
+			* reference AND skips the listener fan-out, which is what lets a test (and
+			* the render path) treat a notification as "the marker really changed".
+			* Returns whether the marker was set.
+			*/
+			markUnread(type) {
+				const state = this.snapshot.state;
+				if (state === void 0 || state.unread.includes(type)) return false;
+				this.reduce((current) => markUnread(current, type));
+				return true;
+			}
+			/**
+			* Clear one tab type's unread mark in a NAMED session — the reader switched
+			* to that page. The current session goes through the publishing path (the
+			* dot has to disappear from the shell AND from the native chip, both of
+			* which read the published snapshot); a session that is not on screen takes
+			* the targeted path, which publishes nothing: its stored state is updated so
+			* the mark is already gone when the reader switches to it.
+			*
+			* `reduceFor` is deliberately not used for the current session: it never
+			* touches the published snapshot, so reading the mark back (or rendering
+			* from it) would keep seeing the old value.
+			*
+			* A type that is not marked is a strict no-op in both paths — no notify, no
+			* persist — so a carrier can call this on every visibility change.
+			* Returns whether a mark was cleared.
+			*/
+			clearUnread(type, sessionId) {
+				const state = this.snapshot.state;
+				const target = sessionId ?? this.snapshot.sessionId;
+				if (target === void 0) return false;
+				if (target === this.snapshot.sessionId) {
+					if (state === void 0 || !state.unread.includes(type)) return false;
+					this.reduce((current) => clearUnread(current, type));
+					return true;
+				}
+				const stored = this.bySession.get(target);
+				if (stored === void 0 || !stored.unread.includes(type)) return false;
+				this.putSession(target, clearUnread(stored, type));
+				return true;
+			}
+			getSnapshot() {
+				return this.snapshot;
+			}
+			/** Mutate the current session's state (no-op without a session). */
+			update(mutator) {
+				const sessionId = this.snapshot.sessionId;
+				const state = this.snapshot.state;
+				if (sessionId === void 0 || state === void 0) return;
+				const draft = structuredClone(state);
+				mutator(draft);
+				this.snapshot = {
+					sessionId,
+					state: draft,
+					prefs: this.prefs
+				};
+				this.putSession(sessionId, draft);
+				this.schedulePersist(sessionId, draft);
+				this.notify();
+			}
+			/**
+			* Whether a tab still exists in its session's state. Views use this on
+			* unmount to tell "the tab was closed" (release the terminal now) from
+			* "the tree re-rendered / the conversation switched" (the tab is still
+			* open — keep the terminal alive through the host's reconnect grace).
+			* Checks the session's own map entry (the current snapshot may already
+			* point at another session when a conversation switch unmounts the old
+			* one's tabs).
+			*/
+			tabOpen(sessionId, tabId) {
+				const state = this.bySession.get(sessionId) ?? (this.snapshot.sessionId === sessionId ? this.snapshot.state : void 0);
+				return state !== void 0 && tabOpenIn(state, tabId);
+			}
+			/**
+			* One session's cached state, or `undefined` when it has never been loaded
+			* in this run (see {@link getSessionStates} for the whole map). The
+			* reference is STABLE while nothing writes that session — the store's state
+			* objects are immutable and replaced wholesale — so a hot reader may use it
+			* as a memo input instead of copying the whole map per render.
+			*/
+			getSessionState(sessionId) {
+				return this.bySession.get(sessionId);
+			}
+			/**
+			* Read-only view of EVERY cached session's state (v0.17.0+): the whole-map
+			* read, for a caller that needs several sessions at once (a per-session
+			* question should use {@link getSessionState} — it does not allocate).
+			* Callers MUST treat the returned map as read-only (mutations go through
+			* {@link reduce} / {@link reduceFor}); it is a cached SNAPSHOT, invalidated
+			* by the next write, so two reads with no write between them return the same
+			* object — a fresh copy per call invalidated every consumer's memo on every
+			* render. A session that has never been visited in this run is absent (its
+			* pinned tabs are not visible until first load — accepted as YAGNI by the
+			* design), and the same is true of a session evicted by the retention cap
+			* ({@link SESSION_STATE_CAP}) until it is loaded again.
+			*/
+			getSessionStates() {
+				if (this.sessionStatesCache === void 0) this.sessionStatesCache = new Map(this.bySession);
+				return this.sessionStatesCache;
+			}
+			/** Apply a pure reducer (returns the next state). */
+			reduce(reducer) {
+				const sessionId = this.snapshot.sessionId;
+				const state = this.snapshot.state;
+				if (sessionId === void 0 || state === void 0) return;
+				const next = reducer(state);
+				if (next === state) return;
+				this.snapshot = {
+					sessionId,
+					state: next,
+					prefs: this.prefs
+				};
+				this.putSession(sessionId, next);
+				this.schedulePersist(sessionId, next);
+				this.notify();
+			}
+			/**
+			* Apply a pure reducer to a TARGET session's state (not the active one),
+			* loading it on demand and persisting the result — WITHOUT switching the
+			* active snapshot or notifying (the UI must not follow along). Used by the
+			* service's targeted `openTab(seed, scope)`: the open lands in the target
+			* session's layout and is visible whenever the user switches to it.
+			*/
+			reduceFor(sessionId, reducer) {
+				const counterBefore = nextIdCounter;
+				const cached = this.bySession.get(sessionId);
+				const state = cached ?? loadState(sessionId);
+				if (cached !== void 0) nextIdCounter = maxCounterId(state);
+				const next = reducer(state);
+				nextIdCounter = Math.max(nextIdCounter, counterBefore);
+				if (next === state && cached !== void 0) return;
+				this.putSession(sessionId, next);
+				if (next === state) return;
+				this.schedulePersist(sessionId, next);
+			}
+			/**
+			* Record one session's state: refresh its recency and bound the map.
+			* Every write to `bySession` goes through here, so the LRU order and the
+			* `getSessionStates()` snapshot stay in step with the entries.
+			*/
+			putSession(sessionId, state) {
+				this.bySession.delete(sessionId);
+				this.bySession.set(sessionId, state);
+				this.sessionStatesCache = void 0;
+				this.evictSessions();
+			}
+			/**
+			* Drop the least recently touched sessions beyond {@link SESSION_STATE_CAP}.
+			* The current session is never dropped, and an evicted session's state is
+			* not lost: it lives in localStorage, so the next `setSession` reloads it.
+			*/
+			evictSessions() {
+				if (this.bySession.size <= SESSION_STATE_CAP) return;
+				for (const id of [...this.bySession.keys()]) {
+					if (this.bySession.size <= SESSION_STATE_CAP) return;
+					if (id === this.snapshot.sessionId) continue;
+					this.flushPersist(id);
+					this.bySession.delete(id);
+				}
+			}
+			/**
+			* Write one session's state NOW instead of waiting for its debounce timer.
+			* Eviction flushes before dropping an entry: the in-memory copy is what the
+			* reader sees until they switch back, and a pending write that landed after
+			* a switch-back would leave the reloaded state behind the storage one.
+			*/
+			flushPersist(sessionId) {
+				const timer = this.persistTimers.get(sessionId);
+				if (timer === void 0) return;
+				window.clearTimeout(timer);
+				this.persistTimers.delete(sessionId);
+				const state = this.bySession.get(sessionId);
+				if (state !== void 0) this.writePersisted(sessionId, state);
+			}
+			writePersisted(sessionId, state) {
+				try {
+					localStorage.setItem(`${STORAGE_PREFIX$1}:${sessionId}`, JSON.stringify(state));
+				} catch {}
+			}
+			schedulePersist(sessionId, state) {
+				const existing = this.persistTimers.get(sessionId);
+				if (existing !== void 0) window.clearTimeout(existing);
+				const timer = window.setTimeout(() => {
+					this.persistTimers.delete(sessionId);
+					this.writePersisted(sessionId, state);
+				}, 200);
+				this.persistTimers.set(sessionId, timer);
+			}
+			/**
+			* Fan one store change out to every subscribed listener. A throwing
+			* listener is CONTAINED instead of aborting the loop.
+			*
+			* `service.subscribeState` hands this store's own `subscribe` to consumer
+			* plugins, and `notify()` runs inline in whatever call site mutated the
+			* store — `setSession` from the Sidebar's mount effect, `reduce` from a
+			* click handler. An exception escaping here therefore surfaces as a
+			* render/commit-phase error, and the shell's ROOT RenderBoundary swaps the
+			* ENTIRE sidebar for its error strip: one plugin misreading a field this
+			* store no longer carries (0.19.0 dropped the right column's `splits`
+			* tree) takes the panel down for every other plugin and for the user.
+			*
+			* Isolating per listener also keeps the remaining listeners running —
+			* React's own useSyncExternalStore callback shares this loop, so a crash
+			* in one subscriber no longer costs the healthy ones their re-render.
+			*/
+			notify() {
+				for (const listener of [...this.listeners]) try {
+					listener();
+				} catch (error) {
+					console.error("[bundsh-sidebar] store listener error:", error);
+				}
+			}
+		};
+		/**
+		* Create one sidebar store instance. Production code calls this only from
+		* the client plugin's `apply` (the instance is handed to components as a
+		* prop); tests call it directly. No module-level singleton: the store's
+		* lifetime belongs to the plugin activation, exactly like the official
+		* `createXXXStore()` factory rule.
+		*/
+		function createSidebarStore() {
+			return new SidebarStore();
+		}
+		//#endregion
 		//#region src/client/diff/diff-comments.ts
 		/**
 		* Comments on lines of a diff, collected until the user puts them into the
@@ -6716,7 +7954,7 @@ window.__ModuleLoader__.load({
 		*/
 		/** The source of a path in a Git diff, which counts from the repository and not from the session's folder. */
 		function gitCommentSource(ref, scope, path) {
-			const absolute = resolveSidebarPath(ref.repoRoot ?? ref.worktree ?? scope.cwd, path);
+			const absolute = resolveSidebarPath(diffRootOf(ref, scope.cwd), path);
 			return {
 				path: scope.cwd === void 0 ? absolute : relativeTo(scope.cwd, absolute),
 				...ref.kind === "commit" ? { commit: ref.hash } : {},
@@ -6728,24 +7966,24 @@ window.__ModuleLoader__.load({
 		const MAX_QUOTED_CHARS = 500;
 		const EMPTY$2 = [];
 		const bySession = /* @__PURE__ */ new Map();
-		const listeners$3 = /* @__PURE__ */ new Set();
+		const listeners$4 = /* @__PURE__ */ new Set();
 		let nextId = 1;
 		function write(sessionId, comments) {
 			if (comments.length === 0) bySession.delete(sessionId);
 			else bySession.set(sessionId, comments);
-			for (const listener of listeners$3) listener();
+			for (const listener of listeners$4) listener();
 		}
 		function commentsOf(sessionId) {
 			return bySession.get(sessionId) ?? EMPTY$2;
 		}
-		function subscribe$1(listener) {
-			listeners$3.add(listener);
+		function subscribe$2(listener) {
+			listeners$4.add(listener);
 			return () => {
-				listeners$3.delete(listener);
+				listeners$4.delete(listener);
 			};
 		}
 		function useDiffComments(sessionId) {
-			return (0, react.useSyncExternalStore)(subscribe$1, () => commentsOf(sessionId));
+			return (0, react.useSyncExternalStore)(subscribe$2, () => commentsOf(sessionId));
 		}
 		/** Start an empty comment on these rows. Returns its id, by which its rows and text can change. */
 		function addComment(sessionId, source, rows) {
@@ -6809,7 +8047,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0bundsh-css:src/client/diff/diff.module.css.mjs
-		collectStyle("@bundsh/sidebar/diff.module.css", ".oEvX-a_rows{font-family:var(--ds-font-family-code,monospace);padding:4px 0 8px;font-size:11px}.oEvX-a_row{cursor:default;align-items:flex-start;gap:5px;padding:0 10px;line-height:18px;display:flex}.oEvX-a_row[data-folded=true]{cursor:pointer}.oEvX-a_lineNo{width:2.5em;color:var(--dsw-alias-label-tertiary);text-align:right;user-select:none;flex:none;font-size:10px}.oEvX-a_sign{text-align:center;user-select:none;flex:none;width:1em;font-weight:700}.oEvX-a_row[data-kind=del] .oEvX-a_sign,.oEvX-a_row[data-kind=del] .oEvX-a_text{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row[data-kind=add] .oEvX-a_sign,.oEvX-a_row[data-kind=add] .oEvX-a_text{color:var(--dsw-alias-state-success-primary)}.oEvX-a_row[data-kind=mod] .oEvX-a_sign,.oEvX-a_row[data-kind=mod] .oEvX-a_text{color:var(--dsw-alias-state-business-primary)}.oEvX-a_row[data-kind=context] .oEvX-a_sign,.oEvX-a_row[data-kind=context] .oEvX-a_text{color:var(--dsw-alias-label-secondary)}.oEvX-a_row[data-kind=read] .oEvX-a_text{color:var(--dsw-alias-label-primary)}.oEvX-a_row[data-kind=del]{background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent)}.oEvX-a_row[data-kind=add]{background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, transparent)}.oEvX-a_row[data-kind=mod]{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 8%, transparent)}.oEvX-a_row .oEvX-a_text{white-space:pre-wrap;word-break:break-word;flex:1;min-width:0}.oEvX-a_row[data-folded=true] .oEvX-a_text{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.oEvX-a_row[data-kind=meta] .oEvX-a_metaText{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_inlineChange{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 26%, transparent);border-radius:3px;padding:0 1px}.oEvX-a_tokComment{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_tokKeyword{color:color-mix(in oklab, var(--dsw-alias-state-business-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokString{color:color-mix(in oklab, var(--dsw-alias-state-success-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_tokType{color:color-mix(in oklab, var(--dsw-alias-brand-primary) 60%, var(--dsw-alias-state-success-primary))}.oEvX-a_tokNumber{color:var(--dsw-alias-state-warn-primary)}.oEvX-a_tokFunction{color:color-mix(in oklab, var(--dsw-alias-state-warn-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokMacro{color:color-mix(in oklab, var(--dsw-alias-state-error-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_foldRow{padding:0 10px}.oEvX-a_foldRow[data-expandable=true]{cursor:pointer}.oEvX-a_foldRow[data-expandable=true]:hover{background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_foldRow[data-expanded=true]{cursor:default;padding:0}.oEvX-a_foldRow[data-expanded=true] .oEvX-a_foldMarker{display:none}.oEvX-a_foldMarker{color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-interactive-bg-hover);border-radius:4px;align-items:center;gap:5px;margin:2px 0;padding:2px 7px;display:inline-flex}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker{color:var(--dsw-alias-label-secondary)}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker:before{content:\"›\";color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out)}.oEvX-a_expand{width:calc(100% - 20px);margin:4px 10px;display:flex}.oEvX-a_files{flex-direction:column;display:flex}.oEvX-a_fileBlock{border-bottom:1px solid var(--dsw-alias-border-l1);flex-direction:column;display:flex}.oEvX-a_file{width:100%;font:inherit;text-align:left;cursor:pointer;background:0 0;border:0;align-items:center;gap:6px;padding:6px 10px;font-size:11px;display:flex}.oEvX-a_file:disabled{cursor:default}.oEvX-a_file:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_fileChevron{width:12px;color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out);flex:none}.oEvX-a_fileChevronExpanded{transform:rotate(90deg)}.oEvX-a_filePath{font-family:var(--ds-font-family-code,monospace);color:var(--dsw-alias-label-primary);word-break:break-all;min-width:0}.oEvX-a_fileOld{text-overflow:ellipsis;white-space:nowrap;max-width:40%;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,monospace);flex:none;overflow:hidden}.oEvX-a_fileTag{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);border-radius:4px;flex:none;padding:0 5px;font-size:10px;line-height:16px}.oEvX-a_fileStats{font:var(--dsw-font-xxxs-11);flex:none;gap:5px;margin-left:auto;display:inline-flex}.oEvX-a_statAdd{color:var(--dsw-alias-state-success-primary)}.oEvX-a_statDel{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row:focus-visible,.oEvX-a_foldRow:focus-visible,.oEvX-a_file:focus-visible,.oEvX-a_expand:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){.oEvX-a_fileChevron{transition:none}}.oEvX-a_tab{min-width:0;height:100%;min-height:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);background:var(--dsw-alias-bg-base);flex-direction:column;display:flex}.oEvX-a_tabHeader{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:8px;min-height:36px;padding:0 8px 0 12px;display:flex}.oEvX-a_tabTitle{text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;overflow:hidden}.oEvX-a_tabBody{flex:1;min-height:0;overflow-y:auto}.oEvX-a_lineNo,.oEvX-a_fileStats{font-variant-numeric:tabular-nums}@media (pointer:coarse){.oEvX-a_file{min-height:44px}}.oEvX-a_row{position:relative}.oEvX-a_commentButton{width:16px;height:16px;font:700 12px/16px var(--ds-font-family-code,monospace);color:var(--dsw-alias-bg-base);background:var(--dsw-alias-state-business-primary);cursor:pointer;opacity:0;user-select:none;border:0;border-radius:4px;padding:0;position:absolute;top:1px;left:2px}.oEvX-a_row:hover .oEvX-a_commentButton,.oEvX-a_commentButton:focus-visible{opacity:1}.oEvX-a_commentButton:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:1px}@media (hover:none){.oEvX-a_commentButton{opacity:.6}}.oEvX-a_comments{border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);flex-direction:column;flex:none;align-items:flex-end;gap:6px;min-height:0;max-height:50%;padding:8px 10px;display:flex}.oEvX-a_commentList{flex-direction:column;align-self:stretch;gap:8px;min-height:0;padding:2px;display:flex;overflow-y:auto}.oEvX-a_comment{flex-direction:column;flex:none;gap:3px;display:flex}.oEvX-a_commentHead{align-items:center;gap:6px;display:flex}.oEvX-a_commentPlace{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-primary);font:11px var(--ds-font-family-code,monospace);flex:1;overflow:hidden}.oEvX-a_commentQuote{border-left:2px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font:11px/16px var(--ds-font-family-code,monospace);white-space:pre;text-overflow:ellipsis;padding-left:6px;overflow:hidden}.oEvX-a_comment .oEvX-a_commentText{height:38px;min-height:0}");
+		collectStyle("@bundsh/sidebar/diff.module.css", ".oEvX-a_rows{font-family:var(--ds-font-family-code,monospace);padding:4px 0 8px;font-size:11px}.oEvX-a_row{cursor:default;align-items:flex-start;gap:5px;padding:0 10px;line-height:18px;display:flex}.oEvX-a_row[data-folded=true]{cursor:pointer}.oEvX-a_lineNo{width:2.5em;color:var(--dsw-alias-label-tertiary);text-align:right;user-select:none;flex:none;font-size:10px}.oEvX-a_sign{text-align:center;user-select:none;flex:none;width:1em;font-weight:700}.oEvX-a_row[data-kind=del] .oEvX-a_sign,.oEvX-a_row[data-kind=del] .oEvX-a_text{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row[data-kind=add] .oEvX-a_sign,.oEvX-a_row[data-kind=add] .oEvX-a_text{color:var(--dsw-alias-state-success-primary)}.oEvX-a_row[data-kind=mod] .oEvX-a_sign,.oEvX-a_row[data-kind=mod] .oEvX-a_text{color:var(--dsw-alias-state-business-primary)}.oEvX-a_row[data-kind=context] .oEvX-a_sign,.oEvX-a_row[data-kind=context] .oEvX-a_text{color:var(--dsw-alias-label-secondary)}.oEvX-a_row[data-kind=read] .oEvX-a_text{color:var(--dsw-alias-label-primary)}.oEvX-a_row[data-kind=del]{background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent)}.oEvX-a_row[data-kind=add]{background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, transparent)}.oEvX-a_row[data-kind=mod]{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 8%, transparent)}.oEvX-a_row .oEvX-a_text{white-space:pre-wrap;word-break:break-word;flex:1;min-width:0}.oEvX-a_row[data-folded=true] .oEvX-a_text{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.oEvX-a_row[data-kind=meta] .oEvX-a_metaText{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_inlineChange{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 26%, transparent);border-radius:3px;padding:0 1px}.oEvX-a_tokComment{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_tokKeyword{color:color-mix(in oklab, var(--dsw-alias-state-business-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokString{color:color-mix(in oklab, var(--dsw-alias-state-success-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_tokType{color:color-mix(in oklab, var(--dsw-alias-brand-primary) 60%, var(--dsw-alias-state-success-primary))}.oEvX-a_tokNumber{color:var(--dsw-alias-state-warn-primary)}.oEvX-a_tokFunction{color:color-mix(in oklab, var(--dsw-alias-state-warn-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokMacro{color:color-mix(in oklab, var(--dsw-alias-state-error-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_foldRow{padding:0 10px}.oEvX-a_foldRow[data-expandable=true]{cursor:pointer}.oEvX-a_foldRow[data-expandable=true]:hover{background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_foldRow[data-expanded=true]{cursor:default;padding:0}.oEvX-a_foldRow[data-expanded=true] .oEvX-a_foldMarker{display:none}.oEvX-a_foldMarker{color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-interactive-bg-hover);border-radius:4px;align-items:center;gap:5px;margin:2px 0;padding:2px 7px;display:inline-flex}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker{color:var(--dsw-alias-label-secondary)}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker:before{content:\"›\";color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out)}.oEvX-a_expand{width:calc(100% - 20px);margin:4px 10px;display:flex}.oEvX-a_files{flex-direction:column;display:flex}.oEvX-a_fileBlock{border-bottom:1px solid var(--dsw-alias-border-l1);flex-direction:column;display:flex}.oEvX-a_file{width:100%;font:inherit;text-align:left;cursor:pointer;background:0 0;border:0;align-items:center;gap:6px;padding:6px 10px;font-size:11px;display:flex}.oEvX-a_file:disabled{cursor:default}.oEvX-a_file:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_fileChevron{width:12px;color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out);flex:none}.oEvX-a_fileChevronExpanded{transform:rotate(90deg)}.oEvX-a_filePath{font-family:var(--ds-font-family-code,monospace);color:var(--dsw-alias-label-primary);word-break:break-all;min-width:0}.oEvX-a_fileOld{text-overflow:ellipsis;white-space:nowrap;max-width:40%;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,monospace);flex:none;overflow:hidden}.oEvX-a_fileTag{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);border-radius:4px;flex:none;padding:0 5px;font-size:10px;line-height:16px}.oEvX-a_fileStats{font:var(--dsw-font-xxxs-11);flex:none;gap:5px;margin-left:auto;display:inline-flex}.oEvX-a_statAdd{color:var(--dsw-alias-state-success-primary)}.oEvX-a_statDel{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row:focus-visible,.oEvX-a_foldRow:focus-visible,.oEvX-a_file:focus-visible,.oEvX-a_expand:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){.oEvX-a_fileChevron{transition:none}}.oEvX-a_tab{min-width:0;height:100%;min-height:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);background:var(--dsw-alias-bg-base);flex-direction:column;display:flex}.oEvX-a_tabHeader{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:8px;min-height:36px;padding:0 8px 0 12px;display:flex}.oEvX-a_tabTitle{text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;overflow:hidden}.oEvX-a_tabBody{flex:1;min-height:0;overflow-y:auto}.oEvX-a_lineNo,.oEvX-a_fileStats{font-variant-numeric:tabular-nums}@media (pointer:coarse){.oEvX-a_file{min-height:44px}}.oEvX-a_row{position:relative}.oEvX-a_commentButton{width:16px;height:16px;font:700 12px/16px var(--ds-font-family-code,monospace);color:var(--dsw-alias-bg-base);background:var(--dsw-alias-state-business-primary);cursor:pointer;opacity:0;user-select:none;border:0;border-radius:4px;padding:0;position:absolute;top:1px;left:2px}.oEvX-a_row:hover .oEvX-a_commentButton,.oEvX-a_commentButton:focus-visible{opacity:1}.oEvX-a_commentButton:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:1px}@media (hover:none){.oEvX-a_commentButton{opacity:.6}}.oEvX-a_comments{border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);flex-direction:column;flex:none;align-items:flex-end;gap:6px;min-height:0;max-height:50%;padding:8px 10px;display:flex}.oEvX-a_commentList{flex-direction:column;align-self:stretch;gap:8px;min-height:0;padding:2px;display:flex;overflow-y:auto}.oEvX-a_comment{flex-direction:column;flex:none;gap:3px;display:flex}.oEvX-a_commentHead{align-items:center;gap:6px;display:flex}.oEvX-a_commentPlace{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-primary);font:11px var(--ds-font-family-code,monospace);flex:1;overflow:hidden}.oEvX-a_commentQuote{border-left:2px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font:11px/16px var(--ds-font-family-code,monospace);white-space:pre;text-overflow:ellipsis;padding-left:6px;overflow:hidden}.oEvX-a_comment .oEvX-a_commentText{height:38px;min-height:0}.oEvX-a_pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr);display:grid}.oEvX-a_pair .oEvX-a_row{min-width:0}.oEvX-a_pair .oEvX-a_row[data-side=left]{border-right:1px solid var(--dsw-alias-border-l1)}.oEvX-a_row[data-kind=none]{background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_hunkBar{font-family:var(--dsw-font-family);z-index:1;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);justify-content:flex-end;gap:6px;padding:3px 10px;display:flex;position:sticky;top:0}");
 		var diff_module_css_default = {
 			"comment": ["oEvX-a_comment"].join(" "),
 			"commentButton": ["oEvX-a_commentButton"].join(" "),
@@ -6831,9 +8069,11 @@ window.__ModuleLoader__.load({
 			"files": ["oEvX-a_files"].join(" "),
 			"foldMarker": ["oEvX-a_foldMarker"].join(" "),
 			"foldRow": ["oEvX-a_foldRow"].join(" "),
+			"hunkBar": ["oEvX-a_hunkBar"].join(" "),
 			"inlineChange": ["oEvX-a_inlineChange"].join(" "),
 			"lineNo": ["oEvX-a_lineNo"].join(" "),
 			"metaText": ["oEvX-a_metaText"].join(" "),
+			"pair": ["oEvX-a_pair"].join(" "),
 			"row": ["oEvX-a_row"].join(" "),
 			"rows": ["oEvX-a_rows"].join(" "),
 			"sign": ["oEvX-a_sign"].join(" "),
@@ -7603,6 +8843,91 @@ window.__ModuleLoader__.load({
 			if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
 			return `${(bytes / 1048576).toFixed(1)} MB`;
 		}
+		/** Put the lines that were removed beside those that replaced them, in the order of the unified view. */
+		function splitRows(rows) {
+			const out = [];
+			let removed = [];
+			let added = [];
+			let metas = [];
+			const flush = () => {
+				for (let at = 0; at < Math.max(removed.length, added.length); at += 1) out.push({
+					left: removed[at],
+					right: added[at]
+				});
+				for (const meta of metas) out.push({ meta });
+				removed = [];
+				added = [];
+				metas = [];
+			};
+			rows.forEach((row, index) => {
+				if (row.kind === "meta") metas.push(index);
+				else if (row.kind === "context") {
+					flush();
+					out.push({
+						left: row.oldLine === void 0 ? void 0 : index,
+						right: row.newLine === void 0 ? void 0 : index
+					});
+				} else if (row.oldLine !== void 0) {
+					if (added.length > 0) flush();
+					removed.push(index);
+				} else added.push(index);
+			});
+			flush();
+			return out;
+		}
+		/** Whether a file has two sides to compare. One that was added or deleted has a single one. */
+		function hasTwoSides(segments) {
+			let before = false;
+			let after = false;
+			for (const segment of segments) {
+				if (segment.kind === "fold") return true;
+				for (const row of segment.rows) {
+					before ||= row.oldLine !== void 0;
+					after ||= row.newLine !== void 0;
+					if (before && after) return true;
+				}
+			}
+			return false;
+		}
+		/** One file of the engine's record of a turn, in the shape of a parsed diff. */
+		function turnDiffFile(diff) {
+			const text = diff.kind === "text";
+			return {
+				oldPath: text && !diff.before ? "/dev/null" : `a/${diff.path}`,
+				newPath: text && !diff.after ? "/dev/null" : `b/${diff.path}`,
+				binary: diff.kind === "binary",
+				hunks: text ? diff.hunks.map(({ oldStart, newStart, lines }) => {
+					let oldLine = oldStart;
+					let newLine = newStart;
+					return {
+						oldStart,
+						newStart,
+						header: "",
+						lines: lines.map((line) => {
+							const content = line.slice(1);
+							if (line.startsWith("-")) return {
+								kind: "del",
+								text: content,
+								oldNum: oldLine++,
+								newNum: null
+							};
+							if (line.startsWith("+")) return {
+								kind: "add",
+								text: content,
+								oldNum: null,
+								newNum: newLine++
+							};
+							return {
+								kind: "ctx",
+								text: content,
+								oldNum: oldLine++,
+								newNum: newLine++
+							};
+						})
+					};
+				}) : []
+			};
+		}
 		/** Parse the hunk header `@@ -a[,b] +c[,d] @@ section` (section may contain '@@'). */
 		function parseHunkHeader(line) {
 			const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/.exec(line);
@@ -8116,7 +9441,8 @@ window.__ModuleLoader__.load({
 			return entries;
 		}
 		/** One file's diff rows: fold chips between hunks, highlighted code rows. */
-		function DiffRows({ segments, lang, resolveFold, comment }) {
+		function DiffRows({ segments, lang, resolveFold, comment, split: wanted = false, hunkBar }) {
+			const split = (0, react.useMemo)(() => wanted && hasTwoSides(segments), [wanted, segments]);
 			const [expandedLines, setExpandedLines] = (0, react.useState)(/* @__PURE__ */ new Set());
 			const [expandedFolds, setExpandedFolds] = (0, react.useState)(/* @__PURE__ */ new Set());
 			const [expandedAll, setExpandedAll] = (0, react.useState)(false);
@@ -8137,23 +9463,28 @@ window.__ModuleLoader__.load({
 			}, [segments]);
 			const inlineMap = (0, react.useMemo)(() => buildInlineMap(segments), [segments]);
 			const blockEntries = (0, react.useMemo)(() => diffBlockEntries(segments, lang), [segments, lang]);
-			const pick = (rows, index, extend) => {
+			const pick = (rows, index, extend, side) => {
 				if (comment === void 0) return;
 				const last = lastPick.current;
 				if (extend && last !== null && last.rows === rows) {
-					const range = rows.slice(Math.min(last.index, index), Math.max(last.index, index) + 1).filter((row) => row.kind !== "meta");
+					const range = rows.slice(Math.min(last.index, index), Math.max(last.index, index) + 1).filter((row) => row.kind !== "meta" && (side === void 0 || side !== last.side || (side === "left" ? row.oldLine : row.newLine) !== void 0));
 					if (updateComment(comment.sessionId, last.id, { rows: range })) return;
 				}
 				lastPick.current = {
 					rows,
 					index,
+					side,
 					id: addComment(comment.sessionId, comment.source, [rows[index]])
 				};
 			};
-			/** One diff row: colored sign + syntax-colored text, long-line fold toggle. */
-			const renderDiffRow = (rows, index, segIndex) => {
+			/** One diff row: colored sign + syntax-colored text, long-line fold toggle. With a side, one cell of the split view. */
+			const renderDiffRow = (rows, index, segIndex, side) => {
 				const row = rows[index];
 				const rowKey = `${segIndex}-${String(index)}`;
+				const number = (line) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+					className: diff_module_css_default.lineNo,
+					children: line !== void 0 ? String(line) : ""
+				});
 				if (row.kind === "meta") return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 					className: diff_module_css_default.row,
 					"data-kind": "meta",
@@ -8169,6 +9500,7 @@ window.__ModuleLoader__.load({
 				return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					className: diff_module_css_default.row,
 					"data-kind": row.kind,
+					"data-side": side,
 					"data-folded": isFolded ? "true" : void 0,
 					onClick: isLong ? () => {
 						setExpandedLines((prev) => {
@@ -8183,23 +9515,18 @@ window.__ModuleLoader__.load({
 						comment !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 							type: "button",
 							className: diff_module_css_default.commentButton,
-							tabIndex: segIndex === firstHunk && index === 0 ? 0 : -1,
-							"aria-label": `${t("diffCommentAdd")} ${String(row.newLine ?? row.oldLine ?? "")}`,
+							tabIndex: segIndex === firstHunk && index === 0 && side !== "right" ? 0 : -1,
+							"data-side": side,
+							"aria-label": `${t("diffCommentAdd")} ${String((side === "left" ? row.oldLine : row.newLine) ?? row.oldLine ?? "")}`,
 							title: t("diffCommentAdd"),
 							onClick: (event) => {
 								event.stopPropagation();
-								pick(rows, index, event.shiftKey);
+								pick(rows, index, event.shiftKey, side);
 							},
 							children: "+"
 						}),
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-							className: diff_module_css_default.lineNo,
-							children: row.oldLine !== void 0 ? String(row.oldLine) : ""
-						}),
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-							className: diff_module_css_default.lineNo,
-							children: row.newLine !== void 0 ? String(row.newLine) : ""
-						}),
+						side !== "right" && number(row.oldLine),
+						side !== "left" && number(row.newLine),
 						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 							className: diff_module_css_default.sign,
 							children: row.kind === "del" ? "-" : row.kind === "add" ? "+" : row.kind === "mod" ? "~" : " "
@@ -8222,15 +9549,48 @@ window.__ModuleLoader__.load({
 							})() : tokensToNodes(scanLine(row.text, lang, blockEntry).tokens)
 						})
 					]
-				}, rowKey);
+				}, side ?? rowKey);
+			};
+			/** All or the first lines of one stretch, in one column or two. */
+			const renderRows = (rows, segIndex, limit = Infinity) => {
+				if (!split) {
+					const nodes = rows.slice(0, limit).map((_, index) => renderDiffRow(rows, index, segIndex));
+					return {
+						nodes,
+						shown: nodes.length
+					};
+				}
+				let shown = 0;
+				return {
+					nodes: splitRows(rows).slice(0, limit).map(({ left, right, meta }, at) => {
+						if (meta !== void 0) {
+							shown += 1;
+							return renderDiffRow(rows, meta, segIndex);
+						}
+						shown += left === void 0 || right === void 0 || left === right ? 1 : 2;
+						const cell = (index, side) => index === void 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+							className: diff_module_css_default.row,
+							"data-kind": "none",
+							"data-side": side
+						}, side) : renderDiffRow(rows, index, segIndex, side);
+						return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							className: diff_module_css_default.pair,
+							children: [cell(left, "left"), cell(right, "right")]
+						}, `split-${String(at)}`);
+					}),
+					shown
+				};
 			};
 			const firstHunk = segments.findIndex((segment) => segment.kind === "hunk");
 			let renderedRows = 0;
+			let hunkIndex = -1;
 			const renderSegment = (segment, segIndex) => {
 				if (segment.kind === "hunk") {
-					const rows = !expandedAll && renderedRows + segment.rows.length > MAX_ROWS ? segment.rows.slice(0, Math.max(MAX_ROWS - renderedRows, 0)) : segment.rows;
-					renderedRows += rows.length;
-					return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", { children: rows.map((_, index) => renderDiffRow(segment.rows, index, segIndex)) }, `hunk-${String(segIndex)}`);
+					hunkIndex += 1;
+					const capped = !expandedAll && renderedRows + segment.rows.length > MAX_ROWS;
+					const { nodes, shown } = renderRows(segment.rows, segIndex, capped ? Math.max(MAX_ROWS - renderedRows, 0) : Infinity);
+					renderedRows += shown;
+					return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", { children: [!capped && hunkBar?.(hunkIndex), nodes] }, `hunk-${String(segIndex)}`);
 				}
 				if (foldFailed.has(segIndex)) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 					className: diff_module_css_default.foldRow,
@@ -8288,7 +9648,7 @@ window.__ModuleLoader__.load({
 							setFoldFailed((prev) => new Set(prev).add(segIndex));
 						});
 					},
-					children: isExpanded && revealed !== void 0 ? revealed.map((_, index) => renderDiffRow(revealed, index, segIndex)) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+					children: isExpanded && revealed !== void 0 ? renderRows(revealed, segIndex).nodes : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 						className: diff_module_css_default.foldMarker,
 						title: t("changesContext"),
 						children: loading ? t("changesFoldLoading") : t("changesFold", { count: segment.count })
@@ -8296,24 +9656,32 @@ window.__ModuleLoader__.load({
 				}, `fold-${String(segIndex)}`);
 			};
 			const moveFocus = (event) => {
+				const from = event.target;
+				const { side } = from.dataset;
+				if (side !== void 0 && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+					event.preventDefault();
+					from.closest(`.${diff_module_css_default.pair}`)?.querySelector(`button[data-side="${event.key === "ArrowLeft" ? "left" : "right"}"]`)?.focus();
+					return;
+				}
 				if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-				const buttons = [...event.currentTarget.querySelectorAll(`.${diff_module_css_default.commentButton}`)];
-				const at = buttons.indexOf(event.target);
+				const buttons = [...event.currentTarget.querySelectorAll(`.${diff_module_css_default.commentButton}`)].filter((button) => button.dataset.side === side);
+				const at = buttons.indexOf(from);
 				if (at === -1) return;
 				event.preventDefault();
 				buttons[at + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
 			};
 			const parts = segments.map(renderSegment);
+			const hiddenRows = segments.reduce((sum, s) => sum + (s.kind === "hunk" ? s.rows.length : 0), 0) - renderedRows;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: diff_module_css_default.rows,
 				onKeyDown: comment === void 0 ? void 0 : moveFocus,
-				children: [parts, renderedRows >= MAX_ROWS && !expandedAll && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+				children: [parts, hiddenRows > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
 					size: "sm",
 					className: diff_module_css_default.expand,
 					onClick: () => {
 						setExpandedAll(true);
 					},
-					children: t("diffExpand", { count: segments.reduce((sum, s) => sum + (s.kind === "hunk" ? s.rows.length : 0), 0) - renderedRows })
+					children: t("diffExpand", { count: hiddenRows })
 				})]
 			});
 		}
@@ -8410,13 +9778,13 @@ window.__ModuleLoader__.load({
 			};
 			return null;
 		}
-		function DiffFiles({ diff, parsed: provided, untrackedPath, untrackedContent, resolveFold, comment }) {
+		const NO_FILES = { files: [] };
+		function DiffFiles({ parsed: provided, untrackedPath, untrackedContent, resolveFold, comment, split, hunkBar }) {
 			const parsed = (0, react.useMemo)(() => {
 				if (untrackedPath !== void 0) return { files: [untrackedFile(untrackedPath, untrackedContent ?? "")] };
-				return provided ?? parseUnifiedDiff(diff);
+				return provided ?? NO_FILES;
 			}, [
 				provided,
-				diff,
 				untrackedPath,
 				untrackedContent
 			]);
@@ -8503,6 +9871,8 @@ window.__ModuleLoader__.load({
 						]
 					}), expandable && fileExpanded && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffRows, {
 						segments,
+						split,
+						hunkBar: parsed.files.length === 1 ? hunkBar : void 0,
 						lang: langOfPath(to),
 						resolveFold: resolveFold !== void 0 ? (segment) => loadFold(file, segment) : void 0,
 						comment: comment === void 0 ? void 0 : {
@@ -8517,6 +9887,154 @@ window.__ModuleLoader__.load({
 				className: diff_module_css_default.files,
 				children: files.map(renderFile)
 			});
+		}
+		//#endregion
+		//#region src/client/diff/split-toggle.tsx
+		/** The switch between one column and two, in the header of every diff. */
+		function SplitToggle({ layout }) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Chip, {
+				active: layout.wanted,
+				title: layout.wanted && !layout.split ? t("diffSplitNarrow") : t("diffSplitHint"),
+				onClick: layout.toggle,
+				children: t("diffSplit")
+			});
+		}
+		//#endregion
+		//#region src/client/diff/use-diff-layout.ts
+		/**
+		* Whether diffs show both sides next to each other. The user chooses once for all diffs of this browser. Where the
+		* panel is too narrow for two columns it shows one, and the choice stays for when there is room again.
+		*/
+		const KEY = "dsh-sidebar:v1:diff-split";
+		/** Two columns of about 30 characters each. */
+		const MIN_WIDTH = 520;
+		const listeners$3 = /* @__PURE__ */ new Set();
+		let chosen;
+		function read() {
+			if (chosen === void 0) try {
+				chosen = localStorage.getItem(KEY) === "1";
+			} catch {
+				chosen = false;
+			}
+			return chosen;
+		}
+		function subscribe$1(listener) {
+			listeners$3.add(listener);
+			return () => {
+				listeners$3.delete(listener);
+			};
+		}
+		function toggle() {
+			chosen = !read();
+			try {
+				localStorage.setItem(KEY, chosen ? "1" : "0");
+			} catch {}
+			for (const listener of listeners$3) listener();
+		}
+		function useDiffLayout() {
+			const wanted = (0, react.useSyncExternalStore)(subscribe$1, read, () => false);
+			const [element, ref] = (0, react.useState)(null);
+			const [fits, setFits] = (0, react.useState)(false);
+			(0, react.useEffect)(() => {
+				if (element === null) return;
+				const measure = () => {
+					if (element.clientWidth > 0) setFits(element.clientWidth >= MIN_WIDTH);
+				};
+				measure();
+				if (typeof ResizeObserver === "undefined") return;
+				const observer = new ResizeObserver(measure);
+				observer.observe(element);
+				return () => {
+					observer.disconnect();
+				};
+			}, [element]);
+			return {
+				wanted,
+				split: wanted && fits,
+				toggle,
+				ref
+			};
+		}
+		//#endregion
+		//#region src/client/diff/hunk-actions.tsx
+		/** Stage, Unstage and Discard on each hunk of a file's uncommitted changes, for every panel that shows them. */
+		function useHunkActions(ref, scope, { hunks, reloading, reload }) {
+			const [running, setRunning] = (0, react.useState)(false);
+			const [error, setError] = (0, react.useState)(null);
+			const [asked, setAsked] = (0, react.useState)(null);
+			const current = (0, react.useRef)(ref);
+			current.current = ref;
+			(0, react.useEffect)(() => {
+				setError(null);
+				setAsked(null);
+			}, [ref]);
+			const run = async (action, index, version) => {
+				if (ref?.kind !== "worktree" || running) return;
+				setRunning(true);
+				setError(null);
+				try {
+					await api.gitHunk({
+						...scope,
+						...ref.repoRoot === void 0 ? {} : { repoRoot: ref.repoRoot }
+					}, {
+						path: ref.path,
+						action,
+						index,
+						version
+					}, ref.worktree);
+				} catch (reason) {
+					if (current.current === ref) setError(reason instanceof Error ? reason.message : String(reason));
+				} finally {
+					setRunning(false);
+					setAsked(null);
+					invalidateGitStatus(scope.sessionId);
+					if (current.current === ref) reload();
+				}
+			};
+			const busy = running || reloading;
+			const button = (action, label, index, onClick) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+				size: "sm",
+				disabled: busy,
+				"data-hunk-action": action,
+				"aria-label": `${label} ${String(index + 1)}`,
+				onClick,
+				children: label
+			});
+			return {
+				bar: hunks === void 0 ? void 0 : (index) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					className: diff_module_css_default.hunkBar,
+					children: hunks.staged ? button("unstage", t("hunkUnstage"), index, () => {
+						run("unstage", index, hunks.version);
+					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [button("discard", t("hunkDiscard"), index, () => {
+						setAsked({
+							index,
+							version: hunks.version
+						});
+					}), button("stage", t("hunkStage"), index, () => {
+						run("stage", index, hunks.version);
+					})] })
+				}),
+				notice: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [error !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+					kind: "error",
+					tone: "inline",
+					role: "alert",
+					children: error
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ConfirmDialog, {
+					open: asked !== null,
+					title: t("hunkDiscard"),
+					description: t("hunkDiscardDesc", { path: ref?.kind === "worktree" ? ref.path : "" }),
+					confirmLabel: t("hunkDiscard"),
+					cancelLabel: t("cancel"),
+					danger: true,
+					busy: running,
+					onConfirm: () => {
+						if (asked !== null) run("discard", asked.index, asked.version);
+					},
+					onClose: () => {
+						setAsked(null);
+					}
+				})] })
+			};
 		}
 		//#endregion
 		//#region src/client/diff/use-git-diff.ts
@@ -8541,12 +10059,15 @@ window.__ModuleLoader__.load({
 			const [tick, setTick] = (0, react.useState)(0);
 			const [loading, setLoading] = (0, react.useState)(ref !== null);
 			const [error, setError] = (0, react.useState)(null);
-			const [diffText, setDiffText] = (0, react.useState)(null);
+			const [parsed, setParsed] = (0, react.useState)(null);
+			const [hunks, setHunks] = (0, react.useState)(void 0);
+			const [reloading, setReloading] = (0, react.useState)(false);
+			const quiet = (0, react.useRef)(false);
 			const [untracked, setUntracked] = (0, react.useState)(void 0);
 			const [effectiveStaged, setEffectiveStaged] = (0, react.useState)(null);
 			const sessionId = scope.sessionId;
 			const cwd = scope.cwd;
-			const repoRoot = ref?.repoRoot;
+			const repoRoot = ref === null || ref.kind === "turn" ? void 0 : ref.repoRoot;
 			const gitScope = (0, react.useMemo)(() => ({
 				sessionId,
 				cwd,
@@ -8562,45 +10083,91 @@ window.__ModuleLoader__.load({
 				const paneScope = {
 					sessionId,
 					cwd,
-					...ref.repoRoot !== void 0 ? { repoRoot: ref.repoRoot } : {}
+					...repoRoot !== void 0 ? { repoRoot } : {}
 				};
-				setLoading(true);
-				setError(null);
-				setDiffText(null);
-				setUntracked(void 0);
-				setEffectiveStaged(null);
+				const clear = () => {
+					setError(null);
+					setParsed(null);
+					setUntracked(void 0);
+					setEffectiveStaged(null);
+					setHunks(void 0);
+				};
+				const side = quiet.current ? effectiveStaged : null;
+				if (quiet.current) setReloading(true);
+				else {
+					setLoading(true);
+					setReloading(false);
+					clear();
+				}
+				quiet.current = false;
+				const loadUntracked = async (file) => {
+					const text = await api.fsRead(paneScope, resolveSidebarPath(diffRootOf(file, cwd), file.path));
+					if (cancelled) return;
+					setParsed({ files: [] });
+					if (text.kind === "text") setUntracked(text.content);
+				};
 				const load = async () => {
 					try {
 						if (ref.kind === "commit") {
 							const result = await api.gitCommitDiff(paneScope, ref.hashFull, ref.worktree);
-							if (!cancelled) setDiffText(result.diff);
+							if (!cancelled) setParsed(parseUnifiedDiff(result.diff));
 							return;
 						}
-						let result = await api.gitDiff(paneScope, ref.path, ref.staged, ref.worktree);
+						if (ref.kind === "turn") {
+							const diff = await api.turnDiff(paneScope, ref.seq, ref.index);
+							if (diff.kind === "oversized") throw new Error(t("diffTooLarge"));
+							if (!cancelled) setParsed({ files: diff.kind === "text" && diff.hunks.length === 0 ? [] : [turnDiffFile(diff)] });
+							return;
+						}
+						if (ref.kind === "branch") {
+							if (ref.untracked === true) {
+								await loadUntracked(ref);
+								return;
+							}
+							const result = await api.gitBranchDiff(paneScope, {
+								mergeBase: ref.mergeBase,
+								path: ref.path,
+								...ref.oldPath === void 0 ? {} : { oldPath: ref.oldPath }
+							}, ref.worktree);
+							if (!cancelled) setParsed(parseUnifiedDiff(result.diff));
+							return;
+						}
+						let staged = side ?? ref.staged;
+						let result = await api.gitDiff(paneScope, ref.path, staged, ref.worktree);
 						if (result.diff === "") {
-							const other = await api.gitDiff(paneScope, ref.path, !ref.staged, ref.worktree);
+							const other = await api.gitDiff(paneScope, ref.path, !staged, ref.worktree);
 							if (other.diff !== "") {
 								result = other;
-								if (!cancelled) setEffectiveStaged(!ref.staged);
+								staged = !staged;
 							}
 						}
+						if (cancelled) return;
+						setError(null);
+						setUntracked(void 0);
+						setEffectiveStaged(staged);
+						setHunks(result.version === void 0 ? void 0 : {
+							staged,
+							version: result.version
+						});
 						if (result.diff !== "") {
-							if (!cancelled) setDiffText(result.diff);
+							setParsed(parseUnifiedDiff(result.diff));
 							return;
 						}
 						if (ref.untracked === true && !ref.staged) {
-							const text = await api.fsRead(paneScope, resolveSidebarPath(ref.repoRoot ?? ref.worktree ?? cwd, ref.path));
-							if (!cancelled) {
-								setDiffText("");
-								if (text.kind === "text") setUntracked(text.content);
-							}
+							await loadUntracked(ref);
 							return;
 						}
-						if (!cancelled) setDiffText("");
+						if (!cancelled) setParsed({ files: [] });
 					} catch (reason) {
-						if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
+						if (!cancelled) {
+							clear();
+							setError(reason instanceof Error ? reason.message : String(reason));
+						}
 					} finally {
-						if (!cancelled) setLoading(false);
+						if (!cancelled) {
+							setLoading(false);
+							setReloading(false);
+						}
 					}
 				};
 				load();
@@ -8611,6 +10178,7 @@ window.__ModuleLoader__.load({
 				ref,
 				sessionId,
 				cwd,
+				repoRoot,
 				tick
 			]);
 			const foldContents = (0, react.useRef)(/* @__PURE__ */ new Map());
@@ -8632,11 +10200,15 @@ window.__ModuleLoader__.load({
 							const [oldSide, newSide] = await Promise.all([file.oldPath === "/dev/null" ? Promise.resolve({ content: null }) : api.gitShow(gitScope, `${ref.hashFull}^`, displayPath(file.oldPath), ref.worktree), file.newPath === "/dev/null" ? Promise.resolve({ content: null }) : api.gitShow(gitScope, ref.hashFull, displayPath(file.newPath), ref.worktree)]);
 							return ofSides(oldSide.content, newSide.content);
 						}
-						if (effectiveStaged ?? ref.staged) {
+						if (ref.kind === "turn") {
+							const { before, after } = await api.turnContents(gitScope, ref.seq, ref.index);
+							return ofSides(before, after);
+						}
+						if (ref.kind === "worktree" && (effectiveStaged ?? ref.staged)) {
 							const [oldSide, newSide] = await Promise.all([file.oldPath === "/dev/null" ? Promise.resolve({ content: null }) : api.gitShow(gitScope, "HEAD", displayPath(file.oldPath), ref.worktree), file.newPath === "/dev/null" ? Promise.resolve({ content: null }) : api.gitShow(gitScope, ":0", displayPath(file.newPath), ref.worktree)]);
 							return ofSides(oldSide.content, newSide.content);
 						}
-						const [oldSide, worktree] = await Promise.all([file.oldPath === "/dev/null" ? Promise.resolve({ content: null }) : api.gitShow(gitScope, ":0", displayPath(file.oldPath), ref.worktree), api.fsRead(gitScope, resolveSidebarPath(ref.repoRoot ?? ref.worktree ?? cwd, displayPath(file.newPath))).catch(() => null)]);
+						const [oldSide, worktree] = await Promise.all([file.oldPath === "/dev/null" ? Promise.resolve({ content: null }) : api.gitShow(gitScope, ref.kind === "branch" ? ref.mergeBase : ":0", displayPath(file.oldPath), ref.worktree), api.fsRead(gitScope, resolveSidebarPath(diffRootOf(ref, cwd), displayPath(file.newPath))).catch(() => null)]);
 						return ofSides(oldSide.content, worktree !== null && worktree.kind === "text" ? worktree.content : null);
 					};
 					const path = displayPath(file.newPath === "/dev/null" ? file.oldPath : file.newPath);
@@ -8657,11 +10229,18 @@ window.__ModuleLoader__.load({
 			return {
 				loading,
 				error,
-				diffText,
+				parsed,
 				untracked,
+				staged: effectiveStaged,
 				refresh: (0, react.useCallback)(() => {
 					setTick((value) => value + 1);
 				}, []),
+				reload: (0, react.useCallback)(() => {
+					quiet.current = true;
+					setTick((value) => value + 1);
+				}, []),
+				reloading,
+				hunks,
 				resolveFold
 			};
 		}
@@ -12015,6 +13594,12 @@ window.__ModuleLoader__.load({
 		}
 		/** The diff tab a git preview expands into (the shell owns placement). */
 		function diffTabOf(ref) {
+			if (ref.kind === "branch" || ref.kind === "turn") return {
+				id: ref.kind === "branch" ? `diff:b:${encodeURIComponent(ref.repoRoot ?? "")}:${encodeURIComponent(ref.worktree ?? "")}:${ref.mergeBase}:${ref.path}` : `diff:t:${ref.seq}:${ref.index}`,
+				type: "diff",
+				title: baseName$1(ref.path),
+				diff: ref
+			};
 			if (ref.kind === "worktree") return {
 				id: `diff:w:${encodeURIComponent(ref.worktree ?? "")}:${ref.staged ? "s" : "u"}:${ref.path}`,
 				type: "diff",
@@ -12042,16 +13627,19 @@ window.__ModuleLoader__.load({
 		function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, onExpand, tabs, bodies, activeTab, onSelectTab }) {
 			const gitRef = target.kind === "git" ? target.ref : null;
 			/**
-			* The git target when it is a WORKTREE file (the only git target with a
-			*  content view, and the only one carrying a `path`).
+			* The git target when it is one file that exists now: every kind but a
+			*  commit. Its content view reads the live file.
 			*/
-			const gitWorktree = gitRef !== null && gitRef.kind === "worktree" ? gitRef : null;
+			const gitLive = gitRef !== null && gitRef.kind !== "commit" ? gitRef : null;
 			/**
 			* The git target when it is a COMMIT: the only one whose content view
 			*  reads a historical revision instead of the live worktree file.
 			*/
 			const gitCommit = gitRef !== null && gitRef.kind === "commit" ? gitRef : null;
-			const { loading, error, diffText, untracked, refresh, resolveFold } = useGitDiffTarget(gitRef, scope);
+			const loaded = useGitDiffTarget(gitRef, scope);
+			const { loading, error, parsed, untracked, refresh, resolveFold } = loaded;
+			const hunks = useHunkActions(gitRef, scope, loaded);
+			const layout = useDiffLayout();
 			/**
 			* The host's "open / reveal outside the GUI" capability. Probed once per
 			*  pane: a desktop-less deployment hides the two exits instead of offering
@@ -12076,12 +13664,12 @@ window.__ModuleLoader__.load({
 				};
 			}, [openInApp]);
 			/** The path the content view is about: a worktree file's, or an op's. */
-			const targetPath = gitWorktree !== null ? gitWorktree.path : target.kind === "op" ? target.path : "";
+			const targetPath = gitLive !== null ? gitLive.path : target.kind === "op" ? target.path : "";
 			/**
 			* A target whose content view may RENDER: a non-error op, or a worktree
 			*  file (the plugin's renderers are the reason the content tab exists).
 			*/
-			const renderable = target.kind === "op" && !target.op.isError || gitWorktree !== null;
+			const renderable = target.kind === "op" && !target.op.isError || gitLive !== null;
 			const mdOp = renderable && /\.(md|markdown|mdx)$/i.test(targetPath);
 			const htmlOp = renderable && /\.(html?)$/i.test(targetPath);
 			const pdfOp = renderable && /\.pdf$/i.test(targetPath);
@@ -12099,7 +13687,7 @@ window.__ModuleLoader__.load({
 			*  ops have one whatever they did, and a git WORKTREE file has one too (the
 			*  file itself, next to its patch).
 			*/
-			const hasContentTab = target.kind === "git" ? target.ref.kind === "worktree" || target.ref.kind === "commit" : opKind !== null && !opError && (opKind === "read" || mdOp || htmlOp || pdfOp);
+			const hasContentTab = target.kind === "git" ? true : opKind !== null && !opError && (opKind === "read" || mdOp || htmlOp || pdfOp);
 			const hasDiffTab = target.kind === "git" || opKind !== null && (opKind !== "read" || opError);
 			/**
 			* The host may PIN the tab set (the changes tab pins details/content/diff
@@ -12120,14 +13708,14 @@ window.__ModuleLoader__.load({
 			const [gitContent, setGitContent] = (0, react.useState)({ status: "idle" });
 			const [refreshSeq, setRefreshSeq] = (0, react.useState)(0);
 			(0, react.useEffect)(() => {
-				if (gitWorktree === null) {
+				if (gitLive === null) {
 					setGitContent({ status: "idle" });
 					return;
 				}
 				if (active !== "content") return;
 				const controller = new AbortController();
 				setGitContent({ status: "loading" });
-				api.fsRead(scope, resolveSidebarPath(gitWorktree.repoRoot ?? gitWorktree.worktree ?? scope.cwd, gitWorktree.path), controller.signal).then((result) => {
+				api.fsRead(scope, resolveSidebarPath(diffRootOf(gitLive, scope.cwd), gitLive.path), controller.signal).then((result) => {
 					if (controller.signal.aborted) return;
 					if (result.kind === "text") setGitContent({
 						status: "text",
@@ -12146,7 +13734,7 @@ window.__ModuleLoader__.load({
 					controller.abort();
 				};
 			}, [
-				gitWorktree,
+				gitLive,
 				scope,
 				active,
 				refreshSeq
@@ -12235,7 +13823,7 @@ window.__ModuleLoader__.load({
 			*  targets, the file on disk for a git worktree file.
 			*/
 			const contentSrc = (0, react.useMemo)(() => {
-				if (gitWorktree !== null) return gitContent.status === "text" ? gitContent.text : "";
+				if (gitLive !== null) return gitContent.status === "text" ? gitContent.text : "";
 				if (target.kind !== "op" || op === null) return "";
 				if (op.kind === "read") return parseReadContent(op.read ?? "");
 				if (op.kind === "write") return op.content ?? "";
@@ -12245,7 +13833,7 @@ window.__ModuleLoader__.load({
 				}
 				return "";
 			}, [
-				gitWorktree,
+				gitLive,
 				target.kind,
 				op,
 				prior,
@@ -12257,8 +13845,8 @@ window.__ModuleLoader__.load({
 			*  exactly as the diff loader resolves it.
 			*/
 			const contentPath = targetPath;
-			const contentAbs = (0, react.useMemo)(() => gitWorktree !== null ? resolveSidebarPath(gitWorktree.repoRoot ?? gitWorktree.worktree ?? scope.cwd, gitWorktree.path) : resolveSidebarPath(scope.cwd, contentPath), [
-				gitWorktree,
+			const contentAbs = (0, react.useMemo)(() => gitLive !== null ? resolveSidebarPath(diffRootOf(gitLive, scope.cwd), gitLive.path) : resolveSidebarPath(scope.cwd, contentPath), [
+				gitLive,
 				scope,
 				contentPath
 			]);
@@ -12290,10 +13878,7 @@ window.__ModuleLoader__.load({
 			* read it. Parsing an ≤8MB patch twice on the UI thread (once here for the
 			* stats, once inside DiffFiles) was visible when a large commit was opened.
 			*/
-			const gitParsed = (0, react.useMemo)(() => {
-				if (target.kind !== "git" || diffText === null || diffText === "") return null;
-				return parseUnifiedDiff(diffText);
-			}, [target.kind, diffText]);
+			const gitParsed = parsed !== null && parsed.files.length > 0 ? parsed : null;
 			const gitStats = (0, react.useMemo)(() => {
 				if (gitParsed === null) return null;
 				let added = 0;
@@ -12432,7 +14017,7 @@ window.__ModuleLoader__.load({
 				window.addEventListener("pointermove", onMove);
 				window.addEventListener("pointerup", onUp);
 			};
-			const title = target.kind === "op" ? target.path : target.ref.kind === "worktree" ? target.ref.path : `${target.ref.hash} ${target.ref.subject}`;
+			const title = target.kind === "op" ? target.path : target.ref.kind === "commit" ? `${target.ref.hash} ${target.ref.subject}` : target.ref.path;
 			/**
 			* The head's own caption: on a commit's content tab it names the FILE being
 			*  read, not the commit (the hash badge already carries the commit).
@@ -12566,7 +14151,7 @@ window.__ModuleLoader__.load({
 					lines: commitLines,
 					lang: langOfPath(commitFile.path)
 				})]
-			}) : gitWorktree !== null ? gitContent.status === "loading" || gitContent.status === "idle" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+			}) : gitLive !== null ? gitContent.status === "loading" || gitContent.status === "idle" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 				className: changes_module_css_default.paneBody,
 				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
 					kind: "loading",
@@ -12594,7 +14179,7 @@ window.__ModuleLoader__.load({
 				className: changes_module_css_default.paneBody,
 				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ReadRows, {
 					lines: contentLines,
-					lang: langOfPath(gitWorktree.path)
+					lang: langOfPath(gitLive.path)
 				})
 			}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 				className: changes_module_css_default.paneBody,
@@ -12604,6 +14189,7 @@ window.__ModuleLoader__.load({
 				})
 			});
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				ref: layout.ref,
 				className: changes_module_css_default.diffPane,
 				style: { height: paneHeight },
 				children: [
@@ -12618,11 +14204,19 @@ window.__ModuleLoader__.load({
 							}),
 							target.kind === "git" && target.ref.kind === "worktree" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(StatusBadge, {
 								tone: "neutral",
-								children: target.ref.staged ? t("staged") : t("unstaged")
+								children: loaded.staged ?? target.ref.staged ? t("staged") : t("unstaged")
 							}),
 							target.kind === "git" && target.ref.kind === "commit" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(StatusBadge, {
 								tone: "neutral",
 								children: target.ref.hash
+							}),
+							target.kind === "git" && target.ref.kind === "branch" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(StatusBadge, {
+								tone: "neutral",
+								children: shortRef(target.ref.base)
+							}),
+							target.kind === "git" && target.ref.kind === "turn" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(StatusBadge, {
+								tone: "neutral",
+								children: t("changesTurn", { turn: target.ref.turn })
 							}),
 							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 								className: changes_module_css_default.diffPath,
@@ -12654,7 +14248,7 @@ window.__ModuleLoader__.load({
 								label: t("changesOpenDiffTab"),
 								onClick: onExpand
 							})] }),
-							(gitWorktree !== null || target.kind === "op") && contentAbs !== "" && appReady && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconButton, {
+							(gitLive !== null || target.kind === "op") && contentAbs !== "" && appReady && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconButton, {
 								size: "sm",
 								icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconFolderOpenOutlineRegular, { size: 14 }),
 								label: t("editorOpenInFileManager"),
@@ -12694,6 +14288,7 @@ window.__ModuleLoader__.load({
 									setContentRaw((value) => !value);
 								}
 							}),
+							active === "diff" && opKind !== "read" && !opError && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(SplitToggle, { layout }),
 							hasStrip ? null : closeButton
 						]
 					}),
@@ -12713,7 +14308,8 @@ window.__ModuleLoader__.load({
 						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffRows, {
 							segments: opSegments,
 							lang: opLang,
-							comment: opComment
+							comment: opComment,
+							split: layout.split
 						}, fileOpId(target.op))]
 					}) : loading ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 						className: changes_module_css_default.paneBody,
@@ -12735,21 +14331,26 @@ window.__ModuleLoader__.load({
 						})
 					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 						className: changes_module_css_default.paneBody,
-						children: [(diffText !== null && diffText !== "" || untracked !== void 0) && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffFiles, {
-							diff: diffText ?? "",
-							parsed: untracked === void 0 ? gitParsed ?? void 0 : void 0,
-							resolveFold,
-							untrackedPath: untracked !== void 0 && target.ref.kind === "worktree" ? target.ref.path : void 0,
-							untrackedContent: untracked,
-							comment: {
-								sessionId: scope.sessionId,
-								sourceOf: (path) => gitCommentSource(target.ref, scope, path)
-							}
-						}), diffText === "" && untracked === void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
-							kind: "empty",
-							tone: "page",
-							children: t("diffEmpty")
-						})]
+						children: [
+							hunks.notice,
+							(gitParsed !== null || untracked !== void 0) && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffFiles, {
+								parsed: gitParsed,
+								split: layout.split,
+								hunkBar: hunks.bar,
+								resolveFold,
+								untrackedPath: untracked !== void 0 && target.ref.kind !== "commit" ? target.ref.path : void 0,
+								untrackedContent: untracked,
+								comment: {
+									sessionId: scope.sessionId,
+									sourceOf: (path) => gitCommentSource(target.ref, scope, path)
+								}
+							}),
+							parsed !== null && gitParsed === null && untracked === void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+								kind: "empty",
+								tone: "page",
+								children: t("diffEmpty")
+							})
+						]
 					}) : bodyOf(active) ?? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(PaneEmpty, { text: t("changesNoContent") }),
 					active === "diff" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffCommentTray, {
 						ctx,
@@ -12790,6 +14391,74 @@ window.__ModuleLoader__.load({
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.FileTypeIcon, {
 				kind: "folder",
 				size
+			});
+		}
+		//#endregion
+		//#region src/client/changes/change-row-parts.tsx
+		/** What the rows of every list of changed files have in common. */
+		const BADGE_TONE = {
+			modified: "modified",
+			added: "added",
+			deleted: "deleted",
+			untracked: "untracked",
+			renamed: "renamed",
+			copied: "renamed",
+			conflict: "conflict"
+		};
+		/**
+		* The tree's indent guides: one hairline per level ABOVE the row (the group's
+		*  own column carries no line), drawn in the same 12px column the old nested
+		*  tree used to draw at — 17px for the first level, +12 per level — so a deep
+		*  path reads as deep as it did before the SCM rewrite. The lines are absolutely
+		*  placed (no part in the flex row's metrics) and span the whole 28px band, so
+		*  they stay continuous across every sibling and every hover/selected fill.
+		*/
+		function IndentGuides(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(react_jsx_runtime.Fragment, { children: Array.from({ length: props.depth }, (_, index) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+				className: changes_module_css_default.guide,
+				"data-guide": "",
+				"aria-hidden": "true",
+				style: { left: (index + 1) * 12 + 5 }
+			}, index)) });
+		}
+		/**
+		* The `+N` / `−M` pair, ink and sign included: shared by a file row and its
+		*  group header so the two can never drift apart. A zero side is omitted (the
+		*  diff pane's own convention), and both numbers stay on the element as
+		*  `data-` attributes for the row's tests.
+		*/
+		function PlusMinus(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+				className: changes_module_css_default.lineCounts,
+				"data-lines": props.note ?? "count",
+				"data-added": props.additions,
+				"data-deleted": props.deletions,
+				children: [props.additions > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+					className: diff_module_css_default.statAdd,
+					children: ["+", props.additions.toLocaleString()]
+				}), props.deletions > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+					className: diff_module_css_default.statDel,
+					children: ["−", props.deletions.toLocaleString()]
+				})]
+			});
+		}
+		/**
+		* One row's line counts (#131): the numbers for a text change and the binary
+		*  mark when git has none for a blob. git never diffs an untracked entry (its
+		*  `U` badge already says so), and an entry whose numstat read failed must not
+		*  show an invented `+0 −0` — both render nothing.
+		*/
+		function LineCounts(props) {
+			const { counts } = props;
+			if (counts === void 0) return null;
+			if (!("additions" in counts)) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+				className: changes_module_css_default.lineNote,
+				"data-lines": "binary",
+				children: t("diffBinary")
+			});
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(PlusMinus, {
+				additions: counts.additions,
+				deletions: counts.deletions
 			});
 		}
 		//#endregion
@@ -12977,6 +14646,171 @@ window.__ModuleLoader__.load({
 				totals.files += 1;
 			}
 			return totals;
+		}
+		//#endregion
+		//#region src/client/changes/git-dialogs.tsx
+		/** The dialogs of the Git tab's menu that ask for more than a yes: a branch name, and what to do with stashes. */
+		function NameDialog({ request, onClose }) {
+			const [name, setName] = (0, react.useState)(request.value);
+			const [option, setOption] = (0, react.useState)(true);
+			const trimmed = name.trim();
+			const usable = trimmed !== "" && trimmed !== request.value;
+			const confirm = () => {
+				if (!usable) return;
+				onClose();
+				request.onConfirm(trimmed, option);
+			};
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(Dialog, {
+				open: true,
+				size: "sm",
+				title: request.title,
+				description: request.description,
+				closeLabel: t("cancel"),
+				onClose,
+				footer: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+					onClick: onClose,
+					children: t("cancel")
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+					variant: "primary",
+					disabled: !usable,
+					onClick: confirm,
+					children: request.confirmLabel
+				})] }),
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(TextInput, {
+					autoFocus: true,
+					className: changes_module_css_default.branchName,
+					"aria-label": t("gitBranchName"),
+					placeholder: t("gitBranchName"),
+					value: name,
+					spellCheck: false,
+					onChange: (event) => {
+						setName(event.currentTarget.value);
+					},
+					onKeyDown: (event) => {
+						if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+							event.preventDefault();
+							confirm();
+						}
+					}
+				}), request.option !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("label", {
+					className: changes_module_css_default.stashOption,
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Checkbox, {
+						checked: option,
+						onChange: (event) => {
+							setOption(event.currentTarget.checked);
+						}
+					}), request.option]
+				})]
+			});
+		}
+		function StashDialog(props) {
+			const { scope, worktree } = props;
+			const [message, setMessage] = (0, react.useState)("");
+			const [untracked, setUntracked] = (0, react.useState)(true);
+			const [stashes, setStashes] = (0, react.useState)(null);
+			const [error, setError] = (0, react.useState)(null);
+			(0, react.useEffect)(() => {
+				const controller = new AbortController();
+				api.gitStashes(scope, worktree, controller.signal).then(setStashes, (reason) => {
+					if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : String(reason));
+				});
+				return () => {
+					controller.abort();
+				};
+			}, []);
+			const save = () => {
+				props.onStash(message.trim() || void 0, untracked);
+			};
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(Dialog, {
+				open: true,
+				size: "md",
+				title: t("gitStashes"),
+				description: t("gitStashDesc"),
+				closeLabel: t("close"),
+				onClose: props.onClose,
+				footer: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+					onClick: props.onClose,
+					children: t("settingsDone")
+				}),
+				children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: changes_module_css_default.stashForm,
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(TextInput, {
+							"aria-label": t("gitStashMessage"),
+							placeholder: t("gitStashMessage"),
+							value: message,
+							disabled: !props.dirty,
+							onChange: (event) => {
+								setMessage(event.currentTarget.value);
+							},
+							onKeyDown: (event) => {
+								if (event.key === "Enter" && !event.nativeEvent.isComposing && props.dirty) save();
+							}
+						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+							variant: "primary",
+							disabled: !props.dirty,
+							onClick: save,
+							children: t("gitStashSave")
+						})]
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("label", {
+						className: changes_module_css_default.stashOption,
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Checkbox, {
+							checked: untracked,
+							disabled: !props.dirty,
+							onChange: (event) => {
+								setUntracked(event.currentTarget.checked);
+							}
+						}), t("gitStashUntracked")]
+					}),
+					error !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+						kind: "error",
+						role: "alert",
+						children: error
+					}),
+					stashes === null && error === null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+						kind: "loading",
+						children: t("loading")
+					}),
+					stashes?.length === 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+						kind: "empty",
+						children: t("gitStashNone")
+					}),
+					stashes !== null && stashes.length > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("ul", {
+						className: changes_module_css_default.stashList,
+						children: stashes.map((stash) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("li", {
+							className: changes_module_css_default.stashRow,
+							children: [
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: changes_module_css_default.stashText,
+									title: stash.message,
+									children: stash.message
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: changes_module_css_default.stashTime,
+									children: relativeTime(new Date(stash.time).toISOString())
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+									size: "sm",
+									"aria-label": `${t("gitStashApply")}: ${stash.message}`,
+									onClick: () => {
+										props.onApply(stash);
+									},
+									children: t("gitStashApply")
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+									size: "sm",
+									"aria-label": `${t("gitStashDrop")}: ${stash.message}`,
+									onClick: () => {
+										props.onDrop(stash);
+									},
+									children: t("gitStashDrop")
+								})
+							]
+						}, stash.id))
+					})
+				]
+			});
 		}
 		//#endregion
 		//#region src/client/changes/commit-model-settings.tsx
@@ -13969,6 +15803,248 @@ window.__ModuleLoader__.load({
 			});
 		}
 		//#endregion
+		//#region src/client/changes/review-list.tsx
+		/**
+		* The files that the branch, or the last turn, changed. They are for reading: what stages, discards and commits belongs
+		* to the working tree, and its view stays the only place for it.
+		*/
+		/** The engine answers from memory, so asking often costs little. */
+		const TURN_POLL_MS = 3e3;
+		/** The shape that the tree of the working tree is built from. */
+		function entryOf(path, letter, counts) {
+			return {
+				path,
+				xy: letter === "?" ? "??" : `${letter} `,
+				...counts === void 0 ? {} : { staged: counts }
+			};
+		}
+		function ReviewList(props) {
+			const { view, sessionId, cwd, repoRoot, worktree, active, status, refresh, onPreview } = props;
+			const [base, setBase] = (0, react.useState)(void 0);
+			const [loaded, setLoaded] = (0, react.useState)(null);
+			const [error, setError] = (0, react.useState)(null);
+			const [closed, setClosed] = (0, react.useState)(() => /* @__PURE__ */ new Set());
+			const load = (0, react.useCallback)(async (signal) => {
+				const scope = {
+					sessionId,
+					cwd,
+					...repoRoot === void 0 ? {} : { repoRoot }
+				};
+				try {
+					const next = view === "branch" ? {
+						view,
+						changes: await api.gitBranchChanges(scope, base, worktree, signal)
+					} : {
+						view,
+						changes: await api.lastTurn(scope, signal)
+					};
+					if (signal.aborted) return;
+					setError(null);
+					setLoaded((before) => JSON.stringify(before) === JSON.stringify(next) ? before : next);
+				} catch (reason) {
+					if (!signal.aborted) setError(reason instanceof Error ? reason.message : String(reason));
+				}
+			}, [
+				view,
+				sessionId,
+				cwd,
+				repoRoot,
+				worktree,
+				base
+			]);
+			(0, react.useEffect)(() => {
+				if (!active) return;
+				const controller = new AbortController();
+				load(controller.signal);
+				return () => {
+					controller.abort();
+				};
+			}, [
+				active,
+				load,
+				status,
+				refresh
+			]);
+			usePolling(active && view === "turn", load, {
+				intervalMs: TURN_POLL_MS,
+				mode: "self-scheduling"
+			});
+			const nodes = (0, react.useMemo)(() => {
+				if (loaded === null || loaded.changes === null) return [];
+				return buildChangeTree(loaded.view === "branch" ? loaded.changes.files.map((file) => entryOf(file.path, file.letter, file.counts)) : loaded.changes.files.map((file) => entryOf(file.path, "M", file.counts)), "staged");
+			}, [loaded]);
+			const totals = (0, react.useMemo)(() => sumLineCounts(nodes), [nodes]);
+			const open = (path) => {
+				if (loaded === null || loaded.changes === null) return;
+				if (loaded.view === "turn") {
+					const { seq, turn, cwd: folder, files } = loaded.changes;
+					const file = files.find((entry) => entry.path === path);
+					if (file !== void 0) onPreview({
+						kind: "turn",
+						path,
+						seq,
+						index: file.index,
+						turn,
+						cwd: folder
+					});
+					return;
+				}
+				const { base: against, mergeBase, root, files } = loaded.changes;
+				const file = files.find((entry) => entry.path === path);
+				if (file === void 0 || against === void 0 || mergeBase === void 0) return;
+				onPreview({
+					kind: "branch",
+					path,
+					...file.oldPath === void 0 ? {} : { oldPath: file.oldPath },
+					base: against,
+					mergeBase,
+					untracked: file.letter === "?",
+					worktree,
+					repoRoot: root
+				});
+			};
+			const renderFile = (node, depth) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				className: changes_module_css_default.row,
+				style: { paddingLeft: depth * 12 + 8 },
+				"data-row": node.path,
+				"data-selected": props.selectedRef?.kind === view && props.selectedRef.path === node.path ? "true" : void 0,
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(IndentGuides, { depth }), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+					type: "button",
+					className: changes_module_css_default.rowMain,
+					"data-path": node.path,
+					title: node.path,
+					onClick: () => {
+						open(node.path);
+					},
+					children: [
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+							className: changes_module_css_default.rowIcon,
+							"aria-hidden": "true",
+							children: props.fileGlyph(node.path)
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+							className: changes_module_css_default.rowName,
+							children: node.name
+						}),
+						view === "branch" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(StatusBadge, {
+							tone: BADGE_TONE[node.status.tone],
+							title: node.path,
+							children: node.status.letter
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)(LineCounts, { counts: node.counts })
+					]
+				})]
+			}, node.path);
+			const renderDir = (node, depth) => {
+				const expanded = !closed.has(node.path);
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					className: changes_module_css_default.row,
+					style: { paddingLeft: depth * 12 + 8 },
+					"data-row": node.path,
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(IndentGuides, { depth }), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+						type: "button",
+						className: changes_module_css_default.dirRow,
+						"data-dir": node.path,
+						"aria-expanded": expanded,
+						title: node.path,
+						onClick: () => {
+							setClosed((before) => {
+								const next = new Set(before);
+								if (!next.delete(node.path)) next.add(node.path);
+								return next;
+							});
+						},
+						children: [
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								className: changes_module_css_default.chevron,
+								"data-open": expanded ? "true" : void 0,
+								"aria-hidden": "true",
+								children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconChevronRightOutlineRegular, { size: 12 })
+							}),
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								className: changes_module_css_default.rowIcon,
+								"aria-hidden": "true",
+								children: props.folderGlyph(node.path, expanded)
+							}),
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								className: changes_module_css_default.dirLabel,
+								children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: changes_module_css_default.dirName,
+									children: node.name
+								})
+							})
+						]
+					})]
+				}), expanded && node.children.map((child) => renderNode(child, depth + 1))] }, `dir:${node.path}`);
+			};
+			const renderNode = (node, depth) => node.kind === "dir" ? renderDir(node, depth) : renderFile(node, depth);
+			const branch = loaded?.view === "branch" ? loaded.changes : void 0;
+			const turn = loaded?.view === "turn" ? loaded.changes : void 0;
+			const against = branch?.base === void 0 ? void 0 : shortRef(branch.base);
+			const shown = branch?.files.length ?? turn?.files.length ?? 0;
+			const empty = turn === null ? t("changesTurnEmpty") : branch === void 0 ? void 0 : against === void 0 ? t("changesBranchNoBase") : branch.mergeBase === void 0 ? t("changesBranchNoCommon", { base: against }) : shown === 0 ? t("changesBranchEmpty", { base: against }) : void 0;
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				"data-review": view,
+				children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: changes_module_css_default.reviewHead,
+						children: [
+							branch?.base !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+								className: changes_module_css_default.reviewAgainst,
+								children: [t("changesViewAgainst"), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(SelectMenu, {
+									size: "sm",
+									className: changes_module_css_default.reviewBase,
+									ariaLabel: t("changesViewAgainst"),
+									title: t("changesBranchHint", { base: against ?? "" }),
+									value: branch.base,
+									options: branch.bases.map((value) => ({
+										value,
+										label: shortRef(value),
+										title: value
+									})),
+									onChange: setBase
+								})]
+							}),
+							turn !== void 0 && turn !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								className: changes_module_css_default.reviewAgainst,
+								children: t("changesTurn", { turn: turn.turn })
+							}),
+							totals.files > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(PlusMinus, {
+								additions: totals.additions,
+								deletions: totals.deletions,
+								note: "review"
+							})
+						]
+					}),
+					view === "turn" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+						kind: "hint",
+						children: t("changesTurnHint")
+					}),
+					error !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+						kind: "error",
+						role: "alert",
+						children: error
+					}),
+					loaded === null && error === null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+						kind: "loading",
+						children: t("loading")
+					}),
+					empty !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+						kind: "empty",
+						children: empty
+					}),
+					nodes.length > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: changes_module_css_default.tree,
+						children: nodes.map((node) => renderNode(node, 0))
+					}),
+					(branch?.truncated === true || turn !== void 0 && turn !== null && turn.total > shown) && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+						kind: "hint",
+						children: t("changesTruncated", { count: shown })
+					})
+				]
+			});
+		}
+		//#endregion
 		//#region src/client/changes/git-lens.tsx
 		/**
 		* Source Control inside the unchanged changes-tab shell: independent Changes
@@ -14027,15 +16103,6 @@ window.__ModuleLoader__.load({
 			return paths;
 		}
 		/** The porcelain tone → the kit badge tone (a copy reads as a rename). */
-		const BADGE_TONE = {
-			modified: "modified",
-			added: "added",
-			deleted: "deleted",
-			untracked: "untracked",
-			renamed: "renamed",
-			copied: "renamed",
-			conflict: "conflict"
-		};
 		/**
 		* One thrown value as display text (every error line here normalizes through
 		*  this so non-Error rejections never render as '[object Object]').
@@ -14144,22 +16211,6 @@ window.__ModuleLoader__.load({
 			})]
 		});
 		/**
-		* The tree's indent guides: one hairline per level ABOVE the row (the group's
-		*  own column carries no line), drawn in the same 12px column the old nested
-		*  tree used to draw at — 17px for the first level, +12 per level — so a deep
-		*  path reads as deep as it did before the SCM rewrite. The lines are absolutely
-		*  placed (no part in the flex row's metrics) and span the whole 28px band, so
-		*  they stay continuous across every sibling and every hover/selected fill.
-		*/
-		function IndentGuides(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(react_jsx_runtime.Fragment, { children: Array.from({ length: props.depth }, (_, index) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-				className: changes_module_css_default.guide,
-				"data-guide": "",
-				"aria-hidden": "true",
-				style: { left: (index + 1) * 12 + 5 }
-			}, index)) });
-		}
-		/**
 		* A CONTENT key for one status answer. The shared store mints a brand-new
 		* entries array for every poll — idle polls with byte-identical content
 		* included — so array identity cannot decide whether the tree must be rebuilt.
@@ -14181,46 +16232,6 @@ window.__ModuleLoader__.load({
 		function sideKey(counts) {
 			if (counts === void 0) return "";
 			return "additions" in counts ? `${counts.additions}/${counts.deletions}` : "binary";
-		}
-		/**
-		* The `+N` / `−M` pair, ink and sign included: shared by a file row and its
-		*  group header so the two can never drift apart. A zero side is omitted (the
-		*  diff pane's own convention), and both numbers stay on the element as
-		*  `data-` attributes for the row's tests.
-		*/
-		function PlusMinus(props) {
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-				className: changes_module_css_default.lineCounts,
-				"data-lines": props.note ?? "count",
-				"data-added": props.additions,
-				"data-deleted": props.deletions,
-				children: [props.additions > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-					className: diff_module_css_default.statAdd,
-					children: ["+", props.additions.toLocaleString()]
-				}), props.deletions > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-					className: diff_module_css_default.statDel,
-					children: ["−", props.deletions.toLocaleString()]
-				})]
-			});
-		}
-		/**
-		* One row's line counts (#131): the numbers for a text change and the binary
-		*  mark when git has none for a blob. git never diffs an untracked entry (its
-		*  `U` badge already says so), and an entry whose numstat read failed must not
-		*  show an invented `+0 −0` — both render nothing.
-		*/
-		function LineCounts(props) {
-			const { counts } = props;
-			if (counts === void 0) return null;
-			if (!("additions" in counts)) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-				className: changes_module_css_default.lineNote,
-				"data-lines": "binary",
-				children: t("diffBinary")
-			});
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(PlusMinus, {
-				additions: counts.additions,
-				deletions: counts.deletions
-			});
 		}
 		/** The preview ref for one changed file (one ref per path+side). */
 		function worktreeRefOf(path, untracked, staged, worktree, repoRoot) {
@@ -14438,6 +16449,9 @@ window.__ModuleLoader__.load({
 			*/
 			const [graphRefresh, setGraphRefresh] = (0, react.useState)(0);
 			const [changesOpen, setChangesOpen] = (0, react.useState)(true);
+			const [view, setView] = (0, react.useState)("working");
+			/** Bumped by the refresh button for the Branch and Last turn views, which read on their own. */
+			const [reviewRefresh, setReviewRefresh] = (0, react.useState)(0);
 			const [graphBranch, setGraphBranch] = (0, react.useState)({
 				mode: "auto",
 				ref: ""
@@ -14518,6 +16532,8 @@ window.__ModuleLoader__.load({
 			const [historyMenu, setHistoryMenu] = (0, react.useState)(null);
 			/** The pending destructive action awaiting confirmation. */
 			const [confirm, setConfirm] = (0, react.useState)(null);
+			const [naming, setNaming] = (0, react.useState)(null);
+			const [stashOpen, setStashOpen] = (0, react.useState)(false);
 			/**
 			* Collapsed directory rows, keyed per GROUP + path: a directory that has
 			*  changes on both sides folds independently in each section (and the two
@@ -14623,6 +16639,7 @@ window.__ModuleLoader__.load({
 				scopeCwd
 			]);
 			const primaryWorktree = worktrees.find((entry) => entry.current)?.path;
+			const shownWorktree = worktrees.find((entry) => entry.path === (selectedWorktree ?? primaryWorktree));
 			const statusWorktree = selectedWorktree !== void 0 && selectedWorktree !== primaryWorktree ? selectedWorktree : void 0;
 			const status = useGitStatus({
 				sessionId: scope.sessionId,
@@ -14909,6 +16926,114 @@ window.__ModuleLoader__.load({
 			/** Pull into the selected checkout (fast-forward only host-side). */
 			const pull = () => {
 				runAction(() => api.gitPull(gitScopeNow(), selectedWorktree), pullError);
+			};
+			const createBranch = () => {
+				const gitScope = gitScopeNow();
+				setNaming({
+					title: t("gitBranchCreate"),
+					confirmLabel: t("gitBranchCreateConfirm"),
+					value: "",
+					onConfirm: (name) => {
+						runAction(() => api.gitBranchCreate(gitScope, name, selectedWorktree));
+					}
+				});
+			};
+			const workspaces = ctx?.get("workspaces");
+			const navigation = ctx?.get("uiWorkspace");
+			const canOpenSession = workspaces !== void 0 && navigation !== void 0;
+			const openSession = async (path) => {
+				try {
+					const { workspaceId } = await workspaces.create({ path });
+					await navigation.openWorkspace(workspaceId);
+				} catch (reason) {
+					throw new Error(`${t("gitWorktreeOpenError")}: ${errorMessage(reason)}`, { cause: reason });
+				}
+			};
+			const createWorktree = () => {
+				const gitScope = gitScopeNow();
+				setNaming({
+					title: t("gitWorktreeCreate"),
+					description: t("gitWorktreeCreateDesc"),
+					confirmLabel: t("gitWorktreeCreateConfirm"),
+					value: "",
+					...canOpenSession ? { option: t("gitWorktreeOpenAfter") } : {},
+					onConfirm: (name, open) => {
+						const generation = scopeGen.current;
+						runAction(async () => {
+							const { path } = await api.gitWorktreeAdd(gitScope, name, selectedWorktree);
+							if (canOpenSession && open && generation === scopeGen.current) await openSession(path);
+						});
+					}
+				});
+			};
+			const removeWorktree = (target) => {
+				const gitScope = gitScopeNow();
+				runConfirmed({
+					title: t("gitWorktreeRemove"),
+					description: t("gitWorktreeRemoveDesc", {
+						path: target.path,
+						branch: target.branch
+					}),
+					confirmLabel: t("gitWorktreeRemove"),
+					onConfirm: () => api.gitWorktreeRemove(gitScope, target.path)
+				});
+			};
+			const renameBranch = () => {
+				const gitScope = gitScopeNow();
+				setNaming({
+					title: t("gitBranchRename"),
+					confirmLabel: t("gitBranchRenameConfirm"),
+					value: branch,
+					onConfirm: (name) => {
+						runAction(() => api.gitBranchRename(gitScope, branch, name, selectedWorktree));
+					}
+				});
+			};
+			const deleteBranch = (name) => {
+				const gitScope = gitScopeNow();
+				runConfirmed({
+					title: t("gitBranchDelete"),
+					description: t("gitBranchDeleteDesc", { branch: name }),
+					confirmLabel: t("gitBranchDelete"),
+					onConfirm: () => api.gitBranchDelete(gitScope, name, selectedWorktree)
+				});
+			};
+			/** Names the commit first, because it is the one that changes. */
+			const amend = async () => {
+				const gitScope = gitScopeNow();
+				const generation = scopeGen.current;
+				const message = commitMsg.trim();
+				try {
+					const { subject } = await api.gitCommitInfo(gitScope, "HEAD", selectedWorktree);
+					if (generation !== scopeGen.current) return;
+					runConfirmed({
+						title: t("gitAmend"),
+						description: message === "" ? t("gitAmendDesc", {
+							subject,
+							count: stagedEntries.length
+						}) : t("gitAmendMessageDesc", {
+							subject,
+							count: stagedEntries.length,
+							message
+						}),
+						confirmLabel: t("gitAmend"),
+						onConfirm: async () => {
+							await api.gitAmend(gitScope, message === "" ? void 0 : message, selectedWorktree);
+							if (message !== "" && generation === scopeGen.current) writeDraft("");
+						}
+					});
+				} catch (reason) {
+					if (generation === scopeGen.current) setActionError(errorMessage(reason));
+				}
+			};
+			const abortOperation = (operation) => {
+				const gitScope = gitScopeNow();
+				runConfirmed({
+					title: t("gitAbort", { operation }),
+					description: t("gitAbortDesc", { operation }),
+					confirmLabel: t("gitAbort", { operation }),
+					onConfirm: () => api.gitAbort(gitScope, operation, selectedWorktree)
+				});
 			};
 			const sync = () => {
 				if (!canSync) return;
@@ -15388,6 +17513,7 @@ window.__ModuleLoader__.load({
 															disabled: busy || suggesting,
 															onClick: () => {
 																invalidateGitStatus(scope.sessionId);
+																setReviewRefresh((value) => value + 1);
 																refresh(false);
 															}
 														}),
@@ -15419,6 +17545,11 @@ window.__ModuleLoader__.load({
 															}),
 															items: [
 																{
+																	id: "fetch",
+																	label: t("gitFetch"),
+																	disabled: busy || suggesting
+																},
+																{
 																	id: "pull",
 																	label: t("pull"),
 																	disabled: busy || suggesting || snapshot?.detached === true
@@ -15428,20 +17559,86 @@ window.__ModuleLoader__.load({
 																	label: t("push"),
 																	disabled: busy || suggesting || snapshot?.detached === true
 																},
-																...worktrees.length > 1 ? [{
-																	id: "worktrees",
-																	label: t("worktree"),
-																	submenu: worktrees.map((entry) => ({
-																		id: `worktree:${entry.path}`,
-																		label: `${entry.branch || t("gitDetached")} · ${baseName$1(entry.path)} (${entry.changes})`,
+																{
+																	type: "separator",
+																	id: "sep-commit"
+																},
+																{
+																	id: "amend",
+																	label: `${t("gitAmend")}…`,
+																	disabled: busy || suggesting || stagedEntries.length === 0 && commitMsg.trim() === "" || mergeEntries.length > 0 || snapshot?.operation !== void 0
+																},
+																{
+																	id: "stashes",
+																	label: `${t("gitStashes")}…`,
+																	disabled: busy || suggesting
+																},
+																{
+																	type: "separator",
+																	id: "sep-branch"
+																},
+																{
+																	id: "branch-create",
+																	label: `${t("gitBranchCreate")}…`,
+																	disabled: busy || suggesting
+																},
+																{
+																	id: "branch-rename",
+																	label: `${t("gitBranchRename")}…`,
+																	disabled: busy || suggesting || branch === "" || snapshot?.detached === true
+																},
+																...branchNames.some((name) => name !== branch) ? [{
+																	id: "branch-delete",
+																	label: t("gitBranchDelete"),
+																	submenu: branchNames.filter((name) => name !== branch).map((name) => ({
+																		id: `delete:${name}`,
+																		label: name,
 																		disabled: busy || suggesting
 																	}))
+																}] : [],
+																...shownWorktree !== void 0 ? [{
+																	id: "worktrees",
+																	label: t("worktree"),
+																	submenu: [
+																		...worktrees.length > 1 ? [...worktrees.map((entry) => ({
+																			id: `worktree:${entry.path}`,
+																			label: `${entry.branch || t("gitDetached")} · ${baseName$1(entry.path)} (${entry.changes})`,
+																			disabled: busy || suggesting
+																		})), {
+																			type: "separator",
+																			id: "sep-worktree"
+																		}] : [],
+																		{
+																			id: "worktree-create",
+																			label: `${t("gitWorktreeCreate")}…`,
+																			disabled: busy || suggesting
+																		},
+																		...canOpenSession && !shownWorktree.current ? [{
+																			id: "worktree-open",
+																			label: t("gitWorktreeOpen"),
+																			disabled: busy || suggesting
+																		}] : [],
+																		...!shownWorktree.current && !shownWorktree.main ? [{
+																			id: "worktree-remove",
+																			label: `${t("gitWorktreeRemove")}…`,
+																			disabled: busy || suggesting
+																		}] : []
+																	]
 																}] : []
 															],
 															onSelect: (id) => {
 																setMoreMenu(null);
 																if (id === "push") push();
 																else if (id === "pull") pull();
+																else if (id === "fetch") runAction(() => api.gitFetch(gitScopeNow(), selectedWorktree), (reason) => `${t("gitFetchError")}: ${errorMessage(reason)}`);
+																else if (id === "amend") amend();
+																else if (id === "stashes") setStashOpen(true);
+																else if (id === "branch-create") createBranch();
+																else if (id === "branch-rename") renameBranch();
+																else if (id.startsWith("delete:")) deleteBranch(id.slice(7));
+																else if (id === "worktree-create") createWorktree();
+																else if (id === "worktree-open") runAction(() => openSession(shownWorktree.path));
+																else if (id === "worktree-remove") removeWorktree(shownWorktree);
 																else if (id.startsWith("worktree:")) chooseWorktree(id.slice(9));
 															}
 														})
@@ -15450,66 +17647,119 @@ window.__ModuleLoader__.load({
 												children: changesOpen && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 													"data-scm-changes": true,
 													children: [
-														/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-															className: changes_module_css_default.messageBox,
-															"data-message-box": true,
-															children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-																className: changes_module_css_default.commitInputWrap,
-																children: [
-																	/* @__PURE__ */ (0, react_jsx_runtime.jsx)(TextArea, {
-																		ref: commitBoxRef,
-																		className: changes_module_css_default.commitInput,
-																		placeholder: busy || suggesting ? "" : messagePlaceholder,
-																		value: commitMsg,
+														/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Tabs, {
+															variant: "segmented",
+															className: changes_module_css_default.viewTabs,
+															ariaLabel: t("changesViewLabel"),
+															value: view,
+															onChange: (next) => {
+																setView(next);
+															},
+															options: [
+																{
+																	value: "working",
+																	label: t("changesViewWorking")
+																},
+																{
+																	value: "branch",
+																	label: t("changesViewBranch")
+																},
+																{
+																	value: "turn",
+																	label: t("changesViewTurn")
+																}
+															]
+														}),
+														view !== "working" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ReviewList, {
+															view,
+															sessionId: scope.sessionId,
+															cwd: scope.cwd,
+															repoRoot,
+															worktree: selectedWorktree,
+															active: visible && active,
+															status: snapshot,
+															refresh: reviewRefresh,
+															fileGlyph,
+															folderGlyph,
+															selectedRef,
+															onPreview
+														}, `${view}\u0000${statusKey}`),
+														view === "working" && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
+															snapshot?.operation !== void 0 && snapshot.operation !== "rebase" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+																kind: "warn",
+																children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+																	className: changes_module_css_default.operation,
+																	children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: t("gitUnfinished", { operation: snapshot.operation }) }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+																		size: "sm",
 																		disabled: busy || suggesting,
-																		"aria-busy": busy || suggesting,
-																		"data-message-busy": suggesting || committing ? "true" : void 0,
-																		"aria-label": messagePlaceholder,
-																		rows: 1,
-																		onChange: (event) => {
-																			writeDraft(event.currentTarget.value);
-																			setActionError(null);
+																		onClick: () => {
+																			abortOperation(snapshot.operation);
 																		},
-																		onKeyDown: (event) => {
-																			if (event.nativeEvent.isComposing) return;
-																			if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-																				event.preventDefault();
-																				commit();
+																		children: t("gitAbort", { operation: snapshot.operation })
+																	})]
+																})
+															}),
+															/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+																className: changes_module_css_default.messageBox,
+																"data-message-box": true,
+																children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+																	className: changes_module_css_default.commitInputWrap,
+																	children: [
+																		/* @__PURE__ */ (0, react_jsx_runtime.jsx)(TextArea, {
+																			ref: commitBoxRef,
+																			className: changes_module_css_default.commitInput,
+																			placeholder: busy || suggesting ? "" : messagePlaceholder,
+																			value: commitMsg,
+																			disabled: busy || suggesting,
+																			"aria-busy": busy || suggesting,
+																			"data-message-busy": suggesting || committing ? "true" : void 0,
+																			"aria-label": messagePlaceholder,
+																			rows: 1,
+																			onChange: (event) => {
+																				writeDraft(event.currentTarget.value);
+																				setActionError(null);
+																			},
+																			onKeyDown: (event) => {
+																				if (event.nativeEvent.isComposing) return;
+																				if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+																					event.preventDefault();
+																					commit();
+																				}
+																				if ((event.ctrlKey || event.metaKey) && (event.key === "g" || event.key === "G")) {
+																					event.preventDefault();
+																					suggestMessage();
+																				}
 																			}
-																			if ((event.ctrlKey || event.metaKey) && (event.key === "g" || event.key === "G")) {
-																				event.preventDefault();
+																		}),
+																		(suggesting || committing) && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+																			kind: "loading",
+																			tone: "inline",
+																			className: changes_module_css_default.commitBusyText,
+																			role: "status",
+																			children: suggesting ? t("generatingCommitMessage") : t("committingMessage")
+																		}),
+																		/* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconButton, {
+																			size: "sm",
+																			className: changes_module_css_default.suggestButton,
+																			icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconSparkleRegular, { size: 14 }),
+																			label: generateLabel,
+																			"aria-busy": suggesting,
+																			disabled: busy || suggesting || entries.length === 0,
+																			onClick: () => {
 																				suggestMessage();
 																			}
-																		}
-																	}),
-																	(suggesting || committing) && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
-																		kind: "loading",
-																		tone: "inline",
-																		className: changes_module_css_default.commitBusyText,
-																		role: "status",
-																		children: suggesting ? t("generatingCommitMessage") : t("committingMessage")
-																	}),
-																	/* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconButton, {
-																		size: "sm",
-																		className: changes_module_css_default.suggestButton,
-																		icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconSparkleRegular, { size: 14 }),
-																		label: generateLabel,
-																		"aria-busy": suggesting,
-																		disabled: busy || suggesting || entries.length === 0,
-																		onClick: () => {
-																			suggestMessage();
-																		}
-																	})
-																]
-															})
-														}),
-														clean && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
-															kind: "empty",
-															children: t("changesClean")
-														}),
-														renderGroup("merge", t("gitMergeChanges"), mergeEntries, mergeTree, false, true),
-														renderGroup("staged", t("gitStagedChanges"), stagedEntries, stagedTree, true),
-														renderGroup("unstaged", t("gitChanges"), unstagedEntries, unstagedTree, false)
+																		})
+																	]
+																})
+															}),
+															clean && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+																kind: "empty",
+																children: t("changesClean")
+															}),
+															renderGroup("merge", t("gitMergeChanges"), mergeEntries, mergeTree, false, true),
+															renderGroup("staged", t("gitStagedChanges"), stagedEntries, stagedTree, true),
+															renderGroup("unstaged", t("gitChanges"), unstagedEntries, unstagedTree, false)
+														] })
 													]
 												})
 											})
@@ -15833,6 +18083,38 @@ window.__ModuleLoader__.load({
 							y: historyMenu.y
 						},
 						anchor: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {})
+					}),
+					naming !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(NameDialog, {
+						request: naming,
+						onClose: () => {
+							setNaming(null);
+						}
+					}),
+					stashOpen && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(StashDialog, {
+						scope: gitScopeNow(),
+						worktree: selectedWorktree,
+						dirty: entries.length > 0,
+						onClose: () => {
+							setStashOpen(false);
+						},
+						onStash: (message, untracked) => {
+							setStashOpen(false);
+							runAction(() => api.gitStash(gitScopeNow(), message, untracked, selectedWorktree));
+						},
+						onApply: (stash) => {
+							setStashOpen(false);
+							runAction(() => api.gitStashApply(gitScopeNow(), stash.id, selectedWorktree));
+						},
+						onDrop: (stash) => {
+							setStashOpen(false);
+							const gitScope = gitScopeNow();
+							runConfirmed({
+								title: t("gitStashDropTitle"),
+								description: t("gitStashDropDesc", { message: stash.message }),
+								confirmLabel: t("gitStashDrop"),
+								onConfirm: () => api.gitStashDrop(gitScope, stash.id, selectedWorktree)
+							});
+						}
 					}),
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ConfirmDialog, {
 						open: confirm !== null,
@@ -16176,7 +18458,7 @@ window.__ModuleLoader__.load({
 				if (previewTarget?.kind !== "git") return;
 				onOpenDiff?.(diffTabOf(previewTarget.ref));
 			};
-			const previewKey = (target) => target.kind === "git" ? target.ref.kind === "worktree" ? `git:w:${target.ref.path}:${target.ref.staged ? "s" : "u"}` : `git:c:${target.ref.hashFull}` : `op:${fileOpId(target.op)}`;
+			const previewKey = (target) => target.kind === "git" ? target.ref.kind === "worktree" ? `git:w:${target.ref.path}:${target.ref.staged ? "s" : "u"}` : target.ref.kind === "commit" ? `git:c:${target.ref.hashFull}` : diffTabOf(target.ref).id : `op:${fileOpId(target.op)}`;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: changes_module_css_default.root,
 				children: [
@@ -16411,28 +18693,38 @@ window.__ModuleLoader__.load({
 				sessionId: scope.sessionId,
 				sourceOf: (path) => gitCommentSource(diff, scope, path)
 			};
-			const { loading, error, diffText, untracked, refresh, resolveFold } = useGitDiffTarget(diff, scope);
+			const loaded = useGitDiffTarget(diff, scope);
+			const { loading, error, parsed, untracked, refresh, resolveFold } = loaded;
+			const hunks = useHunkActions(diff, scope, loaded);
+			const layout = useDiffLayout();
+			const title = diff.kind === "commit" ? `${diff.hash} ${diff.subject}` : diff.path;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				ref: layout.ref,
 				className: diff_module_css_default.tab,
 				children: [
 					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 						className: diff_module_css_default.tabHeader,
-						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-							className: diff_module_css_default.tabTitle,
-							title: diff.kind === "worktree" ? diff.path : `${diff.hash} ${diff.subject}`,
-							children: diff.kind === "worktree" ? diff.path : `${diff.hash} ${diff.subject}`
-						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconButton, {
-							size: "sm",
-							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconRefreshOutlineRegular, { size: 14 }),
-							label: t("refresh"),
-							disabled: loading,
-							onClick: refresh
-						})]
+						children: [
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								className: diff_module_css_default.tabTitle,
+								title,
+								children: title
+							}),
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)(SplitToggle, { layout }),
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconButton, {
+								size: "sm",
+								icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconRefreshOutlineRegular, { size: 14 }),
+								label: t("refresh"),
+								disabled: loading,
+								onClick: refresh
+							})
+						]
 					}),
 					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 						className: diff_module_css_default.tabBody,
 						"aria-busy": loading,
 						children: [
+							hunks.notice,
 							loading && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
 								kind: "loading",
 								tone: "page",
@@ -16449,16 +18741,18 @@ window.__ModuleLoader__.load({
 									error
 								]
 							}),
-							!loading && error === null && diffText !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [untracked !== void 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffFiles, {
-								diff: "",
-								untrackedPath: diff.kind === "worktree" ? diff.path : "",
+							!loading && error === null && parsed !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [untracked !== void 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffFiles, {
+								parsed: null,
+								untrackedPath: diff.kind === "commit" ? "" : diff.path,
 								untrackedContent: untracked,
 								comment
 							}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffFiles, {
-								diff: diffText,
+								parsed,
 								resolveFold,
-								comment
-							}), diffText === "" && untracked === void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+								comment,
+								split: layout.split,
+								hunkBar: hunks.bar
+							}), parsed.files.length === 0 && untracked === void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
 								kind: "empty",
 								tone: "page",
 								children: t("diffEmpty")
@@ -20329,7 +22623,7 @@ window.__ModuleLoader__.load({
 		*   confirmed discard) and when the throttle is cleared.
 		*/
 		/** localStorage prefix; every key under it is one of our drafts. */
-		const STORAGE_PREFIX$1 = "bundsh-sidebar:draft:";
+		const STORAGE_PREFIX = "bundsh-sidebar:draft:";
 		/**
 		* One mounted editor's live text reader, keyed by `sessionId::path`.
 		* Reading at flush time (rather than per keystroke) keeps the backup free of
@@ -20353,7 +22647,7 @@ window.__ModuleLoader__.load({
 		}
 		/** One stored entry; malformed values are treated as absent. */
 		function readStored(key) {
-			const raw = storage()?.getItem(STORAGE_PREFIX$1 + key);
+			const raw = storage()?.getItem(STORAGE_PREFIX + key);
 			if (raw === void 0 || raw === null) return void 0;
 			try {
 				const parsed = JSON.parse(raw);
@@ -20377,7 +22671,7 @@ window.__ModuleLoader__.load({
 			const entries = [];
 			for (let index = 0; index < store.length; index += 1) {
 				const key = store.key(index);
-				if (key === null || !key.startsWith(STORAGE_PREFIX$1)) continue;
+				if (key === null || !key.startsWith(STORAGE_PREFIX)) continue;
 				const entry = readStored(key.slice(21));
 				entries.push({
 					key,
@@ -20410,12 +22704,12 @@ window.__ModuleLoader__.load({
 				baseMtimeMs
 			});
 			try {
-				store.setItem(STORAGE_PREFIX$1 + key, payload);
+				store.setItem(STORAGE_PREFIX + key, payload);
 			} catch {
-				const older = storedDrafts(store).filter((entry) => entry.key !== STORAGE_PREFIX$1 + key);
+				const older = storedDrafts(store).filter((entry) => entry.key !== STORAGE_PREFIX + key);
 				for (const entry of older) store.removeItem(entry.key);
 				try {
-					store.setItem(STORAGE_PREFIX$1 + key, payload);
+					store.setItem(STORAGE_PREFIX + key, payload);
 				} catch {
 					return;
 				}
@@ -20440,7 +22734,7 @@ window.__ModuleLoader__.load({
 		function clearDraftBackup(sessionId, path) {
 			const key = keyOf$1(sessionId, path);
 			pending$1.delete(key);
-			storage()?.removeItem(STORAGE_PREFIX$1 + key);
+			storage()?.removeItem(STORAGE_PREFIX + key);
 		}
 		//#endregion
 		//#region src/client/editor/editor-dirty.ts
@@ -20571,1060 +22865,6 @@ window.__ModuleLoader__.load({
 			}
 			notify$3();
 			return true;
-		}
-		//#endregion
-		//#region src/shared/prefs-shared.ts
-		/** The Timeline feature's plugin-owned settings key under `pluginSettings`. */
-		const TIMELINE_PREFS_ID = "timeline";
-		/** Whether Better Sidebar covers the official Timeline tab body. */
-		const TIMELINE_TAKEOVER_SETTING = "takeover";
-		/** Auto-fold aggressiveness for completed Timeline tasks (`stage` = highest). */
-		const TIMELINE_FOLD_LEVEL_SETTING = "foldLevel";
-		const TIMELINE_FOLD_LEVEL_DEFAULT = "stage";
-		/** Normalize a stored Timeline takeover flag (absent or non-false = enabled). */
-		function parseTimelineTakeover(value) {
-			return value !== false;
-		}
-		/** Normalize a stored Timeline fold level (defaults to highest-level `'stage'`). */
-		function parseTimelineFoldLevel(value) {
-			if (value === "stage" || value === "leaf" || value === "none") return value;
-			return TIMELINE_FOLD_LEVEL_DEFAULT;
-		}
-		/** The stock exclude list (VS Code ships a similar files.exclude default). */
-		const EXPLORER_EXCLUDE_DEFAULTS = [".DS_Store", "Thumbs.db"];
-		/** Fallback prefs used whenever the settings document is unreachable or malformed. */
-		const SIDEBAR_PREFS_DEFAULTS = {
-			autoOpenSubagent: true,
-			autoOpenJobs: true,
-			autoCollapseAfterIdle: false,
-			tasksViewMode: "graph",
-			tasksAutoFoldSettled: true,
-			tasksAutoFoldBranches: true,
-			tasksAutoFoldIdle: true,
-			jobsAutoCollapse: true,
-			mobileNoAutoOpen: true,
-			mobileDefaultTree: true,
-			agentOpenTools: false,
-			editorExplorer: false,
-			editorGitGutter: true,
-			imageMeasureTools: false,
-			explorerExclude: [...EXPLORER_EXCLUDE_DEFAULTS],
-			customCss: "",
-			tabsEnabled: {},
-			viewersEnabled: {},
-			pluginSettings: {},
-			guideRows: 6,
-			guideOrder: [],
-			guideHidden: {},
-			guideAlign: "center",
-			guideTakeover: true
-		};
-		let nextIdCounter = 0;
-		/** Unique pane/tab id within one state instance. */
-		function uid(prefix) {
-			nextIdCounter += 1;
-			return `${prefix}:${nextIdCounter}`;
-		}
-		/**
-		* Mint a fresh uid-based tab id. The `'editor:' + path` convention only
-		*  covers openSidebarFile opens (per-path dedupe); opens that must not
-		*  dedupe (the tree's "open to the side") mint through here.
-		*/
-		function mintTabId() {
-			return uid("tab");
-		}
-		/**
-		* The largest numeric suffix across a raw persisted state's counter ids
-		* (`pane:N` / `tab:N` / `split:N`). The uid counter is module-global and
-		* resets on every reload, so a split minted AFTER a reload would collide
-		* with the persisted ids (a fresh "pane:1" beside the persisted "pane:1");
-		* mapLeaf would then visit BOTH leaves and every open would land in both
-		* panes of the split. Seeding the counter past the persisted ids keeps
-		* fresh ids disjoint.
-		*/
-		function maxCounterId(parsed) {
-			let max = 0;
-			const consider = (id) => {
-				if (typeof id !== "string") return;
-				const match = /^(?:pane|tab|split):(\d+)$/.exec(id);
-				if (match !== null) max = Math.max(max, Number(match[1]));
-			};
-			const walk = (node) => {
-				if (node === null || typeof node !== "object") return;
-				const record = node;
-				consider(record.id);
-				if (Array.isArray(record.tabs)) {
-					for (const tab of record.tabs) if (tab !== null && typeof tab === "object") consider(tab.id);
-				}
-				if (Array.isArray(record.children)) for (const child of record.children) walk(child);
-			};
-			walk(parsed?.bottomSplits);
-			return max;
-		}
-		/**
-		* A fresh default state: one empty pane in the bottom workbench, closed.
-		* (The right column belongs to DSH's native Sidebar, so this plugin's own
-		* layout has nothing to seed — its welcome cards offer the openable types on
-		* first expansion.)
-		*/
-		function makeDefaultState() {
-			const bottomLeaf = {
-				kind: "leaf",
-				id: uid("pane"),
-				tabs: [],
-				active: null
-			};
-			return {
-				activePane: bottomLeaf.id,
-				nextBrowser: 1,
-				expanded: [],
-				revealed: [],
-				unread: [],
-				bottomOpen: false,
-				bottomHeight: 220,
-				bottomSplits: bottomLeaf
-			};
-		}
-		/** Walk the tree and apply `visit` to the leaf with the given id. */
-		function mapLeaf(node, paneId, visit) {
-			if (node.kind === "leaf") {
-				if (node.id === paneId) {
-					const copy = {
-						...node,
-						tabs: [...node.tabs]
-					};
-					visit(copy);
-					return copy;
-				}
-				return node;
-			}
-			const split = node;
-			return {
-				...split,
-				sizes: [...split.sizes],
-				children: split.children.map((child) => mapLeaf(child, paneId, visit))
-			};
-		}
-		/** The first leaf of the tree (fallback pane when activePane is gone). */
-		function firstLeaf(node) {
-			if (node.kind === "leaf") return node;
-			return firstLeaf(node.children[0]);
-		}
-		/** Find the leaf containing a tab id, if any. */
-		function leafWithTab(node, tabId) {
-			if (node.kind === "leaf") return node.tabs.some((tab) => tab.id === tabId) ? node : void 0;
-			for (const child of node.children) {
-				const found = leafWithTab(child, tabId);
-				if (found !== void 0) return found;
-			}
-		}
-		/** All leaves of the tree, depth-first. */
-		function allLeaves(node) {
-			if (node.kind === "leaf") return [node];
-			return node.children.flatMap(allLeaves);
-		}
-		/** Whether a tab is open anywhere in the session's workbench. */
-		function tabOpenIn(state, tabId) {
-			return allLeaves(state.bottomSplits).some((leaf) => leaf.tabs.some((tab) => tab.id === tabId));
-		}
-		/**
-		* Split a leaf by inserting a fresh leaf holding `tab` beside it — the
-		* VSCode drag-to-edge gesture. `dir` is the split direction ('row' for
-		* left/right, 'col' for up/down); `front` places the new leaf first (left/
-		* up) or second (right/down).
-		* @returns the new tree plus the fresh leaf's id (the drop's active pane).
-		*/
-		function insertLeafAt(node, paneId, dir, tab, front) {
-			const fresh = {
-				kind: "leaf",
-				id: uid("pane"),
-				tabs: [tab],
-				active: tab.id
-			};
-			const leafId = fresh.id;
-			return {
-				node: mapLeaf(node, paneId, (leaf) => {
-					const target = { ...leaf };
-					const split = {
-						kind: "split",
-						id: uid("split"),
-						dir,
-						sizes: [.5, .5],
-						children: front ? [fresh, target] : [target, fresh]
-					};
-					Object.assign(leaf, split);
-				}),
-				leafId
-			};
-		}
-		/**
-		* The VSCode drag gesture: move a tab out of its pane and either merge it
-		* into the target pane (center) or split the target pane with the tab in a
-		* fresh leaf (edge). The source pane collapses when it empties.
-		*/
-		function moveTabToEdge(state, fromPane, tabId, toPane, zone) {
-			if (fromPane === toPane && zone === "center") return moveTab(state, fromPane, tabId, toPane, -1);
-			const node = state.bottomSplits;
-			const source = leafWithTab(node, tabId);
-			if (source === void 0) return state;
-			const tab = source.tabs.find((candidate) => candidate.id === tabId);
-			if (zone === "center") {
-				let emptied = false;
-				let splits = mapLeaf(node, source.id, (leaf) => {
-					leaf.tabs = leaf.tabs.filter((candidate) => candidate.id !== tabId);
-					if (leaf.active === tabId) leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null;
-					if (leaf.tabs.length === 0) emptied = true;
-				});
-				if (emptied) splits = removeLeafAt(splits, source.id);
-				splits = mapLeaf(splits, toPane, (leaf) => {
-					leaf.tabs = [...leaf.tabs, tab];
-					leaf.active = tab.id;
-				});
-				return {
-					...state,
-					bottomSplits: splits,
-					activePane: toPane
-				};
-			}
-			const inserted = insertLeafAt(node, toPane, zone === "left" || zone === "right" ? "row" : "col", tab, zone === "left" || zone === "up");
-			let emptied = false;
-			let splits = mapLeaf(inserted.node, source.id, (leaf) => {
-				leaf.tabs = leaf.tabs.filter((candidate) => candidate.id !== tabId);
-				if (leaf.active === tabId) leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null;
-				if (leaf.tabs.length === 0) emptied = true;
-			});
-			if (emptied) splits = removeLeafAt(splits, source.id);
-			return {
-				...state,
-				bottomSplits: splits,
-				activePane: inserted.leafId
-			};
-		}
-		/**
-		* Remove a leaf from the tree. A split left with one child promotes that
-		* child; removing the last leaf yields an empty leaf.
-		*/
-		function removeLeafAt(node, paneId) {
-			if (node.kind === "leaf") return node.id === paneId ? {
-				...node,
-				tabs: [],
-				active: null
-			} : node;
-			const children = node.children.filter((child) => !(child.kind === "leaf" && child.id === paneId));
-			if (children.length === node.children.length) return {
-				...node,
-				sizes: [...node.sizes],
-				children: node.children.map((child) => removeLeafAt(child, paneId))
-			};
-			if (children.length === 1) return children[0];
-			return {
-				...node,
-				sizes: [...node.sizes],
-				children
-			};
-		}
-		/** Close a tab; an emptied leaf is removed (unless it is the only pane). */
-		function closeTab(state, paneId, tabId) {
-			const key = "bottomSplits";
-			let emptied = false;
-			const splits = mapLeaf(state[key], paneId, (leaf) => {
-				leaf.tabs = leaf.tabs.filter((tab) => tab.id !== tabId);
-				if (leaf.active === tabId) leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null;
-				if (leaf.tabs.length === 0) emptied = true;
-			});
-			return {
-				...state,
-				[key]: emptied ? removeLeafAt(splits, paneId) : splits
-			};
-		}
-		/** Activate a tab in its pane (the pane's own tree). */
-		function activateTab(state, paneId, tabId) {
-			const key = "bottomSplits";
-			return {
-				...state,
-				activePane: paneId,
-				[key]: mapLeaf(state[key], paneId, (leaf) => {
-					if (leaf.tabs.some((tab) => tab.id === tabId)) leaf.active = tabId;
-				})
-			};
-		}
-		/**
-		* Mark one tab TYPE as having a page the reader has not looked at yet (the
-		* dot drawn on its tab). Identity-preserving when it is already marked, so a
-		* repeat activation does not churn the store (and therefore localStorage).
-		*/
-		function markUnread(state, type) {
-			return state.unread.includes(type) ? state : {
-				...state,
-				unread: [...state.unread, type]
-			};
-		}
-		/** Clear one tab type's unread mark (the reader just looked at its page). */
-		function clearUnread(state, type) {
-			if (!state.unread.includes(type)) return state;
-			return {
-				...state,
-				unread: state.unread.filter((entry) => entry !== type)
-			};
-		}
-		/** Whether one tab type is currently marked unread. */
-		function isUnread(state, type) {
-			return state !== void 0 && state.unread.includes(type);
-		}
-		/**
-		* Update the display fields of one open tab (title / path / meta) without
-		*  re-opening it. The browser tab persists its current URL and hostname
-		*  title through this reducer so a reload restores the visited page. A
-		*  missing tab id is a no-op. The tab may live in either tree or a free
-		*  window.
-		*
-		*  A PATH CHANGE is a new open: the transient landing line (#826) is dropped
-		*  with it. `line` belongs to the navigation that delivered the file, not to
-		*  the tab — an in-place switch or a rename that kept it would send the next
-		*  file to the previous file's line (and force a markdown file into the
-		*  editor, which is how the reader gets stuck).
-		*/
-		function patchTab(state, tabId, patch) {
-			let changed = false;
-			const apply = (tab) => {
-				changed = true;
-				return {
-					...tab,
-					...patch.title !== void 0 ? { title: patch.title } : {},
-					...patch.path !== void 0 ? { path: patch.path } : {},
-					...patch.meta !== void 0 ? { meta: patch.meta } : {},
-					...patch.path !== void 0 && patch.path !== tab.path && tab.line !== void 0 ? { line: void 0 } : {}
-				};
-			};
-			const walk = (node) => {
-				if (node.kind === "leaf") {
-					const tabs = node.tabs.map((tab) => tab.id === tabId ? apply(tab) : tab);
-					return tabs === node.tabs ? node : {
-						...node,
-						tabs
-					};
-				}
-				const children = node.children.map(walk);
-				return children === node.children ? node : {
-					...node,
-					children
-				};
-			};
-			const bottomSplits = walk(state.bottomSplits);
-			return changed ? {
-				...state,
-				bottomSplits
-			} : state;
-		}
-		/**
-		* Land a tab in the workbench's first pane — the plugin's own opens (its
-		* bottom-panel + menu, and every open when no native surface is installed):
-		* the plugin owns no right column any more (DSH's native sidebar is the
-		* right one), so the bottom workbench is the only tree.
-		* @param state - the session state.
-		* @param tab - the tab to land.
-		* @returns the next state, with the bottom panel open.
-		*/
-		function openTabInBottomPane(state, tab) {
-			const targetId = firstLeaf(state.bottomSplits).id;
-			for (const leaf of allLeaves(state.bottomSplits)) {
-				const existing = leaf.tabs.find((candidate) => candidate.id === tab.id);
-				if (existing !== void 0) return activateTab(state, leaf.id, existing.id);
-			}
-			return {
-				...state,
-				bottomOpen: true,
-				activePane: targetId,
-				bottomSplits: mapLeaf(state.bottomSplits, targetId, (leaf) => {
-					leaf.tabs = [...leaf.tabs, tab];
-					leaf.active = tab.id;
-				})
-			};
-		}
-		/**
-		* 在底部工作台窗格之间移动标签，或在同一窗格内重排。
-		* index 对应移动前的目标标签位置，-1 表示追加。
-		*/
-		function moveTab(state, fromPane, tabId, toPane, index = -1) {
-			if (fromPane === toPane) {
-				const source = leafWithTab(state.bottomSplits, tabId);
-				if (source?.id !== fromPane) return state;
-				const sourceIndex = source.tabs.findIndex((tab) => tab.id === tabId);
-				const tabs = source.tabs.filter((tab) => tab.id !== tabId);
-				const insertAt = index < 0 || index > source.tabs.length ? tabs.length : sourceIndex < index ? index - 1 : index;
-				tabs.splice(insertAt, 0, source.tabs[sourceIndex]);
-				const splits = mapLeaf(state.bottomSplits, fromPane, (leaf) => {
-					leaf.tabs = tabs;
-					leaf.active = tabId;
-				});
-				return {
-					...state,
-					bottomSplits: splits,
-					activePane: fromPane
-				};
-			}
-			const fromKey = "bottomSplits";
-			let moved;
-			let emptied = false;
-			let splits = mapLeaf(state[fromKey], fromPane, (leaf) => {
-				const found = leaf.tabs.find((tab) => tab.id === tabId);
-				if (found === void 0) return;
-				moved = found;
-				leaf.tabs = leaf.tabs.filter((tab) => tab.id !== tabId);
-				if (leaf.active === tabId) leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null;
-				if (leaf.tabs.length === 0) emptied = true;
-			});
-			if (moved === void 0) return state;
-			if (emptied) splits = removeLeafAt(splits, fromPane);
-			splits = mapLeaf(splits, toPane, (leaf) => {
-				const insertAt = index >= 0 && index <= leaf.tabs.length ? index : leaf.tabs.length;
-				leaf.tabs = [
-					...leaf.tabs.slice(0, insertAt),
-					moved,
-					...leaf.tabs.slice(insertAt)
-				];
-				leaf.active = moved.id;
-			});
-			return {
-				...state,
-				[fromKey]: splits,
-				activePane: toPane
-			};
-		}
-		/**
-		* Open a diff tab the VSCode way: an existing instance of the same change is
-		* focused wherever it lives; otherwise the tab joins the first pane that
-		* already holds diff tabs (diff panes are sticky — repeated clicks stack
-		* there); on the FIRST diff of a layout the source pane splits vertically so
-		* the diff lands in a fresh pane below it ("默认在下半栏新增一个").
-		*
-		* This is split-tree placement surgery, not registry dispatch: the diff tab
-		* descriptor's `dedupeKey` is `(tab) => tab.id`, and the existing-instance
-		* check below is exactly that rule — the two agree by construction (asserted
-		* in tests). Diff tabs minted by the Git view carry change-derived ids, so
-		* the id check is the per-change dedupe.
-		* @returns the new state, with the diff pane active.
-		*/
-		function openDiffTab(state, sourcePaneId, tab) {
-			const existingLeaf = leafWithTab(state.bottomSplits, tab.id);
-			if (existingLeaf !== void 0) return activateTab(state, existingLeaf.id, tab.id);
-			const diffLeaf = allLeaves(state.bottomSplits).find((leaf) => leaf.tabs.some((candidate) => candidate.type === "diff"));
-			if (diffLeaf !== void 0) return {
-				...state,
-				activePane: diffLeaf.id,
-				bottomSplits: mapLeaf(state.bottomSplits, diffLeaf.id, (leaf) => {
-					leaf.tabs = [...leaf.tabs, tab];
-					leaf.active = tab.id;
-				})
-			};
-			if (!allLeaves(state.bottomSplits).some((leaf) => leaf.id === sourcePaneId)) return openTabInBottomPane(state, tab);
-			const result = insertLeafAt(state.bottomSplits, sourcePaneId, "col", tab, false);
-			return {
-				...state,
-				bottomSplits: result.node,
-				activePane: result.leafId
-			};
-		}
-		/** Expand/collapse the bottom workbench. */
-		function toggleBottomPanel(state) {
-			return {
-				...state,
-				bottomOpen: !state.bottomOpen
-			};
-		}
-		/**
-		* Set the bottom workbench height (clamped to the contract range). The
-		* upper bound leaves the conversation column at least {@link CONVERSATION_MIN}
-		* tall — without the cap the workbench could swallow the whole viewport and
-		* squeeze the conversation to zero height.
-		*/
-		function setBottomHeight(state, height) {
-			const viewport = typeof window !== "undefined" ? window.innerHeight : Infinity;
-			const max = Math.max(120, viewport - 280);
-			return {
-				...state,
-				bottomHeight: Math.min(max, Math.max(120, Math.round(height)))
-			};
-		}
-		/** Toggle a directory in the explorer expansion set. */
-		function toggleExpanded(state, path) {
-			const expanded = state.expanded.includes(path) ? state.expanded.filter((item) => item !== path) : [...state.expanded, path];
-			return {
-				...state,
-				expanded
-			};
-		}
-		/**
-		* The absolute ancestor directories between the explorer root (`cwd`) and each
-		* given path, EXCLUDING the paths themselves: the levels a lazy tree must have
-		* expanded before those rows can exist. Empty strings and non-strings are
-		* skipped; the result is de-duplicated in first-seen order.
-		* @param cwd - the explorer's root (session working directory).
-		* @param files - absolute paths whose ancestors are wanted.
-		*/
-		function ancestorDirs(cwd, files) {
-			const found = /* @__PURE__ */ new Set();
-			const rootParts = (cwd ?? "").split(/[\\/]+/).filter((part) => part !== "");
-			for (const file of files) {
-				if (typeof file !== "string" || file === "") continue;
-				const parts = file.split(/[\\/]+/).filter((part) => part !== "" && part !== ".");
-				const separator = file.includes("\\") ? "\\" : "/";
-				const prefix = file.startsWith("/") ? "/" : file.startsWith("\\\\") ? "\\\\" : file.startsWith("\\") ? "\\" : "";
-				for (let i = rootParts.length; i < parts.length - 1; i++) found.add(prefix + parts.slice(0, i + 1).join(separator));
-			}
-			return [...found];
-		}
-		/** Adjust one split divider: `i` is the left/top child index, delta in fractions. */
-		function resizeSplit(node, splitId, index, delta) {
-			if (node.kind === "leaf") return node;
-			if (node.id === splitId) {
-				const sizes = [...node.sizes];
-				const left = Math.min(.92, Math.max(.08, sizes[index] + delta));
-				const right = Math.min(.92, Math.max(.08, sizes[index + 1] - delta));
-				sizes[index] = left;
-				sizes[index + 1] = right;
-				return {
-					...node,
-					sizes
-				};
-			}
-			return {
-				...node,
-				sizes: [...node.sizes],
-				children: node.children.map((child) => resizeSplit(child, splitId, index, delta))
-			};
-		}
-		/**
-		* State-level {@link resizeSplit} route: the divider may live in either
-		*  tree (split ids are globally unique).
-		*/
-		function resizeSplitIn(state, splitId, index, delta) {
-			const key = "bottomSplits";
-			return {
-				...state,
-				[key]: resizeSplit(state[key], splitId, index, delta)
-			};
-		}
-		const STORAGE_PREFIX = "dsh-sidebar:v1";
-		/**
-		* URL escape hatch (#369): loading the app with `?dsh-sidebar-reset` drops
-		* the persisted layout for the session instead of restoring it. When a
-		* restored tab hangs the page on mount (the #369 freeze loop), reloading
-		* into the same state replays the hang forever; this param starts from the
-		* default layout and clears the stored copy, breaking the loop. Persisting
-		* resumes as soon as the param is gone from the URL.
-		*/
-		const RESET_PARAM = "dsh-sidebar-reset";
-		/** Whether the current page load asked for a persisted-state reset. */
-		function resetRequested() {
-			try {
-				return new URLSearchParams(window.location.search).has(RESET_PARAM);
-			} catch {
-				return false;
-			}
-		}
-		function loadState(sessionId) {
-			const reset = resetRequested();
-			if (reset) try {
-				localStorage.removeItem(`${STORAGE_PREFIX}:${sessionId}`);
-			} catch {}
-			if (!reset) try {
-				const raw = localStorage.getItem(`${STORAGE_PREFIX}:${sessionId}`);
-				if (raw !== null) {
-					const parsed = JSON.parse(raw);
-					nextIdCounter = maxCounterId(parsed);
-					const sanitized = sanitizeState(parsed);
-					if (sanitized !== void 0) return sanitized;
-				}
-			} catch {}
-			return makeDefaultState();
-		}
-		/**
-		* Structural validation of one persisted state. A malformed or stale shape
-		* (older layouts, hand-edited storage) must fall back to the default instead
-		* of crashing the panel on every reload; the restored width is also clamped
-		* to the current viewport so a stale fullscreen width can never crush the
-		* app shell (margin-right larger than the window) or cover the whole screen.
-		* @returns a clean state, or undefined to fall back to the default.
-		*/
-		function sanitizeState(parsed) {
-			if (parsed === null || typeof parsed !== "object") return void 0;
-			const record = parsed;
-			const nextBrowser = typeof record.nextBrowser === "number" && Number.isInteger(record.nextBrowser) && record.nextBrowser >= 1 ? record.nextBrowser : 1;
-			if (typeof record.activePane !== "string" && record.activePane !== null) return void 0;
-			if (!Array.isArray(record.expanded) || record.expanded.some((item) => typeof item !== "string")) return void 0;
-			const unread = Array.isArray(record.unread) ? record.unread.filter((item) => typeof item === "string") : [];
-			const seen = /* @__PURE__ */ new Set();
-			const reid = /* @__PURE__ */ new Map();
-			const bottomOpen = record.bottomOpen === true;
-			const maxHeight = typeof window !== "undefined" ? window.innerHeight : Infinity;
-			const bottomCap = Math.max(120, maxHeight - 280);
-			const rawHeight = typeof record.bottomHeight === "number" && Number.isFinite(record.bottomHeight) ? record.bottomHeight : 220;
-			const bottomHeight = Math.min(bottomCap, Math.max(120, Math.round(rawHeight)));
-			const bottomSplits = pruneEmptyPanes(sanitizeNode(record.bottomSplits, seen, reid) ?? {
-				kind: "leaf",
-				id: uid("pane"),
-				tabs: [],
-				active: null
-			});
-			const requestedActivePane = typeof record.activePane === "string" ? reid.get(record.activePane) ?? record.activePane : null;
-			return {
-				activePane: requestedActivePane === null ? null : allLeaves(bottomSplits).some((leaf) => leaf.id === requestedActivePane) ? requestedActivePane : firstLeaf(bottomSplits).id,
-				nextBrowser,
-				expanded: record.expanded,
-				revealed: [],
-				unread,
-				bottomOpen,
-				bottomHeight,
-				bottomSplits
-			};
-		}
-		/** Collapse persisted split panes left empty after ephemeral diff tabs are dropped. */
-		function pruneEmptyPanes(node) {
-			const leaves = allLeaves(node);
-			if (!leaves.some((leaf) => leaf.tabs.length > 0)) return node;
-			return leaves.reduce((tree, leaf) => leaf.tabs.length === 0 ? removeLeafAt(tree, leaf.id) : tree, node);
-		}
-		/**
-		* One tree node id, deduplicated against the ids already seen in this
-		* state. Duplicates are exactly the pre-seeding counter-reset corruption
-		* (a "pane:1"/"split:1" minted after a reload beside the persisted ones):
-		* keeping both would make mapLeaf visit two leaves at once and every open
-		* would land in both panes, so the repeat gets a fresh id.
-		* @returns the id to use (the original, or a fresh uid for repeats).
-		*/
-		function uniqueNodeId(id, seen, reid) {
-			if (!seen.has(id)) {
-				seen.add(id);
-				return id;
-			}
-			const fresh = uid(/^split:\d+$/.test(id) ? "split" : "pane");
-			seen.add(fresh);
-			reid.set(id, fresh);
-			return fresh;
-		}
-		/**
-		* Validate one persisted tab record. @returns the clean tab, `'diff'` for an
-		* ephemeral diff tab (dropped everywhere — diff tabs never survive a reload),
-		* or undefined when the record is malformed (structural corruption when it
-		* comes from a split-tree leaf; a malformed FLOAT tab only drops the window).
-		*/
-		function sanitizePersistedTab(tab) {
-			if (tab === null || typeof tab !== "object") return void 0;
-			const candidate = tab;
-			if (typeof candidate.id !== "string" || typeof candidate.title !== "string") return void 0;
-			if (candidate.type === "diff") return "diff";
-			if (typeof candidate.type !== "string") return void 0;
-			if (candidate.type === "explorer") {
-				const meta = candidate.meta !== null && typeof candidate.meta === "object" && !Array.isArray(candidate.meta) ? candidate.meta : void 0;
-				return {
-					id: candidate.id,
-					type: "editor",
-					title: "Files",
-					meta: {
-						treeOpen: true,
-						...meta
-					}
-				};
-			}
-			return {
-				id: candidate.id,
-				type: candidate.type,
-				title: candidate.title,
-				...typeof candidate.path === "string" ? { path: candidate.path } : {},
-				...candidate.meta !== void 0 ? { meta: candidate.meta } : {}
-			};
-		}
-		/** Validate one split-tree node (leaf or split) and rebuild it cleanly. */
-		function sanitizeNode(node, seen, reid) {
-			if (node === null || typeof node !== "object") return void 0;
-			const record = node;
-			if (record.kind === "leaf") {
-				if (typeof record.id !== "string" || !Array.isArray(record.tabs)) return void 0;
-				const tabs = [];
-				let droppedDiff = false;
-				for (const tab of record.tabs) {
-					const clean = sanitizePersistedTab(tab);
-					if (clean === void 0) return void 0;
-					if (clean === "diff") {
-						droppedDiff = true;
-						continue;
-					}
-					tabs.push(clean);
-				}
-				const active = typeof record.active === "string" ? record.active : null;
-				if (active !== null && !tabs.some((tab) => tab.id === active) && !droppedDiff) return void 0;
-				return {
-					kind: "leaf",
-					id: uniqueNodeId(record.id, seen, reid),
-					tabs,
-					active: active !== null && tabs.some((tab) => tab.id === active) ? active : null
-				};
-			}
-			if (record.kind === "split") {
-				if (typeof record.id !== "string" || record.dir !== "row" && record.dir !== "col") return void 0;
-				if (!Array.isArray(record.children) || !Array.isArray(record.sizes)) return void 0;
-				const children = [];
-				for (const child of record.children) {
-					const clean = sanitizeNode(child, seen, reid);
-					if (clean === void 0) return void 0;
-					children.push(clean);
-				}
-				if (children.length < 2) return void 0;
-				if (record.sizes.length !== children.length || record.sizes.some((size) => typeof size !== "number" || !Number.isFinite(size) || size <= 0)) return;
-				return {
-					kind: "split",
-					id: uniqueNodeId(record.id, seen, reid),
-					dir: record.dir,
-					sizes: record.sizes,
-					children
-				};
-			}
-		}
-		/**
-		* How many session states stay in memory at once. `bySession` used to grow for
-		* the life of the page — nothing deleted an entry — which under the host's
-		* `keepMounted` tab bodies means one permanent entry per conversation ever
-		* visited. The CURRENT session is always kept; everything else is an LRU of
-		* the most recently touched sessions. Eviction is transparent: the state also
-		* lives in localStorage (a pending debounced write is flushed first), so
-		* switching back to an evicted session reloads exactly what was there.
-		*/
-		const SESSION_STATE_CAP = 32;
-		/** The session-scoped store: one state per conversation, localStorage-backed. */
-		var SidebarStore = class {
-			bySession = /* @__PURE__ */ new Map();
-			snapshot = {
-				sessionId: void 0,
-				state: void 0,
-				prefs: { ...SIDEBAR_PREFS_DEFAULTS }
-			};
-			listeners = /* @__PURE__ */ new Set();
-			/**
-			* Per-session persist debounce timers (v0.12.0+: one per session, so a
-			*  targeted open never cancels another session's pending write).
-			*/
-			persistTimers = /* @__PURE__ */ new Map();
-			/**
-			* The `getSessionStates()` answer, rebuilt on the next read after a write.
-			* Callers use the map as a memo input / `useSyncExternalStore` value, so a
-			* fresh copy per call invalidated every downstream memo on each render.
-			*/
-			sessionStatesCache;
-			/** User-facing side card prefs seeding brand-new session states (defaults until the settings RPC resolves). */
-			prefs = { ...SIDEBAR_PREFS_DEFAULTS };
-			/**
-			* Whether a REAL settings document has been applied yet. The seed defaults
-			* above are not the user's choice: both background auto-open switches
-			* (`autoOpenSubagent` / `autoOpenJobs`) default to ON, so a store still on
-			* the seed values would open the Tasks page against a switch the user turned
-			* OFF. `setPrefs` is only ever called with an answer from the settings read
-			* (in-time, late, or its documented defaults fallback) or with a settings
-			* write, so its first call is the moment the choice is actually known. The
-			* two auto-open triggers gate on this (#923: a remote/tablet client spends
-			* seconds on the settings route, and a feed transition in that window
-			* expanded the column with no gesture).
-			*/
-			prefsReady = false;
-			/**
-			* External disable (the dsh-web-ui family's aionui-panel provider choice):
-			* while true the sidebar must not mount at all. Not part of the snapshot —
-			* nothing renders on it; the mount gate and the intercept predicates read
-			* it directly.
-			*/
-			suspended = false;
-			/**
-			* Set the external-disable flag (from the settings route) and remember it
-			* for the mount gate and the intercept predicates.
-			*/
-			setSuspended(suspended) {
-				this.suspended = suspended;
-			}
-			/** Whether the sidebar is externally disabled (aionui-panel chosen). */
-			getSuspended() {
-				return this.suspended;
-			}
-			/**
-			* Replace the side card prefs (the settings RPC result / settings page
-			* write). Notifies like any store change: the snapshot carries the prefs,
-			* so consumers that gate on enable switches (the + menu, derived flows)
-			* re-render with the new values immediately.
-			*/
-			setPrefs(prefs) {
-				this.prefs = { ...prefs };
-				this.prefsReady = true;
-				this.snapshot = {
-					...this.snapshot,
-					prefs: this.prefs
-				};
-				this.notify();
-			}
-			/** The current side card prefs (seeds new sessions; persisted states win). */
-			getPrefs() {
-				return { ...this.prefs };
-			}
-			/**
-			* Whether {@link setPrefs} has applied a real settings document yet. False
-			* means {@link getPrefs} still returns {@link SIDEBAR_PREFS_DEFAULTS}: their
-			* ON values for the auto-open switches are NOT the user's choice, so the
-			* background auto-open triggers must not act on them (see the field).
-			*/
-			isPrefsReady() {
-				return this.prefsReady;
-			}
-			/** Select a session (or none); loads its persisted state. */
-			setSession(sessionId) {
-				if (this.snapshot.sessionId === sessionId) return;
-				if (sessionId === void 0) this.snapshot = {
-					sessionId: void 0,
-					state: void 0,
-					prefs: this.prefs
-				};
-				else {
-					const cached = this.bySession.get(sessionId);
-					const state = cached ?? loadState(sessionId);
-					if (cached !== void 0) nextIdCounter = maxCounterId(state);
-					this.snapshot = {
-						sessionId,
-						state,
-						prefs: this.prefs
-					};
-					this.putSession(sessionId, state);
-				}
-				this.notify();
-			}
-			subscribe(listener) {
-				this.listeners.add(listener);
-				return () => {
-					this.listeners.delete(listener);
-				};
-			}
-			/**
-			* Mark one tab type as unread in the CURRENT session (the dot on its tab).
-			*
-			* Reached from the background-activation path alone, so it refuses to
-			* notify when there is nothing to draw: a repeat mark keeps the state
-			* reference AND skips the listener fan-out, which is what lets a test (and
-			* the render path) treat a notification as "the marker really changed".
-			* Returns whether the marker was set.
-			*/
-			markUnread(type) {
-				const state = this.snapshot.state;
-				if (state === void 0 || state.unread.includes(type)) return false;
-				this.reduce((current) => markUnread(current, type));
-				return true;
-			}
-			/**
-			* Clear one tab type's unread mark in a NAMED session — the reader switched
-			* to that page. The current session goes through the publishing path (the
-			* dot has to disappear from the shell AND from the native chip, both of
-			* which read the published snapshot); a session that is not on screen takes
-			* the targeted path, which publishes nothing: its stored state is updated so
-			* the mark is already gone when the reader switches to it.
-			*
-			* `reduceFor` is deliberately not used for the current session: it never
-			* touches the published snapshot, so reading the mark back (or rendering
-			* from it) would keep seeing the old value.
-			*
-			* A type that is not marked is a strict no-op in both paths — no notify, no
-			* persist — so a carrier can call this on every visibility change.
-			* Returns whether a mark was cleared.
-			*/
-			clearUnread(type, sessionId) {
-				const state = this.snapshot.state;
-				const target = sessionId ?? this.snapshot.sessionId;
-				if (target === void 0) return false;
-				if (target === this.snapshot.sessionId) {
-					if (state === void 0 || !state.unread.includes(type)) return false;
-					this.reduce((current) => clearUnread(current, type));
-					return true;
-				}
-				const stored = this.bySession.get(target);
-				if (stored === void 0 || !stored.unread.includes(type)) return false;
-				this.putSession(target, clearUnread(stored, type));
-				return true;
-			}
-			getSnapshot() {
-				return this.snapshot;
-			}
-			/** Mutate the current session's state (no-op without a session). */
-			update(mutator) {
-				const sessionId = this.snapshot.sessionId;
-				const state = this.snapshot.state;
-				if (sessionId === void 0 || state === void 0) return;
-				const draft = structuredClone(state);
-				mutator(draft);
-				this.snapshot = {
-					sessionId,
-					state: draft,
-					prefs: this.prefs
-				};
-				this.putSession(sessionId, draft);
-				this.schedulePersist(sessionId, draft);
-				this.notify();
-			}
-			/**
-			* Whether a tab still exists in its session's state. Views use this on
-			* unmount to tell "the tab was closed" (release the terminal now) from
-			* "the tree re-rendered / the conversation switched" (the tab is still
-			* open — keep the terminal alive through the host's reconnect grace).
-			* Checks the session's own map entry (the current snapshot may already
-			* point at another session when a conversation switch unmounts the old
-			* one's tabs).
-			*/
-			tabOpen(sessionId, tabId) {
-				const state = this.bySession.get(sessionId) ?? (this.snapshot.sessionId === sessionId ? this.snapshot.state : void 0);
-				return state !== void 0 && tabOpenIn(state, tabId);
-			}
-			/**
-			* One session's cached state, or `undefined` when it has never been loaded
-			* in this run (see {@link getSessionStates} for the whole map). The
-			* reference is STABLE while nothing writes that session — the store's state
-			* objects are immutable and replaced wholesale — so a hot reader may use it
-			* as a memo input instead of copying the whole map per render.
-			*/
-			getSessionState(sessionId) {
-				return this.bySession.get(sessionId);
-			}
-			/**
-			* Read-only view of EVERY cached session's state (v0.17.0+): the whole-map
-			* read, for a caller that needs several sessions at once (a per-session
-			* question should use {@link getSessionState} — it does not allocate).
-			* Callers MUST treat the returned map as read-only (mutations go through
-			* {@link reduce} / {@link reduceFor}); it is a cached SNAPSHOT, invalidated
-			* by the next write, so two reads with no write between them return the same
-			* object — a fresh copy per call invalidated every consumer's memo on every
-			* render. A session that has never been visited in this run is absent (its
-			* pinned tabs are not visible until first load — accepted as YAGNI by the
-			* design), and the same is true of a session evicted by the retention cap
-			* ({@link SESSION_STATE_CAP}) until it is loaded again.
-			*/
-			getSessionStates() {
-				if (this.sessionStatesCache === void 0) this.sessionStatesCache = new Map(this.bySession);
-				return this.sessionStatesCache;
-			}
-			/** Apply a pure reducer (returns the next state). */
-			reduce(reducer) {
-				const sessionId = this.snapshot.sessionId;
-				const state = this.snapshot.state;
-				if (sessionId === void 0 || state === void 0) return;
-				const next = reducer(state);
-				if (next === state) return;
-				this.snapshot = {
-					sessionId,
-					state: next,
-					prefs: this.prefs
-				};
-				this.putSession(sessionId, next);
-				this.schedulePersist(sessionId, next);
-				this.notify();
-			}
-			/**
-			* Apply a pure reducer to a TARGET session's state (not the active one),
-			* loading it on demand and persisting the result — WITHOUT switching the
-			* active snapshot or notifying (the UI must not follow along). Used by the
-			* service's targeted `openTab(seed, scope)`: the open lands in the target
-			* session's layout and is visible whenever the user switches to it.
-			*/
-			reduceFor(sessionId, reducer) {
-				const counterBefore = nextIdCounter;
-				const cached = this.bySession.get(sessionId);
-				const state = cached ?? loadState(sessionId);
-				if (cached !== void 0) nextIdCounter = maxCounterId(state);
-				const next = reducer(state);
-				nextIdCounter = Math.max(nextIdCounter, counterBefore);
-				if (next === state && cached !== void 0) return;
-				this.putSession(sessionId, next);
-				if (next === state) return;
-				this.schedulePersist(sessionId, next);
-			}
-			/**
-			* Record one session's state: refresh its recency and bound the map.
-			* Every write to `bySession` goes through here, so the LRU order and the
-			* `getSessionStates()` snapshot stay in step with the entries.
-			*/
-			putSession(sessionId, state) {
-				this.bySession.delete(sessionId);
-				this.bySession.set(sessionId, state);
-				this.sessionStatesCache = void 0;
-				this.evictSessions();
-			}
-			/**
-			* Drop the least recently touched sessions beyond {@link SESSION_STATE_CAP}.
-			* The current session is never dropped, and an evicted session's state is
-			* not lost: it lives in localStorage, so the next `setSession` reloads it.
-			*/
-			evictSessions() {
-				if (this.bySession.size <= SESSION_STATE_CAP) return;
-				for (const id of [...this.bySession.keys()]) {
-					if (this.bySession.size <= SESSION_STATE_CAP) return;
-					if (id === this.snapshot.sessionId) continue;
-					this.flushPersist(id);
-					this.bySession.delete(id);
-				}
-			}
-			/**
-			* Write one session's state NOW instead of waiting for its debounce timer.
-			* Eviction flushes before dropping an entry: the in-memory copy is what the
-			* reader sees until they switch back, and a pending write that landed after
-			* a switch-back would leave the reloaded state behind the storage one.
-			*/
-			flushPersist(sessionId) {
-				const timer = this.persistTimers.get(sessionId);
-				if (timer === void 0) return;
-				window.clearTimeout(timer);
-				this.persistTimers.delete(sessionId);
-				const state = this.bySession.get(sessionId);
-				if (state !== void 0) this.writePersisted(sessionId, state);
-			}
-			writePersisted(sessionId, state) {
-				try {
-					localStorage.setItem(`${STORAGE_PREFIX}:${sessionId}`, JSON.stringify(state));
-				} catch {}
-			}
-			schedulePersist(sessionId, state) {
-				const existing = this.persistTimers.get(sessionId);
-				if (existing !== void 0) window.clearTimeout(existing);
-				const timer = window.setTimeout(() => {
-					this.persistTimers.delete(sessionId);
-					this.writePersisted(sessionId, state);
-				}, 200);
-				this.persistTimers.set(sessionId, timer);
-			}
-			/**
-			* Fan one store change out to every subscribed listener. A throwing
-			* listener is CONTAINED instead of aborting the loop.
-			*
-			* `service.subscribeState` hands this store's own `subscribe` to consumer
-			* plugins, and `notify()` runs inline in whatever call site mutated the
-			* store — `setSession` from the Sidebar's mount effect, `reduce` from a
-			* click handler. An exception escaping here therefore surfaces as a
-			* render/commit-phase error, and the shell's ROOT RenderBoundary swaps the
-			* ENTIRE sidebar for its error strip: one plugin misreading a field this
-			* store no longer carries (0.19.0 dropped the right column's `splits`
-			* tree) takes the panel down for every other plugin and for the user.
-			*
-			* Isolating per listener also keeps the remaining listeners running —
-			* React's own useSyncExternalStore callback shares this loop, so a crash
-			* in one subscriber no longer costs the healthy ones their re-render.
-			*/
-			notify() {
-				for (const listener of [...this.listeners]) try {
-					listener();
-				} catch (error) {
-					console.error("[bundsh-sidebar] store listener error:", error);
-				}
-			}
-		};
-		/**
-		* Create one sidebar store instance. Production code calls this only from
-		* the client plugin's `apply` (the instance is handed to components as a
-		* prop); tests call it directly. No module-level singleton: the store's
-		* lifetime belongs to the plugin activation, exactly like the official
-		* `createXXXStore()` factory rule.
-		*/
-		function createSidebarStore() {
-			return new SidebarStore();
 		}
 		//#endregion
 		//#region src/client/explorer/tree-mutations.ts
@@ -35089,6 +36329,244 @@ window.__ModuleLoader__.load({
 			};
 		}
 		//#endregion
+		//#region src/client/shell/use-session-root.ts
+		/**
+		* The root the explorer and the git panel should use for one session.
+		*
+		* The client session list carries the session HEADER cwd, captured once when
+		* the session started. The HOST is the authority on where the session is
+		* actually working, because it can follow the agent into a linked git worktree
+		* including one belonging to a different repository. Ask the host, prefer
+		* its answer, and re-ask when the window regains focus, when the document
+		* becomes visible again, when a file refresh is requested, and on a slow timer
+		* so a mid-session worktree move is picked up.
+		*
+		* ONE store per `sessionId` (the `ui/git-status.ts` shape: a module-level Map
+		* of slots with `retain()` / `release()` and `useSyncExternalStore`). The host
+		* keeps every visited native tab body mounted, so a per-hook poller meant one
+		* 5 s `session.cwd` POST per live body — three visited tabs on one session
+		* were three requests per tick, and each of those lands in the host's
+		* `activeWorktreeRootOf` (up to four real `git` spawns on a cache miss, whose
+		* TTL is shorter than this cadence). The store therefore runs EXACTLY ONE
+		* timer per session, and only while at least one subscriber reports itself
+		* visible (`visible: false` is what the host hands a parked tab body, and the
+		* sidebar shell passes its own panel-open state). A parked body holds no timer
+		* and issues no request; `document.hidden` pauses the timers the same way.
+		*
+		* A parked body keeps its last answer — releasing the last visible subscriber
+		* stops the timer but does not drop the resolved root, so re-showing a tab
+		* paints the worktree the session was in instead of falling back to the frozen
+		* list cwd. Becoming visible again (a subscriber turning visible, the document
+		* turning visible, or the window regaining focus) refreshes immediately once
+		* instead of waiting for the next tick. Both listeners belong to the store:
+		* the old per-instance `window.focus` listener was added once per mounted hook
+		* and never removed for the life of the page.
+		*
+		* Shared by both client surfaces: the plugin's own sidebar shell
+		* (`sidebar.tsx`) and the native DSH right-sidebar tab body
+		* (`native/tab-adapter.tsx`). They used to disagree — the native body read the
+		* frozen list summary directly, so a host-side worktree change never reached
+		* the file list drawn in the host's own right Sidebar.
+		*/
+		/** How often the host is re-asked while the document is visible. */
+		const SESSION_ROOT_POLL_MS = 5e3;
+		const slots = /* @__PURE__ */ new Map();
+		/** Whether the store's one-shot window/document listeners are attached. */
+		let listening = false;
+		/** The slot of one session, created on first use. */
+		function slotOf(sessionId) {
+			const existing = slots.get(sessionId);
+			if (existing !== void 0) return existing;
+			const slot = {
+				sessionId,
+				cwd: void 0,
+				version: 0,
+				visible: 0,
+				timer: void 0,
+				generation: 0,
+				listeners: /* @__PURE__ */ new Set()
+			};
+			slots.set(sessionId, slot);
+			attachListeners();
+			return slot;
+		}
+		function notify$1(slot) {
+			slot.version += 1;
+			for (const listener of slot.listeners) listener();
+		}
+		/**
+		* Ask the host where the session is working now. A hidden document issues
+		* nothing: the answer would only drive panels nobody can see.
+		*/
+		function fetchSlot(slot) {
+			if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+			const generation = ++slot.generation;
+			api.sessionCwd({ sessionId: slot.sessionId }).then((result) => {
+				if (generation !== slot.generation) return;
+				if (slot.cwd === result.cwd) return;
+				slot.cwd = result.cwd;
+				notify$1(slot);
+			}).catch(() => {});
+		}
+		function startTimer$1(slot) {
+			if (slot.timer !== void 0) return;
+			slot.timer = window.setInterval(() => {
+				fetchSlot(slot);
+			}, SESSION_ROOT_POLL_MS);
+		}
+		function stopTimer$1(slot) {
+			if (slot.timer === void 0) return;
+			window.clearInterval(slot.timer);
+			slot.timer = void 0;
+		}
+		/** Re-read every session that has at least one visible subscriber. */
+		function refreshVisible() {
+			for (const slot of slots.values()) if (slot.visible > 0) fetchSlot(slot);
+		}
+		/**
+		* Attach the store's listeners once, on the first slot: `focus` and the file
+		* refresh are window events, so per-hook listeners accumulated for the life of
+		* the page (a body that remounts on every session switch added another).
+		*/
+		function attachListeners() {
+			if (listening) return;
+			listening = true;
+			window.addEventListener("focus", refreshVisible);
+			window.addEventListener("dsh-sidebar:refresh-files", refreshVisible);
+			document.addEventListener("visibilitychange", () => {
+				if (document.visibilityState === "hidden") {
+					for (const slot of slots.values()) stopTimer$1(slot);
+					return;
+				}
+				for (const slot of slots.values()) {
+					if (slot.visible === 0) continue;
+					startTimer$1(slot);
+					fetchSlot(slot);
+				}
+			});
+		}
+		/** One more visible subscriber: the first one owns the timer and re-reads now. */
+		function retain(slot) {
+			slot.visible += 1;
+			if (slot.visible > 1) return;
+			startTimer$1(slot);
+			fetchSlot(slot);
+		}
+		/** One fewer visible subscriber: the last one takes the timer with it. */
+		function release(slot) {
+			slot.visible = Math.max(0, slot.visible - 1);
+			if (slot.visible === 0) stopTimer$1(slot);
+		}
+		/**
+		* Resolve the live workspace root for one session.
+		* @param ctx - client plugin context (owns the session list feed + API).
+		* @param sessionId - the session to resolve; `undefined` resolves to `undefined`.
+		* @param options - `visible: false` parks this caller (no polling).
+		* @returns the host's active root, falling back to the list summary cwd.
+		*/
+		function useSessionRoot(ctx, sessionId, options = {}) {
+			const { visible = true } = options;
+			const summaryCwd = (0, react.useSyncExternalStore)((0, react.useMemo)(() => (listener) => ctx.sessions.list.subscribe(listener), [ctx]), () => sessionId === void 0 ? void 0 : ctx.sessions.list.getSnapshot().byId[sessionId]?.cwd);
+			const slot = sessionId === void 0 ? void 0 : slotOf(sessionId);
+			const subscribe = (0, react.useCallback)((listener) => {
+				if (slot === void 0) return () => {};
+				slot.listeners.add(listener);
+				return () => {
+					slot.listeners.delete(listener);
+				};
+			}, [slot]);
+			(0, react.useSyncExternalStore)(subscribe, () => slot?.version ?? 0, () => slot?.version ?? 0);
+			(0, react.useEffect)(() => {
+				if (slot === void 0 || !visible) return void 0;
+				retain(slot);
+				return () => {
+					release(slot);
+				};
+			}, [slot, visible]);
+			return slot?.cwd ?? summaryCwd;
+		}
+		//#endregion
+		//#region src/client/changes/changes-chip.tsx
+		/**
+		* `main +12 -4` by the message box: the branch and what is not committed yet. A click opens the Git tab.
+		*
+		* It starts no timer of its own, because it is on screen all the time. It reads when a run ends, when the window comes
+		* back to the front and when the pointer reaches it, and gets every newer answer that another view asked for.
+		*/
+		function registerChangesChip(ctx, store) {
+			function ChangesChip({ sessionId, useSession }) {
+				const session = String(sessionId);
+				const enabled = (0, react.useSyncExternalStore)((listener) => store.subscribe(listener), () => ctx.get("betterSidebar")?.isTabEnabled("git") === true);
+				const running = useSession((snapshot) => snapshot.running);
+				const cwd = useSessionRoot(ctx, session, { visible: false });
+				const { snapshot, refresh } = useGitStatus({
+					sessionId: session,
+					cwd
+				}, {
+					visible: enabled,
+					poll: false
+				});
+				(0, react.useEffect)(() => {
+					if (enabled && !running) refresh();
+				}, [
+					enabled,
+					running,
+					refresh
+				]);
+				(0, react.useEffect)(() => {
+					if (!enabled) return;
+					window.addEventListener("focus", refresh);
+					return () => {
+						window.removeEventListener("focus", refresh);
+					};
+				}, [enabled, refresh]);
+				if (!enabled || snapshot === null || !snapshot.isRepo) return null;
+				let added = 0;
+				let deleted = 0;
+				for (const { staged, unstaged } of snapshot.entries) for (const side of [staged, unstaged]) if (side !== void 0 && "additions" in side) {
+					added += side.additions;
+					deleted += side.deletions;
+				}
+				const hint = t("changesChip", { root: snapshot.root ?? cwd ?? "" });
+				const branch = snapshot.branch ?? t("gitDetached");
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+					type: "button",
+					className: changes_module_css_default.composerChip,
+					"data-changes-chip": "",
+					title: `${branch}. ${hint}`,
+					"aria-label": `${branch} +${added} -${deleted}. ${hint}`,
+					onPointerEnter: refresh,
+					onClick: () => {
+						ctx.get("betterSidebar")?.openTab({ type: "git" }, {
+							sessionId: session,
+							cwd
+						});
+					},
+					children: [
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconBranchOutlineRegular, { size: 12 }),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+							className: changes_module_css_default.composerBranch,
+							children: branch
+						}),
+						added > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+							"data-sign": "add",
+							children: `+${added.toLocaleString()}`
+						}),
+						deleted > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+							"data-sign": "del",
+							children: `\u2212${deleted.toLocaleString()}`
+						})
+					]
+				});
+			}
+			return ctx.slots.inject("conversation.input.right", () => ctx.slots.register({
+				name: "conversation.input.right",
+				id: "bundsh-sidebar:changes",
+				order: 0,
+				registrant: "bundsh-sidebar"
+			}, ChangesChip));
+		}
+		//#endregion
 		//#region src/client/service.ts
 		/**
 		* Reserved `exts` values that claim DIRECTORY rows instead of file
@@ -36605,163 +38083,6 @@ window.__ModuleLoader__.load({
 				sessionId,
 				cwd
 			}, [sessionId, cwd]);
-		}
-		//#endregion
-		//#region src/client/shell/use-session-root.ts
-		/**
-		* The root the explorer and the git panel should use for one session.
-		*
-		* The client session list carries the session HEADER cwd, captured once when
-		* the session started. The HOST is the authority on where the session is
-		* actually working, because it can follow the agent into a linked git worktree
-		* including one belonging to a different repository. Ask the host, prefer
-		* its answer, and re-ask when the window regains focus, when the document
-		* becomes visible again, when a file refresh is requested, and on a slow timer
-		* so a mid-session worktree move is picked up.
-		*
-		* ONE store per `sessionId` (the `ui/git-status.ts` shape: a module-level Map
-		* of slots with `retain()` / `release()` and `useSyncExternalStore`). The host
-		* keeps every visited native tab body mounted, so a per-hook poller meant one
-		* 5 s `session.cwd` POST per live body — three visited tabs on one session
-		* were three requests per tick, and each of those lands in the host's
-		* `activeWorktreeRootOf` (up to four real `git` spawns on a cache miss, whose
-		* TTL is shorter than this cadence). The store therefore runs EXACTLY ONE
-		* timer per session, and only while at least one subscriber reports itself
-		* visible (`visible: false` is what the host hands a parked tab body, and the
-		* sidebar shell passes its own panel-open state). A parked body holds no timer
-		* and issues no request; `document.hidden` pauses the timers the same way.
-		*
-		* A parked body keeps its last answer — releasing the last visible subscriber
-		* stops the timer but does not drop the resolved root, so re-showing a tab
-		* paints the worktree the session was in instead of falling back to the frozen
-		* list cwd. Becoming visible again (a subscriber turning visible, the document
-		* turning visible, or the window regaining focus) refreshes immediately once
-		* instead of waiting for the next tick. Both listeners belong to the store:
-		* the old per-instance `window.focus` listener was added once per mounted hook
-		* and never removed for the life of the page.
-		*
-		* Shared by both client surfaces: the plugin's own sidebar shell
-		* (`sidebar.tsx`) and the native DSH right-sidebar tab body
-		* (`native/tab-adapter.tsx`). They used to disagree — the native body read the
-		* frozen list summary directly, so a host-side worktree change never reached
-		* the file list drawn in the host's own right Sidebar.
-		*/
-		/** How often the host is re-asked while the document is visible. */
-		const SESSION_ROOT_POLL_MS = 5e3;
-		const slots = /* @__PURE__ */ new Map();
-		/** Whether the store's one-shot window/document listeners are attached. */
-		let listening = false;
-		/** The slot of one session, created on first use. */
-		function slotOf(sessionId) {
-			const existing = slots.get(sessionId);
-			if (existing !== void 0) return existing;
-			const slot = {
-				sessionId,
-				cwd: void 0,
-				version: 0,
-				visible: 0,
-				timer: void 0,
-				generation: 0,
-				listeners: /* @__PURE__ */ new Set()
-			};
-			slots.set(sessionId, slot);
-			attachListeners();
-			return slot;
-		}
-		function notify$1(slot) {
-			slot.version += 1;
-			for (const listener of slot.listeners) listener();
-		}
-		/**
-		* Ask the host where the session is working now. A hidden document issues
-		* nothing: the answer would only drive panels nobody can see.
-		*/
-		function fetchSlot(slot) {
-			if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-			const generation = ++slot.generation;
-			api.sessionCwd({ sessionId: slot.sessionId }).then((result) => {
-				if (generation !== slot.generation) return;
-				if (slot.cwd === result.cwd) return;
-				slot.cwd = result.cwd;
-				notify$1(slot);
-			}).catch(() => {});
-		}
-		function startTimer$1(slot) {
-			if (slot.timer !== void 0) return;
-			slot.timer = window.setInterval(() => {
-				fetchSlot(slot);
-			}, SESSION_ROOT_POLL_MS);
-		}
-		function stopTimer$1(slot) {
-			if (slot.timer === void 0) return;
-			window.clearInterval(slot.timer);
-			slot.timer = void 0;
-		}
-		/** Re-read every session that has at least one visible subscriber. */
-		function refreshVisible() {
-			for (const slot of slots.values()) if (slot.visible > 0) fetchSlot(slot);
-		}
-		/**
-		* Attach the store's listeners once, on the first slot: `focus` and the file
-		* refresh are window events, so per-hook listeners accumulated for the life of
-		* the page (a body that remounts on every session switch added another).
-		*/
-		function attachListeners() {
-			if (listening) return;
-			listening = true;
-			window.addEventListener("focus", refreshVisible);
-			window.addEventListener("dsh-sidebar:refresh-files", refreshVisible);
-			document.addEventListener("visibilitychange", () => {
-				if (document.visibilityState === "hidden") {
-					for (const slot of slots.values()) stopTimer$1(slot);
-					return;
-				}
-				for (const slot of slots.values()) {
-					if (slot.visible === 0) continue;
-					startTimer$1(slot);
-					fetchSlot(slot);
-				}
-			});
-		}
-		/** One more visible subscriber: the first one owns the timer and re-reads now. */
-		function retain(slot) {
-			slot.visible += 1;
-			if (slot.visible > 1) return;
-			startTimer$1(slot);
-			fetchSlot(slot);
-		}
-		/** One fewer visible subscriber: the last one takes the timer with it. */
-		function release(slot) {
-			slot.visible = Math.max(0, slot.visible - 1);
-			if (slot.visible === 0) stopTimer$1(slot);
-		}
-		/**
-		* Resolve the live workspace root for one session.
-		* @param ctx - client plugin context (owns the session list feed + API).
-		* @param sessionId - the session to resolve; `undefined` resolves to `undefined`.
-		* @param options - `visible: false` parks this caller (no polling).
-		* @returns the host's active root, falling back to the list summary cwd.
-		*/
-		function useSessionRoot(ctx, sessionId, options = {}) {
-			const { visible = true } = options;
-			const summaryCwd = (0, react.useSyncExternalStore)((0, react.useMemo)(() => (listener) => ctx.sessions.list.subscribe(listener), [ctx]), () => sessionId === void 0 ? void 0 : ctx.sessions.list.getSnapshot().byId[sessionId]?.cwd);
-			const slot = sessionId === void 0 ? void 0 : slotOf(sessionId);
-			const subscribe = (0, react.useCallback)((listener) => {
-				if (slot === void 0) return () => {};
-				slot.listeners.add(listener);
-				return () => {
-					slot.listeners.delete(listener);
-				};
-			}, [slot]);
-			(0, react.useSyncExternalStore)(subscribe, () => slot?.version ?? 0, () => slot?.version ?? 0);
-			(0, react.useEffect)(() => {
-				if (slot === void 0 || !visible) return void 0;
-				retain(slot);
-				return () => {
-					release(slot);
-				};
-			}, [slot, visible]);
-			return slot?.cwd ?? summaryCwd;
 		}
 		//#endregion
 		//#region src/client/sidechat/path-in-chat.ts
@@ -48085,6 +49406,7 @@ window.__ModuleLoader__.load({
 				};
 			}, "bundsh-sidebar: selection menu");
 			ctx.effect(() => registerBottomToggle(ctx, sidebarStore), "bundsh-sidebar: bottom-workbench toggle");
+			ctx.effect(() => registerChangesChip(ctx, sidebarStore), "bundsh-sidebar: changes chip");
 			ctx.effect(() => registerCloseWindow(ctx), "bundsh-sidebar: close window control");
 			ctx.effect(() => () => {
 				nativeSurface.dispose();

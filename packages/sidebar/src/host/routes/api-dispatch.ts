@@ -1,4 +1,4 @@
-import type { Context } from '../../shared/context-types.ts'
+import type { Context, SidebarAgentsService } from '../../shared/context-types.ts'
 import type { GitGraphOptions } from '../../shared/git-types.ts'
 import type { ArchiveTasks } from '../archive/archive-route.ts'
 import type { ResolvedSidebarConfig } from '../config.ts'
@@ -31,9 +31,13 @@ import {
 } from '../fs/fs-operations.ts'
 import { readPage, readText } from '../fs/fs-read.ts'
 import { searchFiles } from '../fs/fs-search.ts'
-import { createProbeGate, listDirectory, messageOf, parentOf, rootLabel } from '../fs/fs-tree.ts'
+import { createProbeGate, listDirectory, messageOf, parentOf, requireAbsolute, rootLabel } from '../fs/fs-tree.ts'
 import { launchExternal } from '../fs/open-external.ts'
 import { resolveTarget } from '../fs/path-security.ts'
+import { abort, amend, applyStash, createBranch, deleteBranch, dropStash, fetchRemote, renameBranch, stash, stashes } from '../git/actions.ts'
+import { branchChanges, branchDiff } from '../git/branch-changes.ts'
+import { addWorktree, removeWorktree } from '../git/worktrees.ts'
+import { applyHunk, fileDiff } from '../git/hunks.ts'
 import { createChangesOpsApi } from '../git/changes-ops.ts'
 import {
   buildCommitPrompt,
@@ -59,6 +63,7 @@ import {
   streamCommitMessage,
 } from '../git/git-suggest.ts'
 import * as git from '../git/git.ts'
+import { lastTurn, turnContents, turnDiff } from '../git/turn-changes.ts'
 import { buildMediaApi } from '../media/media-routes.ts'
 import { sessionCwdOf } from '../session-cwd.ts'
 import { parentModelSelection } from '../session-model-selection.ts'
@@ -76,6 +81,14 @@ export interface SidebarFsLevel {
   truncated: boolean
   /** Present only when THIS level failed (the batch itself still succeeded). */
   error?: string
+}
+
+/** A required whole number, such as the sequence number of an event. */
+function countOf(payload: unknown, key: string): number {
+  const value = (payload as Record<string, unknown> | null)?.[key]
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
+    throw new SidebarError('bad-request', `"${key}" must be a whole number`)
+  return value
 }
 
 /** One API method dispatch table entry. */
@@ -385,6 +398,14 @@ export function buildApi(
         : cwd
       return git.worktrees(base)
     },
+    'git.worktree-add': async payload => addWorktree((await gitCwdOf(payload)).cwd, requireString(payload, 'name'), writtenRepoOf(payload)),
+    'git.worktree-remove': async (payload) => {
+      const { cwd } = await cwdOf(payload)
+      const agents = (ctx.get('agents') as SidebarAgentsService | undefined)?.list() ?? []
+      const busy = agents.filter(agent => agent.status !== 'idle').map(agent => ctx.workingDirectory.get(agent.session))
+      await removeWorktree(cwd, requireAbsolute(requireString(payload, 'path')), busy, selectedRepoOf(payload))
+      return { ok: true }
+    },
     'git.init': async (payload) => {
       const { cwd } = await cwdOf(payload)
       await git.init(cwd)
@@ -401,7 +422,18 @@ export function buildApi(
       const path = record.path === undefined
         ? undefined
         : await resolveStatusPath(cwd, requireString(payload, 'path'), repoRoot)
-      return { diff: await git.diff(cwd, path, record.staged === true, repoRoot) }
+      return path === undefined
+        ? { diff: await git.diff(cwd, path, record.staged === true, repoRoot) }
+        : await fileDiff(cwd, path, record.staged === true, repoRoot)
+    },
+    'git.hunk': async (payload) => {
+      const { cwd } = await gitCwdOf(payload)
+      const repoRoot = writtenRepoOf(payload)
+      const action = requireString(payload, 'action')
+      if (action !== 'stage' && action !== 'unstage' && action !== 'discard')
+        throw new SidebarError('bad-request', 'action must be stage, unstage or discard')
+      await applyHunk(cwd, await resolveStatusPath(cwd, requireString(payload, 'path'), repoRoot), action, countOf(payload, 'index'), requireString(payload, 'version'), repoRoot)
+      return { ok: true }
     },
     // The editor's change gutter asks for the WHOLE uncommitted change of one
     // file (worktree against HEAD, staged and unstaged together) — the two
@@ -412,6 +444,18 @@ export function buildApi(
       const repoRoot = selectedRepoOf(payload)
       const path = resolveTarget(cwd, await resolveGitPath(cwd, requireString(payload, 'path'), repoRoot))
       return { diff: await git.diffHead(cwd, path, repoRoot) }
+    },
+    'git.branch-changes': async (payload) => {
+      const { cwd } = await gitCwdOf(payload)
+      const { base } = payload as { base?: unknown }
+      return branchChanges(cwd, typeof base === 'string' ? base : undefined, selectedRepoOf(payload))
+    },
+    'git.branch-diff': async (payload) => {
+      const { cwd } = await gitCwdOf(payload)
+      const { oldPath } = payload as { oldPath?: unknown }
+      return {
+        diff: await branchDiff(cwd, requireString(payload, 'mergeBase'), requireString(payload, 'path'), oldPath === undefined ? undefined : requireString(payload, 'oldPath'), selectedRepoOf(payload)),
+      }
     },
     'git.stage': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
@@ -449,6 +493,45 @@ export function buildApi(
     'git.pull': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
       await git.pull(cwd, writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.fetch': async (payload) => {
+      await fetchRemote((await gitCwdOf(payload)).cwd, writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.amend': async (payload) => {
+      const { message } = payload as { message?: unknown }
+      await amend((await gitCwdOf(payload)).cwd, message === undefined ? undefined : requireString(payload, 'message'), writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.branch-create': async (payload) => {
+      await createBranch((await gitCwdOf(payload)).cwd, requireString(payload, 'name'), writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.branch-rename': async (payload) => {
+      await renameBranch((await gitCwdOf(payload)).cwd, requireString(payload, 'branch'), requireString(payload, 'name'), writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.branch-delete': async (payload) => {
+      await deleteBranch((await gitCwdOf(payload)).cwd, requireString(payload, 'branch'), writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.stashes': async payload => stashes((await gitCwdOf(payload)).cwd, selectedRepoOf(payload)),
+    'git.stash': async (payload) => {
+      const { message, untracked } = payload as { message?: unknown, untracked?: unknown }
+      await stash((await gitCwdOf(payload)).cwd, message === undefined ? undefined : requireString(payload, 'message'), untracked === true, writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.stash-apply': async (payload) => {
+      await applyStash((await gitCwdOf(payload)).cwd, requireString(payload, 'id'), writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.stash-drop': async (payload) => {
+      await dropStash((await gitCwdOf(payload)).cwd, requireString(payload, 'id'), writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.abort': async (payload) => {
+      await abort((await gitCwdOf(payload)).cwd, requireString(payload, 'operation'), writtenRepoOf(payload))
       return { ok: true }
     },
     'git.branch': async (payload) => {
@@ -702,6 +785,9 @@ export function buildApi(
     // host to WAIT for the next tool event instead of re-reading an unchanged
     // window (see `src/host/git/changes-ops.ts`).
     'changes.ops': changesOps,
+    'changes.turn': payload => lastTurn(ctx, requireString(payload, 'sessionId')),
+    'changes.turn-diff': (payload, signal) => turnDiff(ctx, requireString(payload, 'sessionId'), countOf(payload, 'seq'), countOf(payload, 'index'), signal ?? new AbortController().signal),
+    'changes.turn-contents': (payload, signal) => turnContents(ctx, requireString(payload, 'sessionId'), countOf(payload, 'seq'), countOf(payload, 'index'), signal ?? new AbortController().signal),
     // Subagent live previews: one batch request per refresh; the route folds
     // the newest text/tool activity of every running child in the tree.
     'subagents.live': payload => subagentLiveApi.live(payload),

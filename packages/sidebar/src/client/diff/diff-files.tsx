@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { DiffCommentSource } from './diff-comments.ts'
+import type { HunkBar } from './hunk-actions.tsx'
 import type { DiffFile, DiffRow, FoldSegment, ParsedDiff } from './rows.ts'
 import clsx from 'clsx'
 /**
@@ -17,7 +18,7 @@ import { StatusBadge } from '../ui/index.ts'
 import { DiffRows } from './diff-rows.tsx'
 import css from './diff.module.css'
 import { langOfPath } from './highlight.ts'
-import { diffStats, displayPath, parseUnifiedDiff, unifiedSegments, untrackedFile } from './rows.ts'
+import { diffStats, displayPath, unifiedSegments, untrackedFile } from './rows.ts'
 
 const TEST_PATH = /(^|\/)(?:__tests__|tests?|specs?|fixtures?|mocks?|snapshots?)(?:\/|$)|\.(?:test|spec)\.[^/]+$/i
 const DOC_PATH = /(^|\/)(?:docs?|documentation)(?:\/|$)|(^|\/)(?:readme|changelog|contributing|license|authors|notice)(\.[^/]*)?$/i
@@ -98,16 +99,12 @@ function fileTag(file: DiffFile): { tone: 'neutral' | 'added' | 'deleted' | 'ren
 }
 
 export interface DiffFilesProps {
-  /** Unified diff text (`git.diff` or `git.commit-diff` payloads). */
-  diff: string
   /**
-   * A parse the caller ALREADY did for its own header stats: rendering the
-   *  same ≤8MB patch twice on the UI thread was visible on large commits. The
-   *  component trusts it as-is (the changes pane passes the parse it just
-   *  summarized); omit it to parse `diff` here. Ignored for untracked files,
-   *  whose synthetic full-file addition comes from their content.
+   * The files to show, parsed once by the loader: doing the same ≤8MB patch
+   *  twice on the UI thread was visible on large commits. Ignored for untracked
+   *  files, whose synthetic full-file addition comes from their content.
    */
-  parsed?: ParsedDiff
+  parsed: ParsedDiff | null
   /** Untracked-file content: when present, renders as a full-file addition instead of parsing. */
   untrackedPath?: string
   untrackedContent?: string
@@ -120,9 +117,15 @@ export interface DiffFilesProps {
   resolveFold?: (file: DiffFile, segment: FoldSegment) => Promise<readonly DiffRow[]>
   /** Offers comments on the lines. `sourceOf` gets the file's path as the diff names it. */
   comment?: { sessionId: string, sourceOf: (path: string) => DiffCommentSource }
+  /** Show the old and the new lines side by side. */
+  split?: boolean
+  /** What to draw above each hunk. Only for the diff of a single file. */
+  hunkBar?: HunkBar
 }
 
-export function DiffFiles({ diff, parsed: provided, untrackedPath, untrackedContent, resolveFold, comment }: DiffFilesProps) {
+const NO_FILES: ParsedDiff = { files: [] }
+
+export function DiffFiles({ parsed: provided, untrackedPath, untrackedContent, resolveFold, comment, split, hunkBar }: DiffFilesProps) {
   const parsed = useMemo(() => {
     if (untrackedPath !== undefined) {
       return {
@@ -131,10 +134,9 @@ export function DiffFiles({ diff, parsed: provided, untrackedPath, untrackedCont
         ],
       }
     }
-    return provided ?? parseUnifiedDiff(diff)
+    return provided ?? NO_FILES
   }, [
     provided,
-    diff,
     untrackedPath,
     untrackedContent,
   ])
@@ -230,6 +232,8 @@ export function DiffFiles({ diff, parsed: provided, untrackedPath, untrackedCont
         {expandable && fileExpanded && (
           <DiffRows
             segments={segments}
+            split={split}
+            hunkBar={parsed.files.length === 1 ? hunkBar : undefined}
             lang={langOfPath(to)}
             resolveFold={resolveFold !== undefined
               ? segment => loadFold(file, segment)

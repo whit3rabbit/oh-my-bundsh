@@ -41,7 +41,7 @@ export interface GitLaunch {
 }
 
 /** Commands that only look at refs and objects, so no filter, hook or monitor is involved. */
-const PLAIN = new Set(['rev-parse', 'symbolic-ref', 'for-each-ref', 'remote', 'worktree', 'tag', 'shortlog', 'config', 'log', 'show', 'ls-files'])
+const PLAIN = new Set(['rev-parse', 'symbolic-ref', 'for-each-ref', 'remote', 'worktree', 'tag', 'shortlog', 'config', 'log', 'show', 'ls-files', 'merge-base'])
 const READS = new Set([...PLAIN, 'status', 'diff', 'blame'])
 
 const NO_DIFF_PROGRAMS = ['--no-ext-diff', '--no-textconv', '--ignore-submodules=dirty']
@@ -99,6 +99,8 @@ const WRITES: Record<string, { keys: readonly RegExp[], hooks: readonly string[]
   'add': { keys: STORE, hooks: [] },
   'update-index': { keys: STORE, hooks: [] },
   'reset': { keys: STORE, hooks: [] },
+  // Also used to write files, so it gets the stricter keys.
+  'apply': { keys: CHECK_OUT, hooks: [] },
   'checkout': { keys: CHECK_OUT, hooks: [] },
   'switch': { keys: CHECK_OUT, hooks: [] },
   'commit': { keys: [...STORE, COMMIT], hooks: COMMIT_HOOKS },
@@ -106,12 +108,26 @@ const WRITES: Record<string, { keys: readonly RegExp[], hooks: readonly string[]
   'cherry-pick': { keys: [...CHECK_OUT, COMMIT], hooks: COMMIT_HOOKS },
   // `pre-push` is also how Git LFS uploads, so a push without it would publish pointers to files nobody has.
   'push': { keys: [COMMIT, NETWORK], hooks: ['pre-push'] },
+  'fetch': { keys: [NETWORK], hooks: [] },
+  'branch': { keys: [], hooks: [] },
+  'stash': { keys: CHECK_OUT, hooks: [] },
+  // Adding one writes files in a second step. Removing one first looks for changes, which runs the filters.
+  'worktree': { keys: CHECK_OUT, hooks: [] },
+  // Only to give one up, see `aborts`.
+  'merge': { keys: [...CHECK_OUT, COMMIT], hooks: ['pre-merge-commit', ...COMMIT_HOOKS] },
   'pull': { keys: [...CHECK_OUT, COMMIT, NETWORK], hooks: ['pre-merge-commit', ...COMMIT_HOOKS] },
+}
+
+/** Whether a command only reads. `worktree` is the one that does both. */
+function onlyReads(args: readonly string[], at: number): boolean {
+  const command = args[at] ?? ''
+  return READS.has(command) && (command !== 'worktree' || args[at + 1] === 'list')
 }
 
 /** Whether a command changes the repository, so that killing it can leave a lock behind. */
 export function writesRepository(args: readonly string[]): boolean {
-  return Object.hasOwn(WRITES, args.find(argument => !argument.startsWith('-')) ?? '')
+  const at = args.findIndex(argument => !argument.startsWith('-'))
+  return Object.hasOwn(WRITES, args[at] ?? '') && !onlyReads(args, at)
 }
 
 interface Setting { key: string, value: string, own: boolean }
@@ -237,7 +253,7 @@ async function hookOf(git: string, cwd: string, env: NodeJS.ProcessEnv, names: r
   return undefined
 }
 
-function inside(parent: string, child: string): boolean {
+export function inside(parent: string, child: string): boolean {
   const between = relative(parent, child)
   return between === '' || (between !== '..' && !between.startsWith(`..${sep}`) && !isAbsolute(between))
 }
@@ -305,21 +321,26 @@ export async function guardedGit(cwd: string, args: readonly string[]): Promise<
   if (git === undefined)
     throw new GitRefusedError('git was not found on PATH')
   const env = environment(cwd)
-  const read = READS.has(command)
-  const write = WRITES[command]
+  const read = onlyReads(args, at)
+  const write = read ? undefined : WRITES[command]
   if (!read && write === undefined)
     throw new GitRefusedError(`git ${command} is not a command of the sidebar`)
   const overrides = [...FIXED, 'color.ui=false', 'core.quotePath=false']
   let found: Setting[] = []
-  if (!PLAIN.has(command) && command !== 'init') {
+  if (!(read && PLAIN.has(command)) && command !== 'init') {
     found = await settings(git, cwd, env)
+    // Git looks for changes in the worktree before it removes it, and settings can apply to that worktree alone.
+    if (command === 'worktree' && args[at + 1] === 'remove')
+      found.push(...await settings(git, args.at(-1) as string, env))
     if (write !== undefined) {
       const partial = found.some(({ key }) => PARTIAL.test(key))
       const keys = partial ? [...write.keys, NETWORK] : write.keys
       const named = found.find(({ key, own }) => own && keys.some(pattern => pattern.test(key)))
       if (named !== undefined)
         refuse(`sets ${named.key}`, command)
-      const hook = await hookOf(git, cwd, env, write.hooks, found)
+      // Giving up a merge, pick or revert makes no commit. Only as the one argument: `-m --abort` is a message.
+      const aborts = args.length === at + 2 && args[at + 1] === '--abort'
+      const hook = await hookOf(git, cwd, env, aborts ? [] : write.hooks, found)
       if (hook !== undefined)
         refuse(`has a ${hook} hook`, command)
       if (!keys.includes(NETWORK)) {
@@ -335,7 +356,7 @@ export async function guardedGit(cwd: string, args: readonly string[]): Promise<
     env.GIT_NO_LAZY_FETCH = '1'
   // Local `file://` remotes run git-upload-pack/git-receive-pack without our config overrides or hooks.
   const partial = write !== undefined && found.some(({ key }) => PARTIAL.test(key))
-  if (command === 'push' || command === 'pull' || partial)
+  if (command === 'push' || command === 'pull' || command === 'fetch' || partial)
     overrides.push('protocol.file.allow=never')
   const policy: SandboxPolicy = read || command === 'init'
     ? { mode: read ? 'read-only' : 'workspace-write', workspaceRoot: read ? cwd : await realpath(cwd) }

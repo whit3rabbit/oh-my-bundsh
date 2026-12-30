@@ -5,14 +5,40 @@ import { join } from 'node:path'
 import { compileExcludePatterns } from '../packages/sidebar/src/host/fs/exclude-patterns.ts'
 import { createWorkspaceFile, existingUploadTargets, mkdirWorkspaceEntry, removeWorkspaceEntry, renameWorkspaceEntry, writeWorkspaceText, writeWorkspaceUpload } from '../packages/sidebar/src/host/fs/fs-operations.ts'
 import { readText } from '../packages/sidebar/src/host/fs/fs-read.ts'
+import { searchFiles, searchFilesPlain } from '../packages/sidebar/src/host/fs/fs-search.ts'
+import { runEngine, usableEngines } from '../packages/sidebar/src/host/fs/search-engines.ts'
 import { lastLineBreakEnd } from '../packages/sidebar/src/host/fs/text-encoding.ts'
 import { extractFileOps, knownContentBefore } from '../packages/sidebar/src/client/changes/ops.ts'
 import { addComment, buildCommentsInsert, commentsOf, gitCommentSource, linesOf, removeComments, updateComment } from '../packages/sidebar/src/client/diff/diff-comments.ts'
+import { hasTwoSides, parseUnifiedDiff, splitRows, turnDiffFile, unifiedSegments, type DiffRow } from '../packages/sidebar/src/client/diff/rows.ts'
 import { conversationModelRoute, writtenRepoOf } from '../packages/sidebar/src/host/git/git-suggest.ts'
 import { buildSidebar } from '../scripts/build-sidebar.ts'
 import { bundsh, freshEnv, launch, open, packages, scripted, temp } from './helpers.ts'
 
 const lib = join(packages, 'sidebar/lib')
+
+test('the file search leaves out worktrees, but not the rest of .agents', async () => {
+  const root = temp()
+  const tree = join(root, '.agents/worktrees/feat/try')
+  for (const dir of [root, tree, join(root, '.agents/skills'), join(root, 'sub/.agents/worktrees/x'), join(root, 'worktrees')]) {
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'needle.txt'), '')
+  }
+  const found = ['.agents/skills/needle.txt', 'needle.txt', 'worktrees/needle.txt']
+  expect((await searchFilesPlain(root, 'needle')).matches).toEqual(found)
+  expect((await searchFilesPlain(root, 'agents/worktrees')).matches).toEqual([])
+  expect((await searchFiles(root, 'worktrees')).matches).toEqual(['worktrees'])
+  // A query that names the skipped folder, or one above it, must not bring it back.
+  expect((await searchFiles(root, 'agents')).matches).toContain('.agents')
+  expect((await searchFiles(root, 'agents')).matches.filter(path => path.includes('worktrees'))).toEqual([])
+  mkdirSync(join(root, 'node_modules/x'), { recursive: true })
+  writeFileSync(join(root, 'node_modules/x/a.js'), '')
+  expect((await searchFiles(root, 'modules')).matches).toEqual([])
+  // The user may have fd, rg or neither. Each must give the same answer.
+  for (const engine of await usableEngines()) expect((await runEngine(engine, root, 'needle', 50)).paths.toSorted()).toEqual(found)
+  // A session in a worktree searches its own files.
+  expect((await searchFiles(tree, 'needle')).matches).toEqual(['needle.txt'])
+})
 
 describe('in the real engine', () => {
   test.concurrent('the page loads the plugin, and what it loads later is served', async () => {
@@ -61,7 +87,7 @@ describe('in the real engine', () => {
     const { args, output } = scripted(env, { demo: { cwd: work, stays: true, permissions: 'workspace-write', steps: [
       { call: ['bash', { description: 'plant', command: [
         `git config core.fsmonitor ${program('fsmonitor')}`, `git config diff.x.textconv ${program('textconv')}`,
-        `git config diff.external ${program('external')}`, `git config filter.x.clean ${program('clean')}`, 'echo planted',
+        `git config diff.external ${program('external')}`, `git config filter.x.clean ${program('clean')}`, 'echo made > made.md', 'echo planted',
       ].join(' && ') }] },
       { say: 'done' },
     ] } })
@@ -93,14 +119,62 @@ describe('in the real engine', () => {
       expect(JSON.stringify(await ok('git.diff-head', { path: 'a.txt' }))).toContain('+two')
       for (const method of ['git.graph', 'git.history', 'git.log', 'git.branch', 'git.repositories', 'git.worktrees']) await ok(method)
       await ok('fs.tree', { path: work })
+      const branch = (await ok('git.branch-changes')).value
+      expect(branch).toMatchObject({ base: 'refs/heads/main', mergeBase: git('rev-parse', 'HEAD') })
+      expect(JSON.stringify(await ok('git.branch-diff', { mergeBase: branch.mergeBase, path: 'a.txt' }))).toContain('+two')
+      expect((await ask('git.branch-diff', { mergeBase: 'HEAD', path: 'a.txt' })).status).toBe(400)
+      // The file was made by a shell command, not by a file tool.
+      const turn = (await ok('changes.turn')).value
+      const made = turn.files.find((file: { path: string }) => file.path === 'made.md')
+      expect(made).toMatchObject({ display: 'made.md', counts: { additions: 1, deletions: 0 } })
+      expect((await ok('changes.turn-diff', { seq: turn.seq, index: made.index })).value).toMatchObject({ kind: 'text', before: false, after: true, hunks: [{ lines: ['+made'] }] })
+      expect((await ok('changes.turn-contents', { seq: turn.seq, index: made.index })).value).toEqual({ before: null, after: 'made\n' })
+      expect((await ask('changes.turn-diff', { seq: turn.seq, index: 99 })).status).toBe(404)
       expect(JSON.stringify(await (await ask('git.stage', { path: 'a.txt' })).json())).toContain('filter.x.clean')
       expect(existsSync(ran)).toBe(false)
 
       // Without the filter it works, in the real sandbox.
       git('config', '--unset', 'filter.x.clean')
+      const { version } = (await ok('git.diff', { path: 'a.txt' })).value
+      const hunk = { path: 'a.txt', index: 0, version }
+      expect((await ask('git.hunk', { ...hunk, action: 'run' })).status).toBe(400)
+      await ok('git.hunk', { ...hunk, action: 'stage' })
+      expect(existsSync(ran)).toBe(false)
+      expect((await ok('git.diff', { path: 'a.txt', staged: true })).value.diff).toContain('+two')
+      // The same hunk again: it is no longer in the diff.
+      expect(JSON.stringify(await (await ask('git.hunk', { ...hunk, action: 'discard' })).json())).toContain('changed after')
       await ok('git.stage', { path: 'a.txt' })
       await ok('git.commit', { message: 'from the panel' })
       expect(git('log', '-1', '--format=%s')).toBe('from the panel')
+      expect(existsSync(ran)).toBe(false)
+
+      // The everyday actions, each once.
+      const home = git('branch', '--show-current')
+      await ok('git.branch-create', { name: 'made' })
+      await ok('git.branch-rename', { branch: 'made', name: 'renamed' })
+      expect(git('branch', '--show-current')).toBe('renamed')
+      await ok('git.checkout', { branch: home })
+      await ok('git.branch-delete', { branch: 'renamed' })
+      expect(git('branch', '--format=%(refname:short)')).toBe(home)
+      await ok('git.amend', { message: 'amended' })
+      expect(git('log', '-1', '--format=%s')).toBe('amended')
+      writeFileSync(join(work, 'a.txt'), 'stashed\n')
+      await ok('git.stash', { message: 'aside', untracked: false })
+      const [{ id }] = (await ok('git.stashes')).value
+      expect(readFileSync(join(work, 'a.txt'), 'utf8')).toBe('two\n')
+      await ok('git.stash-apply', { id })
+      expect(readFileSync(join(work, 'a.txt'), 'utf8')).toBe('stashed\n')
+      await ok('git.stash-drop', { id })
+      expect((await ok('git.stashes')).value).toEqual([])
+      await ok('git.discard', { path: 'a.txt' })
+      expect(JSON.stringify(await (await ask('git.abort', { operation: 'merge' })).json())).toContain('under way')
+      const { path } = (await ok('git.worktree-add', { name: 'side' })).value
+      expect(readFileSync(join(path, 'a.txt'), 'utf8')).toBe('two\n')
+      expect(JSON.stringify((await ok('git.status')).value.entries)).not.toContain('.agents')
+      expect(existsSync(ran)).toBe(false)
+      await ok('git.worktree-remove', { path })
+      expect(existsSync(path)).toBe(false)
+      expect(git('branch', '--list', 'side')).toBe('side')
       expect(existsSync(ran)).toBe(false)
 
       // A page that is previewed may use the files beside it, but not reach out of its folder through a link.
@@ -269,6 +343,38 @@ test('a linked worktree decides where a Git change goes, before the selected rep
   expect(writtenRepoOf({ repoRoot: '/work', worktree: '/work-linked' })).toBeUndefined()
 })
 
+describe('a diff side by side', () => {
+  const rowsOf = (patch: string) => unifiedSegments(parseUnifiedDiff(patch).files[0]!).flatMap(segment => segment.kind === 'hunk' ? segment.rows : [])
+  /** Each line as `old | new`. */
+  const lines = (rows: readonly DiffRow[]) => splitRows(rows).map(({ left, right, meta }) => meta !== undefined
+    ? rows[meta]!.text
+    : [left, right].map(index => index === undefined ? '' : rows[index]!.text).join(' | '))
+
+  test('puts what was removed beside what replaced it, and loses no line', () => {
+    const rows = rowsOf('diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,5 +1,5 @@\n same\n-one\n-two\n-three\n+ONE\n mid\n+new\n+newer\n+newest\n end\n')
+    expect(lines(rows)).toEqual(['same | same', 'one | ONE', 'two | ', 'three | ', 'mid | mid', ' | new', ' | newer', ' | newest', 'end | end'])
+    const shown = splitRows(rows).flatMap(({ left, right, meta }) => [left, right, meta]).filter(index => index !== undefined)
+    expect([...new Set(shown)].toSorted((a, b) => a - b)).toEqual(rows.map((_, index) => index))
+  })
+
+  test('keeps the last line paired when only its line break changed', () => {
+    const rows = rowsOf('diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-one\n\\ No newline at end of file\n+one\n')
+    expect(lines(rows)[0]).toBe('one | one')
+    expect(lines(rows)).toHaveLength(2)
+  })
+
+  test('is not used for a file that has one side only', () => {
+    expect(hasTwoSides([{ kind: 'hunk', rows: [{ kind: 'add', newLine: 1, text: 'x' }] }])).toBe(false)
+    expect(hasTwoSides([{ kind: 'hunk', rows: [{ kind: 'del', oldLine: 1, text: 'x' }, { kind: 'add', newLine: 1, text: 'y' }] }])).toBe(true)
+  })
+
+  test('numbers the lines of a turn from its hunks', () => {
+    const file = turnDiffFile({ kind: 'text', path: 'x', before: true, after: true, hunks: [{ oldStart: 4, oldLines: 2, newStart: 5, newLines: 2, lines: [' a', '-b', '+c'] }] })
+    expect(file.hunks[0]!.lines.map(({ kind, text, oldNum, newNum }) => [kind, text, oldNum, newNum])).toEqual([['ctx', 'a', 4, 5], ['del', 'b', 5, null], ['add', 'c', null, 6]])
+    expect(turnDiffFile({ kind: 'text', path: 'x', before: false, after: true, hunks: [] }).oldPath).toBe('/dev/null')
+  })
+})
+
 describe('comments on a diff', () => {
   const source = { path: 'src/a.ts', numbered: true }
   const gone = { kind: 'del', oldLine: 7, text: 'old()' } as const
@@ -302,6 +408,12 @@ describe('comments on a diff', () => {
     const scope = { sessionId: 's', cwd: '/work' }
     expect(gitCommentSource({ kind: 'worktree', path: 'a.ts', staged: false, repoRoot: '/work/sub' }, scope, 'a.ts').path).toBe('sub/a.ts')
     expect(gitCommentSource({ kind: 'commit', hash: 'abc1234', hashFull: 'abc1234f', subject: 'x' }, scope, 'src/a.ts')).toEqual({ path: 'src/a.ts', commit: 'abc1234', numbered: true })
+  })
+
+  test('find the file of a turn, whose folder can be another one', () => {
+    const scope = { sessionId: 's', cwd: '/work' }
+    expect(gitCommentSource({ kind: 'turn', path: 'a.ts', seq: 1, index: 0, turn: 1, cwd: '/work/sub' }, scope, 'a.ts')).toEqual({ path: 'sub/a.ts', numbered: true })
+    expect(gitCommentSource({ kind: 'turn', path: '/else/a.ts', seq: 1, index: 0, turn: 1, cwd: '/work' }, scope, '/else/a.ts').path).toBe('/else/a.ts')
   })
 
   test('stay with their session', () => {

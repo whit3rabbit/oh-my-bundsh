@@ -23,7 +23,7 @@ The tools are the engine's own ([dsh-experimental-tool-worktree](https://github.
 
 The engine can remove a worktree when you archive the session that made it. We turned that off. It runs Git outside the sandbox, and Git then runs filters from the repository's configuration, which the agent and the code it runs can change. In our test, that let a confined agent write outside its directory.
 
-To remove a worktree yourself:
+To remove a worktree yourself, choose it in the **⋯** menu of the [sidebar](../sidebar)'s Git tab, under **Worktree**, and then **Remove this worktree**. You can also create one there, and open a session in it, without this plugin. Or in a terminal:
 
 ```sh
 git worktree remove .agents/worktrees/<name>

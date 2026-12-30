@@ -1,10 +1,14 @@
 import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { abort, amend, applyStash, createBranch, deleteBranch, dropStash, fetchRemote, renameBranch, stash, stashes } from '../packages/sidebar/src/host/git/actions.ts'
+import { branchChanges, branchDiff } from '../packages/sidebar/src/host/git/branch-changes.ts'
 import * as git from '../packages/sidebar/src/host/git/git.ts'
 import { gitGraph, gitHistory } from '../packages/sidebar/src/host/git/git-graph.ts'
 import { useSandbox } from '../packages/sidebar/src/host/git/guard.ts'
+import { applyHunk, fileDiff, type HunkAction } from '../packages/sidebar/src/host/git/hunks.ts'
+import { addWorktree, removeWorktree } from '../packages/sidebar/src/host/git/worktrees.ts'
 
 // Everything here is configuration that a repository, or an agent that may write to one, can plant. No operation of
 // the panel may run it. The sandbox is a stand-in that confines nothing, so what these tests show is that Git never
@@ -88,6 +92,7 @@ describe('nothing a repository configures runs when the panel reads it:', () => 
       const status = await git.status(work)
       expect(status.entries.map(entry => entry.path)).toContain('a.txt')
       expect(await git.diff(work, 'a.txt', false)).toContain('+two')
+      expect((await fileDiff(work, 'a.txt', false)).diff).toContain('+two')
       expect(await git.diffHead(work, 'a.txt')).toContain('+two')
       expect(await git.commitDiff(work, head)).toContain('diff --git')
       expect(await git.show(work, 'HEAD', 'a.txt')).toBe('one\n')
@@ -98,7 +103,11 @@ describe('nothing a repository configures runs when the panel reads it:', () => 
       await git.commitInfo(work, head)
       await git.branches(work)
       await git.worktrees(work)
+      await stashes(work)
       await git.repositories(work)
+      const changed = await branchChanges(work, 'refs/heads/main')
+      expect(changed.files.map(file => file.path)).toContain('a.txt')
+      expect(await branchDiff(work, changed.mergeBase!, 'a.txt')).toContain('+two')
       expect(canaries()).toEqual([])
       expect(new Set(confined.map(policy => policy.mode))).toEqual(new Set(['read-only']))
     })
@@ -127,6 +136,69 @@ const branch = (): void => {
   raw(work, 'commit', '-qm', 'second')
   raw(work, 'switch', '-q', 'main')
 }
+
+describe('what the branch changed', () => {
+  const list = async (base?: string) => (await branchChanges(work, base)).files.map(({ letter, path }) => `${letter} ${path}`)
+
+  test('is compared with where it left the other branch, and includes what is not committed', async () => {
+    writeFileSync(join(work, 'long.txt'), 'line\n'.repeat(20))
+    raw(work, 'add', '.')
+    raw(work, 'commit', '-qm', 'long')
+    branch()
+    // Only on main, after the branch left it: no change of the branch.
+    writeFileSync(join(work, 'main.txt'), 'm\n')
+    raw(work, 'add', '.')
+    raw(work, 'commit', '-qm', 'main only')
+    raw(work, 'switch', '-q', 'other')
+    raw(work, 'mv', 'long.txt', 'renamed.txt')
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    writeFileSync(join(work, '-ä [x].txt'), 'new\n')
+    const changes = await branchChanges(work)
+    expect(changes).toMatchObject({ base: 'refs/heads/main', mergeBase: raw(work, 'merge-base', 'main', 'other').trim(), truncated: false })
+    expect(changes.bases.toSorted()).toEqual(['refs/heads/main', 'refs/heads/other'])
+    expect(changes.files).toEqual([
+      { path: '-ä [x].txt', letter: '?' },
+      { path: 'a.txt', letter: 'M', counts: { additions: 1, deletions: 1 } },
+      { path: 'b.txt', letter: 'A', counts: { additions: 1, deletions: 0 } },
+      { path: 'renamed.txt', oldPath: 'long.txt', letter: 'R', counts: { additions: 0, deletions: 0 } },
+    ])
+    expect(await branchDiff(work, changes.mergeBase!, 'renamed.txt', 'long.txt')).toContain('rename from long.txt')
+    expect(await list('refs/heads/other')).toEqual(['? -ä [x].txt', 'M a.txt', 'R renamed.txt'])
+  })
+
+  test('takes the default branch of the remote, and that instead of one that is gone', async () => {
+    raw(work, 'update-ref', 'refs/remotes/origin/trunk', 'HEAD')
+    raw(work, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk')
+    expect(await branchChanges(work)).toMatchObject({ base: 'refs/remotes/origin/trunk', bases: expect.arrayContaining(['refs/heads/main']) })
+    expect((await branchChanges(work, '--output=x')).base).toBe('refs/remotes/origin/trunk')
+    expect((await branchChanges(work)).bases).not.toContain('refs/remotes/origin/HEAD')
+  })
+
+  test('says when there is nothing to compare with', async () => {
+    raw(work, 'switch', '-q', '--orphan', 'alone')
+    raw(work, 'commit', '-qm', 'alone', '--allow-empty')
+    const apart = await branchChanges(work)
+    expect(apart).toMatchObject({ base: 'refs/heads/main', files: [] })
+    expect(apart.mergeBase).toBeUndefined()
+    raw(work, 'branch', '-qD', 'main')
+    expect((await branchChanges(work)).base).toBeUndefined()
+  })
+
+  test('lists a file in a conflict once, as changed', async () => {
+    raw(work, 'switch', '-qc', 'other')
+    writeFileSync(join(work, 'a.txt'), 'theirs\n')
+    raw(work, 'commit', '-qam', 'theirs')
+    raw(work, 'switch', '-q', 'main')
+    writeFileSync(join(work, 'a.txt'), 'ours\n')
+    raw(work, 'commit', '-qam', 'ours')
+    Bun.spawnSync(['git', '-C', work, 'merge', '-q', 'other'])
+    expect(await list('refs/heads/other')).toEqual(['M a.txt'])
+  })
+
+  test('only a commit id is a commit', () => {
+    expect(branchDiff(work, '--output=x', 'a.txt')).rejects.toThrow('commit id')
+  })
+})
 
 describe('writing', () => {
   test('stages, commits, discards, switches, reverts and picks, and may write to that repository only', async () => {
@@ -171,8 +243,11 @@ describe('writing', () => {
     const head = raw(work, 'rev-parse', 'other')
     rmSync(ran, { force: true })
     for (const write of [
-      () => git.stage(work, undefined), () => git.discard(work, 'a.txt'), () => git.commit(work, 'x'), () => git.checkout(work, 'other'),
+      () => git.stage(work, undefined), () => git.discard(work, 'a.txt'),
+      ...(['stage', 'discard'] as const).map(action => async () => applyHunk(work, 'a.txt', action, 0, (await fileDiff(work, 'a.txt', false)).version!)),
+      () => git.commit(work, 'x'), () => git.checkout(work, 'other'),
       () => git.revert(work, head), () => git.cherryPick(work, head), () => git.pull(work),
+      () => amend(work, 'x'), () => createBranch(work, 'new'), () => stash(work, undefined, false),
     ]) await expect(write()).rejects.toThrow(/filter\.x\.clean.*terminal/s)
     expect(canaries()).toEqual([])
   })
@@ -286,6 +361,10 @@ describe('writing', () => {
       writeFileSync(join(work, 'a.txt'), 'two\n')
       raw(work, 'commit', '-qam', 'more')
       await git.push(work)
+      await fetchRemote(other)
+      expect(raw(other, 'rev-parse', 'origin/main')).toBe(raw(work, 'rev-parse', 'HEAD'))
+      expect(readFileSync(join(other, 'a.txt'), 'utf8')).toBe('one\n')
+      await expect(amend(work, 'changed')).rejects.toThrow('already on origin/main')
       await git.pull(other)
       expect(readFileSync(join(other, 'a.txt'), 'utf8')).toBe('two\n')
 
@@ -297,6 +376,7 @@ describe('writing', () => {
         raw(work, 'config', key, value)
         await expect(git.push(work)).rejects.toThrow(/terminal/)
         await expect(git.pull(work)).rejects.toThrow(/terminal/)
+        await expect(fetchRemote(work)).rejects.toThrow(/terminal/)
         raw(work, 'config', '--unset', key)
       }
       const config = readFileSync(join(work, '.git/config'), 'utf8')
@@ -317,6 +397,7 @@ describe('writing', () => {
       raw(work, 'commit', '-q', '--allow-empty', '-m', 'third')
       await expect(git.push(work)).rejects.toThrow(/transport 'file' not allowed/)
       await expect(git.pull(work)).rejects.toThrow(/transport 'file' not allowed/)
+      await expect(fetchRemote(work)).rejects.toThrow(/transport 'file' not allowed/)
       // pull.rebase=interactive + sequence.editor must never execute.
       raw(work, 'remote', 'set-url', 'origin', url)
       raw(work, 'config', 'pull.rebase', 'interactive')
@@ -331,6 +412,401 @@ describe('writing', () => {
       await daemon.exited
     }
   })
+})
+
+describe('everyday actions', () => {
+  const file = (): string => readFileSync(join(work, 'a.txt'), 'utf8')
+  const current = (): string => raw(work, 'branch', '--show-current')
+
+  test('create, rename and delete a branch, and keep what is not committed', async () => {
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    await createBranch(work, 'feat/ä')
+    expect(current()).toBe('feat/ä')
+    expect(file()).toBe('two\n')
+    await renameBranch(work, 'feat/ä', 'zz')
+    // The graph names the current branch first, also when another one is at the same commit.
+    expect((await gitGraph(work)).entries[0]!.refs).toEqual(['HEAD', 'zz', 'main'])
+    await renameBranch(work, 'zz', 'feat/b')
+    expect(current()).toBe('feat/b')
+    for (const name of ['', '-f', '--orphan', '@{-1}', 'a b', 'x..y', 'main']) {
+      await expect(createBranch(work, name)).rejects.toThrow()
+      await expect(renameBranch(work, 'feat/b', name)).rejects.toThrow()
+    }
+    await expect(deleteBranch(work, 'feat/b')).rejects.toThrow()
+    raw(work, 'commit', '-qam', 'more')
+    raw(work, 'switch', '-q', 'main')
+    await expect(deleteBranch(work, 'feat/b')).rejects.toThrow('not fully merged')
+    await expect(deleteBranch(work, '-D')).rejects.toThrow('not found')
+    raw(work, 'merge', '-q', 'feat/b')
+    await deleteBranch(work, 'feat/b')
+    expect(raw(work, 'branch', '--format=%(refname:short)')).toBe('main')
+  })
+
+  test('change the last commit, unless a remote branch has it', async () => {
+    const first = raw(work, 'rev-parse', 'HEAD')
+    raw(work, 'update-ref', 'refs/remotes/origin/main', first)
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    raw(work, 'add', '.')
+    await expect(amend(work, undefined)).rejects.toThrow('already on origin/main')
+    expect(raw(work, 'rev-parse', 'HEAD')).toBe(first)
+    raw(work, 'commit', '-qm', 'second')
+    writeFileSync(join(work, 'b.txt'), 'b\n')
+    raw(work, 'add', '.')
+    await amend(work, undefined)
+    expect(raw(work, 'log', '-1', '--format=%s %P')).toBe(`second ${first}`)
+    expect(raw(work, 'show', '--name-only', '--format=')).toBe('a.txt\nb.txt')
+    // A message is never an option, not even the one that lets a merge be given up past a hook.
+    script(join(work, '.git/hooks/pre-commit'), 'pre-commit')
+    for (const message of ['--abort', 'x']) await expect(amend(work, message)).rejects.toThrow(/pre-commit.*terminal/s)
+    await expect(git.commit(work, '--abort')).rejects.toThrow(/pre-commit.*terminal/s)
+    rmSync(join(work, '.git/hooks/pre-commit'))
+    await amend(work, '--abort')
+    expect(raw(work, 'log', '-1', '--format=%s')).toBe('--abort')
+    expect(canaries()).toEqual([])
+  })
+
+  test('stash, list, apply and delete, by what a stash holds and not by its position', async () => {
+    expect(await stashes(work)).toEqual([])
+    await expect(stash(work, undefined, true)).rejects.toThrow('nothing to stash')
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    writeFileSync(join(work, 'new.txt'), 'new\n')
+    await stash(work, '--all "x"', false)
+    expect([file(), existsSync(join(work, 'new.txt'))]).toEqual(['one\n', true])
+    await stash(work, undefined, true)
+    expect(existsSync(join(work, 'new.txt'))).toBe(false)
+    const [second, first] = await stashes(work)
+    expect(first!.message).toBe('On main: --all "x"')
+    expect(Math.abs(Date.now() - first!.time)).toBeLessThan(60_000)
+    await applyStash(work, first!.id)
+    expect(file()).toBe('two\n')
+    expect(await stashes(work)).toHaveLength(2)
+    await dropStash(work, first!.id)
+    expect((await stashes(work)).map(entry => entry.id)).toEqual([second!.id])
+    for (const id of [first!.id, 'HEAD', '--index']) {
+      await expect(applyStash(work, id)).rejects.toThrow('gone')
+      await expect(dropStash(work, id)).rejects.toThrow('gone')
+    }
+    await applyStash(work, second!.id)
+    expect(readFileSync(join(work, 'new.txt'), 'utf8')).toBe('new\n')
+  })
+
+  test('a stash that conflicts says so and stays', async () => {
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    await stash(work, undefined, false)
+    writeFileSync(join(work, 'a.txt'), 'three\n')
+    raw(work, 'commit', '-qam', 'three')
+    await expect(applyStash(work, (await stashes(work))[0]!.id)).rejects.toThrow('still there')
+    expect(raw(work, 'status', '--porcelain')).toContain('UU a.txt')
+    expect(await stashes(work)).toHaveLength(1)
+  })
+
+  test('give up a merge, a cherry-pick and a revert, also where a hook would check a commit', async () => {
+    for (const [name, content] of [['other', 'theirs\n'], ['main', 'ours\n']] as const) {
+      raw(work, 'switch', '-q', ...(name === 'main' ? [name] : ['-c', name]))
+      writeFileSync(join(work, 'a.txt'), content)
+      raw(work, 'commit', '-qam', name)
+    }
+    writeFileSync(join(work, 'a.txt'), 'last\n')
+    raw(work, 'commit', '-qam', 'last')
+    script(join(work, '.git/hooks/pre-commit'), 'pre-commit')
+    const head = raw(work, 'rev-parse', 'HEAD')
+    for (const [operation, commits] of [['merge', ['other']], ['cherry-pick', ['other']], ['revert', ['HEAD~1']], ['cherry-pick', ['other', 'main~1']]] as const) {
+      expect((await git.status(work)).operation).toBeUndefined()
+      await expect(abort(work, operation)).rejects.toThrow('under way')
+      Bun.spawnSync(['git', '-C', work, operation, ...commits])
+      expect((await git.status(work)).operation).toBe(operation)
+      expect(file()).toContain('<<<<<<<')
+      await expect(abort(work, operation === 'merge' ? 'revert' : 'merge')).rejects.toThrow('under way')
+      await abort(work, operation)
+      expect(file()).toBe('last\n')
+      expect(raw(work, 'rev-parse', 'HEAD')).toBe(head)
+    }
+    await expect(abort(work, 'push')).rejects.toThrow('under way')
+    expect(canaries()).toEqual([])
+  })
+
+  test('start nothing that the repository names', async () => {
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    await stash(work, undefined, false)
+    const { id } = (await stashes(work))[0]!
+    for (const [key, value] of [['core.fsmonitor', sh('fsmonitor')], ['diff.external', sh('external')], ['core.pager', sh('pager')], ['core.editor', sh('editor')], ['commit.verbose', 'true']] as const) raw(work, 'config', key, value)
+    for (const hook of ['post-checkout', 'reference-transaction', 'post-index-change', 'post-rewrite', 'post-commit']) script(join(work, '.git/hooks', hook), hook)
+    rmSync(ran, { force: true })
+    confined.length = 0
+    await applyStash(work, id)
+    await dropStash(work, id)
+    await createBranch(work, 'b')
+    await renameBranch(work, 'b', 'c')
+    await git.stage(work, undefined)
+    await amend(work, undefined)
+    writeFileSync(join(work, 'a.txt'), 'x\n')
+    await stash(work, undefined, true)
+    expect(canaries()).toEqual([])
+    for (const policy of confined.filter(policy => policy.mode !== 'read-only')) expect(policy).toEqual({ mode: 'workspace-write', workspaceRoot: work, additionalWritableRoots: [] })
+    raw(work, 'config', 'merge.x.driver', sh('merge'))
+    await expect(applyStash(work, (await stashes(work))[0]!.id)).rejects.toThrow(/merge\.x\.driver.*terminal/s)
+  })
+})
+
+describe('worktrees', () => {
+  const at = (name: string): string => join(work, '.agents/worktrees', name)
+  const branches = (): string[] => raw(work, 'branch', '--format=%(refname:short)').split('\n')
+  const add = async (name: string, cwd = work): Promise<string> => (await addWorktree(cwd, name)).path
+  const remove = async (path: string, busy: string[] = [], cwd = work): Promise<void> => removeWorktree(cwd, path, busy)
+
+  test('create one for a new branch, for one that exists and for one of a remote, and remove them', async () => {
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    expect(await add('feat/ä')).toBe(at('feat/ä'))
+    expect(raw(at('feat/ä'), 'branch', '--show-current')).toBe('feat/ä')
+    expect(raw(at('feat/ä'), 'status', '--porcelain')).toBe('')
+    expect(readFileSync(join(at('feat/ä'), 'a.txt'), 'utf8')).toBe('one\n')
+    // The checkout itself keeps its branch and changes, and does not see the new folder.
+    expect(raw(work, 'status', '--porcelain')).toBe('M a.txt')
+    expect(raw(work, 'branch', '--show-current')).toBe('main')
+    raw(work, 'commit', '-qam', 'second')
+    raw(work, 'branch', 'there', 'HEAD~1')
+    raw(work, 'remote', 'add', 'origin', 'https://example.invalid/x.git')
+    raw(work, 'update-ref', 'refs/remotes/origin/far', 'HEAD~1')
+    await add('there')
+    await add('far')
+    for (const name of ['there', 'far']) expect(raw(at(name), 'log', '-1', '--format=%s')).toBe('first')
+    expect(raw(at('far'), 'rev-parse', '--abbrev-ref', '@{upstream}')).toBe('origin/far')
+    // From a worktree, a new branch starts at its commit, and the folder is still that of the main checkout.
+    expect(await add('next', at('there'))).toBe(at('next'))
+    expect(raw(at('next'), 'log', '-1', '--format=%s')).toBe('first')
+    expect((await git.worktrees(work)).map(entry => [entry.branch, entry.main])).toEqual([['main', true], ['far', false], ['feat/ä', false], ['next', false], ['there', false]])
+    for (const name of ['feat/ä', 'there', 'far', 'next']) {
+      await remove(at(name))
+      expect(existsSync(at(name))).toBe(false)
+    }
+    expect(await git.worktrees(work)).toHaveLength(1)
+    expect(branches()).toEqual(['far', 'feat/ä', 'main', 'next', 'there'])
+    expect(await add('there')).toBe(at('there'))
+  })
+
+  test('refuse a name or folder that leads elsewhere', async () => {
+    for (const name of ['', '-f', '@{-1}', '../x', 'a/../../x', '/x', 'a//b', '.git', 'a/.b', 'a b', 'x..y', 'a\\b', 'c:d', 'HEAD', 'x.lock', '*']) await expect(add(name)).rejects.toThrow()
+    await expect(add('main')).rejects.toThrow('already')
+    expect(branches()).toEqual(['main'])
+    expect(await git.worktrees(work)).toHaveLength(1)
+    await add('a')
+    raw(at('a'), 'switch', '-qc', 'other')
+    raw(work, 'branch', '-d', 'a')
+    await expect(add('a/b')).rejects.toThrow('already in the folder')
+    const outside = `${work}-outside`
+    mkdirSync(outside)
+    symlinkSync(outside, at('link'))
+    await expect(add('link/x')).rejects.toThrow('not a folder')
+    rmSync(join(work, '.agents'), { recursive: true })
+    symlinkSync(outside, join(work, '.agents'))
+    await expect(add('x')).rejects.toThrow('not a folder')
+    expect(readdirSync(outside)).toEqual([])
+    rmSync(join(work, '.agents'))
+    for (const remote of ['one', 'two']) raw(work, 'update-ref', `refs/remotes/${remote}/both`, 'HEAD')
+    await expect(add('both')).rejects.toThrow('Several remotes')
+  })
+
+  test('keep a worktree where removing it could lose work', async () => {
+    const path = await add('b')
+    const refused = async (why: string, target = path, busy: string[] = [], cwd = work): Promise<void> => {
+      await expect(remove(target, busy, cwd)).rejects.toThrow(why)
+      expect(existsSync(join(target, 'a.txt'))).toBe(true)
+    }
+    await refused('main checkout', work, [], path)
+    await refused('this session', path, [], path)
+    await refused('working in it', path, [join(path, 'deep')])
+    writeFileSync(join(path, 'new.txt'), 'new\n')
+    await refused('not committed')
+    raw(path, 'add', '.')
+    await refused('not committed')
+    raw(path, 'commit', '-qm', 'only here')
+    await refused('no other branch')
+    raw(path, 'switch', '-q', '--detach')
+    raw(work, 'branch', '-f', 'b', 'main')
+    await refused('no other branch')
+    raw(path, 'switch', '-qC', 'b')
+    // A remote branch that has the commits is enough.
+    raw(work, 'update-ref', 'refs/remotes/origin/b', 'b')
+    raw(path, 'worktree', 'add', '-q', join(path, 'inner'), '-b', 'inner')
+    writeFileSync(join(work, '.git/info/exclude'), 'inner\n')
+    await refused('another worktree')
+    raw(work, 'worktree', 'remove', join(path, 'inner'))
+    raw(work, 'worktree', 'lock', path)
+    await refused('locked')
+    raw(work, 'worktree', 'unlock', path)
+    const outside = `${work}-elsewhere`
+    raw(work, 'worktree', 'add', '-q', outside, '-b', 'elsewhere')
+    await refused('outside the folder', outside)
+    await expect(remove(`${work}-unknown`)).rejects.toThrow('unknown linked worktree')
+    await remove(path, [work, outside])
+    expect(existsSync(path)).toBe(false)
+  })
+
+  test('start nothing that the repository names, and write only to it', async () => {
+    for (const [key, value] of [['core.fsmonitor', sh('fsmonitor')], ['core.pager', sh('pager')], ['core.editor', sh('editor')]] as const) raw(work, 'config', key, value)
+    for (const hook of ['post-checkout', 'reference-transaction', 'post-index-change']) script(join(work, '.git/hooks', hook), hook)
+    rmSync(ran, { force: true })
+    confined.length = 0
+    const path = await add('b')
+    await remove(path)
+    expect(canaries()).toEqual([])
+    const writes = confined.filter(policy => policy.mode !== 'read-only')
+    const main = { mode: 'workspace-write', workspaceRoot: work, additionalWritableRoots: [] }
+    expect(writes).toEqual([main, { mode: 'workspace-write', workspaceRoot: path, additionalWritableRoots: [join(work, '.git')] }, main])
+  })
+
+  test('stop at a filter, also one that only the worktree has', async () => {
+    raw(work, 'config', 'filter.x.smudge', sh('smudge'))
+    await expect(add('b')).rejects.toThrow(/filter\.x\.smudge.*terminal/s)
+    expect(branches()).toEqual(['main'])
+    raw(work, 'config', '--unset', 'filter.x.smudge')
+    const path = await add('b')
+    writeFileSync(join(work, 'planted'), `[filter "x"]\n\tclean = "${sh('clean')}"\n\tsmudge = "${sh('smudge')}"\n`)
+    writeFileSync(join(work, '.git/info/exclude'), 'planted\n')
+    raw(work, 'config', 'includeIf.onbranch:b.path', '../planted')
+    raw(work, 'config', 'includeIf.onbranch:c.path', '../planted')
+    // Git compares a file whose time changed, and asks the filter for it.
+    writeFileSync(join(path, 'a.txt'), 'one\n')
+    rmSync(ran, { force: true })
+    await expect(remove(path)).rejects.toThrow(/filter\.x\..*terminal/s)
+    expect(existsSync(path)).toBe(true)
+    await expect(add('c')).rejects.toThrow(/was made.*filter\.x\./s)
+    expect(canaries()).toEqual([])
+  })
+})
+
+describe('one hunk', () => {
+  const lines = (change: Record<number, string> = {}, end = '\n'): string => Array.from({ length: 40 }, (_, at) => change[at + 1] ?? `line ${at + 1}`).join(end) + end
+  const commit = (name: string, content: string | Buffer): void => {
+    writeFileSync(join(work, name), content)
+    raw(work, 'add', '.')
+    raw(work, 'commit', '-qm', 'file')
+  }
+  const act = async (name: string, action: HunkAction, index: number): Promise<void> =>
+    applyHunk(work, name, action, index, (await fileDiff(work, name, action === 'unstage')).version!)
+  const bytes = (name: string): Buffer => readFileSync(join(work, name))
+  const index = (name: string): Buffer => Buffer.from(Bun.spawnSync(['git', '-C', work, 'show', `:${name}`]).stdout)
+
+  test('is staged, unstaged and discarded alone, also with a name and settings that Git treats specially', async () => {
+    const name = '-ä [x] "q".md'
+    for (const [key, value] of [['diff.noprefix', 'true'], ['apply.whitespace', 'fix'], ['apply.ignoreWhitespace', 'change'], ['diff.suppressBlankEmpty', 'true']]) raw(work, 'config', key!, value!)
+    commit(name, lines({ 4: '' }))
+    chmodSync(join(work, name), 0o755)
+    raw(work, 'commit', '-qam', 'mode')
+    const both = lines({ 2: 'two  ', 4: '', 30: 'thirty\t' })
+    writeFileSync(join(work, name), both)
+    confined.length = 0
+    await act(name, 'stage', 1)
+    expect(index(name).toString()).toBe(lines({ 4: '', 30: 'thirty\t' }))
+    expect(bytes(name).toString()).toBe(both)
+    await act(name, 'stage', 0)
+    expect(index(name).toString()).toBe(both)
+    await act(name, 'unstage', 0)
+    expect(index(name).toString()).toBe(lines({ 4: '', 30: 'thirty\t' }))
+    await act(name, 'unstage', 0)
+    expect(raw(work, 'diff', '--cached')).toBe('')
+    expect(bytes(name).toString()).toBe(both)
+    await act(name, 'discard', 0)
+    expect(bytes(name).toString()).toBe(lines({ 4: '', 30: 'thirty\t' }))
+    expect(statSync(join(work, name)).mode & 0o777).toBe(0o755)
+    const writes = confined.filter(policy => policy.mode !== 'read-only')
+    expect(writes).toHaveLength(5)
+    for (const policy of writes) expect(policy).toEqual({ mode: 'workspace-write', workspaceRoot: work, additionalWritableRoots: [] })
+  })
+
+  test('keeps the bytes of the file: no newline at the end, CRLF, and text that is not UTF-8', async () => {
+    const cases: [string, Buffer, Buffer][] = [
+      ['end.md', Buffer.from('a\nb'), Buffer.from('a\nc')],
+      ['added-end.md', Buffer.from('a\nb'), Buffer.from('a\nb\n')],
+      ['crlf.md', Buffer.from(lines({}, '\r\n')), Buffer.from(lines({ 3: 'x' }, '\r\n'))],
+      ['latin.md', Buffer.from('caf\xe9\none\n', 'latin1'), Buffer.from('caf\xe9\ntw\xf6\n', 'latin1')],
+    ]
+    for (const [name, before, after] of cases) {
+      commit(name, before)
+      writeFileSync(join(work, name), after)
+      await act(name, 'stage', 0)
+      expect(index(name)).toEqual(after)
+      await act(name, 'unstage', 0)
+      expect(index(name)).toEqual(before)
+      await act(name, 'discard', 0)
+      expect(bytes(name)).toEqual(before)
+    }
+  })
+
+  test('works where Git converts line endings', async () => {
+    raw(work, 'config', 'core.autocrlf', 'true')
+    commit('crlf.md', lines({}, '\r\n'))
+    writeFileSync(join(work, 'crlf.md'), lines({ 3: 'x', 30: 'y' }, '\r\n'))
+    await act('crlf.md', 'stage', 0)
+    expect(index('crlf.md').toString()).toBe(lines({ 3: 'x' }))
+    await act('crlf.md', 'discard', 0)
+    expect(bytes('crlf.md').toString()).toBe(lines({ 3: 'x' }, '\r\n'))
+  })
+
+  test('is refused when the file changed after it was shown', async () => {
+    commit('f.md', lines())
+    writeFileSync(join(work, 'f.md'), lines({ 2: 'two', 30: 'thirty' }))
+    const { version } = await fileDiff(work, 'f.md', false)
+    const now = lines({ 2: 'two!', 30: 'thirty' })
+    writeFileSync(join(work, 'f.md'), now)
+    for (const action of ['stage', 'discard', 'unstage'] as const) await expect(applyHunk(work, 'f.md', action, 1, version!)).rejects.toThrow('changed after')
+    await expect(act('f.md', 'stage', 2)).rejects.toThrow('changed after')
+    expect(bytes('f.md').toString()).toBe(now)
+    expect(raw(work, 'diff', '--cached')).toBe('')
+  })
+
+  test('leaves a change of the mode alone', async () => {
+    commit('f.md', lines())
+    writeFileSync(join(work, 'f.md'), lines({ 2: 'two' }))
+    chmodSync(join(work, 'f.md'), 0o755)
+    await act('f.md', 'stage', 0)
+    expect(raw(work, 'ls-files', '-s', 'f.md')).toStartWith('100644')
+    expect(index('f.md').toString()).toBe(lines({ 2: 'two' }))
+  })
+
+  test('is not offered where it would be the whole file, or no text', async () => {
+    commit('text.md', lines())
+    commit('gone.md', 'x\n')
+    commit('data.bin', Buffer.from([0, 1, 2]))
+    symlinkSync('text.md', join(work, 'link'))
+    raw(work, 'add', '.')
+    raw(work, 'commit', '-qm', 'link')
+    writeFileSync(join(work, 'data.bin'), Buffer.from([0, 9]))
+    writeFileSync(join(work, 'new.md'), 'new\n')
+    raw(work, 'add', 'new.md')
+    rmSync(join(work, 'gone.md'))
+    rmSync(join(work, 'link'))
+    symlinkSync('data.bin', join(work, 'link'))
+    for (const name of ['data.bin', 'gone.md', 'link']) {
+      const { diff, version } = await fileDiff(work, name, false)
+      expect(diff).toContain('diff --git')
+      expect(version).toBeUndefined()
+    }
+    expect((await fileDiff(work, 'new.md', true)).version).toBeUndefined()
+    expect((await fileDiff(work, '.', false)).version).toBeUndefined()
+    expect(await fileDiff(work, 'text.md', false)).toEqual({ diff: '' })
+  })
+
+  test('is not offered in a conflict', async () => {
+    branch()
+    writeFileSync(join(work, 'b.txt'), 'mine\n')
+    raw(work, 'add', '.')
+    raw(work, 'commit', '-qm', 'mine')
+    Bun.spawnSync(['git', '-C', work, 'merge', 'other'])
+    expect(raw(work, 'status', '--porcelain')).toContain('AA b.txt')
+    for (const staged of [false, true]) expect((await fileDiff(work, 'b.txt', staged)).version).toBeUndefined()
+  })
+})
+
+test('unstaging a rename takes back both of its paths', async () => {
+  mkdirSync(join(work, 'to'))
+  raw(work, 'mv', 'a.txt', 'to/b.txt')
+  for (const path of ['to/b.txt', 'to']) {
+    raw(work, 'add', '-A')
+    expect(raw(work, 'diff', '--cached', '--name-status', '-M')).toStartWith('R100')
+    await git.unstage(work, path)
+    expect(raw(work, 'diff', '--cached', '--name-status')).toBe('')
+  }
 })
 
 describe('unstaging everything', () => {

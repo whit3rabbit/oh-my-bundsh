@@ -13,6 +13,7 @@ import type { DiffRow } from './rows.ts'
  */
 import { useSyncExternalStore } from 'react'
 import { relativeTo, resolveSidebarPath } from '../explorer/paths.ts'
+import { diffRootOf } from '../shell/state.ts'
 
 /** Where the lines of one rendered diff come from. */
 export interface DiffCommentSource {
@@ -32,7 +33,7 @@ export interface DiffComment extends DiffCommentSource {
 
 /** The source of a path in a Git diff, which counts from the repository and not from the session's folder. */
 export function gitCommentSource(ref: SidebarDiffRef, scope: SessionScope, path: string): DiffCommentSource {
-  const absolute = resolveSidebarPath(ref.repoRoot ?? ref.worktree ?? scope.cwd, path)
+  const absolute = resolveSidebarPath(diffRootOf(ref, scope.cwd), path)
   return {
     path: scope.cwd === undefined
       ? absolute

@@ -1,0 +1,79 @@
+import type { Context } from '../../shared/context-types.ts'
+import type { SidebarStore } from '../shell/state.ts'
+/**
+ * `main +12 -4` by the message box: the branch and what is not committed yet. A click opens the Git tab.
+ *
+ * It starts no timer of its own, because it is on screen all the time. It reads when a run ends, when the window comes
+ * back to the front and when the pointer reaches it, and gets every newer answer that another view asked for.
+ */
+import { IconBranchOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { useEffect, useSyncExternalStore } from 'react'
+import { t } from '../locales/index.ts'
+import { useSessionRoot } from '../shell/use-session-root.ts'
+import { useGitStatus } from '../ui/index.ts'
+import css from './changes.module.css'
+
+interface ChipProps {
+  sessionId: string
+  useSession: <T>(select: (snapshot: { running: boolean }) => T) => T
+}
+
+export function registerChangesChip(ctx: Context, store: SidebarStore): () => void {
+  function ChangesChip({ sessionId, useSession }: ChipProps) {
+    const session = String(sessionId)
+    const enabled = useSyncExternalStore(
+      listener => store.subscribe(listener),
+      () => ctx.get('betterSidebar')?.isTabEnabled('git') === true,
+    )
+    const running = useSession(snapshot => snapshot.running)
+    const cwd = useSessionRoot(ctx, session, { visible: false })
+    const { snapshot, refresh } = useGitStatus({ sessionId: session, cwd }, { visible: enabled, poll: false })
+    useEffect(() => {
+      if (enabled && !running)
+        refresh()
+    }, [enabled, running, refresh])
+    useEffect(() => {
+      if (!enabled)
+        return
+      window.addEventListener('focus', refresh)
+      return () => { window.removeEventListener('focus', refresh) }
+    }, [enabled, refresh])
+    if (!enabled || snapshot === null || !snapshot.isRepo)
+      return null
+    let added = 0
+    let deleted = 0
+    for (const { staged, unstaged } of snapshot.entries) {
+      for (const side of [staged, unstaged]) {
+        if (side !== undefined && 'additions' in side) {
+          added += side.additions
+          deleted += side.deletions
+        }
+      }
+    }
+    const hint = t('changesChip', { root: snapshot.root ?? cwd ?? '' })
+    const branch = snapshot.branch ?? t('gitDetached')
+    return (
+      <button
+        type="button"
+        className={css.composerChip}
+        data-changes-chip=""
+        title={`${branch}. ${hint}`}
+        aria-label={`${branch} +${added} -${deleted}. ${hint}`}
+        onPointerEnter={refresh}
+        onClick={() => { ctx.get('betterSidebar')?.openTab({ type: 'git' }, { sessionId: session, cwd }) }}
+      >
+        <IconBranchOutlineRegular size={12} />
+        <span className={css.composerBranch}>{branch}</span>
+        {added > 0 && <span data-sign="add">{`+${added.toLocaleString()}`}</span>}
+        {deleted > 0 && <span data-sign="del">{`\u2212${deleted.toLocaleString()}`}</span>}
+      </button>
+    )
+  }
+  return ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
+    name: 'conversation.input.right',
+    id: 'bundsh-sidebar:changes',
+    // After the speed (-10), before the context gauge (10).
+    order: 0,
+    registrant: 'bundsh-sidebar',
+  }, ChangesChip))
+}

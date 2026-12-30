@@ -335,6 +335,7 @@ export interface SidebarClientJobsService {
 export interface SidebarAgentsService {
   /** The live agent registered under a session id, or undefined when not live. */
   get: (id: string) => SidebarAgent | undefined
+  list: () => readonly SidebarAgent[]
   /**
    * Create a session + agent with a custom seed (mirror of the runtime
    * AgentRegistry.create) — the Side Chat thread-creation seam: the SAME
@@ -937,8 +938,9 @@ export interface SidebarAgent {
   /** The live session this agent drives. */
   readonly session: {
     /** The session's header (validated cwd, lineage metadata). */
-    readonly header: { readonly cwd?: string }
+    readonly header: SidebarSessionHeader
   }
+  readonly status: 'idle' | 'running'
 }
 
 /**

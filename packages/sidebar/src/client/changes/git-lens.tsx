@@ -2,10 +2,11 @@ import type { MouseEvent, ReactNode } from 'react'
 import type { Context } from '../../shared/context-types.ts'
 import type { GitGraphAuthor, GitGraphBranch, GitLineCounts, GitLogEntry, GitRepository, GitStatusEntry, GitStatusResult, GitWorktree, SessionScope } from '../shell/api.ts'
 import type { SidebarDiffRef } from '../shell/state.ts'
-import type { GitFileStatus, GitTone, StatusTone } from '../ui/index.ts'
+import type { GitFileStatus } from '../ui/index.ts'
 import type { ChangeDir, ChangeFile, ChangeNode } from './change-tree.ts'
 import type { GraphDetailsSelection } from './git-graph-section.tsx'
 import type { GraphBranchValue } from './graph-branch-picker.tsx'
+import type { ReviewView } from './review-list.tsx'
 import {
   IconBranchOutlineRegular,
   IconCheckOutlineRegular,
@@ -30,7 +31,6 @@ import {
  * extensions/git and src/vs/workbench/contrib/scm (not a runtime dependency).
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import diffCss from '../diff/diff.module.css'
 import { builtinFileIcon, builtinFolderIcon } from '../explorer/file-icons.tsx'
 import { baseName, relativeTo, resolveSidebarPath } from '../explorer/paths.ts'
 import { isZh, t } from '../locales/index.ts'
@@ -45,18 +45,22 @@ import {
   Notice,
   StatusBadge,
   statusOfXY,
+  Tabs,
   TextArea,
   useGitStatus,
   WorkbenchSection,
   WorkbenchStack,
 } from '../ui/index.ts'
+import { BADGE_TONE, IndentGuides, LineCounts, PlusMinus } from './change-row-parts.tsx'
 import { buildChangeTree, sumLineCounts } from './change-tree.ts'
 import css from './changes.module.css'
+import { NameDialog, type NameRequest, StashDialog } from './git-dialogs.tsx'
 import { parseCommitLanguage } from './commit-model-settings.tsx'
 import { GitGraphSection } from './git-graph-section.tsx'
 import { GraphAuthorPicker } from './graph-author-picker.tsx'
 import { GraphBranchPicker } from './graph-branch-picker.tsx'
 import { RepositoriesSection } from './repositories-section.tsx'
+import { ReviewList } from './review-list.tsx'
 
 /** Whether the entry carries STAGED (index) changes — the X letter is set. */
 function isStagedEntry(entry: GitStatusEntry): boolean {
@@ -113,16 +117,6 @@ function discardablePaths(nodes: readonly ChangeNode[], staged: boolean): string
 }
 
 /** The porcelain tone → the kit badge tone (a copy reads as a rename). */
-const BADGE_TONE: Record<GitTone, StatusTone> = {
-  modified: 'modified',
-  added: 'added',
-  deleted: 'deleted',
-  untracked: 'untracked',
-  renamed: 'renamed',
-  copied: 'renamed',
-  conflict: 'conflict',
-}
-
 /**
  * One thrown value as display text (every error line here normalizes through
  *  this so non-Error rejections never render as '[object Object]').
@@ -269,30 +263,6 @@ const DISCARD_ICON = (
 )
 
 /**
- * The tree's indent guides: one hairline per level ABOVE the row (the group's
- *  own column carries no line), drawn in the same 12px column the old nested
- *  tree used to draw at — 17px for the first level, +12 per level — so a deep
- *  path reads as deep as it did before the SCM rewrite. The lines are absolutely
- *  placed (no part in the flex row's metrics) and span the whole 28px band, so
- *  they stay continuous across every sibling and every hover/selected fill.
- */
-function IndentGuides(props: { depth: number }): ReactNode {
-  return (
-    <>
-      {Array.from({ length: props.depth }, (_, index) => (
-        <span
-          key={index}
-          className={css.guide}
-          data-guide=""
-          aria-hidden="true"
-          style={{ left: (index + 1) * 12 + 5 }}
-        />
-      ))}
-    </>
-  )
-}
-
-/**
  * A CONTENT key for one status answer. The shared store mints a brand-new
  * entries array for every poll — idle polls with byte-identical content
  * included — so array identity cannot decide whether the tree must be rebuilt.
@@ -318,51 +288,6 @@ function sideKey(counts: GitLineCounts | undefined): string {
   return 'additions' in counts
     ? `${counts.additions}/${counts.deletions}`
     : 'binary'
-}
-
-/**
- * The `+N` / `−M` pair, ink and sign included: shared by a file row and its
- *  group header so the two can never drift apart. A zero side is omitted (the
- *  diff pane's own convention), and both numbers stay on the element as
- *  `data-` attributes for the row's tests.
- */
-function PlusMinus(props: { additions: number, deletions: number, note?: string }): ReactNode {
-  return (
-    <span
-      className={css.lineCounts}
-      data-lines={props.note ?? 'count'}
-      data-added={props.additions}
-      data-deleted={props.deletions}
-    >
-      {props.additions > 0 && (
-        <span className={diffCss.statAdd}>
-          +
-          {props.additions.toLocaleString()}
-        </span>
-      )}
-      {props.deletions > 0 && (
-        <span className={diffCss.statDel}>
-          −
-          {props.deletions.toLocaleString()}
-        </span>
-      )}
-    </span>
-  )
-}
-
-/**
- * One row's line counts (#131): the numbers for a text change and the binary
- *  mark when git has none for a blob. git never diffs an untracked entry (its
- *  `U` badge already says so), and an entry whose numstat read failed must not
- *  show an invented `+0 −0` — both render nothing.
- */
-function LineCounts(props: { counts?: GitLineCounts }): ReactNode {
-  const { counts } = props
-  if (counts === undefined)
-    return null
-  if (!('additions' in counts))
-    return <span className={css.lineNote} data-lines="binary">{t('diffBinary')}</span>
-  return <PlusMinus additions={counts.additions} deletions={counts.deletions} />
 }
 
 /** The preview ref for one changed file (one ref per path+side). */
@@ -553,6 +478,10 @@ const DirRow = memo((props: {
  */
 type CommitRow = Pick<GitLogEntry, 'hash' | 'hashFull' | 'subject'>
 
+/** The engine's services that open a session in a folder. Not every host has them. */
+interface WorkspacesFace { create: (input: { path: string }) => Promise<{ workspaceId: string }> }
+interface NavigationFace { openWorkspace: (workspaceId: string) => Promise<void> }
+
 export interface GitLensProps {
   scope: SessionScope
   onOpenFile: (path: string) => void
@@ -652,6 +581,9 @@ export function GitLens(props: GitLensProps) {
    */
   const [graphRefresh, setGraphRefresh] = useState(0)
   const [changesOpen, setChangesOpen] = useState(true)
+  const [view, setView] = useState<'working' | ReviewView>('working')
+  /** Bumped by the refresh button for the Branch and Last turn views, which read on their own. */
+  const [reviewRefresh, setReviewRefresh] = useState(0)
   const [graphBranch, setGraphBranch] = useState<GraphBranchValue>({ mode: 'auto', ref: '' })
   const [graphBranches, setGraphBranches] = useState<readonly GitGraphBranch[]>([])
   /**
@@ -736,6 +668,8 @@ export function GitLens(props: GitLensProps) {
   const [historyMenu, setHistoryMenu] = useState<{ entry: CommitRow, x: number, y: number } | null>(null)
   /** The pending destructive action awaiting confirmation. */
   const [confirm, setConfirm] = useState<ConfirmState | null>(null)
+  const [naming, setNaming] = useState<NameRequest | null>(null)
+  const [stashOpen, setStashOpen] = useState(false)
   /**
    * Collapsed directory rows, keyed per GROUP + path: a directory that has
    *  changes on both sides folds independently in each section (and the two
@@ -845,6 +779,7 @@ export function GitLens(props: GitLensProps) {
   // second key (and a second 2.5s `git status` poll) for the same answer the
   // file tree already subscribes to. Only a LINKED checkout narrows the key.
   const primaryWorktree = worktrees.find(entry => entry.current)?.path
+  const shownWorktree = worktrees.find(entry => entry.path === (selectedWorktree ?? primaryWorktree))
   const statusWorktree = selectedWorktree !== undefined && selectedWorktree !== primaryWorktree
     ? selectedWorktree
     : undefined
@@ -1230,6 +1165,115 @@ export function GitLens(props: GitLensProps) {
   /** Pull into the selected checkout (fast-forward only host-side). */
   const pull = (): void => {
     void runAction(() => api.gitPull(gitScopeNow(), selectedWorktree), pullError)
+  }
+
+  const createBranch = (): void => {
+    const gitScope = gitScopeNow()
+    setNaming({
+      title: t('gitBranchCreate'),
+      confirmLabel: t('gitBranchCreateConfirm'),
+      value: '',
+      onConfirm: (name) => { void runAction(() => api.gitBranchCreate(gitScope, name, selectedWorktree)) },
+    })
+  }
+
+  const workspaces = ctx?.get('workspaces') as unknown as WorkspacesFace | undefined
+  const navigation = ctx?.get('uiWorkspace') as unknown as NavigationFace | undefined
+  const canOpenSession = workspaces !== undefined && navigation !== undefined
+  const openSession = async (path: string): Promise<void> => {
+    try {
+      const { workspaceId } = await workspaces!.create({ path })
+      await navigation!.openWorkspace(workspaceId)
+    }
+    catch (reason) { throw new Error(`${t('gitWorktreeOpenError')}: ${errorMessage(reason)}`, { cause: reason }) }
+  }
+
+  const createWorktree = (): void => {
+    const gitScope = gitScopeNow()
+    setNaming({
+      title: t('gitWorktreeCreate'),
+      description: t('gitWorktreeCreateDesc'),
+      confirmLabel: t('gitWorktreeCreateConfirm'),
+      value: '',
+      ...(canOpenSession ? { option: t('gitWorktreeOpenAfter') } : {}),
+      onConfirm: (name, open) => {
+        const generation = scopeGen.current
+        void runAction(async () => {
+          const { path } = await api.gitWorktreeAdd(gitScope, name, selectedWorktree)
+          // The user may have gone to another session meanwhile. Do not pull them away from it.
+          if (canOpenSession && open && generation === scopeGen.current)
+            await openSession(path)
+        })
+      },
+    })
+  }
+
+  const removeWorktree = (target: GitWorktree): void => {
+    const gitScope = gitScopeNow()
+    runConfirmed({
+      title: t('gitWorktreeRemove'),
+      description: t('gitWorktreeRemoveDesc', { path: target.path, branch: target.branch }),
+      confirmLabel: t('gitWorktreeRemove'),
+      onConfirm: () => api.gitWorktreeRemove(gitScope, target.path),
+    })
+  }
+
+  const renameBranch = (): void => {
+    const gitScope = gitScopeNow()
+    setNaming({
+      title: t('gitBranchRename'),
+      confirmLabel: t('gitBranchRenameConfirm'),
+      value: branch,
+      onConfirm: (name) => { void runAction(() => api.gitBranchRename(gitScope, branch, name, selectedWorktree)) },
+    })
+  }
+
+  const deleteBranch = (name: string): void => {
+    const gitScope = gitScopeNow()
+    runConfirmed({
+      title: t('gitBranchDelete'),
+      description: t('gitBranchDeleteDesc', { branch: name }),
+      confirmLabel: t('gitBranchDelete'),
+      onConfirm: () => api.gitBranchDelete(gitScope, name, selectedWorktree),
+    })
+  }
+
+  /** Names the commit first, because it is the one that changes. */
+  const amend = async (): Promise<void> => {
+    const gitScope = gitScopeNow()
+    const generation = scopeGen.current
+    const message = commitMsg.trim()
+    try {
+      const { subject } = await api.gitCommitInfo(gitScope, 'HEAD', selectedWorktree)
+      if (generation !== scopeGen.current)
+        return
+      runConfirmed({
+        title: t('gitAmend'),
+        description: message === ''
+          ? t('gitAmendDesc', { subject, count: stagedEntries.length })
+          : t('gitAmendMessageDesc', { subject, count: stagedEntries.length, message }),
+        confirmLabel: t('gitAmend'),
+        onConfirm: async () => {
+          await api.gitAmend(gitScope, message === '' ? undefined : message, selectedWorktree)
+          if (message !== '' && generation === scopeGen.current)
+            writeDraft('')
+        },
+      })
+    }
+    catch (reason) {
+      if (generation === scopeGen.current)
+        setActionError(errorMessage(reason))
+    }
+  }
+
+  const abortOperation = (operation: string): void => {
+    const gitScope = gitScopeNow()
+    runConfirmed({
+      title: t('gitAbort', { operation }),
+      description: t('gitAbortDesc', { operation }),
+      confirmLabel: t('gitAbort', { operation }),
+      onConfirm: () => api.gitAbort(gitScope, operation, selectedWorktree),
+    })
   }
 
   const sync = (): void => {
@@ -1758,7 +1802,7 @@ export function GitLens(props: GitLensProps) {
                             icon={<IconRefreshOutlineRegular size={14} />}
                             label={t('refresh')}
                             disabled={busy || suggesting}
-                            onClick={() => { invalidateGitStatus(scope.sessionId); void refresh(false) }}
+                            onClick={() => { invalidateGitStatus(scope.sessionId); setReviewRefresh(value => value + 1); void refresh(false) }}
                           />
                           <Menu
                             open={moreOpen}
@@ -1783,6 +1827,7 @@ export function GitLens(props: GitLensProps) {
                               />
                             )}
                             items={[
+                              { id: 'fetch', label: t('gitFetch'), disabled: busy || suggesting },
                               {
                                 id: 'pull',
                                 label: t('pull'),
@@ -1793,12 +1838,42 @@ export function GitLens(props: GitLensProps) {
                                 label: t('push'),
                                 disabled: busy || suggesting || snapshot?.detached === true,
                               },
-                              ...(worktrees.length > 1
+                              { type: 'separator' as const, id: 'sep-commit' },
+                              // With nothing staged and no message there is nothing to change.
+                              { id: 'amend', label: `${t('gitAmend')}…`, disabled: busy || suggesting || (stagedEntries.length === 0 && commitMsg.trim() === '') || mergeEntries.length > 0 || snapshot?.operation !== undefined },
+                              { id: 'stashes', label: `${t('gitStashes')}…`, disabled: busy || suggesting },
+                              { type: 'separator' as const, id: 'sep-branch' },
+                              { id: 'branch-create', label: `${t('gitBranchCreate')}…`, disabled: busy || suggesting },
+                              { id: 'branch-rename', label: `${t('gitBranchRename')}…`, disabled: busy || suggesting || branch === '' || snapshot?.detached === true },
+                              ...(branchNames.some(name => name !== branch)
+                                ? [
+                                    {
+                                      id: 'branch-delete',
+                                      label: t('gitBranchDelete'),
+                                      submenu: branchNames.filter(name => name !== branch).map(name => ({ id: `delete:${name}`, label: name, disabled: busy || suggesting })),
+                                    },
+                                  ]
+                                : []),
+                              ...(shownWorktree !== undefined
                                 ? [
                                     {
                                       id: 'worktrees',
                                       label: t('worktree'),
-                                      submenu: worktrees.map(entry => ({ id: `worktree:${entry.path}`, label: `${entry.branch || t('gitDetached')} · ${baseName(entry.path)} (${entry.changes})`, disabled: busy || suggesting })),
+                                      submenu: [
+                                        ...(worktrees.length > 1
+                                          ? [
+                                              ...worktrees.map(entry => ({ id: `worktree:${entry.path}`, label: `${entry.branch || t('gitDetached')} · ${baseName(entry.path)} (${entry.changes})`, disabled: busy || suggesting })),
+                                              { type: 'separator' as const, id: 'sep-worktree' },
+                                            ]
+                                          : []),
+                                        { id: 'worktree-create', label: `${t('gitWorktreeCreate')}…`, disabled: busy || suggesting },
+                                        ...(canOpenSession && !shownWorktree.current
+                                          ? [{ id: 'worktree-open', label: t('gitWorktreeOpen'), disabled: busy || suggesting }]
+                                          : []),
+                                        ...(!shownWorktree.current && !shownWorktree.main
+                                          ? [{ id: 'worktree-remove', label: `${t('gitWorktreeRemove')}…`, disabled: busy || suggesting }]
+                                          : []),
+                                      ],
                                     },
                                   ]
                                 : []),
@@ -1809,6 +1884,24 @@ export function GitLens(props: GitLensProps) {
                                 push()
                               else if (id === 'pull')
                                 pull()
+                              else if (id === 'fetch')
+                                void runAction(() => api.gitFetch(gitScopeNow(), selectedWorktree), reason => `${t('gitFetchError')}: ${errorMessage(reason)}`)
+                              else if (id === 'amend')
+                                void amend()
+                              else if (id === 'stashes')
+                                setStashOpen(true)
+                              else if (id === 'branch-create')
+                                createBranch()
+                              else if (id === 'branch-rename')
+                                renameBranch()
+                              else if (id.startsWith('delete:'))
+                                deleteBranch(id.slice(7))
+                              else if (id === 'worktree-create')
+                                createWorktree()
+                              else if (id === 'worktree-open')
+                                void runAction(() => openSession(shownWorktree!.path))
+                              else if (id === 'worktree-remove')
+                                removeWorktree(shownWorktree!)
                               else if (id.startsWith('worktree:'))
                                 chooseWorktree(id.slice(9))
                             }}
@@ -1818,54 +1911,95 @@ export function GitLens(props: GitLensProps) {
                     >
                       {changesOpen && (
                         <div data-scm-changes>
-                          <div className={css.messageBox} data-message-box>
-                            <span className={css.commitInputWrap}>
-                              <TextArea
-                                ref={commitBoxRef}
-                                className={css.commitInput}
-                                placeholder={busy || suggesting
-                                  ? ''
-                                  : messagePlaceholder}
-                                value={commitMsg}
-                                disabled={busy || suggesting}
-                                aria-busy={busy || suggesting}
-                                data-message-busy={suggesting || committing
-                                  ? 'true'
-                                  : undefined}
-                                aria-label={messagePlaceholder}
-                                rows={1}
-                                onChange={(event) => { writeDraft(event.currentTarget.value); setActionError(null) }}
-                                onKeyDown={(event) => {
-                                  if (event.nativeEvent.isComposing)
-                                    return
-                                  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); commit() }
-                                  if ((event.ctrlKey || event.metaKey) && (event.key === 'g' || event.key === 'G')) {
-                                    event.preventDefault(); void suggestMessage()
-                                  }
-                                }}
-                              />
-                              {(suggesting || committing) && (
-                                <Notice kind="loading" tone="inline" className={css.commitBusyText} role="status">
-                                  {suggesting
-                                    ? t('generatingCommitMessage')
-                                    : t('committingMessage')}
+                          <Tabs
+                            variant="segmented"
+                            className={css.viewTabs}
+                            ariaLabel={t('changesViewLabel')}
+                            value={view}
+                            onChange={(next) => { setView(next as typeof view) }}
+                            options={[
+                              { value: 'working', label: t('changesViewWorking') },
+                              { value: 'branch', label: t('changesViewBranch') },
+                              { value: 'turn', label: t('changesViewTurn') },
+                            ]}
+                          />
+                          {view !== 'working' && (
+                            <ReviewList
+                              key={`${view}\u0000${statusKey}`}
+                              view={view}
+                              sessionId={scope.sessionId}
+                              cwd={scope.cwd}
+                              repoRoot={repoRoot}
+                              worktree={selectedWorktree}
+                              active={visible && active}
+                              status={snapshot}
+                              refresh={reviewRefresh}
+                              fileGlyph={fileGlyph}
+                              folderGlyph={folderGlyph}
+                              selectedRef={selectedRef}
+                              onPreview={onPreview}
+                            />
+                          )}
+                          {view === 'working' && (
+                            <>
+                              {snapshot?.operation !== undefined && snapshot.operation !== 'rebase' && (
+                                <Notice kind="warn">
+                                  <div className={css.operation}>
+                                    <span>{t('gitUnfinished', { operation: snapshot.operation })}</span>
+                                    <ActionButton size="sm" disabled={busy || suggesting} onClick={() => { abortOperation(snapshot.operation!) }}>{t('gitAbort', { operation: snapshot.operation })}</ActionButton>
+                                  </div>
                                 </Notice>
                               )}
-                              <IconButton
-                                size="sm"
-                                className={css.suggestButton}
-                                icon={<IconSparkleRegular size={14} />}
-                                label={generateLabel}
-                                aria-busy={suggesting}
-                                disabled={busy || suggesting || entries.length === 0}
-                                onClick={() => { void suggestMessage() }}
-                              />
-                            </span>
-                          </div>
-                          {clean && <Notice kind="empty">{t('changesClean')}</Notice>}
-                          {renderGroup('merge', t('gitMergeChanges'), mergeEntries, mergeTree, false, true)}
-                          {renderGroup('staged', t('gitStagedChanges'), stagedEntries, stagedTree, true)}
-                          {renderGroup('unstaged', t('gitChanges'), unstagedEntries, unstagedTree, false)}
+                              <div className={css.messageBox} data-message-box>
+                                <span className={css.commitInputWrap}>
+                                  <TextArea
+                                    ref={commitBoxRef}
+                                    className={css.commitInput}
+                                    placeholder={busy || suggesting
+                                      ? ''
+                                      : messagePlaceholder}
+                                    value={commitMsg}
+                                    disabled={busy || suggesting}
+                                    aria-busy={busy || suggesting}
+                                    data-message-busy={suggesting || committing
+                                      ? 'true'
+                                      : undefined}
+                                    aria-label={messagePlaceholder}
+                                    rows={1}
+                                    onChange={(event) => { writeDraft(event.currentTarget.value); setActionError(null) }}
+                                    onKeyDown={(event) => {
+                                      if (event.nativeEvent.isComposing)
+                                        return
+                                      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); commit() }
+                                      if ((event.ctrlKey || event.metaKey) && (event.key === 'g' || event.key === 'G')) {
+                                        event.preventDefault(); void suggestMessage()
+                                      }
+                                    }}
+                                  />
+                                  {(suggesting || committing) && (
+                                    <Notice kind="loading" tone="inline" className={css.commitBusyText} role="status">
+                                      {suggesting
+                                        ? t('generatingCommitMessage')
+                                        : t('committingMessage')}
+                                    </Notice>
+                                  )}
+                                  <IconButton
+                                    size="sm"
+                                    className={css.suggestButton}
+                                    icon={<IconSparkleRegular size={14} />}
+                                    label={generateLabel}
+                                    aria-busy={suggesting}
+                                    disabled={busy || suggesting || entries.length === 0}
+                                    onClick={() => { void suggestMessage() }}
+                                  />
+                                </span>
+                              </div>
+                              {clean && <Notice kind="empty">{t('changesClean')}</Notice>}
+                              {renderGroup('merge', t('gitMergeChanges'), mergeEntries, mergeTree, false, true)}
+                              {renderGroup('staged', t('gitStagedChanges'), stagedEntries, stagedTree, true)}
+                              {renderGroup('unstaged', t('gitChanges'), unstagedEntries, unstagedTree, false)}
+                            </>
+                          )}
                         </div>
                       )}
                     </WorkbenchSection>
@@ -2216,6 +2350,34 @@ export function GitLens(props: GitLensProps) {
           : { x: historyMenu.x, y: historyMenu.y }}
         anchor={<span />}
       />
+
+      {naming !== null && <NameDialog request={naming} onClose={() => { setNaming(null) }} />}
+      {stashOpen && (
+        <StashDialog
+          scope={gitScopeNow()}
+          worktree={selectedWorktree}
+          dirty={entries.length > 0}
+          onClose={() => { setStashOpen(false) }}
+          onStash={(message, untracked) => {
+            setStashOpen(false)
+            void runAction(() => api.gitStash(gitScopeNow(), message, untracked, selectedWorktree))
+          }}
+          onApply={(stash) => {
+            setStashOpen(false)
+            void runAction(() => api.gitStashApply(gitScopeNow(), stash.id, selectedWorktree))
+          }}
+          onDrop={(stash) => {
+            setStashOpen(false)
+            const gitScope = gitScopeNow()
+            runConfirmed({
+              title: t('gitStashDropTitle'),
+              description: t('gitStashDropDesc', { message: stash.message }),
+              confirmLabel: t('gitStashDrop'),
+              onConfirm: () => api.gitStashDrop(gitScope, stash.id, selectedWorktree),
+            })
+          }}
+        />
+      )}
 
       {/* Destructive actions land here first: Cancel / Confirm. */}
       <ConfirmDialog
