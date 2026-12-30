@@ -13,7 +13,7 @@ bundsh plugin enable worktree
 | `enter_worktree` | Moves the session into the worktree with the given name. Creates it, with a new branch, if there is none. A new one starts from your last commit, or from the local commit, branch or tag that the agent names. Nothing is fetched |
 | `exit_worktree` | Moves the session back. The worktree and its branch stay |
 
-You need `git` and `node` on your `PATH`. Worktrees are created in `.agents/worktrees` in your repository, which Git ignores.
+You need [Git, 2.34 or newer](../../README.md#git-github-gitlab-and-gitea), and [Node.js](https://nodejs.org) on your `PATH`. `bundsh plugin enable worktree` says which of them is missing. Worktrees are created in `.agents/worktrees` in your repository, which Git ignores.
 
 With this plugin on, `dispatch_code_task` and `/fork --worktree` of [dispatch](../dispatch) can give a background task a worktree of its own.
 

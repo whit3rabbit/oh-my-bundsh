@@ -2,6 +2,7 @@
 import { existsSync, lstatSync, readFileSync, rmSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { programLines, type Program } from './programs.ts'
 import { BROWSER_ROW, BUNDLE, PROFILE, profileDir, save as write, setBrowser } from './profile.ts'
 
 interface Row { id: string; name: string; disabled?: boolean }
@@ -65,6 +66,15 @@ export function forgetMerged(home: string): void {
   if (text !== before) save(file, text)
 }
 
+const manifestOf = (name: string): { description: string; bundsh?: { programs?: Program[] } } =>
+  JSON.parse(readFileSync(Bun.resolveSync(`${name}/package.json`, fileURLToPath(new URL('.', bundle))), 'utf8')) as ReturnType<typeof manifestOf>
+
+/** Which programs a plugin needs, and which of them are there. Empty for a plugin that needs none. */
+export function programsOf(wanted: string): string[] {
+  const row = shipped().find(({ id }) => shortName(id) === shortName(wanted.replace(/^@bundsh\//u, '')))
+  return row ? programLines(manifestOf(row.name).bundsh?.programs ?? []) : []
+}
+
 /** Shown at the first start, because setup asks nothing. */
 export function pluginHint(): string {
   const off = shipped().filter(({ disabled }) => disabled).map(({ id }) => shortName(id))
@@ -75,8 +85,7 @@ export function pluginHint(): string {
 export async function listPlugins(engine: string, home: string): Promise<Plugin[]> {
   const config = await composed(engine, home)
   const plugins = shipped().map(({ id, name, disabled }) => {
-    const manifest = Bun.resolveSync(`${name}/package.json`, fileURLToPath(new URL('.', bundle)))
-    const { description } = JSON.parse(readFileSync(manifest, 'utf8')) as { description: string }
+    const { description } = manifestOf(name)
     return { id, short: shortName(id), description, onByDefault: disabled !== true, on: isOn(config, id) }
   })
   const browser = { id: BROWSER_ROW, short: 'browser', description: 'The agent opens and uses web pages in your installed Chrome, Edge, Brave or Chromium', onByDefault: true, on: isOn(config, BROWSER_ROW) }

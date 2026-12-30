@@ -29,6 +29,11 @@
     "LICENSE",
     "README.md"
   ],
+  "bundsh": {
+    "programs": [
+      { "command": "git", "purpose": "Git 2.34 or newer", "page": "https://git-scm.com/downloads" }
+    ]
+  },
   "engines": {
     "bun": ">=1.5.0",
     "dsh": "^0.4.0-rc.1"

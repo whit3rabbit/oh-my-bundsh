@@ -4,6 +4,8 @@ Adds **Settings → Git**: who you are to Git, SSH keys, tokens, and the few set
 
 The plugin is on by default. It starts no program until you open the page, and writes nothing until you press a button. To turn it off, run `bundsh plugin disable git-settings` and restart `bundsh`. What you saved stays, because it is in Git's own files.
 
+It needs [Git, 2.34 or newer](../../README.md#git-github-gitlab-and-gitea), and says so on the page if there is none. The token for GitHub needs `gh` too, and the one for GitLab `glab`. bundsh brings none of them.
+
 ## What you can set
 
 | Part | What it does |

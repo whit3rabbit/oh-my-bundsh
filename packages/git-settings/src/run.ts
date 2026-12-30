@@ -1,5 +1,5 @@
 /** Starts the user's own `git`, `ssh`, `gh` and `glab`: never one that a repository planted, and without the user's keys and tokens. */
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import { parse } from 'node:path'
 
@@ -21,7 +21,12 @@ const SECRET = /TOKEN|SECRET|PASSWORD|API_?KEY/iu
 
 /** @param trustedPath - `PATH` without the folders that a repository can fill. Asked at each start. */
 export function programs(trustedPath: () => Promise<string>, { home = homedir(), env: outer = process.env }: Partial<Pick<Programs, 'home' | 'env'>> = {}): Programs {
-  const find = async (name: Name): Promise<string | undefined> => Bun.which(name, { PATH: await trustedPath() }) ?? undefined
+  const find = async (name: Name): Promise<string | undefined> => {
+    const file = Bun.which(name, { PATH: await trustedPath() }) ?? undefined
+    // A Mac without Apple's developer tools has this file too, but starting it only opens an installer.
+    if (file === '/usr/bin/git' && process.platform === 'darwin' && spawnSync('/usr/bin/xcode-select', ['-p'], { stdio: 'ignore' }).status !== 0) return undefined
+    return file
+  }
   return {
     home,
     env: outer,

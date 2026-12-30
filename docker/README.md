@@ -6,8 +6,8 @@ The Web UI of [Oh My BunDSH](https://github.com/whit3rabbit/oh-my-bundsh#readme)
 
 | Tag | What is in it | Download |
 | --- | --- | --- |
-| `latest` | bundsh, bash, git, curl, an SSH client, ripgrep, `gh`, `glab`, `gt`, `bun` and `bunx` | About 235 MB |
-| `latest-browser` | The same, and Chromium for the [agent's browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) | About 375 MB |
+| `latest` | bundsh, bash, git, curl, an SSH client, ripgrep, Git LFS, `gh`, `glab`, `gt`, `bun` and `bunx` | About 240 MB |
+| `latest-browser` | The same, and Chromium for the [agent's browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) | About 380 MB |
 
 Each version of bundsh has its own tags too, such as `0.0.7` and `0.0.7-browser`.
 
@@ -141,7 +141,7 @@ USER dsh
 ## Limits
 
 - `bundsh desktop`, Computer Use and Office previews do not work here.
-- Only Debian's packages at the time of the build are in the image, and one version of `gh`, `glab` and `gt`. An update of bundsh brings newer ones.
+- Only Debian's packages at the time of the build are in the image, and one version of Git LFS, `gh`, `glab` and `gt`. An update of bundsh brings newer ones.
 
 ## Build it
 

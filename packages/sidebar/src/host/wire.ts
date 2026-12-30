@@ -22,6 +22,7 @@ export type SidebarErrorCode
     | 'fs-directory'
     | 'fs-conflict'
     | 'git-error'
+    | 'git-hooks'
     | 'graph-stale'
     | 'graph-limit'
     | 'git-suggest-empty'
@@ -173,7 +174,7 @@ export function writeError(res: SidebarHttpResponse, error: unknown): void {
     writeJson(res, notRepo ? 409 : 400, {
       ok: false,
       error: {
-        code: notRepo ? 'not-repo' : 'git-error',
+        code: notRepo || error.code === 'git-hooks' ? error.code : 'git-error',
         message: error.message,
       },
     })

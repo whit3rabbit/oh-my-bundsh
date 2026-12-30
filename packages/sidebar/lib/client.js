@@ -583,6 +583,12 @@ window.__ModuleLoader__.load({
 			retry: "重试",
 			notRepo: "当前目录不是 git 仓库",
 			initRepo: "初始化 Git 仓库",
+			gitMissing: "运行 bundsh 的计算机上没有安装 Git。",
+			gitTooOld: "Git {version} 版本过旧。bundsh 需要 2.34 或更高版本。",
+			gitUpdate: "请用安装时的方式更新它。",
+			gitInstall: "请在终端中运行以下命令进行安装：",
+			gitInstallLinux: "请使用系统的包管理器安装，例如：",
+			gitInstallRestart: "然后重新启动 bundsh。",
 			statusTruncated: "变更过多，仅显示前 2000 条",
 			stage: "暂存",
 			unstage: "取消暂存",
@@ -661,6 +667,16 @@ window.__ModuleLoader__.load({
 			gitStashDrop: "删除",
 			gitStashDropTitle: "删除贮藏",
 			gitStashDropDesc: "将删除贮藏“{message}”及其中的更改（不可恢复）。",
+			gitHooks: "仓库钩子",
+			gitHooksDesc: "Git 在提交或推送时启动的程序。只有在你允许后 bundsh 才会运行它们；此处的文件有变化时会再次询问。",
+			gitHooksWarning: "钩子会启动其他脚本，例如 node_modules 中的脚本，这些脚本发生变化时不会再次询问你。钩子可以读取你的文件并访问网络。仅在你信任此仓库时才允许。",
+			gitHooksUnconfined: "bundsh 拥有完全访问权限，因此这些钩子会在沙箱之外运行，可能更改你的任何文件。",
+			gitHooksNone: "这里没有 Git 会运行的钩子。",
+			gitHooksOthers: "此文件夹中钩子可能用到的其他文件：",
+			gitHooksAllowed: "你已允许这些钩子。",
+			gitHooksAllow: "允许",
+			gitHooksAllowRun: "允许并继续",
+			gitHooksForget: "撤销允许",
 			branch: "分支",
 			worktree: "工作树",
 			checkoutError: "切换分支失败",
@@ -1447,6 +1463,12 @@ window.__ModuleLoader__.load({
 			retry: "Retry",
 			notRepo: "This directory is not a git repository",
 			initRepo: "Initialize Git repository",
+			gitMissing: "Git is not installed on the computer that runs bundsh.",
+			gitTooOld: "Git {version} is too old. bundsh needs 2.34 or newer.",
+			gitUpdate: "Update it in the way you installed it.",
+			gitInstall: "To install it, run this in a terminal:",
+			gitInstallLinux: "To install it, use the package manager of your system, for example:",
+			gitInstallRestart: "Then restart bundsh.",
 			statusTruncated: "Too many changes; showing the first 2,000 entries",
 			stage: "Stage",
 			unstage: "Unstage",
@@ -1525,6 +1547,16 @@ window.__ModuleLoader__.load({
 			gitStashDrop: "Delete",
 			gitStashDropTitle: "Delete stash",
 			gitStashDropDesc: "This deletes the stash \"{message}\" and the changes in it (not recoverable).",
+			gitHooks: "Repository hooks",
+			gitHooksDesc: "Programs that Git starts at a commit or a push. bundsh runs them only after you allow them, and asks again when a file here changes.",
+			gitHooksWarning: "Hooks start other scripts, such as those in node_modules, which can change without asking you again. They can read your files and go online. Allow them only if you trust this repository.",
+			gitHooksUnconfined: "bundsh has full access, so these hooks would run without the sandbox and could change any of your files.",
+			gitHooksNone: "No hooks here that Git would run.",
+			gitHooksOthers: "Other files in this folder, which the hooks can use:",
+			gitHooksAllowed: "You allowed these hooks.",
+			gitHooksAllow: "Allow",
+			gitHooksAllowRun: "Allow and continue",
+			gitHooksForget: "Forget approval",
 			branch: "Branch",
 			worktree: "Worktree",
 			checkoutError: "Branch switch failed",
@@ -2911,6 +2943,11 @@ window.__ModuleLoader__.load({
 			gitWorktreeAdd: (scope, name, worktree) => call("git.worktree-add", gitPayload(scope, worktree, { name })),
 			/** Delete the folder of a worktree. Its branch stays. */
 			gitWorktreeRemove: (scope, path) => call("git.worktree-remove", gitPayload(scope, void 0, { path })),
+			/** The hooks that a commit or push there would start, and whether the user allowed them. */
+			gitHooks: (scope, worktree, signal) => call("git.hooks", gitPayload(scope, worktree, {}), signal),
+			/** Allow the hooks with this fingerprint. Refused if they changed since. */
+			gitHooksAllow: (scope, fingerprint, worktree) => call("git.hooks-allow", gitPayload(scope, worktree, { fingerprint })),
+			gitHooksForget: (scope, worktree) => call("git.hooks-forget", gitPayload(scope, worktree, {})),
 			gitStashes: (scope, worktree, signal) => call("git.stashes", gitPayload(scope, worktree, {}), signal),
 			gitStash: (scope, message, untracked, worktree) => call("git.stash", gitPayload(scope, worktree, {
 				untracked,
@@ -3703,7 +3740,7 @@ window.__ModuleLoader__.load({
 		*/
 		function sameStatus(a, b) {
 			if (a === b) return true;
-			if (a.isRepo !== b.isRepo || a.branch !== b.branch || a.root !== b.root || a.upstream !== b.upstream || a.ahead !== b.ahead || a.behind !== b.behind || a.detached !== b.detached || a.operation !== b.operation || a.truncated !== b.truncated || a.entries.length !== b.entries.length) return false;
+			if (a.isRepo !== b.isRepo || a.problem?.platform !== b.problem?.platform || a.problem?.version !== b.problem?.version || a.branch !== b.branch || a.root !== b.root || a.upstream !== b.upstream || a.ahead !== b.ahead || a.behind !== b.behind || a.detached !== b.detached || a.operation !== b.operation || a.truncated !== b.truncated || a.entries.length !== b.entries.length) return false;
 			if (a.repositories?.length !== b.repositories?.length) return false;
 			if (a.repositories !== void 0 && b.repositories !== void 0 && a.repositories.some((root, index) => root !== b.repositories[index])) return false;
 			return a.entries.every((entry, index) => {
@@ -5164,7 +5201,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0bundsh-css:src/client/changes/changes.module.css.mjs
-		collectStyle("@bundsh/sidebar/changes.module.css", ".Ovls3a_root{background:var(--dsw-alias-bg-base);height:100%;min-height:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);flex-direction:column;display:flex}.Ovls3a_head{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:stretch;gap:8px;height:36px;padding:0 8px 0 12px;display:flex}.Ovls3a_headAction{align-self:center;margin-left:auto}.Ovls3a_lensTabs{flex:none;align-items:stretch;gap:24px;min-width:0;display:flex}.Ovls3a_lensTab{font:var(--dsw-font-xs-13);color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:none;align-items:center;padding:0;font-weight:500;display:inline-flex;position:relative}.Ovls3a_lensTab:after{content:\"\";background:0 0;border-radius:2px;height:2px;position:absolute;bottom:-1px;left:0;right:0}.Ovls3a_lensTab[aria-selected=true]{color:var(--dsw-alias-state-business-primary)}.Ovls3a_lensTab[aria-selected=true]:after{background:var(--dsw-alias-state-business-primary)}.Ovls3a_lensTab:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-2px}.Ovls3a_lensBody{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_lensBody[hidden]{display:none}.Ovls3a_git{flex-direction:column;flex:1;min-width:0;min-height:0;padding-top:6px;display:flex}.Ovls3a_gitScroll{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow:hidden auto}.Ovls3a_changesSection{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow:hidden}.Ovls3a_repositoriesSection{flex-direction:column;flex:none;min-width:0;max-height:308px;display:flex;overflow:hidden}.Ovls3a_changesBody{flex-direction:column;flex:1;min-height:0;display:flex;overflow:hidden}.Ovls3a_changesSection [data-scm-changes]{flex:1;min-height:0;overflow-y:auto}.Ovls3a_graphSection{flex-direction:column;flex:1;min-height:248px;display:flex;overflow:hidden}.Ovls3a_graphArea{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_scmHeader{border-top:0;align-items:center;min-height:28px;padding:0;display:flex}.Ovls3a_scmHeader h3 button,.Ovls3a_group .Ovls3a_groupHeader h3 button{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);padding:0 6px}.Ovls3a_scmHeader h3 button:hover,.Ovls3a_scmHeader h3 button:active,.Ovls3a_group .Ovls3a_groupHeader h3 button:hover,.Ovls3a_group .Ovls3a_groupHeader h3 button:active{color:var(--dsw-alias-label-primary);background:0 0}.Ovls3a_scmActions{opacity:0;align-items:center;gap:2px;display:flex}.Ovls3a_scmHeader:hover .Ovls3a_scmActions,.Ovls3a_scmHeader:focus-within .Ovls3a_scmActions{opacity:1}@media (hover:none){.Ovls3a_scmActions{opacity:1}}.Ovls3a_gitFooter{border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);flex:none;min-width:0;position:sticky;bottom:0}.Ovls3a_footerRow{align-items:center;min-width:0;min-height:28px;display:flex}.Ovls3a_actionError{white-space:normal;align-items:flex-start;gap:6px;display:flex}.Ovls3a_actionErrorText{white-space:pre-wrap;overflow-wrap:anywhere;flex:1;min-width:0}.Ovls3a_branchMenu{flex:1;min-width:0;display:flex}.Ovls3a_branchButton,.Ovls3a_syncButton{min-width:0;min-height:28px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);cursor:pointer;background:0 0;border:none;align-items:center;gap:5px;padding:3px 8px;display:flex}.Ovls3a_branchButton{text-align:left;flex:1}.Ovls3a_syncButton{max-width:55%}.Ovls3a_branchButton svg,.Ovls3a_syncButton svg{flex:none}.Ovls3a_branchButton span,.Ovls3a_syncButton span{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.Ovls3a_branchButton:hover:not(:disabled),.Ovls3a_syncButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_branchButton:disabled,.Ovls3a_syncButton:disabled{opacity:.45;cursor:default}.Ovls3a_footerRow .Ovls3a_branchButton,.Ovls3a_footerRow .Ovls3a_syncButton{border-radius:var(--dsw-radius-sm);min-height:28px;font:var(--dsw-font-xxxs-11);border:0;padding:3px 8px}.Ovls3a_footerRow .Ovls3a_branchButton{text-align:left;flex:1;justify-content:flex-start}.Ovls3a_footerRow .Ovls3a_syncButton{justify-content:flex-end}.Ovls3a_group{flex-direction:column;padding-bottom:2px;display:flex}.Ovls3a_group .Ovls3a_groupHeader{z-index:2;background:var(--dsw-alias-bg-base);border-top:0;gap:4px;position:sticky;top:0}.Ovls3a_countPill{box-sizing:border-box;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-interactive-bg-hover);min-width:20px;height:20px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-strong-11);font-variant-numeric:tabular-nums;flex:none;justify-content:center;align-items:center;padding:0 4px;font-size:10px;line-height:1;display:inline-flex}.Ovls3a_group .Ovls3a_headerAction{opacity:0;transition:opacity .12s var(--ds-ease-in-out)}.Ovls3a_group .Ovls3a_groupHeader:hover .Ovls3a_headerAction,.Ovls3a_group .Ovls3a_groupHeader:focus-within .Ovls3a_headerAction{opacity:1}@media (hover:none){.Ovls3a_group .Ovls3a_headerAction{opacity:1}}.Ovls3a_tree{flex-direction:column;display:flex}.Ovls3a_dirRow{min-width:0;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer;text-align:left;background:0 0;border:none;flex:1;align-items:center;gap:6px;padding:0;display:flex}.Ovls3a_dirRow:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.Ovls3a_chevron{color:var(--dsw-alias-label-tertiary);transition:transform .14s var(--ds-ease-in-out);flex:none;display:inline-flex}.Ovls3a_chevron[data-open=true]{transform:rotate(90deg)}.Ovls3a_dirLabel{flex:1;align-items:center;min-width:0;display:flex}.Ovls3a_dirPath{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);flex:0 auto;overflow:hidden}.Ovls3a_dirName{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);flex:0 auto;overflow:hidden}.Ovls3a_row{min-height:28px;animation:Ovls3a_dsh-row-in .15s var(--ds-ease-in-out);align-items:center;gap:6px;padding:0 6px;display:flex;position:relative}.Ovls3a_row:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_row[data-selected=true],.Ovls3a_opRow[data-selected=true]{background:var(--dsw-alias-interactive-bg-active)}.Ovls3a_row[data-selected=true]:before,.Ovls3a_opRow[data-selected=true]:before{content:\"\";background:var(--dsw-alias-state-business-primary);border-radius:1px;width:2px;position:absolute;top:4px;bottom:4px;left:0}.Ovls3a_guide{border-left:1px solid var(--dsw-alias-border-l1);width:0;position:absolute;top:0;bottom:0}.Ovls3a_rowMain{cursor:pointer;text-align:left;background:0 0;border:none;flex:1;align-items:center;gap:6px;min-width:0;padding:0;display:flex}.Ovls3a_rowMain:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.Ovls3a_rowIcon{flex:none;align-items:center;display:inline-flex}.Ovls3a_rowName{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);flex:1;overflow:hidden}.Ovls3a_lineCounts{font:var(--dsw-font-xxxs-11);font-family:var(--ds-font-family-code,monospace);font-variant-numeric:tabular-nums;flex:none;gap:5px;display:inline-flex}.Ovls3a_lineNote{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);white-space:nowrap;flex:none}.Ovls3a_row .Ovls3a_rowAction,.Ovls3a_group .Ovls3a_headerAction{width:20px;height:20px}.Ovls3a_row .Ovls3a_rowDiscard{margin-right:-4px}.Ovls3a_row:not(:hover):not(:focus-within) .Ovls3a_rowAction{opacity:0}@media (hover:none){.Ovls3a_row:not(:hover):not(:focus-within) .Ovls3a_rowAction{opacity:1}}.Ovls3a_messageBox{padding:4px 8px 8px;display:flex}.Ovls3a_commitInputWrap{box-sizing:border-box;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);flex:1;align-items:center;gap:6px;min-width:0;min-height:32px;padding:0 4px 0 8px;display:flex;position:relative}.Ovls3a_commitInputWrap:focus-within{border-color:var(--dsw-alias-state-business-primary)}.Ovls3a_commitInputWrap .Ovls3a_commitInput:focus-visible{outline:none}.Ovls3a_commitInput{min-width:0;height:22px;min-height:22px;max-height:132px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-s-14);resize:none;background:0 0;border:none;outline:none;flex:1;margin:4px 0;padding:0;line-height:22px;overflow-y:hidden}.Ovls3a_commitInput::placeholder{color:var(--dsw-alias-label-dimmed)}.Ovls3a_commitInput:disabled{opacity:.5}.Ovls3a_commitInput[data-message-busy=true]{color:#0000;caret-color:#0000}.Ovls3a_commitBusyText{pointer-events:none;font:var(--dsw-font-s-14);background-image:linear-gradient(90deg, var(--dsw-alias-label-tertiary) 0%, var(--dsw-alias-label-primary) 50%, var(--dsw-alias-label-tertiary) 100%);color:#0000;background-size:200% 100%;-webkit-background-clip:text;background-clip:text;align-items:center;padding:0 8px;line-height:22px;animation:2.6s linear infinite Ovls3a_commitSweep;display:flex;position:absolute;inset:0 38px 0 0}@keyframes Ovls3a_commitSweep{0%{background-position:200% 0}to{background-position:-200% 0}}@media (prefers-reduced-motion:reduce){.Ovls3a_commitBusyText{animation:none}}.Ovls3a_suggestButton{width:24px;height:24px;color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:none;border-radius:8px;flex:none;justify-content:center;align-self:flex-start;align-items:center;margin-top:3px;padding:0;display:inline-flex}.Ovls3a_suggestButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.Ovls3a_suggestButton:disabled{opacity:.45;cursor:default}.Ovls3a_commitModel{gap:var(--ds-sidebar-space-3);flex-direction:column;padding:0;display:flex}.Ovls3a_commitSettingRow{border-bottom:0;padding:0}.Ovls3a_commitModelMenuRoot{width:100%;display:block}.Ovls3a_commitModelBox{display:block}.Ovls3a_commitModelCurrent{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);overflow-wrap:anywhere;margin-bottom:4px}.Ovls3a_commitModelInput{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);width:100%;height:26px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:6px;padding:0 6px}.Ovls3a_commitModelInput:disabled{opacity:.45;cursor:default}.Ovls3a_commitModelOption{box-sizing:border-box;width:100%;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);text-align:left;cursor:pointer;background:0 0;border:none;border-radius:4px;align-items:center;gap:8px;padding:4px 6px;display:flex}.Ovls3a_commitModelOption:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_commitModelOptionText{text-overflow:ellipsis;white-space:nowrap;flex:auto;min-width:0;overflow:hidden}.Ovls3a_commitModelOptionNote{white-space:nowrap;min-width:max-content;color:var(--dsw-alias-label-tertiary);flex:none}.Ovls3a_session{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_filterRow{flex-wrap:wrap;flex:none;gap:4px;padding:6px 12px;display:flex}.Ovls3a_sessionList{flex-direction:column;flex:1;gap:4px;min-height:0;margin-top:4px;padding:0 6px 10px;display:flex;overflow-y:auto}.Ovls3a_filePath{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,monospace);flex:1;font-size:11px;overflow:hidden}.Ovls3a_opRow{width:100%;min-height:24px;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;text-align:left;background:0 0;border:0;border-radius:4px;align-items:center;gap:6px;padding:0 5px;font-size:11px;display:flex;position:relative}.Ovls3a_opRow:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_opRow[data-op-error=true]{box-shadow:inset 2px 0 0 var(--dsw-alias-state-error-primary)}.Ovls3a_opMeta{white-space:nowrap;flex:none;align-items:baseline;gap:8px;min-width:0;margin-left:auto;display:inline-flex}.Ovls3a_opTime{color:var(--dsw-alias-label-tertiary);flex:none;font-size:10px}.Ovls3a_opFlag{color:var(--dsw-alias-state-business-primary);flex:none;font-size:10px}.Ovls3a_opFlagError{color:var(--dsw-alias-state-error-primary);flex:none;font-size:10px}.Ovls3a_opSize{color:var(--dsw-alias-label-tertiary);font-size:10px;font-family:var(--ds-font-family-code,monospace);flex:none}.Ovls3a_redactBanner{font:var(--dsw-font-xxxs-strong-11);color:var(--dsw-alias-state-warn-primary);background:var(--dsw-alias-interactive-bg-hover);white-space:nowrap;border-radius:2px;flex:none;padding:2px 8px}.Ovls3a_mdBody{font:var(--dsw-font-xs-13);min-height:0;padding:12px 16px 20px;line-height:1.6;overflow-y:auto}.Ovls3a_htmlPane{flex:1;min-height:0;display:flex}.Ovls3a_htmlFrame{background:var(--dsw-alias-bg-base);border:none;flex:1;width:100%}.Ovls3a_diffPane{border-top:1px solid var(--dsw-alias-border-l1);flex-direction:column;flex:none;min-height:0;display:flex}.Ovls3a_dragHandle{cursor:ns-resize;background:var(--dsw-alias-bg-base);flex:none;height:8px;position:relative}.Ovls3a_dragHandle:after{content:\"\";background:var(--dsw-alias-border-l2);border-radius:1px;width:36px;height:2px;position:absolute;top:3px;left:calc(50% - 18px)}.Ovls3a_dragHandle:hover:after,.Ovls3a_dragHandle:focus-visible:after{background:var(--dsw-alias-state-business-primary)}.Ovls3a_paneStrip{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:2px;height:28px;padding:0 8px;display:flex}.Ovls3a_paneTabs{flex:auto;align-items:center;gap:2px;min-width:0;height:100%;display:flex}.Ovls3a_paneTab{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-strong-11);white-space:nowrap;cursor:pointer;background:0 0;border:none;border-bottom:2px solid #0000;align-self:stretch;align-items:center;padding:0 8px;display:inline-flex}.Ovls3a_paneTab:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.Ovls3a_paneTab[data-active=true]{color:var(--dsw-alias-label-primary);border-bottom-color:var(--dsw-alias-brand-primary)}.Ovls3a_paneTab:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-2px}.Ovls3a_altBody{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_diffHead{border-bottom:1px solid var(--dsw-alias-border-l1);align-items:center;gap:6px;padding:3px 8px 3px 10px;display:flex}.Ovls3a_diffPath{font-family:var(--ds-font-family-code,monospace);white-space:nowrap;text-overflow:ellipsis;color:var(--dsw-alias-label-primary);direction:rtl;flex:1;min-width:0;font-size:11px;overflow:hidden}.Ovls3a_diffStats{font-size:10px;font-family:var(--ds-font-family-code,monospace);flex:none;gap:5px;display:inline-flex}.Ovls3a_paneBody{flex:1;min-height:0;overflow-y:auto}.Ovls3a_readError{border-left:3px solid var(--dsw-alias-state-error-primary);word-break:break-word;margin:6px 8px;padding:6px 10px}.Ovls3a_paneGone{border-top:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:8px;padding:8px 12px;display:flex}@keyframes Ovls3a_dsh-row-in{0%{opacity:0}}.Ovls3a_opRow:focus-visible,.Ovls3a_branchButton:focus-visible,.Ovls3a_syncButton:focus-visible,.Ovls3a_suggestButton:focus-visible,.Ovls3a_select:focus-visible,.Ovls3a_dragHandle:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){.Ovls3a_row{animation:none}}.Ovls3a_viewTabs{margin:0 6px 6px}.Ovls3a_reviewHead{justify-content:space-between;align-items:center;gap:8px;min-height:28px;padding:0 8px 4px;display:flex}.Ovls3a_reviewHead:empty{display:none}.Ovls3a_reviewBase{width:auto;min-width:0}.Ovls3a_reviewAgainst{white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-secondary);align-items:center;gap:6px;display:flex}.Ovls3a_composerChip{border-radius:var(--dsw-radius-sm);min-width:0;height:28px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;background:0 0;border:0;align-items:center;gap:5px;padding:0 6px;display:inline-flex}.Ovls3a_composerChip:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_composerChip:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.Ovls3a_composerChip svg{flex:none}.Ovls3a_composerChip [data-sign=add]{color:var(--dsw-alias-state-success-primary)}.Ovls3a_composerChip [data-sign=del]{color:var(--dsw-alias-state-error-primary)}.Ovls3a_composerBranch{text-overflow:ellipsis;max-width:100px;overflow:hidden}.Ovls3a_branchName{margin-bottom:4px}.Ovls3a_stashForm{gap:8px;display:flex}.Ovls3a_stashForm>input{flex:1;min-width:0}.Ovls3a_stashOption{color:var(--dsw-alias-label-secondary);align-items:center;gap:8px;font-size:12px;display:flex}.Ovls3a_stashList{border-top:1px solid var(--dsw-alias-border-l1);flex-direction:column;max-height:40vh;margin:0;padding:0;list-style:none;display:flex;overflow-y:auto}.Ovls3a_stashRow{border-bottom:1px solid var(--dsw-alias-border-l1);align-items:center;gap:8px;padding:6px 0;font-size:12px;display:flex}.Ovls3a_stashText{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-primary);flex:1;overflow:hidden}.Ovls3a_stashTime{color:var(--dsw-alias-label-tertiary);flex:none}.Ovls3a_operation{justify-content:space-between;align-items:center;gap:8px;display:flex}");
+		collectStyle("@bundsh/sidebar/changes.module.css", ".Ovls3a_root{background:var(--dsw-alias-bg-base);height:100%;min-height:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);flex-direction:column;display:flex}.Ovls3a_head{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:stretch;gap:8px;height:36px;padding:0 8px 0 12px;display:flex}.Ovls3a_headAction{align-self:center;margin-left:auto}.Ovls3a_lensTabs{flex:none;align-items:stretch;gap:24px;min-width:0;display:flex}.Ovls3a_lensTab{font:var(--dsw-font-xs-13);color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:none;align-items:center;padding:0;font-weight:500;display:inline-flex;position:relative}.Ovls3a_lensTab:after{content:\"\";background:0 0;border-radius:2px;height:2px;position:absolute;bottom:-1px;left:0;right:0}.Ovls3a_lensTab[aria-selected=true]{color:var(--dsw-alias-state-business-primary)}.Ovls3a_lensTab[aria-selected=true]:after{background:var(--dsw-alias-state-business-primary)}.Ovls3a_lensTab:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-2px}.Ovls3a_lensBody{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_lensBody[hidden]{display:none}.Ovls3a_git{flex-direction:column;flex:1;min-width:0;min-height:0;padding-top:6px;display:flex}.Ovls3a_gitScroll{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow:hidden auto}.Ovls3a_changesSection{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow:hidden}.Ovls3a_repositoriesSection{flex-direction:column;flex:none;min-width:0;max-height:308px;display:flex;overflow:hidden}.Ovls3a_changesBody{flex-direction:column;flex:1;min-height:0;display:flex;overflow:hidden}.Ovls3a_changesSection [data-scm-changes]{flex:1;min-height:0;overflow-y:auto}.Ovls3a_graphSection{flex-direction:column;flex:1;min-height:248px;display:flex;overflow:hidden}.Ovls3a_graphArea{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_scmHeader{border-top:0;align-items:center;min-height:28px;padding:0;display:flex}.Ovls3a_scmHeader h3 button,.Ovls3a_group .Ovls3a_groupHeader h3 button{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);padding:0 6px}.Ovls3a_scmHeader h3 button:hover,.Ovls3a_scmHeader h3 button:active,.Ovls3a_group .Ovls3a_groupHeader h3 button:hover,.Ovls3a_group .Ovls3a_groupHeader h3 button:active{color:var(--dsw-alias-label-primary);background:0 0}.Ovls3a_scmActions{opacity:0;align-items:center;gap:2px;display:flex}.Ovls3a_scmHeader:hover .Ovls3a_scmActions,.Ovls3a_scmHeader:focus-within .Ovls3a_scmActions{opacity:1}@media (hover:none){.Ovls3a_scmActions{opacity:1}}.Ovls3a_gitFooter{border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);flex:none;min-width:0;position:sticky;bottom:0}.Ovls3a_footerRow{align-items:center;min-width:0;min-height:28px;display:flex}.Ovls3a_actionError{white-space:normal;align-items:flex-start;gap:6px;display:flex}.Ovls3a_actionErrorText{white-space:pre-wrap;overflow-wrap:anywhere;flex:1;min-width:0}.Ovls3a_branchMenu{flex:1;min-width:0;display:flex}.Ovls3a_branchButton,.Ovls3a_syncButton{min-width:0;min-height:28px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);cursor:pointer;background:0 0;border:none;align-items:center;gap:5px;padding:3px 8px;display:flex}.Ovls3a_branchButton{text-align:left;flex:1}.Ovls3a_syncButton{max-width:55%}.Ovls3a_branchButton svg,.Ovls3a_syncButton svg{flex:none}.Ovls3a_branchButton span,.Ovls3a_syncButton span{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.Ovls3a_branchButton:hover:not(:disabled),.Ovls3a_syncButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_branchButton:disabled,.Ovls3a_syncButton:disabled{opacity:.45;cursor:default}.Ovls3a_footerRow .Ovls3a_branchButton,.Ovls3a_footerRow .Ovls3a_syncButton{border-radius:var(--dsw-radius-sm);min-height:28px;font:var(--dsw-font-xxxs-11);border:0;padding:3px 8px}.Ovls3a_footerRow .Ovls3a_branchButton{text-align:left;flex:1;justify-content:flex-start}.Ovls3a_footerRow .Ovls3a_syncButton{justify-content:flex-end}.Ovls3a_group{flex-direction:column;padding-bottom:2px;display:flex}.Ovls3a_group .Ovls3a_groupHeader{z-index:2;background:var(--dsw-alias-bg-base);border-top:0;gap:4px;position:sticky;top:0}.Ovls3a_countPill{box-sizing:border-box;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-interactive-bg-hover);min-width:20px;height:20px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-strong-11);font-variant-numeric:tabular-nums;flex:none;justify-content:center;align-items:center;padding:0 4px;font-size:10px;line-height:1;display:inline-flex}.Ovls3a_group .Ovls3a_headerAction{opacity:0;transition:opacity .12s var(--ds-ease-in-out)}.Ovls3a_group .Ovls3a_groupHeader:hover .Ovls3a_headerAction,.Ovls3a_group .Ovls3a_groupHeader:focus-within .Ovls3a_headerAction{opacity:1}@media (hover:none){.Ovls3a_group .Ovls3a_headerAction{opacity:1}}.Ovls3a_tree{flex-direction:column;display:flex}.Ovls3a_dirRow{min-width:0;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer;text-align:left;background:0 0;border:none;flex:1;align-items:center;gap:6px;padding:0;display:flex}.Ovls3a_dirRow:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.Ovls3a_chevron{color:var(--dsw-alias-label-tertiary);transition:transform .14s var(--ds-ease-in-out);flex:none;display:inline-flex}.Ovls3a_chevron[data-open=true]{transform:rotate(90deg)}.Ovls3a_dirLabel{flex:1;align-items:center;min-width:0;display:flex}.Ovls3a_dirPath{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);flex:0 auto;overflow:hidden}.Ovls3a_dirName{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);flex:0 auto;overflow:hidden}.Ovls3a_row{min-height:28px;animation:Ovls3a_dsh-row-in .15s var(--ds-ease-in-out);align-items:center;gap:6px;padding:0 6px;display:flex;position:relative}.Ovls3a_row:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_row[data-selected=true],.Ovls3a_opRow[data-selected=true]{background:var(--dsw-alias-interactive-bg-active)}.Ovls3a_row[data-selected=true]:before,.Ovls3a_opRow[data-selected=true]:before{content:\"\";background:var(--dsw-alias-state-business-primary);border-radius:1px;width:2px;position:absolute;top:4px;bottom:4px;left:0}.Ovls3a_guide{border-left:1px solid var(--dsw-alias-border-l1);width:0;position:absolute;top:0;bottom:0}.Ovls3a_rowMain{cursor:pointer;text-align:left;background:0 0;border:none;flex:1;align-items:center;gap:6px;min-width:0;padding:0;display:flex}.Ovls3a_rowMain:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.Ovls3a_rowIcon{flex:none;align-items:center;display:inline-flex}.Ovls3a_rowName{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);flex:1;overflow:hidden}.Ovls3a_lineCounts{font:var(--dsw-font-xxxs-11);font-family:var(--ds-font-family-code,monospace);font-variant-numeric:tabular-nums;flex:none;gap:5px;display:inline-flex}.Ovls3a_lineNote{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);white-space:nowrap;flex:none}.Ovls3a_row .Ovls3a_rowAction,.Ovls3a_group .Ovls3a_headerAction{width:20px;height:20px}.Ovls3a_row .Ovls3a_rowDiscard{margin-right:-4px}.Ovls3a_row:not(:hover):not(:focus-within) .Ovls3a_rowAction{opacity:0}@media (hover:none){.Ovls3a_row:not(:hover):not(:focus-within) .Ovls3a_rowAction{opacity:1}}.Ovls3a_messageBox{padding:4px 8px 8px;display:flex}.Ovls3a_commitInputWrap{box-sizing:border-box;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);flex:1;align-items:center;gap:6px;min-width:0;min-height:32px;padding:0 4px 0 8px;display:flex;position:relative}.Ovls3a_commitInputWrap:focus-within{border-color:var(--dsw-alias-state-business-primary)}.Ovls3a_commitInputWrap .Ovls3a_commitInput:focus-visible{outline:none}.Ovls3a_commitInput{min-width:0;height:22px;min-height:22px;max-height:132px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-s-14);resize:none;background:0 0;border:none;outline:none;flex:1;margin:4px 0;padding:0;line-height:22px;overflow-y:hidden}.Ovls3a_commitInput::placeholder{color:var(--dsw-alias-label-dimmed)}.Ovls3a_commitInput:disabled{opacity:.5}.Ovls3a_commitInput[data-message-busy=true]{color:#0000;caret-color:#0000}.Ovls3a_commitBusyText{pointer-events:none;font:var(--dsw-font-s-14);background-image:linear-gradient(90deg, var(--dsw-alias-label-tertiary) 0%, var(--dsw-alias-label-primary) 50%, var(--dsw-alias-label-tertiary) 100%);color:#0000;background-size:200% 100%;-webkit-background-clip:text;background-clip:text;align-items:center;padding:0 8px;line-height:22px;animation:2.6s linear infinite Ovls3a_commitSweep;display:flex;position:absolute;inset:0 38px 0 0}@keyframes Ovls3a_commitSweep{0%{background-position:200% 0}to{background-position:-200% 0}}@media (prefers-reduced-motion:reduce){.Ovls3a_commitBusyText{animation:none}}.Ovls3a_suggestButton{width:24px;height:24px;color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:none;border-radius:8px;flex:none;justify-content:center;align-self:flex-start;align-items:center;margin-top:3px;padding:0;display:inline-flex}.Ovls3a_suggestButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.Ovls3a_suggestButton:disabled{opacity:.45;cursor:default}.Ovls3a_commitModel{gap:var(--ds-sidebar-space-3);flex-direction:column;padding:0;display:flex}.Ovls3a_commitSettingRow{border-bottom:0;padding:0}.Ovls3a_commitModelMenuRoot{width:100%;display:block}.Ovls3a_commitModelBox{display:block}.Ovls3a_commitModelCurrent{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);overflow-wrap:anywhere;margin-bottom:4px}.Ovls3a_commitModelInput{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);width:100%;height:26px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:6px;padding:0 6px}.Ovls3a_commitModelInput:disabled{opacity:.45;cursor:default}.Ovls3a_commitModelOption{box-sizing:border-box;width:100%;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);text-align:left;cursor:pointer;background:0 0;border:none;border-radius:4px;align-items:center;gap:8px;padding:4px 6px;display:flex}.Ovls3a_commitModelOption:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_commitModelOptionText{text-overflow:ellipsis;white-space:nowrap;flex:auto;min-width:0;overflow:hidden}.Ovls3a_commitModelOptionNote{white-space:nowrap;min-width:max-content;color:var(--dsw-alias-label-tertiary);flex:none}.Ovls3a_session{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_filterRow{flex-wrap:wrap;flex:none;gap:4px;padding:6px 12px;display:flex}.Ovls3a_sessionList{flex-direction:column;flex:1;gap:4px;min-height:0;margin-top:4px;padding:0 6px 10px;display:flex;overflow-y:auto}.Ovls3a_filePath{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,monospace);flex:1;font-size:11px;overflow:hidden}.Ovls3a_opRow{width:100%;min-height:24px;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;text-align:left;background:0 0;border:0;border-radius:4px;align-items:center;gap:6px;padding:0 5px;font-size:11px;display:flex;position:relative}.Ovls3a_opRow:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_opRow[data-op-error=true]{box-shadow:inset 2px 0 0 var(--dsw-alias-state-error-primary)}.Ovls3a_opMeta{white-space:nowrap;flex:none;align-items:baseline;gap:8px;min-width:0;margin-left:auto;display:inline-flex}.Ovls3a_opTime{color:var(--dsw-alias-label-tertiary);flex:none;font-size:10px}.Ovls3a_opFlag{color:var(--dsw-alias-state-business-primary);flex:none;font-size:10px}.Ovls3a_opFlagError{color:var(--dsw-alias-state-error-primary);flex:none;font-size:10px}.Ovls3a_opSize{color:var(--dsw-alias-label-tertiary);font-size:10px;font-family:var(--ds-font-family-code,monospace);flex:none}.Ovls3a_redactBanner{font:var(--dsw-font-xxxs-strong-11);color:var(--dsw-alias-state-warn-primary);background:var(--dsw-alias-interactive-bg-hover);white-space:nowrap;border-radius:2px;flex:none;padding:2px 8px}.Ovls3a_mdBody{font:var(--dsw-font-xs-13);min-height:0;padding:12px 16px 20px;line-height:1.6;overflow-y:auto}.Ovls3a_htmlPane{flex:1;min-height:0;display:flex}.Ovls3a_htmlFrame{background:var(--dsw-alias-bg-base);border:none;flex:1;width:100%}.Ovls3a_diffPane{border-top:1px solid var(--dsw-alias-border-l1);flex-direction:column;flex:none;min-height:0;display:flex}.Ovls3a_dragHandle{cursor:ns-resize;background:var(--dsw-alias-bg-base);flex:none;height:8px;position:relative}.Ovls3a_dragHandle:after{content:\"\";background:var(--dsw-alias-border-l2);border-radius:1px;width:36px;height:2px;position:absolute;top:3px;left:calc(50% - 18px)}.Ovls3a_dragHandle:hover:after,.Ovls3a_dragHandle:focus-visible:after{background:var(--dsw-alias-state-business-primary)}.Ovls3a_paneStrip{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:2px;height:28px;padding:0 8px;display:flex}.Ovls3a_paneTabs{flex:auto;align-items:center;gap:2px;min-width:0;height:100%;display:flex}.Ovls3a_paneTab{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-strong-11);white-space:nowrap;cursor:pointer;background:0 0;border:none;border-bottom:2px solid #0000;align-self:stretch;align-items:center;padding:0 8px;display:inline-flex}.Ovls3a_paneTab:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.Ovls3a_paneTab[data-active=true]{color:var(--dsw-alias-label-primary);border-bottom-color:var(--dsw-alias-brand-primary)}.Ovls3a_paneTab:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-2px}.Ovls3a_altBody{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_diffHead{border-bottom:1px solid var(--dsw-alias-border-l1);align-items:center;gap:6px;padding:3px 8px 3px 10px;display:flex}.Ovls3a_diffPath{font-family:var(--ds-font-family-code,monospace);white-space:nowrap;text-overflow:ellipsis;color:var(--dsw-alias-label-primary);direction:rtl;flex:1;min-width:0;font-size:11px;overflow:hidden}.Ovls3a_diffStats{font-size:10px;font-family:var(--ds-font-family-code,monospace);flex:none;gap:5px;display:inline-flex}.Ovls3a_paneBody{flex:1;min-height:0;overflow-y:auto}.Ovls3a_readError{border-left:3px solid var(--dsw-alias-state-error-primary);word-break:break-word;margin:6px 8px;padding:6px 10px}.Ovls3a_paneGone{border-top:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:8px;padding:8px 12px;display:flex}@keyframes Ovls3a_dsh-row-in{0%{opacity:0}}.Ovls3a_opRow:focus-visible,.Ovls3a_branchButton:focus-visible,.Ovls3a_syncButton:focus-visible,.Ovls3a_suggestButton:focus-visible,.Ovls3a_select:focus-visible,.Ovls3a_dragHandle:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){.Ovls3a_row{animation:none}}.Ovls3a_viewTabs{margin:0 6px 6px}.Ovls3a_reviewHead{justify-content:space-between;align-items:center;gap:8px;min-height:28px;padding:0 8px 4px;display:flex}.Ovls3a_reviewHead:empty{display:none}.Ovls3a_reviewBase{width:auto;min-width:0}.Ovls3a_reviewAgainst{white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-secondary);align-items:center;gap:6px;display:flex}.Ovls3a_composerChip{border-radius:var(--dsw-radius-sm);min-width:0;height:28px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;background:0 0;border:0;align-items:center;gap:5px;padding:0 6px;display:inline-flex}.Ovls3a_composerChip:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_composerChip:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.Ovls3a_composerChip svg{flex:none}.Ovls3a_composerChip [data-sign=add]{color:var(--dsw-alias-state-success-primary)}.Ovls3a_composerChip [data-sign=del]{color:var(--dsw-alias-state-error-primary)}.Ovls3a_composerBranch{text-overflow:ellipsis;max-width:100px;overflow:hidden}.Ovls3a_branchName{margin-bottom:4px}.Ovls3a_stashForm{gap:8px;display:flex}.Ovls3a_stashForm>input{flex:1;min-width:0}.Ovls3a_stashOption{color:var(--dsw-alias-label-secondary);align-items:center;gap:8px;font-size:12px;display:flex}.Ovls3a_stashList{border-top:1px solid var(--dsw-alias-border-l1);flex-direction:column;max-height:40vh;margin:0;padding:0;list-style:none;display:flex;overflow-y:auto}.Ovls3a_stashRow{border-bottom:1px solid var(--dsw-alias-border-l1);align-items:center;gap:8px;padding:6px 0;font-size:12px;display:flex}.Ovls3a_stashText{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-primary);flex:1;overflow:hidden}.Ovls3a_stashTime{color:var(--dsw-alias-label-tertiary);flex:none}.Ovls3a_gitProblem{color:var(--dsw-alias-label-primary)}.Ovls3a_gitCommand{color:var(--dsw-alias-label-primary);font-family:var(--ds-font-family-code,monospace);overflow-wrap:anywhere;user-select:all;font-size:12px}.Ovls3a_hookFolder{color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;margin:8px 0;font-size:12px}.Ovls3a_hookList{max-height:45vh;overflow-y:auto}.Ovls3a_hookFile{border-top:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary);font-size:12px}.Ovls3a_hookFile>summary{cursor:pointer;overflow-wrap:anywhere;padding:6px 0}.Ovls3a_hookFile>pre{font-family:var(--ds-font-family-code,monospace);white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 8px}.Ovls3a_operation{justify-content:space-between;align-items:center;gap:8px;display:flex}");
 		var changes_module_css_default = {
 			"actionError": ["Ovls3a_actionError"].join(" "),
 			"actionErrorText": ["Ovls3a_actionErrorText"].join(" "),
@@ -5205,7 +5242,9 @@ window.__ModuleLoader__.load({
 			"filterRow": ["Ovls3a_filterRow"].join(" "),
 			"footerRow": ["Ovls3a_footerRow"].join(" "),
 			"git": ["Ovls3a_git"].join(" "),
+			"gitCommand": ["Ovls3a_gitCommand"].join(" "),
 			"gitFooter": ["Ovls3a_gitFooter"].join(" "),
+			"gitProblem": ["Ovls3a_gitProblem"].join(" "),
 			"gitScroll": ["Ovls3a_gitScroll"].join(" "),
 			"graphArea": ["Ovls3a_graphArea"].join(" "),
 			"graphSection": ["Ovls3a_graphSection"].join(" "),
@@ -5215,6 +5254,9 @@ window.__ModuleLoader__.load({
 			"head": ["Ovls3a_head"].join(" "),
 			"headAction": ["Ovls3a_headAction"].join(" "),
 			"headerAction": ["Ovls3a_headerAction"].join(" "),
+			"hookFile": ["Ovls3a_hookFile"].join(" "),
+			"hookFolder": ["Ovls3a_hookFolder"].join(" "),
+			"hookList": ["Ovls3a_hookList"].join(" "),
 			"htmlFrame": ["Ovls3a_htmlFrame"].join(" "),
 			"htmlPane": ["Ovls3a_htmlPane"].join(" "),
 			"lensBody": ["Ovls3a_lensBody"].join(" "),
@@ -14813,6 +14855,169 @@ window.__ModuleLoader__.load({
 			});
 		}
 		//#endregion
+		//#region src/client/changes/git-missing.tsx
+		/** Of the computer that runs bundsh, which is not always the one with the browser. */
+		const COMMANDS = {
+			darwin: "xcode-select --install",
+			win32: "winget install --id Git.Git -e --source winget",
+			linux: "sudo apt install git"
+		};
+		function GitMissing({ problem: { platform, version } }) {
+			const command = COMMANDS[platform];
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(Notice, {
+				kind: "empty",
+				tone: "page",
+				children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: changes_module_css_default.gitProblem,
+						children: version === void 0 ? t("gitMissing") : t("gitTooOld", { version })
+					}),
+					version !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: changes_module_css_default.hookFolder,
+						children: t("gitUpdate")
+					}),
+					version === void 0 && command !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: changes_module_css_default.hookFolder,
+						children: t(platform === "linux" ? "gitInstallLinux" : "gitInstall")
+					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("code", {
+						className: changes_module_css_default.gitCommand,
+						children: command
+					})] }),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: changes_module_css_default.hookFolder,
+						children: t("gitInstallRestart")
+					})
+				]
+			});
+		}
+		//#endregion
+		//#region src/client/changes/visible-text.ts
+		/** Characters that are not seen, or that change the order of the others, could make a script look harmless. */
+		function visible(text) {
+			return text.replaceAll("\r\n", "\n").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Cn}]/gu, (character) => character === "\n" || character === "	" ? character : `[U+${character.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}]`);
+		}
+		//#endregion
+		//#region src/client/changes/hooks-dialog.tsx
+		/** Shows every hook file of a repository before any of them may run. */
+		function File({ file }) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("details", {
+				className: changes_module_css_default.hookFile,
+				open: file.runs,
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("summary", { children: [visible(file.path), file.link !== void 0 && ` → ${visible(file.link)}`] }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("pre", { children: visible(file.text) })]
+			});
+		}
+		function HooksDialog({ request, onClose }) {
+			const { scope, worktree, retry } = request;
+			const [hooks, setHooks] = (0, react.useState)(null);
+			const [error, setError] = (0, react.useState)(null);
+			const [busy, setBusy] = (0, react.useState)(false);
+			const failed = (reason) => {
+				setError(reason instanceof Error ? reason.message : String(reason));
+			};
+			(0, react.useEffect)(() => {
+				const controller = new AbortController();
+				api.gitHooks(scope, worktree, controller.signal).then(setHooks, (reason) => {
+					if (!controller.signal.aborted) failed(reason);
+				});
+				return () => {
+					controller.abort();
+				};
+			}, []);
+			const change = async (action, then) => {
+				setBusy(true);
+				setError(null);
+				try {
+					await action();
+					onClose();
+					then?.();
+				} catch (reason) {
+					failed(reason);
+					await api.gitHooks(scope, worktree).then(setHooks, () => {
+						setHooks(null);
+					});
+				} finally {
+					setBusy(false);
+				}
+			};
+			const started = hooks?.files.filter((file) => file.runs) ?? [];
+			const others = hooks?.files.filter((file) => !file.runs) ?? [];
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(Dialog, {
+				open: true,
+				size: "lg",
+				title: t("gitHooks"),
+				description: t("gitHooksDesc"),
+				closeLabel: t("close"),
+				busy,
+				onClose,
+				footer: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+						disabled: busy,
+						onClick: onClose,
+						children: t(hooks?.allowed === false && started.length > 0 ? "cancel" : "close")
+					}),
+					hooks?.allowed === true && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+						disabled: busy,
+						onClick: () => {
+							change(() => api.gitHooksForget(scope, worktree));
+						},
+						children: t("gitHooksForget")
+					}),
+					hooks?.allowed === false && started.length > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+						variant: "primary",
+						disabled: busy,
+						onClick: () => {
+							change(() => api.gitHooksAllow(scope, hooks.fingerprint, worktree), retry);
+						},
+						children: t(retry === void 0 ? "gitHooksAllow" : "gitHooksAllowRun")
+					})
+				] }),
+				children: [
+					error !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+						kind: "error",
+						role: "alert",
+						children: error
+					}),
+					hooks === null && error === null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+						kind: "loading",
+						children: t("loading")
+					}),
+					hooks !== null && started.length === 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+						kind: "empty",
+						children: t("gitHooksNone")
+					}),
+					hooks !== null && started.length > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+							kind: "warn",
+							children: t("gitHooksWarning")
+						}),
+						!hooks.confined && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+							kind: "error",
+							children: t("gitHooksUnconfined")
+						}),
+						hooks.allowed && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+							className: changes_module_css_default.hookFolder,
+							children: t("gitHooksAllowed")
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+							className: changes_module_css_default.hookFolder,
+							children: visible(hooks.folder)
+						}),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							className: changes_module_css_default.hookList,
+							children: [
+								started.map((file) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(File, { file }, file.path)),
+								others.length > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
+									className: changes_module_css_default.hookFolder,
+									children: t("gitHooksOthers")
+								}),
+								others.map((file) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(File, { file }, file.path))
+							]
+						})
+					] })
+				]
+			});
+		}
+		//#endregion
 		//#region src/client/changes/commit-model-settings.tsx
 		/**
 		* The Git card's pinned-model setting: which provider/model drafts commit
@@ -16107,6 +16312,10 @@ window.__ModuleLoader__.load({
 		* One thrown value as display text (every error line here normalizes through
 		*  this so non-Error rejections never render as '[object Object]').
 		*/
+		/** Whether an action stopped at hooks that the user can allow. */
+		function stoppedAtHooks(reason) {
+			return reason instanceof SidebarApiError ? reason.code === "git-hooks" : reason instanceof Error && reason.cause !== void 0 && stoppedAtHooks(reason.cause);
+		}
 		function errorMessage(reason) {
 			return reason instanceof Error ? reason.message : String(reason);
 		}
@@ -16532,6 +16741,7 @@ window.__ModuleLoader__.load({
 			const [historyMenu, setHistoryMenu] = (0, react.useState)(null);
 			/** The pending destructive action awaiting confirmation. */
 			const [confirm, setConfirm] = (0, react.useState)(null);
+			const [hooksRequest, setHooksRequest] = (0, react.useState)(null);
 			const [naming, setNaming] = (0, react.useState)(null);
 			const [stashOpen, setStashOpen] = (0, react.useState)(false);
 			/**
@@ -16833,7 +17043,10 @@ window.__ModuleLoader__.load({
 				mode: "self-scheduling"
 			});
 			/** Lock one target's mutation and refresh even a partially failed sync. */
-			const runAction = async (action, failure = errorMessage, onSuccess) => {
+			const runAction = async (action, failure = errorMessage, onSuccess, target = {
+				scope: gitScopeNow(),
+				worktree: selectedWorktree
+			}) => {
 				if (actionLock.current !== null) return;
 				const lock = Symbol();
 				actionLock.current = lock;
@@ -16845,7 +17058,15 @@ window.__ModuleLoader__.load({
 					await action();
 					if (generation === scopeGen.current) onSuccess?.();
 				} catch (reason) {
-					if (generation === scopeGen.current) setActionError(failure(reason));
+					if (generation === scopeGen.current) {
+						setActionError(failure(reason));
+						if (stoppedAtHooks(reason)) setHooksRequest({
+							...target,
+							retry: () => {
+								runAction(action, failure, onSuccess, target);
+							}
+						});
+					}
 				} finally {
 					invalidateGitStatus(sessionId);
 					if (generation === scopeGen.current) await refresh(false);
@@ -17153,6 +17374,9 @@ window.__ModuleLoader__.load({
 					} catch (reason) {
 						throw new Error(pushError(reason), { cause: reason });
 					}
+				}, errorMessage, void 0, {
+					scope: targetScope,
+					worktree: void 0
 				});
 			};
 			/** Publish an unpushed branch row (`git push --set-upstream`). */
@@ -17161,7 +17385,10 @@ window.__ModuleLoader__.load({
 					...scopeRef.current,
 					repoRoot: repo.root
 				};
-				runAction(() => api.gitPublish(targetScope), pushError);
+				runAction(() => api.gitPublish(targetScope), pushError, void 0, {
+					scope: targetScope,
+					worktree: void 0
+				});
 			};
 			/** Run one destructive operation after the confirm dialog, then refresh. */
 			const runConfirmed = (confirmState) => {
@@ -17455,7 +17682,8 @@ window.__ModuleLoader__.load({
 								tone: "page",
 								children: t("error")
 							}),
-							snapshot !== null && !isRepo && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)(Notice, {
+							snapshot?.problem !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(GitMissing, { problem: snapshot.problem }),
+							snapshot !== null && !isRepo && snapshot.problem === void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)(Notice, {
 								kind: "empty",
 								tone: "page",
 								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", { children: t("notRepo") }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
@@ -17574,6 +17802,11 @@ window.__ModuleLoader__.load({
 																	disabled: busy || suggesting
 																},
 																{
+																	id: "hooks",
+																	label: `${t("gitHooks")}…`,
+																	disabled: busy || suggesting
+																},
+																{
 																	type: "separator",
 																	id: "sep-branch"
 																},
@@ -17633,6 +17866,10 @@ window.__ModuleLoader__.load({
 																else if (id === "fetch") runAction(() => api.gitFetch(gitScopeNow(), selectedWorktree), (reason) => `${t("gitFetchError")}: ${errorMessage(reason)}`);
 																else if (id === "amend") amend();
 																else if (id === "stashes") setStashOpen(true);
+																else if (id === "hooks") setHooksRequest({
+																	scope: gitScopeNow(),
+																	worktree: selectedWorktree
+																});
 																else if (id === "branch-create") createBranch();
 																else if (id === "branch-rename") renameBranch();
 																else if (id.startsWith("delete:")) deleteBranch(id.slice(7));
@@ -18083,6 +18320,12 @@ window.__ModuleLoader__.load({
 							y: historyMenu.y
 						},
 						anchor: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {})
+					}),
+					hooksRequest !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(HooksDialog, {
+						request: hooksRequest,
+						onClose: () => {
+							setHooksRequest(null);
+						}
 					}),
 					naming !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(NameDialog, {
 						request: naming,

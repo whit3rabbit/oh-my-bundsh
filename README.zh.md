@@ -63,6 +63,19 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 请不要泄露它显示的网址，任何拿到它的人都可以在容器中运行命令。**在 Mac 上，Docker Desktop 还需要[两个选项](docker/README.zh.md#on-a-mac)**，否则 agent 的 shell 命令无法使用你的项目。带有 Chromium 的镜像、更新、HTTPS 和限制见 [Docker 指南](docker/README.zh.md)。
 
+### Git、GitHub、GitLab 和 Gitea
+
+没有 Git 也能使用 bundsh，但 Git 标签页、工作树和 `/review` 需要 2.34 或更高版本。它使用你自己安装的 Git 和你的设置，不自带 Git。[GitHub & GitLab](packages/forge/README.md) 插件还需要对应平台的程序。Docker 镜像中已包含全部程序。
+
+| | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| Git | `xcode-select --install` | `winget install --id Git.Git -e --source winget` | 使用包管理器，例如 `sudo apt install git` |
+| GitHub：`gh` | `brew install gh` | `winget install --id GitHub.cli` | [安装说明](https://github.com/cli/cli/blob/trunk/docs/install_linux.md) |
+| GitLab：`glab` | `brew install glab` | `winget install --id GLab.GLab` | [安装说明](https://gitlab.com/gitlab-org/cli#installation) |
+| Gitea：`gt` | `brew install gitea-cli` | `winget install --id Gitea.CLI` | [安装说明](https://gitea.com/gitea/cli#installation) |
+
+安装后请重新启动 bundsh。如果缺少某个程序，Git 标签页、**Settings > GitHub & GitLab** 和 `bundsh plugin enable` 会给出提示。如果仓库包含大文件，还需安装 [Git LFS](https://git-lfs.com) 并运行 `git lfs install`。
+
 <a id="first-start"></a>
 
 ### 首次启动
