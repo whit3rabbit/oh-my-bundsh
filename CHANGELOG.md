@@ -10,6 +10,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - With GitHub & GitLab on, the agent can read pull and merge requests, with their review comments and the logs of failed checks. It can open one or comment after you approve the whole text, each time. It cannot merge or approve
 - **Inbox**, off by default: a list of the comments, issues and requests that name an account you chose, such as a bot of your team, from GitHub, GitLab and Gitea repositories you chose. It reads only while its page is open. **Make a card** puts an entry on a Kanban board, where it waits until you start it. **Run…** lets an agent work on it in a new worktree, where it can only read and change files, with limits for runs, time and tokens, a log and a stop button. In a browser, opening the session of a run loads the images in its answer, which can send content away: [read more](packages/inbox/README.md#an-answer-can-send-something-out-in-a-browser). This also needs the Worktrees plugin. The inbox needs the GitHub & GitLab plugin. Turn it on with `bundsh plugin enable inbox`. [How it works](packages/inbox/README.md)
 - `/review #12`, or `/review` with the address of a pull or merge request, reviews that request. It needs the GitHub & GitLab plugin
+- The Docker images have Git LFS, so that repositories with large files work in the sidebar and for the agent
 - The Docker images have `gh`, `glab` and `gt`, for the GitHub & GitLab plugin and for the agent. The download grows by about 45 MB. [How to sign in](docker/README.md#github-gitlab-and-gitea)
 - **Settings > Git**: set your name and email, make and choose SSH keys, sign commits, and sign in to GitHub, GitLab or another host with a token, for all repositories or one. You see each change before it is saved. Tokens go to `gh`, `glab` or Git's credential store, and bundsh keeps no copy. [What it changes](packages/git-settings/README.md)
 - `/init` has the agent read your project and write `AGENTS.md`, or improve the one it has. It leaves `CLAUDE.md` alone unless you ask for it. Add what matters to you: `/init We never edit files in gen/ by hand`. [How it works](packages/commands/README.md#init)
@@ -19,6 +20,8 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Diffs side by side: press **Split** in the header of a diff
 - Git: stage, unstage or discard a single hunk, with the buttons above it in the diff
 - Git: fetch, amend the last commit, stash changes, and create, rename or delete a branch, in the **⋯** menu. An unfinished merge, cherry-pick or revert can be aborted
+- Git: if it is missing or too old, the Git tab says so and shows how to install it. Until now it said that the folder was no repository. **Settings > GitHub & GitLab** and `bundsh plugin enable` say which programs are missing, and the README has [the commands to install them](README.md#git-github-gitlab-and-gitea)
+- Git: hooks such as those of Husky can run. At the first commit or push you see all their files and allow them, and you are asked again when one changes. Until now such a commit needed a terminal. [What an approval covers](packages/sidebar/README.md#hooks-of-a-repository)
 - Git: create a worktree for a new or existing branch, open a session in it, and remove it when its work is safe, in the **⋯** menu under **Worktree**. The sidebar's file search leaves out the files in `.agents/worktrees`
 - The branch and the number of changed lines, such as `main +12 -4`, beside the message box. Click them to open the Git tab
 
@@ -29,6 +32,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Fixed
 
+- Kanban: references to sessions and plugins, and names of skills such as `/deploy`, do nothing in what an agent wrote on a card. Until now, starting the card could add another session or a skill that you had not seen. They still work in what you write yourself. Cards that agents had changed are updated once at the first start. After that, an older bundsh can no longer open your boards. [How it works](packages/kanban/README.md#start-a-card)
 - Git: the graph marks the branch you are on, also when other branches are at the same commit
 - Git: unstaging a renamed file takes back both of its names. Until now the old one stayed staged as deleted
 - Files: renaming an open file, or a folder above it, keeps what you typed and did not save yet. Until now it was lost, or the text from before the last save came back. It also works for a tab of a session that is not on screen. **Save** in the header also writes to the new name

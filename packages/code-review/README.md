@@ -12,7 +12,7 @@ Reviews your code with a separate agent that cannot change files.
 
 The review runs in the background, one at a time for each session. The report arrives as a message, and your agent repeats it. Nothing is fixed until you ask.
 
-It is on by default. To turn it off, run `bundsh plugin disable code-review` and restart `bundsh`.
+It needs [Git, 2.34 or newer](../../README.md#git-github-gitlab-and-gitea). It is on by default. To turn it off, run `bundsh plugin disable code-review` and restart `bundsh`.
 
 The menus list the 30 newest branches or commits, and you can type another one. If your local base branch is behind the one it tracks, the review compares with that one.
 

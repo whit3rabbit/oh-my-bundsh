@@ -16,7 +16,7 @@ import type {
  */
 import type { EditLimitReason } from '../../shared/editor-limits.ts'
 import type { GitCommitInfo, GitGraphOptions, GitGraphResult, GitRepository } from '../../shared/git-types.ts'
-import type { BranchChanges, GitStash, TurnChanges, TurnFileDiff } from '../../shared/review-types.ts'
+import type { BranchChanges, GitHooks, GitProblem, GitStash, TurnChanges, TurnFileDiff } from '../../shared/review-types.ts'
 import type { WorkflowRunView } from '../../shared/workflow-runs.ts'
 import { encodeHtmlUrl } from '../../shared/html-route.ts'
 import { resolveSidebarPath } from '../explorer/paths.ts'
@@ -87,6 +87,8 @@ export interface GitStatusEntry {
 /** Git status snapshot. */
 export interface GitStatusResult {
   isRepo: boolean
+  /** Git is missing or too old, so nothing else here is known. */
+  problem?: GitProblem
   /** Absent when HEAD is detached; unborn branches keep their real name. */
   branch?: string
   /** Native tracking ref (e.g. origin/main); never inferred from a remote. */
@@ -675,6 +677,14 @@ export const api = {
   /** Delete the folder of a worktree. Its branch stays. */
   gitWorktreeRemove: (scope: SessionScope, path: string) =>
     call<{ ok: true }>('git.worktree-remove', gitPayload(scope, undefined, { path })),
+  /** The hooks that a commit or push there would start, and whether the user allowed them. */
+  gitHooks: (scope: SessionScope, worktree?: string, signal?: AbortSignal) =>
+    call<GitHooks>('git.hooks', gitPayload(scope, worktree, {}), signal),
+  /** Allow the hooks with this fingerprint. Refused if they changed since. */
+  gitHooksAllow: (scope: SessionScope, fingerprint: string, worktree?: string) =>
+    call<{ ok: true }>('git.hooks-allow', gitPayload(scope, worktree, { fingerprint })),
+  gitHooksForget: (scope: SessionScope, worktree?: string) =>
+    call<{ ok: true }>('git.hooks-forget', gitPayload(scope, worktree, {})),
   gitStashes: (scope: SessionScope, worktree?: string, signal?: AbortSignal) =>
     call<GitStash[]>('git.stashes', gitPayload(scope, worktree, {}), signal),
   gitStash: (scope: SessionScope, message: string | undefined, untracked: boolean, worktree?: string) =>

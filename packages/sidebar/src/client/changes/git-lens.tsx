@@ -55,6 +55,8 @@ import { BADGE_TONE, IndentGuides, LineCounts, PlusMinus } from './change-row-pa
 import { buildChangeTree, sumLineCounts } from './change-tree.ts'
 import css from './changes.module.css'
 import { NameDialog, type NameRequest, StashDialog } from './git-dialogs.tsx'
+import { GitMissing } from './git-missing.tsx'
+import { HooksDialog, type HooksRequest } from './hooks-dialog.tsx'
 import { parseCommitLanguage } from './commit-model-settings.tsx'
 import { GitGraphSection } from './git-graph-section.tsx'
 import { GraphAuthorPicker } from './graph-author-picker.tsx'
@@ -121,6 +123,13 @@ function discardablePaths(nodes: readonly ChangeNode[], staged: boolean): string
  * One thrown value as display text (every error line here normalizes through
  *  this so non-Error rejections never render as '[object Object]').
  */
+/** Whether an action stopped at hooks that the user can allow. */
+function stoppedAtHooks(reason: unknown): boolean {
+  return reason instanceof SidebarApiError
+    ? reason.code === 'git-hooks'
+    : reason instanceof Error && reason.cause !== undefined && stoppedAtHooks(reason.cause)
+}
+
 function errorMessage(reason: unknown): string {
   return reason instanceof Error
     ? reason.message
@@ -668,6 +677,7 @@ export function GitLens(props: GitLensProps) {
   const [historyMenu, setHistoryMenu] = useState<{ entry: CommitRow, x: number, y: number } | null>(null)
   /** The pending destructive action awaiting confirmation. */
   const [confirm, setConfirm] = useState<ConfirmState | null>(null)
+  const [hooksRequest, setHooksRequest] = useState<HooksRequest | null>(null)
   const [naming, setNaming] = useState<NameRequest | null>(null)
   const [stashOpen, setStashOpen] = useState(false)
   /**
@@ -1029,6 +1039,7 @@ export function GitLens(props: GitLensProps) {
     action: () => Promise<unknown>,
     failure: (reason: unknown) => string = errorMessage,
     onSuccess?: () => void,
+    target: Pick<HooksRequest, 'scope' | 'worktree'> = { scope: gitScopeNow(), worktree: selectedWorktree },
   ): Promise<void> => {
     if (actionLock.current !== null)
       return
@@ -1044,8 +1055,11 @@ export function GitLens(props: GitLensProps) {
         onSuccess?.()
     }
     catch (reason) {
-      if (generation === scopeGen.current)
+      if (generation === scopeGen.current) {
         setActionError(failure(reason))
+        if (stoppedAtHooks(reason))
+          setHooksRequest({ ...target, retry: () => { void runAction(action, failure, onSuccess, target) } })
+      }
     }
     finally {
       // A Pull can succeed before Push fails: refresh on failure too.
@@ -1400,13 +1414,13 @@ export function GitLens(props: GitLensProps) {
       catch (reason) { throw new Error(pullError(reason), { cause: reason }) }
       try { await api.gitPush(targetScope) }
       catch (reason) { throw new Error(pushError(reason), { cause: reason }) }
-    })
+    }, errorMessage, undefined, { scope: targetScope, worktree: undefined })
   }
 
   /** Publish an unpushed branch row (`git push --set-upstream`). */
   const publishRepository = (repo: GitRepository): void => {
     const targetScope: SessionScope = { ...scopeRef.current, repoRoot: repo.root }
-    void runAction(() => api.gitPublish(targetScope), pushError)
+    void runAction(() => api.gitPublish(targetScope), pushError, undefined, { scope: targetScope, worktree: undefined })
   }
 
   /** Run one destructive operation after the confirm dialog, then refresh. */
@@ -1749,7 +1763,8 @@ export function GitLens(props: GitLensProps) {
 
         {snapshot === null && status.loading && <Notice kind="loading" tone="page">{t('loading')}</Notice>}
         {snapshot === null && !status.loading && status.error && <Notice kind="error" tone="page">{t('error')}</Notice>}
-        {snapshot !== null && !isRepo && (
+        {snapshot?.problem !== undefined && <GitMissing problem={snapshot.problem} />}
+        {snapshot !== null && !isRepo && snapshot.problem === undefined && (
           <>
             <Notice kind="empty" tone="page">
               <div>{t('notRepo')}</div>
@@ -1842,6 +1857,7 @@ export function GitLens(props: GitLensProps) {
                               // With nothing staged and no message there is nothing to change.
                               { id: 'amend', label: `${t('gitAmend')}…`, disabled: busy || suggesting || (stagedEntries.length === 0 && commitMsg.trim() === '') || mergeEntries.length > 0 || snapshot?.operation !== undefined },
                               { id: 'stashes', label: `${t('gitStashes')}…`, disabled: busy || suggesting },
+                              { id: 'hooks', label: `${t('gitHooks')}…`, disabled: busy || suggesting },
                               { type: 'separator' as const, id: 'sep-branch' },
                               { id: 'branch-create', label: `${t('gitBranchCreate')}…`, disabled: busy || suggesting },
                               { id: 'branch-rename', label: `${t('gitBranchRename')}…`, disabled: busy || suggesting || branch === '' || snapshot?.detached === true },
@@ -1890,6 +1906,8 @@ export function GitLens(props: GitLensProps) {
                                 void amend()
                               else if (id === 'stashes')
                                 setStashOpen(true)
+                              else if (id === 'hooks')
+                                setHooksRequest({ scope: gitScopeNow(), worktree: selectedWorktree })
                               else if (id === 'branch-create')
                                 createBranch()
                               else if (id === 'branch-rename')
@@ -2351,6 +2369,7 @@ export function GitLens(props: GitLensProps) {
         anchor={<span />}
       />
 
+      {hooksRequest !== null && <HooksDialog request={hooksRequest} onClose={() => { setHooksRequest(null) }} />}
       {naming !== null && <NameDialog request={naming} onClose={() => { setNaming(null) }} />}
       {stashOpen && (
         <StashDialog

@@ -6,8 +6,8 @@
 
 | 标签 | 内容 | 下载大小 |
 | --- | --- | --- |
-| `latest` | bundsh、bash、git、curl、SSH 客户端、ripgrep、`gh`、`glab`、`gt`、`bun` 和 `bunx` | 约 235 MB |
-| `latest-browser` | 与上面相同，另有供 [agent 的浏览器](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.zh.md)使用的 Chromium | 约 375 MB |
+| `latest` | bundsh、bash、git、curl、SSH 客户端、ripgrep、Git LFS、`gh`、`glab`、`gt`、`bun` 和 `bunx` | 约 240 MB |
+| `latest-browser` | 与上面相同，另有供 [agent 的浏览器](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.zh.md)使用的 Chromium | 约 380 MB |
 
 bundsh 的每个版本也有自己的标签，例如 `0.0.7` 和 `0.0.7-browser`。
 
@@ -145,7 +145,7 @@ USER dsh
 ## 限制
 
 - `bundsh desktop`、自动电脑操作和 Office 预览在这里不可用。
-- 镜像中的 Debian 软件包停留在构建时的版本，`gh`、`glab` 和 `gt` 也各只有一个版本。更新 bundsh 会带来更新的版本。
+- 镜像中的 Debian 软件包停留在构建时的版本，Git LFS、`gh`、`glab` 和 `gt` 也各只有一个版本。更新 bundsh 会带来更新的版本。
 
 ## 构建镜像
 

@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs'
 import { checkLibraries, findDesktop, hasIcon, installIcon, removeIcon, writeLaunchFile } from './desktop.ts'
 import { bundshHome, findEngine, hasOtherEngine, installedEngine, installEngine, packagedEngine, releaseUrl } from './engine.ts'
-import { forgetMerged, listPlugins, pluginHint, setPlugin } from './plugins.ts'
+import { forgetMerged, listPlugins, pluginHint, programsOf, setPlugin } from './plugins.ts'
 import { hasOwnPlugins, PROFILE, prepareProfile } from './profile.ts'
 import { purge, purgeable, removeInstallation } from './uninstall.ts'
 
@@ -81,6 +81,7 @@ async function plugin(engine: string, home: string, [command, name, ...rest]: st
   const state = command === 'enable' ? 'on' : 'off'
   // Under Bun the engine does not reload its configuration while it runs.
   console.log(changed ? `${name} is now ${state}. Restart bundsh if it is running.` : `${name} is already ${state}`)
+  if (command === 'enable') for (const line of programsOf(name)) console.log(line)
   return 0
 }
 

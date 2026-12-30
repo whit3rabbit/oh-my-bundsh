@@ -2,11 +2,14 @@ import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout, s
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { abort, amend, applyStash, createBranch, deleteBranch, dropStash, fetchRemote, renameBranch, stash, stashes } from '../packages/sidebar/src/host/git/actions.ts'
+import { abort, allow, amend, applyStash, createBranch, deleteBranch, dropStash, fetchRemote, forget, hooks, renameBranch, stash, stashes } from '../packages/sidebar/src/host/git/actions.ts'
 import { branchChanges, branchDiff } from '../packages/sidebar/src/host/git/branch-changes.ts'
 import * as git from '../packages/sidebar/src/host/git/git.ts'
 import { gitGraph, gitHistory } from '../packages/sidebar/src/host/git/git-graph.ts'
-import { useSandbox } from '../packages/sidebar/src/host/git/guard.ts'
+import { useHookApprovals, useSandbox } from '../packages/sidebar/src/host/git/guard.ts'
+import { findGit, tooOld } from '../packages/sidebar/src/host/git/installed.ts'
+import { HookApprovals } from '../packages/sidebar/src/host/git/hooks.ts'
+import { visible } from '../packages/sidebar/src/client/changes/visible-text.ts'
 import { applyHunk, fileDiff, type HunkAction } from '../packages/sidebar/src/host/git/hunks.ts'
 import { addWorktree, removeWorktree } from '../packages/sidebar/src/host/git/worktrees.ts'
 
@@ -1109,4 +1112,258 @@ test('a change never lands in another repository than the selected one', async (
   expect((await git.status(work, gone)).root).toBe(work)
   await git.stage(work, 'a.txt', work)
   expect(raw(work, 'status', '--short')).toBe('M  a.txt')
+})
+
+describe.skipIf(process.platform === 'win32')('hooks run only as the user allowed them:', () => {
+  let file = ''
+  beforeEach(() => {
+    file = join(home, `approvals-${count}`, 'hooks.json')
+    useHookApprovals(new HookApprovals(file))
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    raw(work, 'add', '.')
+  })
+  afterEach(() => useHookApprovals(undefined))
+  const allowAll = async (cwd = work): Promise<void> => allow(cwd, (await hooks(cwd)).fingerprint)
+  const refused = async (cwd = work): Promise<void> => {
+    const error = await git.commit(cwd, 'x').then(() => undefined, (reason: unknown) => reason)
+    expect(error).toMatchObject({ code: 'git-hooks' })
+    expect(canaries()).toEqual([])
+  }
+
+  test('not before, then in the sandbox and without keys, until they are forgotten', async () => {
+    writeFileSync(join(work, '.git/hooks/pre-commit'), `#!/bin/sh\necho "key=$PLANTED_API_KEY plain=$PLANTED_PLAIN" >> ${ran}\n`)
+    chmodSync(join(work, '.git/hooks/pre-commit'), 0o755)
+    script(join(work, '.git/hooks/post-commit'), 'post-commit')
+    process.env.PLANTED_API_KEY = 'secret'
+    process.env.PLANTED_PLAIN = 'plain'
+    try {
+      await refused()
+      const shown = await hooks(work)
+      expect(shown).toMatchObject({ allowed: false, confined: true })
+      expect(shown.files.find(({ path }) => path === 'pre-commit')).toMatchObject({ runs: true, text: readFileSync(join(work, '.git/hooks/pre-commit'), 'utf8') })
+      await allow(work, shown.fingerprint)
+      expect(statSync(file).mode & 0o777).toBe(0o600)
+      expect((await hooks(work)).allowed).toBe(true)
+      confined.length = 0
+      await git.commit(work, 'x')
+      expect(confined.at(-1)).toMatchObject({ mode: 'workspace-write', workspaceRoot: work })
+      expect(canaries()).toEqual(['key= plain=plain', 'post-commit'])
+      rmSync(ran)
+      await forget(work)
+      raw(work, 'rm', '-q', 'a.txt')
+      await refused()
+    }
+    finally {
+      delete process.env.PLANTED_API_KEY
+      delete process.env.PLANTED_PLAIN
+    }
+  })
+
+  test('a hook that fails stops the commit, and its output is the message', async () => {
+    writeFileSync(join(work, '.git/hooks/pre-commit'), '#!/bin/sh\necho "lint failed"\nexit 1\n')
+    chmodSync(join(work, '.git/hooks/pre-commit'), 0o755)
+    await allowAll()
+    await expect(git.commit(work, 'x')).rejects.toThrow('lint failed')
+    expect(raw(work, 'log', '--format=%s')).toBe('first')
+  })
+
+  const changes: Record<string, () => void> = {
+    'the hook': () => script(join(work, '.git/hooks/pre-commit'), 'other'),
+    'a file beside it': () => writeFileSync(join(work, '.git/hooks/lib.sh'), 'echo other\n'),
+    'a new file': () => writeFileSync(join(work, '.git/hooks/new'), ''),
+    'who may run a file': () => chmodSync(join(work, '.git/hooks/lib.sh'), 0o755),
+    'the target of a link': () => writeFileSync(join(work, 'linked.sh'), 'echo other\n'),
+    'where a link leads': () => {
+      writeFileSync(join(work, 'same.sh'), 'echo linked\n')
+      rmSync(join(work, '.git/hooks/linked'))
+      symlinkSync('../../same.sh', join(work, '.git/hooks/linked'))
+    },
+    'the folder of the hooks': () => {
+      Bun.spawnSync(['cp', '-RP', join(work, '.git/hooks'), join(work, '.git/copy')])
+      raw(work, 'config', 'core.hooksPath', '.git/copy')
+    },
+  }
+  for (const [name, change] of Object.entries(changes)) {
+    test(`a change of ${name} asks again`, async () => {
+      script(join(work, '.git/hooks/pre-commit'), 'allowed')
+      writeFileSync(join(work, '.git/hooks/lib.sh'), 'echo lib\n')
+      writeFileSync(join(work, 'linked.sh'), 'echo linked\n')
+      symlinkSync('../../linked.sh', join(work, '.git/hooks/linked'))
+      const { fingerprint } = await hooks(work)
+      await allow(work, fingerprint)
+      change()
+      await refused()
+      // Nor can the old list still be allowed.
+      await expect(allow(work, fingerprint)).rejects.toThrow('changed')
+      await refused()
+      await allowAll()
+      await git.commit(work, 'x')
+      expect(canaries()).toHaveLength(1)
+    })
+  }
+
+  test('an approval does not count for another checkout', async () => {
+    script(join(work, '.git/hooks/pre-commit'), 'allowed')
+    await allowAll()
+    const other = `${work}-other`
+    raw(work, 'worktree', 'add', '-q', other)
+    writeFileSync(join(other, 'a.txt'), 'three\n')
+    raw(other, 'add', '.')
+    await refused(other)
+    await allowAll(other)
+    // The first one keeps its own.
+    expect((await hooks(work)).allowed).toBe(true)
+    await git.commit(other, 'x')
+    expect(canaries()).toEqual(['allowed'])
+  })
+
+  test('Husky works, and what it starts in .husky belongs to the approval', async () => {
+    mkdirSync(join(work, '.husky/_'), { recursive: true })
+    writeFileSync(join(work, '.husky/_/h'), '#!/usr/bin/env sh\nn=$(basename "$0")\ns=$(dirname "$(dirname "$0")")/$n\n[ ! -f "$s" ] && exit 0\nexport PATH="node_modules/.bin:$PATH"\nsh -e "$s" "$@"\n')
+    for (const hook of ['pre-commit', 'commit-msg']) {
+      writeFileSync(join(work, '.husky/_', hook), '#!/usr/bin/env sh\n. "${0%/*}/h"\n')
+      chmodSync(join(work, '.husky/_', hook), 0o755)
+    }
+    writeFileSync(join(work, '.husky/pre-commit'), 'lint\n')
+    mkdirSync(join(work, 'node_modules/.bin'), { recursive: true })
+    script(join(work, 'node_modules/.bin/lint'), 'lint')
+    raw(work, 'config', 'core.hooksPath', '.husky/_')
+    await refused()
+    expect((await hooks(work)).files.filter(({ runs }) => runs).map(({ path }) => path)).toEqual(['_/commit-msg', '_/pre-commit', 'pre-commit'])
+    await allowAll()
+    writeFileSync(join(work, '.husky/pre-commit'), 'lint --other\n')
+    await refused()
+    await allowAll()
+    await git.commit(work, 'x')
+    expect(canaries()).toEqual(['lint'])
+  })
+
+  test('a hook in a folder that only looks like that of Husky is shown as one', async () => {
+    mkdirSync(join(work, 'x/_'), { recursive: true })
+    script(join(work, 'x/_/pre-commit'), 'x')
+    raw(work, 'config', 'core.hooksPath', 'x/_')
+    expect((await hooks(work)).files).toMatchObject([{ path: '_/pre-commit', runs: true }])
+  })
+
+  test('nothing else that a repository names gets allowed with them', async () => {
+    script(join(work, '.git/hooks/pre-commit'), 'allowed')
+    await allowAll()
+    raw(work, 'config', 'hook.lint.command', `echo configured >> ${ran}`)
+    raw(work, 'config', 'hook.lint.event', 'pre-commit')
+    await expect(git.commit(work, 'x')).rejects.toThrow(/configuration.*terminal/s)
+    raw(work, 'config', 'hook.lint.event', 'post-commit')
+    raw(work, 'config', 'filter.x.clean', sh('clean'))
+    await expect(git.commit(work, 'x')).rejects.toThrow('filter.x.clean')
+    raw(work, 'config', '--unset', 'filter.x.clean')
+    await git.commit(work, 'x')
+    expect(canaries()).toEqual(['allowed'])
+    // Commands that never stopped at a hook still run none.
+    rmSync(ran)
+    script(join(work, '.git/hooks/post-checkout'), 'checkout')
+    await allowAll()
+    await createBranch(work, 'side')
+    expect(canaries()).toEqual([])
+  })
+
+  /** Push to a repository here, over an SSH program of the user, because a push to a path is always refused. */
+  const pushAfterApproval = async (): Promise<void> => {
+    const remote = `${work}-remote.git`
+    raw(home, 'init', '-q', '--bare', remote)
+    raw(work, 'remote', 'add', 'origin', `ssh://example.invalid${remote}`)
+    raw(work, 'config', 'branch.main.remote', 'origin')
+    raw(work, 'config', 'branch.main.merge', 'refs/heads/main')
+    const ssh = `${work}-ssh`
+    writeFileSync(ssh, '#!/bin/sh\nfor last; do :; done\nexec sh -c "$last"\n')
+    chmodSync(ssh, 0o755)
+    process.env.GIT_SSH_COMMAND = ssh
+    process.env.GIT_SSH_VARIANT = 'simple'
+    try {
+      await expect(git.push(work)).rejects.toMatchObject({ code: 'git-hooks' })
+      await allowAll()
+      await git.push(work)
+      expect(raw(remote, 'rev-parse', 'main')).toBe(raw(work, 'rev-parse', 'HEAD'))
+    }
+    finally {
+      delete process.env.GIT_SSH_COMMAND
+      delete process.env.GIT_SSH_VARIANT
+    }
+  }
+
+  test('a push runs its hook', async () => {
+    script(join(work, '.git/hooks/pre-push'), 'pre-push')
+    await pushAfterApproval()
+    expect(canaries()).toEqual(['pre-push'])
+  })
+
+  test.skipIf(Bun.which('git-lfs') === null)('the hooks of the real Git LFS work', async () => {
+    raw(work, 'lfs', 'update')
+    expect(readFileSync(join(work, '.git/hooks/pre-push'), 'utf8')).toContain('git lfs pre-push')
+    await pushAfterApproval()
+  })
+
+  test('what cannot be shown in full cannot be allowed', async () => {
+    script(join(work, '.git/hooks/pre-commit'), 'x')
+    const extra = join(work, '.git/hooks/extra')
+    const stops = async (message: string): Promise<void> => {
+      await expect(hooks(work)).rejects.toThrow(message)
+      await expect(git.commit(work, 'x')).rejects.toThrow(message)
+      rmSync(extra, { recursive: true })
+    }
+    writeFileSync(extra, Buffer.from([0x7F, 0x45, 0x4C, 0x46, 0]))
+    await stops('not text')
+    writeFileSync(extra, Buffer.from([0x23, 0xFF, 0xFE]))
+    await stops('not text')
+    Bun.spawnSync(['mkfifo', extra])
+    await stops('not a file')
+    symlinkSync(home, extra)
+    await stops('not a file')
+    writeFileSync(extra, 'x'.repeat(600 * 1024))
+    await stops('too much')
+    mkdirSync(extra)
+    for (let index = 0; index < 201; index += 1) writeFileSync(join(extra, String(index)), '')
+    await stops('too much')
+    expect(canaries()).toEqual([])
+  })
+
+  test('a damaged list of approvals allows nothing', async () => {
+    script(join(work, '.git/hooks/pre-commit'), 'x')
+    await allowAll()
+    writeFileSync(file, '{"')
+    await refused()
+    writeFileSync(file, JSON.stringify({ [work]: true }))
+    await refused()
+  })
+})
+
+test('the hooks dialog shows characters that could hide something', () => {
+  expect(visible('a\u202Eb\u200B\tc\r\nd\re\u001B[2K')).toBe('a[U+202E]b[U+200B]\tc\nd[U+000D]e[U+001B][2K')
+  expect(visible('echo "héllo 日本 😀"\n')).toBe('echo "héllo 日本 😀"\n')
+})
+
+describe('without a Git that works', () => {
+  const { PATH } = process.env
+  afterEach(() => { process.env.PATH = PATH })
+
+  test('the status says so, and not that there is no repository', async () => {
+    process.env.PATH = join(home, 'empty')
+    expect(await git.status(work)).toEqual({ isRepo: false, entries: [], repositories: [], problem: { platform: process.platform } })
+    process.env.PATH = PATH
+    expect((await git.status(work)).isRepo).toBe(true)
+  })
+
+  test.skipIf(process.platform === 'win32')('an old one is not used', async () => {
+    const bin = join(home, `old-${count}`)
+    mkdirSync(bin)
+    writeFileSync(join(bin, 'git'), `#!/bin/sh\necho "$@" >> ${ran}\necho git version 2.25.1\n`)
+    chmodSync(join(bin, 'git'), 0o755)
+    process.env.PATH = bin
+    expect((await git.status(work)).problem).toEqual({ platform: process.platform, version: '2.25.1' })
+    expect(canaries()).toEqual(['--version'])
+    expect(['2.25.1', '1.9', '2.26.0', '2.50.1 (Apple Git-155)', '3.0.0'].map(tooOld)).toEqual([true, true, false, false, false])
+  })
+
+  test.skipIf(process.platform !== 'darwin')('the stand-in of a Mac without developer tools is not started', async () => {
+    process.env.PATH = '/usr/bin'
+    expect(await findGit(work, async () => { throw new Error('no developer tools') })).toEqual({ problem: { platform: 'darwin' } })
+  })
 })

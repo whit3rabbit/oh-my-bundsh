@@ -34,7 +34,7 @@ import { searchFiles } from '../fs/fs-search.ts'
 import { createProbeGate, listDirectory, messageOf, parentOf, requireAbsolute, rootLabel } from '../fs/fs-tree.ts'
 import { launchExternal } from '../fs/open-external.ts'
 import { resolveTarget } from '../fs/path-security.ts'
-import { abort, amend, applyStash, createBranch, deleteBranch, dropStash, fetchRemote, renameBranch, stash, stashes } from '../git/actions.ts'
+import { abort, allow, amend, applyStash, createBranch, deleteBranch, dropStash, fetchRemote, forget, hooks, renameBranch, stash, stashes } from '../git/actions.ts'
 import { branchChanges, branchDiff } from '../git/branch-changes.ts'
 import { addWorktree, removeWorktree } from '../git/worktrees.ts'
 import { applyHunk, fileDiff } from '../git/hunks.ts'
@@ -532,6 +532,15 @@ export function buildApi(
     },
     'git.abort': async (payload) => {
       await abort((await gitCwdOf(payload)).cwd, requireString(payload, 'operation'), writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.hooks': async payload => hooks((await gitCwdOf(payload)).cwd, writtenRepoOf(payload)),
+    'git.hooks-allow': async (payload) => {
+      await allow((await gitCwdOf(payload)).cwd, requireString(payload, 'fingerprint'), writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.hooks-forget': async (payload) => {
+      await forget((await gitCwdOf(payload)).cwd, writtenRepoOf(payload))
       return { ok: true }
     },
     'git.branch': async (payload) => {

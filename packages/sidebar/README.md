@@ -43,6 +43,12 @@ Settings are under **Settings > Side card**. There you can also switch off singl
 
 It is on by default. To turn it all off, run `bundsh plugin disable sidebar` and restart `bundsh`.
 
+## Which Git it uses
+
+The one that you installed, from version 2.34 on, with your own settings and sign-ins. Without one, the Git tab says so and shows the command that installs it on the computer that runs `bundsh`. It does not start one older than 2.26, and asks you to update it. On a Mac, it looks for Apple's developer tools first, because `/usr/bin/git` only opens an installer without them. [How to install Git](../../README.md#git-github-gitlab-and-gitea)
+
+In a partial clone of a folder on this computer, a Git as old as 2.34 can switch the branch and leave files out that it could not get. Newer versions stop instead.
+
 ## The tool for the model
 
 `sidebar_open` lets the agent show you a file or a folder in the sidebar of its session. Unless the session has full access, it refuses paths outside the workspace and the other folders that the session may write to. It is off until you turn on **Inject the sidebar-open tool for the model** in **Settings > Side card > General**.
@@ -56,14 +62,27 @@ A repository's configuration can name programs for Git to run, and an agent may 
 - **Reading runs none of them.** Filters, monitors, hooks, diff and signature programs are off. Git also runs in the engine's sandbox, where it cannot write. That sandbox is off if you gave the whole installation full access, but not when only one session has it.
 - **Writing stops where that would change the result**, and says why. Use a terminal then:
   - A filter or merge driver in the repository's own configuration, as git-crypt sets up. Without it, a commit could hold the plain text. Git LFS works, as long as you installed it for your user, which is its default. It stops at LFS extensions and custom transfer programs that the repository sets.
-  - Hooks that check a commit or a push (`pre-commit`, `commit-msg`, `pre-push` and so on), including those of Husky.
+  - Hooks that check a commit or a push (`pre-commit`, `commit-msg`, `pre-push` and so on), until you [allow them](#hooks-of-a-repository).
   - A credential helper, SSH command or signing program set by the repository. Your own, from `~/.gitconfig`, are used. In a partial clone this also stops commands that may have to fetch, such as switching branches. When LFS downloads files, it gets your programs instead of the repository's.
   - A folder that is set up to use another repository: a `.git` file or link, or `core.worktree`, that leads elsewhere. An agent could have your commits land there. Submodules and linked worktrees work, because their repository names the folder in return. One made with `git init --separate-git-dir` does not, so it needs a terminal.
-- Hooks that only react, such as `post-commit`, are skipped.
+- Hooks that only react, such as `post-commit`, are skipped, unless they belong to a commit or push whose hooks you allowed.
 - Pushing to a repository in a folder on this computer, and fetching or pulling from one, is refused, because Git would run that repository's programs without this protection. In a partial clone of one, switching branches can be refused too. Use a terminal for it.
 - Changes inside a submodule are not shown, only that it points to another commit.
 - A repository that belongs to another user is refused, as Git does. The original overrode that.
 - Windows: repositories in a WSL folder are refused. Start `bundsh` inside WSL.
+
+### Hooks of a repository
+
+When a hook stops a commit or a push, a dialog shows every file in the folder of the hooks. **Allow and continue** runs them from then on. **⋯ > Repository hooks** opens the same dialog, where you can also take the approval back. The agent has no way to allow them.
+
+- **An approval is for one checkout and these exact files.** If one of them changes, or one is added, you are asked again. Each worktree asks for itself. For Husky the files in `.husky` belong to it as well.
+- **It does not cover what the hooks start.** Programs in `node_modules`, or a script elsewhere in the repository, can change without a new question. So allow hooks only in a repository that you trust.
+- **They run in the engine's sandbox**, where they can write only to the repository. They can read your files and go online. If you gave the whole installation full access there is no sandbox, and the dialog says so.
+- **They get no keys or tokens from the environment of `bundsh`**, and neither does the Git command that starts them. A push that signs in with a token from the environment needs a terminal. So do hooks that write outside the repository, such as those of `pre-commit` (the framework), which keeps its tools in `~/.cache`.
+- Hooks that the configuration defines (`hook.<name>.command`) stay refused. So does a folder with a program that is not text, or with more than 200 files or 512 KB.
+- The files are compared right before Git starts. One that changes in the moment between is not noticed.
+
+The approvals are in `sidebar/hooks.json` of your profile, not in the repository.
 
 ## What it can reach
 

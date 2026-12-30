@@ -1,6 +1,7 @@
 import type { ChildProcess, ChildProcessByStdio } from 'node:child_process'
 import type { Readable, Writable } from 'node:stream'
 import type { GitCommitInfo, GitRepository, GitRepositoryHead } from '../../shared/git-types.ts'
+import type { GitProblem } from '../../shared/review-types.ts'
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 /**
@@ -19,7 +20,8 @@ import { readFileSync } from 'node:fs'
 import { readFile, lstat, readdir, realpath } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { resolveMsysDrivePath } from '../session-path.ts'
-import { guardedGit, sameRepository, writesRepository } from './guard.ts'
+import { GitHooksError, guardedGit, sameRepository, writesRepository } from './guard.ts'
+import { findGit } from './installed.ts'
 
 export type { GitCommitInfo, GitRepository, GitRepositoryHead }
 
@@ -59,6 +61,8 @@ export type GitLineCounts = { additions: number, deletions: number } | { binary:
 /** The source-control panel snapshot. */
 export interface GitStatusResult {
   isRepo: boolean
+  /** Git is missing or too old, so nothing else here is known. */
+  problem?: GitProblem
   /** Absent when HEAD is detached; unborn branches keep their real name. */
   branch?: string
   /** Native tracking ref (e.g. origin/main); never inferred from a remote. */
@@ -632,7 +636,7 @@ export async function runGit(cwd: string, args: string[], timeoutMs?: number, op
   if (wslLaunch(cwd) !== undefined)
     throw new GitCommandError('Git in a WSL folder is not supported. Start bundsh inside WSL instead.', 'git-error', args.join(' '))
   const launch = await guardedGit(cwd, args).catch((error: unknown) => {
-    throw new GitCommandError(error instanceof Error ? error.message : String(error), 'git-error', args.join(' '))
+    throw new GitCommandError(error instanceof Error ? error.message : String(error), error instanceof GitHooksError ? 'git-hooks' : 'git-error', args.join(' '))
   })
   return new Promise<string>((resolvePromise, reject) => {
     const child = spawn(launch.command, launch.args, { stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'], windowsHide: true, env: launch.env }) as ChildProcessByStdio<Writable | null, Readable, Readable>
@@ -1209,6 +1213,10 @@ function numstatPathsof(porcelainZ: string): string[] | undefined {
  * ({@link GitStatusEntry} documents why the two are never summed).
  */
 export async function status(cwd: string, selected?: string): Promise<GitStatusResult> {
+  // Before anything else: without Git every folder looks as if it had no repository.
+  const found = await findGit(cwd)
+  if ('problem' in found)
+    return { isRepo: false, entries: [], repositories: [], problem: found.problem }
   const repositories = await repoRoots(cwd)
   if (repositories.length === 0)
     return { isRepo: false, entries: [], repositories: [] }
