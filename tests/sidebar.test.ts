@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { compileExcludePatterns } from '../packages/sidebar/src/host/fs/exclude-patterns.ts'
 import { createWorkspaceFile, existingUploadTargets, mkdirWorkspaceEntry, removeWorkspaceEntry, renameWorkspaceEntry, writeWorkspaceText, writeWorkspaceUpload } from '../packages/sidebar/src/host/fs/fs-operations.ts'
 import { readText } from '../packages/sidebar/src/host/fs/fs-read.ts'
+import { searchFiles, searchFilesPlain } from '../packages/sidebar/src/host/fs/fs-search.ts'
+import { runEngine, usableEngines } from '../packages/sidebar/src/host/fs/search-engines.ts'
 import { lastLineBreakEnd } from '../packages/sidebar/src/host/fs/text-encoding.ts'
 import { extractFileOps, knownContentBefore } from '../packages/sidebar/src/client/changes/ops.ts'
 import { addComment, buildCommentsInsert, commentsOf, gitCommentSource, linesOf, removeComments, updateComment } from '../packages/sidebar/src/client/diff/diff-comments.ts'
@@ -14,6 +16,29 @@ import { buildSidebar } from '../scripts/build-sidebar.ts'
 import { bundsh, freshEnv, launch, open, packages, scripted, temp } from './helpers.ts'
 
 const lib = join(packages, 'sidebar/lib')
+
+test('the file search leaves out worktrees, but not the rest of .agents', async () => {
+  const root = temp()
+  const tree = join(root, '.agents/worktrees/feat/try')
+  for (const dir of [root, tree, join(root, '.agents/skills'), join(root, 'sub/.agents/worktrees/x'), join(root, 'worktrees')]) {
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'needle.txt'), '')
+  }
+  const found = ['.agents/skills/needle.txt', 'needle.txt', 'worktrees/needle.txt']
+  expect((await searchFilesPlain(root, 'needle')).matches).toEqual(found)
+  expect((await searchFilesPlain(root, 'agents/worktrees')).matches).toEqual([])
+  expect((await searchFiles(root, 'worktrees')).matches).toEqual(['worktrees'])
+  // A query that names the skipped folder, or one above it, must not bring it back.
+  expect((await searchFiles(root, 'agents')).matches).toContain('.agents')
+  expect((await searchFiles(root, 'agents')).matches.filter(path => path.includes('worktrees'))).toEqual([])
+  mkdirSync(join(root, 'node_modules/x'), { recursive: true })
+  writeFileSync(join(root, 'node_modules/x/a.js'), '')
+  expect((await searchFiles(root, 'modules')).matches).toEqual([])
+  // The user may have fd, rg or neither. Each must give the same answer.
+  for (const engine of await usableEngines()) expect((await runEngine(engine, root, 'needle', 50)).paths.toSorted()).toEqual(found)
+  // A session in a worktree searches its own files.
+  expect((await searchFiles(tree, 'needle')).matches).toEqual(['needle.txt'])
+})
 
 describe('in the real engine', () => {
   test.concurrent('the page loads the plugin, and what it loads later is served', async () => {
