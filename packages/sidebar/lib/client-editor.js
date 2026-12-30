@@ -20736,6 +20736,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		retry: "重试",
 		notRepo: "当前目录不是 git 仓库",
 		initRepo: "初始化 Git 仓库",
+		gitMissing: "运行 bundsh 的计算机上没有安装 Git。",
+		gitTooOld: "Git {version} 版本过旧。bundsh 需要 2.34 或更高版本。",
+		gitUpdate: "请用安装时的方式更新它。",
+		gitInstall: "请在终端中运行以下命令进行安装：",
+		gitInstallLinux: "请使用系统的包管理器安装，例如：",
+		gitInstallRestart: "然后重新启动 bundsh。",
 		statusTruncated: "变更过多，仅显示前 2000 条",
 		stage: "暂存",
 		unstage: "取消暂存",
@@ -21610,6 +21616,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		retry: "Retry",
 		notRepo: "This directory is not a git repository",
 		initRepo: "Initialize Git repository",
+		gitMissing: "Git is not installed on the computer that runs bundsh.",
+		gitTooOld: "Git {version} is too old. bundsh needs 2.34 or newer.",
+		gitUpdate: "Update it in the way you installed it.",
+		gitInstall: "To install it, run this in a terminal:",
+		gitInstallLinux: "To install it, use the package manager of your system, for example:",
+		gitInstallRestart: "Then restart bundsh.",
 		statusTruncated: "Too many changes; showing the first 2,000 entries",
 		stage: "Stage",
 		unstage: "Unstage",
@@ -23467,7 +23479,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	*/
 	function sameStatus(a, b) {
 		if (a === b) return true;
-		if (a.isRepo !== b.isRepo || a.branch !== b.branch || a.root !== b.root || a.upstream !== b.upstream || a.ahead !== b.ahead || a.behind !== b.behind || a.detached !== b.detached || a.operation !== b.operation || a.truncated !== b.truncated || a.entries.length !== b.entries.length) return false;
+		if (a.isRepo !== b.isRepo || a.problem?.platform !== b.problem?.platform || a.problem?.version !== b.problem?.version || a.branch !== b.branch || a.root !== b.root || a.upstream !== b.upstream || a.ahead !== b.ahead || a.behind !== b.behind || a.detached !== b.detached || a.operation !== b.operation || a.truncated !== b.truncated || a.entries.length !== b.entries.length) return false;
 		if (a.repositories?.length !== b.repositories?.length) return false;
 		if (a.repositories !== void 0 && b.repositories !== void 0 && a.repositories.some((root, index) => root !== b.repositories[index])) return false;
 		return a.entries.every((entry, index) => {

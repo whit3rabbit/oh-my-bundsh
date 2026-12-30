@@ -2,6 +2,11 @@
 
 export const FORGE_NS = 'bundsh-forge'
 
+/** Which of the programs are installed. */
+export const PROGRAMS_ROUTE = '/api/bundsh-forge/programs'
+export const PROGRAMS = ['gh', 'glab', 'gt'] as const
+export type Installed = Record<(typeof PROGRAMS)[number], boolean>
+
 /** A host name with an optional port, as the engine's providers accept it. */
 export const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d+)?$/iu
 

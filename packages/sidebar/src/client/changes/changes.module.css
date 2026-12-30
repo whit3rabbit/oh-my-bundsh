@@ -687,6 +687,9 @@
 .stashText { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-primary); }
 .stashTime { flex: none; color: var(--dsw-alias-label-tertiary); }
 
+.gitProblem { color: var(--dsw-alias-label-primary); }
+.gitCommand { color: var(--dsw-alias-label-primary); font-family: var(--ds-font-family-code, monospace); font-size: 12px; overflow-wrap: anywhere; user-select: all; }
+
 /* The hooks dialog. The files wrap, so that nothing in them is out of sight at the end of a long line. */
 .hookFolder { margin: 8px 0; font-size: 12px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
 .hookList { max-height: 45vh; overflow-y: auto; }

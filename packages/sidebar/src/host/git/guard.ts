@@ -21,9 +21,10 @@ import { constants } from 'node:fs'
 import { access, lstat, readFile, realpath } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { scrubbedParentEnv } from '@deepseek-ai/dsh-subprocess'
-import { trustedPath, trustedProgram } from '../trusted-path.ts'
+import { trustedPath } from '../trusted-path.ts'
 import { resolveMsysDrivePath } from '../session-path.ts'
 import { readHooks } from './hooks.ts'
+import { findGit } from './installed.ts'
 
 /** The parts of the engine's sandbox used here. */
 export interface GitSandbox {
@@ -277,11 +278,17 @@ async function hookOf(git: string, cwd: string, env: NodeJS.ProcessEnv, names: r
   return undefined
 }
 
+async function gitFor(cwd: string): Promise<string> {
+  const found = await findGit(cwd)
+  if ('git' in found)
+    return found.git
+  const { version } = found.problem
+  throw new GitRefusedError(version === undefined ? 'Git is not installed' : `Git ${version} is too old`)
+}
+
 /** The hooks of a repository, for the user to look at. */
 export async function repositoryHooks(cwd: string): Promise<GitHooks> {
-  const git = trustedProgram('git', cwd)
-  if (git === undefined)
-    throw new GitRefusedError('git was not found on PATH')
+  const git = await gitFor(cwd)
   const hooks = await readHooks(cwd, await hooksFolder(git, cwd, environment(cwd)))
   const { folder, files, fingerprint } = hooks
   return { folder, files, fingerprint, allowed: approvals?.has(hooks) ?? false, confined: sandbox?.policy?.().mode !== 'danger-full-access' }
@@ -289,8 +296,8 @@ export async function repositoryHooks(cwd: string): Promise<GitHooks> {
 
 /** Allow the hooks that the user saw. */
 export async function allowHooks(cwd: string, fingerprint: string): Promise<void> {
-  const git = trustedProgram('git', cwd)
-  if (git === undefined || approvals === undefined)
+  const git = await gitFor(cwd)
+  if (approvals === undefined)
     throw new GitRefusedError('Hooks cannot be allowed now')
   const hooks = await readHooks(cwd, await hooksFolder(git, cwd, environment(cwd)))
   if (hooks.fingerprint !== fingerprint)
@@ -338,9 +345,7 @@ async function belongs(cwd: string, { files, own, common }: Layout, found: reado
 
 /** Whether `other` is a checkout of the repository in `cwd`, which the list of worktrees in `cwd` claims. */
 export async function sameRepository(cwd: string, other: string): Promise<boolean> {
-  const git = trustedProgram('git', cwd)
-  if (git === undefined)
-    return false
+  const git = await gitFor(cwd)
   const [here, there] = await Promise.all([cwd, other].map(folder => layoutOf(git, folder, environment(folder))))
   return here?.common === there?.common
 }
@@ -366,9 +371,7 @@ async function writable(git: string, cwd: string, env: NodeJS.ProcessEnv, found:
 export async function guardedGit(cwd: string, args: readonly string[]): Promise<GitLaunch> {
   const at = args.findIndex(argument => !argument.startsWith('-'))
   const command = args[at] ?? ''
-  const git = trustedProgram('git', cwd)
-  if (git === undefined)
-    throw new GitRefusedError('git was not found on PATH')
+  const git = await gitFor(cwd)
   let env = environment(cwd)
   let hook: Awaited<ReturnType<typeof hookOf>>
   const read = onlyReads(args, at)

@@ -44,11 +44,12 @@ export type Label =
     readonly fix: string | undefined
   }
 
-const INSTALL: Record<string, { product: string; tool: string; command: string; page: string; host?: string }> = {
-  github: { product: 'GitHub', tool: 'GitHub CLI', command: 'gh', page: 'https://cli.github.com' },
-  gitlab: { product: 'GitLab', tool: 'GitLab CLI', command: 'glab', page: 'https://gitlab.com/gitlab-org/cli' },
-  gitea: { product: 'Gitea', tool: 'Gitea CLI', command: 'gt', page: 'https://gitea.com/gitea/cli', host: '--host' },
-}
+export const INSTALL = {
+  gh: { product: 'GitHub', tool: 'GitHub CLI', page: 'https://cli.github.com', host: '--hostname' },
+  glab: { product: 'GitLab', tool: 'GitLab CLI', page: 'https://gitlab.com/gitlab-org/cli', host: '--hostname' },
+  gt: { product: 'Gitea', tool: 'Gitea CLI', page: 'https://gitea.com/gitea/cli', host: '--host' },
+} as const
+const PROGRAM: Record<string, keyof typeof INSTALL> = { github: 'gh', gitlab: 'glab', gitea: 'gt' }
 
 const MAX_NAMES = 10
 const MAX_NAME = 80
@@ -71,13 +72,14 @@ function urgency({ snapshot }: ChangeRequest): number {
 
 function helpOf({ repository, readiness }: PanelState): Label | null {
   if (repository === null || readiness === null || readiness.state === 'ready') return null
-  const tool = INSTALL[repository.forge]
+  const command = PROGRAM[repository.forge]
+  const tool = command && INSTALL[command]
   const product = tool?.product ?? repository.host
   if (readiness.state === 'unauthenticated') {
     return { kind: 'help', text: `Sign in to ${product}`, explanation: `To see and review changes on ${repository.host}, run this in a terminal:`, command: readiness.signIn?.command ?? null }
   }
   if (readiness.state === 'tool-missing' && tool) {
-    return { kind: 'help', text: `${tool.command} not found`, explanation: `To see and review changes on ${repository.host}, install ${tool.tool} from ${tool.page} and sign in with it. Then restart bundsh.`, command: `${tool.command} auth login ${tool.host ?? '--hostname'} ${repository.host}` }
+    return { kind: 'help', text: `${command} not found`, explanation: `To see and review changes on ${repository.host}, install ${tool.tool} from ${tool.page} and sign in with it. Then restart bundsh.`, command: `${command} auth login ${tool.host} ${repository.host}` }
   }
   return { kind: 'help', text: `${product} not reached`, explanation: readiness.message ?? `${repository.host} did not answer.`, command: null }
 }
