@@ -291,6 +291,9 @@ test('a draft shows every change, warns, and is sent only by its own button, wit
   await until(() => text().includes('src/a.ts'))
   for (const part of ['The agent wrote this after it read text by ann on github.com', 'with its secrets', 'no answer came', '2 commits that main does not have', '-<i>old</i>', 'b.ts (new)', 'bundsh/inbox-1-x']) expect(text()).toContain(part)
   expect(sent).toEqual([{ action: 'draft', run: 1 }])
+  // The changes come before the fields, and their number before the changes: nobody should miss them.
+  expect(text()).toContain('It changes 2 files. Every changed line is shown here: src/a.ts, b.ts.')
+  expect(text().indexOf('+new')).toBeLessThan(text().indexOf('Title, also of the commit'))
   await type('Title of the draft', '')
   expect(all<HTMLButtonElement>('button').find(({ textContent }) => textContent === 'Send as @helper')!.disabled).toBe(true)
   await type('Title of the draft', 'Better')

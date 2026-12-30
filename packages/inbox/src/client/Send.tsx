@@ -121,18 +121,19 @@ export function SendDialog({ run, kind, onClose, onSent }: { run: Run; kind: 're
             </p>
             {letter.again && <p className={css.error}>Something was sent before, and no answer came. Look at the host first, or it may be there twice.</p>}
             {draft && draft.ahead > 0 && <p className={css.warning} role="note">The run started from a commit with {draft.ahead} {draft.ahead === 1 ? 'commit' : 'commits'} that {draft.target} does not have. The draft will show {draft.ahead === 1 ? 'it' : 'them'} too.</p>}
-            {draft && <p>A new branch {draft.branch} with one commit, and a draft that asks to put it into {draft.target}. Nobody else's branch is changed, and nothing is merged.</p>}
-            {draft && <label className={css.dialog}>Title, also of the commit<Input aria-label="Title of the draft" value={title} onChange={(event) => { setTitle(event.target.value) }} /></label>}
-            <label className={css.dialog}>
-              {draft ? 'Description' : `Comment on ${letter.what}`}
-              <textarea className={css.write} aria-label={draft ? 'Description of the draft' : 'Text of the answer'} rows={8} value={text} onChange={(event) => { setText(event.target.value) }} />
-            </label>
+            {draft && <p>A new branch {draft.branch} with one commit, and a draft that asks to put it into {draft.target}. It changes {draft.files.length === 1 ? '1 file' : `${draft.files.length} files`}. Every changed line is shown here: {draft.files.map(({ path }) => path).join(', ')}. Nobody else's branch is changed, and nothing is merged.</p>}
+            {/* Before the fields, so that nobody writes a title without passing the changes. */}
             {draft?.files.map(({ path, isNew, diff }) => (
               <div key={path} className={css.dialog}>
                 <span className={css.name}>{path}{isNew && ' (new)'}</span>
                 <pre className={`${css.exact} ${css.diff}`} tabIndex={0} aria-label={`Changes in ${path}`}>{diff}</pre>
               </div>
             ))}
+            {draft && <label className={css.dialog}>Title, also of the commit<Input aria-label="Title of the draft" value={title} onChange={(event) => { setTitle(event.target.value) }} /></label>}
+            <label className={css.dialog}>
+              {draft ? 'Description' : `Comment on ${letter.what}`}
+              <textarea className={css.write} aria-label={draft ? 'Description of the draft' : 'Text of the answer'} rows={8} value={text} onChange={(event) => { setText(event.target.value) }} />
+            </label>
           </>
         )}
       </div>
