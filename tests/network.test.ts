@@ -179,6 +179,13 @@ describe('what is inside', () => {
     expect(detail.url).toEndWith('&page=2')
   })
 
+  test('masks the whole of a key that starts with another one', () => {
+    const captures = new Captures()
+    captures.start(1, 5, 'POST', 'https://api.example/', [['Cookie', 'sid=8f3a61c2d9'], ['X-Session-Token', '8f3a61c2d9.REST-OF-IT']])
+    captures.add(1, 'sent', '{"note":"8f3a61c2d9.REST-OF-IT, then 8f3a61c2d9"}')
+    expect(captures.detail(1, 5)!.sent!.text).toBe(`{"note":"${MASK}, then ${MASK}"}`)
+  })
+
   test('takes linear time to mask', () => {
     for (const text of ['"'.repeat(200_000), '"a":'.repeat(50_000), '\\"'.repeat(100_000), 'a'.repeat(200_000), '&a.'.repeat(70_000), `"token":"${'\\'.repeat(200_000)}`, '/bot1'.repeat(40_000)]) {
       const started = performance.now()

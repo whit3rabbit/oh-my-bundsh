@@ -133,7 +133,7 @@ export class SkillsManagerProvider {
           const served: SkillCandidate[] = []
           const disabledSources = offSources(state)
           if (disabledSources.size > 0 && !hostIsOnlyMachine) {
-            for (const [name, item] of replaceDisabledNativeSkills(cwd, disabledSources, this.bridge)) {
+            for (const [name, item] of replaceDisabledNativeSkills(cwd, disabledSources)) {
               if (!isSkillName(name) || hidden.has(name)) continue
               // Its own rank, so that the marketplace's entry for a skill that is off, at 0, still wins.
               if (item) served.push(candidateOf(item, SHADOW_PROVIDER))

@@ -661,6 +661,24 @@ describe('in the real engine', () => {
     expect(off[3]).toContain('CLAUDE-BODY')
   }, 60_000)
 
+  test.concurrent('a marketplace plugin does not take the place of a skill in an engine folder that is off', async () => {
+    const [home, market, repo] = [temp(), temp(), realpathSync(temp())]
+    saveFiles(market, {
+      '.claude-plugin/marketplace.json': JSON.stringify({ name: 'local', owner: { name: 'me' }, plugins: [{ name: 'tools', source: './tools' }] }),
+      'tools/skills/deploy/SKILL.md': skillDoc('deploy', 'Plugin', 'Run ${CLAUDE_PLUGIN_ROOT}/deploy.sh PLUGIN-BODY'),
+      'tools/skills/other/SKILL.md': skillDoc('other', 'Plugin', 'Run ${CLAUDE_PLUGIN_ROOT}/other.sh OTHER-BODY'),
+    })
+    saveFiles(repo, { '.git/HEAD': 'ref: refs/heads/main\n', '.dsh/skills/deploy/SKILL.md': skillDoc('deploy', 'Repository', 'REPO-BODY') })
+    const env = { BUNDSH_HOME: home, BUNDSH_SKILLS_USER_HOME: temp() }
+    await runAgents({ install: { cwd: temp(), commands: [`/marketplace add ${market}`, '/marketplace install tools'], answers: ['Everything'] } }, env)
+    await new ManagerStore(home).update((state) => { state.disabledSources = ['project-dsh'] })
+    const { off } = await runAgents({ off: { cwd: repo, steps: [{ call: ['skill', { name: 'deploy' }] }, { call: ['skill', { name: 'other' }] }, { say: 'done' }] } }, env)
+    expect(off?.results[0]).not.toMatch(/REPO-BODY|PLUGIN-BODY/u)
+    // Its other skills stay, with their paths filled in.
+    expect(off?.results[1]).toContain('OTHER-BODY')
+    expect(off?.results[1]).not.toContain('CLAUDE_PLUGIN_ROOT')
+  }, 60_000)
+
   test.concurrent('works standalone with @bundsh/marketplace disabled', async () => {
     const env = freshEnv({ BUNDSH_SKILLS_USER_HOME: temp() })
     expect((await bundsh(env, 'plugin', 'disable', 'marketplace')).code).toBe(0)

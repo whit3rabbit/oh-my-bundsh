@@ -349,3 +349,21 @@ test('a long run of spaces in a stylesheet takes no time, and !important is left
   expect(readVariables(`:root { --bg: a${' '.repeat(200_000)}b; --fg: #fff  !IMPORTANT; }`).light).toEqual(new Map([['--fg', '#fff']]))
   expect(performance.now() - start).toBeLessThan(1000)
 })
+
+test('an approval prompt can be read: its command and description stand on the message box, not on the page', () => {
+  const card = '--dsw-specific-input-major'
+  const compiled = compile(readTheme({
+    ...theme(),
+    colors: { dark: { bg: '#000000', surface: '#0a0a0a', accent: '#7cc4ff', text: '#ffffff', muted: '#767676' } },
+    tokens: { dark: { [card]: '#767676', '--dsw-alias-label-tertiary': '#767676' } },
+  }))
+  // Only a few grays can be read on both the page and the card, and the main text is one of them.
+  const between = compile(readTheme({
+    ...theme(),
+    colors: { dark: { bg: '#000000', surface: '#0a0a0a', accent: '#7cc4ff', text: '#5e5e5e', muted: '#101010' } },
+    tokens: { dark: { [card]: '#b4b4b4' } },
+  }))
+  for (const entry of [compiled, between]) {
+    for (const label of ['primary', 'secondary', 'tertiary']) expect(contrast(color(entry, 'dark', `--dsw-alias-label-${label}`), color(entry, 'dark', card))).toBeGreaterThanOrEqual(3)
+  }
+})
