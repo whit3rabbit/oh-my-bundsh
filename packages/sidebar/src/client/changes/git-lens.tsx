@@ -2,10 +2,11 @@ import type { MouseEvent, ReactNode } from 'react'
 import type { Context } from '../../shared/context-types.ts'
 import type { GitGraphAuthor, GitGraphBranch, GitLineCounts, GitLogEntry, GitRepository, GitStatusEntry, GitStatusResult, GitWorktree, SessionScope } from '../shell/api.ts'
 import type { SidebarDiffRef } from '../shell/state.ts'
-import type { GitFileStatus, GitTone, StatusTone } from '../ui/index.ts'
+import type { GitFileStatus } from '../ui/index.ts'
 import type { ChangeDir, ChangeFile, ChangeNode } from './change-tree.ts'
 import type { GraphDetailsSelection } from './git-graph-section.tsx'
 import type { GraphBranchValue } from './graph-branch-picker.tsx'
+import type { ReviewView } from './review-list.tsx'
 import {
   IconBranchOutlineRegular,
   IconCheckOutlineRegular,
@@ -30,7 +31,6 @@ import {
  * extensions/git and src/vs/workbench/contrib/scm (not a runtime dependency).
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import diffCss from '../diff/diff.module.css'
 import { builtinFileIcon, builtinFolderIcon } from '../explorer/file-icons.tsx'
 import { baseName, relativeTo, resolveSidebarPath } from '../explorer/paths.ts'
 import { isZh, t } from '../locales/index.ts'
@@ -45,11 +45,13 @@ import {
   Notice,
   StatusBadge,
   statusOfXY,
+  Tabs,
   TextArea,
   useGitStatus,
   WorkbenchSection,
   WorkbenchStack,
 } from '../ui/index.ts'
+import { BADGE_TONE, IndentGuides, LineCounts, PlusMinus } from './change-row-parts.tsx'
 import { buildChangeTree, sumLineCounts } from './change-tree.ts'
 import css from './changes.module.css'
 import { parseCommitLanguage } from './commit-model-settings.tsx'
@@ -57,6 +59,7 @@ import { GitGraphSection } from './git-graph-section.tsx'
 import { GraphAuthorPicker } from './graph-author-picker.tsx'
 import { GraphBranchPicker } from './graph-branch-picker.tsx'
 import { RepositoriesSection } from './repositories-section.tsx'
+import { ReviewList } from './review-list.tsx'
 
 /** Whether the entry carries STAGED (index) changes — the X letter is set. */
 function isStagedEntry(entry: GitStatusEntry): boolean {
@@ -113,16 +116,6 @@ function discardablePaths(nodes: readonly ChangeNode[], staged: boolean): string
 }
 
 /** The porcelain tone → the kit badge tone (a copy reads as a rename). */
-const BADGE_TONE: Record<GitTone, StatusTone> = {
-  modified: 'modified',
-  added: 'added',
-  deleted: 'deleted',
-  untracked: 'untracked',
-  renamed: 'renamed',
-  copied: 'renamed',
-  conflict: 'conflict',
-}
-
 /**
  * One thrown value as display text (every error line here normalizes through
  *  this so non-Error rejections never render as '[object Object]').
@@ -269,30 +262,6 @@ const DISCARD_ICON = (
 )
 
 /**
- * The tree's indent guides: one hairline per level ABOVE the row (the group's
- *  own column carries no line), drawn in the same 12px column the old nested
- *  tree used to draw at — 17px for the first level, +12 per level — so a deep
- *  path reads as deep as it did before the SCM rewrite. The lines are absolutely
- *  placed (no part in the flex row's metrics) and span the whole 28px band, so
- *  they stay continuous across every sibling and every hover/selected fill.
- */
-function IndentGuides(props: { depth: number }): ReactNode {
-  return (
-    <>
-      {Array.from({ length: props.depth }, (_, index) => (
-        <span
-          key={index}
-          className={css.guide}
-          data-guide=""
-          aria-hidden="true"
-          style={{ left: (index + 1) * 12 + 5 }}
-        />
-      ))}
-    </>
-  )
-}
-
-/**
  * A CONTENT key for one status answer. The shared store mints a brand-new
  * entries array for every poll — idle polls with byte-identical content
  * included — so array identity cannot decide whether the tree must be rebuilt.
@@ -318,51 +287,6 @@ function sideKey(counts: GitLineCounts | undefined): string {
   return 'additions' in counts
     ? `${counts.additions}/${counts.deletions}`
     : 'binary'
-}
-
-/**
- * The `+N` / `−M` pair, ink and sign included: shared by a file row and its
- *  group header so the two can never drift apart. A zero side is omitted (the
- *  diff pane's own convention), and both numbers stay on the element as
- *  `data-` attributes for the row's tests.
- */
-function PlusMinus(props: { additions: number, deletions: number, note?: string }): ReactNode {
-  return (
-    <span
-      className={css.lineCounts}
-      data-lines={props.note ?? 'count'}
-      data-added={props.additions}
-      data-deleted={props.deletions}
-    >
-      {props.additions > 0 && (
-        <span className={diffCss.statAdd}>
-          +
-          {props.additions.toLocaleString()}
-        </span>
-      )}
-      {props.deletions > 0 && (
-        <span className={diffCss.statDel}>
-          −
-          {props.deletions.toLocaleString()}
-        </span>
-      )}
-    </span>
-  )
-}
-
-/**
- * One row's line counts (#131): the numbers for a text change and the binary
- *  mark when git has none for a blob. git never diffs an untracked entry (its
- *  `U` badge already says so), and an entry whose numstat read failed must not
- *  show an invented `+0 −0` — both render nothing.
- */
-function LineCounts(props: { counts?: GitLineCounts }): ReactNode {
-  const { counts } = props
-  if (counts === undefined)
-    return null
-  if (!('additions' in counts))
-    return <span className={css.lineNote} data-lines="binary">{t('diffBinary')}</span>
-  return <PlusMinus additions={counts.additions} deletions={counts.deletions} />
 }
 
 /** The preview ref for one changed file (one ref per path+side). */
@@ -652,6 +576,9 @@ export function GitLens(props: GitLensProps) {
    */
   const [graphRefresh, setGraphRefresh] = useState(0)
   const [changesOpen, setChangesOpen] = useState(true)
+  const [view, setView] = useState<'working' | ReviewView>('working')
+  /** Bumped by the refresh button for the Branch and Last turn views, which read on their own. */
+  const [reviewRefresh, setReviewRefresh] = useState(0)
   const [graphBranch, setGraphBranch] = useState<GraphBranchValue>({ mode: 'auto', ref: '' })
   const [graphBranches, setGraphBranches] = useState<readonly GitGraphBranch[]>([])
   /**
@@ -1758,7 +1685,7 @@ export function GitLens(props: GitLensProps) {
                             icon={<IconRefreshOutlineRegular size={14} />}
                             label={t('refresh')}
                             disabled={busy || suggesting}
-                            onClick={() => { invalidateGitStatus(scope.sessionId); void refresh(false) }}
+                            onClick={() => { invalidateGitStatus(scope.sessionId); setReviewRefresh(value => value + 1); void refresh(false) }}
                           />
                           <Menu
                             open={moreOpen}
@@ -1818,54 +1745,87 @@ export function GitLens(props: GitLensProps) {
                     >
                       {changesOpen && (
                         <div data-scm-changes>
-                          <div className={css.messageBox} data-message-box>
-                            <span className={css.commitInputWrap}>
-                              <TextArea
-                                ref={commitBoxRef}
-                                className={css.commitInput}
-                                placeholder={busy || suggesting
-                                  ? ''
-                                  : messagePlaceholder}
-                                value={commitMsg}
-                                disabled={busy || suggesting}
-                                aria-busy={busy || suggesting}
-                                data-message-busy={suggesting || committing
-                                  ? 'true'
-                                  : undefined}
-                                aria-label={messagePlaceholder}
-                                rows={1}
-                                onChange={(event) => { writeDraft(event.currentTarget.value); setActionError(null) }}
-                                onKeyDown={(event) => {
-                                  if (event.nativeEvent.isComposing)
-                                    return
-                                  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); commit() }
-                                  if ((event.ctrlKey || event.metaKey) && (event.key === 'g' || event.key === 'G')) {
-                                    event.preventDefault(); void suggestMessage()
-                                  }
-                                }}
-                              />
-                              {(suggesting || committing) && (
-                                <Notice kind="loading" tone="inline" className={css.commitBusyText} role="status">
-                                  {suggesting
-                                    ? t('generatingCommitMessage')
-                                    : t('committingMessage')}
-                                </Notice>
-                              )}
-                              <IconButton
-                                size="sm"
-                                className={css.suggestButton}
-                                icon={<IconSparkleRegular size={14} />}
-                                label={generateLabel}
-                                aria-busy={suggesting}
-                                disabled={busy || suggesting || entries.length === 0}
-                                onClick={() => { void suggestMessage() }}
-                              />
-                            </span>
-                          </div>
-                          {clean && <Notice kind="empty">{t('changesClean')}</Notice>}
-                          {renderGroup('merge', t('gitMergeChanges'), mergeEntries, mergeTree, false, true)}
-                          {renderGroup('staged', t('gitStagedChanges'), stagedEntries, stagedTree, true)}
-                          {renderGroup('unstaged', t('gitChanges'), unstagedEntries, unstagedTree, false)}
+                          <Tabs
+                            variant="segmented"
+                            className={css.viewTabs}
+                            ariaLabel={t('changesViewLabel')}
+                            value={view}
+                            onChange={(next) => { setView(next as typeof view) }}
+                            options={[
+                              { value: 'working', label: t('changesViewWorking') },
+                              { value: 'branch', label: t('changesViewBranch') },
+                              { value: 'turn', label: t('changesViewTurn') },
+                            ]}
+                          />
+                          {view !== 'working' && (
+                            <ReviewList
+                              key={`${view}\u0000${statusKey}`}
+                              view={view}
+                              sessionId={scope.sessionId}
+                              cwd={scope.cwd}
+                              repoRoot={repoRoot}
+                              worktree={selectedWorktree}
+                              active={visible && active}
+                              status={snapshot}
+                              refresh={reviewRefresh}
+                              fileGlyph={fileGlyph}
+                              folderGlyph={folderGlyph}
+                              selectedRef={selectedRef}
+                              onPreview={onPreview}
+                            />
+                          )}
+                          {view === 'working' && (
+                            <>
+                              <div className={css.messageBox} data-message-box>
+                                <span className={css.commitInputWrap}>
+                                  <TextArea
+                                    ref={commitBoxRef}
+                                    className={css.commitInput}
+                                    placeholder={busy || suggesting
+                                      ? ''
+                                      : messagePlaceholder}
+                                    value={commitMsg}
+                                    disabled={busy || suggesting}
+                                    aria-busy={busy || suggesting}
+                                    data-message-busy={suggesting || committing
+                                      ? 'true'
+                                      : undefined}
+                                    aria-label={messagePlaceholder}
+                                    rows={1}
+                                    onChange={(event) => { writeDraft(event.currentTarget.value); setActionError(null) }}
+                                    onKeyDown={(event) => {
+                                      if (event.nativeEvent.isComposing)
+                                        return
+                                      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); commit() }
+                                      if ((event.ctrlKey || event.metaKey) && (event.key === 'g' || event.key === 'G')) {
+                                        event.preventDefault(); void suggestMessage()
+                                      }
+                                    }}
+                                  />
+                                  {(suggesting || committing) && (
+                                    <Notice kind="loading" tone="inline" className={css.commitBusyText} role="status">
+                                      {suggesting
+                                        ? t('generatingCommitMessage')
+                                        : t('committingMessage')}
+                                    </Notice>
+                                  )}
+                                  <IconButton
+                                    size="sm"
+                                    className={css.suggestButton}
+                                    icon={<IconSparkleRegular size={14} />}
+                                    label={generateLabel}
+                                    aria-busy={suggesting}
+                                    disabled={busy || suggesting || entries.length === 0}
+                                    onClick={() => { void suggestMessage() }}
+                                  />
+                                </span>
+                              </div>
+                              {clean && <Notice kind="empty">{t('changesClean')}</Notice>}
+                              {renderGroup('merge', t('gitMergeChanges'), mergeEntries, mergeTree, false, true)}
+                              {renderGroup('staged', t('gitStagedChanges'), stagedEntries, stagedTree, true)}
+                              {renderGroup('unstaged', t('gitChanges'), unstagedEntries, unstagedTree, false)}
+                            </>
+                          )}
                         </div>
                       )}
                     </WorkbenchSection>

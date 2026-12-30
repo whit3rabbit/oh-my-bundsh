@@ -1,10 +1,12 @@
 import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { branchChanges, branchDiff } from '../packages/sidebar/src/host/git/branch-changes.ts'
 import * as git from '../packages/sidebar/src/host/git/git.ts'
 import { gitGraph, gitHistory } from '../packages/sidebar/src/host/git/git-graph.ts'
 import { useSandbox } from '../packages/sidebar/src/host/git/guard.ts'
+import { applyHunk, fileDiff, type HunkAction } from '../packages/sidebar/src/host/git/hunks.ts'
 
 // Everything here is configuration that a repository, or an agent that may write to one, can plant. No operation of
 // the panel may run it. The sandbox is a stand-in that confines nothing, so what these tests show is that Git never
@@ -88,6 +90,7 @@ describe('nothing a repository configures runs when the panel reads it:', () => 
       const status = await git.status(work)
       expect(status.entries.map(entry => entry.path)).toContain('a.txt')
       expect(await git.diff(work, 'a.txt', false)).toContain('+two')
+      expect((await fileDiff(work, 'a.txt', false)).diff).toContain('+two')
       expect(await git.diffHead(work, 'a.txt')).toContain('+two')
       expect(await git.commitDiff(work, head)).toContain('diff --git')
       expect(await git.show(work, 'HEAD', 'a.txt')).toBe('one\n')
@@ -99,6 +102,9 @@ describe('nothing a repository configures runs when the panel reads it:', () => 
       await git.branches(work)
       await git.worktrees(work)
       await git.repositories(work)
+      const changed = await branchChanges(work, 'refs/heads/main')
+      expect(changed.files.map(file => file.path)).toContain('a.txt')
+      expect(await branchDiff(work, changed.mergeBase!, 'a.txt')).toContain('+two')
       expect(canaries()).toEqual([])
       expect(new Set(confined.map(policy => policy.mode))).toEqual(new Set(['read-only']))
     })
@@ -127,6 +133,69 @@ const branch = (): void => {
   raw(work, 'commit', '-qm', 'second')
   raw(work, 'switch', '-q', 'main')
 }
+
+describe('what the branch changed', () => {
+  const list = async (base?: string) => (await branchChanges(work, base)).files.map(({ letter, path }) => `${letter} ${path}`)
+
+  test('is compared with where it left the other branch, and includes what is not committed', async () => {
+    writeFileSync(join(work, 'long.txt'), 'line\n'.repeat(20))
+    raw(work, 'add', '.')
+    raw(work, 'commit', '-qm', 'long')
+    branch()
+    // Only on main, after the branch left it: no change of the branch.
+    writeFileSync(join(work, 'main.txt'), 'm\n')
+    raw(work, 'add', '.')
+    raw(work, 'commit', '-qm', 'main only')
+    raw(work, 'switch', '-q', 'other')
+    raw(work, 'mv', 'long.txt', 'renamed.txt')
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    writeFileSync(join(work, '-ä [x].txt'), 'new\n')
+    const changes = await branchChanges(work)
+    expect(changes).toMatchObject({ base: 'refs/heads/main', mergeBase: raw(work, 'merge-base', 'main', 'other').trim(), truncated: false })
+    expect(changes.bases.toSorted()).toEqual(['refs/heads/main', 'refs/heads/other'])
+    expect(changes.files).toEqual([
+      { path: '-ä [x].txt', letter: '?' },
+      { path: 'a.txt', letter: 'M', counts: { additions: 1, deletions: 1 } },
+      { path: 'b.txt', letter: 'A', counts: { additions: 1, deletions: 0 } },
+      { path: 'renamed.txt', oldPath: 'long.txt', letter: 'R', counts: { additions: 0, deletions: 0 } },
+    ])
+    expect(await branchDiff(work, changes.mergeBase!, 'renamed.txt', 'long.txt')).toContain('rename from long.txt')
+    expect(await list('refs/heads/other')).toEqual(['? -ä [x].txt', 'M a.txt', 'R renamed.txt'])
+  })
+
+  test('takes the default branch of the remote, and that instead of one that is gone', async () => {
+    raw(work, 'update-ref', 'refs/remotes/origin/trunk', 'HEAD')
+    raw(work, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk')
+    expect(await branchChanges(work)).toMatchObject({ base: 'refs/remotes/origin/trunk', bases: expect.arrayContaining(['refs/heads/main']) })
+    expect((await branchChanges(work, '--output=x')).base).toBe('refs/remotes/origin/trunk')
+    expect((await branchChanges(work)).bases).not.toContain('refs/remotes/origin/HEAD')
+  })
+
+  test('says when there is nothing to compare with', async () => {
+    raw(work, 'switch', '-q', '--orphan', 'alone')
+    raw(work, 'commit', '-qm', 'alone', '--allow-empty')
+    const apart = await branchChanges(work)
+    expect(apart).toMatchObject({ base: 'refs/heads/main', files: [] })
+    expect(apart.mergeBase).toBeUndefined()
+    raw(work, 'branch', '-qD', 'main')
+    expect((await branchChanges(work)).base).toBeUndefined()
+  })
+
+  test('lists a file in a conflict once, as changed', async () => {
+    raw(work, 'switch', '-qc', 'other')
+    writeFileSync(join(work, 'a.txt'), 'theirs\n')
+    raw(work, 'commit', '-qam', 'theirs')
+    raw(work, 'switch', '-q', 'main')
+    writeFileSync(join(work, 'a.txt'), 'ours\n')
+    raw(work, 'commit', '-qam', 'ours')
+    Bun.spawnSync(['git', '-C', work, 'merge', '-q', 'other'])
+    expect(await list('refs/heads/other')).toEqual(['M a.txt'])
+  })
+
+  test('only a commit id is a commit', () => {
+    expect(branchDiff(work, '--output=x', 'a.txt')).rejects.toThrow('commit id')
+  })
+})
 
 describe('writing', () => {
   test('stages, commits, discards, switches, reverts and picks, and may write to that repository only', async () => {
@@ -171,7 +240,9 @@ describe('writing', () => {
     const head = raw(work, 'rev-parse', 'other')
     rmSync(ran, { force: true })
     for (const write of [
-      () => git.stage(work, undefined), () => git.discard(work, 'a.txt'), () => git.commit(work, 'x'), () => git.checkout(work, 'other'),
+      () => git.stage(work, undefined), () => git.discard(work, 'a.txt'),
+      ...(['stage', 'discard'] as const).map(action => async () => applyHunk(work, 'a.txt', action, 0, (await fileDiff(work, 'a.txt', false)).version!)),
+      () => git.commit(work, 'x'), () => git.checkout(work, 'other'),
       () => git.revert(work, head), () => git.cherryPick(work, head), () => git.pull(work),
     ]) await expect(write()).rejects.toThrow(/filter\.x\.clean.*terminal/s)
     expect(canaries()).toEqual([])
@@ -331,6 +402,140 @@ describe('writing', () => {
       await daemon.exited
     }
   })
+})
+
+describe('one hunk', () => {
+  const lines = (change: Record<number, string> = {}, end = '\n'): string => Array.from({ length: 40 }, (_, at) => change[at + 1] ?? `line ${at + 1}`).join(end) + end
+  const commit = (name: string, content: string | Buffer): void => {
+    writeFileSync(join(work, name), content)
+    raw(work, 'add', '.')
+    raw(work, 'commit', '-qm', 'file')
+  }
+  const act = async (name: string, action: HunkAction, index: number): Promise<void> =>
+    applyHunk(work, name, action, index, (await fileDiff(work, name, action === 'unstage')).version!)
+  const bytes = (name: string): Buffer => readFileSync(join(work, name))
+  const index = (name: string): Buffer => Buffer.from(Bun.spawnSync(['git', '-C', work, 'show', `:${name}`]).stdout)
+
+  test('is staged, unstaged and discarded alone, also with a name and settings that Git treats specially', async () => {
+    const name = '-ä [x] "q".md'
+    for (const [key, value] of [['diff.noprefix', 'true'], ['apply.whitespace', 'fix'], ['apply.ignoreWhitespace', 'change'], ['diff.suppressBlankEmpty', 'true']]) raw(work, 'config', key!, value!)
+    commit(name, lines({ 4: '' }))
+    chmodSync(join(work, name), 0o755)
+    raw(work, 'commit', '-qam', 'mode')
+    const both = lines({ 2: 'two  ', 4: '', 30: 'thirty\t' })
+    writeFileSync(join(work, name), both)
+    confined.length = 0
+    await act(name, 'stage', 1)
+    expect(index(name).toString()).toBe(lines({ 4: '', 30: 'thirty\t' }))
+    expect(bytes(name).toString()).toBe(both)
+    await act(name, 'stage', 0)
+    expect(index(name).toString()).toBe(both)
+    await act(name, 'unstage', 0)
+    expect(index(name).toString()).toBe(lines({ 4: '', 30: 'thirty\t' }))
+    await act(name, 'unstage', 0)
+    expect(raw(work, 'diff', '--cached')).toBe('')
+    expect(bytes(name).toString()).toBe(both)
+    await act(name, 'discard', 0)
+    expect(bytes(name).toString()).toBe(lines({ 4: '', 30: 'thirty\t' }))
+    expect(statSync(join(work, name)).mode & 0o777).toBe(0o755)
+    const writes = confined.filter(policy => policy.mode !== 'read-only')
+    expect(writes).toHaveLength(5)
+    for (const policy of writes) expect(policy).toEqual({ mode: 'workspace-write', workspaceRoot: work, additionalWritableRoots: [] })
+  })
+
+  test('keeps the bytes of the file: no newline at the end, CRLF, and text that is not UTF-8', async () => {
+    const cases: [string, Buffer, Buffer][] = [
+      ['end.md', Buffer.from('a\nb'), Buffer.from('a\nc')],
+      ['added-end.md', Buffer.from('a\nb'), Buffer.from('a\nb\n')],
+      ['crlf.md', Buffer.from(lines({}, '\r\n')), Buffer.from(lines({ 3: 'x' }, '\r\n'))],
+      ['latin.md', Buffer.from('caf\xe9\none\n', 'latin1'), Buffer.from('caf\xe9\ntw\xf6\n', 'latin1')],
+    ]
+    for (const [name, before, after] of cases) {
+      commit(name, before)
+      writeFileSync(join(work, name), after)
+      await act(name, 'stage', 0)
+      expect(index(name)).toEqual(after)
+      await act(name, 'unstage', 0)
+      expect(index(name)).toEqual(before)
+      await act(name, 'discard', 0)
+      expect(bytes(name)).toEqual(before)
+    }
+  })
+
+  test('works where Git converts line endings', async () => {
+    raw(work, 'config', 'core.autocrlf', 'true')
+    commit('crlf.md', lines({}, '\r\n'))
+    writeFileSync(join(work, 'crlf.md'), lines({ 3: 'x', 30: 'y' }, '\r\n'))
+    await act('crlf.md', 'stage', 0)
+    expect(index('crlf.md').toString()).toBe(lines({ 3: 'x' }))
+    await act('crlf.md', 'discard', 0)
+    expect(bytes('crlf.md').toString()).toBe(lines({ 3: 'x' }, '\r\n'))
+  })
+
+  test('is refused when the file changed after it was shown', async () => {
+    commit('f.md', lines())
+    writeFileSync(join(work, 'f.md'), lines({ 2: 'two', 30: 'thirty' }))
+    const { version } = await fileDiff(work, 'f.md', false)
+    const now = lines({ 2: 'two!', 30: 'thirty' })
+    writeFileSync(join(work, 'f.md'), now)
+    for (const action of ['stage', 'discard', 'unstage'] as const) await expect(applyHunk(work, 'f.md', action, 1, version!)).rejects.toThrow('changed after')
+    await expect(act('f.md', 'stage', 2)).rejects.toThrow('changed after')
+    expect(bytes('f.md').toString()).toBe(now)
+    expect(raw(work, 'diff', '--cached')).toBe('')
+  })
+
+  test('leaves a change of the mode alone', async () => {
+    commit('f.md', lines())
+    writeFileSync(join(work, 'f.md'), lines({ 2: 'two' }))
+    chmodSync(join(work, 'f.md'), 0o755)
+    await act('f.md', 'stage', 0)
+    expect(raw(work, 'ls-files', '-s', 'f.md')).toStartWith('100644')
+    expect(index('f.md').toString()).toBe(lines({ 2: 'two' }))
+  })
+
+  test('is not offered where it would be the whole file, or no text', async () => {
+    commit('text.md', lines())
+    commit('gone.md', 'x\n')
+    commit('data.bin', Buffer.from([0, 1, 2]))
+    symlinkSync('text.md', join(work, 'link'))
+    raw(work, 'add', '.')
+    raw(work, 'commit', '-qm', 'link')
+    writeFileSync(join(work, 'data.bin'), Buffer.from([0, 9]))
+    writeFileSync(join(work, 'new.md'), 'new\n')
+    raw(work, 'add', 'new.md')
+    rmSync(join(work, 'gone.md'))
+    rmSync(join(work, 'link'))
+    symlinkSync('data.bin', join(work, 'link'))
+    for (const name of ['data.bin', 'gone.md', 'link']) {
+      const { diff, version } = await fileDiff(work, name, false)
+      expect(diff).toContain('diff --git')
+      expect(version).toBeUndefined()
+    }
+    expect((await fileDiff(work, 'new.md', true)).version).toBeUndefined()
+    expect((await fileDiff(work, '.', false)).version).toBeUndefined()
+    expect(await fileDiff(work, 'text.md', false)).toEqual({ diff: '' })
+  })
+
+  test('is not offered in a conflict', async () => {
+    branch()
+    writeFileSync(join(work, 'b.txt'), 'mine\n')
+    raw(work, 'add', '.')
+    raw(work, 'commit', '-qm', 'mine')
+    Bun.spawnSync(['git', '-C', work, 'merge', 'other'])
+    expect(raw(work, 'status', '--porcelain')).toContain('AA b.txt')
+    for (const staged of [false, true]) expect((await fileDiff(work, 'b.txt', staged)).version).toBeUndefined()
+  })
+})
+
+test('unstaging a rename takes back both of its paths', async () => {
+  mkdirSync(join(work, 'to'))
+  raw(work, 'mv', 'a.txt', 'to/b.txt')
+  for (const path of ['to/b.txt', 'to']) {
+    raw(work, 'add', '-A')
+    expect(raw(work, 'diff', '--cached', '--name-status', '-M')).toStartWith('R100')
+    await git.unstage(work, path)
+    expect(raw(work, 'diff', '--cached', '--name-status')).toBe('')
+  }
 })
 
 describe('unstaging everything', () => {

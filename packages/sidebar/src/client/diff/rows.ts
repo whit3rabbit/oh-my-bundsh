@@ -7,6 +7,8 @@
  * renderer. Pure functions only — no React, no DOM.
  */
 
+import type { TurnFileDiff } from '../../shared/review-types.ts'
+
 /** One rendered diff row. */
 export interface DiffRow {
   /**
@@ -381,6 +383,106 @@ export interface DiffFile {
   /** The file changed with binary content: no hunks to draw. */
   binary: boolean
   hunks: DiffHunk[]
+}
+
+/**
+ * One line of the side-by-side view, as positions in the list of rows. An
+ *  unchanged line has the same position on both sides. `meta` stands alone.
+ */
+export interface SplitRow {
+  readonly left?: number
+  readonly right?: number
+  readonly meta?: number
+}
+
+/** Put the lines that were removed beside those that replaced them, in the order of the unified view. */
+export function splitRows(rows: readonly DiffRow[]): SplitRow[] {
+  const out: SplitRow[] = []
+  let removed: number[] = []
+  let added: number[] = []
+  let metas: number[] = []
+  const flush = (): void => {
+    for (let at = 0; at < Math.max(removed.length, added.length); at += 1)
+      out.push({ left: removed[at], right: added[at] })
+    for (const meta of metas) out.push({ meta })
+    removed = []
+    added = []
+    metas = []
+  }
+  rows.forEach((row, index) => {
+    if (row.kind === 'meta') {
+      // "No newline at end of file" can follow the removed lines and must not part them from the added ones.
+      metas.push(index)
+    }
+    else if (row.kind === 'context') {
+      flush()
+      // A gap at the end of the file can have a line on one side only.
+      out.push({
+        left: row.oldLine === undefined ? undefined : index,
+        right: row.newLine === undefined ? undefined : index,
+      })
+    }
+    else if (row.oldLine !== undefined) {
+      if (added.length > 0)
+        flush()
+      removed.push(index)
+    }
+    else {
+      added.push(index)
+    }
+  })
+  flush()
+  return out
+}
+
+/** Whether a file has two sides to compare. One that was added or deleted has a single one. */
+export function hasTwoSides(segments: readonly DiffSegment[]): boolean {
+  let before = false
+  let after = false
+  for (const segment of segments) {
+    if (segment.kind === 'fold')
+      return true
+    for (const row of segment.rows) {
+      before ||= row.oldLine !== undefined
+      after ||= row.newLine !== undefined
+      if (before && after)
+        return true
+    }
+  }
+  return false
+}
+
+/** One file of the engine's record of a turn, in the shape of a parsed diff. */
+export function turnDiffFile(diff: TurnFileDiff): DiffFile {
+  const text = diff.kind === 'text'
+  return {
+    oldPath: text && !diff.before
+      ? '/dev/null'
+      : `a/${diff.path}`,
+    newPath: text && !diff.after
+      ? '/dev/null'
+      : `b/${diff.path}`,
+    binary: diff.kind === 'binary',
+    hunks: text
+      ? diff.hunks.map(({ oldStart, newStart, lines }) => {
+          let oldLine = oldStart
+          let newLine = newStart
+          return {
+            oldStart,
+            newStart,
+            header: '',
+            lines: lines.map((line): DiffLine => {
+              const content = line.slice(1)
+              if (line.startsWith('-'))
+                return { kind: 'del', text: content, oldNum: oldLine++, newNum: null }
+              if (line.startsWith('+'))
+                return { kind: 'add', text: content, oldNum: null, newNum: newLine++ }
+              return { kind: 'ctx', text: content, oldNum: oldLine++, newNum: newLine++ }
+            }),
+          }
+        })
+      : [],
+  }
 }
 
 /** The parsed unified diff. */
