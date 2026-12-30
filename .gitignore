@@ -17,6 +17,7 @@ packages/kanban/client.js
 packages/mcp/client.js
 packages/model-switch/client.js
 packages/network/client.js
+packages/ssl-proxy/client.js
 packages/notify/client.js
 packages/providers/client.js
 packages/router/client.js

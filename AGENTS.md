@@ -58,6 +58,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `session-search` | Turns on the engine's session search, and makes a search wait for its index |
 | `sidebar` | Files, editor, Git, tasks and terminals beside the chat. Every Git command must go through `guardedGit()`, so that nothing a repository names can run |
 | `skills-manager` | Skills page: browse, toggle, create, import and trash, and add and remove as `npx skills` does. It must never run `npx`, and never delete a skill that is not in the lock file. It reaches `marketplace` only through an optional service |
+| `ssl-proxy` | A proxy that decrypts what other programs send, with Intercept. Off by default. It must listen only on 127.0.0.1, only after the user turned it on, and only for clients with its password. It must always check the certificates of servers. The key stays in memory unless the user chose to save it, because every agent can read files. No key may reach the page: a held request gets it back in `held.ts`, which checks each edit before it is sent. The model must never get a tool for it. `mask.ts` and `capture.ts` are copies of those in `network`: change both |
 | `system-prompt` | **Settings > System prompt**: the start of the system prompt, which the user can change and reset. Without a saved text it must change nothing. It replaces only the engine's opener and the stock model line, never the persona of a mode or a child agent, and no text may make a message fail |
 | `themes` | **Settings > Themes** and the format [`bundsh-theme/v1`](docs/themes.md). Never keep or send the text of a theme's value, only what `hex()` or `parseRadius()` wrote. It must refuse main text that cannot be read, which could hide an approval |
 | `thinking` | `/effort`, a control in the composer and a shortcut for the thinking effort |
@@ -126,7 +127,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `auto`, `commands`, `context`, `genui`, `ghostty`, `kanban`, `mcp`, `model-switch`, `network`, `notify`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `auto`, `commands`, `context`, `genui`, `ghostty`, `kanban`, `mcp`, `model-switch`, `network`, `notify`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `ssl-proxy`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `lib/skills-runner.js` and its licenses in `skills-manager` | `bun scripts/build-skills-runner.ts` |
 | `src/vendor` in `genui` | `bun scripts/copy-genui.ts <genui checkout>` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |

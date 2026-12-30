@@ -8,6 +8,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 - `/init` has the agent read your project and write `AGENTS.md`, or improve the one it has. It leaves `CLAUDE.md` alone unless you ask for it. Add what matters to you: `/init We never edit files in gen/ by hand`. [How it works](packages/commands/README.md#init)
 
+- SSL proxy: see what other programs on your computer send over HTTPS, and hold a request to change or drop it. Off by default: `bundsh plugin enable ssl-proxy`. [How it works](packages/ssl-proxy/README.md)
 - **Network** shows the TLS version, cipher and certificate of a request, copies it as a `curl` command, and can list only what failed
 
 ### Changed

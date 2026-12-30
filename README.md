@@ -126,6 +126,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [worktree](packages/worktree/README.md) | Give the agent a Git branch and directory of its own. |
 | [pet](packages/pet/README.md) | Keep a pet that shows your sessions and lets you answer their requests. |
 | [genui](packages/genui/README.md) | Get answers as charts, tables and calculators. |
+| [ssl-proxy](packages/ssl-proxy/README.md) | See what other programs send over HTTPS, and hold, change or drop it. |
 | [auto](packages/auto/README.md) | **Experimental.** Have a model flag destructive tool calls for your review. It can miss risks. A hosted model [gets the call and your messages](packages/auto/README.md#choose-who-checks). |
 
 </details>
@@ -187,6 +188,7 @@ These go online when you use them:
 - Git network operations, and web content in file previews
 - `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, and the Marketplace tab of the Skills page
 - `/auto setup`, Auto mode with a hosted model, and **Settings > Pet** after you connect to Petdex
+- Programs that you point at the [SSL proxy](packages/ssl-proxy/README.md), once you turned it on
 - **Settings > Prices** when you update the prices, and Session info once you turned on automatic updates there
 
 The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.

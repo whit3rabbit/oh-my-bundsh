@@ -136,6 +136,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [worktree](packages/worktree/README.md) | 让 agent 使用单独的 Git 分支和目录。 |
 | [pet](packages/pet/README.md) | 养一只宠物，它显示你的会话状态，并让你回应会话的请求。 |
 | [genui](packages/genui/README.md) | 让模型用图表、表格和计算器回答。 |
+| [ssl-proxy](packages/ssl-proxy/README.md) | 查看其他程序通过 HTTPS 发送的内容，并可拦下、修改或丢弃请求。 |
 | [auto](packages/auto/README.md) | **实验性功能。** 由一个模型标出有破坏性的工具调用，供你审查。它可能漏掉风险。托管模型会[收到该调用和你的消息](packages/auto/README.md#choose-who-checks)。 |
 
 </details>
@@ -201,6 +202,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 - Git 网络操作，以及文件预览中的网页内容
 - `bundsh setup`、`bundsh plugin`、`/marketplace`、`/skills add` 和 `update`，以及 Skills 页面的 Marketplace 标签页
 - `/auto setup`、使用托管模型的 Auto mode，以及连接 Petdex 后的**设置 > Pet**
+- 开启 [SSL proxy](packages/ssl-proxy/README.md) 后，你让其使用该代理的程序
 - 更新价格时的**设置 > Prices**，以及在那里开启自动更新后的 Session info
 
 详情见引擎的[隐私记录](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md)。

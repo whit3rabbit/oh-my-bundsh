@@ -75,3 +75,7 @@
     - id: bundsh-genui
       name: '@bundsh/genui'
       disabled: true
+    # Off, because it decrypts what programs send, which only the user should start.
+    - id: bundsh-ssl-proxy
+      name: '@bundsh/ssl-proxy'
+      disabled: true

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "SSL proxy",
+    "description": "Shows what other programs on this computer send over HTTPS. Point a program at the proxy to look inside each request, or hold one to change or drop it. Nothing listens until you turn it on."
+  }
+}

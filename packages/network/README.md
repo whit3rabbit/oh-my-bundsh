@@ -42,7 +42,7 @@ They are masked before they are shown or saved: in headers, in the address and i
 
 It sees the connections of bundsh itself, its plugins included: those that Bun reports, and those in the system's list. Not seen, or only in part:
 
-- **Programs that bundsh starts**, such as shell commands, language servers, MCP servers that run on this computer, and the agent's browser. They make connections of their own.
+- **Programs that bundsh starts**, such as shell commands, language servers, MCP servers that run on this computer, and the agent's browser. They make connections of their own. The [ssl-proxy](../ssl-proxy/README.md) plugin can show those that you point at it.
 - The content of WebSockets, and of requests made through `node:http`. Their address, headers and status are shown.
 - Connections made with neither `fetch` nor `node:http` have only a host and port.
 - More than the first 256 KB of what was sent or received, and content that is not text.
@@ -56,7 +56,7 @@ It makes no network request, except from the page to the engine that serves it. 
 
 ## For developers
 
-`src/observe.ts` listens to Bun's `diagnostics_channel` and replaces no function. Bun hands over a request before it is encrypted, so this needs no certificate. `src/capture.ts` keeps the content and masks it with `src/mask.ts`, and nothing leaves that file unmasked.
+`src/observe.ts` listens to Bun's `diagnostics_channel` and replaces no function. Bun hands over a request before it is encrypted, so this needs no certificate. `src/capture.ts` keeps the content and masks it with `src/mask.ts`, and nothing leaves that file unmasked. `ssl-proxy` has the same two files, so change both.
 
 `src/poll.ts` compares this with the system's list of our own connections, and starts no program for it: `src/mac.ts` and `src/windows.ts` ask the system's libraries through `bun:ffi`, and `src/sockets.ts` reads `/proc` on Linux, which is the kernel's memory and not on the disk. A wrong offset there gives wrong data without an error, so `tests/network-readers.test.ts` compares them with real sockets, and CI runs it on all three systems. The engine's routes answer only the signed-in owner.
 
