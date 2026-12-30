@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
+import * as fs from 'node:fs'
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { devNull, homedir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
@@ -237,6 +238,26 @@ describe('folders that do not look as expected', () => {
     expect(readdirSync(join(home, 'skills'))).toEqual(['one'])
     restoreTrashSkill(store, item.id, allowed)
     expect(readFileSync(join(home, 'skills/two/SKILL.md'), 'utf8')).toBe(skillDoc('one'))
+  })
+
+  test.skipIf(process.platform === 'win32')('trash on another volume keeps its copy when the original cannot be removed completely', async () => {
+    saveFiles(home, { 'skills/far/SKILL.md': skillDoc('far'), 'skills/far/a.txt': 'a', 'skills/far/vendor/x': 'x' })
+    const vendor = join(home, 'skills/far/vendor')
+    chmodSync(vendor, 0o555)
+    const rename = spyOn(fs, 'renameSync').mockImplementation(() => { throw Object.assign(new Error('cross-device link'), { code: 'EXDEV' }) })
+    try {
+      await expect(trashSkill(store, { rootKey: 'dsh', name: 'far' }, allowed, undefined)).rejects.toThrow('complete copy is in the trash')
+    } finally {
+      rename.mockRestore()
+      chmodSync(vendor, 0o755)
+    }
+    const [item] = store.listTrash()
+    const { filesDir } = store.readTrashMeta(item!.id)
+    expect(readdirSync(filesDir).sort()).toEqual(['SKILL.md', 'a.txt', 'vendor'])
+    chmodSync(join(filesDir, 'vendor'), 0o755)
+    rmSync(join(home, 'skills/far'), { recursive: true, force: true })
+    restoreTrashSkill(store, item!.id, allowed)
+    expect(readFileSync(join(home, 'skills/far/vendor/x'), 'utf8')).toBe('x')
   })
 
   test('two folders that declare one name are told apart by id', async () => {
@@ -561,6 +582,25 @@ describe('in the real engine', () => {
       const restored = await api('/api/bundsh-skills-manager/trash/restore', { id: trashed.data.id })
       expect(restored.status).toBe(200)
       expect(existsSync(join(home, 'skills/http-skill/SKILL.md'))).toBe(true)
+    } finally {
+      await app.stop()
+    }
+  }, 60_000)
+
+  test.concurrent('Update on the page puts back a skill whose folder is gone, and leaves an edited one', async () => {
+    const [home, source] = [temp(), temp()]
+    saveFiles(source, { 'gone/SKILL.md': skillDoc('gone'), 'edited/SKILL.md': skillDoc('edited') })
+    const app = launch({ env: freshEnv({ BUNDSH_HOME: home, DSH_AGENTS_HOME: temp(), BUNDSH_SKILLS_USER_HOME: temp() }) })
+    try {
+      const api = await signIn(app)
+      expect((await api('/api/bundsh-skills-manager/marketplace/skill-add', { source, names: ['gone', 'edited'] })).status).toBe(200)
+      rmSync(join(home, 'skills/gone'), { recursive: true })
+      const mine = skillDoc('edited', undefined, 'MY-EDIT')
+      writeFileSync(join(home, 'skills/edited/SKILL.md'), mine)
+      const { data } = await (await api('/api/bundsh-skills-manager/marketplace/skill-update', {})).json() as { data: { results: { name: string; status: string }[] } }
+      expect(data.results.find(({ name }) => name === 'gone')?.status).toBe('updated')
+      expect(readFileSync(join(home, 'skills/gone/SKILL.md'), 'utf8')).toBe(skillDoc('gone'))
+      expect(readFileSync(join(home, 'skills/edited/SKILL.md'), 'utf8')).toBe(mine)
     } finally {
       await app.stop()
     }

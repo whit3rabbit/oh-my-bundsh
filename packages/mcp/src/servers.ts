@@ -220,7 +220,9 @@ async function write(change: Change, draft: ServerDraft, row: ServerRow | undefi
   const used = new Set(previous === undefined ? [] : entryRefs(previous))
   const named = [...draft.headers, ...draft.env].map(item => item.ref).concat(draft.tokenRef)
   if (named.some(ref => ref !== undefined && !used.has(ref))) throw new ServersError('The server names a stored secret that is not its own.')
-  const { entry, secrets } = entryFromDraft(draft, previous)
+  const { entry: shaped, secrets } = entryFromDraft(draft, previous)
+  // The engine's rules trim the arguments and drop empty ones, which makes another command of them.
+  const entry = draft.transport === 'stdio' ? { ...shaped, args: [...draft.args] } : shaped
   const foreign = foreignRefs(change.rows.filter(other => other !== row))
   if (ownedRefs(name, entry).some(ref => foreign.has(ref))) throw new ServersError('Another server uses a stored secret of this name.')
   // A row that is off is written without a start, which would check this.

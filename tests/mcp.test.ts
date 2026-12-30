@@ -101,6 +101,13 @@ test('a change may use, keep and delete only the secrets of its own server', asy
     const stolen = await post(SAVE_ROUTE, { revision, server: { ...token('two', ''), tokenRef: 'MCP_ONE_TOKEN' } })
     expect(stolen).toEqual({ status: 400, body: { error: 'The server names a stored secret that is not its own.' } })
 
+    // Off, so that nothing is started. The page sends such arguments only when they were there before.
+    const args = ['-c', 'cd /srv\nexec server', '--sep', '', ' x ']
+    await change(SAVE_ROUTE, { server: local('odd', { args }) })
+    const { servers: rows } = await change(SWITCH_ROUTE, { id: 'mcp-server-odd', enabled: false })
+    expect(rows.find(row => row.name === 'odd')!.raw!.args).toEqual(args)
+    await change(REMOVE_ROUTE, { id: 'mcp-server-odd' })
+
     // Edited without the token, which the page never has.
     const edited = await change(SAVE_ROUTE, { id: 'mcp-server-one', server: { ...draftFromEntry('one', servers[0]!.raw!), url: 'http://127.0.0.1:9/other' } })
     expect(edited.servers[0]!.raw).toMatchObject({ url: 'http://127.0.0.1:9/other', headers: { Authorization: 'Bearer ${credential:MCP_ONE_TOKEN}' } })

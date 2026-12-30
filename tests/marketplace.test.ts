@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 import { parseCatalog, parseSource } from '../packages/marketplace/src/catalog.ts'
-import { trustedPath } from '../packages/marketplace/src/download.ts'
+import { localChild, trustedPath } from '../packages/marketplace/src/download.ts'
 import { describePrograms, frontmatter, readPlugin } from '../packages/marketplace/src/plugin.ts'
 import { fenced } from '../packages/marketplace/src/shared.ts'
 import { Store } from '../packages/marketplace/src/state.ts'
@@ -153,6 +153,20 @@ describe('sources', () => {
 test('programs are never found where a repository can put them', () => {
   const path = ['/usr/bin', '/w/bin', '.', '', '/x/node_modules/.bin', '/w/..x', '/opt/bin'].join(delimiter)
   if (posix) expect(trustedPath(path, '/w', '/home/me')).toBe(['/usr/bin', '/opt/bin'].join(delimiter))
+})
+
+test.skipIf(!posix)('only the folder of a local marketplace itself may be a link', () => {
+  const [folder, outside, links] = [realpathSync(temp()), temp(), temp()]
+  save(folder, { 'plugin/a.txt': 'a' })
+  save(outside, { 'plugin/a.txt': 'a' })
+  symlinkSync(folder, join(links, 'market'))
+  symlinkSync(join(folder, 'plugin'), join(folder, 'inner'))
+  symlinkSync(outside, join(folder, 'outer'))
+  for (const market of [folder, join(links, 'market')]) {
+    expect(localChild(market, '')).toBe(folder)
+    expect(localChild(market, 'plugin')).toBe(join(folder, 'plugin'))
+    for (const path of ['inner', 'outer', 'outer/plugin', '..', 'nothing']) expect([path, localChild(market, path)]).toEqual([path, undefined])
+  }
 })
 
 test('what the user approves is shown in full', () => {
@@ -468,6 +482,14 @@ describe.skipIf(!posix)('programs of a plugin', () => {
   }, 60_000)
 })
 
+test.concurrent.skipIf(!posix)('installs a plugin at the root of a local marketplace that was added by a link', async () => {
+  const [folder, link] = [temp(), join(temp(), 'market')]
+  save(folder, { '.claude-plugin/marketplace.json': catalog('linked', [{ name: 'whole', source: './' }]), 'skills/whole/SKILL.md': skill('whole') })
+  symlinkSync(folder, link)
+  const { it } = await world().run({ it: type(`/marketplace add ${link}`, '/marketplace install whole') })
+  expect(texts(it)[1]).toStartWith('success: ')
+}, 60_000)
+
 describe('/skills', () => {
   test.concurrent('adds, updates and removes skills, but never the user\'s own work', async () => {
     commit('acme/skills', { 'skills/a/SKILL.md': skill('a'), 'skills/a/more/notes.md': 'x', 'skills/b/SKILL.md': skill('b'), 'c/SKILL.md': skill('c'), 'skills/bad/SKILL.md': 'No fields', 'skills/mine/SKILL.md': skill('mine') })
@@ -507,6 +529,20 @@ describe('/skills', () => {
     expect(remove).toBe('success: Removed a.')
     expect(last).toBe('success: Removed b.')
     expect(readdirSync(join(home, 'skills')).sort()).toEqual(['c', 'mine'])
+  }, 90_000)
+
+  test.concurrent('update puts back a skill whose folder is gone, and leaves an edited one', async () => {
+    commit('acme/gone', { 'skills/a/SKILL.md': skill('a'), 'skills/b/SKILL.md': skill('b'), 'skills/c/SKILL.md': skill('c') })
+    const { home, run } = world()
+    await run({ add: type('/skills add acme/gone all') })
+    const file = (name: string): string => join(home, 'skills', name, 'SKILL.md')
+    rmSync(dirname(file('a')), { recursive: true })
+    writeFileSync(file('b'), skill('b', 'MY-EDIT'))
+    const { it } = await run({ it: type('/skills update') })
+    expect(texts(it)[0]).toContain('- a: updated')
+    expect(texts(it)[0]).toContain('- c: up to date')
+    expect(readFileSync(file('a'), 'utf8')).toBe(skill('a'))
+    expect(readFileSync(file('b'), 'utf8')).toBe(skill('b', 'MY-EDIT'))
   }, 90_000)
 
   test.concurrent('hides any skill from every agent, without touching its file', async () => {

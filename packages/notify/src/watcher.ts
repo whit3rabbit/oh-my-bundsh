@@ -50,10 +50,16 @@ export class Watcher<Id extends string> {
     for (const [id, now] of statuses) {
       const old = before.get(id)
       if (now.running && !old?.running) this.#worked.add(id)
+      const stopped = old?.running === true && !now.running
       // The user saw it end.
-      if (old?.running && !now.running && this.page.viewing(id)) this.#worked.delete(id)
+      if (stopped && this.page.viewing(id)) {
+        this.#worked.delete(id)
+        this.#ended.delete(id)
+      }
+      // An end that nobody read stays unread through later turns, so the mark alone does not show that those ended.
+      const again = stopped && this.#ended.has(id)
       if (!now.completionUnread) this.#ended.delete(id)
-      else if (!old?.completionUnread && this.#worked.delete(id) && !this.page.isChild(id)) {
+      else if ((((stopped || !old?.completionUnread) && this.#worked.delete(id)) || again) && !this.page.isChild(id)) {
         this.#ended.add(id)
         this.#wait(id)
       }

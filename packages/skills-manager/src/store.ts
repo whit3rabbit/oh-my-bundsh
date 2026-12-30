@@ -105,10 +105,15 @@ export class ManagerStore {
       }
       try {
         cpSync(sourceFolder, filesDir, { recursive: true })
-        rmSync(sourceFolder, { recursive: true, force: true })
       } catch (copyError) {
         rmSync(itemDir, { recursive: true, force: true })
         throw copyError
+      }
+      try {
+        rmSync(sourceFolder, { recursive: true, force: true })
+      } catch (removeError) {
+        // Some files may be gone from there already, so the copy is the only complete one.
+        throw new Error(`${sourceFolder} could not be removed completely. A complete copy is in the trash.`, { cause: removeError })
       }
     }
     return record

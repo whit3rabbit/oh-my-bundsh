@@ -43,8 +43,8 @@ export function registerRewind(ctx: Context): void {
     const { session } = agent
     const refused = rewind.refusal(agent, session)
     if (refused !== undefined) return { kind: 'error', text: refused }
-    const seq = await rewind.next(session, direction)
-    const view = seq === undefined ? undefined : await rewind.view(agent, session, seq, signal)
+    const seq = await rewind.next(session, direction, signal)
+    const view = seq === undefined ? undefined : await rewind.view(agent, session, seq, signal, direction)
     if (seq === undefined || view === undefined) {
       return { kind: 'error', text: direction === 'undo' ? 'There is nothing to undo. Changes to files are kept until bundsh stops.' : 'There is nothing to redo.' }
     }
