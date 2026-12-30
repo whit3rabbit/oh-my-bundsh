@@ -22,8 +22,18 @@ export interface Owner { readonly pid: number; readonly instance: string }
 
 const USER: Actor = { kind: 'user' }
 
+/**
+ * Starting a card makes its text a message of the user, and the engine takes some of that for more than text: `dsh-session:`
+ * adds what another session holds, or fails if it is malformed, `dsh-plugin:` adds what is installed, and `/name` between
+ * spaces loads that skill. One character of each is written as its number. That happens when somebody else than the user
+ * writes, not when the card starts: so what is shown is what is sent, and what the user types into the same card still works.
+ * `inert()` in `card.ts` of `inbox` belongs together with this one. What it wrote stays as it is here.
+ */
+export const inert = (text: string): string => text.replace(/(dsh-[a-z]+):/giu, '$1[U+003A]').replace(/(^|\s)\/(?=[a-z0-9-]+(?:\s|$))/giu, '$1[U+002F]')
+const writtenBy = (actor: Actor, text: string): string => actor.kind === 'user' ? text : inert(text)
+
 /** Each entry brings the file from its index to the next version. Never change one that was released. */
-const MIGRATIONS = [`
+const MIGRATIONS: (string | ((db: Database) => void))[] = [`
   CREATE TABLE boards (workspace TEXT PRIMARY KEY, created_at INTEGER NOT NULL) STRICT;
   CREATE TABLE cards (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -54,7 +64,18 @@ const MIGRATIONS = [`
   CREATE TABLE tokens (
     workspace TEXT PRIMARY KEY REFERENCES boards(workspace) ON DELETE CASCADE, hash TEXT NOT NULL, created_at INTEGER NOT NULL
   ) STRICT;
-`]
+`, (db) => {
+  // Texts from before `inert()`. The file does not say who wrote which part, so this covers all of a card that others ever changed.
+  const cards = db.query(`SELECT id, title, body FROM cards WHERE json_extract(author, '$.kind') <> 'user' OR json_extract(editor, '$.kind') <> 'user'
+    OR EXISTS (SELECT 1 FROM events WHERE card = cards.id AND what = 'changed the text' AND json_extract(actor, '$.kind') <> 'user')`).all() as { id: number; title: string; body: string }[]
+  for (const { id, title, body } of cards) {
+    if (inert(title) === title && inert(body) === body) continue
+    // A new revision, so that no page can start it after it showed the old text.
+    db.query('UPDATE cards SET title = ?, body = ?, revision = revision + 1 WHERE id = ?').run(inert(title), inert(body), id)
+  }
+  const comments = db.query(`SELECT id, text FROM comments WHERE json_extract(author, '$.kind') <> 'user'`).all() as { id: number; text: string }[]
+  for (const { id, text } of comments) if (inert(text) !== text) db.query('UPDATE comments SET text = ? WHERE id = ?').run(inert(text), id)
+}]
 
 interface Row {
   id: number; workspace: string; title: string; body: string; status: Status; revision: number; author: string; editor: string
@@ -145,7 +166,7 @@ export class BoardStore {
       db.transaction(() => {
         const { user_version: version } = db.query('PRAGMA user_version').get() as { user_version: number }
         if (version > MIGRATIONS.length) throw new Error('The boards were written by a newer version of bundsh. Update bundsh to use them.')
-        for (const migration of MIGRATIONS.slice(version)) db.run(migration)
+        for (const migration of MIGRATIONS.slice(version)) typeof migration === 'string' ? db.run(migration) : migration(db)
         db.run(`PRAGMA user_version = ${MIGRATIONS.length}`)
       }).immediate()
     } catch (error) {
@@ -311,7 +332,7 @@ export class BoardStore {
 
   /** @param maker - who made the card, if somebody else wrote its text. */
   create(actor: Actor, workspace: string, title: string, body = '', maker = actor): Card {
-    const [name, text] = [oneLine(title), checked('text', body, LIMITS.body, true)]
+    const [name, text] = [oneLine(writtenBy(actor, title)), checked('text', writtenBy(actor, body), LIMITS.body, true)]
     if (!this.open()) throw new BoardError('not-found', 'This workspace has no board.')
     return this.write((db) => {
       if (!this.hasBoard(workspace)) throw new BoardError('not-found', 'This workspace has no board.')
@@ -326,22 +347,24 @@ export class BoardStore {
   }
 
   edit(actor: Actor, id: number, revision: number, change: { title?: string; body?: string }, workspace?: string): Card {
-    const title = change.title === undefined ? undefined : oneLine(change.title)
-    const body = change.body === undefined ? undefined : checked('text', change.body, LIMITS.body, true)
-    if (title === undefined && body === undefined) throw new BoardError('invalid', 'Nothing to change was given.')
+    if (change.title === undefined && change.body === undefined) throw new BoardError('invalid', 'Nothing to change was given.')
     if (!this.open()) throw new BoardError('not-found', `There is no card ${id} on this board.`)
     return this.write((db) => {
       const card = this.expect(id, revision, workspace)
       if (actor.kind !== 'user' && (card.status !== 'todo' || card.archived)) throw new BoardError('forbidden', 'Agents can change the text only of cards in todo. Add a comment instead.')
-      // The text stays that of whoever wrote it.
-      if ((title ?? card.title) === card.title && (body ?? card.body) === card.body) return card
-      db.query('UPDATE cards SET title = ?, body = ?, editor = ? WHERE id = ?').run(title ?? card.title, body ?? card.body, JSON.stringify(actor), id)
+      // A part that was sent back as it was stays that of whoever wrote it.
+      const text = (now: string, given: string | undefined, check: (text: string) => string): string => given === undefined || check(given) === now ? now : check(writtenBy(actor, given))
+      const title = text(card.title, change.title, oneLine)
+      const body = text(card.body, change.body, given => checked('text', given, LIMITS.body, true))
+      if (title === card.title && body === card.body) return card
+      db.query('UPDATE cards SET title = ?, body = ?, editor = ? WHERE id = ?').run(title, body, JSON.stringify(actor), id)
       return this.touched(db, id, actor, 'changed the text')
     })
   }
 
   comment(actor: Actor, id: number, text: string, workspace?: string): Comment {
-    const said = checked('comment', text, LIMITS.comment)
+    // The README tells the user to copy what matters from here into the card.
+    const said = checked('comment', writtenBy(actor, text), LIMITS.comment)
     if (!this.open()) throw new BoardError('not-found', `There is no card ${id} on this board.`)
     return this.write((db) => {
       const card = this.get(id, workspace)
