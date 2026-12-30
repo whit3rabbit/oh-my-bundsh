@@ -11,24 +11,29 @@ export interface NameRequest {
   title: string
   confirmLabel: string
   value: string
-  onConfirm: (name: string) => void
+  description?: string
+  /** A choice below the name, ticked at first. */
+  option?: string
+  onConfirm: (name: string, option: boolean) => void
 }
 
 export function NameDialog({ request, onClose }: { request: NameRequest, onClose: () => void }) {
   const [name, setName] = useState(request.value)
+  const [option, setOption] = useState(true)
   const trimmed = name.trim()
   const usable = trimmed !== '' && trimmed !== request.value
   const confirm = (): void => {
     if (!usable)
       return
     onClose()
-    request.onConfirm(trimmed)
+    request.onConfirm(trimmed, option)
   }
   return (
     <Dialog
       open
       size="sm"
       title={request.title}
+      description={request.description}
       closeLabel={t('cancel')}
       onClose={onClose}
       footer={(
@@ -53,6 +58,12 @@ export function NameDialog({ request, onClose }: { request: NameRequest, onClose
           }
         }}
       />
+      {request.option !== undefined && (
+        <label className={css.stashOption}>
+          <Checkbox checked={option} onChange={(event) => { setOption(event.currentTarget.checked) }} />
+          {request.option}
+        </label>
+      )}
     </Dialog>
   )
 }

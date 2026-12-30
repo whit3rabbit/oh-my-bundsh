@@ -13,6 +13,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Diffs side by side: press **Split** in the header of a diff
 - Git: stage, unstage or discard a single hunk, with the buttons above it in the diff
 - Git: fetch, amend the last commit, stash changes, and create, rename or delete a branch, in the **⋯** menu. An unfinished merge, cherry-pick or revert can be aborted
+- Git: create a worktree for a new or existing branch, open a session in it, and remove it when its work is safe, in the **⋯** menu under **Worktree**
 - The branch and the number of changed lines, such as `main +12 -4`, beside the message box. Click them to open the Git tab
 
 ### Changed

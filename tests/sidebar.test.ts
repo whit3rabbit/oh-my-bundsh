@@ -143,6 +143,13 @@ describe('in the real engine', () => {
       expect((await ok('git.stashes')).value).toEqual([])
       await ok('git.discard', { path: 'a.txt' })
       expect(JSON.stringify(await (await ask('git.abort', { operation: 'merge' })).json())).toContain('under way')
+      const { path } = (await ok('git.worktree-add', { name: 'side' })).value
+      expect(readFileSync(join(path, 'a.txt'), 'utf8')).toBe('two\n')
+      expect(JSON.stringify((await ok('git.status')).value.entries)).not.toContain('.agents')
+      expect(existsSync(ran)).toBe(false)
+      await ok('git.worktree-remove', { path })
+      expect(existsSync(path)).toBe(false)
+      expect(git('branch', '--list', 'side')).toBe('side')
       expect(existsSync(ran)).toBe(false)
 
       // A page that is previewed may use the files beside it, but not reach out of its folder through a link.
