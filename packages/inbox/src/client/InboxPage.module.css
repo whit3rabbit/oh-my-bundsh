@@ -1,0 +1,117 @@
+.main {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  padding: 28px 24px;
+  overflow: auto;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* The window buttons of the Mac app lie over the page. */
+:global([data-platform='darwin']) .main {
+  padding-top: calc(28px + var(--dsh-frame-top-clearance, 0px));
+}
+
+.main h1,
+.main h2,
+.main p {
+  margin: 0;
+}
+
+.main h1 {
+  margin-right: 4px;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 28px;
+}
+
+.main h2 {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.last {
+  margin-left: auto;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item,
+.source {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-base);
+}
+
+.item[data-done] {
+  opacity: 0.6;
+}
+
+.title,
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  flex: 0 1 auto;
+  color: inherit;
+  font-weight: 500;
+}
+
+.facts,
+.note {
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+
+.text {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.error {
+  color: var(--dsw-alias-state-error-primary);
+  overflow-wrap: anywhere;
+}
+
+.sources {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.address {
+  flex: 1 1 260px;
+}
+
+.account {
+  flex: 0 1 220px;
+}

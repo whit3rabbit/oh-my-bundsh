@@ -63,7 +63,7 @@ Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them
 
 ## Features
 
-![36 bundled plugins grouped by task. 30 start enabled. Worktree, forge, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
+![37 bundled plugins grouped by task. 30 start enabled. Worktree, forge, inbox, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
 
 Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [changelog](CHANGELOG.md) says which version brought what, and what is not released yet.
 
@@ -101,6 +101,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | Plugin | What it does |
 | --- | --- |
 | [dispatch](packages/dispatch/README.md) | Delegate tasks, fork conversations and message other sessions. |
+| [inbox](packages/inbox/README.md) | List the comments and issues that name an account, from repositories you chose. |
 | [kanban](packages/kanban/README.md) | Keep a board for each workspace, and start sessions from its cards. |
 | [session-search](packages/session-search/README.md) | Let the agent look up earlier sessions in the same directory. |
 | [session-info](packages/session-info/README.md) | See what a session did, sent and cost, on one timeline, with tokens and time per turn or step. |

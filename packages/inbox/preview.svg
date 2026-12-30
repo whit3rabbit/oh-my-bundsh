@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <style>
+    text { font: 13px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; fill: #1f2a44 }
+    .h { font: 27px Georgia, "Times New Roman", serif }
+    .b { font-weight: 600 }
+    .s { font-size: 12px; fill: #7b86a0 }
+    .row { fill: #fff; stroke: #dfe5f3 } .tag { fill: #dcebff }
+  </style>
+  <rect width="640" height="360" fill="#f5f7fc"/>
+  <text x="32" y="58" class="h">What people ask of your account</text>
+  <text x="32" y="84" class="s">From the repositories that you chose. It only reads.</text>
+  <rect x="32.5" y="108.5" width="575" height="68" rx="10" class="row"/>
+  <rect x="48" y="122" width="72" height="20" rx="10" class="tag"/><text x="58" y="136" style="font-size:12px">Mention</text>
+  <text x="132" y="136" class="b">The search is slow with many files</text>
+  <text x="48" y="162" class="s">team/demo #41 · ann · @helper can you look at the index?</text>
+  <rect x="32.5" y="186.5" width="575" height="68" rx="10" class="row"/>
+  <rect x="48" y="200" width="72" height="20" rx="10" class="tag"/><text x="56" y="214" style="font-size:12px">Assigned</text>
+  <text x="132" y="214" class="b">Add a dark icon</text>
+  <text x="48" y="240" class="s">team/site #7 · ben · The icon cannot be seen on a dark page.</text>
+  <rect x="32.5" y="264.5" width="575" height="68" rx="10" class="row"/>
+  <rect x="48" y="278" width="72" height="20" rx="10" class="tag"/><text x="58" y="292" style="font-size:12px">Mention</text>
+  <text x="132" y="292" class="b">Update the guide</text>
+  <text x="48" y="318" class="s">docs/guide !12 · cleo · Thanks @helper, one more page is missing.</text>
+</svg>

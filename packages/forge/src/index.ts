@@ -6,6 +6,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ForgeProvider, ForgeRegistrationHandle } from '@deepseek-ai/dsh-experimental-forge/types'
 import z from '@deepseek-ai/schemastery'
+import { eventReader, type EventSource } from './events.ts'
 import { gtRunner } from './gitea/gt.ts'
 import { giteaProvider } from './gitea/provider.ts'
 import { Requests, type Changes } from './requests.ts'
@@ -21,7 +22,7 @@ interface Loader {
 }
 
 interface Services {
-  forge: { register(provider: ForgeProvider): ForgeRegistrationHandle }
+  forge: { register(provider: ForgeProvider): ForgeRegistrationHandle } & EventSource
   subprocess: { trustedPathEnv(directories: readonly string[]): Promise<Readonly<Record<string, string>>> }
 }
 
@@ -77,12 +78,15 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
   let gitea: { serve(hosts: readonly string[]): void } | undefined
   ctx.inject(['forge', 'subprocess'] as never, (scope) => {
     const { forge, subprocess } = scope as unknown as Services
-    const gt = gtRunner(async () => (await subprocess.trustedPathEnv([])).PATH ?? '')
+    const path = async (): Promise<string> => (await subprocess.trustedPathEnv([])).PATH ?? ''
+    const gt = gtRunner(path)
     const provider = (list: readonly string[]): ForgeProvider => giteaProvider(gt, list, engine)
     const handle = forge.register(provider(hosts().gitea))
     const own = { serve: (list: readonly string[]) => { handle.replace(provider(list)) } }
     gitea = own
     scope.effect(() => () => { if (gitea === own) gitea = undefined }, 'bundsh-forge: Gitea')
+    // For @bundsh/inbox, which asks for it by name and does without it when this plugin is off.
+    scope.provide('bundshForgeEvents' as never, eventReader(forge, path) as never)
   })
 
   ctx.inject(['forge', 'forge:status', 'forge:code', 'forge:review', 'forge:discussion', 'forge:actions', 'forgePanel', 'sandboxPolicy', 'tools'] as never[], (inner) => {

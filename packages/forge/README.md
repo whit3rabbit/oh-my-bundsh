@@ -86,6 +86,8 @@ Only while it is on, and only through `gh`, `glab` and `gt`:
 | When you open a session in a repository of such a host | Whether you are signed in, and the requests of its branch |
 | Every 15 seconds while checks run, else every 60, while a session with a request is on the screen | Its state and checks |
 | When you open or change something | What you see or do |
+| While the page of [inbox](../inbox) is visible, if you turned that on: every 2 minutes | New comments, issues and requests of the repositories you added there |
+| When `bundsh` starts | `glab auth status`, with which the engine asks `glab` for its hosts. `glab` contacts those that it is signed in to |
 | When the agent uses one of its tools, or you type `/review #12` | What it reads or writes. The text it reads also goes to the provider of your model |
 
 A page that is hidden for 30 seconds stops asking.
@@ -108,6 +110,7 @@ A page that is hidden for 30 seconds stops asking.
 ## For developers
 
 - [src/index.ts](src/index.ts) starts five packages of the engine: [forge](https://github.com/whit3rabbit/dsh-bun/tree/privacy/packages/experimental/forge), `forge-session`, `forge-github`, `forge-gitlab` and `client-ui-forge`. They must be in the engine's executable.
-- [src/gitea](src/gitea) is our own provider for the engine's `ctx.forge`. `gt.ts` is the only file that starts a program, `read.ts` turns answers into the engine's terms, `threads.ts` puts review threads together, `provider.ts` has the other requests that read, and `writes.ts` those that change something. It can also read the logs of failed checks, which no page shows yet. It is written after `forge-gitlab` of the engine and copies nothing from it.
+- [src/run.ts](src/run.ts) is the only file that starts a program. [src/events.ts](src/events.ts) reads what happened lately in a repository, and offers it to [inbox](../inbox) as the service `bundshForgeEvents`.
+- [src/gitea](src/gitea) is our own provider for the engine's `ctx.forge`. `gt.ts` asks `gt`, `read.ts` turns answers into the engine's terms, `threads.ts` puts review threads together, `provider.ts` has the other requests that read, and `writes.ts` those that change something. It can also read the logs of failed checks, which no page shows yet. It is written after `forge-gitlab` of the engine and copies nothing from it.
 - [src/tools.ts](src/tools.ts) has the agent's tools. [src/requests.ts](src/requests.ts) finds and reads requests, and offers the service `bundshForge` to code-review.
 - The browser cannot load TypeScript, so its build is committed in `lib`. After a change in `src/client`, `src/shared.ts` or `src/view.ts`, run `bun scripts/build-forge.ts`.
