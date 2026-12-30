@@ -55,6 +55,19 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 Keep the URL that it prints private. Anyone who has it can run commands in the container. **On a Mac, Docker Desktop needs [two more options](docker/README.md#on-a-mac)**, or the agent's shell commands cannot use your project. The [Docker guide](docker/README.md) covers the image with Chromium, updates, HTTPS, and limits.
 
+### Git, GitHub, GitLab, and Gitea
+
+bundsh works without Git, but the Git tab, worktrees, and `/review` need version 2.34 or newer. It uses the Git that you installed, with your settings, and does not bring its own. The [GitHub & GitLab](packages/forge/README.md) plugin also needs the program of your host. The Docker images have all of them.
+
+| | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| Git | `xcode-select --install` | `winget install --id Git.Git -e --source winget` | Your package manager, such as `sudo apt install git` |
+| GitHub: `gh` | `brew install gh` | `winget install --id GitHub.cli` | [Instructions](https://github.com/cli/cli/blob/trunk/docs/install_linux.md) |
+| GitLab: `glab` | `brew install glab` | `winget install --id GLab.GLab` | [Instructions](https://gitlab.com/gitlab-org/cli#installation) |
+| Gitea: `gt` | `brew install gitea-cli` | `winget install --id Gitea.CLI` | [Instructions](https://gitea.com/gitea/cli#installation) |
+
+Restart bundsh after you install one. If something is missing, the Git tab, **Settings > GitHub & GitLab**, and `bundsh plugin enable` say so. For repositories with large files, also install [Git LFS](https://git-lfs.com) and run `git lfs install`.
+
 ### First start
 
 Add a model in **Settings > Models**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted provider. You can [start for free](packages/providers/README.md#start-for-free).

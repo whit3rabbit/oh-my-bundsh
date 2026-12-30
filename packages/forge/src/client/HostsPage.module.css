@@ -12,6 +12,7 @@
 .title,
 .intro,
 .hint,
+.missing,
 .error {
   margin: 0;
 }
@@ -70,4 +71,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.missing {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
 }

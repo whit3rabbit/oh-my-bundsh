@@ -16,7 +16,7 @@ import type {
  */
 import type { EditLimitReason } from '../../shared/editor-limits.ts'
 import type { GitCommitInfo, GitGraphOptions, GitGraphResult, GitRepository } from '../../shared/git-types.ts'
-import type { BranchChanges, GitHooks, GitStash, TurnChanges, TurnFileDiff } from '../../shared/review-types.ts'
+import type { BranchChanges, GitHooks, GitProblem, GitStash, TurnChanges, TurnFileDiff } from '../../shared/review-types.ts'
 import type { WorkflowRunView } from '../../shared/workflow-runs.ts'
 import { encodeHtmlUrl } from '../../shared/html-route.ts'
 import { resolveSidebarPath } from '../explorer/paths.ts'
@@ -87,6 +87,8 @@ export interface GitStatusEntry {
 /** Git status snapshot. */
 export interface GitStatusResult {
   isRepo: boolean
+  /** Git is missing or too old, so nothing else here is known. */
+  problem?: GitProblem
   /** Absent when HEAD is detached; unborn branches keep their real name. */
   branch?: string
   /** Native tracking ref (e.g. origin/main); never inferred from a remote. */

@@ -98,6 +98,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Git in a test obeys what the test planted.** A plain `git status` or `git reset` in a repository with a hostile `core.fsmonitor` starts that program, and the check that nothing ran then fails. Add `-c core.fsmonitor=false` to it.
 - **A test cannot import a component that uses `dsh-client-ui-primitives`.** Its published build lacks exports that the engine has, and the whole file fails to load. Put logic that needs a test in a file without components, such as `visible-text.ts` in `sidebar`.
 - **A Mac job that fails after 15 minutes without a step never ran.** GitHub had no free computer for it. Look at its annotations, then rerun that job only.
+- **On a Mac, `/usr/bin/git` exists without Git**, and starting it opens Apple's installer. Look for the developer tools first, as `installed.ts` in `sidebar` does.
 - **`helpers.ts` works only under `bun test`.** To keep a real app open for a look, write a test in `dist/` that starts it and sleeps.
 - **Two branches that merge cleanly can still break each other.** With several pull requests open, merge them in a scratch checkout and run the tests there. New rules in `tests/plugins.test.ts` apply to packages that another branch adds.
 - **A pattern that runs on a tool call must take linear time.** A call can hold a whole file, and matching blocks every session. Never put two "anything, then" parts in one regular expression. Look for the parts one after another, and test with a line of 200 KB.
@@ -152,7 +153,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 1. Copy `packages/banner`, rename it, and keep `engines.dsh`, the optional peer, and the `./package.json` export (the launcher resolves it).
 2. Add it to `dependencies` in `packages/bundle/package.json` and insert a row in `cordis.patch.yml`. Both are needed: the launcher links direct dependencies into the profile, which is the only place the compiled engine looks.
 3. Write its page: a title of at most 20 characters and a plain explanation in `locale/en.json`, `icon.svg`, and a 640x360 `preview.svg`. Name them in `package.json` as banner does. An SVG may not load anything. `description` in `package.json` is what `bundsh plugin list` shows.
-4. Check what it contacts and when.
+4. Check what it contacts and when. If the user has to install a program for it, name it in `bundsh.programs` in `package.json`, as `forge` does. `bundsh plugin enable` then says whether it is there.
 5. Write `README.md` in the package: what it gives the user, its commands, tools and settings, whether it is on by default, limits, what it contacts, and its origin. Add one row that links to it to the table under "Features" in the main README and in `README.zh.md`, and keep details out of there.
 6. Add `tests/<name>.test.ts`, which must use the plugin in the real engine. `bun test` fails without it, and also checks steps 1 to 3 and 5.
 

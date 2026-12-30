@@ -9,6 +9,14 @@
   "type": "module",
   "exports": { ".": "./index.js", "./client": "./lib/client.js", "./locale/*.json": "./locale/*.json", "./package.json": "./package.json" },
   "files": ["index.js", "icon.svg", "preview.svg", "locale", "src", "lib"],
+  "bundsh": {
+    "programs": [
+      { "command": "git", "purpose": "Git 2.34 or newer", "page": "https://git-scm.com/downloads" },
+      { "command": "gh", "purpose": "GitHub", "page": "https://cli.github.com" },
+      { "command": "glab", "purpose": "GitLab", "page": "https://gitlab.com/gitlab-org/cli" },
+      { "command": "gt", "purpose": "Gitea", "page": "https://gitea.com/gitea/cli" }
+    ]
+  },
   "engines": { "bun": ">=1.5.0", "dsh": "^0.4.0-rc.1" },
   "dsh": {
     "client": {

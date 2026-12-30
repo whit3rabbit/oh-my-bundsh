@@ -7,6 +7,7 @@ import { branchChanges, branchDiff } from '../packages/sidebar/src/host/git/bran
 import * as git from '../packages/sidebar/src/host/git/git.ts'
 import { gitGraph, gitHistory } from '../packages/sidebar/src/host/git/git-graph.ts'
 import { useHookApprovals, useSandbox } from '../packages/sidebar/src/host/git/guard.ts'
+import { findGit, tooOld } from '../packages/sidebar/src/host/git/installed.ts'
 import { HookApprovals } from '../packages/sidebar/src/host/git/hooks.ts'
 import { visible } from '../packages/sidebar/src/client/changes/visible-text.ts'
 import { applyHunk, fileDiff, type HunkAction } from '../packages/sidebar/src/host/git/hunks.ts'
@@ -1337,4 +1338,32 @@ describe.skipIf(process.platform === 'win32')('hooks run only as the user allowe
 test('the hooks dialog shows characters that could hide something', () => {
   expect(visible('a\u202Eb\u200B\tc\r\nd\re\u001B[2K')).toBe('a[U+202E]b[U+200B]\tc\nd[U+000D]e[U+001B][2K')
   expect(visible('echo "héllo 日本 😀"\n')).toBe('echo "héllo 日本 😀"\n')
+})
+
+describe('without a Git that works', () => {
+  const { PATH } = process.env
+  afterEach(() => { process.env.PATH = PATH })
+
+  test('the status says so, and not that there is no repository', async () => {
+    process.env.PATH = join(home, 'empty')
+    expect(await git.status(work)).toEqual({ isRepo: false, entries: [], repositories: [], problem: { platform: process.platform } })
+    process.env.PATH = PATH
+    expect((await git.status(work)).isRepo).toBe(true)
+  })
+
+  test.skipIf(process.platform === 'win32')('an old one is not used', async () => {
+    const bin = join(home, `old-${count}`)
+    mkdirSync(bin)
+    writeFileSync(join(bin, 'git'), `#!/bin/sh\necho "$@" >> ${ran}\necho git version 2.25.1\n`)
+    chmodSync(join(bin, 'git'), 0o755)
+    process.env.PATH = bin
+    expect((await git.status(work)).problem).toEqual({ platform: process.platform, version: '2.25.1' })
+    expect(canaries()).toEqual(['--version'])
+    expect(['2.25.1', '1.9', '2.26.0', '2.50.1 (Apple Git-155)', '3.0.0'].map(tooOld)).toEqual([true, true, false, false, false])
+  })
+
+  test.skipIf(process.platform !== 'darwin')('the stand-in of a Mac without developer tools is not started', async () => {
+    process.env.PATH = '/usr/bin'
+    expect(await findGit(work, async () => { throw new Error('no developer tools') })).toEqual({ problem: { platform: 'darwin' } })
+  })
 })

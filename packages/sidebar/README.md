@@ -43,6 +43,12 @@ Settings are under **Settings > Side card**. There you can also switch off singl
 
 It is on by default. To turn it all off, run `bundsh plugin disable sidebar` and restart `bundsh`.
 
+## Which Git it uses
+
+The one that you installed, from version 2.34 on, with your own settings and sign-ins. Without one, the Git tab says so and shows the command that installs it on the computer that runs `bundsh`. It does not start one older than 2.26, and asks you to update it. On a Mac, it looks for Apple's developer tools first, because `/usr/bin/git` only opens an installer without them. [How to install Git](../../README.md#git-github-gitlab-and-gitea)
+
+In a partial clone of a folder on this computer, a Git as old as 2.34 can switch the branch and leave files out that it could not get. Newer versions stop instead.
+
 ## The tool for the model
 
 `sidebar_open` lets the agent show you a file or a folder in the sidebar of its session. Unless the session has full access, it refuses paths outside the workspace and the other folders that the session may write to. It is off until you turn on **Inject the sidebar-open tool for the model** in **Settings > Side card > General**.

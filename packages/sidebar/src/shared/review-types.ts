@@ -82,3 +82,10 @@ export interface GitHooks {
   /** Whether the hooks would run in the sandbox. */
   confined: boolean
 }
+
+/** Why Git cannot be used on the computer that runs bundsh. */
+export interface GitProblem {
+  platform: string
+  /** Of a Git that is too old. Missing if there is none. */
+  version?: string
+}

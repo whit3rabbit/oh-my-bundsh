@@ -55,6 +55,7 @@ import { BADGE_TONE, IndentGuides, LineCounts, PlusMinus } from './change-row-pa
 import { buildChangeTree, sumLineCounts } from './change-tree.ts'
 import css from './changes.module.css'
 import { NameDialog, type NameRequest, StashDialog } from './git-dialogs.tsx'
+import { GitMissing } from './git-missing.tsx'
 import { HooksDialog, type HooksRequest } from './hooks-dialog.tsx'
 import { parseCommitLanguage } from './commit-model-settings.tsx'
 import { GitGraphSection } from './git-graph-section.tsx'
@@ -1762,7 +1763,8 @@ export function GitLens(props: GitLensProps) {
 
         {snapshot === null && status.loading && <Notice kind="loading" tone="page">{t('loading')}</Notice>}
         {snapshot === null && !status.loading && status.error && <Notice kind="error" tone="page">{t('error')}</Notice>}
-        {snapshot !== null && !isRepo && (
+        {snapshot?.problem !== undefined && <GitMissing problem={snapshot.problem} />}
+        {snapshot !== null && !isRepo && snapshot.problem === undefined && (
           <>
             <Notice kind="empty" tone="page">
               <div>{t('notRepo')}</div>

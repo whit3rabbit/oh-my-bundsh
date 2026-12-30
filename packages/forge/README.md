@@ -16,7 +16,7 @@ It uses the sign-in of the official programs. Install the one you need, then sig
 | GitLab, self-managed GitLab | [`glab`](https://gitlab.com/gitlab-org/cli) | `glab auth login` |
 | Gitea 28 or newer | [`gt`](https://gitea.com/gitea/cli) | `gt auth login` |
 
-If a program is missing or signed out, the page says so and names the command. bundsh never sees or stores your token. A token in a variable, such as `GH_TOKEN`, does not count as a sign-in here: the engine keeps such variables from the programs that it starts.
+[Commands to install them](../../README.md#git-github-gitlab-and-gitea). If a program is missing or signed out, the label beside the message box says so and names the command. **Settings > GitHub & GitLab** and `bundsh plugin enable forge` also show what is missing. bundsh never sees or stores your token. A token in a variable, such as `GH_TOKEN`, does not count as a sign-in here: the engine keeps such variables from the programs that it starts.
 
 It works the same in the browser and in the desktop window. The [Docker image](../../docker/README.md#github-gitlab-and-gitea) has all three programs.
 

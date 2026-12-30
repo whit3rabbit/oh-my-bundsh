@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { FORGE_NS, parseHosts, PUBLIC } from '../shared.ts'
+import { FORGE_NS, parseHosts, PROGRAMS_ROUTE, PUBLIC, type Installed } from '../shared.ts'
+import { INSTALL } from '../view.ts'
 import css from './HostsPage.module.css'
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: { code: string; message: string } }
@@ -22,9 +23,9 @@ export interface HostsPageInjected {
 }
 
 const FIELDS = [
-  { key: 'githubHosts', label: 'GitHub Enterprise hosts', example: 'github.example.com', signIn: 'gh auth login --hostname', product: 'GitHub', standard: PUBLIC.github },
-  { key: 'gitlabHosts', label: 'Self-managed GitLab hosts', example: 'gitlab.example.com', signIn: 'glab auth login --hostname', product: 'GitLab', standard: PUBLIC.gitlab },
-  { key: 'giteaHosts', label: 'Gitea hosts', example: 'gitea.example.com', signIn: 'gt auth login --host', product: 'Gitea', standard: PUBLIC.gitea },
+  { key: 'githubHosts', label: 'GitHub Enterprise hosts', example: 'github.example.com', program: 'gh', signIn: 'gh auth login --hostname', product: 'GitHub', standard: PUBLIC.github },
+  { key: 'gitlabHosts', label: 'Self-managed GitLab hosts', example: 'gitlab.example.com', program: 'glab', signIn: 'glab auth login --hostname', product: 'GitLab', standard: PUBLIC.gitlab },
+  { key: 'giteaHosts', label: 'Gitea hosts', example: 'gitea.example.com', program: 'gt', signIn: 'gt auth login --host', product: 'Gitea', standard: PUBLIC.gitea },
 ] as const
 type Key = (typeof FIELDS)[number]['key']
 type Texts = Record<Key, string>
@@ -70,6 +71,11 @@ export function HostsPage({ remote, onChanged }: PropsRuntime<'settings.section'
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const revision = useRef<number | undefined>(undefined)
+  const [installed, setInstalled] = useState<Partial<Installed>>({})
+  useEffect(() => {
+    // Without an answer the page says nothing about them.
+    void fetch(PROGRAMS_ROUTE).then(async response => { if (response.ok) setInstalled(await response.json() as Installed) }).catch(() => {})
+  }, [])
 
   const load = useCallback(async (): Promise<void> => {
     if (remote === undefined) return
@@ -128,7 +134,7 @@ export function HostsPage({ remote, onChanged }: PropsRuntime<'settings.section'
       {!writable && <p className={css.hint}>These settings are read-only here.</p>}
       {saved !== null && (
         <>
-          {FIELDS.map(({ key, label, example, signIn, standard }) => (
+          {FIELDS.map(({ key, label, example, program, signIn, standard }) => (
             <div key={key} className={css.field}>
               <label className={css.label} htmlFor={`${FORGE_NS}-${key}`}>{label}</label>
               <textarea
@@ -141,6 +147,11 @@ export function HostsPage({ remote, onChanged }: PropsRuntime<'settings.section'
                 value={draft[key] ?? saved[key]}
                 onChange={(event) => { const text = event.currentTarget.value; setDraft(old => ({ ...old, [key]: text })) }}
               />
+              {installed[program] === false && (
+                <p className={css.missing}>
+                  <code>{program}</code> is not installed on the computer that runs bundsh. Get it from <a href={INSTALL[program].page} target="_blank" rel="noreferrer">{INSTALL[program].page}</a>, then restart bundsh.
+                </p>
+              )}
               <p className={css.hint}>Sign in with <code>{`${signIn} ${example}`}</code>. {standard} is always included.</p>
             </div>
           ))}
