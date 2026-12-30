@@ -382,14 +382,30 @@ interface CompactRunResult {
   error?: string
 }
 
-/** Run the real engine with a local OpenAI-compatible mock server and a fixture driver. */
-async function runWithMockLlm(options: {
+/** For each engine that may run now, when the last one that got this place has ended. */
+const places = Array.from({ length: 4 }, () => Promise.resolve())
+let runs = 0
+
+/**
+ * Run the real engine with a local OpenAI-compatible mock server and a fixture driver. Four at a time: an engine keeps
+ * a processor busy, so all of them at once are no faster, and each comes close to the time that `until` gives it.
+ */
+async function runWithMockLlm(options: MockRun): Promise<CompactRunResult> {
+  const place = runs++ % places.length
+  const run = (places[place] as Promise<void>).then(() => runEngine(options))
+  places[place] = run.then(() => {}, () => {})
+  return await run
+}
+
+interface MockRun {
   contextWindow?: number
   env?: Record<string, string>
   script: (driver: { cwd: string }) => Record<string, unknown>
   rows?: object[]
   onRequest: (body: { messages: { role: string; content: unknown }[]; tools?: unknown[] }, text: string) => Response
-}): Promise<CompactRunResult> {
+}
+
+async function runEngine(options: MockRun): Promise<CompactRunResult> {
   using server = Bun.serve({
     port: 0,
     hostname: '127.0.0.1',
