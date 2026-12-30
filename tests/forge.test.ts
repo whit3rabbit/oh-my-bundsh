@@ -242,6 +242,11 @@ describe.skipIf(process.platform === 'win32')('the agent', () => {
       readOnly: { cwd: topic, approve: true, permissions: 'read-only', steps: [create(), comment(), read({ part: 'commits', request: '12' }), done] },
       fullAccess: { cwd: topic, approve: true, permissions: 'danger-full-access', steps: [create(), comment(), done] },
       gitlab: { cwd: gitlab, approve: true, steps: [create({ body: 'Fine\n/merge' }), comment({ request: 'https://gitlab.com/team/demo/-/merge_requests/3', body: '/approve' }), done] },
+      child: { cwd: topic, approve: true, steps: [{ call: ['dispatch_task', { title: 'Look at it', prompt: 'Look' }] }, done], child: [comment(), done] },
+      review: { cwd: topic, commands: ['/review #12 mind the counting', { until: 'agent' }], child: [comment(), { say: 'Looks fine' }] },
+    } as Parameters<typeof runAgents>[0], { PATH: [bin, process.env.PATH].join(delimiter) }, ON)
+    // In a run of their own: a slow computer does not finish all of them in the time that one run has.
+    Object.assign(outcomes, await runAgents({
       gitea: { cwd: giteaOpen, approve: false, steps: [
         ...['overview', 'diff', 'commits', 'threads', 'ci_failures'].map(part => read({ part })), read({ part: 'overview', request: 'https://gitea.com/team/demo/pulls/12' }), create(), done,
       ] },
@@ -249,9 +254,7 @@ describe.skipIf(process.platform === 'win32')('the agent', () => {
       giteaRefused: { cwd: giteaTopic, approve: false, steps: [create(), comment(), comment({ thread: '70' }), done] },
       giteaLost: { cwd: giteaLost, approve: true, steps: [create(), done] },
       giteaReview: { cwd: giteaTopic, commands: ['/review https://gitea.com/team/demo/pulls/12', { until: 'agent' }], child: [{ say: 'Looks fine' }] },
-      child: { cwd: topic, approve: true, steps: [{ call: ['dispatch_task', { title: 'Look at it', prompt: 'Look' }] }, done], child: [comment(), done] },
-      review: { cwd: topic, commands: ['/review #12 mind the counting', { until: 'agent' }], child: [comment(), { say: 'Looks fine' }] },
-    } as Parameters<typeof runAgents>[0], { PATH: [bin, process.env.PATH].join(delimiter) }, ON)
+    } as Parameters<typeof runAgents>[0], { PATH: [bin, process.env.PATH].join(delimiter) }, ON))
     const noted = (name: string): Record<string, unknown>[] => existsSync(join(bin, name)) ? readFileSync(join(bin, name), 'utf8').trim().split('\n').map(line => JSON.parse(line)) : []
     writes = noted('writes')
     giteaWrites = noted('gt-writes')
