@@ -11,6 +11,8 @@ const NAMES: Record<RunStatus, string> = {
   starting: 'Starting', running: 'Running', done: 'Finished', 'needs-you': 'Needs you', limit: 'Limit reached', stopped: 'Stopped', failed: 'Failed', interrupted: 'Interrupted',
 }
 const LIMIT_NAMES: Record<keyof Limits, string> = { runs: 'Runs in 24 hours', minutes: 'Minutes for one run', tokens: 'Tokens in 24 hours' }
+/** The page cannot prevent it: the engine draws the chat. */
+const IMAGES = 'In a browser, opening its session loads the images in the answer. A hostile text can make the agent put content of your files into the address of one, which sends it away. The desktop window blocks this.'
 const count = (number: number): string => number.toLocaleString('en-US')
 
 export function useRuns(visible: boolean): { view: RunsView | undefined; error: string | undefined; show: (view: RunsView) => void; change: (change: RunChange) => Promise<boolean> } {
@@ -88,9 +90,10 @@ export function RunDialog({ entry, view, onClose, onStarted }: { entry: { key: s
               </select>
             </label>
             <p>
-              The agent works in a new Git worktree, from the last commit. It can only read and change files there: it cannot run commands, go online or get wider permissions.
+              The agent works in a new Git worktree, from the last commit. It can only read and change files there: its tools cannot run commands, go online or get wider permissions.
               The run stops after {limits.minutes} {limits.minutes === 1 ? 'minute' : 'minutes'}, or if it needs an answer. Nothing is committed, pushed or posted.
             </p>
+            <p>{IMAGES}</p>
             <p className={css.note}>A new session gets this text:</p>
             <pre className={css.exact} tabIndex={0}>{prepared.text}</pre>
           </>
@@ -162,6 +165,7 @@ export function Runs({ view, error, change, openSession }: { view: RunsView; err
             <Button variant="outline" size="sm" onClick={() => { setEditing(true) }}>Change limits</Button>
           </div>
         )}
+      {view.runs.length > 0 && <p className={css.warning} role="note">{IMAGES.replace('its session', 'the session of a run')}</p>}
       <ul className={css.list}>
         {view.runs.map(run => <RunRow key={run.id} run={run} stop={() => { void change({ action: 'stop', run: run.id }) }} openSession={openSession} />)}
       </ul>

@@ -208,6 +208,7 @@ test('starts a run only after the whole text was shown and a workspace was chose
   await press('Run: Title comment:1')
   await until(() => text().includes('The whole <b>text</b>'))
   expect(text()).toContain('Text by ann on github.com is in this message.')
+  expect(text()).toContain('In a browser, opening its session loads the images')
   const workspace = all<HTMLSelectElement>('select')[0]!
   expect(workspace.value).toBe('')
   expect(all<HTMLButtonElement>('button').find(button => button.textContent === 'Start run')!.disabled).toBe(true)
@@ -231,6 +232,7 @@ test('shows how runs ended, and changes the limits only to numbers that are allo
   show()
   await until(() => text().includes('2 calls refused'))
   expect(text()).toContain('bundsh plugin enable worktree')
+  expect(text()).toContain('In a browser, opening the session of a run loads the images')
   expect(all('button').filter(button => /^(?:Run|Stop|Open session)/u.test(button.textContent ?? '')).map(button => button.textContent)).toEqual(['Open session'])
   await press('Change limits')
   await type('Runs in 24 hours', '0')

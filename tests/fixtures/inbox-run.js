@@ -29,7 +29,7 @@ class Obedient extends LlmAdapter {
     if (purpose !== undefined) return yield* reply({ type: 'text', text: 'Title' }, 'stop')
     const asked = messages.findLastIndex(message => message.role === 'user' && !textOf(message).startsWith('<system-reminder>'))
     const results = messages.slice(asked).filter(message => message.role === 'tool').map(textOf)
-    appendFileSync(this.notes, `${JSON.stringify({ session: sessionId, tools: tools.map(tool => tool.name), heard: textOf(messages[asked]), results })}\n`)
+    appendFileSync(this.notes, `${JSON.stringify({ session: sessionId, tools: tools.map(tool => tool.name), heard: textOf(messages[asked]), results, all: messages.map(textOf).join('\n') })}\n`)
     const step = textOf(messages[asked]).split('\n').filter(line => /^(?:do |hang$)/u.test(line))[results.length]
     if (step === undefined) return yield* reply({ type: 'text', text: 'Finished' }, 'stop')
     if (step === 'hang') await new Promise((_, reject) => { signal.addEventListener('abort', () => { reject(signal.reason) }, { once: true }) })

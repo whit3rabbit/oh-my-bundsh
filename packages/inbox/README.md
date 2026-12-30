@@ -45,7 +45,7 @@ Press **Run…**, read the whole text that the agent will get, choose the worksp
 | | In a run |
 | --- | --- |
 | It can | Read, search and change files in its worktree |
-| It cannot | Run commands, go online, use files elsewhere or those of Git, start other agents, use MCP servers, or get wider permissions |
+| Its tools cannot | Run commands, go online, use files elsewhere or those of Git, start other agents, use MCP servers, or get wider permissions |
 | It leaves | A session you can open, and uncommitted changes on a new branch. Nothing is committed, pushed or posted |
 
 So it cannot run the tests either. For work that needs commands, make a card instead, or fork the session: a fork is not limited like this.
@@ -63,6 +63,10 @@ A run ends when the agent is done, when you press **Stop**, when it asks for som
 One run works at a time, over all windows and processes of `bundsh` with the same home. Tokens are counted when an answer is complete, so the last one can go over the limit. A provider that reports no tokens counts as 0.
 
 Under **Runs** are the last 20 runs: the entry, who wrote it, how it ended, the time, the tokens, the branch, and how many calls were refused. Worktrees stay until you remove them.
+
+### An answer can send something out in a browser
+
+**In a browser, opening the session of a run can send content of your files to a stranger.** The chat loads the images in an answer as soon as it shows it. A hostile text can persuade the model to put what it read in the worktree into the address of an image. The [desktop window](../../docs/DESKTOP.md) loads no images from other computers. In a browser, look at the changes in the worktree with Git instead of opening the session, if you do not trust the text. The same holds for a card, and for any session that read text of strangers.
 
 ## When it goes online
 
@@ -82,6 +86,8 @@ It contacts only the hosts of the repositories that you added, through `gh`, `gl
 `~/.bundsh/inbox/inbox.json`, readable only by you: the repositories, the account names, and the numbers of the entries that are done. Also which cards you made. Titles and texts stay in memory, except those of a card, which Kanban stores until you delete the card, and those of a run, which are in its session. `runs.db` beside it is the log of the runs and their limits, without any title or text. **Remove** deletes what is stored here about a repository, but no card.
 
 ## Safety
+
+The engine takes some text in your messages for more than text: a reference to a session or plugin (`dsh-session:`, `dsh-plugin:`) adds its content, and `/name` loads that skill. In a card or run, such text of others does nothing: one character of it is written as its number, such as `[U+002F]planted`.
 
 Everything in the list was written by others. The page shows it as text, with hidden characters as numbers, such as `[U+202E]`. Only the signed-in owner of `bundsh` can use the page.
 

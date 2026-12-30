@@ -1,7 +1,9 @@
 /**
  * What a session that works on words of strangers may do: read and change files of its own worktree, and nothing else. No
- * tool here runs a program or goes online, so a hostile text has no way to send something out. The text asks the model to
- * behave, but only this file makes it.
+ * tool here runs a program or goes online. The text asks the model to behave, but only this file makes it.
+ *
+ * One way out is left: an answer can hold the address of an image, with content of the worktree in it. A browser loads the
+ * image when it shows the answer. Only the engine's desktop window blocks that.
  */
 import { lstatSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
