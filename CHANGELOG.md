@@ -12,6 +12,27 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 - `/undo` and `/redo` now belong to the plugin `commands`, together with `/init`. They work as before. If you had turned off `rewind`, they are on again: to turn off all three, use `bundsh plugin disable commands`
 
+### Fixed
+
+- Files: renaming an open file, or a folder above it, keeps what you typed and did not save yet. Until now it was lost, or the text from before the last save came back. **Save** in the header also writes to the new name
+- Files: a file in an encoding that bundsh does not know, such as Latin-1, opens read-only. Saving it replaced each accented letter for good. A GBK file with a long start in plain English stays GBK, and a file with Windows line endings and a very long first line keeps them
+- Files: a rename that changes only upper and lower case works on macOS and Windows, and deleting a selection that holds a folder and files in it no longer stops half way
+- Git: **Unstage all** during a merge no longer cancels the merge. Long diffs show Chinese and other non-English text correctly. Slow commits, pulls and pushes get 10 minutes instead of 30 seconds, and one that is stopped no longer leaves the repository locked
+- Changes: a file that the agent wrote several times is compared with the version before, not with the first one
+- `bundsh uninstall` deletes only the engines that bundsh downloaded. Until now it deleted all of a folder named `engine` in `BUNDSH_HOME`, also when it was yours
+- A planning model that no longer exists is not used any more: the session keeps its own model, as the settings say
+- Smart routes: after another model stood in for one that failed, a short message such as "go on" goes to the first model again once it had its rest
+- Tools with unusual descriptions of their input work with more OpenAI and local models: a few such descriptions became stricter than the original, or pointed to a part that was gone
+- Session info: a fork counts only its own runs, tokens, cost and subagents, not those of the session it came from. **Load earlier entries** no longer adds the same entries twice, and no duration reads "1 min 60 s"
+- Themes: a stylesheet with a very long run of spaces no longer blocks bundsh while it is imported
+- Notifications: a session that goes on with a queued message or the result of a helper agent is announced when it is done, not never
+- `/undo` and **Undo changes**: after a part of a turn was undone, the rest can be undone too, for example once a later turn that changed the same file is undone
+- Kanban: after a crash, a card no longer stays in **Running** when another program got the process number of the old bundsh
+- Skills: when a skill on another disk cannot be removed completely, the trash keeps the full copy. Updating puts back an installed skill whose folder is gone, instead of saying that it is up to date
+- MCP: changing a server no longer rewrites arguments that are empty, have several lines or have spaces around them. The form shows them, and you change them in `cordis.patch.yml`
+- Marketplaces: a plugin at the top of a local marketplace can be installed when you added the marketplace through a symbolic link
+- Python code navigation no longer loses a large file that was still being sent when Pyright finished listing the project
+
 ## [0.0.7] - 2026-12-29
 
 A kanban board whose cards start sessions, undo for what a turn did to your files, comments on a diff, the cost of a session, notifications, and a page for MCP servers. The engine is new.
