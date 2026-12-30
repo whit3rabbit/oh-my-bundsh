@@ -316,7 +316,9 @@ export function ChangesTab({ ctx, scope, tab, visible, onOpenFile, onOpenDiff }:
   const previewKey = (target: ChangesPreview): string => target.kind === 'git'
     ? (target.ref.kind === 'worktree'
         ? `git:w:${target.ref.path}:${target.ref.staged ? 's' : 'u'}`
-        : `git:c:${target.ref.hashFull}`)
+        : target.ref.kind === 'commit'
+          ? `git:c:${target.ref.hashFull}`
+          : diffTabOf(target.ref).id)
     : `op:${fileOpId(target.op)}`
 
   return (

@@ -24,6 +24,22 @@ export type TabType = string
 export type SidebarDiffRef
   = | { kind: 'worktree', path: string, staged: boolean, untracked?: boolean, worktree?: string, repoRoot?: string }
     | { kind: 'commit', hash: string, hashFull: string, subject: string, worktree?: string, repoRoot?: string }
+    /** A file as it is now, against the commit where the branch left `base`. */
+    | { kind: 'branch', path: string, oldPath?: string, base: string, mergeBase: string, untracked?: boolean, worktree?: string, repoRoot?: string }
+    /** What one turn did to a file, from the engine's record of it. `cwd` is the folder that `path` starts from. */
+    | { kind: 'turn', path: string, seq: number, index: number, turn: number, cwd: string }
+
+/** The folder that the paths of a diff start from. */
+export function diffRootOf(ref: SidebarDiffRef, cwd: string | undefined): string | undefined {
+  return ref.kind === 'turn'
+    ? ref.cwd
+    : ref.repoRoot ?? ref.worktree ?? cwd
+}
+
+/** `origin/main` for `refs/remotes/origin/main`. */
+export function shortRef(name: string): string {
+  return name.replace(/^refs\/(?:heads|remotes)\//u, '')
+}
 
 /**
  * One open tab. `path` carries the file (editor) or is absent (git/terminal);

@@ -5,11 +5,21 @@ Files, an editor, Git, tasks and terminals beside the chat, in the right sidebar
 | Tab | What you get |
 | --- | --- |
 | Files | The workspace as a tree, with search, upload and download. Opens text in an editor, and shows Markdown (with math and Mermaid), HTML, JSON Lines, images, audio and video. PDF, Office files, spreadsheets, CSV and SVG open in the engine's own preview |
-| Git | Changes, diffs, history as a graph, branches. Stage, commit, switch, revert, pick, push and pull (fast-forward only) |
+| Git | Changes of the working tree, the branch or the last turn, diffs in one column or side by side, history as a graph, branches. Stage, commit, switch, revert, pick, push and pull (fast-forward only) |
 | Tasks | The child agents, workflows and background jobs of the session |
 | Terminal | Shells in the bottom panel. Those in the right sidebar still come from the engine and [ghostty](../ghostty) |
 
 Select text in the editor or a preview to quote it in your message, translate it or have it rewritten. While this plugin is on, its Files tab and its start page of the right sidebar take the place of the engine's.
+
+Above the changes in the Git tab you choose what they show:
+
+- **Working tree**: what is not committed yet. Only here can you stage, discard and commit.
+- **Branch**: everything since the branch left another one, including what is not committed yet. It is compared with the default branch of the remote until you choose another one. Nothing is fetched for it, so a remote branch is as new as your last fetch or pull.
+- **Last turn**: what changed in the files during the last turn that changed any, also through shell commands in a Git repository. It includes what you or another program changed in that time. The engine keeps this in memory, so it knows only the turns since `bundsh` started.
+
+**Split** in the header of a diff shows the old and the new lines side by side. All diffs in this browser follow that choice. Where there is no room for two columns, they show one until there is.
+
+The branch and the number of changed lines beside the message box, such as `main +12 -4`, open the Git tab. New files that Git does not track yet are not counted.
 
 In a diff of the Git or the Session view, point at a line and click **+** to comment on it. Shift and a click on another line takes the lines between as well. With the keyboard, Tab reaches the first line and the arrow keys the others. **Add to message** puts your comments into the message box with the file, the line numbers and the lines, and nothing is sent until you send the message. Until then they are in this page only, so a reload loses them. Line numbers are left out where the sidebar knows only the edited passage, not the file. The engine's own view of a turn's changes, which opens from the chat, has no comments.
 

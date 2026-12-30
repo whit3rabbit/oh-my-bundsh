@@ -106,3 +106,9 @@
 .commentQuote { overflow: hidden; padding-left: 6px; border-left: 2px solid var(--dsw-alias-border-l1); color: var(--dsw-alias-label-secondary); font: 11px/16px var(--ds-font-family-code, monospace); white-space: pre; text-overflow: ellipsis; }
 /* The preview pane is low: the lines must stay in reach beside a comment. */
 .comment .commentText { min-height: 0; height: 38px; }
+
+/* Side by side. Both cells take the height of the taller one, so the lines stay level. */
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.pair .row { min-width: 0; }
+.pair .row[data-side='left'] { border-right: 1px solid var(--dsw-alias-border-l1); }
+.row[data-kind='none'] { background: var(--dsw-alias-interactive-bg-hover); }

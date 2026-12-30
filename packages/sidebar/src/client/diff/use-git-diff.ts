@@ -1,6 +1,6 @@
 import type { SessionScope } from '../shell/api.ts'
 import type { SidebarDiffRef } from '../shell/state.ts'
-import type { DiffFile, DiffRow, FoldSegment } from './rows.ts'
+import type { DiffFile, DiffRow, FoldSegment, ParsedDiff } from './rows.ts'
 /**
  * The ONE loader behind every git diff surface: the changes tab's inline
  * preview pane (`changes/diff-pane.tsx`) and the dedicated diff tab
@@ -16,16 +16,18 @@ import type { DiffFile, DiffRow, FoldSegment } from './rows.ts'
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { resolveSidebarPath } from '../explorer/paths.ts'
+import { t } from '../locales/index.ts'
 import { api } from '../shell/api.ts'
-import { displayPath, foldRowsFromContents } from './rows.ts'
+import { diffRootOf } from '../shell/state.ts'
+import { displayPath, foldRowsFromContents, parseUnifiedDiff, turnDiffFile } from './rows.ts'
 
 /** The loaded state of one git diff target. */
 export interface GitDiffTarget {
   /** A fetch is in flight (true only while nothing has loaded yet, or after a refresh drops the data). */
   loading: boolean
   error: string | null
-  /** The patch text; `''` = the file genuinely has no text change. */
-  diffText: string | null
+  /** The changed files, parsed once for every reader. Null until loaded; no files = no text change. */
+  parsed: ParsedDiff | null
   /** Untracked-file content rendered as a full addition (undefined otherwise). */
   untracked: string | undefined
   /** Re-read the diff (and drop the fold cache) with the next tick. */
@@ -42,7 +44,7 @@ export function useGitDiffTarget(ref: SidebarDiffRef | null, scope: SessionScope
   const [tick, setTick] = useState(0)
   const [loading, setLoading] = useState(ref !== null)
   const [error, setError] = useState<string | null>(null)
-  const [diffText, setDiffText] = useState<string | null>(null)
+  const [parsed, setParsed] = useState<ParsedDiff | null>(null)
   const [untracked, setUntracked] = useState<string | undefined>(undefined)
   // The staged flag of the side ACTUALLY rendered: when the requested side's
   // diff came back empty the load falls back to the other side, and the fold
@@ -54,7 +56,9 @@ export function useGitDiffTarget(ref: SidebarDiffRef | null, scope: SessionScope
   // accepts a caller-assembled scope).
   const sessionId = scope.sessionId
   const cwd = scope.cwd
-  const repoRoot = ref?.repoRoot
+  const repoRoot = ref === null || ref.kind === 'turn'
+    ? undefined
+    : ref.repoRoot
   const gitScope = useMemo<SessionScope>(
     () => ({
       sessionId,
@@ -73,21 +77,51 @@ export function useGitDiffTarget(ref: SidebarDiffRef | null, scope: SessionScope
     const paneScope: SessionScope = {
       sessionId,
       cwd,
-      ...(ref.repoRoot !== undefined
-        ? { repoRoot: ref.repoRoot }
+      ...(repoRoot !== undefined
+        ? { repoRoot }
         : {}),
     }
     setLoading(true)
     setError(null)
-    setDiffText(null)
+    setParsed(null)
     setUntracked(undefined)
     setEffectiveStaged(null)
+    const loadUntracked = async (file: SidebarDiffRef & { path: string }): Promise<void> => {
+      const text = await api.fsRead(paneScope, resolveSidebarPath(diffRootOf(file, cwd), file.path))
+      if (cancelled)
+        return
+      setParsed({ files: [] })
+      if (text.kind === 'text')
+        setUntracked(text.content)
+    }
     const load = async (): Promise<void> => {
       try {
         if (ref.kind === 'commit') {
           const result = await api.gitCommitDiff(paneScope, ref.hashFull, ref.worktree)
           if (!cancelled)
-            setDiffText(result.diff)
+            setParsed(parseUnifiedDiff(result.diff))
+          return
+        }
+        if (ref.kind === 'turn') {
+          const diff = await api.turnDiff(paneScope, ref.seq, ref.index)
+          if (diff.kind === 'oversized')
+            throw new Error(t('diffTooLarge'))
+          if (!cancelled)
+            setParsed({ files: diff.kind === 'text' && diff.hunks.length === 0 ? [] : [turnDiffFile(diff)] })
+          return
+        }
+        if (ref.kind === 'branch') {
+          if (ref.untracked === true) {
+            await loadUntracked(ref)
+            return
+          }
+          const result = await api.gitBranchDiff(paneScope, {
+            mergeBase: ref.mergeBase,
+            path: ref.path,
+            ...(ref.oldPath === undefined ? {} : { oldPath: ref.oldPath }),
+          }, ref.worktree)
+          if (!cancelled)
+            setParsed(parseUnifiedDiff(result.diff))
           return
         }
         let result = await api.gitDiff(paneScope, ref.path, ref.staged, ref.worktree)
@@ -103,7 +137,7 @@ export function useGitDiffTarget(ref: SidebarDiffRef | null, scope: SessionScope
         }
         if (result.diff !== '') {
           if (!cancelled)
-            setDiffText(result.diff)
+            setParsed(parseUnifiedDiff(result.diff))
           return
         }
         // Empty diff: an untracked file (git diff never lists it) falls back
@@ -111,16 +145,11 @@ export function useGitDiffTarget(ref: SidebarDiffRef | null, scope: SessionScope
         // relative to ref.repoRoot, not the session cwd or the linked-worktree
         // root, so the read resolves against whichever the ref carries.
         if (ref.untracked === true && !ref.staged) {
-          const text = await api.fsRead(paneScope, resolveSidebarPath(ref.repoRoot ?? ref.worktree ?? cwd, ref.path))
-          if (!cancelled) {
-            setDiffText('')
-            if (text.kind === 'text')
-              setUntracked(text.content)
-          }
+          await loadUntracked(ref)
           return
         }
         if (!cancelled)
-          setDiffText('')
+          setParsed({ files: [] })
       }
       catch (reason) {
         if (!cancelled) {
@@ -136,7 +165,7 @@ export function useGitDiffTarget(ref: SidebarDiffRef | null, scope: SessionScope
     }
     void load()
     return () => { cancelled = true }
-  }, [ref, sessionId, cwd, tick])
+  }, [ref, sessionId, cwd, repoRoot, tick])
 
   // ── On-demand git fold expansion: a fold's hidden rows come from both
   //    sides' full contents (git.show / fsRead), fetched ONCE per file so
@@ -171,9 +200,13 @@ export function useGitDiffTarget(ref: SidebarDiffRef | null, scope: SessionScope
           ])
           return ofSides(oldSide.content, newSide.content)
         }
+        if (ref.kind === 'turn') {
+          const { before, after } = await api.turnContents(gitScope, ref.seq, ref.index)
+          return ofSides(before, after)
+        }
         // Worktree change: staged is HEAD vs index, unstaged is index vs
         // worktree (the worktree side reads the live file).
-        const staged = effectiveStaged ?? ref.staged
+        const staged = ref.kind === 'worktree' && (effectiveStaged ?? ref.staged)
         if (staged) {
           const [oldSide, newSide] = await Promise.all([
             file.oldPath === '/dev/null'
@@ -188,8 +221,8 @@ export function useGitDiffTarget(ref: SidebarDiffRef | null, scope: SessionScope
         const [oldSide, worktree] = await Promise.all([
           file.oldPath === '/dev/null'
             ? Promise.resolve({ content: null })
-            : api.gitShow(gitScope, ':0', displayPath(file.oldPath), ref.worktree),
-          api.fsRead(gitScope, resolveSidebarPath(ref.repoRoot ?? ref.worktree ?? cwd, displayPath(file.newPath))).catch(() => null),
+            : api.gitShow(gitScope, ref.kind === 'branch' ? ref.mergeBase : ':0', displayPath(file.oldPath), ref.worktree),
+          api.fsRead(gitScope, resolveSidebarPath(diffRootOf(ref, cwd), displayPath(file.newPath))).catch(() => null),
         ])
         return ofSides(oldSide.content, worktree !== null && worktree.kind === 'text'
           ? worktree.content
@@ -214,7 +247,7 @@ export function useGitDiffTarget(ref: SidebarDiffRef | null, scope: SessionScope
   return {
     loading,
     error,
-    diffText,
+    parsed,
     untracked,
     refresh,
     resolveFold,
