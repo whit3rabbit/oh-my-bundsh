@@ -150,6 +150,22 @@ export function installPlanModelRouting(
     if (llm?.listProviders === undefined) return true
     return llm.listProviders().some(provider => provider.id === selection.provider)
   }
+  /** `select()` takes any name, so a model or an effort that is gone would fail every request while planning. */
+  const leaveMissingModel = async (agent: Agent, sessionId: string, entry: PlanPriorEntry): Promise<void> => {
+    try {
+      await ctx.get('llm')?.resolveCallConfig(toAgentSelection(entry.applied))
+    } catch (cause) {
+      ctx.logger.warn('bundsh-model-switch: planning model %s/%s unavailable; keeping current model: %o', entry.applied.provider, entry.applied.model, cause)
+      // Planning ended, started again, or runs its plan by now.
+      if (planPriors.get(sessionId) !== entry) return
+      planPriors.delete(sessionId)
+      try {
+        if (sameModelSelection(toSelectionConfig(agent.model.current()), entry.applied)) agent.model.select(toAgentSelection(entry.prior))
+      } catch (failure) {
+        ctx.logger.warn('bundsh-model-switch: failed to restore the model: %o', failure)
+      }
+    }
+  }
   ctx.on('agent/disposed', ({ agent }) => {
     const id = String(agent.session.header.id)
     executions.interrupt(id)
@@ -195,7 +211,10 @@ export function installPlanModelRouting(
           agent.model.select(toAgentSelection(planning))
         } catch (cause) {
           ctx.logger.warn('bundsh-model-switch: failed to apply planning model: %o', cause)
+          return
         }
+        // Checked after the switch, not before: waiting would leave the first planning step on the old model.
+        if (entry !== undefined) void leaveMissingModel(agent, sessionId, entry)
       })
       return
     }

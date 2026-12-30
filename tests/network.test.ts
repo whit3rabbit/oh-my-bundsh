@@ -209,6 +209,13 @@ describe('what is inside', () => {
     expect(detail.url).toEndWith('&page=2')
   })
 
+  test('masks the whole of a key that starts with another one', () => {
+    const captures = new Captures()
+    captures.start(1, 5, 'POST', 'https://api.example/', [['Cookie', 'sid=SECRET-AA'], ['X-Session-Token', 'SECRET-AA.REST-OF-IT']])
+    captures.add(1, 'sent', '{"note":"SECRET-AA.REST-OF-IT, then SECRET-AA"}')
+    expect(captures.detail(1, 5)!.sent!.text).toBe(`{"note":"${MASK}, then ${MASK}"}`)
+  })
+
   test('never has a key that is known by its form, wherever it is', () => {
     const pem = (label: string): string => `-----BEGIN ${label}-----\nU0VDUkVU\n-----END ${label}-----`
     const keys = ['Bearer SECRET12345', 'Basic U0VDUkVUOng=', 'sk-ant-api03-SECRETSECRETSECRET', 'sk-proj-SECRETSECRETSECRET1234', `ghp_${'SECRET'.repeat(5)}`, 'AKIASECRETSECRETSECR', `AIza${'SECRET'.repeat(6)}`, pem('PRIVATE KEY'), pem('RSA PRIVATE KEY')]

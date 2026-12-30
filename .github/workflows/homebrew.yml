@@ -102,6 +102,12 @@ jobs:
           path: tap
       - name: Push the cask to the tap
         run: |
+          # Making an older version again must not move the tap back.
+          there=$(sed -nE 's/^ *version "([^"]+)".*/\1/p' tap/Casks/bundsh.rb)
+          if [[ $(printf '%s\n' "$there" "${VERSION#v}" | sort -V | tail -1) != "${VERSION#v}" ]]; then
+            echo "::notice::The tap has $there, which is newer, so it stays"
+            exit 0
+          fi
           cp bundsh.rb tap/Casks/bundsh.rb
           cd tap
           git config user.name "github-actions[bot]"

@@ -1,7 +1,7 @@
 /** Removes what bundsh wrote to this computer. npm runs nothing when it removes a package, so the user has to ask. */
-import { existsSync, readdirSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join, relative, isAbsolute } from 'node:path'
+import { basename, dirname, join, relative, isAbsolute } from 'node:path'
 import { removeIcon } from './desktop.ts'
 import { engineDir } from './engine.ts'
 import { profileDir, unlinkPackages } from './profile.ts'
@@ -10,7 +10,24 @@ import { profileDir, unlinkPackages } from './profile.ts'
 export function removeInstallation(home: string): void {
   removeIcon(home)
   unlinkPackages(home)
-  rmSync(dirname(engineDir(home)), { recursive: true, force: true })
+  const engines = dirname(engineDir(home))
+  if (!existsSync(engines)) return
+  // BUNDSH_HOME can name any directory, so an `engine` in it may be the user's own.
+  for (const name of readdirSync(engines)) {
+    if (isEngine(join(engines, name))) rmSync(join(engines, name), { recursive: true, force: true })
+  }
+  if (readdirSync(engines).length === 0) rmdirSync(engines)
+}
+
+/** Whether `installEngine()` made this: an engine, or what an interrupted download left. */
+function isEngine(path: string): boolean {
+  if (/^v\d.*-privacy\.\d+\.partial(?:\.tar\.gz)?$/u.test(basename(path))) return true
+  try {
+    return (JSON.parse(readFileSync(join(path, 'package.json'), 'utf8')) as { name?: unknown }).name === '@deepseek-ai/dsh-engine'
+  } catch {
+    // The first versions did not mark an engine.
+    return /^v\d.*-privacy$/u.test(basename(path)) && ['dsh', 'dsh.exe', 'dsh-bun', 'dsh-bun.exe'].some(name => existsSync(join(path, name)))
+  }
 }
 
 /** What `purge` would delete. Throws unless the directory is clearly only for bundsh: BUNDSH_HOME can name any. */

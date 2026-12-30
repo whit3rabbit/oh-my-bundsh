@@ -126,6 +126,37 @@ describe('the store', () => {
     expect(one.recover()).toBe(0)
   })
 
+  test('after a crash its cards are blocked, also when another program has its process number now', async () => {
+    const directory = temp()
+    const other = Bun.spawn(['sleep', '60'])
+    const script = join(temp(), 'crash.ts')
+    writeFileSync(script, `
+      import { BoardStore } from ${JSON.stringify(join(import.meta.dir, '../packages/kanban/src/store.ts'))}
+      const store = new BoardStore(process.argv[2], { pid: Number(process.argv[3]), instance: 'crashed' })
+      store.createBoard('w')
+      store.claim(store.create({ kind: 'user' }, 'w', 'Card').id, 1)
+      console.log('claimed')
+      setInterval(() => store.version(), 1_000)
+    `)
+    const bundsh = Bun.spawn([process.execPath, script, directory, String(other.pid)], { stdout: 'pipe' })
+    try {
+      await bundsh.stdout.getReader().read()
+      const one = store(directory)
+      const [card] = one.list('w')
+      expect(one.recover()).toBe(0)
+      expect(one.get(card!.id).status).toBe('running')
+      bundsh.kill('SIGKILL')
+      await bundsh.exited
+      expect(one.recover()).toBe(1)
+      expect(one.get(card!.id)).toMatchObject({ status: 'blocked', block: { kind: 'interrupted' } })
+      expect(readdirSync(directory).filter(name => name.startsWith('owner-'))).toEqual([])
+      one.delete(card!.id, one.get(card!.id).revision)
+    } finally {
+      bundsh.kill('SIGKILL')
+      other.kill()
+    }
+  }, 20_000)
+
   test('keeps the order that the user gave', () => {
     const one = board()
     const [a, b, c] = ['a', 'b', 'c'].map(title => one.create(USER, 'w', title)) as [Card, Card, Card]

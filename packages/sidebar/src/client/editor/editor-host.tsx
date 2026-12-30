@@ -38,7 +38,7 @@ import { createOpenInApp } from '../explorer/open-in-app.ts'
 import { openWithSshActive, openWithUrl, parseOpenWithConfig, resolveOpenWithTargets } from '../explorer/open-with.ts'
 import { extOf, relativeTo, resolveNativeSidebarPath, resolveSidebarPath, workspaceRelativePath } from '../explorer/paths.ts'
 import { openClaimedNativeFile, openSidebarFile } from '../explorer/sidebar-file.ts'
-import { clearRetargetedPath, closePathTabs, consumeRetargetedPath, pathTabKey, retargetPathTabs } from '../explorer/tree-mutations.ts'
+import { clearRetargetedPath, closePathTabs, consumeRetargetedPath, hasRetargetedPath, pathTabKey, retargetPathTabs } from '../explorer/tree-mutations.ts'
 import { TreePanel } from '../explorer/tree-panel.tsx'
 import { t } from '../locales/index.ts'
 import { api, mediaUrl, SidebarApiError } from '../shell/api.ts'
@@ -605,6 +605,12 @@ export function EditorHost(props: {
    *  announces itself as a move away from it.
    */
   const loadedPathRef = useRef(path)
+  /**
+   * Whether `load` still holds the file shown before: the effect below replaces
+   *  it only after this render. The viewer must not see that content under the
+   *  new path, because it takes a new path for a rename and keeps the draft.
+   */
+  const staleLoad = loadedPathRef.current !== path && !hasRetargetedPath(retargetKey, loadedPathRef.current, path)
   // A mounted editor is the only thing that can claim a retarget: once it is
   // gone the announcement can never be applied, so it must not sit in the map
   // for the rest of the page's life. A remount loads the record's current path
@@ -1204,7 +1210,7 @@ export function EditorHost(props: {
             </div>
           )}
           {!showEmpty && load.status === 'binary' && <BinaryDownload scope={scope} path={path} />}
-          {!showEmpty && load.status === 'ready' && createElement(load.viewer.component, {
+          {!showEmpty && !staleLoad && load.status === 'ready' && createElement(load.viewer.component, {
             ctx,
             store,
             scope,

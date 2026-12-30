@@ -46,10 +46,8 @@ const receive = messages((message, raw) => {
     fallbackTimer.unref?.()
   }
 })
-process.stdin.on('data', (chunk: Uint8Array) => {
-  if (listed) input.write(chunk)
-  else receive(chunk)
-}).on('end', () => input.end())
+// Also after the files are listed: the start of a message that is still arriving is in `receive`.
+process.stdin.on('data', receive).on('end', () => input.end())
 Object.defineProperty(process, 'stdin', { value: input })
 
 const watch = messages(({ method, params }) => {

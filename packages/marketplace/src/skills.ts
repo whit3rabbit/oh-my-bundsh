@@ -244,7 +244,8 @@ export function registerSkillsCommand(shared: Shared, skills: Skills, agentsHome
             const now = found.get(skill)
             const files = now && subtree(tree, now.path)?.files
             if (!files) lines.push(`- ${skill}: no longer in ${describeSource(source)}, so it stays as it is`)
-            else if (digest(files) === record.digest) lines.push(`- ${skill}: up to date`)
+            // One that is gone is put back below.
+            else if (digest(files) === record.digest && lstatSync(join(store.skillsFolder, skill), { throwIfNoEntry: false }) !== undefined) lines.push(`- ${skill}: up to date`)
             else if (edited(skill, record)) lines.push(`- ${skill}: there is a new version, but you changed your copy. Remove it and add it again to take the new one`)
             else {
               await place(skill, { source, path: now.path, commit: tree.commit }, tree, scratch)

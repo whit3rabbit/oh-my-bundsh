@@ -40,10 +40,14 @@ function Rows({ label, one, rows, onChange }: { label: string; one: string; rows
   )
 }
 
+/** Whether an argument is the same after it was a line of the field. */
+const fitsLine = (arg: string): boolean => arg !== '' && arg === arg.trim() && !/[\r\n]/u.test(arg)
+
 export function ServerForm({ state, server, refresh, onClose }: { state: Ready; server: Server | undefined; refresh: () => Promise<State | undefined>; onClose: () => void }) {
   const id = useId()
   const [draft, setDraft] = useState<ServerDraft>(() => server?.raw === undefined ? emptyDraft() : draftFromEntry(server.name, server.raw))
   const [args, setArgs] = useState(() => draft.args.join('\n'))
+  const fixed = !draft.args.every(fitsLine)
   const [shown, setShown] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -51,7 +55,7 @@ export function ServerForm({ state, server, refresh, onClose }: { state: Ready; 
   // What the person saw when they opened the form. The page itself moves on every two seconds.
   const revision = useRef(state.revision)
   const set = (change: Partial<ServerDraft>): void => { setDraft(before => ({ ...before, ...change })) }
-  const complete: ServerDraft = { ...draft, name: draft.name.trim(), args: args.split('\n').map(arg => arg.trim()).filter(arg => arg !== '') }
+  const complete: ServerDraft = { ...draft, name: draft.name.trim(), args: fixed ? draft.args : args.split('\n').map(arg => arg.trim()).filter(arg => arg !== '') }
   const problems = validateDraft(complete, state.servers.filter(other => other.id !== server?.id).map(other => other.name), server?.raw)
   const local = draft.transport === 'stdio'
 
@@ -99,8 +103,8 @@ export function ServerForm({ state, server, refresh, onClose }: { state: Ready; 
                   <Field label="Command" value={draft.command} placeholder="npx" hint="The name of a program, or its full path." onChange={(command) => { set({ command }) }} />
                   <div className={css.field}>
                     <label htmlFor={`${id}-args`}>Arguments</label>
-                    <textarea id={`${id}-args`} aria-describedby={`${id}-args-hint`} rows={3} spellCheck={false} value={args} onChange={(event) => { setArgs(event.target.value) }} />
-                    <small id={`${id}-args-hint`}>One in each line.</small>
+                    <textarea id={`${id}-args`} aria-describedby={`${id}-args-hint`} rows={3} spellCheck={false} value={args} disabled={fixed} onChange={(event) => { setArgs(event.target.value) }} />
+                    <small id={`${id}-args-hint`}>{fixed ? 'One of them is empty, has several lines or has spaces around it, which this field cannot show. Change them in cordis.patch.yml.' : 'One in each line.'}</small>
                   </div>
                   <Rows label="Environment variables" one="variable" rows={draft.env} onChange={(env) => { set({ env }) }} />
                   <Field label="Folder" value={draft.cwd} placeholder="Your home folder" hint="Where the program runs. Use the full path." onChange={(cwd) => { set({ cwd }) }} />

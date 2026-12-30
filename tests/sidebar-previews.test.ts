@@ -1,5 +1,5 @@
 /** The previews show files that anyone may have written, in the page of the app. This runs their code in jsdom, from the engine's own tests. */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { inlineableMedia, inlineHtmlDocument } from '../packages/sidebar/src/client/editor/html-preview-inline.ts'
@@ -69,5 +69,247 @@ describe('the HTML preview', () => {
   test('is given what a page shows or runs, not data', () => {
     for (const type of ['text/css', 'text/javascript', 'image/svg+xml', 'font/woff2', 'video/mp4']) expect(inlineableMedia(type)).toBe(true)
     for (const type of ['application/octet-stream', 'application/json', 'application/pdf', 'text/html', '']) expect(inlineableMedia(type)).toBe(false)
+  })
+})
+
+// The real components, compiled as for the browser. Of the engine, only its buttons, dialogs and icons are stand-ins.
+describe('files that are open while they change', () => {
+  const plugin = join(import.meta.dir, '../packages/sidebar')
+  const requireReact = createRequire(join(plugin, 'package.json'))
+  const React = requireReact('react')
+  const scope = { sessionId: 's', cwd: '/w' }
+  const names = [
+    'window', 'Window', 'document', 'navigator', 'localStorage', 'HTMLElement', 'Element', 'Node', 'NodeFilter', 'Range', 'MutationObserver', 'DOMParser',
+    'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame', 'location', 'fetch',
+  ]
+  const outer: Record<string, PropertyDescriptor | undefined> = {}
+  let page: any
+  let client: any
+  let root: { render(node: unknown): void, unmount(): void }
+  let files: Record<string, { content: string, mtimeMs: number }>
+  /** What the page asked the host to change. */
+  let asked: { method: string, path: string, body: string }[]
+
+  const answer = (method: string, body: string, query: URLSearchParams): unknown => {
+    if (method === 'write') {
+      const path = query.get('path') as string
+      asked.push({ method, path, body })
+      const file = files[path]
+      if (file === undefined || String(file.mtimeMs) !== query.get('expectedMtimeMs')) return new Error('fs-conflict')
+      files[path] = { content: body, mtimeMs: file.mtimeMs + 100 }
+      return { ok: true, mtimeMs: file.mtimeMs + 100 }
+    }
+    const { path, paths } = JSON.parse(body) as { path: string, paths: string[] }
+    if (method === 'fs.read') return { kind: 'text', size: 1, ...files[path] }
+    if (method === 'fs.trees') {
+      return { levels: paths.map((folder) => {
+        const below = Object.keys(files).filter(file => file.startsWith(`${folder}/`)).map(file => file.slice(folder.length + 1))
+        const entries = [...new Set(below.map(name => name.split('/')[0] as string))].sort()
+          .map(name => ({ name, path: `${folder}/${name}`, isDir: !below.includes(name), hidden: false, isSymlink: false, broken: false }))
+        return { path: folder, entries, truncated: false }
+      }) }
+    }
+    if (method === 'fs.remove') {
+      asked.push({ method, path, body: '' })
+      const gone = Object.keys(files).filter(file => file === path || file.startsWith(`${path}/`))
+      if (gone.length === 0) return new Error('ENOENT')
+      for (const file of gone) delete files[file]
+      return { path }
+    }
+    return { isRepo: false, entries: [], repositories: [], diff: '' }
+  }
+  const until = async (done: () => unknown): Promise<void> => {
+    for (let tries = 0; !done(); tries++) {
+      if (tries > 200) throw new Error(`Not reached: ${done}\n${page.document.body.innerHTML.slice(0, 2000)}`)
+      await Bun.sleep(10)
+    }
+    // For the effects that follow.
+    await Bun.sleep(30)
+  }
+  const view = (): any => client.EditorView.findFromDOM(page.document.querySelector('.cm-editor'))
+  const text = (): string => view().state.doc.toString()
+  const type = (insert: string): void => view().dispatch({ changes: { from: 0, insert } })
+  const drafts = (): Record<string, string> => Object.fromEntries(Object.keys(page.localStorage).filter(key => key.includes(':draft:'))
+    .map(key => [key.split('::')[1], JSON.parse(page.localStorage.getItem(key)).text]))
+  const prefs = { pluginSettings: {}, explorerExclude: [], editorExplorer: true, editorGitGutter: false }
+  const store = { subscribe: () => () => {}, getSnapshot: () => ({ prefs }), getPrefs: () => prefs, tabOpen: () => true }
+
+  beforeAll(async () => {
+    page = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
+    for (const name of names) {
+      outer[name] = Object.getOwnPropertyDescriptor(globalThis, name)
+      const value = name === 'window' ? page : page[name]
+      Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: /^(?:get|request|cancel)/.test(name) ? value.bind(page) : value })
+    }
+    page.confirm = () => true
+    page.Range.prototype.getClientRects = () => []
+    page.Range.prototype.getBoundingClientRect = () => page.document.body.getBoundingClientRect()
+    globals.fetch = async (url: string, init: { body: string }) => {
+      const { pathname, searchParams } = new URL(url)
+      const result = answer(pathname.split('/').pop() as string, init.body, searchParams)
+      return Response.json(result instanceof Error ? { ok: false, error: { code: result.message, message: result.message } } : { ok: true, value: result })
+    }
+    const entry = 'bundsh-test-entry'
+    const { outputs } = await Bun.build({
+      entrypoints: [entry], format: 'cjs', target: 'browser', define: { 'process.env.NODE_ENV': '"production"' },
+      external: ['react', 'react/jsx-runtime', 'react-dom', '@deepseek-ai/dsh-client-ui-primitives/client'],
+      plugins: [{ name: 'entry', setup(build) {
+        build.onResolve({ filter: /^bundsh-test-entry$/ }, () => ({ path: join(plugin, 'src/client/test-entry.ts'), namespace: 'entry' }))
+        build.onResolve({ filter: /^[.@]/, namespace: 'entry' }, ({ path }) => ({ path: Bun.resolveSync(path, join(plugin, 'src/client')) }))
+        build.onLoad({ filter: /.*/, namespace: 'entry' }, () => ({ loader: 'ts', contents: `
+          export { EditorView } from '@codemirror/view'
+          export { undo } from '@codemirror/commands'
+          export { language } from '@codemirror/language'
+          export { TextEditor } from './editor/text-editor.tsx'
+          export { EditorHost } from './editor/editor-host.tsx'
+          export { FileTree } from './explorer/file-tree.tsx'
+          export { retargetPathTabs } from './explorer/tree-mutations.ts'
+        ` }))
+        build.onLoad({ filter: /\.css$/ }, () => ({ loader: 'js', contents: 'export default new Proxy({}, { get: (_, name) => String(name) })' }))
+      } }],
+    })
+    const engine: Record<string, unknown> = new Proxy({
+      Modal: ({ open, children, footer }: Record<string, unknown>) => open ? React.createElement('div', { role: 'dialog' }, children, footer) : null,
+    } as Record<string, unknown>, { get: (known, name: string) => known[name] ?? (/^[A-Z]/.test(name) ? ({ children }: { children?: unknown }) => children ?? null : undefined) })
+    const module = { exports: {} }
+    new Function('require', 'module', 'exports', await outputs[0]!.text())((name: string) => name.startsWith('@deepseek-ai/') ? engine : requireReact(name), module, module.exports)
+    client = module.exports
+  }, 30_000)
+  afterAll(() => {
+    for (const [name, descriptor] of Object.entries(outer)) {
+      if (descriptor === undefined) delete globals[name]
+      else Object.defineProperty(globalThis, name, descriptor)
+    }
+    page.close()
+  })
+  beforeEach(() => {
+    asked = []
+    files = {}
+    page.localStorage.clear()
+    root = requireReact('react-dom/client').createRoot(page.document.body.appendChild(page.document.createElement('div')))
+  })
+  afterEach(async () => {
+    root.unmount()
+    await Bun.sleep(30)
+    page.document.body.replaceChildren()
+  })
+
+  /** An editor tab, as the sidebar shows it. `move` changes its path as another file does, `rename` as the file tree does. */
+  const openTab = async (path: string, id = 'code') => {
+    const tab = { id: 'tab1', type: 'editor', title: path.split('/').pop(), path, meta: { treeOpen: false } }
+    let controls: { save(): void, setMode(mode: string): void }
+    let state: { dirty: boolean, saveState: string } | undefined
+    const viewer = {
+      id, fetchStrategy: 'fsRead',
+      component: (props: any) => React.createElement(client.TextEditor, {
+        ...props,
+        onToolbarControls: (next: typeof controls | null) => { if (next !== null) controls = next; props.onToolbarControls(next) },
+        onToolbarState: (next: typeof state) => { state = next; props.onToolbarState(next) },
+      }),
+    }
+    const service = {
+      getTabActions: () => [], subscribe: () => () => {}, matchFileViewer: () => viewer, nativePathTabs: () => [],
+      updateTab: (_id: string, patch: object) => { Object.assign(tab, patch); render() },
+    }
+    const ctx = { get: (name: string) => name === 'betterSidebar' ? service : undefined, on: () => () => {}, effect: () => {} }
+    const render = (): void => root.render(React.createElement(client.EditorHost, {
+      ctx, store, scope, tab: { ...tab }, visible: true, expanded: [], revealed: [], onToggleDir: () => {}, onReferenceFile: () => {},
+    }))
+    const states = new Map([['s', { bottomSplits: { kind: 'leaf', id: 'pane', tabs: [tab], active: 'tab1' } }]])
+    render()
+    await until(() => page.document.querySelector('.cm-editor'))
+    return {
+      save: () => controls.save(),
+      edit: () => controls.setMode('edit'),
+      state: () => state,
+      move: (to: string) => service.updateTab('tab1', { path: to }),
+      rename: async (from: string, to: string) => {
+        for (const file of Object.keys(files).filter(file => file === from || file.startsWith(`${from}/`))) {
+          files[to + file.slice(from.length)] = files[file]!
+          delete files[file]
+        }
+        client.retargetPathTabs(ctx, { ...store, getSessionStates: () => states }, from, to)
+        await Bun.sleep(60)
+      },
+    }
+  }
+
+  test('a rename keeps an unsaved draft, and saves it under the new name', async () => {
+    files['/w/a.txt'] = { content: 'ORIGINAL\n', mtimeMs: 100 }
+    const tab = await openTab('/w/a.txt')
+    type('DRAFT ')
+    await until(() => drafts()['/w/a.txt'] !== undefined)
+    await tab.rename('/w/a.txt', '/w/b.ts')
+    expect(text()).toBe('DRAFT ORIGINAL\n')
+    expect(tab.state()?.dirty).toBe(true)
+    expect(drafts()).toEqual({ '/w/b.ts': 'DRAFT ORIGINAL\n' })
+    expect(view().state.facet(client.language)?.name).toBe('typescript')
+    client.undo(view())
+    expect(text()).toBe('ORIGINAL\n')
+    type('MORE ')
+    await until(() => drafts()['/w/b.ts'] === 'MORE ORIGINAL\n')
+    // The button in the header of the tab.
+    tab.save()
+    await until(() => asked.length > 0)
+    expect(asked).toEqual([{ method: 'write', path: '/w/b.ts', body: 'MORE ORIGINAL\n' }])
+    expect(drafts()).toEqual({})
+  })
+
+  test('a rename of the folder keeps what was saved since the file was opened', async () => {
+    files['/w/old/a.md'] = { content: 'ORIGINAL\n', mtimeMs: 100 }
+    const tab = await openTab('/w/old/a.md', 'markdown')
+    // Only here does the page not load the file again after a save.
+    tab.edit()
+    await until(() => page.document.querySelector('[data-editor-mode=edit]'))
+    type('SAVED ')
+    tab.save()
+    await until(() => tab.state()?.saveState === 'saved')
+    await tab.rename('/w/old', '/w/new')
+    expect(text()).toBe('SAVED ORIGINAL\n')
+    expect(tab.state()?.dirty).toBe(false)
+    expect(drafts()).toEqual({})
+    type('AGAIN ')
+    // Cmd+S or Ctrl+S.
+    const key = { key: 's', code: 'KeyS', keyCode: 83, bubbles: true, cancelable: true }
+    for (const modifier of ['ctrlKey', 'metaKey']) view().contentDOM.dispatchEvent(new page.KeyboardEvent('keydown', { ...key, [modifier]: true }))
+    await until(() => tab.state()?.dirty === false)
+    expect(files).toEqual({ '/w/new/a.md': { content: 'AGAIN SAVED ORIGINAL\n', mtimeMs: 300 } })
+  })
+
+  test('another file in the same tab gets nothing from the one before', async () => {
+    files['/w/a.txt'] = { content: 'FIRST\n', mtimeMs: 100 }
+    files['/w/b.txt'] = { content: 'SECOND\n', mtimeMs: 500 }
+    const tab = await openTab('/w/a.txt')
+    type('DRAFT ')
+    tab.move('/w/b.txt')
+    await until(() => page.document.querySelector('.cm-editor') && text() === 'SECOND\n')
+    expect(tab.state()?.dirty).toBe(false)
+    expect(drafts()).toEqual({ '/w/a.txt': 'DRAFT FIRST\n' })
+    client.undo(view())
+    expect(text()).toBe('SECOND\n')
+    type('NEW ')
+    tab.save()
+    await until(() => files['/w/b.txt']?.content === 'NEW SECOND\n')
+    expect(files['/w/a.txt']).toEqual({ content: 'FIRST\n', mtimeMs: 100 })
+  })
+
+  test('deleting a folder and rows in it goes on with the rest of the selection', async () => {
+    for (const path of ['/w/folder/a.txt', '/w/folder/b.txt', '/w/z.txt']) files[path] = { content: '', mtimeMs: 1 }
+    root.render(React.createElement(client.FileTree, {
+      ...scope, expanded: ['/w/folder'], revealed: [], onToggle: () => {}, onOpenFile: () => {}, onReferenceFile: () => {},
+      refreshTick: 0, onUploadRequest: () => {}, busy: false,
+    }))
+    const row = (path: string): any => page.document.querySelector(`[title="${path}"]`)
+    await until(() => row('/w/z.txt') && row('/w/folder/a.txt'))
+    row('/w/folder').dispatchEvent(new page.MouseEvent('click', { bubbles: true, ctrlKey: true }))
+    row('/w/z.txt').dispatchEvent(new page.MouseEvent('click', { bubbles: true, shiftKey: true }))
+    await until(() => page.document.querySelector('[role=toolbar]'))
+    const button = (): any => [...page.document.querySelectorAll('button')].findLast(({ textContent }) => /^Delete/.test(textContent))
+    button().click()
+    await until(() => page.document.querySelector('[role=dialog]'))
+    button().click()
+    await until(() => asked.length > 1)
+    expect(asked.map(({ path }) => path)).toEqual(['/w/folder', '/w/z.txt'])
+    expect(files).toEqual({})
   })
 })

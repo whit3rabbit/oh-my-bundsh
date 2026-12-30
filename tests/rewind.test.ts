@@ -237,8 +237,42 @@ describe('in the real engine', () => {
       expect((await run('undo', seq!, [1])).done).toEqual(['b.txt'])
       expect([read(chosen, 'a.txt'), read(chosen, 'b.txt')]).toEqual(['1', '0'])
       expect(await (await get(`${REWIND_ROUTE}/turn?session=scripted-rewind&seq=${seq}`)).json() as TurnView).toEqual({ undone: true })
+      await expect(run('undo', seq!, [1])).rejects.toThrow('undone already')
+      expect((await run('undo', seq!, [0])).done).toEqual(['a.txt'])
       await expect(run('undo', seq!, [0])).rejects.toThrow('undone already')
     })
+  }, 90_000)
+
+  test('a file that a later turn had changed can be undone after that turn, and all of it redone', async () => {
+    const cwd = repository({ 'a.txt': '0', 'b.txt': '0' })
+    const both = (): (string | null)[] => [read(cwd, 'a.txt'), read(cwd, 'b.txt')]
+    const steps: Step[] = [tool, { write: [join(cwd, 'a.txt'), '1'] }, { write: [join(cwd, 'b.txt'), '1'] }, say, tool, { write: [join(cwd, 'a.txt'), '2'] }, say]
+    await panel(cwd, { approve: true, steps, then: ['Next'] }, async ({ turns: [first, second], files, run }) => {
+      expect(await run('undo', first!)).toMatchObject({ done: ['b.txt'], failed: [{ path: 'a.txt', reason: 'it changed since' }] })
+      // Nothing more can be undone now, so the button offers to redo.
+      expect(await files(first!)).toMatchObject({ undone: true, files: [{ path: 'b.txt' }] })
+      await run('undo', second!)
+      expect(both()).toEqual(['1', '0'])
+      expect(await files(first!)).toMatchObject({ undone: false, files: [{ path: 'a.txt' }] })
+      expect((await run('undo', first!)).done).toEqual(['a.txt'])
+      expect(both()).toEqual(['0', '0'])
+      expect(await files(first!)).toMatchObject({ undone: true, files: [{ path: 'a.txt' }, { path: 'b.txt' }] })
+      expect((await run('redo', first!)).done).toEqual(['a.txt', 'b.txt'])
+      expect((await run('redo', second!)).done).toEqual(['a.txt'])
+      expect(both()).toEqual(['2', '1'])
+    })
+  }, 90_000)
+
+  test('/undo goes on to older turns when the rest of a turn cannot be undone', async () => {
+    const cwd = repository({ 'a.txt': '0', 'data.bin': '\0one' })
+    const steps: Step[] = [tool, { write: [join(cwd, 'a.txt'), '1'] }, say, tool, { write: [join(cwd, 'a.txt'), '2'] }, { write: [join(cwd, 'data.bin'), '\0two'] }, say]
+    const { it } = await runAgents({ it: {
+      cwd, approve: true, steps, commands: [{ send: 'Go' }, { send: 'Go on' }, '/undo', '/undo', '/undo', '/redo', '/redo'],
+      answers: ['Undo 1 file', 'Undo 1 file', 'Redo 1 file', 'Redo 1 file'],
+    } })
+    expect(it!.replies.map(({ kind }) => kind)).toEqual(['success', 'success', 'error', 'success', 'success'])
+    expect(it!.replies[2]!.text).toContain('nothing to undo')
+    expect(read(cwd, 'a.txt')).toBe('2')
   }, 90_000)
 
   test('serves the browser half', async () => {

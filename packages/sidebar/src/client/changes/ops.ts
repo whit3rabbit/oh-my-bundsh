@@ -511,12 +511,14 @@ export function extractFileOps(events: readonly SidebarSessionEvent[], cwd?: str
  * nothing (all-added).
  */
 export function knownContentBefore(ops: readonly FileOp[], path: string, before: FileOp): string | undefined {
-  const ofFile = ops.filter(op => op.path === path && op.time <= before.time && op !== before)
-  for (let i = ofFile.length - 1; i >= 0; i -= 1) {
+  // Oldest first, whatever the order of the list. The sort keeps calls of the same time in the order of the log.
+  const ofFile = ops.filter(op => op.path === path || op === before).sort((a, b) => a.time - b.time)
+  const last = ofFile.indexOf(before) - 1
+  for (let i = last; i >= 0; i -= 1) {
     const op = ofFile[i]!
     if (op.kind === 'write' && op.content !== undefined)
       return op.content
-    if (op.kind === 'edit' && op.edit !== undefined && i === ofFile.length - 1) {
+    if (op.kind === 'edit' && op.edit !== undefined && i === last) {
       return op.edit.oldString
     }
   }

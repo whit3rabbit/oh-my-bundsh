@@ -129,26 +129,32 @@ function failureOf(event: Seen, d: Data): string | null {
   return event.type === 'assistant/attempt' ? 'The stream failed and was tried again.' : null
 }
 
-/** One pass over the log, for everything that an entry needs from entries that may be on another page. */
-export function indexOf(events: readonly Seen[], priceOf: PriceOf): Index {
+/**
+ * One pass over the log, for everything that an entry needs from entries that may be on another page.
+ * @param inherited - how many entries a fork copied from its parent. Their work was the parent's, so it is not counted.
+ */
+export function indexOf(events: readonly Seen[], priceOf: PriceOf, inherited = 0): Index {
   const index: Index = { calls: new Map(), subs: new Map(), steps: new Map(), attempts: new Map(), children: new Map(), models: new Map(), turns: 0, totals: { ...NO_TOTALS, usage: NO_USAGE }, last: null, compaction: null }
   let config: Config = {}
   // The failed calls of the turn being read, so that a turn that failed by them is not counted again.
   let failedCalls = 0
+  // From the first turn of its own: before it, a fork closes the turn that it was cut out of.
+  let own = inherited === 0
   for (const event of events) {
     const d = dataOf(event)
+    if (event.type === 'turn/start' && event.seq >= inherited) own = true
     switch (event.type) {
       case 'request/header':
         config = d.header?.config ?? config
         break
       case 'turn/start':
-        index.turns += 1
+        if (own) index.turns += 1
         failedCalls = 0
         break
       case 'turn/end': {
         const kind = d.reason?.kind ?? ''
         // A turn can fail before any call is made, as when its folder is gone.
-        if ((kind === 'error' || kind === 'interrupted' || kind === 'blocked') && failedCalls === 0) index.totals.errors += 1
+        if ((kind === 'error' || kind === 'interrupted' || kind === 'blocked') && failedCalls === 0 && own) index.totals.errors += 1
         break
       }
       case 'step/start':
@@ -167,9 +173,10 @@ export function indexOf(events: readonly Seen[], priceOf: PriceOf): Index {
         index.compaction = event.seq
         break
       case 'subagent/catalog':
-        if (d.childId !== undefined) index.children.set(d.childId, { id: d.childId, name: d.name ?? d.label ?? '', mode: d.mode ?? 'external', state: null })
+        if (d.childId !== undefined && event.seq >= inherited) index.children.set(d.childId, { id: d.childId, name: d.name ?? d.label ?? '', mode: d.mode ?? 'external', state: null })
         break
       case 'tool/result':
+        if (!own) break
         index.totals.toolCalls += 1
         if (d.message?.isError === true) {
           index.totals.errors += 1
@@ -179,19 +186,21 @@ export function indexOf(events: readonly Seen[], priceOf: PriceOf): Index {
     }
     if (event.type === 'assistant/message' || event.type === 'assistant/attempt') {
       const source = d.message?.source
-      const [provider, model] = [source?.provider ?? config.provider ?? '', source?.model ?? config.model ?? '']
-      const key = `${provider}/${model}`
-      const usage = usageOf(d.usage ?? (lastChunk(d.stream ?? [], 'usage')?.usage as StoredUsage | undefined))
-      const before = index.models.get(key)
-      const price = before === undefined ? priceOf(provider, model) : before.price ?? undefined
-      const cost = costOf(usage, price)
-      index.models.set(key, { model: key, calls: (before?.calls ?? 0) + 1, usage: plus(before?.usage ?? NO_USAGE, usage), cost: withCall(before?.cost ?? NO_COST, cost), price: price ?? null })
-      index.totals.cost = withCall(index.totals.cost, cost)
-      index.totals.modelCalls += 1
-      index.totals.usage = plus(index.totals.usage, usage)
-      if (failureOf(event, d) !== null) {
-        index.totals.errors += 1
-        failedCalls += 1
+      if (own) {
+        const [provider, model] = [source?.provider ?? config.provider ?? '', source?.model ?? config.model ?? '']
+        const key = `${provider}/${model}`
+        const usage = usageOf(d.usage ?? (lastChunk(d.stream ?? [], 'usage')?.usage as StoredUsage | undefined))
+        const before = index.models.get(key)
+        const price = before === undefined ? priceOf(provider, model) : before.price ?? undefined
+        const cost = costOf(usage, price)
+        index.models.set(key, { model: key, calls: (before?.calls ?? 0) + 1, usage: plus(before?.usage ?? NO_USAGE, usage), cost: withCall(before?.cost ?? NO_COST, cost), price: price ?? null })
+        index.totals.cost = withCall(index.totals.cost, cost)
+        index.totals.modelCalls += 1
+        index.totals.usage = plus(index.totals.usage, usage)
+        if (failureOf(event, d) !== null) {
+          index.totals.errors += 1
+          failedCalls += 1
+        }
       }
       if (event.type === 'assistant/message' && d.usage !== undefined) {
         index.last = { at: event.time, model: source?.model ?? config.model ?? '', usage: usageOf(d.usage) }

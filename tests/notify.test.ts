@@ -88,6 +88,35 @@ describe('a session', () => {
     expect(log).toEqual([])
   })
 
+  test('is reported once at its final end, also while an earlier end is still unread', () => {
+    const { log, become } = tab({ a: working, b: working, c: working })
+    const again: Status = { running: true, completionUnread: true }
+    const failed: Status = { ...ended, completionFailed: true }
+    // The status of c never says that it rested in between.
+    become({ a: ended, b: ended, c: again })
+    become({ a: again, b: ended, c: again })
+    jest.advanceTimersByTime(SOON)
+    expect(log).toEqual(['b: Finished'])
+    become({ a: again, b: again, c: again })
+    jest.advanceTimersByTime(60_000)
+    expect(log).toEqual(['b: Finished', 'b closed'])
+    log.length = 0
+    become({ a: ended, b: failed, c: ended })
+    jest.advanceTimersByTime(60_000)
+    expect(log.sort()).toEqual(['a: Finished', 'b: Failed', 'c: Finished'])
+  })
+
+  test('is not reported when the user saw the final end, although an earlier one was unread', () => {
+    const { log, state, become } = tab({ a: working })
+    become({ a: { running: true, completionUnread: true } })
+    jest.advanceTimersByTime(SOON)
+    state.viewing = 'a'
+    become({ a: ended })
+    state.viewing = ''
+    jest.advanceTimersByTime(SOON)
+    expect(log).toEqual([])
+  })
+
   test('is not reported while the user looks at it, nor when they leave or mark it as unread later', () => {
     const { log, told, state, become } = tab({ a: working })
     state.viewing = 'a'

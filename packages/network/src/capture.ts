@@ -65,7 +65,7 @@ function mask(text: string, secrets: Iterable<string>): string {
     .replaceAll(/\/bot\d{1,20}:[\w-]+/gu, `/bot${MASK}`)
 }
 
-/** What must not be seen anywhere else in the same request either. */
+/** What must not be seen anywhere else in the same request either. The longest first: a short one can be the start of another, whose rest would stay. */
 function secretsOf({ url, request, response }: Capture): Set<string> {
   const values = [...request, ...response ?? []].flatMap(([name, value]) => {
     if (!SECRET_NAME.test(name)) return []
@@ -80,7 +80,7 @@ function secretsOf({ url, request, response }: Capture): Set<string> {
       if (encoded !== value) values.push(encoded)
     }
   } catch { /* Then it has none that we could name. */ }
-  return new Set(values.flatMap(value => [value, value.slice(value.indexOf('=') + 1)]).filter(value => value.length >= MIN_SECRET))
+  return new Set(values.flatMap(value => [value, value.slice(value.indexOf('=') + 1)]).filter(value => value.length >= MIN_SECRET).sort((a, b) => b.length - a.length))
 }
 
 function unpack(bytes: Buffer, encoding: string): Buffer {

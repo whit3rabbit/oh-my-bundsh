@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -330,6 +330,89 @@ describe('writing', () => {
       daemon.kill()
       await daemon.exited
     }
+  })
+})
+
+describe('unstaging everything', () => {
+  // A `git reset` without a path ends the merge, and the next commit would have one parent.
+  test('keeps a merge that is under way', async () => {
+    branch()
+    raw(work, 'commit', '-q', '--allow-empty', '-m', 'third')
+    raw(work, 'merge', '-q', '--no-commit', 'other')
+    await git.unstage(work, undefined)
+    expect(raw(work, 'diff', '--cached', '--name-only')).toBe('')
+    await git.stage(work, undefined)
+    await git.commit(work, 'merged')
+    expect(raw(work, 'log', '-1', '--format=%P').split(' ')).toHaveLength(2)
+  })
+
+  test('works before the first commit', async () => {
+    const fresh = `${work}-fresh`
+    mkdirSync(fresh)
+    raw(fresh, 'init', '-q', '-b', 'main')
+    await git.unstage(fresh, undefined)
+    writeFileSync(join(fresh, 'a.txt'), 'one\n')
+    await git.stage(fresh, undefined)
+    await git.unstage(fresh, undefined)
+    expect(raw(fresh, 'ls-files')).toBe('')
+    expect(readFileSync(join(fresh, 'a.txt'), 'utf8')).toBe('one\n')
+  })
+
+  test('takes back a submodule that moved, without going into it', async () => {
+    plant.submodule()
+    const sub = join(work, 'sub')
+    const head = raw(work, 'rev-parse', 'HEAD:sub')
+    raw(sub, '-c', 'user.name=T', '-c', 'user.email=t@example.invalid', '-c', 'filter.x.clean=', '-c', 'core.fsmonitor=', 'commit', '-q', '--allow-empty', '-m', 'moved')
+    await git.stage(work, 'sub')
+    expect(raw(work, 'ls-files', '-s', 'sub')).not.toContain(head)
+    rmSync(ran, { force: true })
+    await git.unstage(work, undefined)
+    expect(raw(work, 'ls-files', '-s', 'sub')).toContain(head)
+    expect(canaries()).toEqual([])
+  })
+})
+
+test('text that arrives in several chunks stays whole', async () => {
+  const text = '\u4E2D\u6587\u5B57\n'.repeat(60_000)
+  writeFileSync(join(work, 'a.txt'), text)
+  raw(work, 'commit', '-qam', 'long')
+  // Compared as booleans: a failure would print megabytes.
+  expect(await git.show(work, 'HEAD', 'a.txt') === text).toBe(true)
+})
+
+describe('a write that takes long', () => {
+  const slowly = (seconds: number): Record<string, string> => {
+    const config = `${work}.gitconfig`
+    writeFileSync(config, `[filter "x"]\n\tclean = "sleep ${seconds}; cat"\n`)
+    return { GIT_CONFIG_GLOBAL: config }
+  }
+  afterEach(() => { delete process.env.GIT_CONFIG_GLOBAL })
+
+  test('may take much longer than a read', async () => {
+    const timers = spyOn(globalThis, 'setTimeout')
+    try {
+      const limits = async (run: () => Promise<unknown>): Promise<number[]> => {
+        timers.mockClear()
+        await run()
+        return timers.mock.calls.map(([, delay]) => delay ?? 0)
+      }
+      writeFileSync(join(work, 'a.txt'), 'two\n')
+      expect(Math.max(...await limits(() => git.diff(work, 'a.txt', false)))).toBe(30_000)
+      expect(Math.max(...await limits(() => git.stage(work, 'a.txt')))).toBeGreaterThanOrEqual(600_000)
+      expect(Math.max(...await limits(() => git.commit(work, 'x')))).toBeGreaterThanOrEqual(600_000)
+    } finally {
+      timers.mockRestore()
+    }
+  })
+
+  test('leaves no lock behind when it is stopped', async () => {
+    Object.assign(process.env, slowly(3))
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    await expect(git.runGit(work, ['add', '-A'], 700)).rejects.toThrow(/timed out after 700ms/)
+    expect(existsSync(join(work, '.git/index.lock'))).toBe(false)
+    delete process.env.GIT_CONFIG_GLOBAL
+    await git.stage(work, undefined)
+    expect(raw(work, 'diff', '--cached', '--name-only')).toBe('a.txt')
   })
 })
 

@@ -200,12 +200,12 @@ export function contains(parent: string, path: string): boolean {
   return between === '' || (between !== '..' && !between.startsWith(`..${sep}`) && !isAbsolute(between))
 }
 
-/** Verify `path` is a real non-symlink entry contained canonically inside `root`. */
+/** Verify `path` is a real non-symlink entry contained canonically inside `root`, which the user chose and may be a link. */
 export function localChild(root: string, relPath: string): string | undefined {
-  const candidate = join(root, relPath)
+  const realRoot = canonical(root)
+  const candidate = join(realRoot, relPath)
   const info = lstatSync(candidate, { throwIfNoEntry: false })
   if (info === undefined || info.isSymbolicLink()) return undefined
-  const realRoot = canonical(root)
   const realCandidate = canonical(candidate)
   return contains(realRoot, realCandidate) ? realCandidate : undefined
 }

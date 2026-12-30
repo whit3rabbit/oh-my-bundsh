@@ -19,9 +19,13 @@ const FLOATING = { toast: ['label'], tooltip: ['label'], hovercard: ['label-prim
 
 /** What the main text stands on, besides the page itself. */
 const SURFACES = ['alias-bg-layer-1', 'alias-bg-layer-2', 'alias-bg-layer-3', 'alias-bg-overlay', 'specific-sidebar-fill', 'specific-input-major', 'specific-menu', 'menu-surface-fill', 'specific-bubble', 'specific-selector', 'specific-tip', 'alias-markdown-code-block', 'alias-card-fill', 'alias-button-floating-fill', 'alias-button-elevated-fill', 'specific-sidebar-nav-item-active', 'specific-sidebar-nav-item-active-accent']
+/** Text on the card of an approval, besides the main text. */
+const APPROVAL = ['alias-label-secondary', 'alias-label-tertiary']
 /** Text and what it stands on. An approval prompt uses these, so a theme that hides them is refused. */
 const TEXT: [text: string, background: string][] = [
   ...['alias-bg-base', ...SURFACES].map(background => ['alias-label-primary', background] as [string, string]),
+  // The card of an approval has the color of the message box. These are its description and its command.
+  ...APPROVAL.map(label => [label, 'specific-input-major'] as [string, string]),
   ['alias-label-secondary', 'alias-bg-base'], ['alias-label-secondary', 'alias-bg-layer-1'], ['alias-label-secondary', 'alias-bg-layer-2'],
   ['alias-label-primary-foreground', 'alias-button-primary-fill'], ['alias-label-on-color', 'alias-button-primary-fill'], ['alias-label-primary-foreground', 'alias-button-contrast-fill'],
 ]
@@ -149,7 +153,10 @@ export function compile(theme: Theme, notes: (note: string) => void = () => {}):
     const surfaces = [base, get('alias-bg-layer-1'), get('alias-bg-layer-2')]
     for (const name of SIGNALS) {
       const color = tokens.get(name) as Rgba
-      const readable = nudge(color, surfaces, LEAST_TEXT)
+      const behind = APPROVAL.includes(name.slice('--dsw-'.length)) ? [...surfaces, get('specific-input-major')] : surfaces
+      const nudged = nudge(color, behind, LEAST_TEXT)
+      // The main text can be read on all of them by now.
+      const readable = behind.length === surfaces.length || behind.every(surface => contrast(nudged, surface) >= LEAST_TEXT) ? nudged : text
       if (readable !== color) { tokens.set(name, readable); moved++ }
     }
     if (moved > 0) notes(`${mode}: ${moved} ${moved === 1 ? 'color was' : 'colors were'} changed to stay readable`)
@@ -157,7 +164,8 @@ export function compile(theme: Theme, notes: (note: string) => void = () => {}):
     let weakest = Infinity
     for (const [ink, background] of TEXT) {
       const value = contrast(get(ink), get(background))
-      weakest = Math.min(weakest, value)
+      // Meant to be fainter than other text, so only the limit below counts for it.
+      if (ink !== 'alias-label-tertiary') weakest = Math.min(weakest, value)
       if (value < LEAST_TEXT) throw new Error(`The ${mode} colors cannot be read: ${ink.replace('alias-', '')} on ${background.replace(/^alias-|^specific-/u, '')} has a contrast of ${value.toFixed(1)}, and ${LEAST_TEXT} is the least.`)
     }
     if (weakest < GOOD_TEXT) notes(`${mode}: some text has a low contrast (${weakest.toFixed(1)}, where ${GOOD_TEXT} is good)`)

@@ -135,6 +135,11 @@ export function consumeRetargetedPath(key: string, from: string, to: string): bo
   return true
 }
 
+/** Whether `key` has this move still to apply, without consuming it: safe to ask while rendering. */
+export function hasRetargetedPath(key: string, from: string, to: string): boolean {
+  return retargetedPaths.get(key)?.some(entry => entry.from === from && entry.to === to) ?? false
+}
+
 /**
  * Forget a key's pending retargets. Called where the announcement can no
  *  longer be claimed — the editor unmounted (a fresh mount loads the record's

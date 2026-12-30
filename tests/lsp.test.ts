@@ -387,6 +387,27 @@ describe('the bundled Python server', () => {
   }, 60_000)
 })
 
+test('pyright gets all of a message that was still arriving when it had listed the files', async () => {
+  // Stands in for pyright: says that it listed the files when asked to, and then what it received.
+  const start = join(project({ 'start.js': `
+    const send = body => { const text = JSON.stringify(body); process.stdout.write('Content-Length: ' + Buffer.byteLength(text) + '\\r\\n\\r\\n' + text) }
+    let got = ''
+    process.stdin.on('data', (chunk) => {
+      got += chunk
+      if (got.includes('"initialized"') && !globalThis.said) { globalThis.said = true; setTimeout(() => send({ method: 'window/logMessage', params: { message: 'Found 1 source file' } }), 300) }
+    }).on('end', () => { process.stderr.write(got) })
+  ` }), 'start.js')
+  const frame = (body: object): string => { const text = JSON.stringify(body); return `Content-Length: ${text.length}\r\n\r\n${text}` }
+  const all = [{ method: 'initialized' }, { method: 'textDocument/didOpen', text: 'x'.repeat(1_000) }, { method: 'textDocument/hover' }].map(frame)
+  const server = Bun.spawn([process.execPath, resolve(import.meta.dir, '../packages/lsp/src/pyright-server.ts'), start], { stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' })
+  server.stdin.write(all[0]! + all[1]!.slice(0, 500))
+  await server.stdin.flush()
+  await server.stdout.getReader().read()
+  server.stdin.write(all[1]!.slice(500) + all[2]!)
+  await server.stdin.end()
+  expect(await new Response(server.stderr).text()).toBe(all.join(''))
+}, 20_000)
+
 test('a server the user adds is confined, and gets neither secrets nor a PATH from the repository', async () => {
   const fake = join(import.meta.dir, 'fixtures/language-server.js')
   const cwd = project({ 'a.fake': 'x\n', 'a.ts': 'x\n' }, join(outside, 'repo'))

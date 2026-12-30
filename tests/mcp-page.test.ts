@@ -141,6 +141,20 @@ test('adds a local program only after showing all of what it runs', async () => 
   expect(sent('save')).toMatchObject([{ revision: 'r1', server: { name: 'notes', transport: 'stdio', command: 'npx', args: ['-y', '@acme/notes server'], env: [{ key: 'KEY', value: 'hidden', secret: true }] } }])
 }, 10_000)
 
+test('keeps arguments that its field cannot show, and does not let them be edited there', async () => {
+  const args = ['-c', 'cd /srv\nexec server', '--sep', '', ' x ']
+  state.servers = [{ ...local, raw: { ...local.raw, args } }]
+  show()
+  await click('Edit')
+  await type('Value of variable 1', 'new')
+  expect(all<HTMLTextAreaElement>('textarea')[0]!.disabled).toBe(true)
+  expect(text()).toContain('Change them in cordis.patch.yml')
+  await click('Save')
+  await click('Save and start')
+  await until(() => sent('save').length === 1)
+  expect(sent('save')[0]!.server.args).toEqual(args)
+}, 10_000)
+
 test('edits a server without its secrets, and keeps the form when the servers changed elsewhere', async () => {
   state.servers = [{ ...remote, raw: { ...remote.raw, oauth: undefined, headers: { Authorization: 'Bearer ${credential:MCP_WEB_TOKEN}' } } }]
   show()

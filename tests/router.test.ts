@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test, spyOn } from 'bun:test'
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { RouterAdapter } from '../packages/router/src/adapter.ts'
@@ -138,6 +138,23 @@ describe('the adapter without an engine', () => {
     const after = make([mix])
     await after.ask([user('1', 'Implement it'), answer])
     expect(after.sent).toEqual(['c/spare'])
+  })
+
+  test('after a failure, the next message goes back to the first model, also one that keeps the level', async () => {
+    const now = spyOn(Date, 'now')
+    try {
+      const { sent, ask } = make([mix], { small: [[finish('RATE_LIMIT')]] })
+      const start = Date.now()
+      const messages = [user('1', 'Implement it')]
+      await ask(messages)
+      expect(sent.splice(0)).toEqual(['a/small', 'c/spare'])
+      // Long after the first model's rest.
+      now.mockReturnValue(start + 3_600_000)
+      await ask([...messages, user('2', 'yes, go on')])
+      expect(sent).toEqual(['a/small'])
+    } finally {
+      now.mockRestore()
+    }
   })
 
   test('after an overflow asks only larger models, and tells the engine when there is none', async () => {

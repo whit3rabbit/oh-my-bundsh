@@ -2,7 +2,7 @@
  * OpenAI's Responses API and local servers accept nearly all of JSON Schema. So these two keep the schema and change
  * only what is known to fail. A schema that needs no change is returned as it is.
  */
-import { anything, branchesOf, describe, isJavaScriptOnly, isObjectNode, isSchema, mergeObject, rootObject, type Schema, typesOf } from './schema.ts'
+import { anything, branchesOf, describe, isJavaScriptOnly, isObjectNode, isSchema, lookup, mergeObject, rootObject, type Schema, typesOf } from './schema.ts'
 
 const MAPS = ['properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas']
 const LISTS = ['anyOf', 'oneOf', 'allOf', 'prefixItems']
@@ -22,12 +22,45 @@ export function repair(schema: Schema, dialect: 'openai' | 'local'): Schema {
   changedDefs = findChangedDefs(schema, rewriteNode)
   // OpenAI refuses these at the root, and older llama.cpp ignores the properties beside them.
   const plain = schema.type === 'object' && !['$ref', 'anyOf', 'oneOf', 'allOf', ...local ? [] : ['enum', 'const', 'not']].some(key => Object.hasOwn(schema, key))
-  if (plain) return rewrite(schema) as Schema
+  if (plain) return mendRefs(rewrite(schema) as Schema)
   const { enum: _enum, const: _const, not: _not, ...root } = rootObject(schema)[0]
-  return rewrite(root) as Schema
+  return mendRefs(rewrite(root) as Schema)
 
   function rewriteNode(value: unknown, alone = true): unknown {
     return rewrite(value, alone)
+  }
+
+  /** A reference can point into an alternative that was moved or merged away. What it named then goes to `$defs`. */
+  function mendRefs(sent: Schema): Schema {
+    const defs: Schema = isSchema(sent.$defs) ? { ...sent.$defs } : {}
+    const moved = new Map<string, string>()
+    const mend = (value: unknown): unknown => {
+      if (Array.isArray(value)) {
+        const list = value.map(mend)
+        return list.some((item, index) => item !== value[index]) ? list : value
+      }
+      if (!isSchema(value)) return value
+      const next = mapValues(value, mend)
+      const ref = value.$ref
+      if (typeof ref !== 'string' || lookup(sent, ref) !== undefined) return next
+      const target = lookup(schema, ref)
+      if (target === undefined) return next
+      let name = moved.get(ref)
+      if (name === undefined) {
+        let number = moved.size + 1
+        while (Object.hasOwn(defs, `moved${number}`)) number += 1
+        name = `moved${number}`
+        // Known before its content is read, which may refer to itself.
+        moved.set(ref, name)
+        defs[name] = {}
+        defs[name] = mend(rewrite(target))
+      }
+      return { ...next, $ref: `#/$defs/${name}` }
+    }
+    const mended = mend(sent) as Schema
+    if (moved.size === 0) return sent
+    const added = Object.fromEntries([...moved.values()].map(name => [name, defs[name]]))
+    return { ...mended, $defs: { ...isSchema(mended.$defs) ? mended.$defs : {}, ...added } }
   }
 
   /** @param alone - whether this describes a whole value. A part of a description, such as `{ required: ['a'] }` in `allOf`, needs no shape. */
@@ -125,6 +158,17 @@ function findChangedDefs(root: Schema, rewrite: (value: unknown, alone?: boolean
   }
   visitContainer(root.$defs, '$defs')
   visitContainer(root.definitions, 'definitions')
+  // A reference may name any other place too, such as `#/properties/a`.
+  const named = new Set<string>()
+  collectRefs(root, named)
+  for (const ref of named) {
+    const target = defs.has(ref) ? undefined : lookup(root, ref)
+    if (!isSchema(target)) continue
+    defs.set(ref, target)
+    const refs = new Set<string>()
+    collectRefs(target, refs)
+    edges.set(ref, refs)
+  }
   if (defs.size === 0) return changed
   for (const [pointer, def] of defs) {
     if (rewrite(def, true) !== def) changed.add(pointer)

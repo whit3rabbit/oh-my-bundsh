@@ -370,11 +370,11 @@ export function readServedSkill(root: RootSpec, path: string): string | undefine
 /**
  * What each name that a switched-off engine folder holds stands for instead: the best copy from a source that is on, or
  * nothing. The engine knows nothing of the switch and would go on using the copy that is off, so both need an entry.
+ * A marketplace plugin's copy is none of them: only marketplace can fill in the paths that its text names.
  */
 export function replaceDisabledNativeSkills(
   cwd: string | undefined,
   disabledSources: Set<string>,
-  bridge?: MarketplaceBridge,
 ): Map<string, RawDiscovered | undefined> {
   const roots = [...globalRoots(), ...cwd ? projectRoots(findProjectRoot(cwd)) : []].sort((a, b) => a.rank - b.rank)
   const replaced = new Map<string, RawDiscovered | undefined>()
@@ -389,27 +389,6 @@ export function replaceDisabledNativeSkills(
       if (item.error || !replaced.has(item.name) || replaced.get(item.name)) continue
       if (!root.external && root.boundary !== undefined && !staysInside(root.boundary, item.path)) continue
       replaced.set(item.name, item)
-    }
-  }
-  // Keep enabled marketplace skills visible if they exist at rank 550 instead of hiding them with a rank-0 stub.
-  if (bridge) {
-    const mpSnap = bridge.snapshot()
-    const mpRoot: RootSpec = { key: 'marketplace', label: 'Marketplace plugins', path: join(resolvePaths().dshHome, 'marketplace', 'plugins'), scope: 'global', rank: 550, writable: false, external: true }
-    for (const plugin of mpSnap.plugins) {
-      if (!plugin.enabled) continue
-      for (const sk of plugin.skills) {
-        if (!replaced.has(sk.name) || replaced.get(sk.name)) continue
-        replaced.set(sk.name, {
-          name: sk.name,
-          description: sk.description,
-          path: sk.path,
-          folder: dirname(sk.path),
-          kind: 'bundle',
-          modelInvocable: sk.modelInvocable,
-          userInvocable: sk.userInvocable,
-          root: mpRoot,
-        })
-      }
     }
   }
   return replaced

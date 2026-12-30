@@ -88,7 +88,9 @@ export function readVariables(css: string): Record<Mode, Variables> & { rules: n
     const colon = declaration.indexOf(':')
     const name = declaration.slice(0, colon).trim()
     if (colon < 0 || !/^--[\w-]{1,140}$/u.test(name)) return
-    const value = declaration.slice(colon + 1).trim().replace(/\s*!important$/iu, '')
+    const raw = declaration.slice(colon + 1).trim()
+    // Not one pattern with the spaces before it: a long run of them would take quadratic time.
+    const value = /!important$/iu.test(raw) ? raw.slice(0, -'!important'.length).trimEnd() : raw
     if (value && value.length <= MAX_VALUE) for (const mode of block.modes) found[mode].set(name, value)
   }
 

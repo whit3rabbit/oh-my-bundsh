@@ -82,7 +82,7 @@ export function apply(ctx: Context): void {
       if (session === undefined) return reply(404, { error: 'This session is not open.' })
       const events = await session.readEvents() as unknown as readonly Seen[]
       const priceOf = pricer()
-      return { session, events, index: indexOf(events, priceOf), priceOf }
+      return { session, events, index: indexOf(events, priceOf, session.inheritedEventCount), priceOf }
     }
     /** A whole number in the query, or a refusal. */
     const whole = (params: URLSearchParams, name: string, min: number, max: number, fallback: number): number | Response => {

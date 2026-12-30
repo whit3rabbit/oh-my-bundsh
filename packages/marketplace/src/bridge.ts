@@ -543,7 +543,8 @@ export function createMarketplaceBridge(
             const now = found.get(skill)
             const files = now && subtree(tree, now.path)?.files
             if (!files) results.push({ name: skill, status: 'missing', message: `No longer in ${describeSource(source)}` })
-            else if (digest(files) === record.digest) results.push({ name: skill, status: 'up-to-date', message: 'Up to date' })
+            // One that is gone is put back below.
+            else if (digest(files) === record.digest && lstatSync(join(store.skillsFolder, skill), { throwIfNoEntry: false }) !== undefined) results.push({ name: skill, status: 'up-to-date', message: 'Up to date' })
             else if (isEdited(skill, record)) results.push({ name: skill, status: 'edited', message: 'Local copy was edited; remove and re-add to update' })
             else {
               await placeSkill(skill, { source, path: now.path, commit: tree.commit }, tree, scratch)

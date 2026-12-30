@@ -35,19 +35,25 @@ const REFUSED = {
   converted: 'Git converts it, so its exact content is not known',
 }
 
+const isReady = ({ view }: Step): boolean => view.blocked === undefined
 const same = (a: Uint8Array, b: Uint8Array): boolean => Buffer.from(a.buffer, a.byteOffset, a.byteLength).equals(b)
 
 export class RewindError extends Error {}
 
 export class Rewind {
-  /** What was put back in each session, the last one at the end. It lives as long as what the engine keeps. */
+  /** What was put back in each session, the last one at the end. A turn that was undone in parts has several. It lives as long as what the engine keeps. */
   private readonly undone = new WeakMap<Session, { seq: number; files: Set<number> }[]>()
   private readonly busy = new WeakSet<Session>()
 
   constructor(private readonly ctx: Context, private readonly changes: WorkspaceChanges) {}
 
+  /** Whether any file of the turn was put back. */
   isUndone(session: Session, seq: number): boolean {
-    return this.undone.get(session)?.some(entry => entry.seq === seq) ?? false
+    return this.undoneFiles(session, seq).size > 0
+  }
+
+  private undoneFiles(session: Session, seq: number): Set<number> {
+    return new Set(this.undone.get(session)?.flatMap(entry => entry.seq === seq ? [...entry.files] : []))
   }
 
   knows(session: Session, seq: number): boolean {
@@ -55,12 +61,16 @@ export class Rewind {
   }
 
   /** The turn that `/undo` or `/redo` is about. */
-  async next(session: Session, direction: Direction): Promise<number | undefined> {
+  async next(session: Session, direction: Direction, signal: AbortSignal): Promise<number | undefined> {
     if (direction === 'redo') return this.undone.get(session)?.at(-1)?.seq
     const latest = new Map<number, number>()
     for (const event of await session.readEvents()) if (event.type === 'workspace/changes' as never) latest.set((event.data as { turn: number }).turn, event.seq)
-    return [...latest].sort(([a], [b]) => b - a).map(([, seq]) => seq)
-      .find(seq => !this.isUndone(session, seq) && (this.changes.summary(session.id, seq)?.files.length ?? 0) > 0)
+    for (const [, seq] of [...latest].sort(([a], [b]) => b - a)) {
+      if ((this.changes.summary(session.id, seq)?.files.length ?? 0) === 0) continue
+      // What is left of a turn that was undone in part may never be possible, and must not hide the turns before it.
+      if (!this.isUndone(session, seq) || (await this.plan(session, seq, 'undo', signal)).some(isReady)) return seq
+    }
+    return undefined
   }
 
   /** Why no file may be written for this session now. */
@@ -73,11 +83,16 @@ export class Rewind {
     return undefined
   }
 
-  async view(agent: Agent | undefined, session: Session, seq: number, signal: AbortSignal): Promise<FilesView | undefined> {
+  /** Without a direction it is about undo for as long as a file can still be put back. */
+  async view(agent: Agent | undefined, session: Session, seq: number, signal: AbortSignal, direction?: Direction): Promise<FilesView | undefined> {
     const summary = this.changes.summary(session.id, seq)
     if (summary === undefined) return undefined
-    const undone = this.isUndone(session, seq)
-    const steps = await this.plan(session, seq, undone ? 'redo' : 'undo', signal)
+    let undone = direction === 'redo'
+    let steps = await this.plan(session, seq, direction ?? 'undo', signal)
+    if (direction === undefined && this.isUndone(session, seq) && !steps.some(isReady)) {
+      undone = true
+      steps = await this.plan(session, seq, 'redo', signal)
+    }
     const refused = this.refusal(agent, session)
     const again = repeatOf(await session.readEvents(), summary.turn)
     return {
@@ -90,7 +105,9 @@ export class Rewind {
   async run(agent: Agent | undefined, session: Session, seq: number, direction: Direction, chosen: readonly number[], signal: AbortSignal): Promise<Outcome> {
     const refused = this.refusal(agent, session)
     if (refused !== undefined || agent === undefined) throw new RewindError(refused)
-    if (this.isUndone(session, seq) !== (direction === 'redo')) throw new RewindError(direction === 'undo' ? 'This turn is undone already.' : 'This turn is not undone.')
+    const undone = this.undoneFiles(session, seq)
+    if (direction === 'redo' && undone.size === 0) throw new RewindError('This turn is not undone.')
+    if (direction === 'undo' && undone.size > 0 && chosen.every(index => undone.has(index))) throw new RewindError('This turn is undone already.')
     this.busy.add(session)
     try {
       const outcome: Outcome = { done: [], failed: [], lostExecutable: [] }
@@ -125,8 +142,7 @@ export class Rewind {
       this.undone.set(session, [...entries, { seq, files: new Set(finished) }])
       return
     }
-    const entry = entries.find(each => each.seq === seq)
-    for (const index of finished) entry?.files.delete(index)
+    for (const entry of entries) if (entry.seq === seq) for (const index of finished) entry.files.delete(index)
     this.undone.set(session, entries.filter(({ files }) => files.size > 0))
   }
 
@@ -142,11 +158,11 @@ export class Rewind {
   private async plan(session: Session, seq: number, direction: Direction, signal: AbortSignal, chosen?: ReadonlySet<number>): Promise<Step[]> {
     const summary = this.changes.summary(session.id, seq)
     if (summary === undefined) throw new RewindError('The files of this turn are not kept any more.')
-    const mine = direction === 'redo' ? this.undone.get(session)?.find(entry => entry.seq === seq)?.files : undefined
+    const undone = this.undoneFiles(session, seq)
     const root = await this.ctx.fs.resolve(summary.cwd, { signal })
     const steps: Step[] = []
     for (const [index, { display }] of summary.files.entries()) {
-      if (chosen?.has(index) === false || mine?.has(index) === false) continue
+      if (chosen?.has(index) === false || undone.has(index) !== (direction === 'redo')) continue
       const step: Step = { view: { index, path: display, action: 'restore' }, ready: [] }
       steps.push(step)
       const contents = await this.changes.contents(session.id, seq, index, signal)

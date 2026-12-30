@@ -4,7 +4,7 @@
  */
 import { Database } from 'bun:sqlite'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
-import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Actor, Block, Card, CardSummary, Comment, History, Run, Status } from './shared.ts'
 
@@ -95,8 +95,28 @@ function alive(pid: number): boolean {
   }
 }
 
+/** Open and locked, or undefined when another process has it locked or it cannot be used. */
+function lockFile(file: string): Database | undefined {
+  let db: Database | undefined
+  try {
+    db = new Database(file, { readwrite: true, create: false })
+    db.run('BEGIN EXCLUSIVE')
+    return db
+  } catch {
+    db?.close()
+    return undefined
+  }
+}
+
+/**
+ * Locked from the first run until this process ends, however it ends, so also after `close()`. Another program can get the
+ * process number later, but not this lock. It is a file of its own, because older versions refuse a board with a newer format.
+ */
+const held = new Set<Database>()
+
 export class BoardStore {
   private db: Database | undefined
+  private holds = false
   private readonly file: string
   private closed = false
   private readonly listeners = new Set<() => void>()
@@ -143,6 +163,36 @@ export class BoardStore {
     const db = this.db
     this.db = undefined
     db?.close()
+  }
+
+  /** Called while the board is locked, so that no other process takes the new file for an old one. */
+  private hold(): void {
+    if (this.holds) return
+    const file = join(this.directory, `owner-${this.owner.instance}.lock`)
+    const isNew = !existsSync(file)
+    if (isNew) closeSync(openSync(file, 'a', 0o600))
+    const lock = lockFile(file)
+    if (lock) {
+      held.add(lock)
+      this.holds = true
+    } else if (isNew) {
+      // Without the file only the process number counts, as for older versions.
+      rmSync(file, { force: true })
+    }
+  }
+
+  /** The lock files whose process has ended, by instance. */
+  private abandoned(): Map<string, string> {
+    const found = new Map<string, string>()
+    for (const name of readdirSync(this.directory)) {
+      const instance = /^owner-(.+)\.lock$/u.exec(name)?.[1]
+      const file = join(this.directory, name)
+      const lock = instance === undefined ? undefined : lockFile(file)
+      if (instance === undefined || !lock) continue
+      lock.close()
+      found.set(instance, file)
+    }
+    return found
   }
 
   /** Called after every change made through this object. Other processes show only in `version()`. */
@@ -348,6 +398,7 @@ export class BoardStore {
     return this.write((db) => {
       const before = this.expect(id, revision)
       if (before.archived || before.status === 'running' || before.status === 'done') throw new BoardError('forbidden', before.status === 'running' ? 'The card is already running.' : 'Move the card to todo first.')
+      this.hold()
       db.query(`UPDATE cards SET status = 'running', block = NULL WHERE id = ?`).run(id)
       const { id: run } = db.query('INSERT INTO runs (card, pid, instance, started_at) VALUES (?, ?, ?, ?) RETURNING id').get(id, this.owner.pid, this.owner.instance, Date.now()) as { id: number }
       const undo = (): void => {
@@ -406,6 +457,7 @@ export class BoardStore {
       if (!latest || latest.outcome === 'moved') return undefined
       const card = this.get(latest.card)
       if (card.archived || (card.status !== 'blocked' && card.status !== 'review')) return undefined
+      this.hold()
       db.query('UPDATE runs SET ended_at = NULL, outcome = NULL, summary = NULL, pid = ?, instance = ? WHERE id = ?').run(this.owner.pid, this.owner.instance, latest.id)
       db.query(`UPDATE cards SET status = 'running', block = NULL WHERE id = ?`).run(card.id)
       return this.touched(db, card.id, undefined, 'continued in its session')
@@ -415,10 +467,12 @@ export class BoardStore {
   /** At startup: block the cards whose bundsh ended while they ran. Those of another one that still runs are left alone. */
   recover(): number {
     if (!this.open()) return 0
-    return this.write((db) => {
+    let abandoned = new Map<string, string>()
+    const count = this.write((db) => {
+      abandoned = this.abandoned()
       const open = db.query(`SELECT cards.id, runs.pid, runs.instance FROM cards LEFT JOIN runs ON runs.card = cards.id AND runs.ended_at IS NULL WHERE cards.status = 'running'`).all() as
         { id: number; pid: number | null; instance: string | null }[]
-      const lost = open.filter(({ pid, instance }) => pid === null || (pid === this.owner.pid ? instance !== this.owner.instance : !alive(pid)))
+      const lost = open.filter(({ pid, instance }) => pid === null || (pid === this.owner.pid ? instance !== this.owner.instance : !alive(pid) || abandoned.has(instance ?? '')))
       for (const { id } of lost) {
         this.endRun(db, id, 'interrupted')
         db.query(`UPDATE cards SET status = 'blocked', block = ? WHERE id = ?`).run(JSON.stringify({ kind: 'interrupted', reason: 'bundsh ended while this card was running.' }), id)
@@ -426,6 +480,9 @@ export class BoardStore {
       }
       return lost.length
     })
+    // Only now that no run needs them any more.
+    for (const file of abandoned.values()) rmSync(file, { force: true })
+    return count
   }
 
   private latestRun(db: Database, session: string): { id: number; card: number; outcome: string | null } | undefined {

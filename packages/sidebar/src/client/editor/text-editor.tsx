@@ -7,7 +7,7 @@ import type { GitGutterHost } from './editor-git-gutter.ts'
 import type { MarkdownHtmlMedia } from './markdown-html.tsx'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { openSearchPanel } from '@codemirror/search'
-import { EditorState } from '@codemirror/state'
+import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView as CodeMirrorView, keymap, lineNumbers } from '@codemirror/view'
 import { IconCheckOutlineRegular, IconSearchOutlineRegular, MarkdownDelegateProvider, MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import clsx from 'clsx'
@@ -332,6 +332,17 @@ export function TextEditor(props: FileViewerProps) {
     revision: gitRevision,
   })
   /**
+   * Where the document lives now. A rename changes the path of a mounted
+   *  editor, and what is registered once per view (the save key, the toolbar's
+   *  save, the listeners) must follow it.
+   */
+  const latestRef = useRef({ scope, path })
+  latestRef.current = { scope, path }
+  /** The path that the view was made for or last moved to: another `path` is a rename. */
+  const viewPathRef = useRef(path)
+  const languageCompRef = useRef<Compartment | null>(null)
+  const releaseDraftRef = useRef<(() => void) | null>(null)
+  /**
    * Preview scroll position across the preview<->edit toggle. The preview
    *  container re-mounts on every mode switch and its scrollTop lives on that
    *  element, so capture it on scroll and restore after each remount. Seeded
@@ -429,6 +440,12 @@ export function TextEditor(props: FileViewerProps) {
   // A different file switches the remembered preview scroll position to that
   // file's own entry (first open: none, so the preview starts at the top).
   useEffect(() => {
+    if (viewRef.current !== null && viewPathRef.current !== path) {
+      // The same file under a new name: its position moves along.
+      rememberPreviewScroll(scope, path, previewScrollRef.current)
+      rememberEditScroll(scope, path, editScrollRef.current)
+      return
+    }
     previewScrollRef.current = previewScrollOf(scope, path)
     editScrollRef.current = editScrollOf(scope, path)
   }, [scope, path])
@@ -477,13 +494,24 @@ export function TextEditor(props: FileViewerProps) {
   // the preview/edit toggle. The theme + syntax colors live in a compartment
   // so a scheme flip reconfigures only that part — the document, undo
   // history and scroll position survive.
+  const registerDraft = (): void => {
+    releaseDraftRef.current?.()
+    releaseDraftRef.current = registerDraftSource(
+      scope.sessionId,
+      path,
+      () => viewRef.current?.state.doc.toString() ?? null,
+      () => mtimeRef.current,
+    )
+  }
   useEffect(() => {
     if (content === undefined)
       return
     const host = hostRef.current
     if (host === null)
       return
-    const language = languageForPath(path)
+    viewPathRef.current = path
+    const languageComp = new Compartment()
+    languageCompRef.current = languageComp
     const themeComp = new CmThemeCompartment()
     themeCompRef.current = themeComp
     const searchPhrases = new CmSearchPhrases()
@@ -495,7 +523,8 @@ export function TextEditor(props: FileViewerProps) {
     // lists, tables, task boxes) and reveals the syntax marks on the caret's
     // lines; one state field in a compartment, flipped in place on mode change.
     const live = createLivePreview({
-      resolveImage: createMarkdownPathImages(scope, path, hostHttpBase()).resolve,
+      resolveImage: (...args) =>
+        createMarkdownPathImages(latestRef.current.scope, latestRef.current.path, hostHttpBase()).resolve(...args),
       copyLabel: t('copy'),
     })
     liveRef.current = live
@@ -579,7 +608,7 @@ export function TextEditor(props: FileViewerProps) {
         return true
       }
       selectionPopup.show(
-        selectionInsertOf(path, scope.cwd, lines, text, applyRewrite),
+        selectionInsertOf(latestRef.current.path, latestRef.current.scope.cwd, lines, text, applyRewrite),
         headRect.left - window.scrollX + (headRect.right - headRect.left) / 2,
         selTop,
         text,
@@ -635,13 +664,11 @@ export function TextEditor(props: FileViewerProps) {
         // is open, and the save key stays in the editor keymap unchanged.
         ...cmSearchExtensions(),
         searchPhrases.of(),
-        ...(language !== null
-          ? [language]
-          : []),
+        languageComp.of(languageForPath(path) ?? []),
         CodeMirrorView.updateListener.of((update) => {
           if (update.docChanged) {
             setDirty(true)
-            scheduleDraftBackup(scope.sessionId, path)
+            scheduleDraftBackup(latestRef.current.scope.sessionId, latestRef.current.path)
             if (modeRef.current === 'live')
               scheduleLivePreview()
           }
@@ -685,12 +712,7 @@ export function TextEditor(props: FileViewerProps) {
     })
     const view = new CodeMirrorView({ state, parent: host })
     viewRef.current = view
-    const releaseDraft = registerDraftSource(
-      scope.sessionId,
-      path,
-      () => viewRef.current?.state.doc.toString() ?? null,
-      () => mtimeRef.current,
-    )
+    registerDraft()
     if (restored !== null) {
       setDirty(true)
       setDraft(restored)
@@ -708,7 +730,7 @@ export function TextEditor(props: FileViewerProps) {
       if (restoringEditRef.current)
         return
       editScrollRef.current = scroller.scrollTop
-      rememberEditScroll(scope, path, scroller.scrollTop)
+      rememberEditScroll(latestRef.current.scope, latestRef.current.path, scroller.scrollTop)
     }
     scroller.addEventListener('scroll', onScroll, { passive: true })
     return () => {
@@ -721,7 +743,9 @@ export function TextEditor(props: FileViewerProps) {
       // The throttled entry may still be pending: write it while this view
       // (the only reader of its text) is still alive.
       flushDraftBackups()
-      releaseDraft()
+      releaseDraftRef.current?.()
+      releaseDraftRef.current = null
+      languageCompRef.current = null
       view.destroy()
       viewRef.current = null
       themeCompRef.current = null
@@ -736,10 +760,28 @@ export function TextEditor(props: FileViewerProps) {
         window.clearTimeout(livePreviewTimer)
       livePreviewTimer = undefined
     }
-    // The keymap's save() reads live refs; scope/path are stable for a
-    // tab's lifetime, and the dark flip is handled by the reconfigure
-    // effect below (recreating the view here would drop the draft).
-  }, [content, path])
+    // Recreating the view would drop the draft and its undo history, so a
+    // rename and the dark flip are handled by the effects below.
+  }, [content])
+
+  // A rename moves the document, not its bytes: the view stays, and only what
+  // depends on the name follows. The host never passes another FILE to a
+  // mounted editor.
+  useEffect(() => {
+    const view = viewRef.current
+    const previous = viewPathRef.current
+    if (view === null || previous === path)
+      return
+    viewPathRef.current = path
+    if (languageCompRef.current !== null)
+      view.dispatch({ effects: languageCompRef.current.reconfigure(languageForPath(path) ?? []) })
+    registerDraft()
+    clearDraftBackup(scope.sessionId, previous)
+    if (dirty) {
+      scheduleDraftBackup(scope.sessionId, path)
+      flushDraftBackups()
+    }
+  }, [path])
 
   /**
    * Put the edit-mode scroll position back after the view was disturbed (a
@@ -1093,6 +1135,8 @@ export function TextEditor(props: FileViewerProps) {
     // once the host accepts it (the draft may keep changing while in flight).
     const sentDoc = view.state.doc
     const text = sentDoc.toString()
+    // Not this render's: the toolbar and the keymap keep the first `save`.
+    const { scope, path } = latestRef.current
     savingRef.current = true
     setSaveState('saving')
     // Optimistic concurrency: the draft was based on the bytes read at
@@ -1136,7 +1180,7 @@ export function TextEditor(props: FileViewerProps) {
         setSaveState('saved')
         // Saved: nothing is unsaved any more, so the durable backup must not
         // offer itself back on the next open.
-        clearDraftBackup(scope.sessionId, path)
+        clearDraftBackup(latestRef.current.scope.sessionId, latestRef.current.path)
       }
       // The saved bytes are a new revision of the uncommitted diff: re-read
       // the change set (the file's XY status code usually stays the same, so
@@ -1324,12 +1368,12 @@ export function TextEditor(props: FileViewerProps) {
     )
   }
   const editable = !readOnly && content !== undefined
-  // HTML renders the saved file through its own route. A long line rules out
-  // CodeMirror, but the reader can still switch between the frame and paged
-  // source (#1415). Keep byte-limit refusals on the paged path alone.
+  // HTML renders the saved file through its own route. A long line, or bytes that
+  // a save would destroy, rule out CodeMirror, but the reader can still switch
+  // between the frame and paged source (#1415). Keep byte-limit refusals on the paged path alone.
   const toggleable = largeFile === undefined
     ? markdown || html || jsonl
-    : html && largeFile.reason === 'line' && largeFile.size <= MAX_EDITABLE_BYTES
+    : html && largeFile.size <= MAX_EDITABLE_BYTES
   const showingPreview = toggleable && mode === 'preview'
   const sourceLabel = t(readOnly ? 'changesHtmlRaw' : 'edit')
   const saveLabel = saveState === 'saving'
