@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { repeatOf } from '../packages/commands/src/rewind/rewind.ts'
+import { onlyIgnoresMore, repeatOf } from '../packages/commands/src/rewind/rewind.ts'
 import { REWIND_ROUTE, type FilesView, type Outcome, type TurnView } from '../packages/commands/src/rewind/shared.ts'
 import { buildClient } from '../scripts/build-commands.ts'
 import { freshEnv, open, packages, runAgents, scripted, temp, type Scenario, type Step } from './helpers.ts'
@@ -84,6 +84,12 @@ describe('where to repeat a turn', () => {
     expect(repeatOf(events(['session/x'], ['turn/start', { turn: 1 }], user('x', 'schedule'), ['turn/end', { turn: 1 }]), 1)).toBeUndefined()
     expect(repeatOf(events(['turn/start', { turn: 1 }], user('x'), ['turn/end', { turn: 1 }]), 1)).toBeUndefined()
   })
+})
+
+test('rules that may show Git a file that it ignored before', () => {
+  const more = (before: string | null, after: string | null): boolean => onlyIgnoresMore(...[before, after].map(text => text === null ? null : Buffer.from(text)) as [Buffer | null, Buffer | null])
+  for (const [before, after] of [[null, 'a\n'], ['a\nb', '# all\r\na\r\nc\r\nb\r\n'], ['!a\nb', '!a\nb\nc'], ['', null]] as const) expect([before, after, more(before, after)]).toEqual([before, after, true])
+  for (const [before, after] of [['a\n', null], ['a\nb', 'a'], ['a', 'a\n!b'], [null, '!a'], ['!a\na', 'a\n!a']] as const) expect([before, after, more(before, after)]).toEqual([before, after, false])
 })
 
 describe('in the real engine', () => {
@@ -273,6 +279,52 @@ describe('in the real engine', () => {
     expect(it!.replies.map(({ kind }) => kind)).toEqual(['success', 'success', 'error', 'success', 'success'])
     expect(it!.replies[2]!.text).toContain('nothing to undo')
     expect(read(cwd, 'a.txt')).toBe('2')
+  }, 90_000)
+
+  test('a file that was there before the turn is never deleted, even if Git ignored it', async () => {
+    const cwd = repository({ '.gitignore': '*.local\n', 'a.txt': '0', 'old.txt': 'the same text\n'.repeat(20) })
+    const plain = repository({ 'a.txt': '0' })
+    for (const name of ['kept.local', 'replaced.local', 'like-old.local']) writeFileSync(join(cwd, name), name === 'like-old.local' ? `${'the same text\n'.repeat(20)}and mine\n` : 'secret\n')
+    // Its rules are gone, so the files look new. One was even replaced, as many programs do when they save. One looks like the new name of another.
+    const steps: Step[] = [
+      run('printf "*.log\\n" > .gitignore; echo changed > next; mv next replaced.local; rm old.txt'), run('echo 1 > shell.txt'),
+      { call: ['write', { file_path: join(cwd, 'tool.txt'), content: '1' }] }, say,
+    ]
+    const reason = 'it may have been there before the turn'
+    await panel(cwd, { approve: true, steps }, async ({ turns: [seq], files, run }) => {
+      const blocked = async () => Object.fromEntries((await files(seq!)).files.map(({ path, blocked }) => [path, blocked]))
+      expect(await blocked()).toMatchObject({ 'kept.local': reason, 'replaced.local': reason, 'like-old.local': reason, 'shell.txt': reason })
+      expect((await run('undo', seq!)).done.toSorted()).toEqual(['.gitignore', 'tool.txt'])
+      expect((await run('redo', seq!)).failed).toEqual([])
+      await run('undo', seq!)
+      expect([read(cwd, 'kept.local'), read(cwd, 'replaced.local'), read(cwd, 'tool.txt'), read(cwd, '.gitignore')]).toEqual(['secret\n', 'changed\n', null, '*.local\n'])
+      expect(read(cwd, 'like-old.local')).toEndWith('and mine\n')
+    })
+    // More rules hide nothing that was there, so a new project can be undone.
+    const { made, forced } = await runAgents({
+      made: {
+        cwd: plain, approve: true, commands: [{ send: 'Go' }, '/undo', '/redo', '/undo'], answers: ['Undo 3 files', 'Redo 3 files', 'Undo 3 files'],
+        steps: [run('printf "dist\\n" > .gitignore; mkdir src; echo 1 > src/shell.txt'), { call: ['write', { file_path: join(plain, 'tool.txt'), content: '1' }] }, say],
+      },
+      // The rules stay, and only the age of the file tells.
+      forced: { cwd, approve: true, steps: [run('git add -f kept.local'), say], commands: [{ send: 'Go' }, '/undo'] },
+    })
+    expect(made!.replies.map(({ kind }) => kind)).toEqual(['success', 'success', 'success'])
+    expect(['.gitignore', 'src/shell.txt', 'tool.txt'].map(path => read(plain, path))).toEqual([null, null, null])
+    expect(forced!.replies).toEqual([{ kind: 'error', text: expect.stringContaining(reason) }])
+    expect(read(cwd, 'kept.local')).toBe('secret\n')
+  }, 90_000)
+
+  test('/undo skips a turn of which nothing can be put back', async () => {
+    const [cwd, only] = [repository({ 'a.txt': '0', 'data.bin': '\0one' }), repository({ 'data.bin': '\0one' })]
+    const binary = (folder: string): Step[] => [tool, { write: [join(folder, 'data.bin'), '\0two'] }, say]
+    const outcomes = await runAgents({
+      older: { cwd, approve: true, steps: [tool, { write: [join(cwd, 'a.txt'), '1'] }, say, ...binary(cwd)], commands: [{ send: 'Go' }, { send: 'Go on' }, '/undo'], answers: ['Undo 1 file'] },
+      none: { cwd: only, approve: true, steps: binary(only), commands: [{ send: 'Go' }, '/undo'] },
+    })
+    expect(outcomes.older!.replies).toEqual([{ kind: 'success', text: 'Put back 1 file.' }])
+    expect(read(cwd, 'a.txt')).toBe('0')
+    expect(outcomes.none!.replies).toEqual([{ kind: 'error', text: expect.stringContaining('it is not text') }])
   }, 90_000)
 
   test('serves the browser half', async () => {
