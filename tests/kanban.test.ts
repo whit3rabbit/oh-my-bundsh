@@ -342,6 +342,42 @@ describe('runs and tool edge cases', () => {
     store.close()
   })
 
+  test('a message to a busy session continues only a card that still follows it', () => {
+    const store = new BoardStore(temp(), { pid: process.pid, instance: 'a' })
+    store.createBoard('w')
+    const handlers = new Map<string, (session: object, event: object) => void>()
+    new Runs({} as never, store, () => {}).follow({ on: (name: string, run: () => void) => { handlers.set(name, run) } } as never)
+    const say = (session: string, type: string, data: object, origin?: string): void => { handlers.get('session/event')!({ id: session, header: { origin } }, { type, data }) }
+    const started = (session: string): Card => {
+      const { card, run } = store.claim(store.create(USER, 'w', session).id, 1)
+      store.attach(run, session)
+      return card
+    }
+    const blocked = (session: string): Card => { started(session); return store.settle(session, 'blocked', { block: { kind: 'needs-input', reason: '?' } })! }
+
+    // Messages of the engine and of other agents within a turn are no answer.
+    const waits = blocked('s1')
+    say('s1', 'user/message', { source: { kind: 'agent-message' } })
+    say('s1', 'turn/start', { turn: 2 }, 'subagent')
+    expect(store.get(waits.id).status).toBe('blocked')
+    say('s1', 'user/message', { source: { kind: 'user' } })
+    expect(store.get(waits.id).status).toBe('running')
+
+    // The user moved this one while it ran, and took these two out of its hands.
+    const moved = started('s2')
+    store.move(moved.id, moved.revision, 'review')
+    const done = blocked('s3')
+    store.move(done.id, done.revision, 'done')
+    const archived = blocked('s4')
+    store.archive(archived.id, archived.revision, true)
+    for (const session of ['s2', 's3', 's4']) {
+      say(session, 'turn/start', { turn: 2 })
+      say(session, 'user/message', { source: { kind: 'user' } })
+    }
+    expect([moved, done, archived].map(({ id }) => store.get(id).status)).toEqual(['review', 'done', 'blocked'])
+    store.close()
+  })
+
   test('tool list pagination, show omitted comments, request_review validation, and read-only subagent exclusion', async () => {
     const store = new BoardStore(temp(), { pid: process.pid, instance: 'a' })
     store.createBoard('w')
@@ -432,14 +468,31 @@ test('characters that hide or reorder text are spelled out', () => {
   expect(spellOut('Fix\n\tthis\u202E now\u200B\u{E0041}é')).toBe('Fix\n\tthis[U+202E] now[U+200B][U+E0041]é')
 })
 
-/** Sessions repeat what they are told, or make the tool call that it holds. `folder` is a workspace, which otherwise the Web UI makes when it opens. */
+/**
+ * Sessions repeat what they are told, or make the tool call that it holds. `folder` is a workspace, which otherwise the Web UI makes when it opens.
+ * To a message with `Which color? <queue> <answer>` the user answers just before the turn ends, so the session never rests in between.
+ */
 function withWorkspace(env: Record<string, string | undefined>, folder: string, scenarios: Record<string, Scenario> = {}): ReturnType<typeof scripted> {
   const plugin = join(env.BUNDSH_HOME as string, 'profiles/bundsh/node_modules/@fixture/workspace')
   mkdirSync(plugin, { recursive: true })
   writeFileSync(join(plugin, 'package.json'), '{ "name": "@fixture/workspace", "version": "0.0.0", "type": "module", "main": "./index.js" }')
-  writeFileSync(join(plugin, 'index.js'), `export const name = 'workspace'
+  writeFileSync(join(plugin, 'index.js'), `import { createUserMessage } from '@deepseek-ai/dsh-llm'
+export const name = 'workspace'
 export const inject = ['workspaceRegistry']
-export async function apply(ctx, { folder }) { await ctx.workspaceRegistry.create(folder) }`)
+export async function apply(ctx, { folder }) {
+  const answers = new Map()
+  ctx.on('session/event', (session, event) => {
+    const found = event.type === 'user/message' && /Which color\\? (next-turn|next-step) ([^"]+)"/.exec(event.data.content.map(block => block.text ?? '').join(' '))
+    if (found) answers.set(session.id, found)
+  }, { global: true })
+  ctx.on('agent/turn-stopping', ({ agent }) => {
+    const [, queue, text] = answers.get(agent.id) ?? []
+    if (!queue) return
+    answers.delete(agent.id)
+    agent.send(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } }), queue, true)
+  }, { global: true })
+  await ctx.workspaceRegistry.create(folder)
+}`)
   return scripted(env, scenarios, [
     { id: 'agent-default-model', config: { provider: 'scripted', model: 'scripted' } },
     { insert: [{ id: 'fixture-workspace', name: '@fixture/workspace', config: { folder } }] },
@@ -528,6 +581,31 @@ test.concurrent('a click starts a session, which moves the card, and what an age
     expect((await fetch(new URL(CARD_ROUTE, (await get('/')).url))).status).toBe(401)
   }, withWorkspace(env, temp()).args)
 }, 90_000)
+
+test.concurrent('a card goes on when the user answers before the session has come to rest', async () => {
+  const env = freshEnv()
+  await open(env, async (_, get) => {
+    const { change, snapshot, detail, run } = page(get)
+    const { id: workspace } = await until(async () => (await snapshot()).workspaces[0])
+    await change({ action: 'create-board', workspace })
+    const ended = (id: number, how: string): Promise<CardDetail> => until(async () => { const found = await detail(id); return found.history.at(-1)?.what === how && found })
+    const block = (text: string): Promise<Card> => run(workspace, ['kanban', { action: 'block', kind: 'needs-input', text: `Which color? ${text}` }])
+    // In a turn of its own, and as the next step of the same turn.
+    for (const queue of ['next-turn', 'next-step']) {
+      const { card, runs, history } = await ended((await block(`${queue} Blue`)).id, 'is ready for review')
+      expect(card.block).toBeUndefined()
+      expect(runs).toMatchObject([{ outcome: 'review', summary: 'You said Blue' }])
+      expect(history.slice(2).map(({ actor, what }) => `${actor.kind} ${what}`)).toEqual(['agent blocked it (needs-input)', 'system continued in its session', 'system is ready for review'])
+    }
+    // The same for one that was ready for review.
+    const reviewed = await run(workspace, ['kanban', { action: 'request_review', text: 'Which color? next-turn Red' }])
+    expect((await ended(reviewed.id, 'is ready for review')).runs).toMatchObject([{ outcome: 'review', summary: 'You said Red' }])
+    // The model fails on this answer, and what it said in the turn before is not the end of this one.
+    const { card, runs } = await ended((await block('next-turn [not a call')).id, 'is blocked (error)')
+    expect(card.status).toBe('blocked')
+    expect(runs[0]?.summary).toBeUndefined()
+  }, withWorkspace(env, temp()).args)
+}, 60_000)
 
 test.concurrent('a failed start leaves the card as it was, and an error blocks it', async () => {
   const env = freshEnv()

@@ -16,8 +16,10 @@ async function answer<T>(response: Response): Promise<T> {
 
 export const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-/** Only `mcp-on` answers with something that the page needs: the token, which is never shown again. */
-export async function send(change: Change): Promise<{ token?: string }> {
+/** What the page needs of an answer: the token of `mcp-on`, which is never shown again, and the revision that an `edit` made. */
+export interface Answer { token?: string; revision?: number }
+
+export async function send(change: Change): Promise<Answer> {
   return answer(await fetch(CHANGE_ROUTE, {
     method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', [CLIENT_MARKER_HEADER]: '1' }, body: JSON.stringify(change),
   }))

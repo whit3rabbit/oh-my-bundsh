@@ -25,6 +25,8 @@ let changes: Change[]
 let headersSeen: Record<string, string>[]
 /** What the engine says instead of making the next change. */
 let refusal: { message: string; status: number } | undefined
+/** While set, the engine takes this long to answer a change. */
+let slow: Promise<void> | undefined
 let opened: string[]
 let copied: string[]
 
@@ -54,9 +56,11 @@ beforeAll(() => {
     fetch: async (url: string, init?: { body?: string; headers?: Record<string, string> }) => {
       if (init?.body) {
         headersSeen.push(init.headers ?? {})
+        await slow
         if (refusal) return Response.json({ error: refusal.message }, { status: refusal.status })
         const change = JSON.parse(init.body) as Change
         changes.push(change)
+        if (change.action === 'edit') return Response.json({ revision: change.revision + 1 })
         return Response.json(change.action === 'mcp-on' ? { token: `token-${changes.length}` } : {})
       }
       const id = Number(new URL(url, 'http://127.0.0.1/').searchParams.get('id'))
@@ -98,6 +102,7 @@ beforeEach(() => {
   changes = []
   headersSeen = []
   refusal = undefined
+  slow = undefined
   opened = []
   copied = []
   window.localStorage.clear()
@@ -185,6 +190,20 @@ test('shows the whole text, its author and the mode before a card starts, and se
   await press('Start session')
   await until(() => changes.length === 1)
   expect(changes).toEqual([{ action: 'start', id: 1, revision: 8, mode: 'workspace-write' }])
+})
+
+test('names an agent that wrote the text, also when the user changed it last', async () => {
+  snapshot = { ...snapshot, cards: [card(1, { author: { kind: 'mcp' } }), card(2, { editor: { kind: 'mcp' } }), card(3)] }
+  show()
+  for (const [id, words] of [[1, 'Written by an agent outside bundsh, last changed by you.'], [2, 'Written by you, last changed by an agent outside bundsh.'], [3, undefined]] as const) {
+    await press(`Start Card ${id}`)
+    await until(() => dialog().includes('A new session gets this text'))
+    if (words) expect(dialog()).toContain(words)
+    else expect(dialog()).not.toContain('Written by')
+    await press('Back')
+    await until(() => !dialog().includes('A new session gets this text'))
+  }
+  expect(all('li[draggable=true]').map(tile => tile.textContent!.includes('by an agent'))).toEqual([true, true, false])
 })
 
 test('non-409 start failure keeps Start session enabled for retry', async () => {
@@ -279,6 +298,50 @@ test('editing preserves draft on 409 conflict and allows Save over latest, plus 
   await press('Archive')
   await until(() => changes.length === 3)
   expect(changes[2]).toEqual({ action: 'archive', id: 1, revision: 2, archived: true })
+})
+
+test('keeps what is typed while a comment or an edit is saved', async () => {
+  snapshot = { ...snapshot, cards: [card(1)] }
+  show()
+  await press('Card 1')
+  const field = (label: string) => all<HTMLInputElement>('input, textarea').find(input => input.getAttribute('aria-label') === label)
+  /** Types more after the press and before the engine answers. */
+  const during = async (label: string, more: () => Promise<void>): Promise<void> => {
+    const { promise, resolve } = Promise.withResolvers<void>()
+    slow = promise
+    const before = changes.length
+    await press(label)
+    await Bun.sleep(20)
+    await more()
+    await Bun.sleep(20)
+    slow = undefined
+    resolve()
+    await until(() => changes.length > before)
+    await Bun.sleep(20)
+  }
+  await type('Comment', 'First')
+  await during('Comment', () => type('Comment', 'First, and more'))
+  expect(field('Comment')?.value).toBe('First, and more')
+  await during('Comment', async () => {})
+  expect(field('Comment')?.value).toBe('')
+
+  await press('Edit')
+  await type('Text', 'One')
+  await during('Save', () => type('Text', 'One, two'))
+  expect(field('Text')?.value).toBe('One, two')
+  // On top of what was just saved, so that the engine does not refuse it as out of date.
+  await during('Save', async () => {})
+  expect(field('Text')).toBeUndefined()
+  expect(changes.slice(2)).toEqual([
+    { action: 'edit', id: 1, title: 'Card 1', body: 'One', revision: 1 },
+    { action: 'edit', id: 1, title: 'Card 1', body: 'One, two', revision: 2 },
+  ])
+
+  // Cancelled in the meantime: the draft must not come back.
+  await press('Edit')
+  await type('Text', 'Three')
+  await during('Save', () => press('Cancel'))
+  expect(field('Text')).toBeUndefined()
 })
 
 test('Enter does not replace a text that someone else changed, and only a card marks a column', async () => {
