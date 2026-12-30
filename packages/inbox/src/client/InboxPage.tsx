@@ -1,19 +1,15 @@
 /** What people ask of the account, the repositories it is read from, and a form to add one. */
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button, Input, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { CHANGE_ROUTE, CLIENT_MARKER_HEADER, DAYS, LIST_ROUTE, type Change, type Item, type Snapshot, type Source } from '../shared.ts'
+import { CHANGE_ROUTE, DAYS, LIST_ROUTE, type Change, type Item, type Snapshot, type Source } from '../shared.ts'
+import { messageOf, post } from './api.ts'
+import { RunDialog, Runs, useRuns } from './Runs.tsx'
 import css from './InboxPage.module.css'
 
 /** While the page is visible. */
 const LOOK_MS = 2 * 60_000
 
-async function post<T>(route: string, body: unknown): Promise<T> {
-  const response = await fetch(route, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', [CLIENT_MARKER_HEADER]: '1' }, body: JSON.stringify(body) })
-  if (response.ok) return await response.json() as T
-  const { error } = await response.json().catch(() => ({})) as { error?: string }
-  throw new Error(error ?? `The engine answered ${response.status}.`)
-}
-const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
+export interface PageInjected { openSession: (id: string) => void }
 
 function useVisible(): boolean {
   const [visible, setVisible] = useState(() => document.visibilityState !== 'hidden')
@@ -29,7 +25,7 @@ const nameOf = ({ repository }: Source): string => `${repository.owner}/${reposi
 
 type Boards = NonNullable<Snapshot['boards']>
 
-function Row({ source, item, boards, busy, mark, makeCard }: { source: Source; item: Item; boards: Boards; busy: boolean; mark: () => void; makeCard: (board: string) => void }): ReactNode {
+function Row({ source, item, boards, busy, mark, makeCard, run }: { source: Source; item: Item; boards: Boards; busy: boolean; mark: () => void; makeCard: (board: string) => void; run: (() => void) | undefined }): ReactNode {
   const [choosing, setChoosing] = useState(false)
   const [chosen, setChosen] = useState<string>()
   // Never a guess: on the wrong board, the agent would work in another project.
@@ -42,6 +38,7 @@ function Row({ source, item, boards, busy, mark, makeCard }: { source: Source; i
         <Tag>{item.reason === 'mention' ? 'Mention' : 'Assigned'}</Tag>
         <a className={css.title} href={item.url} target="_blank" rel="noopener noreferrer">{item.title || reference}</a>
         <span className={css.last} />
+        {run && <Button variant="outline" size="sm" disabled={busy} onClick={run} aria-label={`Run: ${item.title || reference}`}>Run…</Button>}
         {item.card === null && boards.length > 0 && !choosing && <Button variant="outline" size="sm" disabled={busy} onClick={() => { setChoosing(true) }} aria-label={`Make a card: ${item.title || reference}`}>Make a card</Button>}
         <Button variant="outline" size="sm" disabled={busy} onClick={mark} aria-label={`${item.done ? 'Put back' : 'Done'}: ${item.title || reference}`}>{item.done ? 'Put back' : 'Done'}</Button>
       </div>
@@ -63,7 +60,7 @@ function Row({ source, item, boards, busy, mark, makeCard }: { source: Source; i
   )
 }
 
-export function InboxPage(): ReactNode {
+export function InboxPage({ openSession }: PageInjected): ReactNode {
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [reading, setReading] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -74,6 +71,8 @@ export function InboxPage(): ReactNode {
   const [asked, setAsked] = useState<string>()
   const [notice, setNotice] = useState<string>()
   const visible = useVisible()
+  const runs = useRuns(visible)
+  const [wanted, setWanted] = useState<{ key: string; id: string; name: string }>()
   /** Only the last answer counts: an earlier one may not know a change. */
   const latest = useRef(0)
 
@@ -146,10 +145,19 @@ export function InboxPage(): ReactNode {
           <Row
             key={`${source.key} ${item.id}`} source={source} item={item} boards={boards} busy={busy}
             mark={() => { void change({ action: 'done', key: source.key, id: item.id, done: !item.done }) }}
+            run={runs.view?.available && runs.view.workspaces.length > 0 ? () => { setWanted({ key: source.key, id: item.id, name: source.repository.name }) } : undefined}
             makeCard={(board) => { void change({ action: 'card', key: source.key, id: item.id, board }) }}
           />
         ))}
       </ul>
+
+      {runs.view && (sources.length > 0 || runs.view.runs.length > 0) && <Runs view={runs.view} error={runs.error} change={runs.change} openSession={openSession} />}
+      {wanted && runs.view && (
+        <RunDialog
+          entry={wanted} view={runs.view} onClose={() => { setWanted(undefined) }}
+          onStarted={(view) => { runs.show(view); setWanted(undefined); void look(false) }}
+        />
+      )}
 
       {snapshot && (
         <section className={css.sources}>

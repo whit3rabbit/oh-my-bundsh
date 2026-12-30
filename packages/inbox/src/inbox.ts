@@ -2,8 +2,8 @@
 import { cardOf } from './card.ts'
 import type { Cards, EventReader, ForgeEvent } from './engine.ts'
 import { itemOf } from './mention.ts'
-import { DAYS, type Change, type Snapshot, type Source } from './shared.ts'
-import { InboxError, keyOf, type Store } from './store.ts'
+import { DAYS, type Change, type Item, type Snapshot, type Source } from './shared.ts'
+import { InboxError, keyOf, type Store, type Watched } from './store.ts'
 
 /** Several open pages, or a page that is opened again, do not ask the host again within this time. */
 const FRESH_MS = 60_000
@@ -58,15 +58,21 @@ export class Inbox {
     }
   }
 
-  /** Only a click of the user may lead here. Nothing in it waits, so two clicks cannot make two cards. */
-  #card({ key, id, board }: Extract<Change, { action: 'card' }>): number {
-    const cards = this.cards()
-    if (cards === undefined) throw new InboxError('Turn on the plugin Kanban first.')
+  /** An entry as the page shows it, with its whole text, if it is still there. */
+  entry(key: string, id: string): { watched: Watched; event: ForgeEvent; item: Item } {
     const watched = this.store.list().find(entry => entry.key === key)
     const { events = [], since = 0 } = this.#checked.get(key) ?? {}
     const event = events.find(other => other.id === id)
     const item = watched && event && itemOf(event, watched.account, since, new Set())
     if (!item) throw new InboxError('That entry is not in the inbox any more. Press Check now.')
+    return { watched, event, item }
+  }
+
+  /** Only a click of the user may lead here. Nothing in it waits, so two clicks cannot make two cards. */
+  #card({ key, id, board }: Extract<Change, { action: 'card' }>): number {
+    const cards = this.cards()
+    if (cards === undefined) throw new InboxError('Turn on the plugin Kanban first.')
+    const { watched, event, item } = this.entry(key, id)
     const old = watched.cards[id]
     if (old !== undefined && cards.has(old)) throw new InboxError(`Card ${old} was made of it already.`)
     let card: number

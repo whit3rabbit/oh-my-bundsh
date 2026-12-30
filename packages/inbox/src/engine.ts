@@ -27,3 +27,35 @@ export interface Cards {
   has(card: number): boolean
   add(board: string, card: CardText): number
 }
+
+/** The parts of engine services that a run uses. Their packages would add dozens of dependencies for these types. */
+export interface Execution { readonly name: string; readonly arguments: unknown }
+export interface SessionLike { readonly id: string; append(type: string, data: object): void }
+export interface AgentLike {
+  readonly id: string
+  readonly status: string
+  readonly session: SessionLike
+  readonly ctx: {
+    on(name: string, listener: (...args: unknown[]) => void, options?: { global?: boolean }): () => void
+    readonly tools: {
+      restrict(filter: { allow: string[] }): unknown
+      guard(guard: (execution: Execution) => string | undefined): unknown
+      getRegistration(name: string, agent: unknown): unknown
+    }
+  }
+  cancel(cause: { kind: 'user' }): void
+}
+export interface Engine {
+  readonly agents: { get(id: string): AgentLike | undefined }
+  readonly sandboxPolicy: { overrideOf(session: SessionLike): string | undefined }
+  readonly sessionController: {
+    create(request: { sessionId: string; workspaceId: string; agentPreset: string }): Promise<{ sessionId: string }>
+    prompt(request: { sessionId: string; requestId: string; mode: 'queue'; content: { type: 'text'; text: string }[] }, signal: AbortSignal): Promise<unknown>
+  }
+  readonly workspaceRegistry: {
+    readonly environments: { mainDirectory(environment: string): string }
+    list(): readonly { readonly id: string; readonly title: string; readonly defaultEnvironmentId: string }[]
+  }
+}
+/** The service of @bundsh/worktree, which is off unless the user turned it on. */
+export interface Worktrees { create(agent: AgentLike, request: object, signal: AbortSignal): Promise<{ readonly path: string; readonly branch: string }> }

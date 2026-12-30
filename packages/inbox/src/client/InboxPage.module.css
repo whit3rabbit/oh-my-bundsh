@@ -126,3 +126,48 @@
   color: inherit;
   font: inherit;
 }
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dialog p {
+  margin: 0;
+}
+
+.scroll {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.warning {
+  padding: 8px 12px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-state-warn-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.exact {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-sm);
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.exact:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
+
+.limit {
+  display: flex;
+  flex: 0 1 180px;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--dsw-alias-label-secondary);
+}
