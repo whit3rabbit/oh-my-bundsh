@@ -686,4 +686,12 @@
 .stashRow { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--dsw-alias-border-l1); font-size: 12px; }
 .stashText { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-primary); }
 .stashTime { flex: none; color: var(--dsw-alias-label-tertiary); }
+
+/* The hooks dialog. The files wrap, so that nothing in them is out of sight at the end of a long line. */
+.hookFolder { margin: 8px 0; font-size: 12px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.hookList { max-height: 45vh; overflow-y: auto; }
+.hookFile { border-top: 1px solid var(--dsw-alias-border-l1); font-size: 12px; color: var(--dsw-alias-label-primary); }
+.hookFile > summary { padding: 6px 0; cursor: pointer; overflow-wrap: anywhere; }
+.hookFile > pre { margin: 0 0 8px; font-family: var(--ds-font-family-code, monospace); white-space: pre-wrap; overflow-wrap: anywhere; }
+
 .operation { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
