@@ -33,6 +33,9 @@
     - id: bundsh-worktree
       name: '@bundsh/worktree'
       disabled: true
+    - id: bundsh-forge
+      name: '@bundsh/forge'
+      disabled: true
     - id: bundsh-marketplace
       name: '@bundsh/marketplace'
     - id: bundsh-skills-manager

@@ -63,7 +63,7 @@ Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them
 
 ## Features
 
-![34 bundled plugins grouped by task. 29 start enabled. Worktree, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
+![35 bundled plugins grouped by task. 29 start enabled. Worktree, forge, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
 
 Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [changelog](CHANGELOG.md) says which version brought what, and what is not released yet.
 
@@ -124,6 +124,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | Plugin | What it does |
 | --- | --- |
 | [worktree](packages/worktree/README.md) | Give the agent a Git branch and directory of its own. |
+| [forge](packages/forge/README.md) | Follow, review and merge GitHub pull requests and GitLab merge requests beside the chat. |
 | [pet](packages/pet/README.md) | Keep a pet that shows your sessions and lets you answer their requests. |
 | [genui](packages/genui/README.md) | Get answers as charts, tables and calculators. |
 | [ssl-inspection](packages/ssl-inspection/README.md) | See, pause and change what other programs send over HTTPS, through a proxy on your computer. |

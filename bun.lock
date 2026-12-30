@@ -67,6 +67,7 @@
         "@bundsh/context": "workspace:*",
         "@bundsh/debug": "workspace:*",
         "@bundsh/dispatch": "workspace:*",
+        "@bundsh/forge": "workspace:*",
         "@bundsh/gallery": "workspace:*",
         "@bundsh/genui": "workspace:*",
         "@bundsh/ghostty": "workspace:*",
@@ -350,6 +351,22 @@
         "@deepseek-ai/dsh-skill",
         "@deepseek-ai/dsh-subagent",
         "@deepseek-ai/dsh-tools",
+        "@deepseek-ai/schemastery",
+      ],
+    },
+    "packages/forge": {
+      "name": "@bundsh/forge",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.3.0",
+        "@deepseek-ai/schemastery": "3.21.0",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.3.0",
+        "@deepseek-ai/schemastery": "~3.21.0",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
         "@deepseek-ai/schemastery",
       ],
     },
@@ -1146,6 +1163,8 @@
     "@bundsh/debug": ["@bundsh/debug@workspace:packages/debug"],
 
     "@bundsh/dispatch": ["@bundsh/dispatch@workspace:packages/dispatch"],
+
+    "@bundsh/forge": ["@bundsh/forge@workspace:packages/forge"],
 
     "@bundsh/gallery": ["@bundsh/gallery@workspace:packages/gallery"],
 

@@ -96,6 +96,10 @@ try {
 
   check(docker('run', '--rm', image, 'help').includes('Usage:'), 'passes a command to bundsh')
   check(docker('run', '--rm', image, 'git', '--version').startsWith('git version'), 'runs another program')
+  for (const [program, telemetry] of [['gh', 'GH_TELEMETRY'], ['glab', 'GLAB_SEND_TELEMETRY']]) {
+    const said = docker('run', '--rm', image, 'sh', '-c', `${program} --version && printenv ${telemetry} && ls -l "$(command -v ${program})"`)
+    check(/^(?:gh version|glab) \d/u.test(said) && said.includes('\nfalse\n') && / root +root /u.test(said), `has ${program}, which does not report its use`, said)
+  }
   const again = `${name}-again`
   try {
     docker('run', '-d', '--name', again, '-v', `${name}:/home/dsh`, image)
