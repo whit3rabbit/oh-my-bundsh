@@ -70,6 +70,7 @@
         "@bundsh/gallery": "workspace:*",
         "@bundsh/genui": "workspace:*",
         "@bundsh/ghostty": "workspace:*",
+        "@bundsh/git-settings": "workspace:*",
         "@bundsh/herdr": "workspace:*",
         "@bundsh/kanban": "workspace:*",
         "@bundsh/lsp": "workspace:*",
@@ -390,6 +391,19 @@
         "@gespenst/core": "0.2.0",
         "@gespenst/xterm": "0.2.0",
         "@xterm/addon-fit": "0.11.0",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.3.0",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+      ],
+    },
+    "packages/git-settings": {
+      "name": "@bundsh/git-settings",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.3.0",
       },
       "peerDependencies": {
         "@deepseek-ai/cordis": "~4.3.0",
@@ -1152,6 +1166,8 @@
     "@bundsh/genui": ["@bundsh/genui@workspace:packages/genui"],
 
     "@bundsh/ghostty": ["@bundsh/ghostty@workspace:packages/ghostty"],
+
+    "@bundsh/git-settings": ["@bundsh/git-settings@workspace:packages/git-settings"],
 
     "@bundsh/herdr": ["@bundsh/herdr@workspace:packages/herdr"],
 

@@ -90,8 +90,8 @@ function control(child: Bun.Subprocess, text: { stdout: string; stderr: string }
 }
 
 /** Open the Web UI as a browser does: the printed address trades its token for a cookie. */
-export async function open(env: Record<string, string | undefined>, use: (page: string, get: (path: string, init?: RequestInit) => Promise<Response>) => Promise<void>, args: string[] = []): Promise<void> {
-  const app = launch({ env, args })
+export async function open(env: Record<string, string | undefined>, use: (page: string, get: (path: string, init?: RequestInit) => Promise<Response>) => Promise<void>, args: string[] = [], cwd?: string): Promise<void> {
+  const app = launch({ env, args, cwd })
   try {
     await app.until('dsh web: http')
     const url = /dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())?.[1] as string
