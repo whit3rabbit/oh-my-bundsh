@@ -58,4 +58,19 @@ export interface Engine {
   }
 }
 /** The service of @bundsh/worktree, which is off unless the user turned it on. */
-export interface Worktrees { create(agent: AgentLike, request: object, signal: AbortSignal): Promise<{ readonly path: string; readonly branch: string }> }
+export interface Worktrees { create(agent: AgentLike, request: object, signal: AbortSignal): Promise<{ readonly path: string; readonly branch: string; readonly baseCommit: string }> }
+
+/** The service `bundshForgeBot` of @bundsh/forge: what may be sent as the separate account. It keeps the token to itself. */
+export interface Proposal {
+  readonly target: string
+  readonly ahead: number
+  readonly files: readonly { readonly path: string; readonly before: string | null; readonly after: string }[]
+  open(branch: string, title: string, body: string, signal: AbortSignal): Promise<string>
+}
+export interface Bot {
+  has(repository: Repository, account: string): Promise<boolean>
+  save(repository: Repository, account: string, token: string, signal: AbortSignal): Promise<void>
+  forget(repository: Repository, account: string): Promise<void>
+  comment(repository: Repository, account: string, thread: { readonly number: number; readonly request: boolean }, body: string, signal: AbortSignal): Promise<string>
+  compare(repository: Repository, account: string, base: string, files: readonly { readonly path: string; readonly text: string }[], signal: AbortSignal): Promise<Proposal>
+}

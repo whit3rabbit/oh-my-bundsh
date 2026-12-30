@@ -114,7 +114,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | Plugin | What it does |
 | --- | --- |
 | [dispatch](packages/dispatch/README.md) | Delegate tasks, fork conversations and message other sessions. |
-| [inbox](packages/inbox/README.md) | List the comments and issues that name an account, from repositories you chose, and let an agent work on one. |
+| [inbox](packages/inbox/README.md) | List the comments and issues that name an account, from repositories you chose, let an agent work on one, and send its answer or draft. |
 | [kanban](packages/kanban/README.md) | Keep a board for each workspace, and start sessions from its cards. |
 | [session-search](packages/session-search/README.md) | Let the agent look up earlier sessions in the same directory. |
 | [session-info](packages/session-info/README.md) | See what a session did, sent and cost, on one timeline, with tokens and time per turn or step. |

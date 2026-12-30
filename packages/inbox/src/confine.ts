@@ -54,6 +54,8 @@ export function isInside(root: string, path: string): boolean {
 export interface Hold {
   /** The worktree. Until there is one, nothing is allowed. */
   root: string | undefined
+  /** A file that the session may write now, with its real path. */
+  writes(path: string): void
   /** A call that was refused. */
   refused(): void
   /** The session asked for wider permissions. */
@@ -77,6 +79,7 @@ export function denial({ name, arguments: input }: Execution, hold: Hold): strin
     if (typeof path !== 'string' || !isInside(hold.root, path)) reason = `This session may only use files in its worktree, ${hold.root}, and not those of Git.`
   }
   if (reason !== undefined) hold.refused()
+  else if (hold.root !== undefined && (name === 'write' || name === 'edit')) hold.writes(real(resolve(hold.root, args.file_path as string)))
   return reason
 }
 
