@@ -1,0 +1,160 @@
+/** What people ask of the account, the repositories it is read from, and a form to add one. */
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Button, Input, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { CHANGE_ROUTE, CLIENT_MARKER_HEADER, DAYS, LIST_ROUTE, type Change, type Item, type Snapshot, type Source } from '../shared.ts'
+import css from './InboxPage.module.css'
+
+/** While the page is visible. */
+const LOOK_MS = 2 * 60_000
+
+async function post<T>(route: string, body: unknown): Promise<T> {
+  const response = await fetch(route, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', [CLIENT_MARKER_HEADER]: '1' }, body: JSON.stringify(body) })
+  if (response.ok) return await response.json() as T
+  const { error } = await response.json().catch(() => ({})) as { error?: string }
+  throw new Error(error ?? `The engine answered ${response.status}.`)
+}
+const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
+
+function useVisible(): boolean {
+  const [visible, setVisible] = useState(() => document.visibilityState !== 'hidden')
+  useEffect(() => {
+    const look = (): void => { setVisible(document.visibilityState !== 'hidden') }
+    document.addEventListener('visibilitychange', look)
+    return () => { document.removeEventListener('visibilitychange', look) }
+  }, [])
+  return visible
+}
+
+const nameOf = ({ repository }: Source): string => `${repository.owner}/${repository.name}`
+
+function Row({ source, item, busy, mark }: { source: Source; item: Item; busy: boolean; mark: () => void }): ReactNode {
+  const reference = `${nameOf(source)} ${item.request && source.repository.forge === 'gitlab' ? '!' : '#'}${item.number}`
+  return (
+    <li className={css.item} data-done={item.done || undefined}>
+      <div className={css.bar}>
+        <Tag>{item.reason === 'mention' ? 'Mention' : 'Assigned'}</Tag>
+        <a className={css.title} href={item.url} target="_blank" rel="noopener noreferrer">{item.title || reference}</a>
+        <Button className={css.last} variant="outline" size="sm" disabled={busy} onClick={mark} aria-label={`${item.done ? 'Put back' : 'Done'}: ${item.title || reference}`}>{item.done ? 'Put back' : 'Done'}</Button>
+      </div>
+      <p className={css.facts}>
+        {[reference, item.author ? `${item.author.login}${item.author.bot ? ' (bot)' : ''}` : 'unknown author', new Date(item.at).toLocaleString(), ...item.edited ? ['edited'] : [], ...item.open ? [] : ['closed']].join(' · ')}
+      </p>
+      {item.text && <p className={css.text}>{item.text}</p>}
+    </li>
+  )
+}
+
+export function InboxPage(): ReactNode {
+  const [snapshot, setSnapshot] = useState<Snapshot>()
+  const [reading, setReading] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const [showDone, setShowDone] = useState(false)
+  const [address, setAddress] = useState('')
+  const [account, setAccount] = useState('')
+  const [asked, setAsked] = useState<string>()
+  const visible = useVisible()
+  /** Only the last answer counts: an earlier one may not know a change. */
+  const latest = useRef(0)
+
+  const look = useCallback(async (again: boolean): Promise<void> => {
+    const turn = ++latest.current
+    setReading(true)
+    try {
+      const next = await post<Snapshot>(LIST_ROUTE, { again })
+      if (turn !== latest.current) return
+      setSnapshot(next)
+      setError(undefined)
+    } catch (failure) {
+      if (turn === latest.current) setError(messageOf(failure))
+    } finally {
+      if (turn === latest.current) setReading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!visible) return
+    void look(false)
+    const timer = setInterval(() => { void look(false) }, LOOK_MS)
+    return () => { clearInterval(timer) }
+  }, [visible, look])
+
+  const change = async (wanted: Change): Promise<boolean> => {
+    setBusy(true)
+    try {
+      await post(CHANGE_ROUTE, wanted)
+      await look(false)
+      return true
+    } catch (failure) {
+      setError(messageOf(failure))
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+  const add = async (event: FormEvent): Promise<void> => {
+    event.preventDefault()
+    if (await change({ action: 'add', address, account })) setAddress('')
+  }
+
+  const sources = snapshot?.sources ?? []
+  const all = sources.flatMap(source => source.items.map(item => ({ source, item }))).sort((a, b) => b.item.at.localeCompare(a.item.at))
+  const shown = all.filter(({ item }) => showDone || !item.done)
+  const failed = sources.filter(source => source.error !== null)
+  const done = all.filter(({ item }) => item.done).length
+
+  return (
+    <main className={css.main}>
+      <div className={css.bar}>
+        <h1>Inbox</h1>
+        {sources.length > 0 && <Button variant="outline" size="sm" disabled={reading} onClick={() => { void look(true) }}>{reading ? 'Checking…' : 'Check now'}</Button>}
+        {done > 0 && <Button variant="outline" size="sm" aria-pressed={showDone} onClick={() => { setShowDone(!showDone) }}>{showDone ? 'Hide done' : `Show done (${done})`}</Button>}
+      </div>
+      {error && <p role="alert" className={css.error}>{error}</p>}
+      {snapshot && !snapshot.available && <p role="status" className={css.note}>The inbox reads through the plugin GitHub &amp; GitLab, which is off. Turn it on under Plugins, or run: bundsh plugin enable forge</p>}
+
+      {/* The reason is below the list, which can be long. */}
+      {failed.length > 0 && <p role="status" className={css.error}>Could not read {failed.map(nameOf).join(', ')}. The reason is below, under Repositories.</p>}
+      {!snapshot && !error && <p className={css.note}>Reading…</p>}
+      {sources.length > 0 && shown.length === 0 && !reading && failed.length === 0 && <p className={css.note}>Nothing waits for you from the last {DAYS} days.</p>}
+      <ul className={css.list}>
+        {shown.map(({ source, item }) => <Row key={`${source.key} ${item.id}`} source={source} item={item} busy={busy} mark={() => { void change({ action: 'done', key: source.key, id: item.id, done: !item.done }) }} />)}
+      </ul>
+
+      {snapshot && (
+        <section className={css.sources}>
+          <h2>Repositories</h2>
+          <p className={css.note}>
+            The inbox shows comments and new issues that name the account with @, and open issues and requests that are assigned to it.
+            It reads with your own sign-in of gh, glab or gt, only while this page is open, and never writes anything there.
+          </p>
+          <ul className={css.list}>
+            {sources.map(source => (
+              <li key={source.key} className={css.source}>
+                <div className={css.bar}>
+                  <span className={css.name}>{source.repository.host}/{nameOf(source)}</span>
+                  <span className={css.note}>@{source.account}</span>
+                  {asked === source.key
+                    ? <>
+                        <Button className={css.last} variant="outline" size="sm" disabled={busy} onClick={() => { setAsked(undefined); void change({ action: 'remove', key: source.key }) }}>Remove, and forget what is done</Button>
+                        <Button variant="outline" size="sm" onClick={() => { setAsked(undefined) }}>Keep</Button>
+                      </>
+                    : <Button className={css.last} variant="outline" size="sm" disabled={busy} onClick={() => { setAsked(source.key) }} aria-label={`Remove ${nameOf(source)}`}>Remove</Button>}
+                </div>
+                {source.error && <p role="alert" className={css.error}>{source.error}{source.checkedAt !== null && ` Shown is what was read at ${new Date(source.checkedAt).toLocaleTimeString()}.`}</p>}
+                {source.truncated && <p className={css.note}>So much happened here that some of it was not read.</p>}
+              </li>
+            ))}
+          </ul>
+          {snapshot.available && (
+            <form className={css.bar} onSubmit={(event) => { void add(event) }}>
+              <Input className={css.address ?? ''} aria-label="Address of the repository" placeholder="https://github.com/owner/name" value={address} onChange={(event) => { setAddress(event.target.value) }} />
+              <Input className={css.account ?? ''} aria-label="Account to look for" placeholder="Account, such as my-bot" value={account} onChange={(event) => { setAccount(event.target.value) }} />
+              <Button type="submit" size="sm" disabled={busy || !address.trim() || !account.trim()}>Add</Button>
+            </form>
+          )}
+        </section>
+      )}
+    </main>
+  )
+}

@@ -64,6 +64,9 @@
       name: '@bundsh/notify'
     - id: bundsh-session-info
       name: '@bundsh/session-info'
+    - id: bundsh-inbox
+      name: '@bundsh/inbox'
+      disabled: true
     - id: bundsh-kanban
       name: '@bundsh/kanban'
     - id: bundsh-gallery

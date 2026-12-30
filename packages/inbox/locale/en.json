@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Inbox",
+    "description": "Shows comments, issues and requests that name an account you chose, from GitHub, GitLab and Gitea repositories you chose. It only reads, and only while its page is open. It needs GitHub & GitLab."
+  }
+}
