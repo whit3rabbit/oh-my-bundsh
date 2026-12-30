@@ -26,6 +26,7 @@ import type { Context } from '../../shared/context-types.ts'
 import type { NativePathTab } from '../service.ts'
 import type { SidebarStore } from '../shell/state.ts'
 import { confirmDiscardDraft } from '../editor/editor-dirty.ts'
+import { moveDraftBackup } from '../editor/editor-draft-backup.ts'
 import { allLeaves } from '../shell/state.ts'
 import { baseName, isWithinWorkspace, relativeTo, resolveSidebarPath } from './paths.ts'
 
@@ -250,6 +251,9 @@ export function retargetPathTabs(ctx: Context, store: SidebarStore, oldPath: str
     // The announcement has to match what the editor will see: it compares the
     // path it holds (the tab's own spelling) with the one written here.
     markRetargetedPath(tab.key, tab.path, moved)
+    // No editor is there to do it while another session is on screen.
+    if (tab.scopeSessionId !== undefined)
+      moveDraftBackup(tab.scopeSessionId, tab.path, moved)
     service.updateTab(tab.id, {
       path: moved,
       // Only a DERIVED title follows the new name: `baseName(tab.path)` is the

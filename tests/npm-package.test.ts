@@ -1,6 +1,6 @@
 /** What the npm package adds to the launcher. `scripts/check-install.mjs` installs the real package. */
 import { describe, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { engineDir, packagedEngine, writeAnchor } from '../packages/launcher/src/engine.ts'
@@ -130,6 +130,25 @@ describe('uninstall', () => {
     removeInstallation(home)
     expect(readdirSync(engines)).toEqual(['src'])
     expect(readFileSync(join(engines, 'src/main.c'), 'utf8')).toBe('mine')
+  })
+
+  test('leaves an engine folder that is a link or a file, and says so', () => {
+    const home = used()
+    const engines = join(home, 'engine')
+    const elsewhere = join(temp(), 'engines')
+    renameSync(engines, elsewhere)
+    symlinkSync(elsewhere, engines, 'junction')
+    expect(removeInstallation(home)).toBe(engines)
+    expect(readdirSync(elsewhere)).toEqual([upstream.tag])
+    expect(existsSync(join(engines, upstream.tag, 'package.json'))).toBe(true)
+    // The rest is still removed.
+    expect(existsSync(join(profileDir(home), 'node_modules/@bundsh/banner'))).toBe(false)
+    unlinkSync(engines)
+    writeFileSync(engines, 'mine')
+    expect(removeInstallation(home)).toBe(engines)
+    expect(readFileSync(engines, 'utf8')).toBe('mine')
+    unlinkSync(engines)
+    expect(removeInstallation(home)).toBeUndefined()
   })
 
   test('--purge deletes everything, also behind a link, but not the plugins the profile links to', () => {

@@ -76,6 +76,7 @@ test('icons that could run or load something are refused', () => {
   for (const bad of [
     svg('<script>x</script>'), svg('', 'onload="x"'), svg('', 'ONLOAD = x'), svg('<path/onclick="x"/>'), svg('<foreignObject/>'), svg('<image href="https://a.example/x.png"/>'),
     svg('<a xlink:href="javascript:x"/>'), svg('<path fill="url(https://a.example)"/>'), svg('<path style="fill:URL( \'//a.example\')"/>'), svg('<path style="fill:u\\72l(//a.example)"/>'), svg('<style>@import "x"</style>'),
+    svg('<path style="fill:image-set(\'https://a.example\' 1x)"/>'), svg('<path style="mask:-webkit-Image-Set( \'//a.example\' 1x)"/>'), svg('<path style="mask:image(\'//a.example\')"/>'),
     svg('<path fill="&#117;rl(//a.example)"/>'), `<!DOCTYPE svg [<!ENTITY a "b">]>${svg('')}`, `<?xml-stylesheet href="x"?>${svg('')}`, 'plain text', svg('x'.repeat(70_000)),
   ]) expect([bad.slice(0, 90), svgProblem(bad)]).toEqual([bad.slice(0, 90), expect.any(String)])
 
