@@ -5,7 +5,7 @@ Files, an editor, Git, tasks and terminals beside the chat, in the right sidebar
 | Tab | What you get |
 | --- | --- |
 | Files | The workspace as a tree, with search, upload and download. Opens text in an editor, and shows Markdown (with math and Mermaid), HTML, JSON Lines, images, audio and video. PDF, Office files, spreadsheets, CSV and SVG open in the engine's own preview |
-| Git | Changes of the working tree, the branch or the last turn, diffs in one column or side by side, history as a graph, branches. Stage files or single hunks, commit, switch, revert, pick, push and pull (fast-forward only) |
+| Git | Changes of the working tree, the branch or the last turn, diffs in one column or side by side, history as a graph, branches. Stage files or single hunks, commit, amend, stash, create, rename, delete and switch branches, revert, pick, fetch, push and pull (fast-forward only) |
 | Tasks | The child agents, workflows and background jobs of the session |
 | Terminal | Shells in the bottom panel. Those in the right sidebar still come from the engine and [ghostty](../ghostty) |
 
@@ -20,6 +20,15 @@ Above the changes in the Git tab you choose what they show:
 **Split** in the header of a diff shows the old and the new lines side by side. All diffs in this browser follow that choice. Where there is no room for two columns, they show one until there is.
 
 In **Working tree**, each hunk of a file has its own **Stage hunk** and **Discard hunk**, and **Unstage hunk** once it is staged. Discard asks first. If the file changed after you opened the diff, nothing happens and you see the new diff. New, deleted, renamed and binary files, links, and files in a conflict have no such buttons: stage or discard them as a whole.
+
+The **⋯** menu of the changes has the rest:
+
+- **Fetch** updates the remote branches and changes nothing of yours.
+- **Amend last commit** adds what is staged to the last commit. If you typed a commit message, it replaces the old one. It is refused if a remote branch already has the commit, as far as your last fetch, pull or push shows.
+- **Stashes** puts your uncommitted changes aside, lists the newest 100 stashes, and applies or deletes one. Applying keeps the stash. All worktrees of a repository share the list.
+- **Create branch**, **Rename this branch** and **Delete branch**. Git refuses to delete a branch with commits that are not merged. All of this is only on your computer: a branch on the remote stays as it is.
+
+While a merge, cherry-pick or revert is not finished, a line above the changes says so and offers to abort it. A rebase has to be finished or aborted in a terminal.
 
 The branch and the number of changed lines beside the message box, such as `main +12 -4`, open the Git tab. New files that Git does not track yet are not counted.
 
@@ -46,7 +55,7 @@ A repository's configuration can name programs for Git to run, and an agent may 
   - A credential helper, SSH command or signing program set by the repository. Your own, from `~/.gitconfig`, are used. In a partial clone this also stops commands that may have to fetch, such as switching branches. When LFS downloads files, it gets your programs instead of the repository's.
   - A folder that is set up to use another repository: a `.git` file or link, or `core.worktree`, that leads elsewhere. An agent could have your commits land there. Submodules and linked worktrees work, because their repository names the folder in return. One made with `git init --separate-git-dir` does not, so it needs a terminal.
 - Hooks that only react, such as `post-commit`, are skipped.
-- Pushing to a repository in a folder on this computer, and pulling from one, is refused, because Git would run that repository's programs without this protection. In a partial clone of one, switching branches can be refused too. Use a terminal for it.
+- Pushing to a repository in a folder on this computer, and fetching or pulling from one, is refused, because Git would run that repository's programs without this protection. In a partial clone of one, switching branches can be refused too. Use a terminal for it.
 - Changes inside a submodule are not shown, only that it points to another commit.
 - A repository that belongs to another user is refused, as Git does. The original overrode that.
 - Windows: repositories in a WSL folder are refused. Start `bundsh` inside WSL.
@@ -54,7 +63,7 @@ A repository's configuration can name programs for Git to run, and an agent may 
 ## What it can reach
 
 - **Your files:** like the engine's terminal, the panels can open, change and delete any file that you can, also outside the workspace. Deleting is permanent: there is no trash. The editor does not save through a link, to a file or a folder, that leads out of the workspace, and an upload asks before it replaces files. Only a browser that is signed in to `bundsh` as its owner can ask for it. The model cannot: `sidebar_open` only opens a tab.
-- **The network:** nothing at startup. Git goes online when you push or pull, or when a change such as switching branches needs files that a partial clone or Git LFS has not downloaded yet. Translating, rewriting and suggesting a commit message send the text or the diff to the provider of the session's model. For commit messages you can choose another model in the settings. A Markdown or HTML preview loads the images it names from the web, and an HTML preview runs that page's scripts, in a frame that cannot reach `bundsh`. Those scripts can read, and send, the CSS, scripts, images, fonts and media that the page names in its own folder and below, up to 64 MB. They get nothing else, such as `.env`, and nothing through a link that leads out of that folder.
+- **The network:** nothing at startup. Git goes online when you fetch, push or pull, or when a change such as switching branches needs files that a partial clone or Git LFS has not downloaded yet. Translating, rewriting and suggesting a commit message send the text or the diff to the provider of the session's model. For commit messages you can choose another model in the settings. A Markdown or HTML preview loads the images it names from the web, and an HTML preview runs that page's scripts, in a frame that cannot reach `bundsh`. Those scripts can read, and send, the CSS, scripts, images, fonts and media that the page names in its own folder and below, up to 64 MB. They get nothing else, such as `.env`, and nothing through a link that leads out of that folder.
 - **Programs:** `git`, `fd` or `rg`, `zip` or `tar`, and the system's opener, from `PATH` without the entries that a repository can fill. Only `git` runs in the sandbox. The engine's own `rg` comes before yours, and `fd` and `rg` are also looked for in the usual folders, such as `/opt/homebrew/bin`. Without both, search still works, but slower.
 
 ## Different from the original

@@ -51,3 +51,12 @@ export interface TurnHunk { oldStart: number, oldLines: number, newStart: number
 export type TurnFileDiff
   = | { kind: 'text', path: string, before: boolean, after: boolean, hunks: TurnHunk[] }
     | { kind: 'binary' | 'oversized', path: string }
+
+/** Changes put aside with `git stash`. `id` is the commit that holds them. */
+export interface GitStash {
+  id: string
+  /** In milliseconds. */
+  time: number
+  /** Such as `On main: half done`. */
+  message: string
+}

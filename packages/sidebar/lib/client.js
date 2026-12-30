@@ -628,6 +628,31 @@ window.__ModuleLoader__.load({
 			pull: "拉取",
 			pushError: "推送失败",
 			pullError: "拉取失败",
+			gitFetch: "获取",
+			gitFetchError: "获取失败",
+			gitAmend: "修补上次提交",
+			gitAmendDesc: "将修改提交“{subject}”：加入 {count} 个文件的已暂存更改，并保留原有提交信息。",
+			gitAmendMessageDesc: "将修改提交“{subject}”：加入 {count} 个文件的已暂存更改，并改用新的提交信息“{message}”。",
+			gitBranchName: "分支名称",
+			gitBranchCreate: "创建分支",
+			gitBranchCreateConfirm: "创建并切换",
+			gitBranchRename: "重命名当前分支",
+			gitBranchRenameConfirm: "重命名",
+			gitBranchDelete: "删除分支",
+			gitBranchDeleteDesc: "将删除本机上的分支“{branch}”。如果其中有未合并的提交，Git 会拒绝删除。",
+			gitUnfinished: "有未完成的 {operation}。",
+			gitAbort: "中止 {operation}",
+			gitAbortDesc: "将放弃 {operation}，并把文件恢复到开始之前的状态。已解决的冲突会丢失。",
+			gitStashes: "贮藏",
+			gitStashDesc: "贮藏会把未提交的更改暂时收起，直到你应用它。同一仓库的所有工作树共用此列表。",
+			gitStashMessage: "说明（可选）",
+			gitStashUntracked: "包括新文件",
+			gitStashSave: "贮藏更改",
+			gitStashNone: "没有贮藏",
+			gitStashApply: "应用",
+			gitStashDrop: "删除",
+			gitStashDropTitle: "删除贮藏",
+			gitStashDropDesc: "将删除贮藏“{message}”及其中的更改（不可恢复）。",
 			branch: "分支",
 			worktree: "工作树",
 			checkoutError: "切换分支失败",
@@ -1459,6 +1484,31 @@ window.__ModuleLoader__.load({
 			pull: "Pull",
 			pushError: "Push failed",
 			pullError: "Pull failed",
+			gitFetch: "Fetch",
+			gitFetchError: "Fetch failed",
+			gitAmend: "Amend last commit",
+			gitAmendDesc: "This changes the commit \"{subject}\": it gets what is staged (files: {count}) and keeps its message.",
+			gitAmendMessageDesc: "This changes the commit \"{subject}\": it gets what is staged (files: {count}) and the new message \"{message}\".",
+			gitBranchName: "Branch name",
+			gitBranchCreate: "Create branch",
+			gitBranchCreateConfirm: "Create and switch",
+			gitBranchRename: "Rename this branch",
+			gitBranchRenameConfirm: "Rename",
+			gitBranchDelete: "Delete branch",
+			gitBranchDeleteDesc: "This deletes the branch \"{branch}\" on this computer. Git refuses if it has commits that are not merged.",
+			gitUnfinished: "A {operation} is not finished.",
+			gitAbort: "Abort {operation}",
+			gitAbortDesc: "This gives up the {operation} and brings the files back to how they were before it. Conflicts that you resolved are lost.",
+			gitStashes: "Stashes",
+			gitStashDesc: "A stash puts your uncommitted changes aside until you apply it. All worktrees of a repository share the list.",
+			gitStashMessage: "Message (optional)",
+			gitStashUntracked: "Include new files",
+			gitStashSave: "Stash changes",
+			gitStashNone: "No stashes",
+			gitStashApply: "Apply",
+			gitStashDrop: "Delete",
+			gitStashDropTitle: "Delete stash",
+			gitStashDropDesc: "This deletes the stash \"{message}\" and the changes in it (not recoverable).",
 			branch: "Branch",
 			worktree: "Worktree",
 			checkoutError: "Branch switch failed",
@@ -2831,6 +2881,25 @@ window.__ModuleLoader__.load({
 			gitCommitModel: (scope, signal) => call("git.commit-model", scopePayload(scope, {}), signal),
 			gitBranch: (scope, worktree, signal) => call("git.branch", gitPayload(scope, worktree, {}), signal),
 			gitRepositories: (scope, signal) => call("git.repositories", scopePayload(scope, {}), signal),
+			/** Update the remote branches. Goes online, so only on the user's click. */
+			gitFetch: (scope, worktree) => call("git.fetch", gitPayload(scope, worktree, {})),
+			/** Put the staged changes into the last commit, with its own message or another. */
+			gitAmend: (scope, message, worktree) => call("git.amend", gitPayload(scope, worktree, message === void 0 ? {} : { message })),
+			gitBranchCreate: (scope, name, worktree) => call("git.branch-create", gitPayload(scope, worktree, { name })),
+			gitBranchRename: (scope, branch, name, worktree) => call("git.branch-rename", gitPayload(scope, worktree, {
+				branch,
+				name
+			})),
+			gitBranchDelete: (scope, branch, worktree) => call("git.branch-delete", gitPayload(scope, worktree, { branch })),
+			gitStashes: (scope, worktree, signal) => call("git.stashes", gitPayload(scope, worktree, {}), signal),
+			gitStash: (scope, message, untracked, worktree) => call("git.stash", gitPayload(scope, worktree, {
+				untracked,
+				...message === void 0 ? {} : { message }
+			})),
+			gitStashApply: (scope, id, worktree) => call("git.stash-apply", gitPayload(scope, worktree, { id })),
+			gitStashDrop: (scope, id, worktree) => call("git.stash-drop", gitPayload(scope, worktree, { id })),
+			/** Give up an unfinished merge, cherry-pick or revert. */
+			gitAbort: (scope, operation, worktree) => call("git.abort", gitPayload(scope, worktree, { operation })),
 			gitPublish: (scope, worktree) => call("git.publish", gitPayload(scope, worktree, {})),
 			gitCheckout: (scope, branch, worktree) => call("git.checkout", gitPayload(scope, worktree, { branch })),
 			/** Read-only topological history; stale cursors require a fresh first page. */
@@ -5075,13 +5144,14 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0bundsh-css:src/client/changes/changes.module.css.mjs
-		collectStyle("@bundsh/sidebar/changes.module.css", ".Ovls3a_root{background:var(--dsw-alias-bg-base);height:100%;min-height:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);flex-direction:column;display:flex}.Ovls3a_head{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:stretch;gap:8px;height:36px;padding:0 8px 0 12px;display:flex}.Ovls3a_headAction{align-self:center;margin-left:auto}.Ovls3a_lensTabs{flex:none;align-items:stretch;gap:24px;min-width:0;display:flex}.Ovls3a_lensTab{font:var(--dsw-font-xs-13);color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:none;align-items:center;padding:0;font-weight:500;display:inline-flex;position:relative}.Ovls3a_lensTab:after{content:\"\";background:0 0;border-radius:2px;height:2px;position:absolute;bottom:-1px;left:0;right:0}.Ovls3a_lensTab[aria-selected=true]{color:var(--dsw-alias-state-business-primary)}.Ovls3a_lensTab[aria-selected=true]:after{background:var(--dsw-alias-state-business-primary)}.Ovls3a_lensTab:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-2px}.Ovls3a_lensBody{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_lensBody[hidden]{display:none}.Ovls3a_git{flex-direction:column;flex:1;min-width:0;min-height:0;padding-top:6px;display:flex}.Ovls3a_gitScroll{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow:hidden auto}.Ovls3a_changesSection{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow:hidden}.Ovls3a_repositoriesSection{flex-direction:column;flex:none;min-width:0;max-height:308px;display:flex;overflow:hidden}.Ovls3a_changesBody{flex-direction:column;flex:1;min-height:0;display:flex;overflow:hidden}.Ovls3a_changesSection [data-scm-changes]{flex:1;min-height:0;overflow-y:auto}.Ovls3a_graphSection{flex-direction:column;flex:1;min-height:248px;display:flex;overflow:hidden}.Ovls3a_graphArea{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_scmHeader{border-top:0;align-items:center;min-height:28px;padding:0;display:flex}.Ovls3a_scmHeader h3 button,.Ovls3a_group .Ovls3a_groupHeader h3 button{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);padding:0 6px}.Ovls3a_scmHeader h3 button:hover,.Ovls3a_scmHeader h3 button:active,.Ovls3a_group .Ovls3a_groupHeader h3 button:hover,.Ovls3a_group .Ovls3a_groupHeader h3 button:active{color:var(--dsw-alias-label-primary);background:0 0}.Ovls3a_scmActions{opacity:0;align-items:center;gap:2px;display:flex}.Ovls3a_scmHeader:hover .Ovls3a_scmActions,.Ovls3a_scmHeader:focus-within .Ovls3a_scmActions{opacity:1}@media (hover:none){.Ovls3a_scmActions{opacity:1}}.Ovls3a_gitFooter{border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);flex:none;min-width:0;position:sticky;bottom:0}.Ovls3a_footerRow{align-items:center;min-width:0;min-height:28px;display:flex}.Ovls3a_actionError{white-space:normal;align-items:flex-start;gap:6px;display:flex}.Ovls3a_actionErrorText{white-space:pre-wrap;overflow-wrap:anywhere;flex:1;min-width:0}.Ovls3a_branchMenu{flex:1;min-width:0;display:flex}.Ovls3a_branchButton,.Ovls3a_syncButton{min-width:0;min-height:28px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);cursor:pointer;background:0 0;border:none;align-items:center;gap:5px;padding:3px 8px;display:flex}.Ovls3a_branchButton{text-align:left;flex:1}.Ovls3a_syncButton{max-width:55%}.Ovls3a_branchButton svg,.Ovls3a_syncButton svg{flex:none}.Ovls3a_branchButton span,.Ovls3a_syncButton span{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.Ovls3a_branchButton:hover:not(:disabled),.Ovls3a_syncButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_branchButton:disabled,.Ovls3a_syncButton:disabled{opacity:.45;cursor:default}.Ovls3a_footerRow .Ovls3a_branchButton,.Ovls3a_footerRow .Ovls3a_syncButton{border-radius:var(--dsw-radius-sm);min-height:28px;font:var(--dsw-font-xxxs-11);border:0;padding:3px 8px}.Ovls3a_footerRow .Ovls3a_branchButton{text-align:left;flex:1;justify-content:flex-start}.Ovls3a_footerRow .Ovls3a_syncButton{justify-content:flex-end}.Ovls3a_group{flex-direction:column;padding-bottom:2px;display:flex}.Ovls3a_group .Ovls3a_groupHeader{z-index:2;background:var(--dsw-alias-bg-base);border-top:0;gap:4px;position:sticky;top:0}.Ovls3a_countPill{box-sizing:border-box;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-interactive-bg-hover);min-width:20px;height:20px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-strong-11);font-variant-numeric:tabular-nums;flex:none;justify-content:center;align-items:center;padding:0 4px;font-size:10px;line-height:1;display:inline-flex}.Ovls3a_group .Ovls3a_headerAction{opacity:0;transition:opacity .12s var(--ds-ease-in-out)}.Ovls3a_group .Ovls3a_groupHeader:hover .Ovls3a_headerAction,.Ovls3a_group .Ovls3a_groupHeader:focus-within .Ovls3a_headerAction{opacity:1}@media (hover:none){.Ovls3a_group .Ovls3a_headerAction{opacity:1}}.Ovls3a_tree{flex-direction:column;display:flex}.Ovls3a_dirRow{min-width:0;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer;text-align:left;background:0 0;border:none;flex:1;align-items:center;gap:6px;padding:0;display:flex}.Ovls3a_dirRow:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.Ovls3a_chevron{color:var(--dsw-alias-label-tertiary);transition:transform .14s var(--ds-ease-in-out);flex:none;display:inline-flex}.Ovls3a_chevron[data-open=true]{transform:rotate(90deg)}.Ovls3a_dirLabel{flex:1;align-items:center;min-width:0;display:flex}.Ovls3a_dirPath{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);flex:0 auto;overflow:hidden}.Ovls3a_dirName{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);flex:0 auto;overflow:hidden}.Ovls3a_row{min-height:28px;animation:Ovls3a_dsh-row-in .15s var(--ds-ease-in-out);align-items:center;gap:6px;padding:0 6px;display:flex;position:relative}.Ovls3a_row:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_row[data-selected=true],.Ovls3a_opRow[data-selected=true]{background:var(--dsw-alias-interactive-bg-active)}.Ovls3a_row[data-selected=true]:before,.Ovls3a_opRow[data-selected=true]:before{content:\"\";background:var(--dsw-alias-state-business-primary);border-radius:1px;width:2px;position:absolute;top:4px;bottom:4px;left:0}.Ovls3a_guide{border-left:1px solid var(--dsw-alias-border-l1);width:0;position:absolute;top:0;bottom:0}.Ovls3a_rowMain{cursor:pointer;text-align:left;background:0 0;border:none;flex:1;align-items:center;gap:6px;min-width:0;padding:0;display:flex}.Ovls3a_rowMain:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.Ovls3a_rowIcon{flex:none;align-items:center;display:inline-flex}.Ovls3a_rowName{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);flex:1;overflow:hidden}.Ovls3a_lineCounts{font:var(--dsw-font-xxxs-11);font-family:var(--ds-font-family-code,monospace);font-variant-numeric:tabular-nums;flex:none;gap:5px;display:inline-flex}.Ovls3a_lineNote{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);white-space:nowrap;flex:none}.Ovls3a_row .Ovls3a_rowAction,.Ovls3a_group .Ovls3a_headerAction{width:20px;height:20px}.Ovls3a_row .Ovls3a_rowDiscard{margin-right:-4px}.Ovls3a_row:not(:hover):not(:focus-within) .Ovls3a_rowAction{opacity:0}@media (hover:none){.Ovls3a_row:not(:hover):not(:focus-within) .Ovls3a_rowAction{opacity:1}}.Ovls3a_messageBox{padding:4px 8px 8px;display:flex}.Ovls3a_commitInputWrap{box-sizing:border-box;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);flex:1;align-items:center;gap:6px;min-width:0;min-height:32px;padding:0 4px 0 8px;display:flex;position:relative}.Ovls3a_commitInputWrap:focus-within{border-color:var(--dsw-alias-state-business-primary)}.Ovls3a_commitInputWrap .Ovls3a_commitInput:focus-visible{outline:none}.Ovls3a_commitInput{min-width:0;height:22px;min-height:22px;max-height:132px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-s-14);resize:none;background:0 0;border:none;outline:none;flex:1;margin:4px 0;padding:0;line-height:22px;overflow-y:hidden}.Ovls3a_commitInput::placeholder{color:var(--dsw-alias-label-dimmed)}.Ovls3a_commitInput:disabled{opacity:.5}.Ovls3a_commitInput[data-message-busy=true]{color:#0000;caret-color:#0000}.Ovls3a_commitBusyText{pointer-events:none;font:var(--dsw-font-s-14);background-image:linear-gradient(90deg, var(--dsw-alias-label-tertiary) 0%, var(--dsw-alias-label-primary) 50%, var(--dsw-alias-label-tertiary) 100%);color:#0000;background-size:200% 100%;-webkit-background-clip:text;background-clip:text;align-items:center;padding:0 8px;line-height:22px;animation:2.6s linear infinite Ovls3a_commitSweep;display:flex;position:absolute;inset:0 38px 0 0}@keyframes Ovls3a_commitSweep{0%{background-position:200% 0}to{background-position:-200% 0}}@media (prefers-reduced-motion:reduce){.Ovls3a_commitBusyText{animation:none}}.Ovls3a_suggestButton{width:24px;height:24px;color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:none;border-radius:8px;flex:none;justify-content:center;align-self:flex-start;align-items:center;margin-top:3px;padding:0;display:inline-flex}.Ovls3a_suggestButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.Ovls3a_suggestButton:disabled{opacity:.45;cursor:default}.Ovls3a_commitModel{gap:var(--ds-sidebar-space-3);flex-direction:column;padding:0;display:flex}.Ovls3a_commitSettingRow{border-bottom:0;padding:0}.Ovls3a_commitModelMenuRoot{width:100%;display:block}.Ovls3a_commitModelBox{display:block}.Ovls3a_commitModelCurrent{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);overflow-wrap:anywhere;margin-bottom:4px}.Ovls3a_commitModelInput{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);width:100%;height:26px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:6px;padding:0 6px}.Ovls3a_commitModelInput:disabled{opacity:.45;cursor:default}.Ovls3a_commitModelOption{box-sizing:border-box;width:100%;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);text-align:left;cursor:pointer;background:0 0;border:none;border-radius:4px;align-items:center;gap:8px;padding:4px 6px;display:flex}.Ovls3a_commitModelOption:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_commitModelOptionText{text-overflow:ellipsis;white-space:nowrap;flex:auto;min-width:0;overflow:hidden}.Ovls3a_commitModelOptionNote{white-space:nowrap;min-width:max-content;color:var(--dsw-alias-label-tertiary);flex:none}.Ovls3a_session{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_filterRow{flex-wrap:wrap;flex:none;gap:4px;padding:6px 12px;display:flex}.Ovls3a_sessionList{flex-direction:column;flex:1;gap:4px;min-height:0;margin-top:4px;padding:0 6px 10px;display:flex;overflow-y:auto}.Ovls3a_filePath{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,monospace);flex:1;font-size:11px;overflow:hidden}.Ovls3a_opRow{width:100%;min-height:24px;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;text-align:left;background:0 0;border:0;border-radius:4px;align-items:center;gap:6px;padding:0 5px;font-size:11px;display:flex;position:relative}.Ovls3a_opRow:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_opRow[data-op-error=true]{box-shadow:inset 2px 0 0 var(--dsw-alias-state-error-primary)}.Ovls3a_opMeta{white-space:nowrap;flex:none;align-items:baseline;gap:8px;min-width:0;margin-left:auto;display:inline-flex}.Ovls3a_opTime{color:var(--dsw-alias-label-tertiary);flex:none;font-size:10px}.Ovls3a_opFlag{color:var(--dsw-alias-state-business-primary);flex:none;font-size:10px}.Ovls3a_opFlagError{color:var(--dsw-alias-state-error-primary);flex:none;font-size:10px}.Ovls3a_opSize{color:var(--dsw-alias-label-tertiary);font-size:10px;font-family:var(--ds-font-family-code,monospace);flex:none}.Ovls3a_redactBanner{font:var(--dsw-font-xxxs-strong-11);color:var(--dsw-alias-state-warn-primary);background:var(--dsw-alias-interactive-bg-hover);white-space:nowrap;border-radius:2px;flex:none;padding:2px 8px}.Ovls3a_mdBody{font:var(--dsw-font-xs-13);min-height:0;padding:12px 16px 20px;line-height:1.6;overflow-y:auto}.Ovls3a_htmlPane{flex:1;min-height:0;display:flex}.Ovls3a_htmlFrame{background:var(--dsw-alias-bg-base);border:none;flex:1;width:100%}.Ovls3a_diffPane{border-top:1px solid var(--dsw-alias-border-l1);flex-direction:column;flex:none;min-height:0;display:flex}.Ovls3a_dragHandle{cursor:ns-resize;background:var(--dsw-alias-bg-base);flex:none;height:8px;position:relative}.Ovls3a_dragHandle:after{content:\"\";background:var(--dsw-alias-border-l2);border-radius:1px;width:36px;height:2px;position:absolute;top:3px;left:calc(50% - 18px)}.Ovls3a_dragHandle:hover:after,.Ovls3a_dragHandle:focus-visible:after{background:var(--dsw-alias-state-business-primary)}.Ovls3a_paneStrip{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:2px;height:28px;padding:0 8px;display:flex}.Ovls3a_paneTabs{flex:auto;align-items:center;gap:2px;min-width:0;height:100%;display:flex}.Ovls3a_paneTab{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-strong-11);white-space:nowrap;cursor:pointer;background:0 0;border:none;border-bottom:2px solid #0000;align-self:stretch;align-items:center;padding:0 8px;display:inline-flex}.Ovls3a_paneTab:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.Ovls3a_paneTab[data-active=true]{color:var(--dsw-alias-label-primary);border-bottom-color:var(--dsw-alias-brand-primary)}.Ovls3a_paneTab:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-2px}.Ovls3a_altBody{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_diffHead{border-bottom:1px solid var(--dsw-alias-border-l1);align-items:center;gap:6px;padding:3px 8px 3px 10px;display:flex}.Ovls3a_diffPath{font-family:var(--ds-font-family-code,monospace);white-space:nowrap;text-overflow:ellipsis;color:var(--dsw-alias-label-primary);direction:rtl;flex:1;min-width:0;font-size:11px;overflow:hidden}.Ovls3a_diffStats{font-size:10px;font-family:var(--ds-font-family-code,monospace);flex:none;gap:5px;display:inline-flex}.Ovls3a_paneBody{flex:1;min-height:0;overflow-y:auto}.Ovls3a_readError{border-left:3px solid var(--dsw-alias-state-error-primary);word-break:break-word;margin:6px 8px;padding:6px 10px}.Ovls3a_paneGone{border-top:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:8px;padding:8px 12px;display:flex}@keyframes Ovls3a_dsh-row-in{0%{opacity:0}}.Ovls3a_opRow:focus-visible,.Ovls3a_branchButton:focus-visible,.Ovls3a_syncButton:focus-visible,.Ovls3a_suggestButton:focus-visible,.Ovls3a_select:focus-visible,.Ovls3a_dragHandle:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){.Ovls3a_row{animation:none}}.Ovls3a_viewTabs{margin:0 6px 6px}.Ovls3a_reviewHead{justify-content:space-between;align-items:center;gap:8px;min-height:28px;padding:0 8px 4px;display:flex}.Ovls3a_reviewHead:empty{display:none}.Ovls3a_reviewBase{width:auto;min-width:0}.Ovls3a_reviewAgainst{white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-secondary);align-items:center;gap:6px;display:flex}.Ovls3a_composerChip{border-radius:var(--dsw-radius-sm);min-width:0;height:28px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;background:0 0;border:0;align-items:center;gap:5px;padding:0 6px;display:inline-flex}.Ovls3a_composerChip:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_composerChip:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.Ovls3a_composerChip svg{flex:none}.Ovls3a_composerChip [data-sign=add]{color:var(--dsw-alias-state-success-primary)}.Ovls3a_composerChip [data-sign=del]{color:var(--dsw-alias-state-error-primary)}.Ovls3a_composerBranch{text-overflow:ellipsis;max-width:100px;overflow:hidden}");
+		collectStyle("@bundsh/sidebar/changes.module.css", ".Ovls3a_root{background:var(--dsw-alias-bg-base);height:100%;min-height:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);flex-direction:column;display:flex}.Ovls3a_head{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:stretch;gap:8px;height:36px;padding:0 8px 0 12px;display:flex}.Ovls3a_headAction{align-self:center;margin-left:auto}.Ovls3a_lensTabs{flex:none;align-items:stretch;gap:24px;min-width:0;display:flex}.Ovls3a_lensTab{font:var(--dsw-font-xs-13);color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:none;align-items:center;padding:0;font-weight:500;display:inline-flex;position:relative}.Ovls3a_lensTab:after{content:\"\";background:0 0;border-radius:2px;height:2px;position:absolute;bottom:-1px;left:0;right:0}.Ovls3a_lensTab[aria-selected=true]{color:var(--dsw-alias-state-business-primary)}.Ovls3a_lensTab[aria-selected=true]:after{background:var(--dsw-alias-state-business-primary)}.Ovls3a_lensTab:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-2px}.Ovls3a_lensBody{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_lensBody[hidden]{display:none}.Ovls3a_git{flex-direction:column;flex:1;min-width:0;min-height:0;padding-top:6px;display:flex}.Ovls3a_gitScroll{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow:hidden auto}.Ovls3a_changesSection{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow:hidden}.Ovls3a_repositoriesSection{flex-direction:column;flex:none;min-width:0;max-height:308px;display:flex;overflow:hidden}.Ovls3a_changesBody{flex-direction:column;flex:1;min-height:0;display:flex;overflow:hidden}.Ovls3a_changesSection [data-scm-changes]{flex:1;min-height:0;overflow-y:auto}.Ovls3a_graphSection{flex-direction:column;flex:1;min-height:248px;display:flex;overflow:hidden}.Ovls3a_graphArea{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_scmHeader{border-top:0;align-items:center;min-height:28px;padding:0;display:flex}.Ovls3a_scmHeader h3 button,.Ovls3a_group .Ovls3a_groupHeader h3 button{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);padding:0 6px}.Ovls3a_scmHeader h3 button:hover,.Ovls3a_scmHeader h3 button:active,.Ovls3a_group .Ovls3a_groupHeader h3 button:hover,.Ovls3a_group .Ovls3a_groupHeader h3 button:active{color:var(--dsw-alias-label-primary);background:0 0}.Ovls3a_scmActions{opacity:0;align-items:center;gap:2px;display:flex}.Ovls3a_scmHeader:hover .Ovls3a_scmActions,.Ovls3a_scmHeader:focus-within .Ovls3a_scmActions{opacity:1}@media (hover:none){.Ovls3a_scmActions{opacity:1}}.Ovls3a_gitFooter{border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);flex:none;min-width:0;position:sticky;bottom:0}.Ovls3a_footerRow{align-items:center;min-width:0;min-height:28px;display:flex}.Ovls3a_actionError{white-space:normal;align-items:flex-start;gap:6px;display:flex}.Ovls3a_actionErrorText{white-space:pre-wrap;overflow-wrap:anywhere;flex:1;min-width:0}.Ovls3a_branchMenu{flex:1;min-width:0;display:flex}.Ovls3a_branchButton,.Ovls3a_syncButton{min-width:0;min-height:28px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-11);cursor:pointer;background:0 0;border:none;align-items:center;gap:5px;padding:3px 8px;display:flex}.Ovls3a_branchButton{text-align:left;flex:1}.Ovls3a_syncButton{max-width:55%}.Ovls3a_branchButton svg,.Ovls3a_syncButton svg{flex:none}.Ovls3a_branchButton span,.Ovls3a_syncButton span{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}.Ovls3a_branchButton:hover:not(:disabled),.Ovls3a_syncButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_branchButton:disabled,.Ovls3a_syncButton:disabled{opacity:.45;cursor:default}.Ovls3a_footerRow .Ovls3a_branchButton,.Ovls3a_footerRow .Ovls3a_syncButton{border-radius:var(--dsw-radius-sm);min-height:28px;font:var(--dsw-font-xxxs-11);border:0;padding:3px 8px}.Ovls3a_footerRow .Ovls3a_branchButton{text-align:left;flex:1;justify-content:flex-start}.Ovls3a_footerRow .Ovls3a_syncButton{justify-content:flex-end}.Ovls3a_group{flex-direction:column;padding-bottom:2px;display:flex}.Ovls3a_group .Ovls3a_groupHeader{z-index:2;background:var(--dsw-alias-bg-base);border-top:0;gap:4px;position:sticky;top:0}.Ovls3a_countPill{box-sizing:border-box;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-interactive-bg-hover);min-width:20px;height:20px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-strong-11);font-variant-numeric:tabular-nums;flex:none;justify-content:center;align-items:center;padding:0 4px;font-size:10px;line-height:1;display:inline-flex}.Ovls3a_group .Ovls3a_headerAction{opacity:0;transition:opacity .12s var(--ds-ease-in-out)}.Ovls3a_group .Ovls3a_groupHeader:hover .Ovls3a_headerAction,.Ovls3a_group .Ovls3a_groupHeader:focus-within .Ovls3a_headerAction{opacity:1}@media (hover:none){.Ovls3a_group .Ovls3a_headerAction{opacity:1}}.Ovls3a_tree{flex-direction:column;display:flex}.Ovls3a_dirRow{min-width:0;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer;text-align:left;background:0 0;border:none;flex:1;align-items:center;gap:6px;padding:0;display:flex}.Ovls3a_dirRow:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.Ovls3a_chevron{color:var(--dsw-alias-label-tertiary);transition:transform .14s var(--ds-ease-in-out);flex:none;display:inline-flex}.Ovls3a_chevron[data-open=true]{transform:rotate(90deg)}.Ovls3a_dirLabel{flex:1;align-items:center;min-width:0;display:flex}.Ovls3a_dirPath{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);flex:0 auto;overflow:hidden}.Ovls3a_dirName{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);flex:0 auto;overflow:hidden}.Ovls3a_row{min-height:28px;animation:Ovls3a_dsh-row-in .15s var(--ds-ease-in-out);align-items:center;gap:6px;padding:0 6px;display:flex;position:relative}.Ovls3a_row:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_row[data-selected=true],.Ovls3a_opRow[data-selected=true]{background:var(--dsw-alias-interactive-bg-active)}.Ovls3a_row[data-selected=true]:before,.Ovls3a_opRow[data-selected=true]:before{content:\"\";background:var(--dsw-alias-state-business-primary);border-radius:1px;width:2px;position:absolute;top:4px;bottom:4px;left:0}.Ovls3a_guide{border-left:1px solid var(--dsw-alias-border-l1);width:0;position:absolute;top:0;bottom:0}.Ovls3a_rowMain{cursor:pointer;text-align:left;background:0 0;border:none;flex:1;align-items:center;gap:6px;min-width:0;padding:0;display:flex}.Ovls3a_rowMain:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.Ovls3a_rowIcon{flex:none;align-items:center;display:inline-flex}.Ovls3a_rowName{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);flex:1;overflow:hidden}.Ovls3a_lineCounts{font:var(--dsw-font-xxxs-11);font-family:var(--ds-font-family-code,monospace);font-variant-numeric:tabular-nums;flex:none;gap:5px;display:inline-flex}.Ovls3a_lineNote{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);white-space:nowrap;flex:none}.Ovls3a_row .Ovls3a_rowAction,.Ovls3a_group .Ovls3a_headerAction{width:20px;height:20px}.Ovls3a_row .Ovls3a_rowDiscard{margin-right:-4px}.Ovls3a_row:not(:hover):not(:focus-within) .Ovls3a_rowAction{opacity:0}@media (hover:none){.Ovls3a_row:not(:hover):not(:focus-within) .Ovls3a_rowAction{opacity:1}}.Ovls3a_messageBox{padding:4px 8px 8px;display:flex}.Ovls3a_commitInputWrap{box-sizing:border-box;border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1);flex:1;align-items:center;gap:6px;min-width:0;min-height:32px;padding:0 4px 0 8px;display:flex;position:relative}.Ovls3a_commitInputWrap:focus-within{border-color:var(--dsw-alias-state-business-primary)}.Ovls3a_commitInputWrap .Ovls3a_commitInput:focus-visible{outline:none}.Ovls3a_commitInput{min-width:0;height:22px;min-height:22px;max-height:132px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-s-14);resize:none;background:0 0;border:none;outline:none;flex:1;margin:4px 0;padding:0;line-height:22px;overflow-y:hidden}.Ovls3a_commitInput::placeholder{color:var(--dsw-alias-label-dimmed)}.Ovls3a_commitInput:disabled{opacity:.5}.Ovls3a_commitInput[data-message-busy=true]{color:#0000;caret-color:#0000}.Ovls3a_commitBusyText{pointer-events:none;font:var(--dsw-font-s-14);background-image:linear-gradient(90deg, var(--dsw-alias-label-tertiary) 0%, var(--dsw-alias-label-primary) 50%, var(--dsw-alias-label-tertiary) 100%);color:#0000;background-size:200% 100%;-webkit-background-clip:text;background-clip:text;align-items:center;padding:0 8px;line-height:22px;animation:2.6s linear infinite Ovls3a_commitSweep;display:flex;position:absolute;inset:0 38px 0 0}@keyframes Ovls3a_commitSweep{0%{background-position:200% 0}to{background-position:-200% 0}}@media (prefers-reduced-motion:reduce){.Ovls3a_commitBusyText{animation:none}}.Ovls3a_suggestButton{width:24px;height:24px;color:var(--dsw-alias-label-tertiary);cursor:pointer;background:0 0;border:none;border-radius:8px;flex:none;justify-content:center;align-self:flex-start;align-items:center;margin-top:3px;padding:0;display:inline-flex}.Ovls3a_suggestButton:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.Ovls3a_suggestButton:disabled{opacity:.45;cursor:default}.Ovls3a_commitModel{gap:var(--ds-sidebar-space-3);flex-direction:column;padding:0;display:flex}.Ovls3a_commitSettingRow{border-bottom:0;padding:0}.Ovls3a_commitModelMenuRoot{width:100%;display:block}.Ovls3a_commitModelBox{display:block}.Ovls3a_commitModelCurrent{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);overflow-wrap:anywhere;margin-bottom:4px}.Ovls3a_commitModelInput{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);width:100%;height:26px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:6px;padding:0 6px}.Ovls3a_commitModelInput:disabled{opacity:.45;cursor:default}.Ovls3a_commitModelOption{box-sizing:border-box;width:100%;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);text-align:left;cursor:pointer;background:0 0;border:none;border-radius:4px;align-items:center;gap:8px;padding:4px 6px;display:flex}.Ovls3a_commitModelOption:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_commitModelOptionText{text-overflow:ellipsis;white-space:nowrap;flex:auto;min-width:0;overflow:hidden}.Ovls3a_commitModelOptionNote{white-space:nowrap;min-width:max-content;color:var(--dsw-alias-label-tertiary);flex:none}.Ovls3a_session{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_filterRow{flex-wrap:wrap;flex:none;gap:4px;padding:6px 12px;display:flex}.Ovls3a_sessionList{flex-direction:column;flex:1;gap:4px;min-height:0;margin-top:4px;padding:0 6px 10px;display:flex;overflow-y:auto}.Ovls3a_filePath{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,monospace);flex:1;font-size:11px;overflow:hidden}.Ovls3a_opRow{width:100%;min-height:24px;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer;text-align:left;background:0 0;border:0;border-radius:4px;align-items:center;gap:6px;padding:0 5px;font-size:11px;display:flex;position:relative}.Ovls3a_opRow:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_opRow[data-op-error=true]{box-shadow:inset 2px 0 0 var(--dsw-alias-state-error-primary)}.Ovls3a_opMeta{white-space:nowrap;flex:none;align-items:baseline;gap:8px;min-width:0;margin-left:auto;display:inline-flex}.Ovls3a_opTime{color:var(--dsw-alias-label-tertiary);flex:none;font-size:10px}.Ovls3a_opFlag{color:var(--dsw-alias-state-business-primary);flex:none;font-size:10px}.Ovls3a_opFlagError{color:var(--dsw-alias-state-error-primary);flex:none;font-size:10px}.Ovls3a_opSize{color:var(--dsw-alias-label-tertiary);font-size:10px;font-family:var(--ds-font-family-code,monospace);flex:none}.Ovls3a_redactBanner{font:var(--dsw-font-xxxs-strong-11);color:var(--dsw-alias-state-warn-primary);background:var(--dsw-alias-interactive-bg-hover);white-space:nowrap;border-radius:2px;flex:none;padding:2px 8px}.Ovls3a_mdBody{font:var(--dsw-font-xs-13);min-height:0;padding:12px 16px 20px;line-height:1.6;overflow-y:auto}.Ovls3a_htmlPane{flex:1;min-height:0;display:flex}.Ovls3a_htmlFrame{background:var(--dsw-alias-bg-base);border:none;flex:1;width:100%}.Ovls3a_diffPane{border-top:1px solid var(--dsw-alias-border-l1);flex-direction:column;flex:none;min-height:0;display:flex}.Ovls3a_dragHandle{cursor:ns-resize;background:var(--dsw-alias-bg-base);flex:none;height:8px;position:relative}.Ovls3a_dragHandle:after{content:\"\";background:var(--dsw-alias-border-l2);border-radius:1px;width:36px;height:2px;position:absolute;top:3px;left:calc(50% - 18px)}.Ovls3a_dragHandle:hover:after,.Ovls3a_dragHandle:focus-visible:after{background:var(--dsw-alias-state-business-primary)}.Ovls3a_paneStrip{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:2px;height:28px;padding:0 8px;display:flex}.Ovls3a_paneTabs{flex:auto;align-items:center;gap:2px;min-width:0;height:100%;display:flex}.Ovls3a_paneTab{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxxs-strong-11);white-space:nowrap;cursor:pointer;background:0 0;border:none;border-bottom:2px solid #0000;align-self:stretch;align-items:center;padding:0 8px;display:inline-flex}.Ovls3a_paneTab:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.Ovls3a_paneTab[data-active=true]{color:var(--dsw-alias-label-primary);border-bottom-color:var(--dsw-alias-brand-primary)}.Ovls3a_paneTab:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-2px}.Ovls3a_altBody{flex-direction:column;flex:1;min-height:0;display:flex}.Ovls3a_diffHead{border-bottom:1px solid var(--dsw-alias-border-l1);align-items:center;gap:6px;padding:3px 8px 3px 10px;display:flex}.Ovls3a_diffPath{font-family:var(--ds-font-family-code,monospace);white-space:nowrap;text-overflow:ellipsis;color:var(--dsw-alias-label-primary);direction:rtl;flex:1;min-width:0;font-size:11px;overflow:hidden}.Ovls3a_diffStats{font-size:10px;font-family:var(--ds-font-family-code,monospace);flex:none;gap:5px;display:inline-flex}.Ovls3a_paneBody{flex:1;min-height:0;overflow-y:auto}.Ovls3a_readError{border-left:3px solid var(--dsw-alias-state-error-primary);word-break:break-word;margin:6px 8px;padding:6px 10px}.Ovls3a_paneGone{border-top:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:8px;padding:8px 12px;display:flex}@keyframes Ovls3a_dsh-row-in{0%{opacity:0}}.Ovls3a_opRow:focus-visible,.Ovls3a_branchButton:focus-visible,.Ovls3a_syncButton:focus-visible,.Ovls3a_suggestButton:focus-visible,.Ovls3a_select:focus-visible,.Ovls3a_dragHandle:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){.Ovls3a_row{animation:none}}.Ovls3a_viewTabs{margin:0 6px 6px}.Ovls3a_reviewHead{justify-content:space-between;align-items:center;gap:8px;min-height:28px;padding:0 8px 4px;display:flex}.Ovls3a_reviewHead:empty{display:none}.Ovls3a_reviewBase{width:auto;min-width:0}.Ovls3a_reviewAgainst{white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-secondary);align-items:center;gap:6px;display:flex}.Ovls3a_composerChip{border-radius:var(--dsw-radius-sm);min-width:0;height:28px;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;background:0 0;border:0;align-items:center;gap:5px;padding:0 6px;display:inline-flex}.Ovls3a_composerChip:hover{background:var(--dsw-alias-interactive-bg-hover)}.Ovls3a_composerChip:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.Ovls3a_composerChip svg{flex:none}.Ovls3a_composerChip [data-sign=add]{color:var(--dsw-alias-state-success-primary)}.Ovls3a_composerChip [data-sign=del]{color:var(--dsw-alias-state-error-primary)}.Ovls3a_composerBranch{text-overflow:ellipsis;max-width:100px;overflow:hidden}.Ovls3a_branchName{margin-bottom:4px}.Ovls3a_stashForm{gap:8px;display:flex}.Ovls3a_stashForm>input{flex:1;min-width:0}.Ovls3a_stashOption{color:var(--dsw-alias-label-secondary);align-items:center;gap:8px;font-size:12px;display:flex}.Ovls3a_stashList{border-top:1px solid var(--dsw-alias-border-l1);flex-direction:column;max-height:40vh;margin:0;padding:0;list-style:none;display:flex;overflow-y:auto}.Ovls3a_stashRow{border-bottom:1px solid var(--dsw-alias-border-l1);align-items:center;gap:8px;padding:6px 0;font-size:12px;display:flex}.Ovls3a_stashText{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-primary);flex:1;overflow:hidden}.Ovls3a_stashTime{color:var(--dsw-alias-label-tertiary);flex:none}.Ovls3a_operation{justify-content:space-between;align-items:center;gap:8px;display:flex}");
 		var changes_module_css_default = {
 			"actionError": ["Ovls3a_actionError"].join(" "),
 			"actionErrorText": ["Ovls3a_actionErrorText"].join(" "),
 			"altBody": ["Ovls3a_altBody"].join(" "),
 			"branchButton": ["Ovls3a_branchButton"].join(" "),
 			"branchMenu": ["Ovls3a_branchMenu"].join(" "),
+			"branchName": ["Ovls3a_branchName"].join(" "),
 			"changesBody": ["Ovls3a_changesBody"].join(" "),
 			"changesSection": ["Ovls3a_changesSection"].join(" "),
 			"chevron": ["Ovls3a_chevron"].join(" "),
@@ -5140,6 +5210,7 @@ window.__ModuleLoader__.load({
 			"opRow": ["Ovls3a_opRow"].join(" "),
 			"opSize": ["Ovls3a_opSize"].join(" "),
 			"opTime": ["Ovls3a_opTime"].join(" "),
+			"operation": ["Ovls3a_operation"].join(" "),
 			"paneBody": ["Ovls3a_paneBody"].join(" "),
 			"paneGone": ["Ovls3a_paneGone"].join(" "),
 			"paneStrip": ["Ovls3a_paneStrip"].join(" "),
@@ -5163,6 +5234,12 @@ window.__ModuleLoader__.load({
 			"select": ["Ovls3a_select"].join(" "),
 			"session": ["Ovls3a_session"].join(" "),
 			"sessionList": ["Ovls3a_sessionList"].join(" "),
+			"stashForm": ["Ovls3a_stashForm"].join(" "),
+			"stashList": ["Ovls3a_stashList"].join(" "),
+			"stashOption": ["Ovls3a_stashOption"].join(" "),
+			"stashRow": ["Ovls3a_stashRow"].join(" "),
+			"stashText": ["Ovls3a_stashText"].join(" "),
+			"stashTime": ["Ovls3a_stashTime"].join(" "),
 			"suggestButton": ["Ovls3a_suggestButton"].join(" "),
 			"syncButton": ["Ovls3a_syncButton"].join(" "),
 			"tree": ["Ovls3a_tree"].join(" "),
@@ -14551,6 +14628,161 @@ window.__ModuleLoader__.load({
 			return totals;
 		}
 		//#endregion
+		//#region src/client/changes/git-dialogs.tsx
+		/** The dialogs of the Git tab's menu that ask for more than a yes: a branch name, and what to do with stashes. */
+		function NameDialog({ request, onClose }) {
+			const [name, setName] = (0, react.useState)(request.value);
+			const trimmed = name.trim();
+			const usable = trimmed !== "" && trimmed !== request.value;
+			const confirm = () => {
+				if (!usable) return;
+				onClose();
+				request.onConfirm(trimmed);
+			};
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Dialog, {
+				open: true,
+				size: "sm",
+				title: request.title,
+				closeLabel: t("cancel"),
+				onClose,
+				footer: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+					onClick: onClose,
+					children: t("cancel")
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+					variant: "primary",
+					disabled: !usable,
+					onClick: confirm,
+					children: request.confirmLabel
+				})] }),
+				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(TextInput, {
+					autoFocus: true,
+					className: changes_module_css_default.branchName,
+					"aria-label": t("gitBranchName"),
+					placeholder: t("gitBranchName"),
+					value: name,
+					spellCheck: false,
+					onChange: (event) => {
+						setName(event.currentTarget.value);
+					},
+					onKeyDown: (event) => {
+						if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+							event.preventDefault();
+							confirm();
+						}
+					}
+				})
+			});
+		}
+		function StashDialog(props) {
+			const { scope, worktree } = props;
+			const [message, setMessage] = (0, react.useState)("");
+			const [untracked, setUntracked] = (0, react.useState)(true);
+			const [stashes, setStashes] = (0, react.useState)(null);
+			const [error, setError] = (0, react.useState)(null);
+			(0, react.useEffect)(() => {
+				const controller = new AbortController();
+				api.gitStashes(scope, worktree, controller.signal).then(setStashes, (reason) => {
+					if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : String(reason));
+				});
+				return () => {
+					controller.abort();
+				};
+			}, []);
+			const save = () => {
+				props.onStash(message.trim() || void 0, untracked);
+			};
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(Dialog, {
+				open: true,
+				size: "md",
+				title: t("gitStashes"),
+				description: t("gitStashDesc"),
+				closeLabel: t("close"),
+				onClose: props.onClose,
+				footer: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+					onClick: props.onClose,
+					children: t("settingsDone")
+				}),
+				children: [
+					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: changes_module_css_default.stashForm,
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(TextInput, {
+							"aria-label": t("gitStashMessage"),
+							placeholder: t("gitStashMessage"),
+							value: message,
+							disabled: !props.dirty,
+							onChange: (event) => {
+								setMessage(event.currentTarget.value);
+							},
+							onKeyDown: (event) => {
+								if (event.key === "Enter" && !event.nativeEvent.isComposing && props.dirty) save();
+							}
+						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+							variant: "primary",
+							disabled: !props.dirty,
+							onClick: save,
+							children: t("gitStashSave")
+						})]
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("label", {
+						className: changes_module_css_default.stashOption,
+						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Checkbox, {
+							checked: untracked,
+							disabled: !props.dirty,
+							onChange: (event) => {
+								setUntracked(event.currentTarget.checked);
+							}
+						}), t("gitStashUntracked")]
+					}),
+					error !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+						kind: "error",
+						role: "alert",
+						children: error
+					}),
+					stashes === null && error === null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+						kind: "loading",
+						children: t("loading")
+					}),
+					stashes?.length === 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+						kind: "empty",
+						children: t("gitStashNone")
+					}),
+					stashes !== null && stashes.length > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("ul", {
+						className: changes_module_css_default.stashList,
+						children: stashes.map((stash) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("li", {
+							className: changes_module_css_default.stashRow,
+							children: [
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: changes_module_css_default.stashText,
+									title: stash.message,
+									children: stash.message
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+									className: changes_module_css_default.stashTime,
+									children: relativeTime(new Date(stash.time).toISOString())
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+									size: "sm",
+									"aria-label": `${t("gitStashApply")}: ${stash.message}`,
+									onClick: () => {
+										props.onApply(stash);
+									},
+									children: t("gitStashApply")
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+									size: "sm",
+									"aria-label": `${t("gitStashDrop")}: ${stash.message}`,
+									onClick: () => {
+										props.onDrop(stash);
+									},
+									children: t("gitStashDrop")
+								})
+							]
+						}, stash.id))
+					})
+				]
+			});
+		}
+		//#endregion
 		//#region src/client/changes/commit-model-settings.tsx
 		/**
 		* The Git card's pinned-model setting: which provider/model drafts commit
@@ -16270,6 +16502,8 @@ window.__ModuleLoader__.load({
 			const [historyMenu, setHistoryMenu] = (0, react.useState)(null);
 			/** The pending destructive action awaiting confirmation. */
 			const [confirm, setConfirm] = (0, react.useState)(null);
+			const [naming, setNaming] = (0, react.useState)(null);
+			const [stashOpen, setStashOpen] = (0, react.useState)(false);
 			/**
 			* Collapsed directory rows, keyed per GROUP + path: a directory that has
 			*  changes on both sides folds independently in each section (and the two
@@ -16661,6 +16895,74 @@ window.__ModuleLoader__.load({
 			/** Pull into the selected checkout (fast-forward only host-side). */
 			const pull = () => {
 				runAction(() => api.gitPull(gitScopeNow(), selectedWorktree), pullError);
+			};
+			const createBranch = () => {
+				const gitScope = gitScopeNow();
+				setNaming({
+					title: t("gitBranchCreate"),
+					confirmLabel: t("gitBranchCreateConfirm"),
+					value: "",
+					onConfirm: (name) => {
+						runAction(() => api.gitBranchCreate(gitScope, name, selectedWorktree));
+					}
+				});
+			};
+			const renameBranch = () => {
+				const gitScope = gitScopeNow();
+				setNaming({
+					title: t("gitBranchRename"),
+					confirmLabel: t("gitBranchRenameConfirm"),
+					value: branch,
+					onConfirm: (name) => {
+						runAction(() => api.gitBranchRename(gitScope, branch, name, selectedWorktree));
+					}
+				});
+			};
+			const deleteBranch = (name) => {
+				const gitScope = gitScopeNow();
+				runConfirmed({
+					title: t("gitBranchDelete"),
+					description: t("gitBranchDeleteDesc", { branch: name }),
+					confirmLabel: t("gitBranchDelete"),
+					onConfirm: () => api.gitBranchDelete(gitScope, name, selectedWorktree)
+				});
+			};
+			/** Names the commit first, because it is the one that changes. */
+			const amend = async () => {
+				const gitScope = gitScopeNow();
+				const generation = scopeGen.current;
+				const message = commitMsg.trim();
+				try {
+					const { subject } = await api.gitCommitInfo(gitScope, "HEAD", selectedWorktree);
+					if (generation !== scopeGen.current) return;
+					runConfirmed({
+						title: t("gitAmend"),
+						description: message === "" ? t("gitAmendDesc", {
+							subject,
+							count: stagedEntries.length
+						}) : t("gitAmendMessageDesc", {
+							subject,
+							count: stagedEntries.length,
+							message
+						}),
+						confirmLabel: t("gitAmend"),
+						onConfirm: async () => {
+							await api.gitAmend(gitScope, message === "" ? void 0 : message, selectedWorktree);
+							if (message !== "" && generation === scopeGen.current) writeDraft("");
+						}
+					});
+				} catch (reason) {
+					if (generation === scopeGen.current) setActionError(errorMessage(reason));
+				}
+			};
+			const abortOperation = (operation) => {
+				const gitScope = gitScopeNow();
+				runConfirmed({
+					title: t("gitAbort", { operation }),
+					description: t("gitAbortDesc", { operation }),
+					confirmLabel: t("gitAbort", { operation }),
+					onConfirm: () => api.gitAbort(gitScope, operation, selectedWorktree)
+				});
 			};
 			const sync = () => {
 				if (!canSync) return;
@@ -17172,6 +17474,11 @@ window.__ModuleLoader__.load({
 															}),
 															items: [
 																{
+																	id: "fetch",
+																	label: t("gitFetch"),
+																	disabled: busy || suggesting
+																},
+																{
 																	id: "pull",
 																	label: t("pull"),
 																	disabled: busy || suggesting || snapshot?.detached === true
@@ -17181,6 +17488,43 @@ window.__ModuleLoader__.load({
 																	label: t("push"),
 																	disabled: busy || suggesting || snapshot?.detached === true
 																},
+																{
+																	type: "separator",
+																	id: "sep-commit"
+																},
+																{
+																	id: "amend",
+																	label: `${t("gitAmend")}…`,
+																	disabled: busy || suggesting || stagedEntries.length === 0 && commitMsg.trim() === "" || mergeEntries.length > 0 || snapshot?.operation !== void 0
+																},
+																{
+																	id: "stashes",
+																	label: `${t("gitStashes")}…`,
+																	disabled: busy || suggesting
+																},
+																{
+																	type: "separator",
+																	id: "sep-branch"
+																},
+																{
+																	id: "branch-create",
+																	label: `${t("gitBranchCreate")}…`,
+																	disabled: busy || suggesting
+																},
+																{
+																	id: "branch-rename",
+																	label: `${t("gitBranchRename")}…`,
+																	disabled: busy || suggesting || branch === "" || snapshot?.detached === true
+																},
+																...branchNames.some((name) => name !== branch) ? [{
+																	id: "branch-delete",
+																	label: t("gitBranchDelete"),
+																	submenu: branchNames.filter((name) => name !== branch).map((name) => ({
+																		id: `delete:${name}`,
+																		label: name,
+																		disabled: busy || suggesting
+																	}))
+																}] : [],
 																...worktrees.length > 1 ? [{
 																	id: "worktrees",
 																	label: t("worktree"),
@@ -17195,6 +17539,12 @@ window.__ModuleLoader__.load({
 																setMoreMenu(null);
 																if (id === "push") push();
 																else if (id === "pull") pull();
+																else if (id === "fetch") runAction(() => api.gitFetch(gitScopeNow(), selectedWorktree), (reason) => `${t("gitFetchError")}: ${errorMessage(reason)}`);
+																else if (id === "amend") amend();
+																else if (id === "stashes") setStashOpen(true);
+																else if (id === "branch-create") createBranch();
+																else if (id === "branch-rename") renameBranch();
+																else if (id.startsWith("delete:")) deleteBranch(id.slice(7));
 																else if (id.startsWith("worktree:")) chooseWorktree(id.slice(9));
 															}
 														})
@@ -17241,6 +17591,20 @@ window.__ModuleLoader__.load({
 															onPreview
 														}, `${view}\u0000${statusKey}`),
 														view === "working" && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
+															snapshot?.operation !== void 0 && snapshot.operation !== "rebase" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+																kind: "warn",
+																children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+																	className: changes_module_css_default.operation,
+																	children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: t("gitUnfinished", { operation: snapshot.operation }) }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+																		size: "sm",
+																		disabled: busy || suggesting,
+																		onClick: () => {
+																			abortOperation(snapshot.operation);
+																		},
+																		children: t("gitAbort", { operation: snapshot.operation })
+																	})]
+																})
+															}),
 															/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 																className: changes_module_css_default.messageBox,
 																"data-message-box": true,
@@ -17625,6 +17989,38 @@ window.__ModuleLoader__.load({
 							y: historyMenu.y
 						},
 						anchor: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {})
+					}),
+					naming !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(NameDialog, {
+						request: naming,
+						onClose: () => {
+							setNaming(null);
+						}
+					}),
+					stashOpen && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(StashDialog, {
+						scope: gitScopeNow(),
+						worktree: selectedWorktree,
+						dirty: entries.length > 0,
+						onClose: () => {
+							setStashOpen(false);
+						},
+						onStash: (message, untracked) => {
+							setStashOpen(false);
+							runAction(() => api.gitStash(gitScopeNow(), message, untracked, selectedWorktree));
+						},
+						onApply: (stash) => {
+							setStashOpen(false);
+							runAction(() => api.gitStashApply(gitScopeNow(), stash.id, selectedWorktree));
+						},
+						onDrop: (stash) => {
+							setStashOpen(false);
+							const gitScope = gitScopeNow();
+							runConfirmed({
+								title: t("gitStashDropTitle"),
+								description: t("gitStashDropDesc", { message: stash.message }),
+								confirmLabel: t("gitStashDrop"),
+								onConfirm: () => api.gitStashDrop(gitScope, stash.id, selectedWorktree)
+							});
+						}
 					}),
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ConfirmDialog, {
 						open: confirm !== null,

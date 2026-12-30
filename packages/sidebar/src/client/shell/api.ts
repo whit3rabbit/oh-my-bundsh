@@ -16,7 +16,7 @@ import type {
  */
 import type { EditLimitReason } from '../../shared/editor-limits.ts'
 import type { GitCommitInfo, GitGraphOptions, GitGraphResult, GitRepository } from '../../shared/git-types.ts'
-import type { BranchChanges, TurnChanges, TurnFileDiff } from '../../shared/review-types.ts'
+import type { BranchChanges, GitStash, TurnChanges, TurnFileDiff } from '../../shared/review-types.ts'
 import type { WorkflowRunView } from '../../shared/workflow-runs.ts'
 import { encodeHtmlUrl } from '../../shared/html-route.ts'
 import { resolveSidebarPath } from '../explorer/paths.ts'
@@ -95,7 +95,7 @@ export interface GitStatusResult {
   ahead?: number
   behind?: number
   detached?: boolean
-  operation?: 'merge' | 'rebase'
+  operation?: 'merge' | 'rebase' | 'cherry-pick' | 'revert'
   entries: GitStatusEntry[]
   /**
    * True when the host capped `entries` (huge untracked set); the panel
@@ -656,6 +656,29 @@ export const api = {
     call<{ current: string, names: string[] }>('git.branch', gitPayload(scope, worktree, {}), signal),
   gitRepositories: (scope: SessionScope, signal?: AbortSignal) =>
     call<GitRepository[]>('git.repositories', scopePayload(scope, {}), signal),
+  /** Update the remote branches. Goes online, so only on the user's click. */
+  gitFetch: (scope: SessionScope, worktree?: string) =>
+    call<{ ok: true }>('git.fetch', gitPayload(scope, worktree, {})),
+  /** Put the staged changes into the last commit, with its own message or another. */
+  gitAmend: (scope: SessionScope, message: string | undefined, worktree?: string) =>
+    call<{ ok: true }>('git.amend', gitPayload(scope, worktree, message === undefined ? {} : { message })),
+  gitBranchCreate: (scope: SessionScope, name: string, worktree?: string) =>
+    call<{ ok: true }>('git.branch-create', gitPayload(scope, worktree, { name })),
+  gitBranchRename: (scope: SessionScope, branch: string, name: string, worktree?: string) =>
+    call<{ ok: true }>('git.branch-rename', gitPayload(scope, worktree, { branch, name })),
+  gitBranchDelete: (scope: SessionScope, branch: string, worktree?: string) =>
+    call<{ ok: true }>('git.branch-delete', gitPayload(scope, worktree, { branch })),
+  gitStashes: (scope: SessionScope, worktree?: string, signal?: AbortSignal) =>
+    call<GitStash[]>('git.stashes', gitPayload(scope, worktree, {}), signal),
+  gitStash: (scope: SessionScope, message: string | undefined, untracked: boolean, worktree?: string) =>
+    call<{ ok: true }>('git.stash', gitPayload(scope, worktree, { untracked, ...(message === undefined ? {} : { message }) })),
+  gitStashApply: (scope: SessionScope, id: string, worktree?: string) =>
+    call<{ ok: true }>('git.stash-apply', gitPayload(scope, worktree, { id })),
+  gitStashDrop: (scope: SessionScope, id: string, worktree?: string) =>
+    call<{ ok: true }>('git.stash-drop', gitPayload(scope, worktree, { id })),
+  /** Give up an unfinished merge, cherry-pick or revert. */
+  gitAbort: (scope: SessionScope, operation: string, worktree?: string) =>
+    call<{ ok: true }>('git.abort', gitPayload(scope, worktree, { operation })),
   gitPublish: (scope: SessionScope, worktree?: string) =>
     call<{ ok: true }>('git.publish', gitPayload(scope, worktree, {})),
   gitCheckout: (scope: SessionScope, branch: string, worktree?: string) =>
