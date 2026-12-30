@@ -45,13 +45,38 @@ export function setLabel(terminal: Terminal, label: string): void {
 export function shareInput(terminal: Terminal, container: HTMLElement): () => void {
   const previousRegion = container.dataset.shortcutRegion
   container.dataset.shortcutRegion = 'terminal'
+  /**
+   * Keys whose press the program got. Kitty applications can request releases, and must get the ones of these keys, or they
+   * stay held. The release of a shortcut, or of a key that went down elsewhere, is not typing and must not take control.
+   */
+  const pressed = new Set<string>()
+  const keyup = (event: KeyboardEvent): void => {
+    if (!pressed.delete(event.code)) event.stopPropagation()
+  }
+  const blur = (): void => {
+    // A click in the terminal takes the focus away and gives it back at once, with keys still held. So look afterwards.
+    setTimeout(() => {
+      const { activeElement } = container.ownerDocument
+      if (!container.ownerDocument.hasFocus() || !container.contains(activeElement)) pressed.clear()
+    })
+  }
   let forwarded: KeyboardEvent | undefined
   const keydown = (event: KeyboardEvent): void => {
     if (event === forwarded) return
     const owner = keyOwner(event, /mac/iu.test(navigator.platform))
-    if (owner === 'terminal') return
+    if (owner === 'terminal') {
+      pressed.add(event.code)
+      return
+    }
     event.stopPropagation()
-    if (owner === 'selectAll') {
+    if (owner === 'copy') {
+      event.preventDefault()
+      // The synchronous copy event also works on HTTP, where navigator.clipboard is absent.
+      const selection = terminal.getSelection()
+      if (selection !== '' && !container.ownerDocument.execCommand?.('copy')) {
+        void navigator.clipboard?.writeText(selection).catch(error => console.warn('bundsh-ghostty: copy failed', error))
+      }
+    } else if (owner === 'selectAll') {
       event.preventDefault()
       terminal.selectAll()
     } else if (owner === 'app') {
@@ -75,6 +100,8 @@ export function shareInput(terminal: Terminal, container: HTMLElement): () => vo
     if (event.target instanceof Element) event.target.classList.toggle(css.composing as string, event.type === 'compositionstart')
   }
   container.addEventListener('keydown', keydown, { capture: true })
+  container.addEventListener('keyup', keyup, { capture: true })
+  container.addEventListener('blur', blur, { capture: true })
   container.addEventListener('copy', copy, { capture: true })
   container.addEventListener('compositionstart', compose)
   container.addEventListener('compositionend', compose)
@@ -84,6 +111,8 @@ export function shareInput(terminal: Terminal, container: HTMLElement): () => vo
     container.removeEventListener('compositionstart', compose)
     container.removeEventListener('compositionend', compose)
     container.removeEventListener('keydown', keydown, { capture: true })
+    container.removeEventListener('keyup', keyup, { capture: true })
+    container.removeEventListener('blur', blur, { capture: true })
     container.removeEventListener('copy', copy, { capture: true })
   }
 }

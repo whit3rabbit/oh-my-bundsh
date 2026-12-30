@@ -86,16 +86,6 @@ export function TerminalBody({ useTabInfo, useTerminal, useTheme, view, failed, 
   )
 }
 
-/**
- * xterm.js reports the person's input and terminal-protocol replies through the same data event, so input that
- * follows a person's gesture within this window counts as typed; IME commits arrive in a later task. Scrolling is
- * not a gesture: xterm turns the wheel into arrow keys on the alternate screen, and reading must not take over.
- */
-const TYPED_INPUT_WINDOW_MS = 250
-const INPUT_GESTURES = ['keydown', 'beforeinput', 'paste', 'compositionend', 'drop', 'pointerdown', 'touchstart'] as const
-/** Focus-in and focus-out reports (DECSET 1004) that xterm.js sends when a click focuses the screen. */
-const FOCUS_REPORTS = new Set(['\x1b[I', '\x1b[O'])
-
 function TerminalScreen({ state, model, visible, label, theme, failed }: {
   state: TerminalViewState
   model: TerminalView
@@ -128,8 +118,24 @@ function TerminalScreen({ state, model, visible, label, theme, failed }: {
     let input: { dispose(): void } | undefined
     let observer: ResizeObserver | undefined
     let disposed = false
-    const gesture = (): void => { gestureAt = performance.now() }
-    let gestureAt = Number.NEGATIVE_INFINITY
+    // Gespenst sends mouse reports synchronously. Hovering and scrolling must leave the agent in control.
+    let pressing = false
+    const press = (): void => { pressing = true }
+    const release = (): void => { pressing = false }
+    const cleanup = (): void => {
+      disposed = true
+      releaseInput?.()
+      ime?.dispose()
+      observer?.disconnect()
+      node.removeEventListener('pointerdown', press, true)
+      node.removeEventListener('pointerdown', release)
+      input?.dispose()
+      palette?.dispose()
+      xterm?.dispose()
+      colors.current = undefined
+      terminal.current = undefined
+      layout.current = undefined
+    }
     try {
       xterm = createTerminal({
         minimumContrastRatio: 4.5, cursorBlink: true, fontSize: measured.fontSize, fontFamily: measured.fontFamily,
@@ -148,11 +154,12 @@ function TerminalScreen({ state, model, visible, label, theme, failed }: {
       terminal.current = activeTerm
       lastRevision.current = 0
       releaseInput = shareInput(activeTerm, node)
-      for (const type of INPUT_GESTURES) node.addEventListener(type, gesture, { capture: true, passive: true })
-      input = activeTerm.onData((data) => {
-        model.write(data, performance.now() - gestureAt < TYPED_INPUT_WINDOW_MS && !FOCUS_REPORTS.has(data))
-      })
-      ime = observeImeCommits(activeTerm, node)
+      node.addEventListener('pointerdown', press, true)
+      node.addEventListener('pointerdown', release)
+      ime = observeImeCommits({
+        onData: activeTerm.onData,
+        input: text => { if (current.current.state.writable) native?.sendText(text) },
+      }, node)
 
       let native: Awaited<Terminal['native']> | undefined
       const place = (): void => {
@@ -177,6 +184,25 @@ function TerminalScreen({ state, model, visible, label, theme, failed }: {
       starting.then(([emulator]) => {
         if (disposed) return
         native = emulator
+        const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
+        /** Whether the program knows of a pressed button. */
+        let held = false
+        input = native.on('input', ({ data, source }) => {
+          const typed = source === 'key' || source === 'text' || source === 'paste' || (source === 'mouse' && pressing)
+          // Older engines only transport text. Replacing a non-UTF-8 coordinate would send a different click.
+          if (source === 'mouse' && data[0] === 27 && data[1] === 91 && data[2] === 77) {
+            const sink: TerminalView & { writeBinary?: (bytes: Uint8Array, typed: boolean) => void } = model
+            if (sink.writeBinary !== undefined) return sink.writeBinary(data, typed)
+            // Bit 64 is the wheel, 32 a movement, and 3 in the lowest two a release.
+            const button = (data[3] as number - 32) & 99
+            const wide = data.some(byte => byte > 127)
+            // Without its release, the program would go on dragging. So that one is sent from the last column that fits.
+            if (wide && !(held && button === 3)) return
+            if (button < 32) held = button !== 3
+            if (wide) return model.write(decoder.decode(data.map(byte => Math.min(byte, 127))), typed)
+          }
+          model.write(decoder.decode(data), typed)
+        })
         native.on('font', place)
         const inputElement = native.element.querySelector('textarea')
         inputElement?.setAttribute('data-terminal-input', '')
@@ -186,32 +212,11 @@ function TerminalScreen({ state, model, visible, label, theme, failed }: {
       observer = new ResizeObserver(place)
       observer.observe(node)
     } catch (error: unknown) {
-      releaseInput?.()
-      ime?.dispose()
-      observer?.disconnect()
-      for (const type of INPUT_GESTURES) node.removeEventListener(type, gesture, { capture: true })
-      input?.dispose()
-      palette?.dispose()
-      xterm?.dispose()
-      colors.current = undefined
-      terminal.current = undefined
-      layout.current = undefined
+      cleanup()
       current.current.failed(error)
       return
     }
-    return () => {
-      disposed = true
-      releaseInput?.()
-      ime?.dispose()
-      observer?.disconnect()
-      for (const type of INPUT_GESTURES) node.removeEventListener(type, gesture, { capture: true })
-      input?.dispose()
-      palette?.dispose()
-      xterm?.dispose()
-      colors.current = undefined
-      terminal.current = undefined
-      layout.current = undefined
-    }
+    return cleanup
   }, [model])
 
   useLayoutEffect(() => {

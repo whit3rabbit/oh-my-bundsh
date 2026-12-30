@@ -10,14 +10,14 @@ const CONTROL = /^[a-z2-8 [\]\\/]$/iu
  * - `app`: a shortcut of the Web UI, or else of the browser.
  * - `compose`: part of a character that an input method or dead key is still composing. The text arrives by itself.
  */
-export function keyOwner(event: Key, mac: boolean): 'terminal' | 'app' | 'compose' | 'selectAll' {
+export function keyOwner(event: Key, mac: boolean): 'terminal' | 'app' | 'compose' | 'selectAll' | 'copy' {
   // 229 is what browsers report for every key an input method takes, also before it says that it is composing.
   if (event.isComposing || event.keyCode === 229) return 'compose'
   if (event.metaKey) return mac && event.code === 'KeyA' && !event.ctrlKey && !event.altKey && !event.shiftKey ? 'selectAll' : 'app'
   if (event.key === 'Dead') return 'compose'
   if (event.ctrlKey && !event.altKey && event.key.length === 1) {
-    // Ctrl+Shift+C and Ctrl+Shift+V copy and paste in gespenst, as in other terminals outside macOS.
-    if (event.shiftKey) return /^[cv_@^?]$/iu.test(event.key) ? 'terminal' : 'app'
+    if (event.shiftKey && (event.code === 'KeyC' || event.key.toLowerCase() === 'c')) return 'copy'
+    if (event.shiftKey) return /^[v_@^?]$/iu.test(event.key) ? 'terminal' : 'app'
     return CONTROL.test(event.key) ? 'terminal' : 'app'
   }
   return 'terminal'

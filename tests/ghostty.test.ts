@@ -1,4 +1,4 @@
-/** What runs here has no browser: that the terminal draws, and falls back to xterm.js, is checked by hand. */
+/** What runs here has no browser: see ghostty-browser.test.ts for the Web UI. */
 import { describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -97,6 +97,8 @@ describe('who gets a key', () => {
     for (const key of ['r', 'f', 'c', 'v', 't']) expect(press(key, { metaKey: true })).toBe('app')
     for (const key of ['`', '1', ',']) expect(press(key, { ctrlKey: true })).toBe('app')
     expect(press('a', { code: 'KeyA', metaKey: true })).toBe('selectAll')
+    expect(press('C', { code: 'KeyC', ctrlKey: true, shiftKey: true }, false)).toBe('copy')
+    expect(press('V', { code: 'KeyV', ctrlKey: true, shiftKey: true }, false)).toBe('terminal')
     expect(press('a', { code: 'KeyA', metaKey: true }, false)).toBe('app')
   })
 
