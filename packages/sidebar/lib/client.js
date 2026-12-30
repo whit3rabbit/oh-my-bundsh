@@ -650,6 +650,10 @@ window.__ModuleLoader__.load({
 			diffSplit: "并排",
 			diffSplitHint: "并排显示旧行和新行",
 			diffSplitNarrow: "面板太窄，无法显示两列",
+			hunkStage: "暂存此块",
+			hunkUnstage: "取消暂存此块",
+			hunkDiscard: "放弃此块",
+			hunkDiscardDesc: "将丢弃「{path}」中这一块的工作区修改（不可恢复）。",
 			diffTooLarge: "文件过大，无法对比",
 			changesGitLens: "Git",
 			graphAllBranches: "所有分支",
@@ -1477,6 +1481,10 @@ window.__ModuleLoader__.load({
 			diffSplit: "Split",
 			diffSplitHint: "Show the old and the new lines side by side",
 			diffSplitNarrow: "The panel is too narrow for two columns",
+			hunkStage: "Stage hunk",
+			hunkUnstage: "Unstage hunk",
+			hunkDiscard: "Discard hunk",
+			hunkDiscardDesc: "This discards the changes of this hunk in \"{path}\" from the worktree (not recoverable).",
 			diffTooLarge: "This file is too large to compare",
 			changesGitLens: "Git",
 			graphAllBranches: "All branches",
@@ -2770,6 +2778,7 @@ window.__ModuleLoader__.load({
 			gitWorktrees: (scope, signal) => call("git.worktrees", scopePayload(scope, {}), signal),
 			gitInit: (scope) => call("git.init", scopePayload(scope, {})),
 			gitStatus: (scope, worktree, signal) => call("git.status", gitPayload(scope, worktree, {}), signal),
+			/** `version` names this exact diff, and is there only if its hunks can be staged one by one. */
 			gitDiff: (scope, path, staged, worktree, signal) => call("git.diff", gitPayload(scope, worktree, {
 				...path !== void 0 ? { path } : {},
 				staged
@@ -2787,6 +2796,8 @@ window.__ModuleLoader__.load({
 				seq,
 				index
 			}), signal),
+			/** Stage, unstage or discard one hunk of the diff `version`. Refused if the file changed since. */
+			gitHunk: (scope, hunk, worktree) => call("git.hunk", gitPayload(scope, worktree, hunk)),
 			gitStage: (scope, path, worktree) => call("git.stage", gitPayload(scope, worktree, { ...path !== void 0 ? { path } : {} })),
 			gitUnstage: (scope, path, worktree) => call("git.unstage", gitPayload(scope, worktree, { ...path !== void 0 ? { path } : {} })),
 			gitCommit: (scope, message, worktree) => call("git.commit", gitPayload(scope, worktree, { message })),
@@ -7939,7 +7950,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0bundsh-css:src/client/diff/diff.module.css.mjs
-		collectStyle("@bundsh/sidebar/diff.module.css", ".oEvX-a_rows{font-family:var(--ds-font-family-code,monospace);padding:4px 0 8px;font-size:11px}.oEvX-a_row{cursor:default;align-items:flex-start;gap:5px;padding:0 10px;line-height:18px;display:flex}.oEvX-a_row[data-folded=true]{cursor:pointer}.oEvX-a_lineNo{width:2.5em;color:var(--dsw-alias-label-tertiary);text-align:right;user-select:none;flex:none;font-size:10px}.oEvX-a_sign{text-align:center;user-select:none;flex:none;width:1em;font-weight:700}.oEvX-a_row[data-kind=del] .oEvX-a_sign,.oEvX-a_row[data-kind=del] .oEvX-a_text{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row[data-kind=add] .oEvX-a_sign,.oEvX-a_row[data-kind=add] .oEvX-a_text{color:var(--dsw-alias-state-success-primary)}.oEvX-a_row[data-kind=mod] .oEvX-a_sign,.oEvX-a_row[data-kind=mod] .oEvX-a_text{color:var(--dsw-alias-state-business-primary)}.oEvX-a_row[data-kind=context] .oEvX-a_sign,.oEvX-a_row[data-kind=context] .oEvX-a_text{color:var(--dsw-alias-label-secondary)}.oEvX-a_row[data-kind=read] .oEvX-a_text{color:var(--dsw-alias-label-primary)}.oEvX-a_row[data-kind=del]{background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent)}.oEvX-a_row[data-kind=add]{background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, transparent)}.oEvX-a_row[data-kind=mod]{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 8%, transparent)}.oEvX-a_row .oEvX-a_text{white-space:pre-wrap;word-break:break-word;flex:1;min-width:0}.oEvX-a_row[data-folded=true] .oEvX-a_text{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.oEvX-a_row[data-kind=meta] .oEvX-a_metaText{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_inlineChange{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 26%, transparent);border-radius:3px;padding:0 1px}.oEvX-a_tokComment{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_tokKeyword{color:color-mix(in oklab, var(--dsw-alias-state-business-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokString{color:color-mix(in oklab, var(--dsw-alias-state-success-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_tokType{color:color-mix(in oklab, var(--dsw-alias-brand-primary) 60%, var(--dsw-alias-state-success-primary))}.oEvX-a_tokNumber{color:var(--dsw-alias-state-warn-primary)}.oEvX-a_tokFunction{color:color-mix(in oklab, var(--dsw-alias-state-warn-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokMacro{color:color-mix(in oklab, var(--dsw-alias-state-error-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_foldRow{padding:0 10px}.oEvX-a_foldRow[data-expandable=true]{cursor:pointer}.oEvX-a_foldRow[data-expandable=true]:hover{background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_foldRow[data-expanded=true]{cursor:default;padding:0}.oEvX-a_foldRow[data-expanded=true] .oEvX-a_foldMarker{display:none}.oEvX-a_foldMarker{color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-interactive-bg-hover);border-radius:4px;align-items:center;gap:5px;margin:2px 0;padding:2px 7px;display:inline-flex}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker{color:var(--dsw-alias-label-secondary)}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker:before{content:\"›\";color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out)}.oEvX-a_expand{width:calc(100% - 20px);margin:4px 10px;display:flex}.oEvX-a_files{flex-direction:column;display:flex}.oEvX-a_fileBlock{border-bottom:1px solid var(--dsw-alias-border-l1);flex-direction:column;display:flex}.oEvX-a_file{width:100%;font:inherit;text-align:left;cursor:pointer;background:0 0;border:0;align-items:center;gap:6px;padding:6px 10px;font-size:11px;display:flex}.oEvX-a_file:disabled{cursor:default}.oEvX-a_file:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_fileChevron{width:12px;color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out);flex:none}.oEvX-a_fileChevronExpanded{transform:rotate(90deg)}.oEvX-a_filePath{font-family:var(--ds-font-family-code,monospace);color:var(--dsw-alias-label-primary);word-break:break-all;min-width:0}.oEvX-a_fileOld{text-overflow:ellipsis;white-space:nowrap;max-width:40%;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,monospace);flex:none;overflow:hidden}.oEvX-a_fileTag{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);border-radius:4px;flex:none;padding:0 5px;font-size:10px;line-height:16px}.oEvX-a_fileStats{font:var(--dsw-font-xxxs-11);flex:none;gap:5px;margin-left:auto;display:inline-flex}.oEvX-a_statAdd{color:var(--dsw-alias-state-success-primary)}.oEvX-a_statDel{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row:focus-visible,.oEvX-a_foldRow:focus-visible,.oEvX-a_file:focus-visible,.oEvX-a_expand:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){.oEvX-a_fileChevron{transition:none}}.oEvX-a_tab{min-width:0;height:100%;min-height:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);background:var(--dsw-alias-bg-base);flex-direction:column;display:flex}.oEvX-a_tabHeader{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:8px;min-height:36px;padding:0 8px 0 12px;display:flex}.oEvX-a_tabTitle{text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;overflow:hidden}.oEvX-a_tabBody{flex:1;min-height:0;overflow-y:auto}.oEvX-a_lineNo,.oEvX-a_fileStats{font-variant-numeric:tabular-nums}@media (pointer:coarse){.oEvX-a_file{min-height:44px}}.oEvX-a_row{position:relative}.oEvX-a_commentButton{width:16px;height:16px;font:700 12px/16px var(--ds-font-family-code,monospace);color:var(--dsw-alias-bg-base);background:var(--dsw-alias-state-business-primary);cursor:pointer;opacity:0;user-select:none;border:0;border-radius:4px;padding:0;position:absolute;top:1px;left:2px}.oEvX-a_row:hover .oEvX-a_commentButton,.oEvX-a_commentButton:focus-visible{opacity:1}.oEvX-a_commentButton:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:1px}@media (hover:none){.oEvX-a_commentButton{opacity:.6}}.oEvX-a_comments{border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);flex-direction:column;flex:none;align-items:flex-end;gap:6px;min-height:0;max-height:50%;padding:8px 10px;display:flex}.oEvX-a_commentList{flex-direction:column;align-self:stretch;gap:8px;min-height:0;padding:2px;display:flex;overflow-y:auto}.oEvX-a_comment{flex-direction:column;flex:none;gap:3px;display:flex}.oEvX-a_commentHead{align-items:center;gap:6px;display:flex}.oEvX-a_commentPlace{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-primary);font:11px var(--ds-font-family-code,monospace);flex:1;overflow:hidden}.oEvX-a_commentQuote{border-left:2px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font:11px/16px var(--ds-font-family-code,monospace);white-space:pre;text-overflow:ellipsis;padding-left:6px;overflow:hidden}.oEvX-a_comment .oEvX-a_commentText{height:38px;min-height:0}.oEvX-a_pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr);display:grid}.oEvX-a_pair .oEvX-a_row{min-width:0}.oEvX-a_pair .oEvX-a_row[data-side=left]{border-right:1px solid var(--dsw-alias-border-l1)}.oEvX-a_row[data-kind=none]{background:var(--dsw-alias-interactive-bg-hover)}");
+		collectStyle("@bundsh/sidebar/diff.module.css", ".oEvX-a_rows{font-family:var(--ds-font-family-code,monospace);padding:4px 0 8px;font-size:11px}.oEvX-a_row{cursor:default;align-items:flex-start;gap:5px;padding:0 10px;line-height:18px;display:flex}.oEvX-a_row[data-folded=true]{cursor:pointer}.oEvX-a_lineNo{width:2.5em;color:var(--dsw-alias-label-tertiary);text-align:right;user-select:none;flex:none;font-size:10px}.oEvX-a_sign{text-align:center;user-select:none;flex:none;width:1em;font-weight:700}.oEvX-a_row[data-kind=del] .oEvX-a_sign,.oEvX-a_row[data-kind=del] .oEvX-a_text{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row[data-kind=add] .oEvX-a_sign,.oEvX-a_row[data-kind=add] .oEvX-a_text{color:var(--dsw-alias-state-success-primary)}.oEvX-a_row[data-kind=mod] .oEvX-a_sign,.oEvX-a_row[data-kind=mod] .oEvX-a_text{color:var(--dsw-alias-state-business-primary)}.oEvX-a_row[data-kind=context] .oEvX-a_sign,.oEvX-a_row[data-kind=context] .oEvX-a_text{color:var(--dsw-alias-label-secondary)}.oEvX-a_row[data-kind=read] .oEvX-a_text{color:var(--dsw-alias-label-primary)}.oEvX-a_row[data-kind=del]{background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent)}.oEvX-a_row[data-kind=add]{background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, transparent)}.oEvX-a_row[data-kind=mod]{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 8%, transparent)}.oEvX-a_row .oEvX-a_text{white-space:pre-wrap;word-break:break-word;flex:1;min-width:0}.oEvX-a_row[data-folded=true] .oEvX-a_text{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.oEvX-a_row[data-kind=meta] .oEvX-a_metaText{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_inlineChange{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 26%, transparent);border-radius:3px;padding:0 1px}.oEvX-a_tokComment{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_tokKeyword{color:color-mix(in oklab, var(--dsw-alias-state-business-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokString{color:color-mix(in oklab, var(--dsw-alias-state-success-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_tokType{color:color-mix(in oklab, var(--dsw-alias-brand-primary) 60%, var(--dsw-alias-state-success-primary))}.oEvX-a_tokNumber{color:var(--dsw-alias-state-warn-primary)}.oEvX-a_tokFunction{color:color-mix(in oklab, var(--dsw-alias-state-warn-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokMacro{color:color-mix(in oklab, var(--dsw-alias-state-error-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_foldRow{padding:0 10px}.oEvX-a_foldRow[data-expandable=true]{cursor:pointer}.oEvX-a_foldRow[data-expandable=true]:hover{background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_foldRow[data-expanded=true]{cursor:default;padding:0}.oEvX-a_foldRow[data-expanded=true] .oEvX-a_foldMarker{display:none}.oEvX-a_foldMarker{color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-interactive-bg-hover);border-radius:4px;align-items:center;gap:5px;margin:2px 0;padding:2px 7px;display:inline-flex}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker{color:var(--dsw-alias-label-secondary)}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker:before{content:\"›\";color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out)}.oEvX-a_expand{width:calc(100% - 20px);margin:4px 10px;display:flex}.oEvX-a_files{flex-direction:column;display:flex}.oEvX-a_fileBlock{border-bottom:1px solid var(--dsw-alias-border-l1);flex-direction:column;display:flex}.oEvX-a_file{width:100%;font:inherit;text-align:left;cursor:pointer;background:0 0;border:0;align-items:center;gap:6px;padding:6px 10px;font-size:11px;display:flex}.oEvX-a_file:disabled{cursor:default}.oEvX-a_file:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_fileChevron{width:12px;color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out);flex:none}.oEvX-a_fileChevronExpanded{transform:rotate(90deg)}.oEvX-a_filePath{font-family:var(--ds-font-family-code,monospace);color:var(--dsw-alias-label-primary);word-break:break-all;min-width:0}.oEvX-a_fileOld{text-overflow:ellipsis;white-space:nowrap;max-width:40%;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,monospace);flex:none;overflow:hidden}.oEvX-a_fileTag{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);border-radius:4px;flex:none;padding:0 5px;font-size:10px;line-height:16px}.oEvX-a_fileStats{font:var(--dsw-font-xxxs-11);flex:none;gap:5px;margin-left:auto;display:inline-flex}.oEvX-a_statAdd{color:var(--dsw-alias-state-success-primary)}.oEvX-a_statDel{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row:focus-visible,.oEvX-a_foldRow:focus-visible,.oEvX-a_file:focus-visible,.oEvX-a_expand:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){.oEvX-a_fileChevron{transition:none}}.oEvX-a_tab{min-width:0;height:100%;min-height:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);background:var(--dsw-alias-bg-base);flex-direction:column;display:flex}.oEvX-a_tabHeader{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:8px;min-height:36px;padding:0 8px 0 12px;display:flex}.oEvX-a_tabTitle{text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;overflow:hidden}.oEvX-a_tabBody{flex:1;min-height:0;overflow-y:auto}.oEvX-a_lineNo,.oEvX-a_fileStats{font-variant-numeric:tabular-nums}@media (pointer:coarse){.oEvX-a_file{min-height:44px}}.oEvX-a_row{position:relative}.oEvX-a_commentButton{width:16px;height:16px;font:700 12px/16px var(--ds-font-family-code,monospace);color:var(--dsw-alias-bg-base);background:var(--dsw-alias-state-business-primary);cursor:pointer;opacity:0;user-select:none;border:0;border-radius:4px;padding:0;position:absolute;top:1px;left:2px}.oEvX-a_row:hover .oEvX-a_commentButton,.oEvX-a_commentButton:focus-visible{opacity:1}.oEvX-a_commentButton:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:1px}@media (hover:none){.oEvX-a_commentButton{opacity:.6}}.oEvX-a_comments{border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);flex-direction:column;flex:none;align-items:flex-end;gap:6px;min-height:0;max-height:50%;padding:8px 10px;display:flex}.oEvX-a_commentList{flex-direction:column;align-self:stretch;gap:8px;min-height:0;padding:2px;display:flex;overflow-y:auto}.oEvX-a_comment{flex-direction:column;flex:none;gap:3px;display:flex}.oEvX-a_commentHead{align-items:center;gap:6px;display:flex}.oEvX-a_commentPlace{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-primary);font:11px var(--ds-font-family-code,monospace);flex:1;overflow:hidden}.oEvX-a_commentQuote{border-left:2px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font:11px/16px var(--ds-font-family-code,monospace);white-space:pre;text-overflow:ellipsis;padding-left:6px;overflow:hidden}.oEvX-a_comment .oEvX-a_commentText{height:38px;min-height:0}.oEvX-a_pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr);display:grid}.oEvX-a_pair .oEvX-a_row{min-width:0}.oEvX-a_pair .oEvX-a_row[data-side=left]{border-right:1px solid var(--dsw-alias-border-l1)}.oEvX-a_row[data-kind=none]{background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_hunkBar{font-family:var(--dsw-font-family);z-index:1;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);justify-content:flex-end;gap:6px;padding:3px 10px;display:flex;position:sticky;top:0}");
 		var diff_module_css_default = {
 			"comment": ["oEvX-a_comment"].join(" "),
 			"commentButton": ["oEvX-a_commentButton"].join(" "),
@@ -7961,6 +7972,7 @@ window.__ModuleLoader__.load({
 			"files": ["oEvX-a_files"].join(" "),
 			"foldMarker": ["oEvX-a_foldMarker"].join(" "),
 			"foldRow": ["oEvX-a_foldRow"].join(" "),
+			"hunkBar": ["oEvX-a_hunkBar"].join(" "),
 			"inlineChange": ["oEvX-a_inlineChange"].join(" "),
 			"lineNo": ["oEvX-a_lineNo"].join(" "),
 			"metaText": ["oEvX-a_metaText"].join(" "),
@@ -9332,7 +9344,7 @@ window.__ModuleLoader__.load({
 			return entries;
 		}
 		/** One file's diff rows: fold chips between hunks, highlighted code rows. */
-		function DiffRows({ segments, lang, resolveFold, comment, split: wanted = false }) {
+		function DiffRows({ segments, lang, resolveFold, comment, split: wanted = false, hunkBar }) {
 			const split = (0, react.useMemo)(() => wanted && hasTwoSides(segments), [wanted, segments]);
 			const [expandedLines, setExpandedLines] = (0, react.useState)(/* @__PURE__ */ new Set());
 			const [expandedFolds, setExpandedFolds] = (0, react.useState)(/* @__PURE__ */ new Set());
@@ -9474,12 +9486,14 @@ window.__ModuleLoader__.load({
 			};
 			const firstHunk = segments.findIndex((segment) => segment.kind === "hunk");
 			let renderedRows = 0;
+			let hunkIndex = -1;
 			const renderSegment = (segment, segIndex) => {
 				if (segment.kind === "hunk") {
+					hunkIndex += 1;
 					const capped = !expandedAll && renderedRows + segment.rows.length > MAX_ROWS;
 					const { nodes, shown } = renderRows(segment.rows, segIndex, capped ? Math.max(MAX_ROWS - renderedRows, 0) : Infinity);
 					renderedRows += shown;
-					return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", { children: nodes }, `hunk-${String(segIndex)}`);
+					return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", { children: [!capped && hunkBar?.(hunkIndex), nodes] }, `hunk-${String(segIndex)}`);
 				}
 				if (foldFailed.has(segIndex)) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 					className: diff_module_css_default.foldRow,
@@ -9668,7 +9682,7 @@ window.__ModuleLoader__.load({
 			return null;
 		}
 		const NO_FILES = { files: [] };
-		function DiffFiles({ parsed: provided, untrackedPath, untrackedContent, resolveFold, comment, split }) {
+		function DiffFiles({ parsed: provided, untrackedPath, untrackedContent, resolveFold, comment, split, hunkBar }) {
 			const parsed = (0, react.useMemo)(() => {
 				if (untrackedPath !== void 0) return { files: [untrackedFile(untrackedPath, untrackedContent ?? "")] };
 				return provided ?? NO_FILES;
@@ -9761,6 +9775,7 @@ window.__ModuleLoader__.load({
 					}), expandable && fileExpanded && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffRows, {
 						segments,
 						split,
+						hunkBar: parsed.files.length === 1 ? hunkBar : void 0,
 						lang: langOfPath(to),
 						resolveFold: resolveFold !== void 0 ? (segment) => loadFold(file, segment) : void 0,
 						comment: comment === void 0 ? void 0 : {
@@ -9844,6 +9859,87 @@ window.__ModuleLoader__.load({
 			};
 		}
 		//#endregion
+		//#region src/client/diff/hunk-actions.tsx
+		/** Stage, Unstage and Discard on each hunk of a file's uncommitted changes, for every panel that shows them. */
+		function useHunkActions(ref, scope, { hunks, reloading, reload }) {
+			const [running, setRunning] = (0, react.useState)(false);
+			const [error, setError] = (0, react.useState)(null);
+			const [asked, setAsked] = (0, react.useState)(null);
+			const current = (0, react.useRef)(ref);
+			current.current = ref;
+			(0, react.useEffect)(() => {
+				setError(null);
+				setAsked(null);
+			}, [ref]);
+			const run = async (action, index, version) => {
+				if (ref?.kind !== "worktree" || running) return;
+				setRunning(true);
+				setError(null);
+				try {
+					await api.gitHunk({
+						...scope,
+						...ref.repoRoot === void 0 ? {} : { repoRoot: ref.repoRoot }
+					}, {
+						path: ref.path,
+						action,
+						index,
+						version
+					}, ref.worktree);
+				} catch (reason) {
+					if (current.current === ref) setError(reason instanceof Error ? reason.message : String(reason));
+				} finally {
+					setRunning(false);
+					setAsked(null);
+					invalidateGitStatus(scope.sessionId);
+					if (current.current === ref) reload();
+				}
+			};
+			const busy = running || reloading;
+			const button = (action, label, index, onClick) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+				size: "sm",
+				disabled: busy,
+				"data-hunk-action": action,
+				"aria-label": `${label} ${String(index + 1)}`,
+				onClick,
+				children: label
+			});
+			return {
+				bar: hunks === void 0 ? void 0 : (index) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+					className: diff_module_css_default.hunkBar,
+					children: hunks.staged ? button("unstage", t("hunkUnstage"), index, () => {
+						run("unstage", index, hunks.version);
+					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [button("discard", t("hunkDiscard"), index, () => {
+						setAsked({
+							index,
+							version: hunks.version
+						});
+					}), button("stage", t("hunkStage"), index, () => {
+						run("stage", index, hunks.version);
+					})] })
+				}),
+				notice: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [error !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+					kind: "error",
+					tone: "inline",
+					role: "alert",
+					children: error
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ConfirmDialog, {
+					open: asked !== null,
+					title: t("hunkDiscard"),
+					description: t("hunkDiscardDesc", { path: ref?.kind === "worktree" ? ref.path : "" }),
+					confirmLabel: t("hunkDiscard"),
+					cancelLabel: t("cancel"),
+					danger: true,
+					busy: running,
+					onConfirm: () => {
+						if (asked !== null) run("discard", asked.index, asked.version);
+					},
+					onClose: () => {
+						setAsked(null);
+					}
+				})] })
+			};
+		}
+		//#endregion
 		//#region src/client/diff/use-git-diff.ts
 		/**
 		* The ONE loader behind every git diff surface: the changes tab's inline
@@ -9867,6 +9963,9 @@ window.__ModuleLoader__.load({
 			const [loading, setLoading] = (0, react.useState)(ref !== null);
 			const [error, setError] = (0, react.useState)(null);
 			const [parsed, setParsed] = (0, react.useState)(null);
+			const [hunks, setHunks] = (0, react.useState)(void 0);
+			const [reloading, setReloading] = (0, react.useState)(false);
+			const quiet = (0, react.useRef)(false);
 			const [untracked, setUntracked] = (0, react.useState)(void 0);
 			const [effectiveStaged, setEffectiveStaged] = (0, react.useState)(null);
 			const sessionId = scope.sessionId;
@@ -9889,11 +9988,21 @@ window.__ModuleLoader__.load({
 					cwd,
 					...repoRoot !== void 0 ? { repoRoot } : {}
 				};
-				setLoading(true);
-				setError(null);
-				setParsed(null);
-				setUntracked(void 0);
-				setEffectiveStaged(null);
+				const clear = () => {
+					setError(null);
+					setParsed(null);
+					setUntracked(void 0);
+					setEffectiveStaged(null);
+					setHunks(void 0);
+				};
+				const side = quiet.current ? effectiveStaged : null;
+				if (quiet.current) setReloading(true);
+				else {
+					setLoading(true);
+					setReloading(false);
+					clear();
+				}
+				quiet.current = false;
 				const loadUntracked = async (file) => {
 					const text = await api.fsRead(paneScope, resolveSidebarPath(diffRootOf(file, cwd), file.path));
 					if (cancelled) return;
@@ -9926,16 +10035,25 @@ window.__ModuleLoader__.load({
 							if (!cancelled) setParsed(parseUnifiedDiff(result.diff));
 							return;
 						}
-						let result = await api.gitDiff(paneScope, ref.path, ref.staged, ref.worktree);
+						let staged = side ?? ref.staged;
+						let result = await api.gitDiff(paneScope, ref.path, staged, ref.worktree);
 						if (result.diff === "") {
-							const other = await api.gitDiff(paneScope, ref.path, !ref.staged, ref.worktree);
+							const other = await api.gitDiff(paneScope, ref.path, !staged, ref.worktree);
 							if (other.diff !== "") {
 								result = other;
-								if (!cancelled) setEffectiveStaged(!ref.staged);
+								staged = !staged;
 							}
 						}
+						if (cancelled) return;
+						setError(null);
+						setUntracked(void 0);
+						setEffectiveStaged(staged);
+						setHunks(result.version === void 0 ? void 0 : {
+							staged,
+							version: result.version
+						});
 						if (result.diff !== "") {
-							if (!cancelled) setParsed(parseUnifiedDiff(result.diff));
+							setParsed(parseUnifiedDiff(result.diff));
 							return;
 						}
 						if (ref.untracked === true && !ref.staged) {
@@ -9944,9 +10062,15 @@ window.__ModuleLoader__.load({
 						}
 						if (!cancelled) setParsed({ files: [] });
 					} catch (reason) {
-						if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
+						if (!cancelled) {
+							clear();
+							setError(reason instanceof Error ? reason.message : String(reason));
+						}
 					} finally {
-						if (!cancelled) setLoading(false);
+						if (!cancelled) {
+							setLoading(false);
+							setReloading(false);
+						}
 					}
 				};
 				load();
@@ -10010,9 +10134,16 @@ window.__ModuleLoader__.load({
 				error,
 				parsed,
 				untracked,
+				staged: effectiveStaged,
 				refresh: (0, react.useCallback)(() => {
 					setTick((value) => value + 1);
 				}, []),
+				reload: (0, react.useCallback)(() => {
+					quiet.current = true;
+					setTick((value) => value + 1);
+				}, []),
+				reloading,
+				hunks,
 				resolveFold
 			};
 		}
@@ -13408,7 +13539,9 @@ window.__ModuleLoader__.load({
 			*  reads a historical revision instead of the live worktree file.
 			*/
 			const gitCommit = gitRef !== null && gitRef.kind === "commit" ? gitRef : null;
-			const { loading, error, parsed, untracked, refresh, resolveFold } = useGitDiffTarget(gitRef, scope);
+			const loaded = useGitDiffTarget(gitRef, scope);
+			const { loading, error, parsed, untracked, refresh, resolveFold } = loaded;
+			const hunks = useHunkActions(gitRef, scope, loaded);
 			const layout = useDiffLayout();
 			/**
 			* The host's "open / reveal outside the GUI" capability. Probed once per
@@ -13974,7 +14107,7 @@ window.__ModuleLoader__.load({
 							}),
 							target.kind === "git" && target.ref.kind === "worktree" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(StatusBadge, {
 								tone: "neutral",
-								children: target.ref.staged ? t("staged") : t("unstaged")
+								children: loaded.staged ?? target.ref.staged ? t("staged") : t("unstaged")
 							}),
 							target.kind === "git" && target.ref.kind === "commit" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(StatusBadge, {
 								tone: "neutral",
@@ -14101,21 +14234,26 @@ window.__ModuleLoader__.load({
 						})
 					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 						className: changes_module_css_default.paneBody,
-						children: [(gitParsed !== null || untracked !== void 0) && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffFiles, {
-							parsed: gitParsed,
-							split: layout.split,
-							resolveFold,
-							untrackedPath: untracked !== void 0 && target.ref.kind !== "commit" ? target.ref.path : void 0,
-							untrackedContent: untracked,
-							comment: {
-								sessionId: scope.sessionId,
-								sourceOf: (path) => gitCommentSource(target.ref, scope, path)
-							}
-						}), parsed !== null && gitParsed === null && untracked === void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
-							kind: "empty",
-							tone: "page",
-							children: t("diffEmpty")
-						})]
+						children: [
+							hunks.notice,
+							(gitParsed !== null || untracked !== void 0) && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffFiles, {
+								parsed: gitParsed,
+								split: layout.split,
+								hunkBar: hunks.bar,
+								resolveFold,
+								untrackedPath: untracked !== void 0 && target.ref.kind !== "commit" ? target.ref.path : void 0,
+								untrackedContent: untracked,
+								comment: {
+									sessionId: scope.sessionId,
+									sourceOf: (path) => gitCommentSource(target.ref, scope, path)
+								}
+							}),
+							parsed !== null && gitParsed === null && untracked === void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
+								kind: "empty",
+								tone: "page",
+								children: t("diffEmpty")
+							})
+						]
 					}) : bodyOf(active) ?? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(PaneEmpty, { text: t("changesNoContent") }),
 					active === "diff" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiffCommentTray, {
 						ctx,
@@ -18065,7 +18203,9 @@ window.__ModuleLoader__.load({
 				sessionId: scope.sessionId,
 				sourceOf: (path) => gitCommentSource(diff, scope, path)
 			};
-			const { loading, error, parsed, untracked, refresh, resolveFold } = useGitDiffTarget(diff, scope);
+			const loaded = useGitDiffTarget(diff, scope);
+			const { loading, error, parsed, untracked, refresh, resolveFold } = loaded;
+			const hunks = useHunkActions(diff, scope, loaded);
 			const layout = useDiffLayout();
 			const title = diff.kind === "commit" ? `${diff.hash} ${diff.subject}` : diff.path;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
@@ -18094,6 +18234,7 @@ window.__ModuleLoader__.load({
 						className: diff_module_css_default.tabBody,
 						"aria-busy": loading,
 						children: [
+							hunks.notice,
 							loading && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
 								kind: "loading",
 								tone: "page",
@@ -18119,7 +18260,8 @@ window.__ModuleLoader__.load({
 								parsed,
 								resolveFold,
 								comment,
-								split: layout.split
+								split: layout.split,
+								hunkBar: hunks.bar
 							}), parsed.files.length === 0 && untracked === void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Notice, {
 								kind: "empty",
 								tone: "page",

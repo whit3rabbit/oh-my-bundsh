@@ -99,6 +99,8 @@ const WRITES: Record<string, { keys: readonly RegExp[], hooks: readonly string[]
   'add': { keys: STORE, hooks: [] },
   'update-index': { keys: STORE, hooks: [] },
   'reset': { keys: STORE, hooks: [] },
+  // Also used to write files, so it gets the stricter keys.
+  'apply': { keys: CHECK_OUT, hooks: [] },
   'checkout': { keys: CHECK_OUT, hooks: [] },
   'switch': { keys: CHECK_OUT, hooks: [] },
   'commit': { keys: [...STORE, COMMIT], hooks: COMMIT_HOOKS },

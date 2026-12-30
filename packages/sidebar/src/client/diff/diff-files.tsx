@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { DiffCommentSource } from './diff-comments.ts'
+import type { HunkBar } from './hunk-actions.tsx'
 import type { DiffFile, DiffRow, FoldSegment, ParsedDiff } from './rows.ts'
 import clsx from 'clsx'
 /**
@@ -118,11 +119,13 @@ export interface DiffFilesProps {
   comment?: { sessionId: string, sourceOf: (path: string) => DiffCommentSource }
   /** Show the old and the new lines side by side. */
   split?: boolean
+  /** What to draw above each hunk. Only for the diff of a single file. */
+  hunkBar?: HunkBar
 }
 
 const NO_FILES: ParsedDiff = { files: [] }
 
-export function DiffFiles({ parsed: provided, untrackedPath, untrackedContent, resolveFold, comment, split }: DiffFilesProps) {
+export function DiffFiles({ parsed: provided, untrackedPath, untrackedContent, resolveFold, comment, split, hunkBar }: DiffFilesProps) {
   const parsed = useMemo(() => {
     if (untrackedPath !== undefined) {
       return {
@@ -230,6 +233,7 @@ export function DiffFiles({ parsed: provided, untrackedPath, untrackedContent, r
           <DiffRows
             segments={segments}
             split={split}
+            hunkBar={parsed.files.length === 1 ? hunkBar : undefined}
             lang={langOfPath(to)}
             resolveFold={resolveFold !== undefined
               ? segment => loadFold(file, segment)

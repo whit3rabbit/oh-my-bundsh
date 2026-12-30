@@ -5,7 +5,7 @@ Files, an editor, Git, tasks and terminals beside the chat, in the right sidebar
 | Tab | What you get |
 | --- | --- |
 | Files | The workspace as a tree, with search, upload and download. Opens text in an editor, and shows Markdown (with math and Mermaid), HTML, JSON Lines, images, audio and video. PDF, Office files, spreadsheets, CSV and SVG open in the engine's own preview |
-| Git | Changes of the working tree, the branch or the last turn, diffs in one column or side by side, history as a graph, branches. Stage, commit, switch, revert, pick, push and pull (fast-forward only) |
+| Git | Changes of the working tree, the branch or the last turn, diffs in one column or side by side, history as a graph, branches. Stage files or single hunks, commit, switch, revert, pick, push and pull (fast-forward only) |
 | Tasks | The child agents, workflows and background jobs of the session |
 | Terminal | Shells in the bottom panel. Those in the right sidebar still come from the engine and [ghostty](../ghostty) |
 
@@ -18,6 +18,8 @@ Above the changes in the Git tab you choose what they show:
 - **Last turn**: what changed in the files during the last turn that changed any, also through shell commands in a Git repository. It includes what you or another program changed in that time. The engine keeps this in memory, so it knows only the turns since `bundsh` started.
 
 **Split** in the header of a diff shows the old and the new lines side by side. All diffs in this browser follow that choice. Where there is no room for two columns, they show one until there is.
+
+In **Working tree**, each hunk of a file has its own **Stage hunk** and **Discard hunk**, and **Unstage hunk** once it is staged. Discard asks first. If the file changed after you opened the diff, nothing happens and you see the new diff. New, deleted, renamed and binary files, links, and files in a conflict have no such buttons: stage or discard them as a whole.
 
 The branch and the number of changed lines beside the message box, such as `main +12 -4`, open the Git tab. New files that Git does not track yet are not counted.
 

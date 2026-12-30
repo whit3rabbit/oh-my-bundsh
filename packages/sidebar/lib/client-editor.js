@@ -20803,6 +20803,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		diffSplit: "并排",
 		diffSplitHint: "并排显示旧行和新行",
 		diffSplitNarrow: "面板太窄，无法显示两列",
+		hunkStage: "暂存此块",
+		hunkUnstage: "取消暂存此块",
+		hunkDiscard: "放弃此块",
+		hunkDiscardDesc: "将丢弃「{path}」中这一块的工作区修改（不可恢复）。",
 		diffTooLarge: "文件过大，无法对比",
 		changesGitLens: "Git",
 		graphAllBranches: "所有分支",
@@ -21630,6 +21634,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		diffSplit: "Split",
 		diffSplitHint: "Show the old and the new lines side by side",
 		diffSplitNarrow: "The panel is too narrow for two columns",
+		hunkStage: "Stage hunk",
+		hunkUnstage: "Unstage hunk",
+		hunkDiscard: "Discard hunk",
+		hunkDiscardDesc: "This discards the changes of this hunk in \"{path}\" from the worktree (not recoverable).",
 		diffTooLarge: "This file is too large to compare",
 		changesGitLens: "Git",
 		graphAllBranches: "All branches",
@@ -22764,6 +22772,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		gitWorktrees: (scope, signal) => call$1("git.worktrees", scopePayload(scope, {}), signal),
 		gitInit: (scope) => call$1("git.init", scopePayload(scope, {})),
 		gitStatus: (scope, worktree, signal) => call$1("git.status", gitPayload(scope, worktree, {}), signal),
+		/** `version` names this exact diff, and is there only if its hunks can be staged one by one. */
 		gitDiff: (scope, path, staged, worktree, signal) => call$1("git.diff", gitPayload(scope, worktree, {
 			...path !== void 0 ? { path } : {},
 			staged
@@ -22781,6 +22790,8 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			seq,
 			index
 		}), signal),
+		/** Stage, unstage or discard one hunk of the diff `version`. Refused if the file changed since. */
+		gitHunk: (scope, hunk, worktree) => call$1("git.hunk", gitPayload(scope, worktree, hunk)),
 		gitStage: (scope, path, worktree) => call$1("git.stage", gitPayload(scope, worktree, { ...path !== void 0 ? { path } : {} })),
 		gitUnstage: (scope, path, worktree) => call$1("git.unstage", gitPayload(scope, worktree, { ...path !== void 0 ? { path } : {} })),
 		gitCommit: (scope, message, worktree) => call$1("git.commit", gitPayload(scope, worktree, { message })),

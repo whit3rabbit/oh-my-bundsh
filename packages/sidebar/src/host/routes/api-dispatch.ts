@@ -35,6 +35,7 @@ import { createProbeGate, listDirectory, messageOf, parentOf, rootLabel } from '
 import { launchExternal } from '../fs/open-external.ts'
 import { resolveTarget } from '../fs/path-security.ts'
 import { branchChanges, branchDiff } from '../git/branch-changes.ts'
+import { applyHunk, fileDiff } from '../git/hunks.ts'
 import { createChangesOpsApi } from '../git/changes-ops.ts'
 import {
   buildCommitPrompt,
@@ -411,7 +412,18 @@ export function buildApi(
       const path = record.path === undefined
         ? undefined
         : await resolveStatusPath(cwd, requireString(payload, 'path'), repoRoot)
-      return { diff: await git.diff(cwd, path, record.staged === true, repoRoot) }
+      return path === undefined
+        ? { diff: await git.diff(cwd, path, record.staged === true, repoRoot) }
+        : await fileDiff(cwd, path, record.staged === true, repoRoot)
+    },
+    'git.hunk': async (payload) => {
+      const { cwd } = await gitCwdOf(payload)
+      const repoRoot = writtenRepoOf(payload)
+      const action = requireString(payload, 'action')
+      if (action !== 'stage' && action !== 'unstage' && action !== 'discard')
+        throw new SidebarError('bad-request', 'action must be stage, unstage or discard')
+      await applyHunk(cwd, await resolveStatusPath(cwd, requireString(payload, 'path'), repoRoot), action, countOf(payload, 'index'), requireString(payload, 'version'), repoRoot)
+      return { ok: true }
     },
     // The editor's change gutter asks for the WHOLE uncommitted change of one
     // file (worktree against HEAD, staged and unstaged together) — the two
