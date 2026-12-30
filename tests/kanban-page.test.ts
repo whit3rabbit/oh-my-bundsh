@@ -193,9 +193,9 @@ test('shows the whole text, its author and the mode before a card starts, and se
 })
 
 test('names an agent that wrote the text, also when the user changed it last', async () => {
-  snapshot = { ...snapshot, cards: [card(1, { author: { kind: 'mcp' } }), card(2, { editor: { kind: 'mcp' } }), card(3)] }
+  snapshot = { ...snapshot, cards: [card(1, { author: { kind: 'mcp' } }), card(2, { editor: { kind: 'mcp' } }), card(3), card(4, { author: { kind: 'person', login: 'ann', host: 'github.com' } })] }
   show()
-  for (const [id, words] of [[1, 'Written by an agent outside bundsh, last changed by you.'], [2, 'Written by you, last changed by an agent outside bundsh.'], [3, undefined]] as const) {
+  for (const [id, words] of [[4, 'Written by ann on github.com, last changed by you. Read the text before you start it.'], [1, 'Written by an agent outside bundsh, last changed by you.'], [2, 'Written by you, last changed by an agent outside bundsh.'], [3, undefined]] as const) {
     await press(`Start Card ${id}`)
     await until(() => dialog().includes('A new session gets this text'))
     if (words) expect(dialog()).toContain(words)
@@ -203,7 +203,8 @@ test('names an agent that wrote the text, also when the user changed it last', a
     await press('Back')
     await until(() => !dialog().includes('A new session gets this text'))
   }
-  expect(all('li[draggable=true]').map(tile => tile.textContent!.includes('by an agent'))).toEqual([true, true, false])
+  expect(all('li[draggable=true]').map(tile => tile.textContent!.includes('by an agent'))).toEqual([true, true, false, false])
+  expect(all('li[draggable=true]')[3]!.textContent).toContain('by ann')
 })
 
 test('non-409 start failure keeps Start session enabled for retry', async () => {

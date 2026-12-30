@@ -1,6 +1,6 @@
 # @bundsh/kanban
 
-A board for each workspace. A card holds work for later. When you start it, a new session works on it, and the card follows: to **Review** when the session is done, to **Blocked** when it cannot go on. Agents can add cards and comments, but only you start and finish them.
+A board for each workspace. A card holds work for later. When you start it, a new session works on it, and the card follows: to **Review** when the session is done, to **Blocked** when it cannot go on. Agents can add cards and comments, and [Inbox](../inbox) can turn what somebody wrote on GitHub, GitLab or Gitea into a card, but only you start and finish them.
 
 It is on by default. Until you create a board, it adds only **Kanban** on the left and the command `/kanban`. To turn it off, run `bundsh plugin disable kanban` and restart `bundsh`.
 
@@ -29,6 +29,8 @@ Drag a card to move it, or open it and choose the column there. Dropping one on 
 **Start** first shows the whole text that will be sent, who wrote it, and the sandbox mode of the new session, which is that of any new session. Characters that hide or reorder text are spelled out, such as `[U+202E]`. If the card or that sandbox mode changes while you read, it does not start.
 
 Only the title and the text are sent. Comments are not: an agent could add one after you looked. Copy what matters into the text.
+
+A card from the inbox names the person who wrote its text, also after you changed it. Agents that read the board, also those outside bundsh, can read it.
 
 To answer a blocked card, press **Open session** and write there. The card runs on. **Start again** begins a new session instead. If you moved a running card to another column yourself, its session no longer moves it.
 
@@ -74,7 +76,7 @@ Cards are stored in `kanban/board.db` in `~/.bundsh`, which is made with your fi
 
 ## For developers
 
-`src/store.ts` enforces every rule, for each kind of author, in one SQLite transaction with the revision that the change is based on. So two `bundsh` processes can share the file. `src/runs.ts` starts sessions and follows them through the engine's events, `src/actions.ts` is what every agent may do, `src/tool.ts` offers it to sessions and `src/mcp.ts` to agents outside, and `src/routes.ts` serves the page.
+`src/store.ts` enforces every rule, for each kind of author, in one SQLite transaction with the revision that the change is based on. So two `bundsh` processes can share the file. `src/runs.ts` starts sessions and follows them through the engine's events, `src/actions.ts` is what every agent may do, `src/cards.ts` is what another plugin may do through the service `bundshKanbanCards`, `src/tool.ts` offers the actions to sessions and `src/mcp.ts` to agents outside, and `src/routes.ts` serves the page.
 
 The browser cannot load TypeScript, so its build is committed in `lib`. After a change in `src/client` or `src/shared.ts`, run `bun scripts/build-kanban.ts`. `tests/kanban.test.ts` fails when `lib` is out of date.
 

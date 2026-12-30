@@ -2,7 +2,7 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import type { EventReader } from './engine.ts'
+import type { Cards, EventReader } from './engine.ts'
 import { Inbox } from './inbox.ts'
 import { CHANGE_ROUTE, CLIENT_MARKER_HEADER, LIST_ROUTE, type Change } from './shared.ts'
 import { InboxError, Store } from './store.ts'
@@ -18,10 +18,12 @@ const reply = (status: number, body: unknown): Response => Response.json(body, {
 
 /** @returns undefined for anything that is not one of the changes. */
 function changeOf(value: unknown): Change | undefined {
-  const { action, address, account, key, id, done } = Object(value) as Record<string, unknown>
+  const { action, address, account, key, id, done, board } = Object(value) as Record<string, unknown>
   if (action === 'add' && typeof address === 'string' && typeof account === 'string') return { action, address, account }
   if (action === 'remove' && typeof key === 'string') return { action, key }
-  if (action === 'done' && typeof key === 'string' && typeof id === 'string' && /^[a-z]+:\d{1,20}$/u.test(id) && typeof done === 'boolean') return { action, key, id, done }
+  if (typeof key !== 'string' || typeof id !== 'string' || !/^[a-z]+:\d{1,20}$/u.test(id)) return undefined
+  if (action === 'done' && typeof done === 'boolean') return { action, key, id, done }
+  if (action === 'card' && typeof board === 'string') return { action, key, id, board }
   return undefined
 }
 
@@ -33,7 +35,8 @@ export function apply(ctx: Context): void {
   const stop = new AbortController()
   ctx.effect(() => () => { stop.abort() }, 'bundsh-inbox: checks')
   const store = new Store(join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'inbox'))
-  const inbox = new Inbox(store, () => (ctx.get as (key: string) => unknown)('bundshForgeEvents') as EventReader | undefined, stop.signal)
+  const service = <T>(key: string) => (): T | undefined => (ctx.get as (key: string) => unknown)(key) as T | undefined
+  const inbox = new Inbox(store, service<EventReader>('bundshForgeEvents'), service<Cards>('bundshKanbanCards'), stop.signal)
 
   // `connection.fetch` lets only the signed-in owner in. A profile without a Web UI has none.
   ctx.inject(['connection'] as never[], (scope) => {
@@ -56,8 +59,8 @@ export function apply(ctx: Context): void {
     register(CHANGE_ROUTE, async (request) => {
       const change = changeOf(await request.json().catch(() => undefined))
       if (change === undefined) return reply(400, { error: 'There is no such change.' })
-      inbox.change(change)
-      return reply(200, {})
+      const card = inbox.change(change)
+      return reply(200, card === undefined ? {} : { card })
     })
   })
 }
