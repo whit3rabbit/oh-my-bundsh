@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { X509Certificate } from 'node:crypto'
+import { once } from 'node:events'
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import https from 'node:https'
@@ -15,6 +16,7 @@ import { MASK } from '../packages/ssl-inspection/src/capture.ts'
 import { Intercept, MAX_BODY } from '../packages/ssl-inspection/src/intercept.ts'
 import { Log } from '../packages/ssl-inspection/src/log.ts'
 import { InspectionProxy, USER, type ProxyOptions } from '../packages/ssl-inspection/src/proxy.ts'
+import { apply as plugin } from '../packages/ssl-inspection/src/index.ts'
 import { isPort, Settings } from '../packages/ssl-inspection/src/settings.ts'
 import {
   CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
@@ -131,6 +133,35 @@ async function ask(port: number, path: string, { method = 'GET', headers = {}, b
     request.end(body)
   })
 }
+
+/** A server of plain bytes, for what `http` would not send or would hide. */
+async function bytes(use: (port: number) => Promise<void>, onSocket: (socket: net.Socket) => void): Promise<void> {
+  const open = new Set<net.Socket>()
+  const server = net.createServer({ allowHalfOpen: true }, (socket) => {
+    open.add(socket)
+    onSocket(socket.on('error', () => {}))
+  })
+  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve) })
+  try { await use((server.address() as AddressInfo).port) } finally {
+    for (const socket of open) socket.destroy()
+    server.close()
+  }
+}
+
+/** A connection through the proxy, ready to use. */
+async function connected(port: number, target: number): Promise<net.Socket> {
+  const socket = net.connect({ host: '127.0.0.1', port, allowHalfOpen: true }).on('error', () => {})
+  socket.write(`CONNECT 127.0.0.1:${target} HTTP/1.1\r\nProxy-Authorization: ${credential()}\r\n\r\n`)
+  const [first] = await once(socket, 'data') as [Buffer]
+  expect(String(first)).toStartWith('HTTP/1.1 200 ')
+  return socket
+}
+
+/** All that arrives until the other side ends. */
+const rest = (socket: net.Socket): Promise<string> => new Promise((resolve) => {
+  let got = ''
+  socket.on('data', (chunk) => { got += String(chunk) }).on('end', () => { resolve(got) }).on('close', () => { resolve(got) })
+})
 
 const last = (): Heard => heard.at(-1)!
 const headerOf = ({ headers }: { headers: readonly [string, string][] }, wanted: string): string[] => headers.filter(([name]) => name.toLowerCase() === wanted).map(([, value]) => value)
@@ -406,6 +437,101 @@ describe('the proxy', () => {
     })
   })
 
+  test('checks the certificate for an address by that address, whatever the program writes as the host', async () => {
+    const [named, ours] = ['good.example', '127.0.0.1'].map(name => https.createServer({ cert: serverCa.issue(name).cert, key: serverCa.issue(name).key }, answer)) as [https.Server, https.Server]
+    await Promise.all([named, ours].map(server => new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve) })))
+    const portOf = (server: https.Server): number => (server.address() as AddressInfo).port
+    try {
+      await running(async ({ port, ca, log }) => {
+        const trust = ca.certificate()!
+        const statusOf = async (server: https.Server, more: Sent): Promise<number> => (await ask(port, '/', { trust, headers: { host: 'good.example' }, ...more }, `127.0.0.1:${portOf(server)}`)).status
+        expect(await statusOf(named, {})).toBe(502)
+        expect(log.latest(1)).toMatchObject([{ state: 'failed', error: 'ERR_TLS_CERT_ALTNAME_INVALID' }])
+        expect(await statusOf(ours, {})).toBe(200)
+        // A name that the program gives in the handshake still counts.
+        expect([await statusOf(named, { servername: 'good.example' }), await statusOf(ours, { servername: 'good.example' })]).toEqual([200, 502])
+      })
+    } finally {
+      for (const server of [named, ours]) {
+        server.closeAllConnections()
+        server.close()
+      }
+    }
+  })
+
+  test('keeps a body without a length together, whatever the method', async () => {
+    const raw = (method: string): string => `${method} http://127.0.0.1:${plainPort}/items HTTP/1.1\r\nHost: a\r\nConnection: close\r\nProxy-Authorization: ${credential()}\r\nTransfer-Encoding: chunked\r\n\r\n9\r\n{"ids":1}\r\n0\r\n\r\n`
+    await running(async ({ port }) => {
+      for (const method of ['GET', 'DELETE', 'OPTIONS', 'POST']) {
+        const socket = net.connect(port, '127.0.0.1').on('error', () => {})
+        socket.write(raw(method))
+        expect(await rest(socket)).toStartWith('HTTP/1.1 200 ')
+        expect(last()).toMatchObject({ method, url: '/items', body: '{"ids":1}' })
+      }
+    })
+  })
+
+  test('ends a connection that it passes on when the program is gone, but not when the program only finished asking', async () => {
+    await running(async ({ port, passthrough }) => {
+      passthrough.push('127.0.0.1')
+      let heardLast = ''
+      let gone = false
+      // It never stops sending, and does not care that the other side ended.
+      await bytes(async (target) => {
+        const socket = await connected(port, target)
+        socket.write('first')
+        await once(socket, 'data')
+        await new Promise<void>((resolve) => { socket.write(' last', () => { resolve() }) })
+        await until(() => heardLast === 'first last')
+        socket.resetAndDestroy()
+        await until(() => gone, 3_000)
+      }, (socket) => {
+        const send = (): void => {
+          while (!socket.destroyed && socket.write(Buffer.alloc(65_536)));
+        }
+        socket.on('data', (chunk) => { heardLast += String(chunk) }).once('data', send).on('drain', send).on('close', () => { gone = true })
+      })
+      await bytes(async (target) => {
+        const socket = await connected(port, target)
+        const got = rest(socket)
+        socket.end('question')
+        expect(await got).toBe('answer to question')
+      }, (socket) => {
+        let asked = ''
+        socket.on('data', (chunk) => { asked += String(chunk) }).on('end', () => { setTimeout(() => { socket.end(`answer to ${asked}`) }, 100) })
+      })
+    })
+  })
+
+  test('gives a slow server all that a program sent before it left', async () => {
+    await running(async ({ port, passthrough }) => {
+      passthrough.push('127.0.0.1')
+      let got = 0
+      await bytes(async (target) => {
+        const socket = await connected(port, target)
+        await new Promise<void>((resolve) => { socket.end(Buffer.alloc(5_000_000), () => { resolve() }) })
+        socket.destroy()
+        await until(() => got === 5_000_000, 3_000)
+      }, (socket) => {
+        socket.pause().on('data', (chunk) => { got += chunk.length })
+        setTimeout(() => { socket.resume() }, 200)
+      })
+    })
+  })
+
+  test('adds nothing to a connection that it passes on when the server breaks it', async () => {
+    await running(async ({ port, passthrough, log }) => {
+      passthrough.push('127.0.0.1')
+      await bytes(async (target) => {
+        const socket = await connected(port, target)
+        const got = rest(socket)
+        socket.write('x')
+        expect(await got).toBe('partial')
+        expect(await until(() => log.latest(1).find(({ state }) => state !== 'open'))).toMatchObject({ state: 'failed', error: 'ECONNRESET' })
+      }, (socket) => { socket.once('data', () => { socket.write('partial', () => { setTimeout(() => { socket.resetAndDestroy() }, 100) }) }) })
+    })
+  })
+
   test('lets nobody in without its password, and gives it to no server', async () => {
     await running(async ({ port, log, ca, intercept, passthrough }) => {
       const before = heard.length
@@ -620,6 +746,25 @@ describe('a paused request', () => {
     })
   }, 20_000)
 
+  test('does not wait when pausing was turned off while its body still arrived', async () => {
+    await running(async ({ port, intercept, log }) => {
+      intercept.on = true
+      const request = http.request({ host: '127.0.0.1', port, method: 'POST', path: `http://127.0.0.1:${plainPort}/late`, headers: { ...admitted, 'content-length': '10' } })
+      const status = new Promise<number>((resolve, reject) => { request.on('response', (response) => { resolve(response.resume().statusCode!) }).on('error', reject) })
+      // It also fails when this test does.
+      status.catch(() => {})
+      request.write('hello')
+      await until(() => log.latest(1)[0])
+      intercept.on = false
+      intercept.forwardAll()
+      request.end('world')
+      await until(() => intercept.count > 0 || last().url === '/late')
+      expect(intercept.count).toBe(0)
+      expect(await status).toBe(200)
+      expect(last()).toMatchObject({ url: '/late', body: 'helloworld' })
+    })
+  })
+
   test('leaves the list when its program gives up, and reaches no server when the proxy stops', async () => {
     await running(async ({ port, intercept, proxy, log }) => {
       intercept.on = true
@@ -711,6 +856,85 @@ describe('the page', () => {
     }
     one.set({ mode: 'memory' })
     expect(readFileSync(file, 'utf8')).not.toContain('password')
+  })
+
+  test('takes over the password that another bundsh made with a new certificate', () => {
+    const directory = temp()
+    const one = new Settings(directory)
+    one.set({ mode: 'saved' })
+    const two = new Settings(directory)
+    const old = two.password
+    one.set({ port: 8_888 }, true)
+    expect(one.password).not.toBe(old)
+    // Nothing of its own to save, so what the other one saved stays.
+    two.set({})
+    expect([two.password, new Settings(directory).saved.port]).toEqual([one.password, 8_888])
+    one.set({}, true)
+    two.set({ autoStart: true })
+    expect([two.password, new Settings(directory).password]).toEqual([one.password, one.password])
+    two.set({}, true)
+    expect(two.password).not.toBe(one.password)
+  })
+
+  describe('of the plugin', () => {
+    type Call = (route: string, body?: object) => Promise<Response>
+    /** The plugin without the engine, so that it can stop and start in one process. */
+    function boot(): { call: Call; end: () => Promise<void> } {
+      const routes = new Map<string, (request: Request) => Promise<Response>>()
+      const ends: (() => unknown)[] = []
+      const effect = (run: () => () => unknown): void => { ends.push(run()) }
+      const connection = { fetch: { register: ({ path, fetch: answerTo }: { path: string; fetch: (request: Request) => Promise<Response> }) => {
+        routes.set(path, answerTo)
+        return () => {}
+      } } }
+      plugin({ effect, inject: (_: unknown, run: (scope: unknown) => void) => { run({ effect, connection }) } } as never)
+      return {
+        call: (route, body) => routes.get(route.split('?')[0]!)!(new Request(`http://a${route}`, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })),
+        end: async () => { for (const end of ends) await end() },
+      }
+    }
+    const stateOf = async (call: Call): Promise<State> => await (await call(STATE_ROUTE)).json() as State
+    async function atHome(use: () => Promise<void>): Promise<void> {
+      const before = process.env.DSH_HOME
+      process.env.DSH_HOME = temp()
+      try { await use() } finally {
+        if (before === undefined) delete process.env.DSH_HOME
+        else process.env.DSH_HOME = before
+      }
+    }
+
+    test('a page that stayed open over a restart gets the new password', async () => {
+      await atHome(async () => {
+        const first = boot()
+        await first.call(SETTINGS_ROUTE, { autoStart: true })
+        await first.end()
+        const seen: State[] = []
+        for (let index = 0; index < 2; index++) {
+          const { call, end } = boot()
+          await until(async () => (await stateOf(call)).running)
+          await Bun.sleep(20)
+          if (seen[0]) expect((await call(`${STATE_ROUTE}?since=${seen[0].revision}`)).status).toBe(200)
+          seen.push(await stateOf(call))
+          expect((await call(`${STATE_ROUTE}?since=${seen.at(-1)!.revision}`)).status).toBe(204)
+          await end()
+        }
+        expect(seen[0]!.login!.password).not.toBe(seen[1]!.login!.password)
+        expect(seen[1]!.revision).toBeGreaterThan(seen[0]!.revision)
+      })
+    })
+
+    test('does not start the proxy once it was stopped for good', async () => {
+      await atHome(async () => {
+        const { call, end } = boot()
+        const asked = call(SETTINGS_ROUTE, { running: true })
+        await end()
+        await asked
+        const { running: on } = await stateOf(call)
+        // Otherwise it would go on after a failure of this test.
+        if (on) await call(SETTINGS_ROUTE, { running: false })
+        expect(on).toBe(false)
+      })
+    })
   })
 
   test('masks as the network plugin does', () => {

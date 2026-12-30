@@ -120,7 +120,8 @@ export function svgProblem(svg: string): string | undefined {
   for (const [, name] of drawing.matchAll(/<\/?([^\s/>]*)/gu)) if (!ELEMENTS.has(name!)) return `It has <${name!.slice(0, 40)}>.`
   if (/[\s/"']on[a-z]+\s*=/iu.test(drawing)) return 'It has an event handler.'
   if (/href\s*=/iu.test(drawing)) return 'It has a link.'
-  if (/url\(\s*(?!#)/iu.test(drawing) || /@import/iu.test(drawing)) return 'It loads something.'
+  // `image-set()` and `image()` take an address without `url()`.
+  if (/url\(\s*(?!#)/iu.test(drawing) || /@import|image(?:-set)?\(/iu.test(drawing)) return 'It loads something.'
   return undefined
 }
 

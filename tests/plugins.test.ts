@@ -13,7 +13,7 @@ interface Manifest {
 }
 const manifest = (name: string): Manifest => JSON.parse(readFileSync(join(packages, name, 'package.json'), 'utf8')) as Manifest
 const bundle = manifest('bundle')
-const rows = (Bun.YAML.parse(readFileSync(join(packages, 'bundle/cordis.patch.yml'), 'utf8')) as { insert: { id: string; name: string }[] }[]).flatMap(entry => entry.insert)
+const rows = (Bun.YAML.parse(readFileSync(join(packages, 'bundle/cordis.patch.yml'), 'utf8')) as { insert: { id: string; name: string; disabled?: boolean }[] }[]).flatMap(entry => entry.insert)
 const mainReadme = readFileSync(join(import.meta.dir, '../README.md'), 'utf8')
 const plugins = readdirSync(packages).filter(name => !['launcher', 'bundle'].includes(name) && existsSync(join(packages, name, 'package.json')))
 
@@ -74,7 +74,10 @@ describe.each(plugins)('%s', (name) => {
 
   test.concurrent('starts in the real engine with every other plugin off', async () => {
     const env = freshEnv()
-    for (const other of [...plugins.filter(plugin => plugin !== name), 'browser']) await bundsh(env, 'plugin', 'disable', other)
+    await bundsh(env, 'plugin', 'disable', 'browser')
+    // The others at once, as the command would write them. Starting it for each of them took a third of the time of all tests.
+    const file = join(env.BUNDSH_HOME as string, 'profiles/bundsh/cordis.patch.yml')
+    writeFileSync(file, rows.reduce((text, { id, disabled }) => withOverride(text, id, false, disabled !== true), readFileSync(file, 'utf8')))
     await bundsh(env, 'plugin', 'enable', name)
     const { stdout } = await bundsh(env, 'plugin', 'list')
     expect(stdout.split('\n').flatMap(line => /^on +(\S+)/u.exec(line)?.[1] ?? [])).toEqual([name])

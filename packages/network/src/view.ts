@@ -114,9 +114,9 @@ export function curlOf({ method, url, requestHeaders, sent }: Detail): string | 
   if (!sent || sent.cut || (sent.bytes > 0 && sent.text === undefined)) return undefined
   if (requestHeaders.some(([name]) => name.toLowerCase() === 'content-encoding')) return undefined
   return [
-    // Without `-g`, curl takes `[masked]` for a range.
-    `curl -g -X ${quoted(method)} ${quoted(url)}`,
-    ...requestHeaders.filter(([name]) => !/^(?:content-length|host)$/iu.test(name)).map(([name, value]) => `-H ${quoted(`${name}: ${value}`)}`),
+    // Without `-g`, curl takes `[masked]` for a range. With `--compressed` it asks for what it can unpack itself.
+    `curl -g --compressed -X ${quoted(method)} ${quoted(url)}`,
+    ...requestHeaders.filter(([name]) => !/^(?:accept-encoding|content-length|host)$/iu.test(name)).map(([name, value]) => `-H ${quoted(`${name}: ${value}`)}`),
     ...sent.text ? [`--data-raw ${quoted(sent.text)}`] : [],
   ].join(' ')
 }

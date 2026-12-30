@@ -289,3 +289,31 @@ export function clearDraftBackup(sessionId: string, path: string): void {
   pending.delete(key)
   storage()?.removeItem(STORAGE_PREFIX + key)
 }
+
+/**
+ * Move the backup of a renamed file whose editor is not mounted, so that the next open under the new name offers it.
+ * A mounted editor moves its own, which is newer than what is stored. The entry is moved as it is: its time says which
+ * draft is newer, and its base what a save may replace.
+ * @param sessionId - the session owning the tab.
+ * @param from - the path before.
+ * @param to - the path now.
+ */
+export function moveDraftBackup(sessionId: string, from: string, to: string): void {
+  const [old, next] = [keyOf(sessionId, from), keyOf(sessionId, to)]
+  const store = storage()
+  const entry = readStored(old)
+  if (store === undefined || entry === undefined || old === next || sources.has(old) || sources.has(next))
+    return
+  // Both stay then, so neither is lost.
+  if ((readStored(next)?.savedAt ?? -Infinity) >= entry.savedAt)
+    return
+  const raw = store.getItem(STORAGE_PREFIX + old)!
+  // Removed first, because there may be no room for both.
+  store.removeItem(STORAGE_PREFIX + old)
+  try {
+    store.setItem(STORAGE_PREFIX + next, raw)
+  }
+  catch {
+    store.setItem(STORAGE_PREFIX + old, raw)
+  }
+}

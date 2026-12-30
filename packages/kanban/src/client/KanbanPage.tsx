@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent,
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button, Input, Modal, Tag, writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { STATUSES, spellOut, type Actor, type CardDetail, type CardSummary, type Change, type History, type Status, type WorkspaceEntry } from '../shared.ts'
-import { ApiError, messageOf, read, send, useBoard } from './api.ts'
+import { ApiError, type Answer, messageOf, read, send, useBoard } from './api.ts'
 import css from './KanbanPage.module.css'
 
 export interface PageInjected { openSession: (id: string) => void }
@@ -48,8 +48,8 @@ function onSubmitShortcut(run: () => void) {
 
 type Dialog = { kind: 'new' } | { kind: 'card' | 'start'; id: number } | { kind: 'delete-board' | 'mcp' }
 type NameOf = (actor: History['actor']) => string
-/** Makes a change, and says whether it worked. A failure is shown at the top of the page or the dialog. */
-type Act = (change: Change) => Promise<boolean>
+/** Makes a change, and returns the answer if it worked. A failure is shown at the top of the page or the dialog. */
+type Act = (change: Change) => Promise<Answer | undefined>
 
 function useAct(): { act: Act; busy: boolean; error: string | undefined; errorStatus: number | undefined; clear: () => void } {
   const inFlight = useRef(0)
@@ -59,12 +59,12 @@ function useAct(): { act: Act; busy: boolean; error: string | undefined; errorSt
     inFlight.current++
     setBusy(true)
     try {
-      await send(change)
+      const answer = await send(change)
       setFailure(undefined)
-      return true
+      return answer
     } catch (reason) {
       setFailure({ message: messageOf(reason), ...reason instanceof ApiError && { status: reason.status } })
-      return false
+      return undefined
     } finally {
       inFlight.current = Math.max(0, inFlight.current - 1)
       if (inFlight.current === 0) setBusy(false)
@@ -126,6 +126,8 @@ function useDetail(id: number, moved: string): { detail: CardDetail | undefined;
   return { detail: state.detail, error: state.error, loading: state.loading }
 }
 
+/** Also when the user changed it last: they may have corrected one word of an agent's text. */
+const byAgent = ({ author, editor }: { author: Actor; editor: Actor }): boolean => author.kind !== 'user' || editor.kind !== 'user'
 const writtenBy = ({ author, editor }: { author: Actor; editor: Actor }, nameOf: NameOf): string => {
   const [first, last] = [nameOf(author), nameOf(editor)]
   return first === last ? `Written by ${first}` : `Written by ${first}, last changed by ${last}`
@@ -153,7 +155,7 @@ function StartCard({ id, nameOf, onClose, onBack }: { id: number; nameOf: NameOf
         {card && (
           <>
             <p className={css.note}>A new session gets this text as your message. It works with the permissions of any new session (<strong>{detail.mode}</strong>). Comments are not sent.</p>
-            {card.editor.kind !== 'user' && <p className={css.warning} role="note">{writtenBy(card, nameOf)}. Read the text before you start it.</p>}
+            {byAgent(card) && <p className={css.warning} role="note">{writtenBy(card, nameOf)}. Read the text before you start it.</p>}
             <pre className={css.sent} tabIndex={0}>{spellOut(card.body ? `${card.title}\n\n${card.body}` : card.title)}</pre>
           </>
         )}
@@ -173,13 +175,16 @@ function CardDialog({ card, waiting, nameOf, titleOf, openSession, onClose, onSt
   const { revision } = card
   const save = (targetRevision: number): void => {
     if (!draft || busy || !draft.title.trim()) return
-    void act({ action: 'edit', id: card.id, title: draft.title, body: draft.body, revision: targetRevision }).then((done) => { if (done) setDraft(undefined) })
+    void act({ action: 'edit', id: card.id, title: draft.title, body: draft.body, revision: targetRevision }).then((saved) => {
+      // What was typed in the meantime is not saved yet. It is based on what was.
+      if (saved) setDraft(now => !now || (now.title === draft.title && now.body === draft.body) ? undefined : { ...now, revision: saved.revision ?? now.revision })
+    })
   }
   const addComment = (): void => {
     if (busy || !comment.trim()) return
     setDeleting(false)
     clear()
-    void act({ action: 'comment', id: card.id, text: comment }).then((done) => { if (done) setComment('') })
+    void act({ action: 'comment', id: card.id, text: comment }).then((done) => { if (done) setComment(now => now === comment ? '' : now) })
   }
   const editConflict = !!draft && errorStatus === 409
   return (
@@ -218,7 +223,7 @@ function CardDialog({ card, waiting, nameOf, titleOf, openSession, onClose, onSt
                   <select id={`${id}-column`} className={css.select} value={card.status} disabled={busy || card.archived} onChange={(event) => { setDeleting(false); clear(); void act({ action: 'move', id: card.id, revision, status: event.target.value as Status }) }}>
                     {STATUSES.map(status => <option key={status} value={status} disabled={status === 'running'}>{COLUMNS[status]}</option>)}
                   </select>
-                  <Button size="sm" variant="outline" onClick={() => { setDeleting(false); clear(); setDraft({ title: detail.card.title, body: detail.card.body, revision: detail.card.revision }) }}>Edit</Button>
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => { setDeleting(false); clear(); setDraft({ title: detail.card.title, body: detail.card.body, revision: detail.card.revision }) }}>Edit</Button>
                   {card.status !== 'running' && <Button size="sm" variant="outline" disabled={busy} onClick={() => { setDeleting(false); clear(); void act({ action: 'archive', id: card.id, revision, archived: !card.archived }) }}>{card.archived ? 'Take out of the archive' : 'Archive'}</Button>}
                   {card.status !== 'running' && (deleting
                     ? (
@@ -354,7 +359,7 @@ function CardTile({ card, waiting, dropBefore, nameOf, onOpen, onStart, onOpenSe
         <span>#{card.id}</span>
         {waiting && <Tag>Needs you</Tag>}
         {card.block && <Tag>{BLOCKS[card.block.kind]}</Tag>}
-        {card.editor.kind !== 'user' && <span title={writtenBy(card, nameOf)}>by an agent</span>}
+        {byAgent(card) && <span title={writtenBy(card, nameOf)}>by an agent</span>}
         {card.comments > 0 && <span>{card.comments} {card.comments === 1 ? 'comment' : 'comments'}</span>}
         {card.status === 'todo' && canStart(card) && <Button size="sm" variant="outline" className={css.start} aria-label={`Start ${labelTitle}`} onClick={onStart}>Start</Button>}
         {card.status !== 'todo' && !card.archived && card.session && <Button size="sm" variant="outline" className={css.start} aria-label={`Open session for ${labelTitle}`} onClick={onOpenSession}>Open</Button>}

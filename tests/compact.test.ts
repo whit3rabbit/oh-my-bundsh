@@ -914,6 +914,17 @@ describe('real engine integration', () => {
     }
   }, 60_000)
 
+  test.concurrent('mode full keeps a message that is only the start of one in the quote', async () => {
+    const long = 'some words '.repeat(700)
+    const result = await runWithMockLlm({
+      contextWindow: 32_768,
+      script: () => ({ autoCommands: ['/autocompact mode full'], messages: ['No', ...Array.from({ length: 6 }, (_, turn) => `No ASK-${turn} ${long}`)] }),
+      onRequest: (_body, text) => sseText(isSummary(text) ? '<summary>Asked.</summary>' : 'Hi', isSummary(text) ? undefined : usage(text)),
+    })
+    expect(result.checkpointTexts.length).toBeGreaterThan(0)
+    for (const text of result.checkpointTexts) expect(text.slice(text.indexOf('<user-messages>'), text.indexOf('</user-messages>'))).toMatch(/\bNo$/mu)
+  }, 60_000)
+
   test.concurrent('cuts an unread result only when nothing else makes the context fit', async () => {
     let calls = 0
     let sawStockPrompt = false

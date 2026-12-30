@@ -832,10 +832,10 @@ export class SmartCompactionEngine {
           fileText,
           options.toolResultLimits,
         )
-        const unquoted = recent === undefined ? written : written.filter(({ text }) => !recent.includes(`[User] ${text}`))
+        const unquoted = written.filter(({ text }) => !recent?.userTexts.has(text))
         const userMessages = quoteUserMessages(unquoted, userTokens)
         const message = createUserMessage({
-          content: frameCheckpoint(summaryResult.summaryText, recent, {
+          content: frameCheckpoint(summaryResult.summaryText, recent?.text, {
             ...(userMessages === undefined ? {} : { userMessages }),
             recoverable,
           }),
