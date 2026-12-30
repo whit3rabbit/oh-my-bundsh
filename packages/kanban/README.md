@@ -30,6 +30,8 @@ Drag a card to move it, or open it and choose the column there. Dropping one on 
 
 Only the title and the text are sent. Comments are not: an agent could add one after you looked. Copy what matters into the text.
 
+In your messages, the engine takes some text for more than text: a reference to a session or plugin (`dsh-session:`, `dsh-plugin:`) adds its content, and `/name` loads that skill. It works in cards that you write. In what others write, one character is replaced by its number when they write it, such as `[U+002F]name`, so it does nothing. That also holds for comments, and for a text of yours that an agent rewrites. To use one anyway, edit the card and type it yourself: whatever you type or paste there counts as yours. In cards from before this version, it was replaced once in every card that an agent had ever changed, also in your part of it.
+
 To answer a blocked card, press **Open session** and write there. The card runs on. **Start again** begins a new session instead. If you moved a running card to another column yourself, its session no longer moves it.
 
 If `bundsh` ends while a card is running, the card is blocked as **Interrupted** at the next start. Nothing starts again by itself.
@@ -61,7 +63,7 @@ Versions 2026-07-28, 2025-11-25 and 2025-06-18 of MCP are supported, over Stream
 
 ## Limits
 
-- A board holds 1,000 cards, a card 200 comments. A title has up to 200 characters, a text 20,000. The history of a card keeps its latest 500 changes.
+- A board holds 1,000 cards, a card 200 comments. A title has up to 200 characters, a text 20,000, with the replaced ones counted as they are written. The history of a card keeps its latest 500 changes.
 - No dependencies between cards, no automatic start, no attachments, and the columns are fixed.
 - Sessions of cards share the folder of the workspace. Two that run at once can change the same files.
 - A running card cannot be archived or deleted. Stop its session first.
