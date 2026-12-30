@@ -100,6 +100,11 @@ try {
     const said = docker('run', '--rm', image, 'sh', '-c', `${program} --version && printenv ${telemetry} && ls -l "$(command -v ${program})"`)
     check(/^(?:gh version|glab) \d/u.test(said) && said.includes('\nfalse\n') && / root +root /u.test(said), `has ${program}, which does not report its use`, said)
   }
+  const said = docker('run', '--rm', image, 'sh', '-c', 'gt --version && ls -l "$(command -v gt)" "$(command -v git-lfs)"')
+  check(/\d+\.\d+/u.test(said) && (said.match(/ root +root /gu) ?? []).length === 2, 'has gt and Git LFS, which the agent cannot change', said)
+  const lfs = docker('run', '--rm', '-w', '/tmp', image, 'sh', '-c', `git init -q r && cd r && git lfs track '*.bin' && echo large > a.bin && git add . \\
+    && git -c user.name=T -c user.email=t@example.invalid commit -qm x && git show HEAD:a.bin && rm a.bin && git checkout -q a.bin && cat a.bin`)
+  check(lfs.includes('version https://git-lfs.github.com/spec/v1') && lfs.endsWith('large\n'), 'stores large files with Git LFS, and gets them back', lfs)
   const again = `${name}-again`
   try {
     docker('run', '-d', '--name', again, '-v', `${name}:/home/dsh`, image)
