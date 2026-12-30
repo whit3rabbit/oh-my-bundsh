@@ -21,6 +21,8 @@
       name: '@bundsh/router'
     - id: bundsh-system-prompt
       name: '@bundsh/system-prompt'
+    - id: bundsh-git-settings
+      name: '@bundsh/git-settings'
     - id: bundsh-ghostty
       name: '@bundsh/ghostty'
     - id: bundsh-herdr

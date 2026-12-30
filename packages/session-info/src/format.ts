@@ -67,3 +67,35 @@ export function estimate(chars: number): string {
 export function percent(part: number, whole: number): string {
   return whole <= 0 ? '—' : `${Math.round((part / whole) * 100)}%`
 }
+
+/** Deeper than any real body. Each level makes every line longer, so a hostile one could fill the memory. */
+const MAX_DEPTH = 100
+
+/** JSON with line breaks. Every value stays as it was written: parsing would round a long number and drop a name that is there twice. */
+export function indented(text: string): string {
+  if (!/^\s*[[{]/u.test(text)) return text
+  try { JSON.parse(text) } catch { return text }
+  let out = ''
+  let depth = 0
+  for (let at = 0; at < text.length; at++) {
+    const char = text[at]!
+    if (/\s/u.test(char)) continue
+    if (char === '"') {
+      const start = at
+      for (at++; text[at] !== '"'; at++) if (text[at] === '\\') at++
+      out += text.slice(start, at + 1)
+    } else if (char === '{' || char === '[') {
+      if (++depth > MAX_DEPTH) return text
+      out += char
+      // An empty one stays on its line.
+      while (/\s/u.test(text[at + 1]!)) at++
+      if (text[at + 1] === '}' || text[at + 1] === ']') {
+        out += text[++at]!
+        depth--
+      } else out += `\n${'  '.repeat(depth)}`
+    } else if (char === '}' || char === ']') out += `\n${'  '.repeat(--depth)}${char}`
+    else if (char === ',') out += `,\n${'  '.repeat(depth)}`
+    else out += char === ':' ? ': ' : char
+  }
+  return out
+}

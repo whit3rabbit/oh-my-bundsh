@@ -22,13 +22,15 @@ const SECRET_NAME = /auth|cookie|token|secret|passw|api-?_?key|credential|signat
 const SECRET_FIELD = /(?:token|secret|password|passwd|api-?_?key|access-?_?key|private-?_?key|signing-?_?key|encryption-?_?key|credentials?|authorization|cookie|auth|bearer|jwt|session-?_?id)$/iu
 /** Shorter ones would also hide ordinary words. */
 const MIN_SECRET = 8
-/** Keys that are known by how they start. */
-const RAW_SECRET = /\b(?:sk-ant-[\w-]{16,}|sk-(?:proj-)?[\w-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,})\b/gu
+/** Keys that are known by how they start. In JSON, a line break before one is `\n` or `\u000a`, whose last letter looks like a part of the key. */
+const RAW_SECRET = /(?:\b|(?<=\\(?:[bfnrt]|u[\dA-Fa-f]{4})))(?:sk-ant-[\w-]{16,}|sk-(?:proj-)?[\w-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,})\b/gu
 /** Not `Basic information`: a key has a digit, a capital or an equals sign. */
-const AUTH_SCHEME = /\b(Bearer|Basic) (?=[a-z._~+/-]*[A-Z0-9=])[A-Za-z0-9._~+/=-]{8,}/gu
+const AUTH_SCHEME = /(?:\b|(?<=\\(?:[bfnrt]|u[\dA-Fa-f]{4})))(Bearer|Basic) (?=[a-z._~+/-]*[A-Z0-9=])[A-Za-z0-9._~+/=-]{8,}/gu
+/** A field with a text in JSON that is itself a text in JSON, up to four deep. Each level doubles the backslashes before a quote and adds one. */
+const NESTED_FIELD = /(?<!\\)(\\{15}|\\{7}|\\{3}|\\)"([\w.-]{1,64})\1"\s{0,8}:\s{0,8}\1"/gu
 const PEM_START = '-----BEGIN '
 
-/** Private keys in PEM. It looks for the parts one after another, so that a long text takes linear time. */
+/** Private keys in PEM, and those of PGP. It looks for the parts one after another, so that a long text takes linear time. */
 function maskPemBlocks(text: string): string {
   let out = ''
   let cursor = 0
@@ -36,7 +38,7 @@ function maskPemBlocks(text: string): string {
     const name = start + PEM_START.length
     // A header is short. The dashes at its end can also be the start of the next one.
     const label = /^[A-Z0-9 ]{1,64}(?=-----)/u.exec(text.slice(name, name + 72))?.[0]
-    if (!label?.endsWith('PRIVATE KEY')) {
+    if (!label || !/PRIVATE KEY(?: BLOCK)?$/u.test(label)) {
       start = text.indexOf(PEM_START, name)
       continue
     }
@@ -51,11 +53,64 @@ function maskPemBlocks(text: string): string {
   return out + text.slice(cursor)
 }
 
+/** The secret fields that `NESTED_FIELD` finds. No pattern looks for the end, because one would take quadratic time on many backslashes. */
+function maskNestedFields(text: string): string {
+  let out = ''
+  let cursor = 0
+  for (const { 0: head, 1: { length: depth } = '', 2: name = '', index } of text.matchAll(NESTED_FIELD)) {
+    const start = index + head.length
+    if (start < cursor || !SECRET_FIELD.test(name)) continue
+    let end = text.length
+    for (let from = start, quote; (quote = text.indexOf('"', from)) !== -1; from = quote + 1) {
+      let slashes = 0
+      while (quote - slashes > from && text[quote - slashes - 1] === '\\') slashes++
+      // More backslashes belong to a quote inside the value, or to backslashes at its end. Fewer end the text around it.
+      if (slashes < depth || slashes % (2 * depth + 2) === depth) {
+        end = quote - Math.min(slashes, depth)
+        break
+      }
+    }
+    if (end === start) continue
+    out += `${text.slice(cursor, start)}${MASK}`
+    cursor = end
+  }
+  return out + text.slice(cursor)
+}
+
+/** How much of the start of `secret`, but not all of it, is at the end of `text`. As Knuth, Morris and Pratt do it, in linear time. */
+function startAtEnd(text: string, secret: string): number {
+  const back = [0]
+  const longer = (length: number, char: string | undefined): number => {
+    while (length > 0 && secret[length] !== char) length = back[length - 1]!
+    return secret[length] === char ? length + 1 : 0
+  }
+  for (let index = 1, length = 0; index < secret.length; index++) back.push(length = longer(length, secret[index]))
+  let length = 0
+  for (let index = Math.max(0, text.length - secret.length + 1); index < text.length; index++) length = longer(length, text[index])
+  return length
+}
+
+/** Where the key begins that the end of a cut text goes through, or the end if there is none. */
+function cutKey(text: string, secrets: Iterable<string>): number {
+  const known = [...secrets]
+  let start = known.reduce((least, secret) => Math.min(least, text.length - startAtEnd(text, secret)), text.length)
+  // A whole key that reaches into it must not lose its end, or it would not be found any more.
+  for (let before = -1; before !== start;) {
+    before = start
+    for (const secret of known) {
+      const from = Math.max(0, start - secret.length + 1)
+      const found = text.slice(from, start + secret.length - 1).indexOf(secret)
+      if (found !== -1) start = from + found
+    }
+  }
+  return start
+}
+
 /** Every pattern has a length limit where two could compete, so that a long text takes linear time. */
 function mask(text: string, secrets: Iterable<string>): string {
   let result = text
   for (const secret of secrets) result = result.replaceAll(secret, MASK)
-  result = maskPemBlocks(result)
+  result = maskNestedFields(maskPemBlocks(result))
   return result
     .replaceAll(AUTH_SCHEME, (_, scheme: string) => `${scheme} ${MASK}`)
     .replaceAll(RAW_SECRET, MASK)
@@ -104,7 +159,8 @@ function bodyOf(content: Content, headers: Headers, secrets: Set<string>): Body 
     // The cut can go through a letter.
     const text = new TextDecoder('utf-8', { fatal: true }).decode(plain, { stream: !whole })
     // Masked first, so that a cut cannot leave the start of a key.
-    const masked = mask(text, secrets)
+    const end = whole ? text.length : cutKey(text, secrets)
+    const masked = mask(text.slice(0, end), secrets) + (end < text.length ? MASK : '')
     return { text: masked.slice(0, MAX_TEXT), bytes, ...(!whole || masked.length > MAX_TEXT) && { cut: true } }
   } catch {
     return { bytes }

@@ -40,8 +40,8 @@ Only while it is on, and only through `gh` and `glab`:
 
 | When | What |
 | --- | --- |
-| At start | Whether you are signed in |
-| Every 5 minutes, while the page is open | How many requests wait for your review |
+| When the page opens, then every 5 minutes | How many requests wait for your review |
+| When you open a session in a repository of such a host | Whether you are signed in, and the requests of its branch |
 | Every 15 seconds while checks run, else every 60, while a session with a request is on the screen | Its state and checks |
 | When you open or change something | What you see or do |
 

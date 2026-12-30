@@ -23,6 +23,7 @@
     "@bundsh/gallery": "workspace:*",
     "@bundsh/genui": "workspace:*",
     "@bundsh/ghostty": "workspace:*",
+    "@bundsh/git-settings": "workspace:*",
     "@bundsh/herdr": "workspace:*",
     "@bundsh/kanban": "workspace:*",
     "@bundsh/lsp": "workspace:*",

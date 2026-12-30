@@ -57,8 +57,12 @@ export function apply(ctx: Context): void {
   const settings = new Settings(home)
   const log = new Log()
   const ca = new CertificateAuthority(home)
-  /** Moves with what the log does not know of. */
-  let changes = 0
+  /**
+   * Moves with what the log does not know of. It starts with the time, in steps that are finer than changes can come, so
+   * that a page that stayed open over a restart does not take the new state for the one that it has.
+   */
+  let changes = Date.now() * 1_000
+  let disposed = false
   let error: string | undefined
   const intercept = new Intercept(() => settings.saved.interceptHosts, () => { changes++ })
   const proxy = new InspectionProxy({ ca, log, intercept, passthrough: () => settings.saved.passthrough, password: () => settings.password })
@@ -78,6 +82,8 @@ export function apply(ctx: Context): void {
   }
 
   async function start(): Promise<void> {
+    // A request of the page can still be on its way then, and nobody would stop the proxy again.
+    if (disposed) throw new Error('SSL inspection was turned off.')
     ca.open(settings.saved.mode)
     // Keeps the password beside a saved key that has none yet.
     settings.set({})
@@ -131,6 +137,7 @@ export function apply(ctx: Context): void {
     }
     if (settings.saved.autoStart) void attempt(start)
     return async () => {
+      disposed = true
       await inTurn(stop)
       ca.close()
     }

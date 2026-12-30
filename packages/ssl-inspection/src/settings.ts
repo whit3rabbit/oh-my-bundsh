@@ -29,22 +29,36 @@ export class Settings {
 
   constructor(private readonly directory: string) {
     this.file = join(directory, 'state.json')
-    let stored = ''
     try {
-      const { autoStart, port, mode, passthrough, interceptHosts, password } = JSON.parse(readFileSync(this.file, 'utf8')) as Record<string, unknown>
+      const { autoStart, port, mode, passthrough, interceptHosts } = JSON.parse(readFileSync(this.file, 'utf8')) as Record<string, unknown>
       this.saved = {
         autoStart: autoStart === true, port: isPort(port) ? port : 0, mode: mode === 'saved' ? 'saved' : 'memory',
         passthrough: hosts(passthrough), interceptHosts: hosts(interceptHosts),
       }
-      // One that others could read is no secret any more.
-      if (this.saved.mode === 'saved' && typeof password === 'string' && /^[\w-]{32}$/u.test(password) && isPrivate(this.file)) this.password = stored = password
     } catch { /* Off is the default, and also what a damaged file means. */ }
+    const stored = this.stored()
+    if (stored) this.password = stored
     // Without a usable password this differs from what `set` writes, so the next one writes it.
-    this.written = textOf(this.saved, stored)
+    this.written = textOf(this.saved, stored ?? '')
+  }
+
+  /** The password in the file, beside a saved key. */
+  private stored(): string | undefined {
+    try {
+      const { mode, password } = JSON.parse(readFileSync(this.file, 'utf8')) as Record<string, unknown>
+      // One that others could read is no secret any more.
+      return mode === 'saved' && typeof password === 'string' && /^[\w-]{32}$/u.test(password) && isPrivate(this.file) ? password : undefined
+    } catch { return undefined }
   }
 
   /** A new certificate gets a new password, because its programs have to be set up again anyway. */
   set(change: Partial<Saved>, renew = false): void {
+    const stored = this.saved.mode === 'saved' ? this.stored() : undefined
+    if (stored && stored !== this.password) {
+      // Another bundsh replaced the certificate that both use. Ours would bring back the password that the user replaced.
+      this.password = stored
+      this.written = textOf(this.saved, stored)
+    }
     const next = { ...this.saved, ...change }
     next.passthrough = cleanHosts(next.passthrough)
     next.interceptHosts = cleanHosts(next.interceptHosts)

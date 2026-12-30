@@ -56,8 +56,15 @@ export class Runs {
   /** Every listener is global, because the sessions belong to other parts of the engine. */
   follow(ctx: Context): void {
     ctx.on('session/event', (session, event) => {
-      if (event.type !== 'turn/end' && event.type !== 'assistant/message') return
       if (session.header.origin === 'subagent') return
+      // An answer can come before the session rests, such as right after it blocked its card. Its status stays `running`
+      // then, so only the next turn, or the user's message within this one, shows that it goes on.
+      if (event.type === 'turn/start' || (event.type === 'user/message' && event.data.source.kind === 'user')) {
+        if (event.type === 'turn/start') this.ends.delete(session.id)
+        this.store.resume(session.id)
+        return
+      }
+      if (event.type !== 'turn/end' && event.type !== 'assistant/message') return
       if (!this.store.cardOfSession(session.id)) return
       const end = this.ends.get(session.id) ?? {}
       if (event.type === 'turn/end') end.reason = event.data.reason

@@ -1,0 +1,151 @@
+.section,
+.part,
+.field {
+  display: flex;
+  flex-direction: column;
+}
+
+.section {
+  gap: 14px;
+  max-width: 720px;
+  padding: 4px 0 24px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.section p,
+.title,
+.subtitle,
+.label {
+  margin: 0;
+}
+
+.part {
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+}
+
+.field {
+  gap: 6px;
+  min-width: 0;
+}
+
+.pair .field {
+  flex: 1 1 240px;
+}
+
+.pair,
+.row,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.pair {
+  gap: 12px;
+}
+
+.row,
+.actions {
+  align-items: center;
+  gap: 8px;
+}
+
+.row .input,
+.actions .input {
+  flex: 1 1 160px;
+  width: auto;
+}
+
+.grow {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.subtitle {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.hint {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: var(--dsw-alias-state-error-primary);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.notice,
+.changes {
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.changes ul,
+.changes pre {
+  margin: 6px 0 0;
+}
+
+.changes ul {
+  padding-left: 18px;
+}
+
+.changes pre {
+  font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  outline: none;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
+.input:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.check input {
+  flex: none;
+  margin: 4px 0 0;
+}
