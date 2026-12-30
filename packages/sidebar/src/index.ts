@@ -11,6 +11,8 @@ import type { ResolvedSidebarConfig, SidebarConfig } from './host/config.ts'
 import type { SandboxProvider } from '@deepseek-ai/dsh-sandbox'
 import type { SandboxPolicyService } from '@deepseek-ai/dsh-sandbox-policy'
 import type { Context, SidebarHttpRequest } from './shared/context-types.ts'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { createArchiveTasks } from './host/archive/archive-route.ts'
 import {
   Config,
@@ -19,7 +21,8 @@ import {
 
 } from './host/config.ts'
 import { createMediaCaches } from './host/media/media-cache.ts'
-import { useSandbox } from './host/git/guard.ts'
+import { useHookApprovals, useSandbox } from './host/git/guard.ts'
+import { HookApprovals } from './host/git/hooks.ts'
 import { AgentOpenRegistry } from './host/routes/agent-opens.ts'
 import { buildApi } from './host/routes/api-dispatch.ts'
 import { mediaTypeForPath, registerSidebarRoutes } from './host/routes/http-routes.ts'
@@ -119,6 +122,10 @@ export function apply(ctx: Context, config?: SidebarConfig): void {
     useSandbox({ confine: (argv, policy) => sandbox.confine(argv, policy), policy: () => sandboxPolicy.resolve() })
     return () => useSandbox(undefined)
   })
+  ctx.effect(() => {
+    useHookApprovals(new HookApprovals(join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'sidebar', 'hooks.json')))
+    return () => useHookApprovals(undefined)
+  }, 'bundsh-sidebar: approved hooks')
 
   // One archive task table per mount: the `archive.build` / `archive.status`
   // API methods write it, the GET /sidebar/archive route reads it. Teardown

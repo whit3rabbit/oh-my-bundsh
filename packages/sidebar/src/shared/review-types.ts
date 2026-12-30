@@ -60,3 +60,25 @@ export interface GitStash {
   /** Such as `On main: half done`. */
   message: string
 }
+
+/** One file in the folder of a repository's hooks. */
+export interface GitHookFile {
+  /** Within that folder. */
+  path: string
+  text: string
+  executable: boolean
+  /** Whether Git, or Husky for it, may start it. The others can only be used by those. */
+  runs: boolean
+  /** Where a link leads. `text` is then that of its target. */
+  link?: string
+}
+
+export interface GitHooks {
+  folder: string
+  files: GitHookFile[]
+  /** Of what is listed here. Allowing it fails if the files changed since. */
+  fingerprint: string
+  allowed: boolean
+  /** Whether the hooks would run in the sandbox. */
+  confined: boolean
+}

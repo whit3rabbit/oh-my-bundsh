@@ -19,7 +19,7 @@ import { readFileSync } from 'node:fs'
 import { readFile, lstat, readdir, realpath } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { resolveMsysDrivePath } from '../session-path.ts'
-import { guardedGit, sameRepository, writesRepository } from './guard.ts'
+import { GitHooksError, guardedGit, sameRepository, writesRepository } from './guard.ts'
 
 export type { GitCommitInfo, GitRepository, GitRepositoryHead }
 
@@ -632,7 +632,7 @@ export async function runGit(cwd: string, args: string[], timeoutMs?: number, op
   if (wslLaunch(cwd) !== undefined)
     throw new GitCommandError('Git in a WSL folder is not supported. Start bundsh inside WSL instead.', 'git-error', args.join(' '))
   const launch = await guardedGit(cwd, args).catch((error: unknown) => {
-    throw new GitCommandError(error instanceof Error ? error.message : String(error), 'git-error', args.join(' '))
+    throw new GitCommandError(error instanceof Error ? error.message : String(error), error instanceof GitHooksError ? 'git-hooks' : 'git-error', args.join(' '))
   })
   return new Promise<string>((resolvePromise, reject) => {
     const child = spawn(launch.command, launch.args, { stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'], windowsHide: true, env: launch.env }) as ChildProcessByStdio<Writable | null, Readable, Readable>

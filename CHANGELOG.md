@@ -16,6 +16,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Diffs side by side: press **Split** in the header of a diff
 - Git: stage, unstage or discard a single hunk, with the buttons above it in the diff
 - Git: fetch, amend the last commit, stash changes, and create, rename or delete a branch, in the **⋯** menu. An unfinished merge, cherry-pick or revert can be aborted
+- Git: hooks such as those of Husky can run. At the first commit or push you see all their files and allow them, and you are asked again when one changes. Until now such a commit needed a terminal. [What an approval covers](packages/sidebar/README.md#hooks-of-a-repository)
 - Git: create a worktree for a new or existing branch, open a session in it, and remove it when its work is safe, in the **⋯** menu under **Worktree**. The sidebar's file search leaves out the files in `.agents/worktrees`
 - The branch and the number of changed lines, such as `main +12 -4`, beside the message box. Click them to open the Git tab
 

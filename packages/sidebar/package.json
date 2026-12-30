@@ -49,6 +49,7 @@
     "@deepseek-ai/dsh-sandbox": "^0.4.0-rc.1",
     "@deepseek-ai/dsh-sandbox-policy": "^0.4.0-rc.1",
     "@deepseek-ai/dsh-settings": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-subprocess": "^0.4.0-rc.1",
     "@deepseek-ai/dsh-tools": "^0.4.0-rc.1",
     "@deepseek-ai/schemastery": "~3.21.0"
   },
@@ -66,6 +67,9 @@
       "optional": true
     },
     "@deepseek-ai/dsh-settings": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-subprocess": {
       "optional": true
     },
     "@deepseek-ai/dsh-tools": {
@@ -120,6 +124,7 @@
     "@deepseek-ai/dsh-session-projection": "0.4.0-rc.1",
     "@deepseek-ai/dsh-session-store": "0.4.0-rc.1",
     "@deepseek-ai/dsh-settings": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-subprocess": "0.4.0-rc.1",
     "@deepseek-ai/dsh-subagent": "0.4.0-rc.1",
     "@deepseek-ai/dsh-system-prompt": "0.4.0-rc.1",
     "@deepseek-ai/dsh-tools": "0.4.0-rc.1",
