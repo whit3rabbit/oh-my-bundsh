@@ -9,7 +9,8 @@ const rank = (level: Level): number => LEVELS.indexOf(level)
 /** Up at once, because a weak model on hard work wastes a turn. Down only when the work has clearly become easier. */
 export function nextLevel(held: { level: Level; easier: number } | undefined, asked: Level | undefined): { level: Level; easier: number } {
   if (held === undefined) return { level: asked ?? 'normal', easier: 0 }
-  if (asked === undefined) return held
+  // Not `held` itself: the caller's also names the last message and its model, which end with that message.
+  if (asked === undefined) return { level: held.level, easier: held.easier }
   if (rank(asked) >= rank(held.level)) return { level: asked, easier: 0 }
   const easier = held.easier + 1
   return easier >= EASIER_MESSAGES ? { level: asked, easier: 0 } : { level: held.level, easier }

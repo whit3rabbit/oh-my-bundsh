@@ -7,6 +7,7 @@ import { endOf, isFailed, keyOf, lanesOf, marksOf, networkOf, outcomeOf, placeAl
 import { addressesOf } from '../packages/session-info/src/index.ts'
 import { PriceStore } from '../packages/session-info/src/price-store.ts'
 import { costOf, factsIn, priceIn, providerIn, readList } from '../packages/session-info/src/prices.ts'
+import { indexOf, type Seen } from '../packages/session-info/src/host.ts'
 import { traceOf } from '../packages/session-info/src/trace.ts'
 import { buildClient } from '../scripts/build-session-info.ts'
 import { bundsh, freshEnv, launch, open, packages, scripted, temp, type Step } from './helpers.ts'
@@ -35,6 +36,31 @@ const entries = {
   other: (seq: number, time: number, type: string): Entry => ({ kind: 'other', seq, time, type }),
   prompt: (seq: number, time: number): Entry => ({ kind: 'prompt', seq, time, type: 'system/message', set: ['harness:identity'], retired: [], contentChars: 40 }),
 }
+
+test('a duration is rounded before its unit is chosen', () => {
+  expect([999.6, 59_940, 59_980, 119_400, 119_600].map(duration)).toEqual(['1 s', '59.9 s', '1 min 0 s', '1 min 59 s', '2 min 0 s'])
+})
+
+test('a fork counts its own work, and not what it copied from its parent', () => {
+  const turn = (seq: number, child: string): Seen[] => [
+    { type: 'turn/start', data: { turn: 1 } },
+    { type: 'assistant/message', data: { usage: { inputTokens: 10, outputTokens: 5 }, message: { role: 'assistant', content: [], source: { provider: 'p', model: 'm' } } } },
+    { type: 'subagent/catalog', data: { childId: child } },
+    { type: 'tool/result', data: { message: { role: 'tool', content: [], isError: true } } },
+  ].map((event, at) => ({ ...event, seq: seq + at, time: seq + at }))
+  // What the engine adds to close the turn that the fork was cut out of.
+  const closers = [{ type: 'tool/result', data: { message: { role: 'tool', content: [], isError: true } } }, { type: 'turn/end', data: { reason: { kind: 'interrupted' } } }].map((event, at) => ({ ...event, seq: 4 + at, time: 4 + at }))
+  const none = (): undefined => undefined
+  const fork = indexOf([...turn(0, 'parents'), ...closers], none, 4)
+  expect(fork).toMatchObject({ turns: 0, totals: { modelCalls: 0, toolCalls: 0, errors: 0 } })
+  expect([fork.models.size, fork.children.size]).toEqual([0, 0])
+  // The context that is in use came from the parent.
+  expect(fork.last).not.toBeNull()
+  const later = indexOf([...turn(0, 'parents'), ...closers, ...turn(6, 'own')], none, 4)
+  expect(later).toMatchObject({ turns: 1, totals: { modelCalls: 1, toolCalls: 1, errors: 1 } })
+  expect([...later.children.keys()]).toEqual(['own'])
+  expect(indexOf([...turn(0, 'a'), ...turn(4, 'b')], none)).toMatchObject({ turns: 2, totals: { modelCalls: 2, toolCalls: 2 } })
+})
 
 describe('the trace', () => {
   test('makes one run of a turn, with its rows in time order', () => {

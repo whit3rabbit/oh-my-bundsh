@@ -343,3 +343,9 @@ test('compile repairs unreadable --dsw-alias-label-on-color against primary butt
   }))
   expect(contrast(color(compiled, 'light', '--dsw-alias-label-on-color'), color(compiled, 'light', '--dsw-alias-button-primary-fill'))).toBeGreaterThanOrEqual(3)
 })
+
+test('a long run of spaces in a stylesheet takes no time, and !important is left out', () => {
+  const start = performance.now()
+  expect(readVariables(`:root { --bg: a${' '.repeat(200_000)}b; --fg: #fff  !IMPORTANT; }`).light).toEqual(new Map([['--fg', '#fff']]))
+  expect(performance.now() - start).toBeLessThan(1000)
+})

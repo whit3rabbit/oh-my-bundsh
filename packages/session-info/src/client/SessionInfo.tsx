@@ -133,9 +133,12 @@ function useEntries(session: string, active: boolean, tick: number): Entries {
     void load()
     return () => { stop.abort() }
   }, [session, active, tick])
+  // `busy` is not enough: loading what the session added since clears it while this still waits.
+  const loadingEarlier = useRef(false)
   const earlier = useCallback(async (): Promise<void> => {
     const { oldest } = edges.current
-    if (oldest === undefined) return
+    if (oldest === undefined || loadingEarlier.current) return
+    loadingEarlier.current = true
     setState((before) => ({ ...before, busy: true }))
     try {
       const page = await get<Page>('entries', session, { before: String(oldest) })
@@ -143,6 +146,8 @@ function useEntries(session: string, active: boolean, tick: number): Entries {
       setState((before) => ({ ...before, entries: [...page.entries, ...before.entries], more: page.more, busy: false, error: undefined }))
     } catch (error) {
       setState((before) => ({ ...before, error: message(error), busy: false }))
+    } finally {
+      loadingEarlier.current = false
     }
   }, [session])
   return { ...state, earlier }

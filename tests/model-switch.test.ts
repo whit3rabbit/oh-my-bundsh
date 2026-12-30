@@ -14,6 +14,8 @@ import {
   resolveRuntimeConfig,
   sameModelSelection,
 } from '../packages/model-switch/src/shared.ts'
+import { installPlanModelRouting, PlanExecutions } from '../packages/model-switch/src/plan-routing.ts'
+import { PlanPriorRegistry } from '../packages/model-switch/src/session-labels.ts'
 import { buildClient } from '../scripts/build-model-switch.ts'
 import { bundsh, freshEnv, launch, open, packages, temp } from './helpers.ts'
 
@@ -290,4 +292,27 @@ describe('in the real engine', () => {
     // A model for one plan never becomes the default of new sessions.
     expect(JSON.stringify(result.defaultModel ?? null)).not.toContain('custom')
   }, 60_000)
+})
+
+test('a planning model that is gone leaves the session on its own model', async () => {
+  const plan = async (gone: boolean): Promise<{ selected: string[]; current: string; prior: boolean }> => {
+    const listeners = new Map<string, (...args: unknown[]) => void>()
+    const selected: string[] = []
+    let current = { provider: 'p', model: 'main' }
+    const session = { id: 's', header: { id: 's' } }
+    const agent = { session, model: { current: () => current, select: (next: typeof current) => { current = next; selected.push(next.model) } } }
+    const services: Record<string, unknown> = {
+      agents: { get: () => agent, list: () => [agent] },
+      // The provider is still there. Only the model went.
+      llm: { listProviders: () => [{ id: 'p' }], resolveCallConfig: () => gone ? Promise.reject(new Error('UNKNOWN_MODEL')) : Promise.resolve({}) },
+    }
+    const ctx = { get: (name: string) => services[name], on: (name: string, listener: (...args: unknown[]) => void) => { listeners.set(name, listener) }, logger: { warn: () => {} } } as never
+    const priors = new PlanPriorRegistry()
+    installPlanModelRouting(ctx, () => ({ provider: 'p', model: 'plan' }), priors, new PlanExecutions(ctx, priors))
+    listeners.get('session/event')!(session, { type: 'plan/mode', data: { active: true } })
+    await Bun.sleep(5)
+    return { selected, current: current.model, prior: priors.has('s') }
+  }
+  expect(await plan(true)).toEqual({ selected: ['plan', 'main'], current: 'main', prior: false })
+  expect(await plan(false)).toEqual({ selected: ['plan'], current: 'plan', prior: true })
 })

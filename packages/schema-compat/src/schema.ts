@@ -8,7 +8,7 @@ export const isSchema = (value: unknown): value is Schema => typeof value === 'o
 export type Followed = ReadonlySet<string>
 
 /** The node that a local `$ref` such as `#/$defs/User` names. */
-function lookup(root: Schema, ref: string): unknown {
+export function lookup(root: Schema, ref: string): unknown {
   if (ref !== '#' && !ref.startsWith('#/')) return undefined
   let node: unknown = root
   for (const part of ref.split('/').slice(1)) {
@@ -25,9 +25,17 @@ function lookup(root: Schema, ref: string): unknown {
   return node
 }
 
+/** Keywords that mean something only together. Taking them from two schemas would make a rule that neither has. */
+const UNITS = [['if', 'then', 'else'], ['contains', 'minContains', 'maxContains']] as const
+
 /** One schema for "`a` and `b`". Where both set a keyword, `b`'s is dropped, which accepts more. */
 function both(a: Schema, b: Schema): Schema {
   const merged: Schema = { ...a, ...b, ...a }
+  for (const unit of UNITS) {
+    const owner = Object.hasOwn(a, unit[0]) ? a : b
+    for (const key of unit) if (!Object.hasOwn(owner, key)) delete merged[key]
+      else merged[key] = owner[key]
+  }
   if (isSchema(a.properties) && isSchema(b.properties)) merged.properties = { ...a.properties, ...b.properties, ...a.properties }
   if (Array.isArray(a.required) && Array.isArray(b.required)) merged.required = [...new Set([...a.required, ...b.required])]
   return merged

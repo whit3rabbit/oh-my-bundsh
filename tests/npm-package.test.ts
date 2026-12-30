@@ -1,9 +1,9 @@
 /** What the npm package adds to the launcher. `scripts/check-install.mjs` installs the real package. */
 import { describe, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { engineDir, packagedEngine } from '../packages/launcher/src/engine.ts'
+import { engineDir, packagedEngine, writeAnchor } from '../packages/launcher/src/engine.ts'
 import { pluginHint } from '../packages/launcher/src/plugins.ts'
 import { prepareProfile, profileDir } from '../packages/launcher/src/profile.ts'
 import { purge, purgeable, removeInstallation } from '../packages/launcher/src/uninstall.ts'
@@ -100,6 +100,7 @@ describe('uninstall', () => {
     const home = join(temp(), 'state')
     prepareProfile(home)
     mkdirSync(engineDir(home), { recursive: true })
+    writeAnchor(engineDir(home))
     writeFileSync(join(home, '.credentials.yaml'), 'key')
     return home
   }
@@ -114,6 +115,21 @@ describe('uninstall', () => {
     for (const kept of [own, join(home, '.credentials.yaml'), join(profileDir(home), 'package.json'), banner]) expect(existsSync(kept)).toBe(true)
     prepareProfile(home)
     expect(existsSync(join(profileDir(home), 'node_modules/@bundsh/banner'))).toBe(true)
+  })
+
+  test('keeps what else is in a folder named engine', () => {
+    const home = used()
+    const engines = join(home, 'engine')
+    const old = join(engines, 'v0.4.0-alpha.1-bun1.5.0-r1-privacy')
+    mkdirSync(old)
+    writeFileSync(join(old, 'dsh'), '')
+    mkdirSync(join(engines, `${upstream.tag}.123.partial`))
+    writeFileSync(join(engines, `${upstream.tag}.123.partial.tar.gz`), '')
+    mkdirSync(join(engines, 'src'))
+    writeFileSync(join(engines, 'src/main.c'), 'mine')
+    removeInstallation(home)
+    expect(readdirSync(engines)).toEqual(['src'])
+    expect(readFileSync(join(engines, 'src/main.c'), 'utf8')).toBe('mine')
   })
 
   test('--purge deletes everything, also behind a link, but not the plugins the profile links to', () => {

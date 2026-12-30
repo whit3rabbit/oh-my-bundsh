@@ -161,6 +161,32 @@ test.each(['openai', 'local'] as const)('%s: a schema that needs no change stays
   expect(adapt(schema, dialect)).toBe(schema)
 })
 
+test('conditions of two alternatives are not mixed into a rule that neither has', () => {
+  const when = (name: string): Schema => ({ properties: { [name]: { const: '1' } }, required: [name] })
+  const first = { if: when('a'), then: { required: ['x'] } }
+  const sent = adapt(freeze(object({ a: string, b: string, x: string, y: string }, { allOf: [first, { if: when('b'), then: {}, else: { required: ['y'] } }] })), 'openai')
+  // With the second one's `else`, `{ b: '1' }` would need `y`.
+  expect(sent).toMatchObject(first)
+  expect(sent).not.toHaveProperty('else')
+  const list = adapt(freeze(object({}, { allOf: [{ contains: { const: 1 } }, { contains: { const: 2 }, minContains: 3 }] })), 'openai')
+  expect(list).not.toHaveProperty('minContains')
+})
+
+test.each(['openai', 'local'] as const)('%s: a reference into a rewritten alternative still names what it named', (dialect) => {
+  const nested = adapt(freeze(object({ a: { oneOf: [string, { type: 'integer' }] }, b: { $ref: '#/properties/a/oneOf/0' }, c: { $ref: '#/properties/a/oneOf/0' } })), dialect)
+  expect(nested).toMatchObject({ properties: { b: { $ref: '#/$defs/moved1' }, c: { $ref: '#/$defs/moved1' } }, $defs: { moved1: string } })
+  // The alternative is merged away at the root, and refers to itself.
+  const node = object({ value: string, next: { $ref: '#/anyOf/0' } })
+  const root = adapt(freeze({ type: 'object', $defs: { moved1: { type: 'null' } }, anyOf: [node] }), dialect)
+  expect(root).toMatchObject({ properties: { next: { $ref: '#/$defs/moved2' } }, $defs: { moved1: { type: 'null' }, moved2: { properties: { value: string, next: { $ref: '#/$defs/moved2' } } } } })
+})
+
+test('OpenAI: "not" is dropped when a property that it refers to accepts more than before', () => {
+  const not = (a: Schema): unknown => (adapt(freeze(object({ a, b: { type: 'string', not: { $ref: '#/properties/a' } } })), 'openai').properties as Record<string, Schema>).b
+  expect(not({ type: 'string', pattern: '^(?!x).*$' })).toEqual(string)
+  expect(not({ type: 'string', pattern: '^x' })).toEqual({ type: 'string', not: { $ref: '#/properties/a' } })
+})
+
 /** Send one message to `model` of a server that this test runs, and return the schema that arrived for the fixture's tool. */
 async function sent(model: string, parameters: Schema, { env = freshEnv(), config }: { env?: ReturnType<typeof freshEnv>; config?: object } = {}): Promise<{ supported: boolean; schema: unknown }> {
   let schema: unknown
