@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { Repository } from './shared.ts'
 
-export interface Watched { readonly key: string; readonly repository: Repository; readonly account: string; readonly done: readonly string[] }
+export interface Watched { readonly key: string; readonly repository: Repository; readonly account: string; readonly done: readonly string[]; /** The cards that were made of entries, by the entry's id. */ readonly cards: Readonly<Record<string, number>> }
 
 export class InboxError extends Error {}
 
@@ -17,11 +17,12 @@ export const keyOf = ({ host, owner, name }: Repository): string => `${host}/${o
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== ''
 
 function watched(value: unknown): Watched {
-  const { repository, account, done } = Object(value) as Partial<Watched>
+  const { repository, account, done, cards = {} } = Object(value) as Partial<Watched>
   const { forge, host, owner, name } = Object(repository) as Partial<Repository>
-  if (!isText(forge) || !isText(host) || !isText(owner) || !isText(name) || !isText(account) || !Array.isArray(done) || !done.every(isText)) throw new Error('an entry is not complete')
+  if (!isText(forge) || !isText(host) || !isText(owner) || !isText(name) || !isText(account) || !Array.isArray(done) || !done.every(isText)
+    || typeof cards !== 'object' || cards === null || !Object.values(cards).every(Number.isSafeInteger)) throw new Error('an entry is not complete')
   const clean = { forge, host, owner, name }
-  return { key: keyOf(clean), repository: clean, account, done }
+  return { key: keyOf(clean), repository: clean, account, done, cards }
 }
 
 export class Store {
@@ -52,17 +53,18 @@ export class Store {
     const key = keyOf(repository)
     const old = all.find(entry => entry.key === key)
     if (old === undefined && all.length >= MAX_REPOSITORIES) throw new InboxError(`The inbox holds at most ${MAX_REPOSITORIES} repositories.`)
-    this.#write([...all.filter(entry => entry !== old), { key, repository, account, done: old?.done ?? [] }])
+    this.#write([...all.filter(entry => entry !== old), { key, repository, account, done: old?.done ?? [], cards: old?.cards ?? {} }])
   }
 
   remove(key: string): void {
     this.#write(this.list().filter(entry => entry.key !== key))
   }
 
-  mark(key: string, id: string, done: boolean): void {
+  /** @param card - the one that was made of the entry just now. */
+  mark(key: string, id: string, done: boolean, card?: number): void {
     const all = this.list()
     if (!all.some(entry => entry.key === key)) throw new InboxError('That repository is not in the inbox any more.')
-    this.#write(all.map(entry => entry.key !== key ? entry : { ...entry, done: [...entry.done.filter(other => other !== id), ...done ? [id] : []].slice(-MAX_DONE) }))
+    this.#write(all.map(entry => entry.key !== key ? entry : { ...entry, done: [...entry.done.filter(other => other !== id), ...done ? [id] : []].slice(-MAX_DONE), ...card !== undefined && { cards: { ...entry.cards, [id]: card } } }))
   }
 
   /** Whole or not at all, and only for the user. */
@@ -70,7 +72,7 @@ export class Store {
     mkdirSync(this.directory, { recursive: true, mode: 0o700 })
     const next = `${this.#file}.${randomUUID()}`
     try {
-      writeFileSync(next, `${JSON.stringify({ repositories: entries.map(({ repository, account, done }) => ({ repository, account, done })) }, null, 2)}\n`, { mode: 0o600, flag: 'wx' })
+      writeFileSync(next, `${JSON.stringify({ repositories: entries.map(({ repository, account, done, cards }) => ({ repository, account, done, ...Object.keys(cards).length > 0 && { cards } })) }, null, 2)}\n`, { mode: 0o600, flag: 'wx' })
       chmodSync(next, 0o600)
       renameSync(next, this.#file)
     } catch (error) {

@@ -15,8 +15,11 @@ export const AGENT_BLOCKS = ['needs-input', 'missing-access', 'failed'] as const
 export type AgentBlock = (typeof AGENT_BLOCKS)[number]
 export type BlockKind = AgentBlock | 'error' | 'stopped' | 'interrupted'
 
-/** Who did something. Always from the runtime, never from what a model or a page says about itself. `mcp` is any agent outside bundsh. */
-export type Actor = { readonly kind: 'user' } | { readonly kind: 'agent'; readonly session: string } | { readonly kind: 'mcp' }
+/**
+ * Who did something. Always from the runtime, never from what a model or a page says about itself. `mcp` is any agent outside
+ * bundsh. `person` wrote the text of a card on a host such as GitHub, and can do nothing here.
+ */
+export type Actor = { readonly kind: 'user' } | { readonly kind: 'person'; readonly login: string; readonly host: string } | { readonly kind: 'agent'; readonly session: string } | { readonly kind: 'mcp' }
 
 export interface Block { readonly kind: BlockKind; readonly reason: string }
 

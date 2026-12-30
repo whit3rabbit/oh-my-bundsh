@@ -26,6 +26,7 @@ const same = (one: Actor, other: Actor): boolean => one.kind === 'agent' && othe
 function who(actor: Actor, self: Actor): string {
   if (actor.kind === 'user') return 'user'
   if (actor.kind === 'mcp') return 'an agent outside bundsh'
+  if (actor.kind === 'person') return spellOut(`${actor.login} on ${actor.host}`)
   return same(actor, self) ? 'this session' : `agent ${actor.session}`
 }
 

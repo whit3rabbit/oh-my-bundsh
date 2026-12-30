@@ -23,6 +23,8 @@ export interface Item {
   readonly at: string
   readonly edited: boolean | null
   readonly done: boolean
+  /** The number of the card that the user made of it, while that exists. */
+  readonly card: number | null
 }
 
 export interface Source {
@@ -41,6 +43,8 @@ export interface Source {
 export interface Snapshot {
   /** Whether the forge plugin, which does the reading, is on. */
   readonly available: boolean
+  /** The boards that an entry can become a card on, or null while the kanban plugin is off. */
+  readonly boards: readonly { readonly id: string; readonly title: string }[] | null
   readonly sources: readonly Source[]
 }
 
@@ -48,3 +52,5 @@ export type Change =
   | { readonly action: 'add'; readonly address: string; readonly account: string }
   | { readonly action: 'remove'; readonly key: string }
   | { readonly action: 'done'; readonly key: string; readonly id: string; readonly done: boolean }
+  /** Answers with the number of the card. */
+  | { readonly action: 'card'; readonly key: string; readonly id: string; readonly board: string }
