@@ -1,10 +1,12 @@
 /**
  * An HTTP proxy on 127.0.0.1 that opens up HTTPS with certificates of its own. Programs use it only when the user gives
- * them its address. It always checks the certificate of the server, and never accepts one that is wrong.
+ * them its address and password, so no other user of this computer can. It always checks the certificate of the server,
+ * and never accepts one that is wrong.
  *
  * It runs inside the engine, so an error that nobody catches would stop bundsh. Whatever can throw on what a program or a
  * server sent is therefore inside `attempt`, and every socket and request has a listener for errors.
  */
+import { createHash, timingSafeEqual } from 'node:crypto'
 import http, { type ClientRequest, type IncomingMessage, type ServerResponse } from 'node:http'
 import https from 'node:https'
 import net, { type AddressInfo, type Socket } from 'node:net'
@@ -21,6 +23,7 @@ export interface ProxyOptions {
   log: Log
   intercept: Intercept
   passthrough: () => readonly string[]
+  password: () => string
   /** What the server's certificate is checked against, for tests. */
   serverCa?: string
   maxConnections?: number
@@ -35,6 +38,11 @@ const HOP_BY_HOP = ['connection', 'keep-alive', 'proxy-authenticate', 'proxy-aut
 /** The first byte of every connection with TLS. */
 const TLS_HANDSHAKE = 0x16
 const NOBODY = 'HTTP/1.1 502 Bad Gateway\r\n\r\n'
+export const USER = 'bundsh'
+const CHALLENGE = 'Basic realm="SSL inspection of bundsh"'
+const NOT_ADMITTED = `HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: ${CHALLENGE}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`
+
+const digest = (text: string): Buffer => createHash('sha256').update(text).digest()
 
 /** Only a code. A message can hold the address with its path. */
 export function codeOf(error: unknown): string {
@@ -105,13 +113,15 @@ export class InspectionProxy {
   env(): Record<string, string> | undefined {
     const ca = this.options.ca.info()
     if (this.listening === undefined || !ca) return undefined
-    const address = `http://127.0.0.1:${this.listening}`
+    const address = `http://${USER}:${this.options.password()}@127.0.0.1:${this.listening}`
     const none = 'localhost,127.0.0.1,::1'
     return {
       HTTP_PROXY: address, HTTPS_PROXY: address, NO_PROXY: none, http_proxy: address, https_proxy: address, no_proxy: none,
       // Without the first, Node goes past the proxy and says nothing.
       NODE_USE_ENV_PROXY: '1', NODE_EXTRA_CA_CERTS: ca.certificatePath, DENO_CERT: ca.certificatePath,
       SSL_CERT_FILE: ca.bundlePath, REQUESTS_CA_BUNDLE: ca.bundlePath, CURL_CA_BUNDLE: ca.bundlePath, GIT_SSL_CAINFO: ca.bundlePath,
+      // Git would save the password of the proxy with its own, such as in the keychain of a Mac. An empty helper means none.
+      GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `credential.http://127.0.0.1:${this.listening}.helper`, GIT_CONFIG_VALUE_0: '',
     }
   }
 
@@ -176,6 +186,12 @@ export class InspectionProxy {
     socket.once('close', () => { this.sockets.delete(socket) })
   }
 
+  private admits(request: IncomingMessage): boolean {
+    const [, given = ''] = /^Basic +([\w+/=-]+)$/iu.exec(request.headers['proxy-authorization'] ?? '') ?? []
+    // As hashes, which have the same length and take the same time to compare.
+    return timingSafeEqual(digest(given), digest(Buffer.from(`${USER}:${this.options.password()}`).toString('base64')))
+  }
+
   /** It would connect to itself again and again. */
   private isSelf({ host, port }: Target): boolean {
     return port === this.listening && (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host === '::' || host === '0.0.0.0' || host.startsWith('127.') || host.startsWith('::ffff:'))
@@ -183,10 +199,14 @@ export class InspectionProxy {
 
   /** `http://`, where the program sends the whole address. A web page cannot do that, so it gets no further than here. */
   private plain(request: IncomingMessage, response: ServerResponse): void {
-    const refuse = (status: number, text: string): void => { response.writeHead(status, { 'content-type': 'text/plain', connection: 'close' }).end(`${text}\n`) }
+    const refuse = (status: number, text: string, more = {}): void => { response.writeHead(status, { 'content-type': 'text/plain', connection: 'close', ...more }).end(`${text}\n`) }
     const url = /^http:\/\//iu.test(request.url ?? '') ? URL.parse(request.url!) : null
     if (!url) {
       refuse(400, 'This is the proxy of SSL inspection in bundsh. It expects a whole http:// address.')
+      return
+    }
+    if (!this.admits(request)) {
+      refuse(407, 'SSL inspection of bundsh needs its password. Set the variables from its page again.', { 'proxy-authenticate': CHALLENGE })
       return
     }
     const target = { secure: false, host: bare(url.hostname), port: Number(url.port) || 80 }
@@ -195,6 +215,10 @@ export class InspectionProxy {
   }
 
   private connect(request: IncomingMessage, socket: Socket, head: Buffer): void {
+    if (!this.admits(request)) {
+      socket.end(NOT_ADMITTED)
+      return
+    }
     const url = URL.parse(`http://${request.url ?? ''}`)
     // `URL` leaves out port 80, which is the one of `http`.
     const port = Number(url?.port) || (/:80$/u.test(request.url ?? '') ? 80 : 443)
@@ -303,7 +327,9 @@ export class InspectionProxy {
     const exchange = log.open({ protocol: secure ? 'https' : 'http', method, host, port, ...sni && { tls: { sni } } })
     request.on('error', () => {})
     response.on('error', () => {})
-    this.exchange(request, response, target, exchange, { method, path, headers: pairs(request.rawHeaders), body: Buffer.alloc(0), whole: false })
+    // Our own password is no part of what the program sends to the server.
+    const headers = pairs(request.rawHeaders).filter(([name]) => name.toLowerCase() !== 'proxy-authorization')
+    this.exchange(request, response, target, exchange, { method, path, headers, body: Buffer.alloc(0), whole: false })
       .catch((error: unknown) => { this.fail(exchange, response, codeOf(error)) })
   }
 

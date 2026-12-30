@@ -8,7 +8,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { CertificateAuthority } from './ca.ts'
 import { Intercept } from './intercept.ts'
 import { Log } from './log.ts'
-import { codeOf, InspectionProxy } from './proxy.ts'
+import { codeOf, InspectionProxy, USER } from './proxy.ts'
 import { isPort, Settings } from './settings.ts'
 import {
   CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
@@ -61,7 +61,7 @@ export function apply(ctx: Context): void {
   let changes = 0
   let error: string | undefined
   const intercept = new Intercept(() => settings.saved.interceptHosts, () => { changes++ })
-  const proxy = new InspectionProxy({ ca, log, intercept, passthrough: () => settings.saved.passthrough })
+  const proxy = new InspectionProxy({ ca, log, intercept, passthrough: () => settings.saved.passthrough, password: () => settings.password })
 
   const brief = (): Brief => ({ running: proxy.port !== undefined, waiting: intercept.count })
   const state = (): State => {
@@ -72,13 +72,15 @@ export function apply(ctx: Context): void {
     const { autoStart, port, mode, passthrough, interceptHosts } = settings.saved
     return {
       ...brief(), revision: log.revision + changes, ...proxy.port !== undefined && { port: proxy.port }, wantedPort: port, autoStart, mode, passthrough,
-      intercepting: intercept.on, interceptHosts, ...info && { ca: info }, ...env && { env }, ...browserFlags && { browserFlags }, ...error !== undefined && { error },
+      intercepting: intercept.on, interceptHosts, ...info && { ca: info }, ...env && { env }, ...browserFlags && { browserFlags, login: { user: USER, password: settings.password } }, ...error !== undefined && { error },
       exchanges: log.latest(MAX_SHOWN), ...paused && { paused },
     }
   }
 
   async function start(): Promise<void> {
     ca.open(settings.saved.mode)
+    // Keeps the password beside a saved key that has none yet.
+    settings.set({})
     await proxy.start(settings.saved.port)
   }
   const stop = async (): Promise<void> => {
@@ -172,11 +174,15 @@ export function apply(ctx: Context): void {
       return wrong === undefined ? attempt(() => change(body as SettingsChange)) : reply(400, { error: wrong })
     })
     post(CA_ROUTE, ({ action }) => {
-      if (action === 'replace') return ca.info() ? attempt(async () => { ca.rotate() }) : reply(404, { error: 'There is no certificate yet.' })
+      if (action === 'replace') return ca.info() ? attempt(async () => {
+        ca.rotate()
+        settings.set({}, true)
+      }) : reply(404, { error: 'There is no certificate yet.' })
       if (action !== 'delete') return reply(400, { error: 'action must be replace or delete.' })
       return attempt(async () => {
         await stop()
         ca.remove()
+        settings.set({}, true)
       })
     })
     post(DECIDE_ROUTE, ({ action, id, edit = {} }) => {

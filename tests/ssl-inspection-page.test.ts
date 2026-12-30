@@ -22,7 +22,7 @@ let window: Window & typeof globalThis
 
 const idle: State = { running: false, waiting: 0, revision: 1, wantedPort: 0, autoStart: false, mode: 'memory', passthrough: [], intercepting: false, interceptHosts: [], exchanges: [] }
 const running: State = {
-  ...idle, running: true, port: 5_000, env: { HTTPS_PROXY: 'http://127.0.0.1:5000' }, browserFlags: '--flags',
+  ...idle, running: true, port: 5_000, env: { HTTPS_PROXY: 'http://bundsh:word@127.0.0.1:5000' }, browserFlags: '--flags', login: { user: 'bundsh', password: 'word' },
   ca: { mode: 'memory', subject: 'CN=Test', fingerprint: 'AB:CD', notAfter: '2030-01-01T00:00:00.000Z', certificatePath: '/ca.pem', bundlePath: '/bundle.pem' },
 }
 let state = idle
@@ -147,7 +147,8 @@ test('asks before it deletes a key, and tells how to stop trusting it', async ()
   state = { ...running, mode: 'saved', ca: { ...running.ca!, mode: 'saved' } }
   await page(async () => {
     await click(button('Setup'))
-    expect(window.document.body.textContent).toContain(`export HTTPS_PROXY='http://127.0.0.1:5000'`)
+    expect(window.document.body.textContent).toContain(`export HTTPS_PROXY='http://bundsh:word@127.0.0.1:5000'`)
+    expect(all('code').map(({ textContent }) => textContent)).toEqual(['bundsh', 'word'])
     for (const [open, yes, route, body] of [
       [labelled('Save the certificate'), 'Delete the saved key', 'settings', { mode: 'memory' }], [button('Replace'), 'Replace', 'ca', { action: 'replace' }], [button('Delete'), 'Delete', 'ca', { action: 'delete' }],
     ] as const) {

@@ -126,7 +126,7 @@ function Limits() {
       <summary>What to know</summary>
       <ul>
         <li>Only programs that you point at the proxy are shown. bundsh itself does not use it: the Network plugin shows that.</li>
-        <li>While the proxy is on, every program and every user of this computer can use it. It does not ask for a password.</li>
+        <li>Only programs that have the password can use the proxy. It is in the variables under Setup, so do not share them.</li>
         <li>Known keys and tokens are masked here, but a secret in the middle of a text is not. Nothing is saved to a file.</li>
         <li>Programs that accept only the certificate of their server, WebSockets, and programs that need HTTP/2 work only with hosts that are not opened up.</li>
       </ul>
@@ -149,7 +149,7 @@ export function InspectionPage() {
           <div className={css.setting}>
             <div>
               <strong>Proxy</strong>
-              <p>{state?.running ? `Listens on 127.0.0.1:${state.port}, only on this computer.` : 'Off. No program can use it.'}</p>
+              <p>{state?.running ? `Listens on 127.0.0.1:${state.port}, only on this computer, and asks for a password.` : 'Off. No program can use it.'}</p>
             </div>
             <Switch checked={state?.running ?? false} disabled={busy || !state} label="Proxy" onChange={(running) => { void send(SETTINGS_ROUTE, { running }) }} />
           </div>

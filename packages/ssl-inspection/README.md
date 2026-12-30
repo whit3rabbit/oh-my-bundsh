@@ -14,7 +14,9 @@ bundsh itself does not use the proxy. What bundsh sends is on the page of the [n
 
 A dot on the shield means that the proxy is on, and a red one that a request waits for you.
 
-The variables set the proxy and tell the program to trust our certificate. That works for programs that follow `HTTPS_PROXY` together with `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO` or `DENO_CERT`, such as curl, Git, Bun, Deno, Node and Python. **A program that ignores them goes online directly, and does not appear on the page.** Older versions of Node do that: `NODE_USE_ENV_PROXY`, which is among the variables, came with Node 24 and later versions of 22. Tried on a Mac with curl, Git, Python, Bun, Deno, Node 22 and Chrome, and not yet on Linux or Windows. For Chrome and Chromium, the page has flags that accept our certificate in that window only.
+The variables set the proxy with its password, and tell the program to trust our certificate. That works for programs that follow `HTTPS_PROXY` together with `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO` or `DENO_CERT`, such as curl, Git, Bun, Deno, Node and Python. **A program that ignores them goes online directly, and does not appear on the page.** Older versions of Node do that: `NODE_USE_ENV_PROXY`, which is among the variables, came with Node 24 and later versions of 22. Tried on a Mac with curl, Git, Python, Bun, Deno, Node 22 and Chrome, and not yet on Linux or Windows. For Chrome and Chromium, the page has flags that accept our certificate in that window only, and the name and password that the browser asks for.
+
+Git would save the password of the proxy where it saves yours, such as in the keychain of a Mac. The variables turn that off for this proxy only. They use `GIT_CONFIG_COUNT`, so settings that you pass to Git in that way do not apply in that terminal.
 
 ## Pause, change, drop
 
@@ -26,6 +28,13 @@ The variables set the proxy and tell the program to trust our certificate. That 
 - A body that is longer than 512 KB, compressed, not text or with Windows line breaks cannot be changed. You can still change the rest.
 - Turning it off forwards what waits. Turning off the proxy, or stopping bundsh, drops it. After a restart it is always off.
 
+## Who can use the proxy
+
+It listens only on `127.0.0.1` and asks for a password, which is in the variables on the page. Other users of this computer and websites in your browser do not have it. Requests without it are refused with 407 and do not appear on the page.
+
+- Each start of bundsh makes a new password, unless you save the certificate. Replacing the certificate also changes it.
+- **Your own programs can find it**, in the environment of a program that you started with it, or in `state.json` if you save the certificate. That includes agents in bundsh. Whoever has it can reach what your computer can reach, but cannot see the page or change a setting.
+
 ## The certificate
 
 To look inside HTTPS, the proxy answers in the place of the server, with certificates from an authority of its own. It checks the certificate of the real server itself, and refuses a wrong one.
@@ -33,17 +42,16 @@ To look inside HTTPS, the proxy answers in the place of the server, with certifi
 | | In memory (default) | Saved |
 | --- | --- | --- |
 | The key | Never in a file | `ssl-inspection/ca/ca-key.pem` in the [state directory](../../docs/architecture.md#state-directory), for your user only |
-| After a restart | A new certificate | The same one, for a year |
+| After a restart | A new certificate and password | The same ones, for a year |
 
 **Whoever has the key of a certificate that your system trusts can pretend to be any website to you.** A saved key is a file of yours, so every program that you start can read it. That includes an agent in bundsh, even one that may only read. Save it only if you need to, and delete it when you are done.
 
 bundsh never adds the certificate to your system. For a saved one, **Setup** shows the commands to do that yourself on a Mac, Debian or Ubuntu, and the commands to undo it. Run those before you replace or delete the certificate.
 
-If you turn saving off, the saved key is deleted and a new certificate is made.
+If you turn saving off, the saved key and password are deleted, and new ones are made.
 
 ## Limits
 
-- **While the proxy is on, any program and any user on this computer can use it.** It listens only on `127.0.0.1` and asks for no password. They could reach what your computer can reach, and their requests would be on the page.
 - Programs that accept only the certificate of their own server fail. The page then says **certificate refused** and offers **Do not open up this host**. Connections to such a host pass as they are, and you see only the host and how much was sent. It goes by the host that the program names to the proxy.
 - WebSockets, and programs that need HTTP/2 such as gRPC, work only with hosts that are not opened up.
 - The proxy goes to the server directly, not through another proxy that you may need.
@@ -52,7 +60,7 @@ If you turn saving off, the saved key is deleted and a new certificate is made.
 
 ## What it keeps
 
-The latest 1,000 requests, and what was inside them up to 32 MB, in memory only. Keys and tokens are masked before the page gets them, as in the [network](../network/README.md#keys-and-tokens) plugin. **Any other secret in the middle of a text is not recognized.** The settings are in `ssl-inspection/state.json`.
+The latest 1,000 requests, and what was inside them up to 32 MB, in memory only. Keys and tokens are masked before the page gets them, as in the [network](../network/README.md#keys-and-tokens) plugin. **Any other secret in the middle of a text is not recognized.** The settings are in `ssl-inspection/state.json`, with the password if you save the certificate.
 
 It contacts only the servers that programs ask it for.
 
