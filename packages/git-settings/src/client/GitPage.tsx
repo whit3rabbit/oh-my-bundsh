@@ -1,0 +1,176 @@
+/** Settings > Git. Nothing is written before the user has seen the change and pressed a button. */
+import { useCallback, useEffect, useState } from 'react'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { CONFIG_ROUTE, STATE_ROUTE, wrongValue, type Changes, type Key, type State, type Values } from '../shared.ts'
+import { ask, messageOf } from './api.ts'
+import { SshSection } from './SshSection.tsx'
+import { TokenSection } from './TokenSection.tsx'
+import css from './GitPage.module.css'
+
+type Choice = readonly [value: string, label: string]
+
+/** What a menu shows for the settings behind it, and what it writes for each choice. */
+const PULL: Record<string, Changes> = {
+  '': { 'pull.rebase': null, 'pull.ff': null },
+  merge: { 'pull.rebase': 'false', 'pull.ff': null },
+  rebase: { 'pull.rebase': 'true', 'pull.ff': null },
+  only: { 'pull.rebase': null, 'pull.ff': 'only' },
+}
+const pullOf = (values: Values): string => values['pull.ff'] === 'only' ? 'only' : { true: 'rebase', false: 'merge' }[values['pull.rebase'] ?? ''] ?? (values['pull.rebase'] === undefined ? '' : 'other')
+const PULL_CHOICES: readonly Choice[] = [['merge', 'Merge'], ['rebase', 'Rebase my commits'], ['only', 'Stop if both sides have new commits']]
+
+const keyFile = (name: string): string => `~/.ssh/${name}.pub`
+const signingWith = (key: string): Changes => ({ 'gpg.format': 'ssh', 'user.signingkey': keyFile(key), 'commit.gpgsign': 'true' })
+const signingOf = (values: Values, keys: State['keys']): string => {
+  if (values['commit.gpgsign'] === undefined) return ''
+  if (values['commit.gpgsign'] === 'false') return 'off'
+  const key = keys.find(({ name }) => values['gpg.format'] === 'ssh' && values['user.signingkey'] === keyFile(name))
+  return key === undefined ? 'other' : `key:${key.name}`
+}
+
+export function GitPage() {
+  const [folder, setFolder] = useState<string | undefined>(undefined)
+  const [state, setState] = useState<State | null>(null)
+  const [draft, setDraft] = useState<Changes>({})
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async (of: string | undefined): Promise<void> => {
+    try {
+      setState(await ask<State>(of === undefined ? STATE_ROUTE : `${STATE_ROUTE}?folder=${encodeURIComponent(of)}`))
+      setFolder(of)
+      setDraft({})
+      setError(null)
+    } catch (cause) {
+      setError(messageOf(cause))
+    }
+  }, [])
+  useEffect(() => { void load(undefined) }, [load])
+
+  const page = ({ git, own, effective, file, keys, repositories }: State) => {
+    const now = { ...own, ...draft }
+    const value = (key: Key): string => now[key] ?? ''
+    const changes = (Object.entries(draft) as [Key, string | null][]).filter(([key, wanted]) => wanted !== (own[key] ?? null))
+    const wrong = Object.fromEntries(changes.flatMap(([key, wanted]) => wanted === null ? [] : [[key, wrongValue(key, wanted)]])) as Partial<Record<Key, string>>
+    const beaten = (Object.keys(own) as Key[]).filter(key => effective[key] !== own[key])
+    const set = (more: Changes): void => { setDraft({ ...draft, ...more }) }
+    const current = Object.fromEntries(Object.entries(now).filter(([, entry]) => entry !== null)) as Values
+
+    const save = async (): Promise<void> => {
+      setBusy(true)
+      setError(null)
+      try {
+        setState(await ask<State>(CONFIG_ROUTE, {
+          folder, file, changes: Object.fromEntries(changes), seen: Object.fromEntries(changes.flatMap(([key]) => own[key] === undefined ? [] : [[key, own[key]]])),
+        }))
+        setDraft({})
+      } catch (cause) {
+        // The draft stays, but over what is in the file now.
+        const fresh = await ask<State>(folder === undefined ? STATE_ROUTE : `${STATE_ROUTE}?folder=${encodeURIComponent(folder)}`).catch(() => null)
+        if (fresh !== null) setState(fresh)
+        setError(messageOf(cause))
+      } finally {
+        setBusy(false)
+      }
+    }
+
+    const text = (key: Key, label: string, example: string) => (
+      <div className={css.field}>
+        <label className={css.label} htmlFor={`bundsh-git-${key}`}>{label}</label>
+        <input
+          id={`bundsh-git-${key}`}
+          className={css.input}
+          value={value(key)}
+          placeholder={own[key] === undefined && effective[key] !== undefined ? `${effective[key]} (from another file)` : example}
+          autoComplete="off"
+          spellCheck={false}
+          disabled={busy}
+          onChange={(event) => { set({ [key]: event.currentTarget.value === '' ? null : event.currentTarget.value }) }}
+        />
+        {wrong[key] !== undefined && <p className={css.error}>{wrong[key]}</p>}
+      </div>
+    )
+    const menu = (id: string, label: string, chosen: string, choices: readonly Choice[], choose: (value: string) => void, unset = 'Not set here') => (
+      <div className={css.field}>
+        <label className={css.label} htmlFor={`bundsh-git-${id}`}>{label}</label>
+        <select id={`bundsh-git-${id}`} className={css.input} value={chosen} disabled={busy} onChange={(event) => { choose(event.currentTarget.value) }}>
+          <option value="">{unset}</option>
+          {choices.map(([choice, name]) => <option key={choice} value={choice}>{name}</option>)}
+          {chosen === 'other' && <option value="other" disabled>Set up elsewhere</option>}
+        </select>
+      </div>
+    )
+
+    if (!git) return <p className={css.error}>Git was not found. Install it, then restart bundsh.</p>
+    const nobody = effective['user.name'] === undefined || effective['user.email'] === undefined
+    return (
+      <>
+        <div className={css.field}>
+          <label className={css.label} htmlFor="bundsh-git-where">Applies to</label>
+          <select
+            id="bundsh-git-where"
+            className={css.input}
+            value={folder ?? ''}
+            disabled={busy || changes.length > 0}
+            onChange={(event) => { void load(event.currentTarget.value || undefined) }}
+          >
+            <option value="">All repositories</option>
+            {repositories.map(({ path, label }) => <option key={path} value={path}>{`Only ${label} (${path})`}</option>)}
+          </select>
+          <p className={css.hint}>
+            {folder === undefined ? 'Git in your terminal and the agent use these too.' : 'These win over those for all repositories.'}
+            {' File: '}
+            <code>{file}</code>
+          </p>
+        </div>
+
+        {nobody && <p className={css.notice}>Git does not know who you are. Without a name and an email, it can make them up from your login and the name of this computer, and everyone who gets your commits sees that.</p>}
+        <div className={css.pair}>
+          {text('user.name', 'Name', 'Ada Lovelace')}
+          {text('user.email', 'Email', 'ada@example.com')}
+        </div>
+        <div className={css.pair}>
+          {menu('pull', 'When you pull', pullOf(current), PULL_CHOICES, (choice) => { set(PULL[choice]!) })}
+          {menu('prune', 'Branches deleted on the server', value('fetch.prune'), [['true', 'Forget them on fetch'], ['false', 'Keep them in the list']], (choice) => { set({ 'fetch.prune': choice || null }) })}
+        </div>
+        <div className={css.pair}>
+          {menu('signing', 'Sign commits', signingOf(current, keys), [['off', 'No'], ...keys.map(({ name }): Choice => [`key:${name}`, `With the SSH key ${name}`])], (choice) => {
+            set(choice === '' ? { 'commit.gpgsign': null } : choice === 'off' ? { 'commit.gpgsign': 'false' } : signingWith(choice.slice(4)))
+          })}
+          {folder === undefined && text('init.defaultbranch', 'First branch of a new repository', 'main')}
+        </div>
+        <p className={css.hint}>The sidebar&apos;s Pull button always stops if both sides have new commits, whatever you choose here. To show signed commits as verified, add the key to your account as a signing key.</p>
+
+        {beaten.length > 0 && <p className={css.notice}>{`Another file has other values for ${beaten.join(', ')}, and Git uses those.`}</p>}
+        {changes.length > 0 && (
+          <div className={css.changes} role="status">
+            <p>Save writes this to <code>{file}</code>:</p>
+            <ul>
+              {changes.map(([key, wanted]) => (
+                <li key={key}><code>{wanted === null ? `${key}: ${own[key]} → removed` : own[key] === undefined ? `${key}: ${wanted}` : `${key}: ${own[key]} → ${wanted}`}</code></li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className={css.actions}>
+          <Button variant="primary" size="sm" disabled={busy || changes.length === 0 || Object.values(wrong).some(Boolean)} onClick={() => { void save() }}>Save</Button>
+          {changes.length > 0 && <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setDraft({}) }}>Undo changes</Button>}
+        </div>
+      </>
+    )
+  }
+
+  return (
+    <div className={css.section}>
+      <h2 className={css.title}>Git</h2>
+      {error !== null && <p className={css.error} role="alert">{error}</p>}
+      {state !== null && page(state)}
+      {state !== null && state.git && (
+        <>
+          <SshSection state={state} onChange={(more) => { setState({ ...state, ...more }) }} />
+          <TokenSection state={state} onDone={() => { void load(folder) }} busy={Object.keys(draft).length > 0} />
+        </>
+      )}
+    </div>
+  )
+}

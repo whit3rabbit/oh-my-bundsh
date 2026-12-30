@@ -73,7 +73,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ## 功能
 
-![34 个自带插件，按任务分组。其中 29 个默认开启，worktree、pet、genui、auto 和 ssl-inspection 默认关闭。](assets/features.svg)
+![35 个自带插件，按任务分组。其中 30 个默认开启，worktree、pet、genui、auto 和 ssl-inspection 默认关闭。](assets/features.svg)
 
 在**插件 > Oh My BunDSH** 下开关插件，或使用 `bundsh plugin`。[更新日志](CHANGELOG.md)说明各版本带来了什么，以及哪些内容尚未发布。
 
@@ -126,6 +126,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [skills-manager](packages/skills-manager/README.md) | 创建、导入、停用和共用 skill。 |
 | [mcp](packages/mcp/README.md) | 添加、测试、开关和移除 MCP 服务器。 |
 | [themes](packages/themes/README.md) | 选择主题，导入主题，或用三种颜色制作主题。 |
+| [git-settings](packages/git-settings/README.md) | 设置 Git 的姓名和邮箱、SSH 密钥、令牌和提交签名。 |
 | [gallery](packages/gallery/README.md) | 在插件页面预览和开关插件。 |
 | [banner](packages/banner/README.md) | 启动时显示插件版本。可作为你自己插件的模板。 |
 

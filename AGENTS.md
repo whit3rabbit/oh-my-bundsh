@@ -40,6 +40,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `dispatch` | Child agents and messages between sessions: `dispatch_task`, `/team`, `/talk`, `/fork` and more. A read-only task must keep its limits, and a model may never make a session with wider permissions act without the user's approval. See [Trust boundaries](docs/architecture.md#trust-boundaries) |
 | `gallery` | The "Oh My BunDSH" group on the Plugins page. Its pictures must come from the packages, never from an address |
 | `genui` | The skill `ui-cards` and the view of ` ```ui ` blocks: charts, tables and calculators in the chat. Off by default. A card is untrusted: nothing may happen without a click, and a click may only change the card, add to the message box or open a website. genui must stay in its worker, which is stopped after a second. Keep `skill.md` short: the model pays for it |
+| `git-settings` | **Settings > Git**: name and email, SSH keys, tokens and a few settings of Git. It may write only what the page showed, and only the settings in `KEYS`, because others name programs that Git starts. A token goes only through standard input to `gh`, `glab` or Git's credential store, and never into a log, an answer or a file of ours. It never reads a private key. The model must never get a tool for it |
 | `ghostty` | Draws the sidebar's shell tabs with Ghostty. If it cannot start, the engine's own terminal must take over |
 | `herdr` | Reports idle, working or blocked to Herdr, and turns text typed there into a session's messages |
 | `kanban` | A board for each workspace, `/kanban`, and one tool that exists only where the user made a board. Only a click of the user may start a card, with exactly the text that was shown, and only the user may finish, archive or delete one. `store.ts` enforces that, not the tool. Comments are never sent to a session, and nothing starts by itself. Agents outside bundsh reach a board only over `/mcp/kanban`, which the engine's sign-in does not protect: it exists only while the user has a token for it, and `admit()` in `mcp.ts` checks computer, `Host` and token before it reads the body, and again after |
@@ -111,7 +112,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Pushing a `v*` tag publishes to npm**, without another question, and a version can never be replaced. Follow [docs/maintaining.md](docs/maintaining.md#release).
 - **`bundsh setup` is the only launcher command that downloads**, and it must check the hash before it unpacks anything.
 - **A program that a plugin runs** comes from a pinned dependency. Never run one from `PATH` or the repository, and never let it read repository configuration that can load code.
-- **Only `lsp`, `debug`, `marketplace`, `sidebar`, `code-review` and `skills-manager` may run programs from `PATH`**, without the entries a repository can fill. Read [Trust boundaries](docs/architecture.md#trust-boundaries) before you change how they do. A new language server needs a test that shows it runs nothing a hostile repository plants.
+- **Only `lsp`, `debug`, `marketplace`, `sidebar`, `code-review`, `skills-manager` and `git-settings` may run programs from `PATH`**, without the entries a repository can fill. Read [Trust boundaries](docs/architecture.md#trust-boundaries) before you change how they do. A new language server needs a test that shows it runs nothing a hostile repository plants.
 - **A tool that reads and writes files itself** must emit `fs/observed` with the version it read, then ask `fs/edit-intent`. Otherwise `read-guard` refuses it on unread files.
 
 ### Packaging
@@ -127,7 +128,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `auto`, `commands`, `context`, `genui`, `ghostty`, `kanban`, `mcp`, `model-switch`, `network`, `notify`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `ssl-inspection`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `auto`, `commands`, `context`, `genui`, `ghostty`, `git-settings`, `kanban`, `mcp`, `model-switch`, `network`, `notify`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `ssl-inspection`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `lib/skills-runner.js` and its licenses in `skills-manager` | `bun scripts/build-skills-runner.ts` |
 | `src/vendor` in `genui` | `bun scripts/copy-genui.ts <genui checkout>` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |
