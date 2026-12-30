@@ -1,7 +1,7 @@
 /** Settings > Git. Nothing is written before the user has seen the change and pressed a button. */
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { CONFIG_ROUTE, STATE_ROUTE, wrongValue, type Changes, type Key, type State, type Values } from '../shared.ts'
+import { CONFIG_ROUTE, STATE_ROUTE, pullChanges, wrongValue, type Changes, type Key, type State, type Values } from '../shared.ts'
 import { ask, messageOf } from './api.ts'
 import { SshSection } from './SshSection.tsx'
 import { TokenSection } from './TokenSection.tsx'
@@ -9,14 +9,10 @@ import css from './GitPage.module.css'
 
 type Choice = readonly [value: string, label: string]
 
-/** What a menu shows for the settings behind it, and what it writes for each choice. */
-const PULL: Record<string, Changes> = {
-  '': { 'pull.rebase': null, 'pull.ff': null },
-  merge: { 'pull.rebase': 'false', 'pull.ff': null },
-  rebase: { 'pull.rebase': 'true', 'pull.ff': null },
-  only: { 'pull.rebase': null, 'pull.ff': 'only' },
-}
+/** What a menu shows for the settings behind it. */
 const pullOf = (values: Values): string => values['pull.ff'] === 'only' ? 'only' : { true: 'rebase', false: 'merge' }[values['pull.rebase'] ?? ''] ?? (values['pull.rebase'] === undefined ? '' : 'other')
+/** Git also takes `yes`, `on` or `1`. */
+const pruneOf = (values: Values): string => ({ true: 'true', false: 'false' }[values['fetch.prune'] ?? ''] ?? (values['fetch.prune'] === undefined ? '' : 'other'))
 const PULL_CHOICES: readonly Choice[] = [['merge', 'Merge'], ['rebase', 'Rebase my commits'], ['only', 'Stop if both sides have new commits']]
 
 const keyFile = (name: string): string => `~/.ssh/${name}.pub`
@@ -36,6 +32,8 @@ export function GitPage() {
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async (of: string | undefined): Promise<void> => {
+    // Until the answer is here, nothing can be typed that it would replace, and no other one can overtake it.
+    setBusy(true)
     try {
       setState(await ask<State>(of === undefined ? STATE_ROUTE : `${STATE_ROUTE}?folder=${encodeURIComponent(of)}`))
       setFolder(of)
@@ -43,6 +41,8 @@ export function GitPage() {
       setError(null)
     } catch (cause) {
       setError(messageOf(cause))
+    } finally {
+      setBusy(false)
     }
   }, [])
   useEffect(() => { void load(undefined) }, [load])
@@ -130,8 +130,8 @@ export function GitPage() {
           {text('user.email', 'Email', 'ada@example.com')}
         </div>
         <div className={css.pair}>
-          {menu('pull', 'When you pull', pullOf(current), PULL_CHOICES, (choice) => { set(PULL[choice]!) })}
-          {menu('prune', 'Branches deleted on the server', value('fetch.prune'), [['true', 'Forget them on fetch'], ['false', 'Keep them in the list']], (choice) => { set({ 'fetch.prune': choice || null }) })}
+          {menu('pull', 'When you pull', pullOf(current), PULL_CHOICES, (choice) => { set(pullChanges(choice, folder !== undefined)) })}
+          {menu('prune', 'Branches deleted on the server', pruneOf(current), [['true', 'Forget them on fetch'], ['false', 'Keep them in the list']], (choice) => { set({ 'fetch.prune': choice || null }) })}
         </div>
         <div className={css.pair}>
           {menu('signing', 'Sign commits', signingOf(current, keys), [['off', 'No'], ...keys.map(({ name }): Choice => [`key:${name}`, `With the SSH key ${name}`])], (choice) => {
@@ -167,8 +167,8 @@ export function GitPage() {
       {state !== null && page(state)}
       {state !== null && state.git && (
         <>
-          <SshSection state={state} onChange={(more) => { setState({ ...state, ...more }) }} />
-          <TokenSection state={state} onDone={() => { void load(folder) }} busy={Object.keys(draft).length > 0} />
+          <SshSection state={state} onChange={(more) => { setState(now => now && { ...now, ...more }) }} />
+          <TokenSection state={state} />
         </>
       )}
     </div>

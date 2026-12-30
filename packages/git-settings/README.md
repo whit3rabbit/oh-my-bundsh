@@ -25,7 +25,7 @@ Before you save, the page lists every line that changes. If the file was changed
 
 - The page shows the public halves in `~/.ssh`. It never reads or shows a private key.
 - **Create key** makes an Ed25519 key without a passphrase. Whoever can read your files can use it, the agent included. For one with a passphrase, run `ssh-keygen -t ed25519` in a terminal, and `ssh-add` before you use it here.
-- **Which host gets which key** is written to the top of `~/.ssh/config`, between two lines that name bundsh. The rest of the file stays as it is. Without hosts, that part is removed.
+- **Which host gets which key** is written to the top of `~/.ssh/config`, between two lines that name bundsh. The rest of the file stays as it is, except that a line `Match all` is added after hosts that you wrote above that part, so that the lines below it still count for every host. Without hosts, that part is removed. If the part was damaged, the page says so and does not touch the file.
 - **Test** signs in once as `git@` and shows what the host says. It never accepts an unknown host. For a new one, run `ssh -T git@github.com` in a terminal once, and compare the fingerprint with the one that the host publishes.
 
 ## Tokens

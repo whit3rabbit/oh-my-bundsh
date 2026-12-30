@@ -1,10 +1,10 @@
 /** SSH keys and which host gets which. Reads only public halves, never a private key. */
 import { createHash, randomUUID } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { RefusedError } from './git-config.ts'
 import { said, type Programs } from './run.ts'
-import { hostOf, isKeyName, readSsh, sshBlock, type HostKey, type SshKey } from './shared.ts'
+import { hostOf, isKeyName, readSsh, sshBlock, type HostKey, type SshKey, type State } from './shared.ts'
 
 const folder = (home: string): string => join(home, '.ssh')
 const configFile = (home: string): string => join(folder(home), 'config')
@@ -15,20 +15,34 @@ export function keys(home: string): SshKey[] {
     const name = file.slice(0, -4)
     const path = join(folder(home), file)
     // A public half alone, such as one of a hardware key's agent, cannot be chosen by its file.
-    if (!isKeyName(name) || !existsSync(join(folder(home), name)) || !statSync(path).isFile() || statSync(path).size > 20_000) return []
-    const publicKey = readFileSync(path, 'utf8').trim()
+    if (!isKeyName(name) || !existsSync(join(folder(home), name))) return []
+    let publicKey: string
+    try {
+      if (!statSync(path).isFile() || statSync(path).size > 20_000) return []
+      publicKey = readFileSync(path, 'utf8').trim()
+    } catch {
+      // A link to nowhere, or a file of someone else. The other keys still count.
+      return []
+    }
     const [, type, blob, comment = ''] = /^((?:ssh|ecdsa|sk)-[\w@.-]+) ([A-Za-z0-9+/=]+)(?: ([^\n]*))?$/u.exec(publicKey) ?? []
     if (type === undefined || blob === undefined) return []
     return [{ name, type, comment, publicKey, fingerprint: `SHA256:${createHash('sha256').update(Buffer.from(blob, 'base64')).digest('base64').replace(/=+$/u, '')}` }]
   })
 }
 
-const text = (home: string): string => existsSync(configFile(home)) ? readFileSync(configFile(home), 'utf8') : ''
+/** One character for each byte, so that text in another encoding is written back as it was. What we add is ASCII. */
+const text = (home: string): string => existsSync(configFile(home)) ? readFileSync(configFile(home), 'latin1') : ''
 const revisionOf = (content: string): string => createHash('sha256').update(content).digest('hex')
 
-export function hosts(home: string): { hosts: HostKey[]; sshFile: string; sshRevision: string } {
-  const content = text(home)
-  return { hosts: readSsh(content).hosts, sshFile: configFile(home), sshRevision: revisionOf(content) }
+/** Never throws: a damaged file must not take the rest of the page away. */
+export function hosts(home: string): Pick<State, 'hosts' | 'sshFile' | 'sshRevision' | 'sshError'> {
+  const sshFile = configFile(home)
+  try {
+    const content = text(home)
+    return { hosts: readSsh(content).hosts, sshFile, sshRevision: revisionOf(content), sshError: null }
+  } catch (error) {
+    return { hosts: [], sshFile, sshRevision: '', sshError: error instanceof Error ? error.message : String(error) }
+  }
 }
 
 /** Replace our part of `~/.ssh/config`, and keep every other byte. */
@@ -39,6 +53,7 @@ export function saveHosts(home: string, wanted: readonly HostKey[], revision: st
     if (!known.has(key)) throw new RefusedError(`There is no key "${key}" in ${folder(home)}.`)
   }
   if (new Set(wanted.map(({ host }) => host)).size !== wanted.length) throw new RefusedError('A host is there twice.')
+  if (!existsSync(configFile(home)) && lstatSync(configFile(home), { throwIfNoEntry: false })) throw new RefusedError(`${configFile(home)} is a link that leads nowhere, so nothing was saved.`)
   const before = text(home)
   if (revisionOf(before) !== revision) throw new RefusedError(`${configFile(home)} was changed elsewhere, so nothing was saved. Try again.`)
   mkdirSync(folder(home), { recursive: true, mode: 0o700 })
@@ -47,7 +62,7 @@ export function saveHosts(home: string, wanted: readonly HostKey[], revision: st
   const mode = existsSync(target) ? statSync(target).mode & 0o777 : 0o600
   const partial = join(dirname(target), `.bundsh-${randomUUID()}`)
   try {
-    writeFileSync(partial, sshBlock(wanted) + readSsh(before).rest, { mode, flag: 'wx' })
+    writeFileSync(partial, sshBlock(wanted) + readSsh(before).rest, { mode, flag: 'wx', encoding: 'latin1' })
     chmodSync(partial, mode)
     renameSync(partial, target)
   } finally {
@@ -71,7 +86,8 @@ export async function createKey(programs: Programs, name: string, comment: strin
 export async function test(programs: Programs, host: string): Promise<{ ok: boolean; message: string }> {
   if (hostOf(host) !== host) throw new RefusedError(`"${host}" is not a host name.`)
   const ran = await programs.run('ssh', [
-    '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'StrictHostKeyChecking=yes', '-o', 'ClearAllForwardings=yes', '-o', 'ForwardAgent=no', `git@${host}`,
+    // Over a connection that is open already, SSH would not try the key.
+    '-T', '-o', 'ControlMaster=no', '-o', 'ControlPath=none', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'StrictHostKeyChecking=yes', '-o', 'ClearAllForwardings=yes', '-o', 'ForwardAgent=no', `git@${host}`,
   ], { timeout: 20_000 })
   const message = said(ran)
   if (/Host key verification failed|No .*host key is known/iu.test(ran.stderr))

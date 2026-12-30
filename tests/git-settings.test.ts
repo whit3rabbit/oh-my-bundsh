@@ -5,8 +5,8 @@ import { delimiter, join } from 'node:path'
 import { buildClient } from '../scripts/build-git-settings.ts'
 import { readEffective, readFile, repositoryFile, userFile, write } from '../packages/git-settings/src/git-config.ts'
 import { programs, type Programs } from '../packages/git-settings/src/run.ts'
-import { hostOf, isKeyName, readSsh, sshBlock, wrongValue, type State } from '../packages/git-settings/src/shared.ts'
-import { createKey, hosts, keys, saveHosts } from '../packages/git-settings/src/ssh.ts'
+import { hostOf, isKeyName, pullChanges, readSsh, sshBlock, wrongValue, type State } from '../packages/git-settings/src/shared.ts'
+import { createKey, hosts, keys, saveHosts, test as testHost } from '../packages/git-settings/src/ssh.ts'
 import { signIn, storeOf } from '../packages/git-settings/src/token.ts'
 import { freshEnv, open, packages, temp } from './helpers.ts'
 
@@ -90,6 +90,29 @@ describe('settings', () => {
     expect(noted()).toBe('')
   })
 
+  test.each(['merge', 'rebase'])('of a repository can %s although those of the user stop', async (choice) => {
+    const [server, mine, other] = [join(temp(), 'server'), join(temp(), 'mine'), join(temp(), 'other')]
+    await write(run, userFile(run), { 'user.name': 'Ada', 'user.email': 'ada@example.com', 'init.defaultbranch': 'main', 'pull.ff': 'only' }, {})
+    await git('init', '-q', '--bare', server)
+    const commit = async (folder: string, name: string): Promise<void> => {
+      writeFileSync(join(folder, name), name)
+      await git('-C', folder, 'add', name)
+      await git('-C', folder, 'commit', '-q', '-m', name)
+    }
+    await git('clone', '-q', server, mine)
+    await commit(mine, 'first')
+    await git('-C', mine, 'push', '-q', 'origin', 'HEAD')
+    await git('clone', '-q', server, other)
+    await commit(other, 'theirs')
+    await git('-C', other, 'push', '-q', 'origin', 'HEAD')
+    await commit(mine, 'ours')
+    await expect(git('-C', mine, 'pull', '-q')).rejects.toThrow('fast-forward')
+    await write(run, await repositoryFile(run, mine), pullChanges(choice, true), {})
+    await git('-C', mine, 'pull', '-q', '--no-edit')
+    expect((await git('-C', mine, 'log', '-1', '--format=%P')).split(' ')).toHaveLength(choice === 'merge' ? 2 : 1)
+    expect(existsSync(join(mine, 'theirs'))).toBe(true)
+  })
+
   test('refuse values that Git or a program would take for something else', () => {
     expect(wrongValue('user.name', 'Zoë O\'Neil')).toBeUndefined()
     for (const [key, value] of [['user.name', 'a\nb'], ['user.name', '--unset'], ['user.name', 'a <b>'], ['user.email', 'a b@c'], ['init.defaultbranch', 'a..b'], ['user.signingkey', '/etc/passwd'], ['user.signingkey', '~/.ssh/../x.pub'], ['gpg.format', 'x509'], ['commit.gpgsign', 'maybe']] as const) expect([key, wrongValue(key, value)]).toEqual([key, expect.any(String)])
@@ -141,6 +164,52 @@ describe('SSH', () => {
     expect(() => readSsh(sshBlock([{ host: 'a', key: 'b' }]).replace('# bundsh: end\n', ''))).toThrow('missing')
   })
 
+  test('keeps bytes that are not UTF-8', async () => {
+    await createKey(run, 'work', 'x')
+    const file = join(home, '.ssh/config')
+    const mine = Buffer.from('# Andr\xE9\nHost old\n  User \xFC\n', 'latin1')
+    writeFileSync(file, mine)
+    saveHosts(home, [{ host: 'github.com', key: 'work' }], hosts(home).sshRevision)
+    expect(readFileSync(file).subarray(-mine.length)).toEqual(mine)
+    saveHosts(home, [], hosts(home).sshRevision)
+    expect(readFileSync(file)).toEqual(mine)
+  })
+
+  test('lines for every host stay so when the user wrote a host above our part', async () => {
+    await createKey(run, 'work', 'x')
+    const file = join(home, '.ssh/config')
+    for (const wanted of [[{ host: 'github.com', key: 'work' }], []]) {
+      writeFileSync(file, `Host work\n  HostName w.example\n\n${sshBlock([{ host: 'github.com', key: 'work' }])}ServerAliveInterval 33\n`)
+      saveHosts(home, wanted, hosts(home).sshRevision)
+      expect((await run.run('ssh', ['-G', '-F', file, 'other.example'])).stdout).toMatch(/^serveraliveinterval 33$/mu)
+    }
+  })
+
+  test('reads its part after an editor changed the line ends, and never drops a host that it cannot read', () => {
+    const block = sshBlock([{ host: 'a.example', key: 'b' }, { host: 'c.example', key: 'd' }])
+    const both = [{ host: 'a.example', key: 'b' }, { host: 'c.example', key: 'd' }]
+    expect(readSsh(block.replaceAll('\n', '\r\n')).hosts).toEqual(both)
+    expect(readSsh(block.replaceAll('  ', '\t')).hosts).toEqual(both)
+    expect(() => readSsh(block.replace('IdentityFile ~/.ssh/b', 'IdentityFile /elsewhere/b'))).toThrow('was changed')
+  })
+
+  test.skipIf(!posix)('a broken file does not hide the others, and a link to nowhere stays', async () => {
+    await createKey(run, 'work', 'x')
+    writeFileSync(join(home, '.ssh/gone'), '')
+    symlinkSync(join(home, 'nowhere'), join(home, '.ssh/gone.pub'))
+    expect(keys(home).map(({ name }) => name)).toEqual(['work'])
+    const file = join(home, '.ssh/config')
+    symlinkSync(join(home, 'not-mounted'), file)
+    expect(() => { saveHosts(home, [{ host: 'github.com', key: 'work' }], hosts(home).sshRevision) }).toThrow('leads nowhere')
+    expect(lstatSync(file).isSymbolicLink()).toBe(true)
+  })
+
+  test.skipIf(!posix)('a test signs in anew, not over an open connection of another key', async () => {
+    fake('ssh', 'echo hi')
+    expect(await testHost(run, 'github.com')).toEqual({ ok: true, message: 'hi' })
+    expect(noted()).toContain('-o ControlMaster=no -o ControlPath=none')
+  })
+
   test('signs commits with a key', async () => {
     await createKey(run, 'work', 'ada@example.com')
     await write(run, userFile(run), { 'user.name': 'Ada', 'user.email': 'ada@example.com', 'gpg.format': 'ssh', 'user.signingkey': '~/.ssh/work.pub', 'commit.gpgsign': 'true' }, {})
@@ -175,6 +244,21 @@ describe.skipIf(!posix)('a token', () => {
     expect(existsSync(userFile(run))).toBe(false)
     for (const token of ['short', `${TOKEN}\nx`, `${TOKEN} x`]) await expect(signIn(run, { ...github, token })).rejects.toThrow('does not look like a token')
     await expect(signIn(run, { ...github, host: 'a.example\npath=x' })).rejects.toThrow('not a host')
+  })
+
+  test('is not in the message either when that is cut in the middle of it', async () => {
+    fake('gh', `printf '%0580d%s' 0 '${TOKEN}' >&2; exit 1`)
+    const message = await signIn(run, github).then(() => '', (error: Error) => error.message)
+    expect(message).toContain('gh did not take the token')
+    expect(message).not.toContain(TOKEN.slice(0, 8))
+  })
+
+  test('does not wait for a helper that outlives the time limit', async () => {
+    fake('git', 'sleep 20 & wait')
+    const start = performance.now()
+    const ran = await run.run('git', ['credential', 'fill'], { timeout: 300 })
+    expect(performance.now() - start).toBeLessThan(5_000)
+    expect(ran).toMatchObject({ code: null, stderr: expect.stringContaining('did not finish') })
   })
 
   test('reaches glab only after GitLab accepted it, because glab would keep a wrong one', async () => {
@@ -222,7 +306,7 @@ test.skipIf(!posix)('in the engine, runs nothing before the page asks, never a p
   const repository = temp()
   fake('gh', 'exit 0', repository)
   fake('git', `echo planted >> '${notes}'`, repository)
-  await open(freshEnv({ ...env, PATH: [repository, bin, process.env.PATH].join(delimiter) }), async (page, get) => {
+  await open(freshEnv({ ...env, GIT_CONFIG_GLOBAL: join(home, '.gitconfig'), PATH: [repository, bin, process.env.PATH].join(delimiter) }), async (page, get) => {
     const url = /"id":"@bundsh\/git-settings","url":"([^"]+)"/u.exec(page)?.[1]
     expect((await get(`/${url}`)).status).toBe(200)
     expect(noted()).not.toMatch(/config --(?:file|includes)/u)
@@ -235,6 +319,12 @@ test.skipIf(!posix)('in the engine, runs nothing before the page asks, never a p
     expect((await post('config', { file: state.file, changes: {}, seen: {} }, 'text/plain')).status).toBe(415)
     for (const body of [{ changes: { 'core.sshcommand': 'x' }, seen: {} }, { changes: { 'user.name': 1 }, seen: {} }, { folder: '/', changes: {}, seen: {} }, { file: join(home, 'other'), changes: { 'user.name': 'x' }, seen: {} }]) expect((await post('config', { file: state.file, ...body })).status).toBe(400)
     expect((await fetch(asked.url)).status).toBe(401)
+    // What is wrong with the file of SSH must not take away the rest of the page.
+    mkdirSync(join(home, '.ssh'), { recursive: true })
+    writeFileSync(join(home, '.ssh/config'), sshBlock([{ host: 'a', key: 'b' }]).replace('# bundsh: end\n', ''))
+    const damaged = await get('/api/bundsh-git-settings/state')
+    expect(damaged.status).toBe(200)
+    expect(await damaged.json()).toMatchObject({ git: true, hosts: [], sshError: expect.stringContaining('missing') })
   }, [], repository)
   expect(noted()).not.toContain('planted')
   expect(existsSync(join(home, '.gitconfig'))).toBe(false)

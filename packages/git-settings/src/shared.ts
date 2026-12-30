@@ -15,6 +15,14 @@ export type Values = Partial<Record<Key, string>>
 /** `null` removes a setting. */
 export type Changes = Partial<Record<Key, string | null>>
 
+/** What a choice for "When you pull" writes. */
+export function pullChanges(choice: string, repository: boolean): Changes {
+  if (choice === 'only') return { 'pull.rebase': null, 'pull.ff': 'only' }
+  if (choice === '') return { 'pull.rebase': null, 'pull.ff': null }
+  // In a repository, `only` of the user's file would still stop the pull. `true` is what Git does without the setting.
+  return { 'pull.rebase': choice === 'rebase' ? 'true' : 'false', 'pull.ff': repository ? 'true' : null }
+}
+
 export interface SshKey { readonly name: string; readonly type: string; readonly fingerprint: string; readonly comment: string; readonly publicKey: string }
 /** Which key of `~/.ssh` a host gets. */
 export interface HostKey { readonly host: string; readonly key: string }
@@ -33,6 +41,8 @@ export interface State {
   readonly sshFile: string
   /** Changes when the file of SSH does. */
   readonly sshRevision: string
+  /** Why the hosts cannot be read or changed. */
+  readonly sshError: string | null
   readonly gh: boolean
   readonly glab: boolean
   /** Git has a program that can keep a token. */
@@ -57,7 +67,8 @@ export function isKeyName(name: string): boolean {
 
 const START = '# bundsh: start. Written by Settings > Git, which replaces all of it.'
 const END = '# bundsh: end'
-const ENTRY = /^Host (\S+)\n {2}IdentityFile ~\/\.ssh\/(\S+)$/gmu
+// An editor may have changed the line ends or the indentation.
+const ENTRY = /^Host (\S+)\r?\n[ \t]+IdentityFile ~\/\.ssh\/(\S+)$/gmu
 
 /** What goes to the top of `~/.ssh/config`, where it comes before all else. */
 export function sshBlock(hosts: readonly HostKey[]): string {
@@ -66,14 +77,18 @@ export function sshBlock(hosts: readonly HostKey[]): string {
   return `${START}\n${hosts.map(({ host, key }) => `Host ${host}\n  IdentityFile ~/.ssh/${key}\n  IdentitiesOnly yes\n`).join('')}Match all\n${END}\n`
 }
 
-/** Our part of the file, and the rest of it. Throws if the end of our part is gone. */
+/** Our part of the file, and the rest of it. Throws if our part is damaged, because the next save replaces all of it. */
 export function readSsh(text: string): { hosts: HostKey[]; rest: string } {
   const start = text.indexOf(START)
   if (start < 0) return { hosts: [], rest: text }
   const end = text.indexOf(END, start)
   if (end < 0) throw new Error(`The line "${END}" is missing in the SSH configuration. Put it back, or delete the part that bundsh wrote.`)
-  const hosts = [...text.slice(start, end).matchAll(ENTRY)].map(([, host = '', key = '']) => ({ host, key }))
-  return { hosts, rest: text.slice(0, start) + text.slice(end + END.length).replace(/^\r?\n/u, '') }
+  const part = text.slice(start, end)
+  const hosts = [...part.matchAll(ENTRY)].map(([, host = '', key = '']) => ({ host, key }))
+  if (hosts.length !== (part.match(/^[ \t]*Host[ \t=]/gimu) ?? []).length) throw new Error(`The part between "${START}" and "${END}" in the SSH configuration was changed. Put your own hosts below it, or delete it.`)
+  const [above, below] = [text.slice(0, start), text.slice(end + END.length).replace(/^\r?\n/u, '')]
+  // Our `Match all` ended the last host above. Without it, what is below would count only for that one.
+  return { hosts, rest: above.trim() === '' || below.trim() === '' ? above + below : `${above}Match all\n${below}` }
 }
 
 /** What is wrong with a value, in words. */
@@ -86,7 +101,7 @@ export function wrongValue(key: Key, value: string): string | undefined {
     case 'init.defaultbranch': return /^[\w./-]+$/u.test(value) && !/\.\.|\/\/|\/$|\.$|\.lock$|(?:^|\/)\./u.test(value) ? undefined : 'Git does not allow this name for a branch.'
     case 'user.signingkey': return /^~\/\.ssh\/[\w.-]+\.pub$/u.test(value) ? undefined : 'Choose one of your SSH keys.'
     case 'gpg.format': return value === 'ssh' ? undefined : 'Only SSH keys can be set here.'
-    case 'pull.ff': return value === 'only' ? undefined : 'It can only be "only".'
+    case 'pull.ff': return value === 'only' || value === 'true' ? undefined : 'It can only be "only" or "true".'
     default: return value === 'true' || value === 'false' ? undefined : 'It must be true or false.'
   }
 }

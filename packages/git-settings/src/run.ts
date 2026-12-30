@@ -41,11 +41,20 @@ export function programs(trustedPath: () => Promise<string>, { home = homedir(),
         GH_TELEMETRY: 'false', GH_NO_UPDATE_NOTIFIER: '1', GLAB_SEND_TELEMETRY: 'false', GLAB_CHECK_UPDATE: 'false',
       }
       return new Promise<Ran>((resolve, reject) => {
-        const child = spawn(file, args, { cwd, env, timeout, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
+        // A group of its own, so that the helpers it started can be stopped with it.
+        const group = process.platform !== 'win32'
+        const child = spawn(file, args, { cwd, env, detached: group, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
         const text = { stdout: '', stderr: '' }
         for (const stream of ['stdout', 'stderr'] as const) child[stream].setEncoding('utf8').on('data', (chunk: string) => { if (text[stream].length < MAX) text[stream] += chunk })
-        child.on('error', reject)
-        child.on('close', (code) => { resolve({ code, ...text }) })
+        // Not the option of `spawn`: that stops only the program, and a helper which holds its output would keep us waiting.
+        const timer = setTimeout(() => {
+          try { if (group) process.kill(-child.pid!, 'SIGKILL'); else child.kill() } catch { /* It just ended. */ }
+          child.stdout.destroy()
+          child.stderr.destroy()
+          resolve({ code: null, stdout: text.stdout, stderr: `${text.stderr}\n${name} did not finish within ${timeout / 1000} seconds.` })
+        }, timeout)
+        child.on('error', (error) => { clearTimeout(timer); reject(error) })
+        child.on('close', (code) => { clearTimeout(timer); resolve({ code, ...text }) })
         // It may have ended without reading.
         child.stdin.on('error', () => {})
         child.stdin.end(input ?? '')

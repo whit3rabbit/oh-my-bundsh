@@ -12,6 +12,7 @@ coverage/
 packages/auto/client.js
 packages/context/client.js
 packages/genui/client.js
+packages/git-settings/client.js
 packages/ghostty/client.js
 packages/kanban/client.js
 packages/mcp/client.js

@@ -11,7 +11,7 @@ const KINDS: Record<TokenKind, { label: string; host: string }> = {
   other: { label: 'Other, only for Git', host: '' },
 }
 
-export function TokenSection({ state, busy: blocked, onDone }: { state: State; busy: boolean; onDone: () => void }) {
+export function TokenSection({ state }: { state: State }) {
   const [kind, setKind] = useState<TokenKind>('github')
   const [host, setHost] = useState(KINDS.github.host)
   const [username, setUsername] = useState('')
@@ -32,7 +32,6 @@ export function TokenSection({ state, busy: blocked, onDone }: { state: State; b
     try {
       const { message } = await ask<{ message: string }>(TOKEN_ROUTE, { kind, host: wanted, username: username.trim(), token: token.trim(), git: kind !== 'other' && git })
       setNote({ text: message, bad: false })
-      if (!blocked) onDone()
     } catch (cause) {
       setNote({ text: messageOf(cause), bad: true })
     } finally {

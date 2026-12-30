@@ -22,6 +22,8 @@ let state: State
 let sent: [route: string, body: Record<string, unknown>][]
 let refuse: string | undefined
 let copied: string[]
+/** Answers instead of the stand-in, also later. */
+let hook: ((route: string, body?: Record<string, unknown>) => Promise<Response> | undefined) | undefined
 
 const key = { name: 'work', type: 'ssh-ed25519', fingerprint: 'SHA256:abc', comment: 'ada', publicKey: 'ssh-ed25519 AAAA ada' }
 
@@ -31,12 +33,14 @@ beforeAll(() => {
     window, document: window.document, HTMLElement: window.HTMLElement, Node: window.Node,
     fetch: async (url: string, init?: RequestInit) => {
       const route = url.replace('/api/bundsh-git-settings/', '')
+      const special = hook?.(route, init?.body === undefined ? undefined : JSON.parse(init.body as string))
+      if (special !== undefined) return special
       if (init?.body === undefined) return Response.json(state)
       const body = JSON.parse(init.body as string) as Record<string, unknown>
       sent.push([route, body])
       if (refuse !== undefined) return Response.json({ error: refuse }, { status: 400 })
       if (route === 'token') return Response.json({ message: 'gh is signed in.' })
-      if (route === 'hosts') return Response.json({ hosts: body.hosts, sshFile: state.sshFile, sshRevision: 'r2' })
+      if (route === 'hosts') return Response.json({ hosts: body.hosts, sshFile: state.sshFile, sshRevision: 'r2', sshError: null })
       if (route === 'config') state = { ...state, own: { ...state.own, ...body.changes as object }, effective: { ...state.effective, ...body.changes as object } }
       return Response.json(state)
     },
@@ -62,11 +66,12 @@ afterAll(() => {
 beforeEach(() => {
   state = {
     git: true, ssh: true, gh: true, glab: false, store: null, file: '/home/ada/.gitconfig', own: { 'user.name': 'Ada' }, effective: { 'user.name': 'Ada' },
-    repositories: [{ path: '/code/demo', label: 'demo' }], keys: [key], hosts: [], sshFile: '/home/ada/.ssh/config', sshRevision: 'r1',
+    repositories: [{ path: '/code/demo', label: 'demo' }], keys: [key], hosts: [], sshFile: '/home/ada/.ssh/config', sshRevision: 'r1', sshError: null,
   }
   sent = []
   copied = []
   refuse = undefined
+  hook = undefined
   Object.assign(window, { isSecureContext: true })
   root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
 })
@@ -169,4 +174,87 @@ test('takes no token over a connection that others can read', async () => {
   await show()
   expect(field('Token')).toBeNull()
   expect(text()).toContain('without encryption')
+})
+
+/** An answer that comes when the test says so. */
+function later(): { answer: Promise<Response>; give(body: object): Promise<void> } {
+  let resolve!: (response: Response) => void
+  const answer = new Promise<Response>((done) => { resolve = done })
+  return { answer, give: async (body) => { resolve(Response.json(body)); await Bun.sleep(40) } }
+}
+const valueOf = (label: string): string => field(label)!.value
+
+test('a sign-in that ends late changes neither what was typed nor the chosen repository', async () => {
+  await show()
+  const token = later()
+  hook = route => route === 'token' ? token.answer : undefined
+  await enter('Token', 'test-token-0123456789')
+  await press('Sign in')
+  await enter('Applies to', '/code/demo')
+  await until(() => valueOf('Applies to') === '/code/demo' && !(field('Name') as HTMLInputElement).disabled)
+  await enter('Name', 'Typed meanwhile')
+  await token.give({ message: 'gh is signed in.' })
+  await until(() => text().includes('gh is signed in.'))
+  expect([valueOf('Name'), valueOf('Applies to')]).toEqual(['Typed meanwhile', '/code/demo'])
+})
+
+test('a key that is ready late does not bring old settings back', async () => {
+  await show()
+  const made = later()
+  hook = route => route === 'key' ? made.answer : undefined
+  await enter('Name', 'New')
+  await enter('Name of a new key', 'k2')
+  button('Save')!.click()
+  button('Create key')!.click()
+  await until(() => !text().includes('Save writes this'))
+  await made.give({ keys: [key, { ...key, name: 'k2' }] })
+  await until(() => text().includes('k2 is ready'))
+  expect(valueOf('Name')).toBe('New')
+})
+
+test('hosts can be saved again after the file changed elsewhere', async () => {
+  await show()
+  state = { ...state, sshRevision: 'r9' }
+  const revisions: unknown[] = []
+  hook = (route, body) => {
+    if (route !== 'hosts') return undefined
+    revisions.push(body!.revision)
+    return Promise.resolve(body!.revision === 'r9' ? Response.json({ hosts: body!.hosts, sshFile: state.sshFile, sshRevision: 'r10', sshError: null }) : Response.json({ error: 'changed elsewhere' }, { status: 400 }))
+  }
+  await press('Add host')
+  await enter('SSH host', 'github.com')
+  await press('Save hosts')
+  await until(() => text().includes('changed elsewhere'))
+  expect(valueOf('SSH host')).toBe('github.com')
+  await press('Save hosts')
+  await until(() => text().includes('Saved.'))
+  expect(revisions).toEqual(['r1', 'r9'])
+})
+
+test('nothing can be typed or chosen while another repository loads', async () => {
+  await show()
+  const loaded = later()
+  hook = route => route.includes('?folder=') ? loaded.answer : undefined
+  await enter('Applies to', '/code/demo')
+  expect([field('Name'), field('Applies to')].map(found => (found as HTMLInputElement).disabled)).toEqual([true, true])
+  await loaded.give({ ...state, own: {} })
+  expect([valueOf('Name'), valueOf('Applies to'), (field('Name') as HTMLInputElement).disabled]).toEqual(['', '/code/demo', false])
+})
+
+test('a repository that merges says so to Git, also when the user stops elsewhere', async () => {
+  await show()
+  await enter('Applies to', '/code/demo')
+  await until(() => valueOf('Applies to') === '/code/demo' && !(field('Name') as HTMLInputElement).disabled)
+  await enter('When you pull', 'merge')
+  await press('Save')
+  await until(() => sent.length > 0)
+  expect(sent[0]![1].changes).toEqual({ 'pull.rebase': 'false', 'pull.ff': 'true' })
+})
+
+test('shows a value that it does not offer, and what is wrong with the file of SSH', async () => {
+  state = { ...state, own: { 'fetch.prune': 'yes' }, effective: { 'fetch.prune': 'yes' }, sshError: 'The line is missing' }
+  await show()
+  expect((field('Branches deleted on the server') as HTMLSelectElement).selectedOptions[0]?.textContent).toBe('Set up elsewhere')
+  expect(text()).toContain('The line is missing')
+  expect(button('Add host')).toBeUndefined()
 })

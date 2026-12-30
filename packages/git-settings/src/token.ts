@@ -37,8 +37,9 @@ async function letGitUse(programs: Programs, program: 'gh' | 'glab', host: strin
 export async function signIn(programs: Programs, { kind, host, username, token, git }: TokenRequest): Promise<string> {
   if (hostOf(host, true) !== host) throw new RefusedError(`"${host}" is not a host name.`)
   if (!/^[\x21-\x7E]{8,4096}$/u.test(token)) throw new RefusedError('This does not look like a token. It must be one line without spaces.')
-  /** A program may repeat the token in an error. */
-  const checked = (ran: Ran, what: string): void => { if (ran.code !== 0) throw new RefusedError(`${what}: ${said(ran).replaceAll(token, '[token]')}`) }
+  /** A program may repeat the token in an error. Hidden before that is cut, or a part of it could stay. */
+  const hidden = (text: string): string => text.replaceAll(token, '[token]')
+  const checked = (ran: Ran, what: string): void => { if (ran.code !== 0) throw new RefusedError(`${what}: ${said({ ...ran, stdout: hidden(ran.stdout), stderr: hidden(ran.stderr) })}`) }
 
   if (kind === 'other') {
     if (!/^[^\p{Cc}]{1,200}$/u.test(username)) throw new RefusedError('Enter the user name for this host.')
