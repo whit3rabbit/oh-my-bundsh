@@ -123,7 +123,8 @@ function uninstall(home: string, options: string[]): void {
     removeIcon(home)
     console.error(`Deleted ${home}`)
   } else {
-    removeInstallation(home)
+    const kept = removeInstallation(home)
+    if (kept !== undefined) console.error(`${kept} is a link or a file that bundsh did not make, so it was left alone, with any engine that it points to. Delete it yourself if you want to.`)
     if (existsSync(home)) console.error(`Your sessions, settings and keys are still in ${home}. To delete them too: bundsh uninstall --purge`)
   }
   const left = LEFT_BEHIND[process.platform]

@@ -276,6 +276,30 @@ describe('files that are open while they change', () => {
     expect(files).toEqual({ '/w/new/a.md': { content: 'AGAIN SAVED ORIGINAL\n', mtimeMs: 300 } })
   })
 
+  test('a rename moves the draft of a tab whose editor is closed, but never over a newer one', async () => {
+    files['/w/a.txt'] = { content: 'ORIGINAL\n', mtimeMs: 100 }
+    const tab = await openTab('/w/a.txt')
+    type('DRAFT ')
+    // As when the user goes to another session.
+    root.unmount()
+    const keyOf = (path: string): string => `bundsh-sidebar:draft:s::${path}`
+    const stored = page.localStorage.getItem(keyOf('/w/a.txt'))
+    expect(JSON.parse(stored)).toMatchObject({ text: 'DRAFT ORIGINAL\n', baseMtimeMs: 100 })
+    root = requireReact('react-dom/client').createRoot(page.document.body.appendChild(page.document.createElement('div')))
+    await tab.rename('/w/a.txt', '/w/b.txt')
+    // The time and the base stay too: they decide what is newer, and what a save may replace.
+    expect(page.localStorage.getItem(keyOf('/w/b.txt'))).toBe(stored)
+    await until(() => page.document.querySelector('.cm-editor'))
+    expect(text()).toBe('DRAFT ORIGINAL\n')
+    root.unmount()
+    root = requireReact('react-dom/client').createRoot(page.document.body.appendChild(page.document.createElement('div')))
+    const newer = JSON.stringify({ text: 'NEWER', savedAt: Date.now() + 60_000 })
+    page.localStorage.setItem(keyOf('/w/c.txt'), newer)
+    await tab.rename('/w/b.txt', '/w/c.txt')
+    expect(page.localStorage.getItem(keyOf('/w/c.txt'))).toBe(newer)
+    expect(page.localStorage.getItem(keyOf('/w/b.txt'))).toBe(stored)
+  })
+
   test('another file in the same tab gets nothing from the one before', async () => {
     files['/w/a.txt'] = { content: 'FIRST\n', mtimeMs: 100 }
     files['/w/b.txt'] = { content: 'SECOND\n', mtimeMs: 500 }

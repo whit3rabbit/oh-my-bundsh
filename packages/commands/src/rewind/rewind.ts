@@ -3,6 +3,7 @@
  * of a turn. A file is written only while it still holds one side, exactly, and then gets the other side. So nothing that
  * was written later is lost, and nothing has to be saved to be able to go back.
  */
+import { lstat } from 'node:fs/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { FsError, type FsTarget, type FsVersion } from '@deepseek-ai/dsh-fs'
@@ -35,6 +36,8 @@ const REFUSED = {
   converted: 'Git converts it, so its exact content is not known',
 }
 
+const NOT_SHOWN = 'it may have been there before the turn'
+
 const isReady = ({ view }: Step): boolean => view.blocked === undefined
 const same = (a: Uint8Array, b: Uint8Array): boolean => Buffer.from(a.buffer, a.byteOffset, a.byteLength).equals(b)
 
@@ -65,12 +68,15 @@ export class Rewind {
     if (direction === 'redo') return this.undone.get(session)?.at(-1)?.seq
     const latest = new Map<number, number>()
     for (const event of await session.readEvents()) if (event.type === 'workspace/changes' as never) latest.set((event.data as { turn: number }).turn, event.seq)
+    let blocked: number | undefined
     for (const [, seq] of [...latest].sort(([a], [b]) => b - a)) {
       if ((this.changes.summary(session.id, seq)?.files.length ?? 0) === 0) continue
-      // What is left of a turn that was undone in part may never be possible, and must not hide the turns before it.
-      if (!this.isUndone(session, seq) || (await this.plan(session, seq, 'undo', signal)).some(isReady)) return seq
+      // A turn of which nothing can be put back may stay so, and must not hide the turns before it.
+      if ((await this.plan(session, seq, 'undo', signal)).some(isReady)) return seq
+      // If no turn can be undone, the newest one says why. What is left of one that was undone in part is no news.
+      if (!this.isUndone(session, seq)) blocked ??= seq
     }
-    return undefined
+    return blocked
   }
 
   /** Why no file may be written for this session now. */
@@ -161,6 +167,7 @@ export class Rewind {
     const undone = this.undoneFiles(session, seq)
     const root = await this.ctx.fs.resolve(summary.cwd, { signal })
     const steps: Step[] = []
+    let created: ReturnType<Rewind['createdBy']> | undefined
     for (const [index, { display }] of summary.files.entries()) {
       if (chosen?.has(index) === false || undone.has(index) !== (direction === 'redo')) continue
       const step: Step = { view: { index, path: display, action: 'restore' }, ready: [] }
@@ -177,7 +184,12 @@ export class Rewind {
         : [{ path: to.path, from: null, to: to.content, executable: to.executable === true }, { path: from.path, from: from.content, to: null, executable: false }]
       step.view.action = moves.length > 1 ? 'rename' : to.content === null ? 'delete' : from.content === null ? 'create' : 'restore'
       for (const move of moves) {
-        const checked = await this.check(root, move, signal)
+        let checked = await this.check(root, move, signal)
+        // Redo deletes only what undo wrote.
+        if (typeof checked !== 'string' && direction === 'undo' && move.to === null) {
+          created ??= this.createdBy(session, seq, signal)
+          if (!await (await created)(checked, moves.length > 1)) checked = NOT_SHOWN
+        }
         if (typeof checked === 'string') {
           step.view.blocked = checked
           break
@@ -186,6 +198,48 @@ export class Rewind {
       }
     }
     return steps
+  }
+
+  /**
+   * Tells whether the turn created a file. That the engine lists it as new is not enough: its record leaves out what Git
+   * ignores, so a file also looks new when it was there and only the rules changed. Whatever is not certain is a no,
+   * because the file would be gone for good.
+   */
+  private async createdBy(session: Session, seq: number, signal: AbortSignal): Promise<(ready: Ready, renamed: boolean) => Promise<boolean>> {
+    const turn = this.changes.summary(session.id, seq)?.turn
+    const events = await session.readEvents()
+    const start = events.findIndex(event => event.type === 'turn/start' && event.data.turn === turn)
+    const startedAt = events[start]?.time ?? Number.POSITIVE_INFINITY
+    // The write tool notes when there was no file before.
+    const recorded = new Set<unknown>()
+    for (const event of start < 0 ? [] : events.slice(start + 1)) {
+      if (event.type === 'turn/end') break
+      const meta = event.type === 'tool/result' ? event.data.meta as { operation?: unknown; path?: unknown } | null | undefined : undefined
+      if (meta?.operation === 'create') recorded.add(meta.path)
+    }
+    const revealed = await this.mayReveal(session, seq, signal)
+    return async ({ target }, renamed) => {
+      const path = this.ctx.fs.processPath(target)
+      const born = (await lstat(path).catch(() => undefined))?.birthtimeMs
+      // Zero is a file system that does not know. Clocks of file systems only round down, so a file is never older than it says.
+      const known = born !== undefined && born > 0
+      // A file that another one replaced is as young as that one, so its age shows nothing once Git may have ignored it before.
+      if (recorded.has(path)) return !known || born >= startedAt
+      return !revealed && (renamed || known && born >= startedAt)
+    }
+  }
+
+  /** Whether Git may ignore less after the turn than before, so that files which were there look new. */
+  private async mayReveal(session: Session, seq: number, signal: AbortSignal): Promise<boolean> {
+    const summary = this.changes.summary(session.id, seq)
+    // A file with rules may be among those that are not listed.
+    if (summary === undefined || summary.total > summary.files.length) return true
+    for (const [index, { path }] of summary.files.entries()) {
+      const contents = /(?:^|[\\/])\.gitignore$/u.test(path) ? await this.changes.contents(session.id, seq, index, signal) : undefined
+      if (contents === undefined) continue
+      if (contents.kind !== 'files' || contents.before.path !== contents.after.path || !onlyIgnoresMore(contents.before.content, contents.after.content)) return true
+    }
+    return false
   }
 
   /** The file as it may be written, or why it may not. */
@@ -227,6 +281,18 @@ export class Rewind {
     }
     return undefined
   }
+}
+
+/** Every rule is still there, in the same order, and none of the new ones makes an exception. */
+export function onlyIgnoresMore(before: Uint8Array | null, after: Uint8Array | null): boolean {
+  const lines = (content: Uint8Array | null): string[] => Buffer.from(content ?? []).toString().split(/\r?\n/u).filter(line => line !== '' && !line.startsWith('#'))
+  const old = lines(before)
+  let kept = 0
+  for (const line of lines(after)) {
+    if (line === old[kept]) kept += 1
+    else if (line.startsWith('!')) return false
+  }
+  return kept === old.length
 }
 
 function reasonOf(error: unknown): string {

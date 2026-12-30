@@ -22736,6 +22736,28 @@ window.__ModuleLoader__.load({
 			pending$1.delete(key);
 			storage()?.removeItem(STORAGE_PREFIX + key);
 		}
+		/**
+		* Move the backup of a renamed file whose editor is not mounted, so that the next open under the new name offers it.
+		* A mounted editor moves its own, which is newer than what is stored. The entry is moved as it is: its time says which
+		* draft is newer, and its base what a save may replace.
+		* @param sessionId - the session owning the tab.
+		* @param from - the path before.
+		* @param to - the path now.
+		*/
+		function moveDraftBackup(sessionId, from, to) {
+			const [old, next] = [keyOf$1(sessionId, from), keyOf$1(sessionId, to)];
+			const store = storage();
+			const entry = readStored(old);
+			if (store === void 0 || entry === void 0 || old === next || sources.has(old) || sources.has(next)) return;
+			if ((readStored(next)?.savedAt ?? -Infinity) >= entry.savedAt) return;
+			const raw = store.getItem(STORAGE_PREFIX + old);
+			store.removeItem(STORAGE_PREFIX + old);
+			try {
+				store.setItem(STORAGE_PREFIX + next, raw);
+			} catch {
+				store.setItem(STORAGE_PREFIX + old, raw);
+			}
+		}
 		//#endregion
 		//#region src/client/editor/editor-dirty.ts
 		/**
@@ -23000,6 +23022,7 @@ window.__ModuleLoader__.load({
 				const moved = movedPath(tab.absolute, oldPath, newPath);
 				if (moved === void 0) continue;
 				markRetargetedPath(tab.key, tab.path, moved);
+				if (tab.scopeSessionId !== void 0) moveDraftBackup(tab.scopeSessionId, tab.path, moved);
 				service.updateTab(tab.id, {
 					path: moved,
 					...tab.title === baseName$1(tab.path) ? { title: baseName$1(moved) } : {}

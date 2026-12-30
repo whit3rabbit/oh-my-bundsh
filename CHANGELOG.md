@@ -19,18 +19,22 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 ### Changed
 
 - `/undo` and `/redo` now belong to the plugin `commands`, together with `/init`. They work as before. If you had turned off `rewind`, they are on again: to turn off all three, use `bundsh plugin disable commands`
-- **Network** masks more keys: private keys in PEM, what follows `Bearer` or `Basic`, and keys that start like those of Anthropic, OpenAI, GitHub, AWS or Google
+- **Network** masks more keys: private keys in PEM and of PGP, secret fields in the arguments of a tool, what follows `Bearer` or `Basic`, and keys that start like those of Anthropic, OpenAI, GitHub, AWS or Google
 
 ### Fixed
 
 - Git: the graph marks the branch you are on, also when other branches are at the same commit
 - Git: unstaging a renamed file takes back both of its names. Until now the old one stayed staged as deleted
-- Files: renaming an open file, or a folder above it, keeps what you typed and did not save yet. Until now it was lost, or the text from before the last save came back. **Save** in the header also writes to the new name
+- Files: renaming an open file, or a folder above it, keeps what you typed and did not save yet. Until now it was lost, or the text from before the last save came back. It also works for a tab of a session that is not on screen. **Save** in the header also writes to the new name
 - Files: a file in an encoding that bundsh does not know, such as Latin-1, opens read-only. Saving it replaced each accented letter for good. A GBK file with a long start in plain English stays GBK, and a file with Windows line endings and a very long first line keeps them
 - Files: a rename that changes only upper and lower case works on macOS and Windows, and deleting a selection that holds a folder and files in it no longer stops half way
 - Git: **Unstage all** during a merge no longer cancels the merge. Long diffs show Chinese and other non-English text correctly. Slow commits, pulls and pushes get 10 minutes instead of 30 seconds, and one that is stopped no longer leaves the repository locked
 - Changes: a file that the agent wrote several times is compared with the version before, not with the first one
-- `bundsh uninstall` deletes only the engines that bundsh downloaded. Until now it deleted all of a folder named `engine` in `BUNDSH_HOME`, also when it was yours
+- `/undo` no longer deletes a file that was there before the turn, such as an ignored `.env.local` after the agent changed `.gitignore`. It also goes on to an older turn when nothing of the newest one can be put back
+- Compaction in the mode `full` no longer loses a short message of yours because a later one starts with the same words
+- Kanban: a card goes on when you answer its session right after it blocked the card, instead of staying in **Blocked**
+- Kanban: the card and **Start** still say that an agent wrote the text after you changed a part of it, and what you type while a comment or an edit is being saved is no longer lost
+- `bundsh uninstall` deletes only the engines that bundsh downloaded. Until now it deleted all of a folder named `engine` in `BUNDSH_HOME`, also when it was yours. A link or a file of that name is left alone
 - A planning model that no longer exists is not used any more: the session keeps its own model, as the settings say
 - Smart routes: after another model stood in for one that failed, a short message such as "go on" goes to the first model again once it had its rest
 - Tools with unusual descriptions of their input work with more OpenAI and local models: a few such descriptions became stricter than the original, or pointed to a part that was gone

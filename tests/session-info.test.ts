@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { compact, costText, dollars, duration, estimate, percent } from '../packages/session-info/src/format.ts'
+import { compact, costText, dollars, duration, estimate, indented, percent } from '../packages/session-info/src/format.ts'
 import { contextOf, INFO_ROUTE, type Detail, type Entry, type Inside, type Network, type NetworkEvent, type Overview, type Page, type PriceStatus, type State, type Usage } from '../packages/session-info/src/shared.ts'
 import { endOf, isFailed, keyOf, lanesOf, marksOf, networkOf, outcomeOf, placeAll, subagentOf } from '../packages/session-info/src/network.ts'
 import { addressesOf } from '../packages/session-info/src/index.ts'
@@ -639,4 +639,14 @@ export function apply(ctx) { setTimeout(() => console.log('described ' + JSON.st
     // Not toEqual: its message would hold both files.
     for (const name of readdirSync(lib)) expect([name, readFileSync(join(out, name), 'utf8') === readFileSync(join(lib, name), 'utf8')]).toEqual([name, true])
   }, 60_000)
+})
+
+test('a JSON body is only indented, so that it shows what was sent', () => {
+  const plain = '{"a":[1,"x: {,} \\"y\\" \\\\",{}],"b":{"c":null},"d":[ ]}'
+  expect(indented(plain)).toBe(JSON.stringify(JSON.parse(plain), undefined, 2))
+  expect(indented('{"id":1234567890123456789,"n":1.0,"n":1e2,"s":"\\u0041\\/"}')).toBe('{\n  "id": 1234567890123456789,\n  "n": 1.0,\n  "n": 1e2,\n  "s": "\\u0041\\/"\n}')
+  for (const other of ['{"a":1', 'data: {"a":1}\n', '12', '']) expect(indented(other)).toBe(other)
+  // Indenting this would take far more memory than the text itself.
+  const deep = '['.repeat(5_000) + ']'.repeat(5_000)
+  expect(indented(deep)).toBe(deep)
 })

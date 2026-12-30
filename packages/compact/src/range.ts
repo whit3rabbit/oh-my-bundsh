@@ -464,6 +464,7 @@ export function quoteUserMessages(messages: readonly UserText[], budgetTokens: n
 /**
  * Quote the newest dialogue and tool exchanges of a replaced span as plain text.
  * Used when full-summary mode replaces all answered turns without keeping a live tail.
+ * `userTexts` are the user's own messages in it, so that they are not quoted twice.
  */
 export function quoteRecentDialogue(
   messages: readonly Message[],
@@ -471,8 +472,9 @@ export function quoteRecentDialogue(
   price: (message: Message) => number,
   fileText: FileTextFn,
   limits: ToolResultLimits,
-): string | undefined {
+): { text: string; userTexts: ReadonlySet<string> } | undefined {
   if (budgetTokens <= 0) return undefined
+  const userTexts = new Set<string>()
   const kept: string[] = []
   const results = new Map<string, ToolResultMessage>()
   let usedTokens = 0
@@ -483,10 +485,12 @@ export function quoteRecentDialogue(
       continue
     }
     const entries: string[] = []
+    let userText: string | undefined
     if (message.role === 'user') {
       if (DIALOGUE_SOURCE_KINDS.has(message.source.kind)) {
         const text = contentText(message.content, fileText)
         if (text.length > 0) entries.push(`[User] ${text}`)
+        if (USER_SOURCE_KINDS.has(message.source.kind)) userText = text
       }
     } else if (message.role === 'assistant') {
       const text = message.content
@@ -511,6 +515,7 @@ export function quoteRecentDialogue(
     usedTokens += price({ ...message, content: [{ type: 'text', text: recorded }] })
     if (usedTokens > budgetTokens) break
     kept.push(recorded)
+    if (userText !== undefined) userTexts.add(userText)
   }
-  return kept.length === 0 ? undefined : kept.reverse().join('\n\n')
+  return kept.length === 0 ? undefined : { text: kept.reverse().join('\n\n'), userTexts }
 }

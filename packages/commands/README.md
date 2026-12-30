@@ -34,7 +34,7 @@ Limits:
 
 | | What it does |
 | --- | --- |
-| `/undo` | Puts the files back as they were before the last turn that changed any. Type it again to go back one more turn |
+| `/undo` | Puts the files back as they were before the last turn that changed any. Type it again to go back one more turn. It skips turns of which nothing can be put back |
 | `/redo` | Brings back the changes that you undid last |
 | **Undo changes**, below an answer | The same for that turn, whichever it is |
 | **Undo and edit message in a new session** | Also starts a session from before the turn, with your message in the box. Nothing is sent until you send it. The old session stays |
@@ -50,6 +50,7 @@ A file is put back only if it still holds exactly what the turn left there. The 
 - It changed, was deleted or became a link since then. To undo an older turn, first undo the later ones that changed the same file.
 - It is outside the folder of the session, or a folder above it became a link to somewhere else.
 - It is not text, is larger than 2 MB, or only its permissions changed.
+- It looks new, but may have been there before the turn, so undo does not delete it. This is so when Git ignored the file before, or when its file system does not say how old it is. If the turn took rules out of a `.gitignore` or added an exception, or changed over 500 files, new and renamed files stay, except those that the `write` tool created.
 - Git converts it, as Git LFS does. What Git stores is then not what was in your folder.
 
 Undo waits until the turn has ended. It does nothing in a session that may only read files, or that runs on a remote host.
