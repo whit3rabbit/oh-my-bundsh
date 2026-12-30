@@ -30,7 +30,7 @@ export type Label =
   | { readonly kind: 'help'; readonly text: string; readonly explanation: string; readonly command: string | null }
   | {
     readonly kind: 'request'
-    /** Such as `#12` on GitHub and `!12` on GitLab. */
+    /** Such as `#12` on GitHub and Gitea, and `!12` on GitLab. */
     readonly text: string
     readonly noun: string
     readonly host: string
@@ -44,9 +44,10 @@ export type Label =
     readonly fix: string | undefined
   }
 
-const INSTALL: Record<string, { product: string; tool: string; command: string; page: string }> = {
+const INSTALL: Record<string, { product: string; tool: string; command: string; page: string; host?: string }> = {
   github: { product: 'GitHub', tool: 'GitHub CLI', command: 'gh', page: 'https://cli.github.com' },
   gitlab: { product: 'GitLab', tool: 'GitLab CLI', command: 'glab', page: 'https://gitlab.com/gitlab-org/cli' },
+  gitea: { product: 'Gitea', tool: 'Gitea CLI', command: 'gt', page: 'https://gitea.com/gitea/cli', host: '--host' },
 }
 
 const MAX_NAMES = 10
@@ -76,7 +77,7 @@ function helpOf({ repository, readiness }: PanelState): Label | null {
     return { kind: 'help', text: `Sign in to ${product}`, explanation: `To see and review changes on ${repository.host}, run this in a terminal:`, command: readiness.signIn?.command ?? null }
   }
   if (readiness.state === 'tool-missing' && tool) {
-    return { kind: 'help', text: `${tool.command} not found`, explanation: `To see and review changes on ${repository.host}, install ${tool.tool} from ${tool.page} and sign in with it. Then restart bundsh.`, command: `${tool.command} auth login --hostname ${repository.host}` }
+    return { kind: 'help', text: `${tool.command} not found`, explanation: `To see and review changes on ${repository.host}, install ${tool.tool} from ${tool.page} and sign in with it. Then restart bundsh.`, command: `${tool.command} auth login ${tool.host ?? '--hostname'} ${repository.host}` }
   }
   return { kind: 'help', text: `${product} not reached`, explanation: readiness.message ?? `${repository.host} did not answer.`, command: null }
 }

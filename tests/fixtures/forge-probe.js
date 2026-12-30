@@ -15,15 +15,18 @@ export function apply(ctx, { output }) {
       signal.throwIfAborted()
       await new Promise(resolve => setTimeout(resolve, 20))
     }
-    return { 'git.example.com': servedBy('git.example.com'), 'github.com': servedBy('github.com'), 'gitlab.com': servedBy('gitlab.com') }
+    return { 'git.example.com': servedBy('git.example.com'), 'gitea.com': servedBy('gitea.com'), 'github.com': servedBy('github.com'), 'gitlab.com': servedBy('gitlab.com') }
   }
   const set = (path, value) => ({ op: 'set', path: [path], value })
   const run = async () => ({
     github: await ctx.forge.readiness({ forge: 'github', host: 'github.com' }, signal),
     gitlab: await ctx.forge.readiness({ forge: 'gitlab', host: 'gitlab.com' }, signal),
+    gitea: await ctx.forge.readiness({ forge: 'gitea', host: 'gitea.com' }, signal),
     before: await until('git.example.com', null),
     added: await ctx.settings.mutate('bundsh-forge', [set('gitlabHosts', ['git.example.com'])]).then(() => until('git.example.com', 'gitlab')),
     moved: await ctx.settings.mutate('bundsh-forge', [set('gitlabHosts', []), set('githubHosts', ['git.example.com'])]).then(() => until('git.example.com', 'github')),
+    toGitea: await ctx.settings.mutate('bundsh-forge', [set('githubHosts', []), set('giteaHosts', ['git.example.com'])]).then(() => until('git.example.com', 'gitea')),
+    back: await ctx.settings.mutate('bundsh-forge', [set('giteaHosts', []), set('githubHosts', ['git.example.com'])]).then(() => until('git.example.com', 'github')),
     removed: await ctx.settings.mutate('bundsh-forge', [set('githubHosts', [])]).then(() => until('git.example.com', null)),
   })
   // The engine offers our settings once every plugin of the profile has started.

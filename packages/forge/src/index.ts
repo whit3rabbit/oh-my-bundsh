@@ -1,9 +1,12 @@
 /**
- * @bundsh/forge: starts the engine's own GitHub and GitLab parts, with the hosts the user added. `src/client` has the
- * settings page and the label beside the message box.
+ * @bundsh/forge: starts the engine's own GitHub and GitLab parts, with the hosts the user added, and gives them our
+ * provider for Gitea. `src/client` has the settings page and the label beside the message box.
  */
 import type { Context } from '@deepseek-ai/cordis'
+import type { ForgeProvider, ForgeRegistrationHandle } from '@deepseek-ai/dsh-experimental-forge/types'
 import z from '@deepseek-ai/schemastery'
+import { gtRunner } from './gitea/gt.ts'
+import { giteaProvider } from './gitea/provider.ts'
 import { HOST, PUBLIC, served, type Hosts } from './shared.ts'
 
 /** The part of the engine's loader that we use. */
@@ -14,20 +17,28 @@ interface Loader {
   store: Record<string, unknown>
 }
 
+interface Services {
+  forge: { register(provider: ForgeProvider): ForgeRegistrationHandle }
+  subprocess: { trustedPathEnv(directories: readonly string[]): Promise<Readonly<Record<string, string>>> }
+}
+
 /** Volatile, so that a saved host works without a restart. */
 const hostList = () => z.array(z.string().pattern(HOST)).default([]).volatile()
-export const Config = z.object({ githubHosts: hostList(), gitlabHosts: hostList() })
+export const Config = z.object({ githubHosts: hostList(), gitlabHosts: hostList(), giteaHosts: hostList() })
 
 interface Settings {
   githubHosts: { get(): string[] }
   gitlabHosts: { get(): string[] }
+  giteaHosts: { get(): string[] }
 }
+
+type EngineProvider = Exclude<keyof Hosts, 'gitea'>
 
 /**
  * In the order they need each other. The engine's `forge-bundle` has them too, but also a worktree service, which would
  * clash with our `worktree` plugin and remove checkouts when a session is archived.
  */
-const PARTS: readonly { name: string; provider?: keyof Hosts }[] = [
+const PARTS: readonly { name: string; provider?: EngineProvider }[] = [
   { name: '@deepseek-ai/dsh-experimental-forge' },
   { name: '@deepseek-ai/dsh-experimental-forge-session' },
   { name: '@deepseek-ai/dsh-experimental-forge-github', provider: 'github' },
@@ -40,8 +51,8 @@ export const inject = ['loader']
 
 export async function apply(ctx: Context, config: Settings): Promise<void> {
   const { loader } = ctx as Context & { loader: Loader }
-  const hosts = (): Hosts => served({ github: config.githubHosts.get(), gitlab: config.gitlabHosts.get() })
-  const providers = new Map<keyof Hosts, string>()
+  const hosts = (): Hosts => served({ github: config.githubHosts.get(), gitlab: config.gitlabHosts.get(), gitea: config.giteaHosts.get() })
+  const providers = new Map<EngineProvider, string>()
 
   for (const { name: part, provider } of PARTS) {
     // The engine sends the browser half of a package only if the package has a loader entry, so `ctx.plugin()` is not
@@ -58,15 +69,30 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
     }, `bundsh-forge: ${part}`)
   }
 
+  // Of this package only the engine has a copy, so it is loaded no earlier than the parts above.
+  const engine = await import('@deepseek-ai/dsh-experimental-forge')
+  let gitea: { serve(hosts: readonly string[]): void } | undefined
+  ctx.inject(['forge', 'subprocess'] as never, (scope) => {
+    const { forge, subprocess } = scope as unknown as Services
+    const gt = gtRunner(async () => (await subprocess.trustedPathEnv([])).PATH ?? '')
+    const provider = (list: readonly string[]): ForgeProvider => giteaProvider(gt, list, engine)
+    const handle = forge.register(provider(hosts().gitea))
+    const own = { serve: (list: readonly string[]) => { handle.replace(provider(list)) } }
+    gitea = own
+    scope.effect(() => () => { if (gitea === own) gitea = undefined }, 'bundsh-forge: Gitea')
+  })
+
   let last = Promise.resolve()
   ctx.on('loader/volatile-update' as never, (() => {
     // One after the other: a host that moves from one list to the other must be free before the next provider takes it.
     last = last.then(async () => {
-      const serve = (provider: keyof Hosts, list: readonly string[]): Promise<void> => loader.resolve(providers.get(provider)!).update({ config: { hosts: [...list] } })
+      const serve = (provider: EngineProvider, list: readonly string[]): Promise<void> => loader.resolve(providers.get(provider)!).update({ config: { hosts: [...list] } })
       const now = hosts()
+      gitea?.serve([PUBLIC.gitea])
       await serve('gitlab', [PUBLIC.gitlab])
       await serve('github', now.github)
       await serve('gitlab', now.gitlab)
+      gitea?.serve(now.gitea)
     }).catch((error: unknown) => { ctx.logger.warn(`forge: the new hosts are not in use: ${String(error)}`) })
   }) as never)
 }

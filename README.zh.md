@@ -135,7 +135,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | 插件 | 作用 |
 | --- | --- |
 | [worktree](packages/worktree/README.md) | 让 agent 使用单独的 Git 分支和目录。 |
-| [forge](packages/forge/README.md) | 在对话旁跟踪、评审和合并 GitHub 拉取请求与 GitLab 合并请求。 |
+| [forge](packages/forge/README.md) | 在对话旁跟踪、评审和合并 GitHub 拉取请求与 GitLab 合并请求，并查看 Gitea 上的拉取请求。 |
 | [pet](packages/pet/README.md) | 养一只宠物，它显示你的会话状态，并让你回应会话的请求。 |
 | [genui](packages/genui/README.md) | 让模型用图表、表格和计算器回答。 |
 | [ssl-inspection](packages/ssl-inspection/README.md) | 通过你电脑上的代理，查看、暂停和修改其他程序通过 HTTPS 发送的内容。 |
