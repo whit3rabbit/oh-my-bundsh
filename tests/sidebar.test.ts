@@ -110,6 +110,14 @@ describe('in the real engine', () => {
 
       // Without the filter it works, in the real sandbox.
       git('config', '--unset', 'filter.x.clean')
+      const { version } = (await ok('git.diff', { path: 'a.txt' })).value
+      const hunk = { path: 'a.txt', index: 0, version }
+      expect((await ask('git.hunk', { ...hunk, action: 'run' })).status).toBe(400)
+      await ok('git.hunk', { ...hunk, action: 'stage' })
+      expect(existsSync(ran)).toBe(false)
+      expect((await ok('git.diff', { path: 'a.txt', staged: true })).value.diff).toContain('+two')
+      // The same hunk again: it is no longer in the diff.
+      expect(JSON.stringify(await (await ask('git.hunk', { ...hunk, action: 'discard' })).json())).toContain('changed after')
       await ok('git.stage', { path: 'a.txt' })
       await ok('git.commit', { message: 'from the panel' })
       expect(git('log', '-1', '--format=%s')).toBe('from the panel')

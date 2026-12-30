@@ -39,6 +39,7 @@ import { langOfPath } from '../diff/highlight.ts'
 import { buildDiffSegments, diffLines, diffStats, displayPath, unifiedSegments } from '../diff/rows.ts'
 import { SplitToggle } from '../diff/split-toggle.tsx'
 import { useDiffLayout } from '../diff/use-diff-layout.ts'
+import { useHunkActions } from '../diff/hunk-actions.tsx'
 import { useGitDiffTarget } from '../diff/use-git-diff.ts'
 import { BinaryDownload } from '../editor/binary-download.tsx'
 import { HtmlPreviewFrame } from '../editor/html-preview-frame.tsx'
@@ -301,7 +302,9 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
   const gitCommit = gitRef !== null && gitRef.kind === 'commit'
     ? gitRef
     : null
-  const { loading, error, parsed, untracked, refresh, resolveFold } = useGitDiffTarget(gitRef, scope)
+  const loaded = useGitDiffTarget(gitRef, scope)
+  const { loading, error, parsed, untracked, refresh, resolveFold } = loaded
+  const hunks = useHunkActions(gitRef, scope, loaded)
   const layout = useDiffLayout()
   /**
    * The host's "open / reveal outside the GUI" capability. Probed once per
@@ -980,7 +983,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
         )}
         {target.kind === 'git' && target.ref.kind === 'worktree' && (
           <StatusBadge tone="neutral">
-            {target.ref.staged
+            {(loaded.staged ?? target.ref.staged)
               ? t('staged')
               : t('unstaged')}
           </StatusBadge>
@@ -1123,12 +1126,14 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
                         )
                       : (
                           <div className={css.paneBody}>
+                            {hunks.notice}
                             {/* The untracked fallback has NO diff text (git diff never
                           lists the file): its content is the whole render. */}
                             {(gitParsed !== null || untracked !== undefined) && (
                               <DiffFiles
                                 parsed={gitParsed}
                                 split={layout.split}
+                                hunkBar={hunks.bar}
                                 resolveFold={resolveFold}
                                 untrackedPath={untracked !== undefined && target.ref.kind !== 'commit'
                                   ? target.ref.path

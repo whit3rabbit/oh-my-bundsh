@@ -1,6 +1,7 @@
 import type { KeyboardEvent, ReactElement, ReactNode } from 'react'
 import type { CodeToken, TokenType } from './highlight.ts'
 import type { DiffCommentSource } from './diff-comments.ts'
+import type { HunkBar } from './hunk-actions.tsx'
 import type { DiffRow, DiffSegment, FoldSegment, InlineDiff } from './rows.ts'
 /**
  * The one diff renderer every file-change surface shares (the changes tab's
@@ -143,12 +144,13 @@ export interface DiffRowsProps {
   comment?: { sessionId: string, source: DiffCommentSource }
   /** Show the old and the new lines side by side. A file with one side only stays in one column. */
   split?: boolean
+  hunkBar?: HunkBar
 }
 
 type Side = 'left' | 'right'
 
 /** One file's diff rows: fold chips between hunks, highlighted code rows. */
-export function DiffRows({ segments, lang, resolveFold, comment, split: wanted = false }: DiffRowsProps) {
+export function DiffRows({ segments, lang, resolveFold, comment, split: wanted = false, hunkBar }: DiffRowsProps) {
   const split = useMemo(() => wanted && hasTwoSides(segments), [wanted, segments])
   // Long diff lines fold to one ellipsized row; the set holds expanded row keys.
   const [expandedLines, setExpandedLines] = useState<ReadonlySet<string>>(new Set())
@@ -330,8 +332,10 @@ export function DiffRows({ segments, lang, resolveFold, comment, split: wanted =
 
   const firstHunk = segments.findIndex(segment => segment.kind === 'hunk')
   let renderedRows = 0
+  let hunkIndex = -1
   const renderSegment = (segment: DiffSegment, segIndex: number): ReactNode => {
     if (segment.kind === 'hunk') {
+      hunkIndex += 1
       const capped = !expandedAll && renderedRows + segment.rows.length > MAX_ROWS
       const { nodes, shown } = renderRows(segment.rows, segIndex, capped
         ? Math.max(MAX_ROWS - renderedRows, 0)
@@ -339,6 +343,8 @@ export function DiffRows({ segments, lang, resolveFold, comment, split: wanted =
       renderedRows += shown
       return (
         <div key={`hunk-${String(segIndex)}`}>
+          {/* Only for a hunk that is on the screen as a whole: nobody should discard lines that are cut off. */}
+          {!capped && hunkBar?.(hunkIndex)}
           {nodes}
         </div>
       )

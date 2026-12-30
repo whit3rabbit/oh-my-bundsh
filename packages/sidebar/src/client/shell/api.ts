@@ -582,8 +582,9 @@ export const api = {
     call<{ ok: true }>('git.init', scopePayload(scope, {})),
   gitStatus: (scope: SessionScope, worktree?: string, signal?: AbortSignal) =>
     call<GitStatusResult>('git.status', gitPayload(scope, worktree, {}), signal),
+  /** `version` names this exact diff, and is there only if its hunks can be staged one by one. */
   gitDiff: (scope: SessionScope, path: string | undefined, staged: boolean, worktree?: string, signal?: AbortSignal) =>
-    call<{ diff: string }>('git.diff', gitPayload(scope, worktree, {
+    call<{ diff: string, version?: string }>('git.diff', gitPayload(scope, worktree, {
       ...(path !== undefined
         ? { path }
         : {}),
@@ -601,6 +602,9 @@ export const api = {
     call<TurnFileDiff>('changes.turn-diff', scopePayload(scope, { seq, index }), signal),
   turnContents: (scope: SessionScope, seq: number, index: number, signal?: AbortSignal) =>
     call<{ before: string | null, after: string | null }>('changes.turn-contents', scopePayload(scope, { seq, index }), signal),
+  /** Stage, unstage or discard one hunk of the diff `version`. Refused if the file changed since. */
+  gitHunk: (scope: SessionScope, hunk: { path: string, action: 'stage' | 'unstage' | 'discard', index: number, version: string }, worktree?: string) =>
+    call<{ ok: true }>('git.hunk', gitPayload(scope, worktree, hunk)),
   gitStage: (scope: SessionScope, path?: string, worktree?: string) =>
     call<{ ok: true }>('git.stage', gitPayload(scope, worktree, {
       ...(path !== undefined

@@ -18,6 +18,7 @@ import { DiffCommentTray } from '../diff/diff-comment-tray.tsx'
 import { gitCommentSource } from '../diff/diff-comments.ts'
 import { DiffFiles } from '../diff/diff-files.tsx'
 import css from '../diff/diff.module.css'
+import { useHunkActions } from '../diff/hunk-actions.tsx'
 import { useGitDiffTarget } from '../diff/use-git-diff.ts'
 import { useDiffLayout } from '../diff/use-diff-layout.ts'
 import { SplitToggle } from '../diff/split-toggle.tsx'
@@ -27,7 +28,9 @@ import { IconButton, Notice } from '../ui/index.ts'
 export function DiffTab(props: { ctx: Context, scope: SessionScope, diff: SidebarDiffRef }) {
   const { ctx, scope, diff } = props
   const comment = { sessionId: scope.sessionId, sourceOf: (path: string) => gitCommentSource(diff, scope, path) }
-  const { loading, error, parsed, untracked, refresh, resolveFold } = useGitDiffTarget(diff, scope)
+  const loaded = useGitDiffTarget(diff, scope)
+  const { loading, error, parsed, untracked, refresh, resolveFold } = loaded
+  const hunks = useHunkActions(diff, scope, loaded)
 
   const layout = useDiffLayout()
   const title = diff.kind === 'commit'
@@ -53,6 +56,7 @@ export function DiffTab(props: { ctx: Context, scope: SessionScope, diff: Sideba
         />
       </div>
       <div className={css.tabBody} aria-busy={loading}>
+        {hunks.notice}
         {loading && <Notice kind="loading" tone="page">{t('loading')}</Notice>}
         {!loading && error !== null && (
           <Notice kind="error" tone="page" role="alert">
@@ -75,7 +79,7 @@ export function DiffTab(props: { ctx: Context, scope: SessionScope, diff: Sideba
                     comment={comment}
                   />
                 )
-              : <DiffFiles parsed={parsed} resolveFold={resolveFold} comment={comment} split={layout.split} />}
+              : <DiffFiles parsed={parsed} resolveFold={resolveFold} comment={comment} split={layout.split} hunkBar={hunks.bar} />}
             {parsed.files.length === 0 && untracked === undefined && (
               <Notice kind="empty" tone="page">{t('diffEmpty')}</Notice>
             )}

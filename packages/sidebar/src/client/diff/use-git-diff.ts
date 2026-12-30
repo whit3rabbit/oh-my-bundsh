@@ -30,8 +30,16 @@ export interface GitDiffTarget {
   parsed: ParsedDiff | null
   /** Untracked-file content rendered as a full addition (undefined otherwise). */
   untracked: string | undefined
+  /** The side that is shown, which is the other one if the requested side has no changes. Null until loaded. */
+  staged: boolean | null
   /** Re-read the diff (and drop the fold cache) with the next tick. */
   refresh: () => void
+  /** Like `refresh`, but the old diff stays in place until the new one is there, so the reader keeps the position. */
+  reload: () => void
+  /** A `reload` is under way. */
+  reloading: boolean
+  /** The diff whose hunks can be staged (or unstaged) one by one, or undefined where they cannot. */
+  hunks: { staged: boolean, version: string } | undefined
   /** The on-demand fold loader `DiffFiles` forwards to its rows (undefined without a ref). */
   resolveFold: ((file: DiffFile, segment: FoldSegment) => Promise<readonly DiffRow[]>) | undefined
 }
@@ -45,6 +53,9 @@ export function useGitDiffTarget(ref: SidebarDiffRef | null, scope: SessionScope
   const [loading, setLoading] = useState(ref !== null)
   const [error, setError] = useState<string | null>(null)
   const [parsed, setParsed] = useState<ParsedDiff | null>(null)
+  const [hunks, setHunks] = useState<GitDiffTarget['hunks']>(undefined)
+  const [reloading, setReloading] = useState(false)
+  const quiet = useRef(false)
   const [untracked, setUntracked] = useState<string | undefined>(undefined)
   // The staged flag of the side ACTUALLY rendered: when the requested side's
   // diff came back empty the load falls back to the other side, and the fold
@@ -81,11 +92,25 @@ export function useGitDiffTarget(ref: SidebarDiffRef | null, scope: SessionScope
         ? { repoRoot }
         : {}),
     }
-    setLoading(true)
-    setError(null)
-    setParsed(null)
-    setUntracked(undefined)
-    setEffectiveStaged(null)
+    const clear = (): void => {
+      setError(null)
+      setParsed(null)
+      setUntracked(undefined)
+      setEffectiveStaged(null)
+      setHunks(undefined)
+    }
+    // A reload stays on the side that the reader is looking at.
+    const side = quiet.current ? effectiveStaged : null
+    if (quiet.current) {
+      setReloading(true)
+    }
+    else {
+      setLoading(true)
+      // The target may have changed in the middle of a reload, whose end then never comes.
+      setReloading(false)
+      clear()
+    }
+    quiet.current = false
     const loadUntracked = async (file: SidebarDiffRef & { path: string }): Promise<void> => {
       const text = await api.fsRead(paneScope, resolveSidebarPath(diffRootOf(file, cwd), file.path))
       if (cancelled)
@@ -124,20 +149,26 @@ export function useGitDiffTarget(ref: SidebarDiffRef | null, scope: SessionScope
             setParsed(parseUnifiedDiff(result.diff))
           return
         }
-        let result = await api.gitDiff(paneScope, ref.path, ref.staged, ref.worktree)
+        let staged = side ?? ref.staged
+        let result = await api.gitDiff(paneScope, ref.path, staged, ref.worktree)
         if (result.diff === '') {
           // The requested side is empty — try the OTHER side once (the change
           // may have moved sides after the preview target was minted).
-          const other = await api.gitDiff(paneScope, ref.path, !ref.staged, ref.worktree)
+          const other = await api.gitDiff(paneScope, ref.path, !staged, ref.worktree)
           if (other.diff !== '') {
             result = other
-            if (!cancelled)
-              setEffectiveStaged(!ref.staged)
+            staged = !staged
           }
         }
+        if (cancelled)
+          return
+        // After a reload, the state is still that of the old diff.
+        setError(null)
+        setUntracked(undefined)
+        setEffectiveStaged(staged)
+        setHunks(result.version === undefined ? undefined : { staged, version: result.version })
         if (result.diff !== '') {
-          if (!cancelled)
-            setParsed(parseUnifiedDiff(result.diff))
+          setParsed(parseUnifiedDiff(result.diff))
           return
         }
         // Empty diff: an untracked file (git diff never lists it) falls back
@@ -153,14 +184,17 @@ export function useGitDiffTarget(ref: SidebarDiffRef | null, scope: SessionScope
       }
       catch (reason) {
         if (!cancelled) {
+          clear()
           setError(reason instanceof Error
             ? reason.message
             : String(reason))
         }
       }
       finally {
-        if (!cancelled)
+        if (!cancelled) {
           setLoading(false)
+          setReloading(false)
+        }
       }
     }
     void load()
@@ -243,13 +277,21 @@ export function useGitDiffTarget(ref: SidebarDiffRef | null, scope: SessionScope
   }, [ref, gitScope, effectiveStaged, cwd])
 
   const refresh = useCallback((): void => { setTick(value => value + 1) }, [])
+  const reload = useCallback((): void => {
+    quiet.current = true
+    setTick(value => value + 1)
+  }, [])
 
   return {
     loading,
     error,
     parsed,
     untracked,
+    staged: effectiveStaged,
     refresh,
+    reload,
+    reloading,
+    hunks,
     resolveFold,
   }
 }

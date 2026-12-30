@@ -112,3 +112,6 @@
 .pair .row { min-width: 0; }
 .pair .row[data-side='left'] { border-right: 1px solid var(--dsw-alias-border-l1); }
 .row[data-kind='none'] { background: var(--dsw-alias-interactive-bg-hover); }
+
+/* The buttons of a hunk stay in reach while its lines scroll by. */
+.hunkBar { font-family: var(--dsw-font-family); position: sticky; top: 0; z-index: 1; display: flex; justify-content: flex-end; gap: 6px; padding: 3px 10px; border-top: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); }
