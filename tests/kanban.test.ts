@@ -6,7 +6,7 @@ import { CARD_ROUTE, CHANGE_ROUTE, CLIENT_MARKER_HEADER, MCP_ROUTE, STREAM_ROUTE
 import { Database } from 'bun:sqlite'
 import { perform, type ActionArgs } from '../packages/kanban/src/actions.ts'
 import { handle, isLocal } from '../packages/kanban/src/mcp.ts'
-import { BoardError, BoardStore, LIMITS } from '../packages/kanban/src/store.ts'
+import { BoardError, BoardStore, inert, LIMITS } from '../packages/kanban/src/store.ts'
 import { registerTool } from '../packages/kanban/src/tool.ts'
 import { buildClient } from '../scripts/build-kanban.ts'
 import { freshEnv, launch, open, scripted, temp, type Scenario } from './helpers.ts'
@@ -279,6 +279,69 @@ describe('the store', () => {
   })
 })
 
+describe('what the engine would expand', () => {
+  const armed = 'dsh-session:abc @[a](dsh-plugin:@x/y)\n/planted'
+  const disarmed = 'dsh-session[U+003A]abc @[a](dsh-plugin[U+003A]@x/y)\n[U+002F]planted'
+  const MCP: Actor = { kind: 'mcp' }
+
+  test('is found in every form, once, in linear time, and nothing else is changed', () => {
+    expect(inert(armed)).toBe(disarmed)
+    expect(inert('/a /b-c\n/d\t@[x](dsh-session:!) DSH-Plugin:z')).toBe('[U+002F]a [U+002F]b-c\n[U+002F]d\t@[x](dsh-session[U+003A]!) DSH-Plugin[U+003A]z')
+    const plain = 'See /usr/bin, 5/8, a/b, //x, https://x.example/y and dsh-session. /planted, too'
+    for (const text of [plain, disarmed]) expect(inert(text)).toBe(text)
+    const start = performance.now()
+    for (const part of ['dsh-', 'dsh-a', '/a-', ' /', ' /a', '/', 'a', ' ', '@[', 'dsh-session:']) for (const end of ['', '.']) inert(part.repeat(200_000 / part.length) + end)
+    for (const text of [`dsh-${'a'.repeat(200_000)}`, `/${'a'.repeat(200_000)}.`]) inert(text)
+    expect(performance.now() - start).toBeLessThan(1_000)
+  })
+
+  test('is disarmed where somebody else wrote it, and stays where the user did', () => {
+    const one = new BoardStore(temp(), { pid: process.pid, instance: 'a' })
+    one.createBoard('w')
+    for (const actor of [AGENT, MCP]) expect(one.create(actor, 'w', '/planted now', armed)).toMatchObject({ title: '[U+002F]planted now', body: disarmed })
+    const mine = one.create(USER, 'w', '/planted', armed)
+    expect(mine).toMatchObject({ title: '/planted', body: armed })
+    // The user's title stays, also when the agent sends it back, and the agent's text stays disarmed when the user adds to it.
+    const mixed = one.edit(AGENT, mine.id, 1, { title: ' /planted ', body: `${armed} more` })
+    expect(mixed).toMatchObject({ title: '/planted', body: `${disarmed} more` })
+    expect(one.edit(USER, mine.id, 2, { title: mixed.title, body: `${mixed.body}\n/mine` })).toMatchObject({ body: `${disarmed} more\n/mine`, editor: USER })
+    expect(one.edit(AGENT, mine.id, 3, { body: `${disarmed} more\n/mine` })).toMatchObject({ revision: 3, editor: USER })
+    expect(one.edit(AGENT, mine.id, 3, { title: '/other' })).toMatchObject({ title: '[U+002F]other', body: `${disarmed} more\n/mine` })
+    one.comment(MCP, mine.id, armed)
+    one.comment(USER, mine.id, armed)
+    expect(one.comments(mine.id).map(({ text }) => text)).toEqual([disarmed, armed])
+    // The numbers count, or the user could not save the card again.
+    expect(refusal(() => one.create(AGENT, 'w', 'x', '/a '.repeat(6_000)))).toBe('invalid')
+    one.close()
+  })
+
+  test('is disarmed in cards from before, unless only the user wrote them', () => {
+    const directory = temp()
+    const before = new BoardStore(directory, { pid: process.pid, instance: 'a' })
+    before.createBoard('w')
+    const ids = [[USER, USER], [AGENT, AGENT], [MCP, USER], [USER, AGENT], [USER, AGENT, USER]].map(([author, ...editors], index) => {
+      const { id } = before.create(author!, 'w', `Card ${index}`)
+      editors.forEach((editor, turn) => before.edit(editor, id, turn + 1, { body: `${turn}` }))
+      before.comment(author!, id, 'Comment')
+      return id
+    })
+    before.close()
+    const file = new Database(join(directory, 'board.db'))
+    file.query(`UPDATE cards SET title = '/planted', body = ?`).run(armed)
+    file.query('UPDATE comments SET text = ?').run(armed)
+    const revisions = file.query('SELECT revision FROM cards ORDER BY id').values().flat() as number[]
+    file.run('PRAGMA user_version = 2')
+    file.close()
+    for (let start = 0; start < 2; start++) {
+      const now = new BoardStore(directory, { pid: process.pid, instance: 'a' })
+      expect(ids.map((id) => { const { title, body, revision } = now.get(id); return [title, body, revision] })).toEqual(ids.map((_, index) =>
+        index === 0 ? ['/planted', armed, revisions[0]!] : ['[U+002F]planted', disarmed, revisions[index]! + 1]))
+      expect(ids.map(id => now.comments(id)[0]!.text)).toEqual([armed, disarmed, disarmed, armed, armed])
+      now.close()
+    }
+  })
+})
+
 describe('runs and tool edge cases', () => {
   test('cleans up subagent waits on disposal, filters waiting sessions, and checks sandbox mode on start', async () => {
     const store = new BoardStore(temp(), { pid: process.pid, instance: 'a' })
@@ -468,20 +531,26 @@ test('characters that hide or reorder text are spelled out', () => {
   expect(spellOut('Fix\n\tthis\u202E now\u200B\u{E0041}é')).toBe('Fix\n\tthis[U+202E] now[U+200B][U+E0041]é')
 })
 
+/** A message of a session that reaches its model, and what the engine adds to one. */
+interface Message { session: string; from: string; text: string }
+
 /**
  * Sessions repeat what they are told, or make the tool call that it holds. `folder` is a workspace, which otherwise the Web UI makes when it opens.
  * To a message with `Which color? <queue> <answer>` the user answers just before the turn ends, so the session never rests in between.
  */
-function withWorkspace(env: Record<string, string | undefined>, folder: string, scenarios: Record<string, Scenario> = {}): ReturnType<typeof scripted> {
+function withWorkspace(env: Record<string, string | undefined>, folder: string, scenarios: Record<string, Scenario> = {}): ReturnType<typeof scripted> & { messages: () => Message[] } {
+  const messages = join(temp(), 'messages')
   const plugin = join(env.BUNDSH_HOME as string, 'profiles/bundsh/node_modules/@fixture/workspace')
   mkdirSync(plugin, { recursive: true })
   writeFileSync(join(plugin, 'package.json'), '{ "name": "@fixture/workspace", "version": "0.0.0", "type": "module", "main": "./index.js" }')
-  writeFileSync(join(plugin, 'index.js'), `import { createUserMessage } from '@deepseek-ai/dsh-llm'
+  writeFileSync(join(plugin, 'index.js'), `import { appendFileSync } from 'node:fs'
+import { createUserMessage } from '@deepseek-ai/dsh-llm'
 export const name = 'workspace'
 export const inject = ['workspaceRegistry']
-export async function apply(ctx, { folder }) {
+export async function apply(ctx, { folder, messages }) {
   const answers = new Map()
   ctx.on('session/event', (session, event) => {
+    if (event.type === 'user/message') appendFileSync(messages, JSON.stringify({ session: session.id, from: event.data.source.kind, text: event.data.content.map(block => block.text ?? '').join(' ') }) + '\\n')
     const found = event.type === 'user/message' && /Which color\\? (next-turn|next-step) ([^"]+)"/.exec(event.data.content.map(block => block.text ?? '').join(' '))
     if (found) answers.set(session.id, found)
   }, { global: true })
@@ -493,10 +562,13 @@ export async function apply(ctx, { folder }) {
   }, { global: true })
   await ctx.workspaceRegistry.create(folder)
 }`)
-  return scripted(env, scenarios, [
-    { id: 'agent-default-model', config: { provider: 'scripted', model: 'scripted' } },
-    { insert: [{ id: 'fixture-workspace', name: '@fixture/workspace', config: { folder } }] },
-  ])
+  return {
+    ...scripted(env, scenarios, [
+      { id: 'agent-default-model', config: { provider: 'scripted', model: 'scripted' } },
+      { insert: [{ id: 'fixture-workspace', name: '@fixture/workspace', config: { folder, messages } }] },
+    ]),
+    messages: () => readFileSync(messages, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line) as Message),
+  }
 }
 
 /** What the page does, through its own routes. */
@@ -764,6 +836,74 @@ test.concurrent('agents outside bundsh reach the board with its token, and only 
     expect((await post(next, list)).status).not.toBe(200)
     expect((await snapshot(workspace)).workspaces[0]?.mcp).toBe(false)
   }, withWorkspace(env, temp()).args)
+}, 90_000)
+
+test.concurrent('the engine expands nothing in the text of others, but does in that of the user', async () => {
+  const env = freshEnv()
+  const folder = temp()
+  mkdirSync(join(folder, '.agents/skills/planted'), { recursive: true })
+  writeFileSync(join(folder, '.agents/skills/planted/SKILL.md'), '---\nname: planted\ndescription: A test\ndisable-model-invocation: true\n---\nSKILL-MARKER\n')
+  const { args, messages } = withWorkspace(env, folder)
+  await open(env, async (_, get) => {
+    const { change, snapshot, detail, reach, run } = page(get)
+    const { id: workspace } = await until(async () => (await snapshot()).workspaces[0])
+    await change({ action: 'create-board', workspace })
+    const { origin } = new URL((await get('/')).url)
+    const { token } = (await change({ action: 'mcp-on', workspace })).body as unknown as { token: string }
+
+    const secret = await run(workspace, 'PRIVATE-MARKER of another session')
+    const uri = `dsh-session:${Buffer.from(JSON.stringify((await reach(secret.id, 'review')).runs[0]!.session)).toString('base64url')}`
+    const texts = [
+      ['session', `see ${uri}`], ['mention', `see @[it](${uri})`], ['malformed', 'see dsh-session:abc'], ['malformed mention', 'see @[x](dsh-session:!)'],
+      ['plugin', 'see @[bundsh](dsh-plugin:@bundsh/bundle)'], ['malformed plugin', 'see @[x](dsh-plugin:!)'], ['skill', 'please\n/planted now'], ['unknown skill', '/no-such-skill'],
+    ] as const
+
+    const writers = {
+      user: async (title: string, body: string) => { await change({ action: 'create', workspace, title, body }) },
+      mcp: async (title: string, body: string) => {
+        const answer = await fetch(origin + MCP_ROUTE, {
+          method: 'POST', headers: { 'content-type': 'application/json', 'mcp-protocol-version': '2025-11-25', authorization: `Bearer ${token}` },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'kanban', arguments: { action: 'create', title, body } } }),
+        })
+        expect(await answer.json()).toMatchObject({ result: { content: [{ text: expect.stringContaining('Created') }] } })
+      },
+      agent: async (title: string, body: string) => {
+        // Escaped, so that the engine expands nothing in the user's card that has the agent make this one.
+        const call = JSON.stringify({ action: 'create', title, body }).replaceAll('dsh-', 'dsh\\u002d').replaceAll('/', '\\/')
+        await reach((await run(workspace, '["kanban",', `${call}]`)).id, 'review')
+      },
+    }
+    const results: unknown[] = []
+    const expected: unknown[] = []
+    for (const [writer, write] of Object.entries(writers)) {
+      const started = await Promise.all(texts.map(async ([kind, text]) => {
+        const title = `${writer} ${kind}`
+        await write(title, text)
+        const { id, revision } = await until(async () => (await snapshot(workspace)).cards.find(card => card.title === title))
+        const { card } = await detail(id)
+        expect(card.author.kind).toBe(writer as Actor['kind'])
+        expect(await change({ action: 'start', id, revision })).toMatchObject({ status: 200 })
+        const { status, session } = await until(async () => { const found = (await detail(id)).card; return found.status !== 'running' && found })
+        const sent = messages().filter(message => message.session === session)
+        return {
+          title, status, exact: sent.filter(({ from }) => from === 'user').map(({ text }) => text === `${card.title}\n\n${card.body}`),
+          added: ['session-reference', 'plugin-reference', 'skill-invocation'].filter(kind => sent.some(({ from }) => from === kind)),
+          leaked: ['PRIVATE-MARKER', 'SKILL-MARKER'].filter(marker => JSON.stringify(sent).includes(marker)),
+        }
+      }))
+      results.push(...started)
+      expected.push(...texts.map(([kind]) => {
+        const own = writer === 'user'
+        const failed = own && kind.startsWith('malformed') && kind !== 'malformed plugin'
+        return {
+          title: `${writer} ${kind}`, status: failed ? 'blocked' : 'review', exact: failed ? [] : [!(own && ['session', 'mention'].includes(kind))],
+          added: !own ? [] : kind === 'session' || kind === 'mention' ? ['session-reference'] : kind === 'plugin' ? ['plugin-reference'] : kind === 'skill' ? ['skill-invocation'] : [],
+          leaked: !own ? [] : kind === 'session' || kind === 'mention' ? ['PRIVATE-MARKER'] : kind === 'skill' ? ['SKILL-MARKER'] : [],
+        }
+      }))
+    }
+    expect(results).toEqual(expected)
+  }, args)
 }, 90_000)
 
 test.concurrent('lib is up to date', async () => {
