@@ -146,7 +146,9 @@ async function snapshotOf(root: string, branch: string | undefined, author: stri
       : []
   const decorations = new Map<string, string[]>()
   for (const item of [
-    ...branches,
+    // First, because the page marks the first branch beside HEAD as the current one.
+    ...branches.filter(item => item.ref === symbolicHead),
+    ...branches.filter(item => item.ref !== symbolicHead),
     ...tags,
   ]) {
     const refs = decorations.get(item.hashFull) ?? []

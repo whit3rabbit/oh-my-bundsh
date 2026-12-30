@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from '
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { abort, amend, applyStash, createBranch, deleteBranch, dropStash, fetchRemote, renameBranch, stash, stashes } from '../packages/sidebar/src/host/git/actions.ts'
 import { branchChanges, branchDiff } from '../packages/sidebar/src/host/git/branch-changes.ts'
 import * as git from '../packages/sidebar/src/host/git/git.ts'
 import { gitGraph, gitHistory } from '../packages/sidebar/src/host/git/git-graph.ts'
@@ -101,6 +102,7 @@ describe('nothing a repository configures runs when the panel reads it:', () => 
       await git.commitInfo(work, head)
       await git.branches(work)
       await git.worktrees(work)
+      await stashes(work)
       await git.repositories(work)
       const changed = await branchChanges(work, 'refs/heads/main')
       expect(changed.files.map(file => file.path)).toContain('a.txt')
@@ -244,6 +246,7 @@ describe('writing', () => {
       ...(['stage', 'discard'] as const).map(action => async () => applyHunk(work, 'a.txt', action, 0, (await fileDiff(work, 'a.txt', false)).version!)),
       () => git.commit(work, 'x'), () => git.checkout(work, 'other'),
       () => git.revert(work, head), () => git.cherryPick(work, head), () => git.pull(work),
+      () => amend(work, 'x'), () => createBranch(work, 'new'), () => stash(work, undefined, false),
     ]) await expect(write()).rejects.toThrow(/filter\.x\.clean.*terminal/s)
     expect(canaries()).toEqual([])
   })
@@ -357,6 +360,10 @@ describe('writing', () => {
       writeFileSync(join(work, 'a.txt'), 'two\n')
       raw(work, 'commit', '-qam', 'more')
       await git.push(work)
+      await fetchRemote(other)
+      expect(raw(other, 'rev-parse', 'origin/main')).toBe(raw(work, 'rev-parse', 'HEAD'))
+      expect(readFileSync(join(other, 'a.txt'), 'utf8')).toBe('one\n')
+      await expect(amend(work, 'changed')).rejects.toThrow('already on origin/main')
       await git.pull(other)
       expect(readFileSync(join(other, 'a.txt'), 'utf8')).toBe('two\n')
 
@@ -368,6 +375,7 @@ describe('writing', () => {
         raw(work, 'config', key, value)
         await expect(git.push(work)).rejects.toThrow(/terminal/)
         await expect(git.pull(work)).rejects.toThrow(/terminal/)
+        await expect(fetchRemote(work)).rejects.toThrow(/terminal/)
         raw(work, 'config', '--unset', key)
       }
       const config = readFileSync(join(work, '.git/config'), 'utf8')
@@ -388,6 +396,7 @@ describe('writing', () => {
       raw(work, 'commit', '-q', '--allow-empty', '-m', 'third')
       await expect(git.push(work)).rejects.toThrow(/transport 'file' not allowed/)
       await expect(git.pull(work)).rejects.toThrow(/transport 'file' not allowed/)
+      await expect(fetchRemote(work)).rejects.toThrow(/transport 'file' not allowed/)
       // pull.rebase=interactive + sequence.editor must never execute.
       raw(work, 'remote', 'set-url', 'origin', url)
       raw(work, 'config', 'pull.rebase', 'interactive')
@@ -401,6 +410,140 @@ describe('writing', () => {
       daemon.kill()
       await daemon.exited
     }
+  })
+})
+
+describe('everyday actions', () => {
+  const file = (): string => readFileSync(join(work, 'a.txt'), 'utf8')
+  const current = (): string => raw(work, 'branch', '--show-current')
+
+  test('create, rename and delete a branch, and keep what is not committed', async () => {
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    await createBranch(work, 'feat/ä')
+    expect(current()).toBe('feat/ä')
+    expect(file()).toBe('two\n')
+    await renameBranch(work, 'feat/ä', 'zz')
+    // The graph names the current branch first, also when another one is at the same commit.
+    expect((await gitGraph(work)).entries[0]!.refs).toEqual(['HEAD', 'zz', 'main'])
+    await renameBranch(work, 'zz', 'feat/b')
+    expect(current()).toBe('feat/b')
+    for (const name of ['', '-f', '--orphan', '@{-1}', 'a b', 'x..y', 'main']) {
+      await expect(createBranch(work, name)).rejects.toThrow()
+      await expect(renameBranch(work, 'feat/b', name)).rejects.toThrow()
+    }
+    await expect(deleteBranch(work, 'feat/b')).rejects.toThrow()
+    raw(work, 'commit', '-qam', 'more')
+    raw(work, 'switch', '-q', 'main')
+    await expect(deleteBranch(work, 'feat/b')).rejects.toThrow('not fully merged')
+    await expect(deleteBranch(work, '-D')).rejects.toThrow('not found')
+    raw(work, 'merge', '-q', 'feat/b')
+    await deleteBranch(work, 'feat/b')
+    expect(raw(work, 'branch', '--format=%(refname:short)')).toBe('main')
+  })
+
+  test('change the last commit, unless a remote branch has it', async () => {
+    const first = raw(work, 'rev-parse', 'HEAD')
+    raw(work, 'update-ref', 'refs/remotes/origin/main', first)
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    raw(work, 'add', '.')
+    await expect(amend(work, undefined)).rejects.toThrow('already on origin/main')
+    expect(raw(work, 'rev-parse', 'HEAD')).toBe(first)
+    raw(work, 'commit', '-qm', 'second')
+    writeFileSync(join(work, 'b.txt'), 'b\n')
+    raw(work, 'add', '.')
+    await amend(work, undefined)
+    expect(raw(work, 'log', '-1', '--format=%s %P')).toBe(`second ${first}`)
+    expect(raw(work, 'show', '--name-only', '--format=')).toBe('a.txt\nb.txt')
+    // A message is never an option, not even the one that lets a merge be given up past a hook.
+    script(join(work, '.git/hooks/pre-commit'), 'pre-commit')
+    for (const message of ['--abort', 'x']) await expect(amend(work, message)).rejects.toThrow(/pre-commit.*terminal/s)
+    await expect(git.commit(work, '--abort')).rejects.toThrow(/pre-commit.*terminal/s)
+    rmSync(join(work, '.git/hooks/pre-commit'))
+    await amend(work, '--abort')
+    expect(raw(work, 'log', '-1', '--format=%s')).toBe('--abort')
+    expect(canaries()).toEqual([])
+  })
+
+  test('stash, list, apply and delete, by what a stash holds and not by its position', async () => {
+    expect(await stashes(work)).toEqual([])
+    await expect(stash(work, undefined, true)).rejects.toThrow('nothing to stash')
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    writeFileSync(join(work, 'new.txt'), 'new\n')
+    await stash(work, '--all "x"', false)
+    expect([file(), existsSync(join(work, 'new.txt'))]).toEqual(['one\n', true])
+    await stash(work, undefined, true)
+    expect(existsSync(join(work, 'new.txt'))).toBe(false)
+    const [second, first] = await stashes(work)
+    expect(first!.message).toBe('On main: --all "x"')
+    expect(Math.abs(Date.now() - first!.time)).toBeLessThan(60_000)
+    await applyStash(work, first!.id)
+    expect(file()).toBe('two\n')
+    expect(await stashes(work)).toHaveLength(2)
+    await dropStash(work, first!.id)
+    expect((await stashes(work)).map(entry => entry.id)).toEqual([second!.id])
+    for (const id of [first!.id, 'HEAD', '--index']) {
+      await expect(applyStash(work, id)).rejects.toThrow('gone')
+      await expect(dropStash(work, id)).rejects.toThrow('gone')
+    }
+    await applyStash(work, second!.id)
+    expect(readFileSync(join(work, 'new.txt'), 'utf8')).toBe('new\n')
+  })
+
+  test('a stash that conflicts says so and stays', async () => {
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    await stash(work, undefined, false)
+    writeFileSync(join(work, 'a.txt'), 'three\n')
+    raw(work, 'commit', '-qam', 'three')
+    await expect(applyStash(work, (await stashes(work))[0]!.id)).rejects.toThrow('still there')
+    expect(raw(work, 'status', '--porcelain')).toContain('UU a.txt')
+    expect(await stashes(work)).toHaveLength(1)
+  })
+
+  test('give up a merge, a cherry-pick and a revert, also where a hook would check a commit', async () => {
+    for (const [name, content] of [['other', 'theirs\n'], ['main', 'ours\n']] as const) {
+      raw(work, 'switch', '-q', ...(name === 'main' ? [name] : ['-c', name]))
+      writeFileSync(join(work, 'a.txt'), content)
+      raw(work, 'commit', '-qam', name)
+    }
+    writeFileSync(join(work, 'a.txt'), 'last\n')
+    raw(work, 'commit', '-qam', 'last')
+    script(join(work, '.git/hooks/pre-commit'), 'pre-commit')
+    const head = raw(work, 'rev-parse', 'HEAD')
+    for (const [operation, commits] of [['merge', ['other']], ['cherry-pick', ['other']], ['revert', ['HEAD~1']], ['cherry-pick', ['other', 'main~1']]] as const) {
+      expect((await git.status(work)).operation).toBeUndefined()
+      await expect(abort(work, operation)).rejects.toThrow('under way')
+      Bun.spawnSync(['git', '-C', work, operation, ...commits])
+      expect((await git.status(work)).operation).toBe(operation)
+      expect(file()).toContain('<<<<<<<')
+      await expect(abort(work, operation === 'merge' ? 'revert' : 'merge')).rejects.toThrow('under way')
+      await abort(work, operation)
+      expect(file()).toBe('last\n')
+      expect(raw(work, 'rev-parse', 'HEAD')).toBe(head)
+    }
+    await expect(abort(work, 'push')).rejects.toThrow('under way')
+    expect(canaries()).toEqual([])
+  })
+
+  test('start nothing that the repository names', async () => {
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    await stash(work, undefined, false)
+    const { id } = (await stashes(work))[0]!
+    for (const [key, value] of [['core.fsmonitor', sh('fsmonitor')], ['diff.external', sh('external')], ['core.pager', sh('pager')], ['core.editor', sh('editor')], ['commit.verbose', 'true']] as const) raw(work, 'config', key, value)
+    for (const hook of ['post-checkout', 'reference-transaction', 'post-index-change', 'post-rewrite', 'post-commit']) script(join(work, '.git/hooks', hook), hook)
+    rmSync(ran, { force: true })
+    confined.length = 0
+    await applyStash(work, id)
+    await dropStash(work, id)
+    await createBranch(work, 'b')
+    await renameBranch(work, 'b', 'c')
+    await git.stage(work, undefined)
+    await amend(work, undefined)
+    writeFileSync(join(work, 'a.txt'), 'x\n')
+    await stash(work, undefined, true)
+    expect(canaries()).toEqual([])
+    for (const policy of confined.filter(policy => policy.mode !== 'read-only')) expect(policy).toEqual({ mode: 'workspace-write', workspaceRoot: work, additionalWritableRoots: [] })
+    raw(work, 'config', 'merge.x.driver', sh('merge'))
+    await expect(applyStash(work, (await stashes(work))[0]!.id)).rejects.toThrow(/merge\.x\.driver.*terminal/s)
   })
 })
 

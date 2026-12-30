@@ -12,6 +12,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Git: above the changes, choose **Working tree**, **Branch** or **Last turn**. **Branch** shows everything since your branch left `main`, or another branch that you pick. **Last turn** shows what the agent's last turn changed, also through shell commands
 - Diffs side by side: press **Split** in the header of a diff
 - Git: stage, unstage or discard a single hunk, with the buttons above it in the diff
+- Git: fetch, amend the last commit, stash changes, and create, rename or delete a branch, in the **⋯** menu. An unfinished merge, cherry-pick or revert can be aborted
 - The branch and the number of changed lines, such as `main +12 -4`, beside the message box. Click them to open the Git tab
 
 ### Changed
@@ -21,6 +22,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Fixed
 
+- Git: the graph marks the branch you are on, also when other branches are at the same commit
 - Git: unstaging a renamed file takes back both of its names. Until now the old one stayed staged as deleted
 - Files: renaming an open file, or a folder above it, keeps what you typed and did not save yet. Until now it was lost, or the text from before the last save came back. **Save** in the header also writes to the new name
 - Files: a file in an encoding that bundsh does not know, such as Latin-1, opens read-only. Saving it replaced each accented letter for good. A GBK file with a long start in plain English stays GBK, and a file with Windows line endings and a very long first line keeps them
