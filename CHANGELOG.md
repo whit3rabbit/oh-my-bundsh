@@ -7,10 +7,12 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 ### Added
 
 - `/init` has the agent read your project and write `AGENTS.md`, or improve the one it has. It leaves `CLAUDE.md` alone unless you ask for it. Add what matters to you: `/init We never edit files in gen/ by hand`. [How it works](packages/commands/README.md#init)
+- **Network** copies a request as a `curl` command, filters for what failed, and shows what an encrypted connection agreed on where Bun reports it. The log and its export leave out connections on this computer unless you tick **This computer**
 
 ### Changed
 
 - `/undo` and `/redo` now belong to the plugin `commands`, together with `/init`. They work as before. If you had turned off `rewind`, they are on again: to turn off all three, use `bundsh plugin disable commands`
+- **Network** masks more keys: private keys in PEM, what follows `Bearer` or `Basic`, and keys that start like those of Anthropic, OpenAI, GitHub, AWS or Google
 
 ## [0.0.7] - 2026-12-29
 

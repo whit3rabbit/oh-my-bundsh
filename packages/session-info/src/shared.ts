@@ -303,6 +303,7 @@ export interface NetworkEvent {
   address?: string
   port?: number
   first?: true
+  tls?: { version?: string; cipher?: string; sni?: string }
   state: 'open' | 'done' | 'failed'
   status?: number
   error?: string

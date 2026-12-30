@@ -3,9 +3,10 @@ import { appendFile, mkdir, readdir, readFile, rm, stat } from 'node:fs/promises
 import { join } from 'node:path'
 import type { NetworkEvent } from './shared.ts'
 import { belongsTo } from './store.ts'
+import { isLocal } from './view.ts'
 
 export interface Limits { days: number; bytes: number; fileBytes: number }
-export interface Filter { session?: string; text?: string; before?: number; limit?: number }
+export interface Filter { session?: string; text?: string; before?: number; limit?: number; local?: boolean }
 
 const DAY_MS = 86_400_000
 /** Several connections of one step are written at once. */
@@ -29,7 +30,10 @@ export class Audit<Entry extends NetworkEvent = NetworkEvent> {
   ) {}
 
   add(entry: Entry): void {
-    this.keep([...this.waiting, `${JSON.stringify(entry)}\n`])
+    const line = `${JSON.stringify(entry)}\n`
+    this.waiting.push(line)
+    this.size += line.length
+    while (this.size > MAX_WAITING) this.size -= this.waiting.shift()!.length
     this.timer ??= setTimeout(() => { void this.flush() }, DELAY_MS)
   }
 
@@ -39,20 +43,24 @@ export class Audit<Entry extends NetworkEvent = NetworkEvent> {
     return this.queue(async () => {
       if (this.waiting.length === 0) return
       const lines = this.waiting
-      this.keep([])
+      this.waiting = []
+      this.size = 0
       try {
         await this.write(lines.join(''))
         this.report(undefined)
       } catch (error) {
         // Tried again with the next one.
-        this.keep([...lines, ...this.waiting])
+        const merged = [...lines, ...this.waiting]
+        this.waiting = merged
+        this.size = merged.reduce((sum, { length }) => sum + length, 0)
+        while (this.size > MAX_WAITING) this.size -= this.waiting.shift()!.length
         this.report((error as NodeJS.ErrnoException).code ?? String(error))
       }
     })
   }
 
   /** The latest entries first. */
-  read({ session, text, before = Number.POSITIVE_INFINITY, limit = Number.POSITIVE_INFINITY }: Filter = {}): Promise<Entry[]> {
+  read({ session, text, before = Number.POSITIVE_INFINITY, limit = Number.POSITIVE_INFINITY, local }: Filter = {}): Promise<Entry[]> {
     const wanted = text?.trim().toLowerCase()
     return this.queue(async () => {
       const entries: Entry[] = []
@@ -62,6 +70,7 @@ export class Audit<Entry extends NetworkEvent = NetworkEvent> {
           if (entries.length >= limit) return entries
           const entry = parse<Entry>(line)
           if (!entry || entry.at >= before || (session && !belongsTo(entry, session))) continue
+          if (local === false && isLocal(entry)) continue
           if (wanted && ![entry.host, entry.address, ...entry.addresses ?? []].some(value => value?.toLowerCase().includes(wanted))) continue
           entries.push(entry)
         }
@@ -72,13 +81,23 @@ export class Audit<Entry extends NetworkEvent = NetworkEvent> {
 
   /** One entry. The number alone is not enough, because it starts again with the engine. */
   find(id: number, at: number): Promise<Entry | undefined> {
+    const idNeedle = `"id":${id}`
+    const atNeedle = `"at":${at}`
+    const targetDates = new Set([
+      new Date(at).toISOString().slice(0, 10),
+      new Date(at - DAY_MS).toISOString().slice(0, 10),
+      new Date(at + DAY_MS).toISOString().slice(0, 10),
+    ])
     return this.queue(async () => {
-      for (const name of (await this.files()).reverse()) {
+      const all = (await this.files()).reverse()
+      const preferred = all.filter(name => targetDates.has(name.slice(0, 10)))
+      const rest = all.filter(name => !targetDates.has(name.slice(0, 10)))
+      for (const name of [...preferred, ...rest]) {
         for (const line of (await readFile(join(this.directory, name), 'utf8')).split('\n')) {
-          // Lines can be long, so only the right one is worth reading.
-          if (!line.startsWith(`{"id":${id},"at":${at},`)) continue
+          // Lines can be long, so only matching ones are worth parsing.
+          if (!line.includes(idNeedle) || !line.includes(atNeedle)) continue
           const entry = parse<Entry>(line)
-          if (entry) return entry
+          if (entry && entry.id === id && entry.at === at) return entry
         }
       }
       return undefined
@@ -86,17 +105,11 @@ export class Audit<Entry extends NetworkEvent = NetworkEvent> {
   }
 
   clear(): Promise<void> {
-    this.keep([])
+    this.waiting = []
+    this.size = 0
     return this.queue(async () => {
       for (const name of await this.files()) await rm(join(this.directory, name), { force: true })
     })
-  }
-
-  /** Drops the oldest when it is too much. */
-  private keep(lines: string[]): void {
-    this.waiting = lines
-    this.size = lines.reduce((sum, { length }) => sum + length, 0)
-    while (this.size > MAX_WAITING) this.size -= this.waiting.shift()!.length
   }
 
   private queue<T>(run: () => Promise<T>): Promise<T> {

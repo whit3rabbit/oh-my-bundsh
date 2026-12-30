@@ -113,6 +113,7 @@ export function apply(ctx: Context): void {
       stopPolling?.()
       for (const event of store.all()) if (event.state === 'open') record(event)
       stop()
+      settings.flush()
       await Promise.all([audit.flush(), contents.flush()])
     }
   }, 'bundsh-network: audit')
@@ -138,7 +139,9 @@ export function apply(ctx: Context): void {
       start(controller) {
         const waiting = new Map<number, NetworkEvent>()
         let timer: ReturnType<typeof setTimeout> | undefined
-        const send = (message: StreamMessage): void => { controller.enqueue(text.encode(`data: ${JSON.stringify(message)}\n\n`)) }
+        // The page can be gone before the engine says so.
+        const write = (data: string): void => { try { controller.enqueue(text.encode(data)) } catch { close() } }
+        const send = (message: StreamMessage): void => { write(`data: ${JSON.stringify(message)}\n\n`) }
         const soon = (): void => {
           timer ??= setTimeout(() => {
             timer = undefined
@@ -153,7 +156,7 @@ export function apply(ctx: Context): void {
           waiting.set(event.id, event)
           soon()
         })
-        const ping = setInterval(() => { controller.enqueue(text.encode(':\n\n')) }, PING_MS)
+        const ping = setInterval(() => { write(':\n\n') }, PING_MS)
         const release = poll?.want()
         pages.add(soon)
         closers.add(close = () => {
@@ -178,9 +181,10 @@ export function apply(ctx: Context): void {
   async function readLog(request: Request): Promise<Response> {
     const { searchParams } = new URL(request.url)
     const [session, wanted] = [searchParams.get('session') ?? undefined, searchParams.get('text') ?? undefined]
+    const local = searchParams.get('local') !== '0'
     await audit.flush()
-    if (!searchParams.has('export')) return reply(200, { entries: await audit.read({ session, text: wanted, limit: MAX_SHOWN }) })
-    const entries = await audit.read({ session, text: wanted })
+    if (!searchParams.has('export')) return reply(200, { entries: await audit.read({ session, text: wanted, local, limit: MAX_SHOWN }) })
+    const entries = await audit.read({ session, text: wanted, local })
     return new Response(entries.map(entry => `${JSON.stringify(entry)}\n`).join(''), {
       headers: { ...headers, 'content-type': 'application/x-ndjson', 'content-disposition': `attachment; filename="bundsh-network-${new Date().toISOString().slice(0, 10)}.jsonl"` },
     })

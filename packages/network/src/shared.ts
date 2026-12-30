@@ -6,6 +6,16 @@ export const AUDIT_ROUTE = '/api/bundsh-network/audit'
 export const SETTINGS_ROUTE = '/api/bundsh-network/settings'
 export const CLEAR_ROUTE = '/api/bundsh-network/audit/clear'
 
+/** What a TLS connection agreed on, and who issued the server's certificate. */
+export interface TlsInfo {
+  version?: string
+  cipher?: string
+  sni?: string
+  alpn?: string
+  issuer?: string
+  validTo?: string
+}
+
 /**
  * One request or connection of bundsh itself. It never holds a path, a query, a header or a body: this is what the list
  * shows, and what the log keeps and exports. Those are in `Detail`, which the page asks for one at a time.
@@ -35,6 +45,8 @@ export interface NetworkEvent {
   unreported?: true
   /** The first contact with this host. */
   first?: true
+  /** Only of `node:https` and `node:tls`. Bun does not report it for `fetch`. */
+  tls?: TlsInfo
   state: 'open' | 'done' | 'failed'
   status?: number
   /** The code of an error, such as ENOTFOUND. Never its message, which can hold an address with its path. */

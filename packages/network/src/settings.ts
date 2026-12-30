@@ -5,11 +5,14 @@ import type { Draft } from './store.ts'
 import { isLocal } from './view.ts'
 
 const MAX_HOSTS = 5_000
+/** Several new hosts are written at once, so that a request does not wait for the disk. */
+const SAVE_MS = 250
 
 export class Settings {
   audit = false
   content = false
   private hosts = new Set<string>()
+  private timer: ReturnType<typeof setTimeout> | undefined
 
   constructor(private readonly directory: string, private readonly failed: (error: unknown) => void) {
     try {
@@ -33,9 +36,14 @@ export class Settings {
     if (!host || draft.incoming || isLocal(draft) || this.hosts.has(host)) return false
     this.hosts.add(host)
     if (this.hosts.size > MAX_HOSTS) this.hosts.delete(this.hosts.values().next().value!)
-    // The request that this is about must go on.
-    if (this.audit) try { this.write(this) } catch (error) { this.failed(error) }
+    if (this.audit) this.timer ??= setTimeout(this.flush, SAVE_MS)
     return true
+  }
+
+  /** Writes new hosts that still wait for it. */
+  flush = (): void => {
+    if (this.timer === undefined) return
+    try { this.write(this) } catch (error) { this.failed(error) }
   }
 
   forget(): void {
@@ -44,6 +52,8 @@ export class Settings {
   }
 
   private write({ audit, content }: { audit: boolean; content: boolean }): void {
+    clearTimeout(this.timer)
+    this.timer = undefined
     const path = join(this.directory, 'state.json')
     mkdirSync(this.directory, { recursive: true, mode: 0o700 })
     writeFileSync(`${path}.tmp`, `${JSON.stringify({ audit, content, hosts: [...this.hosts] })}\n`, { mode: 0o600 })
