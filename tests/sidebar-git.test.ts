@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from '
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { branchChanges, branchDiff } from '../packages/sidebar/src/host/git/branch-changes.ts'
 import * as git from '../packages/sidebar/src/host/git/git.ts'
 import { gitGraph, gitHistory } from '../packages/sidebar/src/host/git/git-graph.ts'
 import { useSandbox } from '../packages/sidebar/src/host/git/guard.ts'
@@ -99,6 +100,9 @@ describe('nothing a repository configures runs when the panel reads it:', () => 
       await git.branches(work)
       await git.worktrees(work)
       await git.repositories(work)
+      const changed = await branchChanges(work, 'refs/heads/main')
+      expect(changed.files.map(file => file.path)).toContain('a.txt')
+      expect(await branchDiff(work, changed.mergeBase!, 'a.txt')).toContain('+two')
       expect(canaries()).toEqual([])
       expect(new Set(confined.map(policy => policy.mode))).toEqual(new Set(['read-only']))
     })
@@ -127,6 +131,69 @@ const branch = (): void => {
   raw(work, 'commit', '-qm', 'second')
   raw(work, 'switch', '-q', 'main')
 }
+
+describe('what the branch changed', () => {
+  const list = async (base?: string) => (await branchChanges(work, base)).files.map(({ letter, path }) => `${letter} ${path}`)
+
+  test('is compared with where it left the other branch, and includes what is not committed', async () => {
+    writeFileSync(join(work, 'long.txt'), 'line\n'.repeat(20))
+    raw(work, 'add', '.')
+    raw(work, 'commit', '-qm', 'long')
+    branch()
+    // Only on main, after the branch left it: no change of the branch.
+    writeFileSync(join(work, 'main.txt'), 'm\n')
+    raw(work, 'add', '.')
+    raw(work, 'commit', '-qm', 'main only')
+    raw(work, 'switch', '-q', 'other')
+    raw(work, 'mv', 'long.txt', 'renamed.txt')
+    writeFileSync(join(work, 'a.txt'), 'two\n')
+    writeFileSync(join(work, '-ä [x].txt'), 'new\n')
+    const changes = await branchChanges(work)
+    expect(changes).toMatchObject({ base: 'refs/heads/main', mergeBase: raw(work, 'merge-base', 'main', 'other').trim(), truncated: false })
+    expect(changes.bases.toSorted()).toEqual(['refs/heads/main', 'refs/heads/other'])
+    expect(changes.files).toEqual([
+      { path: '-ä [x].txt', letter: '?' },
+      { path: 'a.txt', letter: 'M', counts: { additions: 1, deletions: 1 } },
+      { path: 'b.txt', letter: 'A', counts: { additions: 1, deletions: 0 } },
+      { path: 'renamed.txt', oldPath: 'long.txt', letter: 'R', counts: { additions: 0, deletions: 0 } },
+    ])
+    expect(await branchDiff(work, changes.mergeBase!, 'renamed.txt', 'long.txt')).toContain('rename from long.txt')
+    expect(await list('refs/heads/other')).toEqual(['? -ä [x].txt', 'M a.txt', 'R renamed.txt'])
+  })
+
+  test('takes the default branch of the remote, and that instead of one that is gone', async () => {
+    raw(work, 'update-ref', 'refs/remotes/origin/trunk', 'HEAD')
+    raw(work, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk')
+    expect(await branchChanges(work)).toMatchObject({ base: 'refs/remotes/origin/trunk', bases: expect.arrayContaining(['refs/heads/main']) })
+    expect((await branchChanges(work, '--output=x')).base).toBe('refs/remotes/origin/trunk')
+    expect((await branchChanges(work)).bases).not.toContain('refs/remotes/origin/HEAD')
+  })
+
+  test('says when there is nothing to compare with', async () => {
+    raw(work, 'switch', '-q', '--orphan', 'alone')
+    raw(work, 'commit', '-qm', 'alone', '--allow-empty')
+    const apart = await branchChanges(work)
+    expect(apart).toMatchObject({ base: 'refs/heads/main', files: [] })
+    expect(apart.mergeBase).toBeUndefined()
+    raw(work, 'branch', '-qD', 'main')
+    expect((await branchChanges(work)).base).toBeUndefined()
+  })
+
+  test('lists a file in a conflict once, as changed', async () => {
+    raw(work, 'switch', '-qc', 'other')
+    writeFileSync(join(work, 'a.txt'), 'theirs\n')
+    raw(work, 'commit', '-qam', 'theirs')
+    raw(work, 'switch', '-q', 'main')
+    writeFileSync(join(work, 'a.txt'), 'ours\n')
+    raw(work, 'commit', '-qam', 'ours')
+    Bun.spawnSync(['git', '-C', work, 'merge', '-q', 'other'])
+    expect(await list('refs/heads/other')).toEqual(['M a.txt'])
+  })
+
+  test('only a commit id is a commit', () => {
+    expect(branchDiff(work, '--output=x', 'a.txt')).rejects.toThrow('commit id')
+  })
+})
 
 describe('writing', () => {
   test('stages, commits, discards, switches, reverts and picks, and may write to that repository only', async () => {

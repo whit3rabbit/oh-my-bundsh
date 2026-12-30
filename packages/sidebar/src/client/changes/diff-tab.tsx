@@ -19,27 +19,31 @@ import { gitCommentSource } from '../diff/diff-comments.ts'
 import { DiffFiles } from '../diff/diff-files.tsx'
 import css from '../diff/diff.module.css'
 import { useGitDiffTarget } from '../diff/use-git-diff.ts'
+import { useDiffLayout } from '../diff/use-diff-layout.ts'
+import { SplitToggle } from '../diff/split-toggle.tsx'
 import { t } from '../locales/index.ts'
 import { IconButton, Notice } from '../ui/index.ts'
 
 export function DiffTab(props: { ctx: Context, scope: SessionScope, diff: SidebarDiffRef }) {
   const { ctx, scope, diff } = props
   const comment = { sessionId: scope.sessionId, sourceOf: (path: string) => gitCommentSource(diff, scope, path) }
-  const { loading, error, diffText, untracked, refresh, resolveFold } = useGitDiffTarget(diff, scope)
+  const { loading, error, parsed, untracked, refresh, resolveFold } = useGitDiffTarget(diff, scope)
+
+  const layout = useDiffLayout()
+  const title = diff.kind === 'commit'
+    ? `${diff.hash} ${diff.subject}`
+    : diff.path
 
   return (
-    <div className={css.tab}>
+    <div ref={layout.ref} className={css.tab}>
       <div className={css.tabHeader}>
         <span
           className={css.tabTitle}
-          title={diff.kind === 'worktree'
-            ? diff.path
-            : `${diff.hash} ${diff.subject}`}
+          title={title}
         >
-          {diff.kind === 'worktree'
-            ? diff.path
-            : `${diff.hash} ${diff.subject}`}
+          {title}
         </span>
+        <SplitToggle layout={layout} />
         <IconButton
           size="sm"
           icon={<IconRefreshOutlineRegular size={14} />}
@@ -58,21 +62,21 @@ export function DiffTab(props: { ctx: Context, scope: SessionScope, diff: Sideba
             {error}
           </Notice>
         )}
-        {!loading && error === null && diffText !== null && (
+        {!loading && error === null && parsed !== null && (
           <>
             {untracked !== undefined
               ? (
                   <DiffFiles
-                    diff=""
-                    untrackedPath={diff.kind === 'worktree'
-                      ? diff.path
-                      : ''}
+                    parsed={null}
+                    untrackedPath={diff.kind === 'commit'
+                      ? ''
+                      : diff.path}
                     untrackedContent={untracked}
                     comment={comment}
                   />
                 )
-              : <DiffFiles diff={diffText} resolveFold={resolveFold} comment={comment} />}
-            {diffText === '' && untracked === undefined && (
+              : <DiffFiles parsed={parsed} resolveFold={resolveFold} comment={comment} split={layout.split} />}
+            {parsed.files.length === 0 && untracked === undefined && (
               <Notice kind="empty" tone="page">{t('diffEmpty')}</Notice>
             )}
           </>

@@ -34,6 +34,7 @@ import { searchFiles } from '../fs/fs-search.ts'
 import { createProbeGate, listDirectory, messageOf, parentOf, rootLabel } from '../fs/fs-tree.ts'
 import { launchExternal } from '../fs/open-external.ts'
 import { resolveTarget } from '../fs/path-security.ts'
+import { branchChanges, branchDiff } from '../git/branch-changes.ts'
 import { createChangesOpsApi } from '../git/changes-ops.ts'
 import {
   buildCommitPrompt,
@@ -59,6 +60,7 @@ import {
   streamCommitMessage,
 } from '../git/git-suggest.ts'
 import * as git from '../git/git.ts'
+import { lastTurn, turnContents, turnDiff } from '../git/turn-changes.ts'
 import { buildMediaApi } from '../media/media-routes.ts'
 import { sessionCwdOf } from '../session-cwd.ts'
 import { parentModelSelection } from '../session-model-selection.ts'
@@ -76,6 +78,14 @@ export interface SidebarFsLevel {
   truncated: boolean
   /** Present only when THIS level failed (the batch itself still succeeded). */
   error?: string
+}
+
+/** A required whole number, such as the sequence number of an event. */
+function countOf(payload: unknown, key: string): number {
+  const value = (payload as Record<string, unknown> | null)?.[key]
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
+    throw new SidebarError('bad-request', `"${key}" must be a whole number`)
+  return value
 }
 
 /** One API method dispatch table entry. */
@@ -413,6 +423,18 @@ export function buildApi(
       const path = resolveTarget(cwd, await resolveGitPath(cwd, requireString(payload, 'path'), repoRoot))
       return { diff: await git.diffHead(cwd, path, repoRoot) }
     },
+    'git.branch-changes': async (payload) => {
+      const { cwd } = await gitCwdOf(payload)
+      const { base } = payload as { base?: unknown }
+      return branchChanges(cwd, typeof base === 'string' ? base : undefined, selectedRepoOf(payload))
+    },
+    'git.branch-diff': async (payload) => {
+      const { cwd } = await gitCwdOf(payload)
+      const { oldPath } = payload as { oldPath?: unknown }
+      return {
+        diff: await branchDiff(cwd, requireString(payload, 'mergeBase'), requireString(payload, 'path'), oldPath === undefined ? undefined : requireString(payload, 'oldPath'), selectedRepoOf(payload)),
+      }
+    },
     'git.stage': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
       const record = payload as { path?: unknown }
@@ -702,6 +724,9 @@ export function buildApi(
     // host to WAIT for the next tool event instead of re-reading an unchanged
     // window (see `src/host/git/changes-ops.ts`).
     'changes.ops': changesOps,
+    'changes.turn': payload => lastTurn(ctx, requireString(payload, 'sessionId')),
+    'changes.turn-diff': (payload, signal) => turnDiff(ctx, requireString(payload, 'sessionId'), countOf(payload, 'seq'), countOf(payload, 'index'), signal ?? new AbortController().signal),
+    'changes.turn-contents': (payload, signal) => turnContents(ctx, requireString(payload, 'sessionId'), countOf(payload, 'seq'), countOf(payload, 'index'), signal ?? new AbortController().signal),
     // Subagent live previews: one batch request per refresh; the route folds
     // the newest text/tool activity of every running child in the tree.
     'subagents.live': payload => subagentLiveApi.live(payload),

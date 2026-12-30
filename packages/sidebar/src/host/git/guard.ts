@@ -41,7 +41,7 @@ export interface GitLaunch {
 }
 
 /** Commands that only look at refs and objects, so no filter, hook or monitor is involved. */
-const PLAIN = new Set(['rev-parse', 'symbolic-ref', 'for-each-ref', 'remote', 'worktree', 'tag', 'shortlog', 'config', 'log', 'show', 'ls-files'])
+const PLAIN = new Set(['rev-parse', 'symbolic-ref', 'for-each-ref', 'remote', 'worktree', 'tag', 'shortlog', 'config', 'log', 'show', 'ls-files', 'merge-base'])
 const READS = new Set([...PLAIN, 'status', 'diff', 'blame'])
 
 const NO_DIFF_PROGRAMS = ['--no-ext-diff', '--no-textconv', '--ignore-submodules=dirty']
