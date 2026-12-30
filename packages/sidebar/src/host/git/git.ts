@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs'
  * Commits use the user's git global identity untouched (never sets
  * user.name/user.email).
  */
-import { lstat, readdir, realpath } from 'node:fs/promises'
+import { readFile, lstat, readdir, realpath } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { resolveMsysDrivePath } from '../session-path.ts'
 import { guardedGit, sameRepository, writesRepository } from './guard.ts'
@@ -67,7 +67,7 @@ export interface GitStatusResult {
   ahead?: number
   behind?: number
   detached?: boolean
-  operation?: 'merge' | 'rebase'
+  operation?: 'merge' | 'rebase' | 'cherry-pick' | 'revert'
   entries: GitStatusEntry[]
   /**
    * True when the working tree had more rows than `GIT_STATUS_LIMIT`; the
@@ -1099,16 +1099,22 @@ export async function currentBranch(cwd: string): Promise<string> {
  * directory shared by linked worktrees). `git am` also uses rebase-apply, but
  * only a rebase creates its `rebasing` marker.
  */
-async function currentOperation(cwd: string): Promise<GitStatusResult['operation']> {
+export async function currentOperation(cwd: string): Promise<GitStatusResult['operation']> {
   const gitDir = gitPathToHost((await runGit(cwd, ['rev-parse', '--absolute-git-dir'])).trim(), cwd)
   const names = await readdir(gitDir)
   if (names.includes('rebase-merge')
     || (names.includes('rebase-apply') && (await readdir(join(gitDir, 'rebase-apply')).catch((): string[] => [])).includes('rebasing'))) {
     return 'rebase'
   }
+  // Of several commits, one may be done and the next not started. Then only the list of what is left says so.
+  const [next] = names.includes('sequencer')
+    ? (await readFile(join(gitDir, 'sequencer/todo'), 'utf8').catch(() => '')).split(' ', 1)
+    : []
   return names.includes('MERGE_HEAD')
     ? 'merge'
-    : undefined
+    : names.includes('CHERRY_PICK_HEAD') || next === 'pick'
+      ? 'cherry-pick'
+      : names.includes('REVERT_HEAD') || next === 'revert' ? 'revert' : undefined
 }
 
 /**

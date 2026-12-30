@@ -54,6 +54,7 @@ import {
 import { BADGE_TONE, IndentGuides, LineCounts, PlusMinus } from './change-row-parts.tsx'
 import { buildChangeTree, sumLineCounts } from './change-tree.ts'
 import css from './changes.module.css'
+import { NameDialog, type NameRequest, StashDialog } from './git-dialogs.tsx'
 import { parseCommitLanguage } from './commit-model-settings.tsx'
 import { GitGraphSection } from './git-graph-section.tsx'
 import { GraphAuthorPicker } from './graph-author-picker.tsx'
@@ -663,6 +664,8 @@ export function GitLens(props: GitLensProps) {
   const [historyMenu, setHistoryMenu] = useState<{ entry: CommitRow, x: number, y: number } | null>(null)
   /** The pending destructive action awaiting confirmation. */
   const [confirm, setConfirm] = useState<ConfirmState | null>(null)
+  const [naming, setNaming] = useState<NameRequest | null>(null)
+  const [stashOpen, setStashOpen] = useState(false)
   /**
    * Collapsed directory rows, keyed per GROUP + path: a directory that has
    *  changes on both sides folds independently in each section (and the two
@@ -1157,6 +1160,74 @@ export function GitLens(props: GitLensProps) {
   /** Pull into the selected checkout (fast-forward only host-side). */
   const pull = (): void => {
     void runAction(() => api.gitPull(gitScopeNow(), selectedWorktree), pullError)
+  }
+
+  const createBranch = (): void => {
+    const gitScope = gitScopeNow()
+    setNaming({
+      title: t('gitBranchCreate'),
+      confirmLabel: t('gitBranchCreateConfirm'),
+      value: '',
+      onConfirm: (name) => { void runAction(() => api.gitBranchCreate(gitScope, name, selectedWorktree)) },
+    })
+  }
+
+  const renameBranch = (): void => {
+    const gitScope = gitScopeNow()
+    setNaming({
+      title: t('gitBranchRename'),
+      confirmLabel: t('gitBranchRenameConfirm'),
+      value: branch,
+      onConfirm: (name) => { void runAction(() => api.gitBranchRename(gitScope, branch, name, selectedWorktree)) },
+    })
+  }
+
+  const deleteBranch = (name: string): void => {
+    const gitScope = gitScopeNow()
+    runConfirmed({
+      title: t('gitBranchDelete'),
+      description: t('gitBranchDeleteDesc', { branch: name }),
+      confirmLabel: t('gitBranchDelete'),
+      onConfirm: () => api.gitBranchDelete(gitScope, name, selectedWorktree),
+    })
+  }
+
+  /** Names the commit first, because it is the one that changes. */
+  const amend = async (): Promise<void> => {
+    const gitScope = gitScopeNow()
+    const generation = scopeGen.current
+    const message = commitMsg.trim()
+    try {
+      const { subject } = await api.gitCommitInfo(gitScope, 'HEAD', selectedWorktree)
+      if (generation !== scopeGen.current)
+        return
+      runConfirmed({
+        title: t('gitAmend'),
+        description: message === ''
+          ? t('gitAmendDesc', { subject, count: stagedEntries.length })
+          : t('gitAmendMessageDesc', { subject, count: stagedEntries.length, message }),
+        confirmLabel: t('gitAmend'),
+        onConfirm: async () => {
+          await api.gitAmend(gitScope, message === '' ? undefined : message, selectedWorktree)
+          if (message !== '' && generation === scopeGen.current)
+            writeDraft('')
+        },
+      })
+    }
+    catch (reason) {
+      if (generation === scopeGen.current)
+        setActionError(errorMessage(reason))
+    }
+  }
+
+  const abortOperation = (operation: string): void => {
+    const gitScope = gitScopeNow()
+    runConfirmed({
+      title: t('gitAbort', { operation }),
+      description: t('gitAbortDesc', { operation }),
+      confirmLabel: t('gitAbort', { operation }),
+      onConfirm: () => api.gitAbort(gitScope, operation, selectedWorktree),
+    })
   }
 
   const sync = (): void => {
@@ -1710,6 +1781,7 @@ export function GitLens(props: GitLensProps) {
                               />
                             )}
                             items={[
+                              { id: 'fetch', label: t('gitFetch'), disabled: busy || suggesting },
                               {
                                 id: 'pull',
                                 label: t('pull'),
@@ -1720,6 +1792,22 @@ export function GitLens(props: GitLensProps) {
                                 label: t('push'),
                                 disabled: busy || suggesting || snapshot?.detached === true,
                               },
+                              { type: 'separator' as const, id: 'sep-commit' },
+                              // With nothing staged and no message there is nothing to change.
+                              { id: 'amend', label: `${t('gitAmend')}…`, disabled: busy || suggesting || (stagedEntries.length === 0 && commitMsg.trim() === '') || mergeEntries.length > 0 || snapshot?.operation !== undefined },
+                              { id: 'stashes', label: `${t('gitStashes')}…`, disabled: busy || suggesting },
+                              { type: 'separator' as const, id: 'sep-branch' },
+                              { id: 'branch-create', label: `${t('gitBranchCreate')}…`, disabled: busy || suggesting },
+                              { id: 'branch-rename', label: `${t('gitBranchRename')}…`, disabled: busy || suggesting || branch === '' || snapshot?.detached === true },
+                              ...(branchNames.some(name => name !== branch)
+                                ? [
+                                    {
+                                      id: 'branch-delete',
+                                      label: t('gitBranchDelete'),
+                                      submenu: branchNames.filter(name => name !== branch).map(name => ({ id: `delete:${name}`, label: name, disabled: busy || suggesting })),
+                                    },
+                                  ]
+                                : []),
                               ...(worktrees.length > 1
                                 ? [
                                     {
@@ -1736,6 +1824,18 @@ export function GitLens(props: GitLensProps) {
                                 push()
                               else if (id === 'pull')
                                 pull()
+                              else if (id === 'fetch')
+                                void runAction(() => api.gitFetch(gitScopeNow(), selectedWorktree), reason => `${t('gitFetchError')}: ${errorMessage(reason)}`)
+                              else if (id === 'amend')
+                                void amend()
+                              else if (id === 'stashes')
+                                setStashOpen(true)
+                              else if (id === 'branch-create')
+                                createBranch()
+                              else if (id === 'branch-rename')
+                                renameBranch()
+                              else if (id.startsWith('delete:'))
+                                deleteBranch(id.slice(7))
                               else if (id.startsWith('worktree:'))
                                 chooseWorktree(id.slice(9))
                             }}
@@ -1776,6 +1876,14 @@ export function GitLens(props: GitLensProps) {
                           )}
                           {view === 'working' && (
                             <>
+                              {snapshot?.operation !== undefined && snapshot.operation !== 'rebase' && (
+                                <Notice kind="warn">
+                                  <div className={css.operation}>
+                                    <span>{t('gitUnfinished', { operation: snapshot.operation })}</span>
+                                    <ActionButton size="sm" disabled={busy || suggesting} onClick={() => { abortOperation(snapshot.operation!) }}>{t('gitAbort', { operation: snapshot.operation })}</ActionButton>
+                                  </div>
+                                </Notice>
+                              )}
                               <div className={css.messageBox} data-message-box>
                                 <span className={css.commitInputWrap}>
                                   <TextArea
@@ -2176,6 +2284,34 @@ export function GitLens(props: GitLensProps) {
           : { x: historyMenu.x, y: historyMenu.y }}
         anchor={<span />}
       />
+
+      {naming !== null && <NameDialog request={naming} onClose={() => { setNaming(null) }} />}
+      {stashOpen && (
+        <StashDialog
+          scope={gitScopeNow()}
+          worktree={selectedWorktree}
+          dirty={entries.length > 0}
+          onClose={() => { setStashOpen(false) }}
+          onStash={(message, untracked) => {
+            setStashOpen(false)
+            void runAction(() => api.gitStash(gitScopeNow(), message, untracked, selectedWorktree))
+          }}
+          onApply={(stash) => {
+            setStashOpen(false)
+            void runAction(() => api.gitStashApply(gitScopeNow(), stash.id, selectedWorktree))
+          }}
+          onDrop={(stash) => {
+            setStashOpen(false)
+            const gitScope = gitScopeNow()
+            runConfirmed({
+              title: t('gitStashDropTitle'),
+              description: t('gitStashDropDesc', { message: stash.message }),
+              confirmLabel: t('gitStashDrop'),
+              onConfirm: () => api.gitStashDrop(gitScope, stash.id, selectedWorktree),
+            })
+          }}
+        />
+      )}
 
       {/* Destructive actions land here first: Cancel / Confirm. */}
       <ConfirmDialog

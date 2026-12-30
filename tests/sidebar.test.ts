@@ -123,6 +123,28 @@ describe('in the real engine', () => {
       expect(git('log', '-1', '--format=%s')).toBe('from the panel')
       expect(existsSync(ran)).toBe(false)
 
+      // The everyday actions, each once.
+      const home = git('branch', '--show-current')
+      await ok('git.branch-create', { name: 'made' })
+      await ok('git.branch-rename', { branch: 'made', name: 'renamed' })
+      expect(git('branch', '--show-current')).toBe('renamed')
+      await ok('git.checkout', { branch: home })
+      await ok('git.branch-delete', { branch: 'renamed' })
+      expect(git('branch', '--format=%(refname:short)')).toBe(home)
+      await ok('git.amend', { message: 'amended' })
+      expect(git('log', '-1', '--format=%s')).toBe('amended')
+      writeFileSync(join(work, 'a.txt'), 'stashed\n')
+      await ok('git.stash', { message: 'aside', untracked: false })
+      const [{ id }] = (await ok('git.stashes')).value
+      expect(readFileSync(join(work, 'a.txt'), 'utf8')).toBe('two\n')
+      await ok('git.stash-apply', { id })
+      expect(readFileSync(join(work, 'a.txt'), 'utf8')).toBe('stashed\n')
+      await ok('git.stash-drop', { id })
+      expect((await ok('git.stashes')).value).toEqual([])
+      await ok('git.discard', { path: 'a.txt' })
+      expect(JSON.stringify(await (await ask('git.abort', { operation: 'merge' })).json())).toContain('under way')
+      expect(existsSync(ran)).toBe(false)
+
       // A page that is previewed may use the files beside it, but not reach out of its folder through a link.
       mkdirSync(join(work, 'site'))
       writeFileSync(join(work, 'site/style.css'), 'p {}\n')

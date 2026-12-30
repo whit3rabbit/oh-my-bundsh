@@ -34,6 +34,7 @@ import { searchFiles } from '../fs/fs-search.ts'
 import { createProbeGate, listDirectory, messageOf, parentOf, rootLabel } from '../fs/fs-tree.ts'
 import { launchExternal } from '../fs/open-external.ts'
 import { resolveTarget } from '../fs/path-security.ts'
+import { abort, amend, applyStash, createBranch, deleteBranch, dropStash, fetchRemote, renameBranch, stash, stashes } from '../git/actions.ts'
 import { branchChanges, branchDiff } from '../git/branch-changes.ts'
 import { applyHunk, fileDiff } from '../git/hunks.ts'
 import { createChangesOpsApi } from '../git/changes-ops.ts'
@@ -483,6 +484,45 @@ export function buildApi(
     'git.pull': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
       await git.pull(cwd, writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.fetch': async (payload) => {
+      await fetchRemote((await gitCwdOf(payload)).cwd, writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.amend': async (payload) => {
+      const { message } = payload as { message?: unknown }
+      await amend((await gitCwdOf(payload)).cwd, message === undefined ? undefined : requireString(payload, 'message'), writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.branch-create': async (payload) => {
+      await createBranch((await gitCwdOf(payload)).cwd, requireString(payload, 'name'), writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.branch-rename': async (payload) => {
+      await renameBranch((await gitCwdOf(payload)).cwd, requireString(payload, 'branch'), requireString(payload, 'name'), writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.branch-delete': async (payload) => {
+      await deleteBranch((await gitCwdOf(payload)).cwd, requireString(payload, 'branch'), writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.stashes': async payload => stashes((await gitCwdOf(payload)).cwd, selectedRepoOf(payload)),
+    'git.stash': async (payload) => {
+      const { message, untracked } = payload as { message?: unknown, untracked?: unknown }
+      await stash((await gitCwdOf(payload)).cwd, message === undefined ? undefined : requireString(payload, 'message'), untracked === true, writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.stash-apply': async (payload) => {
+      await applyStash((await gitCwdOf(payload)).cwd, requireString(payload, 'id'), writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.stash-drop': async (payload) => {
+      await dropStash((await gitCwdOf(payload)).cwd, requireString(payload, 'id'), writtenRepoOf(payload))
+      return { ok: true }
+    },
+    'git.abort': async (payload) => {
+      await abort((await gitCwdOf(payload)).cwd, requireString(payload, 'operation'), writtenRepoOf(payload))
       return { ok: true }
     },
     'git.branch': async (payload) => {
