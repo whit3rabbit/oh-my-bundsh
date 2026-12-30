@@ -59417,6 +59417,23 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			revision: gitRevision
 		});
 		/**
+		* Where the document lives now. A rename changes the path of a mounted
+		*  editor, and what is registered once per view (the save key, the toolbar's
+		*  save, the listeners) must follow it.
+		*/
+		const latestRef = (0, react.useRef)({
+			scope,
+			path
+		});
+		latestRef.current = {
+			scope,
+			path
+		};
+		/** The path that the view was made for or last moved to: another `path` is a rename. */
+		const viewPathRef = (0, react.useRef)(path);
+		const languageCompRef = (0, react.useRef)(null);
+		const releaseDraftRef = (0, react.useRef)(null);
+		/**
 		* Preview scroll position across the preview<->edit toggle. The preview
 		*  container re-mounts on every mode switch and its scrollTop lives on that
 		*  element, so capture it on scroll and restore after each remount. Seeded
@@ -59489,6 +59506,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			mtimeRef.current = props.mtimeMs ?? null;
 		}, [props.mtimeMs]);
 		(0, react.useEffect)(() => {
+			if (viewRef.current !== null && viewPathRef.current !== path) {
+				rememberPreviewScroll(scope, path, previewScrollRef.current);
+				rememberEditScroll(scope, path, editScrollRef.current);
+				return;
+			}
 			previewScrollRef.current = previewScrollOf(scope, path);
 			editScrollRef.current = editScrollOf(scope, path);
 		}, [scope, path]);
@@ -59522,11 +59544,17 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return backup;
 		};
+		const registerDraft = () => {
+			releaseDraftRef.current?.();
+			releaseDraftRef.current = registerDraftSource(scope.sessionId, path, () => viewRef.current?.state.doc.toString() ?? null, () => mtimeRef.current);
+		};
 		(0, react.useEffect)(() => {
 			if (content === void 0) return;
 			const host = hostRef.current;
 			if (host === null) return;
-			const language = languageForPath(path);
+			viewPathRef.current = path;
+			const languageComp = new Compartment();
+			languageCompRef.current = languageComp;
 			const themeComp = new CmThemeCompartment();
 			themeCompRef.current = themeComp;
 			const searchPhrases = new CmSearchPhrases();
@@ -59535,7 +59563,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			gitCompRef.current = gitComp;
 			const restored = restoreDraftBackup();
 			const live = createLivePreview({
-				resolveImage: createMarkdownPathImages(scope, path, hostHttpBase()).resolve,
+				resolveImage: (...args) => createMarkdownPathImages(latestRef.current.scope, latestRef.current.path, hostHttpBase()).resolve(...args),
 				copyLabel: t("copy")
 			});
 			liveRef.current = live;
@@ -59604,7 +59632,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 					cmView.focus();
 					return true;
 				};
-				selectionPopup.show(selectionInsertOf(path, scope.cwd, lines, text, applyRewrite), headRect.left - window.scrollX + (headRect.right - headRect.left) / 2, selTop, text, Math.max(selTop, selBottom));
+				selectionPopup.show(selectionInsertOf(latestRef.current.path, latestRef.current.scope.cwd, lines, text, applyRewrite), headRect.left - window.scrollX + (headRect.right - headRect.left) / 2, selTop, text, Math.max(selTop, selBottom));
 			};
 			const selectionPopupEnabled = viewerId === "code" || viewerId === "markdown" || viewerId === "jsonl";
 			const onWindowPointerUp = () => {
@@ -59640,11 +59668,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 						themeComp.of(dark),
 						...cmSearchExtensions(),
 						searchPhrases.of(),
-						...language !== null ? [language] : [],
+						languageComp.of(languageForPath(path) ?? []),
 						EditorView.updateListener.of((update) => {
 							if (update.docChanged) {
 								setDirty(true);
-								scheduleDraftBackup(scope.sessionId, path);
+								scheduleDraftBackup(latestRef.current.scope.sessionId, latestRef.current.path);
 								if (modeRef.current === "live") scheduleLivePreview();
 							}
 						}),
@@ -59679,7 +59707,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				parent: host
 			});
 			viewRef.current = view;
-			const releaseDraft = registerDraftSource(scope.sessionId, path, () => viewRef.current?.state.doc.toString() ?? null, () => mtimeRef.current);
+			registerDraft();
 			if (restored !== null) {
 				setDirty(true);
 				setDraft(restored);
@@ -59689,7 +59717,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			const onScroll = () => {
 				if (restoringEditRef.current) return;
 				editScrollRef.current = scroller.scrollTop;
-				rememberEditScroll(scope, path, scroller.scrollTop);
+				rememberEditScroll(latestRef.current.scope, latestRef.current.path, scroller.scrollTop);
 			};
 			scroller.addEventListener("scroll", onScroll, { passive: true });
 			return () => {
@@ -59700,7 +59728,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				}
 				scroller.removeEventListener("scroll", onScroll);
 				flushDraftBackups();
-				releaseDraft();
+				releaseDraftRef.current?.();
+				releaseDraftRef.current = null;
+				languageCompRef.current = null;
 				view.destroy();
 				viewRef.current = null;
 				themeCompRef.current = null;
@@ -59712,7 +59742,20 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				if (livePreviewTimer !== void 0) window.clearTimeout(livePreviewTimer);
 				livePreviewTimer = void 0;
 			};
-		}, [content, path]);
+		}, [content]);
+		(0, react.useEffect)(() => {
+			const view = viewRef.current;
+			const previous = viewPathRef.current;
+			if (view === null || previous === path) return;
+			viewPathRef.current = path;
+			if (languageCompRef.current !== null) view.dispatch({ effects: languageCompRef.current.reconfigure(languageForPath(path) ?? []) });
+			registerDraft();
+			clearDraftBackup(scope.sessionId, previous);
+			if (dirty) {
+				scheduleDraftBackup(scope.sessionId, path);
+				flushDraftBackups();
+			}
+		}, [path]);
 		/**
 		* Put the edit-mode scroll position back after the view was disturbed (a
 		* moved tab body, a reconfigured gutter, a collapsed container). Mirrors the
@@ -59926,6 +59969,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (view === null || savingRef.current) return;
 			const sentDoc = view.state.doc;
 			const text = sentDoc.toString();
+			const { scope, path } = latestRef.current;
 			savingRef.current = true;
 			setSaveState("saving");
 			api.fsWrite(scope, path, text, mtimeRef.current ?? null).then((result) => {
@@ -59943,7 +59987,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 					setDraft(modeRef.current === "live" ? text : null);
 					setDirty(false);
 					setSaveState("saved");
-					clearDraftBackup(scope.sessionId, path);
+					clearDraftBackup(latestRef.current.scope.sessionId, latestRef.current.path);
 				}
 				setGitRevision((value) => value + 1);
 			}).catch((error) => {
@@ -60093,7 +60137,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			selectionPopup.show(selectionInsertOf(path, scope.cwd, lines ?? void 0, text), rect.left + rect.width / 2, rect.top, text, rect.bottom);
 		};
 		const editable = !readOnly && content !== void 0;
-		const toggleable = largeFile === void 0 ? markdown || html || jsonl : html && largeFile.reason === "line" && largeFile.size <= 5242880;
+		const toggleable = largeFile === void 0 ? markdown || html || jsonl : html && largeFile.size <= 5242880;
 		const showingPreview = toggleable && mode === "preview";
 		const sourceLabel = t(readOnly ? "changesHtmlRaw" : "edit");
 		const saveLabel = saveState === "saving" ? t("loading") : saveState === "saved" ? t("saved") : saveState === "failed" ? t("saveFailed") : "";

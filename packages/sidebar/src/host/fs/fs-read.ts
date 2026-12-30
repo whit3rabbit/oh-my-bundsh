@@ -10,7 +10,7 @@ import { open, stat } from 'node:fs/promises'
 import { hasOverlongLine, MAX_EDITABLE_BYTES, PAGE_BYTES } from '../../shared/editor-limits.ts'
 import { SidebarError } from '../wire.ts'
 import { fileReadError } from './fs-read-error.ts'
-import { decodeTextAs, decodeTextBytes, isWideEncoding, lastLineBreakEnd } from './text-encoding.ts'
+import { decodesWithoutLoss, decodeTextAs, decodeTextBytes, isWideEncoding, lastLineBreakEnd } from './text-encoding.ts'
 
 /** How many leading bytes a binary read returns for client-side detect sniffing. */
 export const READ_HEAD_LIMIT = 4096
@@ -19,12 +19,12 @@ export const READ_HEAD_LIMIT = 4096
 export type SidebarReadResult
   = | { kind: 'text', content: string, size: number, mtimeMs: number }
     | { kind: 'binary', size: number, mtimeMs: number, head: string }
-    | { kind: 'too-large', size: number, mtimeMs: number, head: string, reason: EditLimitReason }
+    | { kind: 'too-large', size: number, mtimeMs: number, head: string, reason?: EditLimitReason }
 
 /**
  * Read one file for the editor host.
  *
- * Three outcomes, and the size policy is deliberately about EDITING rather
+ * These outcomes, and the size policy is deliberately about EDITING rather
  * than about transfer:
  *
  * - at or below {@link MAX_EDITABLE_BYTES}: the whole document (or the binary
@@ -35,6 +35,10 @@ export type SidebarReadResult
  *   virtualizes by line, so one line of a few hundred KB is laid out in one
  *   frame and hangs the renderer — the explicit probe is what keeps such a
  *   document out of the edit buffer even though it passes the byte limit.
+ *
+ * - at or below it, but with bytes that no known encoding explains, so that a
+ *   save would destroy them: `too-large` without a reason, which shows the same
+ *   read-only view without a notice about a limit.
  *
  * Every `too-large` carries only the 4 KiB head. The client answers it with
  * the read-only paged preview, and the head still lets a `detect`-based
@@ -102,6 +106,14 @@ export async function readText(path: string): Promise<SidebarReadResult> {
         // contract as the size branch above.
         head: slice.subarray(0, Math.min(slice.length, READ_HEAD_LIMIT)).toString('base64'),
         reason: 'line',
+      }
+    }
+    if (!decodesWithoutLoss(slice, decoded)) {
+      return {
+        kind: 'too-large',
+        size,
+        mtimeMs: info.mtimeMs,
+        head: slice.subarray(0, Math.min(slice.length, READ_HEAD_LIMIT)).toString('base64'),
       }
     }
     return {

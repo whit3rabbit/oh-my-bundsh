@@ -109,6 +109,11 @@ const WRITES: Record<string, { keys: readonly RegExp[], hooks: readonly string[]
   'pull': { keys: [...CHECK_OUT, COMMIT, NETWORK], hooks: ['pre-merge-commit', ...COMMIT_HOOKS] },
 }
 
+/** Whether a command changes the repository, so that killing it can leave a lock behind. */
+export function writesRepository(args: readonly string[]): boolean {
+  return Object.hasOwn(WRITES, args.find(argument => !argument.startsWith('-')) ?? '')
+}
+
 interface Setting { key: string, value: string, own: boolean }
 
 function prefix(cwd: string, overrides: readonly string[]): string[] {

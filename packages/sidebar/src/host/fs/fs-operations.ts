@@ -23,7 +23,7 @@
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createWriteStream } from 'node:fs'
-import { access, chmod, lstat, mkdir, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
+import { access, chmod, lstat, mkdir, readdir, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { SidebarError } from '../wire.ts'
 import { invalidateDirectoryCache, requireAbsolute } from './fs-tree.ts'
@@ -273,14 +273,11 @@ async function saveTarget(cwd: string, absolute: string): Promise<string> {
  *
  * @throws {SidebarError} fs-conflict (409) when `expectedMtimeMs` no longer
  *  matches the file OR the file is no longer there at all, fs-error when the
- *  write itself fails.
+ *  write itself fails or would destroy bytes that are not text.
  */
 export async function writeWorkspaceText(input: WorkspaceWriteInput): Promise<{ mtimeMs?: number }> {
   const { cwd, path, content, expectedMtimeMs } = input
   const absolute = resolveTarget(cwd, path)
-  // Detect the byte encoding AND the line ending BEFORE the temp write, so the
-  // save round-trips what the file already used.
-  const { encoding, eol } = await fileFormatOf(absolute)
   if (expectedMtimeMs !== undefined) {
     const current = await stat(absolute).then(info => info.mtimeMs).catch(() => undefined)
     // A NUMERIC baseline can only come from a successful read of a file that
@@ -297,6 +294,10 @@ export async function writeWorkspaceText(input: WorkspaceWriteInput): Promise<{ 
       throw new SidebarError('fs-conflict', `"${absolute}" ${why}`, 409)
     }
   }
+  // Detect the byte encoding AND the line ending BEFORE the temp write, so the
+  // save round-trips what the file already used. After the check above, because
+  // it reads the whole file, which may have been replaced by a huge one.
+  const { encoding, eol } = await fileFormatOf(absolute)
   const target = await saveTarget(cwd, absolute)
   const mode = await stat(target).then(info => info.mode & 0o777, () => undefined)
   // Per-request temp name (same pattern as writeWorkspaceUpload): a
@@ -414,6 +415,22 @@ async function pathTaken(target: string): Promise<boolean> {
   return lstat(target).then(() => true, () => false)
 }
 
+/**
+ * Whether `target` is `source` itself under a name that differs only in case,
+ * as on macOS and Windows. The folder does not list the new name then. It does
+ * where both names exist, even as two links to one file.
+ */
+async function sameEntryOtherCase(source: string, target: string): Promise<boolean> {
+  if (basename(source).toLowerCase() !== basename(target).toLowerCase())
+    return false
+  const [from, to, names] = await Promise.all([
+    lstat(source, { bigint: true }),
+    lstat(target, { bigint: true }),
+    readdir(dirname(target)),
+  ])
+  return from.dev === to.dev && from.ino === to.ino && !names.includes(basename(target))
+}
+
 /** Whether a path exists (ENOENT → false; other failures propagate). */
 async function pathExists(target: string): Promise<boolean> {
   try {
@@ -450,7 +467,7 @@ export async function renameWorkspaceEntry(input: WorkspaceRenameInput): Promise
   const destination = join(dirname(absolute), name)
   const safeDestination = resolveTarget(cwd, destination)
   await saveTarget(cwd, dirname(safeDestination))
-  if (await pathTaken(safeDestination)) {
+  if (await pathTaken(safeDestination) && !await sameEntryOtherCase(absolute, safeDestination).catch(() => false)) {
     throw new SidebarError('fs-error', `"${name}" already exists`, 409)
   }
   try {

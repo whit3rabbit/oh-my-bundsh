@@ -2174,6 +2174,17 @@ window.__ModuleLoader__.load({
 			return lt === lb || lt.startsWith(`${lb}/`);
 		}
 		/**
+		* The paths that do not lie under another one of them. Deleting a folder takes its contents along. The spelling is
+		* compared exactly: here a wrong match would silently keep a file that the user chose to delete.
+		*/
+		function withoutNested(paths) {
+			const all = new Set(paths);
+			return paths.filter((path) => {
+				const separator = path.startsWith("/") ? /\//g : /[\\/]/g;
+				return ![...path.matchAll(separator)].some(({ index }) => all.has(path.slice(0, index)));
+			});
+		}
+		/**
 		* The last path segment of a '/'- or '\'-separated path (a diff tab title,
 		* a worktree label). Returns the whole string when no separator is present.
 		*/
@@ -11793,11 +11804,12 @@ window.__ModuleLoader__.load({
 		* nothing (all-added).
 		*/
 		function knownContentBefore(ops, path, before) {
-			const ofFile = ops.filter((op) => op.path === path && op.time <= before.time && op !== before);
-			for (let i = ofFile.length - 1; i >= 0; i -= 1) {
+			const ofFile = ops.filter((op) => op.path === path || op === before).sort((a, b) => a.time - b.time);
+			const last = ofFile.indexOf(before) - 1;
+			for (let i = last; i >= 0; i -= 1) {
 				const op = ofFile[i];
 				if (op.kind === "write" && op.content !== void 0) return op.content;
-				if (op.kind === "edit" && op.edit !== void 0 && i === ofFile.length - 1) return op.edit.oldString;
+				if (op.kind === "edit" && op.edit !== void 0 && i === last) return op.edit.oldString;
 			}
 		}
 		/**
@@ -18919,7 +18931,7 @@ window.__ModuleLoader__.load({
 					setConfirmDeleteSelected(null);
 					return;
 				}
-				const paths = [...selectedRef.current];
+				const paths = withoutNested([...selectedRef.current]);
 				setConfirmDeleteSelected(null);
 				if (paths.length === 0) return;
 				const generation = scopeGenRef.current;
@@ -21671,6 +21683,10 @@ window.__ModuleLoader__.load({
 			if (pending.length === 0) retargetedPaths.delete(key);
 			return true;
 		}
+		/** Whether `key` has this move still to apply, without consuming it: safe to ask while rendering. */
+		function hasRetargetedPath(key, from, to) {
+			return retargetedPaths.get(key)?.some((entry) => entry.from === from && entry.to === to) ?? false;
+		}
 		/**
 		* Forget a key's pending retargets. Called where the announcement can no
 		*  longer be claimed — the editor unmounted (a fresh mount loads the record's
@@ -23466,6 +23482,12 @@ window.__ModuleLoader__.load({
 			*  announces itself as a move away from it.
 			*/
 			const loadedPathRef = (0, react.useRef)(path);
+			/**
+			* Whether `load` still holds the file shown before: the effect below replaces
+			*  it only after this render. The viewer must not see that content under the
+			*  new path, because it takes a new path for a rename and keeps the draft.
+			*/
+			const staleLoad = loadedPathRef.current !== path && !hasRetargetedPath(retargetKey, loadedPathRef.current, path);
 			(0, react.useEffect)(() => () => {
 				clearRetargetedPath(retargetKey);
 			}, [retargetKey]);
@@ -23940,7 +23962,7 @@ window.__ModuleLoader__.load({
 								scope,
 								path
 							}),
-							!showEmpty && load.status === "ready" && (0, react.createElement)(load.viewer.component, {
+							!showEmpty && !staleLoad && load.status === "ready" && (0, react.createElement)(load.viewer.component, {
 								ctx,
 								store,
 								scope,

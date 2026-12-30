@@ -98,6 +98,21 @@ export function isWithinWorkspace(base: string, target: string): boolean {
 }
 
 /**
+ * The paths that do not lie under another one of them. Deleting a folder takes its contents along. The spelling is
+ * compared exactly: here a wrong match would silently keep a file that the user chose to delete.
+ */
+export function withoutNested(paths: readonly string[]): string[] {
+  const all = new Set(paths)
+  return paths.filter((path) => {
+    // Elsewhere than on Windows, a backslash is a part of the name.
+    const separator = path.startsWith('/')
+      ? /\//g
+      : /[\\/]/g
+    return ![...path.matchAll(separator)].some(({ index }) => all.has(path.slice(0, index)))
+  })
+}
+
+/**
  * The last path segment of a '/'- or '\'-separated path (a diff tab title,
  * a worktree label). Returns the whole string when no separator is present.
  */

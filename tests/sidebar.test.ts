@@ -1,10 +1,12 @@
 /** What runs here has no browser: how the panels look and work is checked by hand. The Git guard has tests/sidebar-git.test.ts. */
 import { describe, expect, test } from 'bun:test'
-import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { compileExcludePatterns } from '../packages/sidebar/src/host/fs/exclude-patterns.ts'
-import { createWorkspaceFile, existingUploadTargets, mkdirWorkspaceEntry, removeWorkspaceEntry, writeWorkspaceText, writeWorkspaceUpload } from '../packages/sidebar/src/host/fs/fs-operations.ts'
+import { createWorkspaceFile, existingUploadTargets, mkdirWorkspaceEntry, removeWorkspaceEntry, renameWorkspaceEntry, writeWorkspaceText, writeWorkspaceUpload } from '../packages/sidebar/src/host/fs/fs-operations.ts'
+import { readText } from '../packages/sidebar/src/host/fs/fs-read.ts'
 import { lastLineBreakEnd } from '../packages/sidebar/src/host/fs/text-encoding.ts'
+import { extractFileOps, knownContentBefore } from '../packages/sidebar/src/client/changes/ops.ts'
 import { addComment, buildCommentsInsert, commentsOf, gitCommentSource, linesOf, removeComments, updateComment } from '../packages/sidebar/src/client/diff/diff-comments.ts'
 import { conversationModelRoute, writtenRepoOf } from '../packages/sidebar/src/host/git/git-suggest.ts'
 import { buildSidebar } from '../scripts/build-sidebar.ts'
@@ -189,6 +191,66 @@ describe('saving a file in the editor', () => {
     await writeWorkspaceText({ cwd: work, path: join(outside, 'a.txt'), content: 'new\n' })
     expect(readFileSync(join(outside, 'a.txt'), 'utf8')).toBe('new\n')
   })
+
+  // What does not decode is shown as U+FFFD, and a save would write that over every such byte, on untouched lines too.
+  test('never writes back a file that did not decode without loss, and does not offer to edit it', async () => {
+    const work = temp()
+    const files = {
+      'latin1.txt': Buffer.from('caf\xE9\nsecond\n', 'latin1'),
+      'bom.txt': Buffer.from([0xEF, 0xBB, 0xBF, 0x61, 0xE9, 0x0A]),
+      'odd-utf16.txt': Buffer.concat([Buffer.from('\uFEFFtext\n', 'utf16le'), Buffer.from([0x61])]),
+      'half-pair.txt': Buffer.from('\uFEFFa\uD800b\n', 'utf16le'),
+    }
+    for (const [name, bytes] of Object.entries(files)) {
+      writeFileSync(join(work, name), bytes)
+      expect((await readText(join(work, name))).kind).toBe('too-large')
+      await expect(save(work, name)).rejects.toThrow(/would destroy/)
+      expect(readFileSync(join(work, name)).equals(bytes)).toBe(true)
+    }
+    // A U+FFFD that is really in the file is text like any other.
+    writeFileSync(join(work, 'real.txt'), 'a\uFFFD\n')
+    expect((await readText(join(work, 'real.txt'))).kind).toBe('text')
+    await save(work, 'real.txt')
+  })
+
+  test('keeps the encoding and the line ends, also where they show late in the file', async () => {
+    const work = temp()
+    const ascii = 'plain line\n'.repeat(7000)
+    writeFileSync(join(work, 'gbk.txt'), Buffer.concat([Buffer.from(ascii), Buffer.from([0xD6, 0xD0, 0xCE, 0xC4, 0x0A])]))
+    const read = await readText(join(work, 'gbk.txt'))
+    if (read.kind !== 'text') throw new Error(read.kind)
+    expect(read.content.endsWith('\u4E2D\u6587\n')).toBe(true)
+    await writeWorkspaceText({ cwd: work, path: 'gbk.txt', content: `new\n${read.content}` })
+    expect(readFileSync(join(work, 'gbk.txt')).subarray(-5).toString('hex')).toBe('d6d0cec40a')
+
+    writeFileSync(join(work, 'crlf.txt'), `${'x'.repeat(5000)}\r\nb\r\nc\r\n`)
+    await writeWorkspaceText({ cwd: work, path: 'crlf.txt', content: `${'x'.repeat(5000)}\nB\nc\n` })
+    expect(readFileSync(join(work, 'crlf.txt'), 'utf8').slice(5000)).toBe('\r\nB\r\nc\r\n')
+  })
+})
+
+test('a rename may change only the case of a name, but never replaces another file', async () => {
+  const work = temp()
+  writeFileSync(join(work, 'readme.md'), 'one\n')
+  writeFileSync(join(work, 'other.md'), 'two\n')
+  await renameWorkspaceEntry({ cwd: work, path: 'readme.md', name: 'README.md' })
+  expect(readdirSync(work).sort()).toEqual(['README.md', 'other.md'])
+  await expect(renameWorkspaceEntry({ cwd: work, path: 'other.md', name: 'README.md' })).rejects.toThrow(/already exists/)
+  expect(readFileSync(join(work, 'README.md'), 'utf8')).toBe('one\n')
+  // Two links to one file, where the system tells the names apart: a rename would do nothing.
+  if (!existsSync(join(work, 'readme.md'))) {
+    linkSync(join(work, 'README.md'), join(work, 'readme.md'))
+    await expect(renameWorkspaceEntry({ cwd: work, path: 'readme.md', name: 'README.md' })).rejects.toThrow(/already exists/)
+  }
+})
+
+test('a write in the session is compared with the one before it, not with the oldest', () => {
+  const write = (callId: string, content: string, time: number) =>
+    ({ type: 'tool/call', time, data: { callId, name: 'write', arguments: JSON.stringify({ file_path: '/w/a.txt', content }) } })
+  // The last two have the same time, so only the order of the log tells which was first.
+  const ops = extractFileOps([write('1', 'one', 1), write('2', 'two', 2), write('3', 'three', 3), write('4', 'four', 3)] as unknown as Parameters<typeof extractFileOps>[0], '/w')
+  const before = (content: string) => knownContentBefore(ops, '/w/a.txt', ops.find(op => op.content === content)!)
+  expect(['one', 'two', 'three', 'four'].map(before)).toEqual([undefined, 'one', 'two', 'three'])
 })
 
 // The engine gives a Web UI session `options` that follow the default model, which the user may change in another session.

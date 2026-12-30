@@ -94,7 +94,7 @@ import css from './explorer.module.css'
 import { builtinFileIcon, builtinFolderIcon } from './file-icons.tsx'
 import { compactChain, compactLoadTargets } from './file-tree-compact.ts'
 import { DEFAULT_FILE_TREE_SORT, sortEntries } from './file-tree-sort.ts'
-import { relativeTo, resolveSidebarPath } from './paths.ts'
+import { relativeTo, resolveSidebarPath, withoutNested } from './paths.ts'
 import { uploadItemsFromDrop, uploadItemsFromFiles } from './upload.ts'
 import { useDirectoryWatch } from './use-dir-watch.ts'
 
@@ -1922,7 +1922,7 @@ export function FileTree(props: {
       setConfirmDeleteSelected(null)
       return
     }
-    const paths = [...selectedRef.current]
+    const paths = withoutNested([...selectedRef.current])
     setConfirmDeleteSelected(null)
     if (paths.length === 0)
       return

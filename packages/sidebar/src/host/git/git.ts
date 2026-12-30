@@ -1,5 +1,7 @@
+import type { ChildProcess } from 'node:child_process'
 import type { GitCommitInfo, GitRepository, GitRepositoryHead } from '../../shared/git-types.ts'
 import { spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 /**
  * Git operations for the sidebar source-control panel. Everything goes
  * through the system `git` binary spawned per request (no library, no state),
@@ -16,7 +18,7 @@ import { spawn } from 'node:child_process'
 import { lstat, readdir, realpath } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { resolveMsysDrivePath } from '../session-path.ts'
-import { guardedGit, sameRepository } from './guard.ts'
+import { guardedGit, sameRepository, writesRepository } from './guard.ts'
 
 export type { GitCommitInfo, GitRepository, GitRepositoryHead }
 
@@ -579,8 +581,44 @@ function countNulFields(chunk: Buffer): number {
   return count
 }
 
-/** Run one git command; resolves with stdout, rejects with GitCommandError. */
-export async function runGit(cwd: string, args: string[], timeoutMs = 30_000, options: RunGitOptions = {}): Promise<string> {
+const READ_TIMEOUT_MS = 30_000
+/** A push, a large commit or a slow signature may need minutes. */
+const WRITE_TIMEOUT_MS = 600_000
+/** How long a write may take to clean up after it was asked to stop. */
+const STOP_GRACE_MS = 5_000
+
+/** Ask Git to stop, so that it removes its lock files first. */
+function stopGently(child: ChildProcess): void {
+  // Bubblewrap would not pass the signal on: it ends, and the kernel then kills Git without a chance to clean up.
+  if (child.pid !== undefined && basename(child.spawnfile) === 'bwrap') {
+    const inside: number[] = []
+    const collect = (pid: number): void => {
+      try {
+        for (const id of readFileSync(`/proc/${pid}/task/${pid}/children`, 'utf8').split(' ').filter(Boolean).map(Number)) {
+          inside.push(id)
+          collect(id)
+        }
+      }
+      catch { /* it has just ended */ }
+    }
+    collect(child.pid)
+    for (const pid of inside) {
+      try { process.kill(pid, 'SIGTERM') }
+      catch { /* it has just ended */ }
+    }
+    if (inside.length > 0)
+      return
+  }
+  child.kill('SIGTERM')
+}
+
+/**
+ * Run one git command; resolves with stdout, rejects with GitCommandError.
+ * @param timeoutMs - by default short for a read and long for a write.
+ */
+export async function runGit(cwd: string, args: string[], timeoutMs?: number, options: RunGitOptions = {}): Promise<string> {
+  const write = writesRepository(args)
+  const limitMs = timeoutMs ?? (write ? WRITE_TIMEOUT_MS : READ_TIMEOUT_MS)
   const maxBytes = options.maxBytes ?? GIT_OUTPUT_MAX_BYTES
   const maxNulFields = options.maxNulFields
   // A Git inside the distribution is out of reach of the sandbox and of the checks in `guardedGit`.
@@ -591,10 +629,11 @@ export async function runGit(cwd: string, args: string[], timeoutMs = 30_000, op
   })
   return new Promise<string>((resolvePromise, reject) => {
     const child = spawn(launch.command, launch.args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: launch.env })
-    let stdout = ''
+    // Decoded once at the end: a chunk can stop in the middle of a character.
+    const stdout: Buffer[] = []
     let outBytes = 0
     let outFields = 0
-    let stderr = ''
+    const stderr: Buffer[] = []
     let errBytes = 0
     // Set when the caller's row cap stopped production: the partial answer is
     // then the answer, and the killed child's non-zero exit must not be
@@ -611,17 +650,37 @@ export async function runGit(cwd: string, args: string[], timeoutMs = 30_000, op
     // Kill the whole pipe, not just the wrapper: destroying the streams
     // EPIPE-terminates the orphaned grandchild that plain kill() leaves
     // feeding a dead accumulator on Windows.
-    const killTree = (): void => {
+    const closePipes = (): void => {
       try { child.stdout.destroy() }
       catch { /* already closed */ }
       try { child.stderr.destroy() }
       catch { /* already closed */ }
+    }
+    const killTree = (): void => {
+      closePipes()
       child.kill('SIGKILL')
     }
-    const timer = setTimeout(() => {
+    let timedOut = false
+    let grace: ReturnType<typeof setTimeout> | undefined
+    const rejectTimeout = (): void => {
+      reject(new GitCommandError(`git ${args[0] ?? ''} timed out after ${limitMs}ms`, 'git-error', args.join(' ')))
+    }
+    const kill = (): void => {
       killTree()
-      reject(new GitCommandError(`git ${args[0] ?? ''} timed out after ${timeoutMs}ms`, 'git-error', args.join(' ')))
-    }, timeoutMs)
+      rejectTimeout()
+    }
+    const timer = setTimeout(() => {
+      if (!write)
+        return kill()
+      timedOut = true
+      stopGently(child)
+      grace = setTimeout(kill, STOP_GRACE_MS)
+    }, limitMs)
+    // A filter that outlives Git holds the pipes open, and `close` would wait for it.
+    child.on('exit', () => {
+      if (timedOut)
+        closePipes()
+    })
     child.stdout.on('data', (chunk: Buffer) => {
       // The caller's row cap already decided the answer: ignore everything
       // that arrives afterwards. Without this guard the retained output kept
@@ -631,7 +690,7 @@ export async function runGit(cwd: string, args: string[], timeoutMs = 30_000, op
       // the capped call return all 2,500 rows).
       if (fieldCapped || byteCapped)
         return
-      stdout += chunk.toString('utf8')
+      stdout.push(chunk)
       outBytes += chunk.length
       if (outBytes > maxBytes) {
         byteCapped = true
@@ -654,7 +713,7 @@ export async function runGit(cwd: string, args: string[], timeoutMs = 30_000, op
     child.stderr.on('data', (chunk: Buffer) => {
       if (byteCapped)
         return
-      stderr += chunk.toString('utf8')
+      stderr.push(chunk)
       errBytes += chunk.length
       // stderr shares the byte budget: a command whose DIAGNOSTICS stream
       // past the cap is as able to kill the host via string length as one
@@ -671,15 +730,20 @@ export async function runGit(cwd: string, args: string[], timeoutMs = 30_000, op
     })
     child.on('error', (error) => {
       clearTimeout(timer)
+      clearTimeout(grace)
       reject(new GitCommandError(`cannot run git: ${error.message}`, 'git-error', args.join(' ')))
     })
     child.on('close', (code) => {
       clearTimeout(timer)
+      clearTimeout(grace)
       if (fieldCapped || code === 0) {
-        resolvePromise(stdout)
+        resolvePromise(Buffer.concat(stdout).toString('utf8'))
+      }
+      else if (timedOut) {
+        rejectTimeout()
       }
       else {
-        reject(new GitCommandError(stderr.trim() || `git exited with ${String(code)}`, 'git-error', args.join(' ')))
+        reject(new GitCommandError(Buffer.concat(stderr).toString('utf8').trim() || `git exited with ${String(code)}`, 'git-error', args.join(' ')))
       }
     })
   })
@@ -1593,9 +1657,9 @@ export async function unstage(cwd: string, path: string | undefined, selected?: 
     ...literalPathspec(path),
     'reset',
     '-q',
-    ...(path !== undefined
-      ? ['--', path]
-      : []),
+    '--',
+    // Always with a path: without one, `git reset` also ends a merge that is under way.
+    path ?? '.',
   ])
 }
 

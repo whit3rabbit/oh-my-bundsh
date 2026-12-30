@@ -7,6 +7,7 @@
  * so editing never silently converts an existing file to UTF-8.
  */
 import { open } from 'node:fs/promises'
+import { SidebarError } from '../wire.ts'
 
 export type TextEncoding
   = | 'utf8'
@@ -51,12 +52,12 @@ const UTF16LE_BOM = Buffer.from([0xFF, 0xFE])
 const UTF16BE_BOM = Buffer.from([0xFE, 0xFF])
 const UTF32LE_BOM = Buffer.from([0xFF, 0xFE, 0x00, 0x00])
 const UTF32BE_BOM = Buffer.from([0x00, 0x00, 0xFE, 0xFF])
-const ENCODING_SNIFF_LIMIT = 64 * 1024
 
 /**
  * Sample the line-ending vote reads (characters, not bytes). Same window as
  *  the host backend's `detectLineEndings`, so the plugin and the host reach the
- *  same verdict about the same file.
+ *  same verdict about the same file. Only a longer first line, which gives the
+ *  host nothing to count, makes {@link detectEol} read on.
  */
 const EOL_SNIFF_LIMIT = 4096
 
@@ -224,8 +225,7 @@ function hasGb18030FourByteSequence(bytes: Uint8Array): boolean {
  * Whether a fatally-undecodable buffer fails only because the cap cut a
  * multi-byte character in half.
  *
- * A capped read (`readLimit` here, {@link ENCODING_SNIFF_LIMIT} on the save
- * side) may stop anywhere, and a partial CJK sequence is exactly what the
+ * A capped read may stop anywhere, and a partial CJK sequence is exactly what the
  * GB18030 decoder below accepts: two trailing bytes of a three-byte character
  * decode as one legacy glyph, so a >cap UTF-8 file used to come back as
  * mojibake on open and could be saved back under the wrong encoding. The
@@ -341,6 +341,19 @@ export function decodeTextBytes(bytes: Buffer, truncated = false): DecodedText |
     content: bytes.toString('utf8'),
     encoding: 'utf8',
   }
+}
+
+/**
+ * Whether saving `decoded` again gives back these bytes. Each byte that is not
+ * text in the encoding was replaced by U+FFFD, or left out at the end, and a
+ * save would write that over the original.
+ */
+export function decodesWithoutLoss(bytes: Buffer, { content, encoding }: DecodedText): boolean {
+  // These two are only chosen after a strict decode.
+  if (encoding === 'gbk' || encoding === 'gb18030')
+    return true
+  // The page sends its text as UTF-8, which cannot carry half a surrogate pair.
+  return content.isWellFormed() && encodeText(content, encoding).equals(bytes)
 }
 
 /**
@@ -580,14 +593,18 @@ export function encodeText(text: string, encoding: TextEncoding): Buffer {
 }
 
 /**
- * Majority vote over the leading {@link EOL_SNIFF_LIMIT} characters: CRLF wins
+ * Majority vote over the leading {@link EOL_SNIFF_LIMIT} characters, or over
+ * all of them when no line ends in there: CRLF wins
  * only when the CRLF pairs outnumber the bare LFs. A file with a single trailing
  * CRLF among many LF lines therefore reads as LF, and a `\r`-only (classic Mac)
  * file reads as LF without its bytes being touched — both the same verdict the
  * host backend reaches, so a plugin save and a model `edit` agree.
  */
 export function detectEol(text: string): TextEol {
-  const sample = text.slice(0, EOL_SNIFF_LIMIT)
+  const head = text.slice(0, EOL_SNIFF_LIMIT)
+  const sample = head.includes('\n')
+    ? head
+    : text
   const crlf = sample.split('\r\n').length - 1
   const lines = sample.split('\n').length - 1
   return crlf > lines - crlf
@@ -610,10 +627,14 @@ export function restoreEol(text: string, eol: TextEol): string {
 
 /**
  * Detect the on-disk format a save has to round-trip: byte encoding AND line
- * endings, from one sniff read. Called before the temp write on every save, so
+ * endings. It reads the whole file, as opening it did: a sniff of the start
+ * takes a file whose first GBK character comes later for UTF-8. Called before
+ * the temp write on every save, so
  * the editor never silently converts GBK / UTF-16 / BOM'd UTF-8 bytes — nor a
  * CRLF file to LF, which for a one-line edit would land as a whole-file diff
  * (#871). A missing file yields UTF-8 + LF (see the comment below).
+ *
+ * @throws {SidebarError} when a save could not give back what the file holds.
  */
 export async function fileFormatOf(path: string): Promise<FileFormat> {
   let handle
@@ -631,20 +652,11 @@ export async function fileFormatOf(path: string): Promise<FileFormat> {
     throw error
   }
   try {
-    const info = await handle.stat()
-    // The sniff window can cut a multi-byte character like any other cap.
-    const truncated = info.size > ENCODING_SNIFF_LIMIT
-    const bytes = Buffer.alloc(Math.min(info.size, ENCODING_SNIFF_LIMIT))
-    const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0)
-    const decoded = decodeTextBytes(bytes.subarray(0, bytesRead), truncated)
-    return {
-      encoding: decoded?.encoding ?? 'utf8',
-      // A binary read has no line structure to preserve; the editor cannot be
-      // showing one anyway (it falls back to the download pane).
-      eol: decoded === null
-        ? 'lf'
-        : detectEol(decoded.content),
-    }
+    const bytes = await handle.readFile()
+    const decoded = decodeTextBytes(bytes)
+    if (decoded === null || !decodesWithoutLoss(bytes, decoded))
+      throw new SidebarError('fs-error', `"${path}" has bytes that are not text in a known encoding, and saving would destroy them`, 400)
+    return { encoding: decoded.encoding, eol: detectEol(decoded.content) }
   }
   finally {
     await handle.close()
