@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
+import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test'
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -15,6 +15,9 @@ import { addWorktree, removeWorktree } from '../packages/sidebar/src/host/git/wo
 // starts the program, not that a sandbox contained it. tests/sidebar.test.ts uses the real one.
 const confined: { mode: string, workspaceRoot: string, additionalWritableRoots?: readonly string[] }[] = []
 useSandbox({ confine: async (argv, policy) => { confined.push(policy); return { argv: [...argv] } } })
+
+// Many tests start dozens of Git commands, which can take longer than the default 5 seconds on a busy computer.
+setDefaultTimeout(30_000)
 
 const home = realpathSync(mkdtempSync(join(tmpdir(), 'bundsh-sidebar-git-')))
 afterAll(() => rmSync(home, { recursive: true, force: true }))
