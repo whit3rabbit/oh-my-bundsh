@@ -134,3 +134,12 @@ export class GiteaApi {
     return Array.isArray(answer.body) ? answer.body : { code: 'unavailable', message: 'the server sent an unexpected answer' }
   }
 }
+
+/** Runs `task` on every item, at most `limit` at a time, and ends only when all have. */
+export async function pool<T>(items: readonly T[], limit: number, task: (item: T, index: number) => Promise<void>): Promise<void> {
+  const queue = [...items.entries()]
+  const work = async (): Promise<void> => { for (let next = queue.shift(); next; next = queue.shift()) await task(next[1], next[0]) }
+  const ended = await Promise.allSettled(Array.from({ length: Math.min(limit, items.length) }, work))
+  const failed = ended.find(result => result.status === 'rejected')
+  if (failed) throw failed.reason
+}

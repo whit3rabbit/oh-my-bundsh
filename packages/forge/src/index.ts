@@ -1,13 +1,16 @@
 /**
  * @bundsh/forge: starts the engine's own GitHub and GitLab parts, with the hosts the user added, and gives them our
- * provider for Gitea. `src/client` has the settings page and the label beside the message box.
+ * provider for Gitea. `src/client` has the settings page and the label beside the message box, and `tools.ts` what the
+ * agent gets.
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { ForgeProvider, ForgeRegistrationHandle } from '@deepseek-ai/dsh-experimental-forge/types'
 import z from '@deepseek-ai/schemastery'
 import { gtRunner } from './gitea/gt.ts'
 import { giteaProvider } from './gitea/provider.ts'
+import { Requests, type Changes } from './requests.ts'
 import { HOST, PROGRAMS, PROGRAMS_ROUTE, PUBLIC, served, type Hosts, type Installed } from './shared.ts'
+import { registerTools } from './tools.ts'
 
 /** The part of the engine's loader that we use. */
 interface Loader {
@@ -94,6 +97,14 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
         return Response.json(installed, { headers: { 'cache-control': 'no-store' } })
       },
     }), 'bundsh-forge: programs')
+  })
+
+  ctx.inject(['forge', 'forge:status', 'forge:code', 'forge:review', 'forge:discussion', 'forge:actions', 'forgePanel', 'sandboxPolicy', 'tools'] as never[], (inner) => {
+    const requests = new Requests(inner)
+    registerTools(inner, requests)
+    // For `/review 123` of @bundsh/code-review, which asks for it by name and does without it when this plugin is off.
+    const changes = { changes: (...args: Parameters<Requests['changes']>): Promise<Changes> => requests.changes(...args) }
+    inner.provide('bundshForge' as never, changes as never)
   })
 
   let last = Promise.resolve()
