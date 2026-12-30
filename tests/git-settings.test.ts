@@ -165,8 +165,8 @@ describe.skipIf(!posix)('a token', () => {
     await signIn(run, github)
     await signIn(run, { ...github, host: 'git.example.com', git: false })
     expect(await git('config', '--global', '--list')).toBe(settings)
-    fake('gh', 'printf "username=x\\npassword=from-gh\\n"')
-    expect((await run.run('git', ['credential', 'fill'], { input: 'protocol=https\nhost=github.com\n\n' })).stdout).toContain('password=from-gh')
+    fake('gh', 'printf "username=x\\npassword=%s\\n" ' + TOKEN)
+    expect((await run.run('git', ['credential', 'fill'], { input: 'protocol=https\nhost=github.com\n\n' })).stdout).toContain(`password=${TOKEN}`)
   })
 
   test('is not in the message when a program refuses it', async () => {
