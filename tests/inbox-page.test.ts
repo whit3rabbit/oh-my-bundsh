@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:te
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { CHANGE_ROUTE, CLIENT_MARKER_HEADER, RUNS_ROUTE, type Change, type Item, type Run, type RunChange, type RunsView, type Snapshot, type Source } from '../packages/inbox/src/shared.ts'
+import { CHANGE_ROUTE, CLIENT_MARKER_HEADER, RUNS_ROUTE, SEND_ROUTE, type Change, type Item, type Letter, type Run, type RunChange, type RunsView, type SendChange, type Snapshot, type Source } from '../packages/inbox/src/shared.ts'
 import { packages } from './helpers.ts'
 
 const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/package.json'))('jsdom')
@@ -23,12 +23,14 @@ let refusal: string | undefined
 let view: RunsView
 let asked: RunChange[]
 let opened: string[]
+let sent: SendChange[]
+let letter: Letter
 
 const item = (id: string, more: Partial<Item> = {}): Item => ({
   id, reason: 'mention', number: 12, request: false, title: `Title ${id}`, open: true, url: 'https://github.com/team/demo/issues/12', author: { login: 'ann', bot: false }, text: 'Hi @helper', at: '2026-12-29T10:00:00.000Z', edited: false, done: false, card: null, ...more,
 })
-const run = (more: Partial<Run> = {}): Run => ({ id: 1, what: 'issue #12 of team/demo', writer: 'ann on github.com', session: 's1', branch: 'dsh-1', startedAt: Date.now(), endedAt: null, status: 'running', reason: null, tokens: 1234, refused: 0, ...more })
-const source = (more: Partial<Source> = {}): Source => ({ key: 'github.com/team/demo', repository: { forge: 'github', host: 'github.com', owner: 'team', name: 'demo' }, account: 'helper', items: [], truncated: false, checkedAt: 1, error: null, ...more })
+const run = (more: Partial<Run> = {}): Run => ({ id: 1, what: 'issue #12 of team/demo', writer: 'ann on github.com', session: 's1', branch: 'dsh-1', startedAt: Date.now(), endedAt: null, status: 'running', reason: null, tokens: 1234, refused: 0, repository: 'github.com/team/demo', files: 0, reply: null, draft: null, ...more })
+const source = (more: Partial<Source> = {}): Source => ({ key: 'github.com/team/demo', repository: { forge: 'github', host: 'github.com', owner: 'team', name: 'demo' }, account: 'helper', bot: false, items: [], truncated: false, checkedAt: 1, error: null, ...more })
 
 beforeAll(() => {
   window = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
@@ -44,6 +46,11 @@ beforeAll(() => {
         if (body.action === 'prepare') return Response.json({ prepared: 'p1', text: 'The whole <b>text</b>', writer: 'ann on github.com' })
         if (body.action === 'start') view = { ...view, runs: [run()] }
         return Response.json(view)
+      }
+      if (url === SEND_ROUTE) {
+        if (refusal) return Response.json({ error: refusal }, { status: 400 })
+        sent.push(body)
+        return Response.json(body.action === 'send' ? { url: 'https://github.com/x' } : body.run === undefined ? {} : letter)
       }
       if (url !== CHANGE_ROUTE) { looks.push(body.again); return Response.json(snapshot) }
       if (refusal) return Response.json({ error: refusal }, { status: 400 })
@@ -77,6 +84,7 @@ beforeEach(() => {
   changes = []
   asked = []
   opened = []
+  sent = []
   view = { available: false, workspaces: [], limits: { runs: 10, minutes: 30, tokens: 5_000_000 }, used: { runs: 0, tokens: 0 }, runs: [] }
   looks = []
   refusal = undefined
@@ -241,4 +249,74 @@ test('shows how runs ended, and changes the limits only to numbers that are allo
   await press('Save')
   await until(() => asked.length === 1)
   expect(asked).toEqual([{ action: 'limits', limits: { runs: 3, minutes: 30, tokens: 5_000_000 } }])
+})
+
+const write = async (label: string, value: string) => {
+  const field = await until(() => all<HTMLTextAreaElement>('textarea').find(area => area.getAttribute('aria-label') === label))
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, value)
+  field.dispatchEvent(new window.Event('input', { bubbles: true }))
+}
+
+test('a token is typed hidden, checked, and can be replaced or removed', async () => {
+  snapshot = { ...snapshot, sources: [source()] }
+  show()
+  await press('Add token: team/demo')
+  await until(() => text().includes('as plain text that only you can read'))
+  expect(all<HTMLInputElement>('input').find(input => input.getAttribute('aria-label') === 'Token of @helper')!.type).toBe('password')
+  await type('Token of @helper', 'secret-1')
+  refusal = 'That token belongs to @other, not to @helper.'
+  await press('Check and save')
+  await until(() => text().includes('belongs to @other'))
+  refusal = undefined
+  snapshot = { ...snapshot, sources: [source({ bot: true })] }
+  await press('Check and save')
+  await until(() => text().includes('Can answer as @helper, when you click.'))
+  expect(all<HTMLInputElement>('input').some(({ value }) => value.includes('secret'))).toBe(false)
+  snapshot = { ...snapshot, sources: [source()] }
+  await press('Remove token: team/demo')
+  await until(() => text().includes('there is no token of @helper'))
+  expect(sent).toEqual([{ action: 'token', key: 'github.com/team/demo', token: 'secret-1' }, { action: 'forget', key: 'github.com/team/demo' }])
+})
+
+test('a draft shows every change, warns, and is sent only by its own button, with the text as the user left it', async () => {
+  const over = { endedAt: Date.now(), status: 'done', files: 1 } as const
+  snapshot = { ...snapshot, sources: [source({ bot: true })] }
+  view = { ...view, available: true, runs: [run({ ...over })] }
+  letter = {
+    prepared: 'p9', kind: 'draft', account: 'helper', what: 'issue #12 of team/demo', host: 'github.com', title: 'Work on issue #12', text: 'I did it', again: true,
+    draft: { branch: 'bundsh/inbox-1-x', target: 'main', ahead: 2, files: [{ path: 'src/a.ts', isNew: false, diff: '@@ -1 +1 @@\n-<i>old</i>\n+new' }, { path: 'b.ts', isNew: true, diff: '+b' }] },
+  }
+  show()
+  await press('Open a draft: issue #12 of team/demo')
+  await until(() => text().includes('src/a.ts'))
+  for (const part of ['The agent wrote this after it read text by ann on github.com', 'with its secrets', 'no answer came', '2 commits that main does not have', '-<i>old</i>', 'b.ts (new)', 'bundsh/inbox-1-x']) expect(text()).toContain(part)
+  expect(sent).toEqual([{ action: 'draft', run: 1 }])
+  await type('Title of the draft', '')
+  expect(all<HTMLButtonElement>('button').find(({ textContent }) => textContent === 'Send as @helper')!.disabled).toBe(true)
+  await type('Title of the draft', 'Better')
+  await write('Description of the draft', 'Because')
+  refusal = 'The host refused.'
+  await press('Send as @helper')
+  await until(() => text().includes('The host refused.'))
+  refusal = undefined
+  view = { ...view, runs: [run({ ...over, draft: 'https://github.com/team/demo/pull/2', reply: 'unknown' })] }
+  await press('Send as @helper')
+  await until(() => text().includes('Answer: it is not clear whether it arrived'))
+  expect(sent.at(-1)).toEqual({ action: 'send', prepared: 'p9', title: 'Better', text: 'Because' })
+  expect(all('[role=dialog]')).toEqual([])
+  expect(all<HTMLAnchorElement>('a').find(({ textContent }) => textContent === 'Draft sent')!.href).toBe('https://github.com/team/demo/pull/2')
+  // One draft for a run, but an answer that may be lost can be tried again.
+  const labels = all('button').map(button => button.getAttribute('aria-label'))
+  expect([labels.includes('Open a draft: issue #12 of team/demo'), labels.includes('Answer: issue #12 of team/demo')]).toEqual([false, true])
+})
+
+test('nothing can be sent while a run works, without a token, or without changed files', async () => {
+  const buttons = () => all('button').map(button => button.getAttribute('aria-label') ?? '').filter(label => /^(?:Answer|Open a draft):/u.test(label))
+  const done = { endedAt: 1, status: 'done' } as const
+  snapshot = { ...snapshot, sources: [source({ bot: true })] }
+  view = { ...view, available: true, runs: [run({ id: 3, files: 2, what: 'working' }), run({ id: 2, ...done, what: 'no files' }), run({ id: 1, ...done, files: 2, what: 'other', repository: 'github.com/team/gone' }), run({ id: 4, ...done, files: 1, what: 'sent', reply: 'sent', draft: 'branch bundsh/x' })] }
+  show()
+  await until(() => text().includes('Draft not opened, but its branch bundsh/x is on the host'))
+  await until(() => buttons().length > 0)
+  expect(buttons()).toEqual(['Answer: no files'])
 })

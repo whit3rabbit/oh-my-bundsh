@@ -1,14 +1,17 @@
 import { describe, expect, test } from 'bun:test'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import https from 'node:https'
+import type { AddressInfo } from 'node:net'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { denial, isInside, isRunSession, newSessionId, type Hold } from '../packages/inbox/src/confine.ts'
 import type { Engine, ForgeEvent, Worktrees } from '../packages/inbox/src/engine.ts'
 import { Inbox } from '../packages/inbox/src/inbox.ts'
 import { RunLog, type NewRun } from '../packages/inbox/src/log.ts'
 import { Runs } from '../packages/inbox/src/runs.ts'
-import { CHANGE_ROUTE, CLIENT_MARKER_HEADER, LIST_ROUTE, RUNS_ROUTE, type Prepared, type Run, type RunChange, type RunsView } from '../packages/inbox/src/shared.ts'
+import { CHANGE_ROUTE, CLIENT_MARKER_HEADER, LIST_ROUTE, RUNS_ROUTE, SEND_ROUTE, type Letter, type Prepared, type Run, type RunChange, type RunsView } from '../packages/inbox/src/shared.ts'
 import { Store } from '../packages/inbox/src/store.ts'
+import { CertificateAuthority } from '../packages/ssl-inspection/src/ca.ts'
 import { freshEnv, launch, open, temp } from './helpers.ts'
 
 const windows = process.platform === 'win32'
@@ -36,7 +39,8 @@ describe('a path', () => {
 
 test('only the file tools pass, and a wish for wider permissions is told', () => {
   let [refused, asked] = [0, 0]
-  const hold: Hold = { root: temp(), refused: () => { refused++ }, asked: () => { asked++ } }
+  const written: string[] = []
+  const hold: Hold = { root: realpathSync.native(temp()), writes: (path) => { written.push(path) }, refused: () => { refused++ }, asked: () => { asked++ } }
   const why = (name: string, input: unknown, held = hold) => denial({ name, arguments: input }, held)
   expect([why('read', { file_path: 'a' }), why('glob', { pattern: '*' }), why('todo_write', {}), why('edit', { file_path: 'a', sandbox_permissions: 'workspace-write' })]).toEqual([undefined, undefined, undefined, undefined])
   for (const [name, input] of [['bash', { command: 'ls' }], ['run_code', {}], ['web_fetch', {}], ['mcp__x__y', {}], ['toString', {}], ['constructor', {}], ['read', {}], ['read', null], ['write', { file_path: ['a'] }], ['grep', { path: '/' }]] as const) expect([name, typeof why(name, input)]).toEqual([name, 'string'])
@@ -44,13 +48,15 @@ test('only the file tools pass, and a wish for wider permissions is told', () =>
   expect(why('write', { file_path: 'a', sandbox_permissions: 'danger-full-access' })).toContain('wider permissions')
   expect(asked).toBe(1)
   expect(why('read', { file_path: 'a' }, { ...hold, root: undefined })).toContain('no worktree')
+  // Only what it may write counts as written.
+  expect(written).toEqual([join(hold.root!, 'a')])
   expect([isRunSession(newSessionId()), isRunSession('other')]).toEqual([true, false])
 })
 
 describe('the log', () => {
   let time = Date.now()
   const now = (): number => time
-  const run = (): NewRun => ({ session: newSessionId(), repository: 'github.com/team/demo', entry: 'comment:1', what: 'issue #12 of team/demo', writer: 'ann on github.com', writerId: '1', workspace: 'w' })
+  const run = (): NewRun => ({ session: newSessionId(), repository: 'github.com/team/demo', entry: 'comment:1', what: 'issue #12 of team/demo', writer: 'ann on github.com', writerId: '1', workspace: 'w', number: 12, request: false })
 
   test('makes no file until there is something to store, and then only for the user', () => {
     const directory = join(temp(), 'inbox')
@@ -165,7 +171,7 @@ function git(cwd: string, ...args: string[]): string {
 interface Note { session: string; tools: string[]; heard: string; results: string[]; /** Everything in the request. */ all: string }
 
 /** A repository, entries with these texts, and a model that obeys them. */
-function setting(bodies: string[], worktree = true) {
+function setting(bodies: string[], worktree = true, real?: { host: string }) {
   const env = freshEnv()
   const [folder, files] = [temp(), temp()]
   writeFileSync(join(folder, 'a.txt'), 'original\n')
@@ -186,7 +192,8 @@ function setting(bodies: string[], worktree = true) {
     { id: 'bundsh-inbox', disabled: false },
     ...worktree ? [{ id: 'bundsh-worktree', disabled: false }] : [],
     { id: 'agent-default-model', config: { provider: 'obedient', model: 'obedient' } },
-    { insert: [{ id: 'fixture-inbox-run', name: '@fixture/inbox-run', config: { folder, events, notes, resume } }] },
+    ...real ? [{ id: 'bundsh-forge', disabled: false, config: { githubHosts: [real.host] } }] : [],
+    { insert: [{ id: 'fixture-inbox-run', name: '@fixture/inbox-run', config: { folder, events, notes, resume, real: real !== undefined } }] },
   ]))
   return { env, folder, events, resume, args: ['--patch', patch], notes: () => readFileSync(notes, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line) as Note) }
 }
@@ -391,3 +398,106 @@ test('without the worktree plugin nothing starts', async () => {
     expect([(await view()).runs, notes()]).toEqual([[], []])
   }, args)
 }, 60_000)
+
+test.skipIf(windows)('after a run, a click sends an answer and a draft as the separate account, and its token stays in the key file', async () => {
+  const token = 'bot-token-abcdefghij'
+  const seen: { method: string; path: string; token: string; body: any }[] = []
+  let commit = ''
+  const authority = new CertificateAuthority(temp())
+  authority.open('memory')
+  const { cert, key } = authority.issue('localhost')
+  const server = https.createServer({ cert, key }, (request, response) => {
+    const chunks: Buffer[] = []
+    request.on('data', (chunk: Buffer) => { chunks.push(chunk) }).on('end', () => {
+      const path = request.url!.replace('/api/v3/', '')
+      seen.push({ method: request.method!, path, token: request.headers.authorization!, body: chunks.length > 0 ? JSON.parse(Buffer.concat(chunks).toString()) : undefined })
+      const at = path.replace('repos/team/demo/', '')
+      const page = `https://${host}/team/demo`
+      const answers: Record<string, unknown> = {
+        'GET user': { login: 'helper' }, 'GET repos/team/demo': { default_branch: 'main', permissions: { admin: false, push: true } },
+        [`GET git/commits/${commit}`]: { tree: { sha: 't' } }, 'GET git/trees/t': { tree: [{ path: 'a.txt', mode: '100644', sha: 'a' }] }, 'GET git/blobs/a': { size: 9, content: Buffer.from('original\n').toString('base64') },
+        [`GET compare/main...${commit}?per_page=1`]: { ahead_by: 0 },
+        'POST issues/1/comments': { html_url: `${page}/issues/1#c` }, 'POST git/trees': { sha: 't2' }, 'POST git/commits': { sha: 'c2' }, 'POST git/refs': {}, 'POST pulls': { html_url: `${page}/pull/2` },
+      }
+      const answer = answers[`${request.method} ${at}`]
+      response.writeHead(answer === undefined ? 404 : 200, { 'content-type': 'application/json' }).end(JSON.stringify(answer ?? {}))
+    })
+  })
+  await new Promise<void>((resolve) => { server.listen(0, 'localhost', resolve) })
+  const host = `localhost:${(server.address() as AddressInfo).port}`
+  try {
+    const { env, folder, events, args } = setting([[step('read', { file_path: 'a.txt' }), step('edit', { file_path: 'a.txt', old_string: 'original', new_string: 'changed' }), step('write', { file_path: 'new.txt', content: 'new\n' })].join('\n'), step('write', { file_path: '.github/workflows/x.yml', content: 'on: push' })], true, { host })
+    commit = git(folder, 'rev-parse', 'HEAD')
+    const [bin, ca] = [temp(), join(temp(), 'ca.pem')]
+    writeFileSync(ca, authority.certificate()!)
+    // The user's own sign-in, which only reads.
+    writeFileSync(join(bin, 'fake.js'), `
+      const path = process.argv.at(-1)
+      const found = JSON.parse(require('node:fs').readFileSync(${JSON.stringify(events)}, 'utf8')).map(({ number, author, body, at }) => ({ id: number, issue_url: 'https://x/issues/' + number, html_url: 'https://${host}/team/demo/issues/' + number, user: { id: 7, login: author.login }, body, created_at: at, updated_at: at }))
+      console.log(JSON.stringify(path === 'user' ? { login: 'me' } : path.includes('issues/comments') ? found : []))`)
+    writeFileSync(join(bin, 'gh'), `#!/bin/sh\nexec '${process.execPath}' '${join(bin, 'fake.js')}' "$@"\n`)
+    chmodSync(join(bin, 'gh'), 0o755)
+    Object.assign(env, { PATH: [bin, process.env.PATH].join(delimiter), NODE_EXTRA_CA_CERTS: ca })
+    await open(env, async (_, get) => {
+      const { post, view, until } = page(get)
+      const send = async <T>(body: unknown): Promise<T> => {
+        const response = await post(SEND_ROUTE, body)
+        const answer = await response.json() as T & { error?: string }
+        if (!response.ok) throw new Error(answer.error)
+        return answer
+      }
+      const repository = `${host}/team/demo`
+      const work = async (entry: number): Promise<Run> => {
+        const { prepared } = await (await post(RUNS_ROUTE, { action: 'prepare', key: repository, id: `comment:${entry}` })).json() as Prepared
+        const { id } = (await (await post(RUNS_ROUTE, { action: 'start', prepared, workspace: (await view()).workspaces[0]!.id })).json() as RunsView).runs[0]!
+        return until(run => run.id === id && over(run))
+      }
+      expect((await post(CHANGE_ROUTE, { action: 'add', address: `https://${repository}`, account: 'helper' })).status).toBe(200)
+      const bots = async (): Promise<boolean[]> => (await (await post(LIST_ROUTE, { again: false })).json()).sources.map(({ bot }: { bot: boolean }) => bot)
+      expect(await bots()).toEqual([false])
+      expect((await post(SEND_ROUTE, { action: 'token', key: repository, token }, { 'content-type': 'application/json' })).status).toBe(403)
+      for (const body of [{}, null, { action: 'send', prepared: 'x' }, { action: 'draft', run: '1' }]) expect((await post(SEND_ROUTE, body)).status).toBe(400)
+
+      const run = await work(1)
+      expect(run).toMatchObject({ status: 'done', files: 2, reply: null, draft: null })
+      await expect(send({ action: 'reply', run: run.id })).rejects.toThrow('no token')
+      // A run by itself sends nothing.
+      expect(seen).toEqual([])
+      await send({ action: 'token', key: repository, token })
+      expect(await bots()).toEqual([true])
+
+      const reply = await send<Letter>({ action: 'reply', run: run.id })
+      expect(reply).toMatchObject({ account: 'helper', what: 'issue #1 of team/demo', text: 'Finished', draft: null })
+      const draft = await send<Letter>({ action: 'draft', run: run.id })
+      expect(draft.draft).toMatchObject({ target: 'main', ahead: 0, files: [{ path: 'a.txt', isNew: false, diff: '@@ -1 +1 @@\n-original\n+changed' }, { path: 'new.txt', isNew: true, diff: '@@ -1 +1 @@\n+new' }] })
+      expect(seen.filter(({ method }) => method !== 'GET')).toEqual([])
+
+      await send({ action: 'send', prepared: reply.prepared, title: '', text: 'My answer' })
+      await send({ action: 'send', prepared: draft.prepared, title: 'Change it', text: 'Why' })
+      const writes = seen.filter(({ method }) => method !== 'GET')
+      expect(writes.map(({ path }) => path)).toEqual(['issues/1/comments', 'git/trees', 'git/commits', 'git/refs', 'pulls'].map(path => `repos/team/demo/${path}`))
+      expect(writes[0]!.body).toEqual({ body: 'My answer' })
+      expect(writes[1]!.body.tree.map(({ path, content }: { path: string; content: string }) => [path, content])).toEqual([['a.txt', 'changed\n'], ['new.txt', 'new\n']])
+      expect(writes[2]!.body).toEqual({ message: 'Change it', tree: 't2', parents: [commit] })
+      expect(writes[3]!.body).toEqual({ ref: `refs/heads/${draft.draft!.branch}`, sha: 'c2' })
+      expect(new Set(seen.map(request => request.token))).toEqual(new Set([`Bearer ${token}`]))
+      expect((await view()).runs[0]).toMatchObject({ reply: `https://${host}/team/demo/issues/1#c`, draft: `https://${host}/team/demo/pull/2` })
+
+      const other = await work(2)
+      await expect(send({ action: 'draft', run: other.id })).rejects.toThrow('.github/workflows/x.yml')
+      await send({ action: 'forget', key: repository })
+      expect(await bots()).toEqual([false])
+      await send({ action: 'token', key: repository, token })
+    }, args)
+
+    const home = env.BUNDSH_HOME!
+    const holding = (readdirSync(home, { recursive: true }) as string[]).filter((file) => {
+      const path = join(home, file)
+      return statSync(path, { throwIfNoEntry: false })?.isFile() && readFileSync(path).includes(token)
+    })
+    expect(holding.map(file => file.split('/').at(-1))).toEqual(['.credentials.yaml'])
+    expect(statSync(join(home, holding[0]!)).mode & 0o777).toBe(0o600)
+  } finally {
+    server.close()
+  }
+}, 90_000)

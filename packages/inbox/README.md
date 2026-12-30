@@ -46,7 +46,7 @@ Press **Run…**, read the whole text that the agent will get, choose the worksp
 | --- | --- |
 | It can | Read, search and change files in its worktree |
 | Its tools cannot | Run commands, go online, use files elsewhere or those of Git, start other agents, use MCP servers, or get wider permissions |
-| It leaves | A session you can open, and uncommitted changes on a new branch. Nothing is committed, pushed or posted |
+| It leaves | A session you can open, and uncommitted changes on a new branch. It commits, pushes and posts nothing by itself: see [Send an answer or a draft](#send-an-answer-or-a-draft) |
 
 So it cannot run the tests either. For work that needs commands, make a card instead, or fork the session: a fork is not limited like this.
 
@@ -68,11 +68,36 @@ Under **Runs** are the last 20 runs: the entry, who wrote it, how it ended, the 
 
 **In a browser, opening the session of a run can send content of your files to a stranger.** The chat loads the images in an answer as soon as it shows it. A hostile text can persuade the model to put what it read in the worktree into the address of an image. The [desktop window](../../docs/DESKTOP.md) loads no images from other computers. In a browser, look at the changes in the worktree with Git instead of opening the session, if you do not trust the text. The same holds for a card, and for any session that read text of strangers.
 
+## Send an answer or a draft
+
+The inbox can write to the host as the account that it looks for, never as you. This needs a token of that account:
+
+1. Use a separate account, and give it only the right to write in the repository: **Write** on GitHub and Gitea, **Developer** on GitLab. An account that can manage the repository is refused, and so is the one that you are signed in with.
+2. Signed in as that account, make a token: on GitHub a fine-grained one for this repository with write access to Contents, Issues and Pull requests, on GitLab one with the scope `api`, on Gitea one with write access to repository and issue and read access to user.
+3. In **Inbox**, press **Add token** at the repository, and **Check and save**. All repositories on that host with the same account use it.
+
+Then a run that is over has two more buttons. Both first show everything that will be sent, and only **Send as** sends it:
+
+| | What it sends |
+| --- | --- |
+| **Answer…** | One comment on the issue or request of the entry. It starts with what the agent said last, and you can change it |
+| **Open a draft…** | A new branch `bundsh/inbox-…` with one commit, and a draft pull or merge request to the default branch. You see every changed line, and can change the title and description |
+
+- **Read all of it.** The agent wrote it after it read text of others. On many hosts, CI runs the code of a new branch at once, and can have the secrets of the repository.
+- What you saw is what is sent, also if a file changes in the meantime.
+- A draft is refused if the run changed a file that starts programs or steers agents: CI files, `.github`, Git hooks, `.gitattributes`, settings of editors, `AGENTS.md`, `CLAUDE.md` and the like. Look at such changes, and push them yourself. This cannot find everything: CI also runs the scripts and tests of the project itself.
+- Text or files with something new that looks like a key are refused, and lines that GitLab would run as a command, such as `/merge`.
+- Only files that the agent wrote with its tools are sent, not others that you changed in the worktree. If you deleted one of them, it is left out.
+- The host must have the commit that the run started from, so push it first. If the default branch lacks commits before it, the page says so, because the draft shows them too.
+- Each is sent once. If no answer comes, the page says that it is not clear, and does not try again by itself.
+- It cannot merge, approve, close, delete, force, or write to a branch that exists.
+- Forks, files over 1 MB, files of Git LFS and files that are not text are not supported.
+
 ## When it goes online
 
 Only while its page is open and visible: when you open it, every 2 minutes, and with **Check now**. One check takes 2 to 16 requests for each repository, depending on the host and on how much happened. It never goes online at startup or in the background. During a run, the agent's messages go to your model provider, as in any session.
 
-It contacts only the hosts of the repositories that you added, through `gh`, `glab` and `gt`. Every request reads.
+It contacts only the hosts of the repositories that you added, through `gh`, `glab` and `gt`. Every request of the list reads. Only when you add a token, or press **Answer…**, **Open a draft…** or **Send as**, bundsh asks the host itself, with the token of the separate account.
 
 ## Limits
 
@@ -83,7 +108,9 @@ It contacts only the hosts of the repositories that you added, through `gh`, `gl
 
 ## What it stores
 
-`~/.bundsh/inbox/inbox.json`, readable only by you: the repositories, the account names, and the numbers of the entries that are done. Also which cards you made. Titles and texts stay in memory, except those of a card, which Kanban stores until you delete the card, and those of a run, which are in its session. `runs.db` beside it is the log of the runs and their limits, without any title or text. **Remove** deletes what is stored here about a repository, but no card.
+`~/.bundsh/inbox/inbox.json`, readable only by you: the repositories, the account names, and the numbers of the entries that are done. Also which cards you made. Titles and texts stay in memory, except those of a card, which Kanban stores until you delete the card, and those of a run, which are in its session. `runs.db` beside it is the log of the runs and their limits, without any title or text: also the names of the files that a run wrote, and the address of what you sent. **Remove** deletes what is stored here about a repository, but no card and no token.
+
+A token is in `~/.bundsh/.credentials.yaml`, with the keys of your model providers. It is plain text that only you can read. **A session with a shell runs as you, so it could read the token too.** A run cannot, because it reads only its worktree. **Remove token** deletes it here. End it on the host as well.
 
 ## Safety
 
@@ -95,8 +122,8 @@ A run treats its text as hostile: it may well persuade the model. What the model
 
 ## For developers
 
-- [src/mention.ts](src/mention.ts) decides what belongs in the list, [src/inbox.ts](src/inbox.ts) when to read, [src/card.ts](src/card.ts) writes a card, [src/runs.ts](src/runs.ts) starts and ends a run, [src/confine.ts](src/confine.ts) decides what it may do, [src/log.ts](src/log.ts) keeps its log, and [src/store.ts](src/store.ts) keeps the file.
-- The plugin starts no program itself. It asks the service `bundshForgeEvents`, which `forge` offers in [events.ts](../forge/src/events.ts), and for cards `bundshKanbanCards`, which `kanban` offers in [cards.ts](../kanban/src/cards.ts). A run uses the service `worktrees` of the engine.
+- [src/mention.ts](src/mention.ts) decides what belongs in the list, [src/inbox.ts](src/inbox.ts) when to read, [src/card.ts](src/card.ts) writes a card, [src/runs.ts](src/runs.ts) starts and ends a run, [src/confine.ts](src/confine.ts) decides what it may do, [src/log.ts](src/log.ts) keeps its log, [src/outbox.ts](src/outbox.ts) prepares and sends an answer or draft, [src/diff.ts](src/diff.ts) shows its changes, and [src/store.ts](src/store.ts) keeps the file.
+- The plugin starts no program itself. It asks the service `bundshForgeEvents`, which `forge` offers in [events.ts](../forge/src/events.ts), and for cards `bundshKanbanCards`, which `kanban` offers in [cards.ts](../kanban/src/cards.ts). A run uses the service `worktrees` of the engine. What it sends goes through `bundshForgeBot`, which `forge` offers in [bot.ts](../forge/src/bot.ts) and which holds the rules and the token.
 - After a change in `src/client` or `src/shared.ts`, run `bun scripts/build-inbox.ts`.
 
 Written for this repository. MIT, see [LICENSE](LICENSE).

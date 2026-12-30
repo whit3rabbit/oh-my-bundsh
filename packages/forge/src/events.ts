@@ -46,6 +46,11 @@ export interface EventReader {
   /** @throws with a message for the user. */
   recent(repository: Repository, since: Date, signal: AbortSignal): Promise<Events>
 }
+/** For this plugin only. */
+export interface OwnAccount {
+  /** The name of the account that the user is signed in with. */
+  own(repository: Repository, signal: AbortSignal): Promise<string>
+}
 
 /** The part of the engine's forge service that this needs. */
 export interface EventSource { repositoryFromRemote(url: string): Repository | undefined }
@@ -182,11 +187,30 @@ function joined(events: readonly ForgeEvent[], truncated: boolean): Events {
   return { events: all.sort((a, b) => b.at.localeCompare(a.at)), truncated }
 }
 
-export function eventReader(forge: EventSource, trustedPath: TrustedPath): EventReader {
+export function eventReader(forge: EventSource, trustedPath: TrustedPath): EventReader & OwnAccount {
   const tools: Record<string, { run: Run; tool: string; read: typeof github }> = {
     github: { run: runner(TOOLS.github, trustedPath), tool: 'gh', read: github },
     gitlab: { run: runner(TOOLS.gitlab, trustedPath), tool: 'glab', read: gitlab },
     gitea: { run: gtRunner(trustedPath), tool: 'gt', read: gitea },
+  }
+  /** Asks as the user, with GET requests only. */
+  const reach = ({ forge: family, host, owner, name }: Repository, signal: AbortSignal): { get: Get; read: typeof github } => {
+    const known = Object.hasOwn(tools, family) ? tools[family] : undefined
+    // The list of hosts may have changed since the repository was added.
+    const served = forge.repositoryFromRemote(`https://${host}/${owner}/${name}`)
+    if (known === undefined || served?.forge !== family || served.host !== host) throw new Error(`${host} is not in the list of hosts any more. Add it under Settings > GitHub & GitLab.`)
+    const { run, tool, read } = known
+    const get: Get = async (path) => {
+      const ran = await run(tool === 'gt' ? ['--no-input', '--host', host, 'api', path] : ['api', '--hostname', host, path], signal)
+      if ('message' in ran) throw new Error(ran.code === 'tool-missing' ? `${tool} was not found. Install it, and sign in with it.` : ran.message)
+      if (ran.code !== 0) {
+        if (tool !== 'gt') throw new Error(said(ran, tool, host))
+        const failure = failureOf(ran)
+        throw new Error(failure.code === 'unauthenticated' ? signIn(tool, host) : failure.code === 'not-found' ? 'The host knows no such repository, or your sign-in may not see it.' : failure.message)
+      }
+      try { return JSON.parse(ran.stdout) } catch { throw new Error('The host sent something that is not JSON.') }
+    }
+    return { get, read }
   }
   return {
     repository(address) {
@@ -195,23 +219,13 @@ export function eventReader(forge: EventSource, trustedPath: TrustedPath): Event
       return found && { forge: found.forge, host: found.host, owner: found.owner, name: found.name }
     },
     async recent(repository, since, signal) {
-      const { forge: family, host, owner, name } = repository
-      const known = Object.hasOwn(tools, family) ? tools[family] : undefined
-      // The list of hosts may have changed since the repository was added.
-      const served = forge.repositoryFromRemote(`https://${host}/${owner}/${name}`)
-      if (known === undefined || served?.forge !== family || served.host !== host) throw new Error(`${host} is not in the list of hosts any more. Add it under Settings > GitHub & GitLab.`)
-      const { run, tool, read } = known
-      const get: Get = async (path) => {
-        const ran = await run(tool === 'gt' ? ['--no-input', '--host', host, 'api', path] : ['api', '--hostname', host, path], signal)
-        if ('message' in ran) throw new Error(ran.code === 'tool-missing' ? `${tool} was not found. Install it, and sign in with it.` : ran.message)
-        if (ran.code !== 0) {
-          if (tool !== 'gt') throw new Error(said(ran, tool, host))
-          const failure = failureOf(ran)
-          throw new Error(failure.code === 'unauthenticated' ? signIn(tool, host) : failure.code === 'not-found' ? 'The host knows no such repository, or your sign-in may not see it.' : failure.message)
-        }
-        try { return JSON.parse(ran.stdout) } catch { throw new Error('The host sent something that is not JSON.') }
-      }
+      const { get, read } = reach(repository, signal)
       return read(get, repository, since.toISOString().replace(/\.\d+/u, ''))
+    },
+    async own(repository, signal) {
+      const who = person({ id: 0, ...fields(await reach(repository, signal).get('user')) })
+      if (who === null) throw new Error('The host did not say who you are.')
+      return who.login
     },
   }
 }

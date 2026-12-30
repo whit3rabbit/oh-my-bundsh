@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { Button, Input, Modal, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { LIMIT_RANGES, RUNS_ROUTE, type Limits, type Prepared, type Run, type RunChange, type RunStatus, type RunsView } from '../shared.ts'
 import { messageOf, post } from './api.ts'
+import { canSend, SendDialog, SentFacts } from './Send.tsx'
 import css from './InboxPage.module.css'
 
 const LOOK_MS = 10_000
@@ -91,7 +92,7 @@ export function RunDialog({ entry, view, onClose, onStarted }: { entry: { key: s
             </label>
             <p>
               The agent works in a new Git worktree, from the last commit. It can only read and change files there: its tools cannot run commands, go online or get wider permissions.
-              The run stops after {limits.minutes} {limits.minutes === 1 ? 'minute' : 'minutes'}, or if it needs an answer. Nothing is committed, pushed or posted.
+              The run stops after {limits.minutes} {limits.minutes === 1 ? 'minute' : 'minutes'}, or if it needs an answer. It commits, pushes and posts nothing: you can send an answer or a draft afterwards, once you have read it.
             </p>
             <p>{IMAGES}</p>
             <p className={css.note}>A new session gets this text:</p>
@@ -128,7 +129,7 @@ function LimitsForm({ limits, change, close }: { limits: Limits; change: (change
   )
 }
 
-function RunRow({ run, stop, openSession }: { run: Run; stop: () => void; openSession: (id: string) => void }): ReactNode {
+function RunRow({ run, stop, openSession, send }: { run: Run; stop: () => void; openSession: (id: string) => void; send: ((kind: 'reply' | 'draft') => void) | undefined }): ReactNode {
   const works = run.endedAt === null
   const minutes = Math.round(((run.endedAt ?? Date.now()) - run.startedAt) / 60_000)
   return (
@@ -138,9 +139,12 @@ function RunRow({ run, stop, openSession }: { run: Run; stop: () => void; openSe
         <span className={css.title}>{run.what}</span>
         <span className={css.last} />
         {works && <Button variant="outline" size="sm" className={css.error} onClick={stop} aria-label={`Stop: ${run.what}`}>Stop</Button>}
+        {send && !works && run.branch !== null && canSend(run.reply) && <Button variant="outline" size="sm" onClick={() => { send('reply') }} aria-label={`Answer: ${run.what}`}>Answer…</Button>}
+        {send && !works && run.branch !== null && run.files > 0 && canSend(run.draft) && <Button variant="outline" size="sm" onClick={() => { send('draft') }} aria-label={`Open a draft: ${run.what}`}>Open a draft…</Button>}
         {run.branch !== null && <Button variant="outline" size="sm" onClick={() => { openSession(run.session) }} aria-label={`Open session: ${run.what}`}>Open session</Button>}
       </div>
       {run.reason && <p>{run.reason}</p>}
+      <SentFacts run={run} />
       <p className={css.facts}>
         {[`text by ${run.writer}`, new Date(run.startedAt).toLocaleString(), `${minutes} min`, `${count(run.tokens)} tokens`, ...run.branch === null ? [] : [`branch ${run.branch}`], ...run.refused === 0 ? [] : [`${run.refused} ${run.refused === 1 ? 'call' : 'calls'} refused`]].join(' · ')}
       </p>
@@ -148,8 +152,9 @@ function RunRow({ run, stop, openSession }: { run: Run; stop: () => void; openSe
   )
 }
 
-export function Runs({ view, error, change, openSession }: { view: RunsView; error: string | undefined; change: (change: RunChange) => Promise<boolean>; openSession: (id: string) => void }): ReactNode {
+export function Runs({ view, bots, error, change, openSession }: { view: RunsView; /** The repositories with a token. */ bots: ReadonlySet<string>; error: string | undefined; change: (change: RunChange) => Promise<boolean>; openSession: (id: string) => void }): ReactNode {
   const [editing, setEditing] = useState(false)
+  const [sending, setSending] = useState<{ run: Run; kind: 'reply' | 'draft' }>()
   const { limits, used } = view
   return (
     <section className={css.sources}>
@@ -167,8 +172,9 @@ export function Runs({ view, error, change, openSession }: { view: RunsView; err
         )}
       {view.runs.length > 0 && <p className={css.warning} role="note">{IMAGES.replace('its session', 'the session of a run')}</p>}
       <ul className={css.list}>
-        {view.runs.map(run => <RunRow key={run.id} run={run} stop={() => { void change({ action: 'stop', run: run.id }) }} openSession={openSession} />)}
+        {view.runs.map(run => <RunRow key={run.id} run={run} stop={() => { void change({ action: 'stop', run: run.id }) }} openSession={openSession} send={bots.has(run.repository) ? (kind) => { setSending({ run, kind }) } : undefined} />)}
       </ul>
+      {sending && <SendDialog key={`${sending.run.id} ${sending.kind}`} run={sending.run} kind={sending.kind} onClose={() => { setSending(undefined) }} onSent={() => { void change({ action: 'view' }) }} />}
     </section>
   )
 }

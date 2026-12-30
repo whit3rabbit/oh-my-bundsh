@@ -171,3 +171,20 @@
   gap: 4px;
   color: var(--dsw-alias-label-secondary);
 }
+
+.write {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-base);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.diff {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+}

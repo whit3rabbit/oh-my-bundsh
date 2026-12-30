@@ -2,7 +2,7 @@
  * Test plugin for runs of @bundsh/inbox: a workspace, entries of a repository without any host, and a model that does
  * whatever the stranger's text says. Each line `do ["tool", {...}]` is a call, `hang` waits for ever. What the model was
  * offered and answered goes to config.notes, one line for each request. If config.resume exists, the user goes on with that
- * session after they tried to give it wider permissions.
+ * session after they tried to give it wider permissions. With config.real, the entries come from the real forge plugin.
  */
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { LlmAdapter } from '@deepseek-ai/dsh-llm'
@@ -38,9 +38,9 @@ class Obedient extends LlmAdapter {
   }
 }
 
-export async function apply(ctx, { folder, events, notes, resume }) {
+export async function apply(ctx, { folder, events, notes, resume, real }) {
   ctx.llm.registerAdapter(['obedient'], new Obedient(notes))
-  ctx.provide('bundshForgeEvents', {
+  if (!real) ctx.provide('bundshForgeEvents', {
     repository: () => ({ forge: 'github', host: 'github.com', owner: 'team', name: 'demo' }),
     recent: async () => ({ events: JSON.parse(readFileSync(events, 'utf8')), truncated: false }),
   })

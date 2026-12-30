@@ -3,6 +3,8 @@
 export const LIST_ROUTE = '/api/bundsh-inbox/list'
 /** Runs are not in the list, because it asks the hosts and this does not. */
 export const RUNS_ROUTE = '/api/bundsh-inbox/runs'
+/** What goes to a host as the separate account. */
+export const SEND_ROUTE = '/api/bundsh-inbox/send'
 export const CHANGE_ROUTE = '/api/bundsh-inbox/change'
 export const CLIENT_MARKER_HEADER = 'x-bundsh-inbox-client'
 
@@ -34,6 +36,8 @@ export interface Source {
   readonly repository: Repository
   /** The name to look for. */
   readonly account: string
+  /** Whether there is a token of the account. */
+  readonly bot: boolean
   readonly items: readonly Item[]
   readonly truncated: boolean
   /** When it was last read, or null. */
@@ -87,6 +91,13 @@ export interface Run {
   readonly tokens: number
   /** Calls that the session was not allowed to make. */
   readonly refused: number
+  /** The key of its repository. */
+  readonly repository: string
+  /** How many files it may have written. */
+  readonly files: number
+  /** The address of what was sent about it, 'unknown' if no answer came, or null. */
+  readonly reply: string | null
+  readonly draft: string | null
 }
 
 export interface RunsView {
@@ -108,3 +119,26 @@ export type RunChange =
   | { readonly action: 'stop'; readonly run: number }
   | { readonly action: 'limits'; readonly limits: Limits }
 export interface Prepared { readonly prepared: string; readonly text: string; readonly writer: string }
+
+export type SendChange =
+  | { readonly action: 'token'; readonly key: string; readonly token: string }
+  | { readonly action: 'forget'; readonly key: string }
+  /** Both answer with what the user has to see before `send`. */
+  | { readonly action: 'reply' | 'draft'; readonly run: number }
+  /** Sends the files that were shown, and the title and text as the user left them. Answers with `Sent`. */
+  | { readonly action: 'send'; readonly prepared: string; readonly title: string; readonly text: string }
+export interface Sent { readonly url: string }
+export interface Letter {
+  readonly prepared: string
+  readonly kind: 'reply' | 'draft'
+  readonly account: string
+  /** Such as `issue #12 of team/demo`. */
+  readonly what: string
+  readonly host: string
+  /** Suggestions. Empty for a reply, and when bundsh was started again since the run. */
+  readonly title: string
+  readonly text: string
+  /** Whether one was sent before, and no answer came. */
+  readonly again: boolean
+  readonly draft: { readonly branch: string; readonly target: string; readonly ahead: number; readonly files: readonly { readonly path: string; readonly isNew: boolean; readonly diff: string }[] } | null
+}

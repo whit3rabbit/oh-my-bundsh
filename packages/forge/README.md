@@ -16,7 +16,7 @@ It uses the sign-in of the official programs. Install the one you need, then sig
 | GitLab, self-managed GitLab | [`glab`](https://gitlab.com/gitlab-org/cli) | `glab auth login` |
 | Gitea 28 or newer | [`gt`](https://gitea.com/gitea/cli) | `gt auth login` |
 
-If a program is missing or signed out, the page says so and names the command. bundsh never sees or stores your token. A token in a variable, such as `GH_TOKEN`, does not count as a sign-in here: the engine keeps such variables from the programs that it starts.
+If a program is missing or signed out, the page says so and names the command. bundsh never sees or stores your token. (The [inbox](../inbox#send-an-answer-or-a-draft) can use a token of a separate account, if you add one.) A token in a variable, such as `GH_TOKEN`, does not count as a sign-in here: the engine keeps such variables from the programs that it starts.
 
 It works the same in the browser and in the desktop window. The [Docker image](../../docker/README.md#github-gitlab-and-gitea) has all three programs.
 
@@ -78,7 +78,7 @@ github.com, gitlab.com and gitea.com work without settings. Add others under **S
 
 ## When it goes online
 
-Only while it is on, and only through `gh`, `glab` and `gt`:
+Only while it is on, and only through `gh`, `glab` and `gt`, except for the last row:
 
 | When | What |
 | --- | --- |
@@ -89,6 +89,7 @@ Only while it is on, and only through `gh`, `glab` and `gt`:
 | While the page of [inbox](../inbox) is visible, if you turned that on: every 2 minutes | New comments, issues and requests of the repositories you added there |
 | When `bundsh` starts | `glab auth status`, with which the engine asks `glab` for its hosts. `glab` contacts those that it is signed in to |
 | When the agent uses one of its tools, or you type `/review #12` | What it reads or writes. The text it reads also goes to the provider of your model |
+| When you add a token in [inbox](../inbox), or send an answer or a draft there | The account and its rights, the changed files, and what you send. bundsh asks the host itself, with that token |
 
 A page that is hidden for 30 seconds stops asking.
 
@@ -111,6 +112,7 @@ A page that is hidden for 30 seconds stops asking.
 
 - [src/index.ts](src/index.ts) starts five packages of the engine: [forge](https://github.com/whit3rabbit/dsh-bun/tree/privacy/packages/experimental/forge), `forge-session`, `forge-github`, `forge-gitlab` and `client-ui-forge`. They must be in the engine's executable.
 - [src/run.ts](src/run.ts) is the only file that starts a program. [src/events.ts](src/events.ts) reads what happened lately in a repository, and offers it to [inbox](../inbox) as the service `bundshForgeEvents`.
+- [src/bot.ts](src/bot.ts) is the service `bundshForgeBot`: what the inbox may send as a separate account. [src/bot-rules.ts](src/bot-rules.ts) says what is never sent, and [src/bot-hosts.ts](src/bot-hosts.ts) has the requests for each host. It does not use `glab`, which keeps one account for each host, so signing in the other one would replace yours. It was tested with stand-ins for the three hosts, not with real ones.
 - [src/gitea](src/gitea) is our own provider for the engine's `ctx.forge`. `gt.ts` asks `gt`, `read.ts` turns answers into the engine's terms, `threads.ts` puts review threads together, `provider.ts` has the other requests that read, and `writes.ts` those that change something. It can also read the logs of failed checks, which no page shows yet. It is written after `forge-gitlab` of the engine and copies nothing from it.
 - [src/tools.ts](src/tools.ts) has the agent's tools. [src/requests.ts](src/requests.ts) finds and reads requests, and offers the service `bundshForge` to code-review.
 - The browser cannot load TypeScript, so its build is committed in `lib`. After a change in `src/client`, `src/shared.ts` or `src/view.ts`, run `bun scripts/build-forge.ts`.
