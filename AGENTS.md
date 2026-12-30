@@ -44,6 +44,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `git-settings` | **Settings > Git**: name and email, SSH keys, tokens and a few settings of Git. It may write only what the page showed, and only the settings in `KEYS`, because others name programs that Git starts. A token goes only through standard input to `gh`, `glab` or Git's credential store, and never into a log, an answer or a file of ours. It never reads a private key. The model must never get a tool for it |
 | `ghostty` | Draws the sidebar's shell tabs with Ghostty. If it cannot start, the engine's own terminal must take over |
 | `herdr` | Reports idle, working or blocked to Herdr, and turns text typed there into a session's messages |
+| `inbox` | **Inbox**: comments, issues and requests that name an account the user chose, from repositories the user added. Off by default. It may only read, only while its page is visible, and only through the optional service `bundshForgeEvents` of `forge`: it never starts a program. No title or text may be written to disk. The model must never get a tool for it, and nothing in it may start work |
 | `kanban` | A board for each workspace, `/kanban`, and one tool that exists only where the user made a board. Only a click of the user may start a card, with exactly the text that was shown, and only the user may finish, archive or delete one. `store.ts` enforces that, not the tool. Comments are never sent to a session, and nothing starts by itself. Agents outside bundsh reach a board only over `/mcp/kanban`, which the engine's sign-in does not protect: it exists only while the user has a token for it, and `admit()` in `mcp.ts` checks computer, `Host` and token before it reads the body, and again after |
 | `lsp` | `lsp`, `lsp_diagnostics` and `lsp_rename`: code navigation, errors and renames |
 | `marketplace` | `/marketplace` and `/skills`: Claude Code plugins and skills from Git. The model must never get a tool for it, and no program of a plugin may run before the user allowed that exact version |
@@ -105,7 +106,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **Two branches that merge cleanly can still break each other.** With several pull requests open, merge them in a scratch checkout and run the tests there. New rules in `tests/plugins.test.ts` apply to packages that another branch adds.
 - **A pattern that runs on a tool call must take linear time.** A call can hold a whole file, and matching blocks every session. Never put two "anything, then" parts in one regular expression. Look for the parts one after another, and test with a line of 200 KB.
 - **A call from the page to the engine needs every argument.** `ctx.remote.settings.mutate(ns, ops)` throws at run time: pass the revision, or `undefined` for none. Client types written by hand can hide this.
-- **`bun test` opens only the Auto mode, Git, Kanban, MCP, Providers, Skills, Smart routes, SSL inspection, System prompt and Themes pages**, in jsdom. Copy `tests/providers-page.test.ts` for others. After a change to browser code, use the page in the real app with an empty `BUNDSH_HOME`. Save, change and remove something, then read what was written to the profile.
+- **`bun test` opens only the Auto mode, Git, Inbox, Kanban, MCP, Providers, Skills, Smart routes, SSL inspection, System prompt and Themes pages**, in jsdom. Copy `tests/providers-page.test.ts` for others. After a change to browser code, use the page in the real app with an empty `BUNDSH_HOME`. Save, change and remove something, then read what was written to the profile.
 - **A misspelled color token fails silently.** `var(--dsw-alias-x,#3b82f6)` shows the fallback, and no theme reaches it. `tests/themes.test.ts` compares the names in the browser builds with the engine's.
 - **Green checks do not show that a new package is missing on npm.** A new `@bundsh/engine-*` or `@bundsh/desktop-*` must be [added to npm by hand](docs/maintaining.md#add-a-package-to-npm) before the tag, or the release stops half way.
 - **A script must not contain a path of your computer.** This repository is public. Take the path as an argument.
@@ -137,7 +138,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 
 | Generated | Script |
 | --- | --- |
-| `lib` in `auto`, `commands`, `context`, `forge`, `genui`, `ghostty`, `git-settings`, `kanban`, `mcp`, `model-switch`, `network`, `notify`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `ssl-inspection`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
+| `lib` in `auto`, `commands`, `context`, `forge`, `genui`, `ghostty`, `git-settings`, `inbox`, `kanban`, `mcp`, `model-switch`, `network`, `notify`, `providers`, `router`, `session-info`, `sidebar`, `skills-manager`, `ssl-inspection`, `system-prompt`, `themes`, `thinking` | `bun scripts/build-<name>.ts` |
 | `lib/skills-runner.js` and its licenses in `skills-manager` | `bun scripts/build-skills-runner.ts` |
 | `src/vendor` in `genui` | `bun scripts/copy-genui.ts <genui checkout>` |
 | `src/engine` in `ghostty` | `bun scripts/build-ghostty.ts` |

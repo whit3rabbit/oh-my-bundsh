@@ -73,6 +73,7 @@
         "@bundsh/ghostty": "workspace:*",
         "@bundsh/git-settings": "workspace:*",
         "@bundsh/herdr": "workspace:*",
+        "@bundsh/inbox": "workspace:*",
         "@bundsh/kanban": "workspace:*",
         "@bundsh/lsp": "workspace:*",
         "@bundsh/marketplace": "workspace:*",
@@ -458,6 +459,19 @@
         "@deepseek-ai/dsh-agent",
         "@deepseek-ai/dsh-cmdline",
         "@deepseek-ai/dsh-subagent",
+      ],
+    },
+    "packages/inbox": {
+      "name": "@bundsh/inbox",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.3.0",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.3.0",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
       ],
     },
     "packages/kanban": {
@@ -1201,6 +1215,8 @@
     "@bundsh/git-settings": ["@bundsh/git-settings@workspace:packages/git-settings"],
 
     "@bundsh/herdr": ["@bundsh/herdr@workspace:packages/herdr"],
+
+    "@bundsh/inbox": ["@bundsh/inbox@workspace:packages/inbox"],
 
     "@bundsh/kanban": ["@bundsh/kanban@workspace:packages/kanban"],
 

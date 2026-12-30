@@ -1,0 +1,81 @@
+/** Which repositories the user added, and which entries are done. No title or text is ever written to disk. */
+import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import type { Repository } from './shared.ts'
+
+export interface Watched { readonly key: string; readonly repository: Repository; readonly account: string; readonly done: readonly string[] }
+
+export class InboxError extends Error {}
+
+const MAX_REPOSITORIES = 50
+/** An entry leaves the inbox after two weeks, or when it is closed. This is far more than one can hold. */
+const MAX_DONE = 5_000
+
+export const keyOf = ({ host, owner, name }: Repository): string => `${host}/${owner}/${name}`.toLowerCase()
+
+const isText = (value: unknown): value is string => typeof value === 'string' && value !== ''
+
+function watched(value: unknown): Watched {
+  const { repository, account, done } = Object(value) as Partial<Watched>
+  const { forge, host, owner, name } = Object(repository) as Partial<Repository>
+  if (!isText(forge) || !isText(host) || !isText(owner) || !isText(name) || !isText(account) || !Array.isArray(done) || !done.every(isText)) throw new Error('an entry is not complete')
+  const clean = { forge, host, owner, name }
+  return { key: keyOf(clean), repository: clean, account, done }
+}
+
+export class Store {
+  readonly #file: string
+  constructor(private readonly directory: string) { this.#file = join(directory, 'inbox.json') }
+
+  /** Read each time, because another bundsh may have changed it. */
+  list(): readonly Watched[] {
+    let text: string
+    try {
+      text = readFileSync(this.#file, 'utf8')
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+      throw error
+    }
+    try {
+      const { repositories } = JSON.parse(text) as { repositories?: unknown }
+      if (!Array.isArray(repositories)) throw new Error('it has no list')
+      return repositories.map(watched)
+    } catch (error) {
+      // Never replaced by an empty one: that would forget what the user chose.
+      throw new InboxError(`${this.#file} cannot be read (${error instanceof Error ? error.message : String(error)}). Repair or delete it.`)
+    }
+  }
+
+  add(repository: Repository, account: string): void {
+    const all = this.list()
+    const key = keyOf(repository)
+    const old = all.find(entry => entry.key === key)
+    if (old === undefined && all.length >= MAX_REPOSITORIES) throw new InboxError(`The inbox holds at most ${MAX_REPOSITORIES} repositories.`)
+    this.#write([...all.filter(entry => entry !== old), { key, repository, account, done: old?.done ?? [] }])
+  }
+
+  remove(key: string): void {
+    this.#write(this.list().filter(entry => entry.key !== key))
+  }
+
+  mark(key: string, id: string, done: boolean): void {
+    const all = this.list()
+    if (!all.some(entry => entry.key === key)) throw new InboxError('That repository is not in the inbox any more.')
+    this.#write(all.map(entry => entry.key !== key ? entry : { ...entry, done: [...entry.done.filter(other => other !== id), ...done ? [id] : []].slice(-MAX_DONE) }))
+  }
+
+  /** Whole or not at all, and only for the user. */
+  #write(entries: readonly Watched[]): void {
+    mkdirSync(this.directory, { recursive: true, mode: 0o700 })
+    const next = `${this.#file}.${randomUUID()}`
+    try {
+      writeFileSync(next, `${JSON.stringify({ repositories: entries.map(({ repository, account, done }) => ({ repository, account, done })) }, null, 2)}\n`, { mode: 0o600, flag: 'wx' })
+      chmodSync(next, 0o600)
+      renameSync(next, this.#file)
+    } catch (error) {
+      rmSync(next, { force: true })
+      throw error
+    }
+  }
+}

@@ -25,6 +25,7 @@
     "@bundsh/ghostty": "workspace:*",
     "@bundsh/git-settings": "workspace:*",
     "@bundsh/herdr": "workspace:*",
+    "@bundsh/inbox": "workspace:*",
     "@bundsh/kanban": "workspace:*",
     "@bundsh/lsp": "workspace:*",
     "@bundsh/marketplace": "workspace:*",
