@@ -81,6 +81,34 @@ test('presetSetting expands flow-style YAML and ignores substring or comment mat
   expect(readFileSync(patch, 'utf8')).toBe(withComment)
 })
 
+test('a default goes into a list in brackets without breaking it or changing what the user wrote', () => {
+  const dir = join(temp(), 'profiles/bundsh')
+  mkdirSync(dir, { recursive: true })
+  const patch = join(dir, 'cordis.patch.yml')
+  const preset = (text: string): string => {
+    writeFileSync(patch, text)
+    presetSetting(join(dir, '../..'), 'browser-cdp', 'localOnly: false')
+    return readFileSync(patch, 'utf8')
+  }
+  const added = { id: 'browser-cdp', config: { localOnly: false } }
+  for (const text of [
+    '[{ id: pet, disabled: false }] # mine\n',
+    '[{ id: pet, disabled: false }] # not [this] one ]\n',
+    '[{ id: pet, config: { sizes: [1, 2] } }]',
+    '# mine\n---\n[{ id: pet, config: { note: "a ] b" } }]\r\n',
+    '[\n  { id: pet, disabled: false }, # a ] here\n]\n',
+    '[\n  { id: pet, disabled: false } # no comma\n]\n',
+    '[] # none yet\n',
+    '[ ]\n',
+  ]) {
+    const result = preset(text)
+    expect([text, Bun.YAML.parse(result)]).toEqual([text, [...Bun.YAML.parse(text) as unknown[], added]])
+    for (const comment of text.match(/#.*/gu) ?? []) expect(result).toContain(comment)
+  }
+  // Nothing fits into a file that is broken already, so it stays as the user left it.
+  expect(preset('[{ id: pet, disabled: false }\n')).toBe('[{ id: pet, disabled: false }\n')
+})
+
 test('browser detection ignores relative PATH entries and reports status for bundsh plugin enable browser', () => {
   expect(findInstalledBrowser({ PATH: '.:bin' }, 'linux', '/home/u', path => path === 'chromium' || path === 'bin/chromium')).toBeUndefined()
   expect(findInstalledBrowser({ PATH: '/nix/bin' }, 'linux', '/home/u', path => path === '/nix/bin/brave-browser')).toBe('/nix/bin/brave-browser')
