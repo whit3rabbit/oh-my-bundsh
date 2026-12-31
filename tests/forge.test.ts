@@ -253,7 +253,8 @@ describe.skipIf(process.platform === 'win32')('the agent', () => {
       readOnly: { cwd: topic, approve: true, permissions: 'read-only', steps: [create(), comment(), read({ part: 'commits', request: '12' }), done] },
       fullAccess: { cwd: topic, approve: true, permissions: 'danger-full-access', steps: [create(), comment(), done] },
       gitlab: { cwd: gitlab, approve: true, steps: [create({ body: 'Fine\n/merge' }), comment({ request: 'https://gitlab.com/team/demo/-/merge_requests/3', body: '/approve' }), done] },
-      child: { cwd: topic, approve: true, steps: [{ call: ['dispatch_task', { title: 'Look at it', prompt: 'Look' }] }, done], child: [comment(), done] },
+      // It waits for its child, which a fast computer would otherwise close before it has done anything.
+      child: { cwd: topic, approve: true, steps: [{ call: ['dispatch_task', { title: 'Look at it', name: 'looker', prompt: 'Look' }] }, { call: ['read_transcript', { agent: 'looker', max_wait_seconds: 10 }] }, done], child: [comment(), done] },
       review: { cwd: topic, commands: ['/review #12 mind the counting', { until: 'agent' }], child: [comment(), { say: 'Looks fine' }] },
     } as Parameters<typeof runAgents>[0], { PATH: [bin, process.env.PATH].join(delimiter) }, ON)
     // In a run of their own: a slow computer does not finish all of them in the time that one run has.

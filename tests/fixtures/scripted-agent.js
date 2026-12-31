@@ -200,6 +200,8 @@ export function apply(ctx, config) {
       stopParking()
       if (scenario.archive) await ctx.get('workspaceRegistry').archiveSession(agent.session.id)
       if (!scenario.stays) await dispose?.()
+      // `until` in helpers.ts gives up when nothing is printed for a while.
+      process.stderr.write(`finished scripted-${id}\n`)
     }
     return outcomes
   }

@@ -26,7 +26,7 @@ export function freshEnv(extra: Record<string, string> = {}): Record<string, str
 export interface App {
   stdout(): string
   stderr(): string
-  /** Wait until it has printed `text`, or fail with what it did print. */
+  /** Wait until it has printed `text`, or fail with what it did print once it ended or printed nothing more for 40 seconds. */
   until(text: string): Promise<void>
   stop(): Promise<number>
 }
@@ -74,8 +74,11 @@ function control(child: Bun.Subprocess, text: { stdout: string; stderr: string }
     stdout: () => text.stdout,
     stderr: () => text.stderr,
     async until(wanted) {
-      const deadline = Date.now() + 40_000
+      // Not from the start: what a fixture does one after another takes longer with each plugin and scenario that we add.
+      let deadline = Date.now() + 40_000
+      let printed = all().length
       while (!all().includes(wanted)) {
+        if (all().length > printed) [printed, deadline] = [all().length, Date.now() + 40_000]
         if (child.exitCode !== null || Date.now() > deadline) throw new Error(`Never printed "${wanted}":\n${all().replace(/token=\S+/gu, 'token=…')}`)
         await Bun.sleep(25)
       }

@@ -683,6 +683,7 @@ describe('the settings page', () => {
 describe('beside the pet', () => {
   const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/package.json'))('jsdom')
   const requireReact = createRequire(join(packages, 'sidebar/package.json'))
+  const { unstable_getFirstCallbackNode: nextReactTask } = createRequire(requireReact.resolve('react-dom/client'))('scheduler')
   const names = ['window', 'document', 'HTMLElement', 'Node']
   const globals = globalThis as Record<string, unknown>
   const before = Object.fromEntries(names.map(name => [name, globals[name]]))
@@ -703,7 +704,11 @@ describe('beside the pet', () => {
   const panel = (): HTMLElement | null => window.document.querySelector('.bundsh-pet-panel')
   const pet = (): HTMLElement => window.document.querySelector('.bundsh-pet')!
   const button = (label: string): HTMLButtonElement | undefined => [...panel()?.querySelectorAll('button') ?? []].find(item => (item.getAttribute('aria-label') ?? item.textContent) === label)
-  const settle = (): Promise<void> => Bun.sleep(15)
+  /** React draws in one task and adds the pet's listeners in a later one. How long that takes depends on the computer. */
+  async function settle(): Promise<void> {
+    do await Bun.sleep(1)
+    while (nextReactTask() !== null)
+  }
   async function pass(ms: number): Promise<void> {
     now += ms
     for (const [id, { at, run }] of [...timers]) {
