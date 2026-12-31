@@ -635,6 +635,29 @@ describe('in the real engine', () => {
     }, 60_000)
   }
 
+  test('the helpers of a session that the user sets to read-only cannot write any more, running or woken', async () => {
+    const here = temp()
+    const r = await probe<{ modes: Record<string, string>; parent: string }>('lowered', { here, lowerTo: 'read-only' }, [{ id: 'subagent', config: { maxDepth: 2 } }])
+    // What the user widened after that, and what was started when the session could write again, may write.
+    expect(readdirSync(here).sort()).toEqual(['fresh', 'widened-again', 'widened-later'])
+    expect(r.modes).toMatchObject({ running: 'read-only', busy: 'read-only', below: 'read-only', widenedFirst: 'read-only', widened: 'workspace-write', afterRaise: 'read-only' })
+    expect(r.parent).toBe('workspace-write')
+  }, 60_000)
+
+  test('the helpers of a session that loses full access lose it too, and can still write in the workspace', async () => {
+    const here = temp()
+    const r = await probe<{ modes: Record<string, string> }>('lowered', { here, lowerTo: 'workspace-write' }, [{ id: 'subagent', config: { maxDepth: 2 } }])
+    expect(r.modes).toMatchObject({ running: 'workspace-write', busy: 'workspace-write', below: 'workspace-write', afterRaise: 'workspace-write' })
+    expect(readdirSync(here)).toContain('done')
+  }, 60_000)
+
+  test('a helper whose permissions cannot be lowered yet is stopped, and may do nothing until they are', async () => {
+    const here = temp()
+    const r = await probe<{ reply: string; parent: string; stopped: number; refused: string }>('fenced', { here })
+    expect(readdirSync(here)).toEqual([])
+    expect(r).toEqual({ reply: 'success', parent: 'read-only', stopped: 1, refused: expect.stringContaining('were lowered to read-only') })
+  }, 60_000)
+
   test('a task of /fork is stored under the session that started it, so the Web UI can nest it', async () => {
     const task = { parentSession: 'probe-parent', origin: 'subagent' }
     expect(await probe<unknown[]>('nested', { here: temp() })).toEqual([task, task])
