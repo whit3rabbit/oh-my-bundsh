@@ -1,5 +1,5 @@
 /** What runs here has no browser: how the panels look and work is checked by hand. The Git guard has tests/sidebar-git.test.ts. */
-import { describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test'
 import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { compileExcludePatterns } from '../packages/sidebar/src/host/fs/exclude-patterns.ts'
@@ -13,6 +13,9 @@ import { addComment, buildCommentsInsert, commentsOf, gitCommentSource, linesOf,
 import { hasTwoSides, parseUnifiedDiff, splitRows, turnDiffFile, unifiedSegments, type DiffRow } from '../packages/sidebar/src/client/diff/rows.ts'
 import { conversationModelRoute, writtenRepoOf } from '../packages/sidebar/src/host/git/git-suggest.ts'
 import { buildSidebar } from '../scripts/build-sidebar.ts'
+import { useSandbox } from '../packages/sidebar/src/host/git/guard.ts'
+import { buildApi, type ApiMethod } from '../packages/sidebar/src/host/routes/api-dispatch.ts'
+import { writeTarget } from '../packages/sidebar/src/client/changes/write-target.ts'
 import { bundsh, freshEnv, launch, open, packages, scripted, temp } from './helpers.ts'
 
 const lib = join(packages, 'sidebar/lib')
@@ -367,6 +370,122 @@ test('text goes to the model of the session, not to the default one', () => {
 test('a linked worktree decides where a Git change goes, before the selected repository', () => {
   expect(writtenRepoOf({ repoRoot: '/work' })).toBe('/work')
   expect(writtenRepoOf({ repoRoot: '/work', worktree: '/work-linked' })).toBeUndefined()
+})
+
+describe('a Git change goes to the checkout on screen, or nowhere', () => {
+  let main = ''
+  let linked = ''
+  let events: object[] = []
+  let api: Record<string, ApiMethod> = {}
+  const git = (at: string, ...args: string[]): string => {
+    const { exitCode, stdout, stderr } = Bun.spawnSync(['git', '-C', at, '-c', 'user.name=T', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgSign=false', ...args])
+    if (exitCode !== 0) throw new Error(`git ${args.join(' ')}: ${stderr}`)
+    return stdout.toString()
+  }
+  /** What the page sends: the session, and what `writeTarget` adds for the status on screen. */
+  const page = async (selected?: string): Promise<{ root: string, sent: object }> => {
+    const { root } = await api['git.status']!({ sessionId: 's', cwd: main }) as { root: string }
+    const { scope, worktree } = writeTarget({ sessionId: 's', cwd: main }, root, undefined, selected)
+    return { root, sent: { ...scope, ...worktree === undefined ? {} : { worktree } } }
+  }
+  /** The agent reads a file there. The answer for the session's folder is kept for 15 seconds. */
+  const move = (file: string): void => {
+    events.push({ type: 'tool/call', seq: events.length, time: 0, data: { name: 'read', input: { file_path: file } } })
+    const now = Date.now() + 16_000
+    setSystemTime(now)
+  }
+
+  beforeEach(() => {
+    // The other test file sets the same stand-in, which confines nothing.
+    useSandbox({ confine: async argv => ({ argv: [...argv] }) })
+    main = temp()
+    linked = join(main, '.agents/worktrees/x')
+    events = []
+    git(main, 'init', '-q', '-b', 'main')
+    writeFileSync(join(main, 'a.txt'), 'committed\n')
+    writeFileSync(join(main, '.gitignore'), '.agents\n')
+    git(main, 'add', '.')
+    git(main, 'commit', '-qm', 'first')
+    git(main, 'worktree', 'add', '-q', '-b', 'x', linked)
+    writeFileSync(join(main, 'a.txt'), 'edit in main\n')
+    writeFileSync(join(linked, 'a.txt'), 'work of the agent\n')
+    const session = { id: 's', header: { cwd: main }, get seq() { return events.length }, eventAt: (index: number) => events[index], snapshotEvents: () => events }
+    const context = { sessions: { get: () => session }, get: () => undefined, on: () => () => {}, effect() {}, logger: { warn() {} } }
+    api = buildApi(...[context, {}, () => undefined, {}, {}] as unknown as Parameters<typeof buildApi>)
+  })
+  afterEach(() => { setSystemTime() })
+
+  const contents = (): string[] => [main, linked].map(at => readFileSync(join(at, 'a.txt'), 'utf8'))
+  const state = (): string[] => [...contents(), ...[main, linked].flatMap(at => [git(at, 'status', '--short', '--branch'), git(at, 'rev-parse', 'HEAD')]), git(main, 'stash', 'list'), git(main, 'worktree', 'list')]
+
+  test('nothing is changed when the session moved to a worktree before the click', async () => {
+    const { root, sent } = await page()
+    expect(root).toBe(main)
+    const { version } = await api['git.diff']!({ ...sent, path: 'a.txt' }) as { version: string }
+    move(join(linked, 'a.txt'))
+    expect((await page()).root).toBe(linked)
+    const before = state()
+    const head = git(main, 'rev-parse', 'HEAD').trim()
+    const writes: Record<string, object> = {
+      'git.discard': { path: 'a.txt' }, 'git.hunk': { path: 'a.txt', action: 'discard', index: 0, version }, 'git.stage': { path: 'a.txt' }, 'git.unstage': {},
+      'git.commit': { message: 'm' }, 'git.amend': { message: 'm' }, 'git.push': {}, 'git.pull': {}, 'git.fetch': {}, 'git.publish': {},
+      'git.stash': { untracked: true }, 'git.stash-apply': { id: head }, 'git.stash-drop': { id: head }, 'git.abort': { operation: 'merge' },
+      'git.checkout': { branch: 'main' }, 'git.branch-create': { name: 'b' }, 'git.branch-rename': { branch: 'x', name: 'y' }, 'git.branch-delete': { branch: 'x' },
+      'git.revert': { hash: head }, 'git.cherry-pick': { hash: head },
+      'git.hooks': {}, 'git.hooks-allow': { fingerprint: 'f' }, 'git.hooks-forget': {},
+      // It is refused earlier on Windows.
+      ...process.platform === 'win32' ? {} : { 'git.worktree-add': { name: 'b' } },
+    }
+    for (const [method, body] of Object.entries(writes)) {
+      await expect((async () => api[method]!({ ...sent, ...body }))(), method).rejects.toThrow(/moved to another worktree.*nothing was done/u)
+    }
+    expect(state()).toEqual(before)
+  }, 30_000)
+
+  test('it still works where the session is, also after it settled in a worktree', async () => {
+    await api['git.discard']!({ ...(await page()).sent, path: 'a.txt' })
+    expect(contents()).toEqual(['committed\n', 'work of the agent\n'])
+    move(join(linked, 'a.txt'))
+    const { root, sent } = await page(main)
+    expect(root).toBe(linked)
+    await api['git.discard']!({ ...sent, path: 'a.txt' })
+    expect(contents()).toEqual(['committed\n', 'committed\n'])
+  }, 30_000)
+
+  test('a selected worktree is changed wherever the session is', async () => {
+    const { sent } = await page(main)
+    expect(sent).toMatchObject({ worktree: main })
+    move(join(linked, 'a.txt'))
+    await api['git.discard']!({ ...sent, path: 'a.txt' })
+    expect(contents()).toEqual(['committed\n', 'work of the agent\n'])
+  }, 30_000)
+
+  test('in a folder of several repositories, the one on screen is changed', async () => {
+    const folder = temp()
+    for (const name of ['one', 'two']) {
+      mkdirSync(join(folder, name))
+      git(join(folder, name), 'init', '-q')
+      writeFileSync(join(folder, name, 'a.txt'), 'new\n')
+    }
+    main = folder
+    const session = { id: 's', header: { cwd: folder }, seq: 0, eventAt: () => undefined, snapshotEvents: () => [] }
+    api = buildApi(...[{ sessions: { get: () => session }, get: () => undefined, on: () => () => {}, effect() {}, logger: { warn() {} } }, {}, () => undefined, {}, {}] as unknown as Parameters<typeof buildApi>)
+    const { root, sent } = await page()
+    expect(root).toBe(join(folder, 'one'))
+    await api['git.stage']!({ ...sent, path: 'a.txt' })
+    await api['git.stage']!({ ...writeTarget({ sessionId: 's', cwd: folder, repoRoot: join(folder, 'two') }, join(folder, 'two'), undefined, undefined).scope, path: 'a.txt' })
+    expect(['one', 'two'].map(name => git(join(folder, name), 'status', '--short'))).toEqual(['A  a.txt\n', 'A  a.txt\n'])
+  }, 30_000)
+
+  test('the page names the checkout that it shows', () => {
+    const scope = { sessionId: 's', cwd: '/work' }
+    // The status is of the selected worktree.
+    expect(writeTarget(scope, '/x', '/x', '/x')).toEqual({ scope, worktree: '/x' })
+    // The status follows the session, which left the checkout that was selected at first.
+    expect(writeTarget(scope, '/x', undefined, '/work')).toEqual({ scope: { ...scope, repoRoot: '/x' }, worktree: undefined })
+    // The selected repository is gone, and another one is shown.
+    expect(writeTarget({ ...scope, repoRoot: '/work/gone' }, '/work/b', undefined, undefined).scope.repoRoot).toBe('/work/b')
+  })
 })
 
 describe('a diff side by side', () => {

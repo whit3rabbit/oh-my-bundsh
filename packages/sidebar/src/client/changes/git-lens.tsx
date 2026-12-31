@@ -63,6 +63,7 @@ import { GraphAuthorPicker } from './graph-author-picker.tsx'
 import { GraphBranchPicker } from './graph-branch-picker.tsx'
 import { RepositoriesSection } from './repositories-section.tsx'
 import { ReviewList } from './review-list.tsx'
+import { sameRepoRoot, writeTarget, type WriteTarget } from './write-target.ts'
 
 /** Whether the entry carries STAGED (index) changes — the X letter is set. */
 function isStagedEntry(entry: GitStatusEntry): boolean {
@@ -137,27 +138,6 @@ function errorMessage(reason: unknown): string {
 }
 
 /**
- * One checkout root in the form comparisons use: `git rev-parse` reports
- *  forward slashes, React state may carry the shell's backslashes, Windows
- *  folds case, and a trailing separator means the same directory.
- *
- *  Case folds only for Windows spellings. POSIX keeps case: a container
- *  workspace can legally hold `Foo` and `foo` as two different checkouts, and
- *  folding would light up both chips.
- */
-function rootKey(value: string | undefined): string {
-  const key = (value ?? '').replaceAll('\\', '/').replace(/\/+$/, '')
-  return /^[a-z]:\//i.test(key)
-    ? key.toLowerCase()
-    : key
-}
-
-/** Whether two spellings name the SAME checkout root. */
-function sameRepoRoot(left: string | undefined, right: string | undefined): boolean {
-  return rootKey(left) === rootKey(right)
-}
-
-/**
  * Whether two inventory listings say the same thing. Every listing pass answers
  * with a fresh array of fresh rows, so identity alone would republish on each
  * poll; a field-by-field compare is what lets an unchanged silent tick stay
@@ -214,6 +194,8 @@ interface ConfirmState {
   description: string
   confirmLabel: string
   onConfirm: () => Promise<unknown>
+  /** What was on screen when the user was asked, which can differ from what is there when they answer. */
+  target: WriteTarget
 }
 
 /** One open file-row context menu (cursor position for the portaled Menu). */
@@ -221,6 +203,8 @@ interface FileMenuState {
   path: string
   staged: boolean
   untracked: boolean
+  /** The checkout that the row is from. */
+  at: WriteTarget
   x: number
   y: number
 }
@@ -674,12 +658,13 @@ export function GitLens(props: GitLensProps) {
   /** The open file-row context menu (cursor position for the portaled Menu). */
   const [fileMenu, setFileMenu] = useState<FileMenuState | null>(null)
   /** The open history-row context menu. */
-  const [historyMenu, setHistoryMenu] = useState<{ entry: CommitRow, x: number, y: number } | null>(null)
+  const [historyMenu, setHistoryMenu] = useState<{ entry: CommitRow, at: WriteTarget, x: number, y: number } | null>(null)
   /** The pending destructive action awaiting confirmation. */
   const [confirm, setConfirm] = useState<ConfirmState | null>(null)
   const [hooksRequest, setHooksRequest] = useState<HooksRequest | null>(null)
   const [naming, setNaming] = useState<NameRequest | null>(null)
-  const [stashOpen, setStashOpen] = useState(false)
+  /** The checkout that the open stash dialog is about. */
+  const [stashTarget, setStashTarget] = useState<WriteTarget | null>(null)
   /**
    * Collapsed directory rows, keyed per GROUP + path: a directory that has
    *  changes on both sides folds independently in each section (and the two
@@ -816,6 +801,13 @@ export function GitLens(props: GitLensProps) {
   if (status.snapshot !== null)
     lastStatus.current.value = status.snapshot
   const snapshot: GitStatusResult | null = status.snapshot ?? lastStatus.current.value
+  /**
+   * Where every Git change goes. A click handler, and a dialog that it opens, must use the one of the render that the
+   * user clicked in: the session can move to another worktree while the dialog is open.
+   */
+  const shown = writeTarget({ sessionId: scope.sessionId, cwd: scope.cwd, ...repoRoot === undefined ? {} : { repoRoot } }, snapshot?.root, statusWorktree, selectedWorktree)
+  const shownRef = useRef(shown)
+  shownRef.current = shown
   const graphAuthor = graphAuthorSelection?.key === statusKey
     ? graphAuthorSelection.value
     : ''
@@ -1039,7 +1031,7 @@ export function GitLens(props: GitLensProps) {
     action: () => Promise<unknown>,
     failure: (reason: unknown) => string = errorMessage,
     onSuccess?: () => void,
-    target: Pick<HooksRequest, 'scope' | 'worktree'> = { scope: gitScopeNow(), worktree: selectedWorktree },
+    target: WriteTarget = shown,
   ): Promise<void> => {
     if (actionLock.current !== null)
       return
@@ -1085,9 +1077,8 @@ export function GitLens(props: GitLensProps) {
   const pushError = (reason: unknown): string => `${t('pushError')}: ${errorMessage(reason)}`
   const pullError = (reason: unknown): string => `${t('pullError')}: ${errorMessage(reason)}`
 
-  const stageEntry = (path: string | undefined, staged: boolean, merge = false): void => {
-    const gitScope = gitScopeNow()
-    const target = selectedWorktree
+  const stageEntry = (path: string | undefined, staged: boolean, merge = false, at = shown): void => {
+    const { scope: gitScope, worktree: target } = at
     // With conflicts, directory/all actions must only touch their own group:
     // git add/reset on the whole directory would silently resolve/reset Merge.
     const rows = staged
@@ -1106,7 +1097,7 @@ export function GitLens(props: GitLensProps) {
           await api.gitUnstage(gitScope, selectedPath, target)
         else await api.gitStage(gitScope, selectedPath, target)
       }
-    }, stageError)
+    }, stageError, undefined, at)
   }
 
   const stageAll = (staged: boolean, merge = false): void => { stageEntry(undefined, staged, merge) }
@@ -1117,7 +1108,7 @@ export function GitLens(props: GitLensProps) {
       return
     setCommitting(true)
     void runAction(
-      () => api.gitCommit(gitScopeNow(), message, selectedWorktree),
+      () => api.gitCommit(shown.scope, message, shown.worktree),
       errorMessage,
       () => { writeDraft('') },
     )
@@ -1144,7 +1135,7 @@ export function GitLens(props: GitLensProps) {
     setSuggesting(true)
     setActionError(null)
     try {
-      const { message } = await api.gitSuggestMessage(gitScopeNow(), commitPromptLanguage(), selectedWorktree)
+      const { message } = await api.gitSuggestMessage(shown.scope, commitPromptLanguage(), shown.worktree)
       if (generation === scopeGen.current)
         writeDraft(message)
     }
@@ -1173,21 +1164,21 @@ export function GitLens(props: GitLensProps) {
    *  split the user's attention.
    */
   const push = (): void => {
-    void runAction(() => api.gitPush(gitScopeNow(), selectedWorktree), pushError)
+    void runAction(() => api.gitPush(shown.scope, shown.worktree), pushError)
   }
 
   /** Pull into the selected checkout (fast-forward only host-side). */
   const pull = (): void => {
-    void runAction(() => api.gitPull(gitScopeNow(), selectedWorktree), pullError)
+    void runAction(() => api.gitPull(shown.scope, shown.worktree), pullError)
   }
 
   const createBranch = (): void => {
-    const gitScope = gitScopeNow()
+    const { scope: gitScope, worktree } = shown
     setNaming({
       title: t('gitBranchCreate'),
       confirmLabel: t('gitBranchCreateConfirm'),
       value: '',
-      onConfirm: (name) => { void runAction(() => api.gitBranchCreate(gitScope, name, selectedWorktree)) },
+      onConfirm: (name) => { void runAction(() => api.gitBranchCreate(gitScope, name, worktree)) },
     })
   }
 
@@ -1203,7 +1194,7 @@ export function GitLens(props: GitLensProps) {
   }
 
   const createWorktree = (): void => {
-    const gitScope = gitScopeNow()
+    const { scope: gitScope, worktree } = shown
     setNaming({
       title: t('gitWorktreeCreate'),
       description: t('gitWorktreeCreateDesc'),
@@ -1213,7 +1204,7 @@ export function GitLens(props: GitLensProps) {
       onConfirm: (name, open) => {
         const generation = scopeGen.current
         void runAction(async () => {
-          const { path } = await api.gitWorktreeAdd(gitScope, name, selectedWorktree)
+          const { path } = await api.gitWorktreeAdd(gitScope, name, worktree)
           // The user may have gone to another session meanwhile. Do not pull them away from it.
           if (canOpenSession && open && generation === scopeGen.current)
             await openSession(path)
@@ -1223,7 +1214,7 @@ export function GitLens(props: GitLensProps) {
   }
 
   const removeWorktree = (target: GitWorktree): void => {
-    const gitScope = gitScopeNow()
+    const gitScope = shown.scope
     runConfirmed({
       title: t('gitWorktreeRemove'),
       description: t('gitWorktreeRemoveDesc', { path: target.path, branch: target.branch }),
@@ -1233,32 +1224,32 @@ export function GitLens(props: GitLensProps) {
   }
 
   const renameBranch = (): void => {
-    const gitScope = gitScopeNow()
+    const { scope: gitScope, worktree } = shown
     setNaming({
       title: t('gitBranchRename'),
       confirmLabel: t('gitBranchRenameConfirm'),
       value: branch,
-      onConfirm: (name) => { void runAction(() => api.gitBranchRename(gitScope, branch, name, selectedWorktree)) },
+      onConfirm: (name) => { void runAction(() => api.gitBranchRename(gitScope, branch, name, worktree)) },
     })
   }
 
   const deleteBranch = (name: string): void => {
-    const gitScope = gitScopeNow()
+    const { scope: gitScope, worktree } = shown
     runConfirmed({
       title: t('gitBranchDelete'),
       description: t('gitBranchDeleteDesc', { branch: name }),
       confirmLabel: t('gitBranchDelete'),
-      onConfirm: () => api.gitBranchDelete(gitScope, name, selectedWorktree),
+      onConfirm: () => api.gitBranchDelete(gitScope, name, worktree),
     })
   }
 
   /** Names the commit first, because it is the one that changes. */
   const amend = async (): Promise<void> => {
-    const gitScope = gitScopeNow()
+    const { scope: gitScope, worktree } = shown
     const generation = scopeGen.current
     const message = commitMsg.trim()
     try {
-      const { subject } = await api.gitCommitInfo(gitScope, 'HEAD', selectedWorktree)
+      const { subject } = await api.gitCommitInfo(gitScope, 'HEAD', worktree)
       if (generation !== scopeGen.current)
         return
       runConfirmed({
@@ -1268,7 +1259,7 @@ export function GitLens(props: GitLensProps) {
           : t('gitAmendMessageDesc', { subject, count: stagedEntries.length, message }),
         confirmLabel: t('gitAmend'),
         onConfirm: async () => {
-          await api.gitAmend(gitScope, message === '' ? undefined : message, selectedWorktree)
+          await api.gitAmend(gitScope, message === '' ? undefined : message, worktree)
           if (message !== '' && generation === scopeGen.current)
             writeDraft('')
         },
@@ -1281,20 +1272,19 @@ export function GitLens(props: GitLensProps) {
   }
 
   const abortOperation = (operation: string): void => {
-    const gitScope = gitScopeNow()
+    const { scope: gitScope, worktree } = shown
     runConfirmed({
       title: t('gitAbort', { operation }),
       description: t('gitAbortDesc', { operation }),
       confirmLabel: t('gitAbort', { operation }),
-      onConfirm: () => api.gitAbort(gitScope, operation, selectedWorktree),
+      onConfirm: () => api.gitAbort(gitScope, operation, worktree),
     })
   }
 
   const sync = (): void => {
     if (!canSync)
       return
-    const gitScope = gitScopeNow()
-    const target = selectedWorktree
+    const { scope: gitScope, worktree: target } = shown
     void runAction(async () => {
       try { await api.gitPull(gitScope, target) }
       catch (reason) { throw new Error(pullError(reason), { cause: reason }) }
@@ -1355,7 +1345,7 @@ export function GitLens(props: GitLensProps) {
     setBusy(true)
     setViewError(null)
     try {
-      await api.gitCheckout(gitScopeNow(), branch, selectedWorktree)
+      await api.gitCheckout(shown.scope, branch, shown.worktree)
       invalidateGitStatus(scope.sessionId)
       if (generation === scopeGen.current)
         await refresh(false)
@@ -1424,8 +1414,8 @@ export function GitLens(props: GitLensProps) {
   }
 
   /** Run one destructive operation after the confirm dialog, then refresh. */
-  const runConfirmed = (confirmState: ConfirmState): void => {
-    setConfirm(confirmState)
+  const runConfirmed = (confirmState: Omit<ConfirmState, 'target'>, target: WriteTarget = shown): void => {
+    setConfirm({ ...confirmState, target })
   }
 
   const confirmPending = (): void => {
@@ -1433,7 +1423,7 @@ export function GitLens(props: GitLensProps) {
     if (pending === null)
       return
     setConfirm(null)
-    void runAction(pending.onConfirm)
+    void runAction(pending.onConfirm, errorMessage, undefined, pending.target)
   }
 
   /**
@@ -1446,7 +1436,7 @@ export function GitLens(props: GitLensProps) {
       title: t('discardTitle'),
       description: t('discardDesc', { path: node.path }),
       confirmLabel: t('discard'),
-      onConfirm: () => api.gitDiscard(gitScopeNow(), node.path, selectedWorktree),
+      onConfirm: () => api.gitDiscard(shown.scope, node.path, shown.worktree),
     })
   }
 
@@ -1464,8 +1454,7 @@ export function GitLens(props: GitLensProps) {
       description,
       confirmLabel,
       onConfirm: async () => {
-        const gitScope = gitScopeNow()
-        const target = selectedWorktree
+        const { scope: gitScope, worktree: target } = shown
         for (const path of paths) await api.gitDiscard(gitScope, path, target)
       },
     })
@@ -1479,7 +1468,7 @@ export function GitLens(props: GitLensProps) {
   const openHistoryMenu = (event: MouseEvent, entry: CommitRow): void => {
     event.preventDefault()
     event.stopPropagation()
-    setHistoryMenu({ entry, x: event.clientX, y: event.clientY })
+    setHistoryMenu({ entry, at: shownRef.current, x: event.clientX, y: event.clientY })
   }
 
   /** The preview ref for one commit. */
@@ -1497,11 +1486,11 @@ export function GitLens(props: GitLensProps) {
     if (selectedRef === null || selectedRef.kind !== 'worktree')
       return false
     return selectedRef.path === path && selectedRef.staged === staged
-      && (selectedRef.worktree ?? '') === (selectedWorktree ?? '')
+      && (selectedRef.worktree ?? '') === (shown.worktree ?? '')
       // A worktree preview ref now always carries the repository root it was
-      // resolved against (`repoRootRef.current ?? snapshot.root`); match the
+      // resolved against (`shown.scope.repoRoot ?? snapshot.root`); match the
       // same resolved root when no child repository was explicitly chosen.
-      && (selectedRef.repoRoot ?? '') === (repoRoot ?? snapshot?.root ?? '')
+      && (selectedRef.repoRoot ?? '') === (shown.scope.repoRoot ?? snapshot?.root ?? '')
   }
 
   const entries = snapshot?.entries ?? NO_ENTRIES
@@ -1615,7 +1604,7 @@ export function GitLens(props: GitLensProps) {
   useEffect(() => {
     rowActions.current = {
       preview: (node, staged) => {
-        onPreview(worktreeRefOf(node.path, isUntrackedStatus(node.status), staged, chosenPathRef.current, repoRootRef.current ?? snapshot?.root))
+        onPreview(worktreeRefOf(node.path, isUntrackedStatus(node.status), staged, shown.worktree, shown.scope.repoRoot ?? snapshot?.root))
       },
       stage: (path, staged, merge) => { stageEntry(path, staged, merge) },
       discard: (node) => { discardEntry(node) },
@@ -1643,6 +1632,7 @@ export function GitLens(props: GitLensProps) {
       path: node.path,
       staged,
       untracked: isUntrackedStatus(node.status),
+      at: shownRef.current,
       x: event.clientX,
       y: event.clientY,
     })
@@ -1901,13 +1891,13 @@ export function GitLens(props: GitLensProps) {
                               else if (id === 'pull')
                                 pull()
                               else if (id === 'fetch')
-                                void runAction(() => api.gitFetch(gitScopeNow(), selectedWorktree), reason => `${t('gitFetchError')}: ${errorMessage(reason)}`)
+                                void runAction(() => api.gitFetch(shown.scope, shown.worktree), reason => `${t('gitFetchError')}: ${errorMessage(reason)}`)
                               else if (id === 'amend')
                                 void amend()
                               else if (id === 'stashes')
-                                setStashOpen(true)
+                                setStashTarget(shown)
                               else if (id === 'hooks')
-                                setHooksRequest({ scope: gitScopeNow(), worktree: selectedWorktree })
+                                setHooksRequest(shown)
                               else if (id === 'branch-create')
                                 createBranch()
                               else if (id === 'branch-rename')
@@ -2257,7 +2247,7 @@ export function GitLens(props: GitLensProps) {
             return
           }
           if (id === 'stage') {
-            stageEntry(target.path, target.staged)
+            stageEntry(target.path, target.staged, false, target.at)
             return
           }
           if (id === 'discard') {
@@ -2265,8 +2255,8 @@ export function GitLens(props: GitLensProps) {
               title: t('discardTitle'),
               description: t('discardDesc', { path: target.path }),
               confirmLabel: t('discard'),
-              onConfirm: () => api.gitDiscard(gitScopeNow(), target.path, selectedWorktree),
-            })
+              onConfirm: () => api.gitDiscard(target.at.scope, target.path, target.at.worktree),
+            }, target.at)
             return
           }
           if (id === 'relative') {
@@ -2347,8 +2337,8 @@ export function GitLens(props: GitLensProps) {
               title: t('revertTitle'),
               description: t('revertDesc', { subject: target.entry.subject }),
               confirmLabel: t('revertCommit'),
-              onConfirm: () => api.gitRevert(gitScopeNow(), target.entry.hashFull, selectedWorktree),
-            })
+              onConfirm: () => api.gitRevert(target.at.scope, target.entry.hashFull, target.at.worktree),
+            }, target.at)
             return
           }
           if (id === 'cherryPick') {
@@ -2356,8 +2346,8 @@ export function GitLens(props: GitLensProps) {
               title: t('cherryPickTitle'),
               description: t('cherryPickDesc', { subject: target.entry.subject }),
               confirmLabel: t('cherryPickCommit'),
-              onConfirm: () => api.gitCherryPick(gitScopeNow(), target.entry.hashFull, selectedWorktree),
-            })
+              onConfirm: () => api.gitCherryPick(target.at.scope, target.entry.hashFull, target.at.worktree),
+            }, target.at)
           }
         }}
         portal
@@ -2371,29 +2361,28 @@ export function GitLens(props: GitLensProps) {
 
       {hooksRequest !== null && <HooksDialog request={hooksRequest} onClose={() => { setHooksRequest(null) }} />}
       {naming !== null && <NameDialog request={naming} onClose={() => { setNaming(null) }} />}
-      {stashOpen && (
+      {stashTarget !== null && (
         <StashDialog
-          scope={gitScopeNow()}
-          worktree={selectedWorktree}
+          scope={stashTarget.scope}
+          worktree={stashTarget.worktree}
           dirty={entries.length > 0}
-          onClose={() => { setStashOpen(false) }}
+          onClose={() => { setStashTarget(null) }}
           onStash={(message, untracked) => {
-            setStashOpen(false)
-            void runAction(() => api.gitStash(gitScopeNow(), message, untracked, selectedWorktree))
+            setStashTarget(null)
+            void runAction(() => api.gitStash(stashTarget.scope, message, untracked, stashTarget.worktree), errorMessage, undefined, stashTarget)
           }}
           onApply={(stash) => {
-            setStashOpen(false)
-            void runAction(() => api.gitStashApply(gitScopeNow(), stash.id, selectedWorktree))
+            setStashTarget(null)
+            void runAction(() => api.gitStashApply(stashTarget.scope, stash.id, stashTarget.worktree), errorMessage, undefined, stashTarget)
           }}
           onDrop={(stash) => {
-            setStashOpen(false)
-            const gitScope = gitScopeNow()
+            setStashTarget(null)
             runConfirmed({
               title: t('gitStashDropTitle'),
               description: t('gitStashDropDesc', { message: stash.message }),
               confirmLabel: t('gitStashDrop'),
-              onConfirm: () => api.gitStashDrop(gitScope, stash.id, selectedWorktree),
-            })
+              onConfirm: () => api.gitStashDrop(stashTarget.scope, stash.id, stashTarget.worktree),
+            }, stashTarget)
           }}
         />
       )}

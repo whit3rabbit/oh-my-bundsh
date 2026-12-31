@@ -16250,6 +16250,56 @@ window.__ModuleLoader__.load({
 			});
 		}
 		//#endregion
+		//#region src/client/changes/write-target.ts
+		/**
+		* One checkout root in the form comparisons use: `git rev-parse` reports
+		*  forward slashes, React state may carry the shell's backslashes, Windows
+		*  folds case, and a trailing separator means the same directory.
+		*
+		*  Case folds only for Windows spellings. POSIX keeps case: a container
+		*  workspace can legally hold `Foo` and `foo` as two different checkouts, and
+		*  folding would light up both chips.
+		*/
+		function rootKey(value) {
+			const key = (value ?? "").replaceAll("\\", "/").replace(/\/+$/, "");
+			return /^[a-z]:\//i.test(key) ? key.toLowerCase() : key;
+		}
+		/** Whether two spellings name the SAME checkout root. */
+		function sameRepoRoot(left, right) {
+			return rootKey(left) === rootKey(right);
+		}
+		/**
+		* Name the checkout that is on screen, so that the host never chooses one: it follows the agent, and even a file that
+		* the agent reads in another worktree moves it there.
+		*
+		* A worktree that was selected is named as such, and is changed wherever the session is. Otherwise the panel follows the
+		* session, and the root goes along as the repository: the host refuses when the session has moved on.
+		* @param scope - the session, with the repository that the user picked, if any.
+		* @param root - what the status on screen is about.
+		* @param statusWorktree - the worktree that this status was asked for, if it does not just follow the session.
+		* @param selectedWorktree - the selected one. The first listing selects the session's own, so it can be out of date.
+		*/
+		function writeTarget(scope, root, statusWorktree, selectedWorktree) {
+			if (statusWorktree !== void 0) return {
+				scope,
+				worktree: statusWorktree
+			};
+			if (root === void 0) return {
+				scope,
+				worktree: void 0
+			};
+			return sameRepoRoot(selectedWorktree, root) ? {
+				scope,
+				worktree: selectedWorktree
+			} : {
+				scope: {
+					...scope,
+					repoRoot: root
+				},
+				worktree: void 0
+			};
+		}
+		//#endregion
 		//#region src/client/changes/git-lens.tsx
 		/**
 		* Source Control inside the unchanged changes-tab shell: independent Changes
@@ -16318,23 +16368,6 @@ window.__ModuleLoader__.load({
 		}
 		function errorMessage(reason) {
 			return reason instanceof Error ? reason.message : String(reason);
-		}
-		/**
-		* One checkout root in the form comparisons use: `git rev-parse` reports
-		*  forward slashes, React state may carry the shell's backslashes, Windows
-		*  folds case, and a trailing separator means the same directory.
-		*
-		*  Case folds only for Windows spellings. POSIX keeps case: a container
-		*  workspace can legally hold `Foo` and `foo` as two different checkouts, and
-		*  folding would light up both chips.
-		*/
-		function rootKey(value) {
-			const key = (value ?? "").replaceAll("\\", "/").replace(/\/+$/, "");
-			return /^[a-z]:\//i.test(key) ? key.toLowerCase() : key;
-		}
-		/** Whether two spellings name the SAME checkout root. */
-		function sameRepoRoot(left, right) {
-			return rootKey(left) === rootKey(right);
 		}
 		/**
 		* Whether two inventory listings say the same thing. Every listing pass answers
@@ -16743,7 +16776,8 @@ window.__ModuleLoader__.load({
 			const [confirm, setConfirm] = (0, react.useState)(null);
 			const [hooksRequest, setHooksRequest] = (0, react.useState)(null);
 			const [naming, setNaming] = (0, react.useState)(null);
-			const [stashOpen, setStashOpen] = (0, react.useState)(false);
+			/** The checkout that the open stash dialog is about. */
+			const [stashTarget, setStashTarget] = (0, react.useState)(null);
 			/**
 			* Collapsed directory rows, keyed per GROUP + path: a directory that has
 			*  changes on both sides folds independently in each section (and the two
@@ -16878,6 +16912,17 @@ window.__ModuleLoader__.load({
 			};
 			if (status.snapshot !== null) lastStatus.current.value = status.snapshot;
 			const snapshot = status.snapshot ?? lastStatus.current.value;
+			/**
+			* Where every Git change goes. A click handler, and a dialog that it opens, must use the one of the render that the
+			* user clicked in: the session can move to another worktree while the dialog is open.
+			*/
+			const shown = writeTarget({
+				sessionId: scope.sessionId,
+				cwd: scope.cwd,
+				...repoRoot === void 0 ? {} : { repoRoot }
+			}, snapshot?.root, statusWorktree, selectedWorktree);
+			const shownRef = (0, react.useRef)(shown);
+			shownRef.current = shown;
 			const graphAuthor = graphAuthorSelection?.key === statusKey ? graphAuthorSelection.value : "";
 			const actualRoot = snapshot?.root;
 			const resolvedRepository = (actualRoot === void 0 ? void 0 : repoChoices.find((root) => sameRepoRoot(root, actualRoot))) ?? actualRoot;
@@ -17043,10 +17088,7 @@ window.__ModuleLoader__.load({
 				mode: "self-scheduling"
 			});
 			/** Lock one target's mutation and refresh even a partially failed sync. */
-			const runAction = async (action, failure = errorMessage, onSuccess, target = {
-				scope: gitScopeNow(),
-				worktree: selectedWorktree
-			}) => {
+			const runAction = async (action, failure = errorMessage, onSuccess, target = shown) => {
 				if (actionLock.current !== null) return;
 				const lock = Symbol();
 				actionLock.current = lock;
@@ -17084,15 +17126,14 @@ window.__ModuleLoader__.load({
 			*/
 			const pushError = (reason) => `${t("pushError")}: ${errorMessage(reason)}`;
 			const pullError = (reason) => `${t("pullError")}: ${errorMessage(reason)}`;
-			const stageEntry = (path, staged, merge = false) => {
-				const gitScope = gitScopeNow();
-				const target = selectedWorktree;
+			const stageEntry = (path, staged, merge = false, at = shown) => {
+				const { scope: gitScope, worktree: target } = at;
 				const rows = staged ? stagedEntries : merge || mergeEntries.some((entry) => entry.path === path) ? mergeEntries : unstagedEntries;
 				const paths = mergeEntries.length === 0 ? [path] : rows.filter((entry) => path === void 0 || entry.path === path || entry.path.startsWith(`${path}/`)).map((entry) => entry.path);
 				runAction(async () => {
 					for (const selectedPath of paths) if (staged) await api.gitUnstage(gitScope, selectedPath, target);
 					else await api.gitStage(gitScope, selectedPath, target);
-				}, stageError);
+				}, stageError, void 0, at);
 			};
 			const stageAll = (staged, merge = false) => {
 				stageEntry(void 0, staged, merge);
@@ -17101,7 +17142,7 @@ window.__ModuleLoader__.load({
 				const message = commitMsg.trim();
 				if (!canCommit || actionLock.current) return;
 				setCommitting(true);
-				runAction(() => api.gitCommit(gitScopeNow(), message, selectedWorktree), errorMessage, () => {
+				runAction(() => api.gitCommit(shown.scope, message, shown.worktree), errorMessage, () => {
 					writeDraft("");
 				});
 			};
@@ -17122,7 +17163,7 @@ window.__ModuleLoader__.load({
 				setSuggesting(true);
 				setActionError(null);
 				try {
-					const { message } = await api.gitSuggestMessage(gitScopeNow(), commitPromptLanguage(), selectedWorktree);
+					const { message } = await api.gitSuggestMessage(shown.scope, commitPromptLanguage(), shown.worktree);
 					if (generation === scopeGen.current) writeDraft(message);
 				} catch (reason) {
 					if (generation !== scopeGen.current) return;
@@ -17142,20 +17183,20 @@ window.__ModuleLoader__.load({
 			*  split the user's attention.
 			*/
 			const push = () => {
-				runAction(() => api.gitPush(gitScopeNow(), selectedWorktree), pushError);
+				runAction(() => api.gitPush(shown.scope, shown.worktree), pushError);
 			};
 			/** Pull into the selected checkout (fast-forward only host-side). */
 			const pull = () => {
-				runAction(() => api.gitPull(gitScopeNow(), selectedWorktree), pullError);
+				runAction(() => api.gitPull(shown.scope, shown.worktree), pullError);
 			};
 			const createBranch = () => {
-				const gitScope = gitScopeNow();
+				const { scope: gitScope, worktree } = shown;
 				setNaming({
 					title: t("gitBranchCreate"),
 					confirmLabel: t("gitBranchCreateConfirm"),
 					value: "",
 					onConfirm: (name) => {
-						runAction(() => api.gitBranchCreate(gitScope, name, selectedWorktree));
+						runAction(() => api.gitBranchCreate(gitScope, name, worktree));
 					}
 				});
 			};
@@ -17171,7 +17212,7 @@ window.__ModuleLoader__.load({
 				}
 			};
 			const createWorktree = () => {
-				const gitScope = gitScopeNow();
+				const { scope: gitScope, worktree } = shown;
 				setNaming({
 					title: t("gitWorktreeCreate"),
 					description: t("gitWorktreeCreateDesc"),
@@ -17181,14 +17222,14 @@ window.__ModuleLoader__.load({
 					onConfirm: (name, open) => {
 						const generation = scopeGen.current;
 						runAction(async () => {
-							const { path } = await api.gitWorktreeAdd(gitScope, name, selectedWorktree);
+							const { path } = await api.gitWorktreeAdd(gitScope, name, worktree);
 							if (canOpenSession && open && generation === scopeGen.current) await openSession(path);
 						});
 					}
 				});
 			};
 			const removeWorktree = (target) => {
-				const gitScope = gitScopeNow();
+				const gitScope = shown.scope;
 				runConfirmed({
 					title: t("gitWorktreeRemove"),
 					description: t("gitWorktreeRemoveDesc", {
@@ -17200,32 +17241,32 @@ window.__ModuleLoader__.load({
 				});
 			};
 			const renameBranch = () => {
-				const gitScope = gitScopeNow();
+				const { scope: gitScope, worktree } = shown;
 				setNaming({
 					title: t("gitBranchRename"),
 					confirmLabel: t("gitBranchRenameConfirm"),
 					value: branch,
 					onConfirm: (name) => {
-						runAction(() => api.gitBranchRename(gitScope, branch, name, selectedWorktree));
+						runAction(() => api.gitBranchRename(gitScope, branch, name, worktree));
 					}
 				});
 			};
 			const deleteBranch = (name) => {
-				const gitScope = gitScopeNow();
+				const { scope: gitScope, worktree } = shown;
 				runConfirmed({
 					title: t("gitBranchDelete"),
 					description: t("gitBranchDeleteDesc", { branch: name }),
 					confirmLabel: t("gitBranchDelete"),
-					onConfirm: () => api.gitBranchDelete(gitScope, name, selectedWorktree)
+					onConfirm: () => api.gitBranchDelete(gitScope, name, worktree)
 				});
 			};
 			/** Names the commit first, because it is the one that changes. */
 			const amend = async () => {
-				const gitScope = gitScopeNow();
+				const { scope: gitScope, worktree } = shown;
 				const generation = scopeGen.current;
 				const message = commitMsg.trim();
 				try {
-					const { subject } = await api.gitCommitInfo(gitScope, "HEAD", selectedWorktree);
+					const { subject } = await api.gitCommitInfo(gitScope, "HEAD", worktree);
 					if (generation !== scopeGen.current) return;
 					runConfirmed({
 						title: t("gitAmend"),
@@ -17239,7 +17280,7 @@ window.__ModuleLoader__.load({
 						}),
 						confirmLabel: t("gitAmend"),
 						onConfirm: async () => {
-							await api.gitAmend(gitScope, message === "" ? void 0 : message, selectedWorktree);
+							await api.gitAmend(gitScope, message === "" ? void 0 : message, worktree);
 							if (message !== "" && generation === scopeGen.current) writeDraft("");
 						}
 					});
@@ -17248,18 +17289,17 @@ window.__ModuleLoader__.load({
 				}
 			};
 			const abortOperation = (operation) => {
-				const gitScope = gitScopeNow();
+				const { scope: gitScope, worktree } = shown;
 				runConfirmed({
 					title: t("gitAbort", { operation }),
 					description: t("gitAbortDesc", { operation }),
 					confirmLabel: t("gitAbort", { operation }),
-					onConfirm: () => api.gitAbort(gitScope, operation, selectedWorktree)
+					onConfirm: () => api.gitAbort(gitScope, operation, worktree)
 				});
 			};
 			const sync = () => {
 				if (!canSync) return;
-				const gitScope = gitScopeNow();
-				const target = selectedWorktree;
+				const { scope: gitScope, worktree: target } = shown;
 				runAction(async () => {
 					try {
 						await api.gitPull(gitScope, target);
@@ -17314,7 +17354,7 @@ window.__ModuleLoader__.load({
 				setBusy(true);
 				setViewError(null);
 				try {
-					await api.gitCheckout(gitScopeNow(), branch, selectedWorktree);
+					await api.gitCheckout(shown.scope, branch, shown.worktree);
 					invalidateGitStatus(scope.sessionId);
 					if (generation === scopeGen.current) await refresh(false);
 				} catch (reason) {
@@ -17391,14 +17431,17 @@ window.__ModuleLoader__.load({
 				});
 			};
 			/** Run one destructive operation after the confirm dialog, then refresh. */
-			const runConfirmed = (confirmState) => {
-				setConfirm(confirmState);
+			const runConfirmed = (confirmState, target = shown) => {
+				setConfirm({
+					...confirmState,
+					target
+				});
 			};
 			const confirmPending = () => {
 				const pending = confirm;
 				if (pending === null) return;
 				setConfirm(null);
-				runAction(pending.onConfirm);
+				runAction(pending.onConfirm, errorMessage, void 0, pending.target);
 			};
 			/**
 			* Arm the confirmation for one unstaged row's discard. The same dialog the
@@ -17410,7 +17453,7 @@ window.__ModuleLoader__.load({
 					title: t("discardTitle"),
 					description: t("discardDesc", { path: node.path }),
 					confirmLabel: t("discard"),
-					onConfirm: () => api.gitDiscard(gitScopeNow(), node.path, selectedWorktree)
+					onConfirm: () => api.gitDiscard(shown.scope, node.path, shown.worktree)
 				});
 			};
 			/**
@@ -17426,8 +17469,7 @@ window.__ModuleLoader__.load({
 					description,
 					confirmLabel,
 					onConfirm: async () => {
-						const gitScope = gitScopeNow();
-						const target = selectedWorktree;
+						const { scope: gitScope, worktree: target } = shown;
 						for (const path of paths) await api.gitDiscard(gitScope, path, target);
 					}
 				});
@@ -17441,6 +17483,7 @@ window.__ModuleLoader__.load({
 				event.stopPropagation();
 				setHistoryMenu({
 					entry,
+					at: shownRef.current,
 					x: event.clientX,
 					y: event.clientY
 				});
@@ -17457,7 +17500,7 @@ window.__ModuleLoader__.load({
 			/** Whether a worktree row is the one currently previewed. */
 			const isPreviewedWorktree = (path, staged) => {
 				if (selectedRef === null || selectedRef.kind !== "worktree") return false;
-				return selectedRef.path === path && selectedRef.staged === staged && (selectedRef.worktree ?? "") === (selectedWorktree ?? "") && (selectedRef.repoRoot ?? "") === (repoRoot ?? snapshot?.root ?? "");
+				return selectedRef.path === path && selectedRef.staged === staged && (selectedRef.worktree ?? "") === (shown.worktree ?? "") && (selectedRef.repoRoot ?? "") === (shown.scope.repoRoot ?? snapshot?.root ?? "");
 			};
 			const entries = snapshot?.entries ?? NO_ENTRIES;
 			const contentKey = (0, react.useMemo)(() => entriesKey(entries), [entries]);
@@ -17534,7 +17577,7 @@ window.__ModuleLoader__.load({
 			(0, react.useEffect)(() => {
 				rowActions.current = {
 					preview: (node, staged) => {
-						onPreview(worktreeRefOf(node.path, isUntrackedStatus(node.status), staged, chosenPathRef.current, repoRootRef.current ?? snapshot?.root));
+						onPreview(worktreeRefOf(node.path, isUntrackedStatus(node.status), staged, shown.worktree, shown.scope.repoRoot ?? snapshot?.root));
 					},
 					stage: (path, staged, merge) => {
 						stageEntry(path, staged, merge);
@@ -17567,6 +17610,7 @@ window.__ModuleLoader__.load({
 					path: node.path,
 					staged,
 					untracked: isUntrackedStatus(node.status),
+					at: shownRef.current,
 					x: event.clientX,
 					y: event.clientY
 				});
@@ -17863,13 +17907,10 @@ window.__ModuleLoader__.load({
 																setMoreMenu(null);
 																if (id === "push") push();
 																else if (id === "pull") pull();
-																else if (id === "fetch") runAction(() => api.gitFetch(gitScopeNow(), selectedWorktree), (reason) => `${t("gitFetchError")}: ${errorMessage(reason)}`);
+																else if (id === "fetch") runAction(() => api.gitFetch(shown.scope, shown.worktree), (reason) => `${t("gitFetchError")}: ${errorMessage(reason)}`);
 																else if (id === "amend") amend();
-																else if (id === "stashes") setStashOpen(true);
-																else if (id === "hooks") setHooksRequest({
-																	scope: gitScopeNow(),
-																	worktree: selectedWorktree
-																});
+																else if (id === "stashes") setStashTarget(shown);
+																else if (id === "hooks") setHooksRequest(shown);
 																else if (id === "branch-create") createBranch();
 																else if (id === "branch-rename") renameBranch();
 																else if (id.startsWith("delete:")) deleteBranch(id.slice(7));
@@ -18209,7 +18250,7 @@ window.__ModuleLoader__.load({
 								return;
 							}
 							if (id === "stage") {
-								stageEntry(target.path, target.staged);
+								stageEntry(target.path, target.staged, false, target.at);
 								return;
 							}
 							if (id === "discard") {
@@ -18217,8 +18258,8 @@ window.__ModuleLoader__.load({
 									title: t("discardTitle"),
 									description: t("discardDesc", { path: target.path }),
 									confirmLabel: t("discard"),
-									onConfirm: () => api.gitDiscard(gitScopeNow(), target.path, selectedWorktree)
-								});
+									onConfirm: () => api.gitDiscard(target.at.scope, target.path, target.at.worktree)
+								}, target.at);
 								return;
 							}
 							if (id === "relative") {
@@ -18301,16 +18342,16 @@ window.__ModuleLoader__.load({
 									title: t("revertTitle"),
 									description: t("revertDesc", { subject: target.entry.subject }),
 									confirmLabel: t("revertCommit"),
-									onConfirm: () => api.gitRevert(gitScopeNow(), target.entry.hashFull, selectedWorktree)
-								});
+									onConfirm: () => api.gitRevert(target.at.scope, target.entry.hashFull, target.at.worktree)
+								}, target.at);
 								return;
 							}
 							if (id === "cherryPick") runConfirmed({
 								title: t("cherryPickTitle"),
 								description: t("cherryPickDesc", { subject: target.entry.subject }),
 								confirmLabel: t("cherryPickCommit"),
-								onConfirm: () => api.gitCherryPick(gitScopeNow(), target.entry.hashFull, selectedWorktree)
-							});
+								onConfirm: () => api.gitCherryPick(target.at.scope, target.entry.hashFull, target.at.worktree)
+							}, target.at);
 						},
 						portal: true,
 						compact: true,
@@ -18333,30 +18374,29 @@ window.__ModuleLoader__.load({
 							setNaming(null);
 						}
 					}),
-					stashOpen && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(StashDialog, {
-						scope: gitScopeNow(),
-						worktree: selectedWorktree,
+					stashTarget !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(StashDialog, {
+						scope: stashTarget.scope,
+						worktree: stashTarget.worktree,
 						dirty: entries.length > 0,
 						onClose: () => {
-							setStashOpen(false);
+							setStashTarget(null);
 						},
 						onStash: (message, untracked) => {
-							setStashOpen(false);
-							runAction(() => api.gitStash(gitScopeNow(), message, untracked, selectedWorktree));
+							setStashTarget(null);
+							runAction(() => api.gitStash(stashTarget.scope, message, untracked, stashTarget.worktree), errorMessage, void 0, stashTarget);
 						},
 						onApply: (stash) => {
-							setStashOpen(false);
-							runAction(() => api.gitStashApply(gitScopeNow(), stash.id, selectedWorktree));
+							setStashTarget(null);
+							runAction(() => api.gitStashApply(stashTarget.scope, stash.id, stashTarget.worktree), errorMessage, void 0, stashTarget);
 						},
 						onDrop: (stash) => {
-							setStashOpen(false);
-							const gitScope = gitScopeNow();
+							setStashTarget(null);
 							runConfirmed({
 								title: t("gitStashDropTitle"),
 								description: t("gitStashDropDesc", { message: stash.message }),
 								confirmLabel: t("gitStashDrop"),
-								onConfirm: () => api.gitStashDrop(gitScope, stash.id, selectedWorktree)
-							});
+								onConfirm: () => api.gitStashDrop(stashTarget.scope, stash.id, stashTarget.worktree)
+							}, stashTarget);
 						}
 					}),
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ConfirmDialog, {
