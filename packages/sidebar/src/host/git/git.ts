@@ -1081,11 +1081,17 @@ export async function repoRoot(cwd: string, selected?: string): Promise<string> 
   return roots[0]!
 }
 
-/** Like {@link repoRoot}, but never another repository than the selected one: the change would land there. */
+/**
+ * Like {@link repoRoot}, but never another repository than the selected one: the change would land there. The page also
+ * sends the checkout that it shows, because `cwd` follows the agent into another worktree without the user seeing it yet.
+ */
 export async function writeRoot(cwd: string, selected?: string): Promise<string> {
   const root = await repoRoot(cwd, selected)
-  if (selected !== undefined && pathIdentity(root) !== pathIdentity(selected))
+  if (selected !== undefined && pathIdentity(root) !== pathIdentity(selected)) {
+    if (await lstat(join(selected, '.git')).then(() => true, () => false))
+      throw new GitCommandError(`the session moved to another worktree, "${root}", so nothing was done in "${selected}"`, 'git-error', 'rev-parse')
     throw new GitCommandError(`the selected repository "${selected}" is no longer in this workspace`, 'git-error', 'rev-parse')
+  }
   return root
 }
 

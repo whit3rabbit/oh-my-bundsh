@@ -177,8 +177,8 @@ describe('a click of the user', () => {
       expect(writes).toHaveLength(1)
       return failure?.code
     }
-    expect([await merge(missing(405)), await merge(missing(401)), await merge(missing(409)), await merge(missing(409), MIDDLE), await merge(missing(502)), await merge(LOST)])
-      .toEqual(['failed', 'unauthenticated', 'failed', 'stale', 'unknown', 'unknown'])
+    expect([await merge(missing(405)), await merge(missing(401)), await merge(missing(408)), await merge(missing(409)), await merge(missing(409), MIDDLE), await merge(missing(502)), await merge(LOST)])
+      .toEqual(['failed', 'unauthenticated', 'unknown', 'failed', 'stale', 'unknown', 'unknown'])
   })
 
   test('does not reach a server that is not in the list', async () => {
@@ -358,6 +358,7 @@ describe('a new pull request', () => {
   test('is opened once, and not when the branch has one', async () => {
     expect(await create({ [path]: { number: 30 } })).toEqual([[30, false], ['Add it']])
     expect(await create({ [path]: { number: 30 } }, { draft: true })).toEqual([[30, false], ['WIP: Add it']])
+    expect(await create({ [path]: { number: 30 } }, { draft: true, title: 'WIP: Add it' })).toEqual([[30, false], ['WIP: Add it']])
     expect(await create({ [`${at}/pulls`]: [opened] })).toEqual([[9, true], []])
     expect(await create({ [`${at}/pulls`]: missing(401) })).toEqual(['unauthenticated', []])
   })
@@ -543,6 +544,7 @@ describe.skipIf(process.platform === 'win32')('gt', () => {
       const { GiteaApi } = await import('../packages/forge/src/gitea/gt.ts')
       const api = new GiteaApi(async () => { gtCalled = true; return { code: 1, stdout: '', stderr: 'should not run' } }, () => ({
         tokenFor: async (kind, host) => kind === 'gitea' && host === 'gitea.example.com' ? { token: 'gt-pat-12345', source: 'pat' } : undefined,
+        describe: async () => ({ hasPat: true, envAllowed: false }),
       }))
       expect(await api.json('gitea.example.com', 'user', signal)).toEqual({ body: { login: 'ada' } })
       expect(await api.write('gitea.example.com', 'POST', 'repos/a/b/issues/1/comments', { body: 'hi' }, signal)).toEqual({ body: { id: 99 } })
@@ -553,5 +555,24 @@ describe.skipIf(process.platform === 'win32')('gt', () => {
     } finally {
       globalThis.fetch = realFetch
     }
+  })
+
+  test('with a token, a change without a clear answer is not safe to send again, and a short page is not the last', async () => {
+    const { GiteaApi } = await import('../packages/forge/src/gitea/gt.ts')
+    const answers: (() => Response)[] = []
+    const api = new GiteaApi(async () => { throw new Error('gt must not run') }, () => ({ tokenFor: async () => ({ token: 'x'.repeat(8), source: 'pat' }), describe: async () => ({ hasPat: true, envAllowed: false }) }), (async () => answers.shift()!()) as unknown as typeof fetch)
+    const write = async (answer: () => Response): Promise<unknown> => {
+      answers.push(answer)
+      return api.write('gitea.example.com', 'POST', 'x', {}, signal)
+    }
+    expect(await write(() => new Response('', { status: 408 }))).toMatchObject({ code: 'unknown', status: 408 })
+    expect(await write(() => new Response('', { status: 502 }))).toMatchObject({ code: 'unknown' })
+    expect(await write(() => new Response('', { status: 422 }))).toMatchObject({ code: 'failed' })
+    expect(await write(() => new Response(new ReadableStream({ start: (stream) => { stream.error(new Error('connection lost')) } })))).toMatchObject({ code: 'unknown' })
+    const [next, last] = ['<https://x>; rel="next"', '<https://x>; rel="first"']
+    answers.push(() => Response.json([1, 2], { headers: { link: next } }), () => Response.json([3], { headers: { link: last } }))
+    expect(await api.pages('gitea.example.com', 'x?limit=50', 5, signal)).toEqual([[1, 2], [3]])
+    answers.push(() => Response.json([1, 2], { headers: { 'x-total-count': '3' } }), () => Response.json([3], { headers: { 'x-total-count': '3' } }))
+    expect(await api.pages('gitea.example.com', 'x?limit=50', 5, signal)).toEqual([[1, 2], [3]])
   })
 })

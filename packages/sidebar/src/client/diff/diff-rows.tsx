@@ -216,6 +216,18 @@ export function DiffRows({ segments, lang, resolveFold, comment, split: wanted =
     }
     const isLong = row.text.length > FOLD_THRESHOLD
     const isFolded = isLong && !expandedLines.has(rowKey)
+    const toggleLine = (): void => {
+      setExpandedLines((prev) => {
+        const next = new Set(prev)
+        if (next.has(rowKey))
+          next.delete(rowKey)
+        else next.add(rowKey)
+        return next
+      })
+    }
+    const lineTabStop = isLong && !lineStops.has(side)
+    if (lineTabStop)
+      lineStops.add(side)
     const blockEntry = blockEntries.get(row) ?? false
     // Over-budget rows skip tokenization and full-text rendering entirely:
     // see MAX_RENDERED_LINE_CHARS. The '…' is the truncation signal both
@@ -232,15 +244,7 @@ export function DiffRows({ segments, lang, resolveFold, comment, split: wanted =
         data-side={side}
         data-folded={isFolded ? 'true' : undefined}
         onClick={isLong
-          ? () => {
-              setExpandedLines((prev) => {
-                const next = new Set(prev)
-                if (next.has(rowKey))
-                  next.delete(rowKey)
-                else next.add(rowKey)
-                return next
-              })
-            }
+          ? toggleLine
           : undefined}
         title={isFolded
           ? preview ?? row.text
@@ -261,6 +265,24 @@ export function DiffRows({ segments, lang, resolveFold, comment, split: wanted =
             }}
           >
             +
+          </button>
+        )}
+        {/* What a click on the row does, for the keyboard and screen readers. */}
+        {isLong && (
+          <button
+            type="button"
+            className={css.lineButton}
+            // One stop for the Tab key per column, like the comment buttons.
+            tabIndex={lineTabStop ? 0 : -1}
+            data-side={side}
+            aria-expanded={!isFolded}
+            aria-label={`${t('diffLineWhole')} ${String((side === 'left' ? row.oldLine : row.newLine) ?? row.oldLine ?? '')}`}
+            onClick={(event) => {
+              event.stopPropagation()
+              toggleLine()
+            }}
+          >
+            {isFolded ? '+' : '-'}
           </button>
         )}
         {side !== 'right' && number(row.oldLine)}
@@ -333,6 +355,8 @@ export function DiffRows({ segments, lang, resolveFold, comment, split: wanted =
   const firstHunk = segments.findIndex(segment => segment.kind === 'hunk')
   let renderedRows = 0
   let hunkIndex = -1
+  /** The columns whose first long line is rendered: its button is the Tab stop of the column. */
+  const lineStops = new Set<Side | undefined>()
   const renderSegment = (segment: DiffSegment, segIndex: number): ReactNode => {
     if (segment.kind === 'hunk') {
       hunkIndex += 1
@@ -349,17 +373,10 @@ export function DiffRows({ segments, lang, resolveFold, comment, split: wanted =
         </div>
       )
     }
-    if (foldFailed.has(segIndex)) {
-      // The on-demand fetch failed: a quiet, non-clickable marker — the
-      // expansion promise is gone, so no interaction is promised either.
-      return (
-        <div key={`fold-${String(segIndex)}`} className={css.foldRow}>
-          <span className={css.foldMarker} title={t('changesContext')}>
-            {t('changesFoldUnavailable')}
-          </span>
-        </div>
-      )
-    }
+    // The on-demand fetch failed: a quiet, non-clickable marker — the
+    // expansion promise is gone, so no interaction is promised either. It stays
+    // a button, because the one that was pressed has the focus.
+    const failed = foldFailed.has(segIndex)
     const resolvedRows = foldData.get(segIndex)
     const expandable = (segment.rows !== undefined || resolvedRows !== undefined || resolveFold !== undefined) && segment.count >= MIN_FOLD
     if (!expandable) {
@@ -379,9 +396,9 @@ export function DiffRows({ segments, lang, resolveFold, comment, split: wanted =
       <div
         key={`fold-${String(segIndex)}`}
         className={css.foldRow}
-        data-expandable={loading ? undefined : 'true'}
+        data-expandable={loading || failed ? undefined : 'true'}
         data-expanded={isExpanded ? 'true' : undefined}
-        onClick={loading
+        onClick={loading || failed
           ? undefined
           : () => {
               if (revealed !== undefined) {
@@ -416,31 +433,40 @@ export function DiffRows({ segments, lang, resolveFold, comment, split: wanted =
               )
             }}
       >
-        {isExpanded && revealed !== undefined
-          ? renderRows(revealed, segIndex).nodes
-          : (
-              <span className={css.foldMarker} title={t('changesContext')}>
-                {loading
-                  ? t('changesFoldLoading')
-                  : t('changesFold', { count: segment.count })}
-              </span>
-            )}
+        {/* No handler of its own: its click reaches the row, like one beside it. */}
+        <button
+          type="button"
+          className={css.foldMarker}
+          title={t('changesContext')}
+          aria-expanded={isExpanded}
+          aria-disabled={loading || failed ? true : undefined}
+        >
+          {failed
+            ? t('changesFoldUnavailable')
+            : loading
+              ? t('changesFoldLoading')
+              : t(isExpanded ? 'changesFoldHide' : 'changesFold', { count: segment.count })}
+        </button>
+        {isExpanded && revealed !== undefined && renderRows(revealed, segIndex).nodes}
       </div>
     )
   }
 
   const moveFocus = (event: KeyboardEvent<HTMLDivElement>): void => {
     const from = event.target as HTMLButtonElement
+    const kind = [css.commentButton, css.lineButton].find(name => name !== undefined && from.classList.contains(name))
+    if (kind === undefined)
+      return
     const { side } = from.dataset
     if (side !== undefined && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
       event.preventDefault()
-      from.closest(`.${css.pair}`)?.querySelector<HTMLButtonElement>(`button[data-side="${event.key === 'ArrowLeft' ? 'left' : 'right'}"]`)?.focus()
+      from.closest(`.${css.pair}`)?.querySelector<HTMLButtonElement>(`.${kind}[data-side="${event.key === 'ArrowLeft' ? 'left' : 'right'}"]`)?.focus()
       return
     }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
       return
     // Up and down stay in the column.
-    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(`.${css.commentButton}`)].filter(button => button.dataset.side === side)
+    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(`.${kind}`)].filter(button => button.dataset.side === side)
     const at = buttons.indexOf(from)
     if (at === -1)
       return
@@ -453,7 +479,7 @@ export function DiffRows({ segments, lang, resolveFold, comment, split: wanted =
     ? s.rows.length
     : 0), 0) - renderedRows
   return (
-    <div className={css.rows} onKeyDown={comment === undefined ? undefined : moveFocus}>
+    <div className={css.rows} onKeyDown={moveFocus}>
       {parts}
       {hiddenRows > 0 && (
         <ActionButton size="sm" className={css.expand} onClick={() => { setExpandedAll(true) }}>

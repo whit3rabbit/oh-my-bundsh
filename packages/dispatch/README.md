@@ -39,13 +39,17 @@ A task from `dispatch_task` or `/fork --ro` cannot change files, start helpers o
 
 **You cannot widen the task's permissions either.** `/permission` with a wider mode in its session answers with an error, because its shell commands, background jobs and programs would follow. A task that an older version let you widen is read-only again when it wakes. To let its work change files, use **Fork session** in the Web UI and widen the permissions of the fork (`/fork` in the task's session starts a task that is read-only too), or have its parent start a code task.
 
+**It can send messages only to the agents above it**, to which it reports anyway, and to read-only tasks that one of them started. A message wakes a helper that was done, and a code task that gets one may change files without asking you. So a read-only task that read a hostile page cannot have a code task do what it may not do itself. What the agents above it do with its report is up to them.
+
 **Read-only is about files.** The task may still use the web tools, and its commands may use the network. It can read any file that your session can read.
 
 ## Code tasks
 
 A code task has the permissions of your session, but cannot ask you for more.
 
-With [worktree](../worktree) on (enabled by default), `dispatch_code_task` uses a worktree by default, so your checkout and the directory of your session stay as they are.
+**If you lower the permissions of your session, its helpers follow**, also those that work at that moment and those that wake later. A command that already runs keeps what it started with. If you raise the permissions again, only new helpers get them. To let an older helper write again, open its session and use `/permission` there. This works only while this plugin is on.
+
+With [worktree](../worktree) turned on (`bundsh plugin enable worktree`, then restart), `dispatch_code_task` uses a worktree by default, so your checkout and the directory of your session stay as they are.
 
 - **Uncommitted changes are not in the worktree**, because it starts from a commit. The agent and the task are both told so.
 - Some directories cannot have a worktree: outside Git, without a commit, read-only, or a subdirectory of the checkout. The task then works in your files, and the result says why. If a worktree or a branch was asked for, it fails instead.

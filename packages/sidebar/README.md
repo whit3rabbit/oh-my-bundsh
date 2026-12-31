@@ -9,6 +9,16 @@ Files, an editor, Git, tasks and terminals beside the chat, in the right sidebar
 | Tasks | The child agents, workflows and background jobs of the session |
 | Terminal | Shells in the bottom panel. Those in the right sidebar still come from the engine and [ghostty](../ghostty) |
 
+With the keyboard, the file tree is one stop for the Tab key:
+
+| Key | What it does |
+| --- | --- |
+| Up, Down, Home, End | Go to another row |
+| Right, Left | Open or close a folder, or go into it or back to the folder above |
+| Enter or Space | Open the file, or open or close the folder |
+| Cmd+Enter or Ctrl+Enter, Shift+Enter | Select the row, or all rows up to it |
+| Shift+F10 or the menu key | Open the menu of the row, with rename, delete, new file and new folder. The **⋯** button in the row does the same |
+
 Select text in the editor or a preview to quote it in your message, translate it or have it rewritten. While this plugin is on, its Files tab and its start page of the right sidebar take the place of the engine's.
 
 Above the changes in the Git tab you choose what they show:
@@ -36,6 +46,8 @@ The **⋯** menu of the changes has the rest:
 While a merge, cherry-pick or revert is not finished, a line above the changes says so and offers to abort it. A rebase has to be finished or aborted in a terminal.
 
 The branch and the number of changed lines beside the message box, such as `main +12 -4`, open the Git tab. New files that Git does not track yet are not counted.
+
+In a diff, Tab reaches the hidden lines and the first line that is cut off, and Enter shows them. The arrow keys go to the other lines that are cut off.
 
 In a diff of the Git or the Session view, point at a line and click **+** to comment on it. Shift and a click on another line takes the lines between as well. With the keyboard, Tab reaches the first line and the arrow keys the others. **Add to message** puts your comments into the message box with the file, the line numbers and the lines, and nothing is sent until you send the message. Until then they are in this page only, so a reload loses them. Line numbers are left out where the sidebar knows only the edited passage, not the file. The engine's own view of a turn's changes, which opens from the chat, has no comments.
 
@@ -101,6 +113,8 @@ The approvals are in `sidebar/hooks.json` of your profile, not in the repository
 In an HTML preview, links to other local pages, `fetch` of local files and `import` of them in scripts do not work.
 
 A text file above 5 MB, or with a line of 20,000 characters or more near its start, is shown page by page and cannot be edited.
+
+Edits that you have not saved are kept in the browser's storage, and offered when you open the file again. They stay there until you save or discard them. A crash, or quitting right after a key press, can cost what you typed in the last second.
 
 Only tested in Chromium on macOS.
 

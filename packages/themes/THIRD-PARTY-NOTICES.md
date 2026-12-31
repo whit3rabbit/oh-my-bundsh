@@ -9,6 +9,10 @@
 | Nord | https://github.com/nordtheme/nord | `1cef71605416a222e57225b544540ce0fcec18d4` | Copyright (c) 2016-present Sven Greb |
 | Gruvbox | https://github.com/morhetz/gruvbox | `ef8864bb42bf244f0295d1c5a403b27e3d139695` | Pavel Pertsev. The project has no license file; its README names the license MIT/X11 |
 | Solarized | https://github.com/altercation/solarized | `62f656a02f93c5190a8753159e34b385588d5ff3` | Copyright (c) 2011 Ethan Schoonover |
+| Dracula | https://github.com/dracula/dracula-theme | `f7dd2bb6a8a35637a398e8a8a3a0bab5174aa18d` | Copyright (c) 2023 Dracula Theme |
+| Tokyo Night | https://github.com/tokyo-night/tokyo-night-vscode-theme | `7c0f11eaef322f293621ca7befe462214b7ea468` | Copyright (c) 2018-present Enkia |
+| One | https://github.com/atom/atom, `packages/one-dark-syntax` and `one-light-syntax` | `1c3bd35ce238dc0491def9e1780d04748d8e18af` | Copyright (c) 2011-2022 GitHub Inc. |
+| Everforest | https://github.com/sainnhe/everforest | `755cfac99d7390ca5c23de120a5145267e73f496` | Copyright (c) 2019 sainnhe |
 
 All of them are under the MIT license:
 

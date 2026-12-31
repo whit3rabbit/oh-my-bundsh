@@ -19,7 +19,7 @@ bundsh 的每个版本也有自己的标签，例如 `0.0.7` 和 `0.0.7-browser`
 docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/workspace" followthewhit3rabbit/bundsh
 ```
 
-它会显示一个地址，形如 `http://localhost:3080/?token=...`。打开它，然后在**设置 > 模型**中添加提供商。**任何拿到该地址的人都可以在容器中运行命令**，请不要告诉他人。令牌在每次启动时都会改变，用过令牌的浏览器会保持登录。
+它会显示一个地址，形如 `http://localhost:3080/?token=...`。打开它，然后在**设置 > Providers** 中添加提供商。**任何拿到该地址的人都可以在容器中运行命令**，请不要告诉他人。令牌在每次启动时都会改变，用过令牌的浏览器会保持登录。
 
 按 Ctrl+C 停止。你的数据会保留，再次运行同一条命令即可重新启动。如果要让它**在后台运行**，请把 `-it --rm` 换成 `-d --restart unless-stopped`。此时 Docker 只显示一个 ID，用 `docker logs bundsh` 查看地址。
 
@@ -69,7 +69,7 @@ docker run -it --rm --name bundsh -e HERDR_ENV -e HC_TERMINAL_ID \
 其他命令会交给 `bundsh`，或者运行镜像中的程序：
 
 ```sh
-docker exec bundsh bundsh plugin enable genui
+docker exec bundsh bundsh plugin enable worktree
 ```
 
 更改插件后需要重启。
@@ -78,18 +78,19 @@ docker exec bundsh bundsh plugin enable genui
 
 ### GitHub、GitLab 和 Gitea
 
-镜像中包含 `gh`、`glab` 和 `gt`，且 [GitHub & GitLab](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/packages/forge/README.md) 插件默认开启。请在 bundsh 运行时使用对应的 CLI 登录，或在 Web UI 的**设置 > Git** 中配置令牌：
+镜像中包含 `gh`、`glab` 和 `gt`。在 bundsh 运行时登录你需要的那一个，然后启用 [GitHub & GitLab](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/packages/forge/README.md) 插件：
 
 ```sh
 docker exec -it bundsh gh auth login
 docker exec -it bundsh glab auth login
 docker exec -it bundsh gt auth login
+docker exec bundsh bundsh plugin enable forge
 ```
 
-如果要让 Git 本身也通过 HTTPS 使用该登录信息，还要运行 `docker exec bundsh gh auth setup-git`，或在**设置 > Git** 中开启 **Git may use it too**。
+之后请重启容器，每次更改插件后都需要这样做。如果要让 Git 本身也通过 HTTPS 使用该登录信息，还要运行 `docker exec bundsh gh auth setup-git`。
 
 - **登录信息是卷 `bundsh-home` 中的一个文件**，没有加密，因为容器中没有钥匙串。agent 可以读取它。请使用只能访问所需仓库的令牌，以限制 agent 能做的事。
-- **引擎默认会从子进程中移除 `GH_TOKEN`、`GITLAB_TOKEN` 和 `GITEA_TOKEN`。** 你可以在**设置 > Git** 中保存 PAT、选择信任环境变量令牌（用于 Gitea 和 Inbox），或在服务端将环境变量令牌导入到 `gh`、`glab` 或 `gt`。
+- **`GH_TOKEN`、`GITLAB_TOKEN` 或 `GITEA_TOKEN` 中的令牌不会传给该插件。** 引擎不会把这类名称的变量传给它启动的程序。请改用上面的方式登录，或在 **Settings > Git** 中导入该令牌。
 
 ## 设置
 

@@ -1,0 +1,52 @@
+# The network plugin asks each system for its connections in its own way. test.yml tries that on Linux, this on the others.
+# It is a workflow of its own because GitHub often has no free Mac, and cancels the job. That must not stop a release.
+name: Network readers
+
+on:
+  pull_request:
+    # What the test imports, also indirectly. Add a file here when one of them imports another.
+    paths:
+      - .github/workflows/network-readers.yml
+      - packages/network/src/address.ts
+      - packages/network/src/mac.ts
+      - packages/network/src/sockets.ts
+      - packages/network/src/windows.ts
+      - tests/network-readers.test.ts
+  push:
+    branches: [main]
+    # The same list.
+    paths:
+      - .github/workflows/network-readers.yml
+      - packages/network/src/address.ts
+      - packages/network/src/mac.ts
+      - packages/network/src/sockets.ts
+      - packages/network/src/windows.ts
+      - tests/network-readers.test.ts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: network-readers-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # This needs neither the engine nor a package.
+  network-readers:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    # Does not count the wait for a computer.
+    timeout-minutes: 5
+    steps:
+      # Pinned to commits, because a tag can be moved.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - run: bun test ./tests/network-readers.test.ts

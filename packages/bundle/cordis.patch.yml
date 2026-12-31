@@ -31,11 +31,13 @@
       name: '@bundsh/schema-compat'
     - id: bundsh-session-search
       name: '@bundsh/session-search'
-    # On by default with retainOnArchive: true (safe against repository filter execution).
+    # Off, because most people do not want an agent that changes the directory it works in.
     - id: bundsh-worktree
       name: '@bundsh/worktree'
+      disabled: true
     - id: bundsh-forge
       name: '@bundsh/forge'
+      disabled: true
     - id: bundsh-marketplace
       name: '@bundsh/marketplace'
     - id: bundsh-skills-manager
@@ -64,6 +66,7 @@
       name: '@bundsh/session-info'
     - id: bundsh-inbox
       name: '@bundsh/inbox'
+      disabled: true
     - id: bundsh-kanban
       name: '@bundsh/kanban'
     - id: bundsh-gallery

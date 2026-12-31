@@ -2,10 +2,11 @@
 
 A list of what people ask of one account, such as a bot of your team: comments that name it, new issues that name it, and open issues and requests that are assigned to it. It reads GitHub, GitLab and Gitea.
 
-It is on by default, and reads through [GitHub & GitLab](../forge), which is on by default too. It makes no outside requests until you add a repository and open the Inbox page. To turn it off, run this and restart `bundsh`:
+It is off by default, and reads through [GitHub & GitLab](../forge), which is off by default too. Turn on both and restart `bundsh`:
 
 ```sh
-bundsh plugin disable inbox
+bundsh plugin enable forge
+bundsh plugin enable inbox
 ```
 
 ## Use it
@@ -21,7 +22,7 @@ Open **Inbox** on the left, enter the address of a repository and the name of th
 - **Make a card** puts the entry on a board of [Kanban](../kanban), see below.
 - The list looks back 14 days. A mention in an older description is not news. An assignment is shown as long as something happened there in that time.
 - **Edited** means that the text was changed after it was posted.
-- Your sign-in with `gh`, `glab` or `gt` — or a Saved PAT or opted-in environment token configured under **Settings > Git** — must be able to read the repository. It may be another account than the one you look for.
+- Your sign-in with `gh`, `glab` or `gt`, or your token under **Settings > Git**, must be able to read the repository. It may be another account than the one you look for.
 
 ## Make a card
 
@@ -33,7 +34,11 @@ The card says in our words who asks for what and where. The title and text from 
 
 ## Run an agent on an entry
 
-A run lets an agent work on an entry at once, in a Git worktree of its own. It uses the plugin [Worktrees](../worktree), which is on by default.
+A run lets an agent work on an entry at once, in a Git worktree of its own. It needs the plugin [Worktrees](../worktree), which is off by default:
+
+```sh
+bundsh plugin enable worktree
+```
 
 Press **Run…**, read the whole text that the agent will get, choose the workspace that has the code, and press **Start run**. The workspace must be the top folder of a Git repository with a commit. The worktree starts from that commit, so changes that you did not commit are not in it.
 
@@ -57,7 +62,7 @@ A run ends when the agent is done, when you press **Stop**, when it asks for som
 
 One run works at a time, over all windows and processes of `bundsh` with the same home. Tokens are counted when an answer is complete, so the last one can go over the limit. A provider that reports no tokens counts as 0.
 
-Under **Runs** are the last 20 runs: the entry, who wrote it, how it ended, the time, the tokens, the branch, and how many calls were refused. Worktrees stay until you remove them.
+Under **Runs** are the last 20 runs: the entry, who wrote it, how it ended, the time, the tokens, the branch, and how many calls were refused. Worktrees stay in `.agents/worktrees` until you remove them in the sidebar's Git tab (**Worktree > Remove this worktree**) or with `git worktree remove`.
 
 ### An answer can send something out in a browser
 
@@ -69,7 +74,7 @@ The inbox can write to the host as the account that it looks for, never as you. 
 
 1. Use a separate account, and give it only the right to write in the repository: **Write** on GitHub and Gitea, **Developer** on GitLab. An account that can manage the repository is refused, and so is the one that you are signed in with. It is also refused if the host does not say what it may do. On GitLab, it must therefore be a member of the project or of a group with access, also for a comment in a public project. Roles that your company made itself are not checked.
 2. Signed in as that account, make a token: on GitHub a fine-grained one for this repository with write access to Contents, Issues and Pull requests, on GitLab one with the scope `api`, on Gitea one with write access to repository and issue and read access to user.
-3. In **Inbox**, press **Add token** at the repository, and **Check and save**. All repositories on that host with the same account use it. Adding a bot token requires a secure context (HTTPS or localhost), and the token input is cleared after a failed submit.
+3. In **Inbox**, press **Add token** at the repository, and **Check and save**. All repositories on that host with the same account use it. Over a connection without encryption, the page takes no token.
 
 Then a run that is over has two more buttons. Both first show everything that will be sent, and only **Send as** sends it:
 
@@ -93,7 +98,7 @@ Then a run that is over has two more buttons. Both first show everything that wi
 
 Only while its page is open and visible: when you open it, every 2 minutes, and with **Check now**. One check takes 2 to 16 requests for each repository, depending on the host and on how much happened. It never goes online at startup or in the background. During a run, the agent's messages go to your model provider, as in any session.
 
-It contacts only the hosts of the repositories that you added, through `gh`, `glab` and `gt`, or directly over HTTPS with a Saved PAT or opted-in environment token from **Settings > Git**. Every request of the list reads. Only when you add a token, or press **Answer…**, **Open a draft…** or **Send as**, bundsh asks the host itself, with the token of the separate account.
+It contacts only the hosts of the repositories that you added, through `gh`, `glab` and `gt`, or itself with your token of **Settings > Git**. Every request of the list reads. Only when you add a token, or press **Answer…**, **Open a draft…** or **Send as**, bundsh asks the host itself, with the token of the separate account.
 
 ## Limits
 
@@ -104,7 +109,7 @@ It contacts only the hosts of the repositories that you added, through `gh`, `gl
 
 ## What it stores
 
-`~/.bundsh/inbox/inbox.json`, readable only by you: the repositories, the account names, and the numbers of the entries that are done. Also which cards you made. Titles and texts stay in memory, except those of a card, which Kanban stores until you delete the card, and those of a run, which are in its session. `runs.db` beside it is the log of the runs and their limits, without any title or text: also the names of the files that a run wrote, and the address of what you sent. **Remove** deletes what is stored here about a repository, but no card and no token.
+`~/.bundsh/inbox/inbox.json`, readable only by you: the repositories, the account names, and the numbers of the entries that are done. Also which cards you made. `inbox.lock` beside it serializes updates across `bundsh` processes. Titles and texts stay in memory, except those of a card, which Kanban stores until you delete the card, and those of a run, which are in its session. `runs.db` beside it is the log of the runs and their limits, without any title or text: also the names of the files that a run wrote, and the address of what you sent. **Remove** deletes what is stored here about a repository, but no card and no token.
 
 A token is in `~/.bundsh/.credentials.yaml`, with the keys of your model providers. It is plain text that only you can read. **A session with a shell runs as you, so it could read the token too.** A run cannot, because it reads only its worktree. **Remove token** deletes it here. End it on the host as well.
 

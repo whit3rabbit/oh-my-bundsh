@@ -8,7 +8,7 @@ import { basename, join, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { GitAuthManager, localCliHosts, type Credentials, type GitAuthService } from './auth.ts'
 import { readEffective, readFile, RefusedError, repositoryFile, userFile, write } from './git-config.ts'
-import { deleteProfile, listProfiles, saveProfile } from './profiles.ts'
+import { deleteProfile, keepProfilesLast, listProfiles, profilesFolder, saveProfile } from './profiles.ts'
 import { programs, type Programs } from './run.ts'
 import {
   AUTH_ENV_ROUTE, AUTH_LOGOUT_ROUTE, AUTH_PAT_ROUTE, AUTH_STATUS_ROUTE, CONFIG_ROUTE, HOSTS_ROUTE, KEY_ROUTE, KEYS,
@@ -143,6 +143,7 @@ export function apply(ctx: Context): void {
         gt,
         home: run.home,
         userConfigFile: git ? userFile(run) : '',
+        profilesFolder: profilesFolder(stateDir),
         file,
         own,
         effective,
@@ -186,6 +187,7 @@ export function apply(ctx: Context): void {
       const now = await target(folder)
       if (now !== file) throw new RefusedError(`The settings are in ${now} now, so nothing was saved. Try again.`)
       await write(run, now, wanted as Changes, before as Values)
+      if (folder === undefined) await keepProfilesLast(run, stateDir)
       return state(folder)
     })
     post(KEY_ROUTE, async ({ name: key, comment }) => {
@@ -215,11 +217,11 @@ export function apply(ctx: Context): void {
       const forgeHosts = (ctx.get as (key: string) => unknown)('bundshForgeHosts') as ForgeHostsService | undefined
       return { message, knownHosts: mergeKnownHosts(savedAccounts, forgeHosts, localCliHosts(run.home, run.env)) }
     })
-    post(PROFILE_SAVE_ROUTE, async ({ id, label, directory, values }) => {
-      if (!isText(id) || !isText(label) || !isText(directory)) return wrong()
+    post(PROFILE_SAVE_ROUTE, async ({ id, label, directory, values, create }) => {
+      if (!isText(id) || !isText(label) || !isText(directory) || typeof create !== 'boolean') return wrong()
       const checked = settingsIn(values, false)
       if (!checked) return wrong()
-      const profiles = await saveProfile(run, stateDir, { id, label, directory, values: checked as Values })
+      const profiles = await saveProfile(run, stateDir, { id, label, directory, values: checked as Values, create })
       return { profiles }
     })
     post(PROFILE_DELETE_ROUTE, async ({ id }) => {

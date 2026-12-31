@@ -4,24 +4,77 @@ import type { Item } from './shared.ts'
 
 const MAX_TEXT = 400
 
+/** Removes CommonMark inline code spans (matching exact backtick run length) in linear time. */
+function stripInlineCode(line: string): string {
+  const runs: { start: number; end: number; len: number }[] = []
+  const byLen = new Map<number, number[]>()
+  for (let i = 0; i < line.length;) {
+    if (line.charCodeAt(i) !== 96) { i++; continue }
+    let end = i + 1
+    while (end < line.length && line.charCodeAt(end) === 96) end++
+    const len = end - i
+    const list = byLen.get(len)
+    if (list) list.push(runs.length)
+    else byLen.set(len, [runs.length])
+    runs.push({ start: i, end, len })
+    i = end
+  }
+  if (runs.length < 2) return line
+  const cursor = new Map<number, number>()
+  let out = ''
+  let pos = 0
+  for (let i = 0; i < runs.length; i++) {
+    const open = runs[i]!
+    const bucket = byLen.get(open.len)!
+    let at = cursor.get(open.len) ?? 0
+    while (at < bucket.length && bucket[at]! <= i) at++
+    cursor.set(open.len, at)
+    if (at >= bucket.length) continue
+    const closeIdx = bucket[at]!
+    const close = runs[closeIdx]!
+    out += `${line.slice(pos, open.start)} `
+    pos = close.end
+    i = closeIdx
+    cursor.set(open.len, at + 1)
+  }
+  return pos === 0 ? line : out + line.slice(pos)
+}
+
 /** The text that a reader sees as the author's own words: without quotes, code and hidden comments. */
 export function ownWords(body: string): string {
-  let shown = ''
-  for (let at = 0; ;) {
-    const start = body.indexOf('<!--', at)
-    shown += body.slice(at, start === -1 ? undefined : start)
-    const end = start === -1 ? -1 : body.indexOf('-->', start + 4)
-    if (end === -1) break
-    at = end + 3
-  }
   const lines: string[] = []
   let fence = ''
-  for (const line of shown.split('\n')) {
+  let inComment = false
+  for (const line of body.split('\n')) {
     const mark = /^ {0,3}(`{3,}|~{3,})/u.exec(line)?.[1]
     if (fence !== '') {
-      if (mark !== undefined && mark.startsWith(fence)) fence = ''
-    } else if (mark !== undefined) fence = mark
-    else if (!/^ {0,3}>/u.test(line)) lines.push(line.replaceAll(/`[^`]*`/gu, ' '))
+      if (mark !== undefined && mark[0] === fence[0] && mark.length >= fence.length && /^ {0,3}[`~]+[ \t]*\r?$/u.test(line)) {
+        fence = ''
+      }
+      continue
+    }
+    if (!inComment && mark !== undefined) {
+      fence = mark
+      continue
+    }
+    if (!inComment && /^ {0,3}>/u.test(line)) continue
+    let visible = ''
+    let at = 0
+    while (at < line.length) {
+      if (inComment) {
+        const end = line.indexOf('-->', at)
+        if (end === -1) { at = line.length; break }
+        inComment = false
+        at = end + 3
+      } else {
+        const start = line.indexOf('<!--', at)
+        if (start === -1) { visible += line.slice(at); break }
+        visible += line.slice(at, start)
+        inComment = true
+        at = start + 4
+      }
+    }
+    if (visible !== '') lines.push(stripInlineCode(visible))
   }
   return lines.join('\n')
 }

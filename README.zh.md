@@ -80,13 +80,15 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ### 首次启动
 
-在**设置 > 模型**中添加模型：Ollama 或 LM Studio 等本地服务器、OpenRouter 等网关，或者托管提供商。你可以[免费开始使用](packages/providers/README.md#start-for-free)。
+在**设置 > Providers** 中添加模型：Ollama 或 LM Studio 等本地服务器、OpenRouter 等网关，或者托管提供商。你可以[免费开始使用](packages/providers/README.md#start-for-free)。**设置 > 模型**是引擎自带的简化页面，显示同一份列表。
 
-会话、设置和密钥保存在 `~/.bundsh` 中。设置 `BUNDSH_HOME` 可以更改位置。项目中的 `.env` 不会被读取，因为仓库可能借它改变你的请求去向。请把密钥填入**设置 > 模型**，或写入 `~/.bundsh/.env`。如果仍要读取项目中的文件，请在启动时设置 `DSH_PROJECT_ENV=1`。
+加载本地模型时，上下文至少要有 32K token。Ollama 常常默认只用 4K，对 agent 来说太小：[如何调大](packages/providers/README.md#behavior)。
+
+会话、设置和密钥保存在 `~/.bundsh` 中。设置 `BUNDSH_HOME` 可以更改位置。项目中的 `.env` 不会被读取，因为仓库可能借它改变你的请求去向。请把密钥填入**设置 > Providers**，或写入 `~/.bundsh/.env`。如果仍要读取项目中的文件，请在启动时设置 `DSH_PROJECT_ENV=1`。
 
 ## 功能
 
-![37 个自带插件，按任务分组。其中 33 个默认开启，pet、genui、auto 和 ssl-inspection 默认关闭。](assets/features.svg)
+![37 个自带插件，按任务分组。其中 30 个默认开启，worktree、forge、inbox、pet、genui、auto 和 ssl-inspection 默认关闭。](assets/features.svg)
 
 在**插件 > Oh My BunDSH** 下开关插件，或使用 `bundsh plugin`。[更新日志](CHANGELOG.md)说明各版本带来了什么，以及哪些内容尚未发布。
 
@@ -116,8 +118,6 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [tool-ast](packages/tool-ast/README.md) | 按语法搜索和改写代码。 |
 | [debug](packages/debug/README.md) | 设置断点、单步执行代码和查看变量。 |
 | [code-review](packages/code-review/README.md) | 用 `/review` 让一个只读 agent 审查改动。 |
-| [worktree](packages/worktree/README.md) | 让 agent 使用单独的 Git 分支和目录。 |
-| [forge](packages/forge/README.md) | 在对话旁跟踪、评审和合并 GitHub 与 Gitea 上的拉取请求，以及 GitLab 上的合并请求。 |
 | [read-guard](packages/read-guard/README.md) | 要求 agent 在编辑文件前先读取它。 |
 | [commands](packages/commands/README.md) | 用 `/init` 为项目编写 `AGENTS.md`，用 `/undo` 把文件恢复到某个轮次之前的样子，用 `/redo` 找回改动。 |
 
@@ -141,8 +141,8 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [marketplace](packages/marketplace/README.md) | 从 Git 安装 Claude Code 插件和 skill（技能）。程序须经你批准才会运行。 |
 | [skills-manager](packages/skills-manager/README.md) | 创建、导入、停用和共用 skill。 |
 | [mcp](packages/mcp/README.md) | 添加、测试、开关和移除 MCP 服务器。 |
-| [themes](packages/themes/README.md) | 选择主题，导入主题，或用三种颜色制作主题。 |
-| [git-settings](packages/git-settings/README.md) | 设置 Git 的姓名、邮箱、目录 profile、SSH 密钥、主机别名、令牌和提交签名。 |
+| [themes](packages/themes/README.md) | 选择主题，导入主题，或用三种颜色制作主题。可以为页面和侧边栏设置图片或动画背景。 |
+| [git-settings](packages/git-settings/README.md) | 设置 Git 的姓名和邮箱（也可只用于某个文件夹）、SSH 密钥、令牌和提交签名。 |
 | [gallery](packages/gallery/README.md) | 在插件页面预览和开关插件。 |
 | [banner](packages/banner/README.md) | 启动时显示插件版本。可作为你自己插件的模板。 |
 
@@ -150,6 +150,8 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 | 插件 | 作用 |
 | --- | --- |
+| [worktree](packages/worktree/README.md) | 让 agent 使用单独的 Git 分支和目录。 |
+| [forge](packages/forge/README.md) | 在对话旁跟踪、评审和合并 GitHub 与 Gitea 上的拉取请求，以及 GitLab 上的合并请求。 |
 | [pet](packages/pet/README.md) | 养一只宠物，它显示你的会话状态，并让你回应会话的请求。 |
 | [genui](packages/genui/README.md) | 让模型用图表、表格和计算器回答。 |
 | [ssl-inspection](packages/ssl-inspection/README.md) | 通过你电脑上的代理，查看、暂停和修改其他程序通过 HTTPS 发送的内容。 |
@@ -161,7 +163,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ### 引擎内置功能
 
-- **[agent 的浏览器](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.zh.md)，默认开启。** agent 在独立的会话中使用你的 Chrome、Edge、Brave 或 Chromium，不带你的登录状态。你可以观看，也可以接管操作。访问新的公开网站或专用网络地址之前，它会先询问。用 `bundsh plugin disable browser` 关闭它。
+- **[agent 的浏览器](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.zh.md)，默认开启。** agent 在独立的会话中使用你的 Chrome、Edge、Brave 或 Chromium，不带你的登录状态。你可以观看，也可以接管操作。访问新的公开网站或专用网络地址之前，它会先询问。用 `bundsh plugin disable browser` 关闭它。[技术细节](docs/browser.md)
 - **[自动电脑操作](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/computer-use/cua/README.zh.md)，默认关闭，仅限 macOS。** agent 操作你的桌面应用，每个应用都会先征求你的同意。它会让每次请求增加约 6,000 个 token，对 32K 的上下文窗口来说太多。
 - **[自动化任务](https://github.com/whit3rabbit/dsh-bun/blob/privacy/docs/user/guide/schedule.zh.md)。** 让 agent 稍后或定期执行某件事，并在单独的页面中管理。
 - **[计划模式](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/plan/plan-mode/README.zh.md)和 [goal](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/goal/command-goal/README.zh.md)。** 用 `/plan` 在开始工作前先批准计划，或用 `/goal` 为会话设定目标。
@@ -215,7 +217,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 - 你的模型提供商，以及刷新它的模型列表。对托管提供商点击 **Refresh** 时，还会从 models.dev 获取价格，每天最多一次
 - 网页搜索、网页抓取和 agent 的浏览器。一旦你允许了一个公开网站，它的页面就可以从任何公网地址加载内容，也可以向任何公网地址发送内容
-- Git 网络操作、查看 Code review、Inbox 或拉取请求（或在**设置 > Git** 中检查登录状态）时的 GitHub、GitLab 和 Gitea 请求，以及文件预览中的网页内容
+- Git 网络操作、你在 **Settings > Git** 中进行的登录或登录检查，以及文件预览中的网页内容
 - `bundsh setup`、`bundsh plugin`、`/marketplace`、`/skills add` 和 `update`，以及 Skills 页面的 Marketplace 标签页
 - `/auto setup`、使用托管模型的 Auto mode，以及连接 Petdex 后的**设置 > Pet**
 - 更新价格时的**设置 > Prices**，以及在那里开启自动更新后的 Session info

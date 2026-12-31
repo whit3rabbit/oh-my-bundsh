@@ -65,6 +65,7 @@ export class Outbox {
       }
     } catch (error) {
       // They are for the user, whoever wrote them.
+      if (error instanceof InboxError) throw error
       throw new InboxError(messageOf(error))
     }
   }
@@ -112,7 +113,10 @@ export class Outbox {
     if (!wanted) throw new InboxError('Open it again: what you saw is not known any more.')
     const { run, origin, watched: { repository, account, key }, draft } = wanted
     // It may have been removed since.
-    if (this.#watched(key).account !== account) throw new InboxError('The account of this repository was changed. Open it again.')
+    if (this.#watched(key).account !== account) {
+      this.#prepared.delete(prepared)
+      throw new InboxError('The account of this repository was changed. Open it again.', false)
+    }
     if (this.#busy.has(run)) throw new InboxError('Something about this run is on its way. Wait for it.')
     const bot = this.#bot()
     const kind = draft ? 'draft' : 'reply'
@@ -121,7 +125,7 @@ export class Outbox {
       const mark = this.log.sending(run, kind, origin[kind])
       if (mark === undefined) {
         this.#prepared.delete(prepared)
-        throw new InboxError('Since you opened this, something was sent already, or may have been. Close this, and open it again to see what is known.')
+        throw new InboxError('Since you opened this, something was sent already, or may have been. Close this, and open it again to see what is known.', false)
       }
       try {
         const url = draft
@@ -133,12 +137,13 @@ export class Outbox {
       } catch (error) {
         const { outcome } = Object(error) as { outcome?: string }
         // After a refusal, the user can correct the text and send it again.
-        if (outcome === 'none') this.log.refused(run, kind, mark, origin[kind])
-        else {
-          this.#prepared.delete(prepared)
-          if (outcome === 'branch') this.log.sent(run, kind, `branch ${draft!.branch}`)
+        if (outcome === 'none') {
+          this.log.refused(run, kind, mark, origin[kind])
+          throw error
         }
-        throw error
+        this.#prepared.delete(prepared)
+        if (outcome === 'branch') this.log.sent(run, kind, `branch ${draft!.branch}`)
+        throw new InboxError(messageOf(error), false)
       }
     } finally {
       this.#busy.delete(run)

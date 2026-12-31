@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Button, Input, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { SEND_ROUTE, type Letter, type Run, type SendChange, type Sent, type Source } from '../shared.ts'
-import { messageOf, post } from './api.ts'
+import { ApiError, messageOf, post } from './api.ts'
 import css from './InboxPage.module.css'
 
 const SCOPES: Record<string, string> = {
@@ -94,8 +94,10 @@ export function SendDialog({ run, kind, onClose, onSent }: { run: Run; kind: 're
   const [text, setText] = useState('')
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
+  const [dead, setDead] = useState(false)
   useEffect(() => {
     let gone = false
+    setDead(false)
     post<Letter>(SEND_ROUTE, { action: kind, run: run.id } satisfies SendChange).then(
       (answer) => { if (!gone) { setLetter(answer); setTitle(answer.title); setText(answer.text) } },
       (failure: unknown) => { if (!gone) setError(messageOf(failure)) },
@@ -112,6 +114,7 @@ export function SendDialog({ run, kind, onClose, onSent }: { run: Run; kind: 're
       onClose()
     } catch (failure) {
       setError(messageOf(failure))
+      if (failure instanceof ApiError && !failure.retryable) setDead(true)
       onSent()
       setBusy(false)
     }
@@ -120,7 +123,7 @@ export function SendDialog({ run, kind, onClose, onSent }: { run: Run; kind: 're
   return (
     <Modal
       open onClose={onClose} title={kind === 'draft' ? 'Open a draft' : 'Answer'} closeLabel="Close" contentClassName={css.scroll as string}
-      footer={<><Button variant="outline" onClick={onClose}>Close</Button><Button variant="primary" disabled={busy || !letter || (draft ? !title.trim() : !text.trim())} onClick={() => { void send() }}>{busy ? 'Sending…' : `Send as @${letter?.account ?? ''}`}</Button></>}
+      footer={<><Button variant="outline" onClick={onClose}>Close</Button><Button variant="primary" disabled={busy || dead || !letter || (draft ? !title.trim() : !text.trim())} onClick={() => { void send() }}>{busy ? 'Sending…' : `Send as @${letter?.account ?? ''}`}</Button></>}
     >
       <div className={css.dialog}>
         {error && <p role="alert" className={css.error}>{error}</p>}

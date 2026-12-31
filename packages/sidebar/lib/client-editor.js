@@ -79,27 +79,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region ../../node_modules/.bun/@codemirror+state@6.7.1/node_modules/@codemirror/state/dist/index.js
-	/**
-	The data structure for documents. @nonabstract
-	*/
 	var Text = class Text {
-		/**
-		Get the line description around the given position.
-		*/
 		lineAt(pos) {
 			if (pos < 0 || pos > this.length) throw new RangeError(`Invalid position ${pos} in document of length ${this.length}`);
 			return this.lineInner(pos, false, 1, 0);
 		}
-		/**
-		Get the description for the given (1-based) line number.
-		*/
 		line(n) {
 			if (n < 1 || n > this.lines) throw new RangeError(`Invalid line number ${n} in ${this.lines}-line document`);
 			return this.lineInner(n, true, 1, 0);
 		}
-		/**
-		Replace a range of the text with the given content.
-		*/
 		replace(from, to, text) {
 			[from, to] = clip(this, from, to);
 			let parts = [];
@@ -108,24 +96,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.decompose(to, this.length, parts, 1);
 			return TextNode.from(parts, this.length - (to - from) + text.length);
 		}
-		/**
-		Append another document to this one.
-		*/
 		append(other) {
 			return this.replace(this.length, this.length, other);
 		}
-		/**
-		Retrieve the text between the given points.
-		*/
 		slice(from, to = this.length) {
 			[from, to] = clip(this, from, to);
 			let parts = [];
 			this.decompose(from, to, parts, 0);
 			return TextNode.from(parts, to - from);
 		}
-		/**
-		Test whether this text is equal to another instance.
-		*/
 		eq(other) {
 			if (other == this) return true;
 			if (other.length != this.length || other.lines != this.lines) return false;
@@ -140,28 +119,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				if (a.done || pos >= end) return true;
 			}
 		}
-		/**
-		Iterate over the text. When `dir` is `-1`, iteration happens
-		from end to start. This will return lines and the breaks between
-		them as separate strings.
-		*/
 		iter(dir = 1) {
 			return new RawTextCursor(this, dir);
 		}
-		/**
-		Iterate over a range of the text. When `from` > `to`, the
-		iterator will run in reverse.
-		*/
 		iterRange(from, to = this.length) {
 			return new PartialTextCursor(this, from, to);
 		}
-		/**
-		Return a cursor that iterates over the given range of lines,
-		_without_ returning the line breaks between, and yielding empty
-		strings for empty lines.
-		
-		When `from` and `to` are given, they should be 1-based line numbers.
-		*/
 		iterLines(from, to) {
 			let inner;
 			if (from == null) inner = this.iter();
@@ -172,29 +135,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return new LineCursor(inner);
 		}
-		/**
-		Return the document as a string, using newline characters to
-		separate lines.
-		*/
 		toString() {
 			return this.sliceString(0);
 		}
-		/**
-		Convert the document to an array of lines (which can be
-		deserialized again via [`Text.of`](https://codemirror.net/6/docs/ref/#state.Text^of)).
-		*/
 		toJSON() {
 			let lines = [];
 			this.flatten(lines);
 			return lines;
 		}
-		/**
-		@internal
-		*/
 		constructor() {}
-		/**
-		Create a `Text` instance for the given array of lines.
-		*/
 		static of(text) {
 			if (text.length == 0) throw new RangeError("A document must have at least one line");
 			if (text.length == 1 && !text[0]) return Text.empty;
@@ -549,23 +498,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return this;
 		};
 	}
-	/**
-	This type describes a line in the document. It is created
-	on-demand when lines are [queried](https://codemirror.net/6/docs/ref/#state.Text.lineAt).
-	*/
 	var Line$1 = class {
-		/**
-		@internal
-		*/
 		constructor(from, to, number, text) {
 			this.from = from;
 			this.to = to;
 			this.number = number;
 			this.text = text;
 		}
-		/**
-		The length of the line (not including any line break after it).
-		*/
 		get length() {
 			return this.to - this.from;
 		}
@@ -574,14 +513,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		from = Math.max(0, Math.min(text.length, from));
 		return [from, Math.max(from, Math.min(text.length, to))];
 	}
-	/**
-	Returns a next grapheme cluster break _after_ (not equal to)
-	`pos`, if `forward` is true, or before otherwise. Returns `pos`
-	itself if no further cluster break is available in the string.
-	Moves across surrogate pairs, extending characters (when
-	`includeExtending` is true), characters joined with zero-width
-	joiners, and flag emoji.
-	*/
 	function findClusterBreak(str, pos, forward = true, includeExtending = true) {
 		return findClusterBreak$1(str, pos, forward, includeExtending);
 	}
@@ -591,11 +522,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	function surrogateHigh(ch) {
 		return ch >= 55296 && ch < 56320;
 	}
-	/**
-	Find the code point at the given position in a string (like the
-	[`codePointAt`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/codePointAt)
-	string method).
-	*/
 	function codePointAt(str, pos) {
 		let code0 = str.charCodeAt(pos);
 		if (!surrogateHigh(code0) || pos + 1 == str.length) return code0;
@@ -603,69 +529,31 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (!surrogateLow(code1)) return code0;
 		return (code0 - 55296 << 10) + (code1 - 56320) + 65536;
 	}
-	/**
-	Given a Unicode codepoint, return the JavaScript string that
-	respresents it (like
-	[`String.fromCodePoint`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/fromCodePoint)).
-	*/
 	function fromCodePoint(code) {
 		if (code <= 65535) return String.fromCharCode(code);
 		code -= 65536;
 		return String.fromCharCode((code >> 10) + 55296, (code & 1023) + 56320);
 	}
-	/**
-	The amount of positions a character takes up in a JavaScript string.
-	*/
 	function codePointSize(code) {
 		return code < 65536 ? 1 : 2;
 	}
 	const DefaultSplit = /\r\n?|\n/;
-	/**
-	Distinguishes different ways in which positions can be mapped.
-	*/
 	var MapMode = /*@__PURE__*/ (function(MapMode) {
-		/**
-		Map a position to a valid new position, even when its context
-		was deleted.
-		*/
 		MapMode[MapMode["Simple"] = 0] = "Simple";
-		/**
-		Return null if deletion happens across the position.
-		*/
 		MapMode[MapMode["TrackDel"] = 1] = "TrackDel";
-		/**
-		Return null if the character _before_ the position is deleted.
-		*/
 		MapMode[MapMode["TrackBefore"] = 2] = "TrackBefore";
-		/**
-		Return null if the character _after_ the position is deleted.
-		*/
 		MapMode[MapMode["TrackAfter"] = 3] = "TrackAfter";
 		return MapMode;
 	})(MapMode || (MapMode = {}));
-	/**
-	A change description is a variant of [change set](https://codemirror.net/6/docs/ref/#state.ChangeSet)
-	that doesn't store the inserted text. As such, it can't be
-	applied, but is cheaper to store and manipulate.
-	*/
 	var ChangeDesc = class ChangeDesc {
-		/**
-		@internal
-		*/
 		constructor(sections) {
 			this.sections = sections;
 		}
-		/**
-		The length of the document before the change.
-		*/
 		get length() {
 			let result = 0;
 			for (let i = 0; i < this.sections.length; i += 2) result += this.sections[i];
 			return result;
 		}
-		/**
-		The length of the document after the change.
-		*/
 		get newLength() {
 			let result = 0;
 			for (let i = 0; i < this.sections.length; i += 2) {
@@ -674,17 +562,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return result;
 		}
-		/**
-		False when there are actual changes in this set.
-		*/
 		get empty() {
 			return this.sections.length == 0 || this.sections.length == 2 && this.sections[1] < 0;
 		}
-		/**
-		Iterate over the unchanged parts left by these changes. `posA`
-		provides the position of the range in the old document, `posB`
-		the new position in the changed document.
-		*/
 		iterGaps(f) {
 			for (let i = 0, posA = 0, posB = 0; i < this.sections.length;) {
 				let len = this.sections[i++], ins = this.sections[i++];
@@ -695,24 +575,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				posA += len;
 			}
 		}
-		/**
-		Iterate over the ranges changed by these changes. (See
-		[`ChangeSet.iterChanges`](https://codemirror.net/6/docs/ref/#state.ChangeSet.iterChanges) for a
-		variant that also provides you with the inserted text.)
-		`fromA`/`toA` provides the extent of the change in the starting
-		document, `fromB`/`toB` the extent of the replacement in the
-		changed document.
-		
-		When `individual` is true, adjacent changes (which are kept
-		separate for [position mapping](https://codemirror.net/6/docs/ref/#state.ChangeDesc.mapPos)) are
-		reported separately.
-		*/
 		iterChangedRanges(f, individual = false) {
 			iterChanges(this, f, individual);
 		}
-		/**
-		Get a description of the inverted form of these changes.
-		*/
 		get invertedDesc() {
 			let sections = [];
 			for (let i = 0; i < this.sections.length;) {
@@ -722,20 +587,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return new ChangeDesc(sections);
 		}
-		/**
-		Compute the combined effect of applying another set of changes
-		after this one. The length of the document after this set should
-		match the length before `other`.
-		*/
 		composeDesc(other) {
 			return this.empty ? other : other.empty ? this : composeSets(this, other);
 		}
-		/**
-		Map this description, which should start with the same document
-		as `other`, over another set of changes, so that it can be
-		applied after it. When `before` is true, map as if the changes
-		in `this` happened before the ones in `other`.
-		*/
 		mapDesc(other, before = false) {
 			return other.empty ? this : mapSet$1(this, other, before);
 		}
@@ -756,11 +610,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (pos > posA) throw new RangeError(`Position ${pos} is out of range for changeset of length ${posA}`);
 			return posB;
 		}
-		/**
-		Check whether these changes touch a given range. When one of the
-		changes entirely covers the range, the string `"cover"` is
-		returned.
-		*/
 		touchesRange(from, to = from) {
 			for (let i = 0, pos = 0; i < this.sections.length && pos <= to;) {
 				let len = this.sections[i++], ins = this.sections[i++], end = pos + len;
@@ -769,9 +618,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return false;
 		}
-		/**
-		@internal
-		*/
 		toString() {
 			let result = "";
 			for (let i = 0; i < this.sections.length;) {
@@ -780,41 +626,22 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return result;
 		}
-		/**
-		Serialize this change desc to a JSON-representable value.
-		*/
 		toJSON() {
 			return this.sections;
 		}
-		/**
-		Create a change desc from its JSON representation (as produced
-		by [`toJSON`](https://codemirror.net/6/docs/ref/#state.ChangeDesc.toJSON).
-		*/
 		static fromJSON(json) {
 			if (!Array.isArray(json) || json.length % 2 || json.some((a) => typeof a != "number")) throw new RangeError("Invalid JSON representation of ChangeDesc");
 			return new ChangeDesc(json);
 		}
-		/**
-		@internal
-		*/
 		static create(sections) {
 			return new ChangeDesc(sections);
 		}
 	};
-	/**
-	A change set represents a group of modifications to a document. It
-	stores the document length, and can only be applied to documents
-	with exactly that length.
-	*/
 	var ChangeSet = class ChangeSet extends ChangeDesc {
 		constructor(sections, inserted) {
 			super(sections);
 			this.inserted = inserted;
 		}
-		/**
-		Apply the changes to a document, returning the modified
-		document.
-		*/
 		apply(doc) {
 			if (this.length != doc.length) throw new RangeError("Applying change set to a document with the wrong length");
 			iterChanges(this, (fromA, toA, fromB, _toB, text) => doc = doc.replace(fromB, fromB + (toA - fromA), text), false);
@@ -823,12 +650,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		mapDesc(other, before = false) {
 			return mapSet$1(this, other, before, true);
 		}
-		/**
-		Given the document as it existed _before_ the changes, return a
-		change set that represents the inverse of this set, which could
-		be used to go from the document created by the changes back to
-		the document as it existed before the changes.
-		*/
 		invert(doc) {
 			let sections = this.sections.slice(), inserted = [];
 			for (let i = 0, pos = 0; i < sections.length; i += 2) {
@@ -844,53 +665,18 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return new ChangeSet(sections, inserted);
 		}
-		/**
-		Combine two subsequent change sets into a single set. `other`
-		must start in the document produced by `this`. If `this` goes
-		`docA` → `docB` and `other` represents `docB` → `docC`, the
-		returned value will represent the change `docA` → `docC`.
-		*/
 		compose(other) {
 			return this.empty ? other : other.empty ? this : composeSets(this, other, true);
 		}
-		/**
-		Given another change set starting in the same document, maps this
-		change set over the other, producing a new change set that can be
-		applied to the document produced by applying `other`. When
-		`before` is `true`, order changes as if `this` comes before
-		`other`, otherwise (the default) treat `other` as coming first.
-		
-		Given two changes `A` and `B`, `A.compose(B.map(A))` and
-		`B.compose(A.map(B, true))` will produce the same document. This
-		provides a basic form of [operational
-		transformation](https://en.wikipedia.org/wiki/Operational_transformation),
-		and can be used for collaborative editing.
-		*/
 		map(other, before = false) {
 			return other.empty ? this : mapSet$1(this, other, before, true);
 		}
-		/**
-		Iterate over the changed ranges in the document, calling `f` for
-		each, with the range in the original document (`fromA`-`toA`)
-		and the range that replaces it in the new document
-		(`fromB`-`toB`).
-		
-		When `individual` is true, adjacent changes are reported
-		separately.
-		*/
 		iterChanges(f, individual = false) {
 			iterChanges(this, f, individual);
 		}
-		/**
-		Get a [change description](https://codemirror.net/6/docs/ref/#state.ChangeDesc) for this change
-		set.
-		*/
 		get desc() {
 			return ChangeDesc.create(this.sections);
 		}
-		/**
-		@internal
-		*/
 		filter(ranges) {
 			let resultSections = [], resultInserted = [], filteredSections = [];
 			let iter = new SectionIter(this);
@@ -921,9 +707,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				filtered: ChangeDesc.create(filteredSections)
 			};
 		}
-		/**
-		Serialize this change set to a JSON-representable value.
-		*/
 		toJSON() {
 			let parts = [];
 			for (let i = 0; i < this.sections.length; i += 2) {
@@ -934,10 +717,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return parts;
 		}
-		/**
-		Create a change set for the given changes, for a document of the
-		given length, using `lineSep` as line separator.
-		*/
 		static of(changes, length, lineSep) {
 			let sections = [], inserted = [], pos = 0;
 			let total = null;
@@ -973,16 +752,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			flush(!total);
 			return total;
 		}
-		/**
-		Create an empty changeset of the given length.
-		*/
 		static empty(length) {
 			return new ChangeSet(length ? [length, -1] : [], []);
 		}
-		/**
-		Create a changeset from its JSON representation (as produced by
-		[`toJSON`](https://codemirror.net/6/docs/ref/#state.ChangeSet.toJSON).
-		*/
 		static fromJSON(json) {
 			if (!Array.isArray(json)) throw new RangeError("Invalid JSON representation of ChangeSet");
 			let sections = [], inserted = [];
@@ -999,9 +771,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return new ChangeSet(sections, inserted);
 		}
-		/**
-		@internal
-		*/
 		static createSet(sections, inserted) {
 			return new ChangeSet(sections, inserted);
 		}
@@ -1167,12 +936,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 		}
 	};
-	/**
-	A single selection range. When
-	[`allowMultipleSelections`](https://codemirror.net/6/docs/ref/#state.EditorState^allowMultipleSelections)
-	is enabled, a [selection](https://codemirror.net/6/docs/ref/#state.EditorSelection) may hold
-	multiple ranges. By default, selections hold exactly one range.
-	*/
 	var SelectionRange = class SelectionRange {
 		constructor(from, to, flags, goalColumn) {
 			this.from = from;
@@ -1180,57 +943,25 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.flags = flags;
 			this.goalColumn = goalColumn;
 		}
-		/**
-		The anchor of the range—the side that doesn't move when you
-		extend it.
-		*/
 		get anchor() {
 			return this.flags & 32 ? this.to : this.from;
 		}
-		/**
-		The head of the range, which is moved when the range is
-		[extended](https://codemirror.net/6/docs/ref/#state.SelectionRange.extend).
-		*/
 		get head() {
 			return this.flags & 32 ? this.from : this.to;
 		}
-		/**
-		True when `anchor` and `head` are at the same position.
-		*/
 		get empty() {
 			return this.from == this.to;
 		}
-		/**
-		If this is a cursor that is explicitly associated with the
-		character on one of its sides, this returns the side. -1 means
-		the character before its position, 1 the character after, and 0
-		means no association.
-		*/
 		get assoc() {
 			return this.flags & 8 ? -1 : this.flags & 16 ? 1 : 0;
 		}
-		/**
-		A flag that, when set, makes some selection-extending commands
-		treat the range's head and anchor as exchangeable, so that for
-		example Shift-ArrowUp will make the lower side of the selection
-		the anchor, even if that was the head before. Used to implement
-		MacOS-style undirectional selections.
-		*/
 		get undirectional() {
 			return (this.flags & 64) > 0;
 		}
-		/**
-		The bidirectional text level associated with this cursor, if
-		any.
-		*/
 		get bidiLevel() {
 			let level = this.flags & 7;
 			return level == 7 ? null : level;
 		}
-		/**
-		Map this range through a change, producing a valid range in the
-		updated document.
-		*/
 		map(change, assoc = -1) {
 			let from, to;
 			if (this.empty) from = to = change.mapPos(this.from, assoc);
@@ -1240,128 +971,69 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return from == this.from && to == this.to ? this : new SelectionRange(from, to, this.flags, this.goalColumn);
 		}
-		/**
-		Extend this range to cover at least `from` to `to`.
-		*/
 		extend(from, to = from, assoc = 0) {
 			if (from <= this.anchor && to >= this.anchor) return EditorSelection.range(from, to, void 0, void 0, assoc);
 			let head = Math.abs(from - this.anchor) > Math.abs(to - this.anchor) ? from : to;
 			return EditorSelection.range(this.anchor, head, void 0, void 0, assoc);
 		}
-		/**
-		Compare this range to another range.
-		*/
 		eq(other, includeAssoc = false) {
 			return this.anchor == other.anchor && this.head == other.head && this.goalColumn == other.goalColumn && (!includeAssoc || !this.empty || this.assoc == other.assoc);
 		}
-		/**
-		Return a JSON-serializable object representing the range.
-		*/
 		toJSON() {
 			return {
 				anchor: this.anchor,
 				head: this.head
 			};
 		}
-		/**
-		Convert a JSON representation of a range to a `SelectionRange`
-		instance.
-		*/
 		static fromJSON(json) {
 			if (!json || typeof json.anchor != "number" || typeof json.head != "number") throw new RangeError("Invalid JSON representation for SelectionRange");
 			return EditorSelection.range(json.anchor, json.head);
 		}
-		/**
-		@internal
-		*/
 		static create(from, to, flags, goalColumn) {
 			return new SelectionRange(from, to, flags, goalColumn);
 		}
 	};
-	/**
-	An editor selection holds one or more selection ranges.
-	*/
 	var EditorSelection = class EditorSelection {
 		constructor(ranges, mainIndex) {
 			this.ranges = ranges;
 			this.mainIndex = mainIndex;
 		}
-		/**
-		Map a selection through a change. Used to adjust the selection
-		position for changes.
-		*/
 		map(change, assoc = -1) {
 			if (change.empty) return this;
 			return EditorSelection.create(this.ranges.map((r) => r.map(change, assoc)), this.mainIndex);
 		}
-		/**
-		Compare this selection to another selection. By default, ranges
-		are compared only by position. When `includeAssoc` is true,
-		cursor ranges must also have the same
-		[`assoc`](https://codemirror.net/6/docs/ref/#state.SelectionRange.assoc) value.
-		*/
 		eq(other, includeAssoc = false) {
 			if (this.ranges.length != other.ranges.length || this.mainIndex != other.mainIndex) return false;
 			for (let i = 0; i < this.ranges.length; i++) if (!this.ranges[i].eq(other.ranges[i], includeAssoc)) return false;
 			return true;
 		}
-		/**
-		Get the primary selection range. Usually, you should make sure
-		your code applies to _all_ ranges, by using methods like
-		[`changeByRange`](https://codemirror.net/6/docs/ref/#state.EditorState.changeByRange).
-		*/
 		get main() {
 			return this.ranges[this.mainIndex];
 		}
-		/**
-		Make sure the selection only has one range. Returns a selection
-		holding only the main range from this selection.
-		*/
 		asSingle() {
 			return this.ranges.length == 1 ? this : new EditorSelection([this.main], 0);
 		}
-		/**
-		Extend this selection with an extra range.
-		*/
 		addRange(range, main = true) {
 			return EditorSelection.create([range].concat(this.ranges), main ? 0 : this.mainIndex + 1);
 		}
-		/**
-		Replace a given range with another range, and then normalize the
-		selection to merge and sort ranges if necessary.
-		*/
 		replaceRange(range, which = this.mainIndex) {
 			let ranges = this.ranges.slice();
 			ranges[which] = range;
 			return EditorSelection.create(ranges, this.mainIndex);
 		}
-		/**
-		Convert this selection to an object that can be serialized to
-		JSON.
-		*/
 		toJSON() {
 			return {
 				ranges: this.ranges.map((r) => r.toJSON()),
 				main: this.mainIndex
 			};
 		}
-		/**
-		Create a selection from a JSON representation.
-		*/
 		static fromJSON(json) {
 			if (!json || !Array.isArray(json.ranges) || typeof json.main != "number" || json.main >= json.ranges.length) throw new RangeError("Invalid JSON representation for EditorSelection");
 			return new EditorSelection(json.ranges.map((r) => SelectionRange.fromJSON(r)), json.main);
 		}
-		/**
-		Create a selection holding a single range.
-		*/
 		static single(anchor, head = anchor) {
 			return new EditorSelection([EditorSelection.range(anchor, head)], 0);
 		}
-		/**
-		Sort and merge the given set of ranges, creating a valid
-		selection.
-		*/
 		static create(ranges, mainIndex = 0) {
 			if (ranges.length == 0) throw new RangeError("A selection needs at least one range");
 			for (let pos = 0, i = 0; i < ranges.length; i++) {
@@ -1371,32 +1043,18 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return new EditorSelection(ranges, mainIndex);
 		}
-		/**
-		Create a cursor selection range at the given position. You can
-		safely ignore the optional arguments in most situations.
-		*/
 		static cursor(pos, assoc = 0, bidiLevel, goalColumn) {
 			return SelectionRange.create(pos, pos, (assoc == 0 ? 0 : assoc < 0 ? 8 : 16) | (bidiLevel == null ? 7 : Math.min(6, bidiLevel)), goalColumn);
 		}
-		/**
-		Create a selection range.
-		*/
 		static range(anchor, head, goalColumn, bidiLevel, assoc) {
 			let flags = bidiLevel == null ? 7 : Math.min(6, bidiLevel);
 			if (!assoc && anchor != head) assoc = head < anchor ? 1 : -1;
 			if (assoc) flags |= assoc < 0 ? 8 : 16;
 			return head < anchor ? SelectionRange.create(head, anchor, flags | 32, goalColumn) : SelectionRange.create(anchor, head, flags, goalColumn);
 		}
-		/**
-		Create an [undirectional](https://codemirror.net/6/docs/ref/#state.SelectionRange.undirectional)
-		selection range.
-		*/
 		static undirectionalRange(from, to) {
 			return SelectionRange.create(from, to, 64, void 0);
 		}
-		/**
-		@internal
-		*/
 		static normalized(ranges, mainIndex = 0) {
 			let main = ranges[mainIndex];
 			ranges.sort((a, b) => a.from - b.from);
@@ -1416,68 +1074,29 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		for (let range of selection.ranges) if (range.to > docLength) throw new RangeError("Selection points outside of document");
 	}
 	let nextID = 0;
-	/**
-	A facet is a labeled value that is associated with an editor
-	state. It takes inputs from any number of extensions, and combines
-	those into a single output value.
-	
-	Examples of uses of facets are the [tab
-	size](https://codemirror.net/6/docs/ref/#state.EditorState^tabSize), [editor
-	attributes](https://codemirror.net/6/docs/ref/#view.EditorView^editorAttributes), and [update
-	listeners](https://codemirror.net/6/docs/ref/#view.EditorView^updateListener).
-	
-	Note that `Facet` instances can be used anywhere where
-	[`FacetReader`](https://codemirror.net/6/docs/ref/#state.FacetReader) is expected.
-	*/
 	var Facet = class Facet {
 		constructor(combine, compareInput, compare, isStatic, enables) {
 			this.combine = combine;
 			this.compareInput = compareInput;
 			this.compare = compare;
 			this.isStatic = isStatic;
-			/**
-			@internal
-			*/
 			this.id = nextID++;
 			this.default = combine([]);
 			this.extensions = typeof enables == "function" ? enables(this) : enables;
 		}
-		/**
-		Returns a facet reader for this facet, which can be used to
-		[read](https://codemirror.net/6/docs/ref/#state.EditorState.facet) it but not to define values for it.
-		*/
 		get reader() {
 			return this;
 		}
-		/**
-		Define a new facet.
-		*/
 		static define(config = {}) {
 			return new Facet(config.combine || ((a) => a), config.compareInput || ((a, b) => a === b), config.compare || (!config.combine ? sameArray$1 : (a, b) => a === b), !!config.static, config.enables);
 		}
-		/**
-		Returns an extension that adds the given value to this facet.
-		*/
 		of(value) {
 			return new FacetProvider([], this, 0, value);
 		}
-		/**
-		Create an extension that computes a value for the facet from a
-		state. You must take care to declare the parts of the state that
-		this value depends on, since your function is only called again
-		for a new state when one of those parts changed.
-		
-		In cases where your value depends only on a single field, you'll
-		want to use the [`from`](https://codemirror.net/6/docs/ref/#state.Facet.from) method instead.
-		*/
 		compute(deps, get) {
 			if (this.isStatic) throw new Error("Can't compute a static facet");
 			return new FacetProvider(deps, this, 1, get);
 		}
-		/**
-		Create an extension that computes zero or more values for this
-		facet from a state.
-		*/
 		computeN(deps, get) {
 			if (this.isStatic) throw new Error("Can't compute a static facet");
 			return new FacetProvider(deps, this, 2, get);
@@ -1597,10 +1216,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		};
 	}
 	const initField = /*@__PURE__*/ Facet.define({ static: true });
-	/**
-	Fields can store additional information in an editor state, and
-	keep it in sync with the rest of the state.
-	*/
 	var StateField = class StateField {
 		constructor(id, createF, updateF, compareF, spec) {
 			this.id = id;
@@ -1608,14 +1223,8 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.updateF = updateF;
 			this.compareF = compareF;
 			this.spec = spec;
-			/**
-			@internal
-			*/
 			this.provides = void 0;
 		}
-		/**
-		Define a state field.
-		*/
 		static define(config) {
 			let field = new StateField(nextID++, config.create, config.update, config.compare || ((a, b) => a === b), config);
 			if (config.provide) field.provides = config.provide(field);
@@ -1625,9 +1234,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			let init = state.facet(initField).find((i) => i.field == this);
 			return ((init === null || init === void 0 ? void 0 : init.create) || this.createF)(state);
 		}
-		/**
-		@internal
-		*/
 		slot(addresses) {
 			let idx = addresses[this.id] >> 1;
 			return {
@@ -1657,22 +1263,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				}
 			};
 		}
-		/**
-		Returns an extension that enables this field and overrides the
-		way it is initialized. Can be useful when you need to provide a
-		non-default starting value for the field.
-		*/
 		init(create) {
 			return [this, initField.of({
 				field: this,
 				create
 			})];
 		}
-		/**
-		State field instances can be used as
-		[`Extension`](https://codemirror.net/6/docs/ref/#state.Extension) values to enable the field in a
-		given state.
-		*/
 		get extension() {
 			return this;
 		}
@@ -1687,40 +1283,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	function prec(value) {
 		return (ext) => new PrecExtension(ext, value);
 	}
-	/**
-	By default extensions are registered in the order they are found
-	in the flattened form of nested array that was provided.
-	Individual extension values can be assigned a precedence to
-	override this. Extensions that do not have a precedence set get
-	the precedence of the nearest parent with a precedence, or
-	[`default`](https://codemirror.net/6/docs/ref/#state.Prec.default) if there is no such parent. The
-	final ordering of extensions is determined by first sorting by
-	precedence and then by order within each precedence.
-	*/
 	const Prec = {
-		/**
-		The highest precedence level, for extensions that should end up
-		near the start of the precedence ordering.
-		*/
 		highest: /*@__PURE__*/ prec(Prec_.highest),
-		/**
-		A higher-than-default precedence, for extensions that should
-		come before those with default precedence.
-		*/
 		high: /*@__PURE__*/ prec(Prec_.high),
-		/**
-		The default precedence, which is also used for extensions
-		without an explicit precedence.
-		*/
 		default: /*@__PURE__*/ prec(Prec_.default),
-		/**
-		A lower-than-default precedence.
-		*/
 		low: /*@__PURE__*/ prec(Prec_.low),
-		/**
-		The lowest precedence level. Meant for things that should end up
-		near the end of the extension order.
-		*/
 		lowest: /*@__PURE__*/ prec(Prec_.lowest)
 	};
 	var PrecExtension = class {
@@ -1732,35 +1299,16 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return this;
 		}
 	};
-	/**
-	Extension compartments can be used to make a configuration
-	dynamic. By [wrapping](https://codemirror.net/6/docs/ref/#state.Compartment.of) part of your
-	configuration in a compartment, you can later
-	[replace](https://codemirror.net/6/docs/ref/#state.Compartment.reconfigure) that part through a
-	transaction.
-	*/
 	var Compartment = class Compartment {
-		/**
-		Create an instance of this compartment to add to your [state
-		configuration](https://codemirror.net/6/docs/ref/#state.EditorStateConfig.extensions).
-		*/
 		of(ext) {
 			return new CompartmentInstance(this, ext);
 		}
-		/**
-		Create an [effect](https://codemirror.net/6/docs/ref/#state.TransactionSpec.effects) that
-		reconfigures this compartment.
-		*/
 		reconfigure(content) {
 			return Compartment.reconfigure.of({
 				compartment: this,
 				extension: content
 			});
 		}
-		/**
-		Get the current content of the compartment in the state, or
-		`undefined` if it isn't present.
-		*/
 		get(state) {
 			return state.config.compartments.get(this);
 		}
@@ -1896,103 +1444,43 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	const transactionFilter = /*@__PURE__*/ Facet.define();
 	const transactionExtender = /*@__PURE__*/ Facet.define();
 	const readOnly = /*@__PURE__*/ Facet.define({ combine: (values) => values.length ? values[0] : false });
-	/**
-	Annotations are tagged values that are used to add metadata to
-	transactions in an extensible way. They should be used to model
-	things that effect the entire transaction (such as its [time
-	stamp](https://codemirror.net/6/docs/ref/#state.Transaction^time) or information about its
-	[origin](https://codemirror.net/6/docs/ref/#state.Transaction^userEvent)). For effects that happen
-	_alongside_ the other changes made by the transaction, [state
-	effects](https://codemirror.net/6/docs/ref/#state.StateEffect) are more appropriate.
-	*/
 	var Annotation = class {
-		/**
-		@internal
-		*/
 		constructor(type, value) {
 			this.type = type;
 			this.value = value;
 		}
-		/**
-		Define a new type of annotation.
-		*/
 		static define() {
 			return new AnnotationType();
 		}
 	};
-	/**
-	Marker that identifies a type of [annotation](https://codemirror.net/6/docs/ref/#state.Annotation).
-	*/
 	var AnnotationType = class {
-		/**
-		Create an instance of this annotation.
-		*/
 		of(value) {
 			return new Annotation(this, value);
 		}
 	};
-	/**
-	Representation of a type of state effect. Defined with
-	[`StateEffect.define`](https://codemirror.net/6/docs/ref/#state.StateEffect^define).
-	*/
 	var StateEffectType = class {
-		/**
-		@internal
-		*/
 		constructor(map) {
 			this.map = map;
 		}
-		/**
-		Create a [state effect](https://codemirror.net/6/docs/ref/#state.StateEffect) instance of this
-		type.
-		*/
 		of(value) {
 			return new StateEffect(this, value);
 		}
 	};
-	/**
-	State effects can be used to represent additional effects
-	associated with a [transaction](https://codemirror.net/6/docs/ref/#state.Transaction.effects). They
-	are often useful to model changes to custom [state
-	fields](https://codemirror.net/6/docs/ref/#state.StateField), when those changes aren't implicit in
-	document or selection changes.
-	*/
 	var StateEffect = class StateEffect {
-		/**
-		@internal
-		*/
 		constructor(type, value) {
 			this.type = type;
 			this.value = value;
 		}
-		/**
-		Map this effect through a position mapping. Will return
-		`undefined` when that ends up deleting the effect.
-		*/
 		map(mapping) {
 			let mapped = this.type.map(this.value, mapping);
 			return mapped === void 0 ? void 0 : mapped == this.value ? this : new StateEffect(this.type, mapped);
 		}
-		/**
-		Tells you whether this effect object is of a given
-		[type](https://codemirror.net/6/docs/ref/#state.StateEffectType).
-		*/
 		is(type) {
 			return this.type == type;
 		}
-		/**
-		Define a new effect type. The type parameter indicates the type
-		of values that his effect holds. It should be a type that
-		doesn't include `undefined`, since that is used in
-		[mapping](https://codemirror.net/6/docs/ref/#state.StateEffect.map) to indicate that an effect is
-		removed.
-		*/
 		static define(spec = {}) {
 			return new StateEffectType(spec.map || ((v) => v));
 		}
-		/**
-		Map an array of effects through a change set.
-		*/
 		static mapEffects(effects, mapping) {
 			if (!effects.length) return effects;
 			let result = [];
@@ -2003,27 +1491,8 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return result;
 		}
 	};
-	/**
-	This effect can be used to reconfigure the root extensions of
-	the editor. Doing this will discard any extensions
-	[appended](https://codemirror.net/6/docs/ref/#state.StateEffect^appendConfig), but does not reset
-	the content of [reconfigured](https://codemirror.net/6/docs/ref/#state.Compartment.reconfigure)
-	compartments.
-	*/
 	StateEffect.reconfigure = /*@__PURE__*/ StateEffect.define();
-	/**
-	Append extensions to the top-level configuration of the editor.
-	*/
 	StateEffect.appendConfig = /*@__PURE__*/ StateEffect.define();
-	/**
-	Changes to the editor state are grouped into transactions.
-	Typically, a user action creates a single transaction, which may
-	contain any number of document changes, may change the selection,
-	or have other effects. Create a transaction by calling
-	[`EditorState.update`](https://codemirror.net/6/docs/ref/#state.EditorState.update), or immediately
-	dispatch one by calling
-	[`EditorView.dispatch`](https://codemirror.net/6/docs/ref/#view.EditorView.dispatch).
-	*/
 	var Transaction = class Transaction {
 		constructor(startState, changes, selection, effects, annotations, scrollIntoView) {
 			this.startState = startState;
@@ -2032,129 +1501,41 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.effects = effects;
 			this.annotations = annotations;
 			this.scrollIntoView = scrollIntoView;
-			/**
-			@internal
-			*/
 			this._doc = null;
-			/**
-			@internal
-			*/
 			this._state = null;
 			if (selection) checkSelection(selection, changes.newLength);
 			if (!annotations.some((a) => a.type == Transaction.time)) this.annotations = annotations.concat(Transaction.time.of(Date.now()));
 		}
-		/**
-		@internal
-		*/
 		static create(startState, changes, selection, effects, annotations, scrollIntoView) {
 			return new Transaction(startState, changes, selection, effects, annotations, scrollIntoView);
 		}
-		/**
-		The new document produced by the transaction. Contrary to
-		[`.state`](https://codemirror.net/6/docs/ref/#state.Transaction.state)`.doc`, accessing this won't
-		force the entire new state to be computed right away, so it is
-		recommended that [transaction
-		filters](https://codemirror.net/6/docs/ref/#state.EditorState^transactionFilter) use this getter
-		when they need to look at the new document.
-		*/
 		get newDoc() {
 			return this._doc || (this._doc = this.changes.apply(this.startState.doc));
 		}
-		/**
-		The new selection produced by the transaction. If
-		[`this.selection`](https://codemirror.net/6/docs/ref/#state.Transaction.selection) is undefined,
-		this will [map](https://codemirror.net/6/docs/ref/#state.EditorSelection.map) the start state's
-		current selection through the changes made by the transaction.
-		*/
 		get newSelection() {
 			return this.selection || this.startState.selection.map(this.changes);
 		}
-		/**
-		The new state created by the transaction. Computed on demand
-		(but retained for subsequent access), so it is recommended not to
-		access it in [transaction
-		filters](https://codemirror.net/6/docs/ref/#state.EditorState^transactionFilter) when possible.
-		*/
 		get state() {
 			if (!this._state) this.startState.applyTransaction(this);
 			return this._state;
 		}
-		/**
-		Get the value of the given annotation type, if any.
-		*/
 		annotation(type) {
 			for (let ann of this.annotations) if (ann.type == type) return ann.value;
 		}
-		/**
-		Indicates whether the transaction changed the document.
-		*/
 		get docChanged() {
 			return !this.changes.empty;
 		}
-		/**
-		Indicates whether this transaction reconfigures the state
-		(through a [configuration compartment](https://codemirror.net/6/docs/ref/#state.Compartment) or
-		with a top-level configuration
-		[effect](https://codemirror.net/6/docs/ref/#state.StateEffect^reconfigure).
-		*/
 		get reconfigured() {
 			return this.startState.config != this.state.config;
 		}
-		/**
-		Returns true if the transaction has a [user
-		event](https://codemirror.net/6/docs/ref/#state.Transaction^userEvent) annotation that is equal to
-		or more specific than `event`. For example, if the transaction
-		has `"select.pointer"` as user event, `"select"` and
-		`"select.pointer"` will match it.
-		*/
 		isUserEvent(event) {
 			let e = this.annotation(Transaction.userEvent);
 			return !!(e && (e == event || e.length > event.length && e.slice(0, event.length) == event && e[event.length] == "."));
 		}
 	};
-	/**
-	Annotation used to store transaction timestamps. Automatically
-	added to every transaction, holding `Date.now()`.
-	*/
 	Transaction.time = /*@__PURE__*/ Annotation.define();
-	/**
-	Annotation used to associate a transaction with a user interface
-	event. Holds a string identifying the event, using a
-	dot-separated format to support attaching more specific
-	information. The events used by the core libraries are:
-	
-	- `"input"` when content is entered
-	- `"input.type"` for typed input
-	- `"input.type.compose"` for composition
-	- `"input.paste"` for pasted input
-	- `"input.drop"` when adding content with drag-and-drop
-	- `"input.complete"` when autocompleting
-	- `"delete"` when the user deletes content
-	- `"delete.selection"` when deleting the selection
-	- `"delete.forward"` when deleting forward from the selection
-	- `"delete.backward"` when deleting backward from the selection
-	- `"delete.cut"` when cutting to the clipboard
-	- `"move"` when content is moved
-	- `"move.drop"` when content is moved within the editor through drag-and-drop
-	- `"select"` when explicitly changing the selection
-	- `"select.pointer"` when selecting with a mouse or other pointing device
-	- `"undo"` and `"redo"` for history actions
-	
-	Use [`isUserEvent`](https://codemirror.net/6/docs/ref/#state.Transaction.isUserEvent) to check
-	whether the annotation matches a given event.
-	*/
 	Transaction.userEvent = /*@__PURE__*/ Annotation.define();
-	/**
-	Annotation indicating whether a transaction should be added to
-	the undo history or not.
-	*/
 	Transaction.addToHistory = /*@__PURE__*/ Annotation.define();
-	/**
-	Annotation indicating (when present and true) that a transaction
-	represents a change made by some other actor, not the user. This
-	is used, for example, to tag other people's changes in
-	collaborative editing.
-	*/
 	Transaction.remote = /*@__PURE__*/ Annotation.define();
 	function joinRanges(a, b) {
 		let result = [];
@@ -2257,23 +1638,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	function asArray$1(value) {
 		return value == null ? none$2 : Array.isArray(value) ? value : [value];
 	}
-	/**
-	The categories produced by a [character
-	categorizer](https://codemirror.net/6/docs/ref/#state.EditorState.charCategorizer). These are used
-	do things like selecting by word.
-	*/
 	var CharCategory = /*@__PURE__*/ (function(CharCategory) {
-		/**
-		Word characters.
-		*/
 		CharCategory[CharCategory["Word"] = 0] = "Word";
-		/**
-		Whitespace.
-		*/
 		CharCategory[CharCategory["Space"] = 1] = "Space";
-		/**
-		Anything else.
-		*/
 		CharCategory[CharCategory["Other"] = 2] = "Other";
 		return CharCategory;
 	})(CharCategory || (CharCategory = {}));
@@ -2298,15 +1665,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return CharCategory.Other;
 		};
 	}
-	/**
-	The editor state class is a persistent (immutable) data structure.
-	To update a state, you [create](https://codemirror.net/6/docs/ref/#state.EditorState.update) a
-	[transaction](https://codemirror.net/6/docs/ref/#state.Transaction), which produces a _new_ state
-	instance, without modifying the original object.
-	
-	As such, _never_ mutate properties of a state directly. That'll
-	just break things.
-	*/
 	var EditorState = class EditorState {
 		constructor(config, doc, selection, values, computeSlot, tr) {
 			this.config = config;
@@ -2328,27 +1686,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			ensureAddr(this, addr);
 			return getAddr(this, addr);
 		}
-		/**
-		Create a [transaction](https://codemirror.net/6/docs/ref/#state.Transaction) that updates this
-		state. Any number of [transaction specs](https://codemirror.net/6/docs/ref/#state.TransactionSpec)
-		can be passed. Unless
-		[`sequential`](https://codemirror.net/6/docs/ref/#state.TransactionSpec.sequential) is set, the
-		[changes](https://codemirror.net/6/docs/ref/#state.TransactionSpec.changes) (if any) of each spec
-		are assumed to start in the _current_ document (not the document
-		produced by previous specs), and its
-		[selection](https://codemirror.net/6/docs/ref/#state.TransactionSpec.selection) and
-		[effects](https://codemirror.net/6/docs/ref/#state.TransactionSpec.effects) are assumed to refer
-		to the document created by its _own_ changes. The resulting
-		transaction contains the combined effect of all the different
-		specs. For [selection](https://codemirror.net/6/docs/ref/#state.TransactionSpec.selection), later
-		specs take precedence over earlier ones.
-		*/
 		update(...specs) {
 			return resolveTransaction(this, specs, true);
 		}
-		/**
-		@internal
-		*/
 		applyTransaction(tr) {
 			let conf = this.config, { base, compartments } = conf;
 			for (let effect of tr.effects) if (effect.is(Compartment.reconfigure)) {
@@ -2373,10 +1713,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			let selection = tr.startState.facet(allowMultipleSelections) ? tr.newSelection : tr.newSelection.asSingle();
 			new EditorState(conf, tr.newDoc, selection, startValues, (state, slot) => slot.update(state, tr), tr);
 		}
-		/**
-		Create a [transaction spec](https://codemirror.net/6/docs/ref/#state.TransactionSpec) that
-		replaces every selection range with the given content.
-		*/
 		replaceSelection(text) {
 			if (typeof text == "string") text = this.toText(text);
 			return this.changeByRange((range) => ({
@@ -2388,17 +1724,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				range: EditorSelection.cursor(range.from + text.length)
 			}));
 		}
-		/**
-		Create a set of changes and a new selection by running the given
-		function for each range in the active selection. The function
-		can return an optional set of changes (in the coordinate space
-		of the start document), plus an updated range (in the coordinate
-		space of the document produced by the call's own changes). This
-		method will merge all the changes and ranges into a single
-		changeset and selection, and return it as a [transaction
-		spec](https://codemirror.net/6/docs/ref/#state.TransactionSpec), which can be passed to
-		[`update`](https://codemirror.net/6/docs/ref/#state.EditorState.update).
-		*/
 		changeByRange(f) {
 			let sel = this.selection;
 			let result1 = f(sel.ranges[0]);
@@ -2419,44 +1744,22 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				effects
 			};
 		}
-		/**
-		Create a [change set](https://codemirror.net/6/docs/ref/#state.ChangeSet) from the given change
-		description, taking the state's document length and line
-		separator into account.
-		*/
 		changes(spec = []) {
 			if (spec instanceof ChangeSet) return spec;
 			return ChangeSet.of(spec, this.doc.length, this.facet(EditorState.lineSeparator));
 		}
-		/**
-		Using the state's [line
-		separator](https://codemirror.net/6/docs/ref/#state.EditorState^lineSeparator), create a
-		[`Text`](https://codemirror.net/6/docs/ref/#state.Text) instance from the given string.
-		*/
 		toText(string) {
 			return Text.of(string.split(this.facet(EditorState.lineSeparator) || DefaultSplit));
 		}
-		/**
-		Return the given range of the document as a string.
-		*/
 		sliceDoc(from = 0, to = this.doc.length) {
 			return this.doc.sliceString(from, to, this.lineBreak);
 		}
-		/**
-		Get the value of a state [facet](https://codemirror.net/6/docs/ref/#state.Facet).
-		*/
 		facet(facet) {
 			let addr = this.config.address[facet.id];
 			if (addr == null) return facet.default;
 			ensureAddr(this, addr);
 			return getAddr(this, addr);
 		}
-		/**
-		Convert this state to a JSON-serializable object. When custom
-		fields should be serialized, you can pass them in as an object
-		mapping property names (in the resulting object, which should
-		not use `doc` or `selection`) to fields.
-		*/
 		toJSON(fields) {
 			let result = {
 				doc: this.sliceDoc(),
@@ -2468,12 +1771,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return result;
 		}
-		/**
-		Deserialize a state from its JSON representation. When custom
-		fields should be deserialized, pass the same object you passed
-		to [`toJSON`](https://codemirror.net/6/docs/ref/#state.EditorState.toJSON) when serializing as
-		third argument.
-		*/
 		static fromJSON(json, config = {}, fields) {
 			if (!json || typeof json.doc != "string") throw new RangeError("Invalid JSON representation for EditorState");
 			let fieldInit = [];
@@ -2489,11 +1786,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				extensions: config.extensions ? fieldInit.concat([config.extensions]) : fieldInit
 			});
 		}
-		/**
-		Create a new state. You'll usually only need this when
-		initializing an editor—updated states are created by applying
-		transactions.
-		*/
 		static create(config = {}) {
 			let configuration = Configuration.resolve(config.extensions || [], /* @__PURE__ */ new Map());
 			let doc = config.doc instanceof Text ? config.doc : Text.of((config.doc || "").split(configuration.staticFacet(EditorState.lineSeparator) || DefaultSplit));
@@ -2502,37 +1794,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (!configuration.staticFacet(allowMultipleSelections)) selection = selection.asSingle();
 			return new EditorState(configuration, doc, selection, configuration.dynamicSlots.map(() => null), (state, slot) => slot.create(state), null);
 		}
-		/**
-		The size (in columns) of a tab in the document, determined by
-		the [`tabSize`](https://codemirror.net/6/docs/ref/#state.EditorState^tabSize) facet.
-		*/
 		get tabSize() {
 			return this.facet(EditorState.tabSize);
 		}
-		/**
-		Get the proper [line-break](https://codemirror.net/6/docs/ref/#state.EditorState^lineSeparator)
-		string for this state.
-		*/
 		get lineBreak() {
 			return this.facet(EditorState.lineSeparator) || "\n";
 		}
-		/**
-		Returns true when the editor is
-		[configured](https://codemirror.net/6/docs/ref/#state.EditorState^readOnly) to be read-only.
-		*/
 		get readOnly() {
 			return this.facet(readOnly);
 		}
-		/**
-		Look up a translation for the given phrase (via the
-		[`phrases`](https://codemirror.net/6/docs/ref/#state.EditorState^phrases) facet), or return the
-		original string if no translation is found.
-		
-		If additional arguments are passed, they will be inserted in
-		place of markers like `$1` (for the first value) and `$2`, etc.
-		A single `$` is equivalent to `$1`, and `$$` will produce a
-		literal dollar sign.
-		*/
 		phrase(phrase, ...insert) {
 			for (let map of this.facet(EditorState.phrases)) if (Object.prototype.hasOwnProperty.call(map, phrase)) {
 				phrase = map[phrase];
@@ -2545,48 +1815,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			});
 			return phrase;
 		}
-		/**
-		Find the values for a given language data field, provided by the
-		the [`languageData`](https://codemirror.net/6/docs/ref/#state.EditorState^languageData) facet.
-		
-		Examples of language data fields are...
-		
-		- [`"commentTokens"`](https://codemirror.net/6/docs/ref/#commands.CommentTokens) for specifying
-		comment syntax.
-		- [`"autocomplete"`](https://codemirror.net/6/docs/ref/#autocomplete.autocompletion^config.override)
-		for providing language-specific completion sources.
-		- [`"wordChars"`](https://codemirror.net/6/docs/ref/#state.EditorState.charCategorizer) for adding
-		characters that should be considered part of words in this
-		language.
-		- [`"closeBrackets"`](https://codemirror.net/6/docs/ref/#autocomplete.CloseBracketConfig) controls
-		bracket closing behavior.
-		*/
 		languageDataAt(name, pos, side = -1) {
 			let values = [];
 			for (let provider of this.facet(languageData)) for (let result of provider(this, pos, side)) if (Object.prototype.hasOwnProperty.call(result, name)) values.push(result[name]);
 			return values;
 		}
-		/**
-		Return a function that can categorize strings (expected to
-		represent a single [grapheme cluster](https://codemirror.net/6/docs/ref/#state.findClusterBreak))
-		into one of:
-		
-		- Word (contains an alphanumeric character or a character
-		explicitly listed in the local language's `"wordChars"`
-		language data, which should be a string)
-		- Space (contains only whitespace)
-		- Other (anything else)
-		*/
 		charCategorizer(at) {
 			let chars = this.languageDataAt("wordChars", at);
 			return makeCategorizer(chars.length ? chars[0] : "");
 		}
-		/**
-		Find the word at the given position, meaning the range
-		containing all [word](https://codemirror.net/6/docs/ref/#state.CharCategory.Word) characters
-		around it. If no word characters are adjacent to the position,
-		this returns null.
-		*/
 		wordAt(pos) {
 			let { text, from, length } = this.doc.lineAt(pos);
 			let cat = this.charCategorizer(pos);
@@ -2604,119 +1841,19 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return start == end ? null : EditorSelection.range(start + from, end + from);
 		}
 	};
-	/**
-	A facet that, when enabled, causes the editor to allow multiple
-	ranges to be selected. Be careful though, because by default the
-	editor relies on the native DOM selection, which cannot handle
-	multiple selections. An extension like
-	[`drawSelection`](https://codemirror.net/6/docs/ref/#view.drawSelection) can be used to make
-	secondary selections visible to the user.
-	*/
 	EditorState.allowMultipleSelections = allowMultipleSelections;
-	/**
-	Configures the tab size to use in this state. The first
-	(highest-precedence) value of the facet is used. If no value is
-	given, this defaults to 4.
-	*/
 	EditorState.tabSize = /*@__PURE__*/ Facet.define({ combine: (values) => values.length ? values[0] : 4 });
-	/**
-	The line separator to use. By default, any of `"\n"`, `"\r\n"`
-	and `"\r"` is treated as a separator when splitting lines, and
-	lines are joined with `"\n"`.
-	
-	When you configure a value here, only that precise separator
-	will be used, allowing you to round-trip documents through the
-	editor without normalizing line separators.
-	*/
 	EditorState.lineSeparator = lineSeparator;
-	/**
-	This facet controls the value of the
-	[`readOnly`](https://codemirror.net/6/docs/ref/#state.EditorState.readOnly) getter, which is
-	consulted by commands and extensions that implement editing
-	functionality to determine whether they should apply. It
-	defaults to false, but when its highest-precedence value is
-	`true`, such functionality disables itself.
-	
-	Not to be confused with
-	[`EditorView.editable`](https://codemirror.net/6/docs/ref/#view.EditorView^editable), which
-	controls whether the editor's DOM is set to be editable (and
-	thus focusable).
-	*/
 	EditorState.readOnly = readOnly;
-	/**
-	Registers translation phrases. The
-	[`phrase`](https://codemirror.net/6/docs/ref/#state.EditorState.phrase) method will look through
-	all objects registered with this facet to find translations for
-	its argument.
-	*/
 	EditorState.phrases = /*@__PURE__*/ Facet.define({ compare(a, b) {
 		let kA = Object.keys(a), kB = Object.keys(b);
 		return kA.length == kB.length && kA.every((k) => a[k] == b[k]);
 	} });
-	/**
-	A facet used to register [language
-	data](https://codemirror.net/6/docs/ref/#state.EditorState.languageDataAt) providers.
-	*/
 	EditorState.languageData = languageData;
-	/**
-	Facet used to register change filters, which are called for each
-	transaction (unless explicitly
-	[disabled](https://codemirror.net/6/docs/ref/#state.TransactionSpec.filter)), and can suppress
-	part of the transaction's changes.
-	
-	Such a function can return `true` to indicate that it doesn't
-	want to do anything, `false` to completely stop the changes in
-	the transaction, or a set of ranges in which changes should be
-	suppressed. Such ranges are represented as an array of numbers,
-	with each pair of two numbers indicating the start and end of a
-	range. So for example `[10, 20, 100, 110]` suppresses changes
-	between 10 and 20, and between 100 and 110.
-	*/
 	EditorState.changeFilter = changeFilter;
-	/**
-	Facet used to register a hook that gets a chance to update or
-	replace transaction specs before they are applied. This will
-	only be applied for transactions that don't have
-	[`filter`](https://codemirror.net/6/docs/ref/#state.TransactionSpec.filter) set to `false`. You
-	can either return a single transaction spec (possibly the input
-	transaction), or an array of specs (which will be combined in
-	the same way as the arguments to
-	[`EditorState.update`](https://codemirror.net/6/docs/ref/#state.EditorState.update)).
-	
-	When possible, it is recommended to avoid accessing
-	[`Transaction.state`](https://codemirror.net/6/docs/ref/#state.Transaction.state) in a filter,
-	since it will force creation of a state that will then be
-	discarded again, if the transaction is actually filtered.
-	
-	(This functionality should be used with care. Indiscriminately
-	modifying transaction is likely to break something or degrade
-	the user experience.)
-	*/
 	EditorState.transactionFilter = transactionFilter;
-	/**
-	This is a more limited form of
-	[`transactionFilter`](https://codemirror.net/6/docs/ref/#state.EditorState^transactionFilter),
-	which can only add
-	[annotations](https://codemirror.net/6/docs/ref/#state.TransactionSpec.annotations) and
-	[effects](https://codemirror.net/6/docs/ref/#state.TransactionSpec.effects). _But_, this type
-	of filter runs even if the transaction has disabled regular
-	[filtering](https://codemirror.net/6/docs/ref/#state.TransactionSpec.filter), making it suitable
-	for effects that don't need to touch the changes or selection,
-	but do want to process every transaction.
-	
-	Extenders run _after_ filters, when both are present.
-	*/
 	EditorState.transactionExtender = transactionExtender;
 	Compartment.reconfigure = /*@__PURE__*/ StateEffect.define();
-	/**
-	Utility function for combining behaviors to fill in a config
-	object from an array of provided configs. `defaults` should hold
-	default values for all optional fields in `Config`.
-	
-	The function will, by default, error
-	when a field gets two values that aren't `===`-equal, but you can
-	provide combine functions per field to do something else.
-	*/
 	function combineConfig(configs, defaults, combine = {}) {
 		let result = {};
 		for (let config of configs) for (let key of Object.keys(config)) {
@@ -2729,24 +1866,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		for (let key in defaults) if (result[key] === void 0) result[key] = defaults[key];
 		return result;
 	}
-	/**
-	Each range is associated with a value, which must inherit from
-	this class.
-	*/
 	var RangeValue = class {
-		/**
-		Compare this value with another value. Used when comparing
-		rangesets. The default implementation compares by identity.
-		Unless you are only creating a fixed number of unique instances
-		of your value type, it is a good idea to implement this
-		properly.
-		*/
 		eq(other) {
 			return this == other;
 		}
-		/**
-		Create a [range](https://codemirror.net/6/docs/ref/#state.Range) with this value.
-		*/
 		range(from, to = from) {
 			return Range$1.create(from, to, this);
 		}
@@ -2757,18 +1880,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	function cmpVal(a, b) {
 		return a == b || a.constructor == b.constructor && a.eq(b);
 	}
-	/**
-	A range associates a value with a range of positions.
-	*/
 	var Range$1 = class Range$1 {
 		constructor(from, to, value) {
 			this.from = from;
 			this.to = to;
 			this.value = value;
 		}
-		/**
-		@internal
-		*/
 		static create(from, to, value) {
 			return new Range$1(from, to, value);
 		}
@@ -2830,12 +1947,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			};
 		}
 	};
-	/**
-	A range set stores a collection of [ranges](https://codemirror.net/6/docs/ref/#state.Range) in a
-	way that makes them efficient to [map](https://codemirror.net/6/docs/ref/#state.RangeSet.map) and
-	[update](https://codemirror.net/6/docs/ref/#state.RangeSet.update). This is an immutable data
-	structure.
-	*/
 	var RangeSet = class RangeSet {
 		constructor(chunkPos, chunk, nextLayer, maxPoint) {
 			this.chunkPos = chunkPos;
@@ -2843,43 +1954,22 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.nextLayer = nextLayer;
 			this.maxPoint = maxPoint;
 		}
-		/**
-		@internal
-		*/
 		static create(chunkPos, chunk, nextLayer, maxPoint) {
 			return new RangeSet(chunkPos, chunk, nextLayer, maxPoint);
 		}
-		/**
-		@internal
-		*/
 		get length() {
 			let last = this.chunk.length - 1;
 			return last < 0 ? 0 : Math.max(this.chunkEnd(last), this.nextLayer.length);
 		}
-		/**
-		The number of ranges in the set.
-		*/
 		get size() {
 			if (this.isEmpty) return 0;
 			let size = this.nextLayer.size;
 			for (let chunk of this.chunk) size += chunk.value.length;
 			return size;
 		}
-		/**
-		@internal
-		*/
 		chunkEnd(index) {
 			return this.chunkPos[index] + this.chunk[index].length;
 		}
-		/**
-		Update the range set, optionally adding new ranges or filtering
-		out existing ones.
-		
-		(Note: The type parameter is just there as a kludge to work
-		around TypeScript variance issues that prevented `RangeSet<X>`
-		from being a subtype of `RangeSet<Y>` when `X` is a subtype of
-		`Y`.)
-		*/
 		update(updateSpec) {
 			let { add = [], sort = false, filterFrom = 0, filterTo = this.length } = updateSpec;
 			let filter = updateSpec.filter;
@@ -2905,9 +1995,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				filterTo
 			}));
 		}
-		/**
-		Map this range set through a set of changes, return the new set.
-		*/
 		map(changes) {
 			if (changes.empty || this.isEmpty) return this;
 			let chunks = [], chunkPos = [], maxPoint = -1;
@@ -2930,12 +2017,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			let next = this.nextLayer.map(changes);
 			return chunks.length == 0 ? next : new RangeSet(chunkPos, chunks, next || RangeSet.empty, maxPoint);
 		}
-		/**
-		Iterate over the ranges that touch the region `from` to `to`,
-		calling `f` for each. There is no guarantee that the ranges will
-		be reported in any specific order. When the callback returns
-		`false`, iteration stops.
-		*/
 		between(from, to, f) {
 			if (this.isEmpty) return;
 			for (let i = 0; i < this.chunk.length; i++) {
@@ -2944,30 +2025,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			this.nextLayer.between(from, to, f);
 		}
-		/**
-		Iterate over the ranges in this set, in order, including all
-		ranges that end at or after `from`.
-		*/
 		iter(from = 0) {
 			return HeapCursor.from([this]).goto(from);
 		}
-		/**
-		@internal
-		*/
 		get isEmpty() {
 			return this.nextLayer == this;
 		}
-		/**
-		Iterate over the ranges in a collection of sets, in order,
-		starting from `from`.
-		*/
 		static iter(sets, from = 0) {
 			return HeapCursor.from(sets).goto(from);
 		}
-		/**
-		Iterate over two groups of sets, calling methods on `comparator`
-		to notify it of possible differences.
-		*/
 		static compare(oldSets, newSets, textDiff, comparator, minPointSize = -1) {
 			let a = oldSets.filter((set) => set.maxPoint > 0 || !set.isEmpty && set.maxPoint >= minPointSize);
 			let b = newSets.filter((set) => set.maxPoint > 0 || !set.isEmpty && set.maxPoint >= minPointSize);
@@ -2977,10 +2043,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			textDiff.iterGaps((fromA, fromB, length) => compare(sideA, fromA, sideB, fromB, length, comparator));
 			if (textDiff.empty && textDiff.length == 0) compare(sideA, 0, sideB, 0, 0, comparator);
 		}
-		/**
-		Compare the contents of two groups of range sets, returning true
-		if they are equivalent in the given range.
-		*/
 		static eq(oldSets, newSets, from = 0, to) {
 			if (to == null) to = 1e9 - 1;
 			let a = oldSets.filter((set) => !set.isEmpty && newSets.indexOf(set) < 0);
@@ -2996,13 +2058,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				sideB.next();
 			}
 		}
-		/**
-		Iterate over a group of range sets at the same time, notifying
-		the iterator about the ranges covering every given piece of
-		content. Returns the open count (see
-		[`SpanIterator.span`](https://codemirror.net/6/docs/ref/#state.SpanIterator.span)) at the end
-		of the iteration.
-		*/
 		static spans(sets, from, to, iterator, minPointSize = -1) {
 			let cursor = new SpanCursor(sets, null, minPointSize).goto(from), pos = from;
 			let openRanges = cursor.openStart;
@@ -3022,21 +2077,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				cursor.next();
 			}
 		}
-		/**
-		Create a range set for the given range or array of ranges. By
-		default, this expects the ranges to be _sorted_ (by start
-		position and, if two start at the same position,
-		`value.startSide`). You can pass `true` as second argument to
-		cause the method to sort them.
-		*/
 		static of(ranges, sort = false) {
 			let build = new RangeSetBuilder();
 			for (let range of ranges instanceof Range$1 ? [ranges] : sort ? lazySort(ranges) : ranges) build.add(range.from, range.to, range.value);
 			return build.finish();
 		}
-		/**
-		Join an array of range sets into a single set.
-		*/
 		static join(sets) {
 			if (!sets.length) return RangeSet.empty;
 			let result = sets[sets.length - 1];
@@ -3044,9 +2089,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return result;
 		}
 	};
-	/**
-	The empty set of ranges.
-	*/
 	RangeSet.empty = /*@__PURE__*/ new RangeSet([], [], null, -1);
 	function lazySort(ranges) {
 		if (ranges.length > 1) for (let prev = ranges[0], i = 1; i < ranges.length; i++) {
@@ -3057,11 +2099,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		return ranges;
 	}
 	RangeSet.empty.nextLayer = RangeSet.empty;
-	/**
-	A range set builder is a data structure that helps build up a
-	[range set](https://codemirror.net/6/docs/ref/#state.RangeSet) directly, without first allocating
-	an array of [`Range`](https://codemirror.net/6/docs/ref/#state.Range) objects.
-	*/
 	var RangeSetBuilder = class RangeSetBuilder {
 		finishChunk(newArrays) {
 			this.chunks.push(new Chunk(this.from, this.to, this.value, this.maxPoint));
@@ -3075,9 +2112,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				this.value = [];
 			}
 		}
-		/**
-		Create an empty builder.
-		*/
 		constructor() {
 			this.chunks = [];
 			this.chunkPos = [];
@@ -3092,16 +2126,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.setMaxPoint = -1;
 			this.nextLayer = null;
 		}
-		/**
-		Add a range. Ranges should be added in sorted (by `from` and
-		`value.startSide`) order.
-		*/
 		add(from, to, value) {
 			if (!this.addInner(from, to, value)) (this.nextLayer || (this.nextLayer = new RangeSetBuilder())).add(from, to, value);
 		}
-		/**
-		@internal
-		*/
 		addInner(from, to, value) {
 			let diff = from - this.lastTo || value.startSide - this.last.endSide;
 			if (diff <= 0 && (from - this.lastFrom || value.startSide - this.last.startSide) < 0) throw new Error("Ranges must be added sorted by `from` position and `startSide`");
@@ -3117,9 +2144,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (value.point) this.maxPoint = Math.max(this.maxPoint, to - from);
 			return true;
 		}
-		/**
-		@internal
-		*/
 		addChunk(from, chunk) {
 			if ((from - this.lastTo || chunk.value[0].startSide - this.last.endSide) < 0) return false;
 			if (this.from.length) this.finishChunk(true);
@@ -3132,16 +2156,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.lastTo = chunk.to[last] + from;
 			return true;
 		}
-		/**
-		Finish the range set. Returns the new set. The builder can't be
-		used anymore after this has been called.
-		*/
 		finish() {
 			return this.finishInner(RangeSet.empty);
 		}
-		/**
-		@internal
-		*/
 		finishInner(next) {
 			if (this.from.length) this.finishChunk(false);
 			if (this.chunks.length == 0) return next;
@@ -3426,10 +2443,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return found;
 	}
-	/**
-	Count the column position at the given offset into the string,
-	taking extending characters and tab size into account.
-	*/
 	function countColumn(string, tabSize, to = string.length) {
 		let n = 0;
 		for (let i = 0; i < to && i < string.length;) if (string.charCodeAt(i) == 9) {
@@ -3441,13 +2454,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return n;
 	}
-	/**
-	Find the offset that corresponds to the given column position in a
-	string, taking extending characters and tab size into account. By
-	default, the string length is returned when it is too short to
-	reach the column. Pass `strict` true to make it return -1 in that
-	situation.
-	*/
 	function findColumn$1(string, col, tabSize, strict) {
 		for (let i = 0, n = 0;;) {
 			if (n >= col) return i;
@@ -3787,124 +2793,43 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return attrs;
 	}
-	/**
-	Widgets added to the content are described by subclasses of this
-	class. Using a description object like that makes it possible to
-	delay creating of the DOM structure for a widget until it is
-	needed, and to avoid redrawing widgets even if the decorations
-	that define them are recreated.
-	*/
 	var WidgetType = class {
-		/**
-		Compare this instance to another instance of the same type.
-		(TypeScript can't express this, but only instances of the same
-		specific class will be passed to this method.) This is used to
-		avoid redrawing widgets when they are replaced by a new
-		decoration of the same type. The default implementation just
-		returns `false`, which will cause new instances of the widget to
-		always be redrawn.
-		*/
 		eq(widget) {
 			return false;
 		}
-		/**
-		Update a DOM element created by a widget of the same type (but
-		different, non-`eq` content) to reflect this widget. May return
-		true to indicate that it could update, false to indicate it
-		couldn't (in which case the widget will be redrawn). The default
-		implementation just returns false.
-		*/
 		updateDOM(dom, view, from) {
 			return false;
 		}
-		/**
-		@internal
-		*/
 		compare(other) {
 			return this == other || this.constructor == other.constructor && this.eq(other);
 		}
-		/**
-		The estimated height this widget will have, to be used when
-		estimating the height of content that hasn't been drawn. May
-		return -1 to indicate you don't know. The default implementation
-		returns -1.
-		*/
 		get estimatedHeight() {
 			return -1;
 		}
-		/**
-		For inline widgets that are displayed inline (as opposed to
-		`inline-block`) and introduce line breaks (through `<br>` tags
-		or textual newlines), this must indicate the amount of line
-		breaks they introduce. Defaults to 0.
-		*/
 		get lineBreaks() {
 			return 0;
 		}
-		/**
-		Can be used to configure which kinds of events inside the widget
-		should be ignored by the editor. The default is to ignore all
-		events.
-		*/
 		ignoreEvent(event) {
 			return true;
 		}
-		/**
-		Override the way screen coordinates for positions at/in the
-		widget are found. `pos` will be the offset into the widget, and
-		`side` the side of the position that is being queried—less than
-		zero for before, greater than zero for after, and zero for
-		directly at that position.
-		*/
 		coordsAt(dom, pos, side) {
 			return null;
 		}
-		/**
-		@internal
-		*/
 		get isHidden() {
 			return false;
 		}
-		/**
-		@internal
-		*/
 		get editable() {
 			return false;
 		}
-		/**
-		This is called when the an instance of the widget is removed
-		from the editor view.
-		*/
 		destroy(dom) {}
 	};
-	/**
-	The different types of blocks that can occur in an editor view.
-	*/
 	var BlockType = /*@__PURE__*/ (function(BlockType) {
-		/**
-		A line of text.
-		*/
 		BlockType[BlockType["Text"] = 0] = "Text";
-		/**
-		A block widget associated with the position after it.
-		*/
 		BlockType[BlockType["WidgetBefore"] = 1] = "WidgetBefore";
-		/**
-		A block widget associated with the position before it.
-		*/
 		BlockType[BlockType["WidgetAfter"] = 2] = "WidgetAfter";
-		/**
-		A block widget [replacing](https://codemirror.net/6/docs/ref/#view.Decoration^replace) a range of content.
-		*/
 		BlockType[BlockType["WidgetRange"] = 3] = "WidgetRange";
 		return BlockType;
 	})(BlockType || (BlockType = {}));
-	/**
-	A decoration provides information on how to draw or style a piece
-	of content. You'll usually use it wrapped in a
-	[`Range`](https://codemirror.net/6/docs/ref/#state.Range), which adds a start and end position.
-	@nonabstract
-	*/
 	var Decoration = class extends RangeValue {
 		constructor(startSide, endSide, widget, spec) {
 			super();
@@ -3913,37 +2838,17 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.widget = widget;
 			this.spec = spec;
 		}
-		/**
-		@internal
-		*/
 		get heightRelevant() {
 			return false;
 		}
-		/**
-		Create a mark decoration, which influences the styling of the
-		content in its range. Nested mark decorations will cause nested
-		DOM elements to be created. Nesting order is determined by
-		precedence of the [facet](https://codemirror.net/6/docs/ref/#view.EditorView^decorations), with
-		the higher-precedence decorations creating the inner DOM nodes.
-		Such elements are split on line boundaries and on the boundaries
-		of lower-precedence decorations.
-		*/
 		static mark(spec) {
 			return new MarkDecoration(spec);
 		}
-		/**
-		Create a widget decoration, which displays a DOM element at the
-		given position.
-		*/
 		static widget(spec) {
 			let side = Math.max(-1e4, Math.min(1e4, spec.side || 0)), block = !!spec.block;
 			side += block && !spec.inlineOrder ? side > 0 ? 3e8 : -4e8 : side > 0 ? 1e8 : -1e8;
 			return new PointDecoration(spec, side, side, block, spec.widget || null, false);
 		}
-		/**
-		Create a replace decoration which replaces the given range with
-		a widget, or simply hides it.
-		*/
 		static replace(spec) {
 			let block = !!spec.block, startSide, endSide;
 			if (spec.isBlockGap) {
@@ -3956,31 +2861,16 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return new PointDecoration(spec, startSide, endSide, block, spec.widget || null, true);
 		}
-		/**
-		Create a line decoration, which can add DOM attributes to the
-		line starting at the given position.
-		*/
 		static line(spec) {
 			return new LineDecoration(spec);
 		}
-		/**
-		Build a [`DecorationSet`](https://codemirror.net/6/docs/ref/#view.DecorationSet) from the given
-		decorated range or ranges. If the ranges aren't already sorted,
-		pass `true` for `sort` to make the library sort them for you.
-		*/
 		static set(of, sort = false) {
 			return RangeSet.of(of, sort);
 		}
-		/**
-		@internal
-		*/
 		hasHeight() {
 			return this.widget ? this.widget.estimatedHeight > -1 : false;
 		}
 	};
-	/**
-	The empty set of decorations.
-	*/
 	Decoration.none = RangeSet.empty;
 	var MarkDecoration = class MarkDecoration extends Decoration {
 		constructor(spec) {
@@ -4052,12 +2942,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (last >= 0 && ranges[last] + margin >= from) ranges[last] = Math.max(ranges[last], to);
 		else ranges.push(from, to);
 	}
-	/**
-	A block wrapper defines a DOM node that wraps lines or other block
-	wrappers at the top of the document. It affects any line or block
-	widget that starts inside its range, including blocks starting
-	directly at `from` but not including `to`.
-	*/
 	var BlockWrapper = class BlockWrapper extends RangeValue {
 		constructor(tagName, attributes, rank) {
 			super();
@@ -4068,16 +2952,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		eq(other) {
 			return other == this || other instanceof BlockWrapper && this.tagName == other.tagName && attrsEq(this.attributes, other.attributes);
 		}
-		/**
-		Create a block wrapper object with the given tag name and
-		attributes.
-		*/
 		static create(spec) {
 			return new BlockWrapper(spec.tagName, spec.attributes || noAttrs, spec.rank == null ? 50 : Math.max(0, Math.min(spec.rank, 100)));
 		}
-		/**
-		Create a range set from the given block wrapper ranges.
-		*/
 		static set(of, sort = false) {
 			return RangeSet.of(of, sort);
 		}
@@ -4409,17 +3286,8 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return new DOMPos(dom.parentNode, domIndex(dom) + 1, precise);
 		}
 	};
-	/**
-	Used to indicate [text direction](https://codemirror.net/6/docs/ref/#view.EditorView.textDirection).
-	*/
 	var Direction = /*@__PURE__*/ (function(Direction) {
-		/**
-		Left-to-right.
-		*/
 		Direction[Direction["LTR"] = 0] = "LTR";
-		/**
-		Right-to-left.
-		*/
 		Direction[Direction["RTL"] = 1] = "RTL";
 		return Direction;
 	})(Direction || (Direction = {}));
@@ -4447,40 +3315,21 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		return ch <= 247 ? LowTypes[ch] : 1424 <= ch && ch <= 1524 ? 2 : 1536 <= ch && ch <= 1785 ? ArabicTypes[ch - 1536] : 1774 <= ch && ch <= 2220 ? 4 : 8192 <= ch && ch <= 8204 ? 256 : 64336 <= ch && ch <= 65023 ? 4 : 1;
 	}
 	const BidiRE = /[\u0590-\u05f4\u0600-\u06ff\u0700-\u08ac\ufb50-\ufdff]/;
-	/**
-	Represents a contiguous range of text that has a single direction
-	(as in left-to-right or right-to-left).
-	*/
 	var BidiSpan = class {
-		/**
-		The direction of this span.
-		*/
 		get dir() {
 			return this.level % 2 ? RTL : LTR;
 		}
-		/**
-		@internal
-		*/
 		constructor(from, to, level) {
 			this.from = from;
 			this.to = to;
 			this.level = level;
 		}
-		/**
-		@internal
-		*/
 		side(end, dir) {
 			return this.dir == dir == end ? this.to : this.from;
 		}
-		/**
-		@internal
-		*/
 		forward(forward, dir) {
 			return forward == (this.dir == dir);
 		}
-		/**
-		@internal
-		*/
 		static find(order, index, level, assoc) {
 			let maybe = -1;
 			for (let i = 0; i < order.length; i++) {
@@ -4744,18 +3593,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	};
 	const scrollIntoView = /*@__PURE__*/ StateEffect.define({ map: (t, ch) => t.map(ch) });
 	const setEditContextFormatting = /*@__PURE__*/ StateEffect.define();
-	/**
-	Log or report an unhandled exception in client code. Should
-	probably only be used by extension code that allows client code to
-	provide functions, and calls those functions in a context where an
-	exception can't be propagated to calling code in a reasonable way
-	(for example when in an event handler).
-	
-	Either calls a handler registered with
-	[`EditorView.exceptionSink`](https://codemirror.net/6/docs/ref/#view.EditorView^exceptionSink),
-	`window.onerror`, if defined, or `console.error` (in which case
-	it'll pass `context`, when given, as first argument).
-	*/
 	function logException(state, exception, context) {
 		let handler = state.facet(exceptionSink);
 		if (handler.length) handler[0](exception);
@@ -4771,14 +3608,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return true;
 		});
 	} });
-	/**
-	View plugins associate stateful values with a view. They can
-	influence the way the content is drawn, and are notified of things
-	that happen in the view. They optionally take an argument, in
-	which case you need to call [`of`](https://codemirror.net/6/docs/ref/#view.ViewPlugin.of) to create
-	an extension for the plugin. When the argument type is undefined,
-	you can use the plugin instance as an extension directly.
-	*/
 	var ViewPlugin = class ViewPlugin {
 		constructor(id, create, domEventHandlers, domEventObservers, buildExtensions) {
 			this.id = id;
@@ -4791,19 +3620,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				arg: void 0
 			}));
 		}
-		/**
-		Create an extension for this plugin with the given argument.
-		*/
 		of(arg) {
 			return this.baseExtensions.concat(viewPlugin.of({
 				plugin: this,
 				arg
 			}));
 		}
-		/**
-		Define a plugin from a constructor function that creates the
-		plugin's value, given an editor view.
-		*/
 		static define(create, spec) {
 			const { eventHandlers, eventObservers, provide, decorations: deco } = spec || {};
 			return new ViewPlugin(nextPluginID++, create, eventHandlers, eventObservers, (plugin) => {
@@ -4816,10 +3638,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				return ext;
 			});
 		}
-		/**
-		Create a plugin for a class whose constructor takes a single
-		editor view as argument.
-		*/
 		static fromClass(cls, spec) {
 			return ViewPlugin.define((view, arg) => new cls(view, arg), spec);
 		}
@@ -4974,18 +3792,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return result;
 		}
 	};
-	/**
-	View [plugins](https://codemirror.net/6/docs/ref/#view.ViewPlugin) are given instances of this
-	class, which describe what happened, whenever the view is updated.
-	*/
 	var ViewUpdate = class ViewUpdate {
 		constructor(view, state, transactions) {
 			this.view = view;
 			this.state = state;
 			this.transactions = transactions;
-			/**
-			@internal
-			*/
 			this.flags = 0;
 			this.startState = view.state;
 			this.changes = ChangeSet.empty(this.startState.doc.length);
@@ -4994,64 +3805,30 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.changes.iterChangedRanges((fromA, toA, fromB, toB) => changedRanges.push(new ChangedRange(fromA, toA, fromB, toB)));
 			this.changedRanges = changedRanges;
 		}
-		/**
-		@internal
-		*/
 		static create(view, state, transactions) {
 			return new ViewUpdate(view, state, transactions);
 		}
-		/**
-		Tells you whether the [viewport](https://codemirror.net/6/docs/ref/#view.EditorView.viewport) or
-		[visible ranges](https://codemirror.net/6/docs/ref/#view.EditorView.visibleRanges) changed in this
-		update.
-		*/
 		get viewportChanged() {
 			return (this.flags & 4) > 0;
 		}
-		/**
-		Returns true when
-		[`viewportChanged`](https://codemirror.net/6/docs/ref/#view.ViewUpdate.viewportChanged) is true
-		and the viewport change is not just the result of mapping it in
-		response to document changes.
-		*/
 		get viewportMoved() {
 			return (this.flags & 8) > 0;
 		}
-		/**
-		Indicates whether the height of a block element in the editor
-		changed in this update.
-		*/
 		get heightChanged() {
 			return (this.flags & 2) > 0;
 		}
-		/**
-		Returns true when the document was modified or the size of the
-		editor, or elements within the editor, changed.
-		*/
 		get geometryChanged() {
 			return this.docChanged || (this.flags & 18) > 0;
 		}
-		/**
-		True when this update indicates a focus change.
-		*/
 		get focusChanged() {
 			return (this.flags & 1) > 0;
 		}
-		/**
-		Whether the document changed in this update.
-		*/
 		get docChanged() {
 			return !this.changes.empty;
 		}
-		/**
-		Whether the selection was explicitly set in this update.
-		*/
 		get selectionSet() {
 			return this.transactions.some((tr) => tr.selection);
 		}
-		/**
-		@internal
-		*/
 		get empty() {
 			return this.flags == 0 && this.transactions.length == 0;
 		}
@@ -8156,14 +6933,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return this.index < this.heights.length;
 		}
 	};
-	/**
-	Record used to represent information about a block-level element
-	in the editor view.
-	*/
 	var BlockInfo = class BlockInfo {
-		/**
-		@internal
-		*/
 		constructor(from, length, top, height, _content) {
 			this.from = from;
 			this.length = length;
@@ -8171,42 +6941,21 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.height = height;
 			this._content = _content;
 		}
-		/**
-		The type of element this is. When querying lines, this may be
-		an array of all the blocks that make up the line.
-		*/
 		get type() {
 			return typeof this._content == "number" ? BlockType.Text : Array.isArray(this._content) ? this._content : this._content.type;
 		}
-		/**
-		The end of the element as a document position.
-		*/
 		get to() {
 			return this.from + this.length;
 		}
-		/**
-		The bottom position of the element.
-		*/
 		get bottom() {
 			return this.top + this.height;
 		}
-		/**
-		If this is a widget block, this will return the widget
-		associated with it.
-		*/
 		get widget() {
 			return this._content instanceof PointDecoration ? this._content.widget : null;
 		}
-		/**
-		If this is a textblock, this holds the number of line breaks
-		that appear in widgets inside the block.
-		*/
 		get widgetLineBreaks() {
 			return typeof this._content == "number" ? this._content : 0;
 		}
-		/**
-		@internal
-		*/
 		join(other) {
 			let content = (Array.isArray(this._content) ? this._content : [this]).concat(Array.isArray(other._content) ? other._content : [other]);
 			return new BlockInfo(this.from, this.length + other.length, this.top, this.height + other.height, content);
@@ -10091,81 +8840,31 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			for (let event in this.handlers) this.editContext.removeEventListener(event, this.handlers[event]);
 		}
 	};
-	/**
-	An editor view represents the editor's user interface. It holds
-	the editable DOM surface, and possibly other elements such as the
-	line number gutter. It handles events and dispatches state
-	transactions for editing actions.
-	*/
 	var EditorView = class EditorView {
-		/**
-		The current editor state.
-		*/
 		get state() {
 			return this.viewState.state;
 		}
-		/**
-		To be able to display large documents without consuming too much
-		memory or overloading the browser, CodeMirror only draws the
-		code that is visible (plus a margin around it) to the DOM. This
-		property tells you the extent of the current drawn viewport, in
-		document positions.
-		*/
 		get viewport() {
 			return this.viewState.viewport;
 		}
-		/**
-		When there are, for example, large collapsed ranges in the
-		viewport, its size can be a lot bigger than the actual visible
-		content. Thus, if you are doing something like styling the
-		content in the viewport, it is preferable to only do so for
-		these ranges, which are the subset of the viewport that is
-		actually drawn.
-		*/
 		get visibleRanges() {
 			return this.viewState.visibleRanges;
 		}
-		/**
-		Returns false when the editor is entirely scrolled out of view
-		or otherwise hidden.
-		*/
 		get inView() {
 			return this.viewState.inView;
 		}
-		/**
-		Indicates whether the user is currently composing text via
-		[IME](https://en.wikipedia.org/wiki/Input_method), and at least
-		one change has been made in the current composition.
-		*/
 		get composing() {
 			return !!this.inputState && this.inputState.composing > 0;
 		}
-		/**
-		Indicates whether the user is currently in composing state. Note
-		that on some platforms, like Android, this will be the case a
-		lot, since just putting the cursor on a word starts a
-		composition there.
-		*/
 		get compositionStarted() {
 			return !!this.inputState && this.inputState.composing >= 0;
 		}
-		/**
-		The document or shadow root that the view lives in.
-		*/
 		get root() {
 			return this._root;
 		}
-		/**
-		@internal
-		*/
 		get win() {
 			return this.dom.ownerDocument.defaultView || window;
 		}
-		/**
-		Construct a new view. You'll want to either provide a `parent`
-		option, or put `view.dom` into your document after creating a
-		view, so that the user can see the editor.
-		*/
 		constructor(config = {}) {
 			var _a;
 			this.plugins = [];
@@ -10174,17 +8873,8 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.contentAttrs = {};
 			this.bidiCache = [];
 			this.destroyed = false;
-			/**
-			@internal
-			*/
 			this.updateState = 2;
-			/**
-			@internal
-			*/
 			this.measureScheduled = -1;
-			/**
-			@internal
-			*/
 			this.measureRequests = [];
 			this.contentDOM = document.createElement("div");
 			this.scrollDOM = document.createElement("div");
@@ -10223,14 +8913,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			let trs = input.length == 1 && input[0] instanceof Transaction ? input : input.length == 1 && Array.isArray(input[0]) ? input[0] : [this.state.update(...input)];
 			this.dispatchTransactions(trs, this);
 		}
-		/**
-		Update the view for the given array of transactions. This will
-		update the visible document and selection to match the state
-		produced by the transactions, and notify view plugins of the
-		change. You should usually call
-		[`dispatch`](https://codemirror.net/6/docs/ref/#view.EditorView.dispatch) instead, which uses this
-		as a primitive.
-		*/
 		update(transactions) {
 			if (this.updateState != 0) throw new Error("Calls to EditorView.update are not allowed while an update is in progress");
 			let redrawn = false, attrsChanged = false, update;
@@ -10302,13 +8984,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				}
 			});
 		}
-		/**
-		Reset the view to the given state. (This will cause the entire
-		document to be redrawn and all view plugins to be reinitialized,
-		so you should probably only use it when the new state isn't
-		derived from the old state. Otherwise, use
-		[`dispatch`](https://codemirror.net/6/docs/ref/#view.EditorView.dispatch) instead.)
-		*/
 		setState(newState) {
 			if (this.updateState != 0) throw new Error("Calls to EditorView.setState are not allowed while an update is in progress");
 			if (this.destroyed) {
@@ -10365,9 +9040,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				}
 			}
 		}
-		/**
-		@internal
-		*/
 		measure(flush = true) {
 			if (this.destroyed) return;
 			if (this.measureScheduled > -1) this.win.cancelAnimationFrame(this.measureScheduled);
@@ -10459,9 +9131,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			if (updated && !updated.empty) for (let listener of this.state.facet(updateListener)) listener(updated);
 		}
-		/**
-		Get the CSS classes for the currently active editor themes.
-		*/
 		get themeClasses() {
 			return baseThemeID + " " + (this.state.facet(darkTheme) ? baseDarkID : baseLightID) + " " + this.state.facet(theme);
 		}
@@ -10508,14 +9177,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (this.updateState == 2) throw new Error("Reading the editor layout isn't allowed during an update");
 			if (this.updateState == 0 && this.measureScheduled > -1) this.measure(false);
 		}
-		/**
-		Schedule a layout measurement, optionally providing callbacks to
-		do custom DOM measuring followed by a DOM write phase. Using
-		this is preferable reading DOM layout directly from, for
-		example, an event handler, because it'll make sure measuring and
-		drawing done by other components is synchronized, avoiding
-		unnecessary DOM layout computations.
-		*/
 		requestMeasure(request) {
 			if (this.measureScheduled < 0) this.measureScheduled = this.win.requestAnimationFrame(() => this.measure());
 			if (request) {
@@ -10529,175 +9190,63 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				this.measureRequests.push(request);
 			}
 		}
-		/**
-		Get the value of a specific plugin, if present. Note that
-		plugins that crash can be dropped from a view, so even when you
-		know you registered a given plugin, it is recommended to check
-		the return value of this method.
-		*/
 		plugin(plugin) {
 			let known = this.pluginMap.get(plugin);
 			if (known === void 0 || known && known.plugin != plugin) this.pluginMap.set(plugin, known = this.plugins.find((p) => p.plugin == plugin) || null);
 			return known && known.update(this).value;
 		}
-		/**
-		The top position of the document, in screen coordinates. This
-		may be negative when the editor is scrolled down. Points
-		directly to the top of the first line, not above the padding.
-		*/
 		get documentTop() {
 			return this.contentDOM.getBoundingClientRect().top + this.viewState.paddingTop;
 		}
-		/**
-		Reports the padding above and below the document.
-		*/
 		get documentPadding() {
 			return {
 				top: this.viewState.paddingTop,
 				bottom: this.viewState.paddingBottom
 			};
 		}
-		/**
-		If the editor is transformed with CSS, this provides the scale
-		along the X axis. Otherwise, it will just be 1. Note that
-		transforms other than translation and scaling are not supported.
-		*/
 		get scaleX() {
 			return this.viewState.scaleX;
 		}
-		/**
-		Provide the CSS transformed scale along the Y axis.
-		*/
 		get scaleY() {
 			return this.viewState.scaleY;
 		}
-		/**
-		Find the text line or block widget at the given vertical
-		position (which is interpreted as relative to the [top of the
-		document](https://codemirror.net/6/docs/ref/#view.EditorView.documentTop)).
-		*/
 		elementAtHeight(height) {
 			this.readMeasured();
 			return this.viewState.elementAtHeight(height);
 		}
-		/**
-		Find the line block (see
-		[`lineBlockAt`](https://codemirror.net/6/docs/ref/#view.EditorView.lineBlockAt)) at the given
-		height, again interpreted relative to the [top of the
-		document](https://codemirror.net/6/docs/ref/#view.EditorView.documentTop).
-		*/
 		lineBlockAtHeight(height) {
 			this.readMeasured();
 			return this.viewState.lineBlockAtHeight(height);
 		}
-		/**
-		Get the extent and vertical position of all [line
-		blocks](https://codemirror.net/6/docs/ref/#view.EditorView.lineBlockAt) in the viewport. Positions
-		are relative to the [top of the
-		document](https://codemirror.net/6/docs/ref/#view.EditorView.documentTop);
-		*/
 		get viewportLineBlocks() {
 			return this.viewState.viewportLines;
 		}
-		/**
-		Find the line block around the given document position. A line
-		block is a range delimited on both sides by either a
-		non-[hidden](https://codemirror.net/6/docs/ref/#view.Decoration^replace) line break, or the
-		start/end of the document. It will usually just hold a line of
-		text, but may be broken into multiple textblocks by block
-		widgets.
-		*/
 		lineBlockAt(pos) {
 			return this.viewState.lineBlockAt(pos);
 		}
-		/**
-		The editor's total content height.
-		*/
 		get contentHeight() {
 			return this.viewState.contentHeight;
 		}
-		/**
-		Move a cursor position by [grapheme
-		cluster](https://codemirror.net/6/docs/ref/#state.findClusterBreak). `forward` determines whether
-		the motion is away from the line start, or towards it. In
-		bidirectional text, the line is traversed in visual order, using
-		the editor's [text direction](https://codemirror.net/6/docs/ref/#view.EditorView.textDirection).
-		When the start position was the last one on the line, the
-		returned position will be across the line break. If there is no
-		further line, the original position is returned.
-		
-		By default, this method moves over a single cluster. The
-		optional `by` argument can be used to move across more. It will
-		be called with the first cluster as argument, and should return
-		a predicate that determines, for each subsequent cluster,
-		whether it should also be moved over.
-		*/
 		moveByChar(start, forward, by) {
 			return skipAtoms(this, start, moveByChar(this, start, forward, by));
 		}
-		/**
-		Move a cursor position across the next group of either
-		[letters](https://codemirror.net/6/docs/ref/#state.EditorState.charCategorizer) or non-letter
-		non-whitespace characters.
-		*/
 		moveByGroup(start, forward) {
 			return skipAtoms(this, start, moveByChar(this, start, forward, (initial) => byGroup(this, start.head, initial)));
 		}
-		/**
-		Get the cursor position visually at the start or end of a line.
-		Note that this may differ from the _logical_ position at its
-		start or end (which is simply at `line.from`/`line.to`) if text
-		at the start or end goes against the line's base text direction.
-		*/
 		visualLineSide(line, end) {
 			let order = this.bidiSpans(line), dir = this.textDirectionAt(line.from);
 			let span = order[end ? order.length - 1 : 0];
 			return EditorSelection.cursor(span.side(end, dir) + line.from, span.forward(!end, dir) ? 1 : -1);
 		}
-		/**
-		Move to the next line boundary in the given direction. If
-		`includeWrap` is true, line wrapping is on, and there is a
-		further wrap point on the current line, the wrap point will be
-		returned. Otherwise this function will return the start or end
-		of the line.
-		*/
 		moveToLineBoundary(start, forward, includeWrap = true) {
 			return moveToLineBoundary(this, start, forward, includeWrap);
 		}
-		/**
-		Move a cursor position vertically. When `distance` isn't given,
-		it defaults to moving to the next line (including wrapped
-		lines). Otherwise, `distance` should provide a positive distance
-		in pixels.
-		
-		When `start` has a
-		[`goalColumn`](https://codemirror.net/6/docs/ref/#state.SelectionRange.goalColumn), the vertical
-		motion will use that as a target horizontal position. Otherwise,
-		the cursor's own horizontal position is used. The returned
-		cursor will have its goal column set to whichever column was
-		used.
-		*/
 		moveVertically(start, forward, distance) {
 			return skipAtoms(this, start, moveVertically(this, start, forward, distance));
 		}
-		/**
-		Find the DOM parent node and offset (child offset if `node` is
-		an element, character offset when it is a text node) at the
-		given document position.
-		
-		Note that for positions that aren't currently in
-		`visibleRanges`, the resulting DOM position isn't necessarily
-		meaningful (it may just point before or after a placeholder
-		element).
-		*/
 		domAtPos(pos, side = 1) {
 			return this.docView.domAtPos(pos, side);
 		}
-		/**
-		Find the document position at the given DOM node. Can be useful
-		for associating positions with DOM events. Will raise an error
-		when `node` isn't part of the editor content.
-		*/
 		posAtDOM(node, offset = 0) {
 			return this.docView.posFromDOM(node, offset);
 		}
@@ -10710,84 +9259,33 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.readMeasured();
 			return posAtCoords(this, coords, precise);
 		}
-		/**
-		Get the screen coordinates at the given document position.
-		`side` determines whether the coordinates are based on the
-		element before (-1) or after (1) the position (if no element is
-		available on the given side, the method will transparently use
-		another strategy to get reasonable coordinates).
-		*/
 		coordsAtPos(pos, side = 1) {
 			this.readMeasured();
 			let line = this.state.doc.lineAt(pos), order = this.bidiSpans(line);
 			let span = order[BidiSpan.find(order, pos - line.from, -1, side)];
 			return this.docView.coordsAt(pos, side, span.dir == Direction.RTL);
 		}
-		/**
-		Return the rectangle around a given character. If `pos` does not
-		point in front of a character that is in the viewport and
-		rendered (i.e. not replaced, not a line break), this will return
-		null. For space characters that are a line wrap point, this will
-		return the position before the line break.
-		*/
 		coordsForChar(pos) {
 			this.readMeasured();
 			return this.docView.coordsForChar(pos);
 		}
-		/**
-		The default width of a character in the editor. May not
-		accurately reflect the width of all characters (given variable
-		width fonts or styling of invididual ranges).
-		*/
 		get defaultCharacterWidth() {
 			return this.viewState.heightOracle.charWidth;
 		}
-		/**
-		The default height of a line in the editor. May not be accurate
-		for all lines.
-		*/
 		get defaultLineHeight() {
 			return this.viewState.heightOracle.lineHeight;
 		}
-		/**
-		The text direction
-		([`direction`](https://developer.mozilla.org/en-US/docs/Web/CSS/direction)
-		CSS property) of the editor's content element.
-		*/
 		get textDirection() {
 			return this.viewState.defaultTextDirection;
 		}
-		/**
-		Find the text direction of the block at the given position, as
-		assigned by CSS. If
-		[`perLineTextDirection`](https://codemirror.net/6/docs/ref/#view.EditorView^perLineTextDirection)
-		isn't enabled, or the given position is outside of the viewport,
-		this will always return the same as
-		[`textDirection`](https://codemirror.net/6/docs/ref/#view.EditorView.textDirection). Note that
-		this may trigger a DOM layout.
-		*/
 		textDirectionAt(pos) {
 			if (!this.state.facet(perLineTextDirection) || pos < this.viewport.from || pos > this.viewport.to) return this.textDirection;
 			this.readMeasured();
 			return this.docView.textDirectionAt(pos);
 		}
-		/**
-		Whether this editor [wraps lines](https://codemirror.net/6/docs/ref/#view.EditorView.lineWrapping)
-		(as determined by the
-		[`white-space`](https://developer.mozilla.org/en-US/docs/Web/CSS/white-space)
-		CSS property of its content element).
-		*/
 		get lineWrapping() {
 			return this.viewState.heightOracle.lineWrapping;
 		}
-		/**
-		Returns the bidirectional text structure of the given line
-		(which should be in the current document) as an array of span
-		objects. The order of these spans matches the [text
-		direction](https://codemirror.net/6/docs/ref/#view.EditorView.textDirection)—if that is
-		left-to-right, the leftmost spans come first, otherwise the
-		rightmost spans come first.
-		*/
 		bidiSpans(line) {
 			if (line.length > MaxBidiLine) return trivialOrder(line.length);
 			let dir = this.textDirectionAt(line.from), isolates;
@@ -10797,26 +9295,16 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.bidiCache.push(new CachedOrder(line.from, line.to, dir, isolates, true, order));
 			return order;
 		}
-		/**
-		Check whether the editor has focus.
-		*/
 		get hasFocus() {
 			var _a;
 			return (this.dom.ownerDocument.hasFocus() || browser.safari && ((_a = this.inputState) === null || _a === void 0 ? void 0 : _a.lastContextMenu) > Date.now() - 3e4) && this.root.activeElement == this.contentDOM;
 		}
-		/**
-		Put focus on the editor.
-		*/
 		focus() {
 			this.observer.ignore(() => {
 				focusPreventScroll(this.contentDOM);
 				this.docView.updateSelection();
 			});
 		}
-		/**
-		Update the [root](https://codemirror.net/6/docs/ref/##view.EditorViewConfig.root) in which the editor lives. This is only
-		necessary when moving the editor's existing DOM to a new window or shadow root.
-		*/
 		setRoot(root) {
 			if (this._root != root) {
 				this._root = root;
@@ -10824,12 +9312,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				this.mountStyles();
 			}
 		}
-		/**
-		Clean up this editor view, removing its element from the
-		document, unregistering event handlers, and notifying
-		plugins. The view instance can no longer be used after
-		calling this.
-		*/
 		destroy() {
 			if (this.root.activeElement == this.contentDOM) this.contentDOM.blur();
 			for (let plugin of this.plugins) plugin.destroy(this);
@@ -10841,112 +9323,35 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (this.measureScheduled > -1) this.win.cancelAnimationFrame(this.measureScheduled);
 			this.destroyed = true;
 		}
-		/**
-		Returns an effect that can be
-		[added](https://codemirror.net/6/docs/ref/#state.TransactionSpec.effects) to a transaction to
-		cause it to scroll the given position or range into view.
-		*/
 		static scrollIntoView(pos, options = {}) {
 			var _a, _b, _c, _d;
 			return scrollIntoView.of(new ScrollTarget(typeof pos == "number" ? EditorSelection.cursor(pos) : pos, (_a = options.y) !== null && _a !== void 0 ? _a : "nearest", (_b = options.x) !== null && _b !== void 0 ? _b : "nearest", (_c = options.yMargin) !== null && _c !== void 0 ? _c : 5, (_d = options.xMargin) !== null && _d !== void 0 ? _d : 5));
 		}
-		/**
-		Return an effect that resets the editor to its current (at the
-		time this method was called) scroll position. Note that this
-		only affects the editor's own scrollable element, not parents.
-		See also
-		[`EditorViewConfig.scrollTo`](https://codemirror.net/6/docs/ref/#view.EditorViewConfig.scrollTo).
-		
-		The effect should be used with a document identical to the one
-		it was created for. Failing to do so is not an error, but may
-		not scroll to the expected position. You can
-		[map](https://codemirror.net/6/docs/ref/#state.StateEffect.map) the effect to account for changes.
-		*/
 		scrollSnapshot() {
 			let { scrollTop, scrollLeft } = this.scrollDOM;
 			let ref = this.viewState.scrollAnchorAt(scrollTop);
 			return scrollIntoView.of(new ScrollTarget(EditorSelection.cursor(ref.from), "start", "start", ref.top - scrollTop, scrollLeft, true));
 		}
-		/**
-		Enable or disable tab-focus mode, which disables key bindings
-		for Tab and Shift-Tab, letting the browser's default
-		focus-changing behavior go through instead. This is useful to
-		prevent trapping keyboard users in your editor.
-		
-		Without argument, this toggles the mode. With a boolean, it
-		enables (true) or disables it (false). Given a number, it
-		temporarily enables the mode until that number of milliseconds
-		have passed or another non-Tab key is pressed.
-		*/
 		setTabFocusMode(to) {
 			if (to == null) this.inputState.tabFocusMode = this.inputState.tabFocusMode < 0 ? 0 : -1;
 			else if (typeof to == "boolean") this.inputState.tabFocusMode = to ? 0 : -1;
 			else if (this.inputState.tabFocusMode != 0) this.inputState.tabFocusMode = Date.now() + to;
 		}
-		/**
-		Returns an extension that can be used to add DOM event handlers.
-		The value should be an object mapping event names to handler
-		functions. For any given event, such functions are ordered by
-		extension precedence, and the first handler to return true will
-		be assumed to have handled that event, and no other handlers or
-		built-in behavior will be activated for it. These are registered
-		on the [content element](https://codemirror.net/6/docs/ref/#view.EditorView.contentDOM), except
-		for `scroll` handlers, which will be called any time the
-		editor's [scroll element](https://codemirror.net/6/docs/ref/#view.EditorView.scrollDOM) or one of
-		its parent nodes is scrolled.
-		*/
 		static domEventHandlers(handlers) {
 			return ViewPlugin.define(() => ({}), { eventHandlers: handlers });
 		}
-		/**
-		Create an extension that registers DOM event observers. Contrary
-		to event [handlers](https://codemirror.net/6/docs/ref/#view.EditorView^domEventHandlers),
-		observers can't be prevented from running by a higher-precedence
-		handler returning true. They also don't prevent other handlers
-		and observers from running when they return true, and should not
-		call `preventDefault`.
-		*/
 		static domEventObservers(observers) {
 			return ViewPlugin.define(() => ({}), { eventObservers: observers });
 		}
-		/**
-		Create a theme extension. The first argument can be a
-		[`style-mod`](https://code.haverbeke.berlin/marijn/style-mod#documentation)
-		style spec providing the styles for the theme. These will be
-		prefixed with a generated class for the style.
-		
-		Because the selectors will be prefixed with a scope class, rule
-		that directly match the editor's [wrapper
-		element](https://codemirror.net/6/docs/ref/#view.EditorView.dom)—to which the scope class will be
-		added—need to be explicitly differentiated by adding an `&` to
-		the selector for that element—for example
-		`&.cm-focused`.
-		
-		When `dark` is set to true, the theme will be marked as dark,
-		which will cause the `&dark` rules from [base
-		themes](https://codemirror.net/6/docs/ref/#view.EditorView^baseTheme) to be used (as opposed to
-		`&light` when a light theme is active).
-		*/
 		static theme(spec, options) {
 			let prefix = StyleModule.newName();
 			let result = [theme.of(prefix), styleModule.of(buildTheme(`.${prefix}`, spec))];
 			if (options && options.dark) result.push(darkTheme.of(true));
 			return result;
 		}
-		/**
-		Create an extension that adds styles to the base theme. Like
-		with [`theme`](https://codemirror.net/6/docs/ref/#view.EditorView^theme), use `&` to indicate the
-		place of the editor wrapper element when directly targeting
-		that. You can also use `&dark` or `&light` instead to only
-		target editors with a dark or light theme.
-		*/
 		static baseTheme(spec) {
 			return Prec.lowest(styleModule.of(buildTheme("." + baseThemeID, spec, lightDarkIDs)));
 		}
-		/**
-		Retrieve an editor view instance from the view's DOM
-		representation.
-		*/
 		static findFromDOM(dom) {
 			var _a;
 			let content = dom.querySelector(".cm-content");
@@ -10954,160 +9359,24 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return ((_a = tile === null || tile === void 0 ? void 0 : tile.root) === null || _a === void 0 ? void 0 : _a.view) || null;
 		}
 	};
-	/**
-	Facet to add a [style
-	module](https://code.haverbeke.berlin/marijn/style-mod#documentation) to
-	an editor view. The view will ensure that the module is
-	mounted in its [document
-	root](https://codemirror.net/6/docs/ref/#view.EditorView.constructor^config.root).
-	*/
 	EditorView.styleModule = styleModule;
-	/**
-	An input handler can override the way changes to the editable
-	DOM content are handled. Handlers are passed the document
-	positions between which the change was found, and the new
-	content. When one returns true, no further input handlers are
-	called and the default behavior is prevented.
-	
-	The `insert` argument can be used to get the default transaction
-	that would be applied for this input. This can be useful when
-	dispatching the custom behavior as a separate transaction.
-	*/
 	EditorView.inputHandler = inputHandler;
-	/**
-	Functions provided in this facet will be used to transform text
-	pasted or dropped into the editor.
-	*/
 	EditorView.clipboardInputFilter = clipboardInputFilter;
-	/**
-	Transform text copied or dragged from the editor.
-	*/
 	EditorView.clipboardOutputFilter = clipboardOutputFilter;
-	/**
-	Scroll handlers can override how things are scrolled into view.
-	If they return `true`, no further handling happens for the
-	scrolling. If they return false, the default scroll behavior is
-	applied. Scroll handlers should never initiate editor updates.
-	*/
 	EditorView.scrollHandler = scrollHandler;
-	/**
-	This facet can be used to provide functions that create effects
-	to be dispatched when the editor's focus state changes.
-	*/
 	EditorView.focusChangeEffect = focusChangeEffect;
-	/**
-	By default, the editor assumes all its content has the same
-	[text direction](https://codemirror.net/6/docs/ref/#view.Direction). Configure this with a `true`
-	value to make it read the text direction of every (rendered)
-	line separately.
-	*/
 	EditorView.perLineTextDirection = perLineTextDirection;
-	/**
-	Allows you to provide a function that should be called when the
-	library catches an exception from an extension (mostly from view
-	plugins, but may be used by other extensions to route exceptions
-	from user-code-provided callbacks). This is mostly useful for
-	debugging and logging. See [`logException`](https://codemirror.net/6/docs/ref/#view.logException).
-	*/
 	EditorView.exceptionSink = exceptionSink;
-	/**
-	A facet that can be used to register a function to be called
-	every time the view updates.
-	*/
 	EditorView.updateListener = updateListener;
-	/**
-	Facet that controls whether the editor content DOM is editable.
-	When its highest-precedence value is `false`, the element will
-	not have its `contenteditable` attribute set. (Note that this
-	doesn't affect API calls that change the editor content, even
-	when those are bound to keys or buttons. See the
-	[`readOnly`](https://codemirror.net/6/docs/ref/#state.EditorState.readOnly) facet for that.)
-	*/
 	EditorView.editable = editable;
-	/**
-	Allows you to influence the way mouse selection happens. The
-	functions in this facet will be called for a `mousedown` event
-	on the editor, and can return an object that overrides the way a
-	selection is computed from that mouse click or drag.
-	*/
 	EditorView.mouseSelectionStyle = mouseSelectionStyle;
-	/**
-	Facet used to configure whether a given selection drag event
-	should move or copy the selection. The given predicate will be
-	called with the `mousedown` event, and can return `true` when
-	the drag should move the content.
-	*/
 	EditorView.dragMovesSelection = dragMovesSelection$1;
-	/**
-	Facet used to configure whether a given selecting click adds a
-	new range to the existing selection or replaces it entirely. The
-	default behavior is to check `event.metaKey` on macOS, and
-	`event.ctrlKey` elsewhere.
-	*/
 	EditorView.clickAddsSelectionRange = clickAddsSelectionRange;
-	/**
-	A facet that determines which [decorations](https://codemirror.net/6/docs/ref/#view.Decoration)
-	are shown in the view. Decorations can be provided in two
-	ways—directly, or via a function that takes an editor view.
-	
-	Only decoration sets provided directly are allowed to influence
-	the editor's vertical layout structure. The ones provided as
-	functions are called _after_ the new viewport has been computed,
-	and thus **must not** introduce block widgets or replacing
-	decorations that cover line breaks.
-	
-	If you want decorated ranges to behave like atomic units for
-	cursor motion and deletion purposes, also provide the range set
-	containing the decorations to
-	[`EditorView.atomicRanges`](https://codemirror.net/6/docs/ref/#view.EditorView^atomicRanges).
-	*/
 	EditorView.decorations = decorations;
-	/**
-	[Block wrappers](https://codemirror.net/6/docs/ref/#view.BlockWrapper) provide a way to add DOM
-	structure around editor lines and block widgets. Sets of
-	wrappers are provided in a similar way to decorations, and are
-	nested in a similar way when they overlap. A wrapper affects all
-	lines and block widgets that start inside its range.
-	*/
 	EditorView.blockWrappers = blockWrappers;
-	/**
-	Facet that works much like
-	[`decorations`](https://codemirror.net/6/docs/ref/#view.EditorView^decorations), but puts its
-	inputs at the very bottom of the precedence stack, meaning mark
-	decorations provided here will only be split by other, partially
-	overlapping `outerDecorations` ranges, and wrap around all
-	regular decorations. Use this for mark elements that should, as
-	much as possible, remain in one piece.
-	*/
 	EditorView.outerDecorations = outerDecorations;
-	/**
-	Used to provide ranges that should be treated as atoms as far as
-	cursor motion is concerned. This causes methods like
-	[`moveByChar`](https://codemirror.net/6/docs/ref/#view.EditorView.moveByChar) and
-	[`moveVertically`](https://codemirror.net/6/docs/ref/#view.EditorView.moveVertically) (and the
-	commands built on top of them) to skip across such regions when
-	a selection endpoint would enter them. This does _not_ prevent
-	direct programmatic [selection
-	updates](https://codemirror.net/6/docs/ref/#state.TransactionSpec.selection) from moving into such
-	regions.
-	*/
 	EditorView.atomicRanges = atomicRanges;
-	/**
-	When range decorations add a `unicode-bidi: isolate` style, they
-	should also include a
-	[`bidiIsolate`](https://codemirror.net/6/docs/ref/#view.MarkDecorationSpec.bidiIsolate) property
-	in their decoration spec, and be exposed through this facet, so
-	that the editor can compute the proper text order. (Other values
-	for `unicode-bidi`, except of course `normal`, are not
-	supported.)
-	*/
 	EditorView.bidiIsolatedRanges = bidiIsolatedRanges;
-	/**
-	Can be used to specify the distance that scrolling cursor into
-	view keeps it away from the sides of the editor, either as a
-	single pixel number or two different values for the different
-	axes. Defaults to 5 pixels on both axes.
-	*/
 	EditorView.cursorScrollMargin = /*@__PURE__*/ Facet.define({ combine: (inputs) => {
 		let x = 5, y = 5;
 		for (let i of inputs) if (typeof i == "number") x = y = i;
@@ -11117,51 +9386,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			y
 		};
 	} });
-	/**
-	Facet that allows extensions to provide additional scroll
-	margins (space around the sides of the scrolling element that
-	should be considered invisible). This can be useful when the
-	plugin introduces elements that cover part of that element (for
-	example a horizontally fixed gutter). Not to be confused with
-	[`cursorScrollMargin`](https://codemirror.net/6/docs/ref/#view.EditorView^cursorScrollMargin).
-	*/
 	EditorView.scrollMargins = scrollMargins;
-	/**
-	This facet records whether a dark theme is active. The extension
-	returned by [`theme`](https://codemirror.net/6/docs/ref/#view.EditorView^theme) automatically
-	includes an instance of this when the `dark` option is set to
-	true.
-	*/
 	EditorView.darkTheme = darkTheme;
-	/**
-	Provides a Content Security Policy nonce to use when creating
-	the style sheets for the editor. Holds the empty string when no
-	nonce has been provided.
-	*/
 	EditorView.cspNonce = /*@__PURE__*/ Facet.define({ combine: (values) => values.length ? values[0] : "" });
-	/**
-	Facet that provides additional DOM attributes for the editor's
-	editable DOM element.
-	*/
 	EditorView.contentAttributes = contentAttributes;
-	/**
-	Facet that provides DOM attributes for the editor's outer
-	element.
-	*/
 	EditorView.editorAttributes = editorAttributes;
-	/**
-	An extension that enables line wrapping in the editor (by
-	setting CSS `white-space` to `pre-wrap` in the content).
-	*/
 	EditorView.lineWrapping = /*@__PURE__*/ EditorView.contentAttributes.of({ "class": "cm-lineWrapping" });
-	/**
-	State effect used to include screen reader announcements in a
-	transaction. These will be added to the DOM in a visually hidden
-	element with `aria-live="polite"` set, and should be used to
-	describe effects that are visually obvious but may not be
-	noticed by screen reader users (such as moving to the next
-	search match).
-	*/
 	EditorView.announce = /*@__PURE__*/ StateEffect.define();
 	const MaxBidiLine = 4096;
 	const BadMeasure = {};
@@ -11224,14 +9454,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	const handleKeyEvents = /*@__PURE__*/ Prec.default(/*@__PURE__*/ EditorView.domEventHandlers({ keydown(event, view) {
 		return runHandlers(getKeymap(view.state), event, view, "editor");
 	} }));
-	/**
-	Facet used for registering keymaps.
-	
-	You can add multiple keymaps to an editor. Their priorities
-	determine their precedence (the ones specified early or with high
-	priority get checked first). When a handler has returned `true`
-	for a given key, no further handlers are called.
-	*/
 	const keymap = /*@__PURE__*/ Facet.define({ enables: handleKeyEvents });
 	const Keymaps = /*@__PURE__*/ new WeakMap();
 	function getKeymap(state) {
@@ -11240,11 +9462,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (!map) Keymaps.set(bindings, map = buildKeymap(bindings.reduce((a, b) => a.concat(b), [])));
 		return map;
 	}
-	/**
-	Run the key handlers registered for a given scope. The event
-	object should be a `"keydown"` event. Returns true if any of the
-	handlers handled it.
-	*/
 	function runScopeHandlers(view, event, scope) {
 		return runHandlers(getKeymap(view.state), event, view, scope);
 	}
@@ -11700,9 +9917,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		x: 0,
 		y: 0
 	};
-	/**
-	Facet to which an extension can add a value to show a tooltip.
-	*/
 	const showTooltip = /*@__PURE__*/ Facet.define({ enables: [tooltipPlugin, baseTheme$2] });
 	const showHoverTooltip = /*@__PURE__*/ Facet.define({ combine: (inputs) => inputs.reduce((a, i) => a.concat(i), []) });
 	var HoverTooltipHost = class HoverTooltipHost {
@@ -11919,24 +10133,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}, false);
 		return pos >= from && pos <= to;
 	}
-	/**
-	Set up a hover tooltip, which shows up when the pointer hovers
-	over ranges of text. The callback is called when the mouse hovers
-	over the document text. It should, if there is a tooltip
-	associated with position `pos`, return the tooltip description
-	(either directly or in a promise). The `side` argument indicates
-	on which side of the position the pointer is—it will be -1 if the
-	pointer is before the position, 1 if after the position.
-	
-	Note that all hover tooltips are hosted within a single tooltip
-	container element. This allows multiple tooltips over the same
-	range to be "merged" together without overlapping.
-	
-	The return value is a valid [editor extension](https://codemirror.net/6/docs/ref/#state.Extension)
-	but also provides an `active` property holding a state field that
-	can be used to read the currently active tooltips produced by this
-	extension.
-	*/
 	function hoverTooltip(source, options = {}) {
 		let setHover = StateEffect.define();
 		let locked = /* @__PURE__ */ new WeakMap();
@@ -11999,11 +10195,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			bottomContainer
 		};
 	} });
-	/**
-	Get the active panel created by the given constructor, if any.
-	This can be useful when you need access to your panels' DOM
-	structure.
-	*/
 	function getPanel(view, panel) {
 		let plugin = view.plugin(panelPlugin);
 		let index = plugin ? plugin.specs.indexOf(panel) : -1;
@@ -12123,23 +10314,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		node.remove();
 		return next;
 	}
-	/**
-	Opening a panel is done by providing a constructor function for
-	the panel through this facet. (The panel is closed again when its
-	constructor is no longer provided.) Values of `null` are ignored.
-	*/
 	const showPanel = /*@__PURE__*/ Facet.define({ enables: panelPlugin });
-	/**
-	Show a panel above or below the editor to show the user a message
-	or prompt them for input. Returns an effect that can be dispatched
-	to close the dialog, and a promise that resolves when the dialog
-	is closed or a form inside of it is submitted.
-	
-	You are encouraged, if your handling of the result of the promise
-	dispatches a transaction, to include the `close` effect in it. If
-	you don't, this function will automatically dispatch a separate
-	transaction right after.
-	*/
 	function showDialog(view, config) {
 		let resolve;
 		let promise = new Promise((r) => resolve = r);
@@ -12229,28 +10404,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 		};
 	}
-	/**
-	A gutter marker represents a bit of information attached to a line
-	in a specific gutter. Your own custom markers have to extend this
-	class.
-	*/
 	var GutterMarker = class extends RangeValue {
-		/**
-		@internal
-		*/
 		compare(other) {
 			return this == other || this.constructor == other.constructor && this.eq(other);
 		}
-		/**
-		Compare this marker to another marker of the same type.
-		*/
 		eq(other) {
 			return false;
 		}
-		/**
-		Called if the marker has a `toDOM` method and its representation
-		was removed from a gutter.
-		*/
 		destroy(dom) {}
 	};
 	GutterMarker.prototype.elementClass = "";
@@ -12258,18 +10418,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	GutterMarker.prototype.mapMode = MapMode.TrackBefore;
 	GutterMarker.prototype.startSide = GutterMarker.prototype.endSide = -1;
 	GutterMarker.prototype.point = true;
-	/**
-	Facet used to add a class to all gutter elements for a given line.
-	Markers given to this facet should _only_ define an
-	[`elementclass`](https://codemirror.net/6/docs/ref/#view.GutterMarker.elementClass), not a
-	[`toDOM`](https://codemirror.net/6/docs/ref/#view.GutterMarker.toDOM) (or the marker will appear
-	in all gutters for the line).
-	*/
 	const gutterLineClass = /*@__PURE__*/ Facet.define();
-	/**
-	Facet used to add a class to all gutter elements next to a widget.
-	Should not provide widgets with a `toDOM` method.
-	*/
 	const gutterWidgetClass = /*@__PURE__*/ Facet.define();
 	const defaults$2 = {
 		class: "",
@@ -12285,10 +10434,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		side: "before"
 	};
 	const activeGutters = /*@__PURE__*/ Facet.define();
-	/**
-	Define an editor gutter. The order in which the gutters appear is
-	determined by their extension priority.
-	*/
 	function gutter(config) {
 		return [gutters(), activeGutters.of({
 			...defaults$2,
@@ -12296,16 +10441,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		})];
 	}
 	const unfixGutters = /*@__PURE__*/ Facet.define({ combine: (values) => values.some((x) => x) });
-	/**
-	The gutter-drawing plugin is automatically enabled when you add a
-	gutter, but you can use this function to explicitly configure it.
-	
-	Unless `fixed` is explicitly set to `false`, the gutters are
-	fixed, meaning they don't scroll along with the content
-	horizontally (except on Internet Explorer, which doesn't support
-	CSS [`position:
-	sticky`](https://developer.mozilla.org/en-US/docs/Web/CSS/position#sticky)).
-	*/
 	function gutters(config) {
 		let result = [gutterView];
 		if (config && config.fixed === false) result.push(unfixGutters.of(true));
@@ -12579,13 +10714,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		for (let i = 0; i < a.length; i++) if (!a[i].compare(b[i])) return false;
 		return true;
 	}
-	/**
-	Facet used to provide markers to the line number gutter.
-	*/
 	const lineNumberMarkers = /*@__PURE__*/ Facet.define();
-	/**
-	Facet used to create markers in the line number gutter next to widgets.
-	*/
 	const lineNumberWidgetMarker = /*@__PURE__*/ Facet.define();
 	const lineNumberConfig = /*@__PURE__*/ Facet.define({ combine(values) {
 		return combineConfig(values, {
@@ -12643,9 +10772,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		domEventHandlers: state.facet(lineNumberConfig).domEventHandlers,
 		side: "before"
 	}));
-	/**
-	Create a line number gutter extension.
-	*/
 	function lineNumbers(config = {}) {
 		return [
 			lineNumberConfig.of(config),
@@ -12660,9 +10786,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region ../../node_modules/.bun/@lezer+common@1.5.7/node_modules/@lezer/common/dist/index.js
-	/**
-	The default maximum length of a `TreeBuffer` node.
-	*/
 	const DefaultBufferLength = 1024;
 	let nextPropID = 0;
 	var Range = class {
@@ -12671,15 +10794,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.to = to;
 		}
 	};
-	/**
-	Each [node type](#common.NodeType) or [individual tree](#common.Tree)
-	can have metadata associated with it in props. Instances of this
-	class represent prop names.
-	*/
 	var NodeProp = class {
-		/**
-		Create a new node prop type.
-		*/
 		constructor(config = {}) {
 			this.id = nextPropID++;
 			this.perNode = !!config.perNode;
@@ -12688,15 +10803,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			});
 			this.combine = config.combine || null;
 		}
-		/**
-		This is meant to be used with
-		[`NodeSet.extend`](#common.NodeSet.extend) or
-		[`LRParser.configure`](#lr.ParserConfig.props) to compute
-		prop values for each node type in the set. Takes a [match
-		object](#common.NodeType^match) or function that returns undefined
-		if the node type doesn't get this prop, and the prop's value if
-		it does.
-		*/
 		add(match) {
 			if (this.perNode) throw new RangeError("Can't add per-node props to node types");
 			if (typeof match != "function") match = NodeType.match(match);
@@ -12706,64 +10812,16 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			};
 		}
 	};
-	/**
-	Prop that is used to describe matching delimiters. For opening
-	delimiters, this holds an array of node names (written as a
-	space-separated string when declaring this prop in a grammar)
-	for the node types of closing delimiters that match it.
-	*/
 	NodeProp.closedBy = new NodeProp({ deserialize: (str) => str.split(" ") });
-	/**
-	The inverse of [`closedBy`](#common.NodeProp^closedBy). This is
-	attached to closing delimiters, holding an array of node names
-	of types of matching opening delimiters.
-	*/
 	NodeProp.openedBy = new NodeProp({ deserialize: (str) => str.split(" ") });
-	/**
-	Used to assign node types to groups (for example, all node
-	types that represent an expression could be tagged with an
-	`"Expression"` group).
-	*/
 	NodeProp.group = new NodeProp({ deserialize: (str) => str.split(" ") });
-	/**
-	Attached to nodes to indicate these should be
-	[displayed](https://codemirror.net/docs/ref/#language.syntaxTree)
-	in a bidirectional text isolate, so that direction-neutral
-	characters on their sides don't incorrectly get associated with
-	surrounding text. You'll generally want to set this for nodes
-	that contain arbitrary text, like strings and comments, and for
-	nodes that appear _inside_ arbitrary text, like HTML tags. When
-	not given a value, in a grammar declaration, defaults to
-	`"auto"`.
-	*/
 	NodeProp.isolate = new NodeProp({ deserialize: (value) => {
 		if (value && value != "rtl" && value != "ltr" && value != "auto") throw new RangeError("Invalid value for isolate: " + value);
 		return value || "auto";
 	} });
-	/**
-	The hash of the [context](#lr.ContextTracker.constructor)
-	that the node was parsed in, if any. Used to limit reuse of
-	contextual nodes.
-	*/
 	NodeProp.contextHash = new NodeProp({ perNode: true });
-	/**
-	The distance beyond the end of the node that the tokenizer
-	looked ahead for any of the tokens inside the node. (The LR
-	parser only stores this when it is larger than 25, for
-	efficiency reasons.)
-	*/
 	NodeProp.lookAhead = new NodeProp({ perNode: true });
-	/**
-	This per-node prop is used to replace a given node, or part of a
-	node, with another tree. This is useful to include trees from
-	different languages in mixed-language parsers.
-	*/
 	NodeProp.mounted = new NodeProp({ perNode: true });
-	/**
-	A mounted tree, which can be [stored](#common.NodeProp^mounted) on
-	a tree node to indicate that parts of its content are
-	represented by another tree.
-	*/
 	var MountedTree = class {
 		constructor(tree, overlay, parser, bracketed = false) {
 			this.tree = tree;
@@ -12771,30 +10829,18 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.parser = parser;
 			this.bracketed = bracketed;
 		}
-		/**
-		@internal
-		*/
 		static get(tree) {
 			return tree && tree.props && tree.props[NodeProp.mounted.id];
 		}
 	};
 	const noProps = Object.create(null);
-	/**
-	Each node in a syntax tree has a node type associated with it.
-	*/
 	var NodeType = class NodeType {
-		/**
-		@internal
-		*/
 		constructor(name, props, id, flags = 0) {
 			this.name = name;
 			this.props = props;
 			this.id = id;
 			this.flags = flags;
 		}
-		/**
-		Define a node type.
-		*/
 		static define(spec) {
 			let props = spec.props && spec.props.length ? Object.create(null) : noProps;
 			let flags = (spec.top ? 1 : 0) | (spec.skipped ? 2 : 0) | (spec.error ? 4 : 0) | (spec.name == null ? 8 : 0);
@@ -12808,42 +10854,21 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return type;
 		}
-		/**
-		Retrieves a node prop for this type. Will return `undefined` if
-		the prop isn't present on this node.
-		*/
 		prop(prop) {
 			return this.props[prop.id];
 		}
-		/**
-		True when this is the top node of a grammar.
-		*/
 		get isTop() {
 			return (this.flags & 1) > 0;
 		}
-		/**
-		True when this node is produced by a skip rule.
-		*/
 		get isSkipped() {
 			return (this.flags & 2) > 0;
 		}
-		/**
-		Indicates whether this is an error node.
-		*/
 		get isError() {
 			return (this.flags & 4) > 0;
 		}
-		/**
-		When true, this node type doesn't correspond to a user-declared
-		named node, for example because it is used to cache repetition.
-		*/
 		get isAnonymous() {
 			return (this.flags & 8) > 0;
 		}
-		/**
-		Returns true when this node's name or one of its
-		[groups](#common.NodeProp^group) matches the given string.
-		*/
 		is(name) {
 			if (typeof name == "string") {
 				if (this.name == name) return true;
@@ -12852,14 +10877,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return this.id == name;
 		}
-		/**
-		Create a function from node types to arbitrary values by
-		specifying an object whose property names are node or
-		[group](#common.NodeProp^group) names. Often useful with
-		[`NodeProp.add`](#common.NodeProp.add). You can put multiple
-		names, separated by spaces, in a single property name to map
-		multiple node names to a single value.
-		*/
 		static match(map) {
 			let direct = Object.create(null);
 			for (let prop in map) for (let name of prop.split(" ")) direct[name] = map[prop];
@@ -12871,33 +10888,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			};
 		}
 	};
-	/**
-	An empty dummy node type to use when no actual type is available.
-	*/
 	NodeType.none = new NodeType("", Object.create(null), 0, 8);
-	/**
-	A node set holds a collection of node types. It is used to
-	compactly represent trees by storing their type ids, rather than a
-	full pointer to the type object, in a numeric array. Each parser
-	[has](#lr.LRParser.nodeSet) a node set, and [tree
-	buffers](#common.TreeBuffer) can only store collections of nodes
-	from the same set. A set can have a maximum of 2**16 (65536) node
-	types in it, so that the ids fit into 16-bit typed array slots.
-	*/
 	var NodeSet = class NodeSet {
-		/**
-		Create a set with the given types. The `id` property of each
-		type should correspond to its position within the array.
-		*/
 		constructor(types) {
 			this.types = types;
 			for (let i = 0; i < types.length; i++) if (types[i].id != i) throw new RangeError("Node type ids should correspond to array positions when creating a node set");
 		}
-		/**
-		Create a copy of this set with some node properties added. The
-		arguments to this method can be created with
-		[`NodeProp.add`](#common.NodeProp.add).
-		*/
 		extend(...props) {
 			let newTypes = [];
 			for (let type of this.types) {
@@ -12918,82 +10914,26 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	};
 	const CachedNode = /* @__PURE__ */ new WeakMap();
 	const CachedInnerNode = /* @__PURE__ */ new WeakMap();
-	/**
-	Options that control iteration. Can be combined with the `|`
-	operator to enable multiple ones.
-	*/
 	var IterMode;
 	(function(IterMode) {
-		/**
-		When enabled, iteration will only visit [`Tree`](#common.Tree)
-		objects, not nodes packed into
-		[`TreeBuffer`](#common.TreeBuffer)s.
-		*/
 		IterMode[IterMode["ExcludeBuffers"] = 1] = "ExcludeBuffers";
-		/**
-		Enable this to make iteration include anonymous nodes (such as
-		the nodes that wrap repeated grammar constructs into a balanced
-		tree).
-		*/
 		IterMode[IterMode["IncludeAnonymous"] = 2] = "IncludeAnonymous";
-		/**
-		By default, regular [mounted](#common.NodeProp^mounted) nodes
-		replace their base node in iteration. Enable this to ignore them
-		instead.
-		*/
 		IterMode[IterMode["IgnoreMounts"] = 4] = "IgnoreMounts";
-		/**
-		This option only applies in
-		[`enter`](#common.SyntaxNode.enter)-style methods. It tells the
-		library to not enter mounted overlays if one covers the given
-		position.
-		*/
 		IterMode[IterMode["IgnoreOverlays"] = 8] = "IgnoreOverlays";
-		/**
-		When set, positions on the boundary of a mounted overlay tree
-		that has its [`bracketed`](#common.NestedParse.bracketed) flag
-		set will enter that tree regardless of side. Only supported in
-		[`enter`](#common.SyntaxNode.enter), not in cursors.
-		*/
 		IterMode[IterMode["EnterBracketed"] = 16] = "EnterBracketed";
 	})(IterMode || (IterMode = {}));
-	/**
-	A piece of syntax tree. There are two ways to approach these
-	trees: the way they are actually stored in memory, and the
-	convenient way.
-	
-	Syntax trees are stored as a tree of `Tree` and `TreeBuffer`
-	objects. By packing detail information into `TreeBuffer` leaf
-	nodes, the representation is made a lot more memory-efficient.
-	
-	However, when you want to actually work with tree nodes, this
-	representation is very awkward, so most client code will want to
-	use the [`TreeCursor`](#common.TreeCursor) or
-	[`SyntaxNode`](#common.SyntaxNode) interface instead, which provides
-	a view on some part of this data structure, and can be used to
-	move around to adjacent nodes.
-	*/
 	var Tree = class Tree {
-		/**
-		Construct a new tree. See also [`Tree.build`](#common.Tree^build).
-		*/
 		constructor(type, children, positions, length, props) {
 			this.type = type;
 			this.children = children;
 			this.positions = positions;
 			this.length = length;
-			/**
-			@internal
-			*/
 			this.props = null;
 			if (props && props.length) {
 				this.props = Object.create(null);
 				for (let [prop, value] of props) this.props[typeof prop == "number" ? prop : prop.id] = value;
 			}
 		}
-		/**
-		@internal
-		*/
 		toString() {
 			let mounted = MountedTree.get(this);
 			if (mounted && !mounted.overlay) return mounted.tree.toString();
@@ -13007,77 +10947,31 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return !this.type.name ? children : (/\W/.test(this.type.name) && !this.type.isError ? JSON.stringify(this.type.name) : this.type.name) + (children.length ? "(" + children + ")" : "");
 		}
-		/**
-		Get a [tree cursor](#common.TreeCursor) positioned at the top of
-		the tree. Mode can be used to [control](#common.IterMode) which
-		nodes the cursor visits.
-		*/
 		cursor(mode = 0) {
 			return new TreeCursor(this.topNode, mode);
 		}
-		/**
-		Get a [tree cursor](#common.TreeCursor) pointing into this tree
-		at the given position and side (see
-		[`moveTo`](#common.TreeCursor.moveTo).
-		*/
 		cursorAt(pos, side = 0, mode = 0) {
 			let cursor = new TreeCursor(CachedNode.get(this) || this.topNode);
 			cursor.moveTo(pos, side);
 			CachedNode.set(this, cursor._tree);
 			return cursor;
 		}
-		/**
-		Get a [syntax node](#common.SyntaxNode) object for the top of the
-		tree.
-		*/
 		get topNode() {
 			return new TreeNode(this, 0, 0, null);
 		}
-		/**
-		Get the [syntax node](#common.SyntaxNode) at the given position.
-		If `side` is -1, this will move into nodes that end at the
-		position. If 1, it'll move into nodes that start at the
-		position. With 0, it'll only enter nodes that cover the position
-		from both sides.
-		
-		Note that this will not enter
-		[overlays](#common.MountedTree.overlay), and you often want
-		[`resolveInner`](#common.Tree.resolveInner) instead.
-		*/
 		resolve(pos, side = 0) {
 			let node = resolveNode(CachedNode.get(this) || this.topNode, pos, side, false);
 			CachedNode.set(this, node);
 			return node;
 		}
-		/**
-		Like [`resolve`](#common.Tree.resolve), but will enter
-		[overlaid](#common.MountedTree.overlay) nodes, producing a syntax node
-		pointing into the innermost overlaid tree at the given position
-		(with parent links going through all parent structure, including
-		the host trees).
-		*/
 		resolveInner(pos, side = 0) {
 			let node = resolveNode(CachedInnerNode.get(this) || this.topNode, pos, side, true);
 			CachedInnerNode.set(this, node);
 			return node;
 		}
-		/**
-		In some situations, it can be useful to iterate through all
-		nodes around a position, including those in overlays that don't
-		directly cover the position. This method gives you an iterator
-		that will produce all nodes, from small to big, around the given
-		position.
-		*/
 		resolveStack(pos, side = 0) {
 			return stackIterator(this, pos, side);
 		}
-		/**
-		Iterate over the tree and its children, calling `enter` for any
-		node that touches the `from`/`to` region (if given) before
-		running over such a node's children, and `leave` (if given) when
-		leaving the node. When `enter` returns `false`, that node will
-		not have its children iterated over (or `leave` called).
-		*/
 		iterate(spec) {
 			let { enter, leave, from = 0, to = this.length } = spec;
 			let mode = spec.mode || 0, anon = (mode & IterMode.IncludeAnonymous) > 0;
@@ -13095,42 +10989,21 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				}
 			}
 		}
-		/**
-		Get the value of the given [node prop](#common.NodeProp) for this
-		node. Works with both per-node and per-type props.
-		*/
 		prop(prop) {
 			return !prop.perNode ? this.type.prop(prop) : this.props ? this.props[prop.id] : void 0;
 		}
-		/**
-		Returns the node's [per-node props](#common.NodeProp.perNode) in a
-		format that can be passed to the [`Tree`](#common.Tree)
-		constructor.
-		*/
 		get propValues() {
 			let result = [];
 			if (this.props) for (let id in this.props) result.push([+id, this.props[id]]);
 			return result;
 		}
-		/**
-		Balance the direct children of this tree, producing a copy of
-		which may have children grouped into subtrees with type
-		[`NodeType.none`](#common.NodeType^none).
-		*/
 		balance(config = {}) {
 			return this.children.length <= 8 ? this : balanceRange(NodeType.none, this.children, this.positions, 0, this.children.length, 0, this.length, (children, positions, length) => new Tree(this.type, children, positions, length, this.propValues), config.makeTree || ((children, positions, length) => new Tree(NodeType.none, children, positions, length)));
 		}
-		/**
-		Build a tree from a postfix-ordered buffer of node information,
-		or a cursor over such a buffer.
-		*/
 		static build(data) {
 			return buildTree(data);
 		}
 	};
-	/**
-	The empty tree
-	*/
 	Tree.empty = new Tree(NodeType.none, [], [], 0);
 	var FlatBufferCursor = class FlatBufferCursor {
 		constructor(buffer, index) {
@@ -13159,30 +11032,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return new FlatBufferCursor(this.buffer, this.index);
 		}
 	};
-	/**
-	Tree buffers contain (type, start, end, endIndex) quads for each
-	node. In such a buffer, nodes are stored in prefix order (parents
-	before children, with the endIndex of the parent indicating which
-	children belong to it).
-	*/
 	var TreeBuffer = class TreeBuffer {
-		/**
-		Create a tree buffer.
-		*/
 		constructor(buffer, length, set) {
 			this.buffer = buffer;
 			this.length = length;
 			this.set = set;
 		}
-		/**
-		@internal
-		*/
 		get type() {
 			return NodeType.none;
 		}
-		/**
-		@internal
-		*/
 		toString() {
 			let result = [];
 			for (let index = 0; index < this.buffer.length;) {
@@ -13191,9 +11049,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return result.join(",");
 		}
-		/**
-		@internal
-		*/
 		childString(index) {
 			let id = this.buffer[index], endIndex = this.buffer[index + 3];
 			let type = this.set.types[id], result = type.name;
@@ -13207,9 +11062,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return result + "(" + children.join(",") + ")";
 		}
-		/**
-		@internal
-		*/
 		findChild(startIndex, endIndex, dir, pos, side) {
 			let { buffer } = this, pick = -1;
 			for (let i = startIndex; i != endIndex; i = buffer[i + 3]) if (checkSide(side, pos, buffer[i + 1], buffer[i + 2])) {
@@ -13218,9 +11070,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return pick;
 		}
-		/**
-		@internal
-		*/
 		slice(startI, endI, from) {
 			let b = this.buffer;
 			let copy = new Uint16Array(endI - startI), len = 0;
@@ -13383,9 +11232,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		toTree() {
 			return this._tree;
 		}
-		/**
-		@internal
-		*/
 		toString() {
 			return this._tree.toString();
 		}
@@ -13496,9 +11342,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return new Tree(this.type, children, positions, this.to - this.from);
 		}
-		/**
-		@internal
-		*/
 		toString() {
 			return this.context.buffer.childString(this.index);
 		}
@@ -13543,29 +11386,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return layers ? iterStack(layers) : inner;
 	}
-	/**
-	A tree cursor object focuses on a given node in a syntax tree, and
-	allows you to move to adjacent nodes.
-	*/
 	var TreeCursor = class {
-		/**
-		Shorthand for `.type.name`.
-		*/
 		get name() {
 			return this.type.name;
 		}
-		/**
-		@internal
-		*/
 		constructor(node, mode = 0) {
-			/**
-			@internal
-			*/
 			this.buffer = null;
 			this.stack = [];
-			/**
-			@internal
-			*/
 			this.index = 0;
 			this.bufferNode = null;
 			this.mode = mode & ~IterMode.EnterBracketed;
@@ -13594,9 +11421,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.to = start + buffer.buffer[index + 2];
 			return true;
 		}
-		/**
-		@internal
-		*/
 		yield(node) {
 			if (!node) return false;
 			if (node instanceof TreeNode) {
@@ -13606,15 +11430,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.buffer = node.context;
 			return this.yieldBuf(node.index, node.type);
 		}
-		/**
-		@internal
-		*/
 		toString() {
 			return this.buffer ? this.buffer.buffer.childString(this.index) : this._tree.toString();
 		}
-		/**
-		@internal
-		*/
 		enterChild(dir, pos, side) {
 			if (!this.buffer) return this.yield(this._tree.nextChild(dir < 0 ? this._tree._tree.children.length - 1 : 0, dir, pos, side, this.mode));
 			let { buffer } = this.buffer;
@@ -13623,45 +11441,22 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.stack.push(this.index);
 			return this.yieldBuf(index);
 		}
-		/**
-		Move the cursor to this node's first child. When this returns
-		false, the node has no child, and the cursor has not been moved.
-		*/
 		firstChild() {
 			return this.enterChild(1, 0, 4);
 		}
-		/**
-		Move the cursor to this node's last child.
-		*/
 		lastChild() {
 			return this.enterChild(-1, 0, 4);
 		}
-		/**
-		Move the cursor to the first child that ends after `pos`.
-		*/
 		childAfter(pos) {
 			return this.enterChild(1, pos, 2);
 		}
-		/**
-		Move to the last child that starts before `pos`.
-		*/
 		childBefore(pos) {
 			return this.enterChild(-1, pos, -2);
 		}
-		/**
-		Move the cursor to the child around `pos`. If side is -1 the
-		child may end at that position, when 1 it may start there. This
-		will also enter [overlaid](#common.MountedTree.overlay)
-		[mounted](#common.NodeProp^mounted) trees unless `overlays` is
-		set to false.
-		*/
 		enter(pos, side, mode = this.mode) {
 			if (!this.buffer) return this.yield(this._tree.enter(pos, side, mode));
 			return mode & IterMode.ExcludeBuffers ? false : this.enterChild(1, pos, side);
 		}
-		/**
-		Move to the node's parent node, if this isn't the top node.
-		*/
 		parent() {
 			if (!this.buffer) return this.yieldNode(this.mode & IterMode.IncludeAnonymous ? this._tree._parent : this._tree.parent);
 			if (this.stack.length) return this.yieldBuf(this.stack.pop());
@@ -13669,9 +11464,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.buffer = null;
 			return this.yieldNode(parent);
 		}
-		/**
-		@internal
-		*/
 		sibling(dir) {
 			if (!this.buffer) return !this._tree._parent ? false : this.yield(this._tree.index < 0 ? null : this._tree._parent.nextChild(this._tree.index + dir, dir, 0, 4, this.mode));
 			let { buffer } = this.buffer, d = this.stack.length - 1;
@@ -13684,15 +11476,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return d < 0 ? this.yield(this.buffer.parent.nextChild(this.buffer.index + dir, dir, 0, 4, this.mode)) : false;
 		}
-		/**
-		Move to this node's next sibling, if any.
-		*/
 		nextSibling() {
 			return this.sibling(1);
 		}
-		/**
-		Move to this node's previous sibling, if any.
-		*/
 		prevSibling() {
 			return this.sibling(-1);
 		}
@@ -13717,39 +11503,17 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				if (this.atLastNode(dir) || !this.parent()) return false;
 			}
 		}
-		/**
-		Move to the next node in a
-		[pre-order](https://en.wikipedia.org/wiki/Tree_traversal#Pre-order,_NLR)
-		traversal, going from a node to its first child or, if the
-		current node is empty or `enter` is false, its next sibling or
-		the next sibling of the first parent node that has one.
-		*/
 		next(enter = true) {
 			return this.move(1, enter);
 		}
-		/**
-		Move to the next node in a last-to-first pre-order traversal. A
-		node is followed by its last child or, if it has none, its
-		previous sibling or the previous sibling of the first parent
-		node that has one.
-		*/
 		prev(enter = true) {
 			return this.move(-1, enter);
 		}
-		/**
-		Move the cursor to the innermost node that covers `pos`. If
-		`side` is -1, it will enter nodes that end at `pos`. If it is 1,
-		it will enter nodes that start at `pos`.
-		*/
 		moveTo(pos, side = 0) {
 			while (this.from == this.to || (side < 1 ? this.from >= pos : this.from > pos) || (side > -1 ? this.to <= pos : this.to < pos)) if (!this.parent()) break;
 			while (this.enterChild(1, pos, side));
 			return this;
 		}
-		/**
-		Get a [syntax node](#common.SyntaxNode) at the cursor's current
-		position.
-		*/
 		get node() {
 			if (!this.buffer) return this._tree;
 			let cache = this.bufferNode, result = null, depth = 0;
@@ -13765,20 +11529,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			for (let i = depth; i < this.stack.length; i++) result = new BufferNode(this.buffer, result, this.stack[i]);
 			return this.bufferNode = new BufferNode(this.buffer, result, this.index);
 		}
-		/**
-		Get the [tree](#common.Tree) that represents the current node, if
-		any. Will return null when the node is in a [tree
-		buffer](#common.TreeBuffer).
-		*/
 		get tree() {
 			return this.buffer ? null : this._tree._tree;
 		}
-		/**
-		Iterate over the current node and all its descendants, calling
-		`enter` when entering a node and `leave`, if given, when leaving
-		one. When `enter` returns `false`, any children of that node are
-		skipped, and `leave` isn't called for it.
-		*/
 		iterate(enter, leave) {
 			for (let depth = 0;;) {
 				let mustLeave = false;
@@ -13800,11 +11553,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				}
 			}
 		}
-		/**
-		Test whether the current node matches a given context—a sequence
-		of direct parent node names. Empty strings in the context array
-		are treated as wildcards.
-		*/
 		matchContext(context) {
 			if (!this.buffer) return matchNodeContext(this.node.parent, context);
 			let { buffer } = this.buffer, { types } = buffer.set;
@@ -14064,11 +11812,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		divide(children, positions, from, to, 0);
 		return (mkTop || mkTree)(localChildren, localPositions, length);
 	}
-	/**
-	Provides a way to associate values with pieces of trees. As long
-	as that part of the tree is reused, the associated values can be
-	retrieved from an updated tree.
-	*/
 	var NodeWeakMap = class {
 		constructor() {
 			this.map = /* @__PURE__ */ new WeakMap();
@@ -14082,50 +11825,22 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			let inner = this.map.get(buffer);
 			return inner && inner.get(index);
 		}
-		/**
-		Set the value for this syntax node.
-		*/
 		set(node, value) {
 			if (node instanceof BufferNode) this.setBuffer(node.context.buffer, node.index, value);
 			else if (node instanceof TreeNode) this.map.set(node.tree, value);
 		}
-		/**
-		Retrieve value for this syntax node, if it exists in the map.
-		*/
 		get(node) {
 			return node instanceof BufferNode ? this.getBuffer(node.context.buffer, node.index) : node instanceof TreeNode ? this.map.get(node.tree) : void 0;
 		}
-		/**
-		Set the value for the node that a cursor currently points to.
-		*/
 		cursorSet(cursor, value) {
 			if (cursor.buffer) this.setBuffer(cursor.buffer.buffer, cursor.index, value);
 			else this.map.set(cursor.tree, value);
 		}
-		/**
-		Retrieve the value for the node that a cursor currently points
-		to.
-		*/
 		cursorGet(cursor) {
 			return cursor.buffer ? this.getBuffer(cursor.buffer.buffer, cursor.index) : this.map.get(cursor.tree);
 		}
 	};
-	/**
-	Tree fragments are used during [incremental
-	parsing](#common.Parser.startParse) to track parts of old trees
-	that can be reused in a new parse. An array of fragments is used
-	to track regions of an old tree whose nodes might be reused in new
-	parses. Use the static
-	[`applyChanges`](#common.TreeFragment^applyChanges) method to
-	update fragments for document changes.
-	*/
 	var TreeFragment = class TreeFragment {
-		/**
-		Construct a tree fragment. You'll usually want to use
-		[`addTree`](#common.TreeFragment^addTree) and
-		[`applyChanges`](#common.TreeFragment^applyChanges) instead of
-		calling this directly.
-		*/
 		constructor(from, to, tree, offset, openStart = false, openEnd = false) {
 			this.from = from;
 			this.to = to;
@@ -14133,40 +11848,17 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.offset = offset;
 			this.open = (openStart ? 1 : 0) | (openEnd ? 2 : 0);
 		}
-		/**
-		Whether the start of the fragment represents the start of a
-		parse, or the end of a change. (In the second case, it may not
-		be safe to reuse some nodes at the start, depending on the
-		parsing algorithm.)
-		*/
 		get openStart() {
 			return (this.open & 1) > 0;
 		}
-		/**
-		Whether the end of the fragment represents the end of a
-		full-document parse, or the start of a change.
-		*/
 		get openEnd() {
 			return (this.open & 2) > 0;
 		}
-		/**
-		Create a set of fragments from a freshly parsed tree, or update
-		an existing set of fragments by replacing the ones that overlap
-		with a tree with content from the new tree. When `partial` is
-		true, the parse is treated as incomplete, and the resulting
-		fragment has [`openEnd`](#common.TreeFragment.openEnd) set to
-		true.
-		*/
 		static addTree(tree, fragments = [], partial = false) {
 			let result = [new TreeFragment(0, tree.length, tree, 0, false, partial)];
 			for (let f of fragments) if (f.to > tree.length) result.push(f);
 			return result;
 		}
-		/**
-		Apply a set of edits to an array of fragments, removing or
-		splitting fragments as necessary to remove edited ranges, and
-		adjusting offsets for fragments that moved.
-		*/
 		static applyChanges(fragments, changes, minGap = 128) {
 			if (!changes.length) return fragments;
 			let result = [];
@@ -14191,28 +11883,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return result;
 		}
 	};
-	/**
-	A superclass that parsers should extend.
-	*/
 	var Parser = class {
-		/**
-		Start a parse, returning a [partial parse](#common.PartialParse)
-		object. [`fragments`](#common.TreeFragment) can be passed in to
-		make the parse incremental.
-		
-		By default, the entire input is parsed. You can pass `ranges`,
-		which should be a sorted array of non-empty, non-overlapping
-		ranges, to parse only those ranges. The tree returned in that
-		case will start at `ranges[0].from`.
-		*/
 		startParse(input, fragments, ranges) {
 			if (typeof input == "string") input = new StringInput(input);
 			ranges = !ranges ? [new Range(0, input.length)] : ranges.length ? ranges.map((r) => new Range(r.from, r.to)) : [new Range(0, 0)];
 			return this.createParse(input, fragments || [], ranges);
 		}
-		/**
-		Run a full parse, returning the resulting tree.
-		*/
 		parse(input, fragments, ranges) {
 			let parse = this.startParse(input, fragments, ranges);
 			for (;;) {
@@ -14238,13 +11914,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return this.string.slice(from, to);
 		}
 	};
-	/**
-	Create a parse wrapper that, after the inner parse completes,
-	scans its tree for mixed language regions with the `nest`
-	function, runs the resulting [inner parses](#common.NestedParse),
-	and then [mounts](#common.NodeProp^mounted) their results onto the
-	tree.
-	*/
 	function parseMixed(nest) {
 		return (parse, input, fragments, ranges) => new MixedParse(parse, nest, input, fragments, ranges);
 	}
@@ -14599,37 +12268,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	//#endregion
 	//#region ../../node_modules/.bun/@lezer+highlight@1.2.5/node_modules/@lezer/highlight/dist/index.js
 	let nextTagID = 0;
-	/**
-	Highlighting tags are markers that denote a highlighting category.
-	They are [associated](#highlight.styleTags) with parts of a syntax
-	tree by a language mode, and then mapped to an actual CSS style by
-	a [highlighter](#highlight.Highlighter).
-	
-	Because syntax tree node types and highlight styles have to be
-	able to talk the same language, CodeMirror uses a mostly _closed_
-	[vocabulary](#highlight.tags) of syntax tags (as opposed to
-	traditional open string-based systems, which make it hard for
-	highlighting themes to cover all the tokens produced by the
-	various languages).
-	
-	It _is_ possible to [define](#highlight.Tag^define) your own
-	highlighting tags for system-internal use (where you control both
-	the language package and the highlighter), but such tags will not
-	be picked up by regular highlighters (though you can derive them
-	from standard tags to allow highlighters to fall back to those).
-	*/
 	var Tag$1 = class Tag$1 {
-		/**
-		@internal
-		*/
 		constructor(name, set, base, modified) {
 			this.name = name;
 			this.set = set;
 			this.base = base;
 			this.modified = modified;
-			/**
-			@internal
-			*/
 			this.id = nextTagID++;
 		}
 		toString() {
@@ -14646,18 +12290,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (parent) for (let t of parent.set) tag.set.push(t);
 			return tag;
 		}
-		/**
-		Define a tag _modifier_, which is a function that, given a tag,
-		will return a tag that is a subtag of the original. Applying the
-		same modifier to a twice tag will return the same value (`m1(t1)
-		== m1(t1)`) and applying multiple modifiers will, regardless or
-		order, produce the same tag (`m1(m2(t1)) == m2(m1(t1))`).
-		
-		When multiple modifiers are applied to a given base tag, each
-		smaller set of modifiers is registered as a parent, so that for
-		example `m1(m2(m3(t1)))` is a subtype of `m1(m2(t1))`,
-		`m1(m3(t1)`, and so on.
-		*/
 		static defineModifier(name) {
 			let mod = new Modifier(name);
 			return (tag) => {
@@ -14692,57 +12324,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		for (let i = 0; i < array.length; i++) for (let j = 0, e = sets.length; j < e; j++) sets.push(sets[j].concat(array[i]));
 		return sets.sort((a, b) => b.length - a.length);
 	}
-	/**
-	This function is used to add a set of tags to a language syntax
-	via [`NodeSet.extend`](#common.NodeSet.extend) or
-	[`LRParser.configure`](#lr.LRParser.configure).
-	
-	The argument object maps node selectors to [highlighting
-	tags](#highlight.Tag) or arrays of tags.
-	
-	Node selectors may hold one or more (space-separated) node paths.
-	Such a path can be a [node name](#common.NodeType.name), or
-	multiple node names (or `*` wildcards) separated by slash
-	characters, as in `"Block/Declaration/VariableName"`. Such a path
-	matches the final node but only if its direct parent nodes are the
-	other nodes mentioned. A `*` in such a path matches any parent,
-	but only a single level—wildcards that match multiple parents
-	aren't supported, both for efficiency reasons and because Lezer
-	trees make it rather hard to reason about what they would match.)
-	
-	A path can be ended with `/...` to indicate that the tag assigned
-	to the node should also apply to all child nodes, even if they
-	match their own style (by default, only the innermost style is
-	used).
-	
-	When a path ends in `!`, as in `Attribute!`, no further matching
-	happens for the node's child nodes, and the entire node gets the
-	given style.
-	
-	In this notation, node names that contain `/`, `!`, `*`, or `...`
-	must be quoted as JSON strings.
-	
-	For example:
-	
-	```javascript
-	parser.configure({props: [
-	styleTags({
-	// Style Number and BigNumber nodes
-	"Number BigNumber": tags.number,
-	// Style Escape nodes whose parent is String
-	"String/Escape": tags.escape,
-	// Style anything inside Attributes nodes
-	"Attributes!": tags.meta,
-	// Add a style to all content inside Italic nodes
-	"Italic/...": tags.emphasis,
-	// Style InvalidString nodes as both `string` and `invalid`
-	"InvalidString": [tags.string, tags.invalid],
-	// Style the node named "/" as punctuation
-	'"/"': tags.punctuation
-	})
-	]})
-	```
-	*/
 	function styleTags(spec) {
 		let byName = Object.create(null);
 		for (let prop in spec) {
@@ -14819,11 +12400,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 	};
 	Rule$1.empty = new Rule$1([], 2, null);
-	/**
-	Define a [highlighter](#highlight.Highlighter) from an array of
-	tag/class pairs. Classes associated with more specific tags will
-	take precedence.
-	*/
 	function tagHighlighter(tags, options) {
 		let map = Object.create(null);
 		for (let style of tags) if (!Array.isArray(style.tag)) map[style.tag.id] = style.class;
@@ -14852,12 +12428,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return result;
 	}
-	/**
-	Highlight the given [tree](#common.Tree) with the given
-	[highlighter](#highlight.Highlighter). Often, the higher-level
-	[`highlightCode`](#highlight.highlightCode) function is easier to
-	use.
-	*/
 	function highlightTree(tree, highlighter, putStyle, from = 0, to = tree.length) {
 		let builder = new HighlightBuilder(from, Array.isArray(highlighter) ? highlighter : [highlighter], putStyle);
 		builder.highlightRange(tree.cursor(), from, to, "", builder.highlighters);
@@ -14928,11 +12498,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 		}
 	};
-	/**
-	Match a syntax node's [highlight rules](#highlight.styleTags). If
-	there's a match, return its set of tags, and whether it is
-	opaque (uses a `!`) or applies to all child nodes (`/...`).
-	*/
 	function getStyleTags(node) {
 		let rule = node.type.prop(ruleNodeProp);
 		while (rule && rule.context && !node.matchContext(rule.context)) rule = rule.next;
@@ -14953,390 +12518,90 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	const punctuation = t$1();
 	const bracket = t$1(punctuation);
 	const meta = t$1();
-	/**
-	The default set of highlighting [tags](#highlight.Tag).
-	
-	This collection is heavily biased towards programming languages,
-	and necessarily incomplete. A full ontology of syntactic
-	constructs would fill a stack of books, and be impractical to
-	write themes for. So try to make do with this set. If all else
-	fails, [open an
-	issue](https://code.haverbeke.berlin/codemirror/dev/issues) to propose a
-	new tag, or [define](#highlight.Tag^define) a local custom tag for
-	your use case.
-	
-	Note that it is not obligatory to always attach the most specific
-	tag possible to an element—if your grammar can't easily
-	distinguish a certain type of element (such as a local variable),
-	it is okay to style it as its more general variant (a variable).
-	
-	For tags that extend some parent tag, the documentation links to
-	the parent.
-	*/
 	const tags$1 = {
-		/**
-		A comment.
-		*/
 		comment: comment$2,
-		/**
-		A line [comment](#highlight.tags.comment).
-		*/
 		lineComment: t$1(comment$2),
-		/**
-		A block [comment](#highlight.tags.comment).
-		*/
 		blockComment: t$1(comment$2),
-		/**
-		A documentation [comment](#highlight.tags.comment).
-		*/
 		docComment: t$1(comment$2),
-		/**
-		Any kind of identifier.
-		*/
 		name,
-		/**
-		The [name](#highlight.tags.name) of a variable.
-		*/
 		variableName: t$1(name),
-		/**
-		A type [name](#highlight.tags.name).
-		*/
 		typeName,
-		/**
-		A tag name (subtag of [`typeName`](#highlight.tags.typeName)).
-		*/
 		tagName: t$1(typeName),
-		/**
-		A property or field [name](#highlight.tags.name).
-		*/
 		propertyName,
-		/**
-		An attribute name (subtag of [`propertyName`](#highlight.tags.propertyName)).
-		*/
 		attributeName: t$1(propertyName),
-		/**
-		The [name](#highlight.tags.name) of a class.
-		*/
 		className: t$1(name),
-		/**
-		A label [name](#highlight.tags.name).
-		*/
 		labelName: t$1(name),
-		/**
-		A namespace [name](#highlight.tags.name).
-		*/
 		namespace: t$1(name),
-		/**
-		The [name](#highlight.tags.name) of a macro.
-		*/
 		macroName: t$1(name),
-		/**
-		A literal value.
-		*/
 		literal,
-		/**
-		A string [literal](#highlight.tags.literal).
-		*/
 		string: string$1,
-		/**
-		A documentation [string](#highlight.tags.string).
-		*/
 		docString: t$1(string$1),
-		/**
-		A character literal (subtag of [string](#highlight.tags.string)).
-		*/
 		character: t$1(string$1),
-		/**
-		An attribute value (subtag of [string](#highlight.tags.string)).
-		*/
 		attributeValue: t$1(string$1),
-		/**
-		A number [literal](#highlight.tags.literal).
-		*/
 		number,
-		/**
-		An integer [number](#highlight.tags.number) literal.
-		*/
 		integer: t$1(number),
-		/**
-		A floating-point [number](#highlight.tags.number) literal.
-		*/
 		float: t$1(number),
-		/**
-		A boolean [literal](#highlight.tags.literal).
-		*/
 		bool: t$1(literal),
-		/**
-		Regular expression [literal](#highlight.tags.literal).
-		*/
 		regexp: t$1(literal),
-		/**
-		An escape [literal](#highlight.tags.literal), for example a
-		backslash escape in a string.
-		*/
 		escape: t$1(literal),
-		/**
-		A color [literal](#highlight.tags.literal).
-		*/
 		color: t$1(literal),
-		/**
-		A URL [literal](#highlight.tags.literal).
-		*/
 		url: t$1(literal),
-		/**
-		A language keyword.
-		*/
 		keyword,
-		/**
-		The [keyword](#highlight.tags.keyword) for the self or this
-		object.
-		*/
 		self: t$1(keyword),
-		/**
-		The [keyword](#highlight.tags.keyword) for null.
-		*/
 		null: t$1(keyword),
-		/**
-		A [keyword](#highlight.tags.keyword) denoting some atomic value.
-		*/
 		atom: t$1(keyword),
-		/**
-		A [keyword](#highlight.tags.keyword) that represents a unit.
-		*/
 		unit: t$1(keyword),
-		/**
-		A modifier [keyword](#highlight.tags.keyword).
-		*/
 		modifier: t$1(keyword),
-		/**
-		A [keyword](#highlight.tags.keyword) that acts as an operator.
-		*/
 		operatorKeyword: t$1(keyword),
-		/**
-		A control-flow related [keyword](#highlight.tags.keyword).
-		*/
 		controlKeyword: t$1(keyword),
-		/**
-		A [keyword](#highlight.tags.keyword) that defines something.
-		*/
 		definitionKeyword: t$1(keyword),
-		/**
-		A [keyword](#highlight.tags.keyword) related to defining or
-		interfacing with modules.
-		*/
 		moduleKeyword: t$1(keyword),
-		/**
-		An operator.
-		*/
 		operator,
-		/**
-		An [operator](#highlight.tags.operator) that dereferences something.
-		*/
 		derefOperator: t$1(operator),
-		/**
-		Arithmetic-related [operator](#highlight.tags.operator).
-		*/
 		arithmeticOperator: t$1(operator),
-		/**
-		Logical [operator](#highlight.tags.operator).
-		*/
 		logicOperator: t$1(operator),
-		/**
-		Bit [operator](#highlight.tags.operator).
-		*/
 		bitwiseOperator: t$1(operator),
-		/**
-		Comparison [operator](#highlight.tags.operator).
-		*/
 		compareOperator: t$1(operator),
-		/**
-		[Operator](#highlight.tags.operator) that updates its operand.
-		*/
 		updateOperator: t$1(operator),
-		/**
-		[Operator](#highlight.tags.operator) that defines something.
-		*/
 		definitionOperator: t$1(operator),
-		/**
-		Type-related [operator](#highlight.tags.operator).
-		*/
 		typeOperator: t$1(operator),
-		/**
-		Control-flow [operator](#highlight.tags.operator).
-		*/
 		controlOperator: t$1(operator),
-		/**
-		Program or markup punctuation.
-		*/
 		punctuation,
-		/**
-		[Punctuation](#highlight.tags.punctuation) that separates
-		things.
-		*/
 		separator: t$1(punctuation),
-		/**
-		Bracket-style [punctuation](#highlight.tags.punctuation).
-		*/
 		bracket,
-		/**
-		Angle [brackets](#highlight.tags.bracket) (usually `<` and `>`
-		tokens).
-		*/
 		angleBracket: t$1(bracket),
-		/**
-		Square [brackets](#highlight.tags.bracket) (usually `[` and `]`
-		tokens).
-		*/
 		squareBracket: t$1(bracket),
-		/**
-		Parentheses (usually `(` and `)` tokens). Subtag of
-		[bracket](#highlight.tags.bracket).
-		*/
 		paren: t$1(bracket),
-		/**
-		Braces (usually `{` and `}` tokens). Subtag of
-		[bracket](#highlight.tags.bracket).
-		*/
 		brace: t$1(bracket),
-		/**
-		Content, for example plain text in XML or markup documents.
-		*/
 		content,
-		/**
-		[Content](#highlight.tags.content) that represents a heading.
-		*/
 		heading,
-		/**
-		A level 1 [heading](#highlight.tags.heading).
-		*/
 		heading1: t$1(heading),
-		/**
-		A level 2 [heading](#highlight.tags.heading).
-		*/
 		heading2: t$1(heading),
-		/**
-		A level 3 [heading](#highlight.tags.heading).
-		*/
 		heading3: t$1(heading),
-		/**
-		A level 4 [heading](#highlight.tags.heading).
-		*/
 		heading4: t$1(heading),
-		/**
-		A level 5 [heading](#highlight.tags.heading).
-		*/
 		heading5: t$1(heading),
-		/**
-		A level 6 [heading](#highlight.tags.heading).
-		*/
 		heading6: t$1(heading),
-		/**
-		A prose [content](#highlight.tags.content) separator (such as a horizontal rule).
-		*/
 		contentSeparator: t$1(content),
-		/**
-		[Content](#highlight.tags.content) that represents a list.
-		*/
 		list: t$1(content),
-		/**
-		[Content](#highlight.tags.content) that represents a quote.
-		*/
 		quote: t$1(content),
-		/**
-		[Content](#highlight.tags.content) that is emphasized.
-		*/
 		emphasis: t$1(content),
-		/**
-		[Content](#highlight.tags.content) that is styled strong.
-		*/
 		strong: t$1(content),
-		/**
-		[Content](#highlight.tags.content) that is part of a link.
-		*/
 		link: t$1(content),
-		/**
-		[Content](#highlight.tags.content) that is styled as code or
-		monospace.
-		*/
 		monospace: t$1(content),
-		/**
-		[Content](#highlight.tags.content) that has a strike-through
-		style.
-		*/
 		strikethrough: t$1(content),
-		/**
-		Inserted text in a change-tracking format.
-		*/
 		inserted: t$1(),
-		/**
-		Deleted text.
-		*/
 		deleted: t$1(),
-		/**
-		Changed text.
-		*/
 		changed: t$1(),
-		/**
-		An invalid or unsyntactic element.
-		*/
 		invalid: t$1(),
-		/**
-		Metadata or meta-instruction.
-		*/
 		meta,
-		/**
-		[Metadata](#highlight.tags.meta) that applies to the entire
-		document.
-		*/
 		documentMeta: t$1(meta),
-		/**
-		[Metadata](#highlight.tags.meta) that annotates or adds
-		attributes to a given syntactic element.
-		*/
 		annotation: t$1(meta),
-		/**
-		Processing instruction or preprocessor directive. Subtag of
-		[meta](#highlight.tags.meta).
-		*/
 		processingInstruction: t$1(meta),
-		/**
-		[Modifier](#highlight.Tag^defineModifier) that indicates that a
-		given element is being defined. Expected to be used with the
-		various [name](#highlight.tags.name) tags.
-		*/
 		definition: Tag$1.defineModifier("definition"),
-		/**
-		[Modifier](#highlight.Tag^defineModifier) that indicates that
-		something is constant. Mostly expected to be used with
-		[variable names](#highlight.tags.variableName).
-		*/
 		constant: Tag$1.defineModifier("constant"),
-		/**
-		[Modifier](#highlight.Tag^defineModifier) used to indicate that
-		a [variable](#highlight.tags.variableName) or [property
-		name](#highlight.tags.propertyName) is being called or defined
-		as a function.
-		*/
 		function: Tag$1.defineModifier("function"),
-		/**
-		[Modifier](#highlight.Tag^defineModifier) that can be applied to
-		[names](#highlight.tags.name) to indicate that they belong to
-		the language's standard environment.
-		*/
 		standard: Tag$1.defineModifier("standard"),
-		/**
-		[Modifier](#highlight.Tag^defineModifier) that indicates a given
-		[names](#highlight.tags.name) is local to some scope.
-		*/
 		local: Tag$1.defineModifier("local"),
-		/**
-		A generic variant [modifier](#highlight.Tag^defineModifier) that
-		can be used to tag language-specific alternative variants of
-		some common tag. It is recommended for themes to define special
-		forms of at least the [string](#highlight.tags.string) and
-		[variable name](#highlight.tags.variableName) tags, since those
-		come up a lot.
-		*/
 		special: Tag$1.defineModifier("special")
 	};
 	for (let name in tags$1) {
@@ -15472,44 +12737,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	//#endregion
 	//#region ../../node_modules/.bun/@codemirror+language@6.12.4/node_modules/@codemirror/language/dist/index.js
 	var _a;
-	/**
-	Node prop stored in a parser's top syntax node to provide the
-	facet that stores language-specific data for that language.
-	*/
 	const languageDataProp = /*@__PURE__*/ new NodeProp();
-	/**
-	Helper function to define a facet (to be added to the top syntax
-	node(s) for a language via
-	[`languageDataProp`](https://codemirror.net/6/docs/ref/#language.languageDataProp)), that will be
-	used to associate language data with the language. You
-	probably only need this when subclassing
-	[`Language`](https://codemirror.net/6/docs/ref/#language.Language).
-	*/
 	function defineLanguageFacet(baseData) {
 		return Facet.define({ combine: baseData ? (values) => values.concat(baseData) : void 0 });
 	}
-	/**
-	Syntax node prop used to register sublanguages. Should be added to
-	the top level node type for the language.
-	*/
 	const sublanguageProp = /*@__PURE__*/ new NodeProp();
-	/**
-	A language object manages parsing and per-language
-	[metadata](https://codemirror.net/6/docs/ref/#state.EditorState.languageDataAt). Parse data is
-	managed as a [Lezer](https://lezer.codemirror.net) tree. The class
-	can be used directly, via the [`LRLanguage`](https://codemirror.net/6/docs/ref/#language.LRLanguage)
-	subclass for [Lezer](https://lezer.codemirror.net/) LR parsers, or
-	via the [`StreamLanguage`](https://codemirror.net/6/docs/ref/#language.StreamLanguage) subclass
-	for stream parsers.
-	*/
 	var Language = class {
-		/**
-		Construct a language object. If you need to invoke this
-		directly, first define a data facet with
-		[`defineLanguageFacet`](https://codemirror.net/6/docs/ref/#language.defineLanguageFacet), and then
-		configure your parser to [attach](https://codemirror.net/6/docs/ref/#language.languageDataProp) it
-		to the language's outer syntax node.
-		*/
 		constructor(data, parser, extraExtensions = [], name = "") {
 			this.data = data;
 			this.name = name;
@@ -15531,17 +12764,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				return base;
 			})].concat(extraExtensions);
 		}
-		/**
-		Query whether this language is active at the given position.
-		*/
 		isActiveAt(state, pos, side = -1) {
 			return topNodeAt(state, pos, side).type.prop(languageDataProp) == this.data;
 		}
-		/**
-		Find the document regions that were parsed using this language.
-		The returned regions will _include_ any nested languages rooted
-		in this language, when those exist.
-		*/
 		findRegions(state) {
 			let lang = state.facet(language);
 			if ((lang === null || lang === void 0 ? void 0 : lang.data) == this.data) return [{
@@ -15584,17 +12809,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			explore(syntaxTree(state), 0);
 			return result;
 		}
-		/**
-		Indicates whether this language allows nested languages. The
-		default implementation returns true.
-		*/
 		get allowsNesting() {
 			return true;
 		}
 	};
-	/**
-	@internal
-	*/
 	Language.setState = /*@__PURE__*/ StateEffect.define();
 	function topNodeAt(state, pos, side) {
 		let topLang = state.facet(language), tree = syntaxTree(state).topNode;
@@ -15603,26 +12821,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return tree;
 	}
-	/**
-	A subclass of [`Language`](https://codemirror.net/6/docs/ref/#language.Language) for use with Lezer
-	[LR parsers](https://lezer.codemirror.net/docs/ref#lr.LRParser).
-	*/
 	var LRLanguage = class LRLanguage extends Language {
 		constructor(data, parser, name) {
 			super(data, parser, [], name);
 			this.parser = parser;
 		}
-		/**
-		Define a language from a parser.
-		*/
 		static define(spec) {
 			let data = defineLanguageFacet(spec.languageData);
 			return new LRLanguage(data, spec.parser.configure({ props: [languageDataProp.add((type) => type.isTop ? data : void 0)] }), spec.name);
 		}
-		/**
-		Create a new instance of this language with a reconfigured
-		version of its parser and optionally a new name.
-		*/
 		configure(options, name) {
 			return new LRLanguage(this.data, this.parser.configure(options), name || this.name);
 		}
@@ -15630,21 +12837,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return this.parser.hasWrappers();
 		}
 	};
-	/**
-	Get the syntax tree for a state, which is the current (possibly
-	incomplete) parse tree of the active
-	[language](https://codemirror.net/6/docs/ref/#language.Language), or the empty tree if there is no
-	language available.
-	*/
 	function syntaxTree(state) {
 		let field = state.field(Language.state, false);
 		return field ? field.tree : Tree.empty;
 	}
-	/**
-	Try to get a parse tree that spans at least up to `upto`. The
-	method will do at most `timeout` milliseconds of work to parse
-	up to that point if the tree isn't already available.
-	*/
 	function ensureSyntaxTree(state, upto, timeout = 50) {
 		var _a;
 		let parse = (_a = state.field(Language.state, false)) === null || _a === void 0 ? void 0 : _a.context;
@@ -15658,15 +12854,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		parse.updateViewport(oldVieport);
 		return result;
 	}
-	/**
-	Lezer-style
-	[`Input`](https://lezer.codemirror.net/docs/ref#common.Input)
-	object for a [`Text`](https://codemirror.net/6/docs/ref/#state.Text) object.
-	*/
 	var DocInput = class {
-		/**
-		Create an input object for the given document.
-		*/
 		constructor(doc) {
 			this.doc = doc;
 			this.cursorPos = 0;
@@ -15695,9 +12883,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 	};
 	let currentContext = null;
-	/**
-	A parse context provided to parsers working on the editor content.
-	*/
 	var ParseContext = class ParseContext {
 		constructor(parser, state, fragments = [], tree, treeLen, viewport, skipped, scheduleOn) {
 			this.parser = parser;
@@ -15709,23 +12894,14 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.skipped = skipped;
 			this.scheduleOn = scheduleOn;
 			this.parse = null;
-			/**
-			@internal
-			*/
 			this.tempSkipped = [];
 		}
-		/**
-		@internal
-		*/
 		static create(parser, state, viewport) {
 			return new ParseContext(parser, state, [], Tree.empty, 0, viewport, [], null);
 		}
 		startParse() {
 			return this.parser.startParse(new DocInput(this.state.doc), this.fragments);
 		}
-		/**
-		@internal
-		*/
 		work(until, upto) {
 			if (upto != null && upto >= this.state.doc.length) upto = void 0;
 			if (this.tree != Tree.empty && this.isDone(upto !== null && upto !== void 0 ? upto : this.state.doc.length)) {
@@ -15754,9 +12930,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				}
 			});
 		}
-		/**
-		@internal
-		*/
 		takeTree() {
 			let pos, tree;
 			if (this.parse && (pos = this.parse.parsedPos) >= this.treeLen) {
@@ -15783,9 +12956,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			for (let r; r = this.tempSkipped.pop();) fragments = cutFragments(fragments, r.from, r.to);
 			return fragments;
 		}
-		/**
-		@internal
-		*/
 		changes(changes, newState) {
 			let { fragments, tree, treeLen, viewport, skipped } = this;
 			this.takeTree();
@@ -15817,9 +12987,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return new ParseContext(this.parser, newState, fragments, tree, treeLen, viewport, skipped, this.scheduleOn);
 		}
-		/**
-		@internal
-		*/
 		updateViewport(viewport) {
 			if (this.viewport.from == viewport.from && this.viewport.to == viewport.to) return false;
 			this.viewport = viewport;
@@ -15835,35 +13002,18 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.reset();
 			return true;
 		}
-		/**
-		@internal
-		*/
 		reset() {
 			if (this.parse) {
 				this.takeTree();
 				this.parse = null;
 			}
 		}
-		/**
-		Notify the parse scheduler that the given region was skipped
-		because it wasn't in view, and the parse should be restarted
-		when it comes into view.
-		*/
 		skipUntilInView(from, to) {
 			this.skipped.push({
 				from,
 				to
 			});
 		}
-		/**
-		Returns a parser intended to be used as placeholder when
-		asynchronously loading a nested parser. It'll skip its input and
-		mark it as not-really-parsed, so that the next update will parse
-		it again.
-		
-		When `until` is given, a reparse will be scheduled when that
-		promise resolves.
-		*/
 		static getSkippingParser(until) {
 			return new class extends Parser {
 				createParse(input, fragments, ranges) {
@@ -15885,18 +13035,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				}
 			}();
 		}
-		/**
-		@internal
-		*/
 		isDone(upto) {
 			upto = Math.min(upto, this.state.doc.length);
 			let frags = this.fragments;
 			return this.treeLen >= upto && frags.length && frags[0].from == 0 && frags[0].to >= upto;
 		}
-		/**
-		Get the context for the current parse, or `null` if no editor
-		parse is in progress.
-		*/
 		static get() {
 			return currentContext;
 		}
@@ -16013,12 +13156,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}, { eventHandlers: { focus() {
 		this.scheduleWork();
 	} } });
-	/**
-	The facet used to associate a language with an editor state. Used
-	by `Language` object's `extension` property (so you don't need to
-	manually wrap your languages in this). Can be used to access the
-	current language on a state.
-	*/
 	const language = /*@__PURE__*/ Facet.define({
 		combine(languages) {
 			return languages.length ? languages[0] : null;
@@ -16032,29 +13169,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			})
 		]
 	});
-	/**
-	This class bundles a [language](https://codemirror.net/6/docs/ref/#language.Language) with an
-	optional set of supporting extensions. Language packages are
-	encouraged to export a function that optionally takes a
-	configuration object and returns a `LanguageSupport` instance, as
-	the main way for client code to use the package.
-	*/
 	var LanguageSupport = class {
-		/**
-		Create a language support object.
-		*/
 		constructor(language, support = []) {
 			this.language = language;
 			this.support = support;
 			this.extension = [language, support];
 		}
 	};
-	/**
-	Language descriptions are used to store metadata about languages
-	and to dynamically load them. Their main role is finding the
-	appropriate language for a filename or dynamically loading nested
-	parsers.
-	*/
 	var LanguageDescription = class LanguageDescription {
 		constructor(name, alias, extensions, filename, loadFunc, support = void 0) {
 			this.name = name;
@@ -16065,20 +13186,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.support = support;
 			this.loading = null;
 		}
-		/**
-		Start loading the the language. Will return a promise that
-		resolves to a [`LanguageSupport`](https://codemirror.net/6/docs/ref/#language.LanguageSupport)
-		object when the language successfully loads.
-		*/
 		load() {
 			return this.loading || (this.loading = this.loadFunc().then((support) => this.support = support, (err) => {
 				this.loading = null;
 				throw err;
 			}));
 		}
-		/**
-		Create a language description.
-		*/
 		static of(spec) {
 			let { load, support } = spec;
 			if (!load) {
@@ -16087,13 +13200,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return new LanguageDescription(spec.name, (spec.alias || []).concat(spec.name).map((s) => s.toLowerCase()), spec.extensions || [], spec.filename, load, support);
 		}
-		/**
-		Look for a language in the given array of descriptions that
-		matches the filename. Will first match
-		[`filename`](https://codemirror.net/6/docs/ref/#language.LanguageDescription.filename) patterns,
-		and then [extensions](https://codemirror.net/6/docs/ref/#language.LanguageDescription.extensions),
-		and return the first language that matches.
-		*/
 		static matchFilename(descs, filename) {
 			for (let d of descs) if (d.filename && d.filename.test(filename)) return d;
 			let ext = /\.([^.]+)$/.exec(filename);
@@ -16102,13 +13208,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return null;
 		}
-		/**
-		Look for a language whose name or alias matches the the given
-		name (case-insensitively). If `fuzzy` is true, and no direct
-		matchs is found, this'll also search for a language whose name
-		or alias occurs in the string (for names shorter than three
-		characters, only when surrounded by non-word characters).
-		*/
 		static matchLanguageName(descs, name, fuzzy = true) {
 			name = name.toLowerCase();
 			for (let d of descs) if (d.alias.some((a) => a == name)) return d;
@@ -16119,43 +13218,17 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return null;
 		}
 	};
-	/**
-	Facet that defines a way to provide a function that computes the
-	appropriate indentation depth, as a column number (see
-	[`indentString`](https://codemirror.net/6/docs/ref/#language.indentString)), at the start of a given
-	line. A return value of `null` indicates no indentation can be
-	determined, and the line should inherit the indentation of the one
-	above it. A return value of `undefined` defers to the next indent
-	service.
-	*/
 	const indentService = /*@__PURE__*/ Facet.define();
-	/**
-	Facet for overriding the unit by which indentation happens. Should
-	be a string consisting entirely of the same whitespace character.
-	When not set, this defaults to 2 spaces.
-	*/
 	const indentUnit = /*@__PURE__*/ Facet.define({ combine: (values) => {
 		if (!values.length) return "  ";
 		let unit = values[0];
 		if (!unit || /\S/.test(unit) || Array.from(unit).some((e) => e != unit[0])) throw new Error("Invalid indent unit: " + JSON.stringify(values[0]));
 		return unit;
 	} });
-	/**
-	Return the _column width_ of an indent unit in the state.
-	Determined by the [`indentUnit`](https://codemirror.net/6/docs/ref/#language.indentUnit)
-	facet, and [`tabSize`](https://codemirror.net/6/docs/ref/#state.EditorState^tabSize) when that
-	contains tabs.
-	*/
 	function getIndentUnit(state) {
 		let unit = state.facet(indentUnit);
 		return unit.charCodeAt(0) == 9 ? state.tabSize * unit.length : unit.length;
 	}
-	/**
-	Create an indentation string that covers columns 0 to `cols`.
-	Will use tabs for as much of the columns as possible when the
-	[`indentUnit`](https://codemirror.net/6/docs/ref/#language.indentUnit) facet contains
-	tabs.
-	*/
 	function indentString(state, cols) {
 		let result = "", ts = state.tabSize, ch = state.facet(indentUnit)[0];
 		if (ch == "	") {
@@ -16168,15 +13241,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		for (let i = 0; i < cols; i++) result += ch;
 		return result;
 	}
-	/**
-	Get the indentation, as a column number, at the given position.
-	Will first consult any [indent services](https://codemirror.net/6/docs/ref/#language.indentService)
-	that are registered, and if none of those return an indentation,
-	this will check the syntax tree for the [indent node
-	prop](https://codemirror.net/6/docs/ref/#language.indentNodeProp) and use that if found. Returns a
-	number when an indentation could be determined, and null
-	otherwise.
-	*/
 	function getIndentation(context, pos) {
 		if (context instanceof EditorState) context = new IndentContext(context);
 		for (let service of context.state.facet(indentService)) {
@@ -16186,29 +13250,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		let tree = syntaxTree(context.state);
 		return tree.length >= pos ? syntaxIndentation(context, tree, pos) : null;
 	}
-	/**
-	Indentation contexts are used when calling [indentation
-	services](https://codemirror.net/6/docs/ref/#language.indentService). They provide helper utilities
-	useful in indentation logic, and can selectively override the
-	indentation reported for some lines.
-	*/
 	var IndentContext = class {
-		/**
-		Create an indent context.
-		*/
 		constructor(state, options = {}) {
 			this.state = state;
 			this.options = options;
 			this.unit = getIndentUnit(state);
 		}
-		/**
-		Get a description of the line at the given position, taking
-		[simulated line
-		breaks](https://codemirror.net/6/docs/ref/#language.IndentContext.constructor^options.simulateBreak)
-		into account. If there is such a break at `pos`, the `bias`
-		argument determines whether the part of the line line before or
-		after the break is used.
-		*/
 		lineAt(pos, bias = 1) {
 			let line = this.state.doc.lineAt(pos);
 			let { simulateBreak, simulateDoubleBreak } = this.options;
@@ -16228,18 +13275,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return line;
 		}
-		/**
-		Get the text directly after `pos`, either the entire line
-		or the next 100 characters, whichever is shorter.
-		*/
 		textAfterPos(pos, bias = 1) {
 			if (this.options.simulateDoubleBreak && pos == this.options.simulateBreak) return "";
 			let { text, from } = this.lineAt(pos, bias);
 			return text.slice(pos - from, Math.min(text.length, pos + 100 - from));
 		}
-		/**
-		Find the column for the given position.
-		*/
 		column(pos, bias = 1) {
 			let { text, from } = this.lineAt(pos, bias);
 			let result = this.countColumn(text, pos - from);
@@ -16247,16 +13287,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (override > -1) result += override - this.countColumn(text, text.search(/\S|$/));
 			return result;
 		}
-		/**
-		Find the column position (taking tabs into account) of the given
-		position in the given string.
-		*/
 		countColumn(line, pos = line.length) {
 			return countColumn(line, this.state.tabSize, pos);
 		}
-		/**
-		Find the indentation column of the line at the given point.
-		*/
 		lineIndent(pos, bias = 1) {
 			let { text, from } = this.lineAt(pos, bias);
 			let override = this.options.overrideIndentation;
@@ -16266,22 +13299,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return this.countColumn(text, text.search(/\S|$/));
 		}
-		/**
-		Returns the [simulated line
-		break](https://codemirror.net/6/docs/ref/#language.IndentContext.constructor^options.simulateBreak)
-		for this context, if any.
-		*/
 		get simulatedBreak() {
 			return this.options.simulateBreak || null;
 		}
 	};
-	/**
-	A syntax tree node prop used to associate indentation strategies
-	with node types. Such a strategy is a function from an indentation
-	context to a column number (see also
-	[`indentString`](https://codemirror.net/6/docs/ref/#language.indentString)) or null, where null
-	indicates that no definitive indentation can be determined.
-	*/
 	const indentNodeProp = /*@__PURE__*/ new NodeProp();
 	function syntaxIndentation(cx, ast, pos) {
 		let stack = ast.resolveStack(pos);
@@ -16319,10 +13340,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	function topIndent$1() {
 		return 0;
 	}
-	/**
-	Objects of this type provide context information and helper
-	methods to indentation functions registered on syntax nodes.
-	*/
 	var TreeIndentContext = class TreeIndentContext extends IndentContext {
 		constructor(base, pos, context) {
 			super(base.state, base.options);
@@ -16330,40 +13347,18 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.pos = pos;
 			this.context = context;
 		}
-		/**
-		The syntax tree node to which the indentation strategy
-		applies.
-		*/
 		get node() {
 			return this.context.node;
 		}
-		/**
-		@internal
-		*/
 		static create(base, pos, context) {
 			return new TreeIndentContext(base, pos, context);
 		}
-		/**
-		Get the text directly after `this.pos`, either the entire line
-		or the next 100 characters, whichever is shorter.
-		*/
 		get textAfter() {
 			return this.textAfterPos(this.pos);
 		}
-		/**
-		Get the indentation at the reference line for `this.node`, which
-		is the line on which it starts, unless there is a node that is
-		_not_ a parent of this node covering the start of that line. If
-		so, the line at the start of that node is tried, again skipping
-		on if it is covered by another such node.
-		*/
 		get baseIndent() {
 			return this.baseIndentFor(this.node);
 		}
-		/**
-		Get the indentation for the reference line of the given node
-		(see [`baseIndent`](https://codemirror.net/6/docs/ref/#language.TreeIndentContext.baseIndent)).
-		*/
 		baseIndentFor(node) {
 			let line = this.state.doc.lineAt(node.from);
 			for (;;) {
@@ -16374,10 +13369,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return this.lineIndent(line.from);
 		}
-		/**
-		Continue looking for indentations in the node's parent nodes,
-		and return the result of that.
-		*/
 		continue() {
 			return indentFor(this.context.next, this.base, this.pos);
 		}
@@ -16407,17 +13398,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			pos = next.to;
 		}
 	}
-	/**
-	An indentation strategy for delimited (usually bracketed) nodes.
-	Will, by default, indent one unit more than the parent's base
-	indent unless the line starts with a closing token. When `align`
-	is true and there are non-skipped nodes on the node's opening
-	line, the content of the node will be aligned with the end of the
-	opening node, like this:
-	
-	foo(bar,
-	baz)
-	*/
 	function delimitedIndent({ closing, align = true, units = 1 }) {
 		return (context) => delimitedStrategy(context, align, units, closing);
 	}
@@ -16428,44 +13408,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (aligned) return closed ? context.column(aligned.from) : context.column(aligned.to);
 		return context.baseIndent + (closed ? 0 : context.unit * units);
 	}
-	/**
-	An indentation strategy that aligns a node's content to its base
-	indentation.
-	*/
 	const flatIndent = (context) => context.baseIndent;
-	/**
-	Creates an indentation strategy that, by default, indents
-	continued lines one unit more than the node's base indentation.
-	You can provide `except` to prevent indentation of lines that
-	match a pattern (for example `/^else\b/` in `if`/`else`
-	constructs), and you can change the amount of units used with the
-	`units` option.
-	*/
 	function continuedIndent({ except, units = 1 } = {}) {
 		return (context) => {
 			let matchExcept = except && except.test(context.textAfter);
 			return context.baseIndent + (matchExcept ? 0 : units * context.unit);
 		};
 	}
-	/**
-	A facet that registers a code folding service. When called with
-	the extent of a line, such a function should return a foldable
-	range that starts on that line (but continues beyond it), if one
-	can be found.
-	*/
 	const foldService = /*@__PURE__*/ Facet.define();
-	/**
-	This node prop is used to associate folding information with
-	syntax node types. Given a syntax node, it should check whether
-	that tree is foldable and return the range that can be collapsed
-	when it is.
-	*/
 	const foldNodeProp = /*@__PURE__*/ new NodeProp();
-	/**
-	[Fold](https://codemirror.net/6/docs/ref/#language.foldNodeProp) function that folds everything but
-	the first and the last child of a syntax node. Useful for nodes
-	that start and end with delimiters.
-	*/
 	function foldInside(node) {
 		let first = node.firstChild, last = node.lastChild;
 		return first && first.to < last.from ? {
@@ -16473,10 +13424,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			to: last.type.isError ? node.to : last.from
 		} : null;
 	}
-	/**
-	A highlight style associates CSS styles with highlighting
-	[tags](https://lezer.codemirror.net/docs/ref#highlight.Tag).
-	*/
 	var HighlightStyle = class HighlightStyle {
 		constructor(specs, options) {
 			this.specs = specs;
@@ -16496,21 +13443,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.module = modSpec ? new StyleModule(modSpec) : null;
 			this.themeType = options.themeType;
 		}
-		/**
-		Create a highlighter style that associates the given styles to
-		the given tags. The specs must be objects that hold a style tag
-		or array of tags in their `tag` property, and either a single
-		`class` property providing a static CSS class (for highlighter
-		that rely on external styling), or a
-		[`style-mod`](https://code.haverbeke.berlin/marijn/style-mod#documentation)-style
-		set of CSS properties (which define the styling for those tags).
-		
-		The CSS rules created for a highlighter will be emitted in the
-		order of the spec's properties. That means that for elements that
-		have multiple tags associated with them, styles defined further
-		down in the list will have a higher CSS precedence than styles
-		defined earlier.
-		*/
 		static define(specs, options) {
 			return new HighlightStyle(specs, options || {});
 		}
@@ -16523,13 +13455,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		let main = state.facet(highlighterFacet);
 		return main.length ? main : state.facet(fallbackHighlighter);
 	}
-	/**
-	Wrap a highlighter in an editor extension that uses it to apply
-	syntax highlighting to the editor content.
-	
-	When multiple (non-fallback) styles are provided, the styling
-	applied is the union of the classes they emit.
-	*/
 	function syntaxHighlighting(highlighter, options) {
 		let ext = [treeHighlighter], themeType;
 		if (highlighter instanceof HighlightStyle) {
@@ -16576,14 +13501,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	tags$1.meta, tags$1.link, tags$1.heading, tags$1.emphasis, tags$1.strong, tags$1.strikethrough, tags$1.keyword, tags$1.atom, tags$1.bool, tags$1.url, tags$1.contentSeparator, tags$1.labelName, tags$1.literal, tags$1.inserted, tags$1.string, tags$1.deleted, tags$1.regexp, tags$1.escape, tags$1.string, tags$1.variableName, tags$1.variableName, tags$1.typeName, tags$1.namespace, tags$1.className, tags$1.variableName, tags$1.macroName, tags$1.propertyName, tags$1.comment, tags$1.invalid;
 	const DefaultScanDist = 1e4;
 	const DefaultBrackets = "()[]{}";
-	/**
-	When larger syntax nodes, such as HTML tags, are marked as
-	opening/closing, it can be a bit messy to treat the whole node as
-	a matchable bracket. This node prop allows you to define, for such
-	a node, a ‘handle’—the part of the node that is highlighted, and
-	that the cursor must be on to activate highlighting in the first
-	place.
-	*/
 	const bracketMatchingHandle = /*@__PURE__*/ new NodeProp();
 	function matchingNodes(node, dir, brackets) {
 		let byProp = node.prop(dir < 0 ? NodeProp.openedBy : NodeProp.closedBy);
@@ -16598,12 +13515,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		let hasHandle = node.type.prop(bracketMatchingHandle);
 		return hasHandle ? hasHandle(node.node) : node;
 	}
-	/**
-	Find the matching bracket for the token at `pos`, scanning
-	direction `dir`. Only the `brackets` and `maxScanDistance`
-	properties are used from `config`, if given. Returns null if no
-	bracket was found at `pos`, or a match result otherwise.
-	*/
 	function matchBrackets(state, pos, dir, config = {}) {
 		let maxScanDistance = config.maxScanDistance || DefaultScanDist, brackets = config.brackets || DefaultBrackets;
 		let tree = syntaxTree(state), node = tree.resolveInner(pos, dir);
@@ -16701,59 +13612,29 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		else n++;
 		return n;
 	}
-	/**
-	Encapsulates a single line of input. Given to stream syntax code,
-	which uses it to tokenize the content.
-	*/
 	var StringStream = class {
-		/**
-		Create a stream.
-		*/
 		constructor(string, tabSize, indentUnit, overrideIndent) {
 			this.string = string;
 			this.tabSize = tabSize;
 			this.indentUnit = indentUnit;
 			this.overrideIndent = overrideIndent;
-			/**
-			The current position on the line.
-			*/
 			this.pos = 0;
-			/**
-			The start position of the current token.
-			*/
 			this.start = 0;
 			this.lastColumnPos = 0;
 			this.lastColumnValue = 0;
 		}
-		/**
-		True if we are at the end of the line.
-		*/
 		eol() {
 			return this.pos >= this.string.length;
 		}
-		/**
-		True if we are at the start of the line.
-		*/
 		sol() {
 			return this.pos == 0;
 		}
-		/**
-		Get the next code unit after the current position, or undefined
-		if we're at the end of the line.
-		*/
 		peek() {
 			return this.string.charAt(this.pos) || void 0;
 		}
-		/**
-		Read the next code unit and advance `this.pos`.
-		*/
 		next() {
 			if (this.pos < this.string.length) return this.string.charAt(this.pos++);
 		}
-		/**
-		Match the next character against the given string, regular
-		expression, or predicate. Consume and return it if it matches.
-		*/
 		eat(match) {
 			let ch = this.string.charAt(this.pos);
 			let ok;
@@ -16764,35 +13645,19 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				return ch;
 			}
 		}
-		/**
-		Continue matching characters that match the given string,
-		regular expression, or predicate function. Return true if any
-		characters were consumed.
-		*/
 		eatWhile(match) {
 			let start = this.pos;
 			while (this.eat(match));
 			return this.pos > start;
 		}
-		/**
-		Consume whitespace ahead of `this.pos`. Return true if any was
-		found.
-		*/
 		eatSpace() {
 			let start = this.pos;
 			while (/[\s\u00a0]/.test(this.string.charAt(this.pos))) ++this.pos;
 			return this.pos > start;
 		}
-		/**
-		Move to the end of the line.
-		*/
 		skipToEnd() {
 			this.pos = this.string.length;
 		}
-		/**
-		Move to directly before the given character, if found on the
-		current line.
-		*/
 		skipTo(ch) {
 			let found = this.string.indexOf(ch, this.pos);
 			if (found > -1) {
@@ -16800,15 +13665,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				return true;
 			}
 		}
-		/**
-		Move back `n` characters.
-		*/
 		backUp(n) {
 			this.pos -= n;
 		}
-		/**
-		Get the column position at `this.pos`.
-		*/
 		column() {
 			if (this.lastColumnPos < this.start) {
 				this.lastColumnValue = countCol(this.string, this.start, this.tabSize, this.lastColumnPos, this.lastColumnValue);
@@ -16816,24 +13675,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return this.lastColumnValue;
 		}
-		/**
-		Get the indentation column of the current line.
-		*/
 		indentation() {
 			var _a;
 			return (_a = this.overrideIndent) !== null && _a !== void 0 ? _a : countCol(this.string, null, this.tabSize);
 		}
-		/**
-		Match the input against the given string or regular expression
-		(which should start with a `^`). Return true or the regexp match
-		if it matches.
-		
-		Unless `consume` is set to `false`, this will move `this.pos`
-		past the matched text.
-		
-		When matching a string `caseInsensitive` can be set to true to
-		make the match case-insensitive.
-		*/
 		match(pattern, consume, caseInsensitive) {
 			if (typeof pattern == "string") {
 				let cased = (str) => caseInsensitive ? str.toLowerCase() : str;
@@ -16848,9 +13693,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				return match;
 			}
 		}
-		/**
-		Get the current token.
-		*/
 		current() {
 			return this.string.slice(this.start, this.pos);
 		}
@@ -16878,10 +13720,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		return newState;
 	}
 	const IndentedFrom = /*@__PURE__*/ new WeakMap();
-	/**
-	A [language](https://codemirror.net/6/docs/ref/#language.Language) class based on a CodeMirror
-	5-style [streaming parser](https://codemirror.net/6/docs/ref/#language.StreamParser).
-	*/
 	var StreamLanguage = class StreamLanguage extends Language {
 		constructor(parser) {
 			let data = defineLanguageFacet(parser.languageData);
@@ -16898,15 +13736,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.stateAfter = new NodeProp({ perNode: true });
 			this.tokenTable = parser.tokenTable ? new TokenTable(p.tokenTable) : defaultTokenTable;
 		}
-		/**
-		Define a stream language.
-		*/
 		static define(spec) {
 			return new StreamLanguage(spec);
 		}
-		/**
-		@internal
-		*/
 		getIndent(cx) {
 			let from = void 0;
 			let { overrideIndentation } = cx.options;
@@ -17195,10 +14027,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	Direction.RTL, Direction.LTR;
 	//#endregion
 	//#region ../../node_modules/.bun/@codemirror+commands@6.11.0/node_modules/@codemirror/commands/dist/index.js
-	/**
-	Comment or uncomment the current selection. Will use line comments
-	if available, otherwise falling back to block comments.
-	*/
 	const toggleComment = (target) => {
 		let { state } = target, line = state.doc.lineAt(state.selection.main.from), config = getConfig(target.state, line.from);
 		return config.line ? toggleLineComment(target) : config.block ? toggleBlockCommentByLine(target) : false;
@@ -17212,34 +14040,14 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return true;
 		};
 	}
-	/**
-	Comment or uncomment the current selection using line comments.
-	The line comment syntax is taken from the
-	[`commentTokens`](https://codemirror.net/6/docs/ref/#commands.CommentTokens) [language
-	data](https://codemirror.net/6/docs/ref/#state.EditorState.languageDataAt).
-	*/
 	const toggleLineComment = /*@__PURE__*/ command(changeLineComment, 0);
-	/**
-	Comment or uncomment the current selection using block comments.
-	The block comment syntax is taken from the
-	[`commentTokens`](https://codemirror.net/6/docs/ref/#commands.CommentTokens) [language
-	data](https://codemirror.net/6/docs/ref/#state.EditorState.languageDataAt).
-	*/
 	const toggleBlockComment = /*@__PURE__*/ command(changeBlockComment, 0);
-	/**
-	Comment or uncomment the lines around the current selection using
-	block comments.
-	*/
 	const toggleBlockCommentByLine = /*@__PURE__*/ command((o, s) => changeBlockComment(o, s, selectedLineRanges(s)), 0);
 	function getConfig(state, pos) {
 		let data = state.languageDataAt("commentTokens", pos, 1);
 		return data.length ? data[0] : {};
 	}
 	const SearchMargin = 50;
-	/**
-	Determines if the given range is block-commented in the given
-	state.
-	*/
 	function findBlockComment(state, { open, close }, from, to) {
 		let textBefore = state.sliceDoc(from - SearchMargin, from);
 		let textAfter = state.sliceDoc(to, to + SearchMargin);
@@ -17379,21 +14187,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		return null;
 	}
 	const fromHistory = /*@__PURE__*/ Annotation.define();
-	/**
-	Transaction annotation that will prevent that transaction from
-	being combined with other transactions in the undo history. Given
-	`"before"`, it'll prevent merging with previous transactions. With
-	`"after"`, subsequent transactions won't be combined with this
-	one. With `"full"`, the transaction is isolated on both sides.
-	*/
 	const isolateHistory = /*@__PURE__*/ Annotation.define();
-	/**
-	This facet provides a way to register functions that, given a
-	transaction, provide a set of effects that the history should
-	store when inverting the transaction. This can be used to
-	integrate some kinds of effects in the history, so that they can
-	be undone (and redone again).
-	*/
 	const invertedEffects = /*@__PURE__*/ Facet.define();
 	const historyConfig = /*@__PURE__*/ Facet.define({ combine(configs) {
 		return combineConfig(configs, {
@@ -17440,9 +14234,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return new HistoryState(json.done.map(HistEvent.fromJSON), json.undone.map(HistEvent.fromJSON));
 		}
 	});
-	/**
-	Create a history extension with the given configuration.
-	*/
 	function history(config = {}) {
 		return [
 			historyField_,
@@ -17466,23 +14257,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return true;
 		};
 	}
-	/**
-	Undo a single group of history events. Returns false if no group
-	was available.
-	*/
 	const undo = /*@__PURE__*/ cmd(0, false);
-	/**
-	Redo a group of history events. Returns false if no group was
-	available.
-	*/
 	const redo = /*@__PURE__*/ cmd(1, false);
-	/**
-	Undo a change or selection change.
-	*/
 	const undoSelection = /*@__PURE__*/ cmd(0, true);
-	/**
-	Redo a change or selection change.
-	*/
 	const redoSelection = /*@__PURE__*/ cmd(1, true);
 	var HistEvent = class HistEvent {
 		constructor(changes, effects, mapped, startSelection, selectionsAfter) {
@@ -17645,14 +14422,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 	};
 	HistoryState.empty = /*@__PURE__*/ new HistoryState(none$1, none$1);
-	/**
-	Default key bindings for the undo history.
-	
-	- Mod-z: [`undo`](https://codemirror.net/6/docs/ref/#commands.undo).
-	- Mod-y (Mod-Shift-z on macOS) + Ctrl-Shift-z on Linux: [`redo`](https://codemirror.net/6/docs/ref/#commands.redo).
-	- Mod-u: [`undoSelection`](https://codemirror.net/6/docs/ref/#commands.undoSelection).
-	- Alt-u (Mod-Shift-u on macOS): [`redoSelection`](https://codemirror.net/6/docs/ref/#commands.redoSelection).
-	*/
 	const historyKeymap = [
 		{
 			key: "Mod-z",
@@ -17707,26 +14476,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	function ltrAtCursor(view) {
 		return view.textDirectionAt(view.state.selection.main.head) == Direction.LTR;
 	}
-	/**
-	Move the selection one character to the left (which is backward in
-	left-to-right text, forward in right-to-left text).
-	*/
 	const cursorCharLeft = (view) => cursorByChar(view, !ltrAtCursor(view));
-	/**
-	Move the selection one character to the right.
-	*/
 	const cursorCharRight = (view) => cursorByChar(view, ltrAtCursor(view));
 	function cursorByGroup(view, forward) {
 		return moveSel(view, (range) => range.empty ? view.moveByGroup(range, forward) : rangeEnd(range, forward));
 	}
-	/**
-	Move the selection to the left across one group of word or
-	non-word (but also non-space) characters.
-	*/
 	const cursorGroupLeft = (view) => cursorByGroup(view, !ltrAtCursor(view));
-	/**
-	Move the selection one group to the right.
-	*/
 	const cursorGroupRight = (view) => cursorByGroup(view, ltrAtCursor(view));
 	typeof Intl != "undefined" && Intl.Segmenter;
 	function interestingNode(state, node, bracketProp) {
@@ -17748,13 +14503,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		else newPos = forward ? pos.to : pos.from;
 		return EditorSelection.cursor(newPos, forward ? -1 : 1);
 	}
-	/**
-	Move the cursor over the next syntactic element to the left.
-	*/
 	const cursorSyntaxLeft = (view) => moveSel(view, (range) => moveBySyntax(view.state, range, !ltrAtCursor(view)));
-	/**
-	Move the cursor over the next syntactic element to the right.
-	*/
 	const cursorSyntaxRight = (view) => moveSel(view, (range) => moveBySyntax(view.state, range, ltrAtCursor(view)));
 	function cursorByLine(view, forward) {
 		return moveSel(view, (range) => {
@@ -17763,13 +14512,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return moved.head != range.head ? moved : view.moveToLineBoundary(range, forward);
 		});
 	}
-	/**
-	Move the selection one line up.
-	*/
 	const cursorLineUp = (view) => cursorByLine(view, false);
-	/**
-	Move the selection one line down.
-	*/
 	const cursorLineDown = (view) => cursorByLine(view, true);
 	function pageInfo(view) {
 		let selfScroll = view.scrollDOM.clientHeight < view.scrollDOM.scrollHeight - 2;
@@ -17808,13 +14551,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		view.dispatch(setSel(state, selection), { effects: effect });
 		return true;
 	}
-	/**
-	Move the selection one page up.
-	*/
 	const cursorPageUp = (view) => cursorByPage(view, false);
-	/**
-	Move the selection one page down.
-	*/
 	const cursorPageDown = (view) => cursorByPage(view, true);
 	function moveByLineBoundary(view, start, forward) {
 		let line = view.lineBlockAt(start.head), moved = view.moveToLineBoundary(start, forward);
@@ -17825,33 +14562,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return moved;
 	}
-	/**
-	Move the selection to the next line wrap point, or to the end of
-	the line if there isn't one left on this line.
-	*/
 	const cursorLineBoundaryForward = (view) => moveSel(view, (range) => moveByLineBoundary(view, range, true));
-	/**
-	Move the selection to previous line wrap point, or failing that to
-	the start of the line. If the line is indented, and the cursor
-	isn't already at the end of the indentation, this will move to the
-	end of the indentation instead of the start of the line.
-	*/
 	const cursorLineBoundaryBackward = (view) => moveSel(view, (range) => moveByLineBoundary(view, range, false));
-	/**
-	Move the selection one line wrap point to the left.
-	*/
 	const cursorLineBoundaryLeft = (view) => moveSel(view, (range) => moveByLineBoundary(view, range, !ltrAtCursor(view)));
-	/**
-	Move the selection one line wrap point to the right.
-	*/
 	const cursorLineBoundaryRight = (view) => moveSel(view, (range) => moveByLineBoundary(view, range, ltrAtCursor(view)));
-	/**
-	Move the selection to the start of the line.
-	*/
 	const cursorLineStart = (view) => moveSel(view, (range) => EditorSelection.cursor(view.lineBlockAt(range.head).from, 1));
-	/**
-	Move the selection to the end of the line.
-	*/
 	const cursorLineEnd = (view) => moveSel(view, (range) => EditorSelection.cursor(view.lineBlockAt(range.head).to, -1));
 	function toMatchingBracket(state, dispatch, extend) {
 		let found = false, selection = updateSel(state.selection, (range) => {
@@ -17865,10 +14580,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		dispatch(setSel(state, selection));
 		return true;
 	}
-	/**
-	Move the selection to the bracket matching the one it is currently
-	on, if any.
-	*/
 	const cursorMatchingBracket = ({ state, dispatch }) => toMatchingBracket(state, dispatch, false);
 	function extendSel(target, forward, how) {
 		let selection = updateSel(target.state.selection, (range) => {
@@ -17883,37 +14594,17 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	function selectByChar(view, forward) {
 		return extendSel(view, forward, (range) => view.moveByChar(range, forward));
 	}
-	/**
-	Move the selection head one character to the left, while leaving
-	the anchor in place.
-	*/
 	const selectCharLeft = (view) => selectByChar(view, !ltrAtCursor(view));
-	/**
-	Move the selection head one character to the right.
-	*/
 	const selectCharRight = (view) => selectByChar(view, ltrAtCursor(view));
 	function selectByGroup(view, forward) {
 		return extendSel(view, forward, (range) => view.moveByGroup(range, forward));
 	}
-	/**
-	Move the selection head one [group](https://codemirror.net/6/docs/ref/#commands.cursorGroupLeft) to
-	the left.
-	*/
 	const selectGroupLeft = (view) => selectByGroup(view, !ltrAtCursor(view));
-	/**
-	Move the selection head one group to the right.
-	*/
 	const selectGroupRight = (view) => selectByGroup(view, ltrAtCursor(view));
-	/**
-	Move the selection head over the next syntactic element to the left.
-	*/
 	const selectSyntaxLeft = (view) => {
 		let forward = !ltrAtCursor(view);
 		return extendSel(view, forward, (range) => moveBySyntax(view.state, range, forward));
 	};
-	/**
-	Move the selection head over the next syntactic element to the right.
-	*/
 	const selectSyntaxRight = (view) => {
 		let forward = ltrAtCursor(view);
 		return extendSel(view, forward, (range) => moveBySyntax(view.state, range, forward));
@@ -17921,72 +14612,33 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	function selectByLine(view, forward) {
 		return extendSel(view, forward, (range) => view.moveVertically(range, forward));
 	}
-	/**
-	Move the selection head one line up.
-	*/
 	const selectLineUp = (view) => selectByLine(view, false);
-	/**
-	Move the selection head one line down.
-	*/
 	const selectLineDown = (view) => selectByLine(view, true);
 	function selectByPage(view, forward) {
 		return extendSel(view, forward, (range) => view.moveVertically(range, forward, pageInfo(view).height));
 	}
-	/**
-	Move the selection head one page up.
-	*/
 	const selectPageUp = (view) => selectByPage(view, false);
-	/**
-	Move the selection head one page down.
-	*/
 	const selectPageDown = (view) => selectByPage(view, true);
-	/**
-	Move the selection head to the next line boundary.
-	*/
 	const selectLineBoundaryForward = (view) => extendSel(view, true, (range) => moveByLineBoundary(view, range, true));
-	/**
-	Move the selection head to the previous line boundary.
-	*/
 	const selectLineBoundaryBackward = (view) => extendSel(view, false, (range) => moveByLineBoundary(view, range, false));
-	/**
-	Move the selection head one line boundary to the left.
-	*/
 	const selectLineBoundaryLeft = (view) => {
 		let forward = !ltrAtCursor(view);
 		return extendSel(view, forward, (range) => moveByLineBoundary(view, range, forward));
 	};
-	/**
-	Move the selection head one line boundary to the right.
-	*/
 	const selectLineBoundaryRight = (view) => {
 		let forward = ltrAtCursor(view);
 		return extendSel(view, forward, (range) => moveByLineBoundary(view, range, forward));
 	};
-	/**
-	Move the selection head to the start of the line.
-	*/
 	const selectLineStart = (view) => extendSel(view, false, (range) => EditorSelection.cursor(view.lineBlockAt(range.head).from));
-	/**
-	Move the selection head to the end of the line.
-	*/
 	const selectLineEnd = (view) => extendSel(view, true, (range) => EditorSelection.cursor(view.lineBlockAt(range.head).to));
-	/**
-	Move the selection to the start of the document.
-	*/
 	const cursorDocStart = ({ state, dispatch }) => {
 		dispatch(setSel(state, { anchor: 0 }));
 		return true;
 	};
-	/**
-	Move the selection to the end of the document.
-	*/
 	const cursorDocEnd = ({ state, dispatch }) => {
 		dispatch(setSel(state, { anchor: state.doc.length }));
 		return true;
 	};
-	/**
-	Move the selection head to the start of the document.
-	*/
 	const selectDocStart = ({ state, dispatch }) => {
 		dispatch(setSel(state, {
 			anchor: state.selection.main.anchor,
@@ -17994,9 +14646,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}));
 		return true;
 	};
-	/**
-	Move the selection head to the end of the document.
-	*/
 	const selectDocEnd = ({ state, dispatch }) => {
 		dispatch(setSel(state, {
 			anchor: state.selection.main.anchor,
@@ -18004,9 +14653,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}));
 		return true;
 	};
-	/**
-	Select the entire document.
-	*/
 	const selectAll = ({ state, dispatch }) => {
 		dispatch(state.update({
 			selection: {
@@ -18017,9 +14663,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}));
 		return true;
 	};
-	/**
-	Expand the selection to cover entire lines.
-	*/
 	const selectLine = ({ state, dispatch }) => {
 		let ranges = selectedLineBlocks(state).map(({ from, to }) => EditorSelection.undirectionalRange(from, Math.min(to + 1, state.doc.length)));
 		dispatch(state.update({
@@ -18028,12 +14671,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}));
 		return true;
 	};
-	/**
-	Select the next syntactic construct that is larger than the
-	selection. Note that this will only work insofar as the language
-	[provider](https://codemirror.net/6/docs/ref/#language.language) you use builds up a full
-	syntax tree.
-	*/
 	const selectParentSyntax = ({ state, dispatch }) => {
 		let selection = updateSel(state.selection, (range) => {
 			let tree = syntaxTree(state), stack = tree.resolveStack(range.from, 1);
@@ -18068,21 +14705,8 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		view.dispatch(setSel(state, EditorSelection.create(ranges, ranges.length - 1)));
 		return true;
 	}
-	/**
-	Expand the selection by adding a cursor above the heads of
-	currently selected ranges.
-	*/
 	const addCursorAbove = (view) => addCursorVertically(view, false);
-	/**
-	Expand the selection by adding a cursor below the heads of
-	currently selected ranges.
-	*/
 	const addCursorBelow = (view) => addCursorVertically(view, true);
-	/**
-	Simplify the current selection. When multiple ranges are selected,
-	reduce it to its main range. Otherwise, if the selection is
-	non-empty, convert it to a cursor selection.
-	*/
 	const simplifySelection = ({ state, dispatch }) => {
 		let cur = state.selection, selection = null;
 		if (cur.ranges.length > 1) selection = EditorSelection.create([cur.main]);
@@ -18147,14 +14771,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return targetPos;
 	});
-	/**
-	Delete the selection, or, for cursor selections, the character or
-	indentation unit before the cursor.
-	*/
 	const deleteCharBackward = (view) => deleteByChar(view, false, true);
-	/**
-	Delete the selection or the character after the cursor.
-	*/
 	const deleteCharForward = (view) => deleteByChar(view, true, false);
 	const deleteByGroup = (target, forward) => deleteBy(target, (range) => {
 		let pos = range.head, { state } = target, line = state.doc.lineAt(pos);
@@ -18173,45 +14790,20 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return pos;
 	});
-	/**
-	Delete the selection or backward until the end of the next
-	[group](https://codemirror.net/6/docs/ref/#view.EditorView.moveByGroup), only skipping groups of
-	whitespace when they consist of a single space.
-	*/
 	const deleteGroupBackward = (target) => deleteByGroup(target, false);
-	/**
-	Delete the selection or forward until the end of the next group.
-	*/
 	const deleteGroupForward = (target) => deleteByGroup(target, true);
-	/**
-	Delete the selection, or, if it is a cursor selection, delete to
-	the end of the line. If the cursor is directly at the end of the
-	line, delete the line break after it.
-	*/
 	const deleteToLineEnd = (view) => deleteBy(view, (range) => {
 		let lineEnd = view.lineBlockAt(range.head).to;
 		return range.head < lineEnd ? lineEnd : Math.min(view.state.doc.length, range.head + 1);
 	});
-	/**
-	Delete the selection, or, if it is a cursor selection, delete to
-	the start of the line or the next line wrap before the cursor.
-	*/
 	const deleteLineBoundaryBackward = (view) => deleteBy(view, (range) => {
 		let lineStart = view.moveToLineBoundary(range, false).head;
 		return range.head > lineStart ? lineStart : Math.max(0, range.head - 1);
 	});
-	/**
-	Delete the selection, or, if it is a cursor selection, delete to
-	the end of the line or the next line wrap after the cursor.
-	*/
 	const deleteLineBoundaryForward = (view) => deleteBy(view, (range) => {
 		let lineStart = view.moveToLineBoundary(range, true).head;
 		return range.head < lineStart ? lineStart : Math.min(view.state.doc.length, range.head + 1);
 	});
-	/**
-	Replace each selection range with a line break, leaving the cursor
-	on the line before the break.
-	*/
 	const splitLine = ({ state, dispatch }) => {
 		if (state.readOnly) return false;
 		let changes = state.changeByRange((range) => {
@@ -18230,9 +14822,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}));
 		return true;
 	};
-	/**
-	Flip the characters before and after the cursor(s).
-	*/
 	const transposeChars = ({ state, dispatch }) => {
 		if (state.readOnly) return false;
 		let changes = state.changeByRange((range) => {
@@ -18310,13 +14899,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}));
 		return true;
 	}
-	/**
-	Move the selected lines up one line.
-	*/
 	const moveLineUp = ({ state, dispatch }) => moveLine(state, dispatch, false);
-	/**
-	Move the selected lines down one line.
-	*/
 	const moveLineDown = ({ state, dispatch }) => moveLine(state, dispatch, true);
 	function copyLine(state, dispatch, forward) {
 		if (state.readOnly) return false;
@@ -18338,17 +14921,8 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}));
 		return true;
 	}
-	/**
-	Create a copy of the selected lines. Keep the selection in the top copy.
-	*/
 	const copyLineUp = ({ state, dispatch }) => copyLine(state, dispatch, false);
-	/**
-	Create a copy of the selected lines. Keep the selection in the bottom copy.
-	*/
 	const copyLineDown = ({ state, dispatch }) => copyLine(state, dispatch, true);
-	/**
-	Delete selected lines.
-	*/
 	const deleteLine = (view) => {
 		if (view.state.readOnly) return false;
 		let { state } = view, changes = state.changes(selectedLineBlocks(state).map(({ from, to }) => {
@@ -18388,17 +14962,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		};
 		return null;
 	}
-	/**
-	Replace the selection with a newline and indent the newly created
-	line(s). If the current line consists only of whitespace, this
-	will also delete that whitespace. When the cursor is between
-	matching brackets, an additional newline will be inserted after
-	the cursor.
-	*/
 	const insertNewlineAndIndent = /*@__PURE__*/ newlineAndIndent(false);
-	/**
-	Create a blank, indented line below the current line.
-	*/
 	const insertBlankLine = /*@__PURE__*/ newlineAndIndent(true);
 	function newlineAndIndent(atEof) {
 		return ({ state, dispatch }) => {
@@ -18453,11 +15017,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			};
 		});
 	}
-	/**
-	Auto-indent the selected lines. This uses the [indentation service
-	facet](https://codemirror.net/6/docs/ref/#language.indentService) as source for auto-indent
-	information.
-	*/
 	const indentSelection = ({ state, dispatch }) => {
 		if (state.readOnly) return false;
 		let updated = Object.create(null);
@@ -18483,10 +15042,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (!changes.changes.empty) dispatch(state.update(changes, { userEvent: "indent" }));
 		return true;
 	};
-	/**
-	Add a [unit](https://codemirror.net/6/docs/ref/#language.indentUnit) of indentation to all selected
-	lines.
-	*/
 	const indentMore = ({ state, dispatch }) => {
 		if (state.readOnly) return false;
 		dispatch(state.update(changeBySelectedLine(state, (line, changes) => {
@@ -18497,10 +15052,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}), { userEvent: "input.indent" }));
 		return true;
 	};
-	/**
-	Remove a [unit](https://codemirror.net/6/docs/ref/#language.indentUnit) of indentation from all
-	selected lines.
-	*/
 	const indentLess = ({ state, dispatch }) => {
 		if (state.readOnly) return false;
 		dispatch(state.update(changeBySelectedLine(state, (line, changes) => {
@@ -18517,36 +15068,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}), { userEvent: "delete.dedent" }));
 		return true;
 	};
-	/**
-	Enables or disables
-	[tab-focus mode](https://codemirror.net/6/docs/ref/#view.EditorView.setTabFocusMode). While on, this
-	prevents the editor's key bindings from capturing Tab or
-	Shift-Tab, making it possible for the user to move focus out of
-	the editor with the keyboard.
-	*/
 	const toggleTabFocusMode = (view) => {
 		view.setTabFocusMode();
 		return true;
 	};
-	/**
-	Array of key bindings containing the Emacs-style bindings that are
-	available on macOS by default.
-	
-	- Ctrl-b: [`cursorCharLeft`](https://codemirror.net/6/docs/ref/#commands.cursorCharLeft) ([`selectCharLeft`](https://codemirror.net/6/docs/ref/#commands.selectCharLeft) with Shift)
-	- Ctrl-f: [`cursorCharRight`](https://codemirror.net/6/docs/ref/#commands.cursorCharRight) ([`selectCharRight`](https://codemirror.net/6/docs/ref/#commands.selectCharRight) with Shift)
-	- Ctrl-p: [`cursorLineUp`](https://codemirror.net/6/docs/ref/#commands.cursorLineUp) ([`selectLineUp`](https://codemirror.net/6/docs/ref/#commands.selectLineUp) with Shift)
-	- Ctrl-n: [`cursorLineDown`](https://codemirror.net/6/docs/ref/#commands.cursorLineDown) ([`selectLineDown`](https://codemirror.net/6/docs/ref/#commands.selectLineDown) with Shift)
-	- Ctrl-a: [`cursorLineStart`](https://codemirror.net/6/docs/ref/#commands.cursorLineStart) ([`selectLineStart`](https://codemirror.net/6/docs/ref/#commands.selectLineStart) with Shift)
-	- Ctrl-e: [`cursorLineEnd`](https://codemirror.net/6/docs/ref/#commands.cursorLineEnd) ([`selectLineEnd`](https://codemirror.net/6/docs/ref/#commands.selectLineEnd) with Shift)
-	- Ctrl-d: [`deleteCharForward`](https://codemirror.net/6/docs/ref/#commands.deleteCharForward)
-	- Ctrl-h: [`deleteCharBackward`](https://codemirror.net/6/docs/ref/#commands.deleteCharBackward)
-	- Ctrl-k: [`deleteToLineEnd`](https://codemirror.net/6/docs/ref/#commands.deleteToLineEnd)
-	- Ctrl-Alt-h: [`deleteGroupBackward`](https://codemirror.net/6/docs/ref/#commands.deleteGroupBackward)
-	- Ctrl-o: [`splitLine`](https://codemirror.net/6/docs/ref/#commands.splitLine)
-	- Ctrl-t: [`transposeChars`](https://codemirror.net/6/docs/ref/#commands.transposeChars)
-	- Ctrl-v: [`cursorPageDown`](https://codemirror.net/6/docs/ref/#commands.cursorPageDown)
-	- Alt-v: [`cursorPageUp`](https://codemirror.net/6/docs/ref/#commands.cursorPageUp)
-	*/
 	const emacsStyleKeymap = [
 		{
 			key: "Ctrl-b",
@@ -18608,39 +15133,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			run: cursorPageDown
 		}
 	];
-	/**
-	An array of key bindings closely sticking to platform-standard or
-	widely used bindings. (This includes the bindings from
-	[`emacsStyleKeymap`](https://codemirror.net/6/docs/ref/#commands.emacsStyleKeymap), with their `key`
-	property changed to `mac`.)
-	
-	- ArrowLeft: [`cursorCharLeft`](https://codemirror.net/6/docs/ref/#commands.cursorCharLeft) ([`selectCharLeft`](https://codemirror.net/6/docs/ref/#commands.selectCharLeft) with Shift)
-	- ArrowRight: [`cursorCharRight`](https://codemirror.net/6/docs/ref/#commands.cursorCharRight) ([`selectCharRight`](https://codemirror.net/6/docs/ref/#commands.selectCharRight) with Shift)
-	- Ctrl-ArrowLeft (Alt-ArrowLeft on macOS): [`cursorGroupLeft`](https://codemirror.net/6/docs/ref/#commands.cursorGroupLeft) ([`selectGroupLeft`](https://codemirror.net/6/docs/ref/#commands.selectGroupLeft) with Shift)
-	- Ctrl-ArrowRight (Alt-ArrowRight on macOS): [`cursorGroupRight`](https://codemirror.net/6/docs/ref/#commands.cursorGroupRight) ([`selectGroupRight`](https://codemirror.net/6/docs/ref/#commands.selectGroupRight) with Shift)
-	- Cmd-ArrowLeft (on macOS): [`cursorLineStart`](https://codemirror.net/6/docs/ref/#commands.cursorLineStart) ([`selectLineStart`](https://codemirror.net/6/docs/ref/#commands.selectLineStart) with Shift)
-	- Cmd-ArrowRight (on macOS): [`cursorLineEnd`](https://codemirror.net/6/docs/ref/#commands.cursorLineEnd) ([`selectLineEnd`](https://codemirror.net/6/docs/ref/#commands.selectLineEnd) with Shift)
-	- ArrowUp: [`cursorLineUp`](https://codemirror.net/6/docs/ref/#commands.cursorLineUp) ([`selectLineUp`](https://codemirror.net/6/docs/ref/#commands.selectLineUp) with Shift)
-	- ArrowDown: [`cursorLineDown`](https://codemirror.net/6/docs/ref/#commands.cursorLineDown) ([`selectLineDown`](https://codemirror.net/6/docs/ref/#commands.selectLineDown) with Shift)
-	- Cmd-ArrowUp (on macOS): [`cursorDocStart`](https://codemirror.net/6/docs/ref/#commands.cursorDocStart) ([`selectDocStart`](https://codemirror.net/6/docs/ref/#commands.selectDocStart) with Shift)
-	- Cmd-ArrowDown (on macOS): [`cursorDocEnd`](https://codemirror.net/6/docs/ref/#commands.cursorDocEnd) ([`selectDocEnd`](https://codemirror.net/6/docs/ref/#commands.selectDocEnd) with Shift)
-	- Ctrl-ArrowUp (on macOS): [`cursorPageUp`](https://codemirror.net/6/docs/ref/#commands.cursorPageUp) ([`selectPageUp`](https://codemirror.net/6/docs/ref/#commands.selectPageUp) with Shift)
-	- Ctrl-ArrowDown (on macOS): [`cursorPageDown`](https://codemirror.net/6/docs/ref/#commands.cursorPageDown) ([`selectPageDown`](https://codemirror.net/6/docs/ref/#commands.selectPageDown) with Shift)
-	- PageUp: [`cursorPageUp`](https://codemirror.net/6/docs/ref/#commands.cursorPageUp) ([`selectPageUp`](https://codemirror.net/6/docs/ref/#commands.selectPageUp) with Shift)
-	- PageDown: [`cursorPageDown`](https://codemirror.net/6/docs/ref/#commands.cursorPageDown) ([`selectPageDown`](https://codemirror.net/6/docs/ref/#commands.selectPageDown) with Shift)
-	- Home: [`cursorLineBoundaryBackward`](https://codemirror.net/6/docs/ref/#commands.cursorLineBoundaryBackward) ([`selectLineBoundaryBackward`](https://codemirror.net/6/docs/ref/#commands.selectLineBoundaryBackward) with Shift)
-	- End: [`cursorLineBoundaryForward`](https://codemirror.net/6/docs/ref/#commands.cursorLineBoundaryForward) ([`selectLineBoundaryForward`](https://codemirror.net/6/docs/ref/#commands.selectLineBoundaryForward) with Shift)
-	- Ctrl-Home (Cmd-Home on macOS): [`cursorDocStart`](https://codemirror.net/6/docs/ref/#commands.cursorDocStart) ([`selectDocStart`](https://codemirror.net/6/docs/ref/#commands.selectDocStart) with Shift)
-	- Ctrl-End (Cmd-Home on macOS): [`cursorDocEnd`](https://codemirror.net/6/docs/ref/#commands.cursorDocEnd) ([`selectDocEnd`](https://codemirror.net/6/docs/ref/#commands.selectDocEnd) with Shift)
-	- Enter and Shift-Enter: [`insertNewlineAndIndent`](https://codemirror.net/6/docs/ref/#commands.insertNewlineAndIndent)
-	- Ctrl-a (Cmd-a on macOS): [`selectAll`](https://codemirror.net/6/docs/ref/#commands.selectAll)
-	- Backspace: [`deleteCharBackward`](https://codemirror.net/6/docs/ref/#commands.deleteCharBackward)
-	- Delete: [`deleteCharForward`](https://codemirror.net/6/docs/ref/#commands.deleteCharForward)
-	- Ctrl-Backspace (Alt-Backspace on macOS): [`deleteGroupBackward`](https://codemirror.net/6/docs/ref/#commands.deleteGroupBackward)
-	- Ctrl-Delete (Alt-Delete on macOS): [`deleteGroupForward`](https://codemirror.net/6/docs/ref/#commands.deleteGroupForward)
-	- Cmd-Backspace (macOS): [`deleteLineBoundaryBackward`](https://codemirror.net/6/docs/ref/#commands.deleteLineBoundaryBackward).
-	- Cmd-Delete (macOS): [`deleteLineBoundaryForward`](https://codemirror.net/6/docs/ref/#commands.deleteLineBoundaryForward).
-	*/
 	const standardKeymap = /*@__PURE__*/ [
 		{
 			key: "ArrowLeft",
@@ -18791,31 +15283,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		run: b.run,
 		shift: b.shift
 	})));
-	/**
-	The default keymap. Includes all bindings from
-	[`standardKeymap`](https://codemirror.net/6/docs/ref/#commands.standardKeymap) plus the following:
-	
-	- Alt-ArrowLeft (Ctrl-ArrowLeft on macOS): [`cursorSyntaxLeft`](https://codemirror.net/6/docs/ref/#commands.cursorSyntaxLeft) ([`selectSyntaxLeft`](https://codemirror.net/6/docs/ref/#commands.selectSyntaxLeft) with Shift)
-	- Alt-ArrowRight (Ctrl-ArrowRight on macOS): [`cursorSyntaxRight`](https://codemirror.net/6/docs/ref/#commands.cursorSyntaxRight) ([`selectSyntaxRight`](https://codemirror.net/6/docs/ref/#commands.selectSyntaxRight) with Shift)
-	- Alt-ArrowUp: [`moveLineUp`](https://codemirror.net/6/docs/ref/#commands.moveLineUp)
-	- Alt-ArrowDown: [`moveLineDown`](https://codemirror.net/6/docs/ref/#commands.moveLineDown)
-	- Shift-Alt-ArrowUp: [`copyLineUp`](https://codemirror.net/6/docs/ref/#commands.copyLineUp)
-	- Shift-Alt-ArrowDown: [`copyLineDown`](https://codemirror.net/6/docs/ref/#commands.copyLineDown)
-	- Ctrl-Alt-ArrowUp (Cmd-Alt-ArrowUp on macOS): [`addCursorAbove`](https://codemirror.net/6/docs/ref/#commands.addCursorAbove).
-	- Ctrl-Alt-ArrowDown (Cmd-Alt-ArrowDown on macOS): [`addCursorBelow`](https://codemirror.net/6/docs/ref/#commands.addCursorBelow).
-	- Escape: [`simplifySelection`](https://codemirror.net/6/docs/ref/#commands.simplifySelection)
-	- Ctrl-Enter (Cmd-Enter on macOS): [`insertBlankLine`](https://codemirror.net/6/docs/ref/#commands.insertBlankLine)
-	- Alt-l (Ctrl-l on macOS): [`selectLine`](https://codemirror.net/6/docs/ref/#commands.selectLine)
-	- Ctrl-i (Cmd-i on macOS): [`selectParentSyntax`](https://codemirror.net/6/docs/ref/#commands.selectParentSyntax)
-	- Ctrl-[ (Cmd-[ on macOS): [`indentLess`](https://codemirror.net/6/docs/ref/#commands.indentLess)
-	- Ctrl-] (Cmd-] on macOS): [`indentMore`](https://codemirror.net/6/docs/ref/#commands.indentMore)
-	- Ctrl-Alt-\\ (Cmd-Alt-\\ on macOS): [`indentSelection`](https://codemirror.net/6/docs/ref/#commands.indentSelection)
-	- Shift-Ctrl-k (Shift-Cmd-k on macOS): [`deleteLine`](https://codemirror.net/6/docs/ref/#commands.deleteLine)
-	- Shift-Ctrl-\\ (Shift-Cmd-\\ on macOS): [`cursorMatchingBracket`](https://codemirror.net/6/docs/ref/#commands.cursorMatchingBracket)
-	- Ctrl-/ (Cmd-/ on macOS): [`toggleComment`](https://codemirror.net/6/docs/ref/#commands.toggleComment).
-	- Shift-Alt-a (Shift-Ctrl-a on macOS): [`toggleBlockComment`](https://codemirror.net/6/docs/ref/#commands.toggleBlockComment).
-	- Ctrl-m (Alt-Shift-m on macOS): [`toggleTabFocusMode`](https://codemirror.net/6/docs/ref/#commands.toggleTabFocusMode).
-	*/
 	const defaultKeymap = /*@__PURE__*/ [
 		{
 			key: "Alt-ArrowLeft",
@@ -18909,44 +15376,14 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	//#endregion
 	//#region ../../node_modules/.bun/@codemirror+search@6.7.1/node_modules/@codemirror/search/dist/index.js
 	const basicNormalize = typeof String.prototype.normalize == "function" ? (x) => x.normalize("NFKD") : (x) => x;
-	/**
-	A search cursor provides an iterator over text matches in a
-	document.
-	*/
 	var SearchCursor = class {
-		/**
-		Create a text cursor. The query is the search string, `from` to
-		`to` provides the region to search.
-		
-		When `normalize` is given, it will be called, on both the query
-		string and the content it is matched against, before comparing.
-		You can, for example, create a case-insensitive search by
-		passing `s => s.toLowerCase()`.
-		
-		Text is always normalized with
-		[`.normalize("NFKD")`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/normalize)
-		(when supported).
-		*/
 		constructor(text, query, from = 0, to = text.length, normalize, test) {
 			this.test = test;
-			/**
-			The current match (only holds a meaningful value after
-			[`next`](https://codemirror.net/6/docs/ref/#search.SearchCursor.next) has been called and when
-			`done` is false).
-			
-			The `precise` flag will be set to false if the match starts or
-			ends _inside_ a character that, when normalized, expands to
-			multiple characters. It indicates that the `from`-`to` range
-			covers content that isn't part of the actual match.
-			*/
 			this.value = {
 				from: 0,
 				to: 0,
 				precise: false
 			};
-			/**
-			Whether the end of the iterated region has been reached.
-			*/
 			this.done = false;
 			this.matches = [];
 			this.buffer = "";
@@ -18966,21 +15403,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return codePointAt(this.buffer, this.bufferPos);
 		}
-		/**
-		Look for the next match. Updates the iterator's
-		[`value`](https://codemirror.net/6/docs/ref/#search.SearchCursor.value) and
-		[`done`](https://codemirror.net/6/docs/ref/#search.SearchCursor.done) properties. Should be called
-		at least once before using the cursor.
-		*/
 		next() {
 			while (this.matches.length) this.matches.pop();
 			return this.nextOverlapping();
 		}
-		/**
-		The `next` method will ignore matches that partially overlap a
-		previous match. This method behaves like `next`, but includes
-		such matches.
-		*/
 		nextOverlapping() {
 			for (;;) {
 				let next = this.peek();
@@ -19048,33 +15474,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		precise: true
 	};
 	const baseFlags = "gm" + (/x/.unicode == null ? "" : "u");
-	/**
-	This class is similar to [`SearchCursor`](https://codemirror.net/6/docs/ref/#search.SearchCursor)
-	but searches for a regular expression pattern instead of a plain
-	string.
-	*/
 	var RegExpCursor = class {
-		/**
-		Create a cursor that will search the given range in the given
-		document. `query` should be the raw pattern (as you'd pass it to
-		`new RegExp`).
-		*/
 		constructor(text, query, options, from = 0, to = text.length) {
 			this.text = text;
 			this.to = to;
 			this.curLine = "";
-			/**
-			Set to `true` when the cursor has reached the end of the search
-			range.
-			*/
 			this.done = false;
-			/**
-			Will contain an object with the extent of the match and the
-			match object when [`next`](https://codemirror.net/6/docs/ref/#search.RegExpCursor.next)
-			sucessfully finds a match. The `precise` flag is always true for
-			this type of cursor, and only there to make sure this cursor is
-			a subtype of `SearchCursor`.
-			*/
 			this.value = empty;
 			if (/\\[sWDnr]|\n|\r|\[\^/.test(query)) return new MultilineRegExpCursor(text, query, options, from, to);
 			this.re = new RegExp(query, baseFlags + ((options === null || options === void 0 ? void 0 : options.ignoreCase) ? "i" : ""));
@@ -19099,9 +15504,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (this.curLineStart > this.to) this.curLine = "";
 			else this.getLine(0);
 		}
-		/**
-		Move to the next match, if there is one.
-		*/
 		next() {
 			for (let off = this.matchPos - this.curLineStart;;) {
 				this.re.lastIndex = off;
@@ -19217,15 +15619,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		while (pos < line.to && (next = line.text.charCodeAt(pos - line.from)) >= 56320 && next < 57344) pos++;
 		return pos;
 	}
-	/**
-	Command that shows a dialog asking the user for a line number, and
-	when a valid position is provided, moves the cursor to that line.
-	
-	Supports line numbers, relative line offsets prefixed with `+` or
-	`-`, document percentages suffixed with `%`, and an optional
-	column position by adding `:` and a second number after the line
-	number.
-	*/
 	const gotoLine = (view) => {
 		let { state } = view;
 		let line = String(state.doc.lineAt(view.state.selection.main.head).number);
@@ -19289,10 +15682,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 		}
 	}
-	/**
-	Select next occurrence of the current selection. Expand selection
-	to the surrounding word when the selection is empty.
-	*/
 	const selectNextOccurrence = ({ state, dispatch }) => {
 		let { ranges } = state.selection;
 		if (ranges.some((sel) => sel.from === sel.to)) return selectWord({
@@ -19320,22 +15709,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			scrollToMatch: (range) => EditorView.scrollIntoView(range)
 		});
 	} });
-	/**
-	Add search state to the editor configuration, and optionally
-	configure the search extension.
-	([`openSearchPanel`](https://codemirror.net/6/docs/ref/#search.openSearchPanel) will automatically
-	enable this if it isn't already on).
-	*/
 	function search(config) {
 		return config ? [searchConfigFacet.of(config), searchExtensions] : searchExtensions;
 	}
-	/**
-	A search query. Part of the editor's search state.
-	*/
 	var SearchQuery = class {
-		/**
-		Create a query object.
-		*/
 		constructor(config) {
 			this.search = config.search;
 			this.caseSensitive = !!config.caseSensitive;
@@ -19347,28 +15724,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.wholeWord = !!config.wholeWord;
 			this.test = config.test;
 		}
-		/**
-		@internal
-		*/
 		unquote(text) {
 			return this.literal ? text : text.replace(/\\([nrt\\])/g, (_, ch) => ch == "n" ? "\n" : ch == "r" ? "\r" : ch == "t" ? "	" : "\\");
 		}
-		/**
-		Compare this query to another query.
-		*/
 		eq(other) {
 			return this.search == other.search && this.replace == other.replace && this.caseSensitive == other.caseSensitive && this.regexp == other.regexp && this.wholeWord == other.wholeWord && this.test == other.test;
 		}
-		/**
-		@internal
-		*/
 		create() {
 			return this.regexp ? new RegExpQuery(this) : new StringQuery(this);
 		}
-		/**
-		Get a search cursor for this query, searching through the given
-		range in the given state.
-		*/
 		getCursor(state, from = 0, to) {
 			let st = state.doc ? state : EditorState.create({ doc: state });
 			if (to == null) to = st.doc.length;
@@ -19509,13 +15873,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			while (!cursor.next().done) add(cursor.value.from, cursor.value.to);
 		}
 	};
-	/**
-	A state effect that updates the current search query. Note that
-	this only has an effect if the search state has been initialized
-	(by including [`search`](https://codemirror.net/6/docs/ref/#search.search) in your configuration or
-	by running [`openSearchPanel`](https://codemirror.net/6/docs/ref/#search.openSearchPanel) at least
-	once).
-	*/
 	const setSearchQuery = /*@__PURE__*/ StateEffect.define();
 	const togglePanel = /*@__PURE__*/ StateEffect.define();
 	const searchState = /*@__PURE__*/ StateField.define({
@@ -19567,12 +15924,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return state && state.query.spec.valid ? f(view, state) : openSearchPanel(view);
 		};
 	}
-	/**
-	Open the search panel if it isn't already open, and move the
-	selection to the first match after the current main selection.
-	Will wrap around to the start of the document when it reaches the
-	end.
-	*/
 	const findNext = /*@__PURE__*/ searchCommand((view, { query }) => {
 		let { to } = view.state.selection.main;
 		let next = query.nextMatch(view.state, to, to);
@@ -19587,11 +15938,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		selectSearchInput(view);
 		return true;
 	});
-	/**
-	Move the selection to the previous instance of the search query,
-	before the current main selection. Will wrap past the start
-	of the document to start searching at the end again.
-	*/
 	const findPrevious = /*@__PURE__*/ searchCommand((view, { query }) => {
 		let { state } = view, { from } = state.selection.main;
 		let prev = query.prevMatch(state, from, from);
@@ -19606,9 +15952,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		selectSearchInput(view);
 		return true;
 	});
-	/**
-	Select all instances of the search query.
-	*/
 	const selectMatches = /*@__PURE__*/ searchCommand((view, { query }) => {
 		let ranges = query.matchAll(view.state, 1e3);
 		if (!ranges || !ranges.length) return false;
@@ -19618,9 +15961,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		});
 		return true;
 	});
-	/**
-	Select all instances of the currently selected text.
-	*/
 	const selectSelectionMatches = ({ state, dispatch }) => {
 		let sel = state.selection;
 		if (sel.ranges.length > 1 || sel.main.empty) return false;
@@ -19637,9 +15977,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}));
 		return true;
 	};
-	/**
-	Replace the current match of the search query.
-	*/
 	const replaceNext = /*@__PURE__*/ searchCommand((view, { query }) => {
 		let { state } = view, { from, to } = state.selection.main;
 		if (state.readOnly) return false;
@@ -19673,10 +16010,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		});
 		return true;
 	});
-	/**
-	Replace all instances of the search query with the given
-	replacement.
-	*/
 	const replaceAll = /*@__PURE__*/ searchCommand((view, { query }) => {
 		if (view.state.readOnly) return false;
 		let changes = [];
@@ -19722,9 +16055,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		let input = getSearchInput(view);
 		if (input && input == view.root.activeElement) input.select();
 	}
-	/**
-	Make sure the search panel is open and focused.
-	*/
 	const openSearchPanel = (view) => {
 		let state = view.state.field(searchState, false);
 		if (state && state.panel) {
@@ -19738,9 +16068,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		} else view.dispatch({ effects: [togglePanel.of(true), state ? setSearchQuery.of(defaultQuery(view.state, state.query.spec)) : StateEffect.appendConfig.of(searchExtensions)] });
 		return true;
 	};
-	/**
-	Close the search panel.
-	*/
 	const closeSearchPanel = (view) => {
 		let state = view.state.field(searchState, false);
 		if (!state || !state.panel) return false;
@@ -19749,15 +16076,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		view.dispatch({ effects: togglePanel.of(false) });
 		return true;
 	};
-	/**
-	Default search-related key bindings.
-	
-	- Mod-f: [`openSearchPanel`](https://codemirror.net/6/docs/ref/#search.openSearchPanel)
-	- F3, Mod-g: [`findNext`](https://codemirror.net/6/docs/ref/#search.findNext)
-	- Shift-F3, Shift-Mod-g: [`findPrevious`](https://codemirror.net/6/docs/ref/#search.findPrevious)
-	- Mod-Alt-g: [`gotoLine`](https://codemirror.net/6/docs/ref/#search.gotoLine)
-	- Mod-d: [`selectNextOccurrence`](https://codemirror.net/6/docs/ref/#search.selectNextOccurrence)
-	*/
 	const searchKeymap = [
 		{
 			key: "Mod-f",
@@ -19990,13 +16308,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		for (var e, t, f = 0, n = "", o = arguments.length; f < o; f++) (e = arguments[f]) && (t = r$1(e)) && (n && (n += " "), n += t);
 		return n;
 	}
-	/**
-	* Format a byte count for the "this file is too large to edit" notice. Kept
-	* here beside the constant so the host and the client round identically.
-	*
-	* @param bytes - the file's size.
-	* @returns e.g. `12.4 MB`, `512 KB`, `900 B`.
-	*/
 	function formatByteSize(bytes) {
 		if (!Number.isFinite(bytes) || bytes < 0) return "0 B";
 		if (bytes < 1024) return `${Math.round(bytes)} B`;
@@ -20016,7 +16327,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/shared/selection-settings.ts
-	/** One persisted selection-menu document, shared by settings and the lazy editor. */
 	const REWRITE_ACTIONS = [
 		"expand",
 		"humanize",
@@ -20032,7 +16342,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	function object(value) {
 		return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
 	}
-	/** Normalize unknown persisted input once; old/removed action IDs do not survive. */
 	function selectionSettingsOf(prefs) {
 		const raw = object(prefs.pluginSettings?.selection?.menu);
 		const customs = [];
@@ -20063,24 +16372,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	function selectionPrompt(settings, id) {
 		return settings.customActions.find((item) => item.id === id)?.prompt ?? settings.prompts[id] ?? REWRITE_PROMPTS[id] ?? "";
 	}
-	/**
-	* Longest-common-subsequence table over line equality.
-	* @param oldLines - old side lines.
-	* @param newLines - new side lines.
-	* @returns the LCS length matrix (rows index oldLines, columns newLines).
-	*/
 	function lcsTable(oldLines, newLines) {
 		const table = Array.from({ length: oldLines.length + 1 }, () => new Array(newLines.length + 1).fill(0));
 		for (let i = oldLines.length - 1; i >= 0; i -= 1) for (let j = newLines.length - 1; j >= 0; j -= 1) table[i][j] = oldLines[i] === newLines[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
 		return table;
 	}
-	/**
-	* Pair each del-run with the add-run that follows it: the overlapping
-	* `min(len)` rows on both sides become 'mod' so rewrites tint distinctly and
-	* receive intra-line highlighting. Pure — returns a new array when anything
-	* changed. Shared by the LCS walk and the unified-diff converter so git
-	* hunks rewrite-pair exactly like session ops do.
-	*/
 	function pairMods(rows) {
 		const out = rows.slice();
 		let k = 0;
@@ -20107,20 +16403,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return out;
 	}
-	/**
-	* Line diff by LCS walk with rewrite pairing: the raw walk emits context/del/
-	* add rows; `pairMods` marks rewritten pairs as 'mod'.
-	*
-	* Inputs whose line-count product exceeds {@link MAX_LCS_CELLS} skip the dense
-	* table entirely (it would allocate hundreds of MB on the main thread) and
-	* degrade to every old line as 'del' (old order, `oldLine` 1..n) followed by
-	* every new line as 'add' (new order, `newLine` 1..m). The degenerate output
-	* carries no 'context' and no 'mod' rows: pairing is skipped too, since with no
-	* alignment found every del/add pair would be marked rewritten.
-	* @param oldText - the previous content; empty string diffs against nothing.
-	* @param newText - the next content.
-	* @returns ordered diff rows, old-side deletions before new-side additions.
-	*/
 	function diffLines(oldText, newText) {
 		const oldLines = oldText.length === 0 ? [] : oldText.split("\n");
 		const newLines = newText.length === 0 ? [] : newText.split("\n");
@@ -20184,7 +16466,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return pairMods(raw);
 	}
-	/** Parse the hunk header `@@ -a[,b] +c[,d] @@ section` (section may contain '@@'). */
 	function parseHunkHeader(line) {
 		const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/.exec(line);
 		if (match === null) return null;
@@ -20194,9 +16475,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			header: match[5] ?? ""
 		};
 	}
-	/** A git C-quoted path literal (`"a/x y.md"`, escapes included). */
 	const QUOTED_PATH = "\"(?:[^\"\\\\]|\\\\.)*\"";
-	/** git's single-character C escapes, mapped to their byte. */
 	const C_ESCAPES = {
 		"a": 7,
 		"b": 8,
@@ -20210,16 +16489,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	};
 	const pathEncoder = new TextEncoder();
 	const pathDecoder = new TextDecoder();
-	/**
-	* Undo git's C-quoting of a path (`"a/\346\226\207.md"` → `a/中文.md`).
-	* git quotes a path holding a byte outside ASCII, a control character, a
-	* quote or a backslash; `-c core.quotePath=false` (see `runGit`) already
-	* removes the non-ASCII half for our own commands, so this is the remaining
-	* defensive half — and what keeps replayed/pasted diff text readable.
-	* Unquoted input comes back unchanged.
-	* @param raw - the path as it appears in the diff text.
-	* @returns the literal path.
-	*/
 	function decodeGitPath(raw) {
 		if (raw.length < 2 || !raw.startsWith("\"") || !raw.endsWith("\"")) return raw;
 		const body = raw.slice(1, -1);
@@ -20247,15 +16516,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return pathDecoder.decode(new Uint8Array(bytes));
 	}
-	/** A `---`/`+++` header value: git appends a TAB when the path has a space. */
 	function headerPath(raw) {
 		return decodeGitPath(raw.endsWith("	") ? raw.slice(0, -1) : raw);
 	}
-	/**
-	* Both sides of a `diff --git` header, or null when it cannot be split.
-	* Needed for the sections that never reach `---`/`+++` — a mode-only change
-	* (its path is the same on both sides, which is what the split looks for).
-	*/
 	function pathsFromGitHeader(rest) {
 		const quoted = new RegExp(`^(${QUOTED_PATH}) (${QUOTED_PATH})$`).exec(rest);
 		if (quoted !== null) return {
@@ -20272,7 +16535,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return null;
 	}
-	/** Both sides of a `Binary files A and B differ` line (A or B may be /dev/null). */
 	function pathsFromBinaryLine(raw) {
 		const body = raw.slice(13).replace(/ differ$/, "");
 		const quoted = new RegExp(`^(${QUOTED_PATH}) and (${QUOTED_PATH})$`).exec(body);
@@ -20292,26 +16554,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return null;
 	}
-	/**
-	* Parse `git diff --no-color` output into file sections and hunks. Rows
-	* outside a file section (leading noise) and metadata rows between the
-	* `diff --git`/`---`/`+++` headers and the first hunk (index lines, mode
-	* changes, rename/similarity lines) are skipped.
-	*
-	* Paths come from whichever header names them: `---`/`+++` win when present,
-	* otherwise the section's own `rename from|to`, `Binary files … differ` or
-	* `diff --git` line supplies them. git emits no `---`/`+++` at all for a
-	* binary file, a pure rename and a mode-only change, so without those
-	* fallbacks the section renders as an anonymous header (the badge with no
-	* file name the reader cannot place).
-	*
-	* Both of those header branches are gated on `!inHunk`, because a hunk line can
-	* wear the same prefix: a deleted line is `-` plus its text, so deleting `-- x`
-	* emits `--- x` — a hunk line that starts exactly like the separator, and one
-	* that used to be read as a NEW file's header (truncating the hunk here, then
-	* stamping the deleted text onto the path). The hunk is the tiebreaker: git
-	* never writes `---`/`+++` inside one.
-	*/
 	function parseUnifiedDiff(text) {
 		const files = [];
 		let current = null;
@@ -20426,7 +16668,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		flushHunk();
 		return { files };
 	}
-	/** One DiffLine row mapped onto the shared DiffRow model. */
 	function rowOfLine(line) {
 		if (line.kind === "meta") return {
 			kind: "meta",
@@ -20450,13 +16691,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			text: line.text
 		};
 	}
-	/**
-	* Convert one parsed unified-diff file into renderer segments: each hunk's
-	* lines become a paired-mod hunk segment, and the unemitted context gaps
-	* between hunks (git already trimmed them) become non-expandable folds that
-	* still carry their old/new line ranges. The rewrite pairing applies within
-	* each hunk, exactly like session-op diffs.
-	*/
 	function unifiedSegments(file) {
 		const segments = [];
 		file.hunks.forEach((hunk, index) => {
@@ -20492,20 +16726,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/locales/index.ts
-	/**
-	* Sidebar copy, following the DSH i18n system: the client apply attaches the
-	* locale service (`ctx.locale`) through {@link attachLocale}, and
-	* `t()`/`isZh()` resolve the host's active locale from it. Without an
-	* attached service (standalone/test compositions) the browser language is
-	* used.
-	*
-	* zh and en ship in the core bundle. The other official host languages ride
-	* the lazy `locale` chunk: the client apply loads it only when the host is
-	* on one of them, registers the dictionaries into `ctx.locale` and hands
-	* them to {@link attachLocaleDicts}. Any key a language lacks falls back to
-	* English, exactly like the host's own chain.
-	*/
-	/** The zh dictionary (also registered into the DSH locale registry under {@link LOCALE_NS}). */
 	const zh = {
 		selectionSettings: "划选操作",
 		selectionEnabled: "启用划选浮层",
@@ -20560,6 +16780,8 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		changesRedactOffLabel: "脱敏关",
 		changesRedactBanner: "已脱敏",
 		changesFold: "{count} 行…点击展开",
+		changesFoldHide: "折叠 {count} 行",
+		diffLineWhole: "整行",
 		changesFoldLoading: "展开中…",
 		changesFoldUnavailable: "上下文未加载",
 		changesContext: "上下文",
@@ -20692,6 +16914,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		refreshUnsavedConfirm: "文件已在磁盘更新，刷新将丢弃未保存编辑。继续吗？",
 		closeUnsavedConfirm: "该文件有未保存的编辑，关闭后将丢弃。继续吗？",
 		draftRestoreConfirm: "检测到未保存的草稿，恢复吗？（选择取消将丢弃该草稿）",
+		draftNotBackedUp: "未保存的修改无法备份。重新加载页面或退出应用后将丢失，请保存文件。",
 		switchUnsavedConfirm: "该文件有未保存的编辑，切换文件将丢弃这些内容。继续吗？",
 		save: "保存",
 		saved: "已保存",
@@ -21385,7 +17608,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		timelineFoldLevelLeafShort: "叶子折叠",
 		timelineFoldLevelNoneShort: "全部展开"
 	};
-	/** The en dictionary (key-set-equal to zh, enforced by the type annotation). */
 	const en = {
 		selectionSettings: "Selection actions",
 		selectionEnabled: "Enable selection popup",
@@ -21440,6 +17662,8 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		changesRedactOffLabel: "Redaction off",
 		changesRedactBanner: "Redacted",
 		changesFold: "{count} lines…click to expand",
+		changesFoldHide: "Collapse {count} lines",
+		diffLineWhole: "Whole line",
 		changesFoldLoading: "Expanding…",
 		changesFoldUnavailable: "Context unavailable",
 		changesContext: "context",
@@ -21572,6 +17796,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		refreshUnsavedConfirm: "The file changed on disk. Refreshing will discard unsaved edits. Continue?",
 		closeUnsavedConfirm: "This file has unsaved edits. Closing the tab will discard them. Continue?",
 		draftRestoreConfirm: "An unsaved draft was found. Restore it? (Cancel discards the draft.)",
+		draftNotBackedUp: "Your unsaved edits could not be backed up. They are lost if you reload the page or quit the app, so save the file.",
 		switchUnsavedConfirm: "This file has unsaved edits. Switching files will discard them. Continue?",
 		save: "Save",
 		saved: "Saved",
@@ -22265,36 +18490,23 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		timelineFoldLevelLeafShort: "Fold leaves",
 		timelineFoldLevelNoneShort: "Expand all"
 	};
-	/** Lazily loaded non-zh/en dictionaries, keyed by host locale id. */
 	let localeDicts = {};
-	/**
-	* The active locale id: the DSH locale service's snapshot when attached, else
-	* the browser language.
-	*/
 	function activeLocale() {
 		return (typeof navigator !== "undefined" ? navigator.language : "") ?? "en";
 	}
-	/** Translate a copy key; `{name}` placeholders interpolate from `params`. */
 	function t(key, params) {
 		let text = dictFor(activeLocale())[key] ?? en[key] ?? key;
-		if (params !== void 0) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, String(value));
+		if (params !== void 0) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value));
 		return text;
 	}
-	/** The dictionary of one locale id: exact id, then its base language, else en. */
 	function dictFor(locale) {
 		const id = locale.toLowerCase();
 		if (id.startsWith("zh")) return zh;
 		return localeDicts[id] ?? localeDicts[id.split("-")[0]] ?? en;
 	}
-	/**
-	* A signature of the effective UI language: the active locale id plus how many
-	* lazy dictionaries are loaded. Components that cache localized text OUTSIDE
-	* React state (CodeMirror's `phrases` facet) use it as an effect dependency.
-	*/
 	function localeSignature() {
 		return `${activeLocale()}:${Object.keys(localeDicts).length}`;
 	}
-	/** Format an ISO 8601 author date relative to now (刚刚 / N 分钟前 / N 小时前 / 昨天 / date). */
 	function relativeTime(iso) {
 		const then = Date.parse(iso);
 		if (Number.isNaN(then)) return iso;
@@ -22309,9 +18521,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/shared/html-route.ts
-	/** The route prefix both encoders/decoders agree on. */
 	const HTML_ROUTE_PREFIX = "/sidebar/html/";
-	/** Build the route URL for one absolute file path (client + tests). */
 	function encodeHtmlUrl(sessionId, path) {
 		const unc = /^[\\/]{2}[^\\/]/.test(path);
 		const segments = path.split(/[\\/]+/).filter((segment) => segment !== "");
@@ -22319,42 +18529,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/explorer/paths.ts
-	/**
-	* Path projection helpers shared by the explorer rows: workspace-relative
-	* mentions and session-cwd-relative "copy relative path".
-	* The fs-tree joins with '/' even on Windows, so both separators normalize
-	* to '/' before comparison.
-	*
-	* This module is dependency-free (no node:path in the client bundle): the
-	* host is the authority for path semantics, so this mirror deliberately
-	* accepts a SUPERSET of absolute forms — anything a Windows host would emit
-	* (drive letters, UNC) plus POSIX roots. A form the host would reject
-	* (e.g. a backslash UNC path on a POSIX host) passes through here and then
-	* fails loudly in the host's requireAbsolute instead of being silently
-	* joined onto the cwd.
-	*/
-	/**
-	* Mirror of the host's absolute-path notion (see fs-tree.requireAbsolute):
-	* POSIX roots, Windows drive letters, and Windows UNC network shares in
-	* both backslash (`\\server\share\...`) and forward-slash
-	* (`//server/share/...`) form. Deliberately a superset — see the module
-	* comment — so a produced UNC path is never joined onto the cwd.
-	*/
 	function isAbsolutePath$1(path) {
 		return path === "~" || path.startsWith("~/") || path.startsWith("~\\") || path.startsWith("/") || /^[A-Z]:[\\/]/i.test(path) || /^[\\/]{2}[^\\/]/.test(path);
 	}
-	/**
-	* The path relative to the session's working directory.
-	* @param cwd - the explorer root (absolute).
-	* @param path - an absolute entry path from the fs-tree.
-	* @returns the relative path with '/' separators ('.' for the cwd itself),
-	* or `path` unchanged when it lies outside the cwd.
-	*
-	* The prefix test is case-insensitive: Windows paths (and macOS's
-	* case-insensitive volumes) may arrive with different casing than the cwd
-	* row, and the containment decision must not depend on it. The returned
-	* relative text keeps the caller's own casing.
-	*/
 	function relativeTo(cwd, path) {
 		const base = cwd.replace(/[\\/]+$/, "");
 		const norm = (value) => value.replace(/\\/g, "/");
@@ -22364,23 +18541,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (nPath.toLowerCase().startsWith(`${nBase.toLowerCase()}/`)) return nPath.slice(nBase.length + 1);
 		return path;
 	}
-	/**
-	* The lowercased file extension of a path ('' when none). The dot must sit
-	* inside the last segment — a dot in a directory name is not an extension.
-	* Shared by the editor language mapping (lang.ts) and the viewer registry's
-	* extension matching (service.ts), which both live in the core bundle.
-	*/
 	function extOf(path) {
 		const at = path.lastIndexOf(".");
 		if (at === -1) return "";
 		const base = path.slice(at + 1).toLowerCase();
 		return base.includes("/") || base.includes("\\") ? "" : base;
 	}
-	/**
-	* Resolve a (possibly relative) path against the session cwd for the sidebar.
-	* Absolute detection mirrors the host (see {@link isAbsolutePath}): POSIX
-	* roots, drive letters and UNC shares must not be joined onto the cwd.
-	*/
 	function resolveSidebarPath(cwd, path) {
 		if (isAbsolutePath$1(path)) return path;
 		const base = cwd ?? "";
@@ -22390,56 +18556,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/shell/desktop-env.ts
-	/**
-	* Absolute base for the plugin's own host transports — the HTTP routes
-	* (`/sidebar/api/*`, `/sidebar/file`, `/sidebar/bundle/*`, …) and the
-	* WebSockets (`/sidebar/ws/*`) resolve through the same source
-	* (see `host-route-url.ts`).
-	*
-	* A desktop shell may serve the GUI from a custom scheme: the official Electron
-	* shell uses `dsh-app://app/`, whose `location.host` is the literal string
-	* `app`. Resolving a route against that origin produces `ws://app/...`, which
-	* can never complete a DNS lookup — every socket the sidebar opens then fails
-	* with a connection error. The shell publishes the Host's real base through
-	* `__DSH_TRANSPORT__.streamBaseUrl`, the same source DSH's own downlink mux
-	* resolves through (`stream-client.ts` in `@deepseek-ai/dsh-api-gateway`), so
-	* prefer it and fall back to `document.baseURI` for ordinary http(s) pages —
-	* that base is also what carries a reverse-proxy directory prefix.
-	*
-	* This is the ONE shell fact the client still reads: the shell's own desktop
-	* stamps (`dsh-desktop-mode` / `-platform` / `-titlebar-inset`) and the
-	* `ctx.desktopWindow` geometry contract used to feed a title-bar "strip" the
-	* sidebar yielded at the top; that whole mechanism was removed (the plugin
-	* draws no top chrome, so nothing ever consumed the value — see
-	* docs/plans/2026-10-05-remove-titlebar-compat-strip.md).
-	* @returns A URL string usable as the base argument of `new URL`, or '' when
-	* neither source exists (non-DOM specs); route resolution then substitutes a
-	* placeholder origin it never actually requests.
-	*/
 	function hostTransportBase() {
 		const base = globalThis.__DSH_TRANSPORT__?.streamBaseUrl;
 		if (base !== void 0 && base !== "") return base;
 		return typeof document !== "undefined" && typeof document.baseURI === "string" ? document.baseURI : "";
 	}
-	/**
-	* Base for the plugin's own HTTP routes (`/sidebar/api/*`, `/sidebar/file`,
-	* `/sidebar/bundle/*`, …): the PAGE's own base, not the injected transport
-	* origin.
-	*
-	* The desktop shell makes those two different — page `dsh-app://app/`, injected
-	* `streamBaseUrl` = the Host's `http://127.0.0.1:<port>`. HTTP must stay on the
-	* page: the shell's `protocol.handle` forwards every non-static `dsh-app://app`
-	* path to the Host same-origin (that is how `fetch('/sidebar/api/…')` reached it
-	* before the prefix fix), while the Host's plugin routes answer no
-	* `Access-Control-Allow-*` headers, so a cross-origin `fetch` to the injected
-	* origin is blocked by the browser outright ("Failed to fetch"). WebSockets go
-	* the other way round — see `hostTransportBase` and `host-route-url.ts`.
-	*
-	* `document.baseURI` carries a reverse-proxy directory prefix too, so one rule
-	* covers both deployments.
-	* @returns A URL string usable as the base argument of `new URL`; the transport
-	* base only when no page base exists (specs, SSR).
-	*/
 	function hostHttpBase() {
 		const base = typeof document !== "undefined" ? document.baseURI : void 0;
 		if (typeof base === "string" && base !== "") return base;
@@ -22447,130 +18568,23 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/shell/host-route-url.ts
-	/**
-	* Prefix-safe resolution of the plugin's own host routes (HTTP and WebSocket).
-	*
-	* The client half talks to the Host at `/sidebar/*`. Built with a leading
-	* slash those URLs pin themselves to the ORIGIN ROOT, so a GUI served under a
-	* reverse-proxy directory (`https://host/dataops/proxy/3080/`) sends every
-	* request OUTSIDE the prefix: the JSON API answers 404, lazy chunks never
-	* load, media and HTML previews stay blank, and the WebSockets close with
-	* 1006. Resolving a RELATIVE path against the page's own base keeps the
-	* request under the page's own directory.
-	*
-	* The two transports need DIFFERENT bases, and the desktop shell is why:
-	*
-	* - **HTTP** rides the PAGE base (`document.baseURI`). In the Electron shell
-	*   the page is `dsh-app://app/`, and the shell's protocol handler forwards
-	*   every non-static path to the Host (`protocol.handle` → `forwardWebRequest`
-	*   in the shell's `main.js`), so `dsh-app://app/sidebar/api/…` reaches the
-	*   Host same-origin — the exact shape `fetch('/sidebar/api/…')` produced
-	*   before the prefix fix. The shell also publishes
-	*   `__DSH_TRANSPORT__.streamBaseUrl` = the Host's real origin
-	*   (`new URL(hostUrl).origin`), which is a DIFFERENT origin from the page:
-	*   sending the plugin's JSON POSTs there makes them cross-origin, and the
-	*   plugin's routes answer no `Access-Control-Allow-*` headers (the shell's own
-	*   UI avoids this by going through the same-origin forwarding), so the browser
-	*   rejects them — every tree/git/editor request fails as "Failed to fetch".
-	* - **WebSocket** needs that injected base: a custom scheme cannot host `ws:`,
-	*   and `dsh-app://app`'s host is the literal string `app`, whose DNS lookup
-	*   never completes (see `desktop-env.ts`). The Host accepts the shell page's
-	*   origin on those sockets.
-	*
-	* A third base-independent fact rides on top: a paired REMOTE page reaches the
-	* Host only through the remote Web UI plugin's gated `/remote` channel, so a
-	* NAVIGATION — the one request kind the page cannot give a header — must name
-	* that channel explicitly (see {@link hostNavigationUrl}). Fetched routes must
-	* not: the channel rewrites those itself and attaches the cookieless device
-	* credential on the way. WebSockets must not either: their gated twins are a
-	* fixed list the channel registers, and a prefix outside that list only turns a
-	* 403 into a 404.
-	*/
-	/**
-	* Placeholder origin for the non-DOM case (specs / SSR): resolution needs an
-	*  absolute base, but the caller never issues the resulting request.
-	*/
 	const PLACEHOLDER_ORIGIN = "http://dsh.internal/";
-	/** The path prefix the gated channel answers on. */
 	const CHANNEL_PREFIX = "/remote";
-	/**
-	* The channel prefix host routes must carry on THIS page, or ''.
-	*
-	* A paired remote page reaches the Host through the remote Web UI plugin's
-	* `/remote` gateway. The harness browser-auth cookie is authority-bound and a
-	* phone never holds one, so the plugin's own fence (`connection.admit`) answers
-	* 403 to every `/sidebar/*` request that does not ride that channel. Fetch,
-	* WebSocket and resource `src` traffic is rewritten for us; a NAVIGATION — a
-	* download anchor, `window.open`, a link the user middle-clicks — cannot be,
-	* because the page cannot attach a header to it. Naming the channel in the URL
-	* is the only way such a request arrives, and the pairing cookie a navigation
-	* carries authenticates it.
-	*
-	* The seat is read as an opaque global rather than imported, so this package
-	* keeps no compile-time dependency on a plugin that may be absent, retired, or
-	* replaced: no seat means the page is local (or reaches the Host by some other
-	* means) and every route keeps its plain path.
-	* @returns `/remote` while the channel seat is installed, otherwise ''.
-	*/
 	function channelRoutePrefix() {
 		return globalThis.__DSH_REMOTE_CHANNEL_BOOT__ === void 0 ? "" : CHANNEL_PREFIX;
 	}
-	/**
-	* Resolve one host route against the injected base, without the channel
-	* prefix. Leading slashes are stripped on purpose — keeping one would discard
-	* a reverse-proxy prefix.
-	* @param path - The route, with or without a leading slash
-	* (`sidebar/api/fs.tree`, `sidebar/ws/fs-watch`).
-	* @param baseUrl - Override for the shared transport base; specs pass a static
-	* prefix so resolution stays pure.
-	* @returns The absolute route URL (the base's origin + any prefix included).
-	*/
 	function resolveRoute(path, baseUrl) {
 		return new URL(path.replace(/^\/+/, ""), directoryBase(baseUrl));
 	}
-	/**
-	* Resolve one HTTP host route against the injected base.
-	* @param path - The route, with or without a leading slash
-	* (`sidebar/api/fs.tree`, `sidebar/file?sessionId=…`).
-	* @param baseUrl - Override for the shared transport base; specs pass a static
-	* prefix so resolution stays pure.
-	* @returns The absolute route URL (the base's origin + any prefix included).
-	*/
 	function hostRouteUrl(path, baseUrl = hostHttpBase()) {
 		return resolveRoute(path, baseUrl);
 	}
-	/**
-	* Resolve one host route the browser will NAVIGATE to — a download anchor, a
-	* `window.open` target — on the channel when this page rides
-	* one.
-	*
-	* Deliberately separate from {@link hostRouteUrl}: a fetched route must stay on
-	* its plain path so the channel's own fetch patch still rewrites it AND attaches
-	* the cookieless device credential. A URL that already carries the channel
-	* prefix is skipped by that patch, so pre-prefixing a fetch would silently drop
-	* the credential and break a paired browser that blocks cookies. A navigation
-	* has the opposite constraint — the page cannot attach a header to it at all —
-	* so naming the channel in the URL is the only way it arrives, authenticated by
-	* the pairing cookie it carries.
-	* @param path - The route, with or without a leading slash
-	* (`sidebar/file?sessionId=…&download=1`).
-	* @param baseUrl - Override for the shared transport base.
-	* @returns The absolute route URL, channel-prefixed when the channel is
-	* installed (never doubled).
-	*/
 	function hostNavigationUrl(path, baseUrl = hostHttpBase()) {
 		const relative = path.replace(/^\/+/, "");
 		const prefix = channelRoutePrefix();
 		if (prefix === "" || relative.startsWith(`${prefix.slice(1)}/`)) return resolveRoute(relative, baseUrl);
 		return resolveRoute(`${prefix.slice(1)}/${relative}`, baseUrl);
 	}
-	/**
-	* Turn any transport base into a directory base: drop the query (the launch
-	* token rides there) and the hash, then force a trailing slash. DSH serves the
-	* GUI from a directory, so a base without the final slash is the same prefix
-	* with the browser's own trailing-slash elision — resolving against it
-	* verbatim would replace its last segment instead of appending to it.
-	*/
 	function directoryBase(baseUrl) {
 		const url = new URL(baseUrl === "" ? PLACEHOLDER_ORIGIN : baseUrl, PLACEHOLDER_ORIGIN);
 		url.search = "";
@@ -22580,7 +18594,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/shell/api.ts
-	/** One wire failure. */
 	var SidebarApiError = class extends Error {
 		code;
 		constructor(code, message) {
@@ -22588,23 +18601,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.code = code;
 		}
 	};
-	/**
-	* Parse one `/sidebar` JSON response envelope into its value. A non-ok
-	* status, an unparseable body, or any shape other than `{ok: true, value}`
-	* surfaces as {@link SidebarApiError} carrying the wire code (falling back
-	* to the HTTP status). Shared by the JSON api route and the raw upload
-	* route, whose envelopes are identical.
-	*/
 	async function readEnvelope(response) {
 		const parsed = await response.json().catch(() => null);
 		if (!response.ok || parsed === null || parsed.ok !== true || parsed.value === void 0) throw new SidebarApiError(parsed?.error?.code ?? "http", parsed?.error?.message ?? `HTTP ${response.status}`);
 		return parsed.value;
 	}
-	/**
-	* POST one method to the plugin's own `/sidebar/api` route and unwrap the
-	* envelope. Exported for sibling client modules so they reuse
-	* ONE transport instead of re-implementing error/envelope handling.
-	*/
 	async function call$1(method, payload, signal) {
 		let response;
 		try {
@@ -22619,15 +18620,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return readEnvelope(response);
 	}
-	/**
-	* One team-task write with the rejection turned back into a RESULT. Every
-	* other `/sidebar/api` caller lets a failed envelope throw (that is what
-	* {@link readEnvelope} is for); here the route's error CODE is data the task
-	* window needs — `team-conflict` means "someone changed this task, refresh",
-	* which is a different sentence from every other failure.
-	* @param method - `teams.taskCreate` or `teams.taskUpdate`.
-	* @param payload - the request plus its `rootSessionId`.
-	*/
 	async function writeTask(method, payload) {
 		try {
 			return {
@@ -22643,13 +18635,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			throw error;
 		}
 	}
-	/**
-	* Upload one file to the sidebar's raw upload route: the File goes straight
-	* into the POST body (no JSON/base64 re-encoding — the host streams it into
-	* the workspace). Failure surfaces as {@link SidebarApiError} with the wire
-	* code, exactly like every `/sidebar/api` call. An aborted `signal` rejects
-	* with the DOMException as-is (the caller decides whether that is an error).
-	*/
 	async function fetchUpload(scope, dir, relativePath, body, replace, signal) {
 		const params = new URLSearchParams({
 			sessionId: scope.sessionId,
@@ -22672,22 +18657,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return readEnvelope(response);
 	}
-	/**
-	* Save one document through the sidebar's raw write route: the text IS the
-	* POST body, so the request never grows a JSON escaping layer and nothing caps
-	* the size a save can carry.
-	*
-	* The document is transported with LF line endings (CodeMirror has no other
-	* line model); the host restores the file's own encoding and line ending
-	* before writing, exactly as the old JSON route did.
-	*
-	* @param scope - the session scope.
-	* @param path - the file to write (absolute or session-relative).
-	* @param content - the document, LF line endings.
-	* @param expectedMtimeMs - the draft's baseline; a mismatch refuses with
-	*  `fs-conflict`. Omitted = no gate.
-	* @returns the fresh mtime baseline after the write.
-	*/
 	async function fetchWrite(scope, path, content, expectedMtimeMs) {
 		const params = new URLSearchParams({
 			sessionId: scope.sessionId,
@@ -22707,7 +18676,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return readEnvelope(response);
 	}
-	/** Fold a scope into a JSON payload ({cwd} only when present). */
 	function scopePayload(scope, extra) {
 		return {
 			sessionId: scope.sessionId,
@@ -22716,21 +18684,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			...extra
 		};
 	}
-	/**
-	* Add a linked-worktree selection to a scoped Git request. The host validates
-	* membership before using it as a command cwd.
-	*/
 	function gitPayload(scope, worktree, extra) {
 		return scopePayload(scope, {
 			...worktree !== void 0 && worktree !== "" ? { worktree } : {},
 			...extra
 		});
 	}
-	/**
-	* Remote VSCode-family URLs must be consumed on the browser/client machine:
-	* the DSH host can be a headless remote server with no editor or DISPLAY.
-	* Local editor URLs and reveal actions still belong to the host opener.
-	*/
 	function shouldOpenExternalOnClient(payload) {
 		if (payload.action !== "url") return false;
 		let parsed;
@@ -22741,12 +18700,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return parsed.protocol !== "http:" && parsed.protocol !== "https:" && parsed.hostname === "vscode-remote" && parsed.pathname.startsWith("/ssh-remote+");
 	}
-	/**
-	* Dispatch an external-open request to the correct machine. SSH remote-editor
-	* URLs stay in the synchronous user-click chain and navigate the client so
-	* its registered vscode:// / cursor:// handler can launch. Everything else
-	* keeps using the DSH host route.
-	*/
 	function openExternal(payload) {
 		if (!shouldOpenExternalOnClient(payload)) return call$1("open.external", payload);
 		try {
@@ -22756,113 +18709,41 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return Promise.reject(error);
 		}
 	}
-	/** The sidebar API surface (session scope threaded through every call). */
 	const api = {
 		sessionCwd: (scope, signal) => call$1("session.cwd", scopePayload(scope, {}), signal),
 		fsTree: (scope, path, exclude, signal) => call$1("fs.tree", scopePayload(scope, {
 			path,
 			exclude
 		}), signal),
-		/**
-		* The real (canonical) spelling of one path, for handing it to the Host
-		* desktop.
-		*
-		* The Host verifies that `path.resolve()` of the string it is given equals
-		* the filesystem backend's realpath, so a path reaching through a junction or
-		* symlink is refused ("Path has no verified Host path") even when it names a
-		* real file. The browser half cannot compute one, so this asks the Host.
-		* A failed canonicalization degrades to the input, letting the caller keep
-		* its existing failure path.
-		*/
 		fsRealpath: (scope, path, signal) => call$1("fs.realpath", scopePayload(scope, { path }), signal).then((result) => result.path).catch(() => path),
-		/**
-		* Batch listing: every requested level in ONE request (the tree's mount and
-		* refresh send the expanded set instead of N `fsTree` calls). A level that
-		* failed carries `error` in place — the batch itself still succeeds.
-		* `exclude` carries the explorerExclude pref: matched entries never arrive
-		* (the host filters, so no client-side pass is needed).
-		*/
 		fsTrees: (scope, paths, exclude, signal) => call$1("fs.trees", scopePayload(scope, {
 			paths: [...paths],
 			exclude
 		}), signal),
-		/**
-		* Global recursive file search rooted at the session cwd (the editor
-		*  side panel's search box). A name query matches cwd-relative
-		*  '/'-separated paths; a separator-carrying fragment matches by PATH;
-		*  a query naming one path (absolute, `~/…`, `./x`, `../x`) is stat'ed
-		*  through the same resolution fs.read uses and yields the RESOLVED
-		*  absolute target as the single match. `dirs` names the subset that is a
-		*  directory (the list navigates the tree for those — `fs.read` refuses a
-		*  directory). `exclude` carries the explorerExclude pref: matched entries
-		*  never match and are never descended (host-side, in lockstep with the
-		*  tree; a pasted direct-open path is explicit intent and skips it).
-		*/
 		fsSearch: (scope, query, exclude, signal) => call$1("fs.search", scopePayload(scope, {
 			query,
 			exclude
 		}), signal),
 		fsRead: (scope, path, signal) => call$1("fs.read", scopePayload(scope, { path }), signal),
-		/**
-		* One page of a large text file, for the read-only paged preview.
-		*  `offset` is the byte position to start at (0 for the first page); the
-		*  response carries where to continue.
-		*/
 		fsReadPage: (scope, path, offset, signal) => call$1("fs.readPage", scopePayload(scope, {
 			path,
 			offset
 		}), signal),
-		/**
-		* Save a file through the raw `/sidebar/write` route (the document IS the
-		*  request body — no JSON escaping, so nothing caps the saved size).
-		*  `expectedMtimeMs` is the mtime the draft was based on: a file that
-		*  changed on disk since refuses with code `fs-conflict` (the editor then
-		*  offers a reload) instead of clobbering those bytes — and so does a file
-		*  that is no longer there at all, because a numeric baseline proves it was
-		*  read from an existing file. `null` (the file did not exist yet) and
-		*  omitted (older callers) both mean no gate. The response carries the
-		*  fresh baseline.
-		*/
 		fsWrite: (scope, path, content, expectedMtimeMs) => fetchWrite(scope, path, content, expectedMtimeMs ?? void 0),
-		/**
-		* Rename one tree row within its directory (single-segment name; the
-		*  server refuses existing destinations, the workspace root, and — while
-		*  the fence is armed — anything resolving outside the workspace).
-		*/
 		fsRename: (scope, path, name) => call$1("fs.rename", scopePayload(scope, {
 			path,
 			name
 		})),
-		/**
-		* Permanently delete one tree row (recursive for directories; a symlink
-		*  row unlinks the link only). The UI confirms before calling this.
-		*/
 		fsRemove: (scope, path) => call$1("fs.remove", scopePayload(scope, { path })),
-		/**
-		* Create one directory row inside `path` (single-segment name; the server
-		*  refuses existing destinations, the workspace root, and — while the fence
-		*  is armed — anything resolving outside the workspace).
-		*/
 		fsMkdir: (scope, path, name) => call$1("fs.mkdir", scopePayload(scope, {
 			path,
 			name
 		})),
-		/**
-		* Create one EMPTY file row inside `path` (single-segment name; the server
-		*  refuses existing destinations — without truncating them — plus the
-		*  characters and Windows device names a file name may not use).
-		*/
 		fsCreateFile: (scope, path, name) => call$1("fs.createFile", scopePayload(scope, {
 			path,
 			name
 		})),
-		/**
-		* Upload one file's raw bytes into `dir` (keeps the folder tree via
-		*  `relativePath`); the host streams it under the session workspace. A file
-		*  that exists refuses with code `fs-conflict` unless `replace` is set.
-		*/
 		uploadFile: (scope, dir, relativePath, body, replace, signal) => fetchUpload(scope, dir, relativePath, body, replace, signal),
-		/** Which of these paths below `dir` exist, at most `UPLOAD_CHECK_MAX_PATHS` at once. */
 		fsExisting: (scope, dir, relativePaths) => call$1("fs.existing", scopePayload(scope, {
 			dir,
 			relativePaths
@@ -22870,15 +18751,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		gitWorktrees: (scope, signal) => call$1("git.worktrees", scopePayload(scope, {}), signal),
 		gitInit: (scope) => call$1("git.init", scopePayload(scope, {})),
 		gitStatus: (scope, worktree, signal) => call$1("git.status", gitPayload(scope, worktree, {}), signal),
-		/** `version` names this exact diff, and is there only if its hunks can be staged one by one. */
 		gitDiff: (scope, path, staged, worktree, signal) => call$1("git.diff", gitPayload(scope, worktree, {
 			...path !== void 0 ? { path } : {},
 			staged
 		}), signal),
-		/** What the branch changed since it left `base` (a full ref name; the host picks the usual one without it). */
 		gitBranchChanges: (scope, base, worktree, signal) => call$1("git.branch-changes", gitPayload(scope, worktree, base === void 0 ? {} : { base }), signal),
 		gitBranchDiff: (scope, file, worktree, signal) => call$1("git.branch-diff", gitPayload(scope, worktree, file), signal),
-		/** The last turn that changed files, or null when none did since the engine started. */
 		lastTurn: (scope, signal) => call$1("changes.turn", scopePayload(scope, {}), signal),
 		turnDiff: (scope, seq, index, signal) => call$1("changes.turn-diff", scopePayload(scope, {
 			seq,
@@ -22888,44 +18766,18 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			seq,
 			index
 		}), signal),
-		/** Stage, unstage or discard one hunk of the diff `version`. Refused if the file changed since. */
 		gitHunk: (scope, hunk, worktree) => call$1("git.hunk", gitPayload(scope, worktree, hunk)),
 		gitStage: (scope, path, worktree) => call$1("git.stage", gitPayload(scope, worktree, { ...path !== void 0 ? { path } : {} })),
 		gitUnstage: (scope, path, worktree) => call$1("git.unstage", gitPayload(scope, worktree, { ...path !== void 0 ? { path } : {} })),
 		gitCommit: (scope, message, worktree) => call$1("git.commit", gitPayload(scope, worktree, { message })),
-		/**
-		* Push the selected checkout's branch to its upstream; git's own failure
-		*  message (no upstream, auth, non-fast-forward) crosses the wire as-is.
-		*/
 		gitPush: (scope, worktree) => call$1("git.push", gitPayload(scope, worktree, {})),
-		/**
-		* Pull into the selected checkout (`--ff-only` host-side: a diverged branch
-		*  fails loudly rather than opening a merge editor nobody can answer).
-		*/
 		gitPull: (scope, worktree) => call$1("git.pull", gitPayload(scope, worktree, {})),
-		/**
-		* Ask the host to generate a commit message from the pending changes: it
-		*  streams the diff through the harness LLM on the pinned route (or the
-		*  conversation's own) and answers with the route actually used.
-		*  `language` follows the sidebar's active locale ('zh' | 'en').
-		*/
 		gitSuggestMessage: (scope, language, worktree) => call$1("git.suggest-message", gitPayload(scope, worktree, { language })),
-		/**
-		* The discoverable provider/model catalog for the Git card's pinned-route
-		*  setting (advisory; empty when the harness exposes no LLM service).
-		*/
 		gitModels: (scope, signal) => call$1("git.models", scopePayload(scope, {}), signal),
-		/**
-		* The route the NEXT commit-message suggestion would use (pinned → the
-		*  conversation's own → the harness default); absent when none resolves.
-		*  Cheaper than `gitModels`: no catalog discovery.
-		*/
 		gitCommitModel: (scope, signal) => call$1("git.commit-model", scopePayload(scope, {}), signal),
 		gitBranch: (scope, worktree, signal) => call$1("git.branch", gitPayload(scope, worktree, {}), signal),
 		gitRepositories: (scope, signal) => call$1("git.repositories", scopePayload(scope, {}), signal),
-		/** Update the remote branches. Goes online, so only on the user's click. */
 		gitFetch: (scope, worktree) => call$1("git.fetch", gitPayload(scope, worktree, {})),
-		/** Put the staged changes into the last commit, with its own message or another. */
 		gitAmend: (scope, message, worktree) => call$1("git.amend", gitPayload(scope, worktree, message === void 0 ? {} : { message })),
 		gitBranchCreate: (scope, name, worktree) => call$1("git.branch-create", gitPayload(scope, worktree, { name })),
 		gitBranchRename: (scope, branch, name, worktree) => call$1("git.branch-rename", gitPayload(scope, worktree, {
@@ -22933,13 +18785,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			name
 		})),
 		gitBranchDelete: (scope, branch, worktree) => call$1("git.branch-delete", gitPayload(scope, worktree, { branch })),
-		/** Check out a branch in a folder of its own, and create the branch if there is none. */
 		gitWorktreeAdd: (scope, name, worktree) => call$1("git.worktree-add", gitPayload(scope, worktree, { name })),
-		/** Delete the folder of a worktree. Its branch stays. */
 		gitWorktreeRemove: (scope, path) => call$1("git.worktree-remove", gitPayload(scope, void 0, { path })),
-		/** The hooks that a commit or push there would start, and whether the user allowed them. */
 		gitHooks: (scope, worktree, signal) => call$1("git.hooks", gitPayload(scope, worktree, {}), signal),
-		/** Allow the hooks with this fingerprint. Refused if they changed since. */
 		gitHooksAllow: (scope, fingerprint, worktree) => call$1("git.hooks-allow", gitPayload(scope, worktree, { fingerprint })),
 		gitHooksForget: (scope, worktree) => call$1("git.hooks-forget", gitPayload(scope, worktree, {})),
 		gitStashes: (scope, worktree, signal) => call$1("git.stashes", gitPayload(scope, worktree, {}), signal),
@@ -22949,115 +18797,54 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		})),
 		gitStashApply: (scope, id, worktree) => call$1("git.stash-apply", gitPayload(scope, worktree, { id })),
 		gitStashDrop: (scope, id, worktree) => call$1("git.stash-drop", gitPayload(scope, worktree, { id })),
-		/** Give up an unfinished merge, cherry-pick or revert. */
 		gitAbort: (scope, operation, worktree) => call$1("git.abort", gitPayload(scope, worktree, { operation })),
 		gitPublish: (scope, worktree) => call$1("git.publish", gitPayload(scope, worktree, {})),
 		gitCheckout: (scope, branch, worktree) => call$1("git.checkout", gitPayload(scope, worktree, { branch })),
-		/** Read-only topological history; stale cursors require a fresh first page. */
 		gitGraph: (scope, options = {}, worktree, signal) => call$1("git.graph", gitPayload(scope, worktree, { ...options }), signal),
-		/** 图形界面超过分支上限时读取经状态指纹校验的分页历史。 */
 		gitHistory: (scope, options = {}, worktree, signal) => call$1("git.history", gitPayload(scope, worktree, options), signal),
-		/** Recent commit history, lazily pageable (skip/count; defaults 0/30). */
 		gitLog: (scope, count, skip, worktree, signal) => call$1("git.log", gitPayload(scope, worktree, {
 			...count !== void 0 ? { count } : {},
 			...skip !== void 0 ? { skip } : {}
 		}), signal),
-		/** Full patch text of one commit (diff display for the history rows). */
 		gitCommitDiff: (scope, hash, worktree, signal) => call$1("git.commit-diff", gitPayload(scope, worktree, { hash }), signal),
-		/**
-		* Metadata of ONE commit (message, author, parents, refs), the shape the
-		*  details card renders. The graph page carries it for its own rows; a
-		*  history row asks the host for it.
-		*/
 		gitCommitInfo: (scope, hash, worktree, signal) => call$1("git.commit-info", gitPayload(scope, worktree, { hash }), signal),
-		/**
-		* One file's content at a revision (`git show <rev>:<path>`); null when the
-		*  revision has no such path. The diff views' on-demand hunk-fold expansion
-		*  reads both sides' full contents through this.
-		*/
 		gitShow: (scope, rev, path, worktree, signal) => call$1("git.show", gitPayload(scope, worktree, {
 			rev,
 			path
 		}), signal),
-		/**
-		* ONE file's whole uncommitted change (worktree against HEAD, staged and
-		*  unstaged in one patch). The editor's change gutter maps this onto the
-		*  buffer's line numbers; untracked files are marked from the status store
-		*  instead, because no diff side ever lists them.
-		*/
 		gitDiffHead: (scope, path, worktree, signal) => call$1("git.diff-head", gitPayload(scope, worktree, { path }), signal),
-		/**
-		* Blame ONE line range (`git blame --porcelain -L`). Never throws: every
-		*  failure (untracked file, not a repository, command failure) answers with
-		*  an empty list. Called on hover only — a file is never prefetched.
-		*/
 		gitBlame: (scope, path, startLine, endLine, worktree, signal) => call$1("git.blame", gitPayload(scope, worktree, {
 			path,
 			startLine,
 			endLine
 		}), signal),
-		/**
-		* The session's file-tool events past `afterSeq` (absent = whole window,
-		*  floored at -1 host-side so a log opening on seq 0 is not dropped). With
-		*  `wait` the host parks the request until the next tool event (or 25 s)
-		*  instead of re-reading an unchanged window.
-		*/
 		changesOps: (scope, afterSeq, signal, wait = false) => call$1("changes.ops", scopePayload(scope, {
 			...afterSeq !== void 0 ? { afterSeq } : {},
 			...wait ? { wait: true } : {}
 		}), signal),
-		/** Discard the worktree changes of one file (the index is untouched). */
 		gitDiscard: (scope, path, worktree) => call$1("git.discard", gitPayload(scope, worktree, { path })),
-		/** Revert one commit onto the current branch. */
 		gitRevert: (scope, hash, worktree) => call$1("git.revert", gitPayload(scope, worktree, { hash })),
-		/** Cherry-pick one commit onto the current branch. */
 		gitCherryPick: (scope, hash, worktree) => call$1("git.cherry-pick", gitPayload(scope, worktree, { hash })),
-		/**
-		* One batch live-preview fetch for the whole Subagent tree. The payload is
-		* the already-resolved topology ROOT (not a session scope); the host
-		* enumerates descendants once and folds every child's newest process range
-		* into the main agent's merged-activity summary.
-		*/
 		subagentsLive: (rootSessionId, signal) => call$1("subagents.live", { rootSessionId }, signal),
-		/**
-		* The workflow runs of the whole tree, folded host-side from the
-		* `tool-workflow/*` session events (the same four types the official
-		* workflow-run panel folds). Empty when the tree never ran a workflow —
-		* absence is the normal case, never an error.
-		*/
 		workflowsList: (rootSessionId, signal) => call$1("workflows.list", { rootSessionId }, signal),
-		/** Create one shared task on the root-led team. */
 		teamsTaskCreate: (rootSessionId, req) => writeTask("teams.taskCreate", {
 			rootSessionId,
 			...req
 		}),
-		/** CAS-mutate one shared task; a stale revision yields `team-conflict`. */
 		teamsTaskUpdate: (rootSessionId, req) => writeTask("teams.taskUpdate", {
 			rootSessionId,
 			...req
 		}),
-		/** Read the side card preferences (plugin-global, no session scope). */
 		settingsGet: () => call$1("settings.get", {}),
-		/** Merge a patch into the side card preferences (revision-guarded). */
 		settingsUpdate: (patch, expectedRevision) => call$1("settings.update", {
 			patch,
 			...expectedRevision !== void 0 ? { expectedRevision } : {}
 		}),
-		/**
-		* External open for the file tree's "open with" menu. Remote SSH editor
-		*  URLs are launched on the browser/client machine; reveal and local URLs
-		*  keep using the host's platform opener.
-		*/
 		openExternal
 	};
-	/**
-	* Absolute URL of the download route: serves raw bytes (binary-safe) with
-	*  `Content-Disposition: attachment`, so the browser saves the file.
-	*/
 	function downloadUrl(scope, path) {
 		return fileUrl(scope, path, true);
 	}
-	/** Shared URL builder for the /sidebar/file route (media vs download). */
 	function fileUrl(scope, path, download, resolve = hostNavigationUrl) {
 		const params = new URLSearchParams({
 			sessionId: scope.sessionId,
@@ -23067,38 +18854,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (download) params.set("download", "1");
 		return resolve(`sidebar/file?${params.toString()}`).href;
 	}
-	/**
-	* Absolute URL of the HTML preview route (see html-route.ts): the path is
-	* fully encoded so the previewed page's relative assets resolve back into
-	* the same route with the session scope intact. The UNC marker is
-	* platform-neutral — the host's requireAbsolute resolves the decoded
-	* forward-slash `//server/share/...` form on both win32 and POSIX — so no
-	* client-side platform signal is needed.
-	*/
 	function htmlUrl(scope, path) {
 		return hostRouteUrl(encodeHtmlUrl(scope.sessionId, resolveSidebarPath(scope.cwd, path))).href;
 	}
 	//#endregion
 	//#region src/client/shell/breakpoints.ts
-	/**
-	* Narrow-viewport ("mobile") breakpoint for the sidebar. Width-based, shared
-	* by the layout logic (JS) and the style gates (CSS). The CSS side pairs
-	* with this file via `@media (max-width: 767px)` rules (sidebar.module.css)
-	* — 767px ≡ widths below NARROW_MAX_WIDTH, documented at both ends.
-	*
-	* "Real narrow" on purpose: the mobile layout (one full-screen drawer, the
-	* bottom panel's tabs merged into the right sidebar) is a phone / portrait
-	* tablet experience. The value is deliberately NOT aligned to the DSH app
-	* shell's own 1024px breakpoint — 1024px windows (small laptops, split
-	* panes) keep the desktop two-panel layout.
-	*/
-	/**
-	* Live narrow-viewport flag for components. Reads `window.innerWidth` and
-	* re-measures on resize (rAF-throttled, the repo's existing drag pattern).
-	* Deliberately avoids `matchMedia` (jsdom does not implement it) — the
-	* resize listener is equally exact for a breakpoint that never changes
-	* while the page is open.
-	*/
 	function useViewportSize() {
 		const [size, setSize] = (0, react.useState)(() => ({
 			width: typeof window === "undefined" ? 0 : window.innerWidth,
@@ -23127,12 +18887,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/shell/ime-guard.ts
-	/**
-	* The CONSERVATIVE decision, for non-intercepting callers where misreading a
-	*  composition key costs more than ignoring an ordinary one: a bare 229 counts
-	*  even outside a composition window. Pure — reads no module state, so it
-	*  answers the same before, during and after a composition.
-	*/
 	function isLikelyImeKey(event) {
 		return event.isComposing === true || event.keyCode === 229;
 	}
@@ -23292,7 +19046,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			})
 		});
 	});
-	/** Automatic activation, roving focus and one Tab stop per tablist. */
 	function Tabs({ value, options, onChange, ariaLabel, className, variant = "plain" }) {
 		const id = (0, react.useId)();
 		const list = (0, react.useRef)(null);
@@ -23347,69 +19100,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/ui/git-status.ts
-	/**
-	* The plugin's ONE git-status store.
-	*
-	* Before this module the git status was fetched by the changes tab alone
-	* (a 2 s poll inside `changes/git-lens.tsx`) while the file tree had no git
-	* data at all — so a VS Code-style "color the changed rows" feature would
-	* have added a SECOND poller of the same `git status --porcelain` call. The
-	* store keeps one snapshot per `sessionId + cwd + repoRoot + worktree`, one poller per
-	* key while at least one VISIBLE consumer is subscribed, and one path index
-	* built lazily per snapshot, so the tree (coloring) and the changes page
-	* (list) read the same answer.
-	*
-	* The path index is keyed case-insensitively with '/' separators: git reports
-	* repo-root-relative POSIX paths while the tree rows carry host paths (a
-	* Windows host mixes separators), and a color lookup must not depend on that
-	* difference. The cost is that two paths differing only in case share an
-	* entry — invisible in the tree, which lists one of them anyway.
-	*
-	* Coalescing: a `refresh()` that lands while a fetch is in flight is queued
-	* once and re-run when it settles — never dropped (the old `GitLens.refresh`
-	* returned early, so a click during the poll silently did nothing).
-	*
-	* Cadence: the fetch behind this store is `git status --untracked-files=all`
-	* plus two `--numstat` diffs, and on a repository holding a large UNIGNORED
-	* tree (a nested `node_modules`, a pnpm store) that is megabytes of output and
-	* a fifth of a second of CPU. It therefore runs on a SLOW baseline (30 s) and
-	* drops a tier whenever the last round trip came back slow — 2x, then 6x (the
-	* user's "60 s / 180 s"), and finally no automatic timer at all — so a
-	* pathological repository cannot keep a git process running forever. Every
-	* consumer keeps the event-driven refreshes (`refresh()`,
-	* `invalidateGitStatus`) at full speed, and any fast answer climbs back to the
-	* baseline, so the ladder is self-correcting rather than sticky.
-	*
-	* Two kinds of consumer exist, and the store separates them: one that WANTS
-	* the timer (`poll`, the default — the file tree's ink and the changes page)
-	* and one that only wants the answer (`poll: false` — the editor's gutter,
-	* which refreshes on mount and after a save). A non-polling consumer can never
-	* be the reason a timer runs, and it can never delay one either.
-	*
-	* Idle polls are silent: a fetch that returns the same status notifies nobody.
-	* Bumping the version on every tick re-rendered every consumer — the file
-	* tree's rows included — once per cadence for no reason, which is what the
-	* snapshot identity check above exists to prevent.
-	*
-	* Retention: remembering a key is not a lease on memory. The last consumer of
-	* a slot going away (unmount, a parked tab, a scope change) DROPS the slot —
-	* snapshot, index and listeners and all — so a long session that walks through
-	* files, worktrees and cwds cannot grow the map for the page's lifetime. Since
-	* v0.25 every visited native tab body stays mounted, so there is no host-side
-	* teardown that would have bounded this for us.
-	*
-	* Dropping is invisible to a consumer that still carries the slot object: its
-	* next render re-mints the key (`slotOf`) and `retain` re-registers that same
-	* object, so the next retain performs a FRESH fetch rather than serving a
-	* stale answer (and never mints a second slot for one key — two slots would
-	* mean two pollers). A slot with a fetch in flight is never dropped mid-flight
-	* (the answer has to land somewhere); it goes when that fetch settles. As a
-	* second bound the registry is capped at {@link SLOT_CAP} keys, because a
-	* consumer that mounts while invisible mints a slot it never retains and never
-	* releases — eviction only ever takes a slot with no retained consumer and no
-	* fetch in flight.
-	*/
-	/** The porcelain letter → tone rule (both sides share one vocabulary). */
 	function toneOfLetter(letter) {
 		switch (letter) {
 			case "M": return "modified";
@@ -23422,11 +19112,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			default: return;
 		}
 	}
-	/**
-	* Derive one path's status from its porcelain `XY` code, or `undefined` for a
-	* clean (`'  '`) or ignored (`'!!'`) entry. Untracked (`??`) reports 'U' —
-	* git's own letter for "not in the index" would be a blank.
-	*/
 	function statusOfXY(xy) {
 		if (xy === "??") return {
 			letter: "U",
@@ -23448,35 +19133,18 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			unstaged
 		};
 	}
-	/** The store's normalized path key (case-insensitive, '/' separators). */
 	function normPath(path) {
 		return path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 	}
-	/** Join a repo-root-relative git path onto the repo root. */
 	function joinRoot(root, rel) {
 		return `${root.replace(/[\\/]+$/, "")}/${rel.replace(/^[\\/]+/, "")}`;
 	}
-	/**
-	* Whether two sides carry the same line counts (both absent counts as equal —
-	* the entry simply has no reading on that side).
-	*/
 	function sameCounts(left, right) {
 		if (left === right) return true;
 		if (left === void 0 || right === void 0) return false;
 		if ("additions" in left && "additions" in right) return left.additions === right.additions && left.deletions === right.deletions;
 		return "binary" in left && "binary" in right;
 	}
-	/**
-	* Whether two status snapshots carry the same information. Compared field by
-	* field (never by serializing the whole object): the entries are the payload
-	* and their order is stable, so a length + pairwise compare is enough.
-	*
-	* Both sides' counts are compared, each on its own: a numstat-only change — an
-	* edit that adds lines without touching either porcelain letter, e.g. more
-	* lines appended to an already-modified file — must still publish a NEW
-	* snapshot, because keeping the previous identity would freeze the row's
-	* numbers at their first reading for as long as the porcelain codes stay put.
-	*/
 	function sameStatus(a, b) {
 		if (a === b) return true;
 		if (a.isRepo !== b.isRepo || a.problem?.platform !== b.problem?.platform || a.problem?.version !== b.problem?.version || a.branch !== b.branch || a.root !== b.root || a.upstream !== b.upstream || a.ahead !== b.ahead || a.behind !== b.behind || a.detached !== b.detached || a.operation !== b.operation || a.truncated !== b.truncated || a.entries.length !== b.entries.length) return false;
@@ -23487,7 +19155,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return entry.path === other.path && entry.xy === other.xy && sameCounts(entry.staged, other.staged) && sameCounts(entry.unstaged, other.unstaged);
 		});
 	}
-	/** Build the lookup index for one snapshot (once per snapshot, O(rows × depth)). */
 	function buildIndex(snapshot) {
 		const files = /* @__PURE__ */ new Map();
 		const dirs = /* @__PURE__ */ new Set();
@@ -23514,26 +19181,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			dirs
 		};
 	}
-	/**
-	* The baseline cadence of an automatic poll. Deliberately slow: one fetch is a
-	* full `git status --untracked-files=all` (plus two `--numstat` diffs), and the
-	* ink it drives is decoration — the file tree's own listing comes from
-	* `fs.trees` and never waits for git. Every user-visible git action
-	* (stage / commit / discard, a manual refresh, a save in the editor) refreshes
-	* through `invalidateGitStatus` / `refresh()` immediately, so the cadence only
-	* governs how fast an EXTERNAL change shows up.
-	*/
 	const POLL_BASE_MS = 3e4;
-	/**
-	* Round trips slower than these drop the slot one tier (measured client-side,
-	*  so it covers both git's work and the transport).
-	*/
 	const SLOW_TIERS_MS = [
 		750,
 		2e3,
 		5e3
 	];
-	/** The interval factor of each tier: 30 s, 60 s, 180 s, then no timer at all. */
 	const TIER_FACTORS = [
 		1,
 		2,
@@ -23541,33 +19194,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		null
 	];
 	const slots = /* @__PURE__ */ new Map();
-	/**
-	* The registry's hard ceiling. The primary rule is release-driven (see
-	* {@link release}); this cap is the backstop for keys nobody ever released —
-	* a consumer that mounts while invisible mints its slot without retaining it,
-	* and only the cap bounds that path. Eviction never touches a slot a consumer
-	* holds or one with a fetch in flight, so the cap is soft while many slots are
-	* genuinely live.
-	*/
 	const SLOT_CAP = 256;
-	/**
-	* Whether nothing depends on this slot: no consumer holds the answer and no
-	*  fetch is in flight.
-	*/
 	function evictable(slot) {
 		return slot.visible === 0 && !slot.running;
 	}
-	/**
-	* Drop one slot from the registry. Identity-checked, so a key that was
-	*  re-minted meanwhile keeps its live entry.
-	*/
 	function forget(slot) {
 		if (slots.get(slot.key) === slot) slots.delete(slot.key);
 	}
-	/**
-	* Make room for one key about to be minted: evict the oldest slots nobody
-	*  holds while the registry is at {@link SLOT_CAP}. Map order is mint order.
-	*/
 	function trimSlots() {
 		if (slots.size < SLOT_CAP) return;
 		for (const slot of slots.values()) {
@@ -23575,7 +19208,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (evictable(slot)) forget(slot);
 		}
 	}
-	/** The automatic cadence of one slot; `null` = no timer (tier 3). */
 	function intervalOf(slot) {
 		const factor = TIER_FACTORS[slot.tier] ?? null;
 		return factor === null ? null : slot.pollMs * factor;
@@ -23611,23 +19243,16 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		slots.set(key, slot);
 		return slot;
 	}
-	function notify(slot) {
+	function notify$1(slot) {
 		slot.version += 1;
 		for (const listener of slot.listeners) listener();
 	}
-	/**
-	* Move the slot to the tier the last round trip belongs in and re-arm the
-	* timer when that changed. The tier is a pure function of the most recent
-	* measurement, so a repository that recovers climbs straight back to the
-	* baseline — no streak counters, no stuck ladder.
-	*/
 	function noteFetchDuration(slot, durationMs) {
 		const tier = SLOW_TIERS_MS.filter((threshold) => durationMs >= threshold).length;
 		if (tier === slot.tier) return;
 		slot.tier = tier;
 		reschedule(slot);
 	}
-	/** Fetch one snapshot; a concurrent call just marks the slot dirty. */
 	function fetchSlot(slot) {
 		if (slot.running) {
 			slot.pending = true;
@@ -23637,7 +19262,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		const generation = ++slot.generation;
 		const wasLoading = slot.loading;
 		slot.loading = slot.snapshot === null;
-		if (slot.loading !== wasLoading) notify(slot);
+		if (slot.loading !== wasLoading) notify$1(slot);
 		let changed = false;
 		const startedAt = Date.now();
 		const scope = {
@@ -23669,7 +19294,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			slot.running = false;
 			const stillLoading = slot.loading;
 			slot.loading = false;
-			if (changed || stillLoading) notify(slot);
+			if (changed || stillLoading) notify$1(slot);
 			noteFetchDuration(slot, Date.now() - startedAt);
 			if (slot.pending) {
 				slot.pending = false;
@@ -23691,11 +19316,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		window.clearInterval(slot.timer);
 		slot.timer = void 0;
 	}
-	/**
-	* Re-arm the timer after the tier moved. A cadence change means a new handle
-	* (the interval is baked into the old one); a slot whose tier 3 stopped the
-	* timer stays stopped, and one with no polling consumer is left alone.
-	*/
 	function reschedule(slot) {
 		if (slot.pollers === 0) return;
 		stopTimer(slot);
@@ -23720,11 +19340,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			slot.snapshot = null;
 			slot.index = null;
 			slot.indexSource = null;
-			notify(slot);
+			notify$1(slot);
 			if (!slot.running) forget(slot);
 		}
 	}
-	/** The index for the current snapshot, rebuilt only when the snapshot changed. */
 	function indexOf(slot) {
 		if (slot.index === null || slot.indexSource !== slot.snapshot) {
 			slot.index = slot.snapshot === null ? {
@@ -23735,14 +19354,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return slot.index;
 	}
-	/**
-	* Subscribe to the shared git status of one session (optionally of one linked
-	* worktree). While `visible` is true the consumer holds the answer; while
-	* `poll` is also true it holds the automatic timer (at `pollMs`, escalated by
-	* the slow tiers). `poll: false` is for a consumer that wants one reading and
-	* event-driven refreshes — the editor's gutter — so it can never keep a git
-	* process running in the background.
-	*/
 	function useGitStatus(scope, options = {}) {
 		const { worktree, visible = true, pollMs = POLL_BASE_MS, poll = true } = options;
 		const slot = slotOf(scope, worktree);
@@ -23839,28 +19450,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/ui/kit.tsx
-	/**
-	* The plugin's GLOBAL UI atoms — the one place the files page, the changes
-	* page, the tasks page and every future page take their row chrome, badges,
-	* state lines and confirmations from.
-	*
-	* Why they exist: the repo carried 14 duplicated empty/error/hint classes
-	* across four stylesheets (two of them byte-identical), two copies of the
-	* Cancel/Confirm modal, five icon-button recipes (including a class-NAME
-	* collision: `.iconButton` was a 28px circle in one sheet and a 24px square
-	* in another) and five chip/toggle recipes. These components own those
-	* pictures ONCE, cut to the plugin's native scale (see
-	* `docs/plans/2026-09-27-files-changes-uiux.md` §1): 12px body, 11px meta,
-	* 28px controls/rows, 2/3/4/8px radii, one accent.
-	*
-	* Skin contract: every paint comes from `kit.module.css` and resolves to a
-	* `--dsw-*` / `--ds-*` token (`tests/theme.spec.ts` scans the sheet).
-	*/
-	/**
-	* A 32px (`md`), 26px (`sm`), or 20px (`xs`) square glyph button — the ONE
-	* icon button of the plugin. Callers that need a pressed state pass `active`;
-	* the danger tone only recolors the glyph/hover, never the geometry.
-	*/
 	const IconButton = (0, react.forwardRef)((props, ref) => {
 		const { icon, label, title, onClick, size = "md", active, disabled, danger, className, ...nativeProps } = props;
 		return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
@@ -23879,7 +19468,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			children: icon
 		});
 	});
-	/** A shared text action. Busy actions keep their label and width while waiting. */
 	const ActionButton = (0, react.forwardRef)(({ variant = "outline", busy, disabled, className, children, type = "button", size = "md", danger, ...props }, ref) => {
 		return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
 			...props,
@@ -23905,11 +19493,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			})]
 		});
 	});
-	/**
-	* A small toggle chip (filters, list switches). `count` renders as a trailing
-	* figure in the meta rung; the chip's rest / hover / selected states are three
-	* different pictures (a bare fill swap reads as hover).
-	*/
 	function Chip(props) {
 		const { children, active, count, title, disabled, onClick, className, ...data } = props;
 		return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
@@ -23932,13 +19515,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			})]
 		});
 	}
-	/**
-	* The ONE download affix: a real anchor carrying `download`, so the file goes
-	* to disk instead of opening a tab. `button` is the bordered pill a fallback
-	* pane offers as its way out; `inline` is the underlined escape hatch a notice
-	* bar puts beside its sentence. Four surfaces cut this recipe by hand before
-	* (binary download, media fallback, PDF toolbar, large-file notice).
-	*/
 	function DownloadLink(props) {
 		const { href, children, variant = "button", className } = props;
 		return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("a", {
@@ -23948,11 +19524,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			children
 		});
 	}
-	/**
-	* The plugin's state lines: empty / loading / error / warn / hint.
-	* `tone` picks the geometry (`page` = centered 16px block, `well` = the
-	* compact 4/12/8 line inside a list, `inline` = 10px micro copy).
-	*/
 	function Notice(props) {
 		const tone = props.tone ?? "well";
 		if (props.kind === "loading") return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(LoadingIndicator, {
@@ -24051,7 +19622,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	};
 	//#endregion
 	//#region src/client/ui/patterns.tsx
-	/** The one empty state: glyph, one-line title, optional description, actions. */
 	function EmptyState({ icon, title, description, actions, tone = "well", className, ...dataProps }) {
 		return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 			...dataProps,
@@ -24122,9 +19692,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	collectStyle("@bundsh/sidebar/select-menu.module.css", ".EUAEpa_root{width:100%;min-width:0;max-width:100%;display:flex}.EUAEpa_trigger{justify-content:space-between;align-items:center;gap:var(--ds-sidebar-space-2);text-align:start;cursor:pointer;width:100%;display:inline-flex;}.EUAEpa_triggerSm{min-height:var(--ds-sidebar-control-sm);padding:2px 8px;font-size:12px}.EUAEpa_trigger:hover,.EUAEpa_trigger[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-label-tertiary)}.EUAEpa_trigger:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}.EUAEpa_trigger:disabled{opacity:.4;cursor:default}.EUAEpa_trigger>svg{flex:none}.EUAEpa_label{text-overflow:ellipsis;white-space:nowrap;text-align:start;flex:1;min-width:0;overflow:hidden}.EUAEpa_list{overscroll-behavior:contain;max-width:calc(100vw - 24px);max-height:min(320px,100dvh - 24px);overflow-y:auto}.EUAEpa_optionCopy{flex-direction:column;gap:2px;min-width:0;display:flex}.EUAEpa_optionDescription{color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxs-12);white-space:normal;overflow-wrap:anywhere}@media (pointer:coarse){.EUAEpa_trigger{min-height:44px}}");
 	["EUAEpa_label"].join(" "), ["EUAEpa_list"].join(" "), ["EUAEpa_optionCopy"].join(" "), ["EUAEpa_optionDescription"].join(" "), ["EUAEpa_root"].join(" "), ["EUAEpa_trigger", kit_module_css_default["input"]].join(" "), ["EUAEpa_triggerSm"].join(" ");
 	//#endregion
-	//#region src/client/ui/select-menu.tsx
-	/** Shared single and multiple choice control with host placement and keyboard behavior. */
-	//#endregion
 	//#region \0bundsh-css:src/client/ui/sidebar-toolbar.module.css.mjs
 	collectStyle("@bundsh/sidebar/sidebar-toolbar.module.css", ".-QydeG_toolbar{box-sizing:border-box;flex:none;align-items:center;gap:4px;min-width:0;min-height:32px;padding:0 8px;display:flex}.-QydeG_start{flex:1;align-items:center;gap:4px;min-width:0;display:flex}.-QydeG_end{flex:none;align-items:center;gap:2px;display:flex}@media (pointer:coarse){.-QydeG_toolbar{min-height:44px}}");
 	["-QydeG_end"].join(" "), ["-QydeG_start"].join(" "), ["-QydeG_toolbar"].join(" ");
@@ -24133,64 +19700,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	collectStyle("@bundsh/sidebar/source-switcher.module.css", "._3Y0Zxq_root{width:100%;min-width:0;display:block;container-type:inline-size}._3Y0Zxq_wide{min-width:0;display:block}._3Y0Zxq_narrow{min-width:0;display:none}._3Y0Zxq_tabs{box-sizing:border-box;width:100%}._3Y0Zxq_tabs>[role=tab]{flex-basis:auto;font-size:12px}._3Y0Zxq_tabLabel{justify-content:center;align-items:center;gap:6px;min-width:0;max-width:100%;display:inline-flex}._3Y0Zxq_tabIcon{flex:none;align-items:center;display:inline-flex}._3Y0Zxq_tabIcon svg{display:block}._3Y0Zxq_tabText{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}._3Y0Zxq_select{border-color:var(--dsw-alias-border-l1);background:0 0;justify-content:flex-start;gap:4px;width:100%;min-height:26px;padding:2px 6px;font-size:12px;font-weight:500;line-height:16px;display:flex}._3Y0Zxq_select>svg:last-child{margin-inline-start:auto}@media (hover:none),(pointer:coarse){._3Y0Zxq_select{min-height:44px}}@container (width<=519px){._3Y0Zxq_wide{display:none}._3Y0Zxq_narrow{display:block}}");
 	["_3Y0Zxq_narrow"].join(" "), ["_3Y0Zxq_root"].join(" "), ["_3Y0Zxq_select"].join(" "), ["_3Y0Zxq_tabIcon"].join(" "), ["_3Y0Zxq_tabLabel"].join(" "), ["_3Y0Zxq_tabText"].join(" "), ["_3Y0Zxq_tabs"].join(" "), ["_3Y0Zxq_wide"].join(" ");
 	//#endregion
-	//#region src/client/ui/source-switcher.tsx
-	/**
-	* The shared single-source switcher: a full-width segmented track when the
-	* surface is wide enough, and the same values as a select on narrow surfaces
-	* (the Linear/VSCode rule: never a row of clipped buttons).
-	*
-	* Both forms render from ONE item list; CSS container queries pick the visible
-	* one, so no measurement observer is involved. The hidden form is
-	* `display: none` and therefore out of the tab order.
-	*/
-	//#endregion
-	//#region src/client/ui/use-scroll-load.ts
-	/**
-	* `useScrollLoad`: fetch the next page when the end sentinel approaches.
-	*
-	* The hook is deliberately caller-driven: it never owns a cursor, a page
-	* store or an in-flight latch. It only answers "the reader is near the end
-	* and the owner says another page exists" by invoking `onLoad`; the owner's
-	* synchronous in-flight guard is the single authority on duplicate requests.
-	*
-	* Three independent paths keep a list filled:
-	* - an IntersectionObserver on the sentinel, rooted at the scroll box;
-	* - a scroll listener on that box as the fallback (and the only path where
-	*   IntersectionObserver is unavailable);
-	* - one short-list fill at effect time, skipped while the box has no layout
-	*   (a hidden native-tab body reports `clientHeight === 0`).
-	*
-	* The effect is torn down when `enabled`/`hasMore` goes false, `loading`
-	* changes, or the component unmounts. `version` is the owner's re-arm key: a
-	* new page (or a filter reset) bumps it so the observer is recreated and the
-	* sentinel is evaluated again.
-	*/
-	//#endregion
 	//#region \0bundsh-css:src/client/ui/workbench-section.module.css.mjs
 	collectStyle("@bundsh/sidebar/workbench-section.module.css", ".KPJdxW_root{box-sizing:border-box;flex-direction:column;width:100%;min-width:0;min-height:0;display:flex}.KPJdxW_root[data-open=true]{flex:auto}.KPJdxW_root[data-open=false]{flex:none}.KPJdxW_root[data-size=compact][data-open=true]{flex:0 auto;max-height:40%}.KPJdxW_header{box-sizing:border-box;min-height:var(--ds-workbench-bar,28px);height:var(--ds-workbench-bar,28px);border-top:1px solid var(--dsw-alias-border-l2);background:0 0;flex:none;align-items:center;display:flex}.KPJdxW_heading{min-width:0;font:inherit;flex:auto;margin:0}.KPJdxW_toggle{box-sizing:border-box;width:100%;min-width:0;min-height:var(--ds-workbench-bar,28px);color:var(--dsw-alias-label-secondary);text-align:left;cursor:pointer;background:0 0;border:0;border-radius:0;align-items:center;gap:6px;padding:0 8px;font-size:13px;font-weight:500;line-height:20px;display:flex}.KPJdxW_toggle:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.KPJdxW_toggle:active{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary)}.KPJdxW_toggle:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,var(--dsw-alias-label-primary));outline-offset:-2px}.KPJdxW_root[data-level=\"1\"]>.KPJdxW_header .KPJdxW_toggle{padding-inline-start:20px}.KPJdxW_chevron{width:12px;height:20px;color:var(--dsw-alias-label-tertiary);flex:none;justify-content:center;align-items:center;display:inline-flex}.KPJdxW_chevron svg{flex:none;display:block}.KPJdxW_icon{color:var(--dsw-alias-label-secondary);flex:none;justify-content:center;align-items:center;display:inline-flex}.KPJdxW_icon svg{flex:none;width:14px;height:14px;display:block}.KPJdxW_title{text-overflow:ellipsis;white-space:nowrap;flex:auto;min-width:0;overflow:hidden}.KPJdxW_count{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;flex:none;padding:0 2px;font-size:11px;line-height:16px}.KPJdxW_actions{flex:none;align-items:center;gap:2px;padding-inline-end:6px;display:flex}.KPJdxW_body{box-sizing:border-box;flex-direction:column;flex:auto;min-width:0;min-height:0;display:flex}.KPJdxW_body[hidden]{display:none}@media (hover:none),(pointer:coarse){.KPJdxW_header,.KPJdxW_toggle{min-height:44px}}@media (prefers-reduced-motion:reduce){.KPJdxW_toggle{transition:none}}");
 	["KPJdxW_actions"].join(" "), ["KPJdxW_body"].join(" "), ["KPJdxW_chevron"].join(" "), ["KPJdxW_count"].join(" "), ["KPJdxW_header"].join(" "), ["KPJdxW_heading"].join(" "), ["KPJdxW_icon"].join(" "), ["KPJdxW_root"].join(" "), ["KPJdxW_title"].join(" "), ["KPJdxW_toggle"].join(" ");
 	//#endregion
-	//#region src/client/ui/workbench-section.tsx
-	/**
-	* One collapsible workbench section: the VSCode-style `>` bar.
-	*
-	* The header is a native button inside its heading, so Enter/Space activation,
-	* focus order and the pressed/expanded announcement come from the platform.
-	* `actions` sit BESIDE that button (never inside it): a toolbar control must
-	* stay clickable without collapsing or expanding the section.
-	*
-	* The body stays mounted while collapsed (`hidden`), which is what lets a
-	* caller's draft — a range form, a search box, an uncommitted selection — come
-	* back exactly as it was left. The owning page controls `open`; this component
-	* only requests the next value through `onOpenChange`.
-	*/
-	//#endregion
 	//#region \0bundsh-css:src/client/ui/workbench-stack.module.css.mjs
 	collectStyle("@bundsh/sidebar/workbench-stack.module.css", ".K66Joa_stack{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow-y:auto}.K66Joa_stackPane{flex:none;min-width:0;display:flex}.K66Joa_stackPane>*{width:100%;min-width:0}.K66Joa_stackPane[data-expanded=true]{flex:1 0 112px;min-height:112px}.K66Joa_stackPane[data-sizing=content][data-expanded=true]{flex:none;min-height:0}.K66Joa_sash{cursor:row-resize;touch-action:none;box-sizing:border-box;background:var(--dsw-alias-border-l2) content-box;outline:none;flex:0 0 7px;padding-block:3px;position:relative}.K66Joa_sash+.K66Joa_stackPane>div>div:first-child{border-top:0}.K66Joa_sash:hover,.K66Joa_sash:focus-visible,.K66Joa_sash:active{background-color:var(--ds-sidebar-accent)}@media (pointer:coarse){.K66Joa_stackPane[data-expanded=true]{flex-basis:156px;min-height:156px}.K66Joa_sash{flex-basis:14px;padding-block:6px 7px}}");
 	["K66Joa_sash"].join(" "), ["K66Joa_stack"].join(" "), ["K66Joa_stackPane"].join(" ");
-	//#endregion
-	//#region src/client/ui/workbench-stack.tsx
-	/** A vertical workbench stack. A sash redistributes only the two nearest open sections. */
 	//#endregion
 	//#region \0bundsh-css:src/client/selection/selection-actions.module.css.mjs
 	collectStyle("@bundsh/sidebar/selection-actions.module.css", ".T1eBRa_surface{display:contents}.T1eBRa_floating{z-index:1100;flex-direction:column;align-items:center;gap:6px;max-width:calc(100vw - 16px);display:flex;position:fixed}.T1eBRa_above{transform:translate(-50%,calc(-100% - 8px))}.T1eBRa_below{transform:translate(-50%,8px)}.T1eBRa_pillBar{corner-shape:round;background:var(--dsw-alias-button-floating-fill);max-width:calc(100vw - 16px);box-shadow:var(--dsw-shadow-lv2);color:var(--dsw-alias-label-primary);border:0;border-radius:999px;align-items:center;display:inline-flex;overflow:hidden}.T1eBRa_pillAction{box-sizing:border-box;min-height:28px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13);white-space:nowrap;cursor:pointer;background:0 0;border:0;border-radius:0;justify-content:center;align-items:center;gap:4px;padding:5px 10px;display:inline-flex}.T1eBRa_pillAction:disabled{opacity:.55;cursor:default}@media (hover:hover){.T1eBRa_pillAction:hover:not(:disabled){background:var(--dsw-alias-button-floating-hover)}}.T1eBRa_pillAction:focus-visible{background:var(--dsw-alias-button-floating-hover);outline:none}@media (pointer:coarse){.T1eBRa_pillAction{min-height:36px;padding:8px 12px}}.T1eBRa_panel{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-1));min-width:0;color:var(--dsw-alias-label-primary);box-shadow:var(--ds-sidebar-shadow-floating);font:var(--dsw-font-xxs-12);flex-direction:column;display:flex;overflow:hidden}.T1eBRa_panel [data-menu-material]{background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-1))}.T1eBRa_editPanel{gap:8px;padding:10px}.T1eBRa_editRow{align-items:center;gap:6px;min-width:0;display:flex}.T1eBRa_editInput{flex:1;min-width:0}.T1eBRa_chips{scrollbar-width:thin;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0;display:flex;overflow-x:auto}.T1eBRa_resultView{overflow:hidden}.T1eBRa_translation{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;min-height:0;font:var(--dsw-font-xxs-12);flex:1;padding:10px 12px;line-height:18px;overflow-y:auto}.T1eBRa_diff{min-height:0;font-family:var(--ds-font-family-code,monospace);user-select:text;flex:1;padding:0;font-size:11px;line-height:17px;overflow-y:auto}.T1eBRa_diffRow{align-items:flex-start;gap:6px;padding:0 10px;display:flex}.T1eBRa_diffSign{text-align:center;user-select:none;flex:none;width:1em;font-weight:700}.T1eBRa_diffText{white-space:pre-wrap;overflow-wrap:anywhere;flex:1;min-width:0}.T1eBRa_diffContext{color:var(--dsw-alias-label-secondary)}.T1eBRa_diffDel{color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent)}.T1eBRa_diffAdd{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, transparent)}.T1eBRa_resultFooter{border-top:1px solid var(--dsw-alias-border-l1);flex:none;justify-content:flex-end;align-items:center;gap:6px;padding:6px 8px;display:flex}.T1eBRa_pillLoading{flex:none}.T1eBRa_editPanel .T1eBRa_error{margin:0}.T1eBRa_resultFooter+.T1eBRa_error{margin:0 8px 6px}.T1eBRa_error{color:var(--dsw-alias-state-error-primary);font:var(--dsw-font-xxs-12);white-space:normal;align-items:center;gap:8px;display:flex}.T1eBRa_errorText{overflow-wrap:anywhere;flex:1;min-width:0}.T1eBRa_errorCard{border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);max-width:min(320px,100vw - 16px);box-shadow:var(--dsw-shadow-lv2);border-radius:8px;padding:6px 10px}");
@@ -24223,12 +19739,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	};
 	//#endregion
 	//#region src/client/selection/selection-actions.tsx
-	/**
-	* The menu over a text selection in the editor: insert into the conversation,
-	* translate, or rewrite. The menu never touches the composer draft or the
-	* document itself: inserting goes through the handler the page installs, and a
-	* rewrite changes the editor only after the reader accepted its diff.
-	*/
 	const SELECTION_BRIDGE_KEY = Symbol.for("@bundsh/sidebar.selection-bridge");
 	function selectionBridge() {
 		const page = globalThis;
@@ -24274,7 +19784,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return chips;
 	}
-	/** The menu, which the editor renders in a portal. */
 	function SelectionActionMenu(props) {
 		const { sessionId, selection, reference, left, top, bottom } = props;
 		const settings = useSelectionMenuSettings();
@@ -24721,36 +20230,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/shell/theme.ts
-	/**
-	* Live theme access for surfaces that cannot consume the token colors
-	* directly — xterm's palette and CodeMirror's theme extensions need concrete
-	* values, but the app's scheme flips at runtime (ui-layout's ThemePresenter
-	* projects prefers-color-scheme and the user's choice onto
-	* body[data-ds-dark-theme] and html { color-scheme }). This module reads the
-	* resolved scheme and token values, and notifies subscribers on flips, so
-	* the terminal and the editor re-theme in place instead of freezing in the
-	* scheme they happened to be created under.
-	*/
-	/**
-	* Whether the app shell resolved to the dark scheme.
-	*
-	* The presenter sets `html { color-scheme }` together with the body palette
-	* attribute, so a set color-scheme means the decision is authoritative (an
-	* absent attribute is then LIGHT even when the OS prefers dark — the user
-	* chose light). Before the presenter has run, fall back to the OS media
-	* query as the best guess.
-	*/
 	function isDarkScheme() {
 		if (typeof document === "undefined") return true;
 		if (document.documentElement.style.colorScheme !== "") return document.body.hasAttribute("data-ds-dark-theme");
 		return typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches;
 	}
-	/**
-	* Subscribe to color-scheme flips (the presenter toggles the body
-	* attribute). The callback fires after the attribute changed; re-read the
-	* scheme inside it.
-	* @returns the disposer.
-	*/
 	function subscribeColorScheme(callback) {
 		if (typeof document === "undefined") return () => {};
 		const observer = new MutationObserver(() => {
@@ -24766,38 +20250,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/sidechat/conversation-draft.ts
-	/**
-	* The separating space an append needs on its left — one space, but never
-	* doubled against existing whitespace. Both the string append and the span
-	* channel (which does no splice math of its own) obey this single rule. A
-	* blank draft takes no separator: it is replaced outright.
-	*/
 	function leadFor(draft) {
 		if (draft.trim() === "") return "";
 		return /\s$/.test(draft) ? "" : " ";
 	}
-	/** `draft` with `text` appended behind one separating space when needed. */
 	function appendText(draft, text) {
 		return `${draft}${leadFor(draft)}${text}`;
 	}
-	/**
-	* Fold one clipboard-projection offset to its detect-projection twin.
-	*
-	* The host maintains two coordinate systems over the same document: the
-	* clipboard projection (`InputState.draft`, `occurrences`) expands every chip
-	* to its whole `clipboardText`, while the detect projection — the one every
-	* insert/replace event's `span` must speak — collapses each chip to a single
-	* placeholder character. Deriving a span from a draft offset without folding
-	* therefore overshoots by `length - 1` per chip, and the host rejects the
-	* out-of-range span (`applied = false`) — the second chip insert of a session
-	* would silently fail.
-	*
-	* An offset inside a chip's expansion snaps to that chip's trailing edge: the
-	* host only ever replaces whole chips, never splits one. An offset exactly at
-	* a chip's START resolves to the position BEFORE the chip — the host's own
-	* `detectOffsetOfClipboardOffset` reads that case as "inside" and returns the
-	* trailing edge, which would move a caret one chip too far right.
-	*/
 	function foldClipboardOffset(draft, occurrences, offset) {
 		const target = Math.max(0, Math.min(offset, draft.length));
 		let shrink = 0;
@@ -24811,17 +20270,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return target - shrink;
 	}
-	/**
-	* The detect-projection offset that appends at the document end, or
-	* `undefined` when it cannot be derived.
-	*
-	* `foldClipboardOffset` alone is not enough: a command chip (`/goal `, present
-	* while `phase === 'claimed'`) collapses to one detect character but never
-	* appears in `occurrences` — the host only collects reference chips. The chip
-	* covers `claim.token.trimEnd()`; its separator remains a separate text node,
-	* so only the command's own characters
-	* fold away and one placeholder takes their place.
-	*/
 	function appendOffset(snapshot) {
 		const { draft, claim } = snapshot;
 		const occurrences = snapshot.occurrences ?? [];
@@ -24833,19 +20281,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			length: occurrence.length
 		})), rest.length);
 	}
-	/**
-	* Mint one reference chip through the host's own `insertReference` — the
-	* same facade method the native `@` picker's event listener calls, so the
-	* composer shows a compact chip while the model receives `reference.text`.
-	* The host runs its own admission-phase and revision guards and reports
-	* whether the edit applied.
-	*
-	* The chip's `clipboardText` is the compact `label`, not the full payload —
-	* see {@link PendingReference.clipboardText}.
-	*
-	* Returns false when the host refused the insert (stale revision, a frozen
-	* submission phase, or no chip channel at all) so the caller can fall back.
-	*/
 	function insertDraftReference(ctx, sessionId, reference) {
 		let before;
 		try {
@@ -24893,11 +20328,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return revisionChanged(ctx, sessionId, before);
 		}
 	}
-	/**
-	* Whether the session's draft revision moved past `revision` — the only
-	* trustworthy success signal after an exception swallowed the host's answer.
-	* A missing service or snapshot counts as "no evidence of success".
-	*/
 	function revisionChanged(ctx, sessionId, revision) {
 		try {
 			const actx = ctx.sessions.scope(sessionId);
@@ -24909,14 +20339,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return false;
 		}
 	}
-	/**
-	* Append `text` to the session's composer draft. Returns false — and logs —
-	* when the conversation service or the session scope is unavailable.
-	*
-	* The host composer is a Lexical contenteditable with no caret API on this
-	* face, so this appends at the end; a mid-draft insert would need the caret
-	* the host does not publish here.
-	*/
 	function appendToDraft(ctx, sessionId, text) {
 		let before;
 		try {
@@ -24958,41 +20380,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return revisionChanged(ctx, sessionId, before);
 		}
 	}
-	/**
-	* Insert one reference as a chip, degrading to its plain-text form when the
-	* host has no chip channel or refuses the insert. This is the ONE place the
-	* fallback policy lives: the explorer's `@` button and the viewer selection
-	* popup both come through here.
-	*/
 	function insertReferenceOrText(ctx, sessionId, reference) {
 		return insertDraftReference(ctx, sessionId, reference) || appendToDraft(ctx, sessionId, reference.text);
 	}
 	//#endregion
 	//#region src/client/sidechat/quote-flash.ts
-	/**
-	* The landing flash: when a navigation lands the editor on a source range
-	* (a quote chip's lines), those lines wash in the theme's hover-accent color
-	* and fade out, so the span reads at a glance instead of a caret somewhere.
-	*
-	* The mechanism is a CodeMirror StateField carrying the flash's doc range plus
-	* a decorations facet rendering one line class per line; the flash clears
-	* itself (the caller owns the timer). Colors come from the skin tokens — a
-	* decoration class must be a literal name, so the rule lives outside the CSS
-	* module and is injected once per document on the first flash.
-	*/
-	/** The injected stylesheet's element id (one per document). */
 	const QUOTE_FLASH_STYLE_ID = "dsh-quote-flash-style";
-	/**
-	* How long a flash stays up before the caller clears it (ms). The CSS fade is
-	* slightly shorter, so the class removal never cuts a visible color change.
-	*/
 	const QUOTE_FLASH_MS = 2400;
-	/**
-	* Inject the flash stylesheet once per document (idempotent). The wash is the
-	* skin's hover accent — the same token the search panel's active line uses —
-	* mixed toward transparent so the text underneath stays readable; a reduced-
-	* motion reader gets a static tint (the flash still clears on its timer).
-	*/
 	function ensureQuoteFlashStyle() {
 		if (typeof document === "undefined") return;
 		if (document.getElementById("dsh-quote-flash-style") !== null) return;
@@ -25009,14 +20403,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		].join("");
 		document.head.appendChild(style);
 	}
-	/**
-	* Clamp a flash line range to the document.
-	* @param docLines - the document's line count (the 1-based world).
-	* @param line - the 1-based start line.
-	* @param lineEnd - the 1-based end line (`undefined` = the start line alone).
-	* @returns the clamped first/last line numbers, or `undefined` when the start
-	*   lies outside the document (nothing to flash).
-	*/
 	function clampQuoteRange(docLines, line, lineEnd) {
 		if (!(line >= 1) || line > docLines) return void 0;
 		return {
@@ -25024,9 +20410,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			last: Math.min(Math.max(lineEnd ?? line, line), docLines)
 		};
 	}
-	/** The flash a viewer owes: a doc range, or `undefined` to clear. */
 	const quoteFlashEffect = StateEffect.define();
-	/** The flash's live range, mapped through document edits between flashes. */
 	const quoteFlashField = StateField.define({
 		create: () => null,
 		update(value, tr) {
@@ -25039,7 +20423,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			};
 		}
 	});
-	/** Renders the flash as one line decoration per line of the range. */
 	const quoteFlashHighlight = EditorView.decorations.compute([quoteFlashField], (state) => {
 		const range = state.field(quoteFlashField);
 		if (range === null) return Decoration.none;
@@ -25049,14 +20432,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		for (let number = first; number <= last; number++) marks.push(Decoration.line({ class: "cm-quote-flash" }).range(state.doc.line(number).from));
 		return Decoration.set(marks, true);
 	});
-	/**
-	* Flash one source line range in the live view and clear it after
-	* {@link QUOTE_FLASH_MS}.
-	* @param view - the editor view.
-	* @param line - the 1-based start line.
-	* @param lineEnd - the 1-based end line (`undefined` = the start line alone).
-	* @returns the clear timer, or `undefined` when the range did not fit.
-	*/
 	function flashQuoteLines(view, line, lineEnd) {
 		const range = clampQuoteRange(view.state.doc.lines, line, lineEnd);
 		if (range === void 0) return void 0;
@@ -25073,60 +20448,23 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			} catch {}
 		}, QUOTE_FLASH_MS);
 	}
-	/** Whether a view has been destroyed (its dom left the document). */
 	function viewDestroyed(view) {
 		return view.dom.isConnected === false;
 	}
 	//#endregion
 	//#region src/client/sidechat/selection-payload.ts
-	/**
-	* Pure payload builders for the "add selection to conversation" popup in the
-	* text viewers (markdown preview + the catch-all code viewer). Everything
-	* here is string math — no React, no ctx — so the unit tests cover it
-	* directly.
-	*
-	* Insert shape (agreed with the product owner):
-	* - The compact chip label is `相对路径:起止行`; the complete selection is
-	*   carried in a fenced payload expanded only when the message is sent.
-	* - Selection length never silently turns the payload into a path-only hint.
-	* - The path is relative to the session cwd (the same projection the
-	*   explorer's @ button uses); an unknown cwd falls back to the absolute
-	*   path.
-	* - Line numbers: single-line selections write `path:12`, multi-line write
-	*   `path:12-15`. The markdown preview cannot map rendered DOM back to
-	*   source lines directly, so it reverse-searches the selected text in the
-	*   source and only reports lines on an unambiguous hit (see
-	*   {@link linesOfSelection}).
-	*
-	* The two halves travel separately (see {@link PendingReference}).
-	*/
-	/**
-	* The fence info line: `rel[:start[-end]]` — lines are omitted entirely
-	* when unknown (the preview reverse-search missed).
-	*/
 	function headerOf(path, cwd, lines) {
 		const rel = cwd !== void 0 ? relativeTo(cwd, path) : path;
 		if (lines === void 0) return rel;
 		if (lines.end > lines.start) return `${rel}:${lines.start}-${lines.end}`;
 		return `${rel}:${lines.start}`;
 	}
-	/**
-	* The chip label's identity: `file Lstart[-end]` — the file's basename plus
-	* the line span, mirroring the header's line variants (a single line keeps
-	* just `Lstart`; unknown lines drop the `L` part). Deliberately NO sequence
-	* number: file+lines IS the identity, so deleting a chip from the draft can
-	* never leave a numbering gap — the next quote simply names itself again.
-	*/
 	function whereOf(path, lines) {
 		const file = path.replace(/\\/g, "/").split("/").at(-1) ?? path;
 		if (lines === void 0) return file;
 		if (lines.end > lines.start) return `${file} L${lines.start}-${lines.end}`;
 		return `${file} L${lines.start}`;
 	}
-	/**
-	* The composer payload keeps a compact chip label and complete model text.
-	* No file appearance is attached: a fenced selection is not an openable path.
-	*/
 	function buildSelectionInsert(path, cwd, lines, selected) {
 		const header = headerOf(path, cwd, lines);
 		return {
@@ -25134,20 +20472,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			text: `\`\`\`${header}\n${selected}\n\`\`\``
 		};
 	}
-	/** 1-based line number of a character index in a text. */
 	function lineAt(source, index) {
 		let line = 1;
 		for (let i = 0; i < index && i < source.length; i++) if (source[i] === "\n") line++;
 		return line;
 	}
-	/**
-	* Reverse-map a rendered-DOM selection back to source line numbers. The
-	* preview selection is plain text (block boundaries come out as `\n`), so
-	* this is a best-effort substring search: a single trailing newline is
-	* stripped first (DOM block selections tend to carry one), and only an
-	* EXACTLY-ONE occurrence yields lines — an ambiguous or missing match
-	* returns null (the header then carries the path without line numbers).
-	*/
 	function linesOfSelection(source, selected) {
 		const text = selected.endsWith("\n") ? selected.slice(0, -1) : selected;
 		if (text === "") return null;
@@ -25161,48 +20490,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/sidechat/selection-popup.ts
-	/**
-	* The floating "add selection to conversation" popup shared by the text
-	* viewers (markdown preview + the catch-all code viewer): a viewport-anchored
-	* button portaled to `document.body`, kept alive across the selection gesture
-	* and committed on click.
-	*
-	* Dismissal contract (fixes upstream issue #425): the popup must never
-	* outlive its editor surface. The sidebar keeps every tab MOUNTED — switching
-	* tabs only flips the pane cell to `display:none` and collapsing the panel
-	* translates it off-screen — while the portaled `position:fixed` button stays
-	* pinned to its viewport anchor, ignoring both. The caller already hides on
-	* surface scrolls, selection collapse and mode flips; this hook adds the
-	* global dismissal that covers everything else:
-	*
-	* - any `mousedown` outside the button (tab bar, composer, another pane,
-	*   the collapse toggle, …) closes it;
-	* - `Escape` closes it;
-	* - the document going hidden (`visibilitychange`) or the window losing
-	*   focus closes it;
-	* - an `IntersectionObserver` on the editor surface closes it as soon as the
-	*   surface leaves the viewport — the tab-switch (`display:none`) and
-	*   panel-collapse (translated off-screen) paths have no DOM events of their
-	*   own, so the geometry signal is the only reliable one.
-	*
-	* The button's own `mousedown` is never treated as an outside click: the
-	* caller preventDefaults it to keep the selection/caret alive until the
-	* click commits (the hook's capture-phase listener runs first and must not
-	* hide for it).
-	*/
 	function useSelectionPopup(options) {
 		const onCommitRef = (0, react.useRef)(options.onCommit);
 		const getSurfaceRef = (0, react.useRef)(options.getSurface);
 		onCommitRef.current = options.onCommit;
 		getSurfaceRef.current = options.getSurface;
 		const [popup, setPopup] = (0, react.useState)(null);
-		/** Live mirror for click/event-time reads (no re-render race). */
 		const popupRef = (0, react.useRef)(null);
-		/** The portaled button itself (for the outside-click guard). */
 		const buttonRef = (0, react.useRef)(null);
-		/** The whole popup surface (a menu may be wider than its legacy button). */
 		const popupSurfaceRef = (0, react.useRef)(null);
-		/** The surface visibility observer (created lazily on open). */
 		const observerRef = (0, react.useRef)(null);
 		const show = (insert, left, top, selection = typeof insert === "string" ? insert : "", bottom = top) => {
 			const next = {
@@ -25284,21 +20580,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/sidechat/selection-quote.ts
-	/** The input-trigger source name the quote chips route by. */
 	const QUOTE_SOURCE = "betterSidebarQuote";
-	/** localStorage key for the quote record store (FIFO, see module doc). */
 	const QUOTE_STORE_KEY = "bundsh-sidebar:quote-refs";
 	const records = /* @__PURE__ */ new Map();
-	/**
-	* Monotonic chip numbering; restored from the store so numbers keep growing
-	*  across reloads instead of colliding with chips still in old drafts.
-	*/
 	let nextN = 1;
 	let storeLoaded = false;
-	/**
-	* Read the persisted store into memory. Safe to call repeatedly: the merge is
-	* idempotent and `nextN` never moves backwards.
-	*/
 	function readStoreIntoMemory() {
 		try {
 			if (typeof localStorage === "undefined") return;
@@ -25313,7 +20599,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 		} catch {}
 	}
-	/** First-load wrapper (startup and insert paths). */
 	function loadStore() {
 		if (storeLoaded) return;
 		storeLoaded = true;
@@ -25324,14 +20609,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		const record = value;
 		return typeof record.id === "string" && typeof record.sessionId === "string" && typeof record.n === "number" && typeof record.path === "string" && typeof record.text === "string" && typeof record.label === "string" && typeof record.clipboardText === "string";
 	}
-	/**
-	* Persist the store, dropping the oldest records beyond {@link QUOTE_STORE_CAP}.
-	* @returns whether the store really reached `localStorage`. `false` means the
-	*   record must NOT become a chip: the other module instance (the core bundle
-	*   registers the source, the editor chunk inserts) resolves refs through this
-	*   store, so an unpersisted record would be a silent dead chip and the codec
-	*   would block the send.
-	*/
 	function saveStore() {
 		try {
 			if (typeof localStorage === "undefined") return false;
@@ -25346,23 +20623,14 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return false;
 		}
 	}
-	/** The chip's `ref` — unique across reloads via the number plus a random suffix. */
 	function quoteId(n) {
 		return `q${n}-${Math.random().toString(36).slice(2, 6)}`;
 	}
-	/**
-	* Resolve one quote record by chip `ref`. The persisted store is re-read on
-	* every resolve: the record may have been written by the other bundle
-	* instance, whose in-memory map this instance never sees directly.
-	* @param ref - the chip's reference id.
-	* @returns the record, or `undefined` when it is not (or no longer) stored.
-	*/
 	function resolveQuote(ref) {
 		loadStore();
 		readStoreIntoMemory();
 		return records.get(ref);
 	}
-	/** Build the source object the host registers (one per module instance). */
 	function createQuoteSource(ctx) {
 		return {
 			trigger: "@",
@@ -25397,31 +20665,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 		};
 	}
-	/** Whether a quote source is live (ours or the other bundle instance's). */
 	let sourceReady = false;
-	/**
-	* The disposer of the source THIS instance registered. `undefined` while the
-	*  live source is BORROWED (the other module instance owns it — duplicate
-	*  registration is a real error in the host, see `tryRegisterOnce`).
-	*/
 	let registeredDisposer;
-	/**
-	* Whether the live source is the other instance's (readiness is a borrow,
-	*  and every commit re-probes for the moment that owner releases it).
-	*/
 	let borrowed = false;
-	/**
-	* One synchronous registration attempt. Duplicate tolerance here is about the
-	* BORROWED case, not about calling `registerSource` twice: this module ships
-	* in both the core bundle and the editor chunk (two independent module
-	* instances), so the host's "already registered" error usually means the other
-	* instance owns the live source — inserts and click routing work identically
-	* either way. But the borrowing instance holds no disposer, so it cannot learn
-	* when that owner unregisters (a fiber disposal does not reach it): readiness
-	* is therefore re-probed on every commit that does not own the source, and a
-	* released slot is taken over instead of leaving a dead chip behind. Every
-	* outcome logs; nothing stays silent.
-	*/
 	function tryRegisterOnce(ctx) {
 		if (sourceReady && registeredDisposer !== void 0) return true;
 		try {
@@ -25445,26 +20691,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return false;
 		}
 	}
-	/**
-	* The legacy 500-unit bound for a STORED quote payload (never the live
-	*  popup payload): past it the record and the fallback keep the header line.
-	*/
 	const QUOTE_TEXT_LIMIT = 500;
-	/** The reduced payload a quote record/fallback stores for one selection. */
 	function reducedSelectionText(sel) {
 		return sel.text.length > QUOTE_TEXT_LIMIT ? headerOf(sel.path, sel.cwd, sel.lines) : buildSelectionInsert(sel.path, sel.cwd, sel.lines, sel.text).text;
 	}
-	/**
-	* Register the selection as a quote record and insert its chip into the
-	* session's composer draft. Returns false — leaving the draft untouched —
-	* when chips are unavailable, the record cannot be persisted (quota / private
-	* mode), or the host refuses the insert; the caller then falls back to
-	* {@link quoteFallbackInsert}.
-	* @param ctx - the client context.
-	* @param sessionId - the session whose composer receives the chip.
-	* @param sel - the selection the viewer's popup committed.
-	* @returns whether the chip landed in the draft.
-	*/
 	function insertQuoteChip(ctx, sessionId, sel) {
 		if (!sourceReady || registeredDisposer === void 0) {
 			if (!sourceReady) console.info("[bundsh-sidebar] quote source not ready at commit, re-registering");
@@ -25512,43 +20742,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/editor/cm-search.ts
-	/**
-	* Find-in-file for the sidebar editor: CodeMirror's own search extension,
-	* wired into every TextEditor view (code and markdown alike, edit and
-	* preview mode — the extension lives in the shared base extension list, not
-	* in an editable-only branch).
-	*
-	* Three pieces:
-	*  - `search({ top: true })` pins the panel to the TOP of the editor
-	*    (CodeMirror's default is the bottom), so it reads like a browser/IDE
-	*    find bar and never covers the caret's line.
-	*  - `keymap.of(searchKeymap)` binds the upstream default keys: Mod-f opens
-	*    the panel, Mod-g / Shift-Mod-g jump next/previous, Mod-Alt-g goes to a
-	*    line, Escape closes. The editor's own keymap is registered AFTER this
-	*    one, so upstream bindings never shadow it (the only shared key is
-	*    Escape, and `closeSearchPanel` returns false when no panel is open —
-	*    the editor's `simplifySelection` still runs then).
-	*  - the panel's copy comes from the `phrases` facet, which CodeMirror reads
-	*    at panel-build time. The facet is part of the EditorState, so a language
-	*    switch must reconfigure it — {@link CmSearchPhrases} is that
-	*    compartment (the document, history, and keymaps survive).
-	*
-	* The panel chrome is re-themed with the app's design tokens
-	* ({@link cmSearchTheme}): CodeMirror's stock panel paints its own light
-	* palette (`&light` selectors resolve as light because the editor theme does
-	* not declare `dark`), which would sit as a gray/white box inside a
-	* dark-mode sidebar. Only the token-driven chrome is overridden — the match
-	* highlight overlays stay CodeMirror's translucent defaults, which read on
-	* both schemes.
-	*/
-	/**
-	* CodeMirror's own phrase keys → this plugin's dictionary keys. The keys are
-	* the exact literals @codemirror/search looks up (see its SearchPanel /
-	* announceMatch / gotoLine panel); `$` inside a value is CodeMirror's
-	* placeholder, replaced with the caller's argument when the phrase is
-	* resolved (`EditorState.phrase`), so the dictionary entries keep it
-	* verbatim.
-	*/
 	function searchPhrases() {
 		return {
 			"Find": t("searchFind"),
@@ -25570,7 +20763,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			"go": t("searchGo")
 		};
 	}
-	/** The search panel chrome on design tokens (no hardcoded colors). */
 	const cmSearchTheme = EditorView.theme({
 		".cm-panels.cm-panels-top": {
 			backgroundColor: "var(--dsw-alias-bg-layer-2)",
@@ -25609,12 +20801,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		".cm-panel.cm-search [name=close]:hover": { color: "var(--dsw-alias-label-primary)" },
 		".cm-panel.cm-search label": { color: "var(--dsw-alias-label-secondary)" }
 	});
-	/**
-	* The scheme-independent part of the find-in-file wiring: the top-pinned
-	* panel, its theme, and the upstream search keymap. The localized phrases
-	* are added separately through {@link CmSearchPhrases} (they are the only
-	* piece a language switch reconfigures).
-	*/
 	function cmSearchExtensions() {
 		return [
 			search({ top: true }),
@@ -25622,52 +20808,21 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			keymap.of(searchKeymap)
 		];
 	}
-	/**
-	* A Compartment holding the localized `phrases` facet. Created once per
-	* editor view; a language switch dispatches `reconfigure()` on it, which
-	* rebuilds the panel copy on its next open without touching the document,
-	* undo history, or keymaps.
-	*/
 	var CmSearchPhrases = class {
 		compartment = new Compartment();
-		/** `of(...)` payload for EditorState.create. */
 		of() {
 			return this.compartment.of(EditorState.phrases.of(searchPhrases()));
 		}
-		/** Re-resolve the panel copy for the current language. */
 		reconfigure() {
 			return this.compartment.reconfigure(EditorState.phrases.of(searchPhrases()));
 		}
 	};
 	//#endregion
 	//#region src/client/editor/one-dark-palette.ts
-	/**
-	* The single source for the syntax color families the app's code surfaces
-	* use: one-dark for the dark scheme, one-light for the light scheme. Two
-	* lazy-chunk consumers assemble their theme objects from these constants —
-	* the terminal's curated ANSI 16 (terminal-view.tsx) and CodeMirror's
-	* highlight rules (cm-themes.ts) — so a family color is defined exactly
-	* once and the two views can never drift apart.
-	*
-	* The palette holds only the syntax hues; surface colors (background,
-	* foreground, caret, gutter) are theme-token driven and selection tints /
-	* token-fallback colors stay with their consumers (they are not part of
-	* the designed syntax families).
-	*
-	* Chunk boundary: this module is inlined into BOTH lazy chunks that import
-	* it (terminal and editor) — the constants are plain strings, the per-chunk
-	* copy is a few hundred bytes, and no cross-chunk import is introduced. The
-	* core bundle does not (and must not) import this module.
-	*/
-	/** one-dark family (dark scheme) syntax hues. */
 	const ONE_DARK = {
-		/** Editor-background tone; ANSI black. */
 		black: "#282c34",
-		/** Default foreground gray; ANSI white. */
 		gray: "#abb2bf",
-		/** Comment gray; ANSI bright black. */
 		faintGray: "#5c6370",
-		/** Pure white; ANSI bright white and the invalid-token color. */
 		white: "#ffffff",
 		red: "#e06c75",
 		green: "#98c379",
@@ -25675,20 +20830,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		blue: "#61afef",
 		magenta: "#c678dd",
 		cyan: "#56b6c2",
-		/** Numbers, bools, atoms, attribute names. */
 		orange: "#d19a66"
 	};
-	/** one-light family (light scheme) syntax hues. */
 	const ONE_LIGHT = {
-		/** Foreground dark; ANSI black and the operator color. */
 		black: "#383a42",
-		/** Comment gray; ANSI white. */
 		gray: "#a0a1a7",
-		/** ANSI bright black. */
 		faintGray: "#4f525e",
-		/** Pure white; the invalid-token color (stays white in light for contrast). */
 		white: "#ffffff",
-		/** Off-white; ANSI bright white. */
 		offWhite: "#fafafa",
 		red: "#e45649",
 		green: "#50a14f",
@@ -25696,24 +20844,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		blue: "#0184bc",
 		magenta: "#a626a4",
 		cyan: "#0997b3",
-		/** Numbers and attribute names. */
 		orange: "#986801",
-		/** Markdown links — the light family's dedicated link blue (dark rides blue). */
 		link: "#4078f2"
 	};
 	//#endregion
 	//#region src/client/editor/cm-themes.ts
-	/**
-	* CodeMirror 6 theme pieces for the sidebar editor. The editor surface
-	* (background, caret, gutter) rides the DSH theme tokens so it blends with
-	* the panel in both schemes; only the syntax token colors need concrete
-	* values, and those come from the same designed syntax families the app's
-	* code surfaces use — one-dark for dark, one-light for light
-	* (one-dark-palette.ts, shared with the terminal's ANSI palette). The
-	* scheme flip reconfigures these via a compartment (see TextEditor), so
-	* the document, undo history and scroll survive re-theming.
-	*/
-	/** Token-driven surface shared by both schemes (pure CSS values). */
 	const cmSurfaceTheme = EditorView.theme({
 		"&": {
 			height: "100%",
@@ -25732,14 +20867,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			border: "none"
 		}
 	});
-	/** Scheme-specific surface tints (selection, active line). */
 	function cmSurfaceTint(dark) {
 		return EditorView.theme({
 			".cm-selectionBackground, .cm-focused .cm-selectionBackground, ::selection": { backgroundColor: dark ? "rgba(255,255,255,0.22)" : "rgba(0,0,0,0.12)" },
 			".cm-activeLine, .cm-activeLineGutter": { backgroundColor: dark ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.03)" }
 		});
 	}
-	/** one-dark syntax rules (mirrors @codemirror/theme-one-dark; hues from one-dark-palette.ts). */
 	const HIGHLIGHTS_DARK = [
 		{
 			tag: tags$1.comment,
@@ -25826,7 +20959,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			textDecoration: "underline wavy"
 		}
 	];
-	/** one-light syntax rules (the light counterpart; hues from one-dark-palette.ts). */
 	const HIGHLIGHTS_LIGHT = [
 		{
 			tag: tags$1.comment,
@@ -25913,79 +21045,37 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			textDecoration: "underline wavy"
 		}
 	];
-	/** The scheme-dependent extension pair (surface tint + syntax highlight). */
 	function cmThemeExtensions(dark) {
 		return [cmSurfaceTint(dark), syntaxHighlighting(HighlightStyle.define(dark ? HIGHLIGHTS_DARK : HIGHLIGHTS_LIGHT))];
 	}
-	/**
-	* A Compartment holding the two scheme-dependent extensions. Created once
-	* per editor view; a scheme flip dispatches `reconfigure(dark)` on it, so
-	* the document, undo history, scroll and keymaps survive re-theming.
-	*/
 	var CmThemeCompartment = class {
 		compartment = new Compartment();
-		/** `of(...)` payload for EditorState.create. */
 		of(dark) {
 			return this.compartment.of(cmThemeExtensions(dark));
 		}
-		/** Reconfigure for a new scheme. */
 		reconfigure(dark) {
 			return this.compartment.reconfigure(cmThemeExtensions(dark));
 		}
 	};
 	//#endregion
 	//#region src/client/editor/editor-draft-backup.ts
-	/**
-	* Durable backups of unsaved editor drafts.
-	*
-	* Why this exists: the two host-owned paths that can take an editor tab away
-	* without asking are not interceptable with a confirmation.
-	*
-	* - The native right column's tab strip (its × / middle click / context menu /
-	*   page.close) runs `ctx.sidebarRight.registerCloseHandler` before removing
-	*   the record, but that hook is a synchronous CLEANUP callback
-	*   ("Failure preserves the tab"), not a confirmation channel: vetoing means
-	*   throwing, which the host logs as "Sidebar tab close failed:" and which
-	*   escapes from `replaceTab` and the public `close()` callers. It may flush a
-	*   draft, never ask.
-	* - The Desktop shell quits on its own (Electron main intercepts `before-quit`
-	*   and the page receives no cancellable quit event), so Cmd+Q cannot show a
-	*   page-level prompt either.
-	*
-	* The remaining protection is to keep the draft somewhere that survives both:
-	* a small localStorage entry keyed by `sessionId::path`, offered back when the
-	* same file is opened again (TextEditor shows the restore prompt).
-	*
-	* Cost rules (steady-state):
-	* - Writing is a single trailing throttle armed only by an edit and disarmed
-	*   by the flush; idle tabs hold no timer and no polling is added.
-	* - At most {@link DRAFT_BACKUP_LIMIT} drafts and {@link DRAFT_BACKUP_TOTAL_CHARS}
-	*   characters live in storage; the oldest entry is evicted first (FIFO).
-	* - A draft larger than {@link DRAFT_BACKUP_CHARS} is not stored at all (a
-	*   single entry would evict the whole budget).
-	* - An entry is deleted the moment its draft stops being unsaved (save, or a
-	*   confirmed discard) and when the throttle is cleared.
-	*/
-	/** localStorage prefix; every key under it is one of our drafts. */
 	const STORAGE_PREFIX = "bundsh-sidebar:draft:";
-	/** Delay after an edit before the draft is written. */
 	const DRAFT_BACKUP_THROTTLE_MS = 1e3;
-	/** How many live editor sources are remembered (open editor bodies). */
-	const SOURCE_LIMIT = 32;
-	/**
-	* One mounted editor's live text reader, keyed by `sessionId::path`.
-	* Reading at flush time (rather than per keystroke) keeps the backup free of
-	* the O(document) stringification the editor deliberately avoids on every key.
-	*/
-	const sources = /* @__PURE__ */ new Map();
-	/** Keys whose draft changed since the last write. */
-	const pending = /* @__PURE__ */ new Set();
-	let timer = null;
-	/** The map/storage key of one draft: ids and paths only mean something in a session. */
+	const DATABASE = "bundsh-sidebar";
+	const DRAFTS = "drafts";
+	const SHARED_KEY = Symbol.for("@bundsh/sidebar.draft-backups");
+	const shared = globalThis[SHARED_KEY] ??= {
+		sources: /* @__PURE__ */ new Map(),
+		pending: /* @__PURE__ */ new Set(),
+		timer: null,
+		kept: /* @__PURE__ */ new Map(),
+		listeners: /* @__PURE__ */ new Set(),
+		database: null
+	};
+	const { sources, pending, kept, listeners } = shared;
 	function keyOf(sessionId, path) {
 		return `${sessionId}::${path}`;
 	}
-	/** localStorage, when this runtime has it (specs, SSR). */
 	function storage() {
 		try {
 			return typeof localStorage === "undefined" ? void 0 : localStorage;
@@ -25993,82 +21083,148 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return;
 		}
 	}
-	/** One stored entry; malformed values are treated as absent. */
+	function parseDraft(value) {
+		if (typeof value !== "object" || value === null) return void 0;
+		const { text, savedAt, baseMtimeMs } = value;
+		if (typeof text !== "string" || typeof savedAt !== "number") return void 0;
+		return typeof baseMtimeMs === "number" ? {
+			text,
+			savedAt,
+			baseMtimeMs
+		} : {
+			text,
+			savedAt
+		};
+	}
 	function readStored(key) {
-		const raw = storage()?.getItem(STORAGE_PREFIX + key);
-		if (raw === void 0 || raw === null) return void 0;
 		try {
-			const parsed = JSON.parse(raw);
-			if (typeof parsed !== "object" || parsed === null) return void 0;
-			const { text, savedAt, baseMtimeMs } = parsed;
-			if (typeof text !== "string" || typeof savedAt !== "number") return void 0;
-			return typeof baseMtimeMs === "number" ? {
-				text,
-				savedAt,
-				baseMtimeMs
-			} : {
-				text,
-				savedAt
-			};
+			const raw = storage()?.getItem(STORAGE_PREFIX + key);
+			return typeof raw === "string" ? parseDraft(JSON.parse(raw)) : void 0;
 		} catch {
 			return;
 		}
 	}
-	/** Every stored key with its timestamp, oldest first. */
-	function storedDrafts(store) {
-		const entries = [];
-		for (let index = 0; index < store.length; index += 1) {
-			const key = store.key(index);
-			if (key === null || !key.startsWith(STORAGE_PREFIX)) continue;
-			const entry = readStored(key.slice(21));
-			entries.push({
-				key,
-				savedAt: entry?.savedAt ?? 0,
-				chars: entry?.text.length ?? 0
-			});
-		}
-		return entries.sort((left, right) => left.savedAt - right.savedAt);
+	function newest(key) {
+		const stored = readStored(key);
+		const other = kept.get(key)?.draft;
+		return stored === void 0 || other !== void 0 && other.savedAt >= stored.savedAt ? other : stored;
 	}
-	/** Evict the oldest entries until both budgets hold. */
-	function evict(store) {
-		const entries = storedDrafts(store);
-		let chars = entries.reduce((sum, entry) => sum + entry.chars, 0);
-		while (entries.length > 0 && (entries.length > 8 || chars > 6e5)) {
-			const oldest = entries.shift();
-			if (oldest === void 0) break;
-			store.removeItem(oldest.key);
-			chars -= oldest.chars;
-		}
-	}
-	/** Persist one draft, dropping older ones when storage is full. */
-	function writeDraft(key, text, baseMtimeMs) {
+	function writeStored(key, draft) {
 		const store = storage();
-		if (store === void 0) return;
-		if (text.length === 0 || text.length > 2e5) return;
-		if (readStored(key)?.text === text) return;
-		const payload = JSON.stringify({
-			text,
-			savedAt: Date.now(),
-			baseMtimeMs
-		});
-		try {
-			store.setItem(STORAGE_PREFIX + key, payload);
-		} catch {
-			const older = storedDrafts(store).filter((entry) => entry.key !== STORAGE_PREFIX + key);
-			for (const entry of older) store.removeItem(entry.key);
-			try {
-				store.setItem(STORAGE_PREFIX + key, payload);
-			} catch {
-				return;
-			}
+		if (store === void 0 || draft.text.length > 2e5) return false;
+		let [count, chars] = [1, draft.text.length];
+		for (let index = 0; index < store.length; index += 1) {
+			const other = store.key(index);
+			if (other === null || !other.startsWith(STORAGE_PREFIX) || other === STORAGE_PREFIX + key) continue;
+			count += 1;
+			chars += readStored(other.slice(21))?.text.length ?? 0;
 		}
-		evict(store);
+		if (count > 8 || chars > 6e5) return false;
+		try {
+			store.setItem(STORAGE_PREFIX + key, JSON.stringify(draft));
+			return true;
+		} catch {
+			return false;
+		}
 	}
-	/** Write every pending draft now (the close / unload flush). */
+	function openDatabase() {
+		if (shared.database !== null) return shared.database;
+		const opening = new Promise((resolve, reject) => {
+			const request = indexedDB.open(DATABASE, 1);
+			request.onupgradeneeded = () => {
+				request.result.createObjectStore(DRAFTS);
+			};
+			request.onerror = () => {
+				reject(request.error);
+			};
+			request.onsuccess = () => {
+				const forget = () => {
+					shared.database = null;
+				};
+				request.result.onclose = forget;
+				request.result.onversionchange = () => {
+					request.result.close();
+					forget();
+				};
+				resolve(request.result);
+			};
+		});
+		shared.database = opening;
+		opening.catch(() => {
+			shared.database = null;
+		});
+		return opening;
+	}
+	async function transact(run) {
+		const database = await openDatabase();
+		await new Promise((resolve, reject) => {
+			const transaction = database.transaction(DRAFTS, "readwrite");
+			transaction.oncomplete = () => {
+				resolve();
+			};
+			transaction.onabort = () => {
+				reject(transaction.error);
+			};
+			run(transaction.objectStore(DRAFTS));
+		});
+	}
+	function removeKept(key) {
+		transact((drafts) => {
+			drafts.delete(key);
+		}).catch(() => {});
+	}
+	function notify() {
+		for (const listener of [...listeners]) listener();
+	}
+	function keep(key, draft) {
+		const entry = {
+			draft,
+			state: "writing"
+		};
+		if (kept.get(key)?.state === "failed") entry.state = "failed";
+		kept.set(key, entry);
+		transact((drafts) => {
+			drafts.put(draft, key);
+		}).then(() => {
+			entry.state = "stored";
+			const old = readStored(key);
+			if (old !== void 0 && old.savedAt <= draft.savedAt) storage()?.removeItem(STORAGE_PREFIX + key);
+			for (const [name, other] of kept) if (other === entry && !sources.has(name)) kept.delete(name);
+			notify();
+		}, (error) => {
+			console.error("[bundsh-sidebar] an unsaved draft has no backup:", error);
+			entry.state = "failed";
+			const name = [...kept].find(([, other]) => other === entry)?.[0];
+			if (name !== void 0) {
+				storage()?.removeItem(STORAGE_PREFIX + name);
+				removeKept(name);
+			}
+			notify();
+		});
+	}
+	function writeDraft(key, text, baseMtimeMs) {
+		const previous = newest(key);
+		const entry = kept.get(key);
+		if (previous?.text === text && entry?.state !== "failed") return;
+		const draft = {
+			text,
+			savedAt: Math.max(Date.now(), (previous?.savedAt ?? 0) + 1),
+			...baseMtimeMs === void 0 ? {} : { baseMtimeMs }
+		};
+		if (!writeStored(key, draft)) {
+			keep(key, draft);
+			return;
+		}
+		if (entry !== void 0) {
+			kept.delete(key);
+			removeKept(key);
+			notify();
+		}
+	}
 	function flushDraftBackups() {
-		if (timer !== null) {
-			clearTimeout(timer);
-			timer = null;
+		if (shared.timer !== null) {
+			clearTimeout(shared.timer);
+			shared.timer = null;
 		}
 		const keys = [...pending];
 		pending.clear();
@@ -26078,17 +21234,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (text !== null && text !== void 0) writeDraft(key, text, source?.readBase?.() ?? void 0);
 		}
 	}
-	/**
-	* Remember one mounted editor's live text and return its disposer.
-	*
-	* The reader runs at flush time and must answer `null` once its editor is
-	* gone, so a flush after an unmount can never write a destroyed view's text.
-	* @param sessionId - the session owning the tab.
-	* @param path - the file the draft belongs to.
-	* @param read - the live document's text, or null.
-	* @param readBase - the mtime the live document is based on, stored with the draft.
-	* @returns the disposer (idempotent; a newer source for the same file wins).
-	*/
 	function registerDraftSource(sessionId, path, read, readBase) {
 		const key = keyOf(sessionId, path);
 		const source = {
@@ -26096,51 +21241,39 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			readBase
 		};
 		sources.set(key, source);
-		if (sources.size > SOURCE_LIMIT) {
-			const oldest = sources.keys().next().value;
-			if (oldest !== void 0 && oldest !== key) sources.delete(oldest);
-		}
 		return () => {
-			if (sources.get(key) === source) sources.delete(key);
+			if (sources.get(key) !== source) return;
+			sources.delete(key);
+			setTimeout(() => {
+				const state = kept.get(key)?.state;
+				if (!sources.has(key) && (state === "stored" || state === "loaded")) kept.delete(key);
+			}, 0);
 		};
 	}
-	/**
-	* Mark one draft as changed; a single shared throttle writes the pending set
-	* once {@link DRAFT_BACKUP_THROTTLE_MS} has passed since the first change.
-	* @param sessionId - the session owning the tab.
-	* @param path - the file the draft belongs to.
-	*/
 	function scheduleDraftBackup(sessionId, path) {
 		const key = keyOf(sessionId, path);
 		if (!sources.has(key)) return;
 		pending.add(key);
-		if (timer !== null) return;
-		timer = setTimeout(() => {
-			timer = null;
+		if (shared.timer !== null) return;
+		shared.timer = setTimeout(() => {
+			shared.timer = null;
 			flushDraftBackups();
 		}, DRAFT_BACKUP_THROTTLE_MS);
 	}
-	/**
-	* Whether two spellings are the SAME document — byte-equal, or equal once
-	*  line endings are normalized CRLF/CR → LF. Line endings are not content:
-	*  CodeMirror keeps every document with `\n` endings whatever the file used,
-	*  so the live document of a freshly opened CRLF file differs from the bytes
-	*  it was loaded from by line endings alone.
-	*/
 	function sameDocument(a, b) {
 		return a === b || a.replace(/\r\n?/g, "\n") === b.replace(/\r\n?/g, "\n");
 	}
-	/**
-	* The pending draft of one file, if its content differs from the bytes on
-	* disk (line endings aside, see {@link sameDocument}); otherwise the stale
-	* entry is dropped.
-	* @param sessionId - the session owning the tab.
-	* @param path - the file the draft belongs to.
-	* @param content - the bytes just loaded from disk.
-	* @returns the stored text, or null.
-	*/
+	function draftBackupFailed(sessionId, path) {
+		return kept.get(keyOf(sessionId, path))?.state === "failed";
+	}
+	function subscribeDraftBackups(listener) {
+		listeners.add(listener);
+		return () => {
+			listeners.delete(listener);
+		};
+	}
 	function readDraftBackup(sessionId, path, content) {
-		const entry = readStored(keyOf(sessionId, path));
+		const entry = newest(keyOf(sessionId, path));
 		if (entry === void 0) return null;
 		if (sameDocument(entry.text, content)) {
 			clearDraftBackup(sessionId, path);
@@ -26148,20 +21281,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return entry.text;
 	}
-	/**
-	* The mtime one file's stored draft was typed against.
-	* @param sessionId - the session owning the tab.
-	* @param path - the file the draft belongs to.
-	* @returns the baseline, or undefined when the entry carries none.
-	*/
 	function draftBackupBaseMtime(sessionId, path) {
-		return readStored(keyOf(sessionId, path))?.baseMtimeMs;
+		return newest(keyOf(sessionId, path))?.baseMtimeMs;
 	}
-	/** Drop one file's backup (saved, discarded, or restored). Idempotent. */
 	function clearDraftBackup(sessionId, path) {
 		const key = keyOf(sessionId, path);
 		pending.delete(key);
 		storage()?.removeItem(STORAGE_PREFIX + key);
+		removeKept(key);
+		if (kept.delete(key)) notify();
 	}
 	//#endregion
 	//#region \0bundsh-css:src/client/editor/editor.module.css.mjs
@@ -26244,66 +21372,18 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	};
 	//#endregion
 	//#region src/client/editor/editor-git-gutter.ts
-	/**
-	* The editor's uncommitted-change gutter (issue #212), kept deliberately
-	* close to what VS Code shows and nothing more: the line-number gutter tints
-	* a changed line's number, a 2px bar sits at the left edge of the numbers
-	* (added / modified / deleted), and hovering a line reveals that line's
-	* blame as a PLAIN TEXT tooltip (author · time, then the commit summary). No
-	* end-of-line author widget, no badges, no animation, no gradient.
-	*
-	* Three rules shape the wiring:
-	*  - ONE git status source, and it is READ-ONLY here: `useGitStatus` (the
-	*    plugin's shared store, also behind the file tree's ink) decides WHICH
-	*    files changed and whether a file is untracked; this module never starts a
-	*    second poller AND never owns the shared one — it subscribes with
-	*    `poll: false` and refreshes on its own events (a file open, a save). The
-	*    line map itself comes from `git diff --no-color` through the existing
-	*    unified-diff parser (`diff/rows.ts`), so a line's class is git's own
-	*    answer — context rows are never marked.
-	*  - Only the `code` viewer carries the extensions (the caller passes null
-	*    for every other viewer and when the user switched the feature off), and
-	*    the bar/number colors come from the same `--dsw-alias-state-*` tones the
-	*    file tree already uses for its rows.
-	*  - Blame is fetched ON HOVER for the hovered line only, memoized per
-	*    session + path + line. Scrolling never re-requests a range, a file is
-	*    never prefetched, and the memo is dropped whenever the file's change set
-	*    is recomputed OR cleared — a new diff means new commits may be involved,
-	*    and a vanished diff (the file was committed or discarded) must not leave
-	*    the pre-commit line answering the next hover.
-	*/
-	/**
-	* The line-number ink of each class (the file tree's own tone mapping:
-	*  added/untracked green, modified amber, deleted red).
-	*/
 	const GIT_LINE_CLASS = {
 		add: editor_module_css_default.editorGitAdd ?? "",
 		mod: editor_module_css_default.editorGitMod ?? "",
 		del: editor_module_css_default.editorGitDel ?? ""
 	};
-	/** The class of the thin left bar's filled element, per class. */
 	const GIT_BAR_CLASS = {
 		add: editor_module_css_default.editorGitBarAdd ?? "",
 		mod: editor_module_css_default.editorGitBarMod ?? "",
 		del: editor_module_css_default.editorGitBarDel ?? ""
 	};
-	/** Structural class of the bar gutter (also the DOM hook tests query). */
 	const GIT_BAR_GUTTER_CLASS = "cm-dsh-git-gutter";
 	const EMPTY_KINDS = /* @__PURE__ */ new Map();
-	/**
-	* The changed NEW-side lines of a `git diff` patch, as line number → class.
-	*
-	* The patch is read through the shared unified-diff engine, so the pairing
-	* rules (a rewritten line is one `mod`, not a `del` plus an `add`) are the
-	* same ones every other diff surface in the plugin renders. Deletions have no
-	* line of their own on the new side: each unpaired deletion is anchored to
-	* the line ABOVE the gap — where VS Code draws it too — and to line 1 when
-	* the deleted run sits at the head of the file. Context rows contribute
-	* nothing, and the anchor never overwrites a line an addition or a rewrite
-	* already claimed.
-	* @param diffText - `git diff --no-color` output (unified, `-U3`).
-	* @returns the changed lines (1-based, worktree side).
-	*/
 	function gitLineKinds(diffText) {
 		const kinds = /* @__PURE__ */ new Map();
 		if (diffText === "") return kinds;
@@ -26322,14 +21402,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return kinds;
 	}
-	/** Every line of a file that git does not track yet is an addition. */
 	function addedLineKinds(lineCount) {
 		const kinds = /* @__PURE__ */ new Map();
 		for (let line = 1; line <= lineCount; line += 1) kinds.set(line, "add");
 		return kinds;
 	}
 	const setGitLineKinds = StateEffect.define();
-	/** The changed lines of the open buffer (empty while the file is clean). */
 	const gitLineKindsField = StateField.define({
 		create: () => EMPTY_KINDS,
 		update: (value, transaction) => {
@@ -26338,10 +21416,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return next;
 		}
 	});
-	/**
-	* Marker carrying the line-number ink; `gutterLineClass` copies its class
-	*  onto every gutter element of that line (numbers included).
-	*/
 	var GitNumberMarker = class GitNumberMarker extends GutterMarker {
 		elementClass;
 		constructor(kind) {
@@ -26352,7 +21426,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return other instanceof GitNumberMarker && other.elementClass === this.elementClass;
 		}
 	};
-	/** Marker carrying the thin bar element drawn inside the bar gutter. */
 	var GitBarMarker = class GitBarMarker extends GutterMarker {
 		kind;
 		constructor(kind) {
@@ -26376,7 +21449,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return RangeSet.of(ranges, true);
 	});
-	/** The bar gutter, ordered BEFORE the line numbers by the caller. */
 	const gitBarGutter = gutter({
 		class: `${editor_module_css_default.editorGitBarGutter ?? ""} ${GIT_BAR_GUTTER_CLASS}`,
 		lineMarker: (view, block) => {
@@ -26386,19 +21458,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		lineMarkerChange: (update) => update.startState.field(gitLineKindsField) !== update.state.field(gitLineKindsField),
 		initialSpacer: () => new GitBarMarker(null)
 	});
-	/**
-	* The blame tooltip's surface. CodeMirror's own base theme paints
-	* `.cm-tooltip` light gray (`#f5f5f5` over `#bbb`, hardcoded), which on a dark
-	* skin is a light box holding light label text — so the one tooltip this
-	* editor can show takes its surface from the same tokens as every other
-	* layer.
-	*/
 	const gitGutterTheme = EditorView.theme({ ".cm-tooltip": {
 		border: "1px solid var(--dsw-alias-border-l2)",
 		backgroundColor: "var(--dsw-alias-bg-layer-2)",
 		color: "var(--dsw-alias-label-primary)"
 	} });
-	/** Build the gutter extensions for one view (empty = the feature is off). */
 	function gitGutterExtensions(host) {
 		if (host === null) return [];
 		const source = (view, pos) => {
@@ -26421,43 +21485,28 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			hoverTooltip(source, { hoverTime: 250 })
 		];
 	}
-	/** Push one change set into a live view (no-op without the extensions). */
 	function applyGitLineKinds(view, kinds) {
 		if (!view.state.field(gitLineKindsField, false)) return;
 		view.dispatch({ effects: setGitLineKinds.of(kinds) });
 	}
-	/**
-	* A Compartment holding the gutter extensions. Created once per editor view;
-	* flipping the setting dispatches `reconfigure(host)`, so the document, undo
-	* history, scroll and keymaps survive (host `null` = nothing is installed and
-	* no decoration exists at all).
-	*/
 	var CmGitGutterCompartment = class {
 		compartment = new Compartment();
-		/** `of(...)` payload for EditorState.create. */
 		of(host) {
 			return this.compartment.of(gitGutterExtensions(host));
 		}
-		/** Reconfigure for a setting flip (or a new file). */
 		reconfigure(host) {
 			return this.compartment.reconfigure(gitGutterExtensions(host));
 		}
 	};
-	/** Upper bound on memoized blame lines; the whole memo is dropped past it. */
 	const BLAME_CACHE_LIMIT = 500;
 	const blameCache = /* @__PURE__ */ new Map();
 	function blameKey(sessionId, path, line) {
 		return `${sessionId}\u0000${path}\u0000${String(line)}`;
 	}
-	/** Drop the memo of one file (its change set was recomputed or cleared). */
 	function forgetBlame(sessionId, path) {
 		const prefix = `${sessionId}\u0000${path}\u0000`;
 		for (const key of [...blameCache.keys()]) if (key.startsWith(prefix)) blameCache.delete(key);
 	}
-	/**
-	* Blame one line, or null when git has no answer (untracked file, no
-	*  repository, command failure) — the tooltip then simply never shows.
-	*/
 	function loadBlameLine(scope, path, line) {
 		const key = blameKey(scope.sessionId, path, line);
 		const memo = blameCache.get(key);
@@ -26467,7 +21516,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		blameCache.set(key, pending);
 		return pending;
 	}
-	/** The tooltip body: plain text, two lines (who/when, then the summary). */
 	function blameTooltipDom(entry) {
 		const dom = document.createElement("div");
 		dom.className = editor_module_css_default.editorBlame ?? "";
@@ -26483,12 +21531,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return dom;
 	}
-	/**
-	* The changed lines of the open file, from the SHARED git status store (which
-	* decides whether the file is modified at all, and whether it is untracked)
-	* plus one `git diff HEAD` request per change. Clean files, unknown files and
-	* the disabled state all resolve to an empty map — no decoration.
-	*/
 	function useEditorGitGutter(options) {
 		const { enabled, visible, path, content, revision } = options;
 		const sessionId = options.scope.sessionId;
@@ -26511,12 +21553,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		const entry = active ? status.statusOf(path) : void 0;
 		const [kinds, setKinds] = (0, react.useState)(EMPTY_KINDS);
 		const refresh = status.refresh;
-		/**
-		* One event-driven re-read when the gutter's question changes: a DIFFERENT
-		* file, or the SAME file after a save. Deliberately not on mount — when no
-		* other surface holds the status, `retain` has already fetched one answer,
-		* and a second request in the same commit would only duplicate that scan.
-		*/
 		const lastAsk = (0, react.useRef)(null);
 		(0, react.useEffect)(() => {
 			if (!active) return;
@@ -26562,36 +21598,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/editor/editor-live-preview.ts
-	/**
-	* Live preview for markdown: one pane, rendered like the preview, source only
-	* where the caret is (Typora / Obsidian's "live preview").
-	*
-	* The editor never stops being an editor. This is a decoration layer over the
-	* same CodeMirror document: source lines that are not touched by the caret are
-	* dressed with the preview's typography and widgets (headings, paragraphs,
-	* lists, task boxes, blockquotes, links, images, rules, GFM tables and fenced
-	* code blocks). The lines the caret or selection touches show their Markdown
-	* source so they stay editable. Nothing is replaced by a different document,
-	* so undo, selection, search, saving and the git gutter keep working.
-	*/
-	/**
-	* A stylesheet class by name. CSS Modules arrive as an index signature under
-	*  `noUncheckedIndexedAccess`, so the lookup reads `string | undefined`; the
-	*  names here are compile-time constants of this module's own stylesheet, and
-	*  the fallback keeps the class readable if the stylesheet ever drops it.
-	*/
 	function styleOf(name) {
 		return editor_module_css_default[name] ?? name;
 	}
-	/**
-	* Above this many lines the live layer stays off: the whole document is
-	*  decorated at once (see `build`), and a huge file is not what this is for.
-	*/
 	const LIVE_MAX_LINES = 5e3;
-	/**
-	* A heading level's line class. CSS modules hash these names, so the class
-	*  cannot be assembled from a string — the hashed value is read here instead.
-	*/
 	function headingClass(level) {
 		if (level === "1") return styleOf("mdliveH1");
 		if (level === "2") return styleOf("mdliveH2");
@@ -26600,7 +21610,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (level === "5") return styleOf("mdliveH5");
 		return styleOf("mdliveH6");
 	}
-	/** Marks that wrap inline content and vanish unless the caret is inside. */
 	const INLINE_MARKS = /* @__PURE__ */ new Set([
 		"EmphasisMark",
 		"StrikethroughMark",
@@ -26609,7 +21618,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	const HIDDEN = Decoration.replace({});
 	const lineClass = (cls) => Decoration.line({ class: cls });
 	const markClass = (cls) => Decoration.mark({ class: cls });
-	/** The lines the caret (or a selection) currently touches. */
 	function activeLines(state) {
 		const set = /* @__PURE__ */ new Set();
 		for (const range of state.selection.ranges) {
@@ -26619,14 +21627,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return set;
 	}
-	/** Whether any line of `[from, to]` is under the caret. */
 	function touches(state, active, from, to) {
 		const first = state.doc.lineAt(from).number;
 		const last = state.doc.lineAt(to).number;
 		for (let n = first; n <= last; n += 1) if (active.has(n)) return true;
 		return false;
 	}
-	/** The range of a node without its leading/trailing syntax marks. */
 	function inner(node) {
 		let from = node.from;
 		let to = node.to;
@@ -26639,7 +21645,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			to
 		};
 	}
-	/** The marker span of one inline node (the `**` pairs, the backticks). */
 	function markSpans(node) {
 		const spans = [];
 		let child = node.firstChild;
@@ -26652,7 +21657,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return spans;
 	}
-	/** The previous line that has visible text (skipping blank separator lines). */
 	function previousNonBlankLine(state, lineNumber) {
 		for (let n = lineNumber - 1; n >= 1; n -= 1) {
 			const line = state.doc.line(n);
@@ -26660,7 +21664,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return null;
 	}
-	/** Whether a source line is a horizontal rule (the block before a heading). */
 	const RULE_LINE = /^\s*([-*_])(\s*\1){2,}\s*$/;
 	function resolveImageSource(destination, resolve) {
 		const trimmed = destination.trim().replace(/^<|>$/g, "");
@@ -26679,7 +21682,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 	};
 	const BULLET = new BulletWidget();
-	/** A GFM task box that writes `[ ]` / `[x]` back into the source. */
 	var TaskWidget = class extends WidgetType {
 		checked;
 		at;
@@ -26713,7 +21715,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return false;
 		}
 	};
-	/** Split a table row on its unescaped pipes. */
 	function cells(line) {
 		const body = line.replace(/^\s*\|/, "").replace(/\|\s*$/, "");
 		const out = [];
@@ -26735,7 +21736,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		out.push(current.trim());
 		return out;
 	}
-	/** A GFM table block, or null when the lines are not one. */
 	function parseTable(source) {
 		const lines = source.split("\n").filter((line) => line.trim() !== "");
 		if (lines.length < 2) return null;
@@ -26759,7 +21759,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			aligns
 		};
 	}
-	/** Basic inline markdown inside a cell: `**bold**`, `*em*`, `~~del~~`, `` `code` ``. */
 	function inlineInto(target, text) {
 		const pattern = /(\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*|`[^`]+`)/g;
 		let last = 0;
@@ -26774,7 +21773,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		if (last < text.length) target.appendChild(document.createTextNode(text.slice(last)));
 	}
-	/** A rendered table; clicking it drops the caret into the source instead. */
 	var TableWidget = class extends WidgetType {
 		source;
 		at;
@@ -26831,7 +21829,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return false;
 		}
 	};
-	/** Parse a fenced code block (or an indented code block) into its info and body. */
 	function parseFence(source) {
 		const lines = source.split("\n");
 		const openMatch = /^\s*(`{3,}|~{3,})\s*([^`\s]*)/.exec(lines[0] ?? "");
@@ -26854,10 +21851,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			code: lines.slice(1, end).join("\n")
 		};
 	}
-	/**
-	* A rendered fenced code block styled like the preview; clicking it drops the
-	*  caret onto the block so editing happens on the source lines.
-	*/
 	var CodeWidget = class extends WidgetType {
 		source;
 		at;
@@ -26915,10 +21908,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return false;
 		}
 	};
-	/**
-	* A markdown image rendered from its resolved destination, or its alt text
-	*  when the destination cannot be resolved safely.
-	*/
 	var ImageWidget = class extends WidgetType {
 		src;
 		alt;
@@ -26950,10 +21939,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return false;
 		}
 	};
-	/**
-	* A horizontal rule rendered like the preview's 0.5px line; clicking it moves
-	*  the caret to its source line.
-	*/
 	var RuleWidget = class extends WidgetType {
 		at;
 		constructor(at) {
@@ -26980,26 +21965,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return false;
 		}
 	};
-	/**
-	* Build the decoration set for the whole document.
-	*
-	*  A StateField (not a ViewPlugin) is required: rendered tables, fenced code
-	*  blocks and rules are BLOCK widgets, and CodeMirror refuses block decorations
-	*  from plugins — the whole set is dropped and nothing renders. The whole
-	*  document is walked rather than the viewport for the same reason (a state
-	*  field has no viewport), so the document is parsed eagerly up to a small time
-	*  budget first.
-	*/
 	function build(state, options) {
 		if (state.doc.lines > LIVE_MAX_LINES) return Decoration.none;
 		ensureSyntaxTree(state, state.doc.length, 60);
 		const active = activeLines(state);
 		const ranges = [];
 		const lined = /* @__PURE__ */ new Set();
-		/**
-		* Ranges replaced by block widgets or shown as verbatim code source: blank
-		*  separator lines inside them must not be collapsed.
-		*/
 		const covered = [];
 		const addLines = (from, to, cls) => {
 			const last = state.doc.lineAt(to).to;
@@ -27208,11 +22179,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return Decoration.set(ranges, true);
 	}
-	/**
-	* One controller per editor view: the live StateField is bound to this
-	*  editor's image resolver / copy label, and its compartment toggles the layer
-	*  without rebuilding the view (document, undo history and scroll survive).
-	*/
 	function createLivePreview(options = {}) {
 		const field = StateField.define({
 			create: (state) => build(state, options),
@@ -27233,18 +22199,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/editor/html-preview-inline.ts
-	/**
-	* Same protocol, credentials, host and port — `URL.origin` is `null` for
-	*  custom schemes such as `dsh-app:`, so it cannot be used here.
-	*/
 	function sameOrigin(a, b) {
 		return a.protocol === b.protocol && a.username === b.username && a.password === b.password && a.hostname === b.hostname && a.port === b.port;
 	}
-	/**
-	* Resolve a same-origin resource reference. Returns undefined for empty /
-	* fragment destinations, external origins, and every non-http(s)/non-custom
-	* protocol this preview cannot inline.
-	*/
 	function inlineableUrl(reference, baseUrl) {
 		const trimmed = reference.trim();
 		if (trimmed === "" || trimmed.startsWith("#")) return void 0;
@@ -27260,27 +22217,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (!sameOrigin(url, base)) return void 0;
 		return url;
 	}
-	/** Whether a page may be given a resource of this type, which the route tells by the file's extension. */
 	function inlineableMedia(mediaType) {
 		return /^(?:text\/(?:css|javascript)$|(?:image|font|audio|video)\/)/.test(mediaType);
 	}
-	/**
-	* Whether a resolved resource URL lies inside the previewed file's own folder:
-	* same origin, the document is a `/sidebar/html/<session>/...` route, and the
-	* resource path is the document's folder prefix followed only by plain name
-	* segments. Each segment is checked DECODED, because the route decodes it
-	* before joining the path: an empty, `.` or `..` segment, or one hiding a `/`
-	* or `\` (`%2F`, `%5C`, or a raw backslash, which a non-special scheme keeps
-	* in the path), is refused. Everything else — a walk out of the folder,
-	* another session's route, `/sidebar/file` or any other same-origin endpoint —
-	* is never fetched. The folder comes from `documentUrl`, never from an
-	* authored `<base>`, so a page cannot widen it.
-	* @param resourceUrl - The absolute resource URL about to be fetched.
-	* @param documentUrl - The previewed file's absolute route URL.
-	* @param routePrefix - Path of the html route on this page, which is below the
-	*  origin root when a reverse proxy serves the app from a directory.
-	* @returns true only for a file at or below the document's folder.
-	*/
 	function insidePreviewFolder(resourceUrl, documentUrl, routePrefix) {
 		let resource;
 		let page;
@@ -27307,28 +22246,18 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return name !== "" && name !== "." && name !== ".." && !name.includes("/") && !name.includes("\\");
 		});
 	}
-	/**
-	* Base64 in bounded chunks so a multi-megabyte asset cannot overflow the
-	*  argument stack through `String.fromCharCode(...bytes)`.
-	*/
 	function bytesToBase64(bytes) {
 		let binary = "";
 		const chunk = 32768;
 		for (let offset = 0; offset < bytes.length; offset += chunk) binary += String.fromCharCode(...bytes.subarray(offset, offset + chunk));
 		return btoa(binary);
 	}
-	/** The displayable `data:` URL for one fetched resource. */
 	function dataUrlOf(resource) {
 		return `data:${resource.mediaType === "" ? "application/octet-stream" : resource.mediaType};base64,${bytesToBase64(resource.bytes)}`;
 	}
-	/** Decode a text resource (HTML is fetched separately by the caller). */
 	function decodeText(bytes) {
 		return new TextDecoder("utf-8").decode(bytes);
 	}
-	/**
-	* Per-document resource cache: the same image/CSS URL used twice is fetched
-	* once, and every failure is memoized as "not inlined" instead of retried.
-	*/
 	var ResourceCache = class {
 		fetchResource;
 		entries = /* @__PURE__ */ new Map();
@@ -27344,24 +22273,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return entry;
 		}
 	};
-	/** `url(...)` in CSS, with or without quotes. */
 	const CSS_URL_RE = /url\(\s*(?:(["'])(.*?)\1|([^'")\s]+))\s*\)/gi;
-	/** `@import "x";` / `@import url(x) screen;`. */
 	const CSS_IMPORT_RE = /@import\s+(?:url\(\s*)?(?:(["'])(.*?)\1|([^'")\s;]+))\s*(?:\)\s*)?([^;]*);/gi;
-	/** The referenced URL of one `url(...)` match. */
 	function cssUrlOf(match) {
 		return match[2] ?? match[3];
 	}
-	/**
-	* Rewrite one stylesheet's `@import` and `url(...)` references to inlined
-	* content. Imported stylesheets are recursively expanded; a cycle yields an
-	* empty expansion. Failures leave the authored reference untouched.
-	* @param css - The stylesheet source.
-	* @param cssUrl - The stylesheet's own URL (base for relative references).
-	* @param cache - Per-document resource cache.
-	* @param seen - Stylesheet URLs already on the current import chain.
-	* @returns The rewritten CSS.
-	*/
 	async function inlineCss(css, cssUrl, cache, seen = /* @__PURE__ */ new Set()) {
 		if (seen.has(cssUrl)) return "";
 		const chain = new Set(seen);
@@ -27399,7 +22315,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return urlReplacements.get(reference) ?? match;
 		});
 	}
-	/** Inline one attribute that holds a single resource URL. */
 	async function inlineAttribute(element, attribute, baseUrl, cache) {
 		const reference = element.getAttribute(attribute);
 		if (reference === null) return;
@@ -27409,10 +22324,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (resource === void 0) return;
 		element.setAttribute(attribute, dataUrlOf(resource));
 	}
-	/**
-	* Rewrite a `srcset` attribute. A value already carrying an inline/data URL
-	*  is left alone: splitting it on commas would mangle the payload.
-	*/
 	async function inlineSrcset(value, baseUrl, cache) {
 		if (/\b(?:data|blob):/i.test(value)) return value;
 		const candidates = value.split(",").map((candidate) => candidate.trim()).filter((candidate) => candidate !== "");
@@ -27433,7 +22344,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return rewritten.join(", ");
 	}
-	/** Inline one stylesheet `<link>` as a `<style>` element. */
 	async function inlineStylesheet(link, baseUrl, cache) {
 		const reference = link.getAttribute("href");
 		if (reference === null) return;
@@ -27447,7 +22357,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		style.textContent = await inlineCss(decodeText(resource.bytes), url.href, cache);
 		link.replaceWith(style);
 	}
-	/** Inline one external script as its own text. */
 	async function inlineScript(script, baseUrl, cache) {
 		const reference = script.getAttribute("src");
 		if (reference === null) return;
@@ -27464,19 +22373,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		script.removeAttribute("src");
 		script.textContent = decodeText(resource.bytes).replace(/<\/script/gi, "<\\/script");
 	}
-	/** Whether a `link` element is a stylesheet. */
 	function isStylesheet(link) {
 		return (link.getAttribute("rel") ?? "").toLowerCase().split(/\s+/).includes("stylesheet") && link.hasAttribute("href");
 	}
-	/**
-	* Build the self-contained document for one HTML file.
-	* @param html - The authored HTML text.
-	* @param documentUrl - The file's absolute route URL (the base for relatives).
-	* @param fetchResource - Resource fetcher (injected; may fail); only called
-	*  for URLs inside the document's own folder.
-	* @param routePrefix - See {@link insidePreviewFolder}.
-	* @returns The rewritten, UTF-8, self-contained HTML.
-	*/
 	async function inlineHtmlDocument(html, documentUrl, fetchResource, routePrefix) {
 		const doc = new DOMParser().parseFromString(html, "text/html");
 		const baseElement = doc.querySelector("base[href]");
@@ -27532,31 +22431,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/editor/html-preview.ts
-	/**
-	* Shared vocabulary of the sidebar's HTML preview surfaces (the editor's
-	* html viewer and the changes tab's op render preview): the sandbox tokens
-	* both preview iframes load with.
-	*/
-	/**
-	* The sandbox tokens of an HTML preview iframe. NO allow-same-origin (the
-	* preview must stay in an opaque origin — with the route's own origin it
-	* could read session data) and NO allow-top-navigation (a previewed page
-	* must not hijack the GUI).
-	*/
 	const HTML_IFRAME_SANDBOX = "allow-scripts allow-popups allow-downloads allow-modals";
 	//#endregion
 	//#region src/client/editor/html-preview-frame.tsx
-	/**
-	* The HTML preview iframe shared by the editor's html viewer and the changes
-	* tab. The frame must be self-contained: it is sandboxed, so the engine refuses
-	* its requests for its own CSS and images (see `html-preview-inline.ts`). So
-	* the trusted top frame fetches the document and its local resources, rewrites
-	* them, and frames the result as a sandboxed `blob:` document. The sandbox
-	* attribute never gains `allow-same-origin`.
-	*/
-	/** How much one preview may load. All of it is held in memory, in the page of the app. */
 	const INLINE_MAX_BYTES = 67108864;
-	/** Fetch the same-origin resources of one document for the inliner, as far as the budget goes. */
 	function resourceFetcher(page, signal) {
 		let left = INLINE_MAX_BYTES;
 		return async (href) => {
@@ -27609,11 +22487,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			};
 		};
 	}
-	/**
-	* Render the HTML preview: fetch the saved document and its local assets from
-	* the top frame, then frame an inlined blob. A fetch failure falls
-	* back to route-src rather than inventing a new error surface.
-	*/
 	function HtmlPreviewFrame(props) {
 		const { src, title, className } = props;
 		const baseUrl = props.baseUrl ?? hostHttpBase();
@@ -27667,16 +22540,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region ../../node_modules/.bun/@lezer+lr@1.4.14/node_modules/@lezer/lr/dist/index.js
-	/**
-	A parse stack. These are used internally by the parser to track
-	parsing progress. They also provide some properties and methods
-	that external code such as a tokenizer can use to get information
-	about the parse state.
-	*/
 	var Stack = class Stack {
-		/**
-		@internal
-		*/
 		constructor(p, stack, state, reducePos, pos, score, buffer, bufferBase, curContext, lookAhead = 0, parent) {
 			this.p = p;
 			this.stack = stack;
@@ -27690,38 +22554,20 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.lookAhead = lookAhead;
 			this.parent = parent;
 		}
-		/**
-		@internal
-		*/
 		toString() {
 			return `[${this.stack.filter((_, i) => i % 3 == 0).concat(this.state)}]@${this.pos}${this.score ? "!" + this.score : ""}`;
 		}
-		/**
-		@internal
-		*/
 		static start(p, state, pos = 0) {
 			let cx = p.parser.context;
 			return new Stack(p, [], state, pos, pos, 0, [], 0, cx ? new StackContext(cx, cx.start) : null, 0, null);
 		}
-		/**
-		The stack's current [context](#lr.ContextTracker) value, if
-		any. Its type will depend on the context tracker's type
-		parameter, or it will be `null` if there is no context
-		tracker.
-		*/
 		get context() {
 			return this.curContext ? this.curContext.context : null;
 		}
-		/**
-		@internal
-		*/
 		pushState(state, start) {
 			this.stack.push(this.state, start, this.bufferBase + this.buffer.length);
 			this.state = state;
 		}
-		/**
-		@internal
-		*/
 		reduce(action) {
 			var _a;
 			let depth = action >> 19, type = action & 65535;
@@ -27763,9 +22609,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			while (this.stack.length > base) this.stack.pop();
 			this.reduceContext(type, start);
 		}
-		/**
-		@internal
-		*/
 		storeNode(term, start, end, size = 4, mustSink = false) {
 			if (term == 0 && (!this.stack.length || this.stack[this.stack.length - 1] < this.buffer.length + this.bufferBase)) {
 				let top = this.buffer.length;
@@ -27801,9 +22644,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				this.buffer[index + 3] = size;
 			}
 		}
-		/**
-		@internal
-		*/
 		shift(action, type, start, end) {
 			if (action & 131072) this.pushState(action & 65535, this.pos);
 			else if ((action & 262144) == 0) {
@@ -27820,16 +22660,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				if (type <= this.p.parser.maxNode) this.buffer.push(type, start, end, 4);
 			}
 		}
-		/**
-		@internal
-		*/
 		apply(action, next, nextStart, nextEnd) {
 			if (action & 65536) this.reduce(action);
 			else this.shift(action, next, nextStart, nextEnd);
 		}
-		/**
-		@internal
-		*/
 		useNode(value, next, start) {
 			let index = this.p.reused.length - 1;
 			if (index < 0 || this.p.reused[index] != value) {
@@ -27841,9 +22675,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.buffer.push(index, start, end, -1);
 			if (this.curContext) this.updateContext(this.curContext.tracker.reuse(this.curContext.context, value, this, this.p.stream, this.pos - value.length));
 		}
-		/**
-		@internal
-		*/
 		split() {
 			let parent = this;
 			let off = parent.buffer.length;
@@ -27853,9 +22684,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			while (parent && base == parent.bufferBase) parent = parent.parent;
 			return new Stack(this.p, this.stack.slice(), this.state, this.reducePos, this.pos, this.score, buffer, base, this.curContext, this.lookAhead, parent);
 		}
-		/**
-		@internal
-		*/
 		recoverByDelete(next, nextEnd) {
 			let isNode = next <= this.p.parser.maxNode;
 			if (isNode) this.storeNode(next, this.pos, nextEnd, 4);
@@ -27863,12 +22691,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.pos = this.reducePos = nextEnd;
 			this.score -= 190;
 		}
-		/**
-		Check if the given term would be able to be shifted (optionally
-		after some reductions) on this stack. This can be useful for
-		external tokenizers that want to make sure they only provide a
-		given token when it applies.
-		*/
 		canShift(term) {
 			for (let sim = new SimulatedStack(this);;) {
 				let action = this.p.parser.stateSlot(sim.state, 4) || this.p.parser.hasAction(sim.state, term);
@@ -27877,9 +22699,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				sim.reduce(action);
 			}
 		}
-		/**
-		@internal
-		*/
 		recoverByInsert(next) {
 			if (this.stack.length >= 300) return [];
 			let nextStates = this.p.parser.nextStates(this.state);
@@ -27906,9 +22725,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return result;
 		}
-		/**
-		@internal
-		*/
 		forceReduce() {
 			let { parser } = this.p;
 			let reduce = parser.stateSlot(this.state, 5);
@@ -27928,11 +22744,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.reduce(reduce);
 			return true;
 		}
-		/**
-		Try to scan through the automaton to find some kind of reduction
-		that can be applied. Used when the regular ForcedReduce field
-		isn't a valid action. @internal
-		*/
 		findForcedReduction() {
 			let { parser } = this.p, seen = [];
 			let explore = (state, depth) => {
@@ -27954,9 +22765,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			};
 			return explore(this.state, 0);
 		}
-		/**
-		@internal
-		*/
 		forceAll() {
 			while (!this.p.parser.stateFlag(this.state, 2)) if (!this.forceReduce()) {
 				this.storeNode(0, this.pos, this.pos, 4, true);
@@ -27964,44 +22772,24 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return this;
 		}
-		/**
-		Check whether this state has no further actions (assumed to be a direct descendant of the
-		top state, since any other states must be able to continue
-		somehow). @internal
-		*/
 		get deadEnd() {
 			if (this.stack.length != 3) return false;
 			let { parser } = this.p;
 			return parser.data[parser.stateSlot(this.state, 1)] == 65535 && !parser.stateSlot(this.state, 4);
 		}
-		/**
-		Restart the stack (put it back in its start state). Only safe
-		when this.stack.length == 3 (state is directly below the top
-		state). @internal
-		*/
 		restart() {
 			this.storeNode(0, this.pos, this.pos, 4, true);
 			this.state = this.stack[0];
 			this.stack.length = 0;
 		}
-		/**
-		@internal
-		*/
 		sameState(other) {
 			if (this.state != other.state || this.stack.length != other.stack.length) return false;
 			for (let i = 0; i < this.stack.length; i += 3) if (this.stack[i] != other.stack[i]) return false;
 			return true;
 		}
-		/**
-		Get the parser used by this stack.
-		*/
 		get parser() {
 			return this.p.parser;
 		}
-		/**
-		Test whether a given dialect (by numeric ID, as exported from
-		the terms file) is enabled.
-		*/
 		dialectEnabled(dialectID) {
 			return this.p.parser.dialect.flags[dialectID];
 		}
@@ -28011,16 +22799,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		reduceContext(term, start) {
 			if (this.curContext) this.updateContext(this.curContext.tracker.reduce(this.curContext.context, term, this, this.p.stream, start));
 		}
-		/**
-		@internal
-		*/
 		emitContext() {
 			let last = this.buffer.length - 1;
 			if (last < 0 || this.buffer[last] != -3) this.storeNode(this.curContext.hash, this.reducePos, this.reducePos, -3, true);
 		}
-		/**
-		@internal
-		*/
 		emitLookAhead() {
 			let last = this.buffer.length - 1;
 			if (last < 0 || this.buffer[last] != -4) this.buffer.push(this.lookAhead, this.pos, this.pos, -4);
@@ -28032,18 +22814,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				this.curContext = newCx;
 			}
 		}
-		/**
-		@internal
-		*/
 		setLookAhead(lookAhead) {
 			if (lookAhead <= this.lookAhead) return false;
 			this.emitLookAhead();
 			this.lookAhead = lookAhead;
 			return true;
 		}
-		/**
-		@internal
-		*/
 		close() {
 			if (this.curContext && this.curContext.tracker.strict) this.emitContext();
 			if (this.lookAhead > 0) this.emitLookAhead();
@@ -28153,40 +22929,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 	};
 	const nullToken = new CachedToken();
-	/**
-	[Tokenizers](#lr.ExternalTokenizer) interact with the input
-	through this interface. It presents the input as a stream of
-	characters, tracking lookahead and hiding the complexity of
-	[ranges](#common.Parser.parse^ranges) from tokenizer code.
-	*/
 	var InputStream = class {
-		/**
-		@internal
-		*/
 		constructor(input, ranges) {
 			this.input = input;
 			this.ranges = ranges;
-			/**
-			@internal
-			*/
 			this.chunk = "";
-			/**
-			@internal
-			*/
 			this.chunkOff = 0;
-			/**
-			Backup chunk
-			*/
 			this.chunk2 = "";
 			this.chunk2Pos = 0;
-			/**
-			The character code of the next code unit in the input, or -1
-			when the stream is at the end of the input.
-			*/
 			this.next = -1;
-			/**
-			@internal
-			*/
 			this.token = nullToken;
 			this.rangeIndex = 0;
 			this.pos = this.chunkPos = ranges[0].from;
@@ -28194,9 +22945,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.end = ranges[ranges.length - 1].to;
 			this.readNext();
 		}
-		/**
-		@internal
-		*/
 		resolveOffset(offset, assoc) {
 			let range = this.range, index = this.rangeIndex;
 			let pos = this.pos + offset;
@@ -28214,25 +22962,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return pos;
 		}
-		/**
-		@internal
-		*/
 		clipPos(pos) {
 			if (pos >= this.range.from && pos < this.range.to) return pos;
 			for (let range of this.ranges) if (range.to > pos) return Math.max(pos, range.from);
 			return this.end;
 		}
-		/**
-		Look at a code unit near the stream position. `.peek(0)` equals
-		`.next`, `.peek(-1)` gives you the previous character, and so
-		on.
-		
-		Note that looking around during tokenizing creates dependencies
-		on potentially far-away content, which may reduce the
-		effectiveness incremental parsing—when looking forward—or even
-		cause invalid reparses when looking backward more than 25 code
-		units, since the library does not track lookbehind.
-		*/
 		peek(offset) {
 			let idx = this.chunkOff + offset, pos, result;
 			if (idx >= 0 && idx < this.chunk.length) {
@@ -28254,20 +22988,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (pos >= this.token.lookAhead) this.token.lookAhead = pos + 1;
 			return result;
 		}
-		/**
-		Accept a token. By default, the end of the token is set to the
-		current stream position, but you can pass an offset (relative to
-		the stream position) to change that.
-		*/
 		acceptToken(token, endOffset = 0) {
 			let end = endOffset ? this.resolveOffset(endOffset, -1) : this.pos;
 			if (end == null || end < this.token.start) throw new RangeError("Token end out of bounds");
 			this.token.value = token;
 			this.token.end = end;
 		}
-		/**
-		Accept a token ending at a specific given position.
-		*/
 		acceptTokenTo(token, endPos) {
 			this.token.value = token;
 			this.token.end = endPos;
@@ -28297,10 +23023,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return this.next = this.chunk.charCodeAt(this.chunkOff);
 		}
-		/**
-		Move the stream forward N (defaults to 1) code units. Returns
-		the new value of [`next`](#lr.InputStream.next).
-		*/
 		advance(n = 1) {
 			this.chunkOff += n;
 			while (this.pos + n >= this.range.to) {
@@ -28319,9 +23041,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.chunk = "";
 			return this.next = -1;
 		}
-		/**
-		@internal
-		*/
 		reset(pos, token) {
 			if (token) {
 				this.token = token;
@@ -28346,9 +23065,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return this;
 		}
-		/**
-		@internal
-		*/
 		read(from, to) {
 			if (from >= this.chunkPos && to <= this.chunkPos + this.chunk.length) return this.chunk.slice(from - this.chunkPos, to - this.chunkPos);
 			if (from >= this.chunk2Pos && to <= this.chunk2Pos + this.chunk2.length) return this.chunk2.slice(from - this.chunk2Pos, to - this.chunk2Pos);
@@ -28361,9 +23077,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return result;
 		}
 	};
-	/**
-	@internal
-	*/
 	var TokenGroup = class {
 		constructor(data, id) {
 			this.data = data;
@@ -28375,9 +23088,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 	};
 	TokenGroup.prototype.contextual = TokenGroup.prototype.fallback = TokenGroup.prototype.extend = false;
-	/**
-	@hide
-	*/
 	var LocalTokenGroup = class {
 		constructor(data, precTable, elseToken) {
 			this.precTable = precTable;
@@ -28402,18 +23112,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 	};
 	LocalTokenGroup.prototype.contextual = TokenGroup.prototype.fallback = TokenGroup.prototype.extend = false;
-	/**
-	`@external tokens` declarations in the grammar should resolve to
-	an instance of this class.
-	*/
 	var ExternalTokenizer = class {
-		/**
-		Create a tokenizer. The first argument is the function that,
-		given an input stream, scans for the types of tokens it
-		recognizes at the stream's position, and calls
-		[`acceptToken`](#lr.InputStream.acceptToken) when it finds
-		one.
-		*/
 		constructor(token, options = {}) {
 			this.token = token;
 			this.contextual = !!options.contextual;
@@ -28886,22 +23585,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (op.length < 3) return op;
 		return (context, arg, stack, input, pos) => op(context, arg, stack, input.reset(pos));
 	}
-	/**
-	Context trackers are used to track stateful context (such as
-	indentation in the Python grammar, or parent elements in the XML
-	grammar) needed by external tokenizers. You declare them in a
-	grammar file as `@context exportName from "module"`.
-	
-	Context values should be immutable, and can be updated (replaced)
-	on shift or reduce actions.
-	
-	The export used in a `@context` declaration should be of this
-	type.
-	*/
 	var ContextTracker = class {
-		/**
-		Define a context tracker.
-		*/
 		constructor(spec) {
 			this.start = spec.start;
 			this.shift = wrapContextOp(spec.shift);
@@ -28911,20 +23595,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.strict = spec.strict !== false;
 		}
 	};
-	/**
-	Holds the parse tables for a given grammar, as generated by
-	`lezer-generator`, and provides [methods](#common.Parser) to parse
-	content with.
-	*/
 	var LRParser = class LRParser extends Parser {
-		/**
-		@internal
-		*/
 		constructor(spec) {
 			super();
-			/**
-			@internal
-			*/
 			this.wrappers = [];
 			if (spec.version != 14) throw new RangeError(`Parser version (${spec.version}) doesn't match runtime version (14)`);
 			let nodeNames = spec.nodeNames.split(" ");
@@ -28985,9 +23658,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			for (let w of this.wrappers) parse = w(parse, input, fragments, ranges);
 			return parse;
 		}
-		/**
-		Get a goto table entry @internal
-		*/
 		getGoto(state, term, loose = false) {
 			let table = this.goto;
 			if (term >= table[0]) return -1;
@@ -28999,9 +23669,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				if (last) return -1;
 			}
 		}
-		/**
-		Check if this state has an action for a given terminal @internal
-		*/
 		hasAction(state, terminal) {
 			let data = this.data;
 			for (let set = 0; set < 2; set++) for (let i = this.stateSlot(state, set ? 2 : 1), next;; i += 3) {
@@ -29014,27 +23681,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return 0;
 		}
-		/**
-		@internal
-		*/
 		stateSlot(state, slot) {
 			return this.states[state * 6 + slot];
 		}
-		/**
-		@internal
-		*/
 		stateFlag(state, flag) {
 			return (this.stateSlot(state, 0) & flag) > 0;
 		}
-		/**
-		@internal
-		*/
 		validAction(state, action) {
 			return !!this.allActions(state, (a) => a == action ? true : null);
 		}
-		/**
-		@internal
-		*/
 		allActions(state, action) {
 			let deflt = this.stateSlot(state, 4);
 			let result = deflt ? action(deflt) : void 0;
@@ -29047,10 +23702,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return result;
 		}
-		/**
-		Get the states that can follow this one through shift actions or
-		goto jumps. @internal
-		*/
 		nextStates(state) {
 			let result = [];
 			for (let i = this.stateSlot(state, 1);; i += 3) {
@@ -29065,11 +23716,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return result;
 		}
-		/**
-		Configure the parser. Returns a new parser instance that has the
-		given settings modified. Settings not provided in `config` are
-		kept from the original parser.
-		*/
 		configure(config) {
 			let copy = Object.assign(Object.create(LRParser.prototype), this);
 			if (config.props) copy.nodeSet = this.nodeSet.extend(...config.props);
@@ -29099,45 +23745,22 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (config.bufferLength != null) copy.bufferLength = config.bufferLength;
 			return copy;
 		}
-		/**
-		Tells you whether any [parse wrappers](#lr.ParserConfig.wrap)
-		are registered for this parser.
-		*/
 		hasWrappers() {
 			return this.wrappers.length > 0;
 		}
-		/**
-		Returns the name associated with a given term. This will only
-		work for all terms when the parser was generated with the
-		`--names` option. By default, only the names of tagged terms are
-		stored.
-		*/
 		getName(term) {
 			return this.termNames ? this.termNames[term] : String(term <= this.maxNode && this.nodeSet.types[term].name || term);
 		}
-		/**
-		The eof term id is always allocated directly after the node
-		types. @internal
-		*/
 		get eofTerm() {
 			return this.maxNode + 1;
 		}
-		/**
-		The type of top node produced by the parser.
-		*/
 		get topNode() {
 			return this.nodeSet.types[this.top[1]];
 		}
-		/**
-		@internal
-		*/
 		dynamicPrecedence(term) {
 			let prec = this.dynamicPrecedences;
 			return prec == null ? 0 : prec[term] || 0;
 		}
-		/**
-		@internal
-		*/
 		parseDialect(dialect) {
 			let values = Object.keys(this.dialects), flags = values.map(() => false);
 			if (dialect) for (let part of dialect.split(" ")) {
@@ -29149,10 +23772,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			for (let i = 0; i < values.length; i++) if (!flags[i]) for (let j = this.dialects[values[i]], id; (id = this.data[j++]) != 65535;) (disabled || (disabled = new Uint8Array(this.maxTerm + 1)))[id] = 1;
 			return new Dialect(dialect, flags, disabled);
 		}
-		/**
-		Used by the output of the parser generator. Not available to
-		user code. @hide
-		*/
 		static deserialize(spec) {
 			return new LRParser(spec);
 		}
@@ -29606,11 +24225,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	});
 	//#endregion
 	//#region ../../node_modules/.bun/@codemirror+lang-cpp@6.0.3/node_modules/@codemirror/lang-cpp/dist/index.js
-	/**
-	A language provider based on the [Lezer C++
-	parser](https://github.com/lezer-parser/cpp), extended with
-	highlighting and indentation information.
-	*/
 	const cppLanguage = /*@__PURE__*/ LRLanguage.define({
 		name: "cpp",
 		parser: /*@__PURE__*/ parser$15.configure({ props: [/*@__PURE__*/ indentNodeProp.add({
@@ -29652,9 +24266,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			] }
 		}
 	});
-	/**
-	Language support for C++.
-	*/
 	function cpp$1() {
 		return new LanguageSupport(cppLanguage);
 	}
@@ -30748,12 +25359,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return result;
 		}
 	}
-	/**
-	Create a completion source for a CSS dialect, providing a
-	predicate for determining what kind of syntax node can act as a
-	completable variable. This is used by language modes like Sass and
-	Less to reuse this package's completion logic.
-	*/
 	const defineCSSCompletionSource = (isVariable) => (context) => {
 		let { state, pos } = context, node = syntaxTree(state).resolveInner(pos, -1);
 		let isDash = node.type.isError && node.from == node.to - 1 && state.doc.sliceString(node.from, node.to) == "-";
@@ -30813,15 +25418,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		};
 		return null;
 	};
-	/**
-	CSS property, variable, and value keyword completion source.
-	*/
 	const cssCompletionSource = /*@__PURE__*/ defineCSSCompletionSource((n) => n.name == "VariableName");
-	/**
-	A language provider based on the [Lezer CSS
-	parser](https://github.com/lezer-parser/css), extended with
-	highlighting and indentation information.
-	*/
 	const cssLanguage = /*@__PURE__*/ LRLanguage.define({
 		name: "css",
 		parser: /*@__PURE__*/ parser$14.configure({ props: [/*@__PURE__*/ indentNodeProp.add({ Declaration: /*@__PURE__*/ continuedIndent() }), /*@__PURE__*/ foldNodeProp.add({ "Block KeyframeList": foldInside })] }),
@@ -30834,9 +25431,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			wordChars: "-"
 		}
 	});
-	/**
-	Language support for CSS.
-	*/
 	function css$1() {
 		return new LanguageSupport(cssLanguage, cssLanguage.data.of({ autocomplete: cssCompletionSource }));
 	}
@@ -31082,33 +25676,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	});
 	//#endregion
 	//#region ../../node_modules/.bun/@codemirror+autocomplete@6.20.4/node_modules/@codemirror/autocomplete/dist/index.js
-	/**
-	An instance of this is passed to completion source functions.
-	*/
 	var CompletionContext = class {
-		/**
-		Create a new completion context. (Mostly useful for testing
-		completion sources—in the editor, the extension will create
-		these for you.)
-		*/
 		constructor(state, pos, explicit, view) {
 			this.state = state;
 			this.pos = pos;
 			this.explicit = explicit;
 			this.view = view;
-			/**
-			@internal
-			*/
 			this.abortListeners = [];
-			/**
-			@internal
-			*/
 			this.abortOnDocChange = false;
 		}
-		/**
-		Get the extent, content, and (if there is a token) type of the
-		token before `this.pos`.
-		*/
 		tokenBefore(types) {
 			let token = syntaxTree(this.state).resolveInner(this.pos, -1);
 			while (token && types.indexOf(token.name) < 0) token = token.parent;
@@ -31119,10 +25695,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				type: token.type
 			} : null;
 		}
-		/**
-		Get the match of the given expression directly before the
-		cursor.
-		*/
 		matchBefore(expr) {
 			let line = this.state.doc.lineAt(this.pos);
 			let start = Math.max(line.from, this.pos - 250);
@@ -31134,26 +25706,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				text: str.slice(found)
 			};
 		}
-		/**
-		Yields true when the query has been aborted. Can be useful in
-		asynchronous queries to avoid doing work that will be ignored.
-		*/
 		get aborted() {
 			return this.abortListeners == null;
 		}
-		/**
-		Allows you to register abort handlers, which will be called when
-		the query is
-		[aborted](https://codemirror.net/6/docs/ref/#autocomplete.CompletionContext.aborted).
-		
-		By default, running queries will not be aborted for regular
-		typing or backspacing, on the assumption that they are likely to
-		return a result with a
-		[`validFor`](https://codemirror.net/6/docs/ref/#autocomplete.CompletionResult.validFor) field that
-		allows the result to be used after all. Passing `onDocChange:
-		true` will cause this query to be aborted for any document
-		change.
-		*/
 		addEventListener(type, listener, options) {
 			if (type == "abort" && this.abortListeners) {
 				this.abortListeners.push(listener);
@@ -31176,10 +25731,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		let source = toSet(first) + toSet(rest) + "*$";
 		return [new RegExp("^" + source), new RegExp(source)];
 	}
-	/**
-	Given a a fixed array of options, return an autocompleter that
-	completes them.
-	*/
 	function completeFromList(list) {
 		let options = list.map((o) => typeof o == "string" ? { label: o } : o);
 		let [validFor, match] = options.every((o) => /^\w+$/.test(o.label)) ? [/\w*$/, /\w+$/] : prefixMatch(options);
@@ -31192,10 +25743,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			} : null;
 		};
 	}
-	/**
-	Wrap the given completion source so that it will not fire when the
-	cursor is in a syntax node with one of the given names.
-	*/
 	function ifNotIn(nodes, source) {
 		return (context) => {
 			for (let pos = syntaxTree(context.state).resolveInner(context.pos, -1); pos; pos = pos.parent) {
@@ -31212,10 +25759,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (!addStart && !addEnd) return expr;
 		return new RegExp(`${addStart ? "^" : ""}(?:${source})${addEnd ? "$" : ""}`, (_a = expr.flags) !== null && _a !== void 0 ? _a : expr.ignoreCase ? "i" : "");
 	}
-	/**
-	This annotation is added to transactions that are produced by
-	picking a completion.
-	*/
 	const pickedCompletion = /*@__PURE__*/ Annotation.define();
 	typeof navigator == "object" && navigator.platform;
 	const baseTheme = /*@__PURE__*/ EditorView.baseTheme({
@@ -31450,37 +25993,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	function fieldSelection(ranges, field) {
 		return EditorSelection.create(ranges.filter((r) => r.field == field).map((r) => EditorSelection.range(r.from, r.to)));
 	}
-	/**
-	Convert a snippet template to a function that can
-	[apply](https://codemirror.net/6/docs/ref/#autocomplete.Completion.apply) it. Snippets are written
-	using syntax like this:
-	
-	"for (let ${index} = 0; ${index} < ${end}; ${index}++) {\n\t${}\n}"
-	
-	Each `${}` placeholder (you may also use `#{}`) indicates a field
-	that the user can fill in. Its name, if any, will be the default
-	content for the field.
-	
-	When the snippet is activated by calling the returned function,
-	the code is inserted at the given position. Newlines in the
-	template are indented by the indentation of the start line, plus
-	one [indent unit](https://codemirror.net/6/docs/ref/#language.indentUnit) per tab character after
-	the newline.
-	
-	On activation, (all instances of) the first field are selected.
-	The user can move between fields with Tab and Shift-Tab as long as
-	the fields are active. Moving to the last field or moving the
-	cursor out of the current field deactivates the fields.
-	
-	The order of fields defaults to textual order, but you can add
-	numbers to placeholders (`${1}` or `${1:defaultText}`) to provide
-	a custom order. `${0}` is special—it is always the last stop, where
-	the cursor ends up after tabbing through the other fields.
-	
-	To include a literal `{` or `}` in your template, put a backslash
-	in front of it. This will be removed and the brace will not be
-	interpreted as indicating a placeholder.
-	*/
 	function snippet(template) {
 		let snippet = Snippet.parse(template);
 		return (editor, completion, from, to) => {
@@ -31522,9 +26034,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return true;
 		};
 	}
-	/**
-	A command that clears the active snippet, if any.
-	*/
 	const clearSnippet = ({ state, dispatch }) => {
 		if (!state.field(snippetState, false)) return false;
 		dispatch(state.update({ effects: setActive.of(null) }));
@@ -31538,22 +26047,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		key: "Escape",
 		run: clearSnippet
 	}];
-	/**
-	A facet that can be used to configure the key bindings used by
-	snippets. The default binds Tab to
-	[`nextSnippetField`](https://codemirror.net/6/docs/ref/#autocomplete.nextSnippetField), Shift-Tab to
-	[`prevSnippetField`](https://codemirror.net/6/docs/ref/#autocomplete.prevSnippetField), and Escape
-	to [`clearSnippet`](https://codemirror.net/6/docs/ref/#autocomplete.clearSnippet).
-	*/
 	const snippetKeymap = /*@__PURE__*/ Facet.define({ combine(maps) {
 		return maps.length ? maps[0] : defaultSnippetKeymap;
 	} });
 	const addSnippetKeymap = /*@__PURE__*/ Prec.highest(/*@__PURE__*/ keymap.compute([snippetKeymap], (state) => state.facet(snippetKeymap)));
-	/**
-	Create a completion from a snippet. Returns an object with the
-	properties from `completion`, plus an `apply` function that
-	applies the snippet.
-	*/
 	function snippetCompletion(template, completion) {
 		return {
 			...completion,
@@ -31581,9 +26078,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	typeof navigator == "object" && navigator.userAgent;
 	//#endregion
 	//#region ../../node_modules/.bun/@codemirror+lang-go@6.0.1/node_modules/@codemirror/lang-go/dist/index.js
-	/**
-	A collection of Go-related [snippets](https://codemirror.net/6/docs/ref/#autocomplete.snippet).
-	*/
 	const snippets$2 = [
 		/*@__PURE__*/ snippetCompletion("func ${name}(${params}) ${type} {\n	${}\n}", {
 			label: "func",
@@ -31737,9 +26231,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		".",
 		"?."
 	];
-	/**
-	Completion source that looks up locally defined names in Go code.
-	*/
 	const localCompletionSource$2 = (context) => {
 		let inner = syntaxTree(context.state).resolveInner(context.pos, -1);
 		if (dontComplete$2.indexOf(inner.name) > -1) return null;
@@ -31753,11 +26244,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			validFor: Identifier$4
 		};
 	};
-	/**
-	A language provider based on the [Lezer Go
-	parser](https://github.com/lezer-parser/go), extended with
-	folding and indentation information.
-	*/
 	const goLanguage = /*@__PURE__*/ LRLanguage.define({
 		name: "go",
 		parser: /*@__PURE__*/ parser$13.configure({ props: [/*@__PURE__*/ indentNodeProp.add({
@@ -31803,10 +26289,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		type: "keyword"
 	});
 	const keywords$17 = /*@__PURE__*/ "interface struct chan map package go return break continue goto fallthrough else defer range true false nil".split(" ").map(kwCompletion$1);
-	/**
-	Go support. Includes [snippet](https://codemirror.net/6/docs/ref/#lang-go.snippets) and local
-	variable completion.
-	*/
 	function go() {
 		let completions = snippets$2.concat(keywords$17);
 		return new LanguageSupport(goLanguage, [goLanguage.data.of({ autocomplete: ifNotIn(dontComplete$2, completeFromList(completions)) }), goLanguage.data.of({ autocomplete: localCompletionSource$2 })]);
@@ -32778,10 +27260,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	});
 	//#endregion
 	//#region ../../node_modules/.bun/@codemirror+lang-javascript@6.2.5/node_modules/@codemirror/lang-javascript/dist/index.js
-	/**
-	A collection of JavaScript-related
-	[snippets](https://codemirror.net/6/docs/ref/#autocomplete.snippet).
-	*/
 	const snippets$1 = [
 		/*@__PURE__*/ snippetCompletion("function ${name}(${params}) {\n	${}\n}", {
 			label: "function",
@@ -32839,10 +27317,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			type: "keyword"
 		})
 	];
-	/**
-	A collection of snippet completions for TypeScript. Includes the
-	JavaScript [snippets](https://codemirror.net/6/docs/ref/#lang-javascript.snippets).
-	*/
 	const typescriptSnippets = /*@__PURE__*/ snippets$1.concat([
 		/*@__PURE__*/ snippetCompletion("interface ${name} {\n	${}\n}", {
 			label: "interface",
@@ -32939,10 +27413,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		".",
 		"?."
 	];
-	/**
-	Completion source that looks up locally defined names in
-	JavaScript code.
-	*/
 	function localCompletionSource$1(context) {
 		let inner = syntaxTree(context.state).resolveInner(context.pos, -1);
 		if (dontComplete$1.indexOf(inner.name) > -1) return null;
@@ -32956,11 +27426,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			validFor: Identifier$3
 		};
 	}
-	/**
-	A language provider based on the [Lezer JavaScript
-	parser](https://github.com/lezer-parser/javascript), extended with
-	highlighting and indentation information.
-	*/
 	const javascriptLanguage = /*@__PURE__*/ LRLanguage.define({
 		name: "javascript",
 		parser: /*@__PURE__*/ parser$11.configure({ props: [/*@__PURE__*/ indentNodeProp.add({
@@ -33040,20 +27505,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			close: "*/}"
 		} } })
 	};
-	/**
-	A language provider for TypeScript.
-	*/
 	const typescriptLanguage = /*@__PURE__*/ javascriptLanguage.configure({ dialect: "ts" }, "typescript");
-	/**
-	Language provider for JSX.
-	*/
 	const jsxLanguage = /*@__PURE__*/ javascriptLanguage.configure({
 		dialect: "jsx",
 		props: [/*@__PURE__*/ sublanguageProp.add((n) => n.isTop ? [jsxSublanguage] : void 0)]
 	});
-	/**
-	Language provider for JSX + TypeScript.
-	*/
 	const tsxLanguage = /*@__PURE__*/ javascriptLanguage.configure({
 		dialect: "jsx ts",
 		props: [/*@__PURE__*/ sublanguageProp.add((n) => n.isTop ? [jsxSublanguage] : void 0)]
@@ -33070,10 +27526,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		"protected",
 		"public"
 	].map(kwCompletion));
-	/**
-	JavaScript support. Includes [snippet](https://codemirror.net/6/docs/ref/#lang-javascript.snippets)
-	and local variable completion.
-	*/
 	function javascript$1(config = {}) {
 		let lang = config.jsx ? config.typescript ? tsxLanguage : jsxLanguage : config.typescript ? typescriptLanguage : javascriptLanguage;
 		let completions = config.typescript ? typescriptSnippets.concat(typescriptKeywords) : snippets$1.concat(keywords$16);
@@ -33095,10 +27547,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		return "";
 	}
 	const android = typeof navigator == "object" && /*@__PURE__*/ /Android\b/.test(navigator.userAgent);
-	/**
-	Extension that will automatically insert JSX close tags when a `>` or
-	`/` is typed.
-	*/
 	const autoCloseTags$2 = /*@__PURE__*/ EditorView.inputHandler.of((view, from, to, text, defaultInsert) => {
 		if ((android ? view.composing : view.compositionStarted) || view.state.readOnly || from != to || text != ">" && text != "/" || !javascriptLanguage.isActiveAt(view.state, from, -1)) return false;
 		let base = defaultInsert(), { state } = base;
@@ -33954,17 +28402,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		else if (context.explicit && (around.name == "Element" || around.name == "Text" || around.name == "Document")) return completeStartTag(state, schema, tree, pos);
 		else return null;
 	}
-	/**
-	HTML tag completion. Opens and closes tags and attributes in a
-	context-aware way.
-	*/
 	function htmlCompletionSource(context) {
 		return htmlCompletionFor(Schema.default, context);
 	}
-	/**
-	Create a completion source for HTML extended with additional tags
-	or attributes.
-	*/
 	function htmlCompletionSourceWith(config) {
 		let { extraTags, extraGlobalAttributes: extraAttrs } = config;
 		let schema = extraAttrs || extraTags ? new Schema(extraTags, extraAttrs) : Schema.default;
@@ -34059,18 +28499,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			wordChars: "-_"
 		}
 	});
-	/**
-	A language provider based on the [Lezer HTML
-	parser](https://code.haverbeke.berlin/lezer/html), extended with the
-	JavaScript and CSS parsers to parse the content of `<script>` and
-	`<style>` tags.
-	*/
 	const htmlLanguage = /*@__PURE__*/ htmlPlain.configure({ wrap: /*@__PURE__*/ configureNesting(defaultNesting, defaultAttrs) });
-	/**
-	Language support for HTML, including
-	[`htmlCompletion`](https://codemirror.net/6/docs/ref/#lang-html.htmlCompletion) and JavaScript and
-	CSS support extensions.
-	*/
 	function html$2(config = {}) {
 		let dialect = "", wrap;
 		if (config.matchClosingTags === false) dialect = "noMatch";
@@ -34096,10 +28525,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			elt = next;
 		}
 	}
-	/**
-	Extension that will automatically insert close tags when a `>` or
-	`/` is typed.
-	*/
 	const autoCloseTags$1 = /*@__PURE__*/ EditorView.inputHandler.of((view, from, to, text, insertTransaction) => {
 		if (view.composing || view.state.readOnly || from != to || text != ">" && text != "/" || !htmlLanguage.isActiveAt(view.state, from, -1)) return false;
 		let base = insertTransaction(), { state } = base;
@@ -34390,11 +28815,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	});
 	//#endregion
 	//#region ../../node_modules/.bun/@codemirror+lang-java@6.0.2/node_modules/@codemirror/lang-java/dist/index.js
-	/**
-	A language provider based on the [Lezer Java
-	parser](https://github.com/lezer-parser/java), extended with
-	highlighting and indentation information.
-	*/
 	const javaLanguage = /*@__PURE__*/ LRLanguage.define({
 		name: "java",
 		parser: /*@__PURE__*/ parser$10.configure({ props: [/*@__PURE__*/ indentNodeProp.add({
@@ -34428,9 +28848,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			indentOnInput: /^\s*(?:case |default:|\{|\})$/
 		}
 	});
-	/**
-	Java language support.
-	*/
 	function java$1() {
 		return new LanguageSupport(javaLanguage);
 	}
@@ -34486,9 +28903,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	});
 	//#endregion
 	//#region ../../node_modules/.bun/@codemirror+lang-json@6.0.2/node_modules/@codemirror/lang-json/dist/index.js
-	/**
-	A language provider that provides JSON parsing.
-	*/
 	const jsonLanguage = /*@__PURE__*/ LRLanguage.define({
 		name: "json",
 		parser: /*@__PURE__*/ parser$9.configure({ props: [/*@__PURE__*/ indentNodeProp.add({
@@ -34504,9 +28918,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			indentOnInput: /^\s*[\}\]]$/
 		}
 	});
-	/**
-	JSON language support.
-	*/
 	function json$1() {
 		return new LanguageSupport(jsonLanguage);
 	}
@@ -34525,9 +28936,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.end = end;
 			this.children = children;
 			this.positions = positions;
-			/**
-			@internal Used only in list items
-			*/
 			this.blank = false;
 			this.hashProp = [[NodeProp.contextHash, hash]];
 		}
@@ -34589,95 +28997,37 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		Type[Type["LinkLabel"] = 43] = "LinkLabel";
 		Type[Type["URL"] = 44] = "URL";
 	})(Type$1 || (Type$1 = {}));
-	/**
-	Data structure used to accumulate a block's content during [leaf
-	block parsing](#BlockParser.leaf).
-	*/
 	var LeafBlock = class {
-		/**
-		@internal
-		*/
 		constructor(start, content) {
 			this.start = start;
 			this.content = content;
-			/**
-			@internal
-			*/
 			this.marks = [];
-			/**
-			The block parsers active for this block.
-			*/
 			this.parsers = [];
 		}
 	};
-	/**
-	Data structure used during block-level per-line parsing.
-	*/
 	var Line = class {
 		constructor() {
-			/**
-			The line's full text.
-			*/
 			this.text = "";
-			/**
-			The base indent provided by the composite contexts (that have
-			been handled so far).
-			*/
 			this.baseIndent = 0;
-			/**
-			The string position corresponding to the base indent.
-			*/
 			this.basePos = 0;
-			/**
-			The number of contexts handled @internal
-			*/
 			this.depth = 0;
-			/**
-			Any markers (i.e. block quote markers) parsed for the contexts.
-			A block parser that moves across lines, covering such marks, may
-			need to include these in its node structure.
-			*/
 			this.markers = [];
-			/**
-			The position of the next non-whitespace character beyond any
-			list, blockquote, or other composite block markers.
-			*/
 			this.pos = 0;
-			/**
-			The column of the next non-whitespace character.
-			*/
 			this.indent = 0;
-			/**
-			The character code of the character after `pos`.
-			*/
 			this.next = -1;
 		}
-		/**
-		@internal
-		*/
 		forward() {
 			if (this.basePos > this.pos) this.forwardInner();
 		}
-		/**
-		@internal
-		*/
 		forwardInner() {
 			let newPos = this.skipSpace(this.basePos);
 			this.indent = this.countIndent(newPos, this.pos, this.indent);
 			this.pos = newPos;
 			this.next = newPos == this.text.length ? -1 : this.text.charCodeAt(newPos);
 		}
-		/**
-		Skip whitespace after the given position, return the position of
-		the next non-space character or the end of the line if there's
-		only space after `from`.
-		*/
 		skipSpace(from) {
 			return skipSpace(this.text, from);
 		}
-		/**
-		@internal
-		*/
 		reset(text) {
 			this.text = text;
 			this.baseIndent = this.basePos = this.pos = this.indent = 0;
@@ -34685,50 +29035,26 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.depth = 1;
 			while (this.markers.length) this.markers.pop();
 		}
-		/**
-		Move the line's base position forward to the given position.
-		This should only be called by composite [block
-		parsers](#BlockParser.parse) or [markup skipping
-		functions](#NodeSpec.composite).
-		*/
 		moveBase(to) {
 			this.basePos = to;
 			this.baseIndent = this.countIndent(to, this.pos, this.indent);
 		}
-		/**
-		Move the line's base position forward to the given _column_.
-		*/
 		moveBaseColumn(indent) {
 			this.baseIndent = indent;
 			this.basePos = this.findColumn(indent);
 		}
-		/**
-		Store a composite-block-level marker. Should be called from
-		[markup skipping functions](#NodeSpec.composite) when they
-		consume any non-whitespace characters.
-		*/
 		addMarker(elt) {
 			this.markers.push(elt);
 		}
-		/**
-		Find the column position at `to`, optionally starting at a given
-		position and column.
-		*/
 		countIndent(to, from = 0, indent = 0) {
 			for (let i = from; i < to; i++) indent += this.text.charCodeAt(i) == 9 ? 4 - indent % 4 : 1;
 			return indent;
 		}
-		/**
-		Find the position corresponding to the given column.
-		*/
 		findColumn(goal) {
 			let i = 0;
 			for (let indent = 0; i < this.text.length && indent < goal; i++) indent += this.text.charCodeAt(i) == 9 ? 4 - indent % 4 : 1;
 			return i;
 		}
-		/**
-		@internal
-		*/
 		scrub() {
 			if (!this.baseIndent) return this.text;
 			let result = "";
@@ -35103,30 +29429,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		text: "",
 		end: 0
 	};
-	/**
-	Block-level parsing functions get access to this context object.
-	*/
 	var BlockContext = class {
-		/**
-		@internal
-		*/
 		constructor(parser, input, fragments, ranges) {
 			this.parser = parser;
 			this.input = input;
 			this.ranges = ranges;
 			this.line = new Line();
 			this.atEnd = false;
-			/**
-			For reused nodes on gaps, we can't directly put the original
-			node into the tree, since that may be bigger than its parent.
-			When this happens, we create a dummy tree that is replaced by
-			the proper node in `injectGaps` @internal
-			*/
 			this.reusePlaceholders = /* @__PURE__ */ new Map();
 			this.stoppedAt = null;
-			/**
-			The range index that absoluteLineStart points into @internal
-			*/
 			this.rangeI = 0;
 			this.to = ranges[ranges.length - 1].to;
 			this.lineStart = this.absoluteLineStart = this.absoluteLineEnd = ranges[0].from;
@@ -35205,26 +29516,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return true;
 		}
-		/**
-		The number of parent blocks surrounding the current block.
-		*/
 		get depth() {
 			return this.stack.length;
 		}
-		/**
-		Get the type of the parent block at the given depth. When no
-		depth is passed, return the type of the innermost parent.
-		*/
 		parentType(depth = this.depth - 1) {
 			return this.parser.nodeSet.types[this.stack[depth].type];
 		}
-		/**
-		Move to the next input line. This should only be called by
-		(non-composite) [block parsers](#BlockParser.parse) that consume
-		the line directly, or leaf block parser
-		[`nextLine`](#LeafBlockParser.nextLine) methods when they
-		consume the current line (and return true).
-		*/
 		nextLine() {
 			this.lineStart += this.line.text.length;
 			if (this.absoluteLineEnd >= this.to) {
@@ -35240,10 +29537,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				return true;
 			}
 		}
-		/**
-		Retrieve the text of the line after the current one, without
-		actually moving the context's current line forward.
-		*/
 		peekLine() {
 			return this.scanLine(this.absoluteLineEnd + 1).text;
 		}
@@ -35253,10 +29546,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				this.absoluteLineStart = Math.max(this.absoluteLineStart, this.ranges[this.rangeI].from);
 			}
 		}
-		/**
-		@internal
-		Collect the text for the next line.
-		*/
 		scanLine(start) {
 			let r = scanLineResult;
 			r.end = start;
@@ -35278,11 +29567,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return r;
 		}
-		/**
-		@internal
-		Populate this.line with the content of the next line. Skip
-		leading characters covered by composite blocks.
-		*/
 		readLine() {
 			let { line } = this, { text, end } = this.scanLine(this.absoluteLineStart);
 			this.absoluteLineEnd = end;
@@ -35307,51 +29591,26 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			} else text = next == "\n" ? "" : next;
 			return pos + text.length > this.to ? text.slice(0, this.to - pos) : text;
 		}
-		/**
-		The end position of the previous line.
-		*/
 		prevLineEnd() {
 			return this.atEnd ? this.lineStart : this.lineStart - 1;
 		}
-		/**
-		@internal
-		*/
 		startContext(type, start, value = 0) {
 			this.block = CompositeBlock.create(type, value, this.lineStart + start, this.block.hash, this.lineStart + this.line.text.length);
 			this.stack.push(this.block);
 		}
-		/**
-		Start a composite block. Should only be called from [block
-		parser functions](#BlockParser.parse) that return null.
-		*/
 		startComposite(type, start, value = 0) {
 			this.startContext(this.parser.getNodeType(type), start, value);
 		}
-		/**
-		@internal
-		*/
 		addNode(block, from, to) {
 			if (typeof block == "number") block = new Tree(this.parser.nodeSet.types[block], none, none, (to !== null && to !== void 0 ? to : this.prevLineEnd()) - from);
 			this.block.addChild(block, from - this.block.from);
 		}
-		/**
-		Add a block element. Can be called by [block
-		parsers](#BlockParser.parse).
-		*/
 		addElement(elt) {
 			this.block.addChild(elt.toTree(this.parser.nodeSet), elt.from - this.block.from);
 		}
-		/**
-		Add a block element from a [leaf parser](#LeafBlockParser). This
-		makes sure any extra composite block markup (such as blockquote
-		markers) inside the block are also added to the syntax tree.
-		*/
 		addLeafElement(leaf, elt) {
 			this.addNode(this.buffer.writeElements(injectMarks(elt.children, leaf.marks), -elt.from).finish(elt.type, elt.to - elt.from), elt.from);
 		}
-		/**
-		@internal
-		*/
 		finishContext() {
 			let cx = this.stack.pop();
 			let top = this.stack[this.stack.length - 1];
@@ -35365,9 +29624,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		addGaps(tree) {
 			return this.ranges.length > 1 ? injectGaps(this.ranges, 0, tree.topNode, this.ranges[0].from, this.reusePlaceholders) : tree;
 		}
-		/**
-		@internal
-		*/
 		finishLeaf(leaf) {
 			for (let parser of leaf.parsers) if (parser.finish(this, leaf)) return;
 			let inline = injectMarks(this.parser.parseInline(leaf.content, leaf.start), leaf.marks);
@@ -35377,9 +29633,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (typeof type == "string") return elt(this.parser.getNodeType(type), from, to, children);
 			return new TreeElement(type, from);
 		}
-		/**
-		@internal
-		*/
 		get buffer() {
 			return new Buffer(this.parser.nodeSet);
 		}
@@ -35410,13 +29663,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		movePastNext(tree.to + offset, false);
 		return new Tree(tree.type, children, positions, tree.to + offset - start, tree.tree ? tree.tree.propValues : void 0);
 	}
-	/**
-	A Markdown parser configuration.
-	*/
 	var MarkdownParser = class MarkdownParser extends Parser {
-		/**
-		@internal
-		*/
 		constructor(nodeSet, blockParsers, leafBlockParsers, blockNames, endLeafBlock, skipContextMarkup, inlineParsers, inlineNames, wrappers) {
 			super();
 			this.nodeSet = nodeSet;
@@ -35428,9 +29675,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			this.inlineParsers = inlineParsers;
 			this.inlineNames = inlineNames;
 			this.wrappers = wrappers;
-			/**
-			@internal
-			*/
 			this.nodeTypes = Object.create(null);
 			for (let t of nodeSet.types) this.nodeTypes[t.name] = t.id;
 		}
@@ -35439,9 +29683,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			for (let w of this.wrappers) parse = w(parse, input, fragments, ranges);
 			return parse;
 		}
-		/**
-		Reconfigure the parser.
-		*/
 		configure(spec) {
 			let config = resolveConfig(spec);
 			if (!config) return this;
@@ -35505,19 +29746,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (config.wrap) wrappers = wrappers.concat(config.wrap);
 			return new MarkdownParser(nodeSet, blockParsers, leafBlockParsers, blockNames, endLeafBlock, skipContextMarkup, inlineParsers, inlineNames, wrappers);
 		}
-		/**
-		@internal
-		*/
 		getNodeType(name) {
 			let found = this.nodeTypes[name];
 			if (found == null) throw new RangeError(`Unknown node type '${name}'`);
 			return found;
 		}
-		/**
-		Parse the given piece of inline text at the given offset,
-		returning an array of [`Element`](#Element) objects representing
-		the inline content.
-		*/
 		parseInline(text, offset) {
 			let cx = new InlineContext(this, text, offset);
 			outer: for (let pos = offset; pos < cx.end;) {
@@ -35592,30 +29825,18 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			});
 		}
 	};
-	/**
-	Elements are used to compose syntax nodes during parsing.
-	*/
 	var Element$3 = class {
-		/**
-		@internal
-		*/
 		constructor(type, from, to, children = none) {
 			this.type = type;
 			this.from = from;
 			this.to = to;
 			this.children = children;
 		}
-		/**
-		@internal
-		*/
 		writeTo(buf, offset) {
 			let startOff = buf.content.length;
 			buf.writeElements(this.children, offset);
 			buf.content.push(this.type, this.from + offset, this.to + offset, buf.content.length + 4 - startOff);
 		}
-		/**
-		@internal
-		*/
 		toTree(nodeSet) {
 			return new Buffer(nodeSet).writeElements(this.children, -this.from).finish(this.type, this.to - this.from);
 		}
@@ -35837,63 +30058,29 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return null;
 	}
-	/**
-	Inline parsing functions get access to this context, and use it to
-	read the content and emit syntax nodes.
-	*/
 	var InlineContext = class {
-		/**
-		@internal
-		*/
 		constructor(parser, text, offset) {
 			this.parser = parser;
 			this.text = text;
 			this.offset = offset;
-			/**
-			@internal
-			*/
 			this.parts = [];
 		}
-		/**
-		Get the character code at the given (document-relative)
-		position.
-		*/
 		char(pos) {
 			return pos >= this.end ? -1 : this.text.charCodeAt(pos - this.offset);
 		}
-		/**
-		The position of the end of this inline section.
-		*/
 		get end() {
 			return this.offset + this.text.length;
 		}
-		/**
-		Get a substring of this inline section. Again uses
-		document-relative positions.
-		*/
 		slice(from, to) {
 			return this.text.slice(from - this.offset, to - this.offset);
 		}
-		/**
-		@internal
-		*/
 		append(elt) {
 			this.parts.push(elt);
 			return elt.to;
 		}
-		/**
-		Add a [delimiter](#DelimiterType) at this given position. `open`
-		and `close` indicate whether this delimiter is opening, closing,
-		or both. Returns the end of the delimiter, for convenient
-		returning from [parse functions](#InlineParser.parse).
-		*/
 		addDelimiter(type, from, to, open, close) {
 			return this.append(new InlineDelimiter(type, from, to, (open ? 1 : 0) | (close ? 2 : 0)));
 		}
-		/**
-		Returns true when there is an unmatched link or image opening
-		token before the current position.
-		*/
 		get hasOpenLink() {
 			for (let i = this.parts.length - 1; i >= 0; i--) {
 				let part = this.parts[i];
@@ -35901,16 +30088,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return false;
 		}
-		/**
-		Add an inline element. Returns the end of the element.
-		*/
 		addElement(elt) {
 			return this.append(elt);
 		}
-		/**
-		Resolve markers between this.parts.length and from, wrapping matched markers in the
-		appropriate node and updating the content of this.parts. @internal
-		*/
 		resolveMarkers(from) {
 			for (let i = from; i < this.parts.length; i++) {
 				let close = this.parts[i];
@@ -35952,11 +30132,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return result;
 		}
-		/**
-		Find an opening delimiter of the given type. Returns `null` if
-		no delimiter is found, or an index that can be passed to
-		[`takeContent`](#InlineContext.takeContent) otherwise.
-		*/
 		findOpeningDelimiter(type) {
 			for (let i = this.parts.length - 1; i >= 0; i--) {
 				let part = this.parts[i];
@@ -35964,33 +30139,15 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return null;
 		}
-		/**
-		Remove all inline elements and delimiters starting from the
-		given index (which you should get from
-		[`findOpeningDelimiter`](#InlineContext.findOpeningDelimiter),
-		resolve delimiters inside of them, and return them as an array
-		of elements.
-		*/
 		takeContent(startIndex) {
 			let content = this.resolveMarkers(startIndex);
 			this.parts.length = startIndex;
 			return content;
 		}
-		/**
-		Return the delimiter at the given index. Mostly useful to get
-		additional info out of a delimiter index returned by
-		[`findOpeningDelimiter`](#InlineContext.findOpeningDelimiter).
-		Returns null if there is no delimiter at this index.
-		*/
 		getDelimiterAt(index) {
 			let part = this.parts[index];
 			return part instanceof InlineDelimiter ? part : null;
 		}
-		/**
-		Skip space after the given (document) position, returning either
-		the position of the next non-space character or the end of the
-		section.
-		*/
 		skipSpace(from) {
 			return skipSpace(this.text, from - this.offset) + this.offset;
 		}
@@ -35999,21 +30156,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return new TreeElement(type, from);
 		}
 	};
-	/**
-	The opening delimiter type used by the standard link parser.
-	*/
 	InlineContext.linkStart = LinkStart;
-	/**
-	Opening delimiter type used for standard images.
-	*/
 	InlineContext.imageStart = ImageStart;
-	/**
-	The delimiter type used for `*` emphasis notation.
-	*/
 	InlineContext.emphasisAsterisk = EmphasisAsterisk;
-	/**
-	Delimiter type for `_` emphasis notation.
-	*/
 	InlineContext.emphasisUnderscore = EmphasisUnderscore;
 	function injectMarks(elements, marks) {
 		if (!marks.length) return elements;
@@ -36167,9 +30312,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		LinkTitle: tags$1.string,
 		Paragraph: tags$1.content
 	});
-	/**
-	The default CommonMark parser.
-	*/
 	const parser$8 = new MarkdownParser(new NodeSet(nodeTypes).extend(markdownHighlighting), Object.keys(DefaultBlockParsers).map((n) => DefaultBlockParsers[n]), Object.keys(DefaultBlockParsers).map((n) => DefaultLeafBlocks[n]), Object.keys(DefaultBlockParsers), DefaultEndLeaf, DefaultSkipMarkup, Object.keys(DefaultInline).map((n) => DefaultInline[n]), Object.keys(DefaultInline), []);
 	function leftOverSpace(node, from, to) {
 		let ranges = [];
@@ -36184,10 +30326,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return ranges;
 	}
-	/**
-	Create a Markdown extension to enable nested parsing on code
-	blocks and/or embedded HTML.
-	*/
 	function parseCode(config) {
 		let { codeParser, htmlParser } = config;
 		return { wrap: parseMixed((node, input) => {
@@ -36215,11 +30353,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		resolve: "Strikethrough",
 		mark: "StrikethroughMark"
 	};
-	/**
-	An extension that implements
-	[GFM-style](https://github.github.com/gfm/#strikethrough-extension-)
-	Strikethrough syntax using `~~` delimiters.
-	*/
 	const Strikethrough = {
 		defineNodes: [{
 			name: "Strikethrough",
@@ -36301,17 +30434,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return true;
 		}
 	};
-	/**
-	This extension provides
-	[GFM-style](https://github.github.com/gfm/#tables-extension-)
-	tables, using syntax like this:
-	
-	```
-	| head 1 | head 2 |
-	| ---    | ---    |
-	| cell 1 | cell 2 |
-	```
-	*/
 	const Table = {
 		defineNodes: [
 			{
@@ -36354,12 +30476,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return true;
 		}
 	};
-	/**
-	Extension providing
-	[GFM-style](https://github.github.com/gfm/#task-list-items-extension-)
-	task list items, where list items can be prefixed with `[ ]` or
-	`[x]` to add a checkbox.
-	*/
 	const TaskList = {
 		defineNodes: [{
 			name: "Task",
@@ -36407,11 +30523,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		let last = m[0][m[0].length - 1];
 		return last == "_" || last == "-" ? -1 : from + m[0].length - (last == "." ? 1 : 0);
 	}
-	/**
-	Extension bundle containing [`Table`](#Table),
-	[`TaskList`](#TaskList), [`Strikethrough`](#Strikethrough), and
-	[`Autolink`](#Autolink).
-	*/
 	const GFM = [
 		Table,
 		TaskList,
@@ -36455,11 +30566,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return -1;
 		};
 	}
-	/**
-	Extension providing
-	[Pandoc-style](https://pandoc.org/MANUAL.html#superscripts-and-subscripts)
-	superscript using `^` markers.
-	*/
 	const Superscript = {
 		defineNodes: [{
 			name: "Superscript",
@@ -36473,11 +30579,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			parse: parseSubSuper(94, "Superscript", "SuperscriptMark")
 		}]
 	};
-	/**
-	Extension providing
-	[Pandoc-style](https://pandoc.org/MANUAL.html#superscripts-and-subscripts)
-	subscript using `~` markers.
-	*/
 	const Subscript$1 = {
 		defineNodes: [{
 			name: "Subscript",
@@ -36491,10 +30592,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			parse: parseSubSuper(126, "Subscript", "SubscriptMark")
 		}]
 	};
-	/**
-	Extension that parses two colons with only letters, underscores,
-	and numbers between them as `Emoji` nodes.
-	*/
 	const Emoji = {
 		defineNodes: [{
 			name: "Emoji",
@@ -36559,14 +30656,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	function mkLang(parser) {
 		return new Language(data, parser, [], "markdown");
 	}
-	/**
-	Language support for strict CommonMark.
-	*/
 	const commonmarkLanguage = /*@__PURE__*/ mkLang(commonmark);
-	/**
-	Language support for [GFM](https://github.github.com/gfm/) plus
-	subscript, superscript, and emoji syntax.
-	*/
 	const markdownLanguage = /*@__PURE__*/ mkLang(/* @__PURE__ */ commonmark.configure([
 		GFM,
 		Subscript$1,
@@ -36682,11 +30772,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return space + content.slice(blank);
 	}
-	/**
-	Returns a command like
-	[`insertNewlineContinueMarkup`](https://codemirror.net/6/docs/ref/#lang-markdown.insertNewlineContinueMarkup),
-	allowing further configuration.
-	*/
 	const insertNewlineContinueMarkupCommand = (config = {}) => ({ state, dispatch }) => {
 		let tree = syntaxTree(state), { doc } = state;
 		let dont = null, changes = state.changeByRange((range) => {
@@ -36772,17 +30857,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}));
 		return true;
 	};
-	/**
-	This command, when invoked in Markdown context with cursor
-	selection(s), will create a new line with the markup for
-	blockquotes and lists that were active on the old line. If the
-	cursor was directly after the end of the markup for the old line,
-	trailing whitespace and list markers are removed from that line.
-	
-	The command does nothing in non-Markdown context, so it should
-	not be used as the only binding for Enter (even in a Markdown
-	document, HTML and code regions might use a different language).
-	*/
 	const insertNewlineContinueMarkup = /*@__PURE__*/ insertNewlineContinueMarkupCommand();
 	function isMark(node) {
 		return node.name == "QuoteMark" || node.name == "ListMark";
@@ -36813,17 +30887,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		} else break;
 		return node;
 	}
-	/**
-	This command will, when invoked in a Markdown context with the
-	cursor directly after list or blockquote markup, delete one level
-	of markup. When the markup is for a list, it will be replaced by
-	spaces on the first invocation (a further invocation will delete
-	the spaces), to make it easy to continue a list.
-	
-	When not after Markdown block markup, this command will return
-	false, so it is intended to be bound alongside other deletion
-	commands, with a higher precedence than the more generic commands.
-	*/
 	const deleteMarkupBackward = ({ state, dispatch }) => {
 		let tree = syntaxTree(state);
 		let dont = null, changes = state.changeByRange((range) => {
@@ -36874,12 +30937,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}));
 		return true;
 	};
-	/**
-	A small keymap with Markdown-specific bindings. Binds Enter to
-	[`insertNewlineContinueMarkup`](https://codemirror.net/6/docs/ref/#lang-markdown.insertNewlineContinueMarkup)
-	and Backspace to
-	[`deleteMarkupBackward`](https://codemirror.net/6/docs/ref/#lang-markdown.deleteMarkupBackward).
-	*/
 	const markdownKeymap = [{
 		key: "Enter",
 		run: insertNewlineContinueMarkup
@@ -36888,9 +30945,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		run: deleteMarkupBackward
 	}];
 	const htmlNoMatch = /*@__PURE__*/ html$2({ matchClosingTags: false });
-	/**
-	Markdown language support.
-	*/
 	function markdown(config = {}) {
 		let { codeLanguages, defaultCodeLanguage, addKeymap = true, base: { parser } = commonmarkLanguage, completeHTMLTags = true, pasteURLAsLink: pasteURL = true, htmlTagLanguage = htmlNoMatch } = config;
 		if (!(parser instanceof MarkdownParser)) throw new RangeError("Base parser provided to `markdown` should be a Markdown parser");
@@ -36933,11 +30987,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		return _tagCompletions = result ? result.options : [];
 	}
 	const nonPlainText = /code|horizontalrule|html|link|comment|processing|escape|entity|image|mark|url/i;
-	/**
-	An extension that intercepts pastes when the pasted content looks
-	like a URL and the selection is non-empty and selects regular
-	text, making the selection a link with the pasted URL as target.
-	*/
 	const pasteURLAsLink = /*@__PURE__*/ EditorView.domEventHandlers({ paste: (event, view) => {
 		var _a;
 		let { main } = view.state.selection;
@@ -37426,11 +31475,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	});
 	//#endregion
 	//#region ../../node_modules/.bun/@codemirror+lang-php@6.0.2/node_modules/@codemirror/lang-php/dist/index.js
-	/**
-	A language provider based on the [Lezer PHP
-	parser](https://github.com/lezer-parser/php), extended with
-	highlighting and indentation information.
-	*/
 	const phpLanguage = /*@__PURE__*/ LRLanguage.define({
 		name: "php",
 		parser: /*@__PURE__*/ parser$7.configure({ props: [/*@__PURE__*/ indentNodeProp.add({
@@ -37473,9 +31517,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			closeBrackets: { stringPrefixes: ["b", "B"] }
 		}
 	});
-	/**
-	PHP language support.
-	*/
 	function php(config = {}) {
 		let support = [], base;
 		if (config.baseLanguage === null);
@@ -38036,10 +32077,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		"Comment",
 		"PropertyName"
 	];
-	/**
-	Completion source that looks up locally defined names in
-	Python code.
-	*/
 	function localCompletionSource(context) {
 		let inner = syntaxTree(context.state).resolveInner(context.pos, -1);
 		if (dontComplete.indexOf(inner.name) > -1) return null;
@@ -38271,9 +32308,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			type: "keyword"
 		})
 	];
-	/**
-	Autocompletion for built-in Python globals and keywords.
-	*/
 	const globalCompletion = /*@__PURE__*/ ifNotIn(dontComplete, /*@__PURE__*/ completeFromList(/*@__PURE__*/ globals.concat(snippets)));
 	function innerBody(context) {
 		let { node, pos } = context;
@@ -38299,11 +32333,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (/^\s*(else:|elif |except |finally:|case\s+[^=:]+:)/.test(context.textAfter) && context.lineIndent(context.pos, -1) > base) return null;
 		return base + context.unit;
 	}
-	/**
-	A language provider based on the [Lezer Python
-	parser](https://github.com/lezer-parser/python), extended with
-	highlighting and indentation information.
-	*/
 	const pythonLanguage = /*@__PURE__*/ LRLanguage.define({
 		name: "python",
 		parser: /*@__PURE__*/ parser$6.configure({ props: [/*@__PURE__*/ indentNodeProp.add({
@@ -38377,9 +32406,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			indentOnInput: /^\s*([\}\]\)]|else:|elif |except |finally:|case\s+[^:]*:?)$/
 		}
 	});
-	/**
-	Python language support.
-	*/
 	function python() {
 		return new LanguageSupport(pythonLanguage, [pythonLanguage.data.of({ autocomplete: localCompletionSource }), pythonLanguage.data.of({ autocomplete: globalCompletion })]);
 	}
@@ -38746,11 +32772,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	});
 	//#endregion
 	//#region ../../node_modules/.bun/@codemirror+lang-rust@6.0.2/node_modules/@codemirror/lang-rust/dist/index.js
-	/**
-	A syntax provider based on the [Lezer Rust
-	parser](https://github.com/lezer-parser/rust), extended with
-	highlighting and indentation information.
-	*/
 	const rustLanguage = /*@__PURE__*/ LRLanguage.define({
 		name: "rust",
 		parser: /*@__PURE__*/ parser$5.configure({ props: [/*@__PURE__*/ indentNodeProp.add({
@@ -38781,9 +32802,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			] }
 		}
 	});
-	/**
-	Rust language support
-	*/
 	function rust() {
 		return new LanguageSupport(rustLanguage);
 	}
@@ -39316,31 +33334,18 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			"[ ]": tags$1.squareBracket
 		})
 	] });
-	/**
-	Represents an SQL dialect.
-	*/
 	var SQLDialect = class SQLDialect {
 		constructor(dialect, language, spec) {
 			this.dialect = dialect;
 			this.language = language;
 			this.spec = spec;
 		}
-		/**
-		Returns the language for this dialect as an extension.
-		*/
 		get extension() {
 			return this.language.extension;
 		}
-		/**
-		Reconfigure the parser used by this dialect. Returns a new
-		dialect object.
-		*/
 		configureLanguage(options, name) {
 			return new SQLDialect(this.dialect, this.language.configure(options, name), this.spec);
 		}
-		/**
-		Define a new dialect.
-		*/
 		static define(spec) {
 			let d = dialect(spec, spec.keywords, spec.types, spec.builtin);
 			let language = LRLanguage.define({
@@ -39377,35 +33382,19 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			boost: -1
 		};
 	}
-	/**
-	Returns a completion source that provides keyword completion for
-	the given SQL dialect.
-	*/
 	function keywordCompletionSource(dialect, upperCase = false, build) {
 		return completeKeywords(dialect.dialect.words, upperCase, build || defaultKeyword);
 	}
-	/**
-	Returns a completion sources that provides schema-based completion
-	for the given configuration.
-	*/
 	function schemaCompletionSource(config) {
 		return config.schema ? completeFromSchema$1(config.schema, config.tables, config.schemas, config.defaultTable, config.defaultSchema, config.dialect || StandardSQL) : () => null;
 	}
 	function schemaCompletion(config) {
 		return config.schema ? (config.dialect || StandardSQL).language.data.of({ autocomplete: schemaCompletionSource(config) }) : [];
 	}
-	/**
-	SQL language support for the given SQL dialect, with keyword
-	completion, and, if provided, schema-based completion as extra
-	extensions.
-	*/
 	function sql(config = {}) {
 		let lang = config.dialect || StandardSQL;
 		return new LanguageSupport(lang.language, [schemaCompletion(config), lang.language.data.of({ autocomplete: keywordCompletionSource(lang, config.upperCaseKeywords, config.keywordCompletion) })]);
 	}
-	/**
-	The standard SQL dialect.
-	*/
 	const StandardSQL = /*@__PURE__*/ SQLDialect.define({});
 	//#endregion
 	//#region ../../node_modules/.bun/@codemirror+lang-vue@0.1.3/node_modules/@codemirror/lang-vue/dist/index.js
@@ -39470,9 +33459,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			wrap: parseMixed(mixVue)
 		}, "vue");
 	}
-	/**
-	A language provider for Vue templates.
-	*/
 	const vueLanguage = /*@__PURE__*/ makeVue(baseHTML.language);
 	function mixVue(node, input) {
 		switch (node.name) {
@@ -39481,9 +33467,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return null;
 	}
-	/**
-	Vue template support.
-	*/
 	function vue(config = {}) {
 		let base = baseHTML;
 		if (config.base) {
@@ -39758,9 +33741,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			type: "constant"
 		} : /^"/.test(spec.label) ? spec : Object.assign(Object.assign({}, spec), { label: `"${spec.label}"` });
 	}
-	/**
-	Create a completion source for the given schema.
-	*/
 	function completeFromSchema(eltSpecs, attrSpecs) {
 		let allAttrs = [], globalAttrs = [];
 		let attrValues = Object.create(null);
@@ -39865,11 +33845,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			} else return null;
 		};
 	}
-	/**
-	A language provider based on the [Lezer XML
-	parser](https://github.com/lezer-parser/xml), extended with
-	highlighting and indentation information.
-	*/
 	const xmlLanguage = /*@__PURE__*/ LRLanguage.define({
 		name: "xml",
 		parser: /*@__PURE__*/ parser$2.configure({ props: [
@@ -39900,10 +33875,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			indentOnInput: /^\s*<\/$/
 		}
 	});
-	/**
-	XML language support. Includes schema-based autocompletion when
-	configured.
-	*/
 	function xml$1(conf = {}) {
 		let support = [xmlLanguage.data.of({ autocomplete: completeFromSchema(conf.elements || [], conf.attributes || []) })];
 		if (conf.autoCloseTags !== false) support.push(autoCloseTags);
@@ -39915,10 +33886,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		let name = tag && tag.getChild("TagName");
 		return name ? doc.sliceString(name.from, Math.min(name.to, max)) : "";
 	}
-	/**
-	Extension that will automatically insert close tags when a `>` or
-	`/` is typed.
-	*/
 	const autoCloseTags = /*@__PURE__*/ EditorView.inputHandler.of((view, from, to, text, insertTransaction) => {
 		if (view.composing || view.state.readOnly || from != to || text != ">" && text != "/" || !xmlLanguage.isActiveAt(view.state, from, -1)) return false;
 		let base = insertTransaction(), { state } = base;
@@ -40320,11 +34287,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}],
 		tokenPrec: 0
 	});
-	/**
-	A language provider based on the [Lezer YAML
-	parser](https://github.com/lezer-parser/yaml), extended with
-	highlighting and indentation information.
-	*/
 	const yamlLanguage = /*@__PURE__*/ LRLanguage.define({
 		name: "yaml",
 		parser: /*@__PURE__*/ parser$1.configure({ props: [/*@__PURE__*/ indentNodeProp.add({
@@ -40356,9 +34318,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			indentOnInput: /^\s*[\]\}]$/
 		}
 	});
-	/**
-	Language support for YAML.
-	*/
 	function yaml() {
 		return new LanguageSupport(yamlLanguage);
 	}
@@ -51433,9 +45392,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	var style;
 	var type;
 	var override;
-	/**
-	* Tokenizers
-	*/
 	function tokenBase$4(stream, state) {
 		firstWordMatch = stream.string.match(/(^[\w-]+\s*=\s*$)|(^\s*[\w-]+\s*=\s*[\w-])|(^\s*(\.|#|@|\$|\&|\[|\d|\+|::?|\{|\>|~|\/)?\s*[\w-]*([a-z0-9-]|\*|\/\*)(\(|,)?)/);
 		state.context.line.firstWord = firstWordMatch ? firstWordMatch[0].replace(/^\s*/, "") : "";
@@ -51510,9 +45466,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		stream.next();
 		return [null, null];
 	}
-	/**
-	* Token comment
-	*/
 	function tokenCComment(stream, state) {
 		var maybeEnd = false, ch;
 		while ((ch = stream.next()) != null) {
@@ -51524,9 +45477,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return ["comment", "comment"];
 	}
-	/**
-	* Token string
-	*/
 	function tokenString$3(quote) {
 		return function(stream, state) {
 			var escaped = false, ch;
@@ -51541,18 +45491,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return ["string", "string"];
 		};
 	}
-	/**
-	* Token parenthesized
-	*/
 	function tokenParenthesized(stream, state) {
 		stream.next();
 		if (!stream.match(/\s*[\"\')]/, false)) state.tokenize = tokenString$3(")");
 		else state.tokenize = null;
 		return [null, "("];
 	}
-	/**
-	* Context management
-	*/
 	function Context$2(type, indent, prev, line) {
 		this.type = type;
 		this.indent = indent;
@@ -51581,9 +45525,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		for (var i = n || 1; i > 0; i--) state.context = state.context.prev;
 		return pass(type, stream, state);
 	}
-	/**
-	* Parser
-	*/
 	function wordIsTag(word) {
 		return word.toLowerCase() in tagKeywords;
 	}
@@ -51628,9 +45569,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		var result = typeof line == "string" ? line.match(re) : line.string.match(re);
 		return result ? result[0].replace(/^\s*/, "") : "";
 	}
-	/**
-	* Block
-	*/
 	states.block = function(type, stream, state) {
 		if (type == "comment" && startOfLine(stream) || type == "," && endOfLine(stream) || type == "mixin") return pushContext$2(state, stream, "block", 0);
 		if (typeIsInterpolation(type, stream)) return pushContext$2(state, stream, "interpolation");
@@ -51708,9 +45646,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return state.context.type;
 	};
-	/**
-	* Parens
-	*/
 	states.parens = function(type, stream, state) {
 		if (type == "(") return pushContext$2(state, stream, "parens");
 		if (type == ")") {
@@ -51731,9 +45666,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (typeIsPseudo(type, stream)) return pushContext$2(state, stream, "pseudo");
 		return state.context.type;
 	};
-	/**
-	* Vendor prefixes
-	*/
 	states.vendorPrefixes = function(type, stream, state) {
 		if (type == "word") {
 			override = "property";
@@ -51741,9 +45673,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return popContext$2(state, stream);
 	};
-	/**
-	* Pseudo
-	*/
 	states.pseudo = function(type, stream, state) {
 		if (!wordIsProperty(firstWordOfLine(stream.string))) {
 			stream.match(/^[a-z-]+/);
@@ -51753,9 +45682,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return popAndPass(type, stream, state);
 	};
-	/**
-	* atBlock
-	*/
 	states.atBlock = function(type, stream, state) {
 		if (type == "(") return pushContext$2(state, stream, "atBlock_parens");
 		if (typeIsBlock(type, stream)) return pushContext$2(state, stream, "block");
@@ -51788,9 +45714,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return states.atBlock(type, stream, state);
 	};
-	/**
-	* Keyframes
-	*/
 	states.keyframes = function(type, stream, state) {
 		if (stream.indentation() == "0" && (type == "}" && startOfLine(stream) || type == "]" || type == "hash" || type == "qualifier" || wordIsTag(stream.current()))) return popAndPass(type, stream, state);
 		if (type == "{") return pushContext$2(state, stream, "keyframes");
@@ -51810,9 +45733,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (type == "mixin") return pushContext$2(state, stream, "block", 0);
 		return state.context.type;
 	};
-	/**
-	* Interpolation
-	*/
 	states.interpolation = function(type, stream, state) {
 		if (type == "{") popContext$2(state, stream) && pushContext$2(state, stream, "block");
 		if (type == "}") {
@@ -51827,9 +45747,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return state.context.type;
 	};
-	/**
-	* Extend/s
-	*/
 	states.extend = function(type, stream, state) {
 		if (type == "[" || type == "=") return "extend";
 		if (type == "]") return popContext$2(state, stream);
@@ -51839,9 +45756,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return popContext$2(state, stream);
 	};
-	/**
-	* Variable name
-	*/
 	states.variableName = function(type, stream, state) {
 		if (type == "string" || type == "[" || type == "]" || stream.current().match(/^(\.|\$)/)) {
 			if (stream.current().match(/^\.[\w-]+/i)) override = "variable";
@@ -52877,38 +46791,8 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	};
 	//#endregion
 	//#region src/client/editor/lang-jsonl.ts
-	/**
-	* A per-line JSON language for JSONL / NDJSON editing.
-	*
-	* Reusing `@codemirror/lang-json` here is not free: its grammar accepts ONE
-	* top-level value, so every record after the first lands in an error node —
-	* measured on a 400-record file, 402 error nodes. They are zero-width for
-	* well-formed lines so the tinting looks right, but the parse is structurally
-	* wrong: every diagnostic, fold and structure query built on it inherits the
-	* damage, and a genuinely broken line is indistinguishable from the boundary
-	* noise. (Verified directly against `@lezer/json` before writing this.)
-	*
-	* A JSONL line IS an independent JSON document, so the honest parse is one
-	* JSON tokenizer per line. This is that tokenizer, written as a CodeMirror
-	* `StreamLanguage`: it walks a line once, tags what it recognises, and marks
-	* what it does not — which is exactly the signal a broken record deserves.
-	*
-	* Only the concerns an editor needs are covered: strings (with escapes and an
-	* unterminated tail), numbers, `true`/`false`/`null`, structural punctuation,
-	* and property names (a string followed by `:`). No validation of duplicate
-	* keys, no nesting depth, no number grammar beyond JSON's shape — a tokenizer
-	* is not a parser and pretending otherwise would only produce false errors.
-	*/
-	/** JSON's number grammar (also used to decide whether a run IS a number). */
 	const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[+-]?\d+)?/i;
-	/** A bare word: `true` / `false` / `null`, or something that is not JSON. */
 	const WORD = /^[A-Z_]\w*/i;
-	/**
-	* Read one token starting at the stream's position.
-	*
-	* @param stream - the line stream, positioned at a non-space character.
-	* @returns the token's text and kind.
-	*/
 	function readToken(stream) {
 		const char = stream.peek();
 		if (char === "\"") {
@@ -52976,13 +46860,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			kind: "invalid"
 		};
 	}
-	/**
-	* The JSONL language: one JSON document per line, no cross-line state.
-	*
-	* A `StreamLanguage` carries a state object between lines; this grammar keeps
-	* none, because JSONL records are independent by definition — carrying
-	* anything would make line 2's tinting depend on line 1's.
-	*/
 	const jsonlLanguage = StreamLanguage.define({
 		name: "jsonl",
 		token(stream) {
@@ -52999,18 +46876,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return {};
 		}
 	});
-	/**
-	* Whether a just-read string opens an object property: the next non-space
-	* character is a colon. JSON allows whitespace between the two, and a JSONL
-	* line commonly uses it after `{`.
-	*/
 	function isPropertyName(stream) {
 		const rest = stream.string.slice(stream.pos);
 		return /^\s*:/.test(rest);
 	}
 	//#endregion
 	//#region src/client/editor/lang.ts
-	/** Language key for an extension, or null for plain text. Pure (tested). */
 	function languageKeyForExt(ext) {
 		switch (ext) {
 			case "js":
@@ -53101,7 +46972,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			default: return null;
 		}
 	}
-	/** Per-lang `<style>` parsers for the Vue SFC factory (built once, shared). */
 	const VUE_STYLE_PARSERS = {
 		scss: StreamLanguage.define(sCSS).parser,
 		sass: StreamLanguage.define(sass).parser,
@@ -53209,7 +47079,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		stex: () => StreamLanguage.define(stex),
 		objectivecpp: () => StreamLanguage.define(objectiveCpp)
 	};
-	/** The CodeMirror language support for a path, or null for plain text. */
 	function languageForPath(path) {
 		const key = languageKeyForExt(extOf(path));
 		if (key === null) return null;
@@ -53222,39 +47091,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/editor/jsonl.ts
-	/**
-	* JSONL (newline-delimited JSON) parsing for the preview.
-	*
-	* The editor's CodeMirror surface keeps using `@codemirror/lang-json` for
-	* `.json`; JSONL gets its own per-line language (see `lang-jsonl.ts`) because
-	* the stock JSON grammar treats a second top-level value as an error. For the
-	* PREVIEW the grammar is irrelevant: one line IS one record, so the preview
-	* parses each line on its own and never has to reason about the document as a
-	* single JSON value.
-	*
-	* Kept dependency-free and pure so the record handling is unit-testable
-	* without a DOM.
-	*/
-	/** Whether a path is newline-delimited JSON (one record per line). */
 	function isJsonlPath(path) {
 		const ext = extOf(path);
 		return ext === "jsonl" || ext === "ndjson";
 	}
-	/** A record that is an object or array can render as a `JsonTree`. */
 	function isTreeRecord(value) {
 		return typeof value === "object" && value !== null;
 	}
-	/**
-	* Parse one JSONL line.
-	*
-	* A blank line is NOT a record — JSONL writers commonly end the file with one
-	* newline, and the host's pages are line-aligned, so a trailing blank must not
-	* render as a broken record. It is reported as `{ok: false}` with an empty
-	* error so the caller can skip it instead.
-	*
-	* @param line - one line of the file, without its newline.
-	* @returns the parsed value, or the failure reason.
-	*/
 	function parseRecord(line) {
 		const trimmed = line.trim();
 		if (trimmed === "") return {
@@ -53273,19 +47116,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			};
 		}
 	}
-	/** How many characters of a collapsed record's summary are kept. */
 	const SUMMARY_MAX = 200;
-	/**
-	* One-line summary of a record for its collapsed row.
-	*
-	* Objects and arrays become `{a: 1, b: "x", rest: …}` rather than raw JSON:
-	* a collapsed row has to be scannable, and a raw `JSON.stringify` of a session
-	* event is a wall of punctuation. Nesting beyond the first level is elided —
-	* the expanded `JsonTree` is where detail lives.
-	*
-	* @param value - the parsed record.
-	* @returns a single-line summary, never longer than {@link SUMMARY_MAX}.
-	*/
 	function summarizeRecord(value) {
 		if (value === null) return "null";
 		if (Array.isArray(value)) return `[${value.length} items]`;
@@ -53304,7 +47135,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		const literal = JSON.stringify(value) ?? String(value);
 		return literal.length <= SUMMARY_MAX ? literal : `${literal.slice(0, 199)}…`;
 	}
-	/** The first-level preview of one property value. */
 	function preview(value) {
 		if (value === null) return "null";
 		if (Array.isArray(value)) return `[…${value.length}]`;
@@ -53374,35 +47204,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	};
 	//#endregion
 	//#region src/client/editor/text-pages.ts
-	/**
-	* Byte-offset paging over one text file, shared by every over-limit preview
-	* (the generic read-only text reader and the JSONL record list).
-	*
-	* Why paging at all: the editor answers "this file is too big to edit" by
-	* refusing to show it (VS Code pops a placeholder and offers "Open Anyway").
-	* That is safe but useless for the files people actually want to LOOK at —
-	* session logs, eval dumps, dataset rows — so instead of refusing, this reads
-	* the file in windows.
-	*
-	* The model is APPEND-ONLY, which is what VS Code's output/log viewer does
-	* (its `readFile(resource, { position: endOffset })` tail reads append into the
-	* model). Pages accumulate in file order, so:
-	*
-	* - scrolling to the bottom appends the next page instead of replacing the
-	*   current one — the reader keeps everything they have already scrolled past;
-	* - "load all" is just "append until EOF", one sequential request at a time.
-	*   It HAS to be sequential: each request's `offset` is the previous response's
-	*   `nextOffset`, so the offsets cannot be computed ahead of time.
-	*
-	* That is also why there is no page count and no jump-to-the-end: a byte offset
-	* is only knowable for the pages already read. A random-access index would mean
-	* scanning the whole file on open — exactly the cost paging exists to avoid.
-	*
-	* Memory is therefore proportional to what the user has actually read, and the
-	* VIEW caps that (see `MAX_PREVIEW_ROWS` in LargeFileView): this hook will
-	* append for as long as it is asked to.
-	*/
-	/** The empty state (also what a file switch resets to). */
 	const EMPTY = {
 		pages: [],
 		lineStarts: [],
@@ -53412,50 +47213,20 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		atEnd: false,
 		encoding: "utf8"
 	};
-	/**
-	* Page through one file, appending.
-	*
-	* @param scope - the session scope.
-	* @param path - the file to read ('' parks the hook).
-	* @param enabled - false issues no request and keeps the previous state (a
-	*  viewer that is merely hidden must not keep reading).
-	* @param revision - bump to restart from the first page (the host's refresh).
-	* @param maxLines - ceiling on accumulated lines. The hook stops appending
-	*  once it is reached, and reports `atCap`. It lives HERE rather than in the
-	*  caller because the accounting has to be synchronous: while `loadAll` walks
-	*  pages in an `await` loop, a caller reading its own RENDERED row count would
-	*  decide from a stale number and overshoot the ceiling by however many pages
-	*  React had not re-rendered yet.
-	* @returns the accumulator and its commands.
-	*/
 	function useTextPager(scope, path, enabled, revision, maxLines = Number.POSITIVE_INFINITY) {
 		const [state, setState] = (0, react.useState)(EMPTY);
 		const [loading, setLoading] = (0, react.useState)(false);
 		const [loadingAll, setLoadingAll] = (0, react.useState)(false);
 		const [error, setError] = (0, react.useState)(null);
 		const [reloadSeq, setReloadSeq] = (0, react.useState)(0);
-		/** One append at a time: every request needs the previous `nextOffset`. */
 		const inFlight = (0, react.useRef)(false);
-		/** Guards a late response from the file/revision we have already left. */
 		const generationRef = (0, react.useRef)(0);
-		/**
-		* The cursor, as REFS rather than reads of the rendered state.
-		*
-		* This is load-bearing, not a micro-optimisation: `loadAll` walks pages in a
-		* tight `await` loop, and a `setState` from the previous page is not rendered
-		* yet when the next iteration starts. Reading the offset out of state there
-		* re-requests the SAME page forever (found by the spec — it OOMs the worker in
-		* about ten seconds). The refs are written synchronously with the response,
-		* so the loop always advances.
-		*/
 		const nextOffsetRef = (0, react.useRef)(0);
 		const atEndRef = (0, react.useRef)(false);
 		const totalLinesRef = (0, react.useRef)(0);
 		const loadingAllRef = (0, react.useRef)(false);
-		/** Mirror of the ceiling, so the identity-stable callbacks read it fresh. */
 		const maxLinesRef = (0, react.useRef)(maxLines);
 		maxLinesRef.current = maxLines;
-		/** Whether anything may still be appended: neither EOF nor the ceiling. */
 		const canAppend = () => !atEndRef.current && totalLinesRef.current < maxLinesRef.current;
 		const reset = (0, react.useCallback)(() => {
 			generationRef.current += 1;
@@ -53479,12 +47250,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			scope.cwd,
 			revision
 		]);
-		/**
-		* Read the page at the current `nextOffset` and append it.
-		*
-		* @returns whether the caller's loop may continue (false on a failure, on a
-		*  superseded generation, or when another append is already in flight).
-		*/
 		const appendOnce = (0, react.useCallback)(() => {
 			if (inFlight.current) return Promise.resolve(false);
 			if (!canAppend()) return Promise.resolve(false);
@@ -53586,20 +47351,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			reload
 		]);
 	}
-	/**
-	* One page's text as rows. The host trims every page to a line break, so the
-	* '' a trailing newline produces is dropped — except on an empty page, which is
-	* no rows rather than one empty one.
-	*/
 	function splitLines(text) {
 		if (text === "") return [];
 		const lines = text.split("\n");
 		if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
 		return lines;
 	}
-	/** Distance from the bottom (px) at which the next page is pulled. */
 	const APPEND_THRESHOLD_PX = 320;
-	/** Copy the host's `JsonTree` needs; this plugin owns the wording. */
 	function jsonLabels() {
 		return {
 			copyValue: t("copy"),
@@ -53614,42 +47372,17 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			copyButtonTitle: (action) => t("jsonCopyButtonTitle", { action })
 		};
 	}
-	/**
-	* The read-only preview of one over-limit file.
-	*
-	* @param props.scope - the session scope.
-	* @param props.path - the file being previewed.
-	* @param props.size - the file's size in bytes (from the read that refused it).
-	* @param props.reason - why the file stayed out of the edit buffer: the byte
-	*   limit (`size`, also the fallback when absent) or the long-line probe
-	*   (`line`, #1165). The notice names the actual limit.
-	* @param props.visible - whether the tab is on screen; a parked tab stops reading.
-	* @param props.revision - bumped by the host's refresh to restart from page one.
-	* @param props.maxRows - row ceiling (defaults to {@link MAX_PREVIEW_ROWS}).
-	* @returns the preview.
-	*/
 	function LargeFileView(props) {
 		const { scope, path, size, visible, revision } = props;
 		const maxRows = props.maxRows ?? 5e4;
 		const pager = useTextPager(scope, path, visible, revision, maxRows);
 		const records = isJsonlPath(path);
 		const bodyRef = (0, react.useRef)(null);
-		/** Absolute record/line numbers the reader expanded (survives appends). */
 		const [expanded, setExpanded] = (0, react.useState)(/* @__PURE__ */ new Set());
 		const labels = (0, react.useMemo)(() => jsonLabels(), []);
-		/**
-		* Whether this file is over an EDITABLE limit — the byte threshold, or the
-		* long-line probe (#1165) — a different question from "is this view paged".
-		*
-		* A small `.jsonl` opens straight into this record list as its PREVIEW, and
-		* announcing "the file is too large, paged preview only" over a 2 KB file
-		* would be a lie. The host's reason (or the byte threshold, for a caller
-		* that carries none) decides, not the component.
-		*/
 		const overLimit = props.reason === "line" || size > 5242880;
 		const rows = (0, react.useMemo)(() => pager.pages.map(splitLines), [pager.pages]);
 		const totalRows = (0, react.useMemo)(() => rows.reduce((sum, page) => sum + page.length, 0), [rows]);
-		/** Pull the next page unless there is nothing left to pull. */
 		const maybeLoadMore = (0, react.useCallback)(() => {
 			if (pager.atEnd || pager.atCap || pager.loadingAll) return;
 			pager.loadMore();
@@ -53679,10 +47412,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}, []);
 		const firstNumber = pager.lineStarts[0] ?? 1;
 		const lastNumber = Math.max(firstNumber, firstNumber + totalRows - 1);
-		/**
-		* The footer only means something while there is more to come, or once more
-		*  than one window has arrived (a single-page file needs no commentary).
-		*/
 		const showFooter = !pager.atEnd || pager.pages.length > 1;
 		return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 			className: preview_module_css_default.largeFile,
@@ -53799,14 +47528,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			]
 		});
 	}
-	/**
-	* One JSONL record row: a summary line, expanding into the host's JSON tree.
-	*
-	* Memoized because appending a page re-renders the whole list: without this,
-	* every already-mounted record would be reconciled again on each append, and the
-	* list is expected to grow into the tens of thousands. The record is parsed here
-	* (rather than by the caller) so the parent's `flatMap` only builds elements.
-	*/
 	const RecordRow = (0, react.memo)((props) => {
 		const { number, line, expanded, labels, onToggle } = props;
 		const record = (0, react.useMemo)(() => parseRecord(line), [line]);
@@ -53864,9 +47585,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	});
 	//#endregion
 	//#region src/shared/prefs-shared.ts
-	/** The stock exclude list (VS Code ships a similar files.exclude default). */
 	const EXPLORER_EXCLUDE_DEFAULTS = [".DS_Store", "Thumbs.db"];
-	/** Fallback prefs used whenever the settings document is unreachable or malformed. */
 	const SIDEBAR_PREFS_DEFAULTS = {
 		autoOpenSubagent: true,
 		autoOpenJobs: true,
@@ -53895,13 +47614,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	};
 	//#endregion
 	//#region src/client/shell/prefs.ts
-	/**
-	* Validate one raw resolved value into {@link SidebarPrefs}. Used for the
-	* settings.get payload AND the settings.update response (both carry the
-	* layered resolved value); any malformed field falls back to its default.
-	* @param value - the raw resolved section from the settings wire.
-	* @returns validated prefs (always well-formed).
-	*/
 	function parsePrefs(value) {
 		if (value === null || typeof value !== "object") return { ...SIDEBAR_PREFS_DEFAULTS };
 		const record = value;
@@ -53932,11 +47644,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			guideTakeover: typeof record.guideTakeover === "boolean" ? record.guideTakeover : SIDEBAR_PREFS_DEFAULTS.guideTakeover
 		};
 	}
-	/** One positive safe integer, or the fallback (row counts are 1-based). */
 	function positiveIntegerOf(value, fallback) {
 		return typeof value === "number" && Number.isSafeInteger(value) && value >= 1 ? value : fallback;
 	}
-	/** A trimmed, de-duplicated string list preserving first-seen order. */
 	function uniqueStringListOf(value) {
 		if (!Array.isArray(value)) return [];
 		const out = [];
@@ -53950,27 +47660,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return out;
 	}
-	/**
-	* Validate the plugin-owned settings map (v0.12.0+): `{ descriptorId: { key:
-	* value } }`, nested open maps. Any non-object value (or a malformed whole)
-	* falls back to the empty map — the schema defaults already guard the wire
-	* shape, this is the client's second line. The one CONTRACTED value inside the
-	* open map is the side-chat composer's submit key (a mode, not free-form data):
-	* it is normalized to a known mode here, so an absent / legacy / hand-edited
-	* value reaches the view as the default instead of as an unknown gesture.
-	*/
 	function pluginSettingsMapOf(value) {
 		if (value === null || typeof value !== "object" || Array.isArray(value)) return {};
 		const out = {};
 		for (const [id, blob] of Object.entries(value)) if (blob !== null && typeof blob === "object" && !Array.isArray(blob)) out[id] = blob;
 		return out;
 	}
-	/**
-	* Validate the exclude-pattern list: a JSON array whose string entries
-	* survive (trimmed; blanks dropped). Anything else falls back to the stock
-	* list — the schema defaults already guard the wire shape, this is the
-	* client's second line.
-	*/
 	function stringArrayOf(value) {
 		if (!Array.isArray(value)) return [...EXPLORER_EXCLUDE_DEFAULTS];
 		const out = [];
@@ -53981,11 +47676,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return out;
 	}
-	/**
-	* Validate one enable-switch map (per-tab / per-viewer). Only boolean values
-	* survive; a non-object or a non-boolean entry falls back to the empty map /
-	* drops the entry — an absent key means the feature stays enabled.
-	*/
 	function booleanMapOf(value) {
 		if (value === null || typeof value !== "object" || Array.isArray(value)) return {};
 		const out = {};
@@ -53995,13 +47685,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	const SETTINGS_ID = "markdown";
 	const PREVIEW_KEY = "previewFontPx";
 	const EDIT_KEY = "editFontPx";
-	/** Clamp any stored or requested value into the supported 10–32 band. */
 	function clampMarkdownFont(value) {
 		const numeric = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
 		if (!Number.isFinite(numeric)) return 13;
 		return Math.min(32, Math.max(10, Math.round(numeric)));
 	}
-	/** The persisted pair; absent / malformed entries fall back to 13px each. */
 	function markdownFontSizesOf(prefs) {
 		const blob = prefs.pluginSettings[SETTINGS_ID] ?? {};
 		return {
@@ -54009,14 +47697,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			edit: clampMarkdownFont(blob[EDIT_KEY] ?? 13)
 		};
 	}
-	/** Size of one surface. */
 	function markdownFontSizeOf(prefs, surface) {
 		return markdownFontSizesOf(prefs)[surface];
 	}
-	/**
-	* The store selector used by both the editor and the host header. Returns a
-	*  primitive number so `useSyncExternalStore` sees a stable snapshot.
-	*/
 	function useMarkdownFontSize(store, surface) {
 		const subscribe = (0, react.useCallback)((listener) => store.subscribe(listener), [store]);
 		const snapshot = (0, react.useCallback)(() => markdownFontSizeOf(store.getPrefs(), surface), [store, surface]);
@@ -54024,12 +47707,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		return (0, react.useSyncExternalStore)(subscribe, snapshot, serverSnapshot);
 	}
 	let queue = Promise.resolve();
-	/**
-	* Persist one surface's new size. The store updates optimistically so every
-	*  mounted markdown tab (and the header) follows the click immediately; the
-	*  queued write sends the latest pair, and a reply never rolls back a newer
-	*  click. Failures are logged and keep the chosen value for this session.
-	*/
 	function setMarkdownFontSize(store, surface, value) {
 		const next = clampMarkdownFont(value);
 		const prefs = store.getPrefs();
@@ -54130,16 +47807,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/editor/markdown-frontmatter.ts
-	/**
-	* Return the Markdown source used by preview renderers.
-	*
-	* A closed YAML frontmatter block is metadata, but the shared MarkdownText
-	* parser treats its delimiters as a thematic break and a setext heading. Hide
-	* only a block that starts on the first line and has its own closing `---`
-	* line. Unclosed or non-leading delimiters remain byte-for-byte unchanged so
-	* ordinary Markdown is never truncated. The editor and save path keep using
-	* the original source; this helper is preview-only.
-	*/
 	function markdownPreviewSource(source) {
 		const firstLineEnd = source.indexOf("\n");
 		if (firstLineEnd === -1) return source;
@@ -54157,51 +47824,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/editor/markdown-code.ts
-	/**
-	* The ONE code-region mask the two markdown source rewriters share
-	* (`markdown-images.ts` for image destinations, `markdown-navigation.ts` for
-	* link destinations).
-	*
-	* Both rewrites are regex passes over raw markdown, so anything that LOOKS like
-	* a link or an image inside a code region must be left verbatim: a README that
-	* documents `[x](./a.md#标题)` or `![i](./p.png)` means to show that syntax, not
-	* to have it rewritten. Masking preserves the region byte for byte — the
-	* sentinel is a NUL, which cannot appear in markdown source, and the original
-	* text goes back in after the pass.
-	*
-	* What counts as a code region is CommonMark's own rule: an INLINE code span
-	* (a backtick run closed by a run of the same length), and a FENCED block — an
-	* opening fence of three or more backticks OR three or more tildes, closed by a
-	* fence of the same character at least as long as the opener. The fence line
-	* itself is masked too (its leading run is what a backtick-span scan would
-	* otherwise mistake for a code span), and an unclosed fence runs to the end of
-	* the text, exactly as a renderer treats it.
-	*
-	* Both fence characters matter: `~~~` is a legal fence in CommonMark and in
-	* every renderer this plugin draws through, so an image or a link demonstrated
-	* inside one is as much an example as one inside ``` ``` ```.
-	*/
-	/** A backtick or tilde fence: three or more, at up to three spaces of indent. */
 	const FENCE_RE = /^ {0,3}(`{3,}|~{3,})([^\n]*)$/gm;
-	/**
-	* An inline code span: a backtick run, then the next run of the SAME length.
-	*
-	* A span is INLINE, so it may wrap a line ending but never a blank line — that
-	* ends the paragraph. Without the bound, one stray backtick paired with a run
-	* half a document later: the "span" then covered whole sections (and, after
-	* the fence pass, the fence placeholders inside them), so the image/link
-	* rewrites skipped every destination in that region — and a single-pass
-	* restore could not put the swallowed fences back (see
-	* {@link maskCodeRegions}). CRLF documents spell the blank line `\r\n\r\n`,
-	* so the `\r` is allowed too.
-	*/
 	const CODE_SPAN_RE = /(`+)(?:(?!\n[ \t\r]*\n)[\s\S])*?\1/g;
-	/** A masked region's placeholder: NUL + index + NUL. */
 	const MASK_RE = /\0(\d+)\0/g;
-	/**
-	* The length of the fence run at the start of `line` — its leading `\`` or `~`
-	* characters. Zero when the line is not a fence (or not one of ours).
-	*/
 	function fenceRun(line) {
 		const marker = line.charAt(0);
 		if (marker !== "`" && marker !== "~") return null;
@@ -54212,29 +47837,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			length
 		} : null;
 	}
-	/**
-	* Whether a line closes a fence opened by `marker` × `length` (CommonMark).
-	*  The tail may carry a CRLF terminator: `\r` is the line's ending, not
-	*  content, and reading it as content left every fence in a CRLF document
-	*  unclosed — the masked region then ran to the end of the file and the link /
-	*  rewrite passes skipped everything after the first fence.
-	*/
 	function closesFence(line, marker, length) {
 		if (line.charAt(0) !== marker) return false;
 		let run = 0;
 		while (line.charAt(run) === marker) run += 1;
 		return run >= length && /^[ \t\r]*$/.test(line.slice(run));
 	}
-	/**
-	* Every fenced block in `text`, as half-open ranges that INCLUDE the fence
-	* lines.
-	*
-	* The scan is a single forward walk that cannot be fooled by a fence-looking
-	* line inside a block or before the opener: a closing fence has to be the same
-	* character at least as long as its opener, and a fence nested inside a longer
-	* one is content, not a delimiter. An unclosed fence runs to the end of the
-	* text — the extent a renderer gives it.
-	*/
 	function fenceRegions(text) {
 		const regions = [];
 		let searchFrom = 0;
@@ -54267,11 +47875,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return regions;
 	}
-	/**
-	* Mask the fenced blocks and inline code spans of one markdown text.
-	* @param text - the markdown source.
-	* @returns the masked text and its restore function.
-	*/
 	function maskCodeRegions(text) {
 		const masks = [];
 		const mask = (region) => {
@@ -54295,36 +47898,17 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/editor/mermaid-blocks.ts
-	/** CommonMark opening fence: 0-3 spaces indent + a run of 3+ backticks or tildes. */
 	const OPEN_FENCE_RE = /^ {0,3}(`{3,}|~{3,})/;
-	/**
-	* A closing-fence line: 0-3 spaces indent + 3+ backticks/tildes + trailing
-	*  spaces only. The optional `\r` is a CRLF line's terminator, not content: a
-	*  CRLF document reaches this regex with its line endings intact, and without
-	*  the `\r` no fence would ever close (the block would swallow the rest of the
-	*  file).
-	*/
 	const CLOSE_FENCE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*\r?$/;
-	/** Parse the info string from the line tail after the fence run; null when invalid. */
 	function fenceInfo(rest, fence) {
 		const info = rest.trimStart().split(/\s+/)[0] ?? "";
 		if (fence.charAt(0) === "`" && info.includes("`")) return null;
 		return info;
 	}
-	/** True when the fence info string names mermaid (bare or `mermaid{...}`). */
 	function isMermaidInfo(info) {
 		const word = info.toLowerCase();
 		return word === "mermaid" || word.startsWith("mermaid{");
 	}
-	/**
-	* Split markdown source into md/mermaid blocks for detection: only fences
-	* whose info string names mermaid are lifted; every other line stays in the
-	* markdown stream untouched. CommonMark fence rules are honored — opening
-	* fences of 3+ backticks OR tildes, and a closing fence must use the same
-	* character with at least as many characters as the opening fence. An
-	* unterminated mermaid fence swallows the rest of the file (the same
-	* recovery CommonMark applies to open fences).
-	*/
 	function splitMermaidBlocks(text) {
 		if (text === "") return [];
 		const lines = text.split("\n");
@@ -54377,32 +47961,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/editor/markdown-html-parser.ts
-	/**
-	* Raw-HTML block detection for the markdown preview. The shared `MarkdownText`
-	* renders raw HTML as literal text (a chat-security stance), so a GitHub-style
-	* README (`<div align="center">` badge walls, `<details>` collapsibles with
-	* markdown inside, table cells full of inline tags) previews as source soup.
-	* This module's pure splitter lifts those HTML runs OUT of the markdown stream
-	* before rendering: markdown runs keep flowing through `MarkdownText` (shiki /
-	* KaTeX / GFM intact, mermaid chunk path unchanged) while HTML runs render as
-	* sanitized DOM (see markdown-html.tsx).
-	*
-	* Splitting follows CommonMark's shape closely enough for real-world READMEs:
-	* a line outside code fences that starts with a block-level tag (type-6 list
-	* below) or `<!--` opens an HTML run that extends to the next blank line
-	* (comments end at the line containing `-->`). Inline-only tags (`<b>`, `<br>`,
-	* `<a>`…) never open a run — they stay in the markdown stream and are handled
-	* by the inline pass instead. Unclosed block tags (`<details>` … markdown …
-	* `</details>`) are surfaced by {@link analyzeHtmlSegment} as ordered parts so
-	* the renderer can nest the in-between markdown inside the open element, the
-	* way GitHub's linear HTML output nests.
-	*/
-	/**
-	* CommonMark HTML-block type-6 tag names (block-level elements), lowercased.
-	* A line starting with one of these (open or close) outside a fence begins an
-	* HTML run. `<summary>` is CommonMark-inline but intentionally included: it is
-	* the idiomatic first child of a `<details>` run in GitHub-flavored READMEs.
-	*/
 	const HTML_BLOCK_TAGS = /* @__PURE__ */ new Set([
 		"address",
 		"article",
@@ -54469,7 +48027,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		"ul",
 		"video"
 	]);
-	/** HTML void elements — never pushed on the balance stack. */
 	const VOID_TAGS = /* @__PURE__ */ new Set([
 		"area",
 		"base",
@@ -54486,20 +48043,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		"track",
 		"wbr"
 	]);
-	/** A block-tag line start: indent + `<` or `</` + tag name + space/`/`/`>`. */
 	const HTML_BLOCK_START_RE = /^ {0,3}<\/?([a-z][a-z0-9-]*)[\s/>]/i;
-	/** A comment-open line start (CommonMark type 2). */
 	const COMMENT_START_RE = /^ {0,3}<!--/;
-	/** Tag-like text anywhere — the cheap gate for the inline pass. */
 	const TAGLIKE_RE = /<\/?[a-z][a-z0-9-]*[\s/>]/i;
-	/** A full tag match including its `>` (token regex; quotes guard `>` inside attrs). */
 	const TAG_TOKEN_RE = /<(\/?)([a-z][a-z0-9-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/gi;
 	const COMMENT_RE = /<!--[\s\S]*?-->/g;
-	/**
-	* Tokenize a lifted HTML run into tags (comments are located first so tags
-	* inside them are skipped). Text between tokens is not tokenized — it stays
-	* part of the raw `html` spans the part analysis slices out.
-	*/
 	function tokenizeHtml(source) {
 		const comments = [];
 		for (const match of source.matchAll(COMMENT_RE)) comments.push({
@@ -54525,14 +48073,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return tokens;
 	}
-	/**
-	* Reduce a lifted HTML run to ordered parts: balanced spans become `html`
-	* leaves, unclosed open tags become `open` (a wrapper the renderer lowers
-	* following markdown runs into), unmatched closes become `close` (pops one
-	* wrapper level). A mismatched close pops through the matching open — the
-	* HTML parser's implicit-close behavior. Runs with no structural tags reduce
-	* to a single `html` part.
-	*/
 	function analyzeHtmlSegment(source) {
 		const tokens = tokenizeHtml(source);
 		const stack = [];
@@ -54592,23 +48132,14 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		});
 		return { parts };
 	}
-	/**
-	* Split markdown source into markdown / html runs (fence-aware: an HTML-looking
-	* line inside any fenced code block is content, not a run start). Blank lines
-	* terminate HTML runs and are dropped between segments (they carry no markdown
-	* semantics the preview needs); everything else stays byte-identical.
-	*/
 	function splitHtmlBlocks(text) {
 		if (text === "") return [];
 		const lines = text.split("\n");
 		const segments = [];
 		let markdown = [];
 		let html = [];
-		/** Fence state: the char + length of the currently open fence, if any. */
 		let openFence = null;
-		/** Comment state: an HTML comment run ends at the line containing `-->`. */
 		let inComment = false;
-		/** True while accumulating a blank-line-terminated HTML run. */
 		let inHtmlRun = false;
 		const flushMarkdown = () => {
 			while (markdown.length > 0 && isBlank(markdown[markdown.length - 1] ?? "")) markdown.pop();
@@ -54686,17 +48217,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		flushHtml();
 		return segments;
 	}
-	/** A reference definition line: `[label]: destination` (up to 3 spaces indent). */
 	const REFERENCE_DEF_RE = /^ {0,3}\[((?:[^\][]|\[[^\]]*\])*)\]:\s*(?:<([^<>]*)>|(\S+))/;
-	/**
-	* Collect the reference definitions of every markdown run (HTML runs cannot
-	* define them), in document order, newline-joined for appending.
-	*
-	* Code regions are quoted text, not definitions: a fenced block that
-	* demonstrates `[label]: destination` (a PowerShell `[Type]::Method()` line, a
-	* regex example) must not be hoisted to the end of the document, so the code
-	* mask the source rewriters already share is applied before the line scan.
-	*/
 	function collectReferenceDefinitions(segments) {
 		const defs = [];
 		for (const segment of segments) {
@@ -54706,12 +48227,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return defs.join("\n");
 	}
-	/**
-	* The whole-document gate + split the preview consumes. `hasInlineHtml` is a
-	* cheap source-level regex (code-fence content may false-positive; the inline
-	* pass skips rendered code blocks anyway, so a false positive only costs the
-	* enhanced render path, never a behavior change).
-	*/
 	function analyzeMarkdownHtml(text) {
 		const segments = splitHtmlBlocks(text);
 		return {
@@ -54723,44 +48238,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/editor/markdown-images.ts
-	/**
-	* True for a destination that is a remote URL — an absolute `scheme:` URL
-	* that is not a Windows drive path (`C:\...`). http/https/data/mailto etc.
-	* all match here.
-	*/
 	function isRemoteUrl(dest) {
 		return /^[a-z][a-z0-9+.-]*:/i.test(dest) && !/^[A-Z]:[\\/]/i.test(dest);
 	}
-	/**
-	* A `data:` image the renderer's vocabulary may show. Markdown-syntax
-	* destinations never render a bare `data:` URL (the shared renderer only
-	* shows absolute http(s) unless the owner's `pathImages` vouches for the
-	* target), but the vocabulary itself accepts `data:`. Local previews may
-	* therefore pass an image data URI through, which is also how a pasted
-	* screenshot survives a self-contained document. Only `data:image/` is
-	* admitted: `data:text/html` and friends stay inert alt text.
-	* @param destination - One authored image destination.
-	* @returns The trimmed data URI, or undefined when it is not an image data URI.
-	*/
 	function imageDataUrl(destination) {
 		const trimmed = destination.trim();
 		return /^data:image\//i.test(trimmed) ? trimmed : void 0;
 	}
-	/**
-	* The local path of an authored `file:` URL, or undefined when the
-	* destination is not a well-formed file URL. This is how a Markdown file can
-	* name a local image with the browser's own file-URL spelling
-	* (`file:///C:/pics/a.png`, `file:///home/me/a.png`) without the preview ever
-	* handing the `file:` scheme to the renderer: the path goes through the same
-	* session media route as every other local image. VSCode's Markdown preview
-	* does the equivalent through its webview resource provider.
-	*
-	* A non-empty host is a UNC path (`file://server/share/a.png` ->
-	* `//server/share/a.png`); `localhost` is the local machine. Query and hash
-	* are not part of a local filename and are dropped.
-	* @param destination - One authored image destination.
-	* @returns The local path, or undefined when this is not a file URL.
-	*/
 	function fileUrlToLocalPath(destination) {
 		const trimmed = destination.trim();
 		if (!/^file:/i.test(trimmed)) return void 0;
@@ -54786,16 +48270,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		const local = /^\/[A-Z]:[\\/]/i.test(pathname) ? pathname.slice(1) : pathname;
 		return local.startsWith("//") ? local : normalizeLocalPath(local);
 	}
-	/**
-	* Collapse `.`/`..` segments of an absolute local path, preserving its root
-	* (POSIX `/`), its Windows drive (`C:\`), or its UNC `\\server\share`
-	* prefix. The host's `requireAbsolute` (`path.resolve`) normalizes anyway,
-	* but producing a canonical path here keeps the media URLs clean.
-	* Shared with the markdown navigation resolver (`markdown-navigation.ts`),
-	* which canonicalizes a claimed link target the same way. Image destinations
-	* may still be workspace-relative: preserve their leading parents until the
-	* workspace root is known, without changing navigation's absolute-path default.
-	*/
 	function normalizeLocalPath(path, preserveRelativeParents = false) {
 		const drive = /^([A-Z]:)[\\/]/i.exec(path)?.[1];
 		const rooted = drive !== void 0 || path.startsWith("/") || path.startsWith("\\");
@@ -54813,27 +48287,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		const separator = path.startsWith("\\") ? "\\" : "/";
 		return `${path.startsWith("/") ? "/" : path.startsWith("\\") ? "\\\\" : ""}${out.join(separator)}`;
 	}
-	/**
-	* The absolute spelling of one target for routes that require it (the desktop
-	* shell's host `api/file`): a relative target joins the session workspace
-	* root. Returns undefined when the target is relative and no root is known —
-	* the caller then falls back to alt text instead of an absolute-path 400.
-	* @param target - A target produced by {@link markdownImageTarget}.
-	* @param cwd - The session workspace root, when known.
-	* @returns The absolute target, or undefined.
-	*/
 	function absoluteTarget(target, cwd) {
 		if (isAbsolutePath$1(target)) return target;
 		if (cwd === void 0 || cwd === "") return void 0;
 		return normalizeLocalPath(`${cwd.replace(/[\\/]+$/, "")}/${target}`);
 	}
-	/**
-	* Percent-decode one authored destination exactly once (the renderer hands
-	* the rewrite hook the spelling the author wrote). A malformed escape is
-	* refused rather than thrown.
-	* @param value - The authored destination.
-	* @returns The decoded destination, or undefined for a malformed escape.
-	*/
 	function decodeDestination(value) {
 		try {
 			return decodeURIComponent(value);
@@ -54841,20 +48299,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return;
 		}
 	}
-	/**
-	* The absolute local target of one markdown destination, or undefined when
-	* the destination is not a local path this vocabulary serves. Relative
-	* destinations resolve against the opened file's own directory; remote URLs,
-	* `#`-anchors, empty destinations and queries are refused (the renderer keeps
-	* its alt-text fallback for those).
-	* The result may still be RELATIVE when the opened file's path is relative
-	* (an editor tab opened from a chat address can carry a workspace-relative
-	* path). The plugin media route accepts that together with `cwd`; the desktop
-	* shell's host file route does not — see {@link absoluteTarget}.
-	* @param destination - One decoded image destination.
-	* @param filePath - The path of the opened `.md` file.
-	* @returns The normalized target path, or undefined.
-	*/
 	function markdownImageTarget(destination, filePath) {
 		const dest = destination.trim();
 		if (dest === "" || dest.startsWith("#") || isRemoteUrl(dest)) return void 0;
@@ -54863,15 +48307,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		const directory = slash === -1 ? "" : filePath.slice(0, slash + 1);
 		return normalizeLocalPath(isAbsolutePath$1(dest) ? dest : directory + dest, true);
 	}
-	/**
-	* Absolute URL of the plugin's session media route for one local image,
-	* resolved against the page base (browser deployments).
-	* @param target - Local image path (absolute, or relative to `scope.cwd` when
-	* the opened file itself carries a workspace-relative path).
-	* @param scope - The session scope (sessionId + cwd) for the media route.
-	* @param baseUrl - The page base (`hostHttpBase()`); injected for pure tests.
-	* @returns The absolute media URL.
-	*/
 	function markdownMediaUrl(target, scope, baseUrl) {
 		const params = new URLSearchParams({
 			sessionId: scope.sessionId,
@@ -54880,28 +48315,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (scope.cwd !== void 0 && scope.cwd !== "") params.set("cwd", scope.cwd);
 		return hostRouteUrl(`sidebar/file?${params.toString()}`, baseUrl).href;
 	}
-	/**
-	* Absolute URL of the Host's authenticated file route on the page base — the
-	* only local-file image shape the desktop shell page can display (see the
-	* module comment).
-	* @param target - Absolute local path of the image.
-	* @param baseUrl - The page base (`dsh-app://app/`); injected for pure tests.
-	* @returns The absolute file URL.
-	*/
 	function desktopFileUrl(target, baseUrl) {
 		return hostRouteUrl(`api/file?${new URLSearchParams({ path: target }).toString()}`, baseUrl).href;
 	}
-	/**
-	* Build the `pathImages` vocabulary for one markdown surface: `MarkdownText`
-	* asks it for an authored local image destination and gets back a displayable
-	* absolute URL on the page base, so the same code works in a browser and in
-	* the desktop shell. An authored `data:image/` URI is passed through as-is;
-	* every other `data:` payload stays rejected.
-	* @param scope - The session scope (sessionId + cwd) for the plugin media route.
-	* @param filePath - The path of the opened `.md` file (may be workspace-relative).
-	* @param baseUrl - The page base; defaults to `hostHttpBase()`.
-	* @returns The owner's local-path image vocabulary.
-	*/
 	function createMarkdownPathImages(scope, filePath, baseUrl = hostHttpBase()) {
 		let desktop = false;
 		try {
@@ -54924,19 +48340,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return absolute === void 0 ? void 0 : desktopFileUrl(absolute, baseUrl);
 		} };
 	}
-	/**
-	* Resolve one raw-HTML media destination to a displayable URL: local
-	* (relative or absolute) paths become absolute page-base `/sidebar/file` URLs,
-	* while remote URLs, `#`-anchors and empty destinations are returned
-	* untouched. Used by the preview's raw-HTML sanitizer (`markdown-html.tsx`),
-	* whose `<img src>` renders as plain DOM; markdown-syntax images go through
-	* {@link createMarkdownPathImages} instead.
-	* @param dest - One `src`/`poster` value from the sanitized HTML.
-	* @param scope - The session scope (sessionId + cwd) for the media route.
-	* @param filePath - The path of the opened `.md` file (may be workspace-relative).
-	* @param baseUrl - The page base (`hostHttpBase()`); injected for pure tests.
-	* @returns The rewritten source (untouched for remote/anchor/empty values).
-	*/
 	function resolveLocalMediaDest(dest, scope, filePath, baseUrl) {
 		const trimmed = dest.trim();
 		if (trimmed === "" || trimmed.startsWith("#")) return dest;
@@ -54951,23 +48354,8 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/editor/markdown-labels.tsx
-	/**
-	* How many distinct label sets the identity cache keeps. The plugin renders
-	* one label set per locale revision (one per official host language,
-	* and one per mounted view), so this is far above the real cardinality; the
-	* bound only keeps a pathological caller from growing the map forever.
-	*/
 	const LABELS_CACHE_CAP = 32;
-	/**
-	* Identity-stable nested label objects, keyed by the five label VALUES.
-	*
-	* A `Map` (not a `WeakMap`) on purpose: callers build their `MarkdownCopyLabels`
-	* bag inline on every render, so object identity is worthless as a key —
-	* only the rendered strings are. Every entry is a pure function of its key,
-	* so eviction costs a rebuild, never a wrong label.
-	*/
 	const labelsCache = /* @__PURE__ */ new Map();
-	/** The nested host `labels` for one label-value set, shared across renders. */
 	function cachedLabels(labels) {
 		const key = JSON.stringify([
 			labels.copyLabel,
@@ -54997,15 +48385,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		labelsCache.set(key, built);
 		return built;
 	}
-	/**
-	* MarkdownText props carrying the nested chrome labels, an optional page-base
-	*  image resolver, and — for a surface whose transcript knows which files the
-	*  thread produced — the inline-code file-mention vocabulary (`MarkdownText`
-	*  links a token only through it; omitting it leaves every token inert code).
-	*  The resolver's IDENTITY is a render-cache key inside `MarkdownText`, so
-	*  callers memoize it per vocabulary CONTENT instead of rebuilding it on every
-	*  render.
-	*/
 	function markdownTextProps(text, labels, pathImages, fileMentions) {
 		return {
 			text,
@@ -55016,100 +48395,21 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/editor/markdown-navigation.ts
-	/**
-	* Cross-file / anchor navigation for the markdown the PLUGIN draws (the editor
-	* preview, the side-chat transcript, the changes reading pane, a task note).
-	*
-	* THE HOST CONTRACT this module works against (DSH 0.2.0-rc.1,
-	* `@deepseek-ai/dsh-client-ui-primitives`): `MarkdownText` renders a local
-	* destination as a clickable file link ONLY when a surrounding
-	* `MarkdownDelegateProvider` supplies `openFile` — otherwise the link is plain
-	* text, and there is no `a[href]` for a click listener to intercept. Worse for
-	* us, its `parseFileLink` accepts a fragment ONLY in the line grammar
-	* (`#L24` / `#L24-L30`); a heading fragment (`./other.md#标题`) makes the whole
-	* destination invalid, so the link would render as inert prose. That is why
-	* this module owns a SOURCE rewrite as well as a DOM pass. Markdown images
-	* take the vocabulary route instead (the owning surface's `pathImages`, see
-	* `markdown-images.ts`), which is why the source rewrite below skips a
-	* reference definition an image uses:
-	*
-	* - {@link rewriteLocalMarkdownLinks} (source, before rendering): a claimed
-	*   link's non-line fragment is carried past the host parser as `%23` (an
-	*   encoded `#`, decoded back by the host into the path it hands `openFile`);
-	*   a local destination the plugin does NOT claim gets a `?` appended, which
-	*   `parseFileLink` refuses — the link keeps rendering as plain text instead of
-	*   becoming a file-mention button that would do nothing.
-	* - {@link markdownAnchorTarget} (pure judge): turns either shape back into
-	*   "same document fragment" / "file to open" / "not ours".
-	* - {@link assignHeadingIds} + {@link hideEmptyAnchors} (DOM, after rendering):
-	*   GitHub-style heading slugs (the renderer ships bare `h1..h6`), and the
-	*   explicit `<a id="x"></a>` anchors collapsed without losing their id.
-	*
-	* Relative targets resolve against the RENDERED DOCUMENT's own directory (a
-	* link in `/ws/docs/README.md` is relative to `/ws/docs`), falling back to the
-	* session cwd for prose surfaces that render no file at all.
-	*
-	* Cross-file fragments travel through {@link rememberMarkdownAnchor}: the click
-	* happens on the SOURCE document's surface while the jump belongs to the TARGET
-	* document, which does not exist yet — so the fragment is parked by session +
-	* absolute path and taken by the target's own surface once it mounts. The
-	* host's routing is untouched.
-	*
-	* KNOWN NARROW EDGES (deliberate, recorded rather than fixed — neither one
-	* corrupts anything):
-	* - A destination containing an ESCAPED parenthesis (`[x](./a\(1\).md)`) or a
-	*   single-quoted title (`[x](./a.md 'title')`) does not match the link grammar
-	*   below, so {@link rewriteLocalMarkdownLinks} never claims it. It keeps
-	*   rendering as plain text — exactly what it did before this feature existed,
-	*   i.e. no regression, but also no jump.
-	* - A `#L24` line destination belongs to the host's own grammar: the renderer
-	*   leaves the destination alone and hands the number over as `options.line`,
-	*   so the surface forwards it as the open's landing line (see
-	*   {@link lineOfHostFragment}) — it is NOT a heading anchor and never parks.
-	*/
-	/** Vertical breathing room above a jumped-to heading (px). */
 	const SCROLL_TOP_PADDING = 8;
-	/**
-	* How long a parked cross-file fragment stays eligible (ms). A click whose
-	*  open never lands must not make an unrelated later open of the same file
-	*  jump; the newest click for a key always replaces the previous one.
-	*/
 	const PENDING_TTL_MS = 15e3;
-	/**
-	* The fragment separator this module writes into a source destination
-	*  (`%23` = an encoded `#`) so a heading fragment survives the host's parser.
-	*/
 	const ENCODED_HASH = "%23";
-	/** A URL scheme (`https:`, `mailto:`, `data:`). */
 	const SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
-	/** A Windows drive prefix: `C:\x.md` matches {@link SCHEME_RE} but is a path. */
 	const DRIVE_RE = /^[A-Z]:[\\/]/i;
-	/**
-	* The extensions a markdown link may claim (this batch claims markdown only —
-	*  a `.txt`/`.png`/`.ts` link keeps the browser's own behavior).
-	*/
 	const MARKDOWN_EXT_RE = /\.(?:md|markdown)$/i;
-	/** The host's own fragment grammar for a line destination (`#L24`, `#L24-L30`). */
 	const HOST_LINE_FRAGMENT_RE = /^L[1-9]\d*(?:-L[1-9]\d*)?$/;
-	/** Whether a fragment is the host's line destination rather than an anchor. */
 	function isHostLineFragment(fragment) {
 		return HOST_LINE_FRAGMENT_RE.test(fragment);
 	}
-	/**
-	* The FIRST line a host line fragment names (`L24` → 24, `L24-L30` → 24), or
-	* undefined when the fragment is a heading anchor.
-	*
-	* The host hands the same number over as `MarkdownDelegate.openFile`'s
-	* `options.line`, so this is the fallback for a caller that only has the
-	* destination (and the single place that knows the grammar — the editor has
-	* one caret, so a range contributes its start).
-	*/
 	function lineOfHostFragment(fragment) {
 		if (!isHostLineFragment(fragment)) return void 0;
 		const line = Number.parseInt(fragment.slice(1).split("-", 1)[0] ?? "", 10);
 		return Number.isSafeInteger(line) && line > 0 ? line : void 0;
 	}
-	/** Percent-decode one URL piece, tolerating a malformed escape (a literal `%`). */
 	function decodePercent(value) {
 		try {
 			return decodeURIComponent(value);
@@ -55117,21 +48417,14 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return value;
 		}
 	}
-	/** The directory part of a path, trailing separator included (`''` when none). */
 	function directoryOf(path) {
 		const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
 		return at === -1 ? "" : path.slice(0, at + 1);
 	}
-	/** Join a directory and a relative path with `/` (normalized by the caller). */
 	function joinPath(directory, relative) {
 		if (directory === "") return relative;
 		return `${directory.replace(/[\\/]+$/, "")}/${relative}`;
 	}
-	/**
-	* Find a destination's fragment separator — a literal `#` (as authored, or as
-	* the host hands a decoded destination back to `openFile`) or the encoded
-	* `%23` this module writes into the source. Returns null when there is none.
-	*/
 	function separatorOf(destination) {
 		const literal = destination.indexOf("#");
 		const encoded = destination.indexOf(ENCODED_HASH);
@@ -55149,48 +48442,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			length: 3
 		};
 	}
-	/**
-	* The characters GitHub's heading slug DROPS beyond punctuation and symbols:
-	* pictographs (every emoji), the variation selectors that follow a good many of
-	* them (`🖼️` is U+1F5BC + U+FE0F — GitHub's own pipeline renders an emoji as an
-	* `<img>`, so neither character reaches the slug text), regional-indicator pairs
-	* (flag emoji, which are `\p{So}` but outside `Extended_Pictographic`), and the
-	* control/format/unassigned characters. Combining marks are deliberately NOT
-	* here — `\p{M}` survives, as it does on GitHub.
-	*/
 	const DROPPED_EXTRA_RE = /[\p{Extended_Pictographic}\u{1F000}-\u{1FAFF}\u{FE00}-\u{FE0F}\p{C}]/gu;
-	/**
-	* The GitHub heading slug of one heading's text — the id GitHub itself would
-	* give that heading, so the anchors a README's table of contents carries
-	* resolve. GitHub's slugger (`github-slugger`) lower-cases ASCII, drops
-	* punctuation and symbols, and turns EACH space into its own `-`; it does not
-	* trim and does not collapse runs, which is why `## 🛠️ Development & Build`
-	* has the id `-development--build` (the leading dash is the space the emoji
-	* left behind, the double dash is the removed `&`). Letters, digits and
-	* combining marks of ANY script survive, so a Chinese heading keeps its own
-	* text as its id.
-	*
-	* The one deliberate difference from `github-slugger` is where the emoji are
-	* removed: GitHub strips them while rendering the heading (to `<img>`), before
-	* the slugger ever sees the text, so a slugger run on plain text would keep
-	* `🚀` and produce `🚀-安装` instead of GitHub's real `-安装`. This function
-	* drops them here, in the same pass, which yields GitHub's actual ids.
-	* @param text - the heading's rendered text.
-	* @returns the slug (`''` for a heading with no letters or digits at all).
-	*/
 	function githubHeadingSlug(text) {
 		return text.toLowerCase().replace(DROPPED_EXTRA_RE, "").replace(/[^\p{L}\p{N}\p{M} _-]/gu, "").replace(/ /g, "-");
 	}
-	/**
-	* Give every heading under `root` a slug `id`, in document order, `-1`/`-2`
-	* suffixed on repeats. Authored ids are kept AND reserved first, so a generated
-	* slug can never collide with an explicit anchor later in the document; a
-	* heading whose text carries no letters or digits is left alone (an empty id
-	* resolves nothing). Idempotent: a second pass over the same tree — the
-	* mutation re-runs the surface installer depends on — changes nothing.
-	* @param root - the surface container (React owns the tree; ids live outside
-	*   React's props, so React never removes them).
-	*/
 	function assignHeadingIds(root) {
 		const headings = [...root.querySelectorAll("h1, h2, h3, h4, h5, h6")];
 		const taken = /* @__PURE__ */ new Set();
@@ -55205,13 +48460,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			taken.add(id);
 		}
 	}
-	/**
-	* Collapse the explicit anchors GitHub-style READMEs carry (`<a id="x"></a>`):
-	* an `<a>` with an id, no child elements and no text is marked `hidden` — out
-	* of the way visually, still in the DOM, so `#x` deep links (and the jump
-	* helper below) still resolve. Anchors with any content are untouched.
-	* @param root - the surface container.
-	*/
 	function hideEmptyAnchors(root) {
 		for (const anchor of root.querySelectorAll("a[id]")) {
 			if (anchor.children.length > 0) continue;
@@ -55219,25 +48467,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			anchor.hidden = true;
 		}
 	}
-	/** One post-render pass: heading ids plus empty-anchor collapsing. */
 	function prepareMarkdownAnchors(root) {
 		assignHeadingIds(root);
 		hideEmptyAnchors(root);
 	}
-	/**
-	* The pure link judge: what a destination inside a plugin markdown surface
-	* means, or null to leave it entirely alone.
-	*
-	* Fed either shape the pipeline produces — a destination as authored (the
-	* source rewriter's input) or the decoded destination the host hands
-	* `openFile` (where this module's `%23` has already become a `#`).
-	* @param destination - the link destination (a raw `href`-style string).
-	* @param docPath - the absolute path of the markdown document being rendered;
-	*   relative targets resolve against its directory. Absent for prose surfaces.
-	* @param cwd - the session workspace root, the base for prose surfaces.
-	* @param allLocalFiles - claim source files too, accepting only empty or line fragments.
-	* @returns the resolved target, or null for every link the plugin does not own.
-	*/
 	function markdownAnchorTarget(destination, docPath, cwd, allLocalFiles = false) {
 		const raw = destination.trim();
 		if (raw === "") return null;
@@ -55259,48 +48492,22 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			fragment
 		};
 	}
-	/**
-	* Resolve a claimed markdown destination against the document that authored it.
-	* Absolute paths (POSIX, drive, UNC) are normalized in place; a relative path
-	* joins the document's own directory (or the session cwd); with neither base
-	* known the relative spelling is handed on untouched for the opener to resolve
-	* against the session cwd.
-	*/
 	function resolveTargetPath(path, docPath, cwd) {
 		if (isAbsolutePath$1(path)) return normalizeLocalPath(path);
 		const directory = docPath !== void 0 && docPath !== "" ? directoryOf(docPath) : cwd ?? "";
 		if (directory === "") return path.replace(/^(?:\.\/)+/, "").replace(/\\/g, "/");
 		return normalizeLocalPath(joinPath(directory, path));
 	}
-	/**
-	* Whether a destination's path part is a LOCAL path the host would otherwise
-	* turn into a clickable file link (once a surface provides `openFile`). Remote
-	* URLs, scheme-relative URLs and anything already carrying a query (which
-	* `parseFileLink` refuses on its own) are excluded.
-	*/
 	function isLocalDestination(pathPart) {
 		if (pathPart === "" || pathPart.includes("?")) return false;
 		if (pathPart.startsWith("//")) return false;
 		if (SCHEME_RE.test(pathPart) && !DRIVE_RE.test(pathPart)) return false;
 		return true;
 	}
-	/**
-	* A local path as a MARKDOWN destination. Markdown treats a backslash before
-	* ASCII punctuation as an escape, so `C:\ws\_analysis\r.md` parses to
-	* `C:\ws_analysis\r.md` — one separator gone, and the file cannot be found
-	* (issue #1037). Emitting forward slashes keeps every separator, and Windows
-	* accepts both spellings for the real open. A UNC prefix stays untouched:
-	* `\\server\share` must not become the scheme-relative `//server/share`.
-	*/
 	function markdownPathOf(path) {
 		if (path.startsWith("\\\\")) return path;
 		return path.replace(/\\/g, "/");
 	}
-	/**
-	* Rewrite ONE destination for the host renderer (see the module comment).
-	* Idempotent: an already-rewritten `%23` destination, a line destination and a
-	* fragment-less link all come back untouched.
-	*/
 	function rewriteDestination(destination, docPath, cwd, allLocalFiles = false) {
 		const separator = separatorOf(destination);
 		const pathPart = separator === null ? destination : destination.slice(0, separator.at);
@@ -55315,34 +48522,8 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (isHostLineFragment(fragment)) return `${markdownPathOf(pathPart)}${destination.slice(separator.at)}`;
 		return `${markdownPathOf(pathPart)}${ENCODED_HASH}${fragment.replace(/\?/g, "%3F")}`;
 	}
-	/**
-	* Make the host renderer able to SERVE the local links of one markdown text:
-	* a claimed `.md`/`.markdown` destination gets its heading fragment carried as
-	* `%23`. Other local destinations stay inert unless `allLocalFiles` opts the
-	* surface into opening source files as well.
-	*
-	* Code regions are masked first (see `maskCodeRegions` — fenced blocks opened
-	* by ``` ``` ``` OR `~~~`, and inline code spans), so documentation that
-	* demonstrates `[x](./a.md#标题)` is not mutated. Image destinations are left
-	* to the renderer's local-image vocabulary (`pathImages`), so
-	* a reference definition an IMAGE uses is skipped here as well — neutering it
-	* would take the image away from that vocabulary. A definition used only by
-	* links is still pinned inert like any other unclaimed local destination.
-	* @param text - the markdown source about to be rendered.
-	* @param docPath - the rendered document's absolute path (relative-link base).
-	* @param cwd - the session workspace root, the base for prose surfaces.
-	* @returns the markdown with local link destinations rewritten in place.
-	*/
 	function rewriteLocalMarkdownLinks(text, docPath, cwd, allLocalFiles = false) {
 		const { masked, restore } = maskCodeRegions(text);
-		/**
-		* Reference labels image syntax resolves through, so those definitions are
-		*  left for the renderer's `pathImages` vocabulary instead of being pinned
-		*  inert. The label grammar image syntax uses: full `![alt][id]`,
-		*  collapsed `![][id]` and the shortcut `![alt]` (which resolves to the
-		*  label text itself). Code regions are already masked, so an example inside
-		*  a fence is never harvested.
-		*/
 		const imageLabels = /* @__PURE__ */ new Set();
 		{
 			const labelRe = /!\[([^\]]*)\](?:\[((?:[^\][]|\[[^\]]*\])*)\])?/g;
@@ -55364,14 +48545,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return `${head}${bracketed ? `<${rewritten}>` : rewritten}`;
 		}));
 	}
-	/**
-	* The element a fragment names, or null. Both the fragment as written and its
-	* slug form are tried, so `#Some Heading` and `#some-heading` both land. The
-	* scan is a linear walk over `[id]` rather than a selector: ids come from
-	* arbitrary markdown text and need no CSS escaping this way.
-	* @param root - the surface container.
-	* @param fragment - the percent-decoded fragment.
-	*/
 	function findAnchorTarget(root, fragment) {
 		const wanted = /* @__PURE__ */ new Set([fragment, githubHeadingSlug(fragment)]);
 		wanted.delete("");
@@ -55379,49 +48552,24 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		for (const element of root.querySelectorAll("[id]")) if (wanted.has(element.id)) return element;
 		return null;
 	}
-	/** Whether an element can scroll its own content right now. */
 	function isScrollable(element) {
 		const overflowY = window.getComputedStyle(element).overflowY;
 		return (overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay") && element.scrollHeight > element.clientHeight;
 	}
-	/**
-	* The scroller a jump writes to: the nearest scrollable ancestor of the surface
-	* container — the preview's own scroll box — falling back to the container
-	* itself. Never `window.scrollTo` (nor `scrollIntoView`, which walks every
-	* scrollable ancestor and would drag the whole sidebar).
-	*/
 	function scrollHostFor(container) {
 		for (let node = container; node !== null; node = node.parentElement) if (isScrollable(node)) return node;
 		return container;
 	}
-	/**
-	* A `hidden` element has no layout box, so measuring it would report the
-	* viewport origin: resolve a hidden explicit anchor through its nearest visible
-	* ancestor, which is exactly where the id sits in the flow.
-	*/
 	function visibleAncestorOf(target) {
 		let node = target;
 		while (node.hidden && node.parentElement !== null) node = node.parentElement;
 		return node;
 	}
-	/**
-	* Scroll one element to the top of the surface's own scroller (the measured box
-	* of `container`, so nothing outside it moves).
-	* @param container - the surface container.
-	* @param target - the element to reveal.
-	*/
 	function scrollAnchorIntoView(container, target) {
 		const scroller = scrollHostFor(container);
 		const offset = visibleAncestorOf(target).getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
 		scroller.scrollTop = Math.max(0, offset - SCROLL_TOP_PADDING);
 	}
-	/**
-	* Land `fragment` inside `container`: open a collapsed `<details>` ancestor
-	* (the same courtesy the preview's own outline pays) and scroll the surface's
-	* own scroller. A missing target is a silent no-op — a stale link must neither
-	* throw nor move the reader.
-	* @returns whether the document actually carries the fragment.
-	*/
 	function jumpToFragment(container, fragment) {
 		if (fragment === "") {
 			scrollHostFor(container).scrollTop = 0;
@@ -55433,27 +48581,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		scrollAnchorIntoView(container, target);
 		return true;
 	}
-	/** The pending cross-file fragments, keyed by session + absolute target path. */
 	const pendingAnchors = /* @__PURE__ */ new Map();
-	/**
-	* The lookup key of one document: session + its path, separator- and
-	*  traversal-normalized so the two spellings a surface and the editor hold
-	*  (`/p/a.md` vs `\p\a.md`, cwd-relative vs absolute) meet.
-	*/
 	function anchorKey(sessionId, cwd, path) {
 		return `${sessionId}::${normalizeLocalPath(isAbsolutePath$1(path) ? path : joinPath(cwd ?? "", path)).replace(/\\/g, "/")}`;
 	}
-	/**
-	* Drop every parked fragment whose TTL ran out.
-	*
-	* The TTL is already honoured when a fragment is TAKEN, but a fragment parked
-	* for a document the reader never opens is never taken — it would sit in the
-	* map for the page's lifetime (since v0.25 every visited native tab body stays
-	* mounted, and every cross-file link click parks one entry). Sweeping on WRITE
-	* is what bounds it: a write is the only event that can add an entry.
-	*
-	* @returns how many expired entries were dropped.
-	*/
 	function sweepPendingAnchors() {
 		const now = Date.now();
 		let dropped = 0;
@@ -55464,14 +48595,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return dropped;
 	}
-	/**
-	* Park the fragment a cross-file link wants to land on, for the target
-	* document's own surface to take once it mounts.
-	* @param sessionId - the session both documents live in.
-	* @param cwd - that session's workspace root (path resolution).
-	* @param path - the target file (absolute, or cwd-relative).
-	* @param fragment - the decoded fragment (`''` parks nothing).
-	*/
 	function rememberMarkdownAnchor(sessionId, cwd, path, fragment) {
 		if (fragment === "") return;
 		sweepPendingAnchors();
@@ -55480,12 +48603,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			at: Date.now()
 		});
 	}
-	/**
-	* Take (and clear) the fragment parked for one document. The entry is always
-	* consumed — a surface that takes it and finds no such heading does not leave
-	* it behind for a later, unrelated open.
-	* @returns the fragment, or null when nothing (fresh) is parked.
-	*/
 	function takeMarkdownAnchor(sessionId, cwd, path) {
 		const key = anchorKey(sessionId, cwd, path);
 		const entry = pendingAnchors.get(key);
@@ -55647,38 +48764,18 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		return apply(regExpTestRaw, regExp, [value]);
 	};
 	const typeErrorCreate = unconstruct(TypeError);
-	/**
-	* Creates a new function that calls the given function with a specified thisArg and arguments.
-	*
-	* @param func - The function to be wrapped and called.
-	* @returns A new function that calls the given function with a specified thisArg and arguments.
-	*/
 	function unapply(func) {
 		return function(thisArg) {
 			for (var _len3 = arguments.length, args = new Array(_len3 > 1 ? _len3 - 1 : 0), _key3 = 1; _key3 < _len3; _key3++) args[_key3 - 1] = arguments[_key3];
 			return apply(func, thisArg, args);
 		};
 	}
-	/**
-	* Creates a new function that constructs an instance of the given constructor function with the provided arguments.
-	*
-	* @param func - The constructor function to be wrapped and called.
-	* @returns A new function that constructs an instance of the given constructor function with the provided arguments.
-	*/
 	function unconstruct(Func) {
 		return function() {
 			for (var _len4 = arguments.length, args = new Array(_len4), _key4 = 0; _key4 < _len4; _key4++) args[_key4] = arguments[_key4];
 			return construct(Func, args);
 		};
 	}
-	/**
-	* Add properties to a lookup table
-	*
-	* @param set - The set to which elements will be added.
-	* @param array - The array containing elements to be added to the set.
-	* @param transformCaseFunc - An optional function to transform the case of each element before adding to the set.
-	* @returns The modified set with added elements.
-	*/
 	function addToSet(set, array) {
 		let transformCaseFunc = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : stringToLowerCase;
 		if (setPrototypeOf) setPrototypeOf(set, null);
@@ -55697,22 +48794,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return set;
 	}
-	/**
-	* Clean up an array to harden against CSPP
-	*
-	* @param array - The array to be cleaned.
-	* @returns The cleaned version of the array
-	*/
 	function cleanArray(array) {
 		for (let index = 0; index < array.length; index++) if (!objectHasOwnProperty(array, index)) array[index] = null;
 		return array;
 	}
-	/**
-	* Shallow clone an object
-	*
-	* @param object - The object to be cloned.
-	* @returns A new object that copies the original.
-	*/
 	function clone(object) {
 		const newObject = create(null);
 		for (const _ref2 of entries(object)) {
@@ -55727,12 +48812,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return newObject;
 	}
-	/**
-	* Copy a flat lookup table
-	*
-	* @param set - The set to copy.
-	* @returns A new prototype-free set with the same entries.
-	*/
 	function cloneSet(set) {
 		const newSet = create(null);
 		const keys = objectKeys(set);
@@ -55740,12 +48819,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		while (l--) newSet[keys[l]] = set[keys[l]];
 		return newSet;
 	}
-	/**
-	* Convert non-node values into strings without depending on direct property access.
-	*
-	* @param value - The value to stringify.
-	* @returns A string representation of the provided value.
-	*/
 	function stringifyValue(value) {
 		switch (typeof value) {
 			case "string": return value;
@@ -55768,13 +48841,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			default: return objectToString(value);
 		}
 	}
-	/**
-	* This method automatically checks if the prop is function or getter and behaves accordingly.
-	*
-	* @param object - The object to look up the getter function in its prototype chain.
-	* @param prop - The property name for which to find the getter function.
-	* @returns The getter function found in the prototype chain or a fallback function.
-	*/
 	function lookupGetter(object, prop) {
 		while (object !== null) {
 			const desc = getOwnPropertyDescriptor(object, prop);
@@ -55789,17 +48855,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return fallbackValue;
 	}
-	/**
-	* Like lookupGetter, but for accessor properties only, and returns null
-	* instead of a null-returning fallback when no getter exists on the chain.
-	* Lets a caller fall back to a direct property read in environments that
-	* lack the getter, where a fallback returning null would be indistinguishable
-	* from a legitimate null value (e.g. namespaceURI of a no-namespace element).
-	*
-	* @param object - The object (usually a prototype) to start the lookup at.
-	* @param prop - The accessor property name.
-	* @returns The unapplied getter, or null if none was found.
-	*/
 	function lookupAccessor(object, prop) {
 		while (object !== null) {
 			const desc = getOwnPropertyDescriptor(object, prop);
@@ -56523,14 +49578,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	const getGlobal = function getGlobal() {
 		return typeof window === "undefined" ? null : window;
 	};
-	/**
-	* Creates a no-op policy for internal use only.
-	* Don't export this function outside this module!
-	* @param trustedTypes The policy factory.
-	* @param purifyHostElement The Script element used to load DOMPurify (to determine policy name suffix).
-	* @return The policy created (or null, if Trusted Types
-	* are not supported or creating the policy failed).
-	*/
 	const _createTrustedTypesPolicy = function _createTrustedTypesPolicy(trustedTypes, purifyHostElement) {
 		if (typeof trustedTypes !== "object" || typeof trustedTypes.createPolicy !== "function") return null;
 		let suffix = null;
@@ -56564,26 +49611,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			uponSanitizeShadowNode: []
 		};
 	};
-	/**
-	* Resolve a set-valued configuration option.
-	*
-	* @param cfg the cloned, prototype-free configuration object
-	* @param key the configuration property to read
-	* @param fallback the set to use when the option is absent or not an array
-	* @param options case transform, and an optional base set to extend a copy of
-	* @returns a fresh set built from cfg[key], or the fallback
-	*/
 	const _resolveSetOption = function _resolveSetOption(cfg, key, fallback, options) {
 		return objectHasOwnProperty(cfg, key) && arrayIsArray(cfg[key]) ? addToSet(options.base ? cloneSet(options.base) : {}, cfg[key], options.transform) : fallback;
 	};
-	/**
-	* Resolve an object-valued configuration option.
-	*
-	* @param cfg the cloned, prototype-free configuration object
-	* @param key the configuration property to read
-	* @param fallback the read-only value to use when the option is absent
-	* @returns a prototype-free clone of cfg[key], or the fallback
-	*/
 	const _resolveObjectOption = function _resolveObjectOption(cfg, key, fallback) {
 		const value = objectHasOwnProperty(cfg, key) ? cfg[key] : void 0;
 		return value && typeof value === "object" ? clone(value) : fallback;
@@ -56670,16 +49700,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		const _document = document, implementation = _document.implementation, createNodeIterator = _document.createNodeIterator, createDocumentFragment = _document.createDocumentFragment, getElementsByTagName = _document.getElementsByTagName;
 		const importNode = originalDocument.importNode;
 		let hooks = _createHooksMap();
-		/**
-		* Expose whether this browser supports running the full DOMPurify.
-		*/
 		DOMPurify.isSupported = typeof entries === "function" && typeof getParentNode === "function" && implementation && implementation.createHTMLDocument !== void 0;
 		const MUSTACHE_EXPR$1 = MUSTACHE_EXPR, ERB_EXPR$1 = ERB_EXPR, TMPLIT_EXPR$1 = TMPLIT_EXPR, DATA_ATTR$1 = DATA_ATTR, ARIA_ATTR$1 = ARIA_ATTR, IS_SCRIPT_OR_DATA$1 = IS_SCRIPT_OR_DATA, ATTR_WHITESPACE$1 = ATTR_WHITESPACE, CUSTOM_ELEMENT$1 = CUSTOM_ELEMENT;
 		let IS_ALLOWED_URI$1 = IS_ALLOWED_URI;
-		/**
-		* We consider the elements and attributes below to be safe. Ideally
-		* don't add any new ones but feel free to remove unwanted ones.
-		*/
 		let ALLOWED_TAGS = null;
 		const DEFAULT_ALLOWED_TAGS = addToSet({}, [
 			...html$1,
@@ -56828,11 +49851,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		const isRegexOrFunction = function isRegexOrFunction(testValue) {
 			return testValue instanceof RegExp || testValue instanceof Function;
 		};
-		/**
-		* _parseConfig
-		*
-		* @param cfg optional config literal
-		*/
 		const _parseConfig = function _parseConfig() {
 			let cfg = arguments.length > 0 && arguments[0] !== void 0 ? arguments[0] : {};
 			if (!cfg || typeof cfg !== "object") cfg = {};
@@ -56961,51 +49979,21 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			...svgDisallowed
 		]);
 		const ALL_MATHML_TAGS = addToSet({}, [...mathMl$1, ...mathMlDisallowed]);
-		/**
-		* Namespace rules for an element in the SVG namespace.
-		*
-		* @param tagName the element's lowercase tag name
-		* @param parentNamespace the (possibly simulated) parent's namespace
-		* @param parentTagName the parent's lowercase tag name
-		* @returns true if a spec-compliant parser could produce this element
-		*/
 		const _checkSvgNamespace = function _checkSvgNamespace(tagName, parentNamespace, parentTagName) {
 			if (parentNamespace === HTML_NAMESPACE) return tagName === "svg";
 			if (parentNamespace === MATHML_NAMESPACE) return tagName === "svg" && (parentTagName === "annotation-xml" || MATHML_TEXT_INTEGRATION_POINTS[parentTagName]);
 			return Boolean(ALL_SVG_TAGS[tagName]);
 		};
-		/**
-		* Namespace rules for an element in the MathML namespace.
-		*
-		* @param tagName the element's lowercase tag name
-		* @param parentNamespace the (possibly simulated) parent's namespace
-		* @param parentTagName the parent's lowercase tag name
-		* @returns true if a spec-compliant parser could produce this element
-		*/
 		const _checkMathMlNamespace = function _checkMathMlNamespace(tagName, parentNamespace, parentTagName) {
 			if (parentNamespace === HTML_NAMESPACE) return tagName === "math";
 			if (parentNamespace === SVG_NAMESPACE) return tagName === "math" && HTML_INTEGRATION_POINTS[parentTagName];
 			return Boolean(ALL_MATHML_TAGS[tagName]);
 		};
-		/**
-		* Namespace rules for an element in the HTML namespace.
-		*
-		* @param tagName the element's lowercase tag name
-		* @param parentNamespace the (possibly simulated) parent's namespace
-		* @param parentTagName the parent's lowercase tag name
-		* @returns true if a spec-compliant parser could produce this element
-		*/
 		const _checkHtmlNamespace = function _checkHtmlNamespace(tagName, parentNamespace, parentTagName) {
 			if (parentNamespace === SVG_NAMESPACE && !HTML_INTEGRATION_POINTS[parentTagName]) return false;
 			if (parentNamespace === MATHML_NAMESPACE && !MATHML_TEXT_INTEGRATION_POINTS[parentTagName]) return false;
 			return !ALL_MATHML_TAGS[tagName] && (COMMON_SVG_AND_HTML_ELEMENTS[tagName] || !ALL_SVG_TAGS[tagName]);
 		};
-		/**
-		* @param element a DOM element whose namespace is being checked
-		* @returns Return false if the element has a
-		*  namespace that a spec-compliant parser would never
-		*  return. Return true otherwise.
-		*/
 		const _checkValidNamespace = function _checkValidNamespace(element) {
 			const elementNamespace = _readNamespaceURI(element);
 			const tagName = stringToLowerCase(_readNodeName(element));
@@ -57022,11 +50010,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (elementNamespace === HTML_NAMESPACE) return _checkHtmlNamespace(tagName, parentNamespace, parentTagName);
 			return PARSER_MEDIA_TYPE === "application/xhtml+xml";
 		};
-		/**
-		* _forceRemove
-		*
-		* @param node a DOM node
-		*/
 		const _forceRemove = function _forceRemove(node) {
 			arrayPush(DOMPurify.removed, { element: node });
 			_unmarkVisited(node);
@@ -57037,16 +50020,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				if (!getParentNode(node)) throw typeErrorCreate("a node selected for removal could not be detached from its tree and cannot be safely returned; refusing to sanitize in place");
 			}
 		};
-		/**
-		* Removes an Attr node as that exact node, without book-keeping. Name-based
-		* removal lowercases the name in HTML documents and would miss a
-		* case-preserved one such as `ONERROR`, so it is only the fallback for
-		* clobbered or detached nodes.
-		*
-		* @param element the element to strip the attribute from
-		* @param attribute the Attr node to remove
-		* @param name the attribute's name, for the fallback path
-		*/
 		const _stripAttributeNode = function _stripAttributeNode(element, attribute, name) {
 			try {
 				removeAttributeNode(element, attribute);
@@ -57056,13 +50029,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				} catch (_) {}
 			}
 		};
-		/**
-		* Fail-closed teardown of an in-place root: strip every disallowed attribute
-		* in the subtree first, so nothing armed is left behind, then remove all
-		* children and the root's own attributes.
-		*
-		* @param root the in-place root to empty
-		*/
 		const _neutralizeRoot = function _neutralizeRoot(root) {
 			_neutralizeSubtree(root);
 			const childNodes = getChildNodes(root);
@@ -57073,15 +50039,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			});
 			if (_readNodeType(root) === NODE_TYPE.element) _stripAttributes(root, false);
 		};
-		/**
-		* Removes an attribute, preferably as its exact Attr node: name-based
-		* removal lowercases the name in HTML documents and misses case-preserved
-		* names, e.g. from imported XHTML.
-		*
-		* @param name an Attribute name
-		* @param element a DOM node
-		* @param attr the exact Attr node to remove, when the caller has it
-		*/
 		const _removeAttribute = function _removeAttribute(name, element, attr) {
 			if (!attr) try {
 				attr = element.getAttributeNode(name);
@@ -57105,13 +50062,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				} catch (_) {}
 			}
 		};
-		/**
-		* Removes an element's attributes without book-keeping. Used to neutralize
-		* nodes discarded from an in-place tree.
-		*
-		* @param element the element to strip
-		* @param keepAllowed whether attributes on the allowlist stay
-		*/
 		const _stripAttributes = function _stripAttributes(element, keepAllowed) {
 			const attributes = getAttributes(element);
 			if (!attributes) return;
@@ -57121,16 +50071,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				if (typeof name === "string" && !(keepAllowed && ALLOWED_ATTR[transformCaseFunc(name)])) _stripAttributeNode(element, attribute, name);
 			}
 		};
-		/**
-		* Iterative depth-first walk, so deep trees cannot overflow the call stack,
-		* reading through the cached getters, so clobbering cannot hide children.
-		* When `visit` returns false, the node's children are skipped. With
-		* `intoShadow`, open shadow roots are walked after their host's children.
-		*
-		* @param root where to start
-		* @param visit called for every node
-		* @param intoShadow whether to enter open shadow roots
-		*/
 		const _walkTree = function _walkTree(root, visit) {
 			let intoShadow = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : false;
 			const stack = [root];
@@ -57145,24 +50085,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				if (childNodes) for (let i = childNodes.length - 1; i >= 0; --i) stack.push(childNodes[i]);
 			}
 		};
-		/**
-		* Strips disallowed attributes from every element of a discarded subtree,
-		* so a handler that is already queued (a loading image) cannot fire.
-		*
-		* @param root the root of a removed subtree
-		*/
 		const _neutralizeSubtree = function _neutralizeSubtree(root) {
 			_walkTree(root, (node) => {
 				if (_readNodeType(node) === NODE_TYPE.element) _stripAttributes(node, true);
 			});
 		};
-		/**
-		* All nodes under `root`, root first, including open shadow roots. Template
-		* content is not entered, it is inert.
-		*
-		* @param root the in-place root
-		* @return the nodes
-		*/
 		const _collectLiveNodes = function _collectLiveNodes(root) {
 			const nodes = [];
 			_walkTree(root, (node) => {
@@ -57170,14 +50097,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}, true);
 			return nodes;
 		};
-		/**
-		* Strips disallowed attributes from every element that was under the
-		* in-place root when the call started and no longer is, whatever removed
-		* or moved it.
-		*
-		* @param root the in-place root
-		* @param before the root's nodes, collected before the walk
-		*/
 		const _neutralizeEscapedElements = function _neutralizeEscapedElements(root, before) {
 			const reachable = setCreate();
 			arrayForEach(_collectLiveNodes(root), (node) => {
@@ -57187,14 +50106,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				if (_readNodeType(node) === NODE_TYPE.element && !setHas(reachable, node)) _stripAttributes(node, true);
 			});
 		};
-		/**
-		* Neutralizes everything that left the in-place tree during the call: what
-		* DOMPurify removed, and what hooks or custom elements removed or moved out.
-		*
-		* @param root the in-place root
-		* @param before the root's nodes, collected before the walk
-		* @return true if the root itself was removed
-		*/
 		const _neutralizeDiscarded = function _neutralizeDiscarded(root, before) {
 			let rootRemoved = false;
 			arrayForEach(DOMPurify.removed, (entry) => {
@@ -57206,28 +50117,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			_neutralizeEscapedElements(root, before);
 			return rootRemoved;
 		};
-		/**
-		* Fail-closed teardown of an in-place tree that cannot be returned: empties
-		* the root and neutralizes everything that was under it, open shadow roots
-		* included.
-		*
-		* @param root the in-place root
-		* @param before the root's nodes, collected before the walk
-		*/
 		const _failClosed = function _failClosed(root, before) {
 			_neutralizeRoot(root);
 			_neutralizeDiscarded(root, before);
 		};
 		const MAX_UNVISITED_ROUNDS = 8;
-		/**
-		* The walk only moves forward, so a node moved to a position it already
-		* passed is never visited. Give every original node that is still in the
-		* tree but unvisited the normal treatment, hooks included. Nodes created
-		* during the call are left alone. Fails closed if the tree keeps changing.
-		*
-		* @param root the in-place root
-		* @param before the root's nodes, collected before the walk
-		*/
 		const _sanitizeUnvisitedNodes = function _sanitizeUnvisitedNodes(root, before) {
 			const visited = IN_PLACE_VISITED;
 			let original = null;
@@ -57255,14 +50149,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				});
 			}
 		};
-		/**
-		* One _sanitizeUnvisitedNodes pass over the root or an open shadow root.
-		*
-		* @param container the root or an open shadow root
-		* @param inShadow whether container is a shadow root
-		* @param root the in-place root
-		* @param original the root's nodes collected before the walk, as a set
-		*/
 		const _sanitizeUnvisitedIn = function _sanitizeUnvisitedIn(container, inShadow, root, original) {
 			const iterator = _createNodeIterator(container);
 			let node;
@@ -57272,12 +50158,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				_sanitizeNode(node, root);
 			}
 		};
-		/**
-		* Records that _sanitizeElements processed `node`. No-op outside IN_PLACE.
-		* Fails closed when a node that left the tree comes back too often.
-		*
-		* @param node the node being processed
-		*/
 		const _markVisited = function _markVisited(node) {
 			if (!IN_PLACE_VISITED) return;
 			setAdd(IN_PLACE_VISITED, node);
@@ -57286,42 +50166,16 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (returns >= MAX_UNVISITED_ROUNDS) throw typeErrorCreate("the tree kept changing during in-place sanitization; refusing to return it");
 			mapSet(IN_PLACE_RETURNS, node, returns + 1);
 		};
-		/**
-		* Forgets that `node` was processed: it was removed or detached. If a hook
-		* or custom element puts it back, _sanitizeUnvisitedNodes handles it again.
-		*
-		* @param node the node that left the tree
-		*/
 		const _unmarkVisited = function _unmarkVisited(node) {
 			if (!IN_PLACE_VISITED) return;
 			setDelete(IN_PLACE_VISITED, node);
 			if (mapGet(IN_PLACE_RETURNS, node) === void 0) mapSet(IN_PLACE_RETURNS, node, 0);
 		};
-		/**
-		* Patch-linkage attributes (declarative partial updates): `patchsrc`
-		* always, `for` everywhere except on <label> and <output>. Gated on
-		* SAFE_FOR_XML. Shared by the IN_PLACE pre-pass and _isValidAttribute.
-		*
-		* @param lcName the transformCaseFunc'd attribute name
-		* @param lcTag the transformCaseFunc'd tag name of the carrying element
-		* @return true if the attribute is patch linkage and must be dropped
-		*/
 		const _isPatchLinkageAttribute = function _isPatchLinkageAttribute(lcName, lcTag) {
 			if (!SAFE_FOR_XML) return false;
 			if (lcName === "patchsrc") return true;
 			return lcName === "for" && lcTag !== "label" && lcTag !== "output";
 		};
-		/**
-		* IN_PLACE pre-pass: sever all patch linkage before the walk, so no patch
-		* can fire mid-walk into a part of the tree the walker already passed.
-		* Removes range markers (processing instructions, comments with markup)
-		* and strips linkage attributes. It cannot undo a patch that already fired.
-		*
-		* TODO: if the shipped feature can patch through `for` on <label>/<output>,
-		* drop that pair here too.
-		*
-		* @param root the in-place root to sweep
-		*/
 		const _neutralizePatchLinkage = function _neutralizePatchLinkage(root) {
 			if (!SAFE_FOR_XML) return;
 			_walkTree(root, (node) => {
@@ -57343,12 +50197,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				return true;
 			});
 		};
-		/**
-		* _initDocument
-		*
-		* @param dirty - a string of dirty markup
-		* @return a DOM, filled with the dirty markup
-		*/
 		const _initDocument = function _initDocument(dirty) {
 			let doc = null;
 			let leadingWhitespace = null;
@@ -57373,43 +50221,17 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (NAMESPACE === HTML_NAMESPACE) return getElementsByTagName.call(doc, WHOLE_DOCUMENT ? "html" : "body")[0];
 			return WHOLE_DOCUMENT ? doc.documentElement : body;
 		};
-		/**
-		* Creates a NodeIterator over `root`. ownerDocument is read through the
-		* cached getter: a form child named "ownerDocument" shadows the direct
-		* read and would make createNodeIterator throw.
-		*
-		* @param root The node to start traversing on.
-		* @param characterDataOnly whether to skip elements
-		* @return The created NodeIterator
-		*/
 		const _createNodeIterator = function _createNodeIterator(root) {
 			let characterDataOnly = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : false;
 			const doc = getOwnerDocument ? getOwnerDocument(root) : root.ownerDocument;
 			return createNodeIterator.call(doc || root, root, (characterDataOnly ? 0 : NodeFilter.SHOW_ELEMENT) | NodeFilter.SHOW_COMMENT | NodeFilter.SHOW_TEXT | NodeFilter.SHOW_PROCESSING_INSTRUCTION | NodeFilter.SHOW_CDATA_SECTION, null);
 		};
-		/**
-		* Replace template expression syntax (mustache, ERB, template
-		* literal) with a space; shared by all SAFE_FOR_TEMPLATES scrub
-		* sites. Order matters: mustache, then ERB, then template literal.
-		*
-		* @param value the string to scrub
-		* @returns the scrubbed string
-		*/
 		const _stripTemplateExpressions = function _stripTemplateExpressions(value) {
 			value = stringReplace(value, MUSTACHE_EXPR$1, " ");
 			value = stringReplace(value, ERB_EXPR$1, " ");
 			value = stringReplace(value, TMPLIT_EXPR$1, " ");
 			return value;
 		};
-		/**
-		* Strips template expressions from the character data under `node`,
-		* template contents included. Runs after the walk, since an expression can
-		* also form when a removed element leaves two text nodes adjacent. Works on
-		* the nodes rather than on markup, which keeps node references intact and
-		* sees `<%` unescaped. Attribute values are handled in _sanitizeAttributes.
-		*
-		* @param node The root element whose character data should be scrubbed.
-		*/
 		const _scrubTemplateExpressions2 = function _scrubTemplateExpressions(node) {
 			var _node$querySelectorAl;
 			_scrubOwnCharacterData(node);
@@ -57433,14 +50255,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			"script",
 			"template"
 		]);
-		/**
-		* Moves content the HTML parser would foster-parent to where it would put
-		* it: in front of the table. Only a tree the parser did not build, or one
-		* changed after the parse, holds such content. Without this, a reparse
-		* reorders the text and can join fragments that were not neighbours.
-		*
-		* @param root The root whose tables should be checked.
-		*/
 		const _fosterTableContent = function _fosterTableContent(root) {
 			var _root$querySelectorAl;
 			if (PARSER_MEDIA_TYPE === "application/xhtml+xml") return;
@@ -57459,13 +50273,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				});
 			});
 		};
-		/**
-		* Normalizes `node` and strips template expressions from its own character
-		* data. Template contents and shadow roots are not entered, their own
-		* _sanitizeShadowDOM call scrubs them.
-		*
-		* @param node The root whose own character data should be scrubbed.
-		*/
 		const _scrubOwnCharacterData = function _scrubOwnCharacterData(node) {
 			_fosterTableContent(node);
 			node.normalize();
@@ -57493,27 +50300,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				currentNode = walker.nextNode();
 			}
 		};
-		/**
-		* Detects DOM clobbering on a form, the only element whose named children
-		* shadow its own properties. Each probe compares a direct read with what
-		* the property has to be.
-		*
-		* @param element element to check for clobbering attacks
-		* @return true if clobbered, false if safe
-		*/
 		const _isClobbered = function _isClobbered(element) {
 			const realTagName = getNodeName ? getNodeName(element) : null;
 			if (typeof realTagName !== "string") return false;
 			if (transformCaseFunc(realTagName) !== "form") return false;
 			return typeof element.nodeName !== "string" || typeof element.textContent !== "string" || typeof element.removeChild !== "function" || element.attributes !== getAttributes(element) || typeof element.removeAttribute !== "function" || typeof element.removeAttributeNode !== "function" || typeof element.getAttributeNode !== "function" || typeof element.setAttribute !== "function" || typeof element.namespaceURI !== "string" || typeof element.insertBefore !== "function" || typeof element.hasChildNodes !== "function" || element.nodeType !== getNodeType(element) || element.childNodes !== getChildNodes(element);
 		};
-		/**
-		* Reads nodeType through the cached getter, so the result holds for nodes
-		* from any realm (GHSA-4w3q-35jp-p934) and cannot be clobbered.
-		*
-		* @param value anything
-		* @return the node type, or null if value is not a DOM node
-		*/
 		const _nodeTypeOf = function _nodeTypeOf(value) {
 			if (!getNodeType || typeof value !== "object" || value === null) return null;
 			try {
@@ -57535,18 +50327,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				hook.call(DOMPurify, currentNode, data, CONFIG);
 			});
 		}
-		/**
-		* Elements in a state the HTML parser never produces: a void element with
-		* children, a text-only element with an element child or, for literal-text
-		* elements, with markup-like text. See VOID_ELEMENTS, LITERAL_TEXT_ELEMENTS
-		* and ESCAPABLE_TEXT_ELEMENTS. Reads textContent, as an XML document
-		* escapes innerHTML. Elements only: a processing instruction's nodeName is
-		* its target and can collide with these names.
-		*
-		* @param currentNode the element to inspect
-		* @param tagName the element's transformCaseFunc'd tag name
-		* @return true if the element must be removed
-		*/
 		const _isMalformedElement = function _isMalformedElement(currentNode, tagName) {
 			const isVoid = Boolean(VOID_ELEMENTS[tagName]);
 			const literal = Boolean(LITERAL_TEXT_ELEMENTS[tagName]);
@@ -57556,17 +50336,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (_isNode(currentNode.firstElementChild)) return true;
 			return literal && typeof currentNode.textContent === "string" && regExpTest(ELEMENT_MARKUP_PROBE, currentNode.textContent);
 		};
-		/**
-		* Structural-threat checks that condemn a node regardless of the
-		* allowlists: mXSS via namespace confusion, risky CSS construction,
-		* processing instructions, markup-bearing comments. Pure predicate;
-		* the caller removes. Check order is load-bearing.
-		*
-		* @param currentNode the node to inspect
-		* @param tagName the node's transformCaseFunc'd tag name
-		* @param nodeType the node's type, read through the cached getter
-		* @return true if the node must be removed
-		*/
 		const _isUnsafeNode = function _isUnsafeNode(currentNode, tagName, nodeType) {
 			if (SAFE_FOR_XML && nodeType === NODE_TYPE.element && currentNode.hasChildNodes() && !_isNode(currentNode.firstElementChild) && regExpTest(ELEMENT_MARKUP_PROBE, currentNode.textContent) && regExpTest(ELEMENT_MARKUP_PROBE, currentNode.innerHTML)) return true;
 			if (SAFE_FOR_XML && nodeType === NODE_TYPE.element && _isMalformedElement(currentNode, tagName)) return true;
@@ -57574,18 +50343,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (SAFE_FOR_XML && nodeType === NODE_TYPE.comment && regExpTest(COMMENT_UNSAFE, currentNode.data)) return true;
 			return false;
 		};
-		/**
-		* Evaluate a CUSTOM_ELEMENT_HANDLING check (a RegExp or a predicate
-		* function, per the validation in _parseConfig) against a name.
-		* Additional arguments are forwarded to predicate functions - the
-		* attributeNameCheck predicate receives the tag name as its second
-		* argument. A null/absent check never matches.
-		*
-		* @param check the configured tagNameCheck / attributeNameCheck value
-		* @param name the name to test
-		* @param args extra arguments forwarded to a predicate function
-		* @return true if the check matches the name
-		*/
 		const _matchesNameCheck = function _matchesNameCheck(check, name) {
 			if (check instanceof RegExp) return regExpTest(check, name);
 			if (check instanceof Function) {
@@ -57594,15 +50351,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return false;
 		};
-		/**
-		* Handles a node whose tag is forbidden or not allowlisted: hoists its
-		* content per KEEP_CONTENT and removes it. The one exception is a custom
-		* element allowed via CUSTOM_ELEMENT_HANDLING, which is kept.
-		*
-		* @param currentNode the disallowed node
-		* @param tagName the node's transformCaseFunc'd tag name
-		* @return true if the node was removed, false if kept
-		*/
 		const _sanitizeDisallowedNode = function _sanitizeDisallowedNode(currentNode, tagName, root) {
 			if (!FORBID_TAGS[tagName] && _isBasicCustomElement(tagName) && _matchesNameCheck(CUSTOM_ELEMENT_HANDLING.tagNameCheck, tagName)) return false;
 			if (KEEP_CONTENT && !FORBID_CONTENTS[tagName] && !FORBID_CONTENTS[stringToLowerCase(tagName)]) {
@@ -57619,46 +50367,16 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			_forceRemove(currentNode);
 			return true;
 		};
-		/**
-		* Forks an allowlist off its shared binding (the instance default or the
-		* setConfig() capture) before a hook sees it, so a hook's widening stays
-		* within the call. A set that is already call-local is returned as is.
-		*
-		* @param hookList the uponSanitize* hook array for this event
-		* @param set the current ALLOWED_TAGS / ALLOWED_ATTR binding
-		* @param defaultSet the per-instance DEFAULT_ALLOWED_* constant
-		* @param setConfigSet the captured setConfig() binding, or null
-		* @return a call-local clone if a hook is present and set is still shared,
-		*   else set unchanged
-		*/
 		const _forkSharedAllowlist = function _forkSharedAllowlist(hookList, set, defaultSet, setConfigSet) {
 			if (hookList.length === 0) return set;
 			return set === defaultSet || set === setConfigSet ? cloneSet(set) : set;
 		};
-		/**
-		* A hook may have detached the node it was called for. If so, treat it as
-		* removed and stop processing it; the walk root is exempt. On the IN_PLACE
-		* path the detached subtree is neutralized right away.
-		*
-		* @param currentNode the node a hook may have detached
-		* @param root the current walk root
-		* @return true if the node was detached
-		*/
 		const _handleHookDetachedNode = function _handleHookDetachedNode(currentNode, root) {
 			if (currentNode === root || getParentNode(currentNode) !== null) return false;
 			if (IN_PLACE) _neutralizeSubtree(currentNode);
 			_unmarkVisited(currentNode);
 			return true;
 		};
-		/**
-		* _sanitizeElements
-		*
-		* @protect nodeName
-		* @protect textContent
-		* @protect removeChild
-		* @param currentNode to check for permission to exist
-		* @return true if node was killed, false if left alive
-		*/
 		const _sanitizeElements = function _sanitizeElements(currentNode, root) {
 			_markVisited(currentNode);
 			_executeHooks(hooks.beforeSanitizeElements, currentNode, null);
@@ -57699,14 +50417,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			_executeHooks(hooks.afterSanitizeElements, currentNode, null);
 			return _handleHookDetachedNode(currentNode, root);
 		};
-		/**
-		* _isValidAttribute
-		*
-		* @param lcTag Lowercase tag name of containing element.
-		* @param lcName Lowercase attribute name.
-		* @param value Attribute value.
-		* @return Returns true if `value` is valid, otherwise false.
-		*/
 		const _isValidAttribute = function _isValidAttribute(lcTag, lcName, value) {
 			if (FORBID_ATTR[lcName]) return false;
 			if (_isPatchLinkageAttribute(lcName, lcTag)) return false;
@@ -57732,29 +50442,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			"font-face-uri",
 			"missing-glyph"
 		]);
-		/**
-		* _isBasicCustomElement
-		* checks if at least one dash is included in tagName, and it's not the first char
-		* for more sophisticated checking see https://github.com/sindresorhus/validate-element-name
-		*
-		* @param tagName name of the tag of the node to sanitize
-		* @returns Returns true if the tag name meets the basic criteria for a custom element, otherwise false.
-		*/
 		const _isBasicCustomElement = function _isBasicCustomElement(tagName) {
 			return !RESERVED_CUSTOM_ELEMENT_NAMES[stringToLowerCase(tagName)] && regExpTest(CUSTOM_ELEMENT$1, tagName);
 		};
-		/**
-		* Wrap an attribute value in the matching Trusted Types object when
-		* the active policy requires it. Namespaced attributes pass through
-		* unchanged (no TT support yet, see
-		* https://bugs.chromium.org/p/chromium/issues/detail?id=1305293).
-		*
-		* @param lcTag lowercase tag name of the containing element
-		* @param lcName lowercase attribute name
-		* @param namespaceURI the attribute's namespace, if any
-		* @param value the attribute value to wrap
-		* @return the value, wrapped when Trusted Types demand it
-		*/
 		const _applyTrustedTypesToAttribute = function _applyTrustedTypesToAttribute(lcTag, lcName, namespaceURI, value) {
 			if (trustedTypesPolicy && typeof trustedTypes === "object" && typeof trustedTypes.getAttributeType === "function" && !namespaceURI) switch (trustedTypes.getAttributeType(lcTag, lcName)) {
 				case "TrustedHTML": return _createTrustedHTML(value);
@@ -57762,16 +50452,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}
 			return value;
 		};
-		/**
-		* Writes a changed attribute value back. If the new value clobbers, the
-		* element is removed; if the write fails, the attribute is.
-		*
-		* @param currentNode the element carrying the attribute
-		* @param name the attribute name as present on the element
-		* @param namespaceURI the attribute's namespace, if any
-		* @param value the new attribute value
-		* @return true if the value was written without introducing clobbering
-		*/
 		const _setAttributeValue = function _setAttributeValue(currentNode, name, namespaceURI, value) {
 			try {
 				if (namespaceURI) currentNode.setAttributeNS(namespaceURI, name, value);
@@ -57786,30 +50466,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				return false;
 			}
 		};
-		/**
-		* Value checks that apply before a hook can force-keep an attribute. Also
-		* used by isValidAttribute(), so it never approves a value that sanitize()
-		* would strip.
-		*
-		* @param name the attribute name as found on the node (case preserved)
-		* @param value the attribute value
-		* @returns true if the attribute must be removed because of its value
-		*/
 		const _isUnsafeAttributeValue = function _isUnsafeAttributeValue(name, value) {
 			if (SAFE_FOR_XML && regExpTest(ATTR_VALUE_BREAKOUT, value)) return true;
 			return stringToLowerCase(name) === "attributename" && stringIndexOf(value, "href") !== -1;
 		};
-		/**
-		* _sanitizeAttributes
-		*
-		* @protect attributes
-		* @protect nodeName
-		* @protect removeAttribute
-		* @protect setAttribute
-		*
-		* @param currentNode to sanitize
-		* @param root the current walk root
-		*/
 		const _sanitizeAttributes = function _sanitizeAttributes(currentNode, root) {
 			_executeHooks(hooks.beforeSanitizeAttributes, currentNode, null);
 			if (_handleHookDetachedNode(currentNode, root)) return;
@@ -57870,23 +50530,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			_executeHooks(hooks.afterSanitizeAttributes, currentNode, null);
 			_handleHookDetachedNode(currentNode, root);
 		};
-		/**
-		* Sanitizes one node: the node itself, its attributes and, for a
-		* template, its content.
-		*
-		* @param node the node to sanitize
-		* @param root the current walk root
-		*/
 		const _sanitizeNode = function _sanitizeNode(node, root) {
 			_sanitizeElements(node, root);
 			_sanitizeAttributes(node, root);
 			if (_isDocumentFragment(node.content)) _sanitizeShadowDOM2(node.content);
 		};
-		/**
-		* _sanitizeShadowDOM
-		*
-		* @param fragment to iterate over recursively
-		*/
 		const _sanitizeShadowDOM2 = function _sanitizeShadowDOM(fragment) {
 			let shadowNode = null;
 			const shadowIterator = _createNodeIterator(fragment);
@@ -57905,13 +50553,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (SAFE_FOR_TEMPLATES) _scrubOwnCharacterData(fragment);
 			_executeHooks(hooks.afterSanitizeShadowDOM, fragment, null);
 		};
-		/**
-		* Sanitizes every attached shadow root under `root`, since the node
-		* iterator does not enter shadow trees. Needed for IN_PLACE input and for
-		* DOM input whose clonable shadow roots were copied by importNode().
-		*
-		* @param root the subtree root to walk for attached shadow roots
-		*/
 		const _sanitizeAttachedShadowRoots = function _sanitizeAttachedShadowRoots(root) {
 			const stack = [{
 				node: root,
@@ -58103,11 +50744,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	var purify_default = createDOMPurify();
 	//#endregion
 	//#region src/client/editor/markdown-sanitize.ts
-	/** What the raw HTML of a Markdown file may contain. The file may come from anyone, and it renders in the app's own page. */
-	/**
-	* Explicit denylist on top of DOMPurify's defaults: no active content, no
-	*  form chrome, no document-level elements inside a preview.
-	*/
 	const PURIFY_FORBID_TAGS = [
 		"script",
 		"style",
@@ -58126,11 +50762,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		"frameset",
 		"applet"
 	];
-	/**
-	* `style` can lay an element over the whole app, and `class` can do the same
-	* with the app's own style sheets. A file has no style sheet here, so neither
-	* has another use. GitHub drops both as well.
-	*/
 	const PURIFY_FORBID_ATTR = [
 		"srcdoc",
 		"formaction",
@@ -58149,69 +50780,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	const activeStyleMount = () => activeMount;
 	//#endregion
 	//#region src/client/shell/chunk-loader.ts
-	/**
-	* Lazy chunk loader for the client bundle. The heavy preview libraries
-	* (CodeMirror's editor stack, mermaid — several MB) live in separate
-	* build-time bundles (`lib/client-<name>.js`) fetched only on first use of
-	* the feature that needs them, so startup downloads/parses only the ~1MB
-	* core bundle. (The office stack — Univer / docx-preview /
-	* pptx-renderer — is no longer bundled here: Office previews moved to the
-	* recommended office plugin, see plugins-viewers.ts.)
-	*
-	* How a chunk script works (see tsdown.config.ts chunkBundle):
-	*
-	*   globalThis.__dshChunks__ = globalThis.__dshChunks__ || {};
-	*   globalThis.__dshChunks__["editor"] = (require, collectStyle) => { ...exports };
-	*
-	* The script registers its factory on a plugin-owned global registry (NOT
-	* through window.__ModuleLoader__.load — the module loader's import() only
-	* resolves seed words, shell-own modules, registered factories, and boot
-	* graph rows; a chunk id is none of those, so resolution would be version-
-	* dependent). Materialization is plugin-owned:
-	*
-	* 1. inject <script src="/sidebar/bundle/<name>.js"> (classic same-origin
-	*    script; the official /plugins/<id>/client.js route cannot serve
-	*    arbitrary file names, so the plugin's own host route serves the chunks),
-	* 2. read the factory from the global registry,
-	* 3. call it with a require that resolves the platform externals through
-	*    the injected module system's `import(spec)` (the `ctx.modules` service)
-	*    — the seed-word branch, the one part of the module system that is
-	*    stable across versions.
-	*
-	* Caching contract (three layers, each with a failure path):
-	* - In-memory: one in-flight promise per chunk, memoized until
-	*   {@link resetChunks}; a failed load removes its entry so the next call
-	*   retries from scratch. HMR re-activation keeps the resolved exports of
-	*   unchanged chunks (ETag revalidation via
-	*   {@link revalidateChunksOnReactivate}) — the next lazy open skips the
-	*   re-inject / re-execute.
-	* - Script execution: each re-execution overwrites the global registry slot
-	*   (assignment, never registration) — no "duplicate factory registration"
-	*   class of errors; a failed materialization clears the cache so the retry
-	*   re-injects and re-executes.
-	* - HTTP: the bundle route revalidates every request (`cache-control:
-	*   no-cache` + ETag, 304 when unchanged), so page refreshes and HMR
-	*   re-activations never re-download a multi-MB chunk that did not change.
-	*
-	* HMR: each plugin activation calls {@link revalidateChunksOnReactivate},
-	* which HEADs every loaded chunk against the bundle route and keeps the
-	* in-memory cache for the ones whose ETag is unchanged (a hot-reloaded core
-	* bundle therefore does not re-execute multi-MB chunk scripts). Chunk-only
-	* source edits still need a manual page refresh (the HMR poll watches only
-	* client.js); an edit that does land while a core HMR happens is caught by
-	* the ETag comparison on the next activation.
-	*/
-	/**
-	* The platform externals a chunk bundle may require (mirror of
-	* CLIENT_EXTERNALS in tsdown.config.ts — the chunk builds keep these
-	* external and the loader resolves them here). A superset is safe: the
-	* require only answers what the chunk actually asks for. The shell's static
-	* module table seeds React, Cordis, and the UI libraries (primitives/slots).
-	* `@deepseek-ai/dsh-client-runtime` was removed upstream in DSH 0.1.2-alpha
-	* (its seed row became bare-name `@deepseek-ai/dsh-client-store`) and no
-	* chunk ever required it, so its row is gone; so are dsh-client-web-react /
-	* dsh-client-schema-form, dropped back in DSH 0.1.0-rc.8.
-	*/
 	const CHUNK_EXTERNALS = [
 		"react",
 		"react/jsx-runtime",
@@ -58221,26 +50789,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		"@deepseek-ai/dsh-client-ui-slots/client",
 		"@deepseek-ai/dsh-client-ui-primitives/client"
 	];
-	/** Chunk script endpoint served by the plugin host half (src/bundle-route.ts). */
 	const CHUNK_URL = (name) => hostRouteUrl(`sidebar/bundle/${name}.js`).href;
-	/**
-	* Bound on the revalidation HEAD round-trip. A timeout fails open (drop +
-	*  re-fetch on the next open) so a stuck bundle route can never wedge lazy
-	*  chunk loads behind the revalidation barrier.
-	*/
 	const CHUNK_REVALIDATE_TIMEOUT_MS = 5e3;
-	/**
-	* Plugin-owned page global carrying the injected module system across
-	* bundle copies: the lazy chunk bundles (client-editor.js etc.) inline their
-	* own chunk-loader instance, and rc.8 no longer exposes the shell module
-	* system as a page global — so the core bundle's injection must be visible
-	* to the chunk copies through a namespace of our own.
-	*/
 	const MODULE_SYSTEM_GLOBAL = "__dshSidebarModuleSystem__";
-	/**
-	* Resolve the shell-installed module system (injected, then the plugin
-	*  global shared with chunk-bundle copies).
-	*/
 	function moduleSystem() {
 		return globalThis[MODULE_SYSTEM_GLOBAL];
 	}
@@ -58263,9 +50814,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		document.head.append(el);
 	});
 	let scriptLoader = defaultScriptLoader;
-	/** Test/dev hook: resolve a chunk without fetching a script (e.g. vitest). */
 	const testLoaders = /* @__PURE__ */ new Map();
-	/** Memoized externals require, resolved once per page from the seed table. */
 	let externalsRequire;
 	async function buildExternalsRequire(modules) {
 		if (externalsRequire !== void 0) return externalsRequire;
@@ -58284,19 +50833,8 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		return externalsRequire;
 	}
 	const cache = /* @__PURE__ */ new Map();
-	/** Chunk names whose exports are currently cached (loaded successfully). */
 	const loadedChunks = /* @__PURE__ */ new Set();
-	/**
-	* ETags observed for loaded chunks (HEAD revalidation, see
-	*  {@link revalidateChunksOnReactivate}).
-	*/
 	const chunkEtags = /* @__PURE__ */ new Map();
-	/**
-	* Best-effort ETag capture for revalidation. The script tag itself exposes
-	*  no response headers, so after a successful load we HEAD the bundle route
-	*  once. Failures (including a stuck route — bounded by the timeout) are
-	*  ignored — revalidation then fails open (re-fetch).
-	*/
 	async function recordEtag(name) {
 		try {
 			const etag = (await fetch(CHUNK_URL(name), {
@@ -58309,13 +50847,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			chunkEtags.delete(name);
 		}
 	}
-	/**
-	* Load (once) and materialize a lazy chunk, returning its module exports.
-	* Concurrent callers share one in-flight load; a failure clears the cache
-	* entry so the next call retries (the script re-executes and overwrites its
-	* global registry slot — assignments are idempotent).
-	* @param name - the chunk to load.
-	*/
 	async function loadChunk(name) {
 		const mount = activeStyleMount();
 		const chunk = await cacheChunk(name);
@@ -58359,18 +50890,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/shell/lazy-chunk.tsx
-	/**
-	* Lazy chunk view wrapper: mounts a component that lives in a lazy chunk,
-	* showing a loading placeholder while the chunk script loads and an error +
-	* retry affordance on failure. Used by the built-in tab/viewer descriptors.
-	*
-	* Contract note: {@link lazyChunkComponent} returns a plain render-prop
-	* function — the descriptor contract is `component: (props) => ReactNode`,
-	* and the repo renders descriptors BOTH ways: Sidebar calls
-	* `descriptor.component(props)` directly, EditorHost renders it via
-	* `createElement`. The wrapper function body therefore contains no hooks;
-	* all state lives in the inner {@link LazyChunkView} component.
-	*/
 	function LazyChunkView({ chunk, pick, props }) {
 		const [attempt, setAttempt] = (0, react.useState)(0);
 		const [state, setState] = (0, react.useState)({ status: "loading" });
@@ -58419,16 +50938,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		});
 		return (0, react.createElement)(state.Comp, props);
 	}
-	/**
-	* Build a descriptor-compatible lazy wrapper for a chunk-resident component.
-	* The returned function is the descriptor `component` itself: it returns an
-	* element and never calls hooks, so both invocation styles (plain function
-	* call and createElement/JSX render) work. `pick` must be a module-level
-	* function (stable identity) — an inline lambda would re-trigger the load
-	* effect on every render.
-	* @param chunk - the chunk name (see chunk-loader.ts).
-	* @param pick - select the component from the chunk's exports.
-	*/
 	function lazyChunkComponent(chunk, pick) {
 		return (props) => (0, react.createElement)(LazyChunkView, {
 			chunk,
@@ -58438,45 +50947,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/editor/mermaid-lazy.tsx
-	/** Shared with the legacy no-HTML preview path in TextEditor (re-exported). */
 	const LazyMermaidMarkdown = lazyChunkComponent("mermaid", (mod) => mod.MermaidMarkdown);
 	//#endregion
 	//#region src/client/editor/markdown-html.tsx
-	/**
-	* The markdown preview's raw-HTML renderer. `markdown-html-parser.ts` lifts HTML
-	* runs out of the markdown stream; this module renders them as sanitized DOM
-	* alongside the markdown runs (which keep flowing through the shared
-	* `MarkdownText`), nests markdown into unclosed block elements the way
-	* GitHub's linear HTML output does (`<details>` … fence … `</details>`), and
-	* runs an inline pass that turns literal tag text inside rendered markdown
-	* (table cells with `<br/>`, `<sub>`, `<img>`) back into elements.
-	*
-	* Security posture: every HTML string (block leaves, inline text, wrapper
-	* open-tag attributes) goes through DOMPurify with an explicit denylist on
-	* top of its defaults (no script/style/iframe/forms), anchors are forced to
-	* open in a new tab with noopener, and local media goes through the
-	* session-scoped `/sidebar/file` media route — `src` attributes via
-	* `resolveLocalMediaDest` (the same trust fence). Markdown-syntax images are
-	* resolved by the owning surface's `pathImages` vocabulary
-	* (`markdown-images.ts`); that is what keeps them same-origin in the desktop
-	* shell.
-	*/
-	/** Tag-like text in a rendered text node — the inline pass gate. */
 	const TAGLIKE_TEXT_RE = /<\/?[a-z][a-z0-9-]*[\s/>]/i;
-	/**
-	* A text node that is nothing but one close tag (`</a>`) at its edges. The host
-	* renderer emits one text node per raw-HTML token, so an author's
-	* `<a id="x"></a>` arrives as two sibling nodes: the open tag (which this pass
-	* swaps for a sanitized element) and this stray close tag. DOMPurify drops a
-	* lone close tag, so it can never be swapped — and unlike prose it carries no
-	* text a reader should see, so the pass deletes it instead of printing it.
-	*/
 	const ORPHAN_CLOSE_TAG_RE = /^<\/[a-z][a-z0-9-]*\s*>$/i;
-	/**
-	* Post-sanitize hardening on a detached element tree: anchors open in a new
-	* tab (never navigate the GUI), and local media sources go through the media
-	* route so they render instead of being dropped by protocol allowlists.
-	*/
 	function postProcessSanitized(root, media) {
 		for (const anchor of root.querySelectorAll("a[href]")) {
 			anchor.setAttribute("target", "_blank");
@@ -58488,14 +50963,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			element.setAttribute("src", resolveLocalMediaDest(src, media.scope, media.path, media.baseUrl));
 		}
 	}
-	/**
-	* Rewrite authored `file:` media URLs before DOMPurify sees them. The
-	* sanitizer's URI allowlist drops a raw `file:` scheme (it is not a browser
-	* subresource the GUI can load), so a raw-HTML `<img src="file:///…">` would
-	* lose its src entirely. The file URL is a local path in another spelling:
-	* map it through the same media route as a relative src first, then sanitize
-	* the resulting http URL. Sources without a file URL are returned untouched.
-	*/
 	function rewriteFileUrlMedia(source, media) {
 		if (!/file:/i.test(source)) return source;
 		const template = document.createElement("template");
@@ -58507,20 +50974,12 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return template.innerHTML;
 	}
-	/** Sanitize one balanced HTML span into markup for dangerouslySetInnerHTML. */
 	function sanitizeHtmlBlock(source, media) {
 		const holder = document.createElement("div");
 		holder.innerHTML = sanitizeMarkdownHtml(rewriteFileUrlMedia(source, media));
 		postProcessSanitized(holder, media);
 		return holder.innerHTML;
 	}
-	/**
-	* Sanitize literal tag text from a rendered markdown text node. Returns null
-	* when nothing real survived (pure prose like `a < b` — the DOMPurify output
-	* has no element children), so the caller leaves the text node untouched.
-	* A node that is nothing but a close tag never reaches here — the caller drops
-	* it (see {@link ORPHAN_CLOSE_TAG_RE}).
-	*/
 	function sanitizeInlineHtml(text, media) {
 		const holder = document.createElement("span");
 		holder.innerHTML = sanitizeMarkdownHtml(rewriteFileUrlMedia(text, media));
@@ -58528,12 +50987,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		postProcessSanitized(holder, media);
 		return holder.innerHTML;
 	}
-	/**
-	* React props for a sanitized element: `class`/`for` map to their React names,
-	* `style` is dropped (React needs an object; wrappers with inline styles are
-	* vanishingly rare and not worth a CSS parser), and event handlers / invalid
-	* attribute names never survive DOMPurify's defaults but are filtered anyway.
-	*/
 	function propsFromElement(element) {
 		const props = {};
 		for (const attr of element.attributes) {
@@ -58543,11 +50996,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		}
 		return props;
 	}
-	/**
-	* Sanitize a wrapper open tag (`<details open>`) into React props. Returns
-	* null when DOMPurify dropped the whole tag (denied element) — the renderer
-	* then treats the wrapper as transparent.
-	*/
 	function sanitizeTagProps(tag, attrs) {
 		const probe = sanitizeMarkdownHtml(`<${tag}${attrs}></${tag}>`);
 		const holder = document.createElement("div");
@@ -58556,17 +51004,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (element === null || element.tagName.toLowerCase() !== tag) return null;
 		return propsFromElement(element);
 	}
-	/**
-	* Split a sanitized HTML leaf whose first element is a `<summary>` into that
-	* summary's props/inner markup plus the remainder. HTML's content model makes
-	* the summary a disclosure widget **only** as a direct child of `<details>`,
-	* but every balanced leaf renders inside a block wrapper — so a README's
-	* `<details>` + `<summary>` would otherwise show the browser's own default
-	* label ("Details") and demote the authored text to body content. Returns
-	* null when the leaf's first element is anything else (or non-whitespace text
-	* precedes it), leaving the plain leaf path untouched. Media and anchors
-	* inside the hoisted summary go through the same hardening as any leaf.
-	*/
 	function splitLeadingSummary(html, media) {
 		const holder = document.createElement("div");
 		holder.innerHTML = html;
@@ -58586,14 +51023,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			rest: holder.innerHTML
 		};
 	}
-	/**
-	* The inline pass: walk the rendered markdown's text nodes and swap any that
-	* contain tag-like text for a sanitized `<span data-html-inline>`. Rendered
-	* code (inline `code`, `pre`, the host `.md-code-block`, mermaid mounts, and
-	* spans this pass already produced) is skipped. The same commit-then-operate
-	* pattern the mermaid swap uses: React keeps owning the host tree, only leaf
-	* text nodes are replaced, and a text change re-renders the subtree fresh.
-	*/
 	function runInlineHtmlPass(container, media) {
 		const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, { acceptNode: (node) => {
 			const parent = node.parentElement;
@@ -58616,14 +51045,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			node.replaceWith(span);
 		}
 	}
-	/**
-	* One markdown run of a split document: the shared MarkdownText pass (or the
-	* mermaid chunk renderer when the run contains a mermaid fence), plus the
-	* inline HTML pass. The pass runs after every text change and is re-armed by
-	* a MutationObserver so it also catches content that appears late (the lazy
-	* mermaid chunk mounting, shiki highlighting settling) — it is idempotent and
-	* skips its own output, so mutation feedback settles after one extra pass.
-	*/
 	function MarkdownSegment({ text, hasMermaid, media, codeLabels }) {
 		const pathImages = media.pathImages;
 		const containerRef = (0, react.useRef)(null);
@@ -58632,7 +51053,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			if (container === null) return;
 			runInlineHtmlPass(container, media);
 			let timer;
-			/** A pass was skipped because the page was hidden; flush it on return. */
 			let dirty = false;
 			const runPass = () => {
 				if (document.visibilityState === "hidden") {
@@ -58677,7 +51097,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.MarkdownText, { ...markdownTextProps(text, codeLabels, pathImages) })
 		});
 	}
-	/** A sanitized, balanced HTML span rendered as its own block. */
 	function HtmlLeaf({ html }) {
 		return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 			className: preview_module_css_default.editorHtmlBlock,
@@ -58685,15 +51104,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			dangerouslySetInnerHTML: { __html: html }
 		});
 	}
-	/**
-	* The split-document renderer: markdown runs render through MarkdownSegment,
-	* HTML runs render as sanitized leaves, and unclosed block elements lower the
-	* following runs into themselves until their close part pops the frame (the
-	* renderer's frame stack persists across segments). Stray closes at the top
-	* level render nothing (the sanitizer/parser would drop them anyway), and
-	* frames still open at the end of the document are closed like a browser
-	* parser would. Sanitization runs once per prepared change, in a memo.
-	*/
 	function MarkdownDocument({ info, media, codeLabels }) {
 		const prepared = (0, react.useMemo)(() => info.segments.map((segment) => {
 			if (segment.kind === "markdown") {
@@ -58706,10 +51116,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				};
 			}
 			const parts = [];
-			/**
-			* Tag of the wrapper the previous part opened — the only place a
-			*  following leaf can hoist a `<summary>` out of its block wrapper.
-			*/
 			let openTag = null;
 			for (const part of analyzeHtmlSegment(segment.text).parts) {
 				if (part.kind === "html") {
@@ -58816,7 +51222,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		if (formula === null || formulaSource(formula) === void 0) return null;
 		return display ?? formula;
 	}
-	/** Preserve TeX when quoting rendered Markdown, as the host does when copying formulas. */
 	function markdownSelectionText(selection, preview) {
 		if (selection.rangeCount !== 1 || preview.querySelector(FORMULA_SELECTOR) === null) return selection.toString();
 		const range = selection.getRangeAt(0).cloneRange();
@@ -58845,7 +51250,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			container.remove();
 		}
 	}
-	/** The signature used to skip no-op rescans (identity-safe setState guard). */
 	function signatureOf(entries) {
 		return entries.map((entry) => `${entry.level}:${entry.text}`).join("\n");
 	}
@@ -58964,26 +51368,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/explorer/path-line.ts
-	/**
-	* A trailing line spec: `:<line>`, `:<line>-<end>` or `:<line>:<column>`.
-	*
-	* Line numbers are 1-based with no leading zero, exactly as the host's own
-	* fragment rule (`^L([1-9]\d*)`) — so `version:0` and a bare `:0` are file
-	* names, not line references. The regex is anchored at the END of the string,
-	* which is what keeps `data:2024.csv` and `C:` intact.
-	*/
 	const TRAILING_LINE_SPEC = /:([1-9]\d{0,8})(?:-([1-9]\d{0,8}))?(?::([1-9]\d{0,8}))?$/u;
-	/**
-	* Split a trailing `path:line` spec off a path.
-	*
-	* Rejected on purpose, because stripping them would break a path that is
-	* already a valid file name: a spec with nothing in front of it (`:131`), a
-	* one-character remainder (`C:131`, where `C` could only be a drive letter),
-	* and an inverted range (`a.c:20-12`) — the host rejects that one too.
-	* @param path - a path as a caller holds it, in either separator spelling.
-	* @returns the path without the spec plus the line it named, or `undefined`
-	* when the path carries no trailing line spec.
-	*/
 	function splitTrailingLineSpec(path) {
 		const match = TRAILING_LINE_SPEC.exec(path);
 		if (match === null) return void 0;
@@ -59009,38 +51394,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return;
 		}
 	}
-	/**
-	* Resolve an address's path against its base, spelled the way the base is.
-	*
-	* The address grammar is `/`-separated on every platform, so joining one onto
-	* a Windows base with `resolveSidebarPath` alone leaves a MIXED spelling:
-	* `C:\repo` + `src/a.ts` → `C:\repo\src/a.ts`, while the file tree, the git
-	* panel and every `join`-based producer spell the same file
-	* `C:\repo\src\a.ts`. Two spellings of one file is two tab identities (the
-	* editor's `dedupeKey`/id is path-derived) and two answers to "is it the same
-	* path", so the address boundary folds the separators to the base's style.
-	* POSIX keeps the path verbatim: there `\` is a legal file-name character, not
-	* a separator (the same reason `resolveSidebarPath` never folds on POSIX).
-	*
-	* A UNC prefix is NOT a separator run to fold: `\\server\share` is one path
-	* root, and folding its two leading separators into one turns an absolute
-	* network path into a drive-root-relative one. On Windows the host then runs
-	* `path.resolve()` on it, anchoring `\wsl.localhost\...` on the host process
-	* drive (`C:\wsl.localhost\...`, ENOENT) — every file opened from a
-	* `\\wsl.localhost\<distro>\...` workspace failed that way. Keep exactly the
-	* two leading separators and fold only the rest.
-	*
-	* A POSIX root in front of a drive letter is not a root either: `/D:/repo/a.ts`
-	* is how Git Bash and WSL tools spell a Windows absolute path, and a reply
-	* that quotes such output carries it into a chat link. Folding produced
-	* `\D:\repo\a.ts`, whose drive letter no longer starts the path, so the host
-	* resolved it against its own current drive (`C:\D:\repo\...`, ENOENT) and
-	* every link written that way opened "file not found".
-	*
-	* @param base - the workspace root whose separator style decides the answer.
-	* @param path - an address path (relative to `base`) or an absolute path.
-	* @returns the resolved path in `base`'s separator style.
-	*/
 	function resolveAddressPath(base, path) {
 		const windows = base !== void 0 && base.includes("\\");
 		const resolved = resolveSidebarPath(base, windows ? stripSlashedDrive(path) : path);
@@ -59048,88 +51401,25 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		const folded = resolved.replace(/[/\\]+/g, "\\");
 		return /^[\\/]{2}/.test(resolved) ? `\\\\${folded.replace(/^\\+/, "")}` : folded;
 	}
-	/**
-	* Drop the root separators a drive path carries in front of its letter: /D:/x,
-	* //D:/x, \D:\x and \\D:\x all name the volume D:. A drive letter names a
-	* volume only at the START of a path, and a two-separator run would otherwise
-	* read as a UNC root, so the strip must happen BEFORE the path is resolved and
-	* before the UNC check. A UNC root carries no drive letter and never matches.
-	* @param path - A path that may start with root separators before a drive.
-	* @returns The path with that separator run removed, or path itself.
-	*/
 	function stripSlashedDrive(path) {
 		return path.replace(/^[\\/]+([A-Z]:[\\/])/i, "$1");
 	}
 	//#endregion
 	//#region src/client/shell/resource-address.ts
-	/**
-	* The DSH resource-address grammar for files (`dsh-resource://file/…`).
-	*
-	* DSH's right Sidebar opens content by ADDRESS, and a file's address IS the
-	* tab's content identity: the same address is the same tab. Two scopes exist:
-	*
-	* - `dsh-resource://file/session/<sessionId>/<path>` names a file by its path
-	*   relative to that session's workspace root OR by its absolute path kept
-	*   absolute inside the session scope (`src/a.ts` vs `/outside/a.ts` — the
-	*   leading `/` survives; the host resolves it against the root it holds for
-	*   the session);
-	* - `dsh-resource://file/absolute/<path>` names a file by its absolute path
-	*   with the leading `/` dropped (`absolute/home/me/x.txt`; Windows
-	*   `absolute/C:/x/y.txt`; a UNC path keeps an empty first segment,
-	*   `absolute//server/share/x.txt`). It carries no session. `fileAddressFor`
-	*   no longer produces this scope on DSH 0.1.5-alpha.2, but it must keep
-	*   parsing: legacy and third-party addresses still spell it.
-	*
-	* Every id and path segment is component-encoded, so a name carrying `#`, `?`
-	* or a space survives the round trip; `:` stays literal so a drive letter
-	* reads as written.
-	*
-	* The plugin parses these addresses itself instead of importing
-	* `@deepseek-ai/dsh-util-workspace-path`: the client bundle's purity gate
-	* forbids value-importing an unlisted `@deepseek-ai/*` package. This module
-	* mirrors that package's implementation — `packages/util/workspace-path/src/file-address.ts`
-	* and `fileAddressFor` in `packages/util/workspace-path/src/index.ts` in
-	* DSH 0.1.5-alpha.2 (github.com/deepseek-ai/deepseek-harness, tag
-	* `dsh-v0.1.5-alpha.2`) — and is pinned by tests/resource-address.spec.ts.
-	*/
-	/** The scheme and type every file address opens with. */
 	const FILE_ADDRESS_PREFIX = "dsh-resource://file/";
-	/** Component-encode one id or path segment, keeping `:` literal for drive letters. */
 	function encodeSegment(segment) {
 		return encodeURIComponent(segment).replace(/%3A/gi, ":");
 	}
-	/** Encode a `/`-separated path segment by segment. */
 	function encodePath(path) {
 		return path.split("/").map(encodeSegment).join("/");
 	}
-	/**
-	* Build the address of a file read through one session.
-	* @param sessionId - the session whose workspace root resolves the path.
-	* @param path - absolute or workspace-relative path; backslashes are normalized
-	*   to `/`, and leading `./` prefixes are dropped (a leading `/` is KEPT: an
-	*   absolute path stays absolute inside the session scope).
-	* @returns the `dsh-resource://file/session/<sessionId>/<path>` address.
-	*/
 	function sessionFileAddress(sessionId, path) {
 		const normalized = path.replace(/\\/g, "/").replace(/^(?:\.\/)+/, "");
 		return `${FILE_ADDRESS_PREFIX}session/${encodeSegment(sessionId)}/${encodePath(normalized)}`;
 	}
-	/** Whether a path is absolute in either spelling the host accepts. */
 	function isAbsolutePath(path) {
 		return path.startsWith("/") || /^[A-Z]:[/\\]/i.test(path) || path.startsWith("\\\\");
 	}
-	/**
-	* The address for a path as a caller holds it: ALWAYS session-scoped. A
-	* relative path, or an absolute path inside the session's workspace, becomes
-	* the relative spelling; an absolute path outside it, or one whose workspace
-	* root is unknown, keeps its absolute path in that session's address. (Mirror
-	* of `fileAddressFor` — on alpha.2 this helper no longer produces the
-	* `absolute` scope, though such addresses still parse.)
-	* @param sessionId - the session the path is read in.
-	* @param cwd - that session's workspace root, when known.
-	* @param path - absolute or workspace-relative path, either separator spelling.
-	* @returns the `dsh-resource://file/…` address.
-	*/
 	function fileAddressFor(sessionId, cwd, path) {
 		const normalized = path.replace(/\\/g, "/");
 		if (!isAbsolutePath(normalized)) return sessionFileAddress(sessionId, normalized);
@@ -59140,25 +51430,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/explorer/sidebar-file.ts
-	/** The kind this plugin's own file editor registers its tab type under. */
 	const EDITOR_KIND = "editor";
-	/**
-	* The tab type that would open `address` besides this plugin's own editor.
-	*
-	* Probing is the whole fix for #695: the registry's ranking — not this
-	* plugin's hard-coded `editor` — decides who owns a file address, and the
-	* plugin itself already relies on that ranking (its editor holds
-	* `dsh-resource://file/**` at the `extension` band, which is why it beats the
-	* built-in `text` preview at `fallback` in the first place). For a file no
-	* other type claims, the editor IS the best candidate, so the answer is
-	* undefined and every caller keeps its previous path verbatim.
-	*
-	* @param ctx - client context; `ctx.get` is used because the registry is
-	* optional (a stripped-down host may not provide it).
-	* @param address - the `dsh-resource://file/…` address of the file being opened.
-	* @returns the claiming type's kind, or undefined when the editor ranks first
-	* (or the probe cannot run — the probe is best-effort by contract).
-	*/
 	function claimingNativeKind(ctx, address) {
 		try {
 			const tabs = ctx.get("sidebarRightTabs");
@@ -59170,25 +51442,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			return;
 		}
 	}
-	/**
-	* Open one file through the native surface when a type other than this
-	* plugin's editor claims it.
-	*
-	* The address is built WITH the session's stored header cwd — the base the
-	* host builds and reads its own addresses with, see
-	* `src/client/address-base.ts` — so a claimed file opened here dedupes against
-	* the tab the chat path already opened for the same file, and the address
-	* resolves the same way wherever it is read.
-	*
-	* @param ctx - client context (`sidebarRightTabs` for the probe,
-	* `sidebarRight` for the open).
-	* @param sessionId - the session whose workspace the path resolves in.
-	* @param cwd - that session's workspace root, when known; used only when the
-	* session list cannot answer for `sessionId`.
-	* @param path - absolute or session-relative file path.
-	* @returns true when the claiming type was handed the file; false leaves the
-	* caller on its editor path (unclaimed file, no registry, or no surface).
-	*/
 	function openClaimedNativeFile(ctx, sessionId, cwd, path) {
 		const address = fileAddressFor(sessionId, addressBaseOf(ctx, sessionId) ?? cwd, path);
 		if (claimingNativeKind(ctx, address) === void 0) return false;
@@ -59202,31 +51455,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		opener.openResource(address);
 		return true;
 	}
-	/**
-	* Open a file in the sidebar's editor — unless a native type claims it.
-	*
-	* Routes through the sidebar service so the editor descriptor's dedupeKey
-	* (per-path) applies; the id is path-derived so multiple editors coexist.
-	*
-	* A RELATIVE path resolves against the caller's live workspace root when it
-	* has one (`options.cwd`, what every internal caller takes from
-	* `useSessionRoot`), and only falls back to the session list's stored cwd: the
-	* stored value is the session HEADER cwd, which the agent may have left for a
-	* linked worktree, and resolving an intended-relative path against it while
-	* the file tree, the editor's own path input and every route resolve against
-	* the worktree is exactly the "same relative path, two files, no error"
-	* divergence of #950. An ABSOLUTE path is unaffected by either base.
-	*
-	* @param ctx - client context carrying `betterSidebar`.
-	* @param sessionId - the session whose workspace resolves a relative path.
-	* @param path - absolute or session-relative file path.
-	* @param options - `line`: the 1-based line a file reference named
-	* (`a.c#L131`, #826), omitted on an ordinary open — it rides the open as a
-	* transient navigation, the editor lands on it once (leaving preview, which
-	* renders no source lines) and the record forgets it afterwards; `cwd`: the
-	* caller's live workspace root for a relative path.
-	* @returns nothing.
-	*/
 	function openSidebarFile(ctx, sessionId, path, options = {}) {
 		const summary = ctx.sessions.list.getSnapshot().byId[sessionId];
 		const absolute = resolveAddressPath(options.cwd ?? summary?.cwd, path);
@@ -59243,52 +51471,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/editor/use-markdown-surface.ts
-	/**
-	* React glue for ONE plugin-drawn markdown surface (the container that holds
-	* the rendered markdown). It returns three things the caller wires up:
-	*
-	* - `surfaceRef`: a CALLBACK REF for that container. The installer behind it
-	*   runs the DOM pass from `markdown-navigation.ts` (heading slugs + collapsed
-	*   explicit anchors) on mount and after every content mutation — the pattern
-	*   the raw-HTML preview pass already uses, which keeps late content (the lazy
-	*   mermaid chunk, shiki highlighting) covered and makes the pass self-healing
-	*   when React re-renders a subtree it owns — and then applies the cross-file
-	*   fragment parked for this document. A callback ref (not a `RefObject`)
-	*   because the container mounts and unmounts with its host — the preview
-	*   container disappears on every preview→edit flip — and only a ref callback
-	*   fires on both edges (React 18 hands it `null` on unmount, which is where
-	*   the observer is torn down). Its identity is keyed on (session, path) alone,
-	*   so an ordinary re-render never detaches anything.
-	* - `openFile`: the host delegate's file handler. The host renderer only makes
-	*   a local markdown link clickable when a `MarkdownDelegateProvider` supplies
-	*   this, which is why every caller wraps its markdown in that provider with
-	*   `openFile={surface.openFile}`: the provider's scope IS the claim boundary,
-	*   and a link rendered outside it (the host's chat prose, any other panel) is
-	*   never seen by this plugin.
-	* - `rewrite`: the source-side pass (`rewriteLocalMarkdownLinks`) that runs
-	*   BEFORE rendering, so a heading fragment survives the host's parser and a
-	*   link the plugin does not claim stays inert prose.
-	*/
-	/**
-	* The DOM marker the installer puts on the container it owns (the claim
-	*  boundary is the provider scope; this makes the surface inspectable in a
-	*  browser and pointable from a spec).
-	*/
 	const MARKDOWN_SURFACE_ATTR = "data-dsh-md-surface";
-	/**
-	* Wire one plugin markdown surface.
-	* @param opts - the surface's context, session and rendered document path.
-	* @returns the container ref, the delegate handler and the source rewrite.
-	*/
 	function useMarkdownSurface(opts) {
 		const { ctx, sessionId, cwd, path, allLocalFiles = false } = opts;
 		const containerRef = (0, react.useRef)(null);
 		const detachRef = (0, react.useRef)(null);
-		/**
-		* The session workspace root: the caller's scope when it has one, else the
-		*  session summary (a stripped-down host or a bare spec context may have no
-		*  session list at all — the opener then resolves against its own cwd).
-		*/
 		const resolveCwd = (0, react.useCallback)(() => cwd ?? ctx.sessions?.list?.getSnapshot?.()?.byId?.[sessionId]?.cwd, [
 			ctx,
 			sessionId,
@@ -59340,19 +51527,9 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			])
 		};
 	}
-	/**
-	* Install the post-render half on one container: the DOM pass, its mutation
-	* re-runs, and the pending cross-file fragment.
-	* @returns the disposer (observer + marker).
-	*/
 	function attachMarkdownSurface(container, sessionId, path, resolveCwd) {
 		container.setAttribute(MARKDOWN_SURFACE_ATTR, "");
 		prepareMarkdownAnchors(container);
-		/**
-		* The fragment this surface still owes the reader (taken once, then carried
-		*  here until the heading actually renders — the content may arrive a beat
-		*  after the container does).
-		*/
 		let pending = path === void 0 || path === "" ? null : takeMarkdownAnchor(sessionId, resolveCwd(), path);
 		const applyPending = () => {
 			if (pending !== null && jumpToFragment(container, pending)) pending = null;
@@ -59379,22 +51556,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/editor/text-editor.tsx
-	/**
-	* The code/markdown file viewer: a CodeMirror 6 editor with line wrapping,
-	* syntax highlighting (extension-keyed language), a dirty dot and Ctrl/Cmd+S
-	* save, and a preview/edit toggle for markdown files. Registered as the
-	* `code` (catch-all) and `markdown` built-in viewers; the editor tab host
-	* fetches the content through the fsRead strategy and passes it in props,
-	* so this component never fetches or dispatches — it only edits.
-	*
-	* The toolbar (mode toggle / dirty dot / save / status) renders as its own
-	* row below the host's title bar, VSCode-style — unless the host passes
-	* `toolbar: 'host'` (the merged editor-explorer mode), in which case this
-	* component skips the row and reports state + registers commands through
-	* the FileViewerProps toolbar callbacks so the host's path-input header
-	* renders the controls instead.
-	*/
-	/** Build the popup payload for one selection. */
 	function selectionInsertOf(path, cwd, lines, text, applyRewrite) {
 		return {
 			...buildSelectionInsert(path, cwd, lines, text),
@@ -59407,24 +51568,8 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			...applyRewrite === void 0 ? {} : { applyRewrite }
 		};
 	}
-	/**
-	* Per-file preview scroll memory. Module-level so it survives viewer
-	*  remounts: the save-then-switch-to-preview reload (EditorHost #215 case B)
-	*  rebuilds the whole TextEditor instance, and without this the preview
-	*  would remount at the top. Keyed by session + path; a fresh entry reads 0
-	*  (new file opens at the top), re-opens/toggles restore the last position.
-	*/
 	const previewScrollMemory = /* @__PURE__ */ new Map();
 	const previewScrollKey = (scope, path) => `${scope.sessionId}::${path}`;
-	/**
-	* Remember one document's preview offset. The write moves the key to the back
-	* of the eviction order, so the document forgotten past the cap is the one
-	* that has gone longest without a scroll.
-	*
-	* @param scope - the viewer's scope (its session id is part of the key).
-	* @param path - the document's absolute path.
-	* @param top - the preview container's `scrollTop`.
-	*/
 	function rememberPreviewScroll(scope, path, top) {
 		const key = previewScrollKey(scope, path);
 		previewScrollMemory.delete(key);
@@ -59434,21 +51579,10 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			previewScrollMemory.delete(stale);
 		}
 	}
-	/** The remembered offset of one document (0 = none: open it at the top). */
 	function previewScrollOf(scope, path) {
 		return previewScrollMemory.get(previewScrollKey(scope, path)) ?? 0;
 	}
-	/**
-	* The edit-mode twin of {@link previewScrollMemory}: the CodeMirror scroller's
-	*  own position, which a moved (detached + re-attached) tab body loses. Bounded
-	*  the same way — a mounted-but-hidden tab body keeps its own scroller, so an
-	*  unbounded map would grow with every document the session ever edited.
-	*/
 	const editScrollMemory = /* @__PURE__ */ new Map();
-	/**
-	* Remember one document's edit offset. See {@link rememberPreviewScroll} for
-	*  why the write moves the key to the back of the eviction order.
-	*/
 	function rememberEditScroll(scope, path, top) {
 		const key = previewScrollKey(scope, path);
 		editScrollMemory.delete(key);
@@ -59458,7 +51592,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			editScrollMemory.delete(stale);
 		}
 	}
-	/** The remembered edit offset of one document (0 = none: open it at the top). */
 	function editScrollOf(scope, path) {
 		return editScrollMemory.get(previewScrollKey(scope, path)) ?? 0;
 	}
@@ -59466,121 +51599,44 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		const { ctx, scope, path, viewerId, content, size, largeFile, line } = props;
 		const visible = props.visible !== false;
 		const [mode, setMode] = (0, react.useState)("preview");
-		/**
-		* The live mode, readable from callbacks installed once per document (the
-		*  CodeMirror update listener cannot close over a re-render).
-		*/
 		const modeRef = (0, react.useRef)(mode);
-		/** The persisted markdown reader sizes for the preview and edit surfaces. */
 		const previewFontPx = useMarkdownFontSize(props.store, "preview");
 		const editFontPx = useMarkdownFontSize(props.store, "edit");
-		/** The editor's current text (null while clean); preview renders this. */
 		const [draft, setDraft] = (0, react.useState)(null);
 		const [dirty, setDirty] = (0, react.useState)(false);
 		const [saveState, setSaveState] = (0, react.useState)("idle");
-		/** The save was refused because the file changed on disk (fs-conflict). */
 		const [conflict, setConflict] = (0, react.useState)(false);
+		const notBackedUp = (0, react.useSyncExternalStore)(subscribeDraftBackups, () => draftBackupFailed(scope.sessionId, path), () => false);
 		const hostRef = (0, react.useRef)(null);
 		const viewRef = (0, react.useRef)(null);
-		/**
-		* The landing flash's self-clear timer (one per editor; see the landing
-		*  effect and the view's unmount cleanup).
-		*/
 		const flashTimerRef = (0, react.useRef)(void 0);
 		const savingRef = (0, react.useRef)(false);
-		/**
-		* The mtime the draft is based on (`null` = the file did not exist yet).
-		*  Seeded from the load, re-based whenever a fresh load reports a new mtime
-		*  (a reload may return the SAME text — see the effect below), refreshed by
-		*  every successful save, reset by the file-switch effect, and moved back to
-		*  a restored draft's own base (see restoreDraftBackup).
-		*/
 		const mtimeRef = (0, react.useRef)(props.mtimeMs ?? null);
-		/**
-		* The bytes the save baseline belongs to: the last loaded document,
-		*  advanced by every successful save (an edit-mode save never reloads, so
-		*  `props.content` alone can lag behind disk). The conflict banner's reload
-		*  compares the disk read against THIS — never the live draft, which is
-		*  expected to differ because it holds the unsaved edit. `null` = not known:
-		*  a restored draft based on an older revision, whose bytes are not kept.
-		*/
 		const savedTextRef = (0, react.useRef)(content ?? null);
-		/** The theme compartment of the current view (reconfigured on scheme flip). */
 		const themeCompRef = (0, react.useRef)(null);
-		/**
-		* The search-phrases compartment of the current view (reconfigured on a
-		*  language switch — the panel copy is baked into the EditorState).
-		*/
 		const searchPhrasesRef = (0, react.useRef)(null);
-		/**
-		* The uncommitted-change gutter compartment (issue #212; reconfigured on a
-		*  setting flip instead of rebuilding the view).
-		*/
 		const gitCompRef = (0, react.useRef)(null);
-		/**
-		* The live-preview controller of the current view (bound to this file's
-		*  image resolver and copy label).
-		*/
 		const liveRef = (0, react.useRef)(null);
-		/**
-		* The effective UI language (DSH locale id + loaded dictionary count).
-		*  Read during render and subscribed below: the tab-cell memo only
-		*  compares the DSH locale revision, so a lazily loaded dictionary
-		*  would otherwise never reach this component.
-		*/
 		const [localeSig, setLocaleSig] = (0, react.useState)(() => localeSignature());
-		/** The app's resolved color scheme; the editor re-themes in place on flips. */
 		const [dark, setDark] = (0, react.useState)(() => isDarkScheme());
-		/** The markdown preview container (selection-containment + line lookup). */
 		const mdRef = (0, react.useRef)(null);
-		/**
-		* Heading slugs, anchor jumps and `.md` link claiming for the preview (the
-		*  delegate provider wrapped around the markdown is its claim boundary — see
-		*  use-markdown-surface).
-		*/
 		const { surfaceRef: markdownSurfaceRef, openFile: openSurfaceFile } = useMarkdownSurface({
 			ctx,
 			sessionId: scope.sessionId,
 			cwd: scope.cwd,
 			path
 		});
-		/**
-		* One ref callback for the preview container: the selection/scroll code
-		*  above keeps its object ref, the surface installer gets the same element.
-		*  A stable identity matters — a fresh callback on every render would make
-		*  React re-attach (and re-scan) on every render.
-		*/
 		const previewRef = (0, react.useCallback)((element) => {
 			mdRef.current = element;
 			markdownSurfaceRef(element);
 		}, [markdownSurfaceRef]);
 		const markdown = viewerId === "markdown";
 		const html = viewerId === "html";
-		/**
-		* Newline-delimited JSON: it has its own preview (one card per record) on
-		*  top of the shared editable CodeMirror surface.
-		*/
 		const jsonl = viewerId === "jsonl";
-		/** A refused read can only display source through the read-only pager. */
 		const readOnly = largeFile !== void 0;
-		/**
-		* The uncommitted-change gutter (issue #212): the `code` viewer only,
-		*  gated by ONE boolean setting (on by default). Nothing else — no
-		*  end-of-line author widget, no badges, no animation. Read reactively
-		*  (same seam as the host's editorExplorer read) so flipping the switch
-		*  reconfigures the live view in place instead of waiting for a reopen.
-		*/
 		const gitGutterPref = (0, react.useSyncExternalStore)((0, react.useCallback)((callback) => props.store.subscribe(callback), [props.store]), (0, react.useCallback)(() => props.store.getSnapshot().prefs.editorGitGutter !== false, [props.store]), (0, react.useCallback)(() => props.store.getSnapshot().prefs.editorGitGutter !== false, [props.store]));
 		const gitGutterEnabled = (viewerId === "code" || viewerId === "jsonl") && gitGutterPref;
-		/**
-		* Bumped by every save: the uncommitted diff moved while the file's git
-		*  status entry (which only tracks its XY code) did not.
-		*/
 		const [gitRevision, setGitRevision] = (0, react.useState)(0);
-		/**
-		* The view-side identity of the gutter's git source: rebuilt only when a
-		*  field it reads actually moves.
-		*/
 		const gitHost = (0, react.useMemo)(() => ({
 			scope: {
 				sessionId: scope.sessionId,
@@ -59602,11 +51658,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			content,
 			revision: gitRevision
 		});
-		/**
-		* Where the document lives now. A rename changes the path of a mounted
-		*  editor, and what is registered once per view (the save key, the toolbar's
-		*  save, the listeners) must follow it.
-		*/
 		const latestRef = (0, react.useRef)({
 			scope,
 			path
@@ -59615,48 +51666,18 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			scope,
 			path
 		};
-		/** The path that the view was made for or last moved to: another `path` is a rename. */
 		const viewPathRef = (0, react.useRef)(path);
 		const languageCompRef = (0, react.useRef)(null);
 		const releaseDraftRef = (0, react.useRef)(null);
-		/**
-		* Preview scroll position across the preview<->edit toggle. The preview
-		*  container re-mounts on every mode switch and its scrollTop lives on that
-		*  element, so capture it on scroll and restore after each remount. Seeded
-		*  from the module-level per-file memory so a full viewer rebuild
-		*  (save-then-switch-to-preview reload) also keeps the position.
-		*/
 		const previewScrollRef = (0, react.useRef)(previewScrollOf(scope, path));
-		/** The edit surface's remembered scroll position (see {@link editScrollMemory}). */
 		const editScrollRef = (0, react.useRef)(editScrollOf(scope, path));
-		/**
-		* True while {@link restoreEditScroll} is writing, so the scroll event it
-		*  causes is not mistaken for the user's own position.
-		*/
 		const restoringEditRef = (0, react.useRef)(false);
-		/**
-		* True while a programmatic restore is in flight; raw scroll events caused
-		*  by the restore (or by the browser clamping a collapsed reload container
-		*  to 0) must not overwrite the remembered position.
-		*/
 		const restoringRef = (0, react.useRef)(false);
-		/**
-		* Preview-side handoff data for the preview -> edit switch: the text at the
-		*  top of the preview viewport (best-effort) plus the scroll ratio. Captured
-		*  throttled on preview scroll; consumed when entering edit mode so the
-		*  editor opens where the reader was instead of at the file top.
-		*/
 		const previewSyncRef = (0, react.useRef)({
 			text: null,
 			ratio: 0
 		});
 		const anchorThrottleRef = (0, react.useRef)(false);
-		/**
-		* The floating "add to conversation" popup (viewport-anchored; null =
-		* hidden). The hook owns show/hide/commit plus the global dismissal
-		* listeners (outside mousedown, Escape, hidden tab/window, surface
-		* leaving the viewport) — see selection-popup.ts.
-		*/
 		const selectionSettings = useSelectionMenuSettings();
 		const selectionPopup = useSelectionPopup({
 			onCommit: (insert) => {
@@ -59700,21 +51721,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			previewScrollRef.current = previewScrollOf(scope, path);
 			editScrollRef.current = editScrollOf(scope, path);
 		}, [scope, path]);
-		/**
-		* Offer this file's durable backup back to the reader (see
-		* editor-draft-backup.ts): the native tab strip's × and the Desktop shell's
-		* quit can drop the tab without a prompt, so the draft is kept in storage.
-		* Declining drops it; accepting makes it the live draft, which the normal
-		* dirty path then owns.
-		*
-		* The draft was typed against the file as it was when the backup was written,
-		* not against the bytes just loaded. Accepting therefore also restores that
-		* base mtime, so a file that moved while the tab was gone is refused
-		* (fs-conflict) instead of overwritten. The baseline text goes with it: the
-		* banner's reload would otherwise find the disk equal to this load and resolve
-		* the conflict in place, as if only the mtime had moved. An entry without a
-		* base keeps the mtime of this load.
-		*/
 		const restoreDraftBackup = () => {
 			if (content === void 0) return null;
 			const backup = readDraftBackup(scope.sessionId, path, content);
@@ -59942,13 +51948,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				flushDraftBackups();
 			}
 		}, [path]);
-		/**
-		* Put the edit-mode scroll position back after the view was disturbed (a
-		* moved tab body, a reconfigured gutter, a collapsed container). Mirrors the
-		* preview's restore: a programmatic write is guarded so the scroll event it
-		* produces is not recorded as the user's own position, and a document that
-		* fits is left alone.
-		*/
 		const restoreEditScroll = () => {
 			const view = viewRef.current;
 			if (view === null) return;
@@ -60021,12 +52020,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			path,
 			visible
 		]);
-		/**
-		* The landing line already honoured, as `${path}#${line}`. The host keeps a
-		*  visited tab body mounted (`keepMounted`) and re-delivers its navigation on
-		*  every store notification, so without this a reader would be yanked back to
-		*  the same line each time — while a NEW line on the SAME file must land.
-		*/
 		const landedAtRef = (0, react.useRef)(null);
 		(0, react.useEffect)(() => {
 			if (line === void 0) {
@@ -60187,14 +52180,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				setSaveState("failed");
 			});
 		};
-		/**
-		* Reveal the find panel. Shared by the viewer's own toolbar button and the
-		* `search` command the host header calls (issue #1214): the panel lives in
-		* the CodeMirror surface, so a preview flips to edit first — the editor
-		* instance is already mounted (hidden) there, which is what makes the panel
-		* reachable in the same click. A later click in edit re-issues the same
-		* `setMode`, which React bails out of.
-		*/
 		const search = () => {
 			if (mode === "preview" && (markdown || html || jsonl)) setMode("edit");
 			const view = viewRef.current;
@@ -60202,18 +52187,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			view.focus();
 			openSearchPanel(view);
 		};
-		/**
-		* The conflict banner's "Reload from disk". A reload whose bytes equal the
-		* ones the save baseline was taken from carries no content change — only a
-		* new mtime — so it is resolved IN PLACE: adopt the fresh baseline and keep
-		* the draft (see {@link savedTextRef}: the live draft legitimately differs,
-		* it holds the unsaved edit).
-		* No dirty-confirm is involved: it would ask to discard edits that are not
-		* discarded (and a shell that cannot surface that dialog treats it as a
-		* decline), which used to turn a touch-only change into an endless
-		* fs-conflict loop (#1059). A genuinely different document still defers to
-		* the host's explicit reload, its unsaved-edits guard included.
-		*/
 		const reloadAfterConflict = () => {
 			const baseline = savedTextRef.current;
 			api.fsRead(scope, path).then((result) => {
@@ -60227,14 +52200,7 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				props.onReload?.();
 			});
 		};
-		/** The markdown source the preview renders (draft wins over saved content). */
 		const mdText = draft ?? content ?? "";
-		/**
-		* Preview-only source with a closed leading YAML frontmatter block hidden.
-		*  The raw `mdText` stays untouched for editing, saving, and selection line
-		*  lookup. All preview renderers share this source so plain Markdown,
-		*  Mermaid, and documents containing raw HTML behave consistently.
-		*/
 		const previewMdText = markdown ? markdownPreviewSource(mdText) : mdText;
 		(0, react.useLayoutEffect)(() => {
 			if (mode !== "preview") return;
@@ -60248,35 +52214,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 				restoringRef.current = false;
 			});
 		}, [mode, previewMdText]);
-		/**
-		* The preview source with the local link destinations prepared for the
-		*  host delegate (see {@link rewriteLocalMarkdownLinks}; the split renderer
-		*  runs the same pass per markdown run, and it is idempotent). Local IMAGE
-		*  destinations stay as authored: the owner's `pathImages` vocabulary
-		*  resolves them at render time, which is the only shape that also works
-		*  from the desktop shell's `dsh-app://` page (see markdown-images.ts).
-		*/
 		const previewText = markdown ? rewriteLocalMarkdownLinks(previewMdText, path, scope.cwd) : previewMdText;
-		/**
-		* Raw-HTML analysis (block runs lifted out + inline gate). Non-null for
-		*  every markdown preview, so the render below always takes the split
-		*  renderer.
-		*/
 		const htmlInfo = (0, react.useMemo)(() => markdown && mode === "preview" ? analyzeMarkdownHtml(previewMdText) : null, [
 			markdown,
 			mode,
 			previewMdText
 		]);
 		const hasMermaid = (0, react.useMemo)(() => htmlInfo !== null && htmlInfo.segments.some((segment) => segment.kind === "markdown" && splitMermaidBlocks(segment.text).some((block) => block.kind === "mermaid")), [htmlInfo]);
-		/**
-		* The media context for the split renderer (local-src rewriting inside
-		*  sanitized HTML, plus the owner's `pathImages` vocabulary for markdown
-		*  runs). The PAGE base is load-bearing: in the desktop shell the transport
-		*  origin is a different site and its media request would be rejected by the
-		*  Connection fence (see markdown-images.ts). Memoized on primitives:
-		*  MarkdownDocument sanitizes per `media` identity, so a fresh object per
-		*  render would re-sanitize every keystroke.
-		*/
 		const htmlMedia = (0, react.useMemo)(() => ({
 			scope,
 			path,
@@ -60294,14 +52238,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			wrapLabel: t("codeBlockWrap"),
 			unwrapLabel: t("codeBlockUnwrap")
 		};
-		/**
-		* Selection popup for the markdown preview: a mouse-up inside the preview
-		* container anchors the floating "add to conversation" button above the
-		* selection. Line numbers come from a best-effort reverse-search of the
-		* selected text in the source ({@link linesOfSelection} — an ambiguous or
-		* missing hit omits them). The button's own mousedown preventDefaults so
-		* the selection survives until the click commits.
-		*/
 		const handlePreviewMouseUp = () => {
 			const sel = window.getSelection();
 			if (sel === null || sel.isCollapsed || sel.anchorNode === null || sel.focusNode === null) {
@@ -60436,20 +52372,28 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 						})
 					]
 				}),
-				editable && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [conflict && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-					className: editor_module_css_default.editorBanner,
-					children: [t("saveConflict"), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
-						variant: "link",
-						size: "sm",
-						className: editor_module_css_default.editorBannerAction,
-						onClick: reloadAfterConflict,
-						children: t("saveConflictReload")
-					})]
-				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-					className: clsx(editor_module_css_default.editorCm, showingPreview && editor_module_css_default.editorCmHidden),
-					"data-editor-mode": mode,
-					ref: hostRef
-				})] }),
+				editable && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
+					conflict && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+						className: editor_module_css_default.editorBanner,
+						children: [t("saveConflict"), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
+							variant: "link",
+							size: "sm",
+							className: editor_module_css_default.editorBannerAction,
+							onClick: reloadAfterConflict,
+							children: t("saveConflictReload")
+						})]
+					}),
+					notBackedUp && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: editor_module_css_default.editorBanner,
+						role: "status",
+						children: t("draftNotBackedUp")
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						className: clsx(editor_module_css_default.editorCm, showingPreview && editor_module_css_default.editorCmHidden),
+						"data-editor-mode": mode,
+						ref: hostRef
+					})
+				] }),
 				pagedSource,
 				jsonl && mode === "preview" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(LargeFileView, {
 					scope,

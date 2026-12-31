@@ -52,15 +52,27 @@ export const ENV_VARS: Record<ForgeKind, readonly string[]> = {
   gitea: ['GITEA_TOKEN'],
 }
 
-/** Env var precedence for a specific host (never mixes GitHub.com token with GHE unless explicitly matched). */
-export function envVarsForHost(kind: ForgeKind, host: string): readonly string[] {
-  const lower = host.toLowerCase()
-  if (kind === 'github') {
-    return lower === 'github.com'
-      ? ['GH_TOKEN', 'GITHUB_TOKEN']
-      : ['GH_ENTERPRISE_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN']
+/**
+ * The host that a token in the environment belongs to, as `gh`, `glab` and `gt` see it. Every other host would get the
+ * secret of this one, so there is no guess: `undefined` means that nothing says where it belongs, and it is not used.
+ */
+export function envHostOf(envVar: string, env: Readonly<Record<string, string | undefined>>): string | undefined {
+  const named = (...names: readonly string[]): string | undefined => names.map(name => env[name]?.trim()).find(Boolean)
+  switch (envVar) {
+    case 'GH_TOKEN':
+    case 'GITHUB_TOKEN': {
+      const host = hostOf(named('GH_HOST') ?? '', true)
+      return host?.endsWith('.ghe.com') ? host : 'github.com'
+    }
+    case 'GH_ENTERPRISE_TOKEN': {
+      const host = hostOf(named('GH_HOST') ?? '', true)
+      return host === 'github.com' || host?.endsWith('.ghe.com') ? undefined : host
+    }
+    case 'GITLAB_TOKEN':
+    case 'GLAB_TOKEN': return hostOf(named('GITLAB_HOST', 'GITLAB_URI', 'GL_HOST') ?? 'gitlab.com', true)
+    case 'GITEA_TOKEN': return hostOf(named('GITEA_CLI_HOST', 'GITEA_INSTANCE_URL') ?? '', true)
+    default: return undefined
   }
-  return ENV_VARS[kind]
 }
 
 function apiRoot(kind: ForgeKind, host: string): string {
@@ -119,49 +131,46 @@ function atomicWrite(path: string, content: string): void {
   }
 }
 
-/** Zero-network extraction of hostnames from local `gh`, `glab`, and `gt` config files. Never reads tokens. */
-export function localCliHosts(home: string, env: Readonly<Record<string, string | undefined>>): SavedAccount[] {
-  const xdg = env.XDG_CONFIG_HOME || join(home, '.config')
-  const found: SavedAccount[] = []
-  const seen = new Set<string>()
-  const push = (kind: ForgeKind, raw: string): void => {
-    const host = hostOf(raw, true)
-    if (!host) return
-    const key = `${kind}:${host}`
-    if (seen.has(key)) return
-    seen.add(key)
-    found.push({ kind, host, source: 'cli' })
+/** The host names in a YAML file of `gh`, `glab` or `gt`: the keys at the top, or those right below `hosts:`. Reads no other line. */
+function hostKeys(file: string, below: boolean): string[] {
+  let lines: string[]
+  try { lines = readFileSync(file, 'utf8').split(/\r?\n/u) } catch { return [] }
+  const found: string[] = []
+  // How far the names are indented. Below `hosts:` the first one says so, because each program chooses for itself.
+  let depth: number | undefined = below ? undefined : 0
+  let inside = !below
+  for (const line of lines) {
+    if (/^\s*(?:#|$)/u.test(line)) continue
+    const indent = line.length - line.trimStart().length
+    if (below && indent === 0) {
+      inside = line.trimEnd() === 'hosts:'
+      depth = undefined
+      continue
+    }
+    if (!inside) continue
+    depth ??= indent
+    const [, name] = indent === depth ? /^["']?([a-z0-9][a-z0-9.:-]*)["']?:(?:\s|$)/iu.exec(line.trim()) ?? [] : []
+    if (name !== undefined) found.push(name)
   }
-  const parseHostsSection = (file: string, kind: ForgeKind, requireHostsHeader: boolean): void => {
-    if (!existsSync(file)) return
-    try {
-      const content = readFileSync(file, 'utf8')
-      let inHosts = !requireHostsHeader
-      let indent = -1
-      for (const rawLine of content.split(/\r?\n/u)) {
-        if (/^\s*(?:#|$)/u.test(rawLine)) continue
-        const spaces = /^ */u.exec(rawLine)![0]!.length
-        const trimmed = rawLine.trim()
-        if (requireHostsHeader && !inHosts) {
-          if (trimmed === 'hosts:') { inHosts = true; indent = spaces }
-          continue
-        }
-        if (requireHostsHeader && spaces <= indent) { inHosts = false; continue }
-        const match = /^([a-z0-9][a-z0-9.-]*(?::\d{1,5})?):(?:\s|$)/iu.exec(trimmed)
-        if (match && (!requireHostsHeader || spaces === indent + 2)) push(kind, match[1]!)
-        // `gt` uses `- url: https://...` or `host: ...` entries.
-        if (kind === 'gitea') {
-          const urlMatch = /^(?:-\s*)?(?:url|host):\s*["']?([^"'\s]+)["']?$/iu.exec(trimmed)
-          if (urlMatch) push('gitea', urlMatch[1]!.replace(/^http:\/\//iu, 'https://'))
-        }
-      }
-    } catch { /* Unreadable config file is ignored. */ }
-  }
-  parseHostsSection(join(env.GH_CONFIG_DIR || join(xdg, 'gh'), 'hosts.yml'), 'github', false)
-  parseHostsSection(join(env.GLAB_CONFIG_DIR || join(xdg, 'glab-cli'), 'config.yml'), 'gitlab', true)
-  parseHostsSection(join(env.GITEA_CLI_CONFIG_DIR || join(xdg, 'gt'), 'config.yml'), 'gitea', false)
-  parseHostsSection(join(env.GITEA_CLI_CONFIG_DIR || join(xdg, 'gitea-cli'), 'config.yml'), 'gitea', false)
   return found
+}
+
+/** The hosts that `gh`, `glab` and `gt` know, from their own files. Asks no host, and reads no token. */
+export function localCliHosts(home: string, env: Readonly<Record<string, string | undefined>>, platform = process.platform): SavedAccount[] {
+  const dot = join(home, '.config')
+  const config = env.XDG_CONFIG_HOME || dot
+  // `glab` and `gt` use the folder of the system instead.
+  const system = env.XDG_CONFIG_HOME || (platform === 'darwin' ? join(home, 'Library/Application Support') : platform === 'win32' ? env.LOCALAPPDATA || join(home, 'AppData/Local') : dot)
+  const glab = env.GLAB_CONFIG_DIR ? [env.GLAB_CONFIG_DIR] : [join(dot, 'glab-cli'), join(system, 'glab-cli')]
+  const gh = env.GH_CONFIG_DIR || (platform === 'win32' && !env.XDG_CONFIG_HOME && env.APPDATA ? join(env.APPDATA, 'GitHub CLI') : join(config, 'gh'))
+  const names: Record<ForgeKind, string[]> = {
+    github: hostKeys(join(gh, 'hosts.yml'), false),
+    // It uses only the first file that is there.
+    gitlab: hostKeys(join(glab.find(folder => existsSync(join(folder, 'config.yml'))) ?? glab[0]!, 'config.yml'), true),
+    gitea: hostKeys(join(system, 'gitea-cli/hosts.yml'), true),
+  }
+  return (['github', 'gitlab', 'gitea'] as const).flatMap(kind =>
+    [...new Set(names[kind].flatMap(name => hostOf(name, true) ?? []))].map((host): SavedAccount => ({ kind, host, source: 'cli' })))
 }
 
 export class GitAuthManager implements GitAuthService {
@@ -209,7 +218,8 @@ export class GitAuthManager implements GitAuthService {
     for (const kind of ['github', 'gitlab', 'gitea'] as const) {
       for (const envVar of ENV_VARS[kind]) {
         const present = typeof this.env[envVar] === 'string' && this.env[envVar]!.trim() !== ''
-        result.push({ kind, envVar, present, allowed: prefs.allowEnv[kind] })
+        const host = envHostOf(envVar, this.env)
+        result.push({ kind, envVar, present, allowed: prefs.allowEnv[kind], ...host !== undefined && { host } })
       }
     }
     return result
@@ -221,9 +231,10 @@ export class GitAuthManager implements GitAuthService {
     return this.detectEnv()
   }
 
-  /** Raw value of the first matching env var for a host (server-side only, never returned to client). */
+  /** The token in the environment that belongs to this host. It stays on this side. */
   envTokenOf(kind: ForgeKind, host: string): { envVar: string; token: string } | undefined {
-    for (const envVar of envVarsForHost(kind, host)) {
+    for (const envVar of ENV_VARS[kind]) {
+      if (envHostOf(envVar, this.env) !== host.toLowerCase()) continue
       const value = this.env[envVar]?.trim()
       if (value) return { envVar, token: value }
     }

@@ -30,14 +30,14 @@ function repository(): string {
 }
 
 /** Start the Web UI with a probe from fixtures/dispatch-probe.js and return what it saw. */
-async function probe<Result>(run: string, config: Record<string, unknown>, extraPatch: object[] = []): Promise<Result> {
+async function probe<Result>(run: string, config: Record<string, unknown>, rows: object[] = []): Promise<Result> {
   const files = temp()
   const plugin = join(files, 'dispatch-probe')
   mkdirSync(plugin)
   copyFileSync(join(import.meta.dir, 'fixtures/dispatch-probe.js'), join(plugin, 'index.js'))
   writeFileSync(join(plugin, 'package.json'), '{ "name": "@fixture/dispatch-probe", "version": "0.0.0", "type": "module", "main": "./index.js" }')
   const [output, patch] = [join(files, 'out.json'), join(files, 'patch.yml')]
-  writeFileSync(patch, JSON.stringify([...extraPatch, { insert: [{ id: 'dispatch-probe', name: plugin, config: { ...config, run, output } }] }]))
+  writeFileSync(patch, JSON.stringify([{ insert: [{ id: 'dispatch-probe', name: plugin, config: { ...config, run, output } }] }, ...rows]))
   const app = launch({ args: ['--patch', patch] })
   try {
     await app.until('dispatch probe finished')
@@ -340,7 +340,7 @@ describe('in the real engine', () => {
           { call: ['dispatch_task', { title: 'Empty ro prompt', prompt: '   ' }] },
         ],
       },
-    }, {}, [{ id: 'bundsh-worktree', disabled: true }])
+    })
     expect(disabled.noWt!.results[0]).toContain('bundsh plugin enable worktree')
     expect(disabled.noWt!.results[1]).toContain('bundsh plugin enable worktree')
     expect(disabled.noWt!.results[2]).toContain('branch_name and base_branch cannot be used when worktree is false')
@@ -604,6 +604,60 @@ describe('in the real engine', () => {
     }, 60_000)
   }
 
+  for (const programs of [false, true]) {
+    test(`a read-only task can write only to its ancestors and to read-only tasks beside it${programs ? ', also with programs' : ''}`, async () => {
+      const here = temp()
+      const r = await probe<{ audit: Record<string, string>; helper?: Record<string, string>; heard: Record<string, boolean> }>('messages', { here, programs }, [{ id: 'subagent', config: { maxDepth: 2 } }])
+      // What was written comes first: it is what must never happen, whatever stopped it.
+      expect(readdirSync(here)).toEqual([])
+      expect(r.heard).toEqual({ fixer: false, busy: false, peer: true })
+      const refused = expect.stringContaining('Read-only dispatch task may not send a message to')
+      const sent = expect.not.stringMatching(/may not|not found|rror/u)
+      const audit = {
+        'fixer': refused, 'fixer id': refused, 'busy': refused, 'busy id': refused, 'nobody': refused, 'no/body': expect.stringContaining('was not found'),
+        'lead': sent, 'probe-parent': sent, 'peer': sent, 'peer id': sent,
+      }
+      if (programs) {
+        expect(r.audit).toEqual(audit)
+        return
+      }
+      expect(r.audit).toEqual({
+        ...audit,
+        'builder': refused,
+        // It cannot write, but it reports to a code task that is not above this one.
+        'builder/helper': refused,
+        // The engine adds the tools of the board after the task's tools were limited, so it has none of them. If that
+        // changes, decide first who may write there: code tasks take what is on the board, and it does not say whose it is.
+        'team_task_create': 'Error: unknown tool "team_task_create"',
+        'team_task_update': 'Error: unknown tool "team_task_update"',
+      })
+      expect(r.helper).toEqual({ builder: sent, lead: sent, peer: sent, fixer: refused })
+    }, 60_000)
+  }
+
+  test('the helpers of a session that the user sets to read-only cannot write any more, running or woken', async () => {
+    const here = temp()
+    const r = await probe<{ modes: Record<string, string>; parent: string }>('lowered', { here, lowerTo: 'read-only' }, [{ id: 'subagent', config: { maxDepth: 2 } }])
+    // What the user widened after that, and what was started when the session could write again, may write.
+    expect(readdirSync(here).sort()).toEqual(['fresh', 'widened-again', 'widened-later'])
+    expect(r.modes).toMatchObject({ running: 'read-only', busy: 'read-only', below: 'read-only', widenedFirst: 'read-only', widened: 'workspace-write', afterRaise: 'read-only' })
+    expect(r.parent).toBe('workspace-write')
+  }, 60_000)
+
+  test('the helpers of a session that loses full access lose it too, and can still write in the workspace', async () => {
+    const here = temp()
+    const r = await probe<{ modes: Record<string, string> }>('lowered', { here, lowerTo: 'workspace-write' }, [{ id: 'subagent', config: { maxDepth: 2 } }])
+    expect(r.modes).toMatchObject({ running: 'workspace-write', busy: 'workspace-write', below: 'workspace-write', afterRaise: 'workspace-write' })
+    expect(readdirSync(here)).toContain('done')
+  }, 60_000)
+
+  test('a helper whose permissions cannot be lowered yet is stopped, and may do nothing until they are', async () => {
+    const here = temp()
+    const r = await probe<{ reply: string; parent: string; stopped: number; refused: string }>('fenced', { here })
+    expect(readdirSync(here)).toEqual([])
+    expect(r).toEqual({ reply: 'success', parent: 'read-only', stopped: 1, refused: expect.stringContaining('were lowered to read-only') })
+  }, 60_000)
+
   test('a task of /fork is stored under the session that started it, so the Web UI can nest it', async () => {
     const task = { parentSession: 'probe-parent', origin: 'subagent' }
     expect(await probe<unknown[]>('nested', { here: temp() })).toEqual([task, task])
@@ -650,7 +704,7 @@ describe('in the real engine', () => {
     const r = await probe<{
       early: Replied; readOnly: Replied; transcript: Used; wholeTranscript: Used; child: { tools: string[]; heard: string[]; results: string[] }
       withoutPlugin: Replied; tool: Used; code: Replied; heard: string[]
-    }>('forks', { here, elsewhere }, [{ id: 'bundsh-worktree', disabled: true }])
+    }>('forks', { here, elsewhere })
     expect(r.early).toMatchObject({ kind: 'error', text: expect.stringContaining('no completed turn yet') })
     expect(r.readOnly).toMatchObject({ kind: 'success', text: expect.stringContaining('Forked read-only task ro-fork') })
     // The fork knows the conversation. Its transcript shows only what it did itself.

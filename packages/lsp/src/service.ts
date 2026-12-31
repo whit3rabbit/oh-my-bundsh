@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { Changes } from './changes.ts'
 import { Lsp, LspError, type LspProvider } from './engine/lsp/index.ts'
+import { canonicalizeWorkspace } from './engine/lsp-stdio/host.ts'
 import { patient } from './patient.ts'
 
 export interface FreshLspOptions {
@@ -46,7 +47,31 @@ export class FreshLsp extends Lsp {
   }
 
   override registerProvider(provider: LspProvider): () => void {
-    return super.registerProvider(this.slow.has(provider.id) ? patient(provider) : provider)
+    return super.registerProvider(this.slow.has(provider.id) ? patient(provider, undefined, {
+      path: async (workspaceRoot, signal) => (await canonicalizeWorkspace(this.ctx.fs, workspaceRoot, signal)).canonicalPath,
+      starts: path => this.starts.get(`${provider.id}\0${path}`) ?? 0,
+    }) : provider)
+  }
+
+  /** Processes started so far, by server and directory. */
+  private readonly starts = new Map<string, number>()
+
+  /** @returns a view of `subprocess` for the server `id` alone, which counts what it starts. The engine does not say when it replaces one. */
+  countStarts(id: string, subprocess: Context['subprocess']): Context['subprocess'] {
+    const spawn: Context['subprocess']['spawn'] = (spec) => {
+      const key = `${id}\0${spec.cwd}`
+      this.starts.set(key, (this.starts.get(key) ?? 0) + 1)
+      return subprocess.spawn(spec)
+    }
+    return new Proxy(subprocess, {
+      get(target, key) {
+        // Cordis keeps a reference to the original service behind a symbol, and would use that instead of this view.
+        if (typeof key === 'symbol') return undefined
+        if (key === 'spawn') return spawn
+        const value: unknown = Reflect.get(target, key, target)
+        return typeof value === 'function' ? value.bind(target) as unknown : value
+      },
+    })
   }
 
   override async query(...[request, signal]: Parameters<Lsp['query']>): ReturnType<Lsp['query']> {

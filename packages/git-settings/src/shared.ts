@@ -162,6 +162,8 @@ export interface EnvTokenStatus {
   readonly envVar: string
   readonly present: boolean
   readonly allowed: boolean
+  /** The only host that gets it. Missing when no variable says which one that is. */
+  readonly host?: string
 }
 
 export interface SavedAccount {
@@ -218,6 +220,8 @@ export interface State {
   readonly envTokens?: readonly EnvTokenStatus[]
   readonly knownHosts?: readonly SavedAccount[]
   readonly userConfigFile?: string
+  /** Where the files of the profiles are. */
+  readonly profilesFolder?: string
 }
 
 const HOST = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/u

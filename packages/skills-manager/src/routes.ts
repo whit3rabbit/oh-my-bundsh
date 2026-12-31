@@ -197,6 +197,7 @@ export function registerRoutes(
             workspace = workspaces[0]?.path
           }
         }
+        provider.noticeRepair()
         return handle(() => buildStateView(store, scope, workspace, workspaces, getBridge()), req.method === 'HEAD')
       },
     },

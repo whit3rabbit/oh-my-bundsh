@@ -12,6 +12,15 @@ const LOCAL_SIG = 0x04034b50
 const WINDOWS_DEVICE_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i
 const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/
 
+/** The systems on which an entry's upper attribute bits are a Unix mode: Unix and macOS. */
+const UNIX_HOSTS = [3, 19]
+
+export interface ArchiveFile {
+  data: Uint8Array
+  /** The only permission that is kept: the file's owner may run it. */
+  executable: boolean
+}
+
 const decoder = new TextDecoder('utf-8', { fatal: false })
 
 export function validateArchivePath(raw: string): string {
@@ -47,7 +56,7 @@ function findEocd(view: DataView, length: number): number {
   throw new Error('Not a valid ZIP archive (end of central directory not found).')
 }
 
-export function readZip(bytes: Uint8Array): Map<string, Uint8Array> {
+export function readZip(bytes: Uint8Array): Map<string, ArchiveFile> {
   if (bytes.byteLength > MAX_ZIP_ARCHIVE_BYTES) {
     throw new Error(`ZIP archive exceeds the ${MAX_ZIP_ARCHIVE_BYTES / 1024 / 1024} MB limit.`)
   }
@@ -74,7 +83,7 @@ export function readZip(bytes: Uint8Array): Map<string, Uint8Array> {
     throw new Error('ZIP central directory extends past the end of the file.')
   }
 
-  const files = new Map<string, Uint8Array>()
+  const files = new Map<string, ArchiveFile>()
   let unpackedTotal = 0
   let cursor = cdOffset
 
@@ -82,6 +91,7 @@ export function readZip(bytes: Uint8Array): Map<string, Uint8Array> {
     if (cursor + 46 > bytes.byteLength || view.getUint32(cursor, true) !== CENTRAL_SIG) {
       throw new Error('ZIP central directory is damaged.')
     }
+    const host = view.getUint8(cursor + 5)
     const flags = view.getUint16(cursor + 8, true)
     const method = view.getUint16(cursor + 10, true)
     const compressedSize = view.getUint32(cursor + 20, true)
@@ -141,7 +151,7 @@ export function readZip(bytes: Uint8Array): Map<string, Uint8Array> {
     if (unpackedTotal > MAX_ZIP_UNPACKED_BYTES) {
       throw new Error(`ZIP archive exceeds the ${MAX_ZIP_UNPACKED_BYTES / 1024 / 1024} MB unpacked limit.`)
     }
-    files.set(path, data)
+    files.set(path, { data, executable: UNIX_HOSTS.includes(host) && ((externalAttr >>> 16) & 0o100) !== 0 })
   }
 
   return files

@@ -55,7 +55,16 @@ export function ProfilesSection({ state, onChange }: { state: State; onChange: (
     return base
   }
 
-  const effectiveId = draft ? (draft.existing ? draft.id : (draft.id || slugOf(draft.label))) : ''
+  /** Two profiles may have the same label, but never the same file. */
+  const freeId = (slug: string): string => {
+    const taken = new Set(profiles.map(({ id }) => id))
+    const base = slug || 'profile'
+    if (!taken.has(base)) return base
+    let more = 2
+    while (taken.has(`${base.slice(0, 44)}-${more}`)) more++
+    return `${base.slice(0, 44)}-${more}`
+  }
+  const effectiveId = draft ? (draft.existing ? draft.id : freeId(slugOf(draft.label))) : ''
   const normDir = draft ? normalizeProfileDir(draft.directory) : undefined
   const nameErr = draft && draft.name.trim() !== '' ? wrongValue('user.name', draft.name.trim()) : undefined
   const emailErr = draft && draft.email.trim() !== '' ? wrongValue('user.email', draft.email.trim()) : undefined
@@ -73,6 +82,7 @@ export function ProfilesSection({ state, onChange }: { state: State; onChange: (
         label: draft.label.trim(),
         directory: normDir,
         values: valuesOf(draft),
+        create: !draft.existing,
       })
       onChange({ profiles: result.profiles })
       setDraft(null)
@@ -172,7 +182,7 @@ export function ProfilesSection({ state, onChange }: { state: State; onChange: (
           {canSave && normDir && (
             <div className={css.changes} role="status">
               <p>Save adds this rule to <code>{state.userConfigFile || '~/.gitconfig'}</code>:</p>
-              <pre>{profilePreview(normDir, `~/.bundsh/git-profiles/${effectiveId}.gitconfig`, valuesOf(draft))}</pre>
+              <pre>{profilePreview(normDir, `${state.profilesFolder ?? ''}/${effectiveId}.gitconfig`, valuesOf(draft))}</pre>
             </div>
           )}
           <div className={css.actions}>

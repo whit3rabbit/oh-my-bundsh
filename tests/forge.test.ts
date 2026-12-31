@@ -25,27 +25,22 @@ function programs() {
   return { cwd, env, notes: (): string[] => existsSync(notes) ? readFileSync(notes, 'utf8').trim().split('\n') : [] }
 }
 
-test('is on by default and does not call glab auth status at startup; can be turned off', async () => {
+test('while it is off, nothing of it is on the page and no program runs', async () => {
   const { cwd, env, notes } = programs()
   const { stdout } = await bundsh(env, 'plugin', 'list')
-  expect(stdout).toMatch(/^on +forge /mu)
+  expect(stdout).toMatch(/^off +forge /mu)
   const app = launch({ env, cwd })
   await app.until('dsh web: http')
-  await Bun.sleep(1500)
+  await Bun.sleep(1000)
   await app.stop()
-  // The quiet shim intercepts dsh-forge-gitlab's startup `glab auth status` probe so no network call leaves the machine.
-  expect(notes().filter(line => line.includes('glab auth status'))).toEqual([])
   expect(notes()).toEqual([])
-
-  await bundsh(env, 'plugin', 'disable', 'forge')
-  expect((await bundsh(env, 'plugin', 'list')).stdout).toMatch(/^off +forge /mu)
   await open(env, async (page) => { expect(page).not.toContain('ui-forge') })
 }, 60_000)
 
 test('while it is on, the page gets the panel of the engine and our half, and the agent three tools', async () => {
   const { env } = programs()
-  const { stdout } = await bundsh(env, 'plugin', 'list')
-  expect(stdout).toMatch(/^on +forge /mu)
+  const { stdout } = await bundsh(env, 'plugin', 'enable', 'forge')
+  expect(stdout).toMatch(/^ {2}gh +GitHub: found$/mu)
   await open(env, async (page, get) => {
     expect(await (await get('/api/bundsh-forge/programs')).json()).toMatchObject({ gh: true, glab: true, gt: true })
     for (const id of [PANEL, '@bundsh/forge']) {
@@ -54,7 +49,7 @@ test('while it is on, the page gets the panel of the engine and our half, and th
     }
   })
   const [off, on] = await Promise.all([
-    runAgents({ agent: { cwd: temp() }, review: { cwd: temp(), commands: ['/review #12', { until: 'agent' }] } }, {}, [{ id: 'bundsh-forge', disabled: true }]),
+    runAgents({ agent: { cwd: temp() }, review: { cwd: temp(), commands: ['/review #12', { until: 'agent' }] } }),
     runAgents({ agent: { cwd: temp() } }, {}, ON),
   ])
   expect(on.agent!.tools.filter(tool => !off.agent!.tools.includes(tool)).toSorted()).toEqual(['change_request_comment', 'change_request_create', 'change_request_read'])
@@ -159,6 +154,11 @@ describe('the label', () => {
 
   test('opens nothing but web pages', () => {
     expect(['https://github.com/a', 'http://git.example/a', 'javascript:alert(1)', 'file:///etc/passwd', ''].map(isWebPage)).toEqual([true, true, false, false, false])
+    const badUrl = labelOf(state({ ...request(5, 'failure', { checks: [{ name: '\u200B', state: 'failure' }, { name: 'lint', state: 'failure' }] }), url: 'javascript:alert(1)' }))
+    if (badUrl?.kind !== 'request') throw new Error('no request')
+    expect(badUrl.failed).toEqual(['lint'])
+    expect(badUrl.fix).not.toContain('javascript:')
+    expect(badUrl.fix).toContain(': "lint".')
   })
 })
 
@@ -180,6 +180,9 @@ describe('text of others', () => {
     expect(clip('12345', 5)).toBe('12345')
     expect(clip('123456', 5)).toBe('12345\n[cut here, 1 more characters]')
     expect(clip('a\u{1F600}b', 2)).toBe('a\n[cut here, 3 more characters]')
+    expect(clip('12345', 0)).toBe('[cut here, 5 more characters]')
+    expect(clip('12345', -10)).toBe('[cut here, 5 more characters]')
+    expect(clip('', 0)).toBe('')
   })
 
   test('cannot end its block', () => {
@@ -196,8 +199,8 @@ describe('text of others', () => {
   })
 
   test('a diff is split at its files only', () => {
-    const files = splitDiff('diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-diff --git a/x b/x\n+++ b/fake\ndiff --git a/old b/new\nsimilarity index 100%\nrename from old\nrename to new\ndiff --git a/gone b/gone\n--- a/gone\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\ndiff --git a/run me b/run me\nold mode 100644\nnew mode 100755\n')
-    expect(files.map(({ path }) => path)).toEqual(['a', 'new', 'gone', 'run me'])
+    const files = splitDiff('diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-diff --git a/x b/x\n+++ b/fake\ndiff --git a/old b/new\nsimilarity index 100%\nrename from old\nrename to new\ndiff --git a/gone b/gone\n--- a/gone\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\ndiff --git a/run me b/run me\nold mode 100644\nnew mode 100755\ndiff --git "a/foo bar" "b/foo bar"\nnew file mode 100644\nindex 0000000..e69de29\ndiff --git "a/old n" "b/new n"\nsimilarity index 100%\nrename from "old n"\nrename to "new n"\n')
+    expect(files.map(({ path }) => path)).toEqual(['a', 'new', 'gone', 'run me', 'foo bar', 'new n'])
     const long = { path: 'long', text: 'x'.repeat(100) }
     expect(fitFiles([long, { path: 'short', text: 'y' }], 50)).toEqual({ text: 'y', left: ['long'] })
     expect(fitFiles([long], 50)).toEqual({ text: expect.stringContaining('[cut here, 50 more'), left: ['long'] })

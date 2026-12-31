@@ -14,7 +14,7 @@ type Layer = Record<string, { light: string; dark: string }>
 const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/package.json'))('jsdom')
 // The sidebar has a React with a matching React DOM.
 const requireReact = createRequire(join(packages, 'sidebar/package.json'))
-const names = ['window', 'document', 'fetch', 'HTMLElement', 'Node']
+const names = ['window', 'document', 'fetch', 'HTMLElement', 'Node', 'requestAnimationFrame', 'cancelAnimationFrame', 'getComputedStyle', 'matchMedia', 'addEventListener', 'removeEventListener']
 const globals = globalThis as Record<string, unknown>
 const before = Object.fromEntries(names.map(name => [name, globals[name]]))
 
@@ -38,11 +38,12 @@ const background = (): string | undefined => layers.get('bundsh-themes')?.['--ds
 
 async function engine(url: string, init?: RequestInit): Promise<Response> {
   const path = new URL(url).pathname.replace('/api/bundsh-themes/', '')
-  const body = (init?.body ? JSON.parse(init.body as string) : {}) as { id: string; files: ThemeFile[]; format: ExportFormat }
+  const body = (init?.body ? JSON.parse(init.body as string) : {}) as { id: string; files: ThemeFile[]; format: ExportFormat; choice: unknown }
   try {
     if (path === 'inspect') await hold
     const data = path === 'state' ? library.state()
-      : path === 'select' ? { active: await library.select(body.id) }
+      : path === 'select' ? await library.select(body.id)
+        : path === 'choose' ? await library.choose(body.choice)
         : path === 'inspect' ? library.inspect(body.files)
           : path === 'import' ? await library.save(body.files)
             : path === 'delete' ? await library.remove(body.id)
@@ -56,6 +57,10 @@ async function engine(url: string, init?: RequestInit): Promise<Response> {
 beforeAll(() => {
   window = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
   Object.assign(globals, { window, document: window.document, HTMLElement: window.HTMLElement, Node: window.Node, fetch: engine })
+  // jsdom draws nothing, so what the background looks like is tested in Chrome, in themes-browser.test.ts.
+  window.HTMLCanvasElement.prototype.getContext = () => null
+  for (const name of ['requestAnimationFrame', 'cancelAnimationFrame', 'getComputedStyle', 'addEventListener', 'removeEventListener'] as const) globals[name] = window[name].bind(window)
+  globals.matchMedia = () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })
   const React = requireReact('react')
   primitives = {
     Button: ({ variant: _variant, size: _size, ...props }: Record<string, unknown>) => React.createElement('button', props),
@@ -184,7 +189,7 @@ test('an import is shown before it is kept, and closing it goes back', async () 
 
 test('files that are selected together are read as one skin', async () => {
   ;(await button('Import')).click()
-  const input = await until(() => all<HTMLInputElement>('input[type=file]')[0])
+  const input = await until(() => all<HTMLInputElement>('[role=dialog] input[type=file]')[0])
   const css = 'body[data-ds-dark-theme] { --dsw-alias-bg-base: #14130f; --dsw-alias-label-primary: #f5f0e0; --dsw-alias-brand-primary: #d0a060 }'
   Object.defineProperty(input, 'files', { value: [new File(['{"skinManifestVersion":1,"name":"Paper"}'], 'skin.json'), new File([css], 'skin.css')] })
   input.dispatchEvent(new window.Event('change', { bubbles: true }))
@@ -230,4 +235,55 @@ test('only own themes can be deleted, after a question, and the engine default f
   await until(() => used()[0] === 'Engine default')
   expect(layers.size).toBe(0)
   expect(library.list().some(({ id }) => id === 'mine')).toBe(false)
+})
+
+const option = (group: string, name: string) => until(() => all<HTMLButtonElement>(`[role=group][aria-label="${group}"] button`).find(element => element.textContent === name && !element.disabled))
+const pressed = (group: string): (string | null)[] => all(`[role=group][aria-label="${group}"] button[aria-pressed=true]`).map(element => element.textContent)
+const backdrop = () => window.document.getElementById('bundsh-themes-backdrop')
+
+test('a background is off until it is chosen, and stays when the theme changes', async () => {
+  await until(() => pressed('Page')[0] === 'From the theme')
+  expect(all('.bth-background')[0]?.textContent).toContain('This theme has no background')
+  expect(all('[role=group][aria-label=Motion], .bth-background input[type=range]')).toEqual([])
+  expect(backdrop()).toBeNull()
+
+  ;(await option('Page', 'Effect')).click()
+  ;(await option('Effect', 'Waves')).click()
+  ;(await option('Sidebar', "Continue the page's")).click()
+  ;(await option('Motion', 'Still')).click()
+  await until(() => library.state().choice.motion === 'still')
+  expect(library.state().choice).toEqual({ page: 'effect', effect: 'waves', sidebar: 'page', motion: 'still' })
+  await until(backdrop)
+  await pick('Nord')
+  await until(() => used()[0] === 'Nord')
+  expect(pressed('Effect')).toEqual(['Waves'])
+  expect(backdrop()).not.toBeNull()
+
+  closePage()
+  expect(backdrop()).toBeNull()
+  openPage()
+  await until(() => pressed('Effect')[0] === 'Waves')
+  await until(backdrop)
+  ;(await option('Page', 'None')).click()
+  await until(() => !backdrop())
+  ;(await button('Reset')).click()
+  await until(() => library.state().choice.page === 'theme')
+  expect(library.state().choice).toEqual({ page: 'theme', sidebar: 'theme', motion: 'once' })
+})
+
+test("a theme's background is shown before it is kept, and the user can turn it off", async () => {
+  ;(await button('Import')).click()
+  await paste({ ...mine, background: { dark: { effect: 'dots' } } })
+  await until(backdrop)
+  ;(await button('Cancel', '[role=dialog]')).click()
+  await until(() => !backdrop())
+  ;(await button('Import')).click()
+  await paste({ ...mine, background: { dark: { effect: 'dots' } } })
+  ;(await button('Save and use')).click()
+  await until(() => used()[0] === 'Mine')
+  expect((await card('Mine')).textContent).toContain('With background')
+  await until(backdrop)
+  ;(await option('Page', 'None')).click()
+  await until(() => !backdrop())
+  expect(library.state().choice.page).toBe('none')
 })

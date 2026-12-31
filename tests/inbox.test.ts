@@ -34,14 +34,15 @@ describe('a mention', () => {
   })
 
   test('is in what the author wrote, not in a quote, in code or in a hidden comment', () => {
-    for (const text of ['> @helper go\n\nNo.', '`@helper`', '```\n@helper\n```', '~~~sh\n@helper\n```\n@helper\n~~~', '<!-- @helper -->', '<!-- never closed @helper']) expect([text, mentions(text, 'helper')]).toEqual([text, false])
+    for (const text of ['> @helper go\n\nNo.', '`@helper`', '``@helper``', '`` `@helper` ``', '```\n@helper\n```', '```\n```ts\n@helper\n```\n', '~~~sh\n@helper\n```\n@helper\n~~~', '<!-- @helper -->', '<!-- never closed @helper']) expect([text, mentions(text, 'helper')]).toEqual([text, false])
     expect(mentions('> old\n@helper new', 'helper')).toBe(true)
     expect(mentions('```\ncode\n```\n@helper', 'helper')).toBe(true)
+    expect(mentions('```html\n<!-- unclosed\n```\n@helper', 'helper')).toBe(true)
     expect(ownWords('a <!-- b --> c <!-- d -->e')).toBe('a  c e')
   })
 
   test('is found in time that grows with the text only', () => {
-    for (const part of ['<!--', '`', '> ', '```\n', '@', '@helper', '-->', '~~~ `\n']) {
+    for (const part of ['<!--', '`', '`` ` ', '> ', '```\n', '@', '@helper', '-->', '~~~ `\n']) {
       const started = performance.now()
       mentions(part.repeat(200_000 / part.length), 'helper')
       expect([part, performance.now() - started < 1_000]).toEqual([part, true])
@@ -138,6 +139,25 @@ describe('a check', () => {
     for (const account of ['', '@', 'a b', 'a/b', '$(id)']) expect(() => { box.change({ action: 'add', address: 'a', account }) }).toThrow('name of one account')
     expect(store.list()).toEqual([])
   })
+
+  test('aborts an in-flight check when the repository is removed', async () => {
+    let finish!: () => void
+    let aborted = false
+    const { box } = inbox(async (_repo, _since, sig) => {
+      sig.addEventListener('abort', () => { aborted = true })
+      await new Promise<void>((resolve) => { finish = resolve })
+      return { events: [event()], truncated: false }
+    })
+    box.change({ action: 'add', address: 'a', account: 'helper' })
+    const reading = box.read(true)
+    await Bun.sleep(10)
+    box.change({ action: 'remove', key: 'github.com/team/a' })
+    expect(aborted).toBe(true)
+    finish()
+    await reading
+    box.change({ action: 'add', address: 'a', account: 'helper' })
+    expect(() => box.entry('github.com/team/a', 'comment:1')).toThrow('not in the inbox')
+  })
 })
 
 describe('a card', () => {
@@ -173,6 +193,10 @@ describe('a card', () => {
   })
 
   test('disarms what the engine would expand in a message of the user, in every field of the host', () => {
+    const longRepo = { ...demo, owner: 'a'.repeat(80), name: 'b'.repeat(80) }
+    const longCard = cardOf(longRepo, 'a'.repeat(80), 'mention', event({ author: { id: '1', login: 'c'.repeat(80), bot: false } }))
+    expect(longCard.title.length).toBeLessThanOrEqual(200)
+    expect(longCard.title).toEndWith('…')
     const odd = 'dsh-session:abc @[a](dsh-session:!) @[b](dsh-plugin:@x/y) DSH-Plugin:z'
     const { title, body } = cardOf({ ...demo, name: 'dsh-session' }, 'helper', 'mention', event({ title: `/deploy ${odd}`, url: 'https://github.com/dsh-session:abc', body: `/a /b-c\n/d\t${odd} /usr/bin 5/8 a/b https://x.example/y` }))
     for (const text of [title, body]) {
@@ -363,6 +387,7 @@ describe.skipIf(windows)('the reader of forge', () => {
     const seen: string[] = []
     const reader = eventReader(source, async () => temp(), () => ({
       tokenFor: async (kind, host) => kind === 'github' && host === 'github.com' ? { token: 'pat-12345', source: 'pat' } : undefined,
+      describe: async () => ({ hasPat: true, envAllowed: false }),
     }), (async (url: string, init?: RequestInit) => {
       seen.push(`${init?.method} ${url}`)
       expect(new Headers(init?.headers).get('authorization')).toBe('Bearer pat-12345')
@@ -373,6 +398,24 @@ describe.skipIf(windows)('the reader of forge', () => {
     expect(seen).toHaveLength(3)
     expect(seen[0]).toContain('https://api.github.com/repos/team/demo/issues')
   })
+
+  test('names every account of the user: that of the token, and that of the program', async () => {
+    const auth = { tokenFor: async () => ({ token: 'x'.repeat(8), source: 'pat' as const }), describe: async () => ({ hasPat: true, envAllowed: false }) }
+    const host = (async () => Response.json({ id: 1, login: 'reader' })) as unknown as typeof fetch
+    const own = (script: string | undefined): Promise<readonly string[]> => {
+      const bin = temp()
+      if (script !== undefined) {
+        writeFileSync(join(bin, 'gh'), `#!/bin/sh\n${script}\n`)
+        chmodSync(join(bin, 'gh'), 0o755)
+      }
+      return eventReader(source, async () => bin, () => auth, host).own(demo, signal)
+    }
+    expect(await own(`echo '{"id":2,"login":"ada"}'`)).toEqual(['reader', 'ada'])
+    expect(await own('echo "To get started with GitHub CLI, please run:  gh auth login" >&2; exit 4')).toEqual(['reader'])
+    expect(await own(undefined)).toEqual(['reader'])
+    // It is not known who that is, so nothing may be sent as another account.
+    await expect(own('echo "connection refused" >&2; exit 1')).rejects.toThrow('connection refused')
+  })
 })
 
 const page = (get: (path: string, init?: RequestInit) => Promise<Response>) => {
@@ -380,20 +423,18 @@ const page = (get: (path: string, init?: RequestInit) => Promise<Response>) => {
   return { post, list: async (again = false) => await (await post(LIST_ROUTE, { again })).json() as Snapshot, change: async (change: Change) => (await post(CHANGE_ROUTE, change)).status }
 }
 
-test('is on by default, can be turned off, and the agent never gets a tool', async () => {
+test('while it is off there is no page of it, and the agent never gets a tool', async () => {
   const env = freshEnv()
-  expect((await bundsh(env, 'plugin', 'list')).stdout).toMatch(/^on +inbox /mu)
-  await bundsh(env, 'plugin', 'disable', 'inbox')
   expect((await bundsh(env, 'plugin', 'list')).stdout).toMatch(/^off +inbox /mu)
   await open(env, async (html) => { expect(html).not.toContain('"@bundsh/inbox"') })
   const both = [{ id: 'bundsh-inbox', disabled: false }, { id: 'bundsh-forge', disabled: false }]
-  const [without, with_] = await Promise.all([runAgents({ agent: { cwd: temp() } }, {}, [{ id: 'bundsh-inbox', disabled: true }, both[1]!]), runAgents({ agent: { cwd: temp() } }, {}, both)])
+  const [without, with_] = await Promise.all([runAgents({ agent: { cwd: temp() } }, {}, both.slice(1)), runAgents({ agent: { cwd: temp() } }, {}, both)])
   expect(with_.agent!.tools).toEqual(without.agent!.tools)
 }, 60_000)
 
 test('without the forge plugin it says so, and runs nothing', async () => {
   const env = freshEnv()
-  await bundsh(env, 'plugin', 'disable', 'forge')
+  await bundsh(env, 'plugin', 'enable', 'inbox')
   await open(env, async (_, get) => {
     const { list, change } = page(get)
     expect(await list()).toEqual({ available: false, boards: [], sources: [] })

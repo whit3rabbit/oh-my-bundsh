@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "GitHub & GitLab",
-    "description": "Shows pull requests and merge requests of GitHub, GitLab and Gitea beside the chat, with their checks and merge button. Uses gh, glab, and gt sign-ins, plus saved PATs or opted-in env tokens for Gitea."
+    "description": "Shows pull requests and merge requests of GitHub, GitLab and Gitea beside the chat, with their checks and merge button. It uses the gh, glab and gt programs that you are signed in to, or for Gitea a token of Settings > Git."
   }
 }

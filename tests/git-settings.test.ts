@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, test } from 'bun:test'
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { buildClient } from '../scripts/build-git-settings.ts'
-import { GitAuthManager, localCliHosts, patKeyOf, type Credentials } from '../packages/git-settings/src/auth.ts'
+import { envHostOf, GitAuthManager, localCliHosts, patKeyOf, type Credentials } from '../packages/git-settings/src/auth.ts'
 import { readEffective, readFile, repositoryFile, userFile, write } from '../packages/git-settings/src/git-config.ts'
-import { deleteProfile, listProfiles, saveProfile } from '../packages/git-settings/src/profiles.ts'
+import { deleteProfile, keepProfilesLast, listProfiles, saveProfile } from '../packages/git-settings/src/profiles.ts'
 import { programs, type Programs } from '../packages/git-settings/src/run.ts'
 import {
   hostOf, isKeyName, normalizeProfileDir, parseBool, pruneOf, pullChanges, pullOf,
@@ -341,7 +341,10 @@ test('lib is up to date', async () => {
   expect(readFileSync(join(packages, 'git-settings/lib/client.js'), 'utf8')).toBe(readFileSync(join(out, 'client.js'), 'utf8'))
 }, 30_000)
 
-describe('phase 1 & 2 helpers, profiles, SSH aliases, and multi-source auth', () => {
+/** Not written out, because a scanner takes such a text for a real token. */
+const madeUp = (name: string): string => name.padEnd(12, '0')
+
+describe('profiles, SSH aliases, and tokens from several places', () => {
   test('normalizes Git booleans, pull.ff=false, signing paths, and avoids orphaned signing config', () => {
     expect([parseBool('yes'), parseBool('ON'), parseBool('1'), parseBool('No'), parseBool('off'), parseBool('0'), parseBool('maybe'), parseBool(undefined)]).toEqual([true, true, true, false, false, false, 'other', undefined])
     expect(pullOf({ 'pull.ff': 'false', 'pull.rebase': 'false' })).toBe('other')
@@ -450,23 +453,23 @@ describe('phase 1 & 2 helpers, profiles, SSH aliases, and multi-source auth', ()
     }) as unknown as typeof fetch
 
     try {
-      const authEnv = { ...env, GH_TOKEN: 'env-gh-token-1234', GITEA_TOKEN: 'env-gt-token-1234' }
+      const authEnv = { ...env, GH_TOKEN: madeUp('github'), GITEA_TOKEN: madeUp('gitea') }
       const authRun = programs(async () => [bin, process.env.PATH].join(delimiter), { home, env: authEnv })
       const auth = new GitAuthManager(stateDir, authEnv, () => creds)
 
       // Env detection reports only presence, never values.
       const detected = auth.detectEnv()
-      expect(detected.find(entry => entry.envVar === 'GH_TOKEN')).toEqual({ kind: 'github', envVar: 'GH_TOKEN', present: true, allowed: false })
-      expect(JSON.stringify(detected)).not.toContain('env-gh-token-1234')
+      expect(detected.find(entry => entry.envVar === 'GH_TOKEN')).toEqual({ kind: 'github', envVar: 'GH_TOKEN', present: true, allowed: false, host: 'github.com' })
+      expect(JSON.stringify(detected)).not.toContain(madeUp('github'))
       expect(await auth.tokenFor('github', 'github.com')).toBeUndefined()
 
       auth.setAllowEnv('github', true)
-      expect(await auth.tokenFor('github', 'github.com')).toEqual({ token: 'env-gh-token-1234', source: 'env', envVar: 'GH_TOKEN' })
+      expect(await auth.tokenFor('github', 'github.com')).toEqual({ token: madeUp('github'), source: 'env', envVar: 'GH_TOKEN' })
 
       // Saved PAT takes precedence over env token and uses its own key prefix.
-      await auth.savePat('github', 'github.com', 'saved-pat-987654')
+      await auth.savePat('github', 'github.com', madeUp('saved'))
       expect(store.has(patKeyOf('github', 'github.com'))).toBe(true)
-      expect(await auth.tokenFor('github', 'github.com')).toEqual({ token: 'saved-pat-987654', source: 'pat' })
+      expect(await auth.tokenFor('github', 'github.com')).toEqual({ token: madeUp('saved'), source: 'pat' })
 
       // Gitea sign-in via gt --with-token stdin + saved PAT.
       fake('gt')
@@ -482,22 +485,89 @@ describe('phase 1 & 2 helpers, profiles, SSH aliases, and multi-source auth', ()
       const outMsg = await signOut(authRun, 'gitea', 'gitea.example.com', { cli: true, gitHelper: true, pat: true }, auth)
       expect(outMsg).toContain('Removed saved PAT')
       expect(await auth.tokenFor('gitea', 'gitea.example.com')).toBeUndefined()
-
-      // Zero-network local CLI host discovery.
-      const ghDir = join(home, '.config/gh')
-      const glabDir = join(home, '.config/glab-cli')
-      mkdirSync(ghDir, { recursive: true })
-      mkdirSync(glabDir, { recursive: true })
-      writeFileSync(join(ghDir, 'hosts.yml'), 'github.corp.example:\n    oauth_token: secret-never-read\n')
-      writeFileSync(join(glabDir, 'config.yml'), 'hosts:\n  gitlab.corp.example:\n    token: secret-never-read\n')
-      const local = localCliHosts(home, authEnv)
-      expect(local).toEqual([
-        { kind: 'github', host: 'github.corp.example', source: 'cli' },
-        { kind: 'gitlab', host: 'gitlab.corp.example', source: 'cli' },
-      ])
-      expect(JSON.stringify(local)).not.toContain('secret-never-read')
+      // Without `--yes`, gt would ask, and nobody could answer.
+      expect(noted()).toContain('gt --no-input auth logout --host https://gitea.example.com --yes')
     } finally {
       globalThis.fetch = realFetch
     }
+  })
+
+  test('a token in the environment goes only to the host that it belongs to', async () => {
+    const all = { GH_TOKEN: madeUp('github'), GH_ENTERPRISE_TOKEN: madeUp('company'), GITLAB_TOKEN: madeUp('gitlab'), GITEA_TOKEN: madeUp('gitea') }
+    const from = async (more: Record<string, string>, kind: 'github' | 'gitlab' | 'gitea', host: string): Promise<string | undefined> => {
+      const auth = new GitAuthManager(temp(), { ...all, ...more }, () => undefined)
+      auth.setAllowEnv(kind, true)
+      return (await auth.tokenFor(kind, host))?.envVar
+    }
+    expect(await from({}, 'github', 'github.com')).toBe('GH_TOKEN')
+    expect(await from({}, 'gitlab', 'gitlab.com')).toBe('GITLAB_TOKEN')
+    // Nothing says whose they are.
+    for (const [kind, host] of [['github', 'git.example.com'], ['github', 'team.ghe.com'], ['gitlab', 'git.example.com'], ['gitea', 'git.example.com'], ['gitea', 'gitea.com']] as const) expect([host, await from({}, kind, host)]).toEqual([host, undefined])
+    // As `gh`, `glab` and `gt` are told.
+    expect(await from({ GH_HOST: 'git.example.com' }, 'github', 'git.example.com')).toBe('GH_ENTERPRISE_TOKEN')
+    expect(await from({ GH_HOST: 'git.example.com' }, 'github', 'other.example.com')).toBeUndefined()
+    expect(await from({ GH_HOST: 'git.example.com' }, 'github', 'github.com')).toBe('GH_TOKEN')
+    expect(await from({ GH_HOST: 'team.ghe.com' }, 'github', 'team.ghe.com')).toBe('GH_TOKEN')
+    expect(await from({ GH_HOST: 'team.ghe.com' }, 'github', 'github.com')).toBeUndefined()
+    expect(await from({ GITLAB_HOST: 'https://git.example.com' }, 'gitlab', 'git.example.com')).toBe('GITLAB_TOKEN')
+    expect(await from({ GITLAB_HOST: 'https://git.example.com' }, 'gitlab', 'gitlab.com')).toBeUndefined()
+    expect(await from({ GITEA_INSTANCE_URL: 'https://git.example.com:3000' }, 'gitea', 'git.example.com:3000')).toBe('GITEA_TOKEN')
+    // A host that cannot be read is not the usual one.
+    expect(envHostOf('GITLAB_TOKEN', { GITLAB_HOST: 'http://git.example.com' })).toBeUndefined()
+  })
+
+  test('finds the hosts of gh, glab and gt in their own files, and nothing else in them', () => {
+    const put = (path: string, text: string): void => { mkdirSync(join(home, path, '..'), { recursive: true }); writeFileSync(join(home, path), text) }
+    put('.config/gh/hosts.yml', 'github.com:\n    git_protocol: https\n    users:\n        ada:\n    user: ada\ngithub.corp.example:\n    oauth_token: never-read\n')
+    put('.config/glab-cli/config.yml', '# comment\neditor: vi\nhosts:\n    gitlab.com:\n        user: ada\n    gitlab.corp.example:8443:\n        token: never-read\nlast: x\n')
+    put('.config/gitea-cli/hosts.yml', 'version: "1"\nhosts:\n  gitea.example.com:\n    user: ada\n    users:\n      ada:\n        auth_method: token\n')
+    const wanted = ['github:github.com', 'github:github.corp.example', 'gitlab:gitlab.com', 'gitlab:gitlab.corp.example:8443', 'gitea:gitea.example.com']
+    expect(localCliHosts(home, {}, 'linux').map(({ kind, host }) => `${kind}:${host}`)).toEqual(wanted)
+    // On a Mac, `glab` uses its old folder if that is there, and `gt` only the one of the system.
+    expect(localCliHosts(home, {}, 'darwin').map(({ kind, host }) => `${kind}:${host}`)).toEqual(wanted.slice(0, 4))
+    expect(localCliHosts(temp(), {}, 'linux')).toEqual([])
+  })
+
+  test('a profile keeps its text, the rules of the user and its place', async () => {
+    const stateDir = temp()
+    const repository = join(home, 'work/app')
+    mkdirSync(repository, { recursive: true })
+    await run.run('git', ['init', '-q', repository])
+    const used = async (): Promise<string | undefined> => (await readEffective(run, repository))['user.name']
+    const file = userFile(run)
+    for (const name of ['Ada #1; x', 'Ada "Countess" L', 'Ada \\q L']) {
+      await saveProfile(run, stateDir, { id: 'work', label: 'Work', directory: '~/work/', values: { 'user.name': name } })
+      expect(await used()).toBe(name)
+    }
+    // A name for all repositories that was saved later would otherwise win.
+    await write(run, file, { 'user.name': 'Everywhere' }, {})
+    await keepProfilesLast(run, stateDir)
+    expect(await used()).toBe('Ada \\q L')
+    await expect(saveProfile(run, stateDir, { id: 'work', label: 'Work', directory: '~/other/', values: { 'user.name': 'x' }, create: true })).rejects.toThrow('already a profile')
+    // The user has a rule for the same folder, with a file of their own.
+    writeFileSync(file, '[includeIf "gitdir:~/work/"]\n\tpath = ~/mine.gitconfig\n')
+    await saveProfile(run, stateDir, { id: 'work', label: 'Work', directory: '~/work/', values: { 'user.name': 'x' } })
+    expect((await listProfiles(run, stateDir))[0]!.active).toBe(true)
+    expect(readFileSync(file, 'utf8')).toContain('path = ~/mine.gitconfig')
+    await saveProfile(run, stateDir, { id: 'work', label: 'Work', directory: '~/other/', values: { 'user.name': 'x' } })
+    await deleteProfile(run, stateDir, 'work')
+    const left = readFileSync(file, 'utf8')
+    expect(left).toContain('path = ~/mine.gitconfig')
+    expect(left).not.toContain('git-profiles')
+  })
+
+  test.skipIf(!posix)('signing out takes only the helper of that program from Git', async () => {
+    fake('gh')
+    const file = userFile(run)
+    const key = '[credential "https://github.com"]\n'
+    writeFileSync(file, `${key}\thelper = !/my/own-helper\n`)
+    await signOut(run, 'github', 'github.com', { cli: true, gitHelper: true })
+    expect(readFileSync(file, 'utf8')).toBe(`${key}\thelper = !/my/own-helper\n`)
+    writeFileSync(file, `${key}\thelper = cache\n\thelper = !'/opt/bin/gh' auth git-credential\n`)
+    await signOut(run, 'github', 'github.com', { cli: true, gitHelper: true })
+    expect(readFileSync(file, 'utf8')).toBe(`${key}\thelper = cache\n`)
+    writeFileSync(file, `${key}\thelper = \n\thelper = !'/opt/bin/gh' auth git-credential\n`)
+    expect(await signOut(run, 'github', 'github.com', { cli: true, gitHelper: true })).toContain('Git no longer asks gh')
+    expect(readFileSync(file, 'utf8')).not.toContain('helper')
   })
 })

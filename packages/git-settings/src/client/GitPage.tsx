@@ -143,7 +143,7 @@ export function GitPage() {
             {folder === undefined ? 'Git in your terminal and the agent use these too.' : 'These win over those for all repositories.'}
             {' File: '}
             <code>{file}</code>
-            {changes.length > 0 && ' — Save or undo changes before switching scope.'}
+            {changes.length > 0 && '. Save or undo changes before you switch.'}
           </p>
         </div>
 

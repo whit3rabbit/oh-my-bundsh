@@ -33,7 +33,7 @@ export function giteaActions(api: GiteaApi, reads: Reads): ForgeActionProvider {
       const open = await reads.findByHead(repository, head, signal)
       if (isFailure(open)) return { ok: false, ...before(open) }
       if (open[0] !== undefined) return { ok: true, ref: open[0], existing: true }
-      const sent = await api.write(repository.host, 'POST', `${apiPath(repository)}/pulls`, { head, base, title: draft ? `WIP: ${title}` : title, body }, signal)
+      const sent = await api.write(repository.host, 'POST', `${apiPath(repository)}/pulls`, { head, base, title: draft && !DRAFT.test(title) ? `WIP: ${title}` : title, body }, signal)
       if ('code' in sent) {
         // Another program may have opened one in between.
         const now = sent.status === 409 ? await reads.findByHead(repository, head, signal) : []

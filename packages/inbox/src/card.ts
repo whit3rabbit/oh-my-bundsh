@@ -7,7 +7,14 @@ import type { Item, Repository } from './shared.ts'
 
 /** A card holds 20,000 characters, and the user has to read them before it starts. */
 const MAX_TEXT = 15_000
+const MAX_TITLE = 200
 const LOGIN = /^[\w.-]{1,100}(?:\[bot\])?$/u
+
+function clipTitle(text: string): string {
+  if (text.length <= MAX_TITLE) return text
+  const start = text.slice(0, MAX_TITLE - 1).replace(/[\uD800-\uDBFF]$/u, '')
+  return `${start}…`
+}
 
 export const nameOf = ({ forge, owner, name }: Pick<Repository, 'forge' | 'owner' | 'name'>, request: boolean, number: number): string =>
   `${!request ? 'issue #' : forge === 'gitlab' ? 'merge request !' : 'pull request #'}${number} of ${owner}/${name}`
@@ -51,5 +58,5 @@ export function cardOf({ forge, host, owner, name }: Repository, account: string
     ].join('\n'),
   }
   // Again for the whole, which covers every other field of the host, and what the cut made.
-  return { title: inert(text.title), body: inert(text.body), writer: { login, host } }
+  return { title: clipTitle(inert(text.title)), body: inert(text.body), writer: { login, host } }
 }

@@ -70,13 +70,15 @@ Restart bundsh after you install one. If something is missing, the Git tab, **Se
 
 ### First start
 
-Add a model in **Settings > Models**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted provider. You can [start for free](packages/providers/README.md#start-for-free).
+Add a model in **Settings > Providers**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted provider. You can [start for free](packages/providers/README.md#start-for-free). **Settings > Models** is the engine's simpler page for the same list.
 
-Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them. A project's `.env` is not read, because a repository could use it to redirect your requests. Put keys in **Settings > Models** or `~/.bundsh/.env`, or start with `DSH_PROJECT_ENV=1` to read the project's file anyway.
+Load a local model with a context of at least 32K tokens. Ollama often starts with 4K, which is too small for the agent: [how to raise it](packages/providers/README.md#behavior).
+
+Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them. A project's `.env` is not read, because a repository could use it to redirect your requests. Put keys in **Settings > Providers** or `~/.bundsh/.env`, or start with `DSH_PROJECT_ENV=1` to read the project's file anyway.
 
 ## Features
 
-![37 bundled plugins grouped by task. 33 start enabled. Pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
+![37 bundled plugins grouped by task. 30 start enabled. Worktree, forge, inbox, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
 
 Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [changelog](CHANGELOG.md) says which version brought what, and what is not released yet.
 
@@ -106,8 +108,6 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [tool-ast](packages/tool-ast/README.md) | Search and rewrite code by syntax. |
 | [debug](packages/debug/README.md) | Set breakpoints, step through code and inspect variables. |
 | [code-review](packages/code-review/README.md) | Get changes reviewed by a read-only agent with `/review`. |
-| [worktree](packages/worktree/README.md) | Give the agent a Git branch and directory of its own. |
-| [forge](packages/forge/README.md) | Follow, review and merge pull requests on GitHub and Gitea and merge requests on GitLab beside the chat. |
 | [read-guard](packages/read-guard/README.md) | Make the agent read a file before it edits it. |
 | [commands](packages/commands/README.md) | Write `AGENTS.md` for a project with `/init`, put files back as they were before a turn with `/undo`, and bring the changes back with `/redo`. |
 
@@ -131,8 +131,8 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [marketplace](packages/marketplace/README.md) | Install Claude Code plugins and skills from Git. You approve programs before they run. |
 | [skills-manager](packages/skills-manager/README.md) | Create, import, disable and share skills. |
 | [mcp](packages/mcp/README.md) | Add, test, switch and remove MCP servers. |
-| [themes](packages/themes/README.md) | Choose a theme, import one or build one from three colors. |
-| [git-settings](packages/git-settings/README.md) | Set your Git name, email, directory profiles, SSH keys, host aliases, tokens and signed commits. |
+| [themes](packages/themes/README.md) | Choose a theme, import one or build one from three colors. Put a picture or an animation behind the page and the sidebar. |
+| [git-settings](packages/git-settings/README.md) | Set your Git name and email, also for one folder, SSH keys, tokens and signed commits. |
 | [gallery](packages/gallery/README.md) | Preview and switch plugins on the Plugins page. |
 | [banner](packages/banner/README.md) | Show the plugin version at startup. A template for your own plugin. |
 
@@ -140,6 +140,8 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 | Plugin | What it does |
 | --- | --- |
+| [worktree](packages/worktree/README.md) | Give the agent a Git branch and directory of its own. |
+| [forge](packages/forge/README.md) | Follow, review and merge pull requests on GitHub and Gitea and merge requests on GitLab beside the chat. |
 | [pet](packages/pet/README.md) | Keep a pet that shows your sessions and lets you answer their requests. |
 | [genui](packages/genui/README.md) | Get answers as charts, tables and calculators. |
 | [ssl-inspection](packages/ssl-inspection/README.md) | See, pause and change what other programs send over HTTPS, through a proxy on your computer. |
@@ -149,7 +151,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 ### Built into the engine
 
-- **[Agent browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md), on by default.** The agent uses your Chrome, Edge, Brave, or Chromium in a separate session without your sign-ins. You can watch or take over. It asks before it visits a new public site or private network address. Turn it off with `bundsh plugin disable browser`.
+- **[Agent browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md), on by default.** The agent uses your Chrome, Edge, Brave, or Chromium in a separate session without your sign-ins. You can watch or take over. It asks before it visits a new public site or private network address. Turn it off with `bundsh plugin disable browser`. [Technical details](docs/browser.md)
 - **[Computer use](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/computer-use/cua/README.md), off, on macOS only.** The agent operates your desktop apps and asks about each one first. It adds about 6,000 tokens to each request, too many for a 32K context window.
 - **[Automation tasks](https://github.com/whit3rabbit/dsh-bun/blob/privacy/docs/user/guide/schedule.md).** Ask the agent to do something later or again and again, and manage it on a page of its own.
 - **[Plan mode](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/plan/plan-mode/README.md) and [goals](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/goal/command-goal/README.md).** Approve a plan before the work starts with `/plan`, or give a session a goal with `/goal`.
@@ -201,7 +203,7 @@ These go online when you use them:
 
 - Your model provider, and refreshing its model list. **Refresh** on a hosted provider also gets prices from models.dev, at most once a day
 - Web search, web fetch, and the agent's browser. Once you allow one public site, its pages can load from, and send to, any public address
-- Git network operations, GitHub, GitLab, and Gitea requests when viewing Code review, Inbox, or a pull request (or checking auth in **Settings > Git**), and web content in file previews
+- Git network operations, sign-ins that you start or check under **Settings > Git**, and web content in file previews
 - `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, and the Marketplace tab of the Skills page
 - `/auto setup`, Auto mode with a hosted model, and **Settings > Pet** after you connect to Petdex
 - **Settings > Prices** when you update the prices, and Session info once you turned on automatic updates there

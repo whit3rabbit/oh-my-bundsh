@@ -2,10 +2,10 @@
 
 Lets the agent work in a separate checkout of your repository (a Git worktree) on a branch of its own, while your files stay as they are.
 
-It is on by default (with automatic removal on archive kept off for safety). To turn it off, run this and restart `bundsh`:
+It is off by default. To turn it on, run this and restart `bundsh`:
 
 ```sh
-bundsh plugin disable worktree
+bundsh plugin enable worktree
 ```
 
 | Tool | What it does |
@@ -21,7 +21,7 @@ The tools are the engine's own ([dsh-experimental-tool-worktree](https://github.
 
 ## Worktrees are never removed for you
 
-The engine can remove a worktree when you archive the session that made it. We turned that off. It runs Git outside the sandbox, and Git then runs filters from the repository's configuration, which the agent and the code it runs can change. In our test, that let a confined agent write outside its directory.
+The engine can remove a worktree when you archive the session that made it. We turned that off. It keeps a worktree with uncommitted changes, but does not look at files that Git ignores, such as `.env`, and deletes them with the rest. The branch and its commits stay. The cleanup also runs filters from the repository's configuration, which the agent can change. The engine's sandbox keeps them inside your checkout.
 
 To remove a worktree yourself, choose it in the **⋯** menu of the [sidebar](../sidebar)'s Git tab, under **Worktree**, and then **Remove this worktree**. You can also create one there, and open a session in it, without this plugin. Or in a terminal:
 

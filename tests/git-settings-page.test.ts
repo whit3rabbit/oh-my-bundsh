@@ -281,20 +281,24 @@ test('supports folder profiles, editable SSH comments, env token opt-in, and Git
     gt: false,
     sshAgent: true,
     userConfigFile: '/home/ada/.gitconfig',
-    envTokens: [{ kind: 'github', envVar: 'GH_TOKEN', present: true, allowed: false }],
+    envTokens: [{ kind: 'github', envVar: 'GH_TOKEN', present: true, allowed: false, host: 'github.com' }, { kind: 'gitea', envVar: 'GITEA_TOKEN', present: true, allowed: false }],
+    profilesFolder: '/home/ada/.bundsh/git-profiles',
     knownHosts: [{ kind: 'github', host: 'github.com', source: 'forge' }],
     externalHosts: [{ host: 'corp', hostName: 'git.corp.example', shadowed: false }],
     profiles: [],
   }
+  const asked: [string, unknown][] = []
   hook = (route, body) => {
+    asked.push([route, body])
     if (route === 'profile/save') return Promise.resolve(Response.json({ profiles: [{ id: body!.id, label: body!.label, directory: body!.directory, file: '/home/ada/.bundsh/git-profiles/work.gitconfig', active: true, values: body!.values }] }))
-    if (route === 'auth/env') return Promise.resolve(Response.json({ envTokens: [{ kind: 'github', envVar: 'GH_TOKEN', present: true, allowed: body!.allowed }] }))
+    if (route === 'auth/env') return Promise.resolve(Response.json(body!.action === 'import' ? { message: 'Imported.' } : { envTokens: [{ kind: 'github', envVar: 'GH_TOKEN', present: true, allowed: body!.allowed, host: 'github.com' }] }))
     if (route === 'auth/status') return Promise.resolve(Response.json({ kind: 'github', host: 'github.com', cliInstalled: true, cliSignedIn: true, cliUser: 'ada', patSaved: false, envAllowed: false }))
     return undefined
   }
   await show()
   expect(text()).toContain('ssh-agent running')
-  expect(text()).toContain('GH_TOKEN')
+  expect(text()).toContain('Goes only to github.com.')
+  expect(text()).toContain('Set GITEA_CLI_HOST to that host')
   expect(text()).toContain('Other hosts in ~/.ssh/config')
 
   await press('Add profile')
@@ -304,9 +308,21 @@ test('supports folder profiles, editable SSH comments, env token opt-in, and Git
   expect(text()).toContain('[includeIf "gitdir:~/work/"]')
   await press('Save profile')
   await until(() => text().includes('Saved profile "Work"'))
+  expect(asked.at(-1)).toEqual(['profile/save', { id: 'work', label: 'Work', directory: '~/work/', values: { 'user.email': 'ada@corp.example' }, create: true }])
+  // The same label again must not replace the first one.
+  await press('Add profile')
+  await enter('Profile label', 'Work')
+  await enter('Applies to folder', '~/more')
+  await enter('Profile Git email', 'ada@more.example')
+  expect(text()).toContain('/home/ada/.bundsh/git-profiles/work-2.gitconfig')
+  await press('Cancel')
 
   await press('Allow env token')
   await until(() => text().includes('Allowed'))
+  await press('Import for github.com')
+  await until(() => text().includes('Imported.'))
+  // The page shows no line of Git's settings for this, so it may not change any.
+  expect(asked.at(-1)![1]).toMatchObject({ action: 'import', mode: 'cli', git: false })
 
   await enter('Kind', 'gitea')
   await enter('Store token in', 'pat')

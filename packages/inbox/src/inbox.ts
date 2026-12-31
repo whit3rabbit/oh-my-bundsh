@@ -15,7 +15,7 @@ interface Checked { events: readonly ForgeEvent[]; truncated: boolean; since: nu
 
 export class Inbox {
   readonly #checked = new Map<string, Checked>()
-  readonly #running = new Map<string, Promise<void>>()
+  readonly #running = new Map<string, { promise: Promise<void>; abort: AbortController }>()
 
   /** @param reader - asked for each time, as `cards` is: the plugins behind them can be turned on and off. */
   constructor(private readonly store: Store, private readonly reader: () => EventReader | undefined, private readonly cards: () => Cards | undefined, private readonly stopped: AbortSignal, private readonly now: () => number = Date.now, private readonly bot: () => Bot | undefined = () => undefined) {}
@@ -47,11 +47,14 @@ export class Inbox {
         const account = ACCOUNT.exec(change.account.trim())?.[1]
         if (account === undefined) throw new InboxError('Enter the name of one account, such as my-bot.')
         this.store.add(repository, account)
-        this.#checked.delete(keyOf(repository))
+        const key = keyOf(repository)
+        this.#abortRunning(key)
+        this.#checked.delete(key)
         return
       }
       case 'remove':
         this.store.remove(change.key)
+        this.#abortRunning(change.key)
         this.#checked.delete(change.key)
         return
       case 'done':
@@ -88,25 +91,38 @@ export class Inbox {
     return card
   }
 
+  #abortRunning(key: string): void {
+    const running = this.#running.get(key)
+    if (running) {
+      running.abort.abort()
+      this.#running.delete(key)
+    }
+  }
+
   #check(reader: EventReader, key: string, repository: Source['repository'], again: boolean): Promise<void> {
     const old = this.#checked.get(key)
     const running = this.#running.get(key)
-    if (running !== undefined) return running
+    if (running !== undefined) return running.promise
     if (!again && old !== undefined && this.now() - old.triedAt < FRESH_MS) return Promise.resolve()
     const since = this.now() - DAYS * 24 * 60 * 60_000
-    const run = (async () => {
+    const abort = new AbortController()
+    const promise = (async () => {
       try {
-        const { events, truncated } = await reader.recent(repository, new Date(since), AbortSignal.any([this.stopped, AbortSignal.timeout(TIMEOUT_MS)]))
-        this.#checked.set(key, { events, truncated, since, checkedAt: this.now(), triedAt: this.now(), error: null })
+        const { events, truncated } = await reader.recent(repository, new Date(since), AbortSignal.any([this.stopped, abort.signal, AbortSignal.timeout(TIMEOUT_MS)]))
+        if (!abort.signal.aborted && this.#running.get(key)?.abort === abort) {
+          this.#checked.set(key, { events, truncated, since, checkedAt: this.now(), triedAt: this.now(), error: null })
+        }
       } catch (error) {
-        const message = error instanceof Error && error.name === 'TimeoutError' ? 'The host took too long to answer.' : error instanceof Error ? error.message : String(error)
-        this.#checked.set(key, { events: [], truncated: false, since, checkedAt: null, ...old, triedAt: this.now(), error: message })
+        if (!abort.signal.aborted && this.#running.get(key)?.abort === abort) {
+          const message = error instanceof Error && error.name === 'TimeoutError' ? 'The host took too long to answer.' : error instanceof Error ? error.message : String(error)
+          this.#checked.set(key, { events: [], truncated: false, since, checkedAt: null, ...old, triedAt: this.now(), error: message })
+        }
       } finally {
-        this.#running.delete(key)
+        if (this.#running.get(key)?.abort === abort) this.#running.delete(key)
       }
     })()
-    this.#running.set(key, run)
-    return run
+    this.#running.set(key, { promise, abort })
+    return promise
   }
 
   #snapshot(available: boolean, tokens: ReadonlySet<string>): Snapshot {

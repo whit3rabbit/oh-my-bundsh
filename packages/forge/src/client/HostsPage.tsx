@@ -74,7 +74,6 @@ export function HostsPage({ remote, onChanged, openGitSettings }: PropsRuntime<'
   const revision = useRef<number | undefined>(undefined)
   const [installed, setInstalled] = useState<Partial<Installed>>({})
   const [authSummary, setAuthSummary] = useState<readonly AuthSummaryEntry[]>([])
-  const [discoveredGlab, setDiscoveredGlab] = useState<readonly string[]>([])
 
   useEffect(() => {
     // Without an answer the page says nothing about them.
@@ -82,8 +81,7 @@ export function HostsPage({ remote, onChanged, openGitSettings }: PropsRuntime<'
       if (!response.ok) return
       const data = await response.json() as ProgramsResponse
       setInstalled({ gh: data.gh, glab: data.glab, gt: data.gt })
-      if (Array.isArray(data.authSummary)) setAuthSummary(data.authSummary)
-      if (Array.isArray(data.discoveredGlabHosts)) setDiscoveredGlab(data.discoveredGlabHosts)
+      setAuthSummary(data.authSummary)
     }).catch(() => {})
   }, [])
 
@@ -133,15 +131,7 @@ export function HostsPage({ remote, onChanged, openGitSettings }: PropsRuntime<'
     }
   }
 
-  const addDiscoveredHost = (host: string): void => {
-    if (!saved) return
-    const currentText = draft.gitlabHosts ?? saved.gitlabHosts
-    const existing = parseHosts(currentText).hosts
-    if (existing.includes(host)) return
-    setDraft(old => ({ ...old, gitlabHosts: [...existing, host].join('\n') }))
-  }
-
-  const configuredAuth = authSummary.filter(entry => entry.hasPat || entry.envAllowed)
+  const configuredAuth = authSummary.filter(entry => entry.hasPat || (entry.envAllowed && entry.envVar !== undefined))
 
   return (
     <div className={css.section}>
@@ -162,7 +152,7 @@ export function HostsPage({ remote, onChanged, openGitSettings }: PropsRuntime<'
             <div key={`${entry.kind}:${entry.host}`} className={css.summaryRow}>
               <code>{entry.host}</code>
               {entry.hasPat && <span className={css.badge}>{`Saved PAT${entry.login ? ` (@${entry.login})` : ''}`}</span>}
-              {entry.envAllowed && <span className={css.badge}>{`Env allowed${entry.envVar ? ` (${entry.envVar})` : ''}`}</span>}
+              {entry.envAllowed && <span className={css.badge}>{`Environment${entry.envVar ? ` (${entry.envVar})` : ''}`}</span>}
             </div>
           ))}
         </div>
@@ -171,16 +161,6 @@ export function HostsPage({ remote, onChanged, openGitSettings }: PropsRuntime<'
       {!writable && <p className={css.hint}>These settings are read-only here.</p>}
       {saved !== null && (
         <>
-          {discoveredGlab.length > 0 && (
-            <div className={css.card}>
-              <span>Detected self-managed GitLab host{discoveredGlab.length === 1 ? '' : 's'} in local <code>glab</code> config (not contacted at startup):</span>
-              <div className={css.actions}>
-                {discoveredGlab.map(host => (
-                  <Button key={host} variant="outline" size="sm" disabled={busy || !writable} onClick={() => { addDiscoveredHost(host) }}>{`Add ${host}`}</Button>
-                ))}
-              </div>
-            </div>
-          )}
           {FIELDS.map(({ key, label, example, program, signIn, standard }) => (
             <div key={key} className={css.field}>
               <label className={css.label} htmlFor={`${FORGE_NS}-${key}`}>{label}</label>
@@ -196,7 +176,7 @@ export function HostsPage({ remote, onChanged, openGitSettings }: PropsRuntime<'
               />
               {installed[program] === false && (
                 <p className={css.missing}>
-                  <code>{program}</code> is not installed on the computer that runs bundsh. Get it from <a href={INSTALL[program].page} target="_blank" rel="noreferrer">{INSTALL[program].page}</a>, or save a PAT under Settings &gt; Git.
+                  <code>{program}</code> is not installed on the computer that runs bundsh. Get it from <a href={INSTALL[program].page} target="_blank" rel="noreferrer">{INSTALL[program].page}</a>, then restart bundsh.{program === 'gt' && ' Or save a token for it under Settings > Git.'}
                 </p>
               )}
               <p className={css.hint}>Sign in with <code>{`${signIn} ${example}`}</code>. {standard} is always included.</p>

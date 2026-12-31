@@ -20,6 +20,7 @@ let snapshot: Snapshot
 let changes: Change[]
 let looks: boolean[]
 let refusal: string | undefined
+let refusalRetryable: boolean | undefined
 let view: RunsView
 let asked: RunChange[]
 let opened: string[]
@@ -48,7 +49,7 @@ beforeAll(() => {
         return Response.json(view)
       }
       if (url === SEND_ROUTE) {
-        if (refusal) return Response.json({ error: refusal }, { status: 400 })
+        if (refusal) return Response.json({ error: refusal, ...refusalRetryable === false && { retryable: false } }, { status: 400 })
         sent.push(body)
         return Response.json(body.action === 'send' ? { url: 'https://github.com/x' } : body.run === undefined ? {} : letter)
       }
@@ -89,6 +90,7 @@ beforeEach(() => {
   looks = []
   refusal = undefined
   Object.assign(window, { isSecureContext: true })
+  refusalRetryable = undefined
   root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
 })
 afterEach(() => {
@@ -127,6 +129,7 @@ test('adds a repository, shows a refusal, and keeps what was typed then', async 
   await until(() => text().includes(refusal!))
   expect(all<HTMLInputElement>('input')[0]!.value).toBe('https://github.com/team/demo')
   refusal = undefined
+  refusalRetryable = undefined
   snapshot = { available: true, boards: null, sources: [source()] }
   await press('Add')
   await until(() => text().includes('github.com/team/demo'))
@@ -226,6 +229,7 @@ test('starts a run only after the whole text was shown and a workspace was chose
   await press('Start run')
   await until(() => text().includes(refusal!))
   refusal = undefined
+  refusalRetryable = undefined
   await press('Start run')
   await until(() => !all('[role=dialog]').length && text().includes('1,234 tokens'))
   await press('Open session: issue #12 of team/demo')
@@ -272,6 +276,7 @@ test('a token is typed hidden, checked, and can be replaced or removed', async (
   expect(all<HTMLInputElement>('input').find(input => input.getAttribute('aria-label') === 'Token of @helper')!.value).toBe('')
   await type('Token of @helper', 'secret-1')
   refusal = undefined
+  refusalRetryable = undefined
   snapshot = { ...snapshot, sources: [source({ bot: true })] }
   await press('Check and save')
   await until(() => text().includes('Can answer as @helper, when you click.'))
@@ -306,6 +311,7 @@ test('a draft shows every change, warns, and is sent only by its own button, wit
   await press('Send as @helper')
   await until(() => text().includes('The host refused.'))
   refusal = undefined
+  refusalRetryable = undefined
   view = { ...view, runs: [run({ ...over, draft: 'https://github.com/team/demo/pull/2', reply: 'unknown' })] }
   await press('Send as @helper')
   await until(() => text().includes('Answer: it is not clear whether it arrived'))
@@ -315,6 +321,22 @@ test('a draft shows every change, warns, and is sent only by its own button, wit
   // One draft for a run, but an answer that may be lost can be tried again.
   const labels = all('button').map(button => button.getAttribute('aria-label'))
   expect([labels.includes('Open a draft: issue #12 of team/demo'), labels.includes('Answer: issue #12 of team/demo')]).toEqual([false, true])
+})
+
+test('disables Send after a non-retryable failure and does not link non-http item URLs', async () => {
+  snapshot = { ...snapshot, sources: [source({ bot: true, items: [item('comment:1', { url: 'javascript:alert(1)' })] })] }
+  view = { ...view, available: true, runs: [run({ endedAt: Date.now(), status: 'done', files: 0 })] }
+  letter = { prepared: 'p10', kind: 'reply', account: 'helper', what: 'issue #12 of team/demo', host: 'github.com', title: '', text: 'Hi', again: false, draft: null }
+  show()
+  await until(() => text().includes('Title comment:1'))
+  expect(all<HTMLAnchorElement>('a').some(a => a.textContent === 'Title comment:1')).toBe(false)
+  await press('Answer: issue #12 of team/demo')
+  await until(() => text().includes('Comment on issue #12 of team/demo'))
+  refusal = 'Open it again.'
+  refusalRetryable = false
+  await press('Send as @helper')
+  await until(() => text().includes('Open it again.'))
+  expect(all<HTMLButtonElement>('button').find(({ textContent }) => textContent === 'Send as @helper')!.disabled).toBe(true)
 })
 
 test('nothing can be sent while a run works, without a token, or without changed files', async () => {

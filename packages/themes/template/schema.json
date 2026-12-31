@@ -106,6 +106,19 @@
           "$ref": "#/$defs/tokens"
         }
       }
+    },
+    "background": {
+      "type": "object",
+      "description": "What stands behind the page and the sidebar. The user can choose something else.",
+      "additionalProperties": false,
+      "properties": {
+        "light": {
+          "$ref": "#/$defs/background"
+        },
+        "dark": {
+          "$ref": "#/$defs/background"
+        }
+      }
     }
   },
   "$defs": {
@@ -227,6 +240,115 @@
       "patternProperties": {
         "^--(dsw-(alias|specific)-[a-z0-9-]+|dsw-menu-surface-fill|shiki-token-[a-z-]+)$": {
           "$ref": "#/$defs/color"
+        }
+      }
+    },
+    "picture": {
+      "type": "string",
+      "pattern": "^data:image/(png|jpeg|webp);base64,",
+      "description": "A still PNG, JPEG or WebP picture of at most 4 MB, as data. No address or path."
+    },
+    "background": {
+      "type": "object",
+      "description": "One of picture, animation and effect for the page, and what the sidebar shows.",
+      "additionalProperties": false,
+      "properties": {
+        "picture": {
+          "$ref": "#/$defs/picture"
+        },
+        "animation": {
+          "type": "object",
+          "description": "Frames of one size in rows, in one picture. A frame may have at most 82944 pixels (384 x 216), and all of them 24 MB, at 4 bytes a pixel.",
+          "required": [
+            "atlas",
+            "width",
+            "height",
+            "columns",
+            "frames",
+            "fps"
+          ],
+          "properties": {
+            "atlas": {
+              "$ref": "#/$defs/picture"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1024
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1024
+            },
+            "columns": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "frames": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2000
+            },
+            "fps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24
+            },
+            "ink": {
+              "type": "boolean",
+              "description": "DeepSeek's encoding: each pixel is a dot in the accent color, red its size and green its opacity."
+            }
+          }
+        },
+        "effect": {
+          "enum": [
+            "aurora",
+            "waves",
+            "dots"
+          ]
+        },
+        "sidebar": {
+          "description": "plain (default), page to continue the page's background, or a picture of its own.",
+          "oneOf": [
+            {
+              "enum": [
+                "plain",
+                "page"
+              ]
+            },
+            {
+              "type": "object",
+              "required": [
+                "picture"
+              ],
+              "properties": {
+                "picture": {
+                  "$ref": "#/$defs/picture"
+                }
+              }
+            }
+          ]
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "1 is the strongest that leaves text easy to read. Default: 0.8."
+        },
+        "blur": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 40,
+          "description": "In pixels, for still pictures."
+        },
+        "fit": {
+          "enum": [
+            "cover",
+            "contain",
+            "tile"
+          ]
         }
       }
     }

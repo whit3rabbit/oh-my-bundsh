@@ -96,9 +96,10 @@ export function labelOf(state: PanelState): Label | null {
   const noun = merge ? 'merge request' : 'pull request'
   const text = `${merge ? '!' : '#'}${ref.number}`
   const open = snapshot.state === 'open'
-  const failed = snapshot.checks.filter(check => check.state === 'failure').map(check => plain(check.name))
+  const failed = snapshot.checks.filter(check => check.state === 'failure').map(check => plain(check.name)).filter(Boolean)
   const named = failed.slice(0, MAX_NAMES).map(name => `"${name}"`).join(', ')
   const more = failed.length - MAX_NAMES
+  const safeUrl = isWebPage(url) && !/[\p{C}\s]/u.test(url) ? url : ''
   return {
     kind: 'request', text, noun, title: snapshot.title, url, failed,
     host: forge?.label ?? 'the website',
@@ -106,7 +107,7 @@ export function labelOf(state: PanelState): Label | null {
     checks: CHECKS[snapshot.checksRollup],
     tone: open ? TONES[snapshot.checksRollup] : 'quiet',
     fix: open && snapshot.checksRollup === 'failure'
-      ? `Checks failed on ${noun} ${text} of ${ref.repository.owner}/${ref.repository.name}${named === '' ? '' : `: ${named}${more > 0 ? ` and ${more} more` : ''}`}. Read their logs, find the cause and fix it here. Do not push before I have seen the change.\n\n${url}`
+      ? `Checks failed on ${noun} ${text} of ${ref.repository.owner}/${ref.repository.name}${named === '' ? '' : `: ${named}${more > 0 ? ` and ${more} more` : ''}`}. Read their logs, find the cause and fix it here. Do not push before I have seen the change.${safeUrl ? `\n\n${safeUrl}` : ''}`
       : undefined,
   }
 }

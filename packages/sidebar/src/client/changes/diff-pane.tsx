@@ -1,6 +1,6 @@
 import type { ReactNode, PointerEvent as ReactPointerEvent } from 'react'
 import type { Context } from '../../shared/context-types.ts'
-import type { DiffRow, ParsedDiff } from '../diff/rows.ts'
+import type { ParsedDiff } from '../diff/rows.ts'
 import type { SessionScope } from '../shell/api.ts'
 import type { SidebarDiffRef, SidebarTab } from '../shell/state.ts'
 import type { CommitFileChange } from './commit-details.tsx'
@@ -36,7 +36,7 @@ import { DiffFiles } from '../diff/diff-files.tsx'
 import { DiffRows, ReadRows } from '../diff/diff-rows.tsx'
 import diffCss from '../diff/diff.module.css'
 import { langOfPath } from '../diff/highlight.ts'
-import { buildDiffSegments, diffLines, diffStats, displayPath, unifiedSegments } from '../diff/rows.ts'
+import { buildDiffSegments, diffStats, displayPath, unifiedSegments } from '../diff/rows.ts'
 import { SplitToggle } from '../diff/split-toggle.tsx'
 import { useDiffLayout } from '../diff/use-diff-layout.ts'
 import { useHunkActions } from '../diff/hunk-actions.tsx'
@@ -59,7 +59,7 @@ import { redactText } from '../shell/redact.ts'
 import { diffRootOf, shortRef } from '../shell/state.ts'
 import { Chip, IconButton, Notice, StatusBadge, Tabs } from '../ui/index.ts'
 import css from './changes.module.css'
-import { fileOpId, parseReadContent, parseReadLines } from './ops.ts'
+import { contentAfterEdit, diffOf, fileOpId, parseReadContent, parseReadLines } from './ops.ts'
 
 /** Drag handle height clamp (px) and keyboard-resize step. */
 const HEIGHT_MIN = 140
@@ -85,32 +85,6 @@ const REDACTION_KEY = 'dsh-sidebar:v1:redaction'
 export type ChangesPreview
   = | { kind: 'git', ref: SidebarDiffRef }
     | { kind: 'op', path: string, op: FileOp, prior?: string }
-
-/**
- * Diff material for one op snapshot: an edit reconstructs the full file
- *  from the window's known prior content when possible (hunk-style context);
- *  a write with unknown prior content renders all-added.
- */
-function diffOf(op: FileOp, prior: string | undefined): readonly DiffRow[] {
-  if (op.kind === 'read')
-    return []
-  if (op.kind === 'edit' && op.edit !== undefined) {
-    const { oldString, newString } = op.edit
-    if (prior !== undefined && prior.includes(oldString)) {
-      const newFile = prior.replace(oldString, newString)
-      return diffLines(prior, newFile)
-    }
-    return diffLines(oldString, newString)
-  }
-  if (op.kind === 'write') {
-    const content = op.content ?? ''
-    const old = prior !== undefined && prior !== content
-      ? prior
-      : undefined
-    return diffLines(old ?? '', content)
-  }
-  return []
-}
 
 /**
  * The render view of one html op target. Extracted
@@ -506,7 +480,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
         : {}),
       ...(opRaw.edit !== undefined
         ? {
-            edit: { oldString: editOld.masked ?? opRaw.edit.oldString, newString: editNew.masked ?? opRaw.edit.newString },
+            edit: { ...opRaw.edit, oldString: editOld.masked ?? opRaw.edit.oldString, newString: editNew.masked ?? opRaw.edit.newString },
           }
         : {}),
       ...(errorText.masked !== undefined
@@ -561,10 +535,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
     if (op.kind === 'write')
       return op.content ?? ''
     if (op.kind === 'edit' && op.edit !== undefined) {
-      if (prior !== undefined && prior.includes(op.edit.oldString)) {
-        return prior.replace(op.edit.oldString, op.edit.newString)
-      }
-      return op.edit.newString
+      return contentAfterEdit(op.edit, prior) ?? op.edit.newString
     }
     return ''
   }, [

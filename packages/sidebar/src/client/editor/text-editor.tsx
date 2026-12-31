@@ -42,7 +42,7 @@ import { insertQuoteChip } from '../sidechat/selection-quote.ts'
 import { ActionButton, IconButton, Tabs } from '../ui/index.ts'
 import { cmSearchExtensions, CmSearchPhrases } from './cm-search.ts'
 import { cmSurfaceTheme, CmThemeCompartment } from './cm-themes.ts'
-import { clearDraftBackup, draftBackupBaseMtime, flushDraftBackups, readDraftBackup, registerDraftSource, sameDocument, scheduleDraftBackup } from './editor-draft-backup.ts'
+import { clearDraftBackup, draftBackupBaseMtime, draftBackupFailed, flushDraftBackups, readDraftBackup, registerDraftSource, sameDocument, scheduleDraftBackup, subscribeDraftBackups } from './editor-draft-backup.ts'
 import {
   applyGitLineKinds,
   CmGitGutterCompartment,
@@ -200,6 +200,12 @@ export function TextEditor(props: FileViewerProps) {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
   /** The save was refused because the file changed on disk (fs-conflict). */
   const [conflict, setConflict] = useState(false)
+  /** Neither store took the draft: closing the page would lose it. */
+  const notBackedUp = useSyncExternalStore(
+    subscribeDraftBackups,
+    () => draftBackupFailed(scope.sessionId, path),
+    () => false,
+  )
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<CodeMirrorView | null>(null)
   /**
@@ -1516,6 +1522,7 @@ export function TextEditor(props: FileViewerProps) {
               </ActionButton>
             </div>
           )}
+          {notBackedUp && <div className={css.editorBanner} role="status">{t('draftNotBackedUp')}</div>}
           <div
             className={clsx(css.editorCm, showingPreview && css.editorCmHidden)}
             data-editor-mode={mode}

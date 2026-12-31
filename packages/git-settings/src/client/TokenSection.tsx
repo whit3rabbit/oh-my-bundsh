@@ -81,12 +81,13 @@ export function TokenSection({ state, onChange }: { state: State; onChange?: (mo
     }
   }
 
+  // Leaves Git's settings alone: the page shows no line here that it would write.
   const importEnv = async (envKind: ForgeKind, targetHost: string): Promise<void> => {
     setBusy(true)
     setNote(null)
     try {
-      const targetMode: TokenMode = (envKind === 'github' ? state.gh : envKind === 'gitlab' ? state.glab : Boolean(state.gt)) ? 'both' : 'pat'
-      const result = await ask<{ message: string; knownHosts?: SavedAccount[] }>(AUTH_ENV_ROUTE, { action: 'import', kind: envKind, host: targetHost, mode: targetMode, git: targetMode !== 'pat' })
+      const targetMode: TokenMode = (envKind === 'github' ? state.gh : envKind === 'gitlab' ? state.glab : Boolean(state.gt)) ? 'cli' : 'pat'
+      const result = await ask<{ message: string; knownHosts?: SavedAccount[] }>(AUTH_ENV_ROUTE, { action: 'import', kind: envKind, host: targetHost, mode: targetMode, git: false })
       if (result.knownHosts) onChange?.({ knownHosts: result.knownHosts })
       setNote({ text: result.message, bad: false })
     } catch (cause) {
@@ -161,14 +162,16 @@ export function TokenSection({ state, onChange }: { state: State; onChange?: (mo
             {presentEnv.map((entry) => {
               const showToggle = !envKindsSeen.has(entry.kind)
               envKindsSeen.add(entry.kind)
-              const defaultHost = KINDS[entry.kind].host
               return (
                 <li key={`${entry.kind}:${entry.envVar}`} className={css.row}>
                   <div className={css.hostMeta}>
                     <div className={css.badges}>
                       <code>{entry.envVar}</code>
                       <span className={css.badge}>{KINDS[entry.kind].label}</span>
-                      {entry.allowed && <span className={`${css.badge} ${css.badgeOk}`}>Allowed</span>}
+                      {entry.allowed && entry.host !== undefined && <span className={`${css.badge} ${css.badgeOk}`}>Allowed</span>}
+                    </div>
+                    <div className={css.hint}>
+                      {entry.host !== undefined ? `Goes only to ${entry.host}.` : `Not used, because nothing says which host it belongs to. Set ${{ github: 'GH_HOST', gitlab: 'GITLAB_HOST', gitea: 'GITEA_CLI_HOST' }[entry.kind]} to that host and restart bundsh.`}
                     </div>
                   </div>
                   {showToggle && (
@@ -176,9 +179,11 @@ export function TokenSection({ state, onChange }: { state: State; onChange?: (mo
                       {entry.allowed ? 'Stop using env' : 'Allow env token'}
                     </Button>
                   )}
-                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => { void importEnv(entry.kind, defaultHost) }}>
-                    {`Import for ${defaultHost}`}
-                  </Button>
+                  {entry.host !== undefined && (
+                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => { void importEnv(entry.kind, entry.host!) }}>
+                      {`Import for ${entry.host}`}
+                    </Button>
+                  )}
                 </li>
               )
             })}
@@ -284,6 +289,7 @@ export function TokenSection({ state, onChange }: { state: State; onChange?: (mo
                         {status.gitHelper && ` · Git helper: ${status.gitHelper}`}
                       </div>
                     )}
+                    {status?.cliSignedIn && <div className={css.hint}>{`Sign out ends the sign-in of ${programFor(entry.kind)}${hasPat ? ', forgets the saved PAT' : ''}, and Git stops asking ${programFor(entry.kind)} for this host.`}</div>}
                   </div>
                   <Button variant="outline" size="sm" disabled={busy || isChecking} onClick={() => { void checkHost(entry.kind, entry.host) }}>
                     {isChecking ? 'Checking…' : 'Check status'}
@@ -291,7 +297,7 @@ export function TokenSection({ state, onChange }: { state: State; onChange?: (mo
                   {hasPat && (
                     <Button variant="ghost" size="sm" disabled={busy} onClick={() => { void forgetPat(entry.kind, entry.host) }}>Forget PAT</Button>
                   )}
-                  {(status?.cliSignedIn || status?.gitHelper) && (
+                  {status?.cliSignedIn && (
                     <Button variant="ghost" size="sm" disabled={busy} onClick={() => { void logout(entry.kind, entry.host, hasPat) }}>Sign out</Button>
                   )}
                 </li>

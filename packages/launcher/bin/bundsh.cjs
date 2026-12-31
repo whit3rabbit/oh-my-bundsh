@@ -13,6 +13,8 @@ const name = `@bundsh/engine-${platform}`
 const supported = Object.keys(require('../upstream.json').platforms)
 
 function fail(message) {
+  // The version matters most in the report of a bundsh that does not start. Otherwise src/cli.ts prints it.
+  if (['--version', '-V', 'version'].includes(process.argv[2])) console.log(`bundsh ${require('../package.json').version}`)
   console.error(`bundsh: ${message}`)
   process.exit(1)
 }

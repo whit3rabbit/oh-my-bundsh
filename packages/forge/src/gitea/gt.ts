@@ -7,7 +7,7 @@ export type Gt = Run
 /** Optional auth lookup provided by `@bundsh/git-settings`. */
 export interface GitAuthLookup {
   tokenFor(kind: 'github' | 'gitlab' | 'gitea', host: string): Promise<{ token: string; source: 'pat' | 'env'; envVar?: string } | undefined>
-  describe?(kind: 'github' | 'gitlab' | 'gitea', host: string): Promise<{ hasPat: boolean; login?: string; envVar?: string; envAllowed: boolean }>
+  describe(kind: 'github' | 'gitlab' | 'gitea', host: string): Promise<{ hasPat: boolean; login?: string; envVar?: string; envAllowed: boolean }>
 }
 
 const API_TIMEOUT = 30_000
@@ -37,6 +37,9 @@ export function failureOf({ code, stderr }: Ran): ForgeFailure & { readonly stat
   return { code: 'unavailable', message: stderr.trim().split('\n').at(-1)?.slice(0, 500) || `gt ended with status ${code}` }
 }
 
+/** Whether the server said that it changed nothing. After a 408 nobody knows, so it must not look safe to send again. */
+const refusedBy = (status: number | undefined): boolean => status !== undefined && status >= 400 && status < 500 && status !== 408
+
 export const isFailure = (value: unknown): value is ForgeFailure => typeof value === 'object' && value !== null && 'code' in value && 'message' in value
 
 function httpFailure(status: number, body: string): ForgeFailure & { readonly status: number } {
@@ -58,10 +61,11 @@ async function fetchGitea(
   signal: AbortSignal,
   body?: object,
   fetcher: typeof fetch = fetch,
-): Promise<{ ok: true; text: string } | { ok: false; failure: ForgeFailure & { readonly status?: number } }> {
+): Promise<{ ok: true; text: string; headers: Headers } | { ok: false; failure: ForgeFailure & { readonly status?: number } }> {
   const cleanPath = path.replace(/^\/+/u, '')
   const url = `https://${host}/api/v1/${cleanPath}`
   let response: Response
+  let text: string
   try {
     response = await fetcher(url, {
       method,
@@ -75,11 +79,12 @@ async function fetchGitea(
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
     })
+    // Here too, because a connection that breaks in the middle of the answer leaves a change as unclear as no answer.
+    text = await response.text()
   } catch (error) {
     if (signal.aborted) throw signal.reason
     return { ok: false, failure: { code: 'unavailable', message: `${host} did not answer: ${error instanceof Error ? error.message : String(error)}` } }
   }
-  const text = await response.text()
   if (Buffer.byteLength(text) > API_MAX_BYTES) {
     return { ok: false, failure: { code: 'too-large', message: `the answer has more than ${API_MAX_BYTES} bytes` } }
   }
@@ -87,7 +92,7 @@ async function fetchGitea(
     return { ok: false, failure: { code: 'unavailable', message: `${host} redirected the request, which is refused to protect the token.`, status: response.status } }
   }
   if (!response.ok) return { ok: false, failure: httpFailure(response.status, text) }
-  return { ok: true, text }
+  return { ok: true, text, headers: response.headers }
 }
 
 /** Asks one server at a time. Only `write()` can change something: `gt api` sends a GET unless it gets a method or a field. */
@@ -137,8 +142,7 @@ export class GiteaApi {
       const answer = await fetchGitea(host, method, path, token, signal, body, this.#fetcher)
       if (!answer.ok) {
         const { code, message, status } = answer.failure
-        const refused = status !== undefined && status >= 400 && status < 500
-        return { code: code === 'unauthenticated' ? code : refused ? 'failed' : 'unknown', message, ...(status !== undefined ? { status } : {}) }
+        return { code: code === 'unauthenticated' ? code : refusedBy(status) ? 'failed' : 'unknown', message, ...status !== undefined && { status } }
       }
       try {
         return { body: JSON.parse(answer.text) }
@@ -151,8 +155,7 @@ export class GiteaApi {
     if ('message' in ran) return { code: ran.code === 'tool-missing' ? 'failed' : 'unknown', message: ran.message }
     if (ran.code !== 0) {
       const { code, message, status } = failureOf(ran)
-      const refused = status !== undefined && status >= 400 && status < 500
-      return { code: code === 'unauthenticated' ? code : refused ? 'failed' : 'unknown', message, ...status !== undefined && { status } }
+      return { code: code === 'unauthenticated' ? code : refusedBy(status) ? 'failed' : 'unknown', message, ...status !== undefined && { status } }
     }
     try {
       return { body: JSON.parse(ran.stdout) }
@@ -166,21 +169,19 @@ export class GiteaApi {
     const token = await this.#token(host)
     if (token !== undefined) {
       const results: unknown[] = []
-      const limitMatch = /[?&]limit=(\d+)/u.exec(path)
-      const pageSize = limitMatch ? Number(limitMatch[1]) : 50
+      let seen = 0
       for (let page = 1; page <= max; page++) {
-        const sep = path.includes('?') ? '&' : '?'
-        const answer = await fetchGitea(host, 'GET', `${path}${sep}page=${page}`, token, signal, undefined, this.#fetcher)
+        const answer = await fetchGitea(host, 'GET', `${path}${path.includes('?') ? '&' : '?'}page=${page}`, token, signal, undefined, this.#fetcher)
         if (!answer.ok) return answer.failure
         let parsed: unknown
         try { parsed = JSON.parse(answer.text) } catch { return { code: 'unavailable', message: 'the server sent something that is not JSON' } }
         results.push(parsed)
-        const count = Array.isArray(parsed)
-          ? parsed.length
-          : (typeof parsed === 'object' && parsed !== null && 'statuses' in parsed && Array.isArray((parsed as { statuses: unknown }).statuses))
-            ? (parsed as { statuses: unknown[] }).statuses.length
-            : 0
-        if (count < pageSize) break
+        const items = Array.isArray(parsed) ? parsed : (parsed as { statuses?: unknown } | null)?.statuses
+        const count = Array.isArray(items) ? items.length : 0
+        seen += count
+        // A server may give fewer than `limit` on each page, so a short one is not always the last.
+        const [link, total] = [answer.headers.get('link'), answer.headers.get('x-total-count')]
+        if (count === 0 || (link !== null && !link.includes('rel="next"')) || (total !== null && seen >= Number(total))) break
       }
       return results
     }

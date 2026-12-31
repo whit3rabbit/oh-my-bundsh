@@ -25,6 +25,12 @@ async function askGitLab(host: string, token: string): Promise<void> {
   await verifyHostToken('gitlab', host, token)
 }
 
+const programOf = (kind: ForgeKind): 'gh' | 'glab' | 'gt' => ({ github: 'gh', gitlab: 'glab', gitea: 'gt' } as const)[kind]
+
+/** Whether a helper of Git is the one that `letGitUse()`, or the program itself, sets up. */
+export const asks = (helper: string, program: 'gh' | 'glab' | 'gt'): boolean =>
+  helper.startsWith('!') && new RegExp(`(?:^!|[/\\\\'])${program}(?:\\.exe)?'? auth git-credential$`, 'u').test(helper)
+
 /** Have Git ask `gh`, `glab`, or `gt` for this host. `git config` is given the file, so that it is the one that the page names. */
 async function letGitUse(programs: Programs, program: 'gh' | 'glab' | 'gt', host: string): Promise<void> {
   const path = (await programs.find(program))!.replaceAll('\\', '/')
@@ -67,7 +73,7 @@ export async function signIn(programs: Programs, request: TokenRequest, auth?: G
   }
 
   if (mode === 'cli' || mode === 'both') {
-    const program = kind === 'github' ? 'gh' : kind === 'gitlab' ? 'glab' : 'gt'
+    const program = programOf(kind)
     if (await programs.find(program) === undefined) {
       if (mode === 'both') {
         messages.push(`${program} is not installed, so only the bundsh PAT was saved.`)
@@ -93,6 +99,20 @@ export async function signIn(programs: Programs, request: TokenRequest, auth?: G
   return messages.join(' ')
 }
 
+/** Take away only the helper that asks `program`. One that the user chose for this host stays. */
+async function forgetHelper(programs: Programs, program: 'gh' | 'glab' | 'gt', host: string): Promise<boolean> {
+  const [key, file] = [`credential.https://${host}.helper`, userFile(programs)]
+  const { code, stdout } = await programs.run('git', ['config', '--file', file, '--null', '--get-all', key])
+  if (code !== 0) return false
+  const helpers = stdout.split('\0').slice(0, -1)
+  const others = helpers.filter(helper => helper !== '' && !asks(helper, program))
+  if (!helpers.some(helper => asks(helper, program))) return false
+  // The empty one belongs to ours: it turned off the helpers for every host. Without others, those count again.
+  const ran = await programs.run('git', ['config', '--file', file, '--unset-all', key, ...others.length > 0 ? [`[!/\\']${program}(\\.exe)?'? auth git-credential$`] : []])
+  if (ran.code !== 0) throw new RefusedError(`You are signed out, but Git's settings were not changed: ${said(ran)}`)
+  return true
+}
+
 /** Sign out from a CLI tool and/or remove its Git credential helper entry. */
 export async function signOut(
   programs: Programs,
@@ -103,27 +123,22 @@ export async function signOut(
 ): Promise<string> {
   if (hostOf(host, true) !== host) throw new RefusedError(`"${host}" is not a host name.`)
   const notes: string[] = []
+  const program = programOf(kind)
   if (options.pat && auth) {
     await auth.forgetPat(kind, host)
     notes.push(`Removed saved PAT for ${host}.`)
   }
   if (options.cli) {
-    const program = kind === 'github' ? 'gh' : kind === 'gitlab' ? 'glab' : 'gt'
     if (await programs.find(program) !== undefined) {
       const args = kind === 'gitea'
-        ? ['--no-input', 'auth', 'logout', '--host', `https://${host}`]
+        ? ['--no-input', 'auth', 'logout', '--host', `https://${host}`, '--yes']
         : ['auth', 'logout', '--hostname', host]
       const ran = await programs.run(program, args, { timeout: 20_000 })
       if (ran.code === 0) notes.push(`Signed ${program} out of ${host}.`)
       else notes.push(`${program} logout: ${said(ran) || `exit ${ran.code}`}`)
     }
   }
-  if (options.gitHelper) {
-    const key = `credential.https://${host}.helper`
-    const file = userFile(programs)
-    const ran = await programs.run('git', ['config', '--file', file, '--unset-all', key])
-    if (ran.code === 0) notes.push(`Removed ${key} from Git config.`)
-  }
+  if (options.gitHelper && await forgetHelper(programs, program, host)) notes.push(`Git no longer asks ${program} for ${host}.`)
   return notes.join(' ') || `Nothing changed for ${host}.`
 }
 
