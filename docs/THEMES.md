@@ -63,7 +63,7 @@ A theme can bring a background for each mode. The user can choose another one, o
 | `effect` | `aurora`, `waves` or `dots`, drawn in the accent color |
 | `picture` | A still PNG, JPEG or WebP picture of at most 4 MB and 3840 x 2400 pixels. See [Name a picture](#name-a-picture) |
 | `animation` | Frames in one picture, see [Animations](#animations). If there are several of `picture`, `animation` and `effect`, the first in this order counts |
-| `overlay` | An animated layer over one of these three: `rain`, `snow`, `flares`, `lightning`, `fireflies` or `sunbeams`. Alone it does nothing |
+| `overlay` | An animated layer over one of these three: `rain`, `snow`, `flares`, `lightning`, `fireflies`, `sunbeams` or `lake` (fog and ripples aligned with Ink Lake). Alone it does nothing |
 | `sidebar` | `plain` (default), `page` to continue the page's, or a picture of its own, such as `{ "picture": "backgrounds/side.webp" }`, which is always still |
 | `strength` | From 0 to 1. At 1 it is as strong as it can be while text stays easy to read. Default: 0.8 |
 | `blur` | From 0 to 40 pixels, for still pictures |

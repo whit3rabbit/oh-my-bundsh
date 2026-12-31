@@ -1,6 +1,7 @@
 /** Procedural animated overlays layered on top of a still picture or theme background. */
 import type { Overlay } from '../background.ts'
 import { hex, isDark, mix, type Rgba, WHITE } from '../color.ts'
+import { lake, MIST_COLOR, TROUGH } from './lake.ts'
 import { shades } from './effects.ts'
 import type { Film } from './player.ts'
 
@@ -34,6 +35,7 @@ function rangeOf(...colors: Rgba[]): Range {
 function paletteOf(name: Overlay, background: Rgba, accent: Rgba): Rgba[] {
   const dark = isDark(background)
   switch (name) {
+    case 'lake': return [MIST_COLOR, TROUGH]
     case 'rain':
       return dark
         ? [mix(WHITE, accent, 0.25), mix([180, 210, 240, 1], accent, 0.3)]
@@ -108,6 +110,7 @@ function makeBolt(rand: () => number): Bolt {
 const rgbaCss = (color: Rgba, a: number): string => hex([color[0], color[1], color[2], Math.max(0, Math.min(1, a))])
 
 export function overlay(canvas: HTMLCanvasElement, name: Overlay, background: Rgba, accent: Rgba): Film {
+  if (name === 'lake') return lake(canvas)
   canvas.width = WIDTH
   canvas.height = HEIGHT
   const context = canvas.getContext('2d')
@@ -232,7 +235,7 @@ export function overlay(canvas: HTMLCanvasElement, name: Overlay, background: Rg
     }))
   })()
 
-  const draw: Record<Overlay, (pen: CanvasRenderingContext2D, t: number) => void> = {
+  const draw: Record<Exclude<Overlay, 'lake'>, (pen: CanvasRenderingContext2D, t: number) => void> = {
     rain(pen, t) {
       pen.clearRect(0, 0, WIDTH, HEIGHT)
       const slant = 0.18

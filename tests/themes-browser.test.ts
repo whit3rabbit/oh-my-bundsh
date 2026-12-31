@@ -363,3 +363,52 @@ test.concurrent.skipIf(process.platform === 'win32')('a still picture supports a
     expect((await snapshot()).sum).not.toBe(paused.sum)
   }, true)
 }, 120_000)
+
+test.concurrent.skipIf(process.platform === 'win32')('Ink Lake keeps the 4K picture behind moving mist and reflected sunlight', async () => {
+  const env = freshEnv()
+  await inChrome(launch({ env }), async (page, visit) => {
+    await page.setViewportSize({ width: 3440, height: 1440 })
+    await post(page, 'select', { id: 'ink-lake' })
+    await visit()
+    const canvas = page.locator(`${layer} canvas`)
+    const frame = () => canvas.evaluate(node => {
+      const pen = (node as HTMLCanvasElement).getContext('2d')!
+      const band = (x: number, y: number, width: number, height: number) => pen.getImageData(x, y, width, height).data.reduce((sum, byte, i) => i % 4 === 3 ? sum + byte * i : sum, 0)
+      return {
+        mist: band(0, 70, 120, 42), bridge: band(178, 120, 24, 3),
+        left: band(0, 125, 64, 50), center: band(130, 136, 64, 40), right: band(256, 145, 64, 30),
+      }
+    })
+    const first = await frame()
+    expect(await canvas.evaluate(async node => {
+      const image = new Image()
+      image.src = getComputedStyle(node.parentElement!).backgroundImage.slice(5, -2)
+      await image.decode()
+      return [image.naturalWidth, image.naturalHeight, node.clientWidth, node.clientHeight]
+    })).toEqual([3840, 2160, 3440, 1440])
+    await page.clock.runFor(1000)
+    const moving = await frame()
+    expect(moving.mist).not.toBe(first.mist)
+    for (const side of ['left', 'center', 'right'] as const) expect(moving[side]).not.toBe(first[side])
+    expect(moving.bridge).toBe(0)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.clock.runFor(500)
+    const still = await frame()
+    await page.clock.runFor(1000)
+    expect(await frame()).toEqual(still)
+
+    // Switching palettes replaces the canvas after the picture decodes.
+    const dark = await canvas.elementHandle()
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+    await page.clock.runFor(500)
+    await dark.waitForElementState('hidden')
+    const light = await frame()
+    expect(light.center).toBeGreaterThan(0)
+    expect(light.mist).toBeGreaterThan(0)
+    await page.clock.runFor(1000)
+    expect(await frame()).toEqual(light)
+    await post(page, 'select', { id: null })
+    await visit()
+    expect(await page.locator(layer).count()).toBe(0)
+  }, true)
+}, 90_000)

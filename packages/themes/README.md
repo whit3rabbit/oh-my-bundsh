@@ -1,6 +1,6 @@
 # @bundsh/themes
 
-Changes the colors of the whole Web UI, and can put a picture or an animation behind it. Twenty themes are included, you can import others, and you can make your own from three colors.
+Changes the colors of the whole Web UI, and can put a picture or an animation behind it. Twenty-one themes are included, you can import others, and you can make your own from three colors.
 
 It is on by default, but nothing changes until you choose a theme or a background. To turn it off, run `bundsh plugin disable themes` and restart `bundsh`.
 
@@ -16,13 +16,15 @@ Open **Settings > Themes** and click a theme. **Engine default** brings the usua
 
 ## Background
 
+Choose **Ink Lake** for a 3840 × 2160 landscape with drifting fog and ripples across the water below the bridge. Set **Page** and **Sidebar** to **From the theme**, **Overlay** to **Lake mist** and **Motion** to **Keep moving** for continuous drift.
+
 Under the themes, in **Background**. It is off until you choose one, or a theme that brings one. What you choose stays when you change the theme.
 
 | Setting | Choices |
 | --- | --- |
 | Page | **From the theme**, **None**, **Effect** (Aurora, Waves or Dots, in the colors of the theme), **Animation** (Tide, Orbit, Rain or Pulse, seamlessly looping dot atlases in DeepSeek's format) or **My picture** |
 | Sidebar | **From the theme**, **Plain**, **Continue the page's** or **My picture**, which is always still. This is the left sidebar. The right one stays plain |
-| Overlay | **None**, **Rain**, **Snow**, **Lens flares**, **Lightning**, **Fireflies** or **Light rays**, drawn over any background while keeping blur on still pictures and text readable |
+| Overlay | **None**, **Rain**, **Snow**, **Lens flares**, **Lightning**, **Fireflies**, **Light rays** or **Lake mist**, drawn over any background while keeping blur on still pictures and text readable |
 | Motion | **Play once** when the page opens, **Keep moving** or **Still** |
 | Strength, Blur, Size | Blur is for still pictures |
 

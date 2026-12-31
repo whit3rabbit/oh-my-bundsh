@@ -1,5 +1,11 @@
 /** The themes that come with bundsh. Palettes of others are under the MIT license, see THIRD-PARTY-NOTICES.md. */
+import { readFileSync } from 'node:fs'
 import { FORMAT, readTheme, type Theme } from './format.ts'
+
+const lake = {
+  picture: `data:image/webp;base64,${readFileSync(new URL('../backgrounds/ink-lake.webp', import.meta.url), 'base64')}`,
+  overlay: 'lake', sidebar: 'page', strength: 1,
+} as const
 
 const themes: Omit<Theme, 'format' | 'version'>[] = [
   {
@@ -15,6 +21,14 @@ const themes: Omit<Theme, 'format' | 'version'>[] = [
       light: { bg: '#f6f8fb', surface: '#ffffff', sidebar: '#ebeff6', text: '#16202e', muted: '#516074', accent: '#2456b8' },
       dark: { bg: '#0d131c', surface: '#151d29', sidebar: '#090e15', text: '#e4ebf5', muted: '#98a7bc', accent: '#83b0ff' },
     },
+  },
+  {
+    id: 'ink-lake', name: 'Ink Lake', author: 'bundsh', license: 'MIT',
+    colors: {
+      light: { bg: '#f8eedc', surface: '#fff9ed', 'surface-solid': '#fffaf0', sidebar: '#e8dac4', text: '#191714', muted: '#494137', border: '#c6b69f', accent: '#80451f', success: '#42624c', warning: '#885411', danger: '#a03525' },
+      dark: { bg: '#181715', surface: '#24221e', 'surface-solid': '#302c26', sidebar: '#131310', text: '#fff4df', muted: '#dfcdb4', border: '#514b40', accent: '#efbd83', success: '#adc1a4', warning: '#eac16e', danger: '#fb9982' },
+    },
+    background: { light: lake, dark: lake },
   },
   {
     id: 'high-contrast', name: 'High contrast', author: 'bundsh', license: 'MIT',
