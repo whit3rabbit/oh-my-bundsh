@@ -1,7 +1,9 @@
 /** Browser entry for @bundsh/themes: shows the chosen theme, and adds the settings page. */
 import * as primitives from '@deepseek-ai/dsh-client-ui-primitives'
-import type { Compiled } from '../palette.ts'
+import { DEFAULT, type Choice } from '../background.ts'
+import type { Active } from '../library.ts'
 import { api } from './api.ts'
+import { createBackdrop } from './backdrop.ts'
 import type { ClientContext, DshPrimitives } from './dsh-types.ts'
 import { createLayer } from './layer.ts'
 import { addStyles } from './styles.ts'
@@ -34,27 +36,42 @@ export function apply(ctx: ClientContext): void {
   const t = ctx.locale.bind(NS)
 
   const layer = createLayer(ctx)
-  let used: Compiled | null = null
+  const backdrop = createBackdrop(ctx)
+  let used: Active = { active: null, backgrounds: {} }
+  let choice: Choice = DEFAULT
   /** The page may have changed the theme before the first answer is there. */
   let changed = false
   let ended = false
   ctx.effect(() => () => { ended = true }, 'bundsh-themes: end')
   const stage: Stage = {
-    use(compiled) {
+    use(next) {
       if (ended) return
       changed = true
-      used = compiled
-      layer.show(used)
+      used = next
+      layer.show(used.active)
+      backdrop.show(choice, used.backgrounds)
       removeBootStyle()
     },
-    preview(compiled) {
+    preview(next) {
       if (ended) return
-      layer.show(compiled ?? used)
+      const { active, backgrounds } = next ?? used
+      layer.show(active)
+      backdrop.show(choice, backgrounds)
       removeBootStyle()
     },
+    choose(next) {
+      if (ended) return
+      choice = next
+      backdrop.show(choice, used.backgrounds)
+    },
+    mode: () => ctx.theme.getTheme().active.colorScheme,
   }
   // If this fails, the style for the first paint stays, which shows the same colors.
-  api.state().then(({ active }) => { if (!changed) stage.use(active) }, () => {})
+  api.state().then((state) => {
+    if (changed) return
+    stage.choose(state.choice)
+    stage.use(state)
+  }, () => {})
 
   ctx.slots.inject('settings.section', () => ctx.slots.register(
     { name: 'settings.section', id: NS, order: 5, label: () => t('nav'), locale: NS },

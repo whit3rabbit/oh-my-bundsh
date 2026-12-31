@@ -1,9 +1,11 @@
-/** Reads a theme file of any known kind into our own format. Only colors and corner sizes are taken; rules, scripts, fonts and pictures are not. */
+/** Reads a theme file of any known kind into our own format. Colors, corner sizes and still wallpapers are taken; rules, scripts, fonts and videos are not. */
 import { hex, isDark, over, parseColor, WHITE } from './color.ts'
 import { readVariables, resolver } from './css-tokens.ts'
 import { COLORS, FORMAT, MODES, isColorToken, isObject, label, parseRadius, radiusOf, readTheme, themeId, type Colors, type Mode, type Theme } from './format.ts'
 import { compile, type Compiled } from './palette.ts'
+import { written } from './pictures.ts'
 
+/** The text of a picture is its data address, `data:image/webp;base64,…`. */
 export interface ThemeFile { name: string; text: string }
 export interface Imported {
   theme: Theme
@@ -14,6 +16,10 @@ export interface Imported {
   notes: string[]
 }
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024
+/** Base64 makes a picture a third longer. */
+export const MAX_PICTURE_TEXT = 12 * 1024 * 1024
+/** How long a text is without the pictures in it. */
+const withoutPictures = (text: string): number => Buffer.byteLength(text.replace(/data:image\/[a-z]{3,4};base64,[A-Za-z\d+/=]*/gu, ''))
 export const EXPORTS = [FORMAT, 'dsh-theme-plugin/v1'] as const
 export type ExportFormat = typeof EXPORTS[number]
 
@@ -112,7 +118,34 @@ function fromOmd(value: Json, left: string[]): Theme {
   return theme
 }
 
-function fromCss(files: ThemeFile[], manifest: Json | undefined, left: string[]): Theme {
+/** The wallpapers of a DSH Theme or Skin Center skin: `{ light: { type, src }, dark: … }`. `src` is data, or the name of a file that was selected too. Returns what was left out. */
+function wallpapers(theme: Theme, value: unknown, pictures: ThemeFile[]): string[] {
+  if (!value || (typeof value === 'object' && Object.keys(value).length === 0)) return []
+  if (!isObject(value) || !MODES.some(mode => isObject(value[mode]))) return ['its wallpaper']
+  const problems = new Set<string>()
+  const base = (path: string): string => path.slice(path.lastIndexOf('/') + 1).toLowerCase()
+  for (const mode of MODES) {
+    const media = value[mode]
+    if (!isObject(media) || !theme.colors[mode]) continue
+    const src = typeof media.src === 'string' ? media.src : ''
+    if (media.type === 'video' || /\.(?:mp4|webm|mov)$/iu.test(src.slice(-10))) problems.add('its wallpaper, which is a video')
+    else if (/^(?:data:image\/svg|.{0,500}\.svg$)/iu.test(src.slice(0, 500))) problems.add('its wallpaper, which is an SVG')
+    else if (/^(?:[a-z]+:)?\/\//iu.test(src.slice(0, 40))) problems.add('its wallpaper, which is on a website')
+    else {
+      const picture = src.startsWith('data:') ? src : pictures.find(({ name }) => base(name) === base(src))?.text
+      if (!picture) {
+        problems.add(src ? `its wallpaper. Select ${label(base(src))} together with this file to use it` : 'its wallpaper')
+        continue
+      }
+      try {
+        ;(theme.background ??= {})[mode] = { picture: written(picture), sidebar: 'page' }
+      } catch (error) { problems.add(`its wallpaper (${(error as Error).message.replace(/\.$/u, '')})`) }
+    }
+  }
+  return [...problems]
+}
+
+function fromCss(files: ThemeFile[], manifest: Json | undefined, pictures: ThemeFile[], left: string[]): Theme {
   const { light, dark, rules } = readVariables(files.map(file => file.text).join('\n'))
   const base = Object.fromEntries(light)
   const raw: Raw = { light: base, dark: { ...base, ...Object.fromEntries(dark) } }
@@ -125,12 +158,12 @@ function fromCss(files: ThemeFile[], manifest: Json | undefined, left: string[])
   const theme = fromTokens(raw, manifest ?? {}, label(files[0]?.name.replace(/\.css$/iu, '')) || 'Imported theme', left)
   if (rules > 2) left.push('its style rules')
   const parts = manifest && isObject(manifest.contributes) ? manifest.contributes : {}
-  if (parts.backgroundMedia) left.push('its wallpaper')
+  left.push(...wallpapers(theme, parts.backgroundMedia, pictures))
   if (manifest && isObject(manifest.facets) && manifest.facets.client) left.push('its scripts')
   return theme
 }
 
-function fromJson(value: Json, css: ThemeFile[], left: string[]): { theme: Theme; source: string } {
+function fromJson(value: Json, css: ThemeFile[], pictures: ThemeFile[], left: string[]): { theme: Theme; source: string } {
   if (value.format === FORMAT) {
     const unknown: string[] = []
     const theme = readTheme(value, entry => unknown.push(entry))
@@ -138,7 +171,6 @@ function fromJson(value: Json, css: ThemeFile[], left: string[]): { theme: Theme
     return { theme, source: 'bundsh theme' }
   }
   if (value.format === 'dsh-theme-plugin/v1') {
-    if (value.background && isObject(value.background) && Object.keys(value.background).length > 0) left.push('its wallpaper')
     if (value.client) left.push('its scripts')
     const tokens = isObject(value.tokens) ? value.tokens : {}
     const raw: Raw = {}
@@ -154,7 +186,9 @@ function fromJson(value: Json, css: ThemeFile[], left: string[]): { theme: Theme
       raw.dark = { ...base, ...Object.fromEntries(dark), ...raw.dark }
       left.push('its style rules')
     } else if (listed) left.push('its stylesheets. Select them together with this file to use their colors')
-    return { theme: fromTokens(raw, value, 'Imported theme', left), source: 'DSH Theme (dsh-theme-plugin/v1)' }
+    const theme = fromTokens(raw, value, 'Imported theme', left)
+    left.unshift(...wallpapers(theme, value.background, pictures))
+    return { theme, source: 'DSH Theme (dsh-theme-plugin/v1)' }
   }
   if (value.format === 'dsh-dream-skin/pack' && isObject(value.manifest)) {
     const { manifest } = value
@@ -164,7 +198,7 @@ function fromJson(value: Json, css: ThemeFile[], left: string[]): { theme: Theme
   if (isObject(value.tokens) && isObject(value.tokens.common)) return { theme: fromOmd(value, left), source: 'Oh My DSH skin' }
   if (value.skinManifestVersion !== undefined || isObject(value.contributes)) {
     if (css.length === 0) throw new Error('This is the description of a Skin Center skin. Select its skin.css too, because the colors are in there.')
-    return { theme: fromCss(css, value, left), source: 'Skin Center skin' }
+    return { theme: fromCss(css, value, pictures, left), source: 'Skin Center skin' }
   }
   if (isObject(value.tokens) && !value.format) {
     const raw: Raw = { light: {}, dark: {} }
@@ -181,9 +215,12 @@ function fromJson(value: Json, css: ThemeFile[], left: string[]): { theme: Theme
 }
 
 /** Reads what a person selected or pasted: one JSON file, or the stylesheets of a skin with or without its JSON file. */
-export function importTheme(files: ThemeFile[]): Imported {
+export function importTheme(selected: ThemeFile[]): Imported {
+  const pictures = selected.filter(file => file.text.startsWith('data:'))
+  const files = selected.filter(file => !pictures.includes(file))
   if (files.length === 0 || files.every(file => !file.text.trim())) throw new Error('There is nothing to import.')
-  if (files.reduce((sum, file) => sum + Buffer.byteLength(file.text), 0) > MAX_IMPORT_BYTES) throw new Error('A theme may have at most 2 MB.')
+  if (files.reduce((sum, file) => sum + withoutPictures(file.text), 0) > MAX_IMPORT_BYTES) throw new Error('A theme may have at most 2 MB, without its pictures.')
+  if (selected.reduce((sum, file) => sum + file.text.length, 0) > MAX_IMPORT_BYTES + MAX_PICTURE_TEXT) throw new Error('The pictures of a theme may have at most 9 MB together.')
   if (files.some(file => file.text.startsWith('PK\u0003\u0004'))) throw new Error('This is a ZIP file. Unpack it and select the theme.json or skin.css inside.')
   const jsons = files.filter(file => /^\s*\{\s*(?:"|\})/u.test(file.text.slice(0, 2000).replace(/^\uFEFF/u, '')))
   if (jsons.length > 1) throw new Error('Select one theme at a time.')
@@ -195,8 +232,8 @@ export function importTheme(files: ThemeFile[]): Imported {
     let value: unknown
     try { value = JSON.parse(json.text.replace(/^\uFEFF/u, '')) } catch (error) { throw new Error(`${label(json.name) || 'The file'} is not valid JSON: ${(error as Error).message}`) }
     if (!isObject(value)) throw new Error('This is not a theme format that bundsh knows.')
-    read = fromJson(value, css, left)
-  } else read = { theme: fromCss(css, undefined, left), source: 'stylesheet' }
+    read = fromJson(value, css, pictures, left)
+  } else read = { theme: fromCss(css, undefined, pictures, left), source: 'stylesheet' }
 
   const notes = left.length > 0 ? [`Left out: ${left.join('; ')}.`] : []
   // Read once more by the reader that saved themes go through, so that both can never disagree.

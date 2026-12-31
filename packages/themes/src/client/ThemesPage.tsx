@@ -1,20 +1,38 @@
 /** Settings → Themes: choose, import, export and delete themes. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import template from '../../template/theme.json'
-import type { Preview, State, ThemeCard } from '../library.ts'
-import type { Compiled } from '../palette.ts'
+import type { Choice } from '../background.ts'
+import type { Mode } from '../format.ts'
+import type { Active, Preview, State, ThemeCard } from '../library.ts'
 import { api, type ThemeFile } from './api.ts'
+import { BackgroundSection } from './BackgroundSection.tsx'
+import { convert } from './convert.ts'
 import type { DshPrimitives } from './dsh-types.ts'
 
 /** What the page does to the app around it. */
 export interface Stage {
   /** The theme in use, which the page shows from now on. */
-  use(compiled: Compiled | null): void
+  use(theme: Active): void
   /** Shows another theme until the next call. `undefined` goes back to the one in use. */
-  preview(compiled: Compiled | undefined): void
+  preview(theme: Active | undefined): void
+  /** The user's background, whatever the theme is. */
+  choose(choice: Choice): void
+  mode(): Mode
 }
 
 const message = (error: unknown): string => error instanceof Error ? error.message : String(error)
+
+/** A picture is made small here, and sent as the data address that a theme holds. */
+async function readFile(file: File): Promise<ThemeFile> {
+  if (!file.type.startsWith('image/') || file.type.includes('svg')) return { name: file.name, text: await file.text() }
+  const { bytes } = await convert(file, false)
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => { resolve({ name: file.name, text: String(reader.result) }) }
+    reader.onerror = () => { reject(new Error(`${file.name} cannot be read.`)) }
+    reader.readAsDataURL(bytes)
+  })
+}
 
 function download(name: string, text: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
@@ -63,7 +81,7 @@ const modesOf = ({ modes }: ThemeCard): string => modes.length === 2 ? 'Light an
 
 function describe(card: ThemeCard): string {
   const by = card.author ? `By ${card.author}` : card.origin === 'plugin' ? 'From a plugin' : 'Yours'
-  return card.modes.length === 2 ? by : `${by} · ${modesOf(card)}`
+  return [by, card.modes.length === 1 && modesOf(card), card.background && 'With background'].filter(Boolean).join(' · ')
 }
 
 function ImportDialog({ ui, stage, onDone, onClose }: { ui: DshPrimitives; stage: Stage; onDone: (saved: ThemeCard, use: boolean) => Promise<void>; onClose: () => void }) {
@@ -86,7 +104,7 @@ function ImportDialog({ ui, stage, onDone, onClose }: { ui: DshPrimitives; stage
       const preview = await api.inspect(next)
       if (mine !== turn.current) return
       setFound(preview)
-      stage.preview(preview.compiled)
+      stage.preview({ active: preview.compiled, backgrounds: preview.backgrounds })
     } catch (problem) {
       if (mine !== turn.current) return
       stage.preview(undefined)
@@ -120,17 +138,17 @@ function ImportDialog({ ui, stage, onDone, onClose }: { ui: DshPrimitives; stage
       )}
     >
       <div className="bth-form">
-        <p>Colors and corner sizes are taken from the file. Wallpapers, fonts, layouts and scripts are not.</p>
+        <p>Colors, corner sizes and pictures are taken from the file. Videos, fonts, layouts and scripts are not. Pictures of others may not be free to use: check the license.</p>
         <label>
-          Theme file: theme.json or .omd-skin.json, or the skin.json and skin.css of a skin together
+          Theme file: theme.json or .omd-skin.json, or the skin.json and skin.css of a skin together, with its wallpaper
           <input
             type="file"
             multiple
-            accept=".json,.css,application/json,text/css"
+            accept=".json,.css,application/json,text/css,image/png,image/jpeg,image/webp,image/gif,image/avif"
             onChange={(event) => {
               const chosen = [...event.currentTarget.files ?? []]
               if (chosen.length === 0) return
-              void Promise.all(chosen.map(async file => ({ name: file.name, text: await file.text() })))
+              void Promise.all(chosen.map(readFile))
                 .then(inspect, (problem: unknown) => { setError(message(problem)) })
             }}
           />
@@ -158,7 +176,7 @@ function ImportDialog({ ui, stage, onDone, onClose }: { ui: DshPrimitives; stage
             <Picture swatches={found.card.swatches} />
             <div>
               <strong>{found.card.name}</strong>
-              <p className="bth-by">{[found.source, modesOf(found.card), found.card.license && `License: ${found.card.license}`].filter(Boolean).join(' · ')}</p>
+              <p className="bth-by">{[found.source, modesOf(found.card), found.card.license ? `License: ${found.card.license}` : found.card.background && 'No license is stated'].filter(Boolean).join(' · ')}</p>
               <ul className="bth-notes">
                 {found.replaces && <li>This replaces your theme with the same id.</li>}
                 {found.notes.map(note => <li key={note}>{note}</li>)}
@@ -177,6 +195,8 @@ export function ThemesPage({ ui, stage }: { ui: DshPrimitives; stage: Stage }) {
   const [busy, setBusy] = useState(false)
   const [dialog, setDialog] = useState<{ kind: 'import' } | { kind: 'export' | 'delete'; card: ThemeCard }>()
 
+  const background = useRef<HTMLDivElement>(null)
+
   const act = async (work: () => Promise<void>): Promise<void> => {
     setBusy(true)
     setError('')
@@ -186,14 +206,15 @@ export function ThemesPage({ ui, stage }: { ui: DshPrimitives; stage: Stage }) {
   const load = async (): Promise<void> => {
     const next = await api.state()
     setState(next)
-    stage.use(next.active)
+    stage.choose(next.choice)
+    stage.use(next)
   }
   useEffect(() => { void act(load) }, [])
 
   const pick = (id: string | null) => act(async () => {
-    const { active } = await api.select(id)
-    stage.use(active)
-    setState(before => before && { ...before, selected: id, active })
+    const next = await api.select(id)
+    stage.use(next)
+    setState(before => before && { ...before, ...next, selected: id })
   })
   const close = (): void => { setDialog(undefined) }
 
@@ -202,9 +223,10 @@ export function ThemesPage({ ui, stage }: { ui: DshPrimitives; stage: Stage }) {
       <header className="bth-header">
         <div>
           <h2 className="bth-title">Themes</h2>
-          <p className="bth-subtitle">Colors for the whole app. To switch between light and dark, use Appearance under General.</p>
+          <p className="bth-subtitle">Colors and backgrounds for the whole app. To switch between light and dark, use Appearance under General.</p>
         </div>
         <div className="bth-actions">
+          <ui.Button variant="ghost" size="sm" onClick={() => { background.current?.scrollIntoView({ block: 'start' }) }}>Background</ui.Button>
           <ui.Button variant="secondary" size="sm" onClick={() => { download('my-theme.json', `${JSON.stringify(template, null, 2)}\n`) }}>Get template</ui.Button>
           <ui.Button variant="primary" size="sm" onClick={() => { setDialog({ kind: 'import' }) }}>Import</ui.Button>
         </div>
@@ -220,6 +242,18 @@ export function ThemesPage({ ui, stage }: { ui: DshPrimitives; stage: Stage }) {
             </Card>
           ))}
         </ul>
+      )}
+      <div ref={background} />
+      {state && (
+        <BackgroundSection
+          ui={ui}
+          choice={state.choice}
+          theme={state.backgrounds[stage.mode()]}
+          onShow={(choice) => {
+            stage.choose(choice)
+            setState(before => before && { ...before, choice })
+          }}
+        />
       )}
 
       {dialog?.kind === 'import' && (
@@ -237,7 +271,7 @@ export function ThemesPage({ ui, stage }: { ui: DshPrimitives; stage: Stage }) {
       {dialog?.kind === 'export' && (
         <ui.Modal open onClose={close} title={`Export ${dialog.card.name}`} closeLabel="Close">
           <div className="bth-form">
-            <p>The bundsh file holds everything and can be edited. The other one is for people who use the DSH Theme plugin.</p>
+            <p>The bundsh file holds everything and can be edited. The other one is for people who use the DSH Theme plugin{dialog.card.background ? ', and leaves out the background' : ''}.</p>
             <div className="bth-footer">
               {([['dsh-theme-plugin/v1', 'For DSH Theme', 'secondary'], ['bundsh-theme/v1', 'For bundsh', 'primary']] as const).map(([format, label, variant]) => (
                 <ui.Button key={format} variant={variant} onClick={() => {

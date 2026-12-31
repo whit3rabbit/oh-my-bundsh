@@ -1,9 +1,11 @@
-/** The user's themes and their choice, in <dshHome>/themes/: one file for each theme, and state.json. */
+/** The user's themes and their choice, in <dshHome>/themes/: one file for each theme, and state.json. Also the background they chose, in background.json, with its pictures. */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { withFileLock, writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
-import { exportTheme, MAX_IMPORT_BYTES } from './import.ts'
+import { DEFAULT, readChoice, type Choice } from './background.ts'
+import { exportTheme, MAX_IMPORT_BYTES, MAX_PICTURE_TEXT } from './import.ts'
 import { FORMAT, isObject, readTheme, type Theme } from './format.ts'
+import { checkPicture, Pictures } from './pictures.ts'
 
 const ID = /^[a-z\d][a-z\d-]{0,47}$/u
 const SUFFIX = '.theme.json'
@@ -11,11 +13,15 @@ export const MAX_THEMES = 200
 
 export class ThemeStore {
   readonly root: string
+  readonly pictures: Pictures
   private readonly stateFile: string
+  private readonly backgroundFile: string
 
   constructor(dshHome: string) {
     this.root = join(dshHome, 'themes')
     this.stateFile = join(this.root, 'state.json')
+    this.backgroundFile = join(this.root, 'background.json')
+    this.pictures = new Pictures(join(this.root, 'backgrounds'))
   }
 
   /** The id of the chosen theme, or nothing for the engine's own look. */
@@ -33,6 +39,27 @@ export class ThemeStore {
     await this.locked(() => writeFileAtomic(this.stateFile, `${JSON.stringify({ version: 1, ...id && { selected: id } }, null, 2)}\n`, { mode: 0o600 }))
   }
 
+  /** In a file of its own, so that it stays when the theme changes. */
+  background(): Choice {
+    if (!existsSync(this.backgroundFile)) return DEFAULT
+    try { return readChoice(JSON.parse(readFileSync(this.backgroundFile, 'utf8'))) } catch { return DEFAULT }
+  }
+
+  /** Keeps the pictures that the choice names, also those of an option that is not in use, and deletes the others. */
+  async setBackground(choice: Choice): Promise<void> {
+    await this.locked(async () => {
+      const ids = [choice.picture?.id, choice.sidebarPicture?.id]
+      for (const [id, atlas] of [[ids[0], choice.picture?.atlas], [ids[1], undefined]] as const) {
+        if (!id) continue
+        const bytes = this.pictures.read(id)
+        if (!bytes) throw new Error('The picture is gone. Choose it again.')
+        checkPicture(bytes, atlas)
+      }
+      await writeFileAtomic(this.backgroundFile, `${JSON.stringify({ version: 1, ...choice }, null, 2)}\n`, { mode: 0o600 })
+      this.pictures.keep(ids)
+    })
+  }
+
   /** The themes that can be read. The files may be edited by hand, so each one goes through the reader again. */
   list(): Theme[] {
     if (!existsSync(this.root)) return []
@@ -44,7 +71,7 @@ export class ThemeStore {
     const file = this.file(id)
     try {
       const st = statSync(file)
-      if (!st.isFile() || st.size > MAX_IMPORT_BYTES) return undefined
+      if (!st.isFile() || st.size > MAX_IMPORT_BYTES + MAX_PICTURE_TEXT) return undefined
       // The name of the file is the id, also after someone copied it.
       return { ...readTheme(JSON.parse(readFileSync(file, 'utf8'))), id }
     } catch {
