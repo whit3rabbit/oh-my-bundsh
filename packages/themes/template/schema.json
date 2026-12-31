@@ -245,8 +245,8 @@
     },
     "picture": {
       "type": "string",
-      "pattern": "^data:image/(png|jpeg|webp);base64,",
-      "description": "A still PNG, JPEG or WebP picture of at most 4 MB, as data. No address or path."
+      "pattern": "^(data:image/(png|jpeg|webp);base64,|(?!/)[^:\\\\]+\\.([Pp][Nn][Gg]|[Jj][Pp][Ee]?[Gg]|[Ww][Ee][Bb][Pp])$)",
+      "description": "A still PNG, JPEG or WebP picture of at most 4 MB: as data, or as the path of a file in the same ZIP file, such as backgrounds/dark.webp. No address."
     },
     "background": {
       "type": "object",

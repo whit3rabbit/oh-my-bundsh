@@ -1,14 +1,17 @@
 /**
- * Serves the pets on this computer to the page: ours, those downloaded here, and those that Petdex or Codex installed in
- * the user's home folder. client.js does the rest. petdex.ts goes online, and only after the user connected it.
+ * Serves the pets on this computer to the page: ours, those downloaded here or read from a ZIP file, and those that
+ * Petdex or Codex installed in the user's home folder. client.js does the rest. petdex.ts goes online, and only after
+ * the user connected it.
  */
 import { open, readdir, realpath } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import { Petdex, Refusal, type Addresses } from './petdex.ts'
+import { readPet, receive } from './bundle.ts'
+import { Petdex, type Addresses } from './petdex.ts'
 import { ID, LARGEST, sheetOf } from './picture.ts'
+import { Refusal, savePet, text } from './store.ts'
 
 export const name = 'bundsh-pet'
 
@@ -37,7 +40,8 @@ const folders = {
 }
 type Source = keyof typeof folders
 
-export interface Pet { id: string; source: Source; name: string; by?: string }
+/** `zip`: it came in a ZIP file, not from Petdex. */
+export interface Pet { id: string; source: Source; name: string; by?: string; zip?: true }
 
 /** Open a pet's sheet if it is one: a picture of 8 columns and 9 or 11 rows, in the pet's own folder. */
 async function sheet<T>(source: Source, id: string, use: (type: string, read: () => Promise<Buffer>) => T | Promise<T>): Promise<T | undefined> {
@@ -64,7 +68,7 @@ async function sheet<T>(source: Source, id: string, use: (type: string, read: ()
   return undefined
 }
 
-async function describe(source: Source, id: string): Promise<{ name: string; by?: string }> {
+async function describe(source: Source, id: string): Promise<{ name: string; by?: string; zip?: true }> {
   try {
     const root = await realpath(folders[source]).catch(() => undefined)
     if (root === undefined) return { name: id }
@@ -80,10 +84,9 @@ async function describe(source: Source, id: string): Promise<{ name: string; by?
     } finally {
       await handle.close()
     }
-    const { displayName, author } = JSON.parse(raw) as { displayName?: unknown; author?: unknown }
-    const text = (value: unknown): string | undefined => typeof value === 'string' && value.trim() ? value.trim().slice(0, 40) : undefined
+    const { displayName, author, source: from } = JSON.parse(raw) as { displayName?: unknown; author?: unknown; source?: unknown }
     const by = text(author)
-    return { name: text(displayName) ?? id, ...by && { by } }
+    return { name: text(displayName) ?? id, ...by && { by }, ...source === 'downloaded' && from === 'zip' && { zip: true } }
   } catch { /* The sheet alone makes a pet. */ }
   return { name: id }
 }
@@ -118,9 +121,10 @@ async function answer(petdex: Petdex, req: IncomingMessage, res: ServerResponse)
     res.end(body)
     return true
   }
-  if (source === 'online' && rest.length < 2) {
+  const adding = source === 'import' && id === undefined && req.method === 'POST'
+  if (adding || (source === 'online' && rest.length < 2)) {
     try {
-      const value = await online(petdex, req, id, rest[0], searchParams, send)
+      const value = adding ? await add(petdex.pets, req, searchParams) : await online(petdex, req, id, rest[0], searchParams, send)
       if (value === true) return
       if (value) {
         send('application/json; charset=utf-8', JSON.stringify(value), 'no-store')
@@ -143,6 +147,20 @@ async function answer(petdex: Petdex, req: IncomingMessage, res: ServerResponse)
   res.end()
 }
 
+/** Another website can make the browser post here, but not with a header of its own. */
+function fromPage(req: IncomingMessage): void {
+  if (req.headers['x-bundsh-pet'] !== '1') throw new Refusal(403, 'This request does not come from the settings page.')
+}
+
+/** Saves the pet in a ZIP file. It replaces another one only if the page asks for that, after the user did. */
+async function add(pets: string, req: IncomingMessage, search: URLSearchParams): Promise<object> {
+  fromPage(req)
+  const pet = readPet(await receive(req), search.get('file')?.slice(0, 200) ?? '')
+  if (search.get('replace') !== '1' && await sheet('downloaded', pet.id, () => true)) throw new Refusal(409, `You have a pet "${pet.id}" already.`)
+  await savePet(pets, pet)
+  return { id: pet.id, name: pet.name }
+}
+
 /** What the settings page asks for. Undefined for an address that does not exist, true when the answer is sent. */
 async function online(petdex: Petdex, req: IncomingMessage, action: string | undefined, id: string | undefined, search: URLSearchParams, send: Send): Promise<object | true | undefined> {
   if (req.method === 'GET') {
@@ -155,8 +173,7 @@ async function online(petdex: Petdex, req: IncomingMessage, action: string | und
     return undefined
   }
   if (req.method !== 'POST') return undefined
-  // Another website can make the browser post here, but not with a header of its own.
-  if (req.headers['x-bundsh-pet'] !== '1') throw new Refusal(403, 'This request does not come from the settings page.')
+  fromPage(req)
   if (id === undefined && (action === 'connect' || action === 'disconnect')) {
     await petdex.connect(action === 'connect')
     return { connected: action === 'connect' }

@@ -2,6 +2,7 @@
 import { builtinAnimationBytes, BUILTIN_ANIMATIONS } from './animations.ts'
 import { DEFAULT, readChoice, type BuiltinAnimation, type Choice, type Picture, type ThemeBackground } from './background.ts'
 import { BUILTIN } from './builtin.ts'
+import { unpack } from './bundle.ts'
 import { FORMAT, MODES, readTheme, type Mode, type Theme } from './format.ts'
 import { exportTheme, importTheme, type ExportFormat, type ThemeFile } from './import.ts'
 import { bootStyle, compile, swatches, type Compiled } from './palette.ts'
@@ -135,7 +136,7 @@ export class ThemeLibrary implements ThemesService {
   }
 
   private import(files: ThemeFile[]): ReturnType<typeof importTheme> {
-    const imported = importTheme(files)
+    const imported = importTheme(unpack(files))
     // An exported theme of ours keeps its id. The copy gets one of its own.
     const taken = (id: string): boolean => this.registered.has(id) || (BUILTIN.some(theme => theme.id === id) && !this.store.read(id))
     if (taken(imported.theme.id)) {

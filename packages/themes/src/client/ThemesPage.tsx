@@ -21,12 +21,18 @@ export interface Stage {
   onMode(listener: (mode: Mode) => void): () => void
 }
 
+/** As in bundle.ts, so that a large file is refused before it is sent. */
+const LARGEST_ZIP = 11 * 1024 * 1024
+
 const message = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-/** A picture is made small here, and sent as the data address that a theme holds. */
+/** A picture is made small here, and sent as the data address that a theme holds. A ZIP file is sent in the same way, and unpacked by the engine. */
 async function readFile(file: File): Promise<ThemeFile> {
-  if (!file.type.startsWith('image/') || file.type.includes('svg')) return { name: file.name, text: await file.text() }
-  const { bytes } = await convert(file, false)
+  const zip = /\.zip$/iu.test(file.name)
+  if (zip && file.size > LARGEST_ZIP) throw new Error('A ZIP file may have at most 11 MB.')
+  if (!zip && (!file.type.startsWith('image/') || file.type.includes('svg'))) return { name: file.name, text: await file.text() }
+  // Systems have several names for this type.
+  const bytes = zip ? file.slice(0, file.size, 'application/zip') : (await convert(file, false)).bytes
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => { resolve({ name: file.name, text: String(reader.result) }) }
@@ -141,11 +147,11 @@ function ImportDialog({ ui, stage, onDone, onClose }: { ui: DshPrimitives; stage
       <div className="bth-form">
         <p>Colors, corner sizes and pictures are taken from the file. Videos, fonts, layouts and scripts are not. Pictures of others may not be free to use: check the license.</p>
         <label>
-          Theme file: theme.json or .omd-skin.json, or the skin.json and skin.css of a skin together, with its wallpaper
+          A ZIP file with a theme, or its files: theme.json or .omd-skin.json, or the skin.json and skin.css of a skin together, with its wallpaper
           <input
             type="file"
             multiple
-            accept=".json,.css,application/json,text/css,image/png,image/jpeg,image/webp,image/gif,image/avif"
+            accept=".zip,.json,.css,application/zip,application/json,text/css,image/png,image/jpeg,image/webp,image/gif,image/avif"
             onChange={(event) => {
               const chosen = [...event.currentTarget.files ?? []]
               event.currentTarget.value = ''
