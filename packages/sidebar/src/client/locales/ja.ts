@@ -64,6 +64,8 @@ export const ja: Record<string, string> = {
   changesRunning: '実行中',
   changesError: 'エラー',
   changesFold: '{count} 行…クリックで展開',
+  changesFoldHide: '{count} 行を折りたたむ',
+  diffLineWhole: '行全体',
   changesFoldLoading: '展開中…',
   changesFoldUnavailable: 'コンテキスト未読み込み',
   changesContext: 'コンテキスト',

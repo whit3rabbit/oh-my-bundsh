@@ -37,6 +37,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Fixed
 
+- The file tree and the diffs in the sidebar work with the keyboard and tell a screen reader more: arrow keys go through the files, Shift+F10 or the new **⋯** button opens the menu of a row, and hidden or cut off lines of a diff open with Enter. Until now, rename, new file and new folder needed a mouse or a touch screen. [The keys](packages/sidebar/README.md)
 - Git: a discard, commit, push or other change in the Git tab goes only to the worktree on screen. Until now, when the agent had just read a file in another worktree, the change could land there and undo its work. If the session moved meanwhile, you see a message and nothing is changed
 - A read-only task can no longer send a message to a code task. Until now it could wake one that was done and have it change files, without asking you, for example after it read a hostile page. It still reaches the agents above it and read-only tasks beside it. [How it works](packages/dispatch/README.md#read-only-tasks)
 - Cards: a button no longer puts invisible characters into the message box. Until now, a card made from a hostile page could hide instructions there, and you would have sent them as your own words

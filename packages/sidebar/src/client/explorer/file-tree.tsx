@@ -15,6 +15,7 @@ import {
   IconCopyOutlineRegular,
   IconDownloadOutlineRegular,
   IconEditOutlineRegular,
+  IconEllipsisOutlineRegular,
   IconFolderOpenRegular,
   IconLinkOutlineRegular,
   IconPlusOutlineRegular,
@@ -64,12 +65,17 @@ import clsx from 'clsx'
  * per-row booleans, so a copy flash, a drag target or a selection change only
  * re-renders the rows it touches — not the whole tree.
  *
+ * Keyboard (the WAI-ARIA tree pattern): one row is the Tab stop, the arrows,
+ * Home and End move between rows, Right and Left open and close a folder or go
+ * into and out of it, Enter activates, Shift+F10 opens the row menu. The
+ * buttons in a row are for the pointer, so everything they do is in that menu.
+ *
  * Uploads start here (drag-drop or the context menu picker) but run in the
  * caller: every request is reported through `onUploadRequest(dir, items)`
  * (VSCode semantics — a drop on a file row targets its parent directory),
  * and `busy` gates new drags while one upload is in flight.
  */
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { SiCursor, SiZedindustries } from 'react-icons/si'
 import { VscFolderOpened, VscLinkExternal, VscPin, VscPinned } from 'react-icons/vsc'
@@ -114,6 +120,37 @@ const LONG_PRESS_MS = 480
 const LONG_PRESS_SLOP_PX = 10
 const LONG_PRESS_CLICK_MS = 800
 
+/** The rows on screen, from top to bottom. The workspace root is the first one. */
+interface TreeRows {
+  rows: { path: string, parent: string }[]
+  /** Every folder of a fold chain, and every row itself → the row that shows it. */
+  rowOf: Map<string, string>
+}
+
+/** The row that shows `path`, or else the nearest folder above it that has one. */
+function nearestRow({ rows, rowOf }: TreeRows, path: string): string | undefined {
+  for (let at = path; ;) {
+    const row = rowOf.get(at)
+    if (row !== undefined)
+      return row
+    const up = parentOf(at)
+    if (up === at)
+      return rows[0]?.path
+    at = up
+  }
+}
+
+/** Where the focus goes when `removed` and all below it are gone: to the next row of that folder, or the one above. */
+function rowAfterRemoval({ rows }: TreeRows, removed: readonly string[]): string | undefined {
+  const gone = (path: string): boolean => removed.some(prefix => path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}\\`))
+  const first = rows.findIndex(row => gone(row.path))
+  // The end of a fold chain has no row of its own, and the rest of the chain stays.
+  if (first === -1)
+    return removed[0] === undefined ? undefined : parentOf(removed[0])
+  const parent = rows[first]!.parent
+  return (rows.slice(first + 1).find(row => row.parent === parent && !gone(row.path)) ?? rows[first - 1])?.path
+}
+
 interface LevelData {
   entries?: FsEntry[]
   error?: string
@@ -144,6 +181,11 @@ function parentOf(path: string): string {
  */
 export function joinChild(dir: string, name: string): string {
   return `${dir.replace(/[\\/]+$/, '')}/${name}`
+}
+
+/** The same path as the host lists it, with the separator of its own system. */
+function childOf(dir: string, name: string): string {
+  return `${dir.replace(/[\\/]+$/, '')}${dir.includes('\\') ? '\\' : '/'}${name}`
 }
 
 /**
@@ -225,6 +267,10 @@ interface RowActions {
    */
   activate: (event: ActivateModifiers, path: string, isDir: boolean, chain?: readonly FsEntry[]) => void
   contextMenu: (event: MouseEvent<HTMLDivElement>, path: string, isDir: boolean) => void
+  /** `menuPath` is what the row's menu acts on: the END of a fold chain. */
+  keyDown: (event: KeyboardEvent<HTMLDivElement>, path: string, isDir: boolean, menuPath: string, chain?: readonly FsEntry[]) => void
+  /** The row's own menu button. */
+  menuButton: (event: MouseEvent<HTMLButtonElement>, path: string, isDir: boolean) => void
   /**
    * Touch fallback, called ONLY from a row's onTouchStart / onTouchMove /
    * onTouchEnd: arm, re-check or disarm the long-press timer that opens the
@@ -326,6 +372,24 @@ function AppGlyph(props: { entry: OpenInAppEntry }): ReactNode {
   )
 }
 
+/** The visible way to a row's menu. Not a Tab stop: the row itself has Shift+F10. */
+function RowMenuButton(props: { path: string, isDir: boolean, actions: RowActions }): ReactNode {
+  return (
+    <IconButton
+      size="xs"
+      className={css.explorerMenuButton}
+      tabIndex={-1}
+      aria-haspopup="menu"
+      label={t('gitMoreActions')}
+      icon={<IconEllipsisOutlineRegular size={14} />}
+      onClick={(event) => {
+        event.stopPropagation()
+        props.actions.menuButton(event, props.path, props.isDir)
+      }}
+    />
+  )
+}
+
 /**
  * One file row's props. Everything is a primitive or a stable reference so
  *  memo() actually bails out.
@@ -333,6 +397,8 @@ function AppGlyph(props: { entry: OpenInAppEntry }): ReactNode {
 interface FileRowProps {
   entry: FsEntry
   depth: number
+  /** This row is the tree's one Tab stop. */
+  tabStop: boolean
   /** Registry revision: a fresh value re-resolves the row's icon. */
   iconsVersion: number
   service: BetterSidebarService | undefined
@@ -366,7 +432,7 @@ interface FileRowProps {
 }
 
 const FileRow = memo((props: FileRowProps): ReactNode => {
-  const { entry, depth, iconsVersion, service, selected, revealed, revealedNext, dropTarget, copied, gitTone, gitLetter, fileActions, root, sessionId, actions } = props
+  const { entry, depth, tabStop, iconsVersion, service, selected, revealed, revealedNext, dropTarget, copied, gitTone, gitLetter, fileActions, root, sessionId, actions } = props
   // Referenced so a registry change re-renders the row with its new icon.
   void iconsVersion
   const icon = service !== undefined
@@ -386,8 +452,12 @@ const FileRow = memo((props: FileRowProps): ReactNode => {
   ).filter(action => action.icon !== undefined)
   return (
     <div
-      role="button"
-      tabIndex={0}
+      role="treeitem"
+      tabIndex={tabStop ? 0 : -1}
+      aria-level={depth + 1}
+      // Without it, the buttons in the row would become part of its name.
+      aria-label={gitTone === undefined ? entry.name : `${entry.name}, ${gitToneLabel(gitTone)}`}
+      data-dsh-tree-path={entry.path}
       className={clsx(
         css.explorerRow,
         entry.hidden && css.explorerHidden,
@@ -402,7 +472,7 @@ const FileRow = memo((props: FileRowProps): ReactNode => {
         ? 'true'
         : undefined}
       data-dsh-selected={selected ? 'true' : undefined}
-      aria-pressed={selected}
+      aria-selected={selected}
       style={{ paddingLeft: depth * 22 + 6 }}
       title={entry.broken
         ? `${entry.path} — ${t('brokenSymlink')}`
@@ -415,12 +485,7 @@ const FileRow = memo((props: FileRowProps): ReactNode => {
           return
         actions.activate(event, entry.path, false)
       }}
-      onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          actions.activate(event, entry.path, false)
-        }
-      }}
+      onKeyDown={(event) => { actions.keyDown(event, entry.path, false, entry.path) }}
       onDragOver={(event) => { actions.dragOver(event, parentOf(entry.path)) }}
       onDrop={(event) => { actions.drop(event, entry.path, false) }}
       onContextMenu={(event) => { actions.contextMenu(event, entry.path, false) }}
@@ -443,6 +508,7 @@ const FileRow = memo((props: FileRowProps): ReactNode => {
             <button
               type="button"
               className={css.explorerRef}
+              tabIndex={-1}
               aria-label={t('referenceFile')}
               title={t('referenceFile')}
               onClick={(event) => {
@@ -458,6 +524,7 @@ const FileRow = memo((props: FileRowProps): ReactNode => {
           key={action.id}
           size="xs"
           className={css.explorerAction}
+          tabIndex={-1}
           label={actionLabelOf(action)}
           title={actionLabelOf(action)}
           icon={actionIconOf(action, 14)}
@@ -467,6 +534,7 @@ const FileRow = memo((props: FileRowProps): ReactNode => {
           }}
         />
       ))}
+      <RowMenuButton path={entry.path} isDir={false} actions={actions} />
     </div>
   )
 })
@@ -482,6 +550,8 @@ interface DirRowProps {
    */
   chain: readonly FsEntry[]
   depth: number
+  /** Same contract as {@link FileRowProps.tabStop}. */
+  tabStop: boolean
   expanded: boolean
   iconsVersion: number
   service: BetterSidebarService | undefined
@@ -497,19 +567,24 @@ interface DirRowProps {
 }
 
 const DirRow = memo((props: DirRowProps): ReactNode => {
-  const { entry, chain, depth, expanded, iconsVersion, service, selected, revealed, revealedNext, dropTarget, gitChanged, copied, actions } = props
+  const { entry, chain, depth, tabStop, expanded, iconsVersion, service, selected, revealed, revealedNext, dropTarget, gitChanged, copied, actions } = props
   void iconsVersion
   // The row's ACTIONS target the chain's deepest link: that is the directory
   // the user sees expanded (`a/b/c`), so dropping into it, renaming it or
   // opening a menu on it must address `c`, not the fold head `a`.
   const target = chain[chain.length - 1]!
+  const label = chain.map(link => link.name).join('/')
   const icon = service !== undefined
     ? service.folderIcon(target.path, expanded, 14)
     : builtinFolderIcon(14)
   return (
     <div
-      role="button"
-      tabIndex={0}
+      role="treeitem"
+      tabIndex={tabStop ? 0 : -1}
+      aria-level={depth + 1}
+      aria-expanded={expanded}
+      aria-label={label}
+      data-dsh-tree-path={entry.path}
       className={clsx(
         css.explorerRow,
         css.explorerDir,
@@ -524,7 +599,7 @@ const DirRow = memo((props: DirRowProps): ReactNode => {
         ? 'true'
         : undefined}
       data-dsh-selected={selected ? 'true' : undefined}
-      aria-pressed={selected}
+      aria-selected={selected}
       style={{ paddingLeft: depth * 22 + 6 }}
       // A folded row renders the whole chain (`a/b/c`) and a plain click
       // toggles every link at once, so the breadcrumb opens and closes as one.
@@ -540,12 +615,7 @@ const DirRow = memo((props: DirRowProps): ReactNode => {
           return
         actions.activate(event, entry.path, true, chain)
       }}
-      onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          actions.activate(event, entry.path, true, chain)
-        }
-      }}
+      onKeyDown={(event) => { actions.keyDown(event, entry.path, true, target.path, chain) }}
       onDragOver={(event) => { actions.dragOver(event, target.path) }}
       onDrop={(event) => { actions.drop(event, target.path, true) }}
       onContextMenu={(event) => { actions.contextMenu(event, target.path, true) }}
@@ -556,9 +626,7 @@ const DirRow = memo((props: DirRowProps): ReactNode => {
     >
       {icon}
       <span className={clsx(css.explorerName, gitChanged && css.explorerDirChanged)}>
-        {chain.length > 1
-          ? chain.map(link => link.name).join('/')
-          : entry.name}
+        {label}
       </span>
       {entry.isSymlink && <IconLinkOutlineRegular size={12} className={css.explorerSymlink} />}
       {copied
@@ -567,6 +635,7 @@ const DirRow = memo((props: DirRowProps): ReactNode => {
             <button
               type="button"
               className={css.explorerRef}
+              tabIndex={-1}
               aria-label={t('referenceFile')}
               title={t('referenceFile')}
               onClick={(event) => {
@@ -577,6 +646,7 @@ const DirRow = memo((props: DirRowProps): ReactNode => {
               {t('referenceFile')}
             </button>
           )}
+      <RowMenuButton path={target.path} isDir actions={actions} />
     </div>
   )
 })
@@ -588,6 +658,8 @@ const DirRow = memo((props: DirRowProps): ReactNode => {
  */
 interface RootRowProps {
   path: string
+  /** Same contract as {@link FileRowProps.tabStop}. */
+  tabStop: boolean
   iconsVersion: number
   service: BetterSidebarService | undefined
   /** A drag hovers the workspace root (drop target). */
@@ -599,13 +671,20 @@ interface RootRowProps {
 }
 
 const RootRow = memo((props: RootRowProps): ReactNode => {
-  const { path, iconsVersion, service, dropTarget, gitChanged, copied, actions } = props
+  const { path, tabStop, iconsVersion, service, dropTarget, gitChanged, copied, actions } = props
   void iconsVersion
   const icon = service !== undefined
     ? service.folderIcon(path, true, 14)
     : builtinFolderIcon(14)
   return (
     <div
+      role="treeitem"
+      tabIndex={tabStop ? 0 : -1}
+      aria-level={1}
+      aria-expanded
+      aria-label={baseName(path)}
+      data-dsh-tree-path={path}
+      onKeyDown={(event) => { actions.keyDown(event, path, true, path) }}
       className={clsx(css.explorerRow, dropTarget && css.explorerRowDropTarget)}
       style={{ paddingLeft: 6 }}
       // The root row prints only the workspace folder's BASENAME, so it needs
@@ -632,6 +711,7 @@ const RootRow = memo((props: RootRowProps): ReactNode => {
             <button
               type="button"
               className={css.explorerRef}
+              tabIndex={-1}
               aria-label={t('referenceFile')}
               title={t('referenceFile')}
               onClick={(event) => {
@@ -642,6 +722,7 @@ const RootRow = memo((props: RootRowProps): ReactNode => {
               {t('referenceFile')}
             </button>
           )}
+      <RowMenuButton path={path} isDir actions={actions} />
     </div>
   )
 })
@@ -845,8 +926,12 @@ export function FileTree(props: {
   const generationRef = useRef(0)
   /** The row whose path was just copied ("copied" label replaces its button). */
   const [copiedPath, setCopiedPath] = useState<string | null>(null)
-  /** Open context menu: the row path (and whether it is a directory) plus the cursor position. */
-  const [rowMenu, setRowMenu] = useState<{ path: string, isDir: boolean, x: number, y: number } | null>(null)
+  /**
+   * Open context menu: the row path (and whether it is a directory) plus the
+   * cursor position. `fromRow`: opened by a key or the row's button, so the
+   * menu takes the focus and gives it back to the row.
+   */
+  const [rowMenu, setRowMenu] = useState<{ path: string, isDir: boolean, x: number, y: number, fromRow: boolean } | null>(null)
   // A live mirror of the menu state for the long-press timer: a timer that
   // fires must not steal a menu that is ALREADY open (from a right-click,
   // another row, or a submenu) — the same ref-read style the rest of this
@@ -1263,8 +1348,10 @@ export function FileTree(props: {
     name !== '' && name !== '.' && name !== '..' && !name.includes('/') && !name.includes('\\')
 
   /** Commit the inline rename: trim, no-op guard, then fs.rename + settle. */
-  const commitRename = (path: string, raw: string): void => {
+  const commitRename = (path: string, raw: string, byKey = false): void => {
     setRenaming(null)
+    if (byKey)
+      wantedRowRef.current = path
     const name = raw.trim()
     if (cwd === undefined || name === baseName(path) || !validName(name)) {
       if (name !== baseName(path) && !validName(name))
@@ -1274,6 +1361,8 @@ export function FileTree(props: {
     api.fsRename({ sessionId, cwd }, path, name)
       .then((result) => {
         setActionError(null)
+        if (byKey)
+          wantRow(path.slice(0, path.length - baseName(path).length) + name, path)
         pruneTree(path)
         onPathRenamed?.(path, result.path)
       })
@@ -1418,6 +1507,51 @@ export function FileTree(props: {
     })
   }, [])
 
+  // ── Keyboard focus ─────────────────────────────────────────────────────
+  const treeRef = useRef<HTMLDivElement>(null)
+  /** The row that last had the focus: it, or what is left of its folder, is the Tab stop. */
+  const [focusedPath, setFocusedPath] = useState<string | null>(null)
+  /** The rows on screen for the stable callbacks (see the memo that builds it). */
+  const treeRowsRef = useRef<TreeRows>({ rows: [], rowOf: new Map() })
+  /** A row to focus once it is there: a new or renamed one has to be listed first. */
+  const wantedRowRef = useRef<string | null>(null)
+
+  const rowElement = useCallback((path: string): HTMLElement | undefined => {
+    const row = nearestRow(treeRowsRef.current, path)
+    return [...treeRef.current?.querySelectorAll<HTMLElement>('[data-dsh-tree-path]') ?? []]
+      .find(element => element.dataset.dshTreePath === row)
+  }, [])
+
+  /** Ask for a row, unless the user has gone elsewhere since the change of `from` began. */
+  const wantRow = useCallback((path: string, from: string): void => {
+    const active = document.activeElement
+    if (active === null || active === document.body || active === rowElement(from)
+      || (bodyRef.current?.contains(active) === true && active.closest('[role="toolbar"]') !== null)) {
+      wantedRowRef.current = path
+    }
+  }, [rowElement])
+
+  // After every render, because the row can arrive with any of them.
+  useLayoutEffect(() => {
+    const wanted = wantedRowRef.current
+    if (wanted === null)
+      return
+    const active = document.activeElement
+    const lost = active === null || active === document.body
+    // The user went on, for example to the next inline editor.
+    if (!lost && (bodyRef.current?.contains(active) !== true || active.matches('input'))) {
+      wantedRowRef.current = null
+      return
+    }
+    const level = dataRef.current[parentOf(wanted)]
+    const settled = level?.entries !== undefined || level?.error !== undefined
+    // While the focus is on another row, only the wanted one itself may take it.
+    if (!treeRowsRef.current.rowOf.has(wanted) && !(lost && settled))
+      return
+    wantedRowRef.current = null
+    rowElement(wanted)?.focus()
+  })
+
   // ── Multi-selection ────────────────────────────────────────────────────
   /** The selection's mirror for the stable callbacks (state itself re-renders). */
   const selectedRef = useRef(selected)
@@ -1510,6 +1644,8 @@ export function FileTree(props: {
     clearSelection()
     anchorRef.current = null
     kindRef.current.clear()
+    setFocusedPath(null)
+    wantedRowRef.current = null
     setRowMenu(null)
     setApps(null)
     setCopiedPath(null)
@@ -1563,6 +1699,9 @@ export function FileTree(props: {
         if (generation !== scopeGenRef.current)
           return
         setActionError(null)
+        const next = rowAfterRemoval(treeRowsRef.current, [target.path])
+        if (next !== undefined)
+          wantRow(next, target.path)
         pruneTree(target.path)
         onPathDeleted?.(target.path, target.isDir)
         anchorRef.current = null
@@ -1578,6 +1717,20 @@ export function FileTree(props: {
   }
 
   // ── Stable row actions ─────────────────────────────────────────────────
+  // A folded row toggles the WHOLE chain: expanding every link is what makes
+  // the tail's children render, and collapsing every link is the only way to
+  // close a chain an earlier expansion (before the fold formed) left open.
+  const toggleDir = useCallback((path: string, chain?: readonly FsEntry[]): void => {
+    const links = chain !== undefined && chain.length > 0
+      ? chain.map(link => link.path)
+      : [path]
+    const open = links.some(link => expandedSetRef.current.has(link))
+    for (const link of links) {
+      if (expandedSetRef.current.has(link) === open)
+        propsRef.current.onToggle(link)
+    }
+  }, [])
+
   const handleActivate = useCallback((event: ActivateModifiers, path: string, isDir: boolean, chain?: readonly FsEntry[]): void => {
     if (event.ctrlKey || event.metaKey) {
       toggleSelect(path, isDir)
@@ -1593,25 +1746,15 @@ export function FileTree(props: {
       propsRef.current.onOpenFile(path)
       return
     }
-    // A folded row toggles the WHOLE chain: expanding every link is what makes
-    // the tail's children render, and collapsing every link is the only way to
-    // close a chain an earlier expansion (before the fold formed) left open.
-    const links = chain !== undefined && chain.length > 0
-      ? chain.map(link => link.path)
-      : [path]
-    const open = links.some(link => expandedSetRef.current.has(link))
-    for (const link of links) {
-      if (expandedSetRef.current.has(link) === open)
-        propsRef.current.onToggle(link)
-    }
-  }, [clearSelection, selectRange, toggleSelect])
+    toggleDir(path, chain)
+  }, [clearSelection, selectRange, toggleDir, toggleSelect])
 
   /**
    * The ONE place that decides what "the row menu is open" means: a path, a
    * kind and a point. Right-click and long-press both come through here, so
    * the two entry points can never drift apart.
    */
-  const openRowMenuAt = useCallback((path: string, isDir: boolean, x: number, y: number): void => {
+  const openRowMenuAt = useCallback((path: string, isDir: boolean, x: number, y: number, fromRow = false): void => {
     // VSCode semantics: right-clicking outside the selection collapses it
     // onto the row; right-clicking INSIDE it keeps the whole batch.
     if (!selectedRef.current.has(path)) {
@@ -1622,14 +1765,93 @@ export function FileTree(props: {
     // NOTE: the previous menu's app answer is deliberately KEPT — the render
     // only trusts it for the matching path, and dropping it here would cost an
     // extra render (and, on a reopen, a disabled "Loading…" frame).
-    setRowMenu({ path, isDir, x, y })
+    setRowMenu({ path, isDir, x, y, fromRow })
   }, [setSelection])
+
+  /** The row that gets the focus back when the menu closes. The pointer keeps the engine's own way. */
+  const menuRowRef = useRef<HTMLElement | null>(null)
+  const menuRow = useCallback(() => menuRowRef.current, [])
+  /** The menu key was pressed: the browser sends `contextmenu` for it, on Windows only when it is released. */
+  const menuKeyRef = useRef(false)
+
+  /** Open the menu below `anchor`, a row or the button in it. */
+  const openMenuFromRow = useCallback((anchor: HTMLElement, path: string, isDir: boolean): void => {
+    const row = anchor.closest<HTMLElement>('[data-dsh-tree-path]')
+    const rect = anchor.getBoundingClientRect()
+    // Before the menu opens: the button is only there while the pointer is.
+    row?.focus({ preventScroll: true })
+    menuRowRef.current = row
+    openRowMenuAt(path, isDir, rect.left + (anchor === row ? Number.parseFloat(row.style.paddingLeft) || 0 : 0), rect.bottom, true)
+  }, [openRowMenuAt])
+
+  const handleMenuButton = useCallback((event: MouseEvent<HTMLButtonElement>, path: string, isDir: boolean): void => {
+    openMenuFromRow(event.currentTarget, path, isDir)
+  }, [openMenuFromRow])
 
   const handleContextMenu = useCallback((event: MouseEvent<HTMLDivElement>, path: string, isDir: boolean): void => {
     event.preventDefault()
     event.stopPropagation()
+    const byKey = menuKeyRef.current && event.button !== 2
+    menuKeyRef.current = false
+    if (byKey) {
+      openMenuFromRow(event.currentTarget, path, isDir)
+      return
+    }
+    menuRowRef.current = null
     openRowMenuAt(path, isDir, event.clientX, event.clientY)
-  }, [openRowMenuAt])
+  }, [openMenuFromRow, openRowMenuAt])
+
+  const handleRowKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>, path: string, isDir: boolean, menuPath: string, chain?: readonly FsEntry[]): void => {
+    // Not the keys of a button in the row.
+    if (event.target !== event.currentTarget)
+      return
+    const isRoot = path === propsRef.current.cwd
+    menuKeyRef.current = event.key === 'ContextMenu'
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      if (!isRoot)
+        handleActivate(event, path, isDir, chain)
+      return
+    }
+    // A menu that the pointer opened leaves the focus here, but has the keys.
+    if (rowMenuRef.current !== null || event.ctrlKey || event.metaKey || event.altKey)
+      return
+    if (event.key === 'F10' && event.shiftKey) {
+      event.preventDefault()
+      openMenuFromRow(event.currentTarget, menuPath, isDir)
+      return
+    }
+    if (event.shiftKey)
+      return
+    const { rows } = treeRowsRef.current
+    const at = rows.findIndex(row => row.path === path)
+    if (at === -1)
+      return
+    const isOpen = isDir && (isRoot || (chain ?? []).some(link => expandedSetRef.current.has(link.path)))
+    let next: string | undefined
+    switch (event.key) {
+      case 'ArrowDown': next = rows[at + 1]?.path; break
+      case 'ArrowUp': next = rows[at - 1]?.path; break
+      case 'Home': next = rows[0]?.path; break
+      case 'End': next = rows[rows.length - 1]?.path; break
+      case 'ArrowRight':
+        if (isDir && !isOpen)
+          toggleDir(path, chain)
+        else if (rows[at + 1]?.parent === path)
+          next = rows[at + 1]?.path
+        break
+      case 'ArrowLeft':
+        if (isOpen && !isRoot)
+          toggleDir(path, chain)
+        else if (!isRoot)
+          next = rows[at]!.parent
+        break
+      default: return
+    }
+    event.preventDefault()
+    if (next !== undefined)
+      rowElement(next)?.focus()
+  }, [handleActivate, openMenuFromRow, rowElement, toggleDir])
 
   /* ── Touch fallback: a held finger opens that same menu ──────────────────
    * A phone has no right-click, so the row menu (Copy path / Reference /
@@ -1694,6 +1916,7 @@ export function FileTree(props: {
         longPressClickTimerRef.current = undefined
         longPressClickRef.current = false
       }, LONG_PRESS_CLICK_MS)
+      menuRowRef.current = null
       openRowMenuAt(path, isDir, point.x, point.y)
     }, LONG_PRESS_MS)
   }, [clearLongPress, openRowMenuAt])
@@ -1775,6 +1998,8 @@ export function FileTree(props: {
   const actions = useMemo<RowActions>(() => ({
     activate: handleActivate,
     contextMenu: handleContextMenu,
+    keyDown: handleRowKeyDown,
+    menuButton: handleMenuButton,
     touchStart: handleRowTouchStart,
     touchMove: handleRowTouchMove,
     touchEnd: handleRowTouchEnd,
@@ -1786,6 +2011,8 @@ export function FileTree(props: {
   }), [
     handleActivate,
     handleContextMenu,
+    handleRowKeyDown,
+    handleMenuButton,
     handleRowTouchStart,
     handleRowTouchMove,
     handleRowTouchEnd,
@@ -1814,9 +2041,11 @@ export function FileTree(props: {
    * cancel path. The ref guard makes the commit idempotent — a blur that
    * lands after Enter must not fire a second mkdir.
    */
-  const commitNewFolder = (dir: string, raw: string): void => {
+  const commitNewFolder = (dir: string, raw: string, byKey = false): void => {
     if (newFolderRef.current === null)
       return
+    if (byKey)
+      wantedRowRef.current = dir
     newFolderRef.current = null
     setNewFolder(null)
     const name = raw.trim()
@@ -1830,6 +2059,8 @@ export function FileTree(props: {
     api.fsMkdir({ sessionId: live.sessionId, cwd: live.cwd }, dir, name)
       .then(() => {
         setActionError(null)
+        if (byKey)
+          wantRow(childOf(dir, name), dir)
         if (dir !== live.cwd && !expandedSetRef.current.has(dir))
           live.onToggle(dir)
         retryDir(dir)
@@ -1867,9 +2098,11 @@ export function FileTree(props: {
    * it); a name the level already lists is refused here first, so the two
    * obvious mistakes never cost a round trip.
    */
-  const commitNewFile = (dir: string, raw: string): void => {
+  const commitNewFile = (dir: string, raw: string, byKey = false): void => {
     if (newFileRef.current === null)
       return
+    if (byKey)
+      wantedRowRef.current = dir
     newFileRef.current = null
     setNewFile(null)
     const name = raw.trim()
@@ -1887,6 +2120,8 @@ export function FileTree(props: {
     api.fsCreateFile({ sessionId: live.sessionId, cwd: live.cwd }, dir, name)
       .then(() => {
         setActionError(null)
+        if (byKey)
+          wantRow(childOf(dir, name), dir)
         if (dir !== live.cwd && !expandedSetRef.current.has(dir))
           live.onToggle(dir)
         retryDir(dir)
@@ -1927,6 +2162,7 @@ export function FileTree(props: {
     if (paths.length === 0)
       return
     const generation = scopeGenRef.current
+    const next = rowAfterRemoval(treeRowsRef.current, paths)
     setDeletingSelected(true)
     void (async () => {
       const removed: string[] = []
@@ -1958,6 +2194,8 @@ export function FileTree(props: {
       if (generation !== scopeGenRef.current)
         return
       setDeletingSelected(false)
+      if (next !== undefined)
+        wantRow(next, paths[0]!)
       clearSelection()
     })()
   }
@@ -2589,10 +2827,11 @@ export function FileTree(props: {
   // rows in the SAME order `renderLevel` draws them (the sort choice), then
   // depth-first, expanded state decides. Recomputed with the level cache,
   // never rendered.
-  const { rows: visibleRows, parentChains } = useMemo(() => {
+  const { rows: visibleRows, parentChains, treeRows } = useMemo(() => {
     const parentChains = new Map<string, readonly FsEntry[]>()
     const rows: { path: string, isDir: boolean }[] = []
-    const walk = (dir: string, parentChain?: readonly FsEntry[]): void => {
+    const treeRows: TreeRows = { rows: [], rowOf: new Map() }
+    const walk = (dir: string, parent: string, parentChain?: readonly FsEntry[]): void => {
       const level = data[dir]
       if (level?.entries === undefined)
         return
@@ -2602,19 +2841,26 @@ export function FileTree(props: {
         // same shape `renderLevel` draws, so a Shift range covers what the
         // user sees.
         rows.push({ path: entry.path, isDir: entry.isDir })
+        treeRows.rows.push({ path: entry.path, parent })
+        treeRows.rowOf.set(entry.path, entry.path)
         if (!entry.isDir)
           continue
         const chain = chainFor(entry)
+        for (const link of chain)
+          treeRows.rowOf.set(link.path, entry.path)
         const tail = chain[chain.length - 1]!.path
         if (parentChain !== undefined)
           parentChains.set(tail, parentChain)
         if (chain.some(link => expandedSet.has(link.path)))
-          walk(tail, chain)
+          walk(tail, entry.path, chain)
       }
     }
-    if (root !== undefined)
-      walk(root)
-    return { rows, parentChains }
+    if (root !== undefined) {
+      treeRows.rows.push({ path: root, parent: root })
+      treeRows.rowOf.set(root, root)
+      walk(root, root)
+    }
+    return { rows, parentChains, treeRows }
   }, [
     chainFor,
     data,
@@ -2623,6 +2869,9 @@ export function FileTree(props: {
     root,
   ])
   visibleRowsRef.current = visibleRows
+  treeRowsRef.current = treeRows
+  // Never without one, also after the row that had the focus is gone.
+  const tabStop = nearestRow(treeRows, focusedPath ?? root ?? '')
   // A compact folder is one visible row. Collapse its whole parent chain,
   // not just a hidden intermediate directory; the workspace root stays open.
   const menuParentChain = rowMenu?.isDir === true
@@ -2682,10 +2931,11 @@ export function FileTree(props: {
             event.preventDefault()
             // A folded row renders at the chain HEAD while its menu addressed
             // the TAIL: commit the path the editor was opened for.
-            commitRename(renaming?.path ?? entry.path, renaming?.value ?? '')
+            commitRename(renaming?.path ?? entry.path, renaming?.value ?? '', true)
           }
           else if (event.key === 'Escape') {
             event.preventDefault()
+            wantedRowRef.current = entry.path
             setRenaming(null)
           }
         }}
@@ -2719,10 +2969,11 @@ export function FileTree(props: {
             return
           if (event.key === 'Enter') {
             event.preventDefault()
-            commitNewFolder(dir, newFolder?.value ?? '')
+            commitNewFolder(dir, newFolder?.value ?? '', true)
           }
           else if (event.key === 'Escape') {
             event.preventDefault()
+            wantedRowRef.current = dir
             cancelNewFolder()
           }
         }}
@@ -2765,10 +3016,11 @@ export function FileTree(props: {
               return
             if (event.key === 'Enter') {
               event.preventDefault()
-              commitNewFile(dir, newFile?.value ?? '')
+              commitNewFile(dir, newFile?.value ?? '', true)
             }
             else if (event.key === 'Escape') {
               event.preventDefault()
+              wantedRowRef.current = dir
               cancelNewFile()
             }
           }}
@@ -2887,6 +3139,7 @@ export function FileTree(props: {
                   entry={entry}
                   chain={chain}
                   depth={depth}
+                  tabStop={tabStop === entry.path}
                   expanded={isOpen}
                   iconsVersion={iconsVersion}
                   service={service}
@@ -2910,6 +3163,7 @@ export function FileTree(props: {
               key={entry.path}
               entry={entry}
               depth={depth}
+              tabStop={tabStop === entry.path}
               iconsVersion={iconsVersion}
               service={service}
               selected={selected.has(entry.path)}
@@ -2985,16 +3239,31 @@ export function FileTree(props: {
               {archiveBusy && (
                 <Notice kind="loading" tone="inline" role="status">{t('loading')}</Notice>
               )}
-              <RootRow
-                path={root}
-                iconsVersion={iconsVersion}
-                service={service}
-                dropTarget={dropTarget === root}
-                gitChanged={gitStatus.dirHasChanges(root)}
-                copied={copiedPath === root}
-                actions={actions}
-              />
-              {renderLevel(root, 1)}
+              <div
+                ref={treeRef}
+                role="tree"
+                aria-label={t('explorer')}
+                aria-multiselectable
+                onFocus={(event) => {
+                  const path = event.target.dataset.dshTreePath
+                  if (path === undefined)
+                    return
+                  wantedRowRef.current = null
+                  setFocusedPath(path)
+                }}
+              >
+                <RootRow
+                  path={root}
+                  tabStop={tabStop === root}
+                  iconsVersion={iconsVersion}
+                  service={service}
+                  dropTarget={dropTarget === root}
+                  gitChanged={gitStatus.dirHasChanges(root)}
+                  copied={copiedPath === root}
+                  actions={actions}
+                />
+                {renderLevel(root, 1)}
+              </div>
               {/* The selection bar closes the scroll container (sticky bottom): it
               sits BELOW every row, never over them, and its appearance never
               shifts the tree the way a top bar did. */}
@@ -3174,6 +3443,10 @@ export function FileTree(props: {
             : zipEntries(rowMenu)),
           // 6: path actions — add the absolute path to the conversation, then
           // copy it (the add row only exists when the caller wired it).
+          // The row's own button for this cannot be reached with the keyboard.
+          ...(rowMenu?.fromRow === true
+            ? [{ id: 'reference', label: t('referenceFile'), icon: <IconLinkOutlineRegular size={14} /> }]
+            : []),
           ...(rowMenu === null || props.onAddToConversation === undefined
             ? []
             : [
@@ -3260,6 +3533,10 @@ export function FileTree(props: {
             downloadArchive([...selected])
             return
           }
+          if (id === 'reference') {
+            handleReference(target.path, target.isDir)
+            return
+          }
           if (id === 'add-to-conversation') {
             propsRef.current.onAddToConversation?.(target.path, target.isDir)
             return
@@ -3277,6 +3554,7 @@ export function FileTree(props: {
             if (menuParentChain === undefined)
               return
             clearSelection()
+            wantedRowRef.current = menuParentChain[0]!.path
             for (const link of menuParentChain) {
               if (expandedSetRef.current.has(link.path))
                 propsRef.current.onToggle(link.path)
@@ -3302,6 +3580,8 @@ export function FileTree(props: {
             const armed = scopeOf(propsRef.current)
             if (armed === undefined)
               return
+            // The dialog gives the focus back to what has it now, and the menu is about to go.
+            rowElement(target.path)?.focus({ preventScroll: true })
             setConfirmDelete({
               path: target.path,
               isDir: target.isDir,
@@ -3320,6 +3600,8 @@ export function FileTree(props: {
         portal
         compact
         contextual
+        autoFocus={rowMenu?.fromRow === true}
+        returnFocus={menuRow}
         align="start"
         anchorPoint={rowMenu === null
           ? undefined

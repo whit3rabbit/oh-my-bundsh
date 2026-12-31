@@ -47,6 +47,8 @@ export const pt: Record<string, string> = {
   changesRunning: 'em execução',
   changesError: 'erro',
   changesFold: '{count} linhas… clique para expandir',
+  changesFoldHide: 'Recolher {count} linhas',
+  diffLineWhole: 'Linha completa',
   changesFoldLoading: 'Expandindo…',
   changesFoldUnavailable: 'Contexto indisponível',
   changesContext: 'contexto',

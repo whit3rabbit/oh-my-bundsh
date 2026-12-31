@@ -60,6 +60,8 @@ export const ru: Record<string, string> = {
   changesRunning: 'выполняется',
   changesError: 'ошибка',
   changesFold: '{count} строк… нажмите, чтобы развернуть',
+  changesFoldHide: 'Свернуть строки: {count}',
+  diffLineWhole: 'Строка целиком',
   changesFoldLoading: 'Разворачивание…',
   changesFoldUnavailable: 'Контекст недоступен',
   changesContext: 'контекст',
