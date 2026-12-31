@@ -69,6 +69,9 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Auto mode: a smart route can no longer be the model that checks tool calls. When its first provider failed, the call and your messages went to another one, which you had not chosen for that. If you had chosen a route, `/auto` says that you are not protected until you choose one model
 - Auto mode: its settings page no longer keeps saying "NOT protecting you" after the model has loaded or answers again
 - Auto mode: a reply of a text model with a very long run of spaces no longer blocks bundsh
+- Skills page: a damaged settings file no longer turns on again what you switched off, and is no longer overwritten. The page names the file and keeps the settings from before. When there are none, as after a restart, every source is off until you repair or delete the file. [What happens then](packages/skills-manager/README.md#a-damaged-settings-file)
+- Skills: scripts of a skill that you import as a `.zip` stay executable. Until now they failed with "Permission denied"
+- Skills page: the **Marketplace** tab names the plugins of a new catalog that are not supported, and what an installed plugin has that bundsh does not load, as `/marketplace` does
 
 ## [0.0.7] - 2026-12-29
 

@@ -1,9 +1,10 @@
 /** Persistent state and soft-delete Trash storage in <dshHome>/skills-manager/. */
 import { randomUUID } from 'node:crypto'
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
+import { constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { withFileLock, writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
-import type { EntryLocation, ManagerStateFile, SkillScope, TrashItem } from './types.ts'
+import { globalRoots, projectRoots } from './discovery.ts'
+import type { ManagerStateFile, SkillScope, StateProblem, TrashItem } from './types.ts'
 
 const SAFE_TRASH_ID_RE = /^\d+-[a-f0-9-]{36}$/i
 
@@ -23,10 +24,35 @@ export function switchSource(state: ManagerStateFile, key: string, on: boolean):
   state[list] = [...state[list].filter(item => item !== key), ...listed ? [key] : []]
 }
 
+const emptyState = (): ManagerStateFile => ({ version: 1, disabledSkills: [], disabledSources: [], enabledSources: [], entryLocation: 'both' })
+
+/** Fails on a list of another type instead of leaving it out, which would switch on what the user switched off. */
+function parseState(text: string): ManagerStateFile {
+  const raw = JSON.parse(text) as Record<string, unknown> | null
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('it holds no settings')
+  // An older version may not have written every list.
+  const names = (key: string): string[] => {
+    const list = raw[key] ?? []
+    if (!Array.isArray(list) || !list.every((item): item is string => typeof item === 'string')) throw new Error(`"${key}" is not a list of names`)
+    return list
+  }
+  const place = raw.entryLocation
+  return {
+    version: 1,
+    disabledSkills: names('disabledSkills'),
+    disabledSources: names('disabledSources'),
+    enabledSources: names('enabledSources'),
+    entryLocation: place === 'sidebar' || place === 'settings' ? place : 'both',
+  }
+}
+
 export class ManagerStore {
   readonly root: string
   readonly trashDir: string
+  /** Why the last `read()` did not get its answer from the file. */
+  problem: StateProblem | undefined
   private readonly stateFile: string
+  private lastGood: ManagerStateFile | undefined
 
   constructor(dshHome: string) {
     this.root = join(dshHome, 'skills-manager')
@@ -34,24 +60,24 @@ export class ManagerStore {
     this.stateFile = join(this.root, 'state.json')
   }
 
+  /**
+   * The state, also when its file cannot be read. Only a missing file means the defaults: anything else could hold
+   * sources that the user switched off, so the last good state counts, or every source is off.
+   */
   read(): ManagerStateFile {
-    const empty: ManagerStateFile = { version: 1, disabledSkills: [], disabledSources: [], enabledSources: [], entryLocation: 'both' }
-    if (!existsSync(this.stateFile)) return empty
+    this.problem = undefined
     try {
-      const parsed: unknown = JSON.parse(readFileSync(this.stateFile, 'utf8'))
-      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return empty
-      const raw = parsed as Partial<ManagerStateFile>
-      const loc = raw.entryLocation
-      const entryLocation: EntryLocation = loc === 'both' || loc === 'sidebar' || loc === 'settings' ? loc : 'both'
-      return {
-        version: 1,
-        disabledSkills: Array.isArray(raw.disabledSkills) ? raw.disabledSkills.filter((x): x is string => typeof x === 'string') : [],
-        disabledSources: Array.isArray(raw.disabledSources) ? raw.disabledSources.filter((x): x is string => typeof x === 'string') : [],
-        enabledSources: Array.isArray(raw.enabledSources) ? raw.enabledSources.filter((x): x is string => typeof x === 'string') : [],
-        entryLocation,
+      const text = readFileSync(this.stateFile, 'utf8')
+      this.lastGood = parseState(text)
+      return structuredClone(this.lastGood)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.lastGood = undefined
+        return emptyState()
       }
-    } catch {
-      return empty
+      this.problem = { file: this.stateFile, reason: (error as Error).message, lastKnown: this.lastGood !== undefined }
+      if (this.lastGood) return structuredClone(this.lastGood)
+      return { ...emptyState(), disabledSources: [...globalRoots(), ...projectRoots('/')].map(root => root.key) }
     }
   }
 
@@ -59,7 +85,18 @@ export class ManagerStore {
     mkdirSync(this.root, { recursive: true, mode: 0o700 })
     return withFileLock(this.stateFile, async () => {
       const state = this.read()
+      const problem = this.problem
+      // Writing now would make a guess permanent.
+      if (problem && !problem.lastKnown) throw new Error(`Nothing was changed, because ${problem.file} cannot be read: ${problem.reason}. Repair the file, or delete it to start with the defaults.`)
       const result = change(state)
+      if (problem) {
+        // A copy, not a rename: if the write below fails, a missing file would count as the defaults.
+        try {
+          copyFileSync(this.stateFile, join(this.root, `state.damaged-${Date.now()}.json`), constants.COPYFILE_EXCL)
+        } catch (error) {
+          throw new Error(`Nothing was changed, because ${problem.file} cannot be read and could not be copied: ${(error as Error).message}`, { cause: error })
+        }
+      }
       await writeFileAtomic(this.stateFile, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 })
       return result
     })

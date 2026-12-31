@@ -93,6 +93,14 @@ export interface SummaryStats {
   shadowed: number
 }
 
+/** The settings file is there, but cannot be read. */
+export interface StateProblem {
+  file: string
+  reason: string
+  /** The settings read before are in use. Otherwise every source is off, and changes are refused. */
+  lastKnown: boolean
+}
+
 export interface ManagerStateView {
   scope: SkillScope
   workspace?: string
@@ -104,6 +112,7 @@ export interface ManagerStateView {
   entryLocation: EntryLocation
   marketplaceAvailable: boolean
   marketplaceDisabledSkills: string[]
+  stateProblem?: StateProblem
 }
 
 export interface ManagerStateFile {

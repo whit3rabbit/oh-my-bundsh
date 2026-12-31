@@ -12,12 +12,12 @@ Open **Skills** in the sidebar or in Settings. The control at the top (**Both**,
 | --- | --- |
 | **Global** | See and switch the skills in your home folder, and those of installed marketplace plugins |
 | **Project** | The same for the skills of a workspace that you pick |
-| **Marketplace** | Add catalogs, install, upgrade and switch plugins, and add skills from Git. Needs [marketplace](../marketplace) |
+| **Marketplace** | Add catalogs, install, upgrade and switch plugins, and add skills from Git. It names the plugins of a new catalog that are not supported, and what a plugin has that `bundsh` does not load. Needs [marketplace](../marketplace) |
 | **Trash** | Restore a deleted skill, or delete it for good |
 
 - **Switch off a skill:** it is hidden from every agent, in every project, and so is every other skill with that name. No file changes.
 - **Switch off a source**, such as Codex: all its skills are hidden. A copy of a skill in a source that is on takes its place. If you switch off one of the engine's own four folders, a marketplace plugin's copy does not.
-- **Create skill** and **Import** write to `~/.bundsh/skills`, or to `.dsh/skills` in a workspace. You can import a `SKILL.md`, a folder or a `.zip`. A skill that is already there is never overwritten.
+- **Create skill** and **Import** write to `~/.bundsh/skills`, or to `.dsh/skills` in a workspace. You can import a `SKILL.md`, a folder or a `.zip`. A skill that is already there is never overwritten. Scripts in a `.zip` stay executable. Those in a folder do not, because the browser does not say which files are: use a `.zip` for them.
 - **Add skills** and **Remove**: see [below](#skills-of-npx-skills).
 - **Icons** show the app that a folder belongs to. Small ones beside a skill name the other apps that have it through a link.
 - **Trash** moves a skill's folder away, so that you can restore it. It works only in the two folders above, and not for a single `.md` file or a link. Remove skills that marketplace installed on the **Marketplace** tab.
@@ -100,6 +100,14 @@ Everything is in `~/.bundsh/skills-manager`, or in `skills-manager` in your `BUN
 - `state.json`: switched-off sources, those of the last five that you switched on, skills switched off while marketplace was off, and where the page appears.
 - `trash`: deleted skills, with what is needed to restore them.
 - `tmp`: imports and additions in progress.
+- `state.damaged-….json`: copies of a damaged `state.json`. Delete them when you no longer need them.
+
+### A damaged settings file
+
+When `state.json` is there but cannot be read, for example because of a stray comma, the page names the file and says why.
+
+- **While `bundsh` still knows your settings from before**, it goes on with them. Your next change on the page writes them to a new `state.json`, and keeps a copy of the damaged one.
+- **Otherwise**, as after a restart, every source in [the table](#where-skills-come-from) is off, because `bundsh` cannot tell which ones you switched off. It refuses to change the file. Repair or delete it, then choose **Refresh**. Deleting it brings back the defaults, so check your sources afterwards. Skills of marketplace plugins and of the engine stay on, and with marketplace off that includes those that you switched off one by one.
 
 ## Development
 
