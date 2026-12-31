@@ -13,7 +13,10 @@ async function until(check: () => boolean, message: string): Promise<void> {
 }
 
 // Use the host's Chrome. A browser download must never be part of the install.
-test.skipIf(process.platform === 'win32')('Ghostty routes input through the Web UI to a real PTY', async () => {
+test.concurrent.skipIf(process.platform === 'win32').each([
+  ['this engine', false],
+  ['an engine that only transports text', true],
+])('Ghostty routes input through the Web UI to a real PTY: %s', async (_name, textOnly) => {
   const executablePath = process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
     : Bun.which('google-chrome') ?? Bun.which('chromium') ?? Bun.which('chromium-browser') ?? undefined
   const browser = await chromium.launch({ executablePath })
@@ -51,6 +54,15 @@ test.skipIf(process.platform === 'win32')('Ghostty routes input through the Web 
         event.preventDefault()
       })
     })
+    if (textOnly) {
+      // Hide the engine's method for bytes from the terminal, as if it did not exist.
+      await page.route('**/ghostty/client.terminal.js*', async route => {
+        const response = await route.fetch()
+        const body = await response.text()
+        expect(body).toContain('.writeBinary')
+        await route.fulfill({ response, body: body.replaceAll('.writeBinary', '.missing') })
+      })
+    }
     await page.goto(url)
     await page.getByText('Select model', { exact: true }).first().waitFor()
     const later = page.getByText('Later', { exact: true })
@@ -66,7 +78,8 @@ test.skipIf(process.platform === 'win32')('Ghostty routes input through the Web 
     await page.waitForFunction(() => document.activeElement?.matches('.gespenst textarea:read-write'))
 
     // Read in raw mode so neither echo nor UTF-8 conversion can hide an incorrect byte.
-    const command = String.raw`python3 -c 'import tty,os; tty.setraw(0); print("READY\x1b[?1000h\x1b[>11u\x1b[6n",flush=True); [print("bytes",os.read(0,64).hex(),flush=True) for _ in range(40)]'`
+    // "u" and "l" turn UTF-8 mouse coordinates on and off.
+    const command = String.raw`python3 -c 'import tty,os; tty.setraw(0); print("READY\x1b[?1000h\x1b[>11u\x1b[6n",flush=True); m={b"u":"\x1b[?1005h\x1b[6n",b"l":"\x1b[?1005l\x1b[6n"}; [print("bytes",b.hex()+m.get(b,""),flush=True) for b in (os.read(0,64) for _ in range(80))]'`
     await page.keyboard.insertText(command)
     await page.keyboard.press('Enter')
     await until(() => output.includes('bytes 1b5b'), 'The PTY did not receive the cursor position report')
@@ -81,6 +94,7 @@ test.skipIf(process.platform === 'win32')('Ghostty routes input through the Web 
     const click = writes.find(w => w.data.startsWith('\x1b[M '))!
     expect(click.typed).toBe(true)
     expect(click.data.length).toBe(6)
+    if (textOnly) expect(click.encoding).toBeUndefined()
     if (click.encoding === 'binary') {
       await page.mouse.click(box.x + box.width - 40, box.y + 80)
       await until(() => writes.some(w => w.data.startsWith('\x1b[M ') && w.data.charCodeAt(4) > 127), 'Missing wide mouse coordinate')
@@ -100,6 +114,34 @@ test.skipIf(process.platform === 'win32')('Ghostty routes input through the Web 
       expect(writes.slice(sent)).toEqual([])
       await page.mouse.move(box.x + 40, box.y + 80)
     }
+
+    // With mode 1005 a wide coordinate is a character of two bytes, which a text-only engine transports too.
+    const setUtf8 = async (on: boolean): Promise<void> => {
+      const replies = () => writes.filter(w => /^\x1b\[\d+;\d+R$/u.test(w.data)).length
+      const before = replies()
+      await page.keyboard.insertText(on ? 'u' : 'l')
+      // The terminal answers in order, so by then it knows the new mode.
+      await until(() => replies() > before, 'The mouse mode did not change')
+    }
+    await setUtf8(true)
+    let start = writes.length
+    await page.mouse.click(box.x + box.width - 40, box.y + 80)
+    const reports = () => writes.slice(start).filter(w => w.data.startsWith('\x1b[M'))
+    await until(() => reports().length === 2, 'Missing a click with UTF-8 coordinates')
+    expect(reports().map(w => [w.data[3], w.data.length, w.data.charCodeAt(4) > 127, w.typed, w.encoding]))
+      .toEqual([[' ', 6, true, true, undefined], ['#', 6, true, undefined, undefined]])
+    for (const { data } of reports()) {
+      await until(() => output.includes(Buffer.from(data).toString('hex')), 'The PTY received different UTF-8 coordinates')
+    }
+
+    // The program saw this press, so it must also get the release, although that no longer fits after the change of the mode.
+    await page.mouse.down()
+    await setUtf8(false)
+    start = writes.length
+    await page.mouse.up()
+    await until(() => reports().length === 1, 'A change of the mouse mode lost a release')
+    expect(reports()[0]!.data.startsWith(click.encoding === 'binary' ? '\x1b[M#' : '\x1b[M#\x7f')).toBe(true)
+    await page.mouse.move(box.x + 40, box.y + 80)
 
     await page.mouse.wheel(0, 30)
     const wheel = () => writes.find(w => w.data.startsWith('\x1b[Ma'))

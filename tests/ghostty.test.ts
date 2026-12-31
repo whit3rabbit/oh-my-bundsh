@@ -102,6 +102,18 @@ describe('who gets a key', () => {
     expect(press('a', { code: 'KeyA', metaKey: true }, false)).toBe('app')
   })
 
+  test('Ctrl+Shift+C goes by the letter, and by the position only without a Latin one', () => {
+    const copy = (key: string, code: string): string => press(key, { code, ctrlKey: true, shiftKey: true }, false)
+    // Dvorak types J where QWERTY has C, and C where it has I.
+    expect(copy('J', 'KeyC')).toBe('app')
+    expect(copy('C', 'KeyI')).toBe('copy')
+    // Neo types a Latin letter outside of A to Z there.
+    expect(copy('Ä', 'KeyC')).toBe('app')
+    // Cyrillic, which only looks like a C, and Greek.
+    for (const key of ['\u0421', 'Ψ']) expect(copy(key, 'KeyC')).toBe('copy')
+    expect(copy('\u0421', 'KeyI')).toBe('app')
+  })
+
   test('an input method: everything it is still composing', () => {
     expect(press('k', { isComposing: true })).toBe('compose')
     expect(press('Process', { keyCode: 229 })).toBe('compose')

@@ -120,7 +120,9 @@ function TerminalScreen({ state, model, visible, label, theme, failed }: {
     let disposed = false
     // Gespenst sends mouse reports synchronously. Hovering and scrolling must leave the agent in control.
     let pressing = false
-    const press = (): void => { pressing = true }
+    /** Whether the program got the report of the last press. Not read from the reports: their format can change in between. */
+    let held = false
+    const press = (): void => { pressing = true; held = false }
     const release = (): void => { pressing = false }
     const cleanup = (): void => {
       disposed = true
@@ -185,22 +187,22 @@ function TerminalScreen({ state, model, visible, label, theme, failed }: {
         if (disposed) return
         native = emulator
         const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
-        /** Whether the program knows of a pressed button. */
-        let held = false
         input = native.on('input', ({ data, source }) => {
           const typed = source === 'key' || source === 'text' || source === 'paste' || (source === 'mouse' && pressing)
           // Older engines only transport text. Replacing a non-UTF-8 coordinate would send a different click.
-          if (source === 'mouse' && data[0] === 27 && data[1] === 91 && data[2] === 77) {
+          // A longer report is from mode 1005, where a large coordinate is a UTF-8 character. That is text already.
+          if (source === 'mouse' && data.length === 6 && data[0] === 27 && data[1] === 91 && data[2] === 77) {
             const sink: TerminalView & { writeBinary?: (bytes: Uint8Array, typed: boolean) => void } = model
             if (sink.writeBinary !== undefined) return sink.writeBinary(data, typed)
             // Bit 64 is the wheel, 32 a movement, and 3 in the lowest two a release.
             const button = (data[3] as number - 32) & 99
-            const wide = data.some(byte => byte > 127)
-            // Without its release, the program would go on dragging. So that one is sent from the last column that fits.
-            if (wide && !(held && button === 3)) return
-            if (button < 32) held = button !== 3
-            if (wide) return model.write(decoder.decode(data.map(byte => Math.min(byte, 127))), typed)
+            if (data.some(byte => byte > 127)) {
+              // Without its release, the program would go on dragging. So that one is sent from the last column that fits.
+              if (held && button === 3) model.write(decoder.decode(data.map(byte => Math.min(byte, 127))), typed)
+              return
+            }
           }
+          if (source === 'mouse' && pressing) held = true
           model.write(decoder.decode(data), typed)
         })
         native.on('font', place)

@@ -16,7 +16,8 @@ export function keyOwner(event: Key, mac: boolean): 'terminal' | 'app' | 'compos
   if (event.metaKey) return mac && event.code === 'KeyA' && !event.ctrlKey && !event.altKey && !event.shiftKey ? 'selectAll' : 'app'
   if (event.key === 'Dead') return 'compose'
   if (event.ctrlKey && !event.altKey && event.key.length === 1) {
-    if (event.shiftKey && (event.code === 'KeyC' || event.key.toLowerCase() === 'c')) return 'copy'
+    // Dvorak has another letter where QWERTY has C. Only a layout without Latin letters needs the position.
+    if (event.shiftKey && (/\p{Script=Latin}/u.test(event.key) ? event.key.toLowerCase() === 'c' : event.code === 'KeyC')) return 'copy'
     if (event.shiftKey) return /^[v_@^?]$/iu.test(event.key) ? 'terminal' : 'app'
     return CONTROL.test(event.key) ? 'terminal' : 'app'
   }
