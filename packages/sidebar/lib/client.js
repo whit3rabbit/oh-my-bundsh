@@ -566,6 +566,7 @@ window.__ModuleLoader__.load({
 			changesTurnHint: "最近一次改动文件的那一轮中发生的更改。仅包含 bundsh 启动后的轮次。",
 			changesTurnEmpty: "bundsh 启动后还没有任何一轮改动过文件",
 			changesChip: "{root} 中尚未提交的更改。点击打开。",
+			branchSwitch: "分支 {branch}。点击切换。",
 			diffSplit: "并排",
 			diffSplitHint: "并排显示旧行和新行",
 			diffSplitNarrow: "面板太窄，无法显示两列",
@@ -1448,6 +1449,7 @@ window.__ModuleLoader__.load({
 			changesTurnHint: "What changed in the files during the last turn that changed any. Known only for turns since bundsh started.",
 			changesTurnEmpty: "No turn has changed files since bundsh started",
 			changesChip: "Changes in {root} that are not committed. Click to open them.",
+			branchSwitch: "Branch {branch}. Click to switch.",
 			diffSplit: "Split",
 			diffSplitHint: "Show the old and the new lines side by side",
 			diffSplitNarrow: "The panel is too narrow for two columns",
@@ -3344,7 +3346,7 @@ window.__ModuleLoader__.load({
 		var menu_module_css_default = { "menu": ["GanVGG_menu"].join(" ") };
 		//#endregion
 		//#region src/client/ui/menu.tsx
-		function Menu$2({ listClassName, ...props }) {
+		function Menu$3({ listClassName, ...props }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Menu, {
 				...props,
 				listClassName: clsx(design_module_css_default.surface, menu_module_css_default.menu, listClassName)
@@ -3782,7 +3784,7 @@ window.__ModuleLoader__.load({
 						}),
 						/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconChevronDownOutlineRegular, { size: 14 })
 					]
-				}), open && !locked && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$2, {
+				}), open && !locked && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$3, {
 					open: true,
 					onClose: () => {
 						setOpen(false);
@@ -11769,7 +11771,7 @@ window.__ModuleLoader__.load({
 						children: [!follow && value !== "" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 							className: changes_module_css_default.commitModelCurrent,
 							children: t("commitModelCurrent", { route: value })
-						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$2, {
+						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$3, {
 							open: open && !follow && matches.length > 0,
 							className: changes_module_css_default.commitModelMenuRoot,
 							anchor: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(TextInput, {
@@ -12525,7 +12527,7 @@ window.__ModuleLoader__.load({
 						"data-repo-tree": true,
 						children: rows.map(renderRow)
 					})
-				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$2, {
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$3, {
 					open: branchMenu !== null,
 					onClose: closeBranchMenu,
 					portal: true,
@@ -13989,7 +13991,7 @@ window.__ModuleLoader__.load({
 																refresh(false);
 															}
 														}),
-														/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$2, {
+														/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$3, {
 															open: moreOpen,
 															onClose: () => {
 																setMoreMenu(null);
@@ -14352,7 +14354,7 @@ window.__ModuleLoader__.load({
 						}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 							className: changes_module_css_default.footerRow,
 							"data-footer-row": true,
-							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$2, {
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$3, {
 								open: branchOpen,
 								onClose: () => {
 									setBranchOpen(false);
@@ -14399,7 +14401,7 @@ window.__ModuleLoader__.load({
 							})]
 						})]
 					}),
-					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$2, {
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$3, {
 						open: fileMenu !== null,
 						onClose: () => {
 							setFileMenu(null);
@@ -14477,7 +14479,7 @@ window.__ModuleLoader__.load({
 						},
 						anchor: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {})
 					}),
-					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$2, {
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$3, {
 						open: historyMenu !== null,
 						onClose: () => {
 							setHistoryMenu(null);
@@ -18046,7 +18048,7 @@ window.__ModuleLoader__.load({
 							event.target.value = "";
 						}
 					}),
-					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$2, {
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$3, {
 						open: rowMenu !== null,
 						onClose: () => {
 							setRowMenu(null);
@@ -19094,7 +19096,7 @@ window.__ModuleLoader__.load({
 											setRefreshTick((tick) => tick + 1);
 										}
 									}),
-									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$2, {
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$3, {
 										open: sortOpen,
 										onClose: () => {
 											setSortOpen(false);
@@ -26609,7 +26611,7 @@ window.__ModuleLoader__.load({
 							children: taskStatusLabel(task)
 						})
 					]
-				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$2, {
+				}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$3, {
 					open: menuOpen,
 					onClose: () => {
 						setMenuOpen(false);
@@ -28760,7 +28762,7 @@ window.__ModuleLoader__.load({
 										"aria-hidden": "true"
 									})]
 								}),
-								zoomMenuOpen && ready && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$2, {
+								zoomMenuOpen && ready && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$3, {
 									open: true,
 									side: "top",
 									align: "start",
@@ -29467,6 +29469,182 @@ window.__ModuleLoader__.load({
 				};
 			}, [slot, visible]);
 			return slot?.cwd ?? summaryCwd;
+		}
+		//#endregion
+		//#region \0bundsh-css:src/client/changes/branch-switch.module.css.mjs
+		collectStyle("@bundsh/sidebar/branch-switch.module.css", ".S48Hda_root{min-width:0;display:inline-flex}.S48Hda_chip{border-radius:var(--dsw-radius-sm);min-width:0;max-width:200px;height:28px;color:var(--dsw-alias-label-secondary);white-space:nowrap;cursor:pointer;background:0 0;border:0;align-items:center;gap:6px;padding:0 6px 0 8px;font-family:inherit;font-size:13px;font-weight:500;line-height:20px;display:inline-flex}.S48Hda_chip:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.S48Hda_chip:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}.S48Hda_chip:disabled{cursor:progress}.S48Hda_chip svg{flex:none}.S48Hda_name{text-overflow:ellipsis;min-width:0;overflow:hidden}");
+		var branch_switch_module_css_default = {
+			"chip": ["S48Hda_chip"].join(" "),
+			"name": ["S48Hda_name"].join(" "),
+			"root": ["S48Hda_root"].join(" ")
+		};
+		//#endregion
+		//#region src/client/changes/branch-switch.tsx
+		const FAILURE_MS = 8e3;
+		const OPTION = "data-bundsh-branch-switch";
+		const HIDE = `
+div:has(> * > [${OPTION}]) > * [data-forge-current-branch] { display: none; }
+div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
+		function registerBranchSwitch(ctx) {
+			let reread;
+			ctx.inject(["remote:worktreeUi"], (scope) => {
+				const { worktreeUi } = scope.remote;
+				const own = (sessionId) => {
+					worktreeUi.revisit(sessionId).catch(() => {});
+				};
+				reread = own;
+				scope.effect(() => () => {
+					if (reread === own) reread = void 0;
+				}, "bundsh-sidebar: worktree control");
+			});
+			function BranchSwitch({ sessionId }) {
+				const session = String(sessionId);
+				const cwd = useSessionRoot(ctx, session, { visible: false });
+				const { snapshot, refresh } = useGitStatus({
+					sessionId: session,
+					cwd
+				}, {
+					visible: true,
+					poll: false
+				});
+				const [open, setOpen] = (0, react.useState)(false);
+				const [query, setQuery] = (0, react.useState)("");
+				const [names, setNames] = (0, react.useState)(null);
+				const [busy, setBusy] = (0, react.useState)(false);
+				const [failure, setFailure] = (0, react.useState)(null);
+				const seq = (0, react.useRef)(0);
+				const fail = (reason) => {
+					setFailure({
+						seq: ++seq.current,
+						text: `${t("checkoutError")}: ${reason instanceof Error ? reason.message : String(reason)}`
+					});
+				};
+				const dismiss = (0, react.useCallback)(() => {
+					setFailure(null);
+				}, []);
+				(0, react.useEffect)(() => {
+					refresh();
+					window.addEventListener("focus", refresh);
+					return () => {
+						window.removeEventListener("focus", refresh);
+					};
+				}, [refresh]);
+				(0, react.useEffect)(() => {
+					if (!open) return;
+					const reading = new AbortController();
+					api.gitBranch({
+						sessionId: session,
+						cwd
+					}, void 0, reading.signal).then((answer) => {
+						setNames(answer.names);
+					}, (reason) => {
+						if (reading.signal.aborted) return;
+						setOpen(false);
+						fail(reason);
+					});
+					return () => {
+						reading.abort();
+					};
+				}, [
+					open,
+					session,
+					cwd
+				]);
+				if (snapshot === null || !snapshot.isRepo) return null;
+				const current = snapshot.branch;
+				const label = current ?? t("gitDetached");
+				const close = () => {
+					setOpen(false);
+					setQuery("");
+				};
+				const choose = async (branch) => {
+					close();
+					if (branch === current || busy) return;
+					setBusy(true);
+					try {
+						await api.gitCheckout({
+							sessionId: session,
+							cwd
+						}, branch);
+					} catch (reason) {
+						fail(reason);
+					} finally {
+						invalidateGitStatus(session);
+						reread?.(session);
+						setBusy(false);
+					}
+				};
+				const needle = query.trim().toLowerCase();
+				const shown = (names ?? []).filter((name) => name.toLowerCase().includes(needle));
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+					className: branch_switch_module_css_default.root,
+					[OPTION]: "",
+					children: [
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)("style", { children: HIDE }),
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Menu, {
+							open: open && names !== null,
+							portal: true,
+							dense: true,
+							align: "end",
+							items: shown.map((name) => ({
+								id: name,
+								label: name,
+								icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconGitBranchOutlineRegular, { size: 14 })
+							})),
+							selectedId: current,
+							maxVisibleRows: 8,
+							search: {
+								label: t("graphBranchSearch"),
+								value: query,
+								onChange: setQuery,
+								emptyMessage: t("gitBranchesUnavailable"),
+								skipAutoFocusOnTouch: true
+							},
+							onSelect: (branch) => {
+								choose(branch);
+							},
+							onClose: close,
+							anchor: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Tooltip, {
+								label: t("branchSwitch", { branch: label }),
+								side: "bottom",
+								portal: true,
+								delayMs: 500,
+								children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
+									type: "button",
+									className: branch_switch_module_css_default.chip,
+									"aria-haspopup": "menu",
+									"aria-expanded": open,
+									"aria-label": t("branchSwitch", { branch: label }),
+									disabled: busy,
+									onClick: () => {
+										if (open) close();
+										else setOpen(true);
+									},
+									children: [
+										/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconGitBranchOutlineRegular, { size: 14 }),
+										/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+											className: branch_switch_module_css_default.name,
+											children: label
+										}),
+										/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconChevronDownOutlineRegular, { size: 12 })
+									]
+								})
+							})
+						}),
+						failure !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Toast, {
+							text: failure.text,
+							holdMs: FAILURE_MS,
+							onDone: dismiss
+						}, failure.seq)
+					]
+				});
+			}
+			return ctx.slots.inject("conversation.hero.options", () => ctx.slots.register({
+				name: "conversation.hero.options",
+				id: "bundsh-sidebar:branch",
+				order: -5,
+				registrant: "bundsh-sidebar"
+			}, BranchSwitch));
 		}
 		//#endregion
 		//#region src/client/changes/changes-chip.tsx
@@ -32543,7 +32721,7 @@ window.__ModuleLoader__.load({
 								}
 							})]
 						}, tab.id)),
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$2, {
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$3, {
 							open: menuOpen,
 							onClose: () => {
 								setMenuOpen(false);
@@ -32574,7 +32752,7 @@ window.__ModuleLoader__.load({
 								}
 							})
 						}),
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$2, {
+						/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$3, {
 							open: tabMenu !== null && tabMenuIndex >= 0,
 							onClose: () => {
 								setTabMenu(null);
@@ -37515,7 +37693,7 @@ window.__ModuleLoader__.load({
 					}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 						className: timeline_overlays_module_css_default.detailToolbarActions,
 						children: [
-							task !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$2, {
+							task !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$3, {
 								open: menuOpen,
 								onClose: () => {
 									setMenuOpen(false);
@@ -39850,7 +40028,7 @@ window.__ModuleLoader__.load({
 										}
 									})
 								}),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$2, {
+								/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$3, {
 									open: menuOpen,
 									onClose: () => {
 										setMenuOpen(false);
@@ -40105,7 +40283,7 @@ window.__ModuleLoader__.load({
 							}), statusFilter === "all" && doneLeafCount > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 								className: timeline_header_module_css_default.taskToolbarControls,
 								"data-fold-controls": true,
-								children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$2, {
+								children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Menu$3, {
 									open: foldMenuOpen,
 									onClose: () => {
 										setFoldMenuOpen(false);
@@ -40503,6 +40681,7 @@ window.__ModuleLoader__.load({
 			}, "bundsh-sidebar: selection menu");
 			ctx.effect(() => registerBottomToggle(ctx, sidebarStore), "bundsh-sidebar: bottom-workbench toggle");
 			ctx.effect(() => registerChangesChip(ctx, sidebarStore), "bundsh-sidebar: changes chip");
+			ctx.effect(() => registerBranchSwitch(ctx), "bundsh-sidebar: branch of a new session");
 			ctx.effect(() => registerCloseWindow(ctx), "bundsh-sidebar: close window control");
 			ctx.effect(() => () => {
 				nativeSurface.dispose();

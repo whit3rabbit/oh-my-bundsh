@@ -1,8 +1,10 @@
 # @bundsh/worktree
 
-Lets the agent work in a separate checkout of your repository (a Git worktree) on a branch of its own, while your files stay as they are.
+Lets the agent itself move into a separate checkout of your repository (a Git worktree) on a branch of its own, while your files stay as they are.
 
-It is off by default. To turn it on, run this and restart `bundsh`:
+To start a session in a worktree, you do not need this plugin: tick **New worktree** above the message box, which [project-picker](../project-picker) shows.
+
+It is off by default, and needs `project-picker`, which is on. To turn it on, run this and restart `bundsh`:
 
 ```sh
 bundsh plugin enable worktree
@@ -15,7 +17,7 @@ bundsh plugin enable worktree
 
 You need [Git, 2.34 or newer](../../README.md#git-github-gitlab-and-gitea), and [Node.js](https://nodejs.org) on your `PATH`. `bundsh plugin enable worktree` says which of them is missing. Worktrees are created in `.agents/worktrees` in your repository, which Git ignores.
 
-With this plugin on, `dispatch_code_task` and `/fork --worktree` of [dispatch](../dispatch) can give a background task a worktree of its own.
+With this plugin on, `dispatch_code_task` of [dispatch](../dispatch) gives a background task a worktree of its own without being asked to.
 
 The tools are the engine's own ([dsh-experimental-tool-worktree](https://github.com/whit3rabbit/dsh-bun/tree/privacy/packages/experimental/tool-worktree)), which it marks as experimental and ships switched off.
 
@@ -29,7 +31,7 @@ To remove a worktree yourself, choose it in the **⋯** menu of the [sidebar](..
 git worktree remove .agents/worktrees/<name>
 ```
 
-**Do not turn on "Git worktrees" on the engine's Plugins page instead.** It has the same tools, but with the cleanup on. With both on, bundsh prints that `bundsh-worktree` did not start, and you get the engine's version.
+**Do not turn on "Git worktrees" on the engine's Plugins page instead.** It has the same tools, but with the cleanup on. With both on, the log warns that `bundsh-project-picker` found another worktrees service, and you get the engine's version.
 
 ## Safety
 

@@ -219,7 +219,7 @@ function setting(bodies: string[], worktree = true, real?: { host: string }) {
   writeFileSync(join(fixture, 'package.json'), '{ "name": "@fixture/inbox-run", "version": "0.0.0", "type": "module", "main": "./index.js" }')
   writeFileSync(patch, JSON.stringify([
     { id: 'bundsh-inbox', disabled: false },
-    ...worktree ? [{ id: 'bundsh-worktree', disabled: false }] : [],
+    ...worktree ? [] : [{ id: 'bundsh-project-picker', disabled: true }],
     { id: 'agent-default-model', config: { provider: 'obedient', model: 'obedient' } },
     ...real ? [{ id: 'bundsh-forge', disabled: false, config: { githubHosts: [real.host] } }] : [],
     { insert: [{ id: 'fixture-inbox-run', name: '@fixture/inbox-run', config: { folder, events, notes, resume, real: real !== undefined } }] },
@@ -417,13 +417,13 @@ test('a run that worked when bundsh ended is told and does not go on, and its se
   expect(git(folder, 'status', '--porcelain', '--', 'a.txt', 'later.txt')).toBe('')
 }, 90_000)
 
-test('without the worktree plugin nothing starts', async () => {
+test('without the worktrees of the project picker nothing starts', async () => {
   const { env, args, notes } = setting(['hang'], false)
   await open(env, async (_, get) => {
     const { ready, start, view } = page(get)
     await ready()
     expect((await view()).available).toBe(false)
-    await expect(start(1)).rejects.toThrow('Turn on the plugin Worktrees')
+    await expect(start(1)).rejects.toThrow('Turn on the plugin Project picker')
     expect([(await view()).runs, notes()]).toEqual([[], []])
   }, args)
 }, 60_000)

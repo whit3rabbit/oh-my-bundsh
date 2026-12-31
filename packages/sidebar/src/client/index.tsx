@@ -20,6 +20,7 @@ import { registerBuiltins } from './builtins/index.ts'
 import { attachLocale, attachLocaleDicts, en, LOCALE_NS, t, zh } from './locales/index.ts'
 import { createNativeGuideCatalog } from './native/guide-catalog.ts'
 import { createHostTabCatalog } from './native/host-tabs.ts'
+import { registerBranchSwitch } from './changes/branch-switch.tsx'
 import { registerChangesChip } from './changes/changes-chip.tsx'
 import { registerNativeSurface } from './native/index.ts'
 import { createNativeSurface } from './native/surface.ts'
@@ -269,6 +270,7 @@ export function apply(ctx: Context): void {
     'bundsh-sidebar: bottom-workbench toggle',
   )
   ctx.effect(() => registerChangesChip(ctx, sidebarStore), 'bundsh-sidebar: changes chip')
+  ctx.effect(() => registerBranchSwitch(ctx), 'bundsh-sidebar: branch of a new session')
   // The macOS-desktop-only "close window" control, at the inner end of the same
   // header utilities row (dock toggle 10, diagnostics 20, this 30). It renders
   // nothing on Web or on Windows / Linux desktop (those shells keep their native

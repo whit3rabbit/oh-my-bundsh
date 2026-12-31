@@ -342,6 +342,7 @@ export const de: Record<string, string> = {
   changesTurnHint: 'Was sich im letzten Zug, der Dateien geändert hat, geändert hat. Nur für Züge seit dem Start von bundsh bekannt.',
   changesTurnEmpty: 'Seit dem Start von bundsh hat kein Zug Dateien geändert',
   changesChip: 'Nicht committete Änderungen in {root}. Zum Öffnen klicken.',
+  branchSwitch: 'Branch {branch}. Zum Wechseln klicken.',
   diffSplit: 'Geteilt',
   diffSplitHint: 'Alte und neue Zeilen nebeneinander anzeigen',
   diffSplitNarrow: 'Der Bereich ist zu schmal für zwei Spalten',

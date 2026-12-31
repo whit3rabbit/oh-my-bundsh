@@ -1,16 +1,10 @@
 import type { Context } from '@deepseek-ai/cordis'
 import * as tools from '@deepseek-ai/dsh-experimental-tool-worktree'
-import Worktrees from '@deepseek-ai/dsh-experimental-worktree'
 
 export const name = 'bundsh-worktree'
 
-export async function apply(ctx: Context): Promise<void> {
-  if ((ctx.get as (key: string) => unknown)('worktrees') !== undefined) {
-    ctx.logger.warn("bundsh-worktree: another worktrees service (such as the engine's built-in Git worktrees plugin) is already active; disable it so archive cleanup stays off.")
-  }
-  // `use()` was called `plugin()` before engine 0.4.1. The old name still works, but is deprecated.
-  // The engine would remove a clean worktree when its session is archived, with files that Git ignores, such as .env.
-  // That Git also runs filters from the repository's configuration, though in a sandbox.
-  await ctx.use(Worktrees, { retainOnArchive: true })
-  await ctx.use(tools)
+export function apply(ctx: Context): void {
+  // @bundsh/project-picker starts the service. Only one plugin may, and that one is on by default, so without it these
+  // tools wait instead of starting a second one that would be in its way once it is turned on again.
+  ctx.inject(['worktrees'], async (scope) => { await scope.use(tools) })
 }

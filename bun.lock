@@ -83,6 +83,7 @@
         "@bundsh/network": "workspace:*",
         "@bundsh/notify": "workspace:*",
         "@bundsh/pet": "workspace:*",
+        "@bundsh/project-picker": "workspace:*",
         "@bundsh/providers": "workspace:*",
         "@bundsh/read-guard": "workspace:*",
         "@bundsh/router": "workspace:*",
@@ -762,6 +763,22 @@
         "@deepseek-ai/cordis",
       ],
     },
+    "packages/project-picker": {
+      "name": "@bundsh/project-picker",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.3.1-alpha.1",
+        "@deepseek-ai/dsh-experimental-worktree": "0.4.1-alpha.1",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.3.1-alpha.1",
+        "@deepseek-ai/dsh-experimental-worktree": "^0.4.1-alpha.1",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+        "@deepseek-ai/dsh-experimental-worktree",
+      ],
+    },
     "packages/providers": {
       "name": "@bundsh/providers",
       "version": "0.0.1",
@@ -1152,17 +1169,14 @@
       "devDependencies": {
         "@deepseek-ai/cordis": "4.3.1-alpha.1",
         "@deepseek-ai/dsh-experimental-tool-worktree": "0.4.1-alpha.1",
-        "@deepseek-ai/dsh-experimental-worktree": "0.4.1-alpha.1",
       },
       "peerDependencies": {
         "@deepseek-ai/cordis": "~4.3.1-alpha.1",
         "@deepseek-ai/dsh-experimental-tool-worktree": "^0.4.1-alpha.1",
-        "@deepseek-ai/dsh-experimental-worktree": "^0.4.1-alpha.1",
       },
       "optionalPeers": [
         "@deepseek-ai/cordis",
         "@deepseek-ai/dsh-experimental-tool-worktree",
-        "@deepseek-ai/dsh-experimental-worktree",
       ],
     },
   },
@@ -1234,6 +1248,8 @@
     "@bundsh/notify": ["@bundsh/notify@workspace:packages/notify"],
 
     "@bundsh/pet": ["@bundsh/pet@workspace:packages/pet"],
+
+    "@bundsh/project-picker": ["@bundsh/project-picker@workspace:packages/project-picker"],
 
     "@bundsh/providers": ["@bundsh/providers@workspace:packages/providers"],
 

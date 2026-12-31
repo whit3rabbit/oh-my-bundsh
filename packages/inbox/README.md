@@ -34,11 +34,7 @@ The card says in our words who asks for what and where. The title and text from 
 
 ## Run an agent on an entry
 
-A run lets an agent work on an entry at once, in a Git worktree of its own. It needs the plugin [Worktrees](../worktree), which is off by default:
-
-```sh
-bundsh plugin enable worktree
-```
+A run lets an agent work on an entry at once, in a Git worktree of its own. It needs Git and the plugin [Project picker](../project-picker), which is on by default.
 
 Press **Run…**, read the whole text that the agent will get, choose the workspace that has the code, and press **Start run**. The workspace must be the top folder of a Git repository with a commit. The worktree starts from that commit, so changes that you did not commit are not in it.
 

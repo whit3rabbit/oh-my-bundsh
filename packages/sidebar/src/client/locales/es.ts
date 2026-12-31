@@ -347,6 +347,7 @@ export const es: Record<string, string> = {
   changesTurnHint: 'Lo que cambió en los archivos durante el último turno que cambió alguno. Solo se conocen los turnos desde que se inició bundsh.',
   changesTurnEmpty: 'Ningún turno ha cambiado archivos desde que se inició bundsh',
   changesChip: 'Cambios sin confirmar en {root}. Haz clic para abrirlos.',
+  branchSwitch: 'Rama {branch}. Haz clic para cambiarla.',
   diffSplit: 'Dividido',
   diffSplitHint: 'Mostrar las líneas antiguas y nuevas lado a lado',
   diffSplitNarrow: 'El panel es demasiado estrecho para dos columnas',
