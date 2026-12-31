@@ -88,7 +88,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ## 功能
 
-![37 个自带插件，按任务分组。其中 30 个默认开启，worktree、forge、inbox、pet、genui、auto 和 ssl-inspection 默认关闭。](assets/features.svg)
+![38 个自带插件，按任务分组。其中 31 个默认开启，worktree、forge、inbox、pet、genui、auto 和 ssl-inspection 默认关闭。](assets/features.svg)
 
 在**插件 > Oh My BunDSH** 下开关插件，或使用 `bundsh plugin`。[更新日志](CHANGELOG.md)说明各版本带来了什么，以及哪些内容尚未发布。
 
@@ -125,6 +125,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 | 插件 | 作用 |
 | --- | --- |
+| [project-picker](packages/project-picker/README.md) | 为新会话选择项目、分支或 worktree，也可以不使用项目。 |
 | [dispatch](packages/dispatch/README.md) | 委派任务、fork 对话，以及向其他会话发送消息。 |
 | [inbox](packages/inbox/README.md) | 列出你选定的仓库中提及某个账号的评论和 issue，可让 agent 处理其中一条，并发送其回复或草稿。 |
 | [kanban](packages/kanban/README.md) | 为每个工作区维护一个看板，并从卡片启动会话。 |
@@ -150,7 +151,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 | 插件 | 作用 |
 | --- | --- |
-| [worktree](packages/worktree/README.md) | 让 agent 使用单独的 Git 分支和目录。 |
+| [worktree](packages/worktree/README.md) | 让 agent 自行切换到单独的 Git 分支和目录。 |
 | [forge](packages/forge/README.md) | 在对话旁跟踪、评审和合并 GitHub 与 Gitea 上的拉取请求，以及 GitLab 上的合并请求。 |
 | [pet](packages/pet/README.md) | 养一只宠物，它显示你的会话状态，并让你回应会话的请求。 |
 | [genui](packages/genui/README.md) | 让模型用图表、表格和计算器回答。 |
