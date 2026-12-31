@@ -106,7 +106,7 @@ function holdReadOnly(ctx: Context, agent: Agent): void {
 }
 
 const WORKTREE_MISSING_MESSAGE
-  = 'Git worktree isolation requires the worktree plugin. Run `bundsh plugin enable worktree` (and restart), or pass worktree: false to run in the shared workspace.'
+  = 'Git worktree isolation requires Git worktrees to be enabled under Settings > Git (with the git plugin on), or pass worktree: false to run in the shared workspace.'
 
 interface PendingWorktree {
   readonly name?: string

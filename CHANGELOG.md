@@ -4,6 +4,15 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Changed
+
+- **Unified Git plugin (`@bundsh/git`):** `git-settings`, `forge`, and `worktree` are now combined into one **Git & Forges** plugin (`git`), with a single tabbed **Settings > Git** page (**General**, **SSH**, **Accounts & tokens**, **GitHub, GitLab & Gitea**, and **Worktrees**). Git worktrees are now **on by default** (still keeping `retainOnArchive: true` so ignored files like `.env` are never deleted on archive). GitHub, GitLab & Gitea stays **off by default** so startup makes no outbound requests, and can be toggled live right inside **Settings > Git** without restarting `bundsh`. Old `git-settings`, `forge`, and `worktree` profile switches and links are cleaned up automatically on start.
+
+### Fixed
+
+- **Settings > Git:** SSH commit signing now matches public-only `.pub` keys consistently with the dropdown options (`signingOf` / `signingChanges`). Testing a bundsh-managed SSH host without a custom `User` now connects as `git@<host>` instead of your local OS username. Local Gitea CLI host discovery now respects `GITEA_CLI_CONFIG_DIR`. Host auth status displays `PAT: valid` cleanly when no login is returned, `describe()` matches hosts case-insensitively, and **Undo changes** clears validation errors.
+- **GitHub, GitLab & Gitea:** Direct HTTPS reads in the inbox reader now enforce an 8 MB response limit before parsing JSON, and Gitea pagination no longer stops after page 1 when `x-total-count` is blank.
+
 ## [0.0.8] - 2026-12-31
 
 Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, sign-ins with a subscription instead of an API key, more themes and backgrounds, and a proxy that shows what other programs send. The engine is new, and sessions start in its Agent Mode.

@@ -52,7 +52,8 @@ async function probe<Result>(run: string, config: Record<string, unknown>, rows:
 /** What a tool returned, or the message of its error. */
 interface Used { text?: string; failed?: string; sessionId?: string; route?: string; name?: string; forked?: boolean; sandbox?: string }
 interface Replied { kind: string; text?: string }
-const worktrees = [{ id: 'bundsh-worktree', disabled: false }]
+const worktrees = [{ id: 'bundsh-git', disabled: false, config: { worktrees: true } }]
+const noWorktrees = [{ id: 'bundsh-git', disabled: false, config: { worktrees: false } }]
 
 const ev = (type: string, data: unknown): EventItem => ({ type, data, seq: 0, time: 0 } as unknown as EventItem)
 
@@ -340,9 +341,9 @@ describe('in the real engine', () => {
           { call: ['dispatch_task', { title: 'Empty ro prompt', prompt: '   ' }] },
         ],
       },
-    })
-    expect(disabled.noWt!.results[0]).toContain('bundsh plugin enable worktree')
-    expect(disabled.noWt!.results[1]).toContain('bundsh plugin enable worktree')
+    }, {}, noWorktrees)
+    expect(disabled.noWt!.results[0]).toContain('Settings > Git')
+    expect(disabled.noWt!.results[1]).toContain('Settings > Git')
     expect(disabled.noWt!.results[2]).toContain('branch_name and base_branch cannot be used when worktree is false')
     expect(disabled.noWt!.results[3]).toContain('prompt must be non-empty')
     expect(disabled.noWt!.results[4]).toContain('prompt must be non-empty')
@@ -360,7 +361,7 @@ describe('in the real engine', () => {
           { say: 'wrote b.txt' },
         ],
       },
-    }, {}, [{ id: 'bundsh-worktree', disabled: false }])
+    }, {}, worktrees)
 
     const res = enabled.withWt!.results[0] ?? ''
     expect(res).toContain('branch: feat-wt')
@@ -704,7 +705,7 @@ describe('in the real engine', () => {
     const r = await probe<{
       early: Replied; readOnly: Replied; transcript: Used; wholeTranscript: Used; child: { tools: string[]; heard: string[]; results: string[] }
       withoutPlugin: Replied; tool: Used; code: Replied; heard: string[]
-    }>('forks', { here, elsewhere })
+    }>('forks', { here, elsewhere }, noWorktrees)
     expect(r.early).toMatchObject({ kind: 'error', text: expect.stringContaining('no completed turn yet') })
     expect(r.readOnly).toMatchObject({ kind: 'success', text: expect.stringContaining('Forked read-only task ro-fork') })
     // The fork knows the conversation. Its transcript shows only what it did itself.
@@ -717,7 +718,7 @@ describe('in the real engine', () => {
     expect(r.child.tools).not.toContain('edit')
     expect(existsSync(join(elsewhere, 'write'))).toBe(false)
     expect(existsSync(join(elsewhere, 'bash'))).toBe(false)
-    expect(r.withoutPlugin).toMatchObject({ kind: 'error', text: expect.stringContaining('bundsh plugin enable worktree') })
+    expect(r.withoutPlugin).toMatchObject({ kind: 'error', text: expect.stringContaining('Settings > Git') })
     expect(r.tool).toMatchObject({ forked: true, sandbox: 'read-only', name: 'tool-ro' })
     expect(r.code).toMatchObject({ kind: 'success', text: expect.stringContaining('Forked code task code-fork') })
     const heard = r.heard.join('\n')

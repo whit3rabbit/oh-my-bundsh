@@ -16,7 +16,7 @@ It needs [Git, 2.34 or newer](../../README.md#git-github-gitlab-and-gitea). It i
 
 The menus list the 30 newest branches or commits, and you can type another one. If your local base branch is behind the one it tracks, the review compares with that one.
 
-Pull and merge requests need the plugin [GitHub & GitLab](../forge), which is off by default, and your sign-in with `gh`, `glab` or `gt`. The reviewer gets the diff in its task, up to 150,000 characters. The report's title names the files that were left out or cut. Nothing is written to the host.
+Pull and merge requests need **GitHub, GitLab & Gitea** turned on under **Settings > Git** (part of the [Git](../git) plugin, off by default), and your sign-in with `gh`, `glab` or `gt`. The reviewer gets the diff in its task, up to 150,000 characters. The report's title names the files that were left out or cut. Nothing is written to the host.
 
 ## What the reviewer can do
 

@@ -231,7 +231,7 @@ async function checkInstallation() {
     const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
     const get = path => fetch(new URL(path, url), { headers: { cookie } })
     const page = await (await get('/')).text()
-    for (const name of ['context', 'ghostty', 'model-switch', 'providers', 'sidebar', 'skills-manager', 'system-prompt', 'themes', 'thinking']) {
+    for (const name of ['context', 'ghostty', 'git', 'model-switch', 'providers', 'sidebar', 'skills-manager', 'system-prompt', 'themes', 'thinking']) {
       const path = new RegExp(`"id":"@bundsh/${name}","url":"([^"]+)"`, 'u').exec(page)?.[1]
       check(path && (await get(`/${path}`)).ok, `a read-only installation serves the browser part of ${name}`)
     }
@@ -239,7 +239,8 @@ async function checkInstallation() {
   check(first.includes('bundsh plugin list'), 'the first start says how to choose plugins')
   setWritable(true)
 
-  check(/^off +worktree/mu.test(await bundsh('plugin', 'list')), 'lists the plugins')
+  const pluginList = await bundsh('plugin', 'list')
+  check(/^on +git\b/mu.test(pluginList) && /^off +inbox\b/mu.test(pluginList), 'lists the plugins')
   await bundsh('plugin', 'disable', 'banner')
   check(/^off +banner/mu.test(await bundsh('plugin', 'list')), 'turns a plugin off')
   await bundsh('plugin', 'enable', 'banner')

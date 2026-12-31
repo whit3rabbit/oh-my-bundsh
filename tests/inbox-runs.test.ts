@@ -219,9 +219,8 @@ function setting(bodies: string[], worktree = true, real?: { host: string }) {
   writeFileSync(join(fixture, 'package.json'), '{ "name": "@fixture/inbox-run", "version": "0.0.0", "type": "module", "main": "./index.js" }')
   writeFileSync(patch, JSON.stringify([
     { id: 'bundsh-inbox', disabled: false },
-    ...worktree ? [{ id: 'bundsh-worktree', disabled: false }] : [],
+    { id: 'bundsh-git', disabled: false, config: { worktrees: worktree, ...real ? { forge: true, githubHosts: [real.host] } : {} } },
     { id: 'agent-default-model', config: { provider: 'obedient', model: 'obedient' } },
-    ...real ? [{ id: 'bundsh-forge', disabled: false, config: { githubHosts: [real.host] } }] : [],
     { insert: [{ id: 'fixture-inbox-run', name: '@fixture/inbox-run', config: { folder, events, notes, resume, real: real !== undefined } }] },
   ]))
   return { env, folder, events, resume, args: ['--patch', patch], notes: () => readFileSync(notes, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line) as Note) }
@@ -423,7 +422,7 @@ test('without the worktree plugin nothing starts', async () => {
     const { ready, start, view } = page(get)
     await ready()
     expect((await view()).available).toBe(false)
-    await expect(start(1)).rejects.toThrow('Turn on the plugin Worktrees')
+    await expect(start(1)).rejects.toThrow('Turn on Git worktrees under Settings > Git first.')
     expect([(await view()).runs, notes()]).toEqual([[], []])
   }, args)
 }, 60_000)

@@ -305,7 +305,7 @@ describe('the themes that come with bundsh', () => {
 test('the browser packages name only colors that the engine has, so that a theme reaches them', () => {
   const sheets = [...new Bun.Glob('**/src/**/*.{css,ts,tsx}').scanSync({ cwd: engineSource, followSymlinks: false })].filter(path => !path.includes('node_modules')).map(path => readFileSync(join(engineSource, path), 'utf8')).join('\n')
   const known = new Set([...sheets.matchAll(/(--dsw-alias-[a-z\d-]+)['"]?\s*[:\]]/gu)].map(match => match[1]))
-  for (const name of ['providers', 'skills-manager', 'themes', 'thinking', 'model-switch', 'kanban']) {
+  for (const name of ['providers', 'skills-manager', 'themes', 'thinking', 'model-switch', 'kanban', 'git']) {
     const used = new Set([...readFileSync(join(packages, name, 'lib/client.js'), 'utf8').matchAll(/var\((--dsw-alias-[a-z\d-]+)/gu)].map(match => match[1]))
     expect([...used].filter(token => !known.has(token)), name).toEqual([])
   }

@@ -1,4 +1,4 @@
-/** @bundsh/inbox: what people ask of an account, from repositories that the user chose. It reads and writes through @bundsh/forge. */
+/** @bundsh/inbox: what people ask of an account, from repositories that the user chose. It reads and writes through @bundsh/git. */
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'

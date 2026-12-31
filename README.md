@@ -57,7 +57,7 @@ Keep the URL that it prints private. Anyone who has it can run commands in the c
 
 ### Git, GitHub, GitLab, and Gitea
 
-bundsh works without Git, but the Git tab, worktrees, and `/review` need version 2.34 or newer. It uses the Git that you installed, with your settings, and does not bring its own. The [GitHub & GitLab](packages/forge/README.md) plugin also needs the program of your host. The Docker images have all of them.
+bundsh works without Git, but the Git tab, worktrees, and `/review` need version 2.34 or newer. It uses the Git that you installed, with your settings, and does not bring its own. The [Git](packages/git/README.md) plugin also needs the program of your host for GitHub, GitLab, and Gitea. The Docker images have all of them.
 
 | | macOS | Windows | Linux |
 | --- | --- | --- | --- |
@@ -66,7 +66,7 @@ bundsh works without Git, but the Git tab, worktrees, and `/review` need version
 | GitLab: `glab` | `brew install glab` | `winget install --id GLab.GLab` | [Instructions](https://gitlab.com/gitlab-org/cli#installation) |
 | Gitea: `gt` | `brew install gitea-cli` | `winget install --id Gitea.CLI` | [Instructions](https://gitea.com/gitea/cli#installation) |
 
-Restart bundsh after you install one. If something is missing, the Git tab, **Settings > GitHub & GitLab**, and `bundsh plugin enable` say so. For repositories with large files, also install [Git LFS](https://git-lfs.com) and run `git lfs install`.
+Restart bundsh after you install one. If something is missing, the Git tab and **Settings > Git** say so. For repositories with large files, also install [Git LFS](https://git-lfs.com) and run `git lfs install`.
 
 ### First start
 
@@ -78,7 +78,7 @@ Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them
 
 ## Features
 
-![37 bundled plugins grouped by task. 30 start enabled. Worktree, forge, inbox, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
+![35 bundled plugins grouped by task. 30 start enabled. Inbox, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
 
 Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [changelog](CHANGELOG.md) says which version brought what, and what is not released yet.
 
@@ -132,7 +132,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [skills-manager](packages/skills-manager/README.md) | Create, import, disable and share skills. |
 | [mcp](packages/mcp/README.md) | Add, test, switch and remove MCP servers. |
 | [themes](packages/themes/README.md) | Choose a theme, import one or build one from three colors. Put a picture or an animation behind the page and the sidebar. |
-| [git-settings](packages/git-settings/README.md) | Set your Git name and email, also for one folder, SSH keys, tokens and signed commits. |
+| [git](packages/git/README.md) | Set Git identity, folder profiles, SSH keys, tokens and signed commits, use safe Git worktrees, and turn on GitHub, GitLab and Gitea pull and merge requests. |
 | [gallery](packages/gallery/README.md) | Preview and switch plugins on the Plugins page. |
 | [banner](packages/banner/README.md) | Show the plugin version at startup. A template for your own plugin. |
 
@@ -140,8 +140,6 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 | Plugin | What it does |
 | --- | --- |
-| [worktree](packages/worktree/README.md) | Give the agent a Git branch and directory of its own. |
-| [forge](packages/forge/README.md) | Follow, review and merge pull requests on GitHub and Gitea and merge requests on GitLab beside the chat. |
 | [pet](packages/pet/README.md) | Keep a pet that shows your sessions and lets you answer their requests. |
 | [genui](packages/genui/README.md) | Get answers as charts, tables and calculators. |
 | [ssl-inspection](packages/ssl-inspection/README.md) | See, pause and change what other programs send over HTTPS, through a proxy on your computer. |

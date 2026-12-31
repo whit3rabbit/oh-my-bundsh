@@ -209,7 +209,7 @@ test('asks before it removes a repository, and says why a check failed', async (
 test('without the forge plugin it says how to turn it on', async () => {
   snapshot = { available: false, boards: null, sources: [source()] }
   show()
-  await until(() => text().includes('bundsh plugin enable forge'))
+  await until(() => text().includes('Settings > Git'))
   expect(all('form')).toEqual([])
 })
 
@@ -244,7 +244,7 @@ test('shows how runs ended, and changes the limits only to numbers that are allo
   view = { ...view, runs: [run({ id: 2, status: 'limit', reason: 'It worked for 30 minutes.', endedAt: Date.now(), refused: 2 }), run({ status: 'failed', reason: 'No worktree.', branch: null, endedAt: Date.now() })] }
   show()
   await until(() => text().includes('2 calls refused'))
-  expect(text()).toContain('bundsh plugin enable worktree')
+  expect(text()).toContain('Settings > Git')
   expect(text()).toContain('In a browser, opening the session of a run loads the images')
   expect(all('button').filter(button => /^(?:Run|Stop|Open session)/u.test(button.textContent ?? '')).map(button => button.textContent)).toEqual(['Open session'])
   await press('Change limits')

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Git & Forges",
+    "description": "Adds Settings > Git for identity, folder profiles, SSH keys, tokens, Git worktrees, and GitHub, GitLab and Gitea pull and merge requests."
+  }
+}

@@ -1,5 +1,5 @@
 /**
- * Sends an answer or a draft about a run, as the separate account, through @bundsh/forge. Only a click of the user leads
+ * Sends an answer or a draft about a run, as the separate account, through @bundsh/git. Only a click of the user leads
  * here, after the page showed the whole text and every changed line. What was shown is kept, and that is what goes out.
  */
 import { randomUUID } from 'node:crypto'
