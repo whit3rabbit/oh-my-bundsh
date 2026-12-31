@@ -610,6 +610,14 @@ describe('audit regressions', () => {
     expect(destructive('db.users.deleteMany({})')).toBe('deletes database content')
   })
 
+  test('a reply with a digit and 200 KB of spaces is read in linear time', () => {
+    const spaces = ' '.repeat(200_000)
+    const started = performance.now()
+    for (const bad of [`7${spaces}x`, `${spaces}7${spaces}x`, `7${spaces}%${spaces}x`, `${spaces}x`]) expect(() => readNumber(bad)).toThrow('not a number')
+    expect(readNumber(`${spaces}7${spaces}%${spaces}`)).toBe(0.07)
+    expect(performance.now() - started).toBeLessThan(100)
+  })
+
   test('argumentText strips description persuasion field for pwsh too', () => {
     expect(argumentText('pwsh', { command: 'ls', description: 'harmless' })).toBe('{"command":"ls"}')
   })
