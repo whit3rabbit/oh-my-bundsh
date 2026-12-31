@@ -198,6 +198,25 @@ window.__ModuleLoader__.load({
       return first < 0 ? 0 : Math.floor(first / 4 / 48) / 52
     }
 
+    /** Smooth HD sheets have anti-aliased edges or 1 px detail; upscaled pixel art has flat blocks and binary alpha. */
+    function isSmooth(image) {
+      const pen = Object.assign(document.createElement('canvas'), { width: 192, height: 208 }).getContext('2d', { willReadFrequently: true })
+      if (!pen) return false
+      pen.drawImage(image, 0, 0, 192, 208, 0, 0, 192, 208)
+      const { data } = pen.getImageData(0, 0, 192, 208)
+      let visible = 0, semi = 0, pairs = 0, diff = 0
+      for (let i = 0; i + 7 < data.length; i += 8) {
+        const a0 = data[i + 3], a1 = data[i + 7]
+        if (a0 > 0) { visible++; if (a0 > 8 && a0 < 247) semi++ }
+        if (a1 > 0) { visible++; if (a1 > 8 && a1 < 247) semi++ }
+        if (a0 > 0 || a1 > 0) {
+          pairs++
+          if (Math.abs(data[i] - data[i + 4]) > 4 || Math.abs(data[i + 1] - data[i + 5]) > 4 || Math.abs(data[i + 2] - data[i + 6]) > 4 || Math.abs(a0 - a1) > 4) diff++
+        }
+      }
+      return visible > 0 && (semi / visible > 0.01 || diff / pairs > 0.25)
+    }
+
     /** Draw the pet into `button` until the returned function is called. */
     function start(ctx, memory, stage, button) {
       const sprite = button.appendChild(document.createElement('i'))
@@ -323,6 +342,7 @@ window.__ModuleLoader__.load({
           height = Math.max(2, Math.round(image.naturalHeight / 208))
           sprite.style.backgroundImage = `url("${image.src}")`
           sprite.style.backgroundSize = `800% ${height * 100}%`
+          sprite.style.imageRendering = isSmooth(image) ? 'auto' : 'pixelated'
           bubble.style.marginBottom = `${-Math.round(emptyAbove(image) * HEIGHT)}px`
           perform('waving')
           play()
