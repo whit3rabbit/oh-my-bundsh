@@ -8,7 +8,7 @@ import { readText } from '../packages/sidebar/src/host/fs/fs-read.ts'
 import { searchFiles, searchFilesPlain } from '../packages/sidebar/src/host/fs/fs-search.ts'
 import { runEngine, usableEngines } from '../packages/sidebar/src/host/fs/search-engines.ts'
 import { lastLineBreakEnd } from '../packages/sidebar/src/host/fs/text-encoding.ts'
-import { extractFileOps, knownContentBefore } from '../packages/sidebar/src/client/changes/ops.ts'
+import { contentAfterEdit, diffOf, extractFileOps, knownContentBefore } from '../packages/sidebar/src/client/changes/ops.ts'
 import { addComment, buildCommentsInsert, commentsOf, gitCommentSource, linesOf, removeComments, updateComment } from '../packages/sidebar/src/client/diff/diff-comments.ts'
 import { hasTwoSides, parseUnifiedDiff, splitRows, turnDiffFile, unifiedSegments, type DiffRow } from '../packages/sidebar/src/client/diff/rows.ts'
 import { conversationModelRoute, writtenRepoOf } from '../packages/sidebar/src/host/git/git-suggest.ts'
@@ -354,6 +354,41 @@ test('a write in the session is compared with the one before it, not with the ol
   const ops = extractFileOps([write('1', 'one', 1), write('2', 'two', 2), write('3', 'three', 3), write('4', 'four', 3)] as unknown as Parameters<typeof extractFileOps>[0], '/w')
   const before = (content: string) => knownContentBefore(ops, '/w/a.txt', ops.find(op => op.content === content)!)
   expect(['one', 'two', 'three', 'four'].map(before)).toEqual([undefined, 'one', 'two', 'three'])
+})
+
+describe('the Session view shows what the agent wrote', () => {
+  const call = (callId: string, name: string, args: object, time: number) =>
+    ({ type: 'tool/call', time, data: { callId, name, arguments: JSON.stringify({ file_path: '/w/a.txt', ...args }) } })
+  const result = (callId: string, isError: boolean, time: number) =>
+    ({ type: 'tool/result', time, data: { message: { source: { callId }, isError, content: [{ type: 'text', text: 'done' }] } } })
+  /** The content after the edit `e` and the lines its diff adds, as the pane gets them. */
+  const shown = (events: object[]) => {
+    const ops = extractFileOps(events as unknown as Parameters<typeof extractFileOps>[0], '/w')
+    const op = ops.find(candidate => candidate.callId === 'e')!
+    const prior = knownContentBefore(ops, op.path, op)
+    return { prior, after: contentAfterEdit(op.edit!, prior), added: diffOf(op, prior).filter(row => row.newLine !== undefined && row.kind !== 'context').map(row => row.text) }
+  }
+
+  test.each(['$$', '$&', '$`', "$'"])('%s in the new text stays as it is', (pattern) => {
+    const line = `price = "${pattern}" + n`
+    const { after, added } = shown([call('w', 'write', { content: 'a\nOLD\nz\n' }, 1), result('w', false, 2), call('e', 'edit', { old_string: 'OLD', new_string: line }, 3)])
+    expect(after).toBe(`a\n${line}\nz\n`)
+    expect(added).toEqual([line])
+  })
+
+  test('replace_all changes every match, and no other edit does', () => {
+    const edit = (args: object) => shown([call('w', 'write', { content: 'x1\nkeep\nx2\n' }, 1), result('w', false, 2), call('e', 'edit', { old_string: 'x', new_string: '$&y', ...args }, 3)])
+    expect(edit({ replace_all: true })).toMatchObject({ after: '$&y1\nkeep\n$&y2\n', added: ['$&y1', '$&y2'] })
+    expect(edit({})).toMatchObject({ after: '$&y1\nkeep\nx2\n', added: ['$&y1'] })
+  })
+
+  test('a write or edit that failed is not the text before', () => {
+    const e = call('e', 'edit', { old_string: 'x', new_string: 'y' }, 9)
+    expect(shown([call('f', 'write', { content: 'refused x' }, 1), result('f', true, 2), e]).prior).toBeUndefined()
+    expect(shown([call('w', 'write', { content: 'real x' }, 1), result('w', false, 2), call('f', 'write', { content: 'refused x' }, 3), result('f', true, 4), e]))
+      .toEqual({ prior: 'real x', after: 'real y', added: ['real y'] })
+    expect(shown([call('w', 'write', { content: 'real x' }, 1), result('w', false, 2), call('f', 'edit', { old_string: 'refused x', new_string: 'z' }, 3), result('f', true, 4), e]).prior).toBe('real x')
+  })
 })
 
 // The engine gives a Web UI session `options` that follow the default model, which the user may change in another session.
