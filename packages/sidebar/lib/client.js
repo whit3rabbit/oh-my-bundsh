@@ -2188,7 +2188,7 @@ window.__ModuleLoader__.load({
 		/** Translate a copy key; `{name}` placeholders interpolate from `params`. */
 		function t(key, params) {
 			let text = dictFor(activeLocale())[key] ?? en[key] ?? key;
-			if (params !== void 0) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, String(value));
+			if (params !== void 0) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value));
 			return text;
 		}
 		/** The dictionary of one locale id: exact id, then its base language, else en. */
@@ -22848,7 +22848,7 @@ window.__ModuleLoader__.load({
 				return `${scheme}://vscode-remote/ssh-remote+${config.sshHost.trim()}${normalized}`;
 			}
 			if (!target.urlTemplate.includes("{path}") || !hasUrlScheme(target.urlTemplate)) return void 0;
-			return target.urlTemplate.replace("{path}", normalized);
+			return target.urlTemplate.replace("{path}", () => normalized);
 		}
 		/**
 		* Whether a template starts with a `scheme://` prefix (the only shape the

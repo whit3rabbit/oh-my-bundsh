@@ -14831,7 +14831,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 	/** Translate a copy key; `{name}` placeholders interpolate from `params`. */
 	function t(key, params) {
 		let text = dictFor(activeLocale())[key] ?? en[key] ?? key;
-		if (params !== void 0) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, String(value));
+		if (params !== void 0) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value));
 		return text;
 	}
 	/** The dictionary of one locale id: exact id, then its base language, else en. */
