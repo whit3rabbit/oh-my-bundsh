@@ -1,5 +1,5 @@
 /** The theme format `bundsh-theme/v1`: what a theme may say, and the reader that every theme goes through, wherever it is from. */
-import { EFFECTS, readAtlas, readLook, type Atlas, type Effect, type Fit } from './background.ts'
+import { EFFECTS, OVERLAYS, readAtlas, readLook, type Atlas, type Effect, type Fit, type Overlay } from './background.ts'
 import { hex, parseColor } from './color.ts'
 import { written } from './pictures.ts'
 
@@ -22,6 +22,7 @@ export interface Background {
   picture?: string
   animation?: Atlas & { atlas: string }
   effect?: Effect
+  overlay?: Overlay
   sidebar?: 'plain' | 'page' | { picture: string }
   strength?: number
   blur?: number
@@ -104,23 +105,32 @@ function readBackground(value: unknown, where: string, report: Report): Backgrou
   const attempt = (name: string, run: () => void): void => {
     try { run() } catch (error) { report(`${where}.${name} (${(error as Error).message.replace(/\.$/u, '')})`) }
   }
-  if (value.picture !== undefined) attempt('picture', () => { read.picture = written(value.picture) })
-  else if (value.animation !== undefined) {
+  if (value.picture !== undefined) {
+    attempt('picture', () => { read.picture = written(value.picture) })
+    if (value.animation !== undefined) report(`${where}.animation`)
+    if (value.effect !== undefined) report(`${where}.effect`)
+  } else if (value.animation !== undefined) {
     attempt('animation', () => {
       const atlas = readAtlas(value.animation)
       read.animation = { ...atlas, atlas: written((value.animation as Json).atlas, atlas) }
     })
+    if (value.effect !== undefined) report(`${where}.effect`)
   } else if (value.effect !== undefined) {
     const effect = EFFECTS.find(name => name === value.effect)
     if (effect) read.effect = effect
     else report(`${where}.effect`)
+  }
+  if (value.overlay !== undefined) {
+    const overlay = OVERLAYS.find(name => name === value.overlay)
+    if (overlay) read.overlay = overlay
+    else report(`${where}.overlay`)
   }
   const { sidebar } = value
   if (sidebar === 'plain' || sidebar === 'page') read.sidebar = sidebar
   else if (isObject(sidebar)) attempt('sidebar', () => { read.sidebar = { picture: written(sidebar.picture) } })
   else if (sidebar !== undefined) report(`${where}.sidebar`)
   Object.assign(read, readLook(value, name => report(`${where}.${name}`)))
-  for (const name of Object.keys(value).slice(0, 50)) if (!['picture', 'animation', 'effect', 'sidebar', 'strength', 'blur', 'fit'].includes(name)) report(`${where}.${label(name, 100)}`)
+  for (const name of Object.keys(value).slice(0, 50)) if (!['picture', 'animation', 'effect', 'overlay', 'sidebar', 'strength', 'blur', 'fit'].includes(name)) report(`${where}.${label(name, 100)}`)
   return read.picture || read.animation || read.effect || (read.sidebar && read.sidebar !== 'page') ? read : undefined
 }
 

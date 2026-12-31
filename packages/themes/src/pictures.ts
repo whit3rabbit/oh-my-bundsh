@@ -18,8 +18,14 @@ export function pictureOf(bytes: Buffer): Kind | undefined {
   if (bytes.length < 30) return undefined
   const ascii = (from: number, to: number): string => bytes.toString('latin1', from, to)
   if (bytes.readUInt32BE(0) === 0x89504E47 && bytes.readUInt32BE(4) === 0x0D0A1A0A && ascii(12, 16) === 'IHDR') {
-    // An animated one moves without our player, which knows when to stop.
-    if (bytes.includes('acTL', 0, 'latin1')) return undefined
+    // An animated one moves without our player, which knows when to stop. Walk chunks so IDAT bytes cannot match.
+    for (let at = 8; at + 12 <= bytes.length;) {
+      const len = bytes.readUInt32BE(at)
+      const type = ascii(at + 4, at + 8)
+      if (type === 'acTL') return undefined
+      if (type === 'IDAT' || type === 'IEND') break
+      at += 12 + len
+    }
     return { type: 'image/png', width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }
   }
   if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') {
@@ -41,6 +47,8 @@ export function pictureOf(bytes: Buffer): Kind | undefined {
     if (bytes[at] !== 0xFF) return undefined
     const marker = bytes[at + 1] ?? 0
     if (marker === 0xFF) at++
+    else if (marker === 0xD9 || marker === 0xDA) return undefined
+    else if (marker === 0x01 || (marker >= 0xD0 && marker <= 0xD8)) at += 2
     else if (marker >= 0xC0 && marker <= 0xCF && ![0xC4, 0xC8, 0xCC].includes(marker)) return { type: 'image/jpeg', width: bytes.readUInt16BE(at + 7), height: bytes.readUInt16BE(at + 5) }
     else at += 2 + Math.max(2, bytes.readUInt16BE(at + 2))
   }

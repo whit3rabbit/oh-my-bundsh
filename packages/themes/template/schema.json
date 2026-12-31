@@ -309,6 +309,17 @@
             "dots"
           ]
         },
+        "overlay": {
+          "enum": [
+            "rain",
+            "snow",
+            "flares",
+            "lightning",
+            "fireflies",
+            "sunbeams"
+          ],
+          "description": "An animated effect laid over the page background."
+        },
         "sidebar": {
           "description": "plain (default), page to continue the page's background, or a picture of its own.",
           "oneOf": [
