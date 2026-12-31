@@ -27,14 +27,20 @@ Before each question the plugin looks for files that changed since the last one 
 | Go | `gopls` | On | `gopls` and Go |
 | C, C++, Objective-C | `clangd` | On | `clangd` |
 | Rust | `rust-analyzer` | On | `rust-analyzer` and Cargo |
-| Zig | `zls` | On | `zls` |
 | Markdown | `marksman` | On | `marksman` |
-| Gleam | `gleam lsp` | On | `gleam` |
-| Odin | `ols` | On | `ols` |
-| Terraform | `terraform-ls` | On | `terraform-ls` |
-| Nix | `nil` | On | `nil` |
+| Zig | `zls` | Off | `zls` and Zig |
+| Gleam | `gleam lsp` | Off | `gleam` |
+| Odin | `ols` | Off | `ols` and Odin |
+| Terraform | `terraform-ls` | Off | `terraform-ls` and Terraform |
+| Nix | `nil` | Off | `nil` and Nix |
 
-43 more presets are off. To use one, install its server and set `disabled: false` for it in `~/.bundsh/lsp.json`, see [Configuration](#configuration):
+The last five are off because they can run code from the project, see [Safety](#safety). To turn one on, put its name in `~/.bundsh/lsp.json` and run `/lsp reload`. The names are `zig`, `gleam`, `odin`, `terraform` and `nix`:
+
+```json
+{ "servers": { "zig": { "disabled": false } } }
+```
+
+43 more presets are off. Turn one on in the same way, see [Configuration](#configuration):
 
 | Category | Presets |
 | --- | --- |
@@ -111,7 +117,7 @@ The built-in servers have short names, and these aliases mean the same server, u
 
 You can also set `servers` and `disable` under `config` for the `bundsh-lsp` row in your profile's `cordis.patch.yml`. It overrides the config files. `/lsp reload` does not read it again.
 
-When a file has no active server, the error of `lsp` says why, if a server is known for that extension (for example `"zls" not found on PATH`, `disabled by config`, or `disabled by default (enable in lsp.json)`).
+When a file has no active server, the error of `lsp` says why, if a server is known for that extension (for example `"zls" not found on PATH`, `disabled by config`, or `disabled by default (enable in lsp.json)`). For a server that is off by default, it also says what to put in which file.
 
 ## Safety
 
@@ -121,7 +127,14 @@ Many servers run code from the project they read, and the project may be hostile
 - Servers have no network, unless you set `network: 'inherit'` for one, and cannot read common places for credentials (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.config/gcloud`, `~/.azure`, `~/.config/gh`, `~/.docker/config.json`, `~/.netrc`, `~/.npmrc`, `~/.pypirc`, and `.credentials.yaml`, `credentials` and `credentials.json` in the state directory). **This is enforced on macOS, and on Linux with `bwrap` (bubblewrap).** With Landlock, which Linux falls back to and the [Docker image](../../docker/README.md#safety) uses by default, and on Windows, only the limit on writing is enforced.
 - Servers do not get environment variables whose name contains `KEY`, `PASSWORD`, `SECRET` or `TOKEN`, unless you set them in the server's `env`.
 - Your config files are read only from the state directory (`~/.bundsh`), never from untrusted repositories or `~/lsp.*`.
-- The included settings turn off what we found to run project code or download files: build scripts, procedural macros and project-chosen compilers in Rust, new Go versions, type definitions for JavaScript, and the Python of a virtual environment in the project. For TypeScript, Python, Go, C and Rust, the tests plant such commands in a project and check that none runs. The other servers that are on by default have no such test.
+- The included settings turn off what we found to run project code or download files: build scripts, procedural macros and project-chosen compilers in Rust, new Go versions, type definitions for JavaScript, and the Python of a virtual environment in the project. For TypeScript, Python, Go, C and Rust, the tests plant such commands in a project and check that none runs.
+- `marksman` has no such test. It is on because its source (commit `051d1b3`) starts no program.
+- These are off because their source shows that they start programs which the project can influence. We did not run them:
+  - `zls` runs `zig build` in the project, and `build.zig` is a program.
+  - `ols` runs the `odin_command` from the project's `ols.json`, or a file named `odin` in the project.
+  - `terraform-ls` runs `terraform providers schema` in the project, which starts the provider programs in its `.terraform` folder.
+  - `gleam lsp` runs `git` inside the project's `build/packages` for dependencies from Git.
+  - `nil` runs `nix eval --impure` on the nixpkgs that the project's `flake.lock` names, if it is in your Nix store.
 - Pyright runs the `python3` on your `PATH`, in the project directory, to list your installed packages.
 - `lsp_rename` writes through the engine, under the session's permissions. It refuses the whole rename if a use is outside the project, or if an edit would replace anything but the old name.
 - Servers are never taken from the project, nor from any `node_modules/.bin`.
