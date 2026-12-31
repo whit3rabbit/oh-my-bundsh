@@ -3,7 +3,7 @@
   "displayName": "Whale",
   "description": "The bundsh whale. It catches a bun when a task is done, and holds up a sign when an agent needs you.",
   "spriteVersionNumber": 1,
-  "spritesheetPath": "spritesheet.png",
+  "spritesheetPath": "spritesheet.webp",
   "author": "whit3rabbit",
   "license": "MIT"
 }

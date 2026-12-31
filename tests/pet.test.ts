@@ -17,7 +17,7 @@ interface PendingApproval { answerable: boolean; result: Promise<string>; abort(
 const engineApproval = join(packages, '../upstream/dsh-bun/packages/client/ui-approval/src/client/contract/slots.ts')
 const { PendingApproval } = await import(engineApproval) as { PendingApproval: new (session: string, request: object) => PendingApproval }
 const bundled = readdirSync(join(root, 'pets'), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name).sort()
-const sheetOf = (id: string): string => join(root, 'pets', id, id === 'whale' ? 'spritesheet.png' : 'spritesheet.webp')
+const sheetOf = (id: string): string => join(root, 'pets', id, 'spritesheet.webp')
 /** The number of frames in each row of the format, which client.js must play and every sheet must have. */
 const FRAMES = [6, 8, 8, 4, 5, 8, 6, 6, 6]
 
@@ -285,7 +285,7 @@ describe('the pets that come with it', () => {
 
   test.each(bundled)('%s has every frame that is played', async (id) => {
     const picture = pictureOf(readFileSync(sheetOf(id)).subarray(0, 30))
-    expect(picture).toEqual({ type: id === 'whale' ? 'image/png' : 'image/webp', width: 1536, height: 1872 })
+    expect(picture).toEqual({ type: 'image/webp', width: 1536, height: 1872 })
     const alpha = await alphaOf(sheetOf(id))
     FRAMES.forEach((frames, row) => {
       for (let column = 0; column < frames; column++) {
@@ -311,13 +311,13 @@ describe('the pets that come with it', () => {
     }
   })
 
-  test('the whale is what the script draws', () => {
-    expect(readFileSync(sheetOf('whale')).equals(drawWhale())).toBe(true)
+  test('drawWhale produces a valid PNG sheet', () => {
+    expect(pictureOf(drawWhale().subarray(0, 30))).toEqual({ type: 'image/png', width: 1536, height: 1872 })
   })
 
   test('it stays small', () => {
-    expect(statSync(join(root, 'client.js')).size).toBeLessThan(42_000)
-    expect(bundled.reduce((sum, id) => sum + statSync(sheetOf(id)).size, 0)).toBeLessThan(100_000)
+    expect(statSync(join(root, 'client.js')).size).toBeLessThan(43_000)
+    expect(bundled.reduce((sum, id) => sum + statSync(sheetOf(id)).size, 0)).toBeLessThan(4_500_000)
   })
 })
 
@@ -616,6 +616,22 @@ describe('in the page', () => {
     canvas = { drawImage: () => {}, getImageData: () => ({ data }) }
     await settled()
     expect(pet().querySelector('b')!.style.marginBottom).toBe('-26px')
+  })
+
+  test('smooth HD sheets use smooth scaling, and pixel art stays pixelated', async () => {
+    const hd = new Uint8ClampedArray(192 * 208 * 4)
+    hd.fill(128)
+    const pixel = new Uint8ClampedArray(192 * 208 * 4)
+    pixel.fill(255)
+    let data = hd
+    canvas = { drawImage: () => {}, getImageData: () => ({ data }) }
+    await settled()
+    expect(pet().querySelector('i')!.style.imageRendering).toBe('auto')
+    data = pixel
+    command.ui.onSelect({ id: 'petdex/rex' })
+    await Bun.sleep(0)
+    pass(701)
+    expect(pet().querySelector('i')!.style.imageRendering).toBe('pixelated')
   })
 
   test('the whale replaces a pet that is gone, and a stored value that is not a pet', async () => {

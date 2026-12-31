@@ -148,6 +148,23 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 </details>
 
+### Pets
+
+Ten animated pets come with the optional [pet](packages/pet/README.md) plugin (off by default — turn it on with `bundsh plugin enable pet`, or [make your own](docs/PETS.md)).
+
+<p align="center">
+  <img src="assets/pets/whale.png" alt="Whale" title="Whale" width="64">
+  <img src="assets/pets/biscuit.png" alt="Biscuit" title="Biscuit" width="64">
+  <img src="assets/pets/chomp.png" alt="Chomp" title="Chomp" width="64">
+  <img src="assets/pets/ember.png" alt="Ember" title="Ember" width="64">
+  <img src="assets/pets/otto.png" alt="Otto" title="Otto" width="64">
+  <img src="assets/pets/pinch.png" alt="Pinch" title="Pinch" width="64">
+  <img src="assets/pets/rex.png" alt="Rex" title="Rex" width="64">
+  <img src="assets/pets/squish.png" alt="Squish" title="Squish" width="64">
+  <img src="assets/pets/waddle.png" alt="Waddle" title="Waddle" width="64">
+  <img src="assets/pets/zoom.png" alt="Zoom" title="Zoom" width="64">
+</p>
+
 ### Built into the engine
 
 - **[Agent browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md), on by default.** The agent uses your Chrome, Edge, Brave, or Chromium in a separate session without your sign-ins. You can watch or take over. It asks before it visits a new public site or private network address. Turn it off with `bundsh plugin disable browser`. [Technical details](docs/browser.md)
