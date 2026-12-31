@@ -76,6 +76,109 @@ const themes: Omit<Theme, 'format' | 'version'>[] = [
       dark: { constant: '#2aa198', string: '#2aa198', comment: '#839496', keyword: '#859900', parameter: '#268bd2', function: '#268bd2', 'string-expression': '#2aa198', punctuation: '#93a1a1', link: '#6c71c4' },
     },
   },
+  {
+    id: 'dracula', name: 'Dracula', author: 'Dracula Theme', license: 'MIT',
+    colors: {
+      // The light mode is Dracula's own Alucard. In the dark one, `muted` and `danger` are lighter than Dracula's comments and red, which are too faint for text.
+      light: { bg: '#fffbeb', surface: '#ffffff', sidebar: '#f5f0dc', text: '#1f1f1f', muted: '#6c664b', border: '#cfcfde', accent: '#644ac9', success: '#14710a', warning: '#846e15', danger: '#cb3a2a' },
+      dark: { bg: '#282a36', surface: '#343746', sidebar: '#21222c', text: '#f8f8f2', muted: '#b6bdd8', border: '#44475a', accent: '#bd93f9', success: '#50fa7b', warning: '#f1fa8c', danger: '#ff7979' },
+    },
+    syntax: {
+      light: { constant: '#644ac9', string: '#846e15', comment: '#6c664b', keyword: '#a3144d', parameter: '#a34d14', function: '#14710a', 'string-expression': '#846e15', punctuation: '#1f1f1f', link: '#036a96' },
+      dark: { constant: '#bd93f9', string: '#f1fa8c', comment: '#6272a4', keyword: '#ff79c6', parameter: '#ffb86c', function: '#50fa7b', 'string-expression': '#f1fa8c', punctuation: '#f8f8f2', link: '#8be9fd' },
+    },
+  },
+  {
+    id: 'tokyo-night', name: 'Tokyo Night', author: 'Enkia', license: 'MIT',
+    colors: {
+      light: { bg: '#e6e7ed', surface: '#f3f4f8', sidebar: '#d6d8df', text: '#343b59', muted: '#565b70', border: '#c4c6d0', accent: '#2959aa', success: '#33635c', warning: '#8f5e15', danger: '#8c4351' },
+      dark: { bg: '#1a1b26', surface: '#24283b', sidebar: '#16161e', text: '#c0caf5', muted: '#9aa5ce', border: '#363b54', accent: '#7aa2f7', success: '#73daca', warning: '#e0af68', danger: '#f7768e' },
+    },
+    syntax: {
+      light: { constant: '#965027', string: '#385f0d', comment: '#888b94', keyword: '#65359d', parameter: '#8f5e15', function: '#2959aa', 'string-expression': '#385f0d', punctuation: '#006c86', link: '#33635c' },
+      dark: { constant: '#ff9e64', string: '#9ece6a', comment: '#51597d', keyword: '#bb9af7', parameter: '#e0af68', function: '#7aa2f7', 'string-expression': '#9ece6a', punctuation: '#89ddff', link: '#73daca' },
+    },
+  },
+  {
+    id: 'one', name: 'One', author: 'GitHub', license: 'MIT',
+    colors: {
+      // Text and signals have more contrast than in Atom, where they are only for code.
+      light: { bg: '#fafafa', surface: '#ffffff', sidebar: '#f0f0f1', text: '#383a42', muted: '#5f616b', border: '#dbdbdc', accent: '#2f66d8', success: '#40813f', warning: '#986801', danger: '#ca1243' },
+      dark: { bg: '#282c34', surface: '#31363f', sidebar: '#21252b', text: '#d7dae0', muted: '#a3aab8', border: '#3e4451', accent: '#61afef', success: '#98c379', warning: '#e5c07b', danger: '#e8828a' },
+    },
+    syntax: {
+      light: { constant: '#b76b01', string: '#50a14f', comment: '#a0a1a7', keyword: '#a626a4', parameter: '#383a42', function: '#4078f2', 'string-expression': '#50a14f', punctuation: '#383a42', link: '#e45649' },
+      dark: { constant: '#d19a66', string: '#98c379', comment: '#5c6370', keyword: '#c678dd', parameter: '#abb2bf', function: '#61afef', 'string-expression': '#98c379', punctuation: '#abb2bf', link: '#e06c75' },
+    },
+  },
+  {
+    id: 'everforest', name: 'Everforest', author: 'sainnhe', license: 'MIT',
+    colors: {
+      // The text is a little stronger than Everforest has it, and the light mode's green, yellow and red are darker, for long reading.
+      light: { bg: '#fdf6e3', surface: '#fffbef', sidebar: '#efebd4', text: '#4a575e', muted: '#5f6d67', border: '#e0dcc7', accent: '#5b6e00', success: '#5b7a00', warning: '#a06b00', danger: '#c83f3c' },
+      dark: { bg: '#2d353b', surface: '#343f44', sidebar: '#232a2e', text: '#ddd2b8', muted: '#b6c0b4', border: '#475258', accent: '#a7c080', success: '#83c092', warning: '#dbbc7f', danger: '#e67e80' },
+    },
+    syntax: {
+      light: { constant: '#df69ba', string: '#35a77c', comment: '#939f91', keyword: '#f85552', parameter: '#5c6a72', function: '#8da101', 'string-expression': '#8da101', punctuation: '#829181', link: '#3a94c5' },
+      dark: { constant: '#d699b6', string: '#83c092', comment: '#859289', keyword: '#e67e80', parameter: '#d3c6aa', function: '#a7c080', 'string-expression': '#a7c080', punctuation: '#9da9a0', link: '#7fbbb3' },
+    },
+  },
+  {
+    id: 'sakura', name: 'Sakura', author: 'bundsh', license: 'MIT',
+    colors: {
+      light: { bg: '#fff7f9', surface: '#ffffff', sidebar: '#fdebf0', text: '#3b2029', muted: '#7a5562', accent: '#b8336a' },
+      dark: { bg: '#1f161a', surface: '#2a1e24', sidebar: '#181114', text: '#f7e6ec', muted: '#c3a3af', accent: '#f59ab8' },
+    },
+  },
+  {
+    id: 'matcha', name: 'Matcha', author: 'bundsh', license: 'MIT',
+    colors: {
+      light: { bg: '#f6f8f0', surface: '#fdfefa', sidebar: '#eaf0df', text: '#24301f', muted: '#56654c', accent: '#3f7030' },
+      dark: { bg: '#141a13', surface: '#1d251b', sidebar: '#0f140e', text: '#e5eedd', muted: '#a5b59a', accent: '#9fce7f' },
+    },
+  },
+  {
+    id: 'lagoon', name: 'Lagoon', author: 'bundsh', license: 'MIT',
+    colors: {
+      light: { bg: '#f2fafb', surface: '#ffffff', sidebar: '#e2f1f3', text: '#0f2b30', muted: '#46646a', accent: '#0b6e7d' },
+      dark: { bg: '#08191d', surface: '#0f252a', sidebar: '#051215', text: '#dff3f5', muted: '#92b5ba', accent: '#4fd1d9' },
+    },
+  },
+  {
+    id: 'cinnabar', name: 'Cinnabar', author: 'bundsh', license: 'MIT',
+    colors: {
+      light: { bg: '#fbfaf9', surface: '#ffffff', sidebar: '#f1efed', text: '#231f1e', muted: '#645c59', accent: '#b3261e' },
+      dark: { bg: '#161414', surface: '#201d1d', sidebar: '#100e0e', text: '#f1ecea', muted: '#b3a9a6', accent: '#ff8a7a' },
+    },
+  },
+  {
+    id: 'paper', name: 'Paper', author: 'bundsh', license: 'MIT',
+    colors: {
+      light: { bg: '#f4ecd8', surface: '#fbf5e6', sidebar: '#eadfc6', text: '#33291c', muted: '#66583f', accent: '#7a4a12' },
+      dark: { bg: '#211d17', surface: '#2b261e', sidebar: '#191611', text: '#e9dfca', muted: '#b5a88e', accent: '#d9b06a' },
+    },
+  },
+  {
+    id: 'neon', name: 'Neon', author: 'bundsh', license: 'MIT',
+    colors: {
+      light: { bg: '#f7f5ff', surface: '#ffffff', sidebar: '#ece8fd', text: '#1c1633', muted: '#5a5278', accent: '#b0128f', focus: '#00728a' },
+      dark: { bg: '#0b0a16', surface: '#151327', sidebar: '#07060f', text: '#ece9ff', muted: '#a59fcb', accent: '#ff5fd2', focus: '#2ee6f6' },
+    },
+  },
+  {
+    id: 'phosphor', name: 'Phosphor', author: 'bundsh', license: 'MIT',
+    colors: {
+      light: { bg: '#f1f6ee', surface: '#fafdf8', sidebar: '#e4ecdf', text: '#12301a', muted: '#47634d', accent: '#0f6b2f' },
+      dark: { bg: '#050a06', surface: '#0b140d', sidebar: '#030604', text: '#b8f5c4', muted: '#7fb98c', accent: '#4dff7c' },
+    },
+  },
+  {
+    id: 'midnight', name: 'Midnight', author: 'bundsh', license: 'MIT',
+    colors: {
+      light: { bg: '#ffffff', surface: '#ffffff', sidebar: '#f5f5f7', text: '#1c1c1f', muted: '#5d5d66', accent: '#4b4bc4' },
+      dark: { bg: '#000000', surface: '#0e0e11', sidebar: '#000000', text: '#e4e4ea', muted: '#9d9daa', accent: '#a5a5ff' },
+    },
+  },
 ]
 
 export const BUILTIN: readonly Theme[] = themes.map(theme => readTheme({ format: FORMAT, version: '1.0.0', ...theme }))
