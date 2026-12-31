@@ -51,7 +51,8 @@ export function apply(ctx: Context): void {
     inner.effect(() => () => { network = undefined }, 'bundsh-session-info: network service')
   })
 
-  ctx.plugin(statistics)
+  // `use()` was called `plugin()` before engine 0.4.1. The old name still works, but is deprecated.
+  ctx.use(statistics)
 
   const prices = new PriceStore(join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'prices'))
   ctx.effect(() => () => { prices.stop() }, 'bundsh-session-info: prices')

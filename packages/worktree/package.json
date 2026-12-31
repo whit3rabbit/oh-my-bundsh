@@ -15,11 +15,11 @@
       { "command": "node", "purpose": "Node.js", "page": "https://nodejs.org" }
     ]
   },
-  "engines": { "bun": ">=1.5.0", "dsh": "^0.4.0-rc.1" },
+  "engines": { "bun": ">=1.5.0", "dsh": "^0.4.1-alpha.1" },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.3.0",
-    "@deepseek-ai/dsh-experimental-tool-worktree": "^0.4.0-rc.1",
-    "@deepseek-ai/dsh-experimental-worktree": "^0.4.0-rc.1"
+    "@deepseek-ai/cordis": "~4.3.1-alpha.1",
+    "@deepseek-ai/dsh-experimental-tool-worktree": "^0.4.1-alpha.1",
+    "@deepseek-ai/dsh-experimental-worktree": "^0.4.1-alpha.1"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": { "optional": true },
@@ -27,8 +27,8 @@
     "@deepseek-ai/dsh-experimental-worktree": { "optional": true }
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.3.0",
-    "@deepseek-ai/dsh-experimental-tool-worktree": "0.4.0-rc.1",
-    "@deepseek-ai/dsh-experimental-worktree": "0.4.0-rc.1"
+    "@deepseek-ai/cordis": "4.3.1-alpha.1",
+    "@deepseek-ai/dsh-experimental-tool-worktree": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-experimental-worktree": "0.4.1-alpha.1"
   }
 }

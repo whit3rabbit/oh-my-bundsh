@@ -333,7 +333,8 @@ function disposeSafely(dispose: () => void, what: string): void {
 
 /** Cordis refuses effects on a context whose plugin is already unloading. */
 function isInactiveContextError(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'INACTIVE_EFFECT'
+  const code = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : undefined
+  return code === 'NOT_LIVE' || code === 'DISPOSED'
 }
 
 /** Everything the registrations need. */

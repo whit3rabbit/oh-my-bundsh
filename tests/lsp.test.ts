@@ -739,8 +739,9 @@ describe('user config files, XDG confinement, and /lsp command in the real engin
     writeFileSync(file!, text!)
     const { on } = await runAgents({ on: { cwd, steps: [lsp('hover', 'main.zig', 1, 1)] } }, env)
     expect(on?.results[0]).toContain('"writes"')
-    // The server can write to the temporary directory, so this shows that the check above could have failed.
-    expect(sprung('zls')).toBe(true)
+    // On a Mac the server can write to the temporary directory, so this shows that the check above could have failed.
+    // The sandbox of Linux hides that directory. There only the answers show whether the server ran.
+    if (process.platform === 'darwin') expect(sprung('zls')).toBe(true)
   }, 60_000)
 
   test.skipIf(!Bun.which('ruff'))('enabling opt-in ruff preset overrides .py without conflict', async () => {

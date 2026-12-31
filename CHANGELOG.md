@@ -29,6 +29,8 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Changed
 
+- The engine is now `v0.4.1-alpha.1-bun1.5.0-privacy`. New sessions start in **Agent Mode**, where the model works through small programs that call its tools, instead of one tool at a time. The old Standard mode is now called Legacy and is off: turn it on under **Settings > Session modes > Advanced settings**. Your existing sessions keep the mode they had. The Creator mode is gone, and its sessions go on in Legacy
+- The engine's list of models lost 22 entries, most of them on Amazon Bedrock. If a session or setting uses one, choose another model under **Settings > Models**. [Which ones](https://github.com/whit3rabbit/dsh-bun/blob/v0.4.1-alpha.1-bun1.5.0-privacy/docs/upgrade-guide/v0.4.1-alpha.1/pi-ai-1-12-model-catalog/guide.md)
 - The language servers for Zig, Gleam, Odin, Terraform and Nix are off until you turn them on, because they can run code from the project you open. To turn one on, put `{ "servers": { "zig": { "disabled": false } } }` in `~/.bundsh/lsp.json`, with `gleam`, `odin`, `terraform` or `nix` for the others, and run `/lsp reload`. [Why](packages/lsp/README.md#safety)
 - The plugin **Separate checkout** is now called **Worktrees**. Its description says why to use it and not the engine's **Git worktrees**
 - **Settings > Providers**: the form of a local server says how much context the agent needs, and for Ollama how to raise it

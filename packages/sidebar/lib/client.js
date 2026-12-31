@@ -39032,7 +39032,8 @@ window.__ModuleLoader__.load({
 		}
 		/** Cordis refuses effects on a context whose plugin is already unloading. */
 		function isInactiveContextError(error) {
-			return typeof error === "object" && error !== null && error.code === "INACTIVE_EFFECT";
+			const code = typeof error === "object" && error !== null ? error.code : void 0;
+			return code === "NOT_LIVE" || code === "DISPOSED";
 		}
 		/**
 		* Register the plugin's tabs into the native right Sidebar and keep them in
