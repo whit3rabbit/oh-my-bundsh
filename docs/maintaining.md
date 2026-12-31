@@ -67,7 +67,7 @@ The release that npm and `bundsh setup` use is separate from the submodule. It i
 
 1. Wait until the release's run in `dsh-bun` has ended. A release is public while its jobs still upload and replace files.
 2. Run `bun run engine:pin`. It writes the newest release whose tag ends in `-privacy` to `upstream.json`, with its hashes. Other releases enable DeepSeek services. It skips a release that lacks an archive or a desktop window for a platform.
-3. Put the submodule at the commit of that tag, or the tests run with another engine than users get.
+3. Put the submodule at the commit of that tag, or the tests run with another engine than users get, as they did for 0.0.1 and 0.0.2. The two may differ between releases, but `pin --check` fails a release then, and prints both commits and the command.
 4. Run `./packages/launcher/src/cli.ts setup` with `BUNDSH_HOME` set to an empty directory.
 5. Run `bun test` with `BUNDSH_DSH_BIN` set to the path that `setup` prints.
 
@@ -87,7 +87,7 @@ The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.
 2. In `CHANGELOG.md`, move what is under "Unreleased" to the new version with its date. Write what a user notices.
 3. Merge the open pull request of [the weekly sync](#the-weekly-sync), or start it first, so that the new version has present providers and prices.
 4. After a change to the launcher, the bundle or a plugin's `package.json`: `bun scripts/pack-npm.ts <your platform> && node scripts/check-install.mjs`.
-5. Check that the pinned engine is the newest finished `-privacy` release: `bun scripts/engine.ts pin --check`. The release fails otherwise.
+5. Commit first, then check that the pinned engine is the newest finished `-privacy` release, and that the committed submodule is at its commit: `bun scripts/engine.ts pin --check`. The release fails otherwise.
 6. Check that every package in the table above is on npm, with `npm view <name> version`. A new one must be [added by hand](#add-a-package-to-npm) first.
 7. Merge when the checks of the pull request pass. They pack and install on all five systems too, if it changes one of the paths in `release.yml`. A version change does.
 8. Check that the network plugin can still read connections on macOS and Windows. The release does not wait for that: `gh run list --workflow network-readers.yml --branch main --limit 1` must show a run that passed. It runs only when its files change, so an old run is fine. If GitHub had no Mac for it, start it again with `gh workflow run network-readers.yml`, or run `bun test ./tests/network-readers.test.ts` on your own Mac.

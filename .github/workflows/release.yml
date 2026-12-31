@@ -56,8 +56,9 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - run: bun install --frozen-lockfile
-      # Only for a release: a new engine must not fail pull requests that have nothing to do with it.
-      - name: Check that the engine is the newest release of dsh-bun
+      # Only for a release: a new engine must not fail pull requests that have nothing to do with it, and between
+      # releases the submodule may be ahead of the pinned engine.
+      - name: Check that the engine is the newest release of dsh-bun, and the one that was tested
         if: github.event_name == 'push'
         env:
           GITHUB_TOKEN: ${{ github.token }}
