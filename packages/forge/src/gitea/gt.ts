@@ -62,7 +62,7 @@ export class GiteaApi {
     if ('message' in ran) return { code: ran.code === 'tool-missing' ? 'failed' : 'unknown', message: ran.message }
     if (ran.code !== 0) {
       const { code, message, status } = failureOf(ran)
-      const refused = status !== undefined && status >= 400 && status < 500
+      const refused = status !== undefined && status >= 400 && status < 500 && status !== 408
       return { code: code === 'unauthenticated' ? code : refused ? 'failed' : 'unknown', message, ...status !== undefined && { status } }
     }
     try {

@@ -18,6 +18,7 @@ export function onOneLine(text: string): string {
 /** At most `max` characters, and how many are missing. */
 export function clip(text: string, max: number): string {
   if (text.length <= max) return text
+  if (max <= 0) return `[cut here, ${text.length} more characters]`
   // Not between the two halves of a character.
   const end = /[\uD800-\uDBFF]/u.test(text[max - 1]!) ? max - 1 : max
   return `${text.slice(0, end)}\n[cut here, ${text.length - end} more characters]`
@@ -39,16 +40,27 @@ export function quickAction(text: string): string | undefined {
 
 export interface FileDiff { readonly path: string; readonly text: string }
 
+const unquote = (value: string): string => value.startsWith('"') && value.endsWith('"')
+  ? value.slice(1, -1).replaceAll(/\\(["\\])/gu, '$1')
+  : value
+
 /** One entry for each file. Lines of a file start with a space, `+`, `-` or `\`, so they cannot look like a new entry. */
 export function splitDiff(patch: string): FileDiff[] {
   return patch.split(/^(?=diff --git )/mu).filter(text => text.startsWith('diff --git ')).map((text) => {
     const body = text.indexOf('\n@@')
     const header = (body === -1 ? text : text.slice(0, body)).split('\n')
     const after = (start: string): string | undefined => header.find(line => line.startsWith(start))?.slice(start.length).replace(/\t$/u, '')
-    const path = after('+++ b/') ?? after('--- a/') ?? after('rename to ')
-      ?? after('+++ "b/')?.replace(/"$/u, '') ?? after('--- "a/')?.replace(/"$/u, '')
-      // A file without lines: `diff --git a/x b/x`, with the same name twice.
-      ?? header[0]!.slice('diff --git '.length).slice(0, (header[0]!.length - 'diff --git '.length - 1) / 2).replace(/^a\//u, '')
+    const renamed = after('rename to ')
+    const path = after('+++ b/') ?? after('--- a/') ?? (renamed !== undefined ? unquote(renamed) : undefined)
+      ?? after('+++ "b/')?.replace(/"$/u, '').replaceAll(/\\(["\\])/gu, '$1')
+      ?? after('--- "a/')?.replace(/"$/u, '').replaceAll(/\\(["\\])/gu, '$1')
+      // A file without lines: `diff --git a/x b/x` or `diff --git "a/x y" "b/x y"`, with the same name twice.
+      ?? (() => {
+        const rest = header[0]!.slice('diff --git '.length)
+        const quoted = /^"a\/((?:[^"\\]|\\.)+)" "b\/(?:[^"\\]|\\.)+"$/u.exec(rest)
+        if (quoted) return quoted[1]!.replaceAll(/\\(["\\])/gu, '$1')
+        return rest.slice(0, (rest.length - 1) / 2).replace(/^a\//u, '')
+      })()
     return { path, text: text.replace(/\n$/u, '') }
   })
 }

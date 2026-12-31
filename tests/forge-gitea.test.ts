@@ -177,8 +177,8 @@ describe('a click of the user', () => {
       expect(writes).toHaveLength(1)
       return failure?.code
     }
-    expect([await merge(missing(405)), await merge(missing(401)), await merge(missing(409)), await merge(missing(409), MIDDLE), await merge(missing(502)), await merge(LOST)])
-      .toEqual(['failed', 'unauthenticated', 'failed', 'stale', 'unknown', 'unknown'])
+    expect([await merge(missing(405)), await merge(missing(401)), await merge(missing(408)), await merge(missing(409)), await merge(missing(409), MIDDLE), await merge(missing(502)), await merge(LOST)])
+      .toEqual(['failed', 'unauthenticated', 'unknown', 'failed', 'stale', 'unknown', 'unknown'])
   })
 
   test('does not reach a server that is not in the list', async () => {
@@ -358,6 +358,7 @@ describe('a new pull request', () => {
   test('is opened once, and not when the branch has one', async () => {
     expect(await create({ [path]: { number: 30 } })).toEqual([[30, false], ['Add it']])
     expect(await create({ [path]: { number: 30 } }, { draft: true })).toEqual([[30, false], ['WIP: Add it']])
+    expect(await create({ [path]: { number: 30 } }, { draft: true, title: 'WIP: Add it' })).toEqual([[30, false], ['WIP: Add it']])
     expect(await create({ [`${at}/pulls`]: [opened] })).toEqual([[9, true], []])
     expect(await create({ [`${at}/pulls`]: missing(401) })).toEqual(['unauthenticated', []])
   })

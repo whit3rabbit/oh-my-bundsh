@@ -6,16 +6,16 @@ import { quickAction, reveal } from './text.ts'
  * a word, which also keeps the time linear: a long run of letters is looked at from its start only.
  */
 const KEYS = new RegExp([
-  String.raw`-----BEGIN [A-Z ]{0,40}PRIVATE KEY`,
+  String.raw`-----BEGIN [A-Za-z ]{0,40}PRIVATE KEY`,
   // An address with a password.
   String.raw`:\/\/[^\s/:@?#]{1,200}:[^\s/@?#]{1,200}@`,
   String.raw`(?<![\w-])(?:${[
     // Without a digit it is a name with hyphens.
-    String.raw`sk-(?=[a-z_-]{0,200}\d)[\w-]{20,}`, 'AIza[\\w-]{35,}', 'gh[opusr]_[a-z0-9]{36,}', 'github_pat_\\w{22,}', 'gl(?:pat|oas|dt|rt|rtr|cbt|ptt|ft|soat|agent|imt|ffct)-[\\w-]{20,}', 'npm_[a-z0-9]{36,}', 'hf_[a-z0-9]{30,}',
-    'A[KS]IA[A-Z0-9]{16}(?![A-Z0-9])', 'xox[abeprs]-[a-z0-9-]{10,}', '[rs]k_(?:live|test)_[a-z0-9]{16,}', 'whsec_[a-z0-9]{24,}',
+    String.raw`sk-(?=[A-Za-z_-]{0,200}\d)[\w-]{20,}`, 'AIza[\\w-]{35,}', 'gh[opusr]_[A-Za-z0-9]{36,}', 'github_pat_\\w{22,}', 'gl(?:pat|oas|dt|rt|rtr|cbt|ptt|ft|soat|agent|imt|ffct)-[\\w-]{20,}', 'npm_[A-Za-z0-9]{36,}', 'hf_[A-Za-z0-9]{30,}',
+    'A[KS]IA[A-Z0-9]{16}(?![A-Z0-9])', 'xox[abeprs]-[A-Za-z0-9-]{10,}', '[rs]k_(?:live|test)_[A-Za-z0-9]{16,}', 'whsec_[A-Za-z0-9]{24,}',
     String.raw`eyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]{8,}`,
   ].join('|')})`,
-].join('|'), 'giu')
+].join('|'), 'gu')
 
 /** Folders and files that decide what CI, Git, an editor or an agent runs, or who must review. Compared by `fold()`. */
 const FOLDERS = new Set([
@@ -40,7 +40,7 @@ const fold = (path: string): string => path.normalize('NFKC').toUpperCase().toLo
 /** Whether a file can start programs, or tell an agent what to do, once it is on the host. */
 export function isProtected(path: string): boolean {
   const parts = fold(path).split('/')
-  const name = parts.pop()!
+  const name = parts.at(-1)!
   return parts.some(part => FOLDERS.has(part)) || FILES.has(name) || STARTS.some(start => name.startsWith(start))
 }
 

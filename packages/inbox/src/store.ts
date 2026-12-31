@@ -1,12 +1,15 @@
 /** Which repositories the user added, and which entries are done. No title or text is ever written to disk. */
-import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { Database } from 'bun:sqlite'
+import { chmodSync, closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { Repository } from './shared.ts'
 
 export interface Watched { readonly key: string; readonly repository: Repository; readonly account: string; readonly done: readonly string[]; /** The cards that were made of entries, by the entry's id. */ readonly cards: Readonly<Record<string, number>> }
 
-export class InboxError extends Error {}
+export class InboxError extends Error {
+  constructor(message: string, readonly retryable = true) { super(message) }
+}
 
 const MAX_REPOSITORIES = 50
 /** An entry leaves the inbox after two weeks, or when it is closed. This is far more than one can hold. */
@@ -27,7 +30,27 @@ function watched(value: unknown): Watched {
 
 export class Store {
   readonly #file: string
-  constructor(private readonly directory: string) { this.#file = join(directory, 'inbox.json') }
+  readonly #lockFile: string
+  constructor(private readonly directory: string) {
+    this.#file = join(directory, 'inbox.json')
+    this.#lockFile = join(directory, 'inbox.lock')
+  }
+
+  /** Serializes read-modify-write across bundsh processes sharing the same home. */
+  #withLock<T>(work: () => T): T {
+    mkdirSync(this.directory, { recursive: true, mode: 0o700 })
+    closeSync(openSync(this.#lockFile, 'a', 0o600))
+    const lock = new Database(this.#lockFile, { readwrite: true, create: false })
+    try {
+      lock.run('PRAGMA busy_timeout = 5000')
+      lock.run('BEGIN EXCLUSIVE')
+      const result = work()
+      lock.run('COMMIT')
+      return result
+    } finally {
+      lock.close()
+    }
+  }
 
   /** Read each time, because another bundsh may have changed it. */
   list(): readonly Watched[] {
@@ -49,22 +72,28 @@ export class Store {
   }
 
   add(repository: Repository, account: string): void {
-    const all = this.list()
-    const key = keyOf(repository)
-    const old = all.find(entry => entry.key === key)
-    if (old === undefined && all.length >= MAX_REPOSITORIES) throw new InboxError(`The inbox holds at most ${MAX_REPOSITORIES} repositories.`)
-    this.#write([...all.filter(entry => entry !== old), { key, repository, account, done: old?.done ?? [], cards: old?.cards ?? {} }])
+    this.#withLock(() => {
+      const all = this.list()
+      const key = keyOf(repository)
+      const old = all.find(entry => entry.key === key)
+      if (old === undefined && all.length >= MAX_REPOSITORIES) throw new InboxError(`The inbox holds at most ${MAX_REPOSITORIES} repositories.`)
+      this.#write([...all.filter(entry => entry !== old), { key, repository, account, done: old?.done ?? [], cards: old?.cards ?? {} }])
+    })
   }
 
   remove(key: string): void {
-    this.#write(this.list().filter(entry => entry.key !== key))
+    this.#withLock(() => {
+      this.#write(this.list().filter(entry => entry.key !== key))
+    })
   }
 
   /** @param card - the one that was made of the entry just now. */
   mark(key: string, id: string, done: boolean, card?: number): void {
-    const all = this.list()
-    if (!all.some(entry => entry.key === key)) throw new InboxError('That repository is not in the inbox any more.')
-    this.#write(all.map(entry => entry.key !== key ? entry : { ...entry, done: [...entry.done.filter(other => other !== id), ...done ? [id] : []].slice(-MAX_DONE), ...card !== undefined && { cards: { ...entry.cards, [id]: card } } }))
+    this.#withLock(() => {
+      const all = this.list()
+      if (!all.some(entry => entry.key === key)) throw new InboxError('That repository is not in the inbox any more.')
+      this.#write(all.map(entry => entry.key !== key ? entry : { ...entry, done: [...entry.done.filter(other => other !== id), ...done ? [id] : []].slice(-MAX_DONE), ...card !== undefined && { cards: { ...entry.cards, [id]: card } } }))
+    })
   }
 
   /** Whole or not at all, and only for the user. */

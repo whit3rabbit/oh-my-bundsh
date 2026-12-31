@@ -143,10 +143,11 @@ export class Requests {
     const both = AbortSignal.any([signal, stop.signal])
     // The panel looks only while somebody follows it.
     const first = panel.follow(session, both)[Symbol.asyncIterator]()
-    const second = panel.follow(session, both)[Symbol.asyncIterator]()
+    let second: AsyncIterator<PanelState> | undefined
     try {
       await first.next()
       await panel.revisit(session.id, signal)
+      second = panel.follow(session, both)[Symbol.asyncIterator]()
       const { value } = await second.next() as { value: PanelState | undefined }
       signal.throwIfAborted()
       if (value === undefined || value.checkout.state === 'pending') throw new Error('The repository could not be read. Try again.')
@@ -156,7 +157,7 @@ export class Requests {
       return { repository: value.repository, branch: value.checkout.checkout.branch }
     } finally {
       stop.abort()
-      await Promise.allSettled([first.return?.(), second.return?.()])
+      await Promise.allSettled([first.return?.(), second?.return?.()])
     }
   }
 

@@ -34,7 +34,7 @@ The card says in our words who asks for what and where. The title and text from 
 
 ## Run an agent on an entry
 
-A run lets an agent work on an entry at once, in a Git worktree of its own. It needs the plugin [Worktrees](../worktree), which is off by default:
+A run lets an agent work on an entry at once, in a Git worktree of its own. It needs the plugin [Separate checkout](../worktree), which is off by default:
 
 ```sh
 bundsh plugin enable worktree
@@ -62,7 +62,7 @@ A run ends when the agent is done, when you press **Stop**, when it asks for som
 
 One run works at a time, over all windows and processes of `bundsh` with the same home. Tokens are counted when an answer is complete, so the last one can go over the limit. A provider that reports no tokens counts as 0.
 
-Under **Runs** are the last 20 runs: the entry, who wrote it, how it ended, the time, the tokens, the branch, and how many calls were refused. Worktrees stay until you remove them.
+Under **Runs** are the last 20 runs: the entry, who wrote it, how it ended, the time, the tokens, the branch, and how many calls were refused. Worktrees stay in `.agents/worktrees` until you remove them in the sidebar's Git tab (**Worktree > Remove this worktree**) or with `git worktree remove`.
 
 ### An answer can send something out in a browser
 
@@ -109,7 +109,7 @@ It contacts only the hosts of the repositories that you added, through `gh`, `gl
 
 ## What it stores
 
-`~/.bundsh/inbox/inbox.json`, readable only by you: the repositories, the account names, and the numbers of the entries that are done. Also which cards you made. Titles and texts stay in memory, except those of a card, which Kanban stores until you delete the card, and those of a run, which are in its session. `runs.db` beside it is the log of the runs and their limits, without any title or text: also the names of the files that a run wrote, and the address of what you sent. **Remove** deletes what is stored here about a repository, but no card and no token.
+`~/.bundsh/inbox/inbox.json`, readable only by you: the repositories, the account names, and the numbers of the entries that are done. Also which cards you made. `inbox.lock` beside it serializes updates across `bundsh` processes. Titles and texts stay in memory, except those of a card, which Kanban stores until you delete the card, and those of a run, which are in its session. `runs.db` beside it is the log of the runs and their limits, without any title or text: also the names of the files that a run wrote, and the address of what you sent. **Remove** deletes what is stored here about a repository, but no card and no token.
 
 A token is in `~/.bundsh/.credentials.yaml`, with the keys of your model providers. It is plain text that only you can read. **A session with a shell runs as you, so it could read the token too.** A run cannot, because it reads only its worktree. **Remove token** deletes it here. End it on the host as well.
 

@@ -83,7 +83,10 @@ export function apply(ctx: Context): void {
           try {
             return await run(request)
           } catch (error) {
-            return reply(error instanceof InboxError ? 400 : 500, { error: error instanceof Error ? error.message : String(error) })
+            return reply(error instanceof InboxError ? 400 : 500, {
+              error: error instanceof Error ? error.message : String(error),
+              ...error instanceof InboxError && error.retryable === false && { retryable: false },
+            })
           }
         },
       }), `bundsh-inbox: ${path}`)

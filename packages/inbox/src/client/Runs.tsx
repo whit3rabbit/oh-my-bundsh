@@ -25,11 +25,13 @@ export function useRuns(visible: boolean): { view: RunsView | undefined; error: 
     const turn = ++latest.current
     try {
       const next = await post<RunsView>(RUNS_ROUTE, wanted)
-      if (turn === latest.current) setView(next)
-      setError(undefined)
+      if (turn === latest.current) {
+        setView(next)
+        setError(undefined)
+      }
       return true
     } catch (failure) {
-      setError(messageOf(failure))
+      if (turn === latest.current) setError(messageOf(failure))
       return false
     }
   }, [])
@@ -129,7 +131,7 @@ function LimitsForm({ limits, change, close }: { limits: Limits; change: (change
   )
 }
 
-function RunRow({ run, stop, openSession, send }: { run: Run; stop: () => void; openSession: (id: string) => void; send: ((kind: 'reply' | 'draft') => void) | undefined }): ReactNode {
+function RunRow({ run, stopping, stop, openSession, send }: { run: Run; stopping: boolean; stop: () => void; openSession: (id: string) => void; send: ((kind: 'reply' | 'draft') => void) | undefined }): ReactNode {
   const works = run.endedAt === null
   const minutes = Math.round(((run.endedAt ?? Date.now()) - run.startedAt) / 60_000)
   return (
@@ -138,7 +140,7 @@ function RunRow({ run, stop, openSession, send }: { run: Run; stop: () => void; 
         <Tag>{NAMES[run.status]}</Tag>
         <span className={css.title}>{run.what}</span>
         <span className={css.last} />
-        {works && <Button variant="outline" size="sm" className={css.error} onClick={stop} aria-label={`Stop: ${run.what}`}>Stop</Button>}
+        {works && <Button variant="outline" size="sm" className={css.error} disabled={stopping} onClick={stop} aria-label={`Stop: ${run.what}`}>Stop</Button>}
         {send && !works && run.branch !== null && canSend(run.reply) && <Button variant="outline" size="sm" onClick={() => { send('reply') }} aria-label={`Answer: ${run.what}`}>Answer…</Button>}
         {send && !works && run.branch !== null && run.files > 0 && canSend(run.draft) && <Button variant="outline" size="sm" onClick={() => { send('draft') }} aria-label={`Open a draft: ${run.what}`}>Open a draft…</Button>}
         {run.branch !== null && <Button variant="outline" size="sm" onClick={() => { openSession(run.session) }} aria-label={`Open session: ${run.what}`}>Open session</Button>}
@@ -155,12 +157,19 @@ function RunRow({ run, stop, openSession, send }: { run: Run; stop: () => void; 
 export function Runs({ view, bots, error, change, openSession }: { view: RunsView; /** The repositories with a token. */ bots: ReadonlySet<string>; error: string | undefined; change: (change: RunChange) => Promise<boolean>; openSession: (id: string) => void }): ReactNode {
   const [editing, setEditing] = useState(false)
   const [sending, setSending] = useState<{ run: Run; kind: 'reply' | 'draft' }>()
+  const [stopping, setStopping] = useState<ReadonlySet<number>>(() => new Set())
   const { limits, used } = view
+  const stop = (id: number): void => {
+    setStopping(old => new Set(old).add(id))
+    void change({ action: 'stop', run: id }).finally(() => {
+      setStopping((old) => { const next = new Set(old); next.delete(id); return next })
+    })
+  }
   return (
     <section className={css.sources}>
       <h2>Runs</h2>
       {error && <p role="alert" className={css.error}>{error}</p>}
-      {!view.available && <p className={css.note}>To let an agent work on an entry, turn on the plugin Worktrees: bundsh plugin enable worktree</p>}
+      {!view.available && <p className={css.note}>To let an agent work on an entry, turn on the plugin Separate checkout: bundsh plugin enable worktree</p>}
       {view.available && view.workspaces.length === 0 && <p className={css.note}>To let an agent work on an entry, first open the folder of its repository as a workspace.</p>}
       {editing
         ? <LimitsForm limits={limits} change={change} close={() => { setEditing(false) }} />
@@ -171,8 +180,9 @@ export function Runs({ view, bots, error, change, openSession }: { view: RunsVie
           </div>
         )}
       {view.runs.length > 0 && <p className={css.warning} role="note">{IMAGES.replace('its session', 'the session of a run')}</p>}
+      {view.runs.some(run => run.branch !== null) && <p className={css.note}>Worktrees stay in .agents/worktrees until you remove them in the sidebar&apos;s Git tab (Worktree &gt; Remove this worktree) or with <code>git worktree remove</code>.</p>}
       <ul className={css.list}>
-        {view.runs.map(run => <RunRow key={run.id} run={run} stop={() => { void change({ action: 'stop', run: run.id }) }} openSession={openSession} send={bots.has(run.repository) ? (kind) => { setSending({ run, kind }) } : undefined} />)}
+        {view.runs.map(run => <RunRow key={run.id} run={run} stopping={stopping.has(run.id)} stop={() => { stop(run.id) }} openSession={openSession} send={bots.has(run.repository) ? (kind) => { setSending({ run, kind }) } : undefined} />)}
       </ul>
       {sending && <SendDialog key={`${sending.run.id} ${sending.kind}`} run={sending.run} kind={sending.kind} onClose={() => { setSending(undefined) }} onSent={() => { void change({ action: 'view' }) }} />}
     </section>

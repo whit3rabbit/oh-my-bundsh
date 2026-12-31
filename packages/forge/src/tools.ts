@@ -94,7 +94,24 @@ async function threads({ forge }: Requests, ref: Ref, path: string | undefined, 
       `Thread ${thread.id} on ${thread.path}${lines(thread)}${thread.resolved ? ', resolved' : ''}`,
       ...thread.comments.map(({ author, createdAt, body }) => `${by(author)}, ${createdAt}:\n${clip(body, MAX_COMMENT)}`),
     ].join('\n'))
-  const { text, left } = fill(blocks, path === undefined ? MAX_RESULT * 0.6 : MAX_RESULT)
+  const budget = path === undefined ? MAX_RESULT * 0.6 : MAX_RESULT
+  const taken: string[] = []
+  let room = budget
+  let left = 0
+  for (const block of blocks) {
+    const cost = block.length + (taken.length > 0 ? 2 : 0)
+    if (cost <= room) {
+      room -= cost
+      taken.push(block)
+    } else {
+      left++
+    }
+  }
+  if (taken.length === 0 && blocks.length > 0) {
+    taken.push(clip(blocks[0]!, budget))
+    left = blocks.length - 1
+  }
+  const text = taken.join('\n\n')
   const parts = [blocks.length === 0 ? 'No review threads.' : text]
   if (left > 0) parts.push(`(${left} more threads are too long to show here. Read the threads of one file with \`path\`.)`)
   if (found.truncated) parts.push('(The host has more threads than were read.)')
@@ -114,13 +131,15 @@ async function failures({ forge }: Requests, ref: Ref, signal: AbortSignal): Pro
   const { failures: failed, truncated } = good(await forge.status.fetchCheckFailures(ref, signal))
   if (failed.length === 0) return 'No check failed.'
   // Each gets its share, so that one long log does not push out the others.
-  const share = Math.floor(MAX_RESULT / failed.length) - 500
+  const share = Math.max(200, Math.floor(MAX_RESULT / failed.length) - 500)
   const blocks = failed.map(({ check, annotations, log, logFailure }) => clip([
     `Check: ${check.name}`,
     ...annotations.map(({ path, line, title, message }) => `${path}${line === null ? '' : `:${line}`}: ${title ? `${title}: ` : ''}${clip(message, 1_000)}`),
     log === null ? `No log${logFailure ? `: ${logFailure.message}` : '.'}` : `${log.truncated ? 'Part of the log' : 'Log'}:\n${log.text}`,
   ].join('\n'), share))
-  return `${blocks.join('\n\n')}${truncated ? '\n\n(More checks failed than are listed.)' : ''}`
+  const { text, left } = fill(blocks, MAX_RESULT)
+  const extra = left > 0 ? `\n\n(${left} more failed checks are too long to show here.)` : ''
+  return `${text}${extra}${truncated ? '\n\n(More checks failed than are listed.)' : ''}`
 }
 
 /** An answer that does not tell whether the host did it must not lead to doing it twice. */

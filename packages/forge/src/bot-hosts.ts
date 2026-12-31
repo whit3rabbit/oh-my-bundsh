@@ -2,7 +2,7 @@
  * The few requests that the bot makes, for each kind of host. A commit is made by the host from the content of its files,
  * so no Git runs here that could start a hook or filter of the repository, or use the user's sign-in.
  */
-import type { ChangedFile, Thread } from './bot.ts'
+import { BotError, type ChangedFile, type Thread } from './bot.ts'
 import type { Repository } from './requests.ts'
 import { fields, list, text, web } from './gitea/read.ts'
 
@@ -102,15 +102,16 @@ function github(root: string, ask: Ask): Api {
       const top = need(fields(fields(commit).tree).sha, 'tree')
       // Folder by folder, since the list of a whole repository can be cut off. Only this tells the mode of a file.
       const folders = new Map<string, Promise<Map<string, { sha: string; mode: string }>>>()
-      const open = (tree: string): Promise<Map<string, { sha: string; mode: string }>> => {
+      const open = (tree: string, stop: AbortSignal): Promise<Map<string, { sha: string; mode: string }>> => {
         const known = folders.get(tree)
         if (known) return known
-        const reading = ask('GET', `${root}/git/trees/${tree}`, undefined, signal).then((answer) => {
+        const reading = ask('GET', `${root}/git/trees/${tree}`, undefined, stop).then((answer) => {
           const { tree: entries, truncated } = fields(answer)
           if (truncated === true) throw new Error('A folder of the repository has too many files.')
           return new Map(list(entries).map(entry => [need(entry.path, 'name'), { sha: need(entry.sha, 'id'), mode: need(entry.mode, 'mode') }]))
         })
         folders.set(tree, reading)
+        reading.catch(() => { if (folders.get(tree) === reading) folders.delete(tree) })
         return reading
       }
       return {
@@ -118,7 +119,7 @@ function github(root: string, ask: Ask): Api {
         async file(path, stop) {
           let at = { sha: top, mode: '040000' }
           for (const part of path.split('/')) {
-            const next = at.mode === '040000' ? (await open(at.sha)).get(part) : undefined
+            const next = at.mode === '040000' ? (await open(at.sha, stop)).get(part) : undefined
             if (next === undefined) return undefined
             at = next
           }
@@ -129,7 +130,7 @@ function github(root: string, ask: Ask): Api {
       }
     },
     async ahead(target, sha, signal) {
-      return Number(fields(await ask('GET', `${root}/compare/${encodeURIComponent(target)}...${sha}?per_page=1`, undefined, signal)).ahead_by) || 0
+      return Number(fields(await ask('GET', `${root}/compare/${pathOf(target)}...${sha}?per_page=1`, undefined, signal)).ahead_by) || 0
     },
     async push(from, branch, message, files, signal) {
       // Nobody sees any of this before the last step makes the branch, which fails if there is one.
@@ -161,7 +162,7 @@ function gitea(root: string, ask: Ask): Api {
       }
     },
     async ahead(target, sha, signal) {
-      return Number(fields(await ask('GET', `${root}/compare/${encodeURIComponent(target)}...${sha}`, undefined, signal)).total_commits) || 0
+      return Number(fields(await ask('GET', `${root}/compare/${pathOf(target)}...${sha}`, undefined, signal)).total_commits) || 0
     },
     async push(from, branch, message, files, signal) {
       // Its commits start from a branch, never from a commit, so the branch comes first. This fails if there is one.
@@ -173,11 +174,12 @@ function gitea(root: string, ask: Ask): Api {
         }, signal)
       } catch (error) {
         // Not certain any more: there is a new branch.
-        throw new Error(`The branch ${branch} was made, but may be without the changes: ${error instanceof Error ? error.message : String(error)}`)
+        throw new BotError(`The branch ${branch} was made, but may be without the changes: ${error instanceof Error ? error.message : String(error)}`, 'branch')
       }
     },
     async draft(head, base, title, body, signal) {
-      return web(fields(await ask('POST', `${root}/pulls`, { title: `WIP: ${title}`, body, head, base }, signal)).html_url) ?? ''
+      const draftTitle = /^\s*(?:\[wip\]|wip:|\[draft\]|draft:)\s*/iu.test(title) ? title : `WIP: ${title}`
+      return web(fields(await ask('POST', `${root}/pulls`, { title: draftTitle, body, head, base }, signal)).html_url) ?? ''
     },
   }
 }
@@ -187,15 +189,24 @@ const MAINTAINER = 40
 
 function gitlab(root: string, ask: Ask): Api {
   const about = async (signal: AbortSignal): Promise<Readonly<Record<string, unknown>>> => fields(await ask('GET', root, undefined, signal))
+  let userRead: Promise<Readonly<Record<string, unknown>>> | undefined
+  const currentUser = (signal: AbortSignal): Promise<Readonly<Record<string, unknown>>> => {
+    if (userRead === undefined) {
+      const reading = ask('GET', 'user', undefined, signal).then(fields)
+      userRead = reading
+      reading.catch(() => { if (userRead === reading) userRead = undefined })
+    }
+    return userRead
+  }
   return {
     async who(signal) {
-      const user = fields(await ask('GET', 'user', undefined, signal))
+      const user = await currentUser(signal)
       return { login: need(user.username, 'account'), admin: user.is_admin === true }
     },
     async isAdmin(signal) {
       // `permissions` of the project leaves out groups that were invited. This is the level that GitLab enforces, from all
       // of them. An account finds itself here if it is a member in any way, so "not found" is no answer to trust.
-      const id = Number(fields(await ask('GET', 'user', undefined, signal)).id)
+      const id = Number((await currentUser(signal)).id)
       if (!Number.isSafeInteger(id)) return undefined
       const member = await orMissing(ask('GET', `${root}/members/all/${id}`, undefined, signal))
       const { id: found, access_level: level } = fields(member)
@@ -204,18 +215,51 @@ function gitlab(root: string, ask: Ask): Api {
     async comment({ number, request }, body, signal) {
       const kind = request ? 'merge_requests' : 'issues'
       const { id } = fields(await ask('POST', `${root}/${kind}/${number}/notes`, { body }, signal))
+      const noteId = typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : undefined
       const page = web((fields(await ask('GET', `${root}/${kind}/${number}`, undefined, signal).catch(() => ({})))).web_url)
-      return page === null ? '' : `${page}#note_${Number(id)}`
+      return page === null ? '' : noteId === undefined ? page : `${page}#note_${noteId}`
     },
     async base(sha, signal) {
       if (await orMissing(ask('GET', `${root}/repository/commits/${sha}`, undefined, signal)) === undefined) return undefined
+      const folders = new Map<string, Promise<Map<string, string>>>()
+      const open = (dir: string, stop: AbortSignal): Promise<Map<string, string>> => {
+        const known = folders.get(dir)
+        if (known) return known
+        const reading = (async () => {
+          const entries = new Map<string, string>()
+          const prefix = dir === '' ? '' : `&path=${encodeURIComponent(dir)}`
+          for (let page = 1; page <= 10; page++) {
+            const answer = await orMissing(ask('GET', `${root}/repository/tree?ref=${sha}${prefix}&per_page=100&page=${page}`, undefined, stop))
+            if (answer === undefined) return entries
+            const items = list(answer)
+            for (const entry of items) entries.set(need(entry.name, 'name'), need(entry.mode, 'mode'))
+            if (items.length < 100) return entries
+          }
+          throw new Error('A folder of the repository has too many files.')
+        })()
+        folders.set(dir, reading)
+        reading.catch(() => { if (folders.get(dir) === reading) folders.delete(dir) })
+        return reading
+      }
       return {
         sha, target: need((await about(signal)).default_branch, 'default branch'),
         async file(path, stop) {
+          const parts = path.split('/')
+          const name = parts.pop()!
+          let dir = ''
+          for (const segment of parts) {
+            const segMode = (await open(dir, stop)).get(segment)
+            if (segMode === undefined) return undefined
+            if (segMode !== '040000') throw new Error(`${path} is no usual file on the host.`)
+            dir = dir === '' ? segment : `${dir}/${segment}`
+          }
+          const mode = (await open(dir, stop)).get(name)
+          if (mode === undefined) return undefined
+          if (mode !== '100644' && mode !== '100755') throw new Error(`${path} is no usual file on the host.`)
           const answer = await orMissing(ask('GET', `${root}/repository/files/${encodeURIComponent(path)}?ref=${sha}`, undefined, stop))
           if (answer === undefined) return undefined
           const found = fields(answer)
-          return { sha: need(found.blob_id, 'id'), mode: '', text: found.size === 0 ? '' : decode(found.content, path) }
+          return { sha: need(found.blob_id, 'id'), mode, text: found.size === 0 ? '' : decode(found.content, path) }
         },
       }
     },
@@ -230,7 +274,8 @@ function gitlab(root: string, ask: Ask): Api {
       }, signal)
     },
     async draft(source, target, title, body, signal) {
-      return web(fields(await ask('POST', `${root}/merge_requests`, { source_branch: source, target_branch: target, title: `Draft: ${title}`, description: body }, signal)).web_url) ?? ''
+      const draftTitle = /^\s*(?:\[draft\]|draft:|\(draft\)|wip:)\s*/iu.test(title) ? title : `Draft: ${title}`
+      return web(fields(await ask('POST', `${root}/merge_requests`, { source_branch: source, target_branch: target, title: draftTitle, description: body }, signal)).web_url) ?? ''
     },
   }
 }

@@ -102,7 +102,7 @@ profiles/bundsh/    package.json (which bundles load), cordis.patch.yml (the use
 auto/               the local model, whether auto mode is on, and a log of scores without commands, written by the auto plugin
 code-review/        the last report of each session, written by the code-review plugin
 compact.json        /autocompact settings (enabled, window, pct, mode), written by the compact plugin
-inbox/              inbox.json, the repositories of the inbox, the ids of what is done and the numbers of their cards, without any text, written by the inbox plugin. runs.db, the log and limits of its runs, and run.lock, held while one works
+inbox/              inbox.json, the repositories of the inbox, the ids of what is done and the numbers of their cards, without any text, written by the inbox plugin, with inbox.lock serializing updates across processes. runs.db, the log and limits of its runs, and run.lock, held while one works
 kanban/             board.db, the boards of all workspaces, written by the kanban plugin
 lsp.{json,yaml,yml} optional user language server config (and hidden .lsp.* variants), read by the lsp plugin
 lsp/<server>/       the only place, besides the temporary directory, that a language server may write to (cache/, data/, state/)

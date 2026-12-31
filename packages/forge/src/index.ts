@@ -119,16 +119,34 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
   })
 
   let last = Promise.resolve()
+  let applied = hosts()
+  const sameList = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((value, index) => value === b[index])
   ctx.on('loader/volatile-update' as never, (() => {
     // One after the other: a host that moves from one list to the other must be free before the next provider takes it.
     last = last.then(async () => {
-      const serve = (provider: EngineProvider, list: readonly string[]): Promise<void> => loader.resolve(providers.get(provider)!).update({ config: { hosts: [...list] } })
       const now = hosts()
-      gitea?.serve([PUBLIC.gitea])
-      await serve('gitlab', [PUBLIC.gitlab])
-      await serve('github', now.github)
-      await serve('gitlab', now.gitlab)
-      gitea?.serve(now.gitea)
+      if (sameList(applied.github, now.github) && sameList(applied.gitlab, now.gitlab) && sameList(applied.gitea, now.gitea)) return
+      const serve = async (provider: EngineProvider, list: readonly string[]): Promise<void> => {
+        await loader.resolve(providers.get(provider)!).update({ config: { hosts: [...list] } })
+        applied = { ...applied, [provider]: list }
+      }
+      const setGitea = (list: readonly string[]): void => {
+        if (!gitea) return
+        gitea.serve(list)
+        applied = { ...applied, gitea: list }
+      }
+      // Shrink first: keep every host that stays in the same provider online, and release only hosts that leave.
+      const giteaKeep = applied.gitea.filter(host => now.gitea.includes(host))
+      if (!sameList(applied.gitea, giteaKeep)) setGitea(giteaKeep)
+      for (const provider of ['github', 'gitlab'] as const) {
+        const keep = applied[provider].filter(host => now[provider].includes(host))
+        if (!sameList(applied[provider], keep)) await serve(provider, keep)
+      }
+      // Then grow each provider to its full new list.
+      for (const provider of ['github', 'gitlab'] as const) {
+        if (!sameList(applied[provider], now[provider])) await serve(provider, now[provider])
+      }
+      if (!sameList(applied.gitea, now.gitea)) setGitea(now.gitea)
     }).catch((error: unknown) => { ctx.logger.warn(`forge: the new hosts are not in use: ${String(error)}`) })
   }) as never)
 }

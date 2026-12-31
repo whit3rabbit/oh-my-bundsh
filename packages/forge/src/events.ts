@@ -133,7 +133,7 @@ async function github(get: Get, repository: Repository, since: string): Promise<
     pages(get, `${root}/issues?state=all&${query}`, 100), pages(get, `${root}/issues/comments?${query}`, 100), pages(get, `${root}/pulls/comments?${query}`, 100),
   ])
   return joined([
-    ...subjects.entries.flatMap(it => event({ id: it.number, prefix: 'subject', number: it.number, request: 'pull_request' in it, title: it.title, open: it.state === 'open', url: it.html_url, author: it.user, assignees: it.assignees, body: it.body, at: it.created_at })),
+    ...subjects.entries.flatMap(it => event({ id: it.number, prefix: 'subject', number: it.number, request: it.pull_request != null, title: it.title, open: it.state === 'open', url: it.html_url, author: it.user, assignees: it.assignees, body: it.body, at: it.created_at })),
     ...comments.entries.flatMap(it => event({ id: it.id, prefix: 'comment', number: numberIn(it.issue_url), request: (text(it.html_url) ?? '').includes('/pull/'), url: it.html_url, author: it.user, body: it.body, at: it.created_at, changed: it.updated_at })),
     ...lines.entries.flatMap(it => event({ id: it.id, prefix: 'line', number: numberIn(it.pull_request_url), request: true, url: it.html_url, author: it.user, body: it.body, at: it.created_at, changed: it.updated_at })),
   ], subjects.truncated || comments.truncated || lines.truncated)
@@ -148,7 +148,10 @@ async function gitea(get: Get, repository: Repository, since: string): Promise<E
   ])
   return joined([
     ...subjects.entries.flatMap(it => event({ id: it.number, prefix: 'subject', number: it.number, request: typeof it.pull_request === 'object' && it.pull_request !== null, title: it.title, open: it.state === 'open', url: it.html_url, author: it.user, assignees: it.assignees, body: it.body, at: it.created_at })),
-    ...comments.entries.flatMap(it => event({ id: it.id, prefix: 'comment', number: numberIn(text(it.issue_url) ?? it.pull_request_url), request: text(it.issue_url) === null, url: it.html_url, author: it.user, body: it.body, at: it.created_at, changed: it.updated_at })),
+    ...comments.entries.flatMap((it) => {
+      const pr = text(it.pull_request_url)
+      return event({ id: it.id, prefix: 'comment', number: numberIn(pr ?? it.issue_url), request: pr !== null || (text(it.html_url) ?? '').includes('/pulls/'), url: it.html_url, author: it.user, body: it.body, at: it.created_at, changed: it.updated_at })
+    }),
   ], subjects.truncated || comments.truncated)
 }
 

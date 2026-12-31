@@ -37,7 +37,9 @@ function Row({ source, item, boards, busy, mark, makeCard, run }: { source: Sour
     <li className={css.item} data-done={item.done || undefined}>
       <div className={css.bar}>
         <Tag>{item.reason === 'mention' ? 'Mention' : 'Assigned'}</Tag>
-        <a className={css.title} href={item.url} target="_blank" rel="noopener noreferrer">{item.title || reference}</a>
+        {/^https?:\/\//iu.test(item.url)
+          ? <a className={css.title} href={item.url} target="_blank" rel="noopener noreferrer">{item.title || reference}</a>
+          : <span className={css.title}>{item.title || reference}</span>}
         <span className={css.last} />
         {run && <Button variant="outline" size="sm" disabled={busy} onClick={run} aria-label={`Run: ${item.title || reference}`}>Run…</Button>}
         {item.card === null && boards.length > 0 && !choosing && <Button variant="outline" size="sm" disabled={busy} onClick={() => { setChoosing(true) }} aria-label={`Make a card: ${item.title || reference}`}>Make a card</Button>}

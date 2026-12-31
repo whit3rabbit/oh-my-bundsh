@@ -34,14 +34,15 @@ describe('a mention', () => {
   })
 
   test('is in what the author wrote, not in a quote, in code or in a hidden comment', () => {
-    for (const text of ['> @helper go\n\nNo.', '`@helper`', '```\n@helper\n```', '~~~sh\n@helper\n```\n@helper\n~~~', '<!-- @helper -->', '<!-- never closed @helper']) expect([text, mentions(text, 'helper')]).toEqual([text, false])
+    for (const text of ['> @helper go\n\nNo.', '`@helper`', '``@helper``', '`` `@helper` ``', '```\n@helper\n```', '```\n```ts\n@helper\n```\n', '~~~sh\n@helper\n```\n@helper\n~~~', '<!-- @helper -->', '<!-- never closed @helper']) expect([text, mentions(text, 'helper')]).toEqual([text, false])
     expect(mentions('> old\n@helper new', 'helper')).toBe(true)
     expect(mentions('```\ncode\n```\n@helper', 'helper')).toBe(true)
+    expect(mentions('```html\n<!-- unclosed\n```\n@helper', 'helper')).toBe(true)
     expect(ownWords('a <!-- b --> c <!-- d -->e')).toBe('a  c e')
   })
 
   test('is found in time that grows with the text only', () => {
-    for (const part of ['<!--', '`', '> ', '```\n', '@', '@helper', '-->', '~~~ `\n']) {
+    for (const part of ['<!--', '`', '`` ` ', '> ', '```\n', '@', '@helper', '-->', '~~~ `\n']) {
       const started = performance.now()
       mentions(part.repeat(200_000 / part.length), 'helper')
       expect([part, performance.now() - started < 1_000]).toEqual([part, true])
@@ -138,6 +139,25 @@ describe('a check', () => {
     for (const account of ['', '@', 'a b', 'a/b', '$(id)']) expect(() => { box.change({ action: 'add', address: 'a', account }) }).toThrow('name of one account')
     expect(store.list()).toEqual([])
   })
+
+  test('aborts an in-flight check when the repository is removed', async () => {
+    let finish!: () => void
+    let aborted = false
+    const { box } = inbox(async (_repo, _since, sig) => {
+      sig.addEventListener('abort', () => { aborted = true })
+      await new Promise<void>((resolve) => { finish = resolve })
+      return { events: [event()], truncated: false }
+    })
+    box.change({ action: 'add', address: 'a', account: 'helper' })
+    const reading = box.read(true)
+    await Bun.sleep(10)
+    box.change({ action: 'remove', key: 'github.com/team/a' })
+    expect(aborted).toBe(true)
+    finish()
+    await reading
+    box.change({ action: 'add', address: 'a', account: 'helper' })
+    expect(() => box.entry('github.com/team/a', 'comment:1')).toThrow('not in the inbox')
+  })
 })
 
 describe('a card', () => {
@@ -173,6 +193,10 @@ describe('a card', () => {
   })
 
   test('disarms what the engine would expand in a message of the user, in every field of the host', () => {
+    const longRepo = { ...demo, owner: 'a'.repeat(80), name: 'b'.repeat(80) }
+    const longCard = cardOf(longRepo, 'a'.repeat(80), 'mention', event({ author: { id: '1', login: 'c'.repeat(80), bot: false } }))
+    expect(longCard.title.length).toBeLessThanOrEqual(200)
+    expect(longCard.title).toEndWith('…')
     const odd = 'dsh-session:abc @[a](dsh-session:!) @[b](dsh-plugin:@x/y) DSH-Plugin:z'
     const { title, body } = cardOf({ ...demo, name: 'dsh-session' }, 'helper', 'mention', event({ title: `/deploy ${odd}`, url: 'https://github.com/dsh-session:abc', body: `/a /b-c\n/d\t${odd} /usr/bin 5/8 a/b https://x.example/y` }))
     for (const text of [title, body]) {
