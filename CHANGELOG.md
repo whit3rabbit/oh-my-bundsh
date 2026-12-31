@@ -41,7 +41,7 @@ Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your 
 
 ### Changed
 
-- The engine is now `v0.4.1-alpha.1-bun1.5.0-r2-privacy`. New sessions start in **Agent Mode**, where the model works through small programs that call its tools, instead of one tool at a time. The old Standard mode is now called Legacy and is off: turn it on under **Settings > Session modes > Advanced settings**. Your existing sessions keep the mode they had. The Creator mode is gone, and its sessions go on in Legacy
+- The engine is now `v0.4.1-alpha.1-bun1.5.0-r3-privacy`. New sessions start in **Agent Mode**, where the model works through small programs that call its tools, instead of one tool at a time. The old Standard mode is now called Legacy and is off: turn it on under **Settings > Session modes > Advanced settings**. Your existing sessions keep the mode they had. The Creator mode is gone, and its sessions go on in Legacy
 - The engine's list of models lost 22 entries, most of them on Amazon Bedrock. If a session or setting uses one, choose another model under **Settings > Models**. [Which ones](https://github.com/whit3rabbit/dsh-bun/blob/v0.4.1-alpha.1-bun1.5.0-privacy/docs/upgrade-guide/v0.4.1-alpha.1/pi-ai-1-12-model-catalog/guide.md)
 - The language servers for Zig, Gleam, Odin, Terraform and Nix are off until you turn them on, because they can run code from the project you open. To turn one on, put `{ "servers": { "zig": { "disabled": false } } }` in `~/.bundsh/lsp.json`, with `gleam`, `odin`, `terraform` or `nix` for the others, and run `/lsp reload`. [Why](packages/lsp/README.md#safety)
 - Worktrees no longer need a plugin that is off. `/fork --worktree`, tasks that ask for a worktree, and runs of the inbox work at once. They need **Project picker**, which is on
@@ -74,6 +74,7 @@ Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your 
 - Changes: the **Session** view shows an edit as the agent wrote it. Until now `$$` or `$&` in the new text was altered, also in what **Add to message** quotes, an edit that replaces every match showed only the first, and a write that was refused counted as the text before
 - Files: a file with `$$` or `$&` in its name opens in VS Code, Cursor, Zed or an editor of your own. Until now they were asked for a different file. Messages in the sidebar show such names of files and branches correctly
 - `/undo` no longer deletes a file that was there before the turn, such as an ignored `.env.local` after the agent changed `.gitignore`. It also goes on to an older turn when nothing of the newest one can be put back
+- `/undo` and the list of changed files no longer miss an edit that keeps a file's size and comes within a second of a commit or another Git command. Until now the turn could be recorded without it
 - Compaction in the mode `full` no longer loses a short message of yours because a later one starts with the same words
 - Kanban: a card stays in **Running** while a helper agent of its session still works. Until now it went to **Review** as soon as the session waited for its helper, so it could be started a second time in the same folder
 - Kanban: a card goes on when you answer its session right after it blocked the card, instead of staying in **Blocked**
