@@ -1,12 +1,12 @@
 # @bundsh/providers
 
-A list of more than 300 local servers, gateways and hosted services to choose your model provider from, each with its address already filled in. Search it under **Settings → Providers**, or use the same list on the engine's own page: **Settings → Models → Add endpoint**.
+A list of more than 300 local servers, gateways and hosted services to choose your model provider from, each with its address already filled in. Search it under **Settings → Providers**, or use the same list, without the subscriptions that bundsh signs in to, on the engine's own page: **Settings → Models → Add endpoint**.
 
 | Group | Providers | You enter |
 | --- | --- | --- |
 | Local servers | Ollama, LM Studio, llama.cpp, vLLM, Llamafile, oobabooga, GPT4All, NVIDIA Triton and others | Models. For TabbyAPI and Jan, a key too |
 | Gateways | OpenRouter, Vercel AI Gateway, LiteLLM, Kilo Gateway and many others | A key, except for LiteLLM, Bifrost and OmniRoute, which you run yourself, and Kilo's free models |
-| Hosted | OpenAI, Anthropic, Groq, DeepInfra, Mistral and many others | A key |
+| Hosted | OpenAI, Anthropic, Groq, DeepInfra, Mistral and many others | A key, or a [sign-in](#subscription-sign-ins) for some subscriptions |
 
 It is on by default. To turn it off, run `bundsh plugin disable providers` and restart `bundsh`.
 
@@ -69,22 +69,22 @@ Zen (pay for what you use) and Go (subscription) are both in the list. Create a 
 
 ## Subscription sign-ins
 
-Some providers sell a plan for a tool of their own. For these, open the provider, accept the warning, click **Start sign-in** and finish in the browser. Then choose models and click **Save**. All of them are tagged `unofficial`, except xAI and Kimi For Coding, which also take a key.
+Some providers sell a plan for a tool of their own. For these, open the provider, accept the warning, click **Start sign-in** and finish in the browser. Then choose models and click **Save**. All of them are tagged `unofficial`, except xAI and Kimi Code, which also take a key.
 
 - **The provider may object.** You use the plan outside the tool it was sold with. The terms may forbid that, and the provider may refuse, slow down or restrict your account. bundsh does not pose as another program and does not change your messages to get around this. An error of the provider is shown as it is.
-- **The engine** signs in to OpenAI Codex (ChatGPT), GitHub Copilot, xAI (SuperGrok or X Premium) and Kimi For Coding, and renews these sign-ins.
+- **The engine** signs in to OpenAI Codex (ChatGPT), GitHub Copilot, xAI (SuperGrok or X Premium) and Kimi Code, and renews these sign-ins.
 - **bundsh** signs in to MiniMax Coding Plan, Kilo Code, Cline, Mistral Vibe, Openference and InfCode. **Not tested with real accounts:** the steps come from [OmniRoute](THIRD-PARTY-NOTICES.md), and tests use a stand-in for each provider.
 - **Openference asks you to allow "OmniRoute"**, because bundsh uses the client which that program registered.
 - **Use a saved credential** takes a token that you copied from the provider's own tool. Only MiniMax and Mistral have it, because the others have no way to check one. bundsh never reads the files or keychain of another program.
 - **For a MiniMax account in China**, start bundsh with `MINIMAX_CODE_REGION=cn`.
-- **Where the token goes:** into the engine's credential store, and from there only to the provider's address in our list. You cannot change the Base URL of these providers, and with another address in the settings file, no message is sent.
+- **Where the token goes:** into the engine's credential store. For the six that bundsh signs in to, it goes from there only to the provider's address in our list. You cannot change their Base URL, and with another address in the settings file, no message is sent. For the four that the engine signs in to, you can set another Base URL, and your sign-in is then used there.
 - **Renewal** happens when you send a message and the token has less than a minute left, never in the background. If it fails after the token has expired, the message ends with an error that says why.
 - **Sign out** deletes the stored token. Removing a provider that bundsh signs in to does so too. Neither one tells the provider, so also end the session on its website if you lost the computer.
 - The models of these providers are a fixed list, updated with bundsh. You can add others by their ID.
 
 ## Behavior
 
-- The plugin contacts nothing at startup and adds no model. The page goes online only when you click **Fetch models**, **Refresh**, **Refresh all** or a sign-in, never on a schedule (for the 35 services whose models the engine ships, the list is there without that, except for OpenRouter).
+- The plugin contacts nothing at startup and adds no model. The page goes online only when you click **Fetch models**, **Refresh**, **Refresh all**, a sign-in or **Use it** below a saved credential, never on a schedule (for the 37 services whose models the engine ships, the list is there without that, except for OpenRouter).
 - Local servers are not searched for. Each entry has the server's default address on this machine; change it if yours differs.
 - **Load local models with a context of at least 32K tokens.** The first message of a new session is about 15,000 tokens before you add anything, so a server set to 4K or 8K cannot run the agent. The context in the form must match the server, and does not change it. Ollama [starts with 4K](https://docs.ollama.com/context-length) on a computer with less than 24 GiB of video memory. Raise it with the slider in the settings of its app, or with `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`.
 - Some entries are labeled "China-based company". The engine's privacy settings hide a part of them, and this list shows them again. The label says where the company is based, not where its servers are.
@@ -105,7 +105,7 @@ The engine knows about 620 models, but uses that only for the company that it sh
 ## For developers
 
 - The browser gets the providers from `/api/bundsh-providers/catalog`, the icons from `/api/bundsh-providers/icons/<slug>.svg`, and prices and facts of models from `/api/bundsh-providers/models`. These routes are local and need the page's sign-in. The last one asks the optional service `bundshModelList` of `@bundsh/session-info`, because plugins may not import each other.
-- Custom headers are stored under `providers.<id>.headers` in the `llm-pi-ai` settings. One entry comes with a header, Meldport (`X-Meldport-Funding: promo`). The form fills it in, and the plugin also adds it through `llm-pi-ai/request-headers` when the request does not set it.
+- Custom headers are stored under `providers.<id>.headers` in the `llm-pi-ai` settings. Two entries come with a header: Meldport (`X-Meldport-Funding: promo`) and Kilo Code (`X-KILOCODE-EDITORNAME: bundsh`). The form fills it in, and the plugin also adds it through `llm-pi-ai/request-headers` when the request does not set it.
 - `src/model-facts.generated.ts` comes from the model catalog of the engine's submodule. Only what all hosts agree on is in it. The form of a request, such as `thinkingFormat`, depends on the host and not on the model, so the page never guesses it from a name.
 - The conversion from OmniRoute drops headers that pose as another app or name one (`User-Agent`, `HTTP-Referer`, `X-Title`, `X-Pplx-Integration`), and referral parameters that name OmniRoute (`utm_source`, `aff` and others). No address in the list has a parameter now.
 - The list on the Models page needs an engine with `ctx.piAiProviders.offer()`. With an older one, **Settings → Providers** still works.

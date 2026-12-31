@@ -167,7 +167,7 @@ export function InboxPage({ openSession }: PageInjected): ReactNode {
           <h2>Repositories</h2>
           <p className={css.note}>
             The inbox shows comments and new issues that name the account with @, and open issues and requests that are assigned to it.
-            It reads with your own sign-in of gh, glab or gt, only while this page is open. It writes only with a token of the separate account, and only what you send with a click.
+            It reads with your own sign-in of gh, glab or gt, or your token of Settings &gt; Git, only while this page is open. It writes only with a token of the separate account, and only what you send with a click.
             {snapshot.boards?.length === 0 && ' To turn an entry into a card, first create a board under Kanban.'}
           </p>
           <ul className={css.list}>

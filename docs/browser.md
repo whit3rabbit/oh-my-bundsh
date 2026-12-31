@@ -108,7 +108,7 @@ Launch mode requires **no** remote debugging setup in the user's regular browser
   - `--disable-features=HttpsUpgrades,HttpsFirstBalancedMode,...`: stops Chromium from silently upgrading an explicitly allowed `http://` origin to `https://`, and disables vendor background features (Translate, OptimizationHints, AutofillServerCommunication, MediaRouter, etc.).
   - `--disable-back-forward-cache`: ensures restored history entries fire load events cleanly.
   - `Preferences` writes `{ net: { network_prediction_options: 2 } }` to disable prefetching and prerendering.
-- **Ephemeral profiles & crash sweeping**: Each launched browser uses `$DSH_HOME/browser/ephemeral-<pid>-<timeOrigin>-<random>`. Including `Math.trunc(performance.timeOrigin)` distinguishes reused PIDs across container restarts. `sweepProfiles()` removes stale directories whose owner PID is gone or started at a different time. On close, `Browser.close` is sent with `shutdownGraceMs`, followed by `SIGKILL` and recursive removal (`maxRetries: 10, retryDelay: 100`).
+- **Ephemeral profiles & crash sweeping**: Each launched browser uses `$DSH_HOME/browser/ephemeral-<pid>-<timeOrigin>-<random>`. Including `Math.trunc(performance.timeOrigin)` distinguishes reused PIDs across container restarts. `sweepProfiles()` removes stale directories whose owner PID is gone, or is the PID of this process from an earlier start. On close, `Browser.close` is sent with `shutdownGraceMs`, followed by `SIGKILL` and recursive removal (`maxRetries: 10, retryDelay: 100`).
 
 ### Attach mode (`cdpEndpoint` — `src/attach.ts`)
 
@@ -195,7 +195,7 @@ CDP `Fetch` interception does not cover WebSockets or raw IP connections. Each r
 | `publicOpen` | Flips to `true` once a hostname in `names` (not in `endpoints`) resolves to public IPs; allows subresource loads from any public address for the Session. |
 | `outsideOpen` | Flips to `true` once any non-loopback connection is permitted; restricts automatic loopback access to requests where Chromium sends verifiable initiator headers (`http://localhost`, `127.x.x.x`, `[::1]`). |
 
-**Deferred DNS in `requestSiteAccess()`**: If a name has not been looked up yet (`unseen`), the user is asked **before** DNS lookup runs. After approval, the name is resolved; if the DNS outcome disagrees with `isPrivateName()` (e.g., an ordinary domain resolves to a private IP), the user is asked a second time with the actual local IP addresses shown (and lasting `Always allow` is suppressed for local-resolving names because saved origins do not record local consent). `Always allow` / `Always deny` persist via `settings.mutate()` with optimistic concurrency (up to 3 retries on `SettingsConflictError`).
+**Deferred DNS in `requestSiteAccess()`**: If a name has not been looked up yet (`unseen`), the user is asked **before** DNS lookup runs. After approval, the name is resolved; if the DNS outcome disagrees with `isPrivateName()` (e.g., an ordinary domain resolves to a private IP), the user is asked a second time with the actual local IP addresses shown (and lasting `Always allow` is suppressed for local-resolving names because saved origins do not record local consent). `Always allow` / `Always deny` persist via `settings.mutate()` with optimistic concurrency (up to 3 attempts on `SettingsConflictError`).
 
 ---
 

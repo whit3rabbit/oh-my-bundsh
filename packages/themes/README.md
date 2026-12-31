@@ -52,7 +52,7 @@ In `~/.bundsh/themes/`: `state.json` with your choice, and `<id>.theme.json` for
 
 ## Development
 
-After a change in `src/client`, `src/background.ts`, or to `template/theme.json`:
+After a change in `src/client`, `src/background.ts`, `src/color.ts`, or to `template/theme.json`:
 
 ```sh
 bun scripts/build-themes.ts

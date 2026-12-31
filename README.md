@@ -57,7 +57,7 @@ Keep the URL that it prints private. Anyone who has it can run commands in the c
 
 ### Git, GitHub, GitLab, and Gitea
 
-bundsh works without Git, but the Git tab, worktrees, and `/review` need version 2.34 or newer. It uses the Git that you installed, with your settings, and does not bring its own. The unified [Git](packages/git/README.md) plugin puts Git identity, folder profiles, SSH keys, tokens, agent worktree tools, and GitHub, GitLab, and Gitea pull/merge requests under **Settings > Git**. GitHub, GitLab, and Gitea need the program of your host; the Docker images have all of them.
+bundsh works without Git, but the Git tab, worktrees, and `/review` need version 2.34 or newer. Worktrees also need [Node.js](https://nodejs.org), which the Homebrew app and the Docker images do not bring. bundsh uses the Git that you installed, with your settings, and does not bring its own. The unified [Git](packages/git/README.md) plugin puts Git identity, folder profiles, SSH keys, tokens, agent worktree tools, and GitHub, GitLab, and Gitea pull/merge requests under **Settings > Git**. GitHub and GitLab need the program of your host. For Gitea, a token under **Settings > Git** is enough. The Docker images have all three programs.
 
 | | macOS | Windows | Linux |
 | --- | --- | --- | --- |
@@ -117,7 +117,6 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | --- | --- |
 | [project-picker](packages/project-picker/README.md) | Choose a project, branch or worktree for a new session, or work without a project. |
 | [dispatch](packages/dispatch/README.md) | Delegate tasks, fork conversations and message other sessions. |
-| [inbox](packages/inbox/README.md) | List the comments and issues that name an account, from repositories you chose, let an agent work on one, and send its answer or draft. |
 | [kanban](packages/kanban/README.md) | Keep a board for each workspace, and start sessions from its cards. |
 | [session-search](packages/session-search/README.md) | Let the agent look up earlier sessions in the same directory. |
 | [session-info](packages/session-info/README.md) | See what a session did, sent and cost, on one timeline, with tokens and time per turn or step. |
@@ -141,6 +140,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 | Plugin | What it does |
 | --- | --- |
+| [inbox](packages/inbox/README.md) | List the comments and issues that name an account, from repositories you chose, let an agent work on one, and send its answer or draft. |
 | [pet](packages/pet/README.md) | Keep a pet that shows your sessions and lets you answer their requests. |
 | [genui](packages/genui/README.md) | Get answers as charts, tables and calculators. |
 | [ssl-inspection](packages/ssl-inspection/README.md) | See, pause and change what other programs send over HTTPS, through a proxy on your computer. |
@@ -203,6 +203,7 @@ These go online when you use them:
 - Your model provider, and refreshing its model list. **Refresh** on a hosted provider also gets prices from models.dev, at most once a day
 - Web search, web fetch, and the agent's browser. Once you allow one public site, its pages can load from, and send to, any public address
 - Git network operations, sign-ins that you start or check under **Settings > Git**, and web content in file previews
+- GitHub, GitLab & Gitea, once you turn it on under **Settings > Git**, also at the start to check your sign-ins of `glab`. The Inbox, once you turn it on, while its page is visible
 - `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, and the Marketplace tab of the Skills page
 - `/auto setup`, Auto mode with a hosted model, and **Settings > Pet** after you connect to Petdex
 - **Settings > Prices** when you update the prices, and Session info once you turned on automatic updates there
