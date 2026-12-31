@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+## [0.0.8] - 2026-12-31
+
+Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, sign-ins with a subscription instead of an API key, more themes and backgrounds, and a proxy that shows what other programs send. The engine is new, and sessions start in its Agent Mode.
+
 ### Added
 
 - **Project picker**: above the message box of a new session, choose the project, switch its branch, tick **New worktree** to give the session a copy and a branch of its own, or press **No project** to work in an empty folder. It is on by default. [How it works](packages/project-picker/README.md)
@@ -253,6 +257,7 @@ The first release, with engine `v0.4.0-rc.1-bun1.5.0-privacy`.
 - 22 plugins, of which `auto` and `worktree` are off at first. The [README](https://github.com/whit3rabbit/oh-my-bundsh/tree/v0.0.1#included-plugins) says what each one does
 - The engine's browser, on by default, and its Computer Use on macOS, off by default
 
+[0.0.8]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.4...v0.0.5
