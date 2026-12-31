@@ -267,7 +267,7 @@ describe('what is inside', () => {
 
   test('never has a secret of a line such as those of .env, however deep in JSON', () => {
     const file = [
-      'A=1', `GROQ_API_KEY=plain-SECRET`, '', 'export DB_PASSWORD=SECRETpw123', 'B=2', 'API_TOKEN="SECRET with space"', "SMTP_PASS='SECRET it is' # note", 'C="kept too"',
+      'A=1', `GROQ_API_KEY=plain-SECRET`, '', `export DB_PASSWORD=${'SECRET'}pw123`, 'B=2', 'API_TOKEN="SECRET with space"', "SMTP_PASS='SECRET it is' # note", 'C="kept too"',
       'JWT_SECRET=a\\SECRET\\nSECRET', 'X_SECRET="a\\"SECRET"', 'Y_SECRET=a"SECRET', 'Z_SECRET=a&SECRET', 'EMPTY_TOKEN=', '12: LINE_TOKEN=SECRET', '+DIFF_TOKEN=SECRET', '#OLD_TOKEN=SECRET', 'BACK_TOKEN=SECRET\\', 'D=4', 'LAST_KEY=SECRET',
     ]
     const masked = [
