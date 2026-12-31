@@ -99,7 +99,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 | 插件 | 作用 |
 | --- | --- |
-| [providers](packages/providers/README.md) | 连接本地服务器、网关和托管提供商。 |
+| [providers](packages/providers/README.md) | 连接本地服务器、网关和托管提供商，或用订阅登录。 |
 | [model-switch](packages/model-switch/README.md) | 为制定计划、编写代码、subagent 和后台任务使用不同的模型。 |
 | [router](packages/router/README.md) | 让智能路由按难度选择模型，并在模型失败时换用另一个。 |
 | [system-prompt](packages/system-prompt/README.md) | 查看、修改和重置系统提示词的开头。 |

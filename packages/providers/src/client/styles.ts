@@ -102,6 +102,14 @@ const CSS = `
 .bpv-model-num{width:76px;height:24px;font-size:11px;padding:0 6px}
 .bpv-action-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:0.5px solid var(--dsw-alias-border-l2)}
 .bpv-footer-right{display:flex;align-items:center;gap:8px}
+.bpv-tos{display:flex;flex-direction:column;gap:8px}
+.bpv-tos p{margin:0}
+.bpv-tos-accept{display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;color:var(--dsw-alias-label-primary)}
+.bpv-oauth{display:flex;flex-direction:column;gap:8px}
+.bpv-oauth-run{display:flex;flex-direction:column;gap:8px;padding:8px 10px;border-radius:6px;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2)}
+.bpv-oauth-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;padding:1px 5px;border-radius:4px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1)}
+.bpv-oauth-prompt{display:flex;flex-direction:column;gap:6px}
+.bpv-oauth-import{display:flex;flex-direction:column;gap:6px}
 `
 
 export function ensureStyles(): void {

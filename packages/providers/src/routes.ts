@@ -20,7 +20,8 @@ export const MODELS_ROUTE = `${API_PREFIX}/models`
 export const REFRESH_ROUTE = `${MODELS_ROUTE}/refresh`
 export const ICONS_PREFIX = `${API_PREFIX}/icons`
 
-const ICONS_DIR = resolve(import.meta.dir, '../assets/icons')
+/** The weekly sync replaces everything in the first folder, so what we made ourselves is in the second. */
+const ICON_DIRS = ['../assets/icons', '../assets/subscription-icons'].map(path => resolve(import.meta.dir, path))
 const VALID_ICON_FILE = /^[a-z0-9-]+\.svg$/u
 
 interface ConnectionFetch {
@@ -100,11 +101,11 @@ export function registerRoutes(ctx: Context, list: () => ModelList | undefined):
   }))
 
   // Register each vendored SVG as an exact route (dsh-bun's connection.fetch matches exact pathnames).
-  if (existsSync(ICONS_DIR)) {
-    const files = readdirSync(ICONS_DIR).filter(name => VALID_ICON_FILE.test(name)).sort()
+  for (const folder of ICON_DIRS.filter(path => existsSync(path))) {
+    const files = readdirSync(folder).filter(name => VALID_ICON_FILE.test(name)).sort()
     const iconCache = new Map<string, Promise<Uint8Array<ArrayBuffer>>>()
     for (const file of files) {
-      const filePath = join(ICONS_DIR, file)
+      const filePath = join(folder, file)
       disposers.push(connection.fetch.register({
         path: `${ICONS_PREFIX}/${file}`,
         methods: ['GET', 'HEAD'],

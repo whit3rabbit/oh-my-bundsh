@@ -23,4 +23,8 @@ function toOffer(entry: (typeof catalog)[number]): Offer {
   }
 }
 
-export const offers: readonly Offer[] = catalog.map(toOffer)
+/**
+ * Without the subscriptions that this plugin signs in to: the Models page knows only keys, and one that is saved there
+ * for them is never sent.
+ */
+export const offers: readonly Offer[] = catalog.filter(entry => entry.oauth?.kind !== 'plugin').map(toOffer)
