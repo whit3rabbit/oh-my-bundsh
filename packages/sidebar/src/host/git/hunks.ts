@@ -50,6 +50,20 @@ export async function fileDiff(cwd: string, path: string, staged: boolean, selec
   return split(raw) === undefined ? { diff } : { diff, version: versionOf(raw) }
 }
 
+/**
+ * Give both sides of a hunk the start line of the side that must match: the old one, or the new one in reverse.
+ *
+ * `git apply` looks first at the start line of the result, which counts the hunks above as applied too. They are not,
+ * so that line is off by what they add or remove, and if the same lines are also there, Git changes those and reports
+ * success. The counts stay as they are. A start of 0, for an empty side, is right for both: the file is empty there.
+ */
+function alone(hunk: string, reverse: boolean): string {
+  return hunk.replace(/^@@ -(\d+)((?:,\d+)?) \+(\d+)((?:,\d+)?)/u, (_, old: string, oldCount: string, now: string, newCount: string) => {
+    const start = reverse ? now : old
+    return `@@ -${start}${oldCount} +${start}${newCount}`
+  })
+}
+
 /** Apply hunk `index` of the diff `version`. */
 export async function applyHunk(cwd: string, path: string, action: HunkAction, index: number, version: string, selected?: string): Promise<void> {
   const root = await writeRoot(cwd, selected)
@@ -66,5 +80,5 @@ export async function applyHunk(cwd: string, path: string, action: HunkAction, i
     ...(action === 'discard' ? [] : ['--cached']),
     ...(action === 'stage' ? [] : ['--reverse']),
     '-',
-  ], undefined, { input: Buffer.from(parts.header + hunk, 'latin1') })
+  ], undefined, { input: Buffer.from(parts.header + alone(hunk, action !== 'stage'), 'latin1') })
 }

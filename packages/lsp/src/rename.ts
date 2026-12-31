@@ -240,7 +240,7 @@ export function registerRename(ctx: Context, extensions: string): void {
         ctx.emit('fs/observed', target, { kind: 'present', version: initialVersion }, exec)
         const intent = await ctx.waterfall('fs/edit-intent', target, exec, () => undefined)
         const version = intent?.version ?? initialVersion
-        const outcome = await ctx.fs.writeBytes(target, Buffer.from(content), { kind: 'replaceIfVersion', version }, exec.signal, policy)
+        const outcome = await ctx.fs.writeBytes(target, Buffer.from(content), { createMode: 0o644, expected: { kind: 'replaceIfVersion', version } }, exec.signal, policy)
         ctx.emit('fs/observed', target, { kind: 'present', version: outcome.version }, exec)
         written.push(path)
       } catch (error) {

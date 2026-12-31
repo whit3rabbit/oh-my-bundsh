@@ -18,6 +18,7 @@ import {
   trashSkill,
 } from '../packages/skills-manager/src/discovery.ts'
 import { checkSource, trustedPath } from '../packages/skills-manager/src/npx-skills.ts'
+import { SkillsManagerProvider } from '../packages/skills-manager/src/provider.ts'
 import { ManagerStore, offSources, switchSource } from '../packages/skills-manager/src/store.ts'
 import type { MarketplaceBridge } from '../packages/skills-manager/src/types.ts'
 import { estimateTokens, truncateCatalogDescription } from '../packages/skills-manager/src/token-count.ts'
@@ -38,7 +39,7 @@ function saveFiles(root: string, files: Record<string, string>): void {
 }
 
 /** Build a minimal ZIP buffer with stored (method 0) or deflated (method 8) entries. */
-function makeZip(entries: { name: string; data: string | Uint8Array; method?: 0 | 8; externalAttr?: number }[]): Uint8Array {
+function makeZip(entries: { name: string; data: string | Uint8Array; method?: 0 | 8; externalAttr?: number; madeBy?: number }[]): Uint8Array {
   const localParts: Buffer[] = []
   const centralParts: Buffer[] = []
   let offset = 0
@@ -62,7 +63,7 @@ function makeZip(entries: { name: string; data: string | Uint8Array; method?: 0 
 
     const central = Buffer.alloc(46)
     central.writeUInt32LE(0x02014b50, 0)
-    central.writeUInt16LE(0x0314, 4)
+    central.writeUInt16LE(entry.madeBy ?? 0x0314, 4)
     central.writeUInt16LE(20, 6)
     central.writeUInt16LE(0, 8)
     central.writeUInt16LE(method, 10)
@@ -116,7 +117,7 @@ describe('zip reader', () => {
     ])
     const files = readZip(zip)
     expect([...files.keys()].sort()).toEqual(['my-skill/SKILL.md', 'my-skill/notes.txt'])
-    expect(new TextDecoder().decode(files.get('my-skill/notes.txt'))).toBe('hello')
+    expect(new TextDecoder().decode(files.get('my-skill/notes.txt')?.data)).toBe('hello')
   })
 
   test('rejects traversal paths, absolute paths, and symlinks', () => {
@@ -229,6 +230,22 @@ describe('folders that do not look as expected', () => {
     ])
     importSkillUpload(store, { rootKey: 'dsh', kind: 'zip', zipBase64: Buffer.from(zip).toString('base64') }, allowed)
     expect(readdirSync(join(home, 'skills/mac-skill'))).toEqual(['SKILL.md'])
+  })
+
+  test.skipIf(process.platform === 'win32')('an archive keeps which files are programs, and no other permission', () => {
+    const file = (name: string, mode: number, madeBy?: number) => ({ name, data: 'x', externalAttr: (mode << 16) >>> 0, madeBy })
+    const zip = makeZip([
+      { name: 'SKILL.md', data: skillDoc('tools') },
+      file('run.sh', 0o100755), file('all.sh', 0o107777), file('notes.txt', 0o100666), file('others.sh', 0o100611),
+      // Made on Windows, where these bits mean nothing.
+      file('dos.txt', 0o100755, 0x0014),
+    ])
+    const old = process.umask(0)
+    try { importSkillUpload(store, { rootKey: 'dsh', kind: 'zip', zipBase64: Buffer.from(zip).toString('base64') }, allowed) } finally { process.umask(old) }
+    const folder = join(home, 'skills/tools')
+    expect(Object.fromEntries(readdirSync(folder).sort().map(name => [name, (lstatSync(join(folder, name)).mode & 0o7777).toString(8)]))).toEqual({
+      'SKILL.md': '644', 'all.sh': '755', 'dos.txt': '644', 'notes.txt': '644', 'others.sh': '644', 'run.sh': '755',
+    })
   })
 
   test('trash moves the folder that holds the skill, not one with the same name', async () => {
@@ -704,15 +721,112 @@ describe('in the real engine', () => {
     expect(performance.now() - started).toBeLessThan(100)
   })
 
-  test('ManagerStore.read recovers from corrupted state.json', () => {
+  test.concurrent('while the state file is damaged, no source is served, and a repaired one counts at once', async () => {
+    const [home, userHome] = [temp(), temp()]
+    saveFiles(userHome, { '.codex/skills/c/SKILL.md': skillDoc('c') })
+    const stateFile = join(home, 'skills-manager/state.json')
+    const good = JSON.stringify({ version: 1, disabledSources: ['claude'] })
+    saveFiles(home, { 'skills-manager/state.json': `${good.slice(0, -1)},}`, 'skills/own/SKILL.md': skillDoc('own') })
+    const app = launch({ env: freshEnv({ BUNDSH_HOME: home, DSH_AGENTS_HOME: temp(), BUNDSH_SKILLS_USER_HOME: userHome }) })
+    try {
+      const api = await signIn(app)
+      const call = async (path: string, body?: object): Promise<any> => (await api(`/api/bundsh-skills-manager${path}`, body)).json()
+      const active = async () => (await call('/state')).data.skills.filter((skill: { status: string }) => skill.status === 'enabled').map((skill: { name: string }) => skill.name).sort()
+      expect((await call('/state')).data.stateProblem).toMatchObject({ file: stateFile, lastKnown: false })
+      expect(await active()).toEqual([])
+      expect((await call('/toggle-source', { rootKey: 'codex', enabled: true })).error).toContain(stateFile)
+      expect(readFileSync(stateFile, 'utf8')).toBe(`${good.slice(0, -1)},}`)
+      writeFileSync(stateFile, good)
+      expect((await call('/state')).data.stateProblem).toBeUndefined()
+      expect(await active()).toEqual(['c', 'own'])
+    } finally { await app.stop() }
+  }, 40_000)
+})
+
+describe('a state file that cannot be read', () => {
+  const setUp = () => {
     const home = temp()
-    const store = new ManagerStore(home)
-    const stateFile = join(home, 'skills-manager', 'state.json')
-    mkdirSync(dirname(stateFile), { recursive: true })
-    writeFileSync(stateFile, '{not json')
+    const folder = join(home, 'skills-manager')
+    return { home, folder, file: join(folder, 'state.json'), store: new ManagerStore(home) }
+  }
+  const damage = (file: string): string => {
+    const text = readFileSync(file, 'utf8').replace('\n}', ',\n}')
+    writeFileSync(file, text)
+    return text
+  }
+
+  test('only a missing file means the defaults', () => {
+    const { store } = setUp()
     expect(store.read()).toEqual({ version: 1, disabledSkills: [], disabledSources: [], enabledSources: [], entryLocation: 'both' })
-    writeFileSync(stateFile, 'null')
-    expect(store.read()).toEqual({ version: 1, disabledSkills: [], disabledSources: [], enabledSources: [], entryLocation: 'both' })
+    expect(store.problem).toBeUndefined()
+  })
+
+  test('without earlier settings every source is off, and a change is refused and leaves the file alone', async () => {
+    const { store, file, folder } = setUp()
+    mkdirSync(folder)
+    const sources = [...globalRoots(), ...projectRoots('/x')].map(({ key }) => key)
+    for (const text of ['{not json', '', 'null', '[]', '{"disabledSources":"codex"}', '{"disabledSkills":[1]}']) {
+      writeFileSync(file, text)
+      const off = offSources(store.read())
+      expect(sources.filter(key => !off.has(key)), text).toEqual([])
+      expect(store.problem, text).toMatchObject({ file, lastKnown: false })
+      await expect(store.update((state) => { state.entryLocation = 'sidebar' })).rejects.toThrow(file)
+      expect(readFileSync(file, 'utf8')).toBe(text)
+      expect(readdirSync(folder)).toEqual(['state.json'])
+    }
+    rmSync(file)
+    expect([...offSources(store.read())]).not.toContain('claude')
+    expect(store.problem).toBeUndefined()
+  })
+
+  // The engine keeps each list until it is told to ask again.
+  test('after a repair, the engine is told once to ask for the skills again', async () => {
+    const { store, file } = setUp()
+    saveFiles(dirname(file), { 'state.json': '{' })
+    let list: (() => Promise<unknown>) | undefined
+    let told = 0
+    const provider = new SkillsManagerProvider({
+      effect: (run: () => unknown) => run(), on: () => {}, get: () => undefined,
+      skills: { registerProvider: (make: (control: object) => { list: (options: object) => Promise<unknown> }) => {
+        const made = make({ invalidate: () => { told++ } })
+        list = () => made.list({ cwd: undefined, hostIsOnlyMachine: false })
+      } },
+    } as never, store)
+    expect(await list!()).toEqual([])
+    provider.noticeRepair()
+    expect(told).toBe(0)
+    writeFileSync(file, '{}')
+    provider.noticeRepair()
+    provider.noticeRepair()
+    expect(told).toBe(1)
+  })
+
+  test('a file that cannot be opened is not a missing one', async () => {
+    const { store, file } = setUp()
+    mkdirSync(file, { recursive: true })
+    expect(offSources(store.read())).toContain('claude')
+    await expect(store.update(() => {})).rejects.toThrow(file)
+  })
+
+  test('the last good settings stay in use, and the next change keeps the damaged file under another name', async () => {
+    const { store, file, folder } = setUp()
+    await store.update((state) => { state.disabledSources.push('claude'); state.disabledSkills.push('risky') })
+    const good = store.read()
+    const text = damage(file)
+    expect(store.read()).toEqual(good)
+    expect(store.problem).toMatchObject({ file, lastKnown: true })
+    // A change that fails must not get into what is remembered.
+    await expect(store.update((state) => { state.disabledSources.length = 0; throw new Error('no') })).rejects.toThrow('no')
+    expect(store.read()).toEqual(good)
+    expect(readFileSync(file, 'utf8')).toBe(text)
+
+    await store.update((state) => { state.entryLocation = 'sidebar' })
+    expect(new ManagerStore(dirname(folder)).read()).toEqual({ ...good, entryLocation: 'sidebar' })
+    expect(store.read()).toEqual({ ...good, entryLocation: 'sidebar' })
+    expect(store.problem).toBeUndefined()
+    const kept = readdirSync(folder).filter(name => name.startsWith('state.damaged-'))
+    expect(kept).toHaveLength(1)
+    expect(readFileSync(join(folder, kept[0]!), 'utf8')).toBe(text)
   })
 })
 

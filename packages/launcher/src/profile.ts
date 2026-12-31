@@ -57,7 +57,16 @@ export function save(file: string, text: string): void {
 }
 
 function readManifest(home: string): Manifest {
-  return JSON.parse(readFileSync(join(profileDir(home), 'package.json'), 'utf8')) as Manifest
+  const file = join(profileDir(home), 'package.json')
+  const text = readFileSync(file, 'utf8')
+  let manifest: unknown
+  try { manifest = JSON.parse(text) } catch { /* Reported below, with the file. */ }
+  if (typeof manifest === 'object' && manifest !== null && !Array.isArray(manifest)) return manifest as Manifest
+  // Not replaced here: the user may still repair it, and it is the only list of the plugins they added.
+  throw new Error(`${file} is damaged, so bundsh cannot start. Repair it, or:
+  1. Delete that one file. Keep the rest of the folder: cordis.patch.yml has your settings.
+  2. Start bundsh, which writes the file again. Your sessions, settings and API keys are in other files and stay.
+  3. Add your own plugins again, if you had any: bundsh plugin add <package>. Browser and Computer Use may be back at their defaults.`)
 }
 
 function saveManifest(home: string, manifest: Manifest): void {
@@ -74,13 +83,36 @@ export function setBrowser(home: string, on: boolean): void {
   })
 }
 
+/** Expand a single-line flow YAML list of `{ id, disabled }` switches into block entries so appending stays valid YAML. */
+export function separateFlowList(text: string): string {
+  const list = /^(?:[ \t]*(?:#.*)?\r?\n)*(?=\[)/u.exec(text)?.[0].length
+  if (list === undefined || text.includes('#', list)) return text
+  let rows: unknown
+  try { rows = Bun.YAML.parse(text) } catch { return text }
+  const isSwitch = (row: unknown): row is { id: string; disabled: boolean } => typeof row === 'object' && row !== null && Object.keys(row).length === 2
+    && 'id' in row && /^[a-z][\w-]*$/u.test(String(row.id)) && 'disabled' in row && typeof row.disabled === 'boolean'
+  if (!Array.isArray(rows) || rows.length === 0 || !rows.every(isSwitch)) return text
+  return text.slice(0, list) + rows.map(({ id, disabled }) => `- id: ${id}\n  disabled: ${disabled}\n`).join('')
+}
+
+function hasRow(text: string, row: string): boolean {
+  try {
+    const parsed: unknown = Bun.YAML.parse(text)
+    if (Array.isArray(parsed)) return parsed.some(item => typeof item === 'object' && item !== null && 'id' in item && item.id === row)
+  } catch {
+    // Fall back to a line-anchored check when the user's file contains YAML this parser rejects.
+  }
+  const escaped = row.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+  return new RegExp(`^- id:[ \\t]*${escaped}(?:[ \\t#]|$)`, 'mu').test(text)
+}
+
 /** Write one setting of an engine row into the user's settings, unless they already have some for that row. */
-function presetSetting(home: string, row: string, setting: string): void {
+export function presetSetting(home: string, row: string, setting: string): void {
   const patch = join(profileDir(home), 'cordis.patch.yml')
   const mine = existsSync(patch) ? readFileSync(patch, 'utf8') : ''
-  if (mine.includes(row)) return
-  // An empty list and an entry cannot stand in the same file.
-  const kept = mine.replace(/^\[\][ \t]*(?:\r?\n|$)/mu, '')
+  if (hasRow(mine, row)) return
+  // An empty list and an entry cannot stand in the same file, and a flow list cannot precede a block entry.
+  const kept = separateFlowList(mine).replace(/^\[\][ \t]*(?:\r?\n|$)/mu, '')
   save(patch, `${kept}${kept && !kept.endsWith('\n') ? '\n' : ''}- id: ${row}\n  config:\n    ${setting}\n`)
 }
 

@@ -19,7 +19,7 @@ Drag a card to move it, or open it and choose the column there. Dropping one on 
 | Column | What it means |
 | --- | --- |
 | To do | Nobody works on it |
-| Running | Its session works. **Needs you** means that the session waits for your answer or approval |
+| Running | Its session works, or a helper agent that it started. **Needs you** means that the session waits for your answer or approval |
 | Blocked | The session said what it lacks, or it failed, was stopped or was interrupted. The card shows why |
 | Review | The session is done and waits for you to look |
 | Done | You said so. Nothing else moves a card here |
@@ -35,6 +35,8 @@ In your messages, the engine takes some text for more than text: a reference to 
 A card from the inbox names the person who wrote its text, also after you changed it. Agents that read the board, also those outside bundsh, can read it.
 
 To answer a blocked card, press **Open session** and write there. The card runs on. **Start again** begins a new session instead. If you moved a running card to another column yourself, its session no longer moves it.
+
+A session often starts a helper and rests until the helper is done. The card stays in **Running** meanwhile, also when you stopped the session: stop the helper too, or wait for it. If the agent itself says that it is blocked or done, the card moves at once, even if a helper still works.
 
 If `bundsh` ends while a card is running, the card is blocked as **Interrupted** at the next start. Nothing starts again by itself.
 
@@ -68,7 +70,7 @@ Versions 2026-07-28, 2025-11-25 and 2025-06-18 of MCP are supported, over Stream
 - A board holds 1,000 cards, a card 200 comments. A title has up to 200 characters, a text 20,000, with the replaced ones counted as they are written. The history of a card keeps its latest 500 changes.
 - No dependencies between cards, no automatic start, no attachments, and the columns are fixed.
 - Sessions of cards share the folder of the workspace. Two that run at once can change the same files.
-- A running card cannot be archived or deleted. Stop its session first.
+- A running card cannot be archived or deleted. Stop its session and its helpers first.
 
 ## Privacy
 

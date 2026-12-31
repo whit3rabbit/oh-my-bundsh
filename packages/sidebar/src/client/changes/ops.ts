@@ -2,6 +2,8 @@
  * 将会话日志中的直接调用与 PTC 子调用整理为文件操作，供本轮文件视角使用。
  */
 import type { SidebarSessionEvent } from '../../shared/context-types.ts'
+import type { DiffRow } from '../diff/rows.ts'
+import { diffLines } from '../diff/rows.ts'
 import { resolveNativeSidebarPath } from '../explorer/paths.ts'
 
 /** The file-touching operation kinds the tracer distinguishes. */
@@ -25,7 +27,7 @@ export interface FileOp {
   /** The result's error text when isError; presented instead of the payload. */
   readonly errorText?: string
   /** For 'edit': the model's exact replacement payload. */
-  readonly edit?: { oldString: string, newString: string }
+  readonly edit?: { oldString: string, newString: string, replaceAll?: boolean }
   /** For 'write': the full new content. */
   readonly content?: string
   /** For 'read': the file content returned by the tool result. */
@@ -425,7 +427,7 @@ export function extractFileOps(events: readonly SidebarSessionEvent[], cwd?: str
           op = typeof oldString === 'string' && typeof newString === 'string'
             ? {
                 ...base,
-                edit: { oldString, newString },
+                edit: { oldString, newString, replaceAll: args.replace_all === true },
               }
             : base
         }
@@ -508,11 +510,11 @@ export function extractFileOps(events: readonly SidebarSessionEvent[], cwd?: str
  * The last content known for a path before the given operation, synthesized
  * from earlier ops: a write's payload is authoritative, an edit implies its
  * old side. Best effort — a write with no known prior content diffs against
- * nothing (all-added).
+ * nothing (all-added). An op that failed changed nothing, so it is skipped.
  */
 export function knownContentBefore(ops: readonly FileOp[], path: string, before: FileOp): string | undefined {
   // Oldest first, whatever the order of the list. The sort keeps calls of the same time in the order of the log.
-  const ofFile = ops.filter(op => op.path === path || op === before).sort((a, b) => a.time - b.time)
+  const ofFile = ops.filter(op => op === before || (op.path === path && !op.isError)).sort((a, b) => a.time - b.time)
   const last = ofFile.indexOf(before) - 1
   for (let i = last; i >= 0; i -= 1) {
     const op = ofFile[i]!
@@ -523,6 +525,42 @@ export function knownContentBefore(ops: readonly FileOp[], path: string, before:
     }
   }
   return undefined
+}
+
+/** The file after an edit; undefined when the content before it is unknown or lacks the passage. */
+export function contentAfterEdit(edit: NonNullable<FileOp['edit']>, prior: string | undefined): string | undefined {
+  if (prior === undefined || !prior.includes(edit.oldString))
+    return undefined
+  // A function, because `replace` expands `$$`, `$&` and others in a text.
+  const literal = (): string => edit.newString
+  return edit.replaceAll === true && edit.oldString !== ''
+    ? prior.replaceAll(edit.oldString, literal)
+    : prior.replace(edit.oldString, literal)
+}
+
+/**
+ * Diff material for one op snapshot: an edit reconstructs the full file
+ *  from the window's known prior content when possible (hunk-style context);
+ *  a write with unknown prior content renders all-added.
+ */
+export function diffOf(op: FileOp, prior: string | undefined): readonly DiffRow[] {
+  if (op.kind === 'read')
+    return []
+  if (op.kind === 'edit' && op.edit !== undefined) {
+    const { oldString, newString } = op.edit
+    const after = contentAfterEdit(op.edit, prior)
+    return prior !== undefined && after !== undefined
+      ? diffLines(prior, after)
+      : diffLines(oldString, newString)
+  }
+  if (op.kind === 'write') {
+    const content = op.content ?? ''
+    const old = prior !== undefined && prior !== content
+      ? prior
+      : undefined
+    return diffLines(old ?? '', content)
+  }
+  return []
 }
 
 /**

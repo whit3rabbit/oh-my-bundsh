@@ -34,7 +34,7 @@ import clsx from 'clsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSyncExternalStore } from 'react'
 import { confirmDiscardDraft, dirtyCount, editorDirtyRevision, subscribeEditorDirty } from '../editor/editor-dirty.ts'
-import { flushDraftBackups } from '../editor/editor-draft-backup.ts'
+import { flushDraftBackups, hasUnstoredDrafts } from '../editor/editor-draft-backup.ts'
 import { createOpenInApp } from '../explorer/open-in-app.ts'
 import { localeSignature, t } from '../locales/index.ts'
 import { mountedSessions } from '../native/surface.ts'
@@ -221,7 +221,8 @@ export function Sidebar(props: { ctx: Context, store: SidebarStore }) {
   const dirtyRevision = useSyncExternalStore(subscribeEditorDirty, () => editorDirtyRevision())
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent): void => {
-      if (dirtyCount() === 0)
+      // A closed tab is not dirty, but its draft may still be only in memory.
+      if (dirtyCount() === 0 && !hasUnstoredDrafts())
         return
       // Persist the latest drafts before the page may go away: the Desktop
       // shell's quit is shell-owned and can complete without ever rendering

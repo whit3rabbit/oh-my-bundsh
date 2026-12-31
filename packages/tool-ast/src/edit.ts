@@ -123,7 +123,7 @@ export function registerEdit(ctx: Context, limits: Limits): void {
         ctx.emit('fs/observed', target, { kind: 'present', version: initialVersion }, exec)
         const intent = await ctx.waterfall('fs/edit-intent', target, exec, () => undefined)
         const version = intent?.version ?? initialVersion
-        const outcome = await ctx.fs.writeBytes(target, content, { kind: 'replaceIfVersion', version }, exec.signal, policy)
+        const outcome = await ctx.fs.writeBytes(target, content, { createMode: 0o644, expected: { kind: 'replaceIfVersion', version } }, exec.signal, policy)
         ctx.emit('fs/observed', target, { kind: 'present', version: outcome.version }, exec)
         written.push(path)
       } catch (error) {

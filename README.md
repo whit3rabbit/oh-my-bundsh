@@ -70,9 +70,11 @@ Restart bundsh after you install one. If something is missing, the Git tab, **Se
 
 ### First start
 
-Add a model in **Settings > Models**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted provider. You can [start for free](packages/providers/README.md#start-for-free).
+Add a model in **Settings > Providers**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted provider. You can [start for free](packages/providers/README.md#start-for-free). **Settings > Models** is the engine's simpler page for the same list.
 
-Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them. A project's `.env` is not read, because a repository could use it to redirect your requests. Put keys in **Settings > Models** or `~/.bundsh/.env`, or start with `DSH_PROJECT_ENV=1` to read the project's file anyway.
+Load a local model with a context of at least 32K tokens. Ollama often starts with 4K, which is too small for the agent: [how to raise it](packages/providers/README.md#behavior).
+
+Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them. A project's `.env` is not read, because a repository could use it to redirect your requests. Put keys in **Settings > Providers** or `~/.bundsh/.env`, or start with `DSH_PROJECT_ENV=1` to read the project's file anyway.
 
 ## Features
 
@@ -149,7 +151,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 ### Built into the engine
 
-- **[Agent browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md), on by default.** The agent uses your Chrome, Edge, Brave, or Chromium in a separate session without your sign-ins. You can watch or take over. It asks before it visits a new public site or private network address. Turn it off with `bundsh plugin disable browser`.
+- **[Agent browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md), on by default.** The agent uses your Chrome, Edge, Brave, or Chromium in a separate session without your sign-ins. You can watch or take over. It asks before it visits a new public site or private network address. Turn it off with `bundsh plugin disable browser`. [Technical details](docs/browser.md)
 - **[Computer use](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/computer-use/cua/README.md), off, on macOS only.** The agent operates your desktop apps and asks about each one first. It adds about 6,000 tokens to each request, too many for a 32K context window.
 - **[Automation tasks](https://github.com/whit3rabbit/dsh-bun/blob/privacy/docs/user/guide/schedule.md).** Ask the agent to do something later or again and again, and manage it on a page of its own.
 - **[Plan mode](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/plan/plan-mode/README.md) and [goals](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/goal/command-goal/README.md).** Approve a plan before the work starts with `/plan`, or give a session a goal with `/goal`.

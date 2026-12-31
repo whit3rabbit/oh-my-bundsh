@@ -61,7 +61,7 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
   const providers = new Map<EngineProvider, string>()
 
   for (const { name: part, provider } of PARTS) {
-    // The engine sends the browser half of a package only if the package has a loader entry, so `ctx.plugin()` is not
+    // The engine sends the browser half of a package only if the package has a loader entry, so `ctx.use()` is not
     // enough. An entry made here is kept in memory and never written to a configuration file.
     await ctx.effect(async () => {
       const id = await loader.create({ name: part, ...provider && { config: { hosts: hosts()[provider] } } })

@@ -23,7 +23,7 @@ You rarely need the date. Every mode except Minimal already tells the model the 
 
 ## Where it applies
 
-- **In all projects, and for child agents**, which start with the same text as the main agent. The persona of a mode or a child agent, such as Creator's or the code reviewer's, follows your text.
+- **In all projects, and for child agents**, which start with the same text as the main agent. The persona of a mode or a child agent, such as the code reviewer's, follows your text.
 - **Not in Chat and Minimal mode.** Each has a complete prompt of its own, which the engine lets nobody change.
 - **From the next message, also in open sessions.** There the engine adds the new text to the conversation and says that it replaces the old one, which stays until the conversation is compacted. Providers that accept a system prompt only at the start get it as a reminder in a user message, which models may follow less strictly. For the full effect, start a new session. With `{{date}}`, the text is added again once after midnight.
 - **An empty text** removes the opening. The prompt then starts with the instructions of the tools.
@@ -35,7 +35,7 @@ It contacts nothing. Your text goes to the model provider with every request, li
 ## For developers
 
 - The text is `text` in the settings namespace `bundsh-system-prompt`. It is not set while the default is in use, so a newer engine can bring a better default.
-- [src/index.ts](src/index.ts) changes two sections in the engine's `system-prompt/assemble` event: the opener, and the model line of the Standard and PTC modes. It knows that line by its text, which a test compares with the engine's.
+- [src/index.ts](src/index.ts) changes two sections in the engine's `system-prompt/assemble` event: the opener, and the model line of the Agent and Legacy modes (`ptc` and `standard`). It knows that line by its text, which a test compares with the engine's.
 - The browser cannot load TypeScript, so its build is committed in `lib`. After a change in `src/client` or `src/shared.ts`, run `bun scripts/build-system-prompt.ts`.
 
 ## Origin

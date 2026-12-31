@@ -19,7 +19,7 @@ bundsh 的每个版本也有自己的标签，例如 `0.0.7` 和 `0.0.7-browser`
 docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/workspace" followthewhit3rabbit/bundsh
 ```
 
-它会显示一个地址，形如 `http://localhost:3080/?token=...`。打开它，然后在**设置 > 模型**中添加提供商。**任何拿到该地址的人都可以在容器中运行命令**，请不要告诉他人。令牌在每次启动时都会改变，用过令牌的浏览器会保持登录。
+它会显示一个地址，形如 `http://localhost:3080/?token=...`。打开它，然后在**设置 > Providers** 中添加提供商。**任何拿到该地址的人都可以在容器中运行命令**，请不要告诉他人。令牌在每次启动时都会改变，用过令牌的浏览器会保持登录。
 
 按 Ctrl+C 停止。你的数据会保留，再次运行同一条命令即可重新启动。如果要让它**在后台运行**，请把 `-it --rm` 换成 `-d --restart unless-stopped`。此时 Docker 只显示一个 ID，用 `docker logs bundsh` 查看地址。
 

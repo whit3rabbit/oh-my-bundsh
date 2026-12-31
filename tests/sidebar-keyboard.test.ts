@@ -1,0 +1,358 @@
+/** Uses the sidebar's file tree and diffs with the keyboard, in jsdom, from the engine's own tests. The engine's menu and dialog are stand-ins. */
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+
+const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/package.json'))('jsdom')
+const plugin = join(import.meta.dir, '../packages/sidebar')
+const requireReact = createRequire(join(plugin, 'package.json'))
+const React = requireReact('react')
+const names = ['window', 'document', 'navigator', 'localStorage', 'HTMLElement', 'Element', 'Node', 'location', 'fetch']
+const outer: Record<string, PropertyDescriptor | undefined> = {}
+let page: any
+let client: any
+let root: { render(node: unknown): void, unmount(): void }
+/** Every file, and every folder with a slash at the end. */
+let files: string[]
+let calls: { method: string, path: string, name?: string }[]
+let opened: string[]
+let referenced: string[]
+/** How often the row of a path was rendered: the tree asks for its icon each time. */
+let rendered: Record<string, number>
+
+const list = (folder: string): object => {
+  const below = files.filter(file => file.startsWith(`${folder}/`) && file !== `${folder}/`).map(file => file.slice(folder.length + 1))
+  const entries = [...new Set(below.map(name => name.split('/')[0] as string))]
+    .map(name => ({ name, path: `${folder}/${name}`, isDir: !below.includes(name), hidden: false, isSymlink: false, broken: false }))
+    .sort((a, b) => Number(b.isDir) - Number(a.isDir) || (a.name < b.name ? -1 : 1))
+  return { path: folder, entries, truncated: false }
+}
+const answer = (method: string, { path, paths, name }: { path: string, paths: string[], name: string }): unknown => {
+  if (method === 'fs.trees') return { levels: paths.map(list) }
+  if (!/^fs\.(?:rename|remove|mkdir|createFile)$/.test(method)) return { isRepo: false, entries: [], repositories: [], diff: '' }
+  calls.push({ method, path, ...name === undefined ? {} : { name } })
+  const target = method === 'fs.rename' ? `${path.slice(0, path.lastIndexOf('/'))}/${name}` : `${path}/${name}`
+  if (method === 'fs.rename') files = files.map(file => file === path || file.startsWith(`${path}/`) ? target + file.slice(path.length) : file)
+  else if (method === 'fs.remove') files = files.filter(file => file !== path && !file.startsWith(`${path}/`))
+  else files.push(method === 'fs.mkdir' ? `${target}/` : target)
+  return { path: target }
+}
+
+beforeAll(async () => {
+  page = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
+  for (const name of names) {
+    outer[name] = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: name === 'window' ? page : page[name] })
+  }
+  globalThis.fetch = (async (url: string, init: { body: string }) =>
+    Response.json({ ok: true, value: answer(new URL(url).pathname.split('/').pop() as string, JSON.parse(init.body)) })) as unknown as typeof fetch
+  const { outputs } = await Bun.build({
+    entrypoints: ['bundsh-test-entry'], format: 'cjs', target: 'browser', define: { 'process.env.NODE_ENV': '"production"' },
+    external: ['react', 'react/jsx-runtime', 'react-dom', '@deepseek-ai/dsh-client-ui-primitives/client'],
+    plugins: [{ name: 'entry', setup(build) {
+      build.onResolve({ filter: /^bundsh-test-entry$/ }, () => ({ path: join(plugin, 'src/client/test-entry.ts'), namespace: 'entry' }))
+      build.onResolve({ filter: /^\./, namespace: 'entry' }, ({ path }) => ({ path: Bun.resolveSync(path, join(plugin, 'src/client')) }))
+      build.onLoad({ filter: /.*/, namespace: 'entry' }, () => ({ loader: 'ts', contents: `
+        export { FileTree } from './explorer/file-tree.tsx'
+        export { DiffRows } from './diff/diff-rows.tsx'
+      ` }))
+      build.onLoad({ filter: /\.css$/ }, () => ({ loader: 'js', contents: 'export default new Proxy({}, { get: (_, name) => String(name) })' }))
+    } }],
+  })
+  const engine: Record<string, unknown> = new Proxy({
+    Modal: ({ open, children, footer }: any) => open ? React.createElement('div', { role: 'dialog' }, children, footer) : null,
+    // Like the engine's, it takes the focus only if asked, and gives it back to the control that it is told.
+    Menu: ({ open, items, onSelect, onClose, autoFocus, returnFocus }: any) => {
+      React.useEffect(() => { if (open && autoFocus) page.document.querySelector('[role=menuitem]')?.focus() }, [open])
+      if (!open) return null
+      return React.createElement('div', { role: 'menu', onKeyDown: (event: any) => { if (event.key === 'Escape') { onClose(); returnFocus()?.focus() } } },
+        items.filter(({ type }: any) => type !== 'separator').map(({ id }: any) => React.createElement('button', {
+          key: id, role: 'menuitem', 'data-id': id,
+          onClick: () => { onSelect(id); setTimeout(() => { if (page.document.activeElement === page.document.body) returnFocus()?.focus() }) },
+        })))
+    },
+  } as Record<string, unknown>, { get: (known, name: string) => known[name] ?? (/^[A-Z]/.test(name) ? ({ children }: { children?: unknown }) => children ?? null : undefined) })
+  const module = { exports: {} }
+  new Function('require', 'module', 'exports', await outputs[0]!.text())((name: string) => name.startsWith('@deepseek-ai/') ? engine : requireReact(name), module, module.exports)
+  client = module.exports
+}, 30_000)
+afterAll(() => {
+  for (const [name, descriptor] of Object.entries(outer)) {
+    if (descriptor === undefined) delete (globalThis as Record<string, unknown>)[name]
+    else Object.defineProperty(globalThis, name, descriptor)
+  }
+  page.close()
+})
+beforeEach(() => {
+  files = ['/w/dir/a.txt', '/w/dir/b.txt', '/w/one.txt', '/w/two.txt']
+  calls = []
+  opened = []
+  referenced = []
+  rendered = {}
+  root = requireReact('react-dom/client').createRoot(page.document.body.appendChild(page.document.createElement('div')))
+})
+afterEach(async () => {
+  root.unmount()
+  await Bun.sleep(30)
+  page.document.body.replaceChildren()
+})
+
+const all = (selector: string): any[] => [...page.document.querySelectorAll(selector)]
+const active = (): any => page.document.activeElement
+const until = async (done: () => unknown): Promise<void> => {
+  for (let tries = 0; !done(); tries++) {
+    if (tries > 200) throw new Error(`Not reached: ${done}\nFocus: ${active()?.outerHTML.slice(0, 300)}\n${page.document.body.innerHTML.slice(0, 3000)}`)
+    await Bun.sleep(5)
+  }
+  await Bun.sleep(20)
+}
+/** A key as the browser handles it: on a button, Enter is a click unless a handler took it. */
+const press = async (key: string, more: object = {}): Promise<void> => {
+  const target = active()
+  const free = target.dispatchEvent(new page.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more }))
+  if (free && key === 'Enter' && target.tagName === 'BUTTON') target.click()
+  await Bun.sleep(20)
+}
+
+describe('the file tree', () => {
+  const at = (): string | undefined => active()?.dataset.dshTreePath
+  const row = (path: string): any => all('[role=treeitem]').find(element => element.dataset.dshTreePath === path)
+  const type = async (value: string): Promise<void> => {
+    Object.getOwnPropertyDescriptor(page.HTMLInputElement.prototype, 'value')!.set!.call(active(), value)
+    active().dispatchEvent(new page.Event('input', { bubbles: true }))
+    await Bun.sleep(20)
+  }
+  const choose = async (id: string): Promise<void> => {
+    await press('F10', { shiftKey: true })
+    expect(active().getAttribute('role')).toBe('menuitem')
+    all(`[data-id="${id}"]`)[0].focus()
+    await press('Enter')
+  }
+  const show = async (): Promise<void> => {
+    const count = (path: string): null => { rendered[path] = (rendered[path] ?? 0) + 1; return null }
+    const service = { subscribe: () => () => {}, getFileActions: () => [], fileIcon: count, folderIcon: count }
+    const Tree = (): unknown => {
+      const [expanded, setExpanded] = React.useState([])
+      return React.createElement(client.FileTree, {
+        sessionId: 's', cwd: '/w', expanded, revealed, refreshTick: 0, busy: false, service,
+        onToggle: (path: string) => setExpanded((now: string[]) => now.includes(path) ? now.filter(open => open !== path) : [...now, path]),
+        onOpenFile: (path: string) => { opened.push(path) }, onReferenceFile: (path: string) => { referenced.push(path) }, onUploadRequest: () => {},
+      })
+    }
+    root.render(React.createElement(Tree))
+    await until(() => row('/w/two.txt'))
+    // As the Tab key does, which jsdom does not know.
+    all('[role=tree] [tabindex="0"]')[0].focus()
+    await Bun.sleep(20)
+  }
+  const revealed: string[] = []
+
+  test('is one Tab stop, and the arrow keys go through it', async () => {
+    await show()
+    const stops = (): string[] => all('[role=tree] *').filter(element => element.tabIndex === 0).map(element => element.dataset.dshTreePath)
+    expect(stops()).toEqual(['/w'])
+    expect(row('/w/dir').getAttribute('aria-expanded')).toBe('false')
+    expect(row('/w/one.txt').hasAttribute('aria-expanded')).toBe(false)
+    const visited: (string | undefined)[] = []
+    for (const key of ['ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'End', 'ArrowDown', 'ArrowUp', 'ArrowUp', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'End', 'Home']) {
+      await press(key)
+      visited.push(at())
+      expect(stops()).toEqual([at() as string])
+    }
+    expect(visited).toEqual(['/w', '/w/dir', '/w/dir', '/w/dir/a.txt', '/w/dir/a.txt', '/w/dir/b.txt', '/w/two.txt', '/w/two.txt', '/w/one.txt', '/w/dir/b.txt', '/w/dir', '/w/dir', '/w', '/w', '/w/two.txt', '/w'])
+    // The arrows only move. Nothing was opened or selected.
+    expect(opened).toEqual([])
+    expect(all('[aria-selected=true]')).toEqual([])
+  })
+
+  test('says how deep a row is, and whether it is open and selected', async () => {
+    await show()
+    await press('ArrowDown')
+    await press('Enter')
+    await until(() => row('/w/dir/a.txt'))
+    expect(row('/w/dir').getAttribute('aria-expanded')).toBe('true')
+    expect(['/w', '/w/dir', '/w/dir/a.txt'].map(path => row(path).getAttribute('aria-level'))).toEqual(['1', '2', '3'])
+    expect(row('/w/one.txt').getAttribute('aria-label')).toBe('one.txt')
+    await press('ArrowRight')
+    await press('Enter')
+    expect(opened).toEqual(['/w/dir/a.txt'])
+    await press('Enter', { metaKey: true })
+    expect(row('/w/dir/a.txt').getAttribute('aria-selected')).toBe('true')
+    await press('End')
+    await press('Enter', { shiftKey: true })
+    expect(all('[aria-selected=true]').map(element => element.dataset.dshTreePath)).toEqual(['/w/dir/a.txt', '/w/dir/b.txt', '/w/one.txt', '/w/two.txt'])
+  })
+
+  test('a key renders only the two rows that it concerns', async () => {
+    await show()
+    rendered = {}
+    await press('End')
+    expect(rendered).toEqual({ '/w': 1, '/w/two.txt': 1 })
+    rendered = {}
+    await press('ArrowUp')
+    expect(rendered).toEqual({ '/w/two.txt': 1, '/w/one.txt': 1 })
+  })
+
+  test('the menu opens by key and by button, and gives the focus back', async () => {
+    await show()
+    await press('End')
+    await press('F10', { shiftKey: true })
+    expect(active().getAttribute('role')).toBe('menuitem')
+    await press('Escape')
+    expect(at()).toBe('/w/two.txt')
+    await choose('reference')
+    expect(referenced).toEqual(['/w/two.txt'])
+    expect(at()).toBe('/w/two.txt')
+    row('/w/one.txt').querySelector('[aria-haspopup=menu]').click()
+    await until(() => active().getAttribute('role') === 'menuitem')
+    await press('Escape')
+    expect(at()).toBe('/w/one.txt')
+    // The menu key of Windows and Linux: the browser sends the event of a right click.
+    await press('ContextMenu')
+    active().dispatchEvent(new page.MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    await until(() => active().getAttribute('role') === 'menuitem')
+    await press('Escape')
+    expect(at()).toBe('/w/one.txt')
+  })
+
+  test('a right click keeps its menu as it was', async () => {
+    await show()
+    row('/w/one.txt').dispatchEvent(new page.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }))
+    await until(() => all('[role=menu]').length)
+    expect(all('[data-id=reference]')).toEqual([])
+    expect(active().getAttribute('role')).not.toBe('menuitem')
+  })
+
+  test('what was created or renamed gets the focus, and Escape goes back', async () => {
+    await show()
+    await choose('new-file')
+    await type('zero.txt')
+    await press('Enter')
+    await until(() => at() === '/w/zero.txt')
+    await choose('rename')
+    await type('no.txt')
+    await press('Escape')
+    expect(at()).toBe('/w/zero.txt')
+    await choose('rename')
+    await type('new.txt')
+    await press('Enter')
+    await until(() => at() === '/w/new.txt')
+    await press('Home')
+    await press('ArrowDown')
+    await choose('new-folder')
+    await type('inner')
+    await press('Enter')
+    await until(() => at() === '/w/dir/inner')
+    expect(calls).toEqual([
+      { method: 'fs.createFile', path: '/w', name: 'zero.txt' },
+      { method: 'fs.rename', path: '/w/zero.txt', name: 'new.txt' },
+      { method: 'fs.mkdir', path: '/w/dir', name: 'inner' },
+    ])
+  })
+
+  test('a new row does not take the focus from a user who went on', async () => {
+    await show()
+    await choose('new-file')
+    await type('zero.txt')
+    void press('Enter')
+    await Promise.resolve()
+    row('/w/two.txt').focus()
+    await until(() => row('/w/zero.txt'))
+    expect(at()).toBe('/w/two.txt')
+  })
+
+  test('after a deletion, the focus is on the next row of the folder, or else on the one above', async () => {
+    await show()
+    const remove = async (): Promise<void> => {
+      const path = at()
+      await choose('delete')
+      await until(() => all('[role=dialog]').length)
+      all('[role=dialog] button').at(-1).click()
+      await until(() => !row(path as string) && row('/w/dir') && at())
+    }
+    await press('End')
+    await press('ArrowUp')
+    await remove()
+    expect(at()).toBe('/w/two.txt')
+    await remove()
+    expect(at()).toBe('/w/dir')
+    expect(calls.map(({ path }) => path)).toEqual(['/w/one.txt', '/w/two.txt'])
+  })
+
+  test('without the row that had the focus, the Tab key still gets in', async () => {
+    await show()
+    await press('ArrowDown')
+    await press('ArrowRight')
+    await press('ArrowRight')
+    row('/w/dir').click()
+    await until(() => !row('/w/dir/a.txt'))
+    expect(all('[role=tree] [tabindex="0"]').map(element => element.dataset.dshTreePath)).toEqual(['/w/dir'])
+  })
+})
+
+describe('a diff', () => {
+  const long = 'x'.repeat(200)
+  const context = (from: number, count: number, text = 'line'): object[] => Array.from({ length: count }, (_, index) => ({ kind: 'context', text, oldLine: from + index, newLine: from + index }))
+  const show = async (props: object): Promise<void> => {
+    root.render(React.createElement(client.DiffRows, props))
+    await until(() => all('.rows').length)
+  }
+  const fold = (): any => all('.foldRow button')[0]
+
+  test('shows and hides the hidden lines with one button, which keeps the focus', async () => {
+    let resolve: (rows: object[]) => void = () => {}
+    await show({
+      segments: [{ kind: 'hunk', rows: context(1, 2) }, { kind: 'fold', count: 20 }],
+      resolveFold: () => new Promise((done) => { resolve = done }),
+    })
+    const button = fold()
+    button.focus()
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    await press('Enter')
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    resolve(context(3, 20))
+    await until(() => all('.row').length === 22)
+    expect(active()).toBe(button)
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(button.textContent).toBe('Collapse 20 lines')
+    await press('Enter')
+    expect(all('.row').length).toBe(2)
+    expect(active()).toBe(button)
+    // A click beside the button still works.
+    button.parentElement.click()
+    await until(() => all('.row').length === 22)
+  })
+
+  test('keeps the focus when the hidden lines cannot be read', async () => {
+    await show({ segments: [{ kind: 'fold', count: 20 }], resolveFold: async () => { throw new Error('gone') } })
+    const button = fold()
+    button.focus()
+    await press('Enter')
+    await until(() => button.textContent === 'Context unavailable')
+    expect(active()).toBe(button)
+  })
+
+  test('opens long lines, with one Tab stop for all of them', async () => {
+    await show({ segments: [{ kind: 'hunk', rows: [...context(1, 1), ...context(2, 3, long)] }] })
+    const buttons = all('.lineButton')
+    expect(buttons.map(button => [button.tabIndex, button.getAttribute('aria-label')])).toEqual([[0, 'Whole line 2'], [-1, 'Whole line 3'], [-1, 'Whole line 4']])
+    buttons[0].focus()
+    await press('ArrowDown')
+    expect(active()).toBe(buttons[1])
+    await press('Enter')
+    expect(all('.row').map(row => row.dataset.folded)).toEqual([undefined, 'true', undefined, 'true'])
+    expect(buttons[1].getAttribute('aria-expanded')).toBe('true')
+    all('.row')[2].click()
+    await until(() => all('.row')[2].dataset.folded === 'true')
+  })
+
+  test('a long line among shown lines opens without hiding them', async () => {
+    await show({ segments: [{ kind: 'fold', count: 9, rows: context(1, 9, long) }] })
+    fold().focus()
+    await press('Enter')
+    all('.lineButton')[0].focus()
+    await press('Enter')
+    expect(all('.row').length).toBe(9)
+    expect(all('.row')[0].dataset.folded).toBeUndefined()
+  })
+})

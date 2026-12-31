@@ -84,7 +84,7 @@ export function denial({ name, arguments: input }: Execution, hold: Hold): strin
     const path = args[key] ?? (name === 'glob' || name === 'grep' ? '.' : undefined)
     if (typeof path !== 'string' || !isInside(hold.root, path)) reason = `This session may only use files in its worktree, ${hold.root}, and not those of Git.`
     else if (name === 'glob' && typeof args.pattern === 'string' && badGlob(args.pattern)) reason = `This session may only use files in its worktree, ${hold.root}, and not those of Git.`
-    else if (name === 'grep' && typeof args.glob === 'string' && badGlob(args.glob.replace(/^!/u, ''))) reason = `This session may only use files in its worktree, ${hold.root}, and not those of Git.`
+    else if (name === 'grep' && typeof args.include === 'string' && badGlob(args.include)) reason = `This session may only use files in its worktree, ${hold.root}, and not those of Git.`
   }
   if (reason !== undefined) hold.refused()
   else if (hold.root !== undefined && (name === 'write' || name === 'edit')) {

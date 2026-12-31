@@ -56,8 +56,9 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - run: bun install --frozen-lockfile
-      # Only for a release: a new engine must not fail pull requests that have nothing to do with it.
-      - name: Check that the engine is the newest release of dsh-bun
+      # Only for a release: a new engine must not fail pull requests that have nothing to do with it, and between
+      # releases the submodule may be ahead of the pinned engine.
+      - name: Check that the engine is the newest release of dsh-bun, and the one that was tested
         if: github.event_name == 'push'
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -98,6 +99,10 @@ jobs:
       - if: matrix.os == 'ubuntu-24.04'
         run: sudo apt-get update && sudo apt-get install --yes libwebkit2gtk-4.1-0 xvfb
       - run: ${{ matrix.os == 'ubuntu-24.04' && 'xvfb-run --auto-servernum' || '' }} node scripts/check-install.mjs
+      # On one system, because it downloads what npm serves, about 180 MB, and what it checks is the same on all.
+      - name: Update from the published version
+        if: matrix.os == 'ubuntu-24.04'
+        run: node scripts/check-install.mjs --upgrade
 
   publish:
     if: github.event_name == 'push'

@@ -298,6 +298,18 @@ export function SkillsManagerApp({
         )}
       </div>
 
+      {/* Without a button to dismiss it: it says why the list is not what the user chose. */}
+      {state?.stateProblem && (
+        <div className="bsm-banner bsm-banner-err" role="alert">
+          <span>
+            {state.stateProblem.file} cannot be read: {state.stateProblem.reason}.{' '}
+            {state.stateProblem.lastKnown
+              ? 'Your settings from before are still in use. The next change here writes them to a new file, and keeps the damaged one beside it as state.damaged-….json.'
+              : 'It says which sources and skills you switched off, so every source is off until it can be read, and you cannot change these settings. Repair the file, or delete it to start with the defaults. Then choose Refresh.'}
+          </span>
+        </div>
+      )}
+
       {notice && (
         <div className={`bsm-banner ${notice.ok === undefined ? '' : notice.ok ? 'bsm-banner-ok' : 'bsm-banner-err'}`}>
           <span>{notice.text}</span>

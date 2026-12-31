@@ -34,7 +34,7 @@ The card says in our words who asks for what and where. The title and text from 
 
 ## Run an agent on an entry
 
-A run lets an agent work on an entry at once, in a Git worktree of its own. It needs the plugin [Separate checkout](../worktree), which is off by default:
+A run lets an agent work on an entry at once, in a Git worktree of its own. It needs the plugin [Worktrees](../worktree), which is off by default:
 
 ```sh
 bundsh plugin enable worktree

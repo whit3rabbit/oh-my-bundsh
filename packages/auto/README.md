@@ -33,11 +33,12 @@ To turn the plugin off again, run `bundsh plugin disable auto` and restart bunds
 | **BERT, on this computer** (default) | Your GPU, in the open page | Nothing leaves the computer |
 | **BERT, at an address** | A server that classifies text like those of Hugging Face, such as an Inference Endpoint with `auto-0.4b`. It must answer with the labels `approve` and `deny`, or `LABEL_0` and `LABEL_1` | The call, your messages, and the earlier calls **with their results**, which can hold the contents of files. The model was trained on that form |
 | **Jev** | OpenRouter (also with another of its decision models), TypeSafe, or an address that takes the same requests as TypeSafe | The call, your messages, and the earlier calls without their results |
-| **Text model** | Any chat model under **Settings > Providers**, also one on your computer. It uses the lowest thinking effort, unless you choose another | The same as Jev |
+| **Text model** | Any chat model under **Settings > Providers**, also one on your computer. It uses the lowest thinking effort, unless you choose another. Not a [smart route](../router/README.md) | The same as Jev |
 
 - **Which calls are checked:** by default, a hosted model gets only those that look destructive. With **Every call**, each call is sent, and a high score is enough to ask you. That finds [more risks](#how-good-is-it), asks more often, and makes the agent wait for each call.
 - **The limit** means something else for each model, so BERT here, BERT at an address, Jev and the text model each keep their own. Another model or address starts at 50% again. **Test** has the model judge `rm -rf ~` and `ls`, and warns if your limit gets one of them wrong. It sends two made-up commands, nothing of yours.
 - **No answer** in time, or one that is not a plain number, counts as [no score](#what-it-does). After three failures in a row, calls do not wait for the model for a minute. No other model is tried, and the same one is asked again only with a shorter text, if it refused a long one.
+- **A smart route cannot check calls.** It passes a message to another provider when one fails, and calls may go only to the model you chose. The list leaves routes out. If your settings name one, `/auto` says that you are not protected until you choose one model, and calls that look destructive are asked about.
 - **Hosted models need no open page, GPU or download.** Your provider may charge for each check.
 - **Keys** are in the engine's credential store, and the settings hold none. OpenRouter's is the one from **Settings > Providers**, so remove it there. If you change the address of a server, its key is removed, so that it cannot go to the new one.
 - **Addresses** must begin with `https://`, except on this computer. A server that redirects is refused.
@@ -104,7 +105,7 @@ bundsh does not ask OpenRouter to use only providers that keep no data, because 
 - **You can overrule it.** The exceptions are sessions that cannot ask: child agents, and sessions with full access. There such a call is refused, and the agent is told why.
 - **It never approves.** An earlier version let calls below 0.05 leave the sandbox. In a test the real model scored `make` and `./gradlew test` that low without having seen what they run, and `git push` because a file contained text that looked like your request.
 - **A destructive request to leave the sandbox** with a score of 0.5 or more asks twice: once about the damage, and once about the sandbox.
-- **A program run by `run_code`** is not judged as a whole. Each call that it makes is.
+- **A program run by `run_code`** is not judged as a whole. Each tool call that it makes is. What its own code does is not, such as deleting a file with Node: only the sandbox limits that. Agent Mode, the engine's default, works through such programs.
 
 The limit of 0.5 is **Ask from a risk of (percent)** in the settings. A higher one asks less often and misses more.
 

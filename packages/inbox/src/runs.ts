@@ -90,7 +90,7 @@ export class Runs {
   #start(prepared: string, workspace: string): void {
     const wanted = this.#prepared.get(prepared)
     if (wanted === undefined) throw new InboxError('Open the entry again: what you saw is not known any more.')
-    if (!this.worktrees()) throw new InboxError('Turn on the plugin Separate checkout (worktree) first.')
+    if (!this.worktrees()) throw new InboxError('Turn on the plugin Worktrees first.')
     if (!this.engine.workspaceRegistry.list().some(({ id }) => id === workspace)) throw new InboxError('There is no such workspace.')
     const { text, key, ...entry } = wanted
     if (!this.store.list().some(watched => watched.key === key)) throw new InboxError('That repository is not in the inbox any more.')
@@ -135,7 +135,7 @@ export class Runs {
       return
     }
     const worktrees = this.worktrees()
-    if (!worktrees) throw new InboxError('Turn on the plugin Separate checkout (worktree) first.')
+    if (!worktrees) throw new InboxError('Turn on the plugin Worktrees first.')
     const { path, branch, baseCommit } = await worktrees.create(agent, {}, active.making.signal)
     const root = realpathSync.native(path)
     this.log.place(active.id, root, branch, baseCommit)

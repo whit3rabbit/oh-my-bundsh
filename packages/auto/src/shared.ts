@@ -3,6 +3,11 @@
 /** The settings namespace. It is the id of the bundle row. */
 export const AUTO_NS = 'bundsh-auto'
 export const API = '/api/bundsh-auto'
+/**
+ * The provider that the smart routes of `packages/router` belong to. Plugins do not import each other, so a test compares
+ * it with the router's own.
+ */
+export const ROUTER_PROVIDER = 'bundsh-router'
 
 /** From which score on a call is asked about. Scores of different approvers do not mean the same. */
 export const ASK_AT = 0.5

@@ -10,6 +10,9 @@ interface MarketplaceResponse extends MarketplaceSnapshot {
   available: boolean
 }
 
+/** What bundsh does not load of a plugin, in the words of the approval dialog. */
+const notLoaded = (leftOut: string[]): string => leftOut.length > 0 ? `Not loaded: ${leftOut.join('; ')}` : ''
+
 export function MarketplaceTab({
   ui,
   onMutated,
@@ -65,9 +68,10 @@ export function MarketplaceTab({
   const addCatalog = (): void => {
     if (busyId !== null || !catalogInput.trim()) return
     void run('catalog-add', async () => {
-      const res = await apiPost<{ name: string; count: number }>('/marketplace/catalog-add', { source: catalogInput.trim() })
+      const res = await apiPost<{ name: string; count: number; skipped: { name: string; reason: string }[] }>('/marketplace/catalog-add', { source: catalogInput.trim() })
       setCatalogInput('')
-      onNotice(`Added catalog "${res.name}" (${res.count} plugins).`, true)
+      const skipped = res.skipped.map(({ name, reason }) => `${name} (${reason})`).join(', ')
+      onNotice(`Added catalog "${res.name}" (${res.count} plugins).${skipped && ` Not supported: ${skipped}.`}`, true)
     })
   }
 
@@ -84,13 +88,13 @@ export function MarketplaceTab({
         return
       }
       announce(upgrade ? 'Upgrading' : 'Installing', id, info.alreadyApproved && info.programs.length > 0)
-      const res = await apiPost<{ upToDate?: boolean; skills: string[] }>('/marketplace/plugin-install', {
+      const res = await apiPost<{ upToDate?: boolean; leftOut: string[] }>('/marketplace/plugin-install', {
         id,
         mode: info.alreadyApproved ? 'all' : 'text-only',
         expectedDigest: info.digest,
         upgrade,
       })
-      onNotice(res.upToDate ? `${id} is already up to date.` : `${upgrade ? 'Upgraded' : 'Installed'} ${id}.`, true)
+      onNotice(res.upToDate ? `${id} is already up to date.` : `${upgrade ? 'Upgraded' : 'Installed'} ${id}. ${notLoaded(res.leftOut)}`.trim(), true)
     })
   }
 
@@ -100,7 +104,7 @@ export function MarketplaceTab({
     setPreview(null)
     void run(info.id, async () => {
       announce(upgrade ? 'Upgrading' : 'Installing', info.id, mode === 'all')
-      const res = await apiPost<{ upToDate?: boolean; approved: boolean }>('/marketplace/plugin-install', {
+      const res = await apiPost<{ upToDate?: boolean; approved: boolean; leftOut: string[] }>('/marketplace/plugin-install', {
         id: info.id,
         mode,
         expectedDigest: info.digest,
@@ -109,7 +113,7 @@ export function MarketplaceTab({
       // From the answer, not from `mode`: the user must not believe that programs run, or do not, when it is not so.
       onNotice(res.upToDate
         ? `${info.id} is already up to date. Its programs are ${res.approved ? 'now allowed' : 'blocked'}.`
-        : `${upgrade ? 'Upgraded' : 'Installed'} ${info.id}${res.approved ? '' : ' (skills & commands only)'}.`, true)
+        : `${upgrade ? 'Upgraded' : 'Installed'} ${info.id}${res.approved ? '' : ' (skills & commands only)'}. ${notLoaded(res.leftOut)}`.trim(), true)
     })
   }
 
@@ -249,6 +253,9 @@ export function MarketplaceTab({
                         </ui.Tag>
                       ))}
                     </div>
+                  )}
+                  {plugin.leftOut.length > 0 && (
+                    <div className="bsm-detail-meta" style={{ margin: 0 }}>{notLoaded(plugin.leftOut)}</div>
                   )}
                 </div>
                 <div className="bsm-row-actions">

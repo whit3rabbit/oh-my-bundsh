@@ -46,13 +46,15 @@
    revealed rows keep the x-alignment of hunk rows (they carry their own).
    Only an expandable fold (enough hidden rows to be worth a click) reads as
    interactive — the › chevron matches the multi-file document's disclosure. */
-.foldRow { padding: 0 10px; }
+.foldRow { position: relative; padding: 0 10px; }
 .foldRow[data-expandable='true'] { cursor: pointer; }
 .foldRow[data-expandable='true']:hover { background: var(--dsw-alias-interactive-bg-hover); }
 .foldRow[data-expanded='true'] { padding: 0; }
 .foldRow[data-expanded='true'] { cursor: default; }
-.foldRow[data-expanded='true'] .foldMarker { display: none; }
-.foldMarker { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 4px; margin: 2px 0; color: var(--dsw-alias-label-tertiary); background: var(--dsw-alias-interactive-bg-hover); }
+/* The button that hides the lines again shows only while the keyboard is on it, over the first of them. */
+.foldRow[data-expanded='true'] .foldMarker { position: absolute; z-index: 1; left: 10px; top: 0; margin: 0; background: var(--dsw-alias-bg-layer-1); }
+.foldRow[data-expanded='true'] .foldMarker:not(:focus-visible) { opacity: 0; pointer-events: none; }
+.foldMarker { border: 0; font: inherit; text-align: inherit; cursor: inherit; display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 4px; margin: 2px 0; color: var(--dsw-alias-label-tertiary); background: var(--dsw-alias-interactive-bg-hover); }
 .foldRow[data-expandable='true'] .foldMarker { color: var(--dsw-alias-label-secondary); }
 .foldRow[data-expandable='true'] .foldMarker::before { content: '›'; color: var(--dsw-alias-label-tertiary); transition: transform var(--ds-transition-duration-slow) var(--ds-ease-in-out); }
 
@@ -98,6 +100,10 @@
 .row:hover .commentButton, .commentButton:focus-visible { opacity: 1; }
 .commentButton:focus-visible { outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent); outline-offset: 1px; }
 @media (hover: none) { .commentButton { opacity: 0.6; } }
+/* For the keyboard only: a pointer clicks the line. At the right end, because the comment button is at the left. */
+.lineButton { position: absolute; right: 2px; top: 1px; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 4px; font: 700 12px/16px var(--ds-font-family-code, monospace); color: var(--dsw-alias-bg-base); background: var(--dsw-alias-state-business-primary); user-select: none; }
+.lineButton:not(:focus-visible) { opacity: 0; pointer-events: none; }
+.foldMarker:focus-visible, .lineButton:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; }
 .comments { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-height: 50%; min-height: 0; padding: 8px 10px; border-top: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); }
 .commentList { align-self: stretch; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 2px; overflow-y: auto; }
 .comment { flex: none; display: flex; flex-direction: column; gap: 3px; }

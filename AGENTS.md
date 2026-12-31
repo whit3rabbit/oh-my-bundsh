@@ -66,13 +66,14 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `themes` | **Settings > Themes** and the format [`bundsh-theme/v1`](docs/themes.md). Never keep or send the text of a theme's value, only what `hex()` or `parseRadius()` wrote. It must refuse main text that cannot be read, which could hide an approval |
 | `thinking` | `/effort`, a control in the composer and a shortcut for the thinking effort |
 | `tool-ast` | `ast_grep` and `ast_edit` |
-| `worktree` | Turns on the engine's worktree tools. Off by default. Keep `retainOnArchive`: the engine's cleanup runs the repository's Git filters outside the sandbox |
+| `worktree` | Turns on the engine's worktree tools. Off by default. Keep `retainOnArchive`: the engine's cleanup deletes files that Git ignores, such as `.env`, and runs the repository's Git filters, though in the sandbox |
 
 | Test | Covers |
 | --- | --- |
 | `tests/smoke.test.ts` | The launcher, with the real engine |
 | `tests/plugins.test.ts` | The rules every plugin must meet. Covers a new package without a change |
 | `tests/<name>.test.ts` | What one plugin does. Every plugin must have one |
+| `tests/agent-mode.test.ts` | That our tools work from programs, and keep their limits, in the engine's default mode |
 | `tests/translations.test.ts` | That the Chinese README and Docker guide have the same structure, commands and links as the English ones |
 | `tests/helpers.ts` | `launch()` starts the Web UI. `runAgents()` runs an agent in it with a scripted model. Use it to test any tool, slash command or child agent |
 
@@ -86,7 +87,7 @@ bun run typecheck
 bun test                # some minutes, needs the built engine. In parallel parts, add --max-concurrency 4
 ```
 
-`.github/workflows/test.yml` runs the last two on Linux for every pull request, the tests in two jobs with `--shard`. On Linux, have Chrome or Chromium installed.
+`.github/workflows/test.yml` runs the last two on Linux for every pull request, the tests in two jobs with `--shard`. `network-readers.yml` runs one file on macOS and Windows too, when what it covers changes. On Linux, have Chrome or Chromium installed.
 
 Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from your own `dsh-bun` checkout. `bundsh desktop` in a clone needs `BUNDSH_DESKTOP_BIN`: the path of `dsh-desktop`, on a Mac inside the app that `scripts/pack-npm.ts` lays out if you want to use `--install`.
 
@@ -102,6 +103,9 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **On a Mac, `/usr/bin/git` exists without Git**, and starting it opens Apple's installer. Look for the developer tools first, as `installed.ts` in `sidebar` does.
 - **Git behaves differently by version.** The README asks for 2.34, and `sidebar` refuses one older than 2.26, which has no `git config --show-scope`. With 2.34, one test of `sidebar-git.test.ts` fails: a switch in a partial clone leaves files out where a newer Git stops. After a change to `guard.ts`, also run that file with an older Git, such as that of Ubuntu 22.04 in Docker.
 - **bundsh brings no Git, on purpose.** Users get theirs, with its settings, sign-ins and security updates. The JavaScript and WebAssembly versions cover only a part of Git's commands, and would need the whole guard again. If one must be included, look at `dugite-native` first, which is the real Git for each system.
+- **In the engine's default mode the model has only the tool `run_code`.** Agent Mode (preset `ptc`) calls all other tools from a program, as `await tools.<name>({...})`. `runAgents()` uses `standard`, now called Legacy, unless a scenario names a `preset`. `tests/agent-mode.test.ts` checks that a program reaches every tool. A tool with a limit or an approval also needs a scenario there.
+- **`dispatch`, `code-review` and `inbox` name the preset `standard` on purpose.** The limits of `code-review` and `inbox` do not know `run_code`. If an engine drops `standard`, change those limits first, not only the name. `dispatch` handles `run_code`, because a fork takes the mode of its parent.
+- **The type check does not find everything that an engine update breaks.** Error codes and presets are plain strings: `INACTIVE_EFFECT` became `NOT_LIVE` and `DISPOSED` without an error. Read the engine's [upgrade guides](docs/maintaining.md#update-the-engine), and search for the old names.
 - **`helpers.ts` works only under `bun test`.** To keep a real app open for a look, write a test in `dist/` that starts it and sleeps.
 - **Two branches that merge cleanly can still break each other.** With several pull requests open, merge them in a scratch checkout and run the tests there. New rules in `tests/plugins.test.ts` apply to packages that another branch adds.
 - **A pattern that runs on a tool call must take linear time.** A call can hold a whole file, and matching blocks every session. Never put two "anything, then" parts in one regular expression. Look for the parts one after another, and test with a line of 200 KB.
@@ -124,6 +128,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **A program that a plugin runs** comes from a pinned dependency. Never run one from `PATH` or the repository, and never let it read repository configuration that can load code.
 - **Only `lsp`, `debug`, `marketplace`, `sidebar`, `code-review`, `skills-manager`, `git-settings` and `forge` may run programs from `PATH`**, without the entries a repository can fill. Read [Trust boundaries](docs/architecture.md#trust-boundaries) before you change how they do. A new language server needs a test that shows it runs nothing a hostile repository plants.
 - **A tool that reads and writes files itself** must emit `fs/observed` with the version it read, then ask `fs/edit-intent`. Otherwise `read-guard` refuses it on unread files.
+- **`ctx.fs.writeBytes()` takes `{ createMode, expected }`**, and refuses a bare guard. `createMode` counts only for a new file: `0o644` for one of the project, `0o600` for one that may hold a secret, such as a deleted file that `/undo` brings back.
 
 ### Packaging
 
@@ -131,6 +136,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **`bin/bundsh.cjs` runs under Node, without Bun.** It must stay plain CommonJS. `cli.ts` removes `BUN_BE_BUN` before it starts anything, or the engine would start as Bun.
 - **Nothing that npm installs may need an install script.** Every dependency of a plugin is bundled or is a build for one platform.
 - **A plugin's main export is a root `index.js`** that re-exports `src/`. Otherwise the engine writes that file at startup, which edits this checkout and fails in a read-only install.
+- **Mount a plugin inside another with `ctx.use()`.** `ctx.plugin()` is its old name. It still works, but is deprecated since engine 0.4.1.
 - **Plugins must not bundle `@deepseek-ai/*`.** Make them optional peers. A second copy breaks service identity.
 - **A plugin cannot import an npm package by name**, only `@deepseek-ai/*` packages that are in the engine. The compiled engine finds only packages with a root `index.js`.
 - **Packages ship TypeScript source, without a build step.** Never minify: the engine reads parameter names from function source. Only browser code is built.

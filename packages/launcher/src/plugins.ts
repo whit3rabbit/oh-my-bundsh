@@ -2,8 +2,8 @@
 import { existsSync, lstatSync, readFileSync, rmSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { programLines, type Program } from './programs.ts'
-import { BROWSER_ROW, BUNDLE, PROFILE, profileDir, save as write, setBrowser } from './profile.ts'
+import { browserProgramLines, programLines, type Program } from './programs.ts'
+import { BROWSER_ROW, BUNDLE, PROFILE, profileDir, save as write, separateFlowList, setBrowser } from './profile.ts'
 
 interface Row { id: string; name: string; disabled?: boolean }
 export interface Plugin { id: string; short: string; description: string; onByDefault: boolean; on: boolean }
@@ -71,6 +71,7 @@ const manifestOf = (name: string): { description: string; bundsh?: { programs?: 
 
 /** Which programs a plugin needs, and which of them are there. Empty for a plugin that needs none. */
 export function programsOf(wanted: string): string[] {
+  if (wanted === 'browser' || wanted === BROWSER_ROW) return browserProgramLines()
   const row = shipped().find(({ id }) => shortName(id) === shortName(wanted.replace(/^@bundsh\//u, '')))
   return row ? programLines(manifestOf(row.name).bundsh?.programs ?? []) : []
 }
@@ -92,26 +93,11 @@ export async function listPlugins(engine: string, home: string): Promise<Plugin[
   return [...plugins, browser].sort((a, b) => a.short < b.short ? -1 : 1)
 }
 
-/**
- * The Plugins page of the Web UI writes its switches into an empty file as one list on a line. Give each its own two
- * lines, which this command can edit. A list that holds more, or a comment, stays as it is.
- */
-function separateLines(text: string): string {
-  const list = /^(?:[ \t]*(?:#.*)?\r?\n)*(?=\[)/u.exec(text)?.[0].length
-  if (list === undefined || text.includes('#', list)) return text
-  let rows: unknown
-  try { rows = Bun.YAML.parse(text) } catch { return text }
-  const isSwitch = (row: unknown): row is Row => typeof row === 'object' && row !== null && Object.keys(row).length === 2
-    && 'id' in row && /^[a-z][\w-]*$/u.test(String(row.id)) && 'disabled' in row && typeof row.disabled === 'boolean'
-  if (!Array.isArray(rows) || rows.length === 0 || !rows.every(isSwitch)) return text
-  return text.slice(0, list) + rows.map(({ id, disabled }) => `- id: ${id}\n  disabled: ${disabled}\n`).join('')
-}
-
 /** The patch text with our own override for `id` replaced, or dropped when the bundle's default already gives `on`. */
 export function withOverride(text: string, id: string, on: boolean, onByDefault: boolean): string {
   // Only the exact two lines this command writes. An override that says more is the user's, and is left alone.
   const ours = new RegExp(`^- id: ${id}\\r?\\n  disabled: (?:true|false)[ \\t]*(?:\\r?\\n(?![ \\t])|(?![^]))`, 'gmu')
-  let result = separateLines(text).replace(ours, '').replace(/^\[\][ \t]*(?:\r?\n|$)/mu, '')
+  let result = separateFlowList(text).replace(ours, '').replace(/^\[\][ \t]*(?:\r?\n|$)/mu, '')
   if (on !== onByDefault) {
     if (result && !result.endsWith('\n')) result += '\n'
     return `${result}- id: ${id}\n  disabled: ${!on}\n`
