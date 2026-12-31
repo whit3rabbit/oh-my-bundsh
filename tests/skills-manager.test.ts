@@ -39,7 +39,7 @@ function saveFiles(root: string, files: Record<string, string>): void {
 }
 
 /** Build a minimal ZIP buffer with stored (method 0) or deflated (method 8) entries. */
-function makeZip(entries: { name: string; data: string | Uint8Array; method?: 0 | 8; externalAttr?: number }[]): Uint8Array {
+function makeZip(entries: { name: string; data: string | Uint8Array; method?: 0 | 8; externalAttr?: number; madeBy?: number }[]): Uint8Array {
   const localParts: Buffer[] = []
   const centralParts: Buffer[] = []
   let offset = 0
@@ -63,7 +63,7 @@ function makeZip(entries: { name: string; data: string | Uint8Array; method?: 0 
 
     const central = Buffer.alloc(46)
     central.writeUInt32LE(0x02014b50, 0)
-    central.writeUInt16LE(0x0314, 4)
+    central.writeUInt16LE(entry.madeBy ?? 0x0314, 4)
     central.writeUInt16LE(20, 6)
     central.writeUInt16LE(0, 8)
     central.writeUInt16LE(method, 10)
@@ -117,7 +117,7 @@ describe('zip reader', () => {
     ])
     const files = readZip(zip)
     expect([...files.keys()].sort()).toEqual(['my-skill/SKILL.md', 'my-skill/notes.txt'])
-    expect(new TextDecoder().decode(files.get('my-skill/notes.txt'))).toBe('hello')
+    expect(new TextDecoder().decode(files.get('my-skill/notes.txt')?.data)).toBe('hello')
   })
 
   test('rejects traversal paths, absolute paths, and symlinks', () => {
@@ -230,6 +230,22 @@ describe('folders that do not look as expected', () => {
     ])
     importSkillUpload(store, { rootKey: 'dsh', kind: 'zip', zipBase64: Buffer.from(zip).toString('base64') }, allowed)
     expect(readdirSync(join(home, 'skills/mac-skill'))).toEqual(['SKILL.md'])
+  })
+
+  test.skipIf(process.platform === 'win32')('an archive keeps which files are programs, and no other permission', () => {
+    const file = (name: string, mode: number, madeBy?: number) => ({ name, data: 'x', externalAttr: (mode << 16) >>> 0, madeBy })
+    const zip = makeZip([
+      { name: 'SKILL.md', data: skillDoc('tools') },
+      file('run.sh', 0o100755), file('all.sh', 0o107777), file('notes.txt', 0o100666), file('others.sh', 0o100611),
+      // Made on Windows, where these bits mean nothing.
+      file('dos.txt', 0o100755, 0x0014),
+    ])
+    const old = process.umask(0)
+    try { importSkillUpload(store, { rootKey: 'dsh', kind: 'zip', zipBase64: Buffer.from(zip).toString('base64') }, allowed) } finally { process.umask(old) }
+    const folder = join(home, 'skills/tools')
+    expect(Object.fromEntries(readdirSync(folder).sort().map(name => [name, (lstatSync(join(folder, name)).mode & 0o7777).toString(8)]))).toEqual({
+      'SKILL.md': '644', 'all.sh': '755', 'dos.txt': '644', 'notes.txt': '644', 'others.sh': '644', 'run.sh': '755',
+    })
   })
 
   test('trash moves the folder that holds the skill, not one with the same name', async () => {

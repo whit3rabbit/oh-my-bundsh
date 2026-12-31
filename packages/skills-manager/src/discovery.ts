@@ -32,7 +32,7 @@ import type {
   TrashItem,
   WorkspaceInfo,
 } from './types.ts'
-import { readZip, validateArchivePath } from './zip.ts'
+import { type ArchiveFile, readZip, validateArchivePath } from './zip.ts'
 
 export interface RootSpec {
   key: string
@@ -765,7 +765,7 @@ export function createSkill(
   return { name, path: file, rootKey: root.key }
 }
 
-function stripCommonTopFolder(uploaded: Map<string, Uint8Array>): Map<string, Uint8Array> {
+function stripCommonTopFolder(uploaded: Map<string, ArchiveFile>): Map<string, ArchiveFile> {
   // The Finder adds these beside the folder, which would hide that there is one top folder.
   const files = new Map([...uploaded].filter(([path]) => !path.startsWith('__MACOSX/') && basename(path) !== '.DS_Store'))
   if (files.has('SKILL.md')) return files
@@ -775,7 +775,7 @@ function stripCommonTopFolder(uploaded: Map<string, Uint8Array>): Map<string, Ui
   if (firstSegments.size === 1) {
     const top = [...firstSegments][0]
     if (top && keys.every(k => k.startsWith(`${top}/`))) {
-      const stripped = new Map<string, Uint8Array>()
+      const stripped = new Map<string, ArchiveFile>()
       for (const [k, v] of files) stripped.set(k.slice(top.length + 1), v)
       return stripped
     }
@@ -789,7 +789,7 @@ export function importSkillUpload(
   allowedWorkspaces: Set<string>,
 ): { name: string; path: string; rootKey: string; fileCount: number } {
   const root = resolveTargetRoot(req.rootKey, req.workspace, allowedWorkspaces, true)
-  let files = new Map<string, Uint8Array>()
+  let files = new Map<string, ArchiveFile>()
 
   if (req.kind === 'zip') {
     if (!req.zipBase64) throw new Error('ZIP archive data is required.')
@@ -800,7 +800,7 @@ export function importSkillUpload(
     if (!entry) throw new Error('Markdown file content is required.')
     const bytes = Buffer.from(entry.contentBase64, 'base64')
     if (bytes.byteLength > MAX_SINGLE_FILE_BYTES) throw new Error('File exceeds 32 MB limit.')
-    files.set('SKILL.md', new Uint8Array(bytes))
+    files.set('SKILL.md', { data: new Uint8Array(bytes), executable: false })
   } else if (req.kind === 'folder') {
     if (!req.files || req.files.length === 0) throw new Error('No files were uploaded.')
     if (req.files.length > MAX_IMPORT_FILES) throw new Error(`Too many files (max ${MAX_IMPORT_FILES}).`)
@@ -812,14 +812,15 @@ export function importSkillUpload(
       if (bytes.byteLength > MAX_SINGLE_FILE_BYTES) throw new Error(`File "${cleanPath}" exceeds 32 MB limit.`)
       total += bytes.byteLength
       if (total > MAX_IMPORT_TOTAL_BYTES) throw new Error('Upload exceeds 64 MB total limit.')
-      files.set(cleanPath, new Uint8Array(bytes))
+      // A browser does not say which files of a folder are programs.
+      files.set(cleanPath, { data: new Uint8Array(bytes), executable: false })
     }
     files = stripCommonTopFolder(files)
   } else {
     throw new Error('Unsupported import kind.')
   }
 
-  const skillBytes = files.get('SKILL.md')
+  const skillBytes = files.get('SKILL.md')?.data
   if (!skillBytes) throw new Error('Import must contain a SKILL.md file at the skill root.')
   const rawDoc = new TextDecoder().decode(skillBytes)
   const fallback = req.name?.trim().toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-+|-+$/gu, '') ?? ''
@@ -837,11 +838,11 @@ export function importSkillUpload(
   const stagedSkill = join(stage, name)
   try {
     mkdirSync(stagedSkill, { recursive: true })
-    for (const [relPath, data] of files) {
+    for (const [relPath, { data, executable }] of files) {
       const dest = join(stagedSkill, relPath)
       if (!isWithin(stagedSkill, dest)) throw new Error(`Unsafe file path "${relPath}".`)
       mkdirSync(dirname(dest), { recursive: true })
-      writeFileSync(dest, data)
+      writeFileSync(dest, data, { mode: executable ? 0o755 : 0o644 })
     }
     try {
       renameSync(stagedSkill, target)

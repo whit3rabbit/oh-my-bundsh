@@ -17,7 +17,7 @@ Open **Skills** in the sidebar or in Settings. The control at the top (**Both**,
 
 - **Switch off a skill:** it is hidden from every agent, in every project, and so is every other skill with that name. No file changes.
 - **Switch off a source**, such as Codex: all its skills are hidden. A copy of a skill in a source that is on takes its place. If you switch off one of the engine's own four folders, a marketplace plugin's copy does not.
-- **Create skill** and **Import** write to `~/.bundsh/skills`, or to `.dsh/skills` in a workspace. You can import a `SKILL.md`, a folder or a `.zip`. A skill that is already there is never overwritten.
+- **Create skill** and **Import** write to `~/.bundsh/skills`, or to `.dsh/skills` in a workspace. You can import a `SKILL.md`, a folder or a `.zip`. A skill that is already there is never overwritten. Scripts in a `.zip` stay executable. Those in a folder do not, because the browser does not say which files are: use a `.zip` for them.
 - **Add skills** and **Remove**: see [below](#skills-of-npx-skills).
 - **Icons** show the app that a folder belongs to. Small ones beside a skill name the other apps that have it through a link.
 - **Trash** moves a skill's folder away, so that you can restore it. It works only in the two folders above, and not for a single `.md` file or a link. Remove skills that marketplace installed on the **Marketplace** tab.
