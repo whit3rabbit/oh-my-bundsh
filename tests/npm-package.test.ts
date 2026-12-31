@@ -110,7 +110,7 @@ describe('the engine that npm installed', () => {
 
 test('the first start says which plugins are off, and only the first', async () => {
   const env = freshEnv()
-  expect(pluginHint()).toContain('worktree')
+  expect(pluginHint()).toContain('inbox')
   expect((await bundsh(env, '--dump-config')).stderr).toContain(pluginHint())
   expect((await bundsh(env, '--dump-config')).stderr).not.toContain(pluginHint())
 }, 30_000)
