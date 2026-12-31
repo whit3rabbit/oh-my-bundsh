@@ -44,13 +44,14 @@ export function play(open: () => Promise<Film>, motion: Motion): () => void {
     if (ended || document.hidden) return opened.close()
     film = opened
     const last = (opened.frames ?? EFFECT_SECONDS * opened.fps) - 1
+    const frameOf = (value: number): number => Math.floor(opened.frames ? ((value % opened.frames) + opened.frames) % opened.frames : value)
     if (motion === 'still' || calm.matches) {
       // The first and last frame of a film are often empty.
       opened.draw(Math.floor(last / 2))
       finished = true
       return pause()
     }
-    opened.draw(Math.floor(at))
+    opened.draw(frameOf(at))
     let before = performance.now()
     timer = setInterval(() => {
       const now = performance.now()
@@ -58,11 +59,12 @@ export function play(open: () => Promise<Film>, motion: Motion): () => void {
       at += (now - before) / 1000 * opened.fps
       before = now
       if (motion === 'once' && at >= last) {
+        at = last
         opened.draw(last)
         finished = true
         return pause()
       }
-      opened.draw(Math.floor(opened.frames ? at % opened.frames : at))
+      opened.draw(frameOf(at))
     }, 1000 / (motion === 'loop' ? Math.min(LOOP_FPS, opened.fps) : opened.fps))
   }
 

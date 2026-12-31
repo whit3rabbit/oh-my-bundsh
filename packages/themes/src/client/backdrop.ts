@@ -1,11 +1,12 @@
 /** Draws the background behind the page and the sidebar. Everything that must be read on a solid color, such as an approval, a menu or code, keeps its own. */
-import { sceneOf, type Atlas, type Choice, type Page, type Scene } from '../background.ts'
+import { sceneOf, type Atlas, type BuiltinAnimation, type Choice, type Page, type Picture, type Scene } from '../background.ts'
 import { hex, mix, strongest, type Rgba } from '../color.ts'
 import type { Mode } from '../format.ts'
 import type { Backgrounds } from '../library.ts'
 import { pictureUrl } from './api.ts'
 import type { ClientContext } from './dsh-types.ts'
 import { effect, shades } from './effects.ts'
+import { overlay, overlayRange } from './overlays.ts'
 import { play, type Film } from './player.ts'
 
 const LAYER_ID = 'bundsh-themes-backdrop'
@@ -23,6 +24,7 @@ ${FRAME}>[class*="_rightbarCol"],[data-shell-bottom]{background:var(--dsw-alias-
 [data-phase=active] [data-composer-seat]::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:color-mix(in srgb,var(--dsw-alias-bg-base) 85%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);mask:linear-gradient(transparent,#000 36px),linear-gradient(90deg,transparent,#000 48px calc(100% - 48px),transparent);mask-composite:intersect}
 #${LAYER_ID}{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict;container-type:size;background:var(--dsw-alias-bg-base)}
 #${LAYER_ID}>*{position:absolute;inset:0;width:100%;height:100%}
+#${LAYER_ID}>.bth-overlay{object-fit:cover}
 #${LAYER_ID}>.bth-dots{--k:max(100cqw/var(--w),100cqh/var(--h));inset:auto;left:50%;top:50%;width:calc(var(--k)*var(--w));height:calc(var(--k)*var(--h));transform:translate(-50%,-50%);background:radial-gradient(circle,transparent calc(var(--k)*.36),var(--dsw-alias-bg-base) calc(var(--k)*.42)) 0 0/var(--k) var(--k)}
 @media print{#${LAYER_ID}{display:none}}
 `,
@@ -39,24 +41,26 @@ const rangeOf = (...colors: Rgba[]): Range => {
   return [each(Math.min), each(Math.max)]
 }
 
-/** The value of a token as the browser shows it, whatever way it is written. */
-function reader(): (token: string) => Rgba {
+/** The values of tokens as the browser shows them, whatever way they are written. */
+function readTokens(names: readonly string[]): Rgba[] {
   const probe = document.body.appendChild(document.createElement('span'))
   probe.style.display = 'none'
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1
   const context = canvas.getContext('2d', { willReadFrequently: true })
-  const read = (token: string): Rgba => {
-    probe.style.color = `var(${token})`
-    if (!context) return [0, 0, 0, 1]
-    context.clearRect(0, 0, 1, 1)
-    context.fillStyle = getComputedStyle(probe).color
-    context.fillRect(0, 0, 1, 1)
-    const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data
-    return [r, g, b, 1]
+  try {
+    return names.map((token): Rgba => {
+      probe.style.color = `var(${token})`
+      if (!context) return [0, 0, 0, 1]
+      context.clearRect(0, 0, 1, 1)
+      context.fillStyle = getComputedStyle(probe).color
+      context.fillRect(0, 0, 1, 1)
+      const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data
+      return [r, g, b, 1]
+    })
+  } finally {
+    probe.remove()
   }
-  queueMicrotask(() => { probe.remove() })
-  return read
 }
 
 /** The least and the most of each channel, over all frames. Small enough that a single bright pixel does not count. */
@@ -108,8 +112,8 @@ async function film(canvas: HTMLCanvasElement, id: string, atlas: Atlas, ink: Rg
       pen.drawImage(image, 0, 0)
       const pixels = pen.getImageData(0, 0, sheet.width, sheet.height)
       const { data } = pixels
-      // The dots all have one size here, so a small one becomes a faint one.
-      for (let i = 0; i < data.length; i += 4) data.set([ink[0], ink[1], ink[2], (data[i] ?? 0) * (data[i + 1] ?? 0) / 255], i)
+      // The dots all have one size here, so a small one becomes a faint one. R encodes radius as (R/255)*cell (max non-overlapping 128).
+      for (let i = 0; i < data.length; i += 4) data.set([ink[0], ink[1], ink[2], Math.min(255, Math.round((data[i] ?? 0) * (data[i + 1] ?? 0) / 128))], i)
       pen.putImageData(pixels, 0, 0)
     }
     source = sheet
@@ -131,18 +135,18 @@ async function film(canvas: HTMLCanvasElement, id: string, atlas: Atlas, ink: Rg
 }
 
 export interface Backdrop {
-  show(choice: Choice, backgrounds: Backgrounds): void
+  show(choice: Choice, backgrounds: Backgrounds, animations?: Partial<Record<BuiltinAnimation, Picture>>): void
 }
 
 export function createBackdrop(ctx: ClientContext): Backdrop {
-  let wanted: { choice: Choice; backgrounds: Backgrounds } | undefined
+  let wanted: { choice: Choice; backgrounds: Backgrounds; animations: Partial<Record<BuiltinAnimation, Picture>> } | undefined
   let drawn = ''
   /** What has played already. A film that plays once does not start again because a color changed. */
   let played = ''
   let turn = 0
   let stop = (): void => {}
   /** The layer on the page. It stays, and goes on playing, while only the strength or the sidebar changes. */
-  let shown: { key: string; node: HTMLElement | undefined; range: Range } | undefined
+  let shown: { key: string; node: HTMLElement | undefined; range: Range; overlayNode?: HTMLElement; overlayRange?: Range } | undefined
 
   const clear = (): void => {
     stop()
@@ -153,9 +157,13 @@ export function createBackdrop(ctx: ClientContext): Backdrop {
   }
 
   /** Builds the layer for the page. Returns what is in the picture, and what starts it once it is on the page. */
-  const build = async (page: Page, scene: Scene, background: Rgba, accent: Rgba): Promise<{ nodes: HTMLElement[]; range: Range; start: () => () => void }> => {
-    const motion = scene.motion === 'once' && played === JSON.stringify(page) ? 'still' : scene.motion
+  const build = async (page: Page, scene: Scene, background: Rgba, accent: Rgba): Promise<{ nodes: HTMLElement[]; range: Range; overlayNode?: HTMLElement; overlayRange?: Range; start: () => () => void }> => {
+    const playKey = JSON.stringify([page, scene.overlay])
+    const motion = scene.motion === 'once' && played === playKey ? 'still' : scene.motion
     const still = 'picture' in page && !page.picture.atlas
+    let nodes: HTMLElement[]
+    let range: Range
+    let openBase: (() => Promise<Film>) | undefined
     if (still) {
       const image = await load(page.picture.id)
       const node = document.createElement('div')
@@ -164,54 +172,89 @@ export function createBackdrop(ctx: ClientContext): Backdrop {
         background: `url("${image.src}") center/${scene.fit === 'tile' ? 'auto' : scene.fit} ${scene.fit === 'tile' ? 'repeat' : 'no-repeat'}`,
         ...scene.blur > 0 && { filter: `blur(${scene.blur}px)` },
       })
-      return { nodes: [node], range: measure(image, background), start: () => () => {} }
+      nodes = [node]
+      range = measure(image, background)
+    } else {
+      const canvas = document.createElement('canvas')
+      const [atlas, id] = 'picture' in page ? [page.picture.atlas, page.picture.id] : []
+      const dotted = atlas?.ink || ('effect' in page && page.effect === 'dots')
+      canvas.style.objectFit = scene.fit === 'contain' && !dotted ? 'contain' : 'cover'
+      range = rangeOf(background, accent)
+      if ('effect' in page) range = rangeOf(background, ...shades(accent))
+      // All frames are in it, so it needs more pixels than one picture.
+      else if (atlas && id && !atlas.ink) range = measure(await load(id), background, 2048)
+      openBase = 'effect' in page ? async () => effect(canvas, page.effect, accent) : () => film(canvas, id ?? '', atlas as Atlas, accent)
+      nodes = [canvas]
+      if (dotted) {
+        canvas.style.imageRendering = 'pixelated'
+        const grid = document.createElement('div')
+        grid.className = 'bth-dots'
+        grid.style.setProperty('--w', String(atlas?.width ?? 96))
+        grid.style.setProperty('--h', String(atlas?.height ?? 54))
+        nodes.push(grid)
+      }
     }
-    const canvas = document.createElement('canvas')
-    const [atlas, id] = 'picture' in page ? [page.picture.atlas, page.picture.id] : []
-    const dotted = atlas?.ink || ('effect' in page && page.effect === 'dots')
-    canvas.style.objectFit = scene.fit === 'contain' && !dotted ? 'contain' : 'cover'
-    let range = rangeOf(background, accent)
-    if ('effect' in page) range = rangeOf(background, ...shades(accent))
-    // All frames are in it, so it needs more pixels than one picture.
-    else if (atlas && id && !atlas.ink) range = measure(await load(id), background, 2048)
-    const open = 'effect' in page ? async () => effect(canvas, page.effect, accent) : () => film(canvas, id ?? '', atlas as Atlas, accent)
-    const nodes: HTMLElement[] = [canvas]
-    if (dotted) {
-      canvas.style.imageRendering = 'pixelated'
-      const grid = document.createElement('div')
-      grid.className = 'bth-dots'
-      grid.style.setProperty('--w', String(atlas?.width ?? 96))
-      grid.style.setProperty('--h', String(atlas?.height ?? 54))
-      nodes.push(grid)
+    let overlayNode: HTMLElement | undefined
+    let oRange: Range | undefined
+    let openOverlay: (() => Promise<Film>) | undefined
+    if (scene.overlay) {
+      const name = scene.overlay
+      const overlayCanvas = document.createElement('canvas')
+      overlayCanvas.className = 'bth-overlay'
+      oRange = overlayRange(name, background, accent)
+      openOverlay = async () => overlay(overlayCanvas, name, background, accent)
+      overlayNode = overlayCanvas
+      nodes.push(overlayCanvas)
     }
-    return { nodes, range, start: () => { played = JSON.stringify(page); return play(open, motion) } }
+    const openAll = openBase && openOverlay
+      ? async (): Promise<Film> => {
+          const [base, over] = await Promise.all([openBase(), openOverlay()])
+          return {
+            ...base.frames !== undefined && { frames: base.frames },
+            fps: base.fps,
+            draw(frame) {
+              base.draw(frame)
+              over.draw(Math.round(frame * over.fps / base.fps))
+            },
+            close() {
+              base.close()
+              over.close()
+            },
+          }
+        }
+      : openBase ?? openOverlay
+    const start = openAll
+      ? () => { if (scene.motion === 'once') played = playKey; return play(openAll, motion) }
+      : () => () => {}
+    return { nodes, range, ...overlayNode && { overlayNode, overlayRange: oRange }, start }
   }
 
   const draw = async (): Promise<void> => {
     if (!wanted) return
     const mine = ++turn
-    const scene = sceneOf(wanted.choice, wanted.backgrounds[ctx.theme.getTheme().active.colorScheme as Mode])
-    const color = reader()
-    const [background, fill, accent, primary, secondary] = ['alias-bg-base', 'specific-sidebar-fill', 'alias-state-business-primary', 'alias-label-primary', 'alias-label-secondary'].map(name => color(`--dsw-${name}`)) as [Rgba, Rgba, Rgba, Rgba, Rgba]
+    const scene = sceneOf(wanted.choice, wanted.backgrounds[ctx.theme.getTheme().active.colorScheme as Mode], wanted.animations)
+    const [background, fill, accent, primary, secondary] = readTokens(['--dsw-alias-bg-base', '--dsw-specific-sidebar-fill', '--dsw-alias-state-business-primary', '--dsw-alias-label-primary', '--dsw-alias-label-secondary']) as [Rgba, Rgba, Rgba, Rgba, Rgba]
     const key = JSON.stringify([scene, background, fill, accent, primary, secondary])
     if (key === drawn) return
     drawn = key
+    if (scene.motion !== 'once') played = ''
     const { page, sidebar } = scene
     if (!page && sidebar === 'plain') return clear()
 
     const texts = [{ color: primary, least: 4.5 }, { color: secondary, least: 3 }]
-    const layerKey = JSON.stringify([page, scene.motion, scene.blur, scene.fit, background, accent])
+    const layerKey = JSON.stringify([page, scene.overlay, scene.motion, scene.blur, scene.fit, background, accent])
     let next = page && shown?.key === layerKey ? shown : undefined
     let layer: HTMLElement | undefined
     let css = ''
     let start = (): () => void => () => {}
     let amount = 0
+    let overlayAmount = 0
     try {
       let behind: Range = [background, background]
       if (page) {
         if (!next) {
           const built = await build(page, scene, background, accent)
-          next = { key: layerKey, node: built.nodes[0], range: built.range }
+          next = { key: layerKey, node: built.nodes[0], range: built.range, ...built.overlayNode && { overlayNode: built.overlayNode, overlayRange: built.overlayRange } }
           layer = document.createElement('div')
           layer.id = LAYER_ID
           layer.setAttribute('aria-hidden', 'true')
@@ -220,6 +263,11 @@ export function createBackdrop(ctx: ClientContext): Backdrop {
         }
         amount = scene.strength * strongest(background, next.range, texts)
         behind = [mix(background, next.range[0], amount), mix(background, next.range[1], amount)]
+        if (next.overlayNode && next.overlayRange) {
+          const cap = Math.min(strongest(behind[0], next.overlayRange, texts), strongest(behind[1], next.overlayRange, texts))
+          overlayAmount = scene.strength * cap
+          behind = rangeOf(behind[0], behind[1], mix(behind[0], next.overlayRange[0], overlayAmount), mix(behind[1], next.overlayRange[1], overlayAmount))
+        }
         css += CSS.page
       }
       if (sidebar === 'page') {
@@ -233,12 +281,16 @@ export function createBackdrop(ctx: ClientContext): Backdrop {
       } else css += `${SIDEBAR}{background:${hex(fill)}!important}`
     } catch {
       // The picture is gone or broken. The page is then as it was without one.
-      if (mine === turn) clear()
+      if (mine === turn) {
+        drawn = ''
+        clear()
+      }
       return
     }
     if (mine !== turn) return
     if (!next || next !== shown) clear()
     if (next?.node) next.node.style.opacity = String(amount)
+    if (next?.overlayNode) next.overlayNode.style.opacity = String(overlayAmount)
     const style = document.getElementById(STYLE_ID) ?? document.head.appendChild(Object.assign(document.createElement('style'), { id: STYLE_ID }))
     style.textContent = css
     if (!layer) return
@@ -257,11 +309,13 @@ export function createBackdrop(ctx: ClientContext): Backdrop {
   ctx.effect(() => () => {
     cancelAnimationFrame(planned)
     turn++
+    drawn = ''
+    played = ''
     clear()
   }, 'bundsh-themes: background')
   return {
-    show(choice, backgrounds) {
-      wanted = { choice, backgrounds }
+    show(choice, backgrounds, animations = {}) {
+      wanted = { choice, backgrounds, animations }
       plan()
     },
   }
