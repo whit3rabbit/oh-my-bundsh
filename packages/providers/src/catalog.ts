@@ -4,6 +4,7 @@
  *
  * Local servers are always placed first, followed by gateways/aggregators, then hosted providers.
  */
+import { oauthEntries, engineOAuthEnrichment } from './oauth/entries/index.ts'
 import { omniRouteEnrichments, omniRouteProviders } from './omniroute.generated.ts'
 import type { Offer, ProviderCatalogEntry, ProviderGroup } from './types.ts'
 
@@ -184,6 +185,7 @@ function enrichCurated(offer: Offer): ProviderCatalogEntry {
     ...(hasFree ? { hasFree: true } : {}),
     ...(enrich?.freeNote ? { freeNote: enrich.freeNote } : {}),
     ...(enrich?.authHint ? { authHint: enrich.authHint } : {}),
+    ...engineOAuthEnrichment[offer.provider],
     tags: [...tags],
     ...(enrich?.icon ? { icon: enrich.icon } : {}),
     color: enrich?.color ?? fallbackColor(offer.provider),
@@ -192,7 +194,7 @@ function enrichCurated(offer: Offer): ProviderCatalogEntry {
   }
 }
 
-const curatedEntries: readonly ProviderCatalogEntry[] = curatedOffers.map(enrichCurated)
+const curatedEntries: readonly ProviderCatalogEntry[] = [...curatedOffers.map(enrichCurated), ...oauthEntries]
 
 const generatedEntries: readonly ProviderCatalogEntry[] = omniRouteProviders.map(({ omniId: _omniId, ...entry }) => ({
   ...entry,

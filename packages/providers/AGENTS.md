@@ -12,6 +12,16 @@ What users see is in [README.md](README.md). These are the rules for changing it
 - **An unknown price shows nothing**, never 0.
 - **Only Refresh may ask for a newer list**, and not for a server of the user's own.
 
+## Subscription sign-ins
+
+- **A sign-in starts only after the user accepted its `tosNote`.** So does storing a pasted token.
+- **Never pose as another program**, and never change what the user wrote. A provider that demands it is left out.
+- **A token goes only to the origin of its row in the catalog.** The Base URL in the settings can be any other.
+- **Renew only because of a message**, and inside `modifyRecord()`: most refresh tokens work once, and a second bundsh may renew too. A grant with an `undefined` field cannot be stored, and the new token is then lost.
+- **No text of a token endpoint in an error or log**, only its OAuth error. It can repeat the token.
+- **Their icons are in `assets/subscription-icons/`.** The weekly sync refuses any file in `assets/icons/` that it did not put there.
+- **An offer for the Models page must not include them.** That page knows only keys.
+
 ## Generated files
 
 Never edit these. Run the script and commit the result.
