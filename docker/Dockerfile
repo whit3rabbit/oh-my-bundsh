@@ -5,7 +5,7 @@ ARG ENGINE
 ARG VARIANT=
 ARG TARGETARCH
 
-# For the forge plugin, Git in the sidebar and the agent's shell. Debian's versions are years old. To update one, change its version, and the
+# For the Git plugin, Git in the sidebar and the agent's shell. Debian's versions are years old. To update one, change its version, and the
 # hashes to those in the checksums file of its release.
 FROM scratch AS archives-amd64
 ADD --checksum=sha256:09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz /gh.tar.gz

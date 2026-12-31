@@ -145,7 +145,7 @@ The saved theme is one JSON file with the pictures in it, in `~/.bundsh/themes`.
 
 ## Share a theme
 
-- State a `license`, and name yourself as `author`. The import shows both.
+- State a `license`, and name yourself as `author`. The import shows the license, and the card of the theme shows the author.
 - Use only pictures and palettes that you may pass on. The import does not check that.
 - Look at both modes, at an approval prompt and at code before you share it. Read the notes in the import dialog: they name everything that was left out or changed.
 - **Export** gives any theme back as one JSON file, with its pictures, for bundsh or for the DSH Theme plugin. The second one has no background.
@@ -155,7 +155,7 @@ The saved theme is one JSON file with the pictures in it, in `~/.bundsh/themes`.
 
 | Message | What to do |
 | --- | --- |
-| The text cannot be read | Set `text`, or change `bg`, until the contrast is at least 3 to 1 |
+| `The dark colors cannot be read: …`, or `light` | Set `text`, or change `bg`, until the contrast is at least 3 to 1 |
 | `"colors.dark" needs a color for: …` | Add `bg`, `surface` and `accent`, or remove the mode |
 | There is no theme in this ZIP file | Put `theme.json` into it |
 | There are several themes in this ZIP file | Make one ZIP file for each |
@@ -201,7 +201,7 @@ export function apply(ctx) {
 | Method | |
 | --- | --- |
 | `register(theme)` | Adds a theme and returns a function that removes it |
-| `list()` | Every theme: `id`, `name`, `origin`, `modes`, `swatches`, `author`, `license` |
+| `list()` | Every theme: `id`, `name`, `origin`, `modes`, `swatches`, `author`, `license`, `background` |
 
 ## If the app cannot be read
 

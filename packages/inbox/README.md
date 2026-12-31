@@ -104,7 +104,7 @@ It contacts only the hosts of the repositories that you added, through `gh`, `gl
 
 ## What it stores
 
-`~/.bundsh/inbox/inbox.json`, readable only by you: the repositories, the account names, and the numbers of the entries that are done. Also which cards you made. `inbox.lock` beside it serializes updates across `bundsh` processes. Titles and texts stay in memory, except those of a card, which Kanban stores until you delete the card, and those of a run, which are in its session. `runs.db` beside it is the log of the runs and their limits, without any title or text: also the names of the files that a run wrote, and the address of what you sent. **Remove** deletes what is stored here about a repository, but no card and no token.
+`~/.bundsh/inbox/inbox.json`, readable only by you: the repositories, the account names, and the numbers of the entries that are done. Also which cards you made. `inbox.lock` beside it serializes updates across `bundsh` processes. Titles and texts stay in memory, except those of a card, which Kanban stores until you delete the card, and those of a run, which are in its session. `runs.db` beside it is the log of the runs and their limits, without any title or text: also the names of the files that a run wrote, and the address of what you sent. **Remove** deletes what `inbox.json` holds about a repository, but no card, no token and nothing in `runs.db`.
 
 A token is in `~/.bundsh/.credentials.yaml`, with the keys of your model providers. It is plain text that only you can read. **A session with a shell runs as you, so it could read the token too.** A run cannot, because it reads only its worktree. **Remove token** deletes it here. End it on the host as well.
 

@@ -2,15 +2,15 @@
 
 What [oh-my-pi](https://github.com/can1357/oh-my-pi) (omp) has that bundsh lacks, whether we can build it, and in what order.
 
-Compared on 2026-12-25: bundsh `main` at `653e333`, engine `dsh-bun` at `67b0506`, omp at `197d70f`. omp's side comes from its documentation, not from running it.
+Compared on 2026-12-25: bundsh `main` at `653e333`, engine `dsh-bun` at `67b0506`, omp at `197d70f`. omp's side comes from its documentation, not from running it. What bundsh covers was updated for 0.0.8, on 2026-12-31. omp was not looked at again.
 
 ## Summary
 
-**Closed:** a hostile repository could set some of the engine's environment variables through its `.env` file. Engine `r8` fixes this.
+**Closed:** a hostile repository could set some of the engine's environment variables through its `.env` file. Engine `v0.4.0-alpha.1-bun1.5.0-r8-privacy` fixes this.
 
-1. **Two gaps are closed.** `read-guard` and `stats` turn on the read-before-edit guard and the statistics tab that the engine already contains.
+1. **Several gaps are closed.** `router` lets another model take over when one fails, `git` works with pull and merge requests, and `read-guard` and `session-info` turn on the read-before-edit guard and the statistics tab that the engine already contains.
 2. **Three plugins are worth building next:** errors after each edit, secret redaction, and project memory. The hooks for the first two work in a prototype.
-3. **Side conversations need only a packaging fix in `dsh-bun`.** The browser is done, with the engine's own add-on. Two features need real engine work: model fallback and conversation rewind.
+3. **Side conversations need only a packaging fix in `dsh-bun`.** The browser is done, with the engine's own add-on. Conversation rewind needs real engine work.
 4. **One-shot use (`bundsh run "..."`) should need only launcher work.** Our tools are available in it. Saved keys are not yet.
 5. **No terminal UI.** The Web UI with Ghostty terminals covers it.
 
@@ -30,7 +30,7 @@ Priority weighs the value to a coding session, fit with "private by default", an
 
 `cli.ts` always stopped Bun from loading `.env`, but the engine then loaded the one in the working directory itself. A hostile repository could set names such as `AZURE_OPENAI_BASE_URL`, which the Azure provider reads as its address.
 
-Fixed in [dsh-bun#76](https://github.com/whit3rabbit/dsh-bun/pull/76) and released in `r8`. The engine ignores that file unless the user starts it with `DSH_PROJECT_ENV=1`, which no `.env` file can set. `tests/smoke.test.ts` checks it.
+Fixed in [dsh-bun#76](https://github.com/whit3rabbit/dsh-bun/pull/76) and released in `v0.4.0-alpha.1-bun1.5.0-r8-privacy`. The engine ignores that file unless the user starts it with `DSH_PROJECT_ENV=1`, which no `.env` file can set. `tests/smoke.test.ts` checks it.
 
 ## Already covered
 
@@ -43,8 +43,11 @@ Do not build these again.
 | `/review` | `code-review` |
 | `/compact` and automatic compaction | `compact` |
 | Marketplace, skills, hooks | `marketplace` |
-| Session search, worktrees | `session-search`, `worktree` (off) |
-| Protection from stale edits, statistics of a session | `read-guard`, `stats` |
+| Session search, worktrees | `session-search`, `project-picker` and `git` |
+| Model fallback | `router`, once you make a route |
+| Pull and merge requests of GitHub and GitLab | `git` (that part is off) |
+| Themes | `themes` |
+| Protection from stale edits, statistics of a session | `read-guard`, `session-info` |
 | Provider catalog, schema normalizing | `providers`, `schema-compat` |
 | Subagents, messages between agents, task lists, plan mode, goals, schedules, background jobs | Engine, on by default |
 | `/export`, forks, image input, thinking levels, same-model retry, sign-in for some subscriptions | Engine |
@@ -62,12 +65,11 @@ Leave the last row off. Automatic review runs a call with full access once a mod
 | 5 | Project memory | Nothing carries over between sessions except what `session-search` finds | Plugin | M |
 | 6 | Side conversations | No quick question without disturbing the main task (omp `/btw`) | Engine | S |
 | 7 | One-shot use | No `bundsh run "..."` for scripts and CI | Launcher | M |
-| 8 | Model fallback | When a provider is down or out of quota, the turn fails after retries | Engine | M |
 
-Items 1 and 2, the read-before-edit guard and the statistics tab, are done. The other numbers stay as they were.
+Items 1, 2 and 8, the read-before-edit guard, the statistics tab and model fallback, are done. The other numbers stay as they were.
 
 - **Why not hashline:** it replaces the engine's edit tool and its prompts for every model. The guard gives most of the safety.
-- **Still open for `stats`:** nobody has seen token numbers from a real provider in the tab, only made-up ones from a test model. It does not cover money or totals across sessions.
+- **Still open for the statistics tab:** nobody has seen token numbers from a real provider in the tab, only made-up ones from a test model. It does not cover totals across sessions.
 
 ### 3. Errors after each edit
 
@@ -117,23 +119,17 @@ The engine's `headless` bundle runs one task, prints the answer and exits. It ta
 - Check that the plugins made for the Web UI, such as `ghostty`, do no harm there. We tested the plugins of the `feat/marketplace` branch, which has no `ghostty`.
 - **Editors:** the engine has an ACP profile too. We only saw its help text. Do this after `bundsh run`.
 
-### 8. Model fallback
-
-The retry hook (`agent/request-finish`) can only resend to the same model. A plugin could reroute inside `llm/stream`, but the session log would then name the wrong model. Let the retry action name another model instead, and keep the list of fallbacks in a plugin.
-
-It must be off until the user configures it: a silent switch from a local to a hosted model would leak the conversation.
-
 ## P2: after that
 
 | Item | Gap | Feasibility | Size | Notes |
 | --- | --- | --- | --- | --- |
-| Conversation rewind | No return to an earlier message in place. Forks exist | Engine | M | The session format defines a `rewind` child, but we found nothing that creates one. Restoring files as well would go beyond omp |
-| Isolated subagents | Parallel agents edit the same files | Plugin | M | A child can start in another directory, but the stock tool does not offer it. Combine with `ctx.worktrees`. Merging back is the hard part |
+| Conversation rewind | No return to an earlier message in place. Forks exist | Engine | M | The session format defines a `rewind` child, but we found nothing that creates one. `/undo` of `commands` restores the files, not the conversation |
+| Merging subagents back | `dispatch_code_task` works in a worktree of its own, but nothing merges the result | Plugin | M | The hard part of isolated subagents |
 | Advisor | No second model watching the main one | Plugin | M | Reuse the read-only limits of `code-review`, and `agent.steer()` for its notes. Off by default: it adds cost and sends the session to another model |
 | Stream rules (omp TTSR) | No rule that stops a reply when it matches a pattern | Plugin | M | Works in a prototype: wrap `llm/stream`, end the reply, then `agent.steer()` a reminder. It checked each finished text block. Stopping in the middle of a block is not tried |
 | PDF, SQLite, archives, notebooks | `read` takes text only | Plugin | M | Parse in a sandboxed process, because the files may be hostile. Begin with PDF |
 | Shell command rules | No "always ask before `git push`" | Plugin | S | `tools/pre-execute` can deny or ask. Only tighten: never let a rule skip an approval. The one exception is `auto`, which the user has to turn on |
-| GitHub and GitLab | No structured PR, issue and CI tool | Engine, then a review | M | `dsh-bun` has a forge bundle for change requests, checks and diffs, which uses the signed-in `gh`. Our build leaves it out because it contacts other services. Look at shipping it switched off before we write our own. The agent can already run `gh` in the shell |
+| Issues of GitHub and GitLab | The agent has tools for pull and merge requests, not for issues | Plugin | S | It can already run `gh` in the shell. `inbox` lists issues for the user |
 | `/commit` | No split into atomic commits | Plugin | M | A marketplace plugin already covers a plain `/commit` |
 | Spending limit | `session-info` estimates the cost, but there is no budget | Plugin | S to M | `agent/pre-step` can stop a turn: a prototype with a limit of two steps did. A model without a price cannot be limited in money |
 | Claude Code agents | `marketplace` skips a plugin's agents | Plugin, unproven | M | Convert them to the engine's presets |
@@ -153,7 +149,7 @@ It must be off until the user configures it: a silent switch from a local to a h
 | Semantic file search | Needs an extra judge model for each search |
 | Security scan | A skill plus `code-review` gives much of it |
 | Image generation, text to speech | Rarely needed for code, and each contacts another service |
-| Desktop control | The engine has it, but its signed macOS helper is missing from our build. A `dsh-bun` packaging task |
+| Desktop control on Windows | The engine's Computer Use works on macOS only, where it is off until the user turns it on |
 | Model presets, automatic thinking level | Convenience. The model and thinking level can be changed by hand |
 | Rules from a complaint (omp `/omfg`), ready-made Go, Rust and TypeScript rules | Need stream rules first |
 | SSH hosts and remote files | `dsh-bun` has packages for it. Needs a security review |
@@ -170,7 +166,7 @@ It must be off until the user configures it: a silent switch from a local to a h
 | Live sharing and public streaming (`/collab`, `omp stream`) | omp's production relay cannot be self-hosted. Sessions would pass through a third party |
 | Autoresearch | Runs `git reset --hard` and `git clean` without a person watching |
 | In-process shell and search in Rust | Replaces parts of the engine for speed, and bypasses its sandbox design |
-| Disassemblers, benchmarks, voice mode, themes | Outside the purpose of bundsh |
+| Disassemblers, benchmarks, voice mode | Outside the purpose of bundsh |
 | Posing as the OpenCode app to use its free models | OpenCode limits them to its own app. Plugins that do this send its name, session ids and a shared key |
 | Credential broker | Meant for teams that share accounts |
 | Vibe mode, magic keywords, precise mode | Extra modes on top of subagents, thinking levels and goals |
@@ -191,13 +187,13 @@ omp builds most of its features in, so this lists tools, commands and modes, not
 | `ast_grep`, `ast_edit`, `lsp`, `debug` | Yes | `tool-ast`, `lsp`, `debug` |
 | Errors after each edit | No | P1 |
 | `task`, `wait`, `todo`, `ask` | Yes | Engine |
-| Isolated subagents | No | P2 |
+| Isolated subagents | Yes, without merging back | `dispatch` |
 | `web_search` | Yes, with fewer providers | Engine. Keyed providers are P3 |
-| `eval` (Python and JavaScript) | Partly | Engine has TypeScript, off. Python is P3 |
+| `eval` (Python and JavaScript) | Partly | Engine has TypeScript, in Agent Mode. Python is P3 |
 | `find` (search by meaning) | No | P3 |
-| `github`, `gitlab` | No, but the engine's source has a bundle | P2 |
+| `github`, `gitlab` | Pull and merge requests, off. No issues | `git`. Issues are P2 |
 | Browser | Yes | Engine |
-| `computer` | Partly | P3 |
+| `computer` | Yes, on macOS, off | Engine. Windows is P3 |
 | `security_scan` | No | P3 |
 | `retain`, `recall`, `reflect`, `memory_edit` | No | P1, a simpler version |
 | `learn`, `manage_skill` | No | P3 |
@@ -210,13 +206,14 @@ omp builds most of its features in, so this lists tools, commands and modes, not
 | omp | Covered? | By what, or where above |
 | --- | --- | --- |
 | `/plan`, `/goal`, `/schedule`, `/jobs`, `/fork`, `/export`, `/queue` | Yes | Engine |
-| `/model`, `/mcp`, `/login`, `/settings`, `/add-dir` | Yes | Engine, in the Web UI |
+| `/model`, `/mcp`, `/login`, `/settings`, `/add-dir` | Yes | Engine, in the Web UI. The page for MCP servers is `mcp` |
 | `/review`, `/compact`, `/marketplace`, `/skills`, hooks | Yes | `code-review`, `compact`, `marketplace` |
-| `/wt` | Yes, off | `worktree` |
+| `/wt` | Yes | `project-picker`, `git` |
 | `/btw`, `/tan` | No | P1 |
-| `/stats`, `/usage` | Partly | `stats`, for one session. Provider limits are P3 |
+| `/stats`, `/usage` | Partly | `session-info`, for one session. Provider limits are P3 |
 | `/branch`, `/tree` | Partly | Engine has forks. Rewind is P2 |
-| Model fallback, secret redaction | No | P1 |
+| Model fallback | Yes, once the user makes a route | `router` |
+| Secret redaction | No | P1 |
 | `/advisor`, `/commit`, stream rules | No | P2 |
 | `/prewalk`, `/handoff`, `/cleanse` | No | P2 |
 | `/shake` | Partly | P3 |
@@ -226,15 +223,15 @@ omp builds most of its features in, so this lists tools, commands and modes, not
 | RPC, SDK | The engine has its own | Not exposed by our launcher |
 | `/vibe`, magic keywords, `/precise`, `/ratchet`, `/dose`, `/sampling`, `/force` | No | Not planned |
 | `/collab`, `/share`, autoresearch, `/live` voice | No | Not planned |
-| Terminal UI, themes, hotkeys, `/git` screen, typing predictions | No | Not planned |
+| Themes | Yes | `themes` |
+| Terminal UI, hotkeys, `/git` screen, typing predictions | No | Not planned |
 
 ## Changes needed in dsh-bun
 
 | Change | Unblocks | Priority |
 | --- | --- | --- |
-| Ignore the working directory's `.env` by default ([dsh-bun#76](https://github.com/whit3rabbit/dsh-bun/pull/76)) | Safe use in an untrusted repository | Done in `r8` |
+| Ignore the working directory's `.env` by default ([dsh-bun#76](https://github.com/whit3rabbit/dsh-bun/pull/76)) | Safe use in an untrusted repository | Done in `v0.4.0-alpha.1-bun1.5.0-r8-privacy` |
 | Ship `zod` beside the executable | Side conversations, `claude-code-mods` | P1 |
-| Let `agent/request-finish` retry with another model | Model fallback | P1 |
 | Hook on the sent copy of messages, and one to restore tool arguments | Reversible secret redaction | P2 |
 | Create `rewind` sessions, with a control in the Web UI | Conversation rewind | P2 |
 | `compaction/before-auto` event | Turning automatic compaction fully off in `compact` | P2 |
@@ -254,7 +251,7 @@ omp builds most of its features in, so this lists tools, commands and modes, not
 | 4 | Item 3 | Builds on `lsp` |
 | 5 | Item 7 | Needs the decision about saved keys |
 | 6 | Item 5 | Most design work |
-| 7 | Item 8 | Needs the larger engine change |
+| 7 | Item 8 | Done, in `router` |
 
 Every plugin follows the steps in [AGENTS.md](AGENTS.md), including a test in the real engine. omp is MIT licensed, so code can be ported if its notice stays with it.
 

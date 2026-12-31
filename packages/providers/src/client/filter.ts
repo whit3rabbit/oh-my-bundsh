@@ -131,7 +131,7 @@ export function groupProviders(entries: readonly ProviderCatalogEntry[]): Provid
     sections.push({
       group: 'hosted',
       title: 'Hosted Providers',
-      subtitle: 'Direct API-key access to frontier labs and inference hosts.',
+      subtitle: 'Direct access to frontier labs and inference hosts, with a key or a subscription.',
       entries: hosted,
     })
   }

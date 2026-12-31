@@ -466,7 +466,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
           <h2 className="bpv-title">Providers</h2>
           <p className="bpv-subtitle">
             Local LLMs first, plus {entries.length || '300+'} API-key gateways and hosted providers with offline icons.
-            Nothing is contacted until you fetch or refresh models, or send a prompt. Refresh also gets newer prices from
+            Nothing is contacted until you fetch or refresh models, sign in, or send a prompt. Refresh also gets newer prices from
             models.dev, at most once a day, but not for servers of your own.
           </p>
         </div>

@@ -6,7 +6,7 @@ The window does not use your browser. It uses the system's web view: WebKit on m
 
 ## What was tested
 
-On 2026-12-26, on an Apple M4 Max with macOS 27.2.1, with all 23 plugins switched on, including `auto` and `worktree`, which are off by default. The window was built from dsh-bun `2c073917`, the commit of release `v0.4.0-rc.1-bun1.5.0-r2-privacy`. A temporary plugin ran checks inside the page, and a scripted model called the tools.
+On 2026-12-26, on an Apple M4 Max with macOS 27.2.1, with all 23 plugins of that time switched on, including `auto` and `worktree`, which were off by default. The window was built from dsh-bun `2c073917`, the commit of release `v0.4.0-rc.1-bun1.5.0-r2-privacy`. A temporary plugin ran checks inside the page, and a scripted model called the tools.
 
 The Mac was locked, so nobody watched the window. Its page is suspended in that state (see [Bugs](#bugs)), so most checks ran in a copy of the window with `backgroundThrottling: disabled` and no other change.
 
@@ -15,16 +15,16 @@ The Mac was locked, so nobody watched the window. Its page is suspended in that 
 | `gallery`, `model-switch`, `providers` | Their pages open. The gallery lists our plugins, and its pictures load |
 | `sidebar` | Lists files, opens one and edits it. Git, Tasks and Terminal were not used |
 | `ghostty`, `skills-manager`, `thinking` | Their code loads without an error. Not used |
-| `tool-ast`, `lsp`, `read-guard`, `worktree` | An agent used them, with the right results |
+| `tool-ast`, `lsp`, `read-guard`, `worktree` (then a plugin of its own, now part of `git`) | An agent used them, with the right results |
 | `session-search`, `dispatch` | An agent used one tool of each. There was nothing to find |
 | `auto`, `marketplace`, `compact`, `dispatch`, `thinking` | Their slash commands answer |
 | `debug`, `browser` | Their tools are offered to the agent. Not used |
 | `banner`, `code-review`, `herdr`, `schema-compat`, the Statistics tab (then a plugin of its own) | Switched on, and the engine started without an error. Not used |
 
 - **`auto` did not judge a call here**, because its model is a download of 278 MB. The page has what it needs: WebGPU with `shader-f16`.
-- **`context` was added after this and is not in the table.** Nobody has used it in the window.
+- **Plugins that were added after this are not in the table**, such as `context`, `git`, `kanban`, `mcp` and `themes`. They were not part of this check.
 - **Agents, tools and commands run in the engine**, which is the same program as with a browser. `bun test` covers them there.
-- **Windows and Linux are not tested.** The window compiles for both. Nobody has opened it there.
+- **On Windows and Linux, only the test of a release opens the window**, with an empty page, and adds and removes its icon. The Web UI was not tried in it there.
 
 ## Bugs
 
@@ -65,4 +65,4 @@ With a window from an older release, save before you close a file or the window.
 
 - Copy and paste, and opening a link.
 - Whether the window can show the notifications of `notify`.
-- Everything on Windows and Linux, including whether `confirm()` shows its dialog there.
+- Everything else on Windows and Linux, including whether `confirm()` shows its dialog there.

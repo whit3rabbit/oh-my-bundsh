@@ -1,7 +1,7 @@
 {
   "name": "@bundsh/providers",
   "version": "0.0.1",
-  "description": "Searchable local-first provider catalog, offline icons, custom headers, and Models page offers",
+  "description": "Searchable local-first provider catalog, subscription sign-ins, offline icons, custom headers, and Models page offers",
   "icon": "./icon.svg",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/providers" },
@@ -20,7 +20,8 @@
     "locale",
     "src",
     "lib",
-    "assets"
+    "assets",
+    "THIRD-PARTY-NOTICES.md"
   ],
   "engines": { "bun": ">=1.5.0", "dsh": "^0.4.1-alpha.1" },
   "dsh": {

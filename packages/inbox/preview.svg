@@ -8,7 +8,7 @@
   </style>
   <rect width="640" height="360" fill="#f5f7fc"/>
   <text x="32" y="58" class="h">What people ask of your account</text>
-  <text x="32" y="84" class="s">From the repositories that you chose. It only reads.</text>
+  <text x="32" y="84" class="s">From the repositories that you chose. It sends only what you click.</text>
   <rect x="32.5" y="108.5" width="575" height="68" rx="10" class="row"/>
   <rect x="48" y="122" width="72" height="20" rx="10" class="tag"/><text x="58" y="136" style="font-size:12px">Mention</text>
   <text x="132" y="136" class="b">The search is slow with many files</text>

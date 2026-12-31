@@ -87,7 +87,7 @@ docker exec -it bundsh gt auth login
 Reload the browser page after turning it on. For Git itself to use the sign-in over HTTPS, also run `docker exec bundsh gh auth setup-git`.
 
 - **The sign-in is a file in the volume `bundsh-home`**, not encrypted, because a container has no keychain. The agent can read it. A token that can reach only the repositories you need limits what it can do.
-- **A token in `GH_TOKEN`, `GITLAB_TOKEN` or `GITEA_TOKEN` does not reach the plugin.** The engine keeps variables with such names from the programs that it starts. Sign in as above instead, or import the token under **Settings > Git**.
+- **A token in `GH_TOKEN`, `GITLAB_TOKEN` or `GITEA_TOKEN` is not used until you allow it**, and `gh`, `glab` and `gt` never see the variable. Under **Settings > Git > Accounts & tokens**, **Import for** signs in with it. For Gitea and for reading in the Inbox, **Allow env token** is enough. `GITEA_TOKEN` also needs `GITEA_CLI_HOST`, the name of your server.
 
 ## Settings
 
@@ -140,6 +140,9 @@ USER dsh
 ## Limits
 
 - `bundsh desktop`, Computer Use and Office previews do not work here.
+- **A new Git worktree needs Node.js**, which is not in the image. Without it, **New worktree**, the agent's worktree tools and **Run…** in the Inbox fail, and a code task works in your files instead. [Add `nodejs`](#add-your-own-tools) to use them.
+- **No project** opens `/workspace`, not an empty folder.
+- Programs outside the container cannot use a Kanban board over MCP, nor the proxy of SSL inspection. The subscription sign-ins of Openference and InfCode do not work, because the provider sends your browser to `127.0.0.1`, which is not the container.
 - Only Debian's packages at the time of the build are in the image, and one version of Git LFS, `gh`, `glab` and `gt`. An update of bundsh brings newer ones.
 
 ## Build it

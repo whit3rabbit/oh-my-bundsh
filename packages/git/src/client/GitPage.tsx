@@ -451,7 +451,7 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
           <div className={css.grow}>
             <h3 className={css.subtitle}>Git worktrees</h3>
             <p className={css.hint}>
-              Lets the agent and background tasks (<code>dispatch_code_task</code>, <code>/fork --worktree</code>, Inbox runs) work in an isolated checkout under <code>.agents/worktrees</code> on its own branch, using <code>enter_worktree</code> and <code>exit_worktree</code>.
+              Lets the agent work in an isolated checkout under <code>.agents/worktrees</code> on its own branch, using <code>enter_worktree</code> and <code>exit_worktree</code>. <code>dispatch_code_task</code> then uses one without being asked. <code>/fork --worktree</code> and Inbox runs work without this switch.
             </p>
           </div>
           <label className={css.check}>

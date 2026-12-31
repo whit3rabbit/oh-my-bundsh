@@ -13,21 +13,21 @@
   </style>
   <rect width="640" height="360" fill="#f5f7fc"/>
   <text x="32" y="54" class="h">Git, worktrees &amp; forges</text>
-  <rect x="444" y="34" width="78" height="24" rx="12" class="pill"/>
-  <text x="483" y="50" text-anchor="middle" class="g" style="font-size:11px;font-weight:600">Worktrees</text>
-  <rect x="530" y="34" width="78" height="24" rx="12" class="pillOff"/>
-  <text x="569" y="50" text-anchor="middle" class="s" style="font-size:11px;font-weight:600">Forges off</text>
+  <rect x="410" y="34" width="102" height="24" rx="12" class="pill"/>
+  <text x="461" y="50" text-anchor="middle" class="g" style="font-size:11px;font-weight:600">Worktrees: On</text>
+  <rect x="520" y="34" width="88" height="24" rx="12" class="pillOff"/>
+  <text x="564" y="50" text-anchor="middle" class="s" style="font-size:11px;font-weight:600">Forges: Off</text>
   <text x="32" y="80" class="s">Identity, folder profiles, SSH keys, tokens, worktrees, and GitHub, GitLab &amp; Gitea in one place</text>
   <rect x="32" y="98" width="76" height="28" rx="7" class="tabOn"/>
   <text x="70" y="116" text-anchor="middle" class="w" style="font-size:12px">General</text>
   <rect x="114" y="98" width="54" height="28" rx="7" class="tab"/>
   <text x="141" y="116" text-anchor="middle" style="font-size:12px">SSH</text>
-  <rect x="174" y="98" width="72" height="28" rx="7" class="tab"/>
-  <text x="210" y="116" text-anchor="middle" style="font-size:12px">Tokens</text>
-  <rect x="252" y="98" width="152" height="28" rx="7" class="tab"/>
-  <text x="328" y="116" text-anchor="middle" style="font-size:12px">GitHub, GitLab &amp; Gitea</text>
-  <rect x="410" y="98" width="84" height="28" rx="7" class="tab"/>
-  <text x="452" y="116" text-anchor="middle" style="font-size:12px">Worktrees</text>
+  <rect x="174" y="98" width="124" height="28" rx="7" class="tab"/>
+  <text x="236" y="116" text-anchor="middle" style="font-size:12px">Accounts &amp; tokens</text>
+  <rect x="304" y="98" width="152" height="28" rx="7" class="tab"/>
+  <text x="380" y="116" text-anchor="middle" style="font-size:12px">GitHub, GitLab &amp; Gitea</text>
+  <rect x="462" y="98" width="84" height="28" rx="7" class="tab"/>
+  <text x="504" y="116" text-anchor="middle" style="font-size:12px">Worktrees</text>
   <rect x="32.5" y="142.5" width="575" height="90" rx="10" class="card"/>
   <text x="50" y="168" class="s">Name</text>
   <text x="50" y="188" style="font-weight:500">Ada Lovelace</text>
