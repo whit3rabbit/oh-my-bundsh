@@ -37,7 +37,7 @@ export interface ProviderCatalogEntry extends Offer {
   authHint?: string
   /** Filterable/searchable tags (e.g. `local`, `free`, `gateway`, `hosted`, `china`, `anthropic`, `responses`, `gemini`, `unofficial`). */
   tags: readonly string[]
-  /** Icon slug matching `packages/providers/assets/icons/<icon>.svg`, if vendored. */
+  /** Icon slug matching `<icon>.svg` in `packages/providers/assets/icons` or `assets/subscription-icons`, if there is one. */
   icon?: string
   /** Accent hex color for monogram fallback badge and subtle card styling. */
   color: string
@@ -45,6 +45,55 @@ export interface ProviderCatalogEntry extends Offer {
   textIcon: string
   /** True when the entry is part of our curated base list in `catalog.ts` (shown first in its group). */
   curated?: boolean
+  /**
+   * Present on a provider that signs in with a subscription. The sign-in runs on
+   * the harness authorization seam — by the engine for a provider whose OAuth it
+   * ships, or by this plugin's own flow module — and `tosNote` is shown, and must
+   * be accepted, before any sign-in starts.
+   */
+  oauth?: OAuthEntryConfig
+}
+
+/** How a subscription sign-in runs, and what the user accepts by starting one. */
+export interface OAuthEntryConfig {
+  /** `engine`: the engine runs the flow (pi-ai ships the provider's OAuth). `plugin`: this plugin owns the flow. */
+  readonly kind: 'engine' | 'plugin'
+  /** For `kind: 'engine'`, the engine's record address for the flow, such as `llm-pi-ai/openai-codex`. */
+  readonly engineKey?: string
+  /** The provider takes an API key too, so the form keeps its key field beside the sign-in. */
+  readonly besideKey?: true
+  /**
+   * What using this subscription outside the tool it was sold with may mean:
+   * which terms govern it and what the provider may do. Shown before sign-in and
+   * mandatory to accept; nothing rewrites the user's messages to dodge it.
+   */
+  readonly tosNote: string
+  /**
+   * What to paste under "Use a saved credential", when the flow takes one: where
+   * a token of this provider already lives, such as in the CLI's own settings or
+   * a keychain entry the user can copy from. bundsh reads no other program's
+   * keychain itself, so the page asks for a paste instead. Without it the page
+   * offers no paste.
+   */
+  readonly importHint?: string
+  /**
+   * The models the endpoint serves, from the provider's own catalog. The page
+   * offers these instead of fetching them, because a fetch would carry no
+   * working credential for the endpoint to accept.
+   */
+  readonly models?: readonly OAuthEntryModel[]
+}
+
+/** One model of a subscription endpoint, as the page's model editor shows it. */
+export interface OAuthEntryModel {
+  readonly id: string
+  readonly name?: string
+  readonly contextWindow?: number
+  readonly maxTokens?: number
+  /** `['text']` or `['text', 'image']`. */
+  readonly input?: readonly string[]
+  /** `false` for a model that cannot reason, or the offered efforts and their wire spellings. */
+  readonly reasoningEfforts?: false | Readonly<Record<string, string | null>>
 }
 
 /** Raw enrichment record generated from OmniRoute. */

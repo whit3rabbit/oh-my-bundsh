@@ -29,7 +29,7 @@ import { bundsh, freshEnv, launch, open, packages, temp } from './helpers.ts'
 interface Entry { provider: string; displayName: string; declared?: boolean; offer?: { group: string; label?: string; baseURL?: string } }
 interface Result { supported: boolean; directory: Entry[] }
 
-const iconsDir = join(packages, 'providers/assets/icons')
+const iconDirs = ['icons', 'subscription-icons'].map(name => join(packages, 'providers/assets', name))
 const builtClient = join(packages, 'providers/lib/client.js')
 
 /** Start the Web UI with the fixture that reads the provider directory. */
@@ -91,17 +91,18 @@ test('catalog ordering, icons, referral links, and header hygiene are valid', ()
     expect(localIds).toContain(expectedLocal)
   }
 
-  // Every referenced icon exists in packages/providers/assets/icons, and no orphan SVGs remain.
+  // Every referenced icon exists in one of the two folders, and no orphan SVGs remain.
   const usedIcons = new Set<string>()
   for (const entry of catalog) {
     if (entry.icon) {
       usedIcons.add(`${entry.icon}.svg`)
-      expect(existsSync(join(iconsDir, `${entry.icon}.svg`)), entry.icon).toBe(true)
+      expect(iconDirs.some(folder => existsSync(join(folder, `${entry.icon}.svg`))), entry.icon).toBe(true)
     }
     expect(entry.color).toMatch(/^#[0-9a-fA-F]{3,8}$/u)
     expect(entry.textIcon.length).toBeGreaterThan(0)
-    // No affiliate params or OmniRoute mentions in user-facing fields, except in the entry for its own server.
-    if (entry.provider !== 'omniroute') expect(JSON.stringify(entry)).not.toMatch(/omniroute/iu)
+    // No affiliate params or OmniRoute mentions in user-facing fields, except in the entry for its own server, and in
+    // the one whose sign-in page asks for consent in its name.
+    if (!['omniroute', 'openference'].includes(entry.provider)) expect(JSON.stringify(entry)).not.toMatch(/omniroute/iu)
     // No proxy/spoofing headers.
     if (entry.headers) {
       for (const name of Object.keys(entry.headers)) {
@@ -109,7 +110,7 @@ test('catalog ordering, icons, referral links, and header hygiene are valid', ()
       }
     }
   }
-  const diskIcons = readdirSync(iconsDir).filter(f => f.endsWith('.svg')).sort()
+  const diskIcons = iconDirs.flatMap(folder => readdirSync(folder)).filter(f => f.endsWith('.svg')).sort()
   expect(diskIcons).toEqual([...usedIcons].sort())
   expect(diskIcons.length).toBeGreaterThan(50)
 })
@@ -371,6 +372,7 @@ test.concurrent('serves client bundle, catalog JSON, and local SVG icons with au
     expect(iconRes.headers.get('x-content-type-options')).toBe('nosniff')
     expect(await iconRes.text()).toContain('<svg')
 
+    expect((await get(`${ICONS_PREFIX}/openai-codex.svg`)).headers.get('content-type')).toContain('svg')
     expect((await get(`${ICONS_PREFIX}/missing-provider.svg`)).status).toBe(404)
     expect((await get(`${ICONS_PREFIX}/../package.json`)).status).toBe(404)
 

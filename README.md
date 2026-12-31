@@ -89,7 +89,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 | Plugin | What it does |
 | --- | --- |
-| [providers](packages/providers/README.md) | Connect local servers, gateways and hosted providers. |
+| [providers](packages/providers/README.md) | Connect local servers, gateways and hosted providers, or sign in with a subscription. |
 | [model-switch](packages/model-switch/README.md) | Use different models for planning, coding, subagents and background tasks. |
 | [router](packages/router/README.md) | Let a smart route pick a model by difficulty, and another when one fails. |
 | [system-prompt](packages/system-prompt/README.md) | Read, change and reset the start of the system prompt. |

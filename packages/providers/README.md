@@ -67,9 +67,24 @@ Zen (pay for what you use) and Go (subscription) are both in the list. Create a 
 - **Not tested with a real account.** A test with a local server shows that the key and OpenCode's session header are sent.
 - Go [asks other clients](https://opencode.ai/docs/go/) to send a name of their own. The engine sends `agent-client/<version>` to every service, which says nothing about you. We do not know if Go ever objects to it.
 
+## Subscription sign-ins
+
+Some providers sell a plan for a tool of their own. For these, open the provider, accept the warning, click **Start sign-in** and finish in the browser. Then choose models and click **Save**. All of them are tagged `unofficial`, except xAI and Kimi For Coding, which also take a key.
+
+- **The provider may object.** You use the plan outside the tool it was sold with. The terms may forbid that, and the provider may refuse, slow down or restrict your account. bundsh does not pose as another program and does not change your messages to get around this. An error of the provider is shown as it is.
+- **The engine** signs in to OpenAI Codex (ChatGPT), GitHub Copilot, xAI (SuperGrok or X Premium) and Kimi For Coding, and renews these sign-ins.
+- **bundsh** signs in to MiniMax Coding Plan, Kilo Code, Cline, Mistral Vibe, Openference and InfCode. **Not tested with real accounts:** the steps come from [OmniRoute](THIRD-PARTY-NOTICES.md), and tests use a stand-in for each provider.
+- **Openference asks you to allow "OmniRoute"**, because bundsh uses the client which that program registered.
+- **Use a saved credential** takes a token that you copied from the provider's own tool. Only MiniMax and Mistral have it, because the others have no way to check one. bundsh never reads the files or keychain of another program.
+- **For a MiniMax account in China**, start bundsh with `MINIMAX_CODE_REGION=cn`.
+- **Where the token goes:** into the engine's credential store, and from there only to the provider's address in our list. You cannot change the Base URL of these providers, and with another address in the settings file, no message is sent.
+- **Renewal** happens when you send a message and the token has less than a minute left, never in the background. If it fails after the token has expired, the message ends with an error that says why.
+- **Sign out** deletes the stored token. Removing a provider that bundsh signs in to does so too. Neither one tells the provider, so also end the session on its website if you lost the computer.
+- The models of these providers are a fixed list, updated with bundsh. You can add others by their ID.
+
 ## Behavior
 
-- The plugin contacts nothing at startup and adds no model. The page goes online only when you click **Fetch models**, **Refresh** or **Refresh all**, never on a schedule (for the 35 services whose models the engine ships, the list is there without that, except for OpenRouter).
+- The plugin contacts nothing at startup and adds no model. The page goes online only when you click **Fetch models**, **Refresh**, **Refresh all** or a sign-in, never on a schedule (for the 35 services whose models the engine ships, the list is there without that, except for OpenRouter).
 - Local servers are not searched for. Each entry has the server's default address on this machine; change it if yours differs.
 - **Load local models with a context of at least 32K tokens.** The first message of a new session is about 15,000 tokens before you add anything, so a server set to 4K or 8K cannot run the agent. The context in the form must match the server, and does not change it. Ollama [starts with 4K](https://docs.ollama.com/context-length) on a computer with less than 24 GiB of video memory. Raise it with the slider in the settings of its app, or with `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`.
 - Some entries are labeled "China-based company". The engine's privacy settings hide a part of them, and this list shows them again. The label says where the company is based, not where its servers are.
@@ -98,7 +113,12 @@ The engine knows about 620 models, but uses that only for the company that it sh
 ## What is left out of OmniRoute's list
 
 - Audio-only, image-only, embedding/rerank-only, search, cloud-agent, system, and upstream-proxy providers.
-- OAuth, web-cookie, and local CLI/browser-backed no-auth providers (saved for later).
+- OAuth, web-cookie, and local CLI/browser-backed no-auth providers, except for the [subscription sign-ins](#subscription-sign-ins) above. Among those that are left out:
+  - Freebuff (Codebuff): its server only answers inside a session of its own client, with that client's prompt, and Codebuff suspends accounts that get around it.
+  - Zed, Trae SOLO, Devin and Qwen Work: they use protocols of their own, which the engine does not speak.
+  - Self-hosted GitLab Duo and Qoder: they need an OAuth app that you register yourself.
+  - RenderHour: its operator asked to be left out.
+  - Cookies of a website, such as Claude or Gemini.
 - Deprecated/closed/broken providers (including 14 decommissioned, non-OpenAI, or TLS-broken endpoints pruned during live verification on 2026-12-26) and providers requiring non-Bearer OpenAI auth headers, multi-field enterprise auth (Bedrock, Vertex, Azure, OCI, SAP, WatsonX, DataRobot, Cloudflare Workers AI, Snowflake), or templated URLs.
 
 ## Change the list or rebuild
