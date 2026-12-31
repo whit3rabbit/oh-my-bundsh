@@ -315,6 +315,23 @@ test('a local server is not said to serve all that the model supports', async ()
   expect(ollama().models).toEqual([{ id: 'qwen3.8-27b', contextWindow: 32_768 }])
 })
 
+test('only the form of a local server says to raise its context, and how for Ollama', async () => {
+  const hint = () => all('.bpv-hint').map(element => element.textContent ?? '').find(text => text.includes('at least 32K'))
+  const back = async () => {
+    (await until(() => all('button').find(element => element.textContent?.includes('Back to Providers')))).click()
+    await until(() => card('Ollama'))
+  }
+  card('Ollama')!.click()
+  expect(await until(hint)).toContain('OLLAMA_CONTEXT_LENGTH=32768 ollama serve')
+  await back()
+  card('LM Studio')!.click()
+  expect(await until(hint)).not.toContain('Ollama')
+  await back()
+  card('OpenRouter')!.click()
+  await until(() => all('#bpv-key')[0])
+  expect(hint()).toBeUndefined()
+})
+
 /** Saves providers behind the page's back, then shows the page anew on its Configured tab. */
 async function configured(providers: Record<string, object>): Promise<void> {
   settings['llm-pi-ai']!.providers = providers

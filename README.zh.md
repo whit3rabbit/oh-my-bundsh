@@ -82,6 +82,8 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 在**设置 > 模型**中添加模型：Ollama 或 LM Studio 等本地服务器、OpenRouter 等网关，或者托管提供商。你可以[免费开始使用](packages/providers/README.md#start-for-free)。
 
+加载本地模型时，上下文至少要有 32K token。Ollama 常常默认只用 4K，对 agent 来说太小：[如何调大](packages/providers/README.md#behavior)。
+
 会话、设置和密钥保存在 `~/.bundsh` 中。设置 `BUNDSH_HOME` 可以更改位置。项目中的 `.env` 不会被读取，因为仓库可能借它改变你的请求去向。请把密钥填入**设置 > 模型**，或写入 `~/.bundsh/.env`。如果仍要读取项目中的文件，请在启动时设置 `DSH_PROJECT_ENV=1`。
 
 ## 功能

@@ -72,6 +72,8 @@ Restart bundsh after you install one. If something is missing, the Git tab, **Se
 
 Add a model in **Settings > Models**: a local server such as Ollama or LM Studio, a gateway such as OpenRouter, or a hosted provider. You can [start for free](packages/providers/README.md#start-for-free).
 
+Load a local model with a context of at least 32K tokens. Ollama often starts with 4K, which is too small for the agent: [how to raise it](packages/providers/README.md#behavior).
+
 Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them. A project's `.env` is not read, because a repository could use it to redirect your requests. Put keys in **Settings > Models** or `~/.bundsh/.env`, or start with `DSH_PROJECT_ENV=1` to read the project's file anyway.
 
 ## Features
