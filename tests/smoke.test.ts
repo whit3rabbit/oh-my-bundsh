@@ -6,8 +6,10 @@ import { createServer, type AddressInfo } from 'node:net'
 import { dirname, join } from 'node:path'
 import { engineDir, installedEngine, installEngine } from '../packages/launcher/src/engine.ts'
 import { prepareProfile } from '../packages/launcher/src/profile.ts'
+import { updateCommand } from '../packages/launcher/src/installation.ts'
+import launcher from '../packages/launcher/package.json' with { type: 'json' }
 import upstream from '../packages/launcher/upstream.json' with { type: 'json' }
-import { cli, engine, freshEnv, launch, packages, temp } from './helpers.ts'
+import { bundsh, cli, engine, freshEnv, launch, packages, temp } from './helpers.ts'
 
 async function dump(command: string[], env: Record<string, string | undefined>): Promise<string[]> {
   const child = Bun.spawn([...command, '--dump-config'], { cwd: temp(), env, stdout: 'pipe', stderr: 'pipe' })
@@ -232,4 +234,80 @@ test('a second start keeps the changes a user made to the profile', () => {
   prepareProfile(home)
   expect(readFileSync(join(profile, 'package.json'), 'utf8')).toBe(edited)
   expect(existsSync(join(own, 'mine.txt'))).toBe(true)
+})
+
+describe('what the command answers without the engine', () => {
+  /** No engine, and a state directory that does not exist yet. */
+  function untouched() {
+    const home = join(temp(), 'state')
+    return { home, env: freshEnv({ BUNDSH_HOME: home, BUNDSH_DSH_BIN: '' }) }
+  }
+
+  test.each(['--version', '-V', 'version'])('%s names bundsh and its engine, and makes no profile', async (name) => {
+    const { home, env } = untouched()
+    expect(await bundsh(env, name)).toEqual({ code: 0, stdout: `bundsh ${launcher.version}\nengine ${upstream.tag}\n`, stderr: '' })
+    expect(existsSync(home)).toBe(false)
+  })
+
+  test('--version says when BUNDSH_DSH_BIN replaces the engine, also when that file is missing', async () => {
+    const { home, env } = untouched()
+    const other = join(temp(), 'missing')
+    const { code, stdout } = await bundsh({ ...env, BUNDSH_DSH_BIN: other }, '--version')
+    expect(code).toBe(0)
+    expect(stdout).toBe(`bundsh ${launcher.version}\nengine ${other}, from BUNDSH_DSH_BIN instead of ${upstream.tag}\n`)
+    expect(existsSync(home)).toBe(false)
+  })
+
+  test.each(['plugins', 'web', 'constructor', ''])('an unknown command "%s" is an error of ours', async (name) => {
+    const { home, env } = untouched()
+    expect(await bundsh(env, name, '--no-open')).toEqual({ code: 1, stdout: '', stderr: `bundsh: unknown command "${name}". Run: bundsh help\n` })
+    expect(existsSync(home)).toBe(false)
+  })
+
+  test('update says how, and changes nothing', async () => {
+    const { home, env } = untouched()
+    const { code, stdout, stderr } = await bundsh(env, 'update')
+    expect([code, stdout]).toEqual([1, ''])
+    expect(stderr).toStartWith('bundsh: this command updates nothing itself')
+    expect(stderr).toContain('git pull')
+    expect(existsSync(home)).toBe(false)
+  })
+
+  test('update knows how it was installed', () => {
+    expect(updateCommand(true, '/usr/local/lib/node_modules/bundsh/src')).toBe('npm install -g bundsh@latest')
+    expect(updateCommand(true, '/Applications/Oh My BunDSH.app/Contents/Resources/node_modules/bundsh/src')).toContain('brew upgrade --cask whit3rabbit/tap/bundsh')
+    expect(updateCommand(false, '/opt/bundsh/node_modules/bundsh/src')).toContain('docker pull followthewhit3rabbit/bundsh')
+  })
+})
+
+test('options, and plugin commands that are not ours, still reach the engine', async () => {
+  const env = freshEnv()
+  expect((await bundsh(env, '--help')).stdout).toContain('--public-url')
+  expect((await bundsh(env, 'plugin', '--help')).stdout).toContain('pnpm')
+}, 30_000)
+
+describe('a damaged profile', () => {
+  test.each(['', '{ "name": ', 'null', '[]'])('containing %j is named, with a way out', async (text) => {
+    const env = freshEnv()
+    prepareProfile(env.BUNDSH_HOME as string)
+    const file = join(env.BUNDSH_HOME as string, 'profiles/bundsh/package.json')
+    writeFileSync(file, text)
+    const { code, stderr } = await bundsh(env, '--dump-config')
+    expect(code).toBe(1)
+    expect(stderr).toStartWith(`bundsh: ${file} is damaged`)
+    expect(stderr).toContain('Delete that one file')
+    expect(readFileSync(file, 'utf8')).toBe(text)
+  })
+
+  test('starts again once that file is deleted, with the sessions, keys and switches of before', async () => {
+    const env = freshEnv()
+    const home = env.BUNDSH_HOME as string
+    expect((await bundsh(env, 'plugin', 'disable', 'banner')).code).toBe(0)
+    mkdirSync(join(home, 'sessions'))
+    const kept = ['.credentials.yaml', 'sessions/one'].map(name => join(home, name))
+    for (const file of kept) writeFileSync(file, 'mine')
+    rmSync(join(home, 'profiles/bundsh/package.json'))
+    expect((await bundsh(env, 'plugin', 'list')).stdout).toMatch(/^off +banner\b/mu)
+    for (const file of kept) expect(readFileSync(file, 'utf8')).toBe('mine')
+  }, 30_000)
 })

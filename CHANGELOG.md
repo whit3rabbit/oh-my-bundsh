@@ -24,6 +24,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Git: hooks such as those of Husky can run. At the first commit or push you see all their files and allow them, and you are asked again when one changes. Until now such a commit needed a terminal. [What an approval covers](packages/sidebar/README.md#hooks-of-a-repository)
 - Git: create a worktree for a new or existing branch, open a session in it, and remove it when its work is safe, in the **⋯** menu under **Worktree**. The sidebar's file search leaves out the files in `.agents/worktrees`
 - The branch and the number of changed lines, such as `main +12 -4`, beside the message box. Click them to open the Git tab
+- `bundsh version` shows the version of bundsh and of its engine. `bundsh --version` does the same: until now it showed only the engine's, which many releases of bundsh share
 
 ### Changed
 
@@ -72,6 +73,8 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Skills page: a damaged settings file no longer turns on again what you switched off, and is no longer overwritten. The page names the file and keeps the settings from before. When there are none, as after a restart, every source is off until you repair or delete the file. [What happens then](packages/skills-manager/README.md#a-damaged-settings-file)
 - Skills: scripts of a skill that you import as a `.zip` stay executable. Until now they failed with "Permission denied"
 - Skills page: the **Marketplace** tab names the plugins of a new catalog that are not supported, and what an installed plugin has that bundsh does not load, as `/marketplace` does
+- A mistyped command, such as `bundsh plugins`, is named as unknown. Until now the answer was "too many arguments". `bundsh update` says how to update, for npm, Homebrew, Docker or a clone
+- When the file that lists your profile's plugins is damaged, bundsh names it and says how to start again without losing sessions, settings or keys. Until now it said only `JSON Parse error`
 
 ## [0.0.7] - 2026-12-29
 
