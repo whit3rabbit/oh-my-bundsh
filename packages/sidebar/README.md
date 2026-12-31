@@ -102,6 +102,8 @@ In an HTML preview, links to other local pages, `fetch` of local files and `impo
 
 A text file above 5 MB, or with a line of 20,000 characters or more near its start, is shown page by page and cannot be edited.
 
+Edits that you have not saved are kept in the browser's storage, and offered when you open the file again. They stay there until you save or discard them. A crash, or quitting right after a key press, can cost what you typed in the last second.
+
 Only tested in Chromium on macOS.
 
 ## Change it

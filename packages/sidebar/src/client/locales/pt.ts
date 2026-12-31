@@ -179,6 +179,7 @@ export const pt: Record<string, string> = {
   refreshUnsavedConfirm: 'O arquivo mudou no disco. Atualizar descartará edições não salvas. Continuar?',
   closeUnsavedConfirm: 'Este arquivo tem edições não salvas. Fechar a aba irá descartá-las. Continuar?',
   draftRestoreConfirm: 'Foi encontrado um rascunho não salvo. Restaurar? (Cancelar descarta o rascunho.)',
+  draftNotBackedUp: 'Não foi possível fazer backup das suas edições não salvas. Elas serão perdidas se você recarregar a página ou fechar o aplicativo. Salve o arquivo.',
   switchUnsavedConfirm: 'Este arquivo tem edições não salvas. Trocar de arquivo irá descartá-las. Continuar?',
   save: 'Salvar',
   saved: 'Salvo',

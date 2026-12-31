@@ -187,6 +187,7 @@ export const es: Record<string, string> = {
   refreshUnsavedConfirm: 'El archivo cambió en el disco. Actualizar descartará los cambios sin guardar. ¿Continuar?',
   closeUnsavedConfirm: 'Este archivo tiene cambios sin guardar. Cerrar la pestaña los descartará. ¿Continuar?',
   draftRestoreConfirm: 'Se encontró un borrador sin guardar. ¿Restaurarlo? (Cancelar descarta el borrador).',
+  draftNotBackedUp: 'No se pudo hacer una copia de tus cambios sin guardar. Se perderán si recargas la página o cierras la aplicación. Guarda el archivo.',
   switchUnsavedConfirm: 'Este archivo tiene cambios sin guardar. Cambiar de archivo los descartará. ¿Continuar?',
   save: 'Guardar',
   saved: 'Guardado',

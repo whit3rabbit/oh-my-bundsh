@@ -188,6 +188,7 @@ export const fr: Record<string, string> = {
   refreshUnsavedConfirm: 'Le fichier a changé sur le disque. Actualiser supprimera les modifications non enregistrées. Continuer ?',
   closeUnsavedConfirm: 'Ce fichier contient des modifications non enregistrées. Fermer l\'onglet les perdra. Continuer ?',
   draftRestoreConfirm: 'Un brouillon non enregistré a été trouvé. Le restaurer ? (Annuler le supprime.)',
+  draftNotBackedUp: 'Vos modifications non enregistrées n’ont pas pu être sauvegardées. Elles seront perdues si vous rechargez la page ou quittez l’application. Enregistrez le fichier.',
   switchUnsavedConfirm: 'Ce fichier contient des modifications non enregistrées. Changer de fichier les perdra. Continuer ?',
   save: 'Enregistrer',
   saved: 'Enregistré',

@@ -49,7 +49,7 @@ import { firstLeaf, insertLeafAt, leafWithTab, mintTabId } from '../shell/state.
 import { ActionButton, IconButton, LoadingIndicator, Tabs, TextInput } from '../ui/index.ts'
 import { BinaryDownload } from './binary-download.tsx'
 import { clearEditorDirty, isEditorDirty, setEditorDirty } from './editor-dirty.ts'
-import { clearDraftBackup } from './editor-draft-backup.ts'
+import { clearDraftBackup, loadDraftBackup } from './editor-draft-backup.ts'
 import { isDirectoryReadError, planFirstMatch, planFsReadOutcome } from './editor-load.ts'
 import css from './editor.module.css'
 import { MarkdownFontStepper } from './markdown-font-stepper.tsx'
@@ -699,7 +699,8 @@ export function EditorHost(props: {
           })
           return
         case 'fetchFsRead':
-          api.fsRead(scope, path).then((result) => {
+          // The editor asks for the draft while it mounts, when it cannot wait.
+          Promise.all([api.fsRead(scope, path), loadDraftBackup(scope.sessionId, path)]).then(([result]) => {
             if (cancelled)
               return
             // The host answers one of three shapes; binary and too-large both
