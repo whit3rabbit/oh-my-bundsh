@@ -1,5 +1,6 @@
 /** All themes there are: those that come with bundsh, the user's, and those of other plugins. */
-import { DEFAULT, readChoice, type Choice, type ThemeBackground } from './background.ts'
+import { builtinAnimationBytes, BUILTIN_ANIMATIONS } from './animations.ts'
+import { DEFAULT, readChoice, type BuiltinAnimation, type Choice, type Picture, type ThemeBackground } from './background.ts'
 import { BUILTIN } from './builtin.ts'
 import { FORMAT, MODES, readTheme, type Mode, type Theme } from './format.ts'
 import { exportTheme, importTheme, type ExportFormat, type ThemeFile } from './import.ts'
@@ -22,7 +23,7 @@ export interface ThemeCard {
 export type Backgrounds = Partial<Record<Mode, ThemeBackground>>
 /** The colors of a theme and its backgrounds, whose pictures the page asks for by id. */
 export interface Active { active: Compiled | null; backgrounds: Backgrounds }
-export interface State extends Active { selected: string | null; themes: ThemeCard[]; choice: Choice }
+export interface State extends Active { selected: string | null; themes: ThemeCard[]; choice: Choice; animations: Record<BuiltinAnimation, Picture> }
 export interface Preview { card: ThemeCard; compiled: Compiled; backgrounds: Backgrounds; source: string; notes: string[]; replaces: boolean }
 
 /** What other plugins get as `ctx.bundshThemes`. */
@@ -56,7 +57,7 @@ export class ThemeLibrary implements ThemesService {
 
   state(): State {
     const active = this.active()
-    return { selected: active?.id ?? null, ...this.look(active), themes: this.list(), choice: this.store.background() }
+    return { selected: active?.id ?? null, ...this.look(active), themes: this.list(), choice: this.store.background(), animations: BUILTIN_ANIMATIONS }
   }
 
   /** The chosen theme. A theme of a plugin that is off is missing only for now, so the choice is kept. */
@@ -97,7 +98,7 @@ export class ThemeLibrary implements ThemesService {
 
   /** A picture that the user added or that a theme brought, by its id. */
   picture(id: string): { bytes: Buffer; type: string } | undefined {
-    let bytes = this.store.pictures.read(id) ?? this.shown.active.get(id) ?? this.shown.preview.get(id)
+    let bytes = this.store.pictures.read(id) ?? builtinAnimationBytes(id) ?? this.shown.active.get(id) ?? this.shown.preview.get(id)
     if (!bytes) {
       // The engine may have started again since the page asked for the state.
       this.look(this.active())

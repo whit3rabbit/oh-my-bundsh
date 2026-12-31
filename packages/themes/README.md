@@ -20,8 +20,9 @@ Under the themes, in **Background**. It is off until you choose one, or a theme 
 
 | Setting | Choices |
 | --- | --- |
-| Page | **From the theme**, **None**, **Effect** (Aurora, Waves or Dots, in the colors of the theme) or **My picture** |
+| Page | **From the theme**, **None**, **Effect** (Aurora, Waves or Dots, in the colors of the theme), **Animation** (Tide, Orbit, Rain or Pulse, seamlessly looping dot atlases in DeepSeek's format) or **My picture** |
 | Sidebar | **From the theme**, **Plain**, **Continue the page's** or **My picture**, which is always still. This is the left sidebar. The right one stays plain |
+| Overlay | **None**, **Rain**, **Snow**, **Lens flares**, **Lightning**, **Fireflies** or **Light rays**, drawn over any background while keeping blur on still pictures and text readable |
 | Motion | **Play once** when the page opens, **Keep moving** or **Still** |
 | Strength, Blur, Size | Blur is for still pictures |
 
@@ -51,10 +52,16 @@ In `~/.bundsh/themes/`: `state.json` with your choice, and `<id>.theme.json` for
 
 ## Development
 
-After a change in `src/client`, or to `template/theme.json`:
+After a change in `src/client`, `src/background.ts`, or to `template/theme.json`:
 
 ```sh
 bun scripts/build-themes.ts
+```
+
+After a change to `scripts/draw-backgrounds.ts`:
+
+```sh
+bun scripts/draw-backgrounds.ts
 ```
 
 ## Origin

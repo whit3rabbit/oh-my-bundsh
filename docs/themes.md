@@ -57,6 +57,7 @@ A theme can bring a background for each mode. The user can choose another one, o
 | `effect` | `aurora`, `waves` or `dots`, drawn in the accent color |
 | `picture` | A still PNG, JPEG or WebP picture of at most 4 MB, as `data:image/webp;base64,…`. Addresses and paths are left out |
 | `animation` | Frames in one picture, see below. Use one of `effect`, `picture` and `animation` |
+| `overlay` | Optional animated layer over the page background: `rain`, `snow`, `flares`, `lightning`, `fireflies` or `sunbeams` |
 | `sidebar` | `plain` (default), `page` to continue the page's, or `{ "picture": "data:…" }` |
 | `strength` | From 0 to 1. At 1 it is as strong as it can be while text stays easy to read. Default: 0.8 |
 | `blur` | From 0 to 40 pixels, for still pictures |
@@ -73,6 +74,7 @@ An older bundsh leaves the background out and uses the colors.
 - A frame may have at most 384 x 216 pixels, and all frames together 24 MB, at 4 bytes a pixel. At most 24 frames a second, and 12 while it keeps moving.
 - With `ink`, each pixel is a dot in the accent color: red is its size and green its opacity. Without it, frames are ordinary pictures.
 - To make one from a GIF, choose the GIF as your own background. The result is in `~/.bundsh/themes/backgrounds`, and its numbers are in `background.json`.
+- bundsh ships four built-in animated backgrounds (`tide`, `orbit`, `rain` and `pulse`) in `packages/themes/backgrounds/`, generated in this exact format by `bun scripts/draw-backgrounds.ts`.
 
 ## Themes made for others
 

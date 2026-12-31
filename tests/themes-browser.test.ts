@@ -229,3 +229,137 @@ test.concurrent.skipIf(process.platform === 'win32')('the settings page takes a 
     expect(await until(now => now.page === 'theme')).toEqual({ page: 'theme', sidebar: 'theme', motion: 'once' })
   })
 }, 60_000)
+
+test.concurrent.skipIf(process.platform === 'win32')('a built-in animation loops, resumes cleanly without a blank frame, and plays when switching from still to once', async () => {
+  await inChrome(launch({ env: freshEnv() }), async (page, visit) => {
+    const run = async (seconds: number): Promise<number> => {
+      const before = await drawn(page)
+      for (let i = 0; i < seconds; i++) await page.clock.runFor(1000)
+      return await drawn(page) - before
+    }
+    const waitDrawn = async (): Promise<void> => {
+      for (let i = 0; i < 100 && await drawn(page) === 0; i++) { await page.clock.runFor(50); await Bun.sleep(20) }
+    }
+    await post(page, 'choose', { choice: { page: 'animation', animation: 'tide', sidebar: 'page', motion: 'loop' } satisfies Choice })
+    await visit()
+    await waitDrawn()
+    expect(await page.locator(`${layer} canvas`).count()).toBe(1)
+    expect(await page.locator(`${layer} .bth-dots`).count()).toBe(1)
+    // Advance past one full 4-second cycle (96 frames @ 24fps), go idle for 60s, then resume.
+    expect(await run(5)).toBeGreaterThan(40)
+    await run(60)
+    expect(await run(2)).toBe(0)
+    await page.mouse.move(320, 320)
+    await Bun.sleep(300)
+    await page.clock.runFor(100)
+    const nonZeroAlpha = await page.evaluate((sel) => {
+      const canvas = document.querySelector<HTMLCanvasElement>(`${sel} canvas`)
+      const ctx = canvas?.getContext('2d')
+      if (!canvas || !ctx) return 0
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+      let count = 0
+      for (let i = 3; i < data.length; i += 4) if ((data[i] ?? 0) > 0) count++
+      return count
+    }, layer)
+    expect(nonZeroAlpha).toBeGreaterThan(100)
+
+    // Switching Still -> Play once must actually play frames instead of staying frozen.
+    await page.getByText('Settings', { exact: true }).last().click()
+    await page.getByText('Themes', { exact: true }).first().click()
+    await page.locator('[role=group][aria-label="Motion"] button', { hasText: 'Still' }).click()
+    await run(1)
+    expect(await run(2)).toBe(0)
+    await page.locator('[role=group][aria-label="Motion"] button', { hasText: 'Play once' }).click()
+    const beforeOnce = await drawn(page)
+    for (let i = 0; i < 40 && await drawn(page) === beforeOnce; i++) { await page.clock.runFor(50); await Bun.sleep(20) }
+    expect(await run(2)).toBeGreaterThan(20)
+  }, true)
+}, 120_000)
+
+test.concurrent.skipIf(process.platform === 'win32')('a still picture supports animated overlays with blur, idle pause, resume, and live strength updates', async () => {
+  const stillPng = (width: number, height: number, [r, g, b]: number[]): Buffer => {
+    const chunk = (type: string, data: Buffer): Buffer => {
+      const body = Buffer.concat([Buffer.from(type, 'latin1'), data])
+      const [size, sum] = [Buffer.alloc(4), Buffer.alloc(4)]
+      size.writeUInt32BE(data.length)
+      sum.writeUInt32BE(crc32(body))
+      return Buffer.concat([size, body, sum])
+    }
+    const head = Buffer.alloc(13)
+    head.writeUInt32BE(width, 0)
+    head.writeUInt32BE(height, 4)
+    head.set([8, 2], 8)
+    const row = Buffer.concat([Buffer.from([0]), Buffer.concat(Array.from({ length: width }, () => Buffer.from([r ?? 0, g ?? 0, b ?? 0])))])
+    return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: height }, () => row)))), chunk('IEND', Buffer.alloc(0))])
+  }
+  await inChrome(launch({ env: freshEnv() }), async (page) => {
+    await page.getByText('Settings', { exact: true }).last().click()
+    await page.getByText('Themes', { exact: true }).first().click()
+    await page.getByLabel('Picture for the page').setInputFiles({ name: 'sky.png', mimeType: 'image/png', buffer: stillPng(320, 180, [18, 24, 38]) })
+    const overlayBtn = page.locator('[role=group][aria-label="Overlay"] button', { hasText: 'Rain' })
+    await overlayBtn.waitFor()
+    await overlayBtn.click()
+    await page.locator('[role=group][aria-label="Motion"] button', { hasText: 'Keep moving' }).click()
+    await page.getByLabel('Blur').fill('8')
+
+    const overlayCanvas = page.locator(`${layer} canvas.bth-overlay`)
+    await overlayCanvas.waitFor({ state: 'attached' })
+    const bgDiv = page.locator(`${layer} > div`).first()
+    for (let i = 0; i < 40; i++) {
+      await page.clock.runFor(50)
+      const blur = await bgDiv.evaluate(node => getComputedStyle(node).filter)
+      if (blur.includes('blur(8px)')) break
+      await Bun.sleep(20)
+    }
+    expect(await bgDiv.evaluate(node => getComputedStyle(node).filter)).toContain('blur(8px)')
+
+    const snapshot = (): Promise<{ nonZero: number; sum: number }> => overlayCanvas.evaluate((node) => {
+      const canvas = node as HTMLCanvasElement
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return { nonZero: 0, sum: 0 }
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+      let nonZero = 0
+      let sum = 0
+      for (let i = 3; i < data.length; i += 4) {
+        const a = data[i] ?? 0
+        if (a > 0) {
+          nonZero++
+          sum += a * ((i >> 2) % 97)
+        }
+      }
+      return { nonZero, sum }
+    })
+
+    for (let i = 0; i < 40 && (await snapshot()).nonZero === 0; i++) { await page.clock.runFor(100); await Bun.sleep(20) }
+    const first = await snapshot()
+    expect(first.nonZero).toBeGreaterThan(20)
+    await page.clock.runFor(1000)
+    const second = await snapshot()
+    expect(second.nonZero).toBeGreaterThan(20)
+    expect(second.sum).not.toBe(first.sum)
+
+    // Adjusting Strength updates opacity without recreating the overlay canvas.
+    await overlayCanvas.evaluate((node) => { node.setAttribute('data-test-same', '') })
+    const initialOpacity = Number(await overlayCanvas.evaluate(node => getComputedStyle(node).opacity))
+    expect(initialOpacity).toBeGreaterThan(0)
+    await page.getByLabel('Strength').fill('20')
+    for (let i = 0; i < 20; i++) {
+      await page.clock.runFor(50)
+      const now = Number(await overlayCanvas.evaluate(node => getComputedStyle(node).opacity))
+      if (now < initialOpacity / 2) break
+      await Bun.sleep(20)
+    }
+    expect(Number(await overlayCanvas.evaluate(node => getComputedStyle(node).opacity))).toBeLessThan(initialOpacity / 2)
+    expect(await page.locator(`${layer} canvas.bth-overlay[data-test-same]`).count()).toBe(1)
+
+    // Idle pause stops redrawing, and pointer movement resumes.
+    await page.clock.runFor(61_000)
+    const paused = await snapshot()
+    await page.clock.runFor(2000)
+    expect((await snapshot()).sum).toBe(paused.sum)
+    await page.mouse.move(300, 300)
+    await Bun.sleep(300)
+    await page.clock.runFor(500)
+    expect((await snapshot()).sum).not.toBe(paused.sum)
+  }, true)
+}, 120_000)

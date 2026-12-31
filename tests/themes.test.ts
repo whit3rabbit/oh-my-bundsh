@@ -3,14 +3,15 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import { BUILTIN } from '../packages/themes/src/builtin.ts'
-import { DEFAULT, EFFECTS, FITS, HIGHEST_FPS, MOST_BLUR, readAtlas, readChoice, sceneOf, type Atlas, type Choice } from '../packages/themes/src/background.ts'
+import { BUILTIN_ANIMATIONS, BUILTIN_ATLAS } from '../packages/themes/src/animations.ts'
+import { ANIMATIONS, DEFAULT, EFFECTS, FITS, HIGHEST_FPS, MOST_BLUR, OVERLAYS, readAtlas, readChoice, sceneOf, type Atlas, type Choice } from '../packages/themes/src/background.ts'
 import { planFrames } from '../packages/themes/src/client/convert.ts'
 import { contrast, mix, parseColor, strongest, type Rgba } from '../packages/themes/src/color.ts'
 import { readVariables } from '../packages/themes/src/css-tokens.ts'
 import { COLORS, RADII, readTheme, REQUIRED, SYNTAX, type Mode } from '../packages/themes/src/format.ts'
 import { exportTheme, importTheme, type ThemeFile } from '../packages/themes/src/import.ts'
 import { bootStyle, compile, type Compiled } from '../packages/themes/src/palette.ts'
-import { idOf, LARGEST_PICTURE, pictureOf } from '../packages/themes/src/pictures.ts'
+import { checkPicture, idOf, LARGEST_PICTURE, pictureOf } from '../packages/themes/src/pictures.ts'
 import { type Preview, type State, type ThemeCard, ThemeLibrary } from '../packages/themes/src/library.ts'
 import { MAX_THEMES, ThemeStore } from '../packages/themes/src/store.ts'
 import { buildClient } from '../scripts/build-themes.ts'
@@ -78,6 +79,7 @@ describe('a theme in our format', () => {
     expect(Object.keys(schema.properties.radius.properties).sort()).toEqual([...RADII].sort())
     const { background } = schema.$defs
     expect(background.properties.effect.enum).toEqual([...EFFECTS])
+    expect(background.properties.overlay.enum).toEqual([...OVERLAYS])
     expect(background.properties.fit.enum).toEqual([...FITS])
     expect(background.properties.blur.maximum).toBe(MOST_BLUR)
     expect(background.properties.animation.properties.fps.maximum).toBe(HIGHEST_FPS)
@@ -208,7 +210,8 @@ describe('backgrounds', () => {
       return { background: readTheme(theme({ colors: { dark }, background: { dark: background } }), entry => left.push(entry)).background?.dark, left }
     }
     const picture = data(png(8, 8))
-    expect(read({ picture, strength: 0.5, blur: 8, fit: 'tile', sidebar: { picture } })).toEqual({ background: { picture, strength: 0.5, blur: 8, fit: 'tile', sidebar: { picture } }, left: [] })
+    expect(read({ picture, overlay: 'rain', strength: 0.5, blur: 8, fit: 'tile', sidebar: { picture } })).toEqual({ background: { picture, overlay: 'rain', strength: 0.5, blur: 8, fit: 'tile', sidebar: { picture } }, left: [] })
+    expect(read({ picture, overlay: 'hail' })).toEqual({ background: { picture }, left: ['background.dark.overlay'] })
     expect(read({ animation: { atlas: data(whale, 'image/webp'), ...whaleFrames }, sidebar: 'page' })).toEqual({ background: { animation: { atlas: data(whale, 'image/webp'), ...whaleFrames }, sidebar: 'page' }, left: [] })
     for (const effect of EFFECTS) expect(read({ effect }).background).toEqual({ effect })
     // Only the picture is kept of the text.
@@ -229,7 +232,7 @@ describe('backgrounds', () => {
   })
 
   test('comes back the same from our own export, and is not in the one for DSH Theme', () => {
-    const read = readTheme(theme({ background: { dark: { picture: data(png(8, 8)), sidebar: 'page' }, light: { effect: 'waves' } } }))
+    const read = readTheme(theme({ background: { dark: { picture: data(png(8, 8)), overlay: 'snow', sidebar: 'page' }, light: { effect: 'waves' } } }))
     expect(importTheme([file(exportTheme(read, 'bundsh-theme/v1'))]).theme).toEqual(read)
     expect(exportTheme(read, 'dsh-theme-plugin/v1')).not.toContain('data:image')
   })
@@ -281,7 +284,68 @@ describe('backgrounds', () => {
     expect(sceneOf(DEFAULT, theirs)).toMatchObject(theirs)
     expect(sceneOf({ ...DEFAULT, page: 'none' }, theirs)).toEqual({ sidebar: 'plain', motion: 'once', strength: 0.3, blur: 0, fit: 'cover' })
     expect(sceneOf({ ...DEFAULT, page: 'effect', effect: 'dots', sidebar: 'plain', strength: 1 }, theirs)).toMatchObject({ page: { effect: 'dots' }, sidebar: 'plain', strength: 1 })
-    for (const bad of [{}, { ...DEFAULT, page: 'x' }, { ...DEFAULT, page: 'picture' }, { ...DEFAULT, page: 'effect' }, { ...DEFAULT, sidebar: 'picture' }, { ...DEFAULT, strength: 3 }, { ...DEFAULT, picture: { id: '../../state.json' } }, { ...DEFAULT, sidebarPicture: { id: 'a'.repeat(64), atlas: whaleFrames } }]) expect(() => readChoice(bad)).toThrow()
+    expect(sceneOf({ ...DEFAULT, page: 'animation', animation: 'tide' }, theirs, BUILTIN_ANIMATIONS)).toMatchObject({ page: { picture: BUILTIN_ANIMATIONS.tide } })
+    expect(readChoice({ ...DEFAULT, page: 'animation', animation: 'orbit' })).toEqual({ ...DEFAULT, page: 'animation', animation: 'orbit' })
+    expect(readChoice({ ...DEFAULT, page: 'effect', effect: 'aurora', overlay: 'flares' })).toEqual({ ...DEFAULT, page: 'effect', effect: 'aurora', overlay: 'flares' })
+    expect(readChoice({ ...DEFAULT, overlay: 'none' })).toEqual({ ...DEFAULT, overlay: 'none' })
+    expect(sceneOf({ ...DEFAULT, page: 'effect', effect: 'aurora' }, { overlay: 'rain' })).toMatchObject({ page: { effect: 'aurora' }, overlay: 'rain' })
+    expect(sceneOf({ ...DEFAULT, page: 'effect', effect: 'aurora', overlay: 'none' }, { overlay: 'rain' })).not.toHaveProperty('overlay')
+    expect(sceneOf({ ...DEFAULT, page: 'none', overlay: 'rain' })).not.toHaveProperty('overlay')
+    for (const bad of [{}, { ...DEFAULT, page: 'x' }, { ...DEFAULT, page: 'picture' }, { ...DEFAULT, page: 'effect' }, { ...DEFAULT, page: 'animation' }, { ...DEFAULT, page: 'animation', animation: 'unknown' }, { ...DEFAULT, overlay: 'hail' }, { ...DEFAULT, sidebar: 'picture' }, { ...DEFAULT, strength: 3 }, { ...DEFAULT, picture: { id: '../../state.json' } }, { ...DEFAULT, sidebarPicture: { id: 'a'.repeat(64), atlas: whaleFrames } }]) expect(() => readChoice(bad)).toThrow()
+  })
+
+  test('built-in animated backgrounds match DeepSeek atlas format and are served by id', () => {
+    const library = new ThemeLibrary(new ThemeStore(temp()))
+    const state = library.state()
+    expect(Object.keys(state.animations).sort()).toEqual([...ANIMATIONS].sort())
+    let total = 0
+    for (const name of ANIMATIONS) {
+      const pic = state.animations[name]
+      expect(pic.id).toMatch(/^[a-f\d]{64}$/u)
+      expect(pic.atlas).toEqual(BUILTIN_ATLAS)
+      const bytes = readFileSync(join(packages, 'themes/backgrounds', `${name}.webp`))
+      total += bytes.length
+      expect(bytes.length).toBeLessThan(300 * 1024)
+      expect(pictureOf(bytes)).toEqual({ type: 'image/webp', width: 2304, height: 864 })
+      expect(() => checkPicture(bytes, BUILTIN_ATLAS)).not.toThrow()
+      expect(library.picture(pic.id)?.bytes.equals(bytes)).toBe(true)
+    }
+    expect(total).toBeLessThan(800 * 1024)
+  })
+
+  test('pictureOf distinguishes real APNG acTL chunks from IDAT bytes and handles JPEG standalone markers', () => {
+    // Craft a still PNG whose raw IDAT chunk happens to contain the ASCII sequence "acTL".
+    const chunk = (type: string, data: Buffer): Buffer => {
+      const body = Buffer.concat([Buffer.from(type, 'latin1'), data])
+      const [size, sum] = [Buffer.alloc(4), Buffer.alloc(4)]
+      size.writeUInt32BE(data.length)
+      sum.writeUInt32BE(crc32(body))
+      return Buffer.concat([size, body, sum])
+    }
+    const head = Buffer.alloc(13)
+    head.writeUInt32BE(12, 0)
+    head.writeUInt32BE(8, 4)
+    head.set([8, 2], 8)
+    const idatWithActl = Buffer.concat([Buffer.from('xxacTLyy', 'latin1'), Buffer.alloc(20)])
+    const stillWithActlBytes = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', idatWithActl), chunk('IEND', Buffer.alloc(0))])
+    expect(pictureOf(stillWithActlBytes)).toEqual({ type: 'image/png', width: 12, height: 8 })
+    // Real APNG chunk before IDAT must still be rejected.
+    expect(pictureOf(png(12, 8, [10, 20, 30], 'acTL'))).toBeUndefined()
+
+    // JPEG with TEM (0x01) and RST0 (0xD0) standalone markers before SOF0.
+    const jpegWithStandalone = Buffer.from(`ffd8ff01ffd0ffc0001108001e0028${'00'.repeat(20)}`, 'hex')
+    expect(pictureOf(jpegWithStandalone)).toEqual({ type: 'image/jpeg', width: 40, height: 30 })
+    // JPEG reaching SOS (0xDA) before any SOF returns undefined.
+    const jpegSosFirst = Buffer.from(`ffd8ffda0008${'00'.repeat(20)}ffc0001108001e0028${'00'.repeat(10)}`, 'hex')
+    expect(pictureOf(jpegSosFirst)).toBeUndefined()
+  })
+
+  test('readTheme reports ignored mutually exclusive background keys', () => {
+    const left: string[] = []
+    const picture = data(png(8, 8))
+    const parsed = readTheme(theme({ colors: { dark }, background: { dark: { picture, effect: 'aurora', animation: { atlas: data(whale, 'image/webp'), ...whaleFrames } } } }), entry => left.push(entry))
+    expect(parsed.background?.dark).toEqual({ picture })
+    expect(left.sort()).toEqual(['background.dark.animation', 'background.dark.effect'])
   })
 })
 

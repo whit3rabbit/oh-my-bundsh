@@ -287,3 +287,61 @@ test("a theme's background is shown before it is kept, and the user can turn it 
   await until(() => !backdrop())
   expect(library.state().choice.page).toBe('none')
 })
+
+test('built-in animations can be picked and reset, and mode changes update the theme background hint', async () => {
+  await until(() => pressed('Page')[0] === 'From the theme')
+  ;(await option('Page', 'Animation')).click()
+  await until(() => library.state().choice.animation === 'tide')
+  expect(pressed('Animation')).toEqual(['Tide'])
+  ;(await option('Animation', 'Orbit')).click()
+  await until(() => library.state().choice.animation === 'orbit')
+  ;(await option('Animation', 'Rain')).click()
+  await until(() => library.state().choice.animation === 'rain')
+  expect(library.state().choice).toEqual({ page: 'animation', animation: 'rain', sidebar: 'theme', motion: 'once' })
+  ;(await button('Reset')).click()
+  await until(() => library.state().choice.page === 'theme')
+  expect(library.state().choice).toEqual({ page: 'theme', sidebar: 'theme', motion: 'once' })
+
+  // A theme with a dark-only background updates the hint live when switching light <-> dark.
+  await library.save([{ name: 'dark-bg.json', text: JSON.stringify({ ...mine, id: 'dark-bg', name: 'DarkBG', colors: { light: { bg: '#fafafa', surface: '#ffffff', accent: '#1f5fa8' }, dark: mine.colors.dark }, background: { dark: { effect: 'dots' } } }) }])
+  closePage()
+  openPage()
+  await pick('DarkBG')
+  await until(() => used()[0] === 'DarkBG')
+  expect(all('.bth-background')[0]?.textContent).not.toContain('This theme has no background')
+  scheme = 'light'
+  for (const listener of listeners) listener()
+  await until(() => all('.bth-background')[0]?.textContent?.includes('This theme has no background'))
+  scheme = 'dark'
+  for (const listener of listeners) listener()
+  await until(() => !all('.bth-background')[0]?.textContent?.includes('This theme has no background'))
+})
+
+test('overlays appear when a page background is active, keep blur on still pictures, and clear on reset', async () => {
+  await until(() => pressed('Page')[0] === 'From the theme')
+  expect(all('[role=group][aria-label=Overlay]')).toEqual([])
+  const pngData = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'
+  await library.save([{ name: 'still-bg.json', text: JSON.stringify({ ...mine, id: 'still-bg', name: 'StillBG', background: { dark: { picture: pngData } } }) }])
+  closePage()
+  openPage()
+  await pick('StillBG')
+  await until(() => used()[0] === 'StillBG')
+  await until(() => pressed('Overlay')[0] === 'None')
+  expect(all('[role=group][aria-label=Motion]')).toEqual([])
+  expect(all('.bth-background input[type=range]').length).toBe(2)
+
+  ;(await option('Overlay', 'Rain')).click()
+  await until(() => library.state().choice.overlay === 'rain')
+  expect(pressed('Overlay')).toEqual(['Rain'])
+  expect(all('[role=group][aria-label=Motion]').length).toBe(1)
+  // Blur stays available on a still picture even while an animated overlay plays over it.
+  expect(all('.bth-background input[type=range]').length).toBe(2)
+
+  ;(await option('Overlay', 'Lens flares')).click()
+  await until(() => library.state().choice.overlay === 'flares')
+  expect(pressed('Overlay')).toEqual(['Lens flares'])
+
+  ;(await button('Reset')).click()
+  await until(() => library.state().choice.overlay === undefined)
+  expect(library.state().choice).toEqual({ page: 'theme', sidebar: 'theme', motion: 'once' })
+})
