@@ -49,6 +49,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Git: **Unstage all** during a merge no longer cancels the merge. Long diffs show Chinese and other non-English text correctly. Slow commits, pulls and pushes get 10 minutes instead of 30 seconds, and one that is stopped no longer leaves the repository locked
 - Changes: a file that the agent wrote several times is compared with the version before, not with the first one
 - Changes: the **Session** view shows an edit as the agent wrote it. Until now `$$` or `$&` in the new text was altered, also in what **Add to message** quotes, an edit that replaces every match showed only the first, and a write that was refused counted as the text before
+- Files: a file with `$$` or `$&` in its name opens in VS Code, Cursor, Zed or an editor of your own. Until now they were asked for a different file. Messages in the sidebar show such names of files and branches correctly
 - `/undo` no longer deletes a file that was there before the turn, such as an ignored `.env.local` after the agent changed `.gitignore`. It also goes on to an older turn when nothing of the newest one can be put back
 - Compaction in the mode `full` no longer loses a short message of yours because a later one starts with the same words
 - Kanban: a card stays in **Running** while a helper agent of its session still works. Until now it went to **Review** as soon as the session waited for its helper, so it could be started a second time in the same folder

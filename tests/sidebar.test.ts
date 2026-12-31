@@ -9,6 +9,8 @@ import { searchFiles, searchFilesPlain } from '../packages/sidebar/src/host/fs/f
 import { runEngine, usableEngines } from '../packages/sidebar/src/host/fs/search-engines.ts'
 import { lastLineBreakEnd } from '../packages/sidebar/src/host/fs/text-encoding.ts'
 import { contentAfterEdit, diffOf, extractFileOps, knownContentBefore } from '../packages/sidebar/src/client/changes/ops.ts'
+import { openWithUrl, resolveOpenWithTargets } from '../packages/sidebar/src/client/explorer/open-with.ts'
+import { t } from '../packages/sidebar/src/client/locales/index.ts'
 import { addComment, buildCommentsInsert, commentsOf, gitCommentSource, linesOf, removeComments, updateComment } from '../packages/sidebar/src/client/diff/diff-comments.ts'
 import { hasTwoSides, parseUnifiedDiff, splitRows, turnDiffFile, unifiedSegments, type DiffRow } from '../packages/sidebar/src/client/diff/rows.ts'
 import { conversationModelRoute, writtenRepoOf } from '../packages/sidebar/src/host/git/git-suggest.ts'
@@ -389,6 +391,15 @@ describe('the Session view shows what the agent wrote', () => {
       .toEqual({ prior: 'real x', after: 'real y', added: ['real y'] })
     expect(shown([call('w', 'write', { content: 'real x' }, 1), result('w', false, 2), call('f', 'edit', { old_string: 'refused x', new_string: 'z' }, 3), result('f', true, 4), e]).prior).toBe('real x')
   })
+})
+
+test.each(['$$', '$&', '$`', "$'"])('a name with %s stays as it is in a message and in the address for another editor', (pattern) => {
+  const path = `/w/a${pattern}b.ts`
+  expect(t('gitWorktreeRemoveDesc', { path, branch: `fix${pattern}` })).toContain(path)
+  expect(t('gitWorktreeRemoveDesc', { path, branch: `fix${pattern}` })).toContain(`fix${pattern}`)
+  const config = { sshHost: '', customEditors: [{ id: 'x', name: 'X', urlTemplate: 'x-editor://open?file={path}&new=1', isVscodeFamily: false }], pinned: [] }
+  const target = resolveOpenWithTargets(config).find(({ id }) => id === 'custom:x')!
+  expect(openWithUrl(target, path, config)).toBe(`x-editor://open?file=${path}&new=1`)
 })
 
 // The engine gives a Web UI session `options` that follow the default model, which the user may change in another session.
