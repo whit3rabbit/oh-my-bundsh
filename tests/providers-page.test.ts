@@ -34,6 +34,8 @@ let lists: { route: string; body: Record<string, unknown> }[]
 /** What each server lists. An error is a server that fails. */
 let served: Record<string, object[] | Error>
 let asked: Record<string, unknown>[]
+/** The sign-in routes: who is signed in, the attempt on the way, and what the page asked for. */
+let signIns: { status: Record<string, object>; attempt: Record<string, unknown> | undefined; calls: { route: string; body: Record<string, unknown> }[]; fail: boolean }
 /** The engine answers after this. */
 let answer: Promise<void>
 
@@ -41,9 +43,10 @@ beforeAll(() => {
   window = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
   Object.assign(globals, {
     window, document: window.document, HTMLElement: window.HTMLElement, Node: window.Node,
-    fetch: async (route: string, init?: { body: string }) => {
+    fetch: async (route: string, init?: { body?: string }) => {
       if (route.endsWith('/catalog')) return Response.json({ ok: true, data: catalog })
-      const body = JSON.parse(init!.body) as Record<string, unknown>
+      if (route.includes('/oauth/')) return signInRoute(route.split('/oauth/')[1]!, init?.body)
+      const body = JSON.parse(init!.body!) as Record<string, unknown>
       lists.push({ route: route.replace('/api/bundsh-providers/', ''), body })
       if (about instanceof Error) throw about
       return Response.json({ models: about })
@@ -81,6 +84,7 @@ beforeEach(async () => {
   asked = []
   about = {}
   lists = []
+  signIns = { status: {}, attempt: undefined, calls: [], fail: false }
   answer = Promise.resolve()
   const container = window.document.body.appendChild(window.document.createElement('div'))
   root = requireReact('react-dom/client').createRoot(container)
@@ -138,6 +142,20 @@ function engine() {
       }),
     },
   }
+}
+
+function signInRoute(route: string, text?: string): Response {
+  if (route.startsWith('attempt')) {
+    if (signIns.fail) throw new TypeError('connection lost')
+    return signIns.attempt ? Response.json({ attempt: signIns.attempt }) : Response.json({}, { status: 404 })
+  }
+  const body = JSON.parse(text!) as Record<string, unknown>
+  if (route === 'status') return Response.json({ status: signIns.status })
+  signIns.calls.push({ route, body })
+  if (route === 'start') signIns.attempt = { id: 'a', notices: [{ message: 'Open it.', url: 'https://example.com/', code: 'ABC' }], outcome: 'running' }
+  if (route === 'cancel') signIns.attempt = { ...signIns.attempt, outcome: 'cancelled' }
+  if (route === 'signout') delete signIns.status[String(body.provider)]
+  return Response.json({ attemptId: 'a' })
 }
 
 async function until<T>(find: () => T | undefined | null | false): Promise<T> {
@@ -545,4 +563,120 @@ test('Refresh works without the list', async () => {
   await refreshView()
   expect(errors()).toEqual([])
   expect(rows('New')).toEqual(['claude-next-9'])
+})
+
+const KILO = 'Kilo Code (subscription)'
+const profileOf = (id: string): Profile & { baseURL: string } => settings['llm-pi-ai']!.providers[id]
+/** Long groups show only their first entries, so this searches. */
+async function openCard(name: string): Promise<void> {
+  type(await until(() => all<HTMLInputElement>('input[type=search], .bpv-search input, input.bpv-search')[0]), name);
+  (await until(() => card(name))).click()
+}
+const accept = async () => { (await until(() => all<HTMLInputElement>('.bpv-tos-accept input')[0])).click() }
+const called = () => signIns.calls.map(({ route }) => route)
+
+test('a sign-in starts only after its warning is accepted, and its models are then saved without a key', async () => {
+  await openCard(KILO)
+  const start = await until(() => all<HTMLButtonElement>('button').find(({ textContent }) => textContent === 'Start sign-in'))
+  expect(start.disabled).toBe(true)
+  // Neither a key nor another address can be given: the sign-in would not go there.
+  expect(all('#bpv-key')).toEqual([])
+  expect(all<HTMLInputElement>('#bpv-url')[0]!.disabled).toBe(true)
+  // Kilo has no way to check a token that is pasted.
+  expect(window.document.body.textContent).not.toContain('Use a saved credential')
+  await accept();
+  (await button('Start sign-in')).click()
+  await until(() => all('.bpv-oauth-code').find(({ textContent }) => textContent === 'ABC'))
+  signIns.status = { kilocode: { signedIn: true, account: 'ada@example.com' } }
+  // One lost poll is not the end of it.
+  signIns.fail = true
+  await Bun.sleep(1_600)
+  signIns.fail = false
+  signIns.attempt = { ...signIns.attempt, outcome: 'authorized' }
+  await until(() => window.document.body.textContent?.includes('Signed in as ada@example.com'));
+  (await button('Save')).click()
+  await until(() => all('.bpv-card').length > 0)
+  const { models, ...profile } = profileOf('kilocode')
+  expect(profile).toMatchObject({ baseURL: 'https://api.kilo.ai/api/openrouter' })
+  expect([profile.keyless, profile.apiKeyEnv]).toEqual([undefined, undefined])
+  expect(models.map(({ id }) => id)).toContain('anthropic/claude-opus-5')
+  for (const { id, contextWindow } of models) expect(contextWindow, id).toBeGreaterThan(0)
+  // A fetch would carry no sign-in.
+  expect(all('button').some(({ textContent }) => textContent?.startsWith('Refresh all'))).toBe(false)
+  expect(asked).toEqual([])
+}, 15_000)
+
+test('a sign-in that failed can be tried again, and leaving the form ends one', async () => {
+  await openCard(KILO)
+  await accept();
+  (await button('Start sign-in')).click()
+  await until(() => all('.bpv-oauth-code')[0])
+  signIns.attempt = { ...signIns.attempt, outcome: 'failed', error: 'Kilo said no.' }
+  await until(() => errors().includes('Kilo said no.'));
+  (await button('Start sign-in')).click()
+  await until(() => all('.bpv-oauth-code')[0]);
+  (await button('Cancel sign-in')).click()
+  await until(() => window.document.body.textContent?.includes('The sign-in was cancelled.'));
+  (await button('Start sign-in')).click()
+  await until(() => all('.bpv-oauth-code')[0])
+  expect(called()).toEqual(['start', 'start', 'cancel', 'start']);
+  (await until(() => all<HTMLButtonElement>('.bpv-back-btn')[0])).click()
+  await until(() => called().length === 5)
+  expect(called().at(-1)).toBe('cancel')
+}, 15_000)
+
+test('a saved credential needs the same yes, and removing the provider signs out', async () => {
+  await openCard('Mistral Vibe (subscription)');
+  (await until(() => all<HTMLButtonElement>('.bpv-oauth-import button')[0])).click()
+  const field = await until(() => all<HTMLInputElement>('.bpv-oauth-import input')[0])
+  type(field, 'a-token')
+  await Bun.sleep(50)
+  expect(all<HTMLButtonElement>('.bpv-oauth-import button').find(({ textContent }) => textContent === 'Use it')!.disabled).toBe(true)
+  await accept()
+  signIns.status = { 'mistral-vibe': { signedIn: true } };
+  (await button('Use it')).click()
+  await until(() => called().includes('import'));
+  (await button('Save')).click()
+  await saved()
+  await until(() => card('Mistral Vibe (subscription)')?.textContent?.includes('Configured'))
+  card('Mistral Vibe (subscription)')!.click();
+  (await button('Remove')).click();
+  (await button('Remove', '[role=dialog]')).click()
+  await until(() => called().includes('signout'))
+  expect(profileOf('mistral-vibe')).toBeUndefined()
+})
+
+test('a provider with both ways keeps its key field, and needs no key once signed in', async () => {
+  const name = catalog.find(({ provider }) => provider === 'xai')!.displayName
+  card(name)!.click()
+  type(await until(() => all<HTMLInputElement>('#bpv-key')[0]), 'xai-key');
+  (await button('Save')).click()
+  await saved()
+  expect(keys).toEqual({ XAI_API_KEY: 'xai-key' })
+  settings['llm-pi-ai']!.providers = {}
+  keys = {}
+  signIns.status = { xai: { signedIn: true } }
+  root.unmount()
+  window.document.body.replaceChildren()
+  root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
+  root.render(requireReact('react').createElement(page));
+  (await until(() => card(name))).click()
+  await until(() => all('.bpv-badge-ok').find(({ textContent }) => textContent === 'Signed in'));
+  (await button('Save')).click()
+  await saved()
+  // `keyless` would make the engine ignore its own sign-in.
+  expect([profileOf('xai').keyless, profileOf('xai').apiKeyEnv]).toEqual([undefined, undefined])
+})
+
+test('a provider of the user does not become a subscription by its name', async () => {
+  (await button('+ Custom provider')).click()
+  type(await until(() => all<HTMLInputElement>('#bpv-url')[0]), 'https://example.com/v1')
+  type(all<HTMLInputElement>('#bpv-name')[0]!, 'Cline')
+  const manual = await until(() => all<HTMLInputElement>('.bpv-model-add input')[0])
+  type(manual, 'm');
+  (await button('Add')).click()
+  await until(() => all('.bpv-model-row').length === 1);
+  (await button('Save')).click()
+  await saved()
+  expect(Object.keys(settings['llm-pi-ai']!.providers)).toEqual(['cline-2'])
 })

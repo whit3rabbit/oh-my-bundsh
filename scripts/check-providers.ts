@@ -1,9 +1,10 @@
 /**
- * Ask every hosted address in `packages/providers/src/offers.ts` whether it exists. Run by hand, never by the tests: it
+ * Ask every hosted address in `packages/providers/src/catalog.ts` whether it exists. Run by hand, never by the tests: it
  * contacts hundreds of companies, or only the providers that you name. It sends no key, so a pass means that the endpoint
  * is there, not that a chat works.
  */
-import { offers, type Offer } from '../packages/providers/src/offers.ts'
+import { catalog } from '../packages/providers/src/catalog.ts'
+import type { Offer } from '../packages/providers/src/types.ts'
 
 const PATHS = {
   'openai-completions': '/chat/completions',
@@ -56,8 +57,8 @@ async function check({ provider, api, baseURL, keyURL, keyless, group }: Offer):
 }
 
 const named = process.argv.slice(2)
-const chosen = named.length === 0 ? offers : named.map((id) => {
-  const offer = offers.find(({ provider }) => provider === id)
+const chosen = named.length === 0 ? catalog : named.map((id) => {
+  const offer = catalog.find(({ provider }) => provider === id)
   if (offer === undefined) throw new Error(`There is no provider ${id}`)
   return offer
 })

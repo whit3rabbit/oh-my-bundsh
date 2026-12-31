@@ -8,6 +8,7 @@ import { asObject, compatFor, modelFromListing, normalizeBaseURL, type EditableM
 
 /** Shown where a provider has no Refresh button. */
 export const ENGINE_LIST_NOTE = 'Updated with the engine'
+export const OUR_LIST_NOTE = 'Updated with bundsh'
 
 /** How many servers `Refresh all` asks at a time. */
 export const REFRESH_LIMIT = 4

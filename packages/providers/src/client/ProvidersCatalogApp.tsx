@@ -24,9 +24,10 @@ import {
   type ProviderFilterTab,
 } from './filter.ts'
 import { aboutModels, refreshList } from './model-list.ts'
+import { grantStatus, signOut, type GrantStatus } from './oauth.ts'
 import { ProviderIcon } from './ProviderIcon.tsx'
 import { ProviderSetupView, type ExistingEndpoint } from './ProviderSetupModal.tsx'
-import { askAll, canRefresh, discoveryRequest, ENGINE_LIST_NOTE, REFRESH_LIMIT, savedModels, type RefreshAnswer } from './refresh.ts'
+import { askAll, canRefresh, discoveryRequest, ENGINE_LIST_NOTE, OUR_LIST_NOTE, REFRESH_LIMIT, savedModels, type RefreshAnswer } from './refresh.ts'
 import { RefreshView, type RefreshResult } from './RefreshView.tsx'
 
 export interface ProvidersCatalogAppProps {
@@ -126,6 +127,8 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
   const [asking, setAsking] = useState<ReadonlySet<string>>(new Set())
   /** The shared list is on its way, which can take longer than the servers. */
   const [listing, setListing] = useState<boolean>(false)
+  /** Which subscription grants exist, for the sign-in panels and their status lines. */
+  const [oauthStatus, setOauthStatus] = useState<GrantStatus>({})
   const refreshing = asking.size > 0 || listing
   const [refreshed, setRefreshed] = useState<readonly RefreshResult[] | undefined>()
 
@@ -216,6 +219,18 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
     void Promise.all([loadCatalog(), loadState()])
   }, [loadCatalog, loadState])
 
+  // Subscription grants are read only while one of their setup views is open:
+  // the route answers from the local store, but the page has no reason to ask
+  // before then.
+  const loadOauthStatus = useCallback(async (): Promise<void> => {
+    setOauthStatus(await grantStatus())
+  }, [])
+  useEffect(() => {
+    const target = activeTarget?.kind === 'entry' ? activeTarget.entry : undefined
+    if (target?.oauth === undefined) return
+    void loadOauthStatus()
+  }, [activeTarget, loadOauthStatus])
+
   useEffect(() => {
     const refresh = (): void => { void loadState() }
     const onReconnect = (): void => {
@@ -279,7 +294,10 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
   )
   const sections = useMemo(() => groupProviders(filtered), [filtered])
 
-  const refreshable = useMemo(() => [...configured.values()].filter(canRefresh), [configured])
+  /** The subscriptions that this plugin signs in to. The engine asks for a list without their sign-in. */
+  const ours = useMemo(() => new Set(entries.filter(entry => entry.oauth?.kind === 'plugin').map(entry => entry.provider)), [entries])
+  const reservedIds = useMemo(() => entries.map(entry => entry.provider), [entries])
+  const refreshable = useMemo(() => [...configured.values()].filter(provider => canRefresh(provider) && !ours.has(provider.id)), [configured, ours])
 
   const handleRefresh = async (providers: readonly ExistingEndpoint[]): Promise<void> => {
     if (refreshing) return
@@ -319,7 +337,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
 
   const refreshControl = (provider: ExistingEndpoint) => (
     <div className="bpv-cell-foot">
-      {canRefresh(provider) ? (
+      {ours.has(provider.id) ? <span className="bpv-hint">{OUR_LIST_NOTE}</span> : canRefresh(provider) ? (
         <ui.Button
           variant="ghost"
           size="sm"
@@ -345,6 +363,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
       const res = await remote.settings.mutate(ENDPOINTS_NS, [{ op: 'unset', path: ['providers', existing.id] }], undefined)
       if (!res.ok) throw new Error(res.error.message)
       configForms.acceptView(res.value)
+      if (ours.has(existing.id)) await signOut(existing.id)
       setRemoval(undefined)
       setActiveTarget(undefined)
       setToast(`${existing.displayName} removed.`)
@@ -361,7 +380,9 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
       backdropBlur={false}
       title={`Remove ${removal.existing.displayName}?`}
       closeLabel="Close"
-      description="Removes this provider endpoint and deletes its stored API key if it uses the default key reference."
+      description={ours.has(removal.existing.id)
+        ? 'Removes this provider and signs you out of it.'
+        : 'Removes this provider endpoint and deletes its stored API key if it uses the default key reference.'}
       onClose={() => { if (!removal.busy) setRemoval(undefined) }}
       footer={(
         <div className="bpv-footer-right">
@@ -392,6 +413,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
           remote={remote}
           configForms={configForms}
           directory={directory}
+          reservedIds={reservedIds}
           entry={activeTarget.kind === 'entry' ? activeTarget.entry : undefined}
           existing={
             activeTarget.kind === 'existing'
@@ -403,6 +425,8 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
           needsDefault={needsDefault}
           writable={writable}
           modalOpen={Boolean(removal)}
+          oauthStatus={oauthStatus}
+          onOauthChanged={() => { void loadOauthStatus(); void loadState() }}
           onClose={() => setActiveTarget(undefined)}
           onSaved={(msg) => {
             setActiveTarget(undefined)
