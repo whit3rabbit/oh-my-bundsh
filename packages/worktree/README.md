@@ -2,10 +2,10 @@
 
 Lets the agent work in a separate checkout of your repository (a Git worktree) on a branch of its own, while your files stay as they are.
 
-It is off by default. To turn it on, run this and restart `bundsh`:
+It is on by default (with automatic removal on archive kept off for safety). To turn it off, run this and restart `bundsh`:
 
 ```sh
-bundsh plugin enable worktree
+bundsh plugin disable worktree
 ```
 
 | Tool | What it does |

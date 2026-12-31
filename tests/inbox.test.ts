@@ -358,6 +358,21 @@ describe.skipIf(windows)('the reader of forge', () => {
     writeFileSync(join(bin, 'fake.js'), `const [entry] = ${JSON.stringify(GITHUB['gh repos/team/demo/issues'])}\nprocess.stdout.write(JSON.stringify(Array(100).fill(entry)))`)
     expect((await eventReader(source, async () => bin).recent(demo, new Date(), signal)).truncated).toBe(true)
   })
+
+  test('uses bundshGitAuth direct HTTPS GET without spawning a CLI when configured', async () => {
+    const seen: string[] = []
+    const reader = eventReader(source, async () => temp(), () => ({
+      tokenFor: async (kind, host) => kind === 'github' && host === 'github.com' ? { token: 'pat-12345', source: 'pat' } : undefined,
+    }), (async (url: string, init?: RequestInit) => {
+      seen.push(`${init?.method} ${url}`)
+      expect(new Headers(init?.headers).get('authorization')).toBe('Bearer pat-12345')
+      expect(init?.redirect).toBe('manual')
+      return Response.json([])
+    }) as unknown as typeof fetch)
+    expect(await reader.recent(demo, new Date(NOW - 86_400_000), signal)).toEqual({ events: [], truncated: false })
+    expect(seen).toHaveLength(3)
+    expect(seen[0]).toContain('https://api.github.com/repos/team/demo/issues')
+  })
 })
 
 const page = (get: (path: string, init?: RequestInit) => Promise<Response>) => {
@@ -365,18 +380,20 @@ const page = (get: (path: string, init?: RequestInit) => Promise<Response>) => {
   return { post, list: async (again = false) => await (await post(LIST_ROUTE, { again })).json() as Snapshot, change: async (change: Change) => (await post(CHANGE_ROUTE, change)).status }
 }
 
-test('while it is off there is no page of it, and the agent never gets a tool', async () => {
+test('is on by default, can be turned off, and the agent never gets a tool', async () => {
   const env = freshEnv()
+  expect((await bundsh(env, 'plugin', 'list')).stdout).toMatch(/^on +inbox /mu)
+  await bundsh(env, 'plugin', 'disable', 'inbox')
   expect((await bundsh(env, 'plugin', 'list')).stdout).toMatch(/^off +inbox /mu)
   await open(env, async (html) => { expect(html).not.toContain('"@bundsh/inbox"') })
   const both = [{ id: 'bundsh-inbox', disabled: false }, { id: 'bundsh-forge', disabled: false }]
-  const [without, with_] = await Promise.all([runAgents({ agent: { cwd: temp() } }, {}, both.slice(1)), runAgents({ agent: { cwd: temp() } }, {}, both)])
+  const [without, with_] = await Promise.all([runAgents({ agent: { cwd: temp() } }, {}, [{ id: 'bundsh-inbox', disabled: true }, both[1]!]), runAgents({ agent: { cwd: temp() } }, {}, both)])
   expect(with_.agent!.tools).toEqual(without.agent!.tools)
 }, 60_000)
 
 test('without the forge plugin it says so, and runs nothing', async () => {
   const env = freshEnv()
-  await bundsh(env, 'plugin', 'enable', 'inbox')
+  await bundsh(env, 'plugin', 'disable', 'forge')
   await open(env, async (_, get) => {
     const { list, change } = page(get)
     expect(await list()).toEqual({ available: false, boards: [], sources: [] })

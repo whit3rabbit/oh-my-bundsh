@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runAgents, temp, type Step } from './helpers.ts'
 
+const off = [{ id: 'bundsh-worktree', disabled: true }]
 const on = [{ id: 'bundsh-worktree', disabled: false }]
 const enter: Step = { call: ['enter_worktree', { name: 'try' }] }
 const exit: Step = { call: ['exit_worktree', {}] }
@@ -22,9 +23,13 @@ function repository(): string {
   return cwd
 }
 
-test('is off until the user turns it on', async () => {
-  const { agent } = await runAgents({ agent: { cwd: temp() } })
-  expect(agent?.tools.filter(tool => tool.includes('worktree'))).toEqual([])
+test('is on by default and can be turned off', async () => {
+  const [enabled, disabled] = await Promise.all([
+    runAgents({ agent: { cwd: temp() } }),
+    runAgents({ agent: { cwd: temp() } }, {}, off),
+  ])
+  expect(enabled.agent?.tools.filter(tool => tool.includes('worktree')).toSorted()).toEqual(['enter_worktree', 'exit_worktree'])
+  expect(disabled.agent?.tools.filter(tool => tool.includes('worktree'))).toEqual([])
 }, 60_000)
 
 test('the agent commits in a worktree and returns, and the checkout stays as it was', async () => {

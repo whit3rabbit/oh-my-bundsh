@@ -4,7 +4,7 @@ import type {
   ForgeCheckFailures, ForgeCheckLog, ForgeCodeProvider, ForgeCommit, ForgeCommitList, ForgeDiscussionProvider, ForgeFailure, ForgeProvider, ForgeReadiness,
   ForgeRepository, ForgeStatusProvider,
 } from '@deepseek-ai/dsh-experimental-forge/types'
-import { GiteaApi, isFailure, pool, type Gt } from './gt.ts'
+import { GiteaApi, isFailure, pool, type GitAuthLookup, type Gt } from './gt.ts'
 import { checksOf, fields, jobOf, list, pullOf, snapshotOf, text, time, withAttachments, type Checks, type Pull } from './read.ts'
 import { addComment, giteaActions, giteaReview, readActivity, type Reads } from './writes.ts'
 import { apiPath, filePath, isCommit, repositoryOf, requestOf, requestPath, requestUrl, webUrl } from './urls.ts'
@@ -29,8 +29,8 @@ function commits(...names: readonly string[]): void {
   for (const name of names) if (!isCommit(name)) throw new Error(`not a commit: ${JSON.stringify(name)}`)
 }
 
-export function giteaProvider(gt: Gt, served: readonly string[], engine: Engine): ForgeProvider {
-  const api = new GiteaApi(gt)
+export function giteaProvider(gt: Gt, served: readonly string[], engine: Engine, auth?: () => GitAuthLookup | undefined): ForgeProvider {
+  const api = new GiteaApi(gt, auth)
   const hosts = [...new Set(served.map(host => host.toLowerCase()))]
   const refused = (host: string): ForgeFailure | undefined => hosts.includes(host.toLowerCase()) ? undefined : { code: 'unavailable', message: `${host} is not in the list of Gitea hosts` }
 

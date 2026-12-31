@@ -161,7 +161,7 @@ test('forgets a token once it was sent, also after a mistake', async () => {
     await until(() => text().includes(answer ?? 'gh is signed in.'))
     expect(field('Token')!.value).toBe('')
   }
-  expect(sent[1]).toEqual(['token', { kind: 'github', host: 'github.com', username: '', token: 'test-token-0123456789', git: true }])
+  expect(sent[1]).toEqual(['token', { kind: 'github', host: 'github.com', username: '', token: 'test-token-0123456789', git: true, mode: 'cli' }])
   await enter('Kind', 'gitlab')
   expect(text()).toContain('glab is not installed')
   expect((field('Token') as HTMLInputElement).disabled).toBe(true)
@@ -254,7 +254,63 @@ test('a repository that merges says so to Git, also when the user stops elsewher
 test('shows a value that it does not offer, and what is wrong with the file of SSH', async () => {
   state = { ...state, own: { 'fetch.prune': 'yes' }, effective: { 'fetch.prune': 'yes' }, sshError: 'The line is missing' }
   await show()
-  expect((field('Branches deleted on the server') as HTMLSelectElement).selectedOptions[0]?.textContent).toBe('Set up elsewhere')
+  expect((field('Branches deleted on the server') as HTMLSelectElement).selectedOptions[0]?.textContent).toBe('Forget them on fetch')
   expect(text()).toContain('The line is missing')
   expect(button('Add host')).toBeUndefined()
+
+  state = { ...state, own: { 'fetch.prune': 'sometimes' }, effective: { 'fetch.prune': 'sometimes' } }
+  root.unmount()
+  root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
+  await show()
+  expect((field('Branches deleted on the server') as HTMLSelectElement).selectedOptions[0]?.textContent).toBe('Set up elsewhere')
+})
+
+test('reverting signing from SSH key to off/unset does not write orphaned gpg.format or user.signingkey', async () => {
+  await show()
+  await enter('Sign commits', 'key:work')
+  expect(text()).toContain('gpg.format: ssh')
+  await enter('Sign commits', 'off')
+  expect(text()).not.toContain('gpg.format: ssh')
+  expect(text()).not.toContain('user.signingkey')
+  expect(text()).toContain('commit.gpgsign: false')
+})
+
+test('supports folder profiles, editable SSH comments, env token opt-in, and Gitea PAT mode', async () => {
+  state = {
+    ...state,
+    gt: false,
+    sshAgent: true,
+    userConfigFile: '/home/ada/.gitconfig',
+    envTokens: [{ kind: 'github', envVar: 'GH_TOKEN', present: true, allowed: false }],
+    knownHosts: [{ kind: 'github', host: 'github.com', source: 'forge' }],
+    externalHosts: [{ host: 'corp', hostName: 'git.corp.example', shadowed: false }],
+    profiles: [],
+  }
+  hook = (route, body) => {
+    if (route === 'profile/save') return Promise.resolve(Response.json({ profiles: [{ id: body!.id, label: body!.label, directory: body!.directory, file: '/home/ada/.bundsh/git-profiles/work.gitconfig', active: true, values: body!.values }] }))
+    if (route === 'auth/env') return Promise.resolve(Response.json({ envTokens: [{ kind: 'github', envVar: 'GH_TOKEN', present: true, allowed: body!.allowed }] }))
+    if (route === 'auth/status') return Promise.resolve(Response.json({ kind: 'github', host: 'github.com', cliInstalled: true, cliSignedIn: true, cliUser: 'ada', patSaved: false, envAllowed: false }))
+    return undefined
+  }
+  await show()
+  expect(text()).toContain('ssh-agent running')
+  expect(text()).toContain('GH_TOKEN')
+  expect(text()).toContain('Other hosts in ~/.ssh/config')
+
+  await press('Add profile')
+  await enter('Profile label', 'Work')
+  await enter('Applies to folder', '~/work')
+  await enter('Profile Git email', 'ada@corp.example')
+  expect(text()).toContain('[includeIf "gitdir:~/work/"]')
+  await press('Save profile')
+  await until(() => text().includes('Saved profile "Work"'))
+
+  await press('Allow env token')
+  await until(() => text().includes('Allowed'))
+
+  await enter('Kind', 'gitea')
+  await enter('Store token in', 'pat')
+  expect((field('Token') as HTMLInputElement).disabled).toBe(false)
+  await press('Check status')
+  await until(() => text().includes('CLI: signed in as @ada'))
 })

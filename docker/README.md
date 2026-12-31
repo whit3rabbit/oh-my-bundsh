@@ -67,7 +67,7 @@ If neither Landlock nor `bwrap` can run, bundsh still starts, but refuses the ag
 Other commands go to `bundsh`, or run a program of the image:
 
 ```sh
-docker exec bundsh bundsh plugin enable worktree
+docker exec bundsh bundsh plugin enable genui
 ```
 
 A change to the plugins needs a restart.
@@ -76,19 +76,18 @@ A change to the plugins needs a restart.
 
 ### GitHub, GitLab and Gitea
 
-`gh`, `glab` and `gt` are in the image. Sign in to the one you need while bundsh runs, then turn on the [GitHub & GitLab](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/packages/forge/README.md) plugin:
+`gh`, `glab` and `gt` are in the image, and the [GitHub & GitLab](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/packages/forge/README.md) plugin is on by default. Sign in with the CLI you need while bundsh runs, or configure tokens in **Settings > Git** in the Web UI:
 
 ```sh
 docker exec -it bundsh gh auth login
 docker exec -it bundsh glab auth login
 docker exec -it bundsh gt auth login
-docker exec bundsh bundsh plugin enable forge
 ```
 
-Restart the container after that, as for every change to the plugins. For Git itself to use the sign-in over HTTPS, also run `docker exec bundsh gh auth setup-git`.
+For Git itself to use the sign-in over HTTPS, also run `docker exec bundsh gh auth setup-git` or enable **Git may use it too** in **Settings > Git**.
 
 - **The sign-in is a file in the volume `bundsh-home`**, not encrypted, because a container has no keychain. The agent can read it. A token that can reach only the repositories you need limits what it can do.
-- **A token in `GH_TOKEN`, `GITLAB_TOKEN` or `GITEA_TOKEN` does not reach the plugin.** The engine keeps variables with such names from the programs that it starts. Sign in as above instead.
+- **The engine strips `GH_TOKEN`, `GITLAB_TOKEN` and `GITEA_TOKEN` from subprocesses by default.** In **Settings > Git**, you can save a PAT, opt into trusted environment tokens (for Gitea and Inbox), or import an environment token into `gh`, `glab` or `gt` on the server side.
 
 ## Settings
 

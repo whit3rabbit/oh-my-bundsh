@@ -1,6 +1,6 @@
 /** Reads and writes the settings of Git, in the user's file or in that of one repository. */
-import { existsSync, realpathSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, mkdirSync, realpathSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { said, type Programs } from './run.ts'
 import { KEYS, wrongValue, type Changes, type Key, type Values } from './shared.ts'
 
@@ -61,6 +61,7 @@ export async function write(programs: Programs, file: string, changes: Changes, 
     if (wrong !== undefined) throw new RefusedError(`${key}: ${wrong}`)
     if (now[key] !== seen[key]) throw new RefusedError(`${file} was changed elsewhere, so nothing was saved. Look at the new values, then try again.`)
   }
+  if (entries.some(([, value]) => value !== null)) mkdirSync(dirname(file), { recursive: true })
   for (const [key, value] of entries) {
     if (value === null && now[key] === undefined) continue
     const ran = await programs.run('git', ['config', '--file', file, ...value === null ? ['--unset-all', key] : ['--replace-all', key, value]])

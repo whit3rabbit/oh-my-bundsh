@@ -190,9 +190,9 @@ function setting(bodies: string[], worktree = true, real?: { host: string }) {
   writeFileSync(join(fixture, 'package.json'), '{ "name": "@fixture/inbox-run", "version": "0.0.0", "type": "module", "main": "./index.js" }')
   writeFileSync(patch, JSON.stringify([
     { id: 'bundsh-inbox', disabled: false },
-    ...worktree ? [{ id: 'bundsh-worktree', disabled: false }] : [],
+    { id: 'bundsh-worktree', disabled: !worktree },
     { id: 'agent-default-model', config: { provider: 'obedient', model: 'obedient' } },
-    ...real ? [{ id: 'bundsh-forge', disabled: false, config: { githubHosts: [real.host] } }] : [],
+    ...(real ? [{ id: 'bundsh-forge', disabled: false, config: { githubHosts: [real.host] } }] : [{ id: 'bundsh-forge', disabled: true }]),
     { insert: [{ id: 'fixture-inbox-run', name: '@fixture/inbox-run', config: { folder, events, notes, resume, real: real !== undefined } }] },
   ]))
   return { env, folder, events, resume, args: ['--patch', patch], notes: () => readFileSync(notes, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line) as Note) }

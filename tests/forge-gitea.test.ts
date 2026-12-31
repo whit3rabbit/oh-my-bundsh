@@ -526,4 +526,32 @@ describe.skipIf(process.platform === 'win32')('gt', () => {
     expect(why('panic: x')).toEqual({ code: 'unavailable', message: 'panic: x' })
     expect(why('')).toEqual({ code: 'unavailable', message: 'gt ended with status 1' })
   })
+
+  test('uses bundshGitAuth token directly over HTTPS without calling gt', async () => {
+    let gtCalled = false
+    const requests: { url: string; method: string; auth: string | null; redirect: string | undefined; body: string | undefined }[] = []
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      const headers = new Headers(init?.headers)
+      requests.push({ url, method: init?.method ?? 'GET', auth: headers.get('authorization'), redirect: init?.redirect, body: typeof init?.body === 'string' ? init.body : undefined })
+      if (url.endsWith('/user')) return Response.json({ login: 'ada' })
+      if (init?.method === 'POST') return new Response(JSON.stringify({ id: 99 }), { status: 201 })
+      if (url.includes('page=1')) return Response.json([{ id: 1 }])
+      return Response.json([])
+    }) as unknown as typeof fetch
+    try {
+      const { GiteaApi } = await import('../packages/forge/src/gitea/gt.ts')
+      const api = new GiteaApi(async () => { gtCalled = true; return { code: 1, stdout: '', stderr: 'should not run' } }, () => ({
+        tokenFor: async (kind, host) => kind === 'gitea' && host === 'gitea.example.com' ? { token: 'gt-pat-12345', source: 'pat' } : undefined,
+      }))
+      expect(await api.json('gitea.example.com', 'user', signal)).toEqual({ body: { login: 'ada' } })
+      expect(await api.write('gitea.example.com', 'POST', 'repos/a/b/issues/1/comments', { body: 'hi' }, signal)).toEqual({ body: { id: 99 } })
+      expect(await api.pages('gitea.example.com', 'repos/a/b/pulls?limit=1', 3, signal)).toEqual([[{ id: 1 }], []])
+      expect(gtCalled).toBe(false)
+      expect(requests[0]).toMatchObject({ url: 'https://gitea.example.com/api/v1/user', method: 'GET', auth: 'token gt-pat-12345', redirect: 'manual' })
+      expect(requests[1]).toMatchObject({ url: 'https://gitea.example.com/api/v1/repos/a/b/issues/1/comments', method: 'POST', body: '{"body":"hi"}' })
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
 })

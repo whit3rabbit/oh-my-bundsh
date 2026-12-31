@@ -30,14 +30,14 @@ function repository(): string {
 }
 
 /** Start the Web UI with a probe from fixtures/dispatch-probe.js and return what it saw. */
-async function probe<Result>(run: string, config: Record<string, unknown>): Promise<Result> {
+async function probe<Result>(run: string, config: Record<string, unknown>, extraPatch: object[] = []): Promise<Result> {
   const files = temp()
   const plugin = join(files, 'dispatch-probe')
   mkdirSync(plugin)
   copyFileSync(join(import.meta.dir, 'fixtures/dispatch-probe.js'), join(plugin, 'index.js'))
   writeFileSync(join(plugin, 'package.json'), '{ "name": "@fixture/dispatch-probe", "version": "0.0.0", "type": "module", "main": "./index.js" }')
   const [output, patch] = [join(files, 'out.json'), join(files, 'patch.yml')]
-  writeFileSync(patch, JSON.stringify([{ insert: [{ id: 'dispatch-probe', name: plugin, config: { ...config, run, output } }] }]))
+  writeFileSync(patch, JSON.stringify([...extraPatch, { insert: [{ id: 'dispatch-probe', name: plugin, config: { ...config, run, output } }] }]))
   const app = launch({ args: ['--patch', patch] })
   try {
     await app.until('dispatch probe finished')
@@ -340,7 +340,7 @@ describe('in the real engine', () => {
           { call: ['dispatch_task', { title: 'Empty ro prompt', prompt: '   ' }] },
         ],
       },
-    })
+    }, {}, [{ id: 'bundsh-worktree', disabled: true }])
     expect(disabled.noWt!.results[0]).toContain('bundsh plugin enable worktree')
     expect(disabled.noWt!.results[1]).toContain('bundsh plugin enable worktree')
     expect(disabled.noWt!.results[2]).toContain('branch_name and base_branch cannot be used when worktree is false')
@@ -650,7 +650,7 @@ describe('in the real engine', () => {
     const r = await probe<{
       early: Replied; readOnly: Replied; transcript: Used; wholeTranscript: Used; child: { tools: string[]; heard: string[]; results: string[] }
       withoutPlugin: Replied; tool: Used; code: Replied; heard: string[]
-    }>('forks', { here, elsewhere })
+    }>('forks', { here, elsewhere }, [{ id: 'bundsh-worktree', disabled: true }])
     expect(r.early).toMatchObject({ kind: 'error', text: expect.stringContaining('no completed turn yet') })
     expect(r.readOnly).toMatchObject({ kind: 'success', text: expect.stringContaining('Forked read-only task ro-fork') })
     // The fork knows the conversation. Its transcript shows only what it did itself.

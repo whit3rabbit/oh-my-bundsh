@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Git settings",
-    "description": "Adds Settings > Git: your name and email, SSH keys, tokens and signed commits, for all repositories or one. You see each change before it is saved. Tokens go to gh, glab or Git, and bundsh keeps no copy."
+    "description": "Adds Settings > Git: your name and email, directory profiles, SSH keys and host aliases, signed commits, and GitHub, GitLab, or Gitea tokens from CLIs, saved PATs, or opted-in environment variables."
   }
 }

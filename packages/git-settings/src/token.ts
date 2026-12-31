@@ -1,9 +1,17 @@
-/** Hands a token to the program that keeps it: `gh`, `glab` or Git's credential store. bundsh keeps no copy. */
+/** Hands a token to the program that keeps it: `gh`, `glab`, `gt`, saved PAT store, or Git's credential store. */
+import { verifyHostToken, type GitAuthManager } from './auth.ts'
 import { userFile, RefusedError } from './git-config.ts'
 import { said, type Programs, type Ran } from './run.ts'
-import { hostOf, type TokenKind } from './shared.ts'
+import { hostOf, type ForgeKind, type TokenKind, type TokenMode } from './shared.ts'
 
-export interface TokenRequest { readonly kind: TokenKind; readonly host: string; readonly username: string; readonly token: string; readonly git: boolean }
+export interface TokenRequest {
+  readonly kind: TokenKind
+  readonly host: string
+  readonly username: string
+  readonly token: string
+  readonly git: boolean
+  readonly mode?: TokenMode
+}
 
 /** The program that Git asks to keep a password for any host. */
 export async function storeOf(programs: Programs): Promise<string | null> {
@@ -14,16 +22,11 @@ export async function storeOf(programs: Programs): Promise<string | null> {
 
 /** `glab` keeps a wrong token too, in the place of the one that worked. So ask the host first. */
 async function askGitLab(host: string, token: string): Promise<void> {
-  const response = await fetch(`https://${host}/api/v4/user`, { headers: { 'PRIVATE-TOKEN': token }, redirect: 'manual', signal: AbortSignal.timeout(20_000) })
-    .catch((error: unknown) => { throw new RefusedError(`${host} did not answer: ${error instanceof Error ? error.message : String(error)}`) })
-  await response.body?.cancel()
-  if (response.status === 401) throw new RefusedError(`${host} does not accept this token.`)
-  if (response.status === 403) throw new RefusedError(`${host} knows this token, but it may not read your user. glab needs the scopes "api" and "write_repository".`)
-  if (response.status !== 200) throw new RefusedError(`${host} answered ${response.status}. Is it a GitLab?`)
+  await verifyHostToken('gitlab', host, token)
 }
 
-/** Have Git ask `gh` or `glab` for this host. `git config` is given the file, so that it is the one that the page names. */
-async function letGitUse(programs: Programs, program: 'gh' | 'glab', host: string): Promise<void> {
+/** Have Git ask `gh`, `glab`, or `gt` for this host. `git config` is given the file, so that it is the one that the page names. */
+async function letGitUse(programs: Programs, program: 'gh' | 'glab' | 'gt', host: string): Promise<void> {
   const path = (await programs.find(program))!.replaceAll('\\', '/')
   const key = `credential.https://${host}.helper`
   const file = userFile(programs)
@@ -34,7 +37,8 @@ async function letGitUse(programs: Programs, program: 'gh' | 'glab', host: strin
   }
 }
 
-export async function signIn(programs: Programs, { kind, host, username, token, git }: TokenRequest): Promise<string> {
+export async function signIn(programs: Programs, request: TokenRequest, auth?: GitAuthManager): Promise<string> {
+  const { kind, host, username, token, git, mode = 'cli' } = request
   if (hostOf(host, true) !== host) throw new RefusedError(`"${host}" is not a host name.`)
   if (!/^[\x21-\x7E]{8,4096}$/u.test(token)) throw new RefusedError('This does not look like a token. It must be one line without spaces.')
   /** A program may repeat the token in an error. Hidden before that is cut, or a part of it could stay. */
@@ -52,11 +56,84 @@ export async function signIn(programs: Programs, { kind, host, username, token, 
     return `Git uses this token for https://${host}. Nobody has checked yet whether the host accepts it.`
   }
 
-  const program = kind === 'github' ? 'gh' : 'glab'
-  if (await programs.find(program) === undefined) throw new RefusedError(`${program} is not installed. Install it first, or choose "Other" to give the token only to Git.`)
-  if (kind === 'gitlab') await askGitLab(host, token)
-  const how = kind === 'github' ? ['--with-token'] : ['--stdin']
-  checked(await programs.run(program, ['auth', 'login', '--hostname', host, '--git-protocol', 'https', ...how], { input: `${token}\n`, timeout: 60_000 }), `${program} did not take the token`)
-  if (git) await letGitUse(programs, program, host)
-  return `${program} is signed in to ${host}${git ? ', and Git uses that too' : ''}.`
+  const messages: string[] = []
+  let verifiedLogin: string | undefined
+
+  if (mode === 'pat' || mode === 'both') {
+    if (!auth) throw new RefusedError('The credential store is not ready yet.')
+    const saved = await auth.savePat(kind, host, token, true)
+    verifiedLogin = saved.login
+    messages.push(`Saved PAT in bundsh for ${host}${verifiedLogin ? ` (@${verifiedLogin})` : ''}.`)
+  }
+
+  if (mode === 'cli' || mode === 'both') {
+    const program = kind === 'github' ? 'gh' : kind === 'gitlab' ? 'glab' : 'gt'
+    if (await programs.find(program) === undefined) {
+      if (mode === 'both') {
+        messages.push(`${program} is not installed, so only the bundsh PAT was saved.`)
+      } else {
+        throw new RefusedError(`${program} is not installed. Install it first, choose "Saved PAT in bundsh", or choose "Other" to give the token only to Git.`)
+      }
+    } else {
+      if (kind === 'gitlab' && verifiedLogin === undefined) await askGitLab(host, token)
+      if (kind === 'gitea' && verifiedLogin === undefined) await verifyHostToken('gitea', host, token)
+      const args = kind === 'github'
+        ? ['auth', 'login', '--hostname', host, '--git-protocol', 'https', '--with-token']
+        : kind === 'gitlab'
+          ? ['auth', 'login', '--hostname', host, '--git-protocol', 'https', '--stdin']
+          : ['--no-input', 'auth', 'login', '--host', `https://${host}`, '--with-token']
+      checked(await programs.run(program, args, { input: `${token}\n`, timeout: 60_000 }), `${program} did not take the token`)
+      if (git) await letGitUse(programs, program, host)
+      if (mode === 'cli') {
+        return `${program} is signed in to ${host}${git ? ', and Git uses that too' : ''}.`
+      }
+      messages.push(`${program} is signed in to ${host}${git ? ', and Git uses that too' : ''}.`)
+    }
+  }
+  return messages.join(' ')
+}
+
+/** Sign out from a CLI tool and/or remove its Git credential helper entry. */
+export async function signOut(
+  programs: Programs,
+  kind: ForgeKind,
+  host: string,
+  options: { cli: boolean; gitHelper: boolean; pat?: boolean },
+  auth?: GitAuthManager,
+): Promise<string> {
+  if (hostOf(host, true) !== host) throw new RefusedError(`"${host}" is not a host name.`)
+  const notes: string[] = []
+  if (options.pat && auth) {
+    await auth.forgetPat(kind, host)
+    notes.push(`Removed saved PAT for ${host}.`)
+  }
+  if (options.cli) {
+    const program = kind === 'github' ? 'gh' : kind === 'gitlab' ? 'glab' : 'gt'
+    if (await programs.find(program) !== undefined) {
+      const args = kind === 'gitea'
+        ? ['--no-input', 'auth', 'logout', '--host', `https://${host}`]
+        : ['auth', 'logout', '--hostname', host]
+      const ran = await programs.run(program, args, { timeout: 20_000 })
+      if (ran.code === 0) notes.push(`Signed ${program} out of ${host}.`)
+      else notes.push(`${program} logout: ${said(ran) || `exit ${ran.code}`}`)
+    }
+  }
+  if (options.gitHelper) {
+    const key = `credential.https://${host}.helper`
+    const file = userFile(programs)
+    const ran = await programs.run('git', ['config', '--file', file, '--unset-all', key])
+    if (ran.code === 0) notes.push(`Removed ${key} from Git config.`)
+  }
+  return notes.join(' ') || `Nothing changed for ${host}.`
+}
+
+/** Server-side import of a detected trusted env var token into CLI / Saved PAT without touching the browser. */
+export async function importEnvToken(
+  programs: Programs,
+  auth: GitAuthManager,
+  params: { kind: ForgeKind; host: string; mode: TokenMode; git: boolean },
+): Promise<string> {
+  const match = auth.envTokenOf(params.kind, params.host)
+  if (!match) throw new RefusedError(`No environment token is set for ${params.kind} (${params.host}).`)
+  return signIn(programs, { ...params, username: '', token: match.token }, auth)
 }

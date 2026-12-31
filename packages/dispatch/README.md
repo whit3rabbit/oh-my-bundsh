@@ -45,7 +45,7 @@ A task from `dispatch_task` or `/fork --ro` cannot change files, start helpers o
 
 A code task has the permissions of your session, but cannot ask you for more.
 
-With [worktree](../worktree) turned on (`bundsh plugin enable worktree`, then restart), `dispatch_code_task` uses a worktree by default, so your checkout and the directory of your session stay as they are.
+With [worktree](../worktree) on (enabled by default), `dispatch_code_task` uses a worktree by default, so your checkout and the directory of your session stay as they are.
 
 - **Uncommitted changes are not in the worktree**, because it starts from a commit. The agent and the task are both told so.
 - Some directories cannot have a worktree: outside Git, without a commit, read-only, or a subdirectory of the checkout. The task then works in your files, and the result says why. If a worktree or a branch was asked for, it fails instead.

@@ -4,7 +4,7 @@
  */
 import type { Repository } from './requests.ts'
 import { fields, list, text, time, web } from './gitea/read.ts'
-import { failureOf, gtRunner } from './gitea/gt.ts'
+import { failureOf, gtRunner, type GitAuthLookup } from './gitea/gt.ts'
 import { runner, type Ran, type Run, type TrustedPath } from './run.ts'
 import { clip, reveal } from './text.ts'
 
@@ -187,13 +187,59 @@ function joined(events: readonly ForgeEvent[], truncated: boolean): Events {
   return { events: all.sort((a, b) => b.at.localeCompare(a.at)), truncated }
 }
 
-export function eventReader(forge: EventSource, trustedPath: TrustedPath): EventReader & OwnAccount {
+async function fetchGet(
+  family: 'github' | 'gitlab' | 'gitea',
+  host: string,
+  path: string,
+  token: string,
+  signal: AbortSignal,
+  fetcher: typeof fetch,
+): Promise<unknown> {
+  const root = family === 'gitlab' ? `https://${host}/api/v4`
+    : family === 'gitea' ? `https://${host}/api/v1`
+      : host === 'github.com' || host.endsWith('.ghe.com') ? `https://api.${host}` : `https://${host}/api/v3`
+  const header: Record<string, string> = family === 'gitlab'
+    ? { 'PRIVATE-TOKEN': token }
+    : family === 'gitea'
+      ? { authorization: `token ${token}` }
+      : { authorization: `Bearer ${token}` }
+  const response = await fetcher(`${root}/${path.replace(/^\/+/u, '')}`, {
+    method: 'GET',
+    redirect: 'manual',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+    headers: { ...header, accept: 'application/json', 'user-agent': 'bundsh' },
+  })
+  if (response.status === 401) {
+    await response.body?.cancel()
+    throw new Error(`The token for ${host} was not accepted. Update it under Settings > Git.`)
+  }
+  if (response.status === 404) {
+    await response.body?.cancel()
+    throw new Error('The host knows no such repository, or your sign-in may not see it.')
+  }
+  if (response.status >= 300 && response.status < 400) {
+    await response.body?.cancel()
+    throw new Error(`${host} redirected the request, which is refused to protect your token.`)
+  }
+  if (!response.ok) {
+    await response.body?.cancel()
+    throw new Error(`${host} answered HTTP ${response.status}.`)
+  }
+  try { return await response.json() } catch { throw new Error('The host sent something that is not JSON.') }
+}
+
+export function eventReader(
+  forge: EventSource,
+  trustedPath: TrustedPath,
+  auth?: () => GitAuthLookup | undefined,
+  fetcher: typeof fetch = fetch,
+): EventReader & OwnAccount {
   const tools: Record<string, { run: Run; tool: string; read: typeof github }> = {
     github: { run: runner(TOOLS.github, trustedPath), tool: 'gh', read: github },
     gitlab: { run: runner(TOOLS.gitlab, trustedPath), tool: 'glab', read: gitlab },
     gitea: { run: gtRunner(trustedPath), tool: 'gt', read: gitea },
   }
-  /** Asks as the user, with GET requests only. */
+  /** Asks as the user, with GET requests only. Uses bundshGitAuth PAT/env token when configured, else CLI. */
   const reach = ({ forge: family, host, owner, name }: Repository, signal: AbortSignal): { get: Get; read: typeof github } => {
     const known = Object.hasOwn(tools, family) ? tools[family] : undefined
     // The list of hosts may have changed since the repository was added.
@@ -201,6 +247,10 @@ export function eventReader(forge: EventSource, trustedPath: TrustedPath): Event
     if (known === undefined || served?.forge !== family || served.host !== host) throw new Error(`${host} is not in the list of hosts any more. Add it under Settings > GitHub & GitLab.`)
     const { run, tool, read } = known
     const get: Get = async (path) => {
+      if (family === 'github' || family === 'gitlab' || family === 'gitea') {
+        const match = await auth?.()?.tokenFor(family, host)
+        if (match?.token) return fetchGet(family, host, path, match.token, signal, fetcher)
+      }
       const ran = await run(tool === 'gt' ? ['--no-input', '--host', host, 'api', path] : ['api', '--hostname', host, path], signal)
       if ('message' in ran) throw new Error(ran.code === 'tool-missing' ? `${tool} was not found. Install it, and sign in with it.` : ran.message)
       if (ran.code !== 0) {

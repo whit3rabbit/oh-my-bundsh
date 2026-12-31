@@ -3,7 +3,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import { parse } from 'node:path'
 
-export type Name = 'git' | 'ssh' | 'ssh-keygen' | 'gh' | 'glab'
+export type Name = 'git' | 'ssh' | 'ssh-keygen' | 'ssh-add' | 'gh' | 'glab' | 'gt'
 export interface Ran { readonly code: number | null; readonly stdout: string; readonly stderr: string }
 export interface Programs {
   /** The home folder of the user. Everything that reads or writes there takes it from here, so that a test can never reach the real one. */
@@ -42,6 +42,7 @@ export function programs(trustedPath: () => Promise<string>, { home = homedir(),
         // Nobody could answer a question.
         GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '', SSH_ASKPASS: '', SSH_ASKPASS_REQUIRE: 'never', GCM_INTERACTIVE: 'never',
         GH_PROMPT_DISABLED: '1', GLAB_NO_PROMPT: '1', GLAB_PAGER: 'cat', GH_PAGER: '',
+        GITEA_CLI_NO_UPDATE_NOTIFIER: '1', GITEA_CLI_NO_EXTENSIONS: '1',
         // Neither may report its use, or look for a new version of itself.
         GH_TELEMETRY: 'false', GH_NO_UPDATE_NOTIFIER: '1', GLAB_SEND_TELEMETRY: 'false', GLAB_CHECK_UPDATE: 'false',
       }

@@ -3,11 +3,16 @@ import { beforeEach, describe, expect, test } from 'bun:test'
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { buildClient } from '../scripts/build-git-settings.ts'
+import { GitAuthManager, localCliHosts, patKeyOf, type Credentials } from '../packages/git-settings/src/auth.ts'
 import { readEffective, readFile, repositoryFile, userFile, write } from '../packages/git-settings/src/git-config.ts'
+import { deleteProfile, listProfiles, saveProfile } from '../packages/git-settings/src/profiles.ts'
 import { programs, type Programs } from '../packages/git-settings/src/run.ts'
-import { hostOf, isKeyName, pullChanges, readSsh, sshBlock, wrongValue, type State } from '../packages/git-settings/src/shared.ts'
-import { createKey, hosts, keys, saveHosts, test as testHost } from '../packages/git-settings/src/ssh.ts'
-import { signIn, storeOf } from '../packages/git-settings/src/token.ts'
+import {
+  hostOf, isKeyName, normalizeProfileDir, parseBool, pruneOf, pullChanges, pullOf,
+  readExternalSshHosts, readSsh, signingChanges, signingOf, sshBlock, wrongValue, type State,
+} from '../packages/git-settings/src/shared.ts'
+import { allKeys, createKey, hosts, keys, pubOnlyKeys, saveHosts, test as testHost } from '../packages/git-settings/src/ssh.ts'
+import { importEnvToken, signIn, signOut, storeOf } from '../packages/git-settings/src/token.ts'
 import { freshEnv, open, packages, temp } from './helpers.ts'
 
 const posix = process.platform !== 'win32'
@@ -275,7 +280,7 @@ describe.skipIf(!posix)('a token', () => {
       expect(noted()).toBe('')
       status = 200
       expect(await signIn(run, gitlab)).toContain('glab is signed in')
-      expect(asked[0]).toEqual(['https://git.example.com:8443/api/v4/user', { 'PRIVATE-TOKEN': TOKEN }, 'manual'])
+      expect(asked[0]).toEqual(['https://git.example.com:8443/api/v4/user', { 'PRIVATE-TOKEN': TOKEN, accept: 'application/json', 'user-agent': 'bundsh' }, 'manual'])
       expect(noted()).toStartWith(`glab auth login --hostname git.example.com:8443 --git-protocol https --stdin\ninput ${TOKEN}\n`)
     } finally {
       globalThis.fetch = realFetch
@@ -335,3 +340,164 @@ test('lib is up to date', async () => {
   await buildClient(out)
   expect(readFileSync(join(packages, 'git-settings/lib/client.js'), 'utf8')).toBe(readFileSync(join(out, 'client.js'), 'utf8'))
 }, 30_000)
+
+describe('phase 1 & 2 helpers, profiles, SSH aliases, and multi-source auth', () => {
+  test('normalizes Git booleans, pull.ff=false, signing paths, and avoids orphaned signing config', () => {
+    expect([parseBool('yes'), parseBool('ON'), parseBool('1'), parseBool('No'), parseBool('off'), parseBool('0'), parseBool('maybe'), parseBool(undefined)]).toEqual([true, true, true, false, false, false, 'other', undefined])
+    expect(pullOf({ 'pull.ff': 'false', 'pull.rebase': 'false' })).toBe('other')
+    expect(pullOf({ 'pull.ff': 'only', 'pull.rebase': 'true' })).toBe('other')
+    expect(pullOf({ 'pull.rebase': 'yes' })).toBe('rebase')
+    expect(pruneOf({ 'fetch.prune': 'ON' })).toBe('true')
+
+    const sampleKeys = [
+      { name: 'work', type: 'ssh-ed25519', fingerprint: 'SHA256:w', comment: 'w', publicKey: 'ssh-ed25519 AAAAWORK w', source: 'file' as const },
+      { name: 'yubi', type: 'ssh-ed25519', fingerprint: 'SHA256:y', comment: 'y', publicKey: 'ssh-ed25519 AAAAYUBI y', source: 'agent' as const },
+    ]
+    expect(signingOf({ 'commit.gpgsign': 'yes', 'gpg.format': 'ssh', 'user.signingkey': '/home/ada/.ssh/work.pub' }, sampleKeys, '/home/ada')).toBe('key:work')
+    expect(signingOf({ 'commit.gpgsign': 'true', 'gpg.format': 'ssh', 'user.signingkey': 'key::ssh-ed25519 AAAAYUBI comment' }, sampleKeys)).toBe('agent:SHA256:y')
+    expect(wrongValue('user.signingkey', 'key::ssh-ed25519 AAAAYUBI comment')).toBeUndefined()
+    expect(wrongValue('user.signingkey', 'key::not-a-key')).toBeTruthy()
+
+    // Switching back to off/unset does not leave orphaned SSH signing keys.
+    expect(signingChanges('off', {})).toEqual({ 'commit.gpgsign': 'false', 'gpg.format': null, 'user.signingkey': null })
+    expect(signingChanges('', { 'gpg.format': 'ssh', 'user.signingkey': '~/.ssh/work.pub', 'commit.gpgsign': 'true' })).toEqual({ 'commit.gpgsign': null, 'gpg.format': null, 'user.signingkey': null })
+    // Existing non-SSH GPG settings stay intact when switching to off/unset.
+    expect(signingChanges('off', { 'gpg.format': 'openpgp', 'user.signingkey': 'ABCDEF' })).toEqual({ 'commit.gpgsign': 'false', 'gpg.format': 'openpgp', 'user.signingkey': 'ABCDEF' })
+    expect(signingChanges('agent:SHA256:y', {}, sampleKeys)).toEqual({ 'gpg.format': 'ssh', 'user.signingkey': 'key::ssh-ed25519 AAAAYUBI y', 'commit.gpgsign': 'true' })
+  })
+
+  test('write() creates missing parent directory for custom GIT_CONFIG_GLOBAL', async () => {
+    const custom = join(home, 'nested/git/config')
+    await write(run, custom, { 'user.name': 'Ada' }, {})
+    expect(await readFile(run, custom)).toEqual({ 'user.name': 'Ada' })
+  })
+
+  test('manages directory-scoped Git identity profiles with includeIf', async () => {
+    const stateDir = temp()
+    expect(normalizeProfileDir('~/work')).toBe('~/work/')
+    expect(normalizeProfileDir('relative/path')).toBeUndefined()
+    expect(normalizeProfileDir('~/bad"path')).toBeUndefined()
+
+    const created = await saveProfile(run, stateDir, {
+      id: 'work',
+      label: 'Work',
+      directory: '~/work/',
+      values: { 'user.name': 'Ada Work', 'user.email': 'ada@corp.example' },
+    })
+    expect(created).toHaveLength(1)
+    expect(created[0]).toMatchObject({ id: 'work', label: 'Work', directory: '~/work/', active: true, values: { 'user.name': 'Ada Work', 'user.email': 'ada@corp.example' } })
+    expect(readFileSync(userFile(run), 'utf8')).toContain('includeIf "gitdir:~/work/"')
+
+    // Moving directory cleans old includeIf.
+    const moved = await saveProfile(run, stateDir, {
+      id: 'work',
+      label: 'Work',
+      directory: '~/company/',
+      values: { 'user.name': 'Ada Corp', 'user.email': 'ada@corp.example' },
+    })
+    expect(moved[0]?.directory).toBe('~/company/')
+    expect(readFileSync(userFile(run), 'utf8')).not.toContain('gitdir:~/work/')
+    expect(readFileSync(userFile(run), 'utf8')).toContain('gitdir:~/company/')
+
+    // Duplicate directory refused.
+    await expect(saveProfile(run, stateDir, { id: 'other', label: 'Other', directory: '~/company/', values: { 'user.email': 'x@y.com' } })).rejects.toThrow('already matches')
+
+    const afterDelete = await deleteProfile(run, stateDir, 'work')
+    expect(afterDelete).toEqual([])
+    expect(readFileSync(userFile(run), 'utf8')).not.toContain('gitdir:~/company/')
+    expect(await listProfiles(run, stateDir)).toEqual([])
+  })
+
+  test('supports SSH host aliases, ports, users, pub-only keys, and external host detection', async () => {
+    await createKey(run, 'work', 'ada')
+    writeFileSync(join(home, '.ssh/hw.pub'), 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA yubikey\n')
+    expect(pubOnlyKeys(home).map(entry => entry.name)).toEqual(['hw.pub'])
+
+    const file = join(home, '.ssh/config')
+    writeFileSync(file, 'Host github.com\n  HostName github.com\n  User git\n  IdentityFile ~/.ssh/legacy\nHost corp\n  HostName git.corp.example\n  Port 2222\n  User deploy\n')
+    const rev = hosts(home).sshRevision
+    saveHosts(home, [
+      { host: 'github.com', key: 'work' },
+      { host: 'github-work', key: 'hw.pub', hostName: 'github.com', user: 'git', port: 22 },
+    ], rev)
+    const parsed = hosts(home)
+    expect(parsed.hosts).toEqual([
+      { host: 'github.com', key: 'work' },
+      { host: 'github-work', key: 'hw.pub', hostName: 'github.com', user: 'git', port: 22 },
+    ])
+    expect(parsed.externalHosts).toEqual([
+      { host: 'github.com', hostName: 'github.com', user: 'git', identityFile: '~/.ssh/legacy', shadowed: true },
+      { host: 'corp', hostName: 'git.corp.example', port: 2222, user: 'deploy', shadowed: false },
+    ])
+    expect(readExternalSshHosts(readSsh(sshBlock([{ host: 'a.example', key: 'work' }]) + 'Host *\n  ServerAliveInterval 60\n').rest, [])).toEqual([])
+    const merged = await allKeys(run)
+    expect(merged.keys.some(k => k.name === 'work' && k.source === 'file')).toBe(true)
+    expect(merged.keys.some(k => k.name === 'hw.pub' && k.source === 'pub-only')).toBe(true)
+  })
+
+  test.skipIf(!posix)('manages Saved PATs, opt-in env vars, local CLI host discovery, Gitea signIn, and signOut', async () => {
+    const stateDir = temp()
+    const store = new Map<string, string>()
+    const creds: Credentials = {
+      resolve: async ref => store.has(ref) ? { value: store.get(ref)! } : undefined,
+      set: async (ref, value) => { store.set(ref, value) },
+      unset: async (ref) => { store.delete(ref) },
+    }
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async (url: string) => {
+      if (url.includes('/api/v1/user') || url.includes('/api/v4/user') || url.includes('/user')) return Response.json({ login: 'ada' })
+      return new Response(null, { status: 404 })
+    }) as unknown as typeof fetch
+
+    try {
+      const authEnv = { ...env, GH_TOKEN: 'env-gh-token-1234', GITEA_TOKEN: 'env-gt-token-1234' }
+      const authRun = programs(async () => [bin, process.env.PATH].join(delimiter), { home, env: authEnv })
+      const auth = new GitAuthManager(stateDir, authEnv, () => creds)
+
+      // Env detection reports only presence, never values.
+      const detected = auth.detectEnv()
+      expect(detected.find(entry => entry.envVar === 'GH_TOKEN')).toEqual({ kind: 'github', envVar: 'GH_TOKEN', present: true, allowed: false })
+      expect(JSON.stringify(detected)).not.toContain('env-gh-token-1234')
+      expect(await auth.tokenFor('github', 'github.com')).toBeUndefined()
+
+      auth.setAllowEnv('github', true)
+      expect(await auth.tokenFor('github', 'github.com')).toEqual({ token: 'env-gh-token-1234', source: 'env', envVar: 'GH_TOKEN' })
+
+      // Saved PAT takes precedence over env token and uses its own key prefix.
+      await auth.savePat('github', 'github.com', 'saved-pat-987654')
+      expect(store.has(patKeyOf('github', 'github.com'))).toBe(true)
+      expect(await auth.tokenFor('github', 'github.com')).toEqual({ token: 'saved-pat-987654', source: 'pat' })
+
+      // Gitea sign-in via gt --with-token stdin + saved PAT.
+      fake('gt')
+      expect(await signIn(authRun, { kind: 'gitea', host: 'gitea.example.com', username: '', token: TOKEN, git: true, mode: 'both' }, auth)).toContain('Saved PAT')
+      expect(noted()).toContain('gt --no-input auth login --host https://gitea.example.com --with-token')
+      expect(noted()).toContain(`input ${TOKEN}`)
+
+      // Server-side env import.
+      fake('gh')
+      expect(await importEnvToken(authRun, auth, { kind: 'github', host: 'github.com', mode: 'cli', git: false })).toContain('gh is signed in')
+
+      // Logout clears PAT, calls CLI logout, and removes Git helper.
+      const outMsg = await signOut(authRun, 'gitea', 'gitea.example.com', { cli: true, gitHelper: true, pat: true }, auth)
+      expect(outMsg).toContain('Removed saved PAT')
+      expect(await auth.tokenFor('gitea', 'gitea.example.com')).toBeUndefined()
+
+      // Zero-network local CLI host discovery.
+      const ghDir = join(home, '.config/gh')
+      const glabDir = join(home, '.config/glab-cli')
+      mkdirSync(ghDir, { recursive: true })
+      mkdirSync(glabDir, { recursive: true })
+      writeFileSync(join(ghDir, 'hosts.yml'), 'github.corp.example:\n    oauth_token: secret-never-read\n')
+      writeFileSync(join(glabDir, 'config.yml'), 'hosts:\n  gitlab.corp.example:\n    token: secret-never-read\n')
+      const local = localCliHosts(home, authEnv)
+      expect(local).toEqual([
+        { kind: 'github', host: 'github.corp.example', source: 'cli' },
+        { kind: 'gitlab', host: 'gitlab.corp.example', source: 'cli' },
+      ])
+      expect(JSON.stringify(local)).not.toContain('secret-never-read')
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
+})

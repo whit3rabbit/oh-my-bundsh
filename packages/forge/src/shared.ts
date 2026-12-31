@@ -2,10 +2,24 @@
 
 export const FORGE_NS = 'bundsh-forge'
 
-/** Which of the programs are installed. */
+/** Which of the programs are installed, plus zero-network local auth hints. */
 export const PROGRAMS_ROUTE = '/api/bundsh-forge/programs'
 export const PROGRAMS = ['gh', 'glab', 'gt'] as const
 export type Installed = Record<(typeof PROGRAMS)[number], boolean>
+
+export interface AuthSummaryEntry {
+  readonly kind: 'github' | 'gitlab' | 'gitea'
+  readonly host: string
+  readonly hasPat: boolean
+  readonly login?: string
+  readonly envVar?: string
+  readonly envAllowed: boolean
+}
+
+export interface ProgramsResponse extends Installed {
+  readonly authSummary?: readonly AuthSummaryEntry[]
+  readonly discoveredGlabHosts?: readonly string[]
+}
 
 /** A host name with an optional port, as the engine's providers accept it. */
 export const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d+)?$/iu

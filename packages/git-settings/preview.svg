@@ -9,7 +9,7 @@
   </style>
   <rect width="640" height="360" fill="#f5f7fc"/>
   <text x="32" y="74" class="h">Tell Git who you are</text>
-  <text x="32" y="102" class="s">Name, SSH keys, tokens and signed commits, without a terminal</text>
+  <text x="32" y="102" class="s">Profiles, SSH keys, tokens and signed commits, without a terminal</text>
   <text x="32" y="138" class="s">Name</text>
   <rect x="32.5" y="146.5" width="279" height="34" rx="8" class="card"/>
   <text x="46" y="168">Ada Lovelace</text>

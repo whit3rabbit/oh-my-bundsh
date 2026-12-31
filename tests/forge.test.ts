@@ -25,22 +25,27 @@ function programs() {
   return { cwd, env, notes: (): string[] => existsSync(notes) ? readFileSync(notes, 'utf8').trim().split('\n') : [] }
 }
 
-test('while it is off, nothing of it is on the page and no program runs', async () => {
+test('is on by default and does not call glab auth status at startup; can be turned off', async () => {
   const { cwd, env, notes } = programs()
   const { stdout } = await bundsh(env, 'plugin', 'list')
-  expect(stdout).toMatch(/^off +forge /mu)
+  expect(stdout).toMatch(/^on +forge /mu)
   const app = launch({ env, cwd })
   await app.until('dsh web: http')
-  await Bun.sleep(1000)
+  await Bun.sleep(1500)
   await app.stop()
+  // The quiet shim intercepts dsh-forge-gitlab's startup `glab auth status` probe so no network call leaves the machine.
+  expect(notes().filter(line => line.includes('glab auth status'))).toEqual([])
   expect(notes()).toEqual([])
+
+  await bundsh(env, 'plugin', 'disable', 'forge')
+  expect((await bundsh(env, 'plugin', 'list')).stdout).toMatch(/^off +forge /mu)
   await open(env, async (page) => { expect(page).not.toContain('ui-forge') })
 }, 60_000)
 
 test('while it is on, the page gets the panel of the engine and our half, and the agent three tools', async () => {
   const { env } = programs()
-  const { stdout } = await bundsh(env, 'plugin', 'enable', 'forge')
-  expect(stdout).toMatch(/^ {2}gh +GitHub: found$/mu)
+  const { stdout } = await bundsh(env, 'plugin', 'list')
+  expect(stdout).toMatch(/^on +forge /mu)
   await open(env, async (page, get) => {
     expect(await (await get('/api/bundsh-forge/programs')).json()).toMatchObject({ gh: true, glab: true, gt: true })
     for (const id of [PANEL, '@bundsh/forge']) {
@@ -49,7 +54,7 @@ test('while it is on, the page gets the panel of the engine and our half, and th
     }
   })
   const [off, on] = await Promise.all([
-    runAgents({ agent: { cwd: temp() }, review: { cwd: temp(), commands: ['/review #12', { until: 'agent' }] } }),
+    runAgents({ agent: { cwd: temp() }, review: { cwd: temp(), commands: ['/review #12', { until: 'agent' }] } }, {}, [{ id: 'bundsh-forge', disabled: true }]),
     runAgents({ agent: { cwd: temp() } }, {}, ON),
   ])
   expect(on.agent!.tools.filter(tool => !off.agent!.tools.includes(tool)).toSorted()).toEqual(['change_request_comment', 'change_request_create', 'change_request_read'])

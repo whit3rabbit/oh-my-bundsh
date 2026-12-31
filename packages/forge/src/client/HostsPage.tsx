@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { FORGE_NS, parseHosts, PROGRAMS_ROUTE, PUBLIC, type Installed } from '../shared.ts'
+import { FORGE_NS, parseHosts, PROGRAMS_ROUTE, PUBLIC, type AuthSummaryEntry, type Installed, type ProgramsResponse } from '../shared.ts'
 import { INSTALL } from '../view.ts'
 import css from './HostsPage.module.css'
 
@@ -20,6 +20,7 @@ export interface HostsRemote {
 export interface HostsPageInjected {
   readonly remote: HostsRemote
   readonly onChanged: (listener: () => void) => () => void
+  readonly openGitSettings?: () => void
 }
 
 const FIELDS = [
@@ -63,7 +64,7 @@ function check(texts: Texts): string | Record<Key, string[]> {
   return result
 }
 
-export function HostsPage({ remote, onChanged }: PropsRuntime<'settings.section'> & Partial<HostsPageInjected>) {
+export function HostsPage({ remote, onChanged, openGitSettings }: PropsRuntime<'settings.section'> & Partial<HostsPageInjected>) {
   const [saved, setSaved] = useState<Texts | null>(null)
   /** What the user has typed since. Not set without a change, so that the fields follow what is saved elsewhere. */
   const [draft, setDraft] = useState<Partial<Texts>>({})
@@ -72,9 +73,18 @@ export function HostsPage({ remote, onChanged }: PropsRuntime<'settings.section'
   const [busy, setBusy] = useState(false)
   const revision = useRef<number | undefined>(undefined)
   const [installed, setInstalled] = useState<Partial<Installed>>({})
+  const [authSummary, setAuthSummary] = useState<readonly AuthSummaryEntry[]>([])
+  const [discoveredGlab, setDiscoveredGlab] = useState<readonly string[]>([])
+
   useEffect(() => {
     // Without an answer the page says nothing about them.
-    void fetch(PROGRAMS_ROUTE).then(async response => { if (response.ok) setInstalled(await response.json() as Installed) }).catch(() => {})
+    void fetch(PROGRAMS_ROUTE).then(async (response) => {
+      if (!response.ok) return
+      const data = await response.json() as ProgramsResponse
+      setInstalled({ gh: data.gh, glab: data.glab, gt: data.gt })
+      if (Array.isArray(data.authSummary)) setAuthSummary(data.authSummary)
+      if (Array.isArray(data.discoveredGlabHosts)) setDiscoveredGlab(data.discoveredGlabHosts)
+    }).catch(() => {})
   }, [])
 
   const load = useCallback(async (): Promise<void> => {
@@ -123,17 +133,54 @@ export function HostsPage({ remote, onChanged }: PropsRuntime<'settings.section'
     }
   }
 
+  const addDiscoveredHost = (host: string): void => {
+    if (!saved) return
+    const currentText = draft.gitlabHosts ?? saved.gitlabHosts
+    const existing = parseHosts(currentText).hosts
+    if (existing.includes(host)) return
+    setDraft(old => ({ ...old, gitlabHosts: [...existing, host].join('\n') }))
+  }
+
+  const configuredAuth = authSummary.filter(entry => entry.hasPat || entry.envAllowed)
+
   return (
     <div className={css.section}>
-      <h2 className={css.title}>GitHub &amp; GitLab</h2>
+      <h2 className={css.title}>GitHub, GitLab &amp; Gitea</h2>
       <p className={css.intro}>
-        github.com, gitlab.com and gitea.com work without settings. Add the hosts of your company here, one on each line, and sign in to each in a terminal.
-        bundsh uses the sign-in of <code>gh</code>, <code>glab</code> and <code>gt</code>, and stores no token.
+        github.com, gitlab.com and gitea.com work without settings. Add self-managed or enterprise hosts here, one per line.
+        Manage tokens, saved PATs, environment tokens, SSH keys, and folder-based Git profiles under <strong>Settings &gt; Git</strong>.
       </p>
+      {openGitSettings && (
+        <div className={css.actions}>
+          <Button variant="outline" size="sm" onClick={openGitSettings}>Manage tokens, SSH keys &amp; Git profiles</Button>
+        </div>
+      )}
+      {configuredAuth.length > 0 && (
+        <div className={css.card}>
+          <strong>Configured bundsh auth</strong>
+          {configuredAuth.map(entry => (
+            <div key={`${entry.kind}:${entry.host}`} className={css.summaryRow}>
+              <code>{entry.host}</code>
+              {entry.hasPat && <span className={css.badge}>{`Saved PAT${entry.login ? ` (@${entry.login})` : ''}`}</span>}
+              {entry.envAllowed && <span className={css.badge}>{`Env allowed${entry.envVar ? ` (${entry.envVar})` : ''}`}</span>}
+            </div>
+          ))}
+        </div>
+      )}
       {error !== null && <p className={css.error} role="alert">{error}</p>}
       {!writable && <p className={css.hint}>These settings are read-only here.</p>}
       {saved !== null && (
         <>
+          {discoveredGlab.length > 0 && (
+            <div className={css.card}>
+              <span>Detected self-managed GitLab host{discoveredGlab.length === 1 ? '' : 's'} in local <code>glab</code> config (not contacted at startup):</span>
+              <div className={css.actions}>
+                {discoveredGlab.map(host => (
+                  <Button key={host} variant="outline" size="sm" disabled={busy || !writable} onClick={() => { addDiscoveredHost(host) }}>{`Add ${host}`}</Button>
+                ))}
+              </div>
+            </div>
+          )}
           {FIELDS.map(({ key, label, example, program, signIn, standard }) => (
             <div key={key} className={css.field}>
               <label className={css.label} htmlFor={`${FORGE_NS}-${key}`}>{label}</label>
@@ -149,7 +196,7 @@ export function HostsPage({ remote, onChanged }: PropsRuntime<'settings.section'
               />
               {installed[program] === false && (
                 <p className={css.missing}>
-                  <code>{program}</code> is not installed on the computer that runs bundsh. Get it from <a href={INSTALL[program].page} target="_blank" rel="noreferrer">{INSTALL[program].page}</a>, then restart bundsh.
+                  <code>{program}</code> is not installed on the computer that runs bundsh. Get it from <a href={INSTALL[program].page} target="_blank" rel="noreferrer">{INSTALL[program].page}</a>, or save a PAT under Settings &gt; Git.
                 </p>
               )}
               <p className={css.hint}>Sign in with <code>{`${signIn} ${example}`}</code>. {standard} is always included.</p>
