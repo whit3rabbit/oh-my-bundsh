@@ -75,6 +75,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Skills page: the **Marketplace** tab names the plugins of a new catalog that are not supported, and what an installed plugin has that bundsh does not load, as `/marketplace` does
 - A mistyped command, such as `bundsh plugins`, is named as unknown. Until now the answer was "too many arguments". `bundsh update` says how to update, for npm, Homebrew, Docker or a clone
 - When the file that lists your profile's plugins is damaged, bundsh names it and says how to start again without losing sessions, settings or keys. Until now it said only `JSON Parse error`
+- `/review` no longer runs a `git` that a repository brings when your `PATH` leads there through a link, in another letter case, or to a folder above the session's, such as `bin` with direnv
 
 ## [0.0.7] - 2026-12-29
 
