@@ -1,6 +1,6 @@
 # @bundsh/themes
 
-Changes the colors of the whole Web UI. Eight themes are included, you can import others, and you can make your own from three colors.
+Changes the colors of the whole Web UI. Twenty themes are included, you can import others, and you can make your own from three colors.
 
 It is on by default, but nothing changes until you choose a theme. To turn it off, run `bundsh plugin disable themes` and restart `bundsh`.
 

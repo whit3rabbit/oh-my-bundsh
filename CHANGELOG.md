@@ -26,6 +26,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - How to make a plugin of your own from `banner`, outside this repository. A plain copy was installed but never started. [The steps](packages/banner/README.md#outside-this-repository)
 - The branch and the number of changed lines, such as `main +12 -4`, beside the message box. Click them to open the Git tab
 - `bundsh version` shows the version of bundsh and of its engine. `bundsh --version` does the same: until now it showed only the engine's, which many releases of bundsh share
+- Twelve more themes under **Settings > Themes**, each with a light and a dark mode: Dracula, Tokyo Night, One and Everforest, and our own Sakura, Matcha, Lagoon, Cinnabar, Paper, Neon, Phosphor and Midnight, which is black for OLED screens
 
 ### Changed
 

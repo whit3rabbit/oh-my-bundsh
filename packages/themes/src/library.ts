@@ -101,7 +101,7 @@ export class ThemeLibrary implements ThemesService {
   private import(files: ThemeFile[]): ReturnType<typeof importTheme> {
     const imported = importTheme(files)
     // An exported theme of ours keeps its id. The copy gets one of its own.
-    const taken = (id: string): boolean => BUILTIN.some(theme => theme.id === id) || this.registered.has(id)
+    const taken = (id: string): boolean => this.registered.has(id) || (BUILTIN.some(theme => theme.id === id) && !this.store.read(id))
     if (taken(imported.theme.id)) {
       const base = `my-${imported.theme.id}`.slice(0, 48).replace(/-$/u, '')
       let candidate = base
@@ -114,14 +114,19 @@ export class ThemeLibrary implements ThemesService {
     return imported
   }
 
+  /** The user's file comes before ours: they may have saved it before we had a theme with that id, and could neither use nor delete it otherwise. */
   private find(id: string): Theme | undefined {
-    return BUILTIN.find(theme => theme.id === id) ?? this.registered.get(id) ?? this.store.read(id)
+    return this.registered.get(id) ?? this.store.read(id) ?? BUILTIN.find(theme => theme.id === id)
   }
 
   private all(): { theme: Theme; origin: Origin }[] {
-    const ours = [...BUILTIN.map(theme => ({ theme, origin: 'builtin' as const })), ...[...this.registered.values()].map(theme => ({ theme, origin: 'plugin' as const }))]
-    const taken = new Set(ours.map(({ theme }) => theme.id))
-    return [...ours, ...this.store.list().filter(({ id }) => !taken.has(id)).map(theme => ({ theme, origin: 'user' as const }))]
+    const saved = this.store.list().filter(({ id }) => !this.registered.has(id))
+    const own = new Set(saved.map(({ id }) => id))
+    return [
+      ...BUILTIN.filter(({ id }) => !own.has(id)).map(theme => ({ theme, origin: 'builtin' as const })),
+      ...[...this.registered.values()].map(theme => ({ theme, origin: 'plugin' as const })),
+      ...saved.map(theme => ({ theme, origin: 'user' as const })),
+    ]
   }
 }
 

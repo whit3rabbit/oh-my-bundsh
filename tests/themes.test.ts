@@ -7,7 +7,7 @@ import { readVariables } from '../packages/themes/src/css-tokens.ts'
 import { COLORS, RADII, readTheme, REQUIRED, SYNTAX, type Mode } from '../packages/themes/src/format.ts'
 import { exportTheme, importTheme, type ThemeFile } from '../packages/themes/src/import.ts'
 import { bootStyle, compile, type Compiled } from '../packages/themes/src/palette.ts'
-import type { Preview, State, ThemeCard } from '../packages/themes/src/library.ts'
+import { type Preview, type State, type ThemeCard, ThemeLibrary } from '../packages/themes/src/library.ts'
 import { MAX_THEMES, ThemeStore } from '../packages/themes/src/store.ts'
 import { buildClient } from '../scripts/build-themes.ts'
 import { type App, freshEnv, launch, packages, temp } from './helpers.ts'
@@ -190,6 +190,22 @@ test('packages/themes/lib/client.js matches its source', async () => {
 })
 
 describe('the store', () => {
+  test('a theme that the user saved before we had one with that id stays theirs, and ours is back once it is gone', async () => {
+    const store = new ThemeStore(temp())
+    const library = new ThemeLibrary(store)
+    const mine = theme({ id: 'dracula', name: 'My Dracula' })
+    await store.save(readTheme(mine))
+    await library.select('dracula')
+    const cards = (): string[] => library.list().filter(({ id }) => id === 'dracula').map(({ name, origin }) => `${origin}:${name}`)
+    expect(cards()).toEqual(['user:My Dracula'])
+    expect(library.state().active).toEqual(compile(readTheme(mine)))
+    expect(library.export('dracula', 'bundsh-theme/v1').text).toContain('My Dracula')
+    expect(library.inspect([file(mine)])).toMatchObject({ replaces: true, card: { id: 'dracula' } })
+    await library.remove('dracula')
+    expect(cards()).toEqual(['builtin:Dracula'])
+    expect(library.inspect([file(mine)])).toMatchObject({ replaces: false, card: { id: 'my-dracula' } })
+  })
+
   test('ignores what is broken, and stops at its limit', async () => {
     const home = temp()
     const store = new ThemeStore(home)
