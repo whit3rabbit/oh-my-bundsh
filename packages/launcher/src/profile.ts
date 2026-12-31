@@ -83,13 +83,36 @@ export function setBrowser(home: string, on: boolean): void {
   })
 }
 
+/** Expand a single-line flow YAML list of `{ id, disabled }` switches into block entries so appending stays valid YAML. */
+export function separateFlowList(text: string): string {
+  const list = /^(?:[ \t]*(?:#.*)?\r?\n)*(?=\[)/u.exec(text)?.[0].length
+  if (list === undefined || text.includes('#', list)) return text
+  let rows: unknown
+  try { rows = Bun.YAML.parse(text) } catch { return text }
+  const isSwitch = (row: unknown): row is { id: string; disabled: boolean } => typeof row === 'object' && row !== null && Object.keys(row).length === 2
+    && 'id' in row && /^[a-z][\w-]*$/u.test(String(row.id)) && 'disabled' in row && typeof row.disabled === 'boolean'
+  if (!Array.isArray(rows) || rows.length === 0 || !rows.every(isSwitch)) return text
+  return text.slice(0, list) + rows.map(({ id, disabled }) => `- id: ${id}\n  disabled: ${disabled}\n`).join('')
+}
+
+function hasRow(text: string, row: string): boolean {
+  try {
+    const parsed: unknown = Bun.YAML.parse(text)
+    if (Array.isArray(parsed)) return parsed.some(item => typeof item === 'object' && item !== null && 'id' in item && item.id === row)
+  } catch {
+    // Fall back to a line-anchored check when the user's file contains YAML this parser rejects.
+  }
+  const escaped = row.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+  return new RegExp(`^- id:[ \\t]*${escaped}(?:[ \\t#]|$)`, 'mu').test(text)
+}
+
 /** Write one setting of an engine row into the user's settings, unless they already have some for that row. */
-function presetSetting(home: string, row: string, setting: string): void {
+export function presetSetting(home: string, row: string, setting: string): void {
   const patch = join(profileDir(home), 'cordis.patch.yml')
   const mine = existsSync(patch) ? readFileSync(patch, 'utf8') : ''
-  if (mine.includes(row)) return
-  // An empty list and an entry cannot stand in the same file.
-  const kept = mine.replace(/^\[\][ \t]*(?:\r?\n|$)/mu, '')
+  if (hasRow(mine, row)) return
+  // An empty list and an entry cannot stand in the same file, and a flow list cannot precede a block entry.
+  const kept = separateFlowList(mine).replace(/^\[\][ \t]*(?:\r?\n|$)/mu, '')
   save(patch, `${kept}${kept && !kept.endsWith('\n') ? '\n' : ''}- id: ${row}\n  config:\n    ${setting}\n`)
 }
 

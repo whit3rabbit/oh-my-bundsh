@@ -2,6 +2,9 @@
 import { expect, test } from 'bun:test'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { programsOf } from '../packages/launcher/src/plugins.ts'
+import { presetSetting } from '../packages/launcher/src/profile.ts'
+import { browserProgramLines, findInstalledBrowser } from '../packages/launcher/src/programs.ts'
 import { bundsh, freshEnv, runAgents, temp } from './helpers.ts'
 
 const BUNDLE = '@deepseek-ai/dsh-browser-bundle'
@@ -52,3 +55,51 @@ test.skipIf(process.platform !== 'darwin').concurrent('Computer Use is off in a 
   writeFileSync(patch, readFileSync(patch, 'utf8').replace('enabled: false', 'enabled: true'))
   expect(await offered('second')).toContain('cua_run_code')
 }, 60_000)
+
+test('presetSetting expands flow-style YAML and ignores substring or comment matches', () => {
+  const home = temp()
+  const dir = join(home, 'profiles/bundsh')
+  mkdirSync(dir, { recursive: true })
+  const patch = join(dir, 'cordis.patch.yml')
+  writeFileSync(patch, '[{id: bundsh-banner, disabled: true}]\n')
+  presetSetting(home, 'browser-cdp', 'localOnly: false')
+  const expanded = readFileSync(patch, 'utf8')
+  expect(Bun.YAML.parse(expanded)).toEqual([
+    { id: 'bundsh-banner', disabled: true },
+    { id: 'browser-cdp', config: { localOnly: false } },
+  ])
+
+  writeFileSync(patch, '# mentions browser-cdp\n- id: ui-browser-cdp\n  disabled: true\n')
+  presetSetting(home, 'browser-cdp', 'localOnly: false')
+  const withComment = readFileSync(patch, 'utf8')
+  expect(Bun.YAML.parse(withComment)).toEqual([
+    { id: 'ui-browser-cdp', disabled: true },
+    { id: 'browser-cdp', config: { localOnly: false } },
+  ])
+
+  presetSetting(home, 'browser-cdp', 'localOnly: true')
+  expect(readFileSync(patch, 'utf8')).toBe(withComment)
+})
+
+test('browser detection ignores relative PATH entries and reports status for bundsh plugin enable browser', () => {
+  expect(findInstalledBrowser({ PATH: '.:bin' }, 'linux', '/home/u', path => path === 'chromium' || path === 'bin/chromium')).toBeUndefined()
+  expect(findInstalledBrowser({ PATH: '/nix/bin' }, 'linux', '/home/u', path => path === '/nix/bin/brave-browser')).toBe('/nix/bin/brave-browser')
+  expect(findInstalledBrowser({}, 'darwin', '/home/u', path => path === '/home/u/Applications/Chromium.app/Contents/MacOS/Chromium'))
+    .toBe('/home/u/Applications/Chromium.app/Contents/MacOS/Chromium')
+  expect(browserProgramLines('/usr/bin/chromium').join('\n')).toContain('found (/usr/bin/chromium)')
+  expect(browserProgramLines(null).join('\n')).toContain('not found')
+  expect(programsOf('browser').join('\n')).toContain('Chromium-based browser')
+})
+
+test('the browsers that the launcher looks for are those that the pinned engine can find', () => {
+  const lists = (file: string): string[] => {
+    const source = readFileSync(join(import.meta.dir, '..', file), 'utf8')
+    return ['MAC_APPS', 'WINDOWS_PATHS', 'UNIX_COMMANDS'].map((name) => {
+      const list = source.split(`const ${name} = `)[1]?.split('] as const')[0]
+      return `${name} ${list?.replaceAll(/\s+/gu, ' ')}`
+    })
+  }
+  const ours = lists('packages/launcher/src/programs.ts')
+  expect(ours.join()).toContain('google-chrome-stable')
+  expect(ours).toEqual(lists('upstream/dsh-bun/packages/experimental/browser-cdp/src/executable.ts'))
+})
