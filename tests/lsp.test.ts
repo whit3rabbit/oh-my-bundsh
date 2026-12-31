@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { copiedSources, engineSources } from '../scripts/copy-lsp.ts'
 import { describeUnavailable } from '../packages/lsp/src/commands.ts'
@@ -643,7 +643,9 @@ describe('layered LSP config', () => {
     zig.reason = '"zls" not found on PATH'
     expect(describeUnavailable(records, 'main.go')).toBe('go: disabled by config')
     expect(describeUnavailable(records, 'main.zig')).toBe('zig: "zls" not found on PATH')
-    expect(describeUnavailable(records, 'init.lua')).toBe('lua: disabled by default (enable in lsp.json)')
+    expect(describeUnavailable(records, 'init.lua')).toStartWith('lua: disabled by default (enable in lsp.json). ')
+    expect(describeUnavailable(records, 'main.odin', '/state/lsp.json'))
+      .toContain('put {"servers":{"odin":{"disabled":false}}} in /state/lsp.json and run /lsp reload')
     expect(describeUnavailable(records, 'notes.unknown')).toBeUndefined()
   })
 })
@@ -722,6 +724,25 @@ describe('user config files, XDG confinement, and /lsp command in the real engin
     expect(after?.results[0]).toContain('"writes"')
   }, 60_000)
 
+  test.skipIf(!posix)('an opt-in server stays off, says how to turn it on, and then works', async () => {
+    const cwd = project({ 'main.zig': 'x\n' }, join(outside, 'repo-opt-in'))
+    const state = temp()
+    const bin = temp()
+    project({ zls: `#!/bin/sh\necho ran >> '${join(traps, 'zls')}'\nexec '${process.execPath}' '${join(import.meta.dir, 'fixtures/language-server.js')}' 0\n` }, bin)
+    const env = { BUNDSH_HOME: state, PATH: `${bin}${delimiter}${process.env.PATH}` }
+    const { off } = await runAgents({ off: { cwd, steps: [lsp('hover', 'main.zig', 1, 1), check('main.zig')] } }, env)
+    // The answer names the text and the file, so do exactly what it says.
+    const [, text, file] = /put (\{.*\}) in (\S+) and run \/lsp reload/u.exec(off?.results[0] ?? '') ?? []
+    expect(off?.results[1]).toContain('/lsp reload')
+    expect(realpathSync(dirname(file!))).toBe(realpathSync(state))
+    expect(sprung('zls')).toBe(false)
+    writeFileSync(file!, text!)
+    const { on } = await runAgents({ on: { cwd, steps: [lsp('hover', 'main.zig', 1, 1)] } }, env)
+    expect(on?.results[0]).toContain('"writes"')
+    // The server can write to the temporary directory, so this shows that the check above could have failed.
+    expect(sprung('zls')).toBe(true)
+  }, 60_000)
+
   test.skipIf(!Bun.which('ruff'))('enabling opt-in ruff preset overrides .py without conflict', async () => {
     const cwd = project({ 'main.py': 'import os\nx = 1\n' })
     const state = temp()
@@ -736,13 +757,23 @@ describe('user config files, XDG confinement, and /lsp command in the real engin
     expect(py?.replies[1]?.text).toContain('handled by ruff')
   }, 60_000)
 
-  test('includes all 54 stdio LSP presets with 43 opt-in', () => {
+  test('includes all 54 stdio LSP presets with 48 opt-in', () => {
     const defaults = defaultServers('/tmp/lsp', '')
     expect(Object.keys(defaults).length).toBe(54)
     for (const id of ['ruby-lsp', 'sourcekit-lsp', 'jdtls', 'hls', 'elixirls', 'omnisharp', 'tlaplus', 'typescript-language-server', 'biome', 'eslint']) {
       expect(defaults[id]?.disabledByDefault).toBe(true)
     }
-    expect(Object.values(defaults).filter(server => server.disabledByDefault === true).length).toBe(43)
+    expect(Object.values(defaults).filter(server => server.disabledByDefault === true).length).toBe(48)
+  })
+
+  // Before you add a server here, read "Safety" in packages/lsp/README.md. It needs one of these two kinds of evidence.
+  test('only servers that were checked against a hostile repository are on by default', () => {
+    // Tests in this file plant commands in a repository and check that none runs.
+    const tested = ['typescript', 'python', 'go', 'clang', 'rust']
+    // Their source starts no program.
+    const read = ['markdown']
+    const on = Object.entries(defaultServers('/tmp/lsp', '')).filter(([, server]) => server.disabledByDefault !== true).map(([id]) => id)
+    expect(on.sort()).toEqual([...tested, ...read].sort())
   })
 
   test('lists default denied credential paths and preserves per-server network overrides', () => {

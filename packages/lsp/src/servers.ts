@@ -96,7 +96,8 @@ export function bunJsServer(entryScript: string, args: readonly string[] = []): 
 
 /**
  * The servers that work without configuration. TypeScript and Python are included; the others must be installed by the user.
- * A server belongs here once it was tried against a repository that plants commands for it to run, and ran none.
+ * A server is on by default only if it was tried against a repository that plants commands for it to run, and ran none,
+ * or if its source shows that it starts no program. `tests/lsp.test.ts` lists them. All others need `disabledByDefault`.
  * @param state - directory that holds one writable directory for each server, named after it.
  * @param path - the PATH that servers get.
  */
@@ -182,41 +183,52 @@ export function defaultServers(state: string, path: string): Record<string, Serv
         RUSTC_WORKSPACE_WRAPPER: '', CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER: '',
       },
     },
-    zig: {
-      command: 'zls',
-      extensions: { '.zig': 'zig' },
-      rootMarkers: ['build.zig', 'build.zig.zon', 'zls.json'],
-    },
+    // Not tried: by its source, it starts no program and loads no code.
     markdown: {
       command: 'marksman',
       args: ['server'],
       extensions: { '.md': 'markdown', '.markdown': 'markdown' },
       rootMarkers: ['.marksman.toml', '.git'],
     },
+    // Opt-in built-in presets: overlap default extensions or need user opt-in before running.
+    // Runs `zig build` in the project, and build.zig is a program.
+    zig: {
+      command: 'zls',
+      extensions: { '.zig': 'zig' },
+      rootMarkers: ['build.zig', 'build.zig.zon', 'zls.json'],
+      disabledByDefault: true,
+    },
+    // Runs `git` in the project's `build/packages` to fetch dependencies.
     gleam: {
       command: 'gleam',
       args: ['lsp'],
       extensions: { '.gleam': 'gleam' },
       rootMarkers: ['gleam.toml'],
+      disabledByDefault: true,
     },
+    // Runs `odin_command` from the project's ols.json, or a file named `odin` in the project.
     odin: {
       command: 'ols',
       extensions: { '.odin': 'odin' },
       rootMarkers: ['ols.json', '.git'],
+      disabledByDefault: true,
     },
+    // Runs `terraform providers schema`, which starts the provider programs in the project's `.terraform`.
     terraform: {
       command: 'terraform-ls',
       args: ['serve'],
       extensions: { '.tf': 'terraform', '.tfvars': 'terraform-vars' },
       rootMarkers: ['.terraform', 'terraform.tfstate', '*.tf'],
       initializationOptions: { ignoreSingleFileWarning: true },
+      disabledByDefault: true,
     },
+    // Runs `nix eval --impure` on the nixpkgs that the project's flake.lock names.
     nix: {
       command: 'nil',
       extensions: { '.nix': 'nix' },
       rootMarkers: ['flake.nix', 'default.nix', 'shell.nix'],
+      disabledByDefault: true,
     },
-    // Opt-in built-in presets: overlap default extensions or need user opt-in before running.
     ty: {
       command: 'ty',
       args: ['server'],
