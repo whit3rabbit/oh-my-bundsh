@@ -23,12 +23,15 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Git: if it is missing or too old, the Git tab says so and shows how to install it. Until now it said that the folder was no repository. **Settings > GitHub & GitLab** and `bundsh plugin enable` say which programs are missing, and the README has [the commands to install them](README.md#git-github-gitlab-and-gitea)
 - Git: hooks such as those of Husky can run. At the first commit or push you see all their files and allow them, and you are asked again when one changes. Until now such a commit needed a terminal. [What an approval covers](packages/sidebar/README.md#hooks-of-a-repository)
 - Git: create a worktree for a new or existing branch, open a session in it, and remove it when its work is safe, in the **⋯** menu under **Worktree**. The sidebar's file search leaves out the files in `.agents/worktrees`
+- How to make a plugin of your own from `banner`, outside this repository. A plain copy was installed but never started. [The steps](packages/banner/README.md#outside-this-repository)
 - The branch and the number of changed lines, such as `main +12 -4`, beside the message box. Click them to open the Git tab
 - `bundsh version` shows the version of bundsh and of its engine. `bundsh --version` does the same: until now it showed only the engine's, which many releases of bundsh share
 
 ### Changed
 
 - The language servers for Zig, Gleam, Odin, Terraform and Nix are off until you turn them on, because they can run code from the project you open. To turn one on, put `{ "servers": { "zig": { "disabled": false } } }` in `~/.bundsh/lsp.json`, with `gleam`, `odin`, `terraform` or `nix` for the others, and run `/lsp reload`. [Why](packages/lsp/README.md#safety)
+- The plugin **Separate checkout** is now called **Worktrees**. Its description says why to use it and not the engine's **Git worktrees**
+- **Settings > Providers**: the form of a local server says how much context the agent needs, and for Ollama how to raise it
 - `/undo` and `/redo` now belong to the plugin `commands`, together with `/init`. They work as before. If you had turned off `rewind`, they are on again: to turn off all three, use `bundsh plugin disable commands`
 - **Network** masks more keys: private keys in PEM and of PGP, secret fields in the arguments of a tool, what follows `Bearer` or `Basic`, lines such as `DB_PASSWORD=…` in a `.env` file that the agent read, lists such as `api_keys`, and keys that start like those of Anthropic, OpenAI, GitHub, GitLab, AWS, Google, Groq, xAI, Hugging Face, Slack or Stripe
 

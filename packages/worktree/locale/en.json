@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Separate checkout",
-    "description": "Lets the agent work in a second copy of your project on its own branch, while your files stay as they are. It does not remove these copies by itself."
+    "title": "Worktrees",
+    "description": "Lets the agent work in a second copy of your project on its own branch. Use this, not the engine's Git worktrees, and never both: that one deletes copies with nothing uncommitted when you archive a session, with ignored files such as .env."
   }
 }

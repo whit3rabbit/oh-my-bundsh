@@ -19,7 +19,7 @@ In the folder of your project:
 docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/workspace" followthewhit3rabbit/bundsh
 ```
 
-It prints an address, `http://localhost:3080/?token=...`. Open it, and add a provider in **Settings > Models**. **Whoever has the address can run commands in the container**, so keep it to yourself. The token changes with each start, and a browser that used one stays signed in.
+It prints an address, `http://localhost:3080/?token=...`. Open it, and add a provider in **Settings > Providers**. **Whoever has the address can run commands in the container**, so keep it to yourself. The token changes with each start, and a browser that used one stays signed in.
 
 Ctrl+C stops it. Your data stays, and the same command starts it again. To keep it running **in the background**, replace `-it --rm` with `-d --restart unless-stopped`. Docker then prints only an ID, and `docker logs bundsh` shows the address.
 

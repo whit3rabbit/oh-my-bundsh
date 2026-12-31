@@ -21,4 +21,29 @@ It contacts nothing and stores nothing.
 | [package.json](package.json) | The description that `bundsh plugin list` shows, and the engine versions it works with (`engines.dsh`) |
 | [locale/en.json](locale/en.json), [icon.svg](icon.svg), [preview.svg](preview.svg) | The title, explanation, icon and picture on the **Plugins** page |
 
+### Outside this repository
+
+1. Copy this folder, for example to `../my-plugin`. Change `name` in `package.json` and in `src/index.ts` to `my-plugin`, and the text that it prints.
+2. Create `cordis.patch.yml` beside `package.json`. Without this file and the next step, the package is installed but never started:
+
+   ```yaml
+   - insert:
+       - id: my-plugin
+         name: my-plugin
+   ```
+
+3. Name the file in `package.json`, and add it to `files` if you publish the package:
+
+   ```json
+   "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+   ```
+
+4. Add it, which downloads its dependencies from npm, and restart `bundsh`:
+
+   ```sh
+   bundsh plugin add ../my-plugin
+   ```
+
+### In this repository
+
 [Add a plugin](../../AGENTS.md#add-a-plugin) has the steps, and [Architecture](../../docs/architecture.md) explains what belongs in a plugin. The rules are checked by [tests/plugins.test.ts](../../tests/plugins.test.ts), and [tests/banner.test.ts](../../tests/banner.test.ts) shows how to test a plugin in the real engine.
