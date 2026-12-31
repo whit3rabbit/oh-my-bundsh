@@ -31,7 +31,7 @@ The worktree is made when you send the message, in `.agents/worktrees` in your r
 
 ## What it contacts
 
-Nothing, with one exception. If you choose a branch of a remote as the start of a worktree, the engine fetches that branch when you send the message, with your Git and the settings of the repository.
+Nothing, with two exceptions. If you choose a branch of a remote as the start of a worktree, the engine fetches that branch when you send the message, with your Git and the settings of the repository. And in a partial clone, an older Git can download missing files while it makes a worktree. Git 2.45 or newer does not, and neither do the last fixes for 2.39 to 2.44.
 
 Hooks, file monitors and filters that a repository configures do not run when you look at it here or make a worktree. The tests plant them and check. Switching the branch follows the rules of the [sidebar](../sidebar#hooks-of-a-repository), which asks before a hook runs.
 
