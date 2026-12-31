@@ -52,7 +52,7 @@ With a window from an older release, save before you close a file or the window.
 | Pictures and pages from other sites are not shown, in replies or previews | The engine gives the window a policy that allows only this computer. The address of a picture could carry text from your conversation to its server | Measured |
 | **Settings > Remote connection** is missing. Use `bundsh` in a browser for it | The engine leaves that page out in a desktop app | Measured |
 | There is no second window. `http`, `https` and `mailto` links open in your default program, and other links do nothing | The window refuses every new window. Other kinds of links could start local programs or open local files | From the code |
-| The icon does not see API keys that are set only in your shell. Put them in **Settings > Models** or `~/.bundsh/.env` | The system starts icons without your shell's variables. `--install` stores `PATH` and no keys, because it writes a plain file | `tests/desktop.test.ts` |
+| The icon does not see API keys that are set only in your shell. Put them in **Settings > Providers** or `~/.bundsh/.env` | The system starts icons without your shell's variables. `--install` stores `PATH` and no keys, because it writes a plain file | `tests/desktop.test.ts` |
 | After an update of Node moves its files, the icon does not work until `bundsh desktop` has run once in a terminal | The icon holds the full paths of the launcher and the engine | `tests/desktop.test.ts` |
 | There is no window for Linux on ARM. On other Linux systems, WebKitGTK 4.1 must be installed | dsh-bun builds none for ARM, and npm cannot install system libraries | From the code |
 
