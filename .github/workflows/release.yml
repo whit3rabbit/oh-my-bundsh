@@ -99,6 +99,10 @@ jobs:
       - if: matrix.os == 'ubuntu-24.04'
         run: sudo apt-get update && sudo apt-get install --yes libwebkit2gtk-4.1-0 xvfb
       - run: ${{ matrix.os == 'ubuntu-24.04' && 'xvfb-run --auto-servernum' || '' }} node scripts/check-install.mjs
+      # On one system, because it downloads what npm serves, about 180 MB, and what it checks is the same on all.
+      - name: Update from the published version
+        if: matrix.os == 'ubuntu-24.04'
+        run: node scripts/check-install.mjs --upgrade
 
   publish:
     if: github.event_name == 'push'

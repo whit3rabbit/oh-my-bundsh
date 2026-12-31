@@ -2,7 +2,10 @@
  * Install the files that `pack-npm.ts` made as a user would, without Bun, and use them: start, change a plugin, read an
  * image, uninstall. It runs under Node alone, on every system that has an engine.
  *
- * Usage: `node scripts/check-install.mjs [directory with packages.json]`
+ * Usage: `node scripts/check-install.mjs [--upgrade] [directory with packages.json]`
+ *
+ * With `--upgrade` it installs them over the version that npm serves instead, which it downloads, and checks that what
+ * the user had is still there.
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -14,7 +17,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { gunzipSync } from 'node:zlib'
 
 const windows = process.platform === 'win32'
-const source = resolve(process.argv[2] ?? join(import.meta.dirname, '../dist/npm'))
+const upgrade = process.argv.includes('--upgrade')
+const source = resolve(process.argv.slice(2).find(argument => argument !== '--upgrade') ?? join(import.meta.dirname, '../dist/npm'))
 const packages = JSON.parse(readFileSync(join(source, 'packages.json'), 'utf8'))
 const version = packages.find(({ name }) => name === 'bundsh').version
 // Not in the temporary directory: the engine's sandbox treats that one differently. The space is on purpose.
@@ -204,7 +208,8 @@ function setWritable(on) {
   visit(modules())
 }
 
-try {
+/** Everything a user does with one version, from the installation to its removal. */
+async function checkInstallation() {
   mkdirSync(cwd)
   writeFileSync(join(cwd, '.env'), 'BUNDSH_HOME=./planted-home\nDEEPSEEK_BASE_URL=http://127.0.0.1:9\n')
   writeFileSync(join(cwd, 'bunfig.toml'), 'preload = ["./preload.ts"]\n')
@@ -277,6 +282,108 @@ try {
   check(!existsSync(home), 'uninstall --purge removes the state directory')
   await npm('uninstall', '--global', 'bundsh')
   check(!existsSync(join(modules(), 'bundsh')) && !existsSync(join(prefix, windows ? 'bundsh.cmd' : 'bin/bundsh')), 'npm removes the program')
+}
+
+/** The plugins that `bundsh plugin list` shows, each with whether it is on. */
+async function plugins() {
+  return new Map([...(await bundsh('plugin', 'list')).matchAll(/^(on|off) +(\S+)/gmu)].map(([, state, name]) => [name, state === 'on']))
+}
+
+/** Requests to the themes plugin, signed in as its page is. */
+async function themes(url, path, body) {
+  const login = await fetch(url, { redirect: 'manual' })
+  const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+  const response = await fetch(new URL(`/api/bundsh-themes/${path}`, url), body
+    ? { method: 'POST', headers: { cookie, 'content-type': 'application/json', 'x-bundsh-themes': '1' }, body: JSON.stringify(body) }
+    : { headers: { cookie } })
+  if (!response.ok) throw new Error(`${path} answered ${response.status}: ${await response.text()}`)
+  return (await response.json()).data
+}
+
+/** Put a plugin of our own into the profile. Returns the options that turn it on. */
+function plant(name, code, config = {}) {
+  const dir = join(home, 'profiles/bundsh/node_modules/@check', name)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'package.json'), `{ "name": "@check/${name}", "version": "0.0.0", "type": "module", "main": "./index.js" }`)
+  writeFileSync(join(dir, 'index.js'), code)
+  const patch = join(root, `${name}.yml`)
+  writeFileSync(patch, JSON.stringify([{ insert: [{ id: `check-${name}`, name: `@check/${name}`, config }] }]))
+  return ['--patch', patch]
+}
+
+/**
+ * Update as a user does, from what npm serves to what was packed: with a session, a theme, one plugin off that stays and
+ * those off that are part of another one now. CHANGELOG.md promises that the first is still off, and the others on.
+ */
+async function checkUpgrade() {
+  if (windows) throw new Error('--upgrade was never tried on Windows')
+  mkdirSync(cwd)
+  const installed = () => JSON.parse(readFileSync(join(modules(), 'bundsh/package.json'), 'utf8'))
+  const ours = manifest => Object.keys(manifest.dependencies).filter(name => name.startsWith('@bundsh/')).map(name => name.slice('@bundsh/'.length))
+  const settings = join(home, 'profiles/bundsh/cordis.patch.yml')
+
+  // Past our own registry, which would answer with the packed version.
+  await npm('install', '--global', 'bundsh@latest', '--registry', 'https://registry.npmjs.org/')
+  const old = installed()
+  const now = ours(manifestOf(join(source, packages.find(({ name }) => name === 'bundsh').file)))
+  const before = await plugins()
+  const moved = ours(old).filter(name => !now.includes(name) && before.get(name))
+  console.log(`    from ${old.version} on npm to the packed ${version}`)
+
+  // A model that follows a script, so the session needs no provider. It runs in the published engine here.
+  const [scenarios, output] = [join(root, 'scenarios.json'), join(root, 'outcome.json')]
+  writeFileSync(scenarios, JSON.stringify({ kept: { cwd, commands: [{ send: 'Written before the update' }] } }))
+  const agent = plant('agent', readFileSync(join(import.meta.dirname, '../tests/fixtures/scripted-agent.js'), 'utf8'), { scenarios, output })
+  await withApp(agent, async (url, until) => {
+    await until(/scripted agents finished/u)
+    const { error } = JSON.parse(readFileSync(output, 'utf8'))
+    if (error) throw new Error(error)
+    await themes(url, 'select', { id: 'nord' })
+  })
+  await bundsh('plugin', 'disable', 'banner')
+  const kept = readFileSync(settings, 'utf8')
+  for (const name of moved) await bundsh('plugin', 'disable', name)
+  const off = await plugins()
+  check(['banner', ...moved].every(name => off.get(name) === false), `${old.version} turns off banner${moved.map(name => `, ${name}`).join('')}`)
+
+  // Until the version is raised for a release, both have the same, and npm could leave the old files in place.
+  const leftover = join(modules(), 'bundsh/leftover')
+  writeFileSync(leftover, '')
+  await npm('install', '--global', 'bundsh@latest')
+  check(!existsSync(leftover) && installed().version === version && ours(installed()).join() === now.join(), 'npm installs the packed version over it')
+
+  const reader = plant('reader', `
+    export const name = 'check-reader'
+    export const inject = ['sessionController']
+    export async function apply(ctx) {
+      const { signal } = new AbortController()
+      const list = ctx.sessionController.list({}, signal)
+      const events = ctx.sessionController.events({ address: { kind: 'session', sessionId: 'scripted-kept' } }, signal)
+      Promise.all([list, events]).then(
+        ([{ items }, page]) => { console.error('SESSION ' + items.map(item => item.sessionId) + ' ' + JSON.stringify(page).includes('Written before the update')) }, error => { console.error('SESSION failed ' + error.stack) })
+    }`)
+  const first = await withApp(reader, async (url, until) => {
+    const [line] = await until(/^SESSION .*$/mu)
+    check(line === 'SESSION scripted-kept true', `the session is still there, with its message: ${line}`)
+    check((await themes(url, 'state')).selected === 'nord', 'and so is the theme')
+  })
+  check(!first.includes('bundsh plugin list'), 'the first start after the update is not taken for the first of all')
+  // The engine names a switch of a plugin that is gone only here, not when it starts.
+  const problems = `${first}\n${await bundsh('--dump-config')}`.split('\n').filter(line => /^(?:bundsh: |dsh: |warn|error)/iu.test(line))
+  check(problems.length === 0, `neither bundsh nor its engine complains about the profile${problems.map(line => `\n    ${line}`).join('')}`)
+  const after = await plugins()
+  check(after.get('banner') === false, 'banner is still off')
+  for (const name of moved) {
+    const into = /is part of (\S+) now/u.exec(await fail('plugin', 'disable', name))?.[1]
+    check(into && after.get(into), `${name} is part of ${into ?? 'no plugin that bundsh names'} now, and on again`)
+  }
+  if (moved.length === 0) console.log(`    no plugin of ${old.version} is part of another one now`)
+  const text = readFileSync(settings, 'utf8')
+  check(text.startsWith(kept) && !moved.some(name => text.includes(`bundsh-${name}`)), 'the profile keeps the rest of its settings, and no switch of a plugin that is gone')
+}
+
+try {
+  await (upgrade ? checkUpgrade() : checkInstallation())
   console.log('\nEverything works.')
 } finally {
   registry.close()

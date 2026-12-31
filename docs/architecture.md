@@ -76,7 +76,7 @@ The two pins move separately, because a commit exists before its release does. P
 - The engine links `client.js` into plugins at startup, and says nothing when it cannot: in an installation that belongs to root, or on Windows without developer mode. The packed plugins have a copy.
 - npm does not install what a bundled package depends on, so those programs move up to `bundsh`.
 
-`scripts/check-install.mjs` installs the result without Bun and uses it. `release.yml` runs it on five systems before it publishes.
+`scripts/check-install.mjs` installs the result without Bun and uses it. `release.yml` runs it on five systems before it publishes. On one of them it also updates the published version to the new one.
 
 ## The Mac app for Homebrew
 
