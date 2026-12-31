@@ -4,8 +4,14 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+## [0.0.8] - 2026-12-31
+
+Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, sign-ins with a subscription instead of an API key, more themes and backgrounds, and a proxy that shows what other programs send. The engine is new, and sessions start in its Agent Mode.
+
 ### Added
 
+- **Project picker**: above the message box of a new session, choose the project, switch its branch, tick **New worktree** to give the session a copy and a branch of its own, or press **No project** to work in an empty folder. It is on by default. [How it works](packages/project-picker/README.md)
+- **Subscription sign-ins** in **Settings > Providers**: use a plan instead of an API key. The engine signs in to OpenAI Codex (ChatGPT), GitHub Copilot, xAI and Kimi For Coding, and bundsh to MiniMax Coding Plan, Kilo Code, Cline, Mistral Vibe, Openference and InfCode. Each one first says what the provider may do about use outside its own tool, and starts only after you accept that. The sign-ins of bundsh were not tested with real accounts yet. [How it works](packages/providers/README.md#subscription-sign-ins)
 - **GitHub & GitLab**, off by default: pull requests and merge requests of GitHub, GitLab and Gitea beside the chat, with their checks, diff, review comments and merge button, and a **Code review** page with those that wait for you. A label by the message box shows the checks, and **Fix** writes a message about failed ones for you to send. On Gitea, the lists on the **Code review** page are still missing. It uses your sign-in of `gh`, `glab` and `gt`, and for Gitea also a token of **Settings > Git**. If a sign-in is missing, the label opens these settings, or hides itself for the session. Turn it on with `bundsh plugin enable forge`. [How it works](packages/forge/README.md)
 - With GitHub & GitLab on, the agent can read pull and merge requests, with their review comments and the logs of failed checks. It can open one or comment after you approve the whole text, each time. It cannot merge or approve
 - **Inbox**, off by default: a list of the comments, issues and requests that name an account you chose, such as a bot of your team, from GitHub, GitLab and Gitea repositories you chose. It reads only while its page is open. **Make a card** puts an entry on a Kanban board, where it waits until you start it. **Run…** lets an agent work on it in a new worktree, where it can only read and change files, with limits for runs, time and tokens, a log and a stop button. With a token of a separate account, you can then send an answer or open a draft as that account, after you saw every line of it. In a browser, opening the session of a run loads the images in its answer, which can send content away: [read more](packages/inbox/README.md#an-answer-can-send-something-out-in-a-browser). This also needs the Worktrees plugin. The inbox needs the GitHub & GitLab plugin. Turn it on with `bundsh plugin enable inbox`. [How it works](packages/inbox/README.md)
@@ -35,10 +41,13 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Changed
 
-- The engine is now `v0.4.1-alpha.1-bun1.5.0-privacy`. New sessions start in **Agent Mode**, where the model works through small programs that call its tools, instead of one tool at a time. The old Standard mode is now called Legacy and is off: turn it on under **Settings > Session modes > Advanced settings**. Your existing sessions keep the mode they had. The Creator mode is gone, and its sessions go on in Legacy
+- The engine is now `v0.4.1-alpha.1-bun1.5.0-r2-privacy`. New sessions start in **Agent Mode**, where the model works through small programs that call its tools, instead of one tool at a time. The old Standard mode is now called Legacy and is off: turn it on under **Settings > Session modes > Advanced settings**. Your existing sessions keep the mode they had. The Creator mode is gone, and its sessions go on in Legacy
 - The engine's list of models lost 22 entries, most of them on Amazon Bedrock. If a session or setting uses one, choose another model under **Settings > Models**. [Which ones](https://github.com/whit3rabbit/dsh-bun/blob/v0.4.1-alpha.1-bun1.5.0-privacy/docs/upgrade-guide/v0.4.1-alpha.1/pi-ai-1-12-model-catalog/guide.md)
 - The language servers for Zig, Gleam, Odin, Terraform and Nix are off until you turn them on, because they can run code from the project you open. To turn one on, put `{ "servers": { "zig": { "disabled": false } } }` in `~/.bundsh/lsp.json`, with `gleam`, `odin`, `terraform` or `nix` for the others, and run `/lsp reload`. [Why](packages/lsp/README.md#safety)
+- Worktrees no longer need a plugin that is off. `/fork --worktree`, tasks that ask for a worktree, and runs of the inbox work at once. The plugin **Worktrees** now only gives the agent the tools to move into one itself, and has background code tasks use one without being asked. It needs **Project picker**
 - The plugin **Separate checkout** is now called **Worktrees**. Its description says why to use it and not the engine's **Git worktrees**
+- The agent's browser also finds Arc, Vivaldi, Chrome Beta and Chrome Canary on a Mac, and Brave, Vivaldi and browsers from Flatpak on Linux. Its settings say when none is found and look again with **Re-detect**, and **Test connection** checks the address of a browser that already runs. A blocked download or a page that cannot load fails at once, not after 30 seconds
+- A language server that nobody asked for 30 minutes is stopped, which frees its memory. The next question starts it again
 - **Settings > Providers**: the form of a local server says how much context the agent needs, and for Ollama how to raise it
 - `/undo` and `/redo` now belong to the plugin `commands`, together with `/init`. They work as before. If you had turned off `rewind`, they are on again: to turn off all three, use `bundsh plugin disable commands`
 - **Network** masks more keys: private keys in PEM and of PGP, secret fields in the arguments of a tool, what follows `Bearer` or `Basic`, lines such as `DB_PASSWORD=…` in a `.env` file that the agent read, lists such as `api_keys`, and keys that start like those of Anthropic, OpenAI, GitHub, GitLab, AWS, Google, Groq, xAI, Hugging Face, Slack or Stripe
@@ -250,6 +259,7 @@ The first release, with engine `v0.4.0-rc.1-bun1.5.0-privacy`.
 - 22 plugins, of which `auto` and `worktree` are off at first. The [README](https://github.com/whit3rabbit/oh-my-bundsh/tree/v0.0.1#included-plugins) says what each one does
 - The engine's browser, on by default, and its Computer Use on macOS, off by default
 
+[0.0.8]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.4...v0.0.5

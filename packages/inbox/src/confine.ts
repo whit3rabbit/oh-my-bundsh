@@ -21,7 +21,7 @@ const MODE = 'workspace-write'
 const fold = (path: string): string => path.normalize('NFKC').toUpperCase().toLowerCase().normalize('NFKC')
 
 /**
- * Git's own files. The worktree plugin lets the session write to the whole Git directory of the repository, so that it can
+ * Git's own files. The worktree service lets the session write to the whole Git directory of the repository, so that it can
  * commit. Hooks and settings there run programs the next time the user uses Git. Also in the spellings that Windows and
  * macOS take for the same name, including alternate data streams.
  */

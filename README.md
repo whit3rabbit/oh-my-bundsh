@@ -78,7 +78,7 @@ Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them
 
 ## Features
 
-![37 bundled plugins grouped by task. 30 start enabled. Worktree, forge, inbox, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
+![38 bundled plugins grouped by task. 31 start enabled. Worktree, forge, inbox, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
 
 Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [changelog](CHANGELOG.md) says which version brought what, and what is not released yet.
 
@@ -89,7 +89,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 | Plugin | What it does |
 | --- | --- |
-| [providers](packages/providers/README.md) | Connect local servers, gateways and hosted providers. |
+| [providers](packages/providers/README.md) | Connect local servers, gateways and hosted providers, or sign in with a subscription. |
 | [model-switch](packages/model-switch/README.md) | Use different models for planning, coding, subagents and background tasks. |
 | [router](packages/router/README.md) | Let a smart route pick a model by difficulty, and another when one fails. |
 | [system-prompt](packages/system-prompt/README.md) | Read, change and reset the start of the system prompt. |
@@ -115,6 +115,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 | Plugin | What it does |
 | --- | --- |
+| [project-picker](packages/project-picker/README.md) | Choose a project, branch or worktree for a new session, or work without a project. |
 | [dispatch](packages/dispatch/README.md) | Delegate tasks, fork conversations and message other sessions. |
 | [inbox](packages/inbox/README.md) | List the comments and issues that name an account, from repositories you chose, let an agent work on one, and send its answer or draft. |
 | [kanban](packages/kanban/README.md) | Keep a board for each workspace, and start sessions from its cards. |
@@ -140,7 +141,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 | Plugin | What it does |
 | --- | --- |
-| [worktree](packages/worktree/README.md) | Give the agent a Git branch and directory of its own. |
+| [worktree](packages/worktree/README.md) | Let the agent itself move to a Git branch and directory of its own. |
 | [forge](packages/forge/README.md) | Follow, review and merge pull requests on GitHub and Gitea and merge requests on GitLab beside the chat. |
 | [pet](packages/pet/README.md) | Keep a pet that shows your sessions and lets you answer their requests. |
 | [genui](packages/genui/README.md) | Get answers as charts, tables and calculators. |

@@ -34,6 +34,7 @@
     "@bundsh/network": "workspace:*",
     "@bundsh/notify": "workspace:*",
     "@bundsh/pet": "workspace:*",
+    "@bundsh/project-picker": "workspace:*",
     "@bundsh/providers": "workspace:*",
     "@bundsh/read-guard": "workspace:*",
     "@bundsh/router": "workspace:*",

@@ -352,6 +352,7 @@ export const ru: Record<string, string> = {
   changesTurnHint: 'Что изменилось в файлах за последний ход, который их менял. Известно только для ходов с момента запуска bundsh.',
   changesTurnEmpty: 'С момента запуска bundsh ни один ход не менял файлы',
   changesChip: 'Незакоммиченные изменения в {root}. Нажмите, чтобы открыть.',
+  branchSwitch: 'Ветка {branch}. Нажмите, чтобы переключить.',
   diffSplit: 'Рядом',
   diffSplitHint: 'Показать старые и новые строки рядом',
   diffSplitNarrow: 'Панель слишком узкая для двух колонок',

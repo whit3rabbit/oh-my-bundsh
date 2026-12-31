@@ -53,6 +53,7 @@ async function probe<Result>(run: string, config: Record<string, unknown>, rows:
 interface Used { text?: string; failed?: string; sessionId?: string; route?: string; name?: string; forked?: boolean; sandbox?: string }
 interface Replied { kind: string; text?: string }
 const worktrees = [{ id: 'bundsh-worktree', disabled: false }]
+const noWorktrees = [{ id: 'bundsh-project-picker', disabled: true }]
 
 const ev = (type: string, data: unknown): EventItem => ({ type, data, seq: 0, time: 0 } as unknown as EventItem)
 
@@ -327,7 +328,7 @@ describe('in the real engine', () => {
     expect(existsSync(join(outside, 'reopen-bash'))).toBe(false)
   }, 60_000)
 
-  test('dispatch_code_task isolates edits in a Git worktree when enabled, and fails clearly when disabled', async () => {
+  test('dispatch_code_task isolates edits in a Git worktree when asked, and fails clearly without the project picker', async () => {
     const repo = repository()
     const disabled = await runAgents({
       noWt: {
@@ -340,9 +341,9 @@ describe('in the real engine', () => {
           { call: ['dispatch_task', { title: 'Empty ro prompt', prompt: '   ' }] },
         ],
       },
-    })
-    expect(disabled.noWt!.results[0]).toContain('bundsh plugin enable worktree')
-    expect(disabled.noWt!.results[1]).toContain('bundsh plugin enable worktree')
+    }, {}, noWorktrees)
+    expect(disabled.noWt!.results[0]).toContain('bundsh plugin enable project-picker')
+    expect(disabled.noWt!.results[1]).toContain('bundsh plugin enable project-picker')
     expect(disabled.noWt!.results[2]).toContain('branch_name and base_branch cannot be used when worktree is false')
     expect(disabled.noWt!.results[3]).toContain('prompt must be non-empty')
     expect(disabled.noWt!.results[4]).toContain('prompt must be non-empty')
@@ -356,11 +357,11 @@ describe('in the real engine', () => {
           { call: ['bash', { command: 'pwd', description: 'Check parent cwd' }] },
         ],
         child: [
-          { call: ['bash', { command: 'pwd && echo hello > b.txt && git status --short', description: 'Write in worktree' }] },
+          { call: ['bash', { command: 'pwd && echo hello > b.txt && git add b.txt && git -c user.name=Test -c user.email=test@example.com commit -qm b', description: 'Write in worktree' }] },
           { say: 'wrote b.txt' },
         ],
       },
-    }, {}, [{ id: 'bundsh-worktree', disabled: false }])
+    })
 
     const res = enabled.withWt!.results[0] ?? ''
     expect(res).toContain('branch: feat-wt')
@@ -370,6 +371,7 @@ describe('in the real engine', () => {
     expect(enabled.withWt!.results[2]?.trim()).toBe(repo)
     expect(existsSync(join(repo, 'b.txt'))).toBe(false)
     expect(existsSync(join(repo, '.agents/worktrees/feat-wt/b.txt'))).toBe(true)
+    expect(git(repo, 'log', '-1', '--format=%s', 'feat-wt')).toBe('b')
     expect(readFileSync(join(repo, 'a.txt'), 'utf8')).toBe('original\n')
     expect(git(repo, 'status', '--porcelain')).toBe('')
   }, 60_000)
@@ -704,7 +706,7 @@ describe('in the real engine', () => {
     const r = await probe<{
       early: Replied; readOnly: Replied; transcript: Used; wholeTranscript: Used; child: { tools: string[]; heard: string[]; results: string[] }
       withoutPlugin: Replied; tool: Used; code: Replied; heard: string[]
-    }>('forks', { here, elsewhere })
+    }>('forks', { here, elsewhere }, noWorktrees)
     expect(r.early).toMatchObject({ kind: 'error', text: expect.stringContaining('no completed turn yet') })
     expect(r.readOnly).toMatchObject({ kind: 'success', text: expect.stringContaining('Forked read-only task ro-fork') })
     // The fork knows the conversation. Its transcript shows only what it did itself.
@@ -717,7 +719,7 @@ describe('in the real engine', () => {
     expect(r.child.tools).not.toContain('edit')
     expect(existsSync(join(elsewhere, 'write'))).toBe(false)
     expect(existsSync(join(elsewhere, 'bash'))).toBe(false)
-    expect(r.withoutPlugin).toMatchObject({ kind: 'error', text: expect.stringContaining('bundsh plugin enable worktree') })
+    expect(r.withoutPlugin).toMatchObject({ kind: 'error', text: expect.stringContaining('bundsh plugin enable project-picker') })
     expect(r.tool).toMatchObject({ forked: true, sandbox: 'read-only', name: 'tool-ro' })
     expect(r.code).toMatchObject({ kind: 'success', text: expect.stringContaining('Forked code task code-fork') })
     const heard = r.heard.join('\n')
@@ -785,6 +787,13 @@ describe('in the real engine', () => {
     expect(o.subdirectory!.results[0]).toContain("because the root of the Git checkout is outside this session's workspace.")
     expect(o.subdirectory!.child.results[0]).toContain(inside)
     expect(o.insisted!.results[0]).toContain('not a git repository')
+  }, 60_000)
+
+  test('a code task gets a worktree unasked only while the worktree plugin is on', async () => {
+    const cwd = repository()
+    const { task } = await runAgents({ task: { cwd, steps: [{ call: ['dispatch_code_task', { title: 'Task', name: 'coder', prompt: 'Look at a.txt' }] }, { call: ['read_transcript', { agent: 'coder', max_wait_seconds: 15 }] }] } })
+    expect(task!.results[0]).toContain('shared workspace')
+    expect(existsSync(join(cwd, '.agents/worktrees'))).toBe(false)
   }, 60_000)
 
   test('an agent in a worktree still finds the sessions of its project', async () => {

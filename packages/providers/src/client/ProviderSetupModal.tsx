@@ -36,8 +36,10 @@ import {
 } from './filter.ts'
 import { aboutModels, NOTHING_KNOWN, type AboutModels } from './model-list.ts'
 import { ModelPrice } from './ModelPrice.tsx'
+import { OAuthSignIn } from './OAuthSignIn.tsx'
 import { ProviderIcon } from './ProviderIcon.tsx'
-import { ENGINE_LIST_NOTE } from './refresh.ts'
+import { ENGINE_LIST_NOTE, OUR_LIST_NOTE } from './refresh.ts'
+import type { GrantStatus } from './oauth.ts'
 
 export interface ExistingEndpoint {
   readonly id: string
@@ -59,12 +61,18 @@ export interface ProviderSetupViewProps {
   readonly ui: DshPrimitives
   readonly remote: ClientRemote
   readonly configForms: ConfigFormsDescribe
+  /** Ids of the catalog. A provider of the user's own must not take one, or it would count as that provider. */
+  readonly reservedIds: readonly string[]
   readonly directory: readonly ConfigurableProvider[]
   readonly entry: ProviderCatalogEntry | undefined
   readonly existing: ExistingEndpoint | undefined
   readonly needsDefault: boolean
   readonly writable: boolean
   readonly modalOpen: boolean
+  /** Which subscription grants exist, for the sign-in panel's status line. */
+  readonly oauthStatus?: GrantStatus
+  /** Reload the page state, called after a sign-in or sign-out. */
+  readonly onOauthChanged?: () => void
   readonly onClose: () => void
   readonly onSaved: (message: string) => void
   readonly onAskRemove?: (existing: ExistingEndpoint) => void
@@ -92,16 +100,24 @@ export function ProviderSetupView({
   remote,
   configForms,
   directory,
+  reservedIds,
   entry,
   existing,
   needsDefault,
   writable,
   modalOpen,
+  oauthStatus,
+  onOauthChanged,
   onClose,
   onSaved,
   onAskRemove,
 }: ProviderSetupViewProps) {
   const isCustom = !entry && !existing
+  /** Signed in to instead of used with a key. */
+  const isSubscription = entry?.oauth !== undefined && entry.oauth.besideKey !== true
+  /** This plugin signs in and adds the token, which only goes to the address in the catalog. */
+  const isOurs = entry?.oauth?.kind === 'plugin'
+  const signedIn = entry?.oauth !== undefined && oauthStatus?.[entry.provider]?.signedIn === true
   const dirEntry = useMemo(
     () => directory.find(d => d.provider === (existing?.id ?? entry?.provider)),
     [directory, existing, entry],
@@ -110,10 +126,10 @@ export function ProviderSetupView({
     entry?.shipped && !existing?.api && dirEntry && dirEntry.declared !== true,
   )
   const isLiveShipped = isShipped && dirEntry?.liveListing === true
-  const fetchesLive = !isShipped || isLiveShipped
+  const fetchesLive = !isOurs && (!isShipped || isLiveShipped)
 
   const initialApi = existing?.api ?? entry?.api ?? 'openai-completions'
-  const initialBaseURL = existing?.baseURL ?? entry?.baseURL ?? ''
+  const initialBaseURL = (isOurs ? undefined : existing?.baseURL) ?? entry?.baseURL ?? ''
   const initialName = existing?.displayName && existing.displayName !== existing.id
     ? existing.displayName
     : entry?.displayName ?? ''
@@ -126,8 +142,11 @@ export function ProviderSetupView({
   const [headerRows, setHeaderRows] = useState<HeaderRow[]>(initialHeaders)
   // Keep Custom Headers collapsed by default so Base URL, API Key, and Models fit cleanly on open.
   const [headersOpen, setHeadersOpen] = useState<boolean>(false)
-  const [selectedModels, setSelectedModels] = useState<EditableModel[]>(() => [...(existing?.models ?? [])])
-  const [listedModels, setListedModels] = useState<EditableModel[]>([])
+  // The list of a subscription is in the catalog: a fetch would carry no sign-in.
+  const [listedModels, setListedModels] = useState<EditableModel[]>(() =>
+    (entry?.oauth?.models ?? []).map(({ input, ...model }) =>
+      modelFromListing({ ...model, ...(input ? { inputModalities: input } : {}) }, entry?.contextWindow ?? UNKNOWN_CONTEXT_WINDOW, true)))
+  const [selectedModels, setSelectedModels] = useState<EditableModel[]>(() => [...(existing?.models ?? listedModels)])
   const [modelFilter, setModelFilter] = useState<string>('')
   const [manualModel, setManualModel] = useState<string>('')
   /** What the shared list says, and for which address: another host has other prices. */
@@ -152,6 +171,8 @@ export function ProviderSetupView({
   const keyOptional = Boolean(
     (existing && (existing.keyRef === undefined || existing.key?.configured !== false))
       || entry?.keyless === true
+      || isSubscription
+      || signedIn
       || (isCustom && api !== 'google-generative-ai'),
   )
 
@@ -185,6 +206,7 @@ export function ProviderSetupView({
   }, [modalOpen, saving, onClose])
 
   const fetchModels = async (silent = false): Promise<void> => {
+    if (isOurs) return
     if (!isShipped) {
       if (!baseURL.trim() || !httpUrl(baseURL)) {
         if (!silent) setListingError('Enter a valid Base URL before fetching models.')
@@ -318,7 +340,7 @@ export function ProviderSetupView({
 
     setSaving(true)
     try {
-      const takenIds = directory.map(d => d.provider)
+      const takenIds = [...directory.map(d => d.provider), ...reservedIds]
       const targetId = existing?.id
         ?? storedId
         ?? (entry ? entry.provider : routeIdFor(displayName.trim() || hostOf(baseURL) || 'custom', takenIds))
@@ -328,7 +350,11 @@ export function ProviderSetupView({
       const trimmedKey = apiKey.trim()
       let signIn: EndpointSignIn | undefined
 
-      if (trimmedKey) {
+      if (isSubscription) {
+        // The sign-in is the credential, so the profile names no key. It is not `keyless` either, which would make
+        // the engine ignore a sign-in of its own.
+        signIn = undefined
+      } else if (trimmedKey) {
         const stored = await remote.credentials.set(keyRef, trimmedKey)
         if (!stored.ok) throw new Error(stored.error.message)
         // An earlier, half-finished save of a new provider may have recorded that it needs no key.
@@ -337,7 +363,7 @@ export function ProviderSetupView({
         // Only reuse an existing stored credential for a known catalog entry; never silently attach one to a custom URL.
         const desc = await remote.credentials.describe([keyRef])
         const held = entry !== undefined && desc.ok && desc.value[keyRef]?.configured === true
-        signIn = held ? { keyRef, wasKeyless: storedId !== undefined } : 'keyless'
+        signIn = held ? { keyRef, wasKeyless: storedId !== undefined } : signedIn ? undefined : 'keyless'
       } else if (!existing?.keyless && existing?.key?.configured === false && entry?.keyless === true) {
         signIn = 'keyless'
       }
@@ -413,7 +439,7 @@ export function ProviderSetupView({
         </button>
         {entry?.keyURL && (
           <a className="bpv-link" href={entry.keyURL} target="_blank" rel="noreferrer">
-            Get API key ({hostOf(entry.keyURL) || 'website'}) ↗
+            {isSubscription ? 'Website' : 'Get API key'} ({hostOf(entry.keyURL) || 'website'}) ↗
           </a>
         )}
       </div>
@@ -460,6 +486,10 @@ export function ProviderSetupView({
         <div className="bpv-banner bpv-banner-warn">Settings are read-only in this profile.</div>
       )}
 
+      {entry?.oauth !== undefined && (
+        <OAuthSignIn ui={ui} entry={entry} status={oauthStatus ?? {}} saved={existing !== undefined} onChanged={() => onOauthChanged?.()} />
+      )}
+
       <form
         className="bpv-form"
         onSubmit={(e) => { e.preventDefault(); void handleSave() }}
@@ -471,7 +501,7 @@ export function ProviderSetupView({
               id="bpv-api"
               className="bpv-select"
               value={api}
-              disabled={saving}
+              disabled={saving || isOurs}
               onChange={(e) => { setApi(e.target.value); setListedModels([]); setListing('idle') }}
             >
               {COMPATIBLE_APIS.map(item => (
@@ -490,13 +520,15 @@ export function ProviderSetupView({
             type="url"
             autoComplete="off"
             spellCheck={false}
-            disabled={saving}
+            disabled={saving || isOurs}
             placeholder={isShipped ? 'Uses built-in endpoint' : 'https://api.example.com/v1'}
             value={baseURL}
             onChange={e => setBaseURL(e.target.value)}
           />
           <p className="bpv-hint">
-            {isShipped
+            {isOurs
+              ? 'Your sign-in is only sent to this address.'
+              : isShipped
               ? 'Leave blank to use the built-in endpoint, or enter a custom proxy URL.'
               : entry?.group === 'local'
                 ? 'Default local server address. Change it if your server runs on another host or port.'
@@ -506,6 +538,7 @@ export function ProviderSetupView({
           </p>
         </div>
 
+        {!isSubscription && (
         <div className="bpv-field">
           <label className="bpv-label" htmlFor="bpv-key">API Key</label>
           <input
@@ -537,6 +570,7 @@ export function ProviderSetupView({
                   : 'Stored securely in the harness credential store.'}
           </p>
         </div>
+        )}
 
         <div className="bpv-field">
           <label className="bpv-label" htmlFor="bpv-name">Display Name</label>
@@ -554,7 +588,7 @@ export function ProviderSetupView({
         <div className="bpv-field">
           <div className="bpv-field-head">
             <span className="bpv-label">Models</span>
-            {!fetchesLive && existing && <span className="bpv-hint">{ENGINE_LIST_NOTE}</span>}
+            {!fetchesLive && existing && <span className="bpv-hint">{isOurs ? OUR_LIST_NOTE : ENGINE_LIST_NOTE}</span>}
             {fetchesLive && (
               <ui.Button
                 variant="outline"
@@ -678,7 +712,9 @@ export function ProviderSetupView({
                 <p className="bpv-hint">
                   {isShipped && !isLiveShipped
                     ? 'Leave empty to offer every model in the built-in catalog.'
-                    : 'Click "Fetch models" or type a model ID above.'}
+                    : fetchesLive
+                      ? 'Click "Fetch models" or type a model ID above.'
+                      : 'Type a model ID above.'}
                 </p>
               )}
             </div>

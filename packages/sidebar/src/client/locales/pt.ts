@@ -339,6 +339,7 @@ export const pt: Record<string, string> = {
   changesTurnHint: 'O que mudou nos arquivos durante o último turno que alterou algum. Conhecido apenas para turnos desde que o bundsh foi iniciado.',
   changesTurnEmpty: 'Nenhum turno alterou arquivos desde que o bundsh foi iniciado',
   changesChip: 'Alterações não commitadas em {root}. Clique para abri-las.',
+  branchSwitch: 'Branch {branch}. Clique para trocar.',
   diffSplit: 'Dividido',
   diffSplitHint: 'Mostrar as linhas antigas e novas lado a lado',
   diffSplitNarrow: 'O painel é estreito demais para duas colunas',

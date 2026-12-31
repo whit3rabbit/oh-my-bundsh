@@ -50,7 +50,7 @@ The last five are off because they can run code from the project, see [Safety](#
 | Ruby / PHP | `ruby-lsp` (uses an empty sandbox `Gemfile` inside `~/.bundsh/lsp/ruby-lsp/` so it indexes workspace `.rb` files without running the repository's `Gemfile` or contacting `rubygems.org`), `solargraph`, `rubocop`, `intelephense`, `phpactor` |
 | Scripting / Config / Docs | `lua` (`lua-language-server`), `yaml` (`yaml-language-server`), `bash` (`bash-language-server`), `docker` (`docker-langserver`), `helm-ls`, `texlab`, `vimls` |
 
-bundsh looks for the servers on your `PATH` when it starts and on `/lsp reload`. It says nothing about a missing one until you run `/lsp status` or the agent asks about one of its files. A server starts with the first question about one of its files.
+bundsh looks for the servers on your `PATH` when it starts and on `/lsp reload`. It says nothing about a missing one until you run `/lsp status` or the agent asks about one of its files. A server starts with the first question about one of its files, and stops after 30 minutes without one. The next question starts it again, and a large project then has to load again.
 
 ## Configuration
 
