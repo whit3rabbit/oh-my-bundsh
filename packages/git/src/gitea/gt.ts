@@ -4,7 +4,7 @@ import { runner, type Ran, type Run, type TrustedPath } from '../forge-run.ts'
 
 export type Gt = Run
 
-/** Optional auth lookup provided by `@bundsh/git-settings`. */
+/** Optional auth lookup which `auth.ts` offers as `bundshGitAuth`. */
 export interface GitAuthLookup {
   tokenFor(kind: 'github' | 'gitlab' | 'gitea', host: string): Promise<{ token: string; source: 'pat' | 'env'; envVar?: string } | undefined>
   describe(kind: 'github' | 'gitlab' | 'gitea', host: string): Promise<{ hasPat: boolean; login?: string; envVar?: string; envAllowed: boolean }>

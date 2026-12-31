@@ -1,5 +1,5 @@
 /** Unified Settings > Git page: General & Profiles, SSH, Accounts & tokens, GitHub/GitLab/Gitea, and Worktrees. */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
@@ -174,6 +174,12 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
     }
   }, [])
 
+  /** Reads the hosts again after the list changed, and leaves what the user typed alone. */
+  const refreshHosts = useCallback(async (): Promise<void> => {
+    const { knownHosts } = await ask<Partial<State>>(STATE_ROUTE).catch((): Partial<State> => ({}))
+    if (knownHosts !== undefined) setState(now => now && { ...now, knownHosts })
+  }, [])
+
   useEffect(() => {
     void loadGit(undefined)
     void loadPrograms()
@@ -225,6 +231,7 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
     void mutate(ops, () => {
       setHostDraft({})
       void loadPrograms()
+      void refreshHosts()
     })
   }
 
@@ -486,6 +493,12 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
     </section>
   )
 
+  const panel = (id: GitTab, content: ReactNode) => (
+    <div id={`bundsh-git-panel-${id}`} role="tabpanel" aria-labelledby={`bundsh-git-tab-${id}`} className={css.panel} hidden={tab !== id}>
+      {content}
+    </div>
+  )
+
   const gitBadge = state?.git === true || installed.git === true ? 'ok' : state?.git === false || installed.git === false ? 'bad' : 'wait'
 
   return (
@@ -526,26 +539,27 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
         ))}
       </div>
 
-      {error !== null && tab === 'general' && <p className={css.error} role="alert">{error}</p>}
+      {/* Without the settings of Git the other two have nothing to show. */}
+      {error !== null && (tab === 'general' || (state === null && (tab === 'ssh' || tab === 'tokens'))) && <p className={css.error} role="alert">{error}</p>}
 
-      <div
-        id={`bundsh-git-panel-${tab}`}
-        role="tabpanel"
-        aria-labelledby={`bundsh-git-tab-${tab}`}
-        className={css.panel}
-      >
-        {tab === 'general' && state !== null && general(state)}
-        {tab === 'ssh' && state !== null && (
-          state.git
+      {/* These three keep what the user typed in fields of their own, so they stay when another tab is open. */}
+      {state !== null && (
+        <>
+          {panel('general', general(state))}
+          {panel('ssh', state.git
             ? <SshSection state={state} onChange={(more) => { setState(now => now && { ...now, ...more }) }} />
-            : <p className={css.error}>Git was not found. Install it, then restart bundsh.</p>
-        )}
-        {tab === 'tokens' && state !== null && (
-          <TokenSection state={state} onChange={(more) => { setState(now => now && { ...now, ...more }) }} />
-        )}
-        {tab === 'forge' && forgePanel()}
-        {tab === 'worktrees' && worktreesPanel()}
-      </div>
+            : <p className={css.error}>Git was not found. Install it, then restart bundsh.</p>)}
+          {panel('tokens', <TokenSection
+            state={state}
+            onChange={(more) => {
+              setState(now => now && { ...now, ...more })
+              void loadPrograms()
+            }}
+          />)}
+        </>
+      )}
+      {tab === 'forge' && panel('forge', forgePanel())}
+      {tab === 'worktrees' && panel('worktrees', worktreesPanel())}
     </div>
   )
 }

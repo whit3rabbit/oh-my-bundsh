@@ -102,7 +102,7 @@ profiles/bundsh/    package.json (which bundles load), cordis.patch.yml (the use
 auto/               the local model, whether auto mode is on, and a log of scores without commands, written by the auto plugin
 code-review/        the last report of each session, written by the code-review plugin
 compact.json        /autocompact settings (enabled, window, pct, mode), written by the compact plugin
-git-auth.json       which hosts have a saved token and which tokens of the environment are allowed, never a token itself, written by the git-settings plugin
+git-auth.json       which hosts have a saved token and which tokens of the environment are allowed, never a token itself, written by the git plugin
 git-profiles/       the profiles of Settings > Git: a list and a Git file for each, which the user's own Git settings include
 inbox/              inbox.json, the repositories of the inbox, the ids of what is done and the numbers of their cards, without any text, written by the inbox plugin, with inbox.lock serializing updates across processes. runs.db, the log and limits of its runs, and run.lock, held while one works
 kanban/             board.db, the boards of all workspaces, written by the kanban plugin

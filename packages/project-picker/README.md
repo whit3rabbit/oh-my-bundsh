@@ -24,10 +24,10 @@ The folder is `~/bundsh/No project`, made at your first click. If the engine mad
 The worktree is made when you send the message, in `.agents/worktrees` in your repository, which Git ignores. You need [Git, 2.34 or newer](../../README.md#git-github-gitlab-and-gitea), and [Node.js](https://nodejs.org) on your `PATH`. Without Git, the controls for it are not shown. Without Node.js, making one fails, and the page offers to try again.
 
 - Changes that you have not committed are not in it. Neither are dependencies such as `node_modules`, nor submodules. Files in Git LFS stay placeholders.
-- It is never removed for you, also not when you archive the session. [Why, and how to remove one](../worktree/README.md#worktrees-are-never-removed-for-you).
+- It is never removed for you, also not when you archive the session. [Why, and how to remove one](../git/README.md#worktrees-are-never-removed-automatically).
 - On Windows, the agent cannot commit in it without your approval or full access.
 
-[dispatch](../dispatch) and [inbox](../inbox) use the same worktrees. To let the agent itself move into one, turn on [worktree](../worktree).
+[dispatch](../dispatch) and [inbox](../inbox) use the same worktrees. The agent itself can move into one with the tools of [git](../git), which are on. Turn them off under **Settings > Git > Worktrees**.
 
 ## What it contacts
 

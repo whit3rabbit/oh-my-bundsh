@@ -182,6 +182,7 @@ describe('forge', () => {
       toGitea: { 'git.example.com': 'gitea', 'gitea.com': 'gitea', 'github.com': 'github', 'gitlab.com': 'gitlab' },
       back: { 'git.example.com': 'github', 'gitea.com': 'gitea' },
       removed: { 'git.example.com': null, 'github.com': 'github', 'gitlab.com': 'gitlab' },
+      off: true, on: true, quick: true,
     })
     expect(seen.gitlab.state).not.toBe('ready')
     const ran = notes()
@@ -190,6 +191,32 @@ describe('forge', () => {
     expect(ran.some(line => line.startsWith('trusted gt ') && line.endsWith(' --no-input --host gitea.com api user'))).toBe(true)
     // Never the planted ones, and never in the repository.
     for (const line of ran) expect(line).toMatch(new RegExp(`^trusted (?:gh|glab|gt) ${parse(cwd).root} `, 'u'))
+  }, 60_000)
+
+  test('if a part of forge cannot start, Settings > Git still opens, so that the user can correct it', async () => {
+    const { env } = forgePrograms()
+    const [plugin, patch] = [join(temp(), 'broken-loader'), join(temp(), 'patch.yml')]
+    mkdirSync(plugin)
+    writeFileSync(join(plugin, 'package.json'), '{ "name": "@fixture/broken-loader", "version": "0.0.0", "type": "module", "main": "./index.js" }')
+    writeFileSync(join(plugin, 'index.js'), `export const name = 'broken-loader'
+export const inject = ['loader']
+export function apply({ loader }) {
+  const create = loader.create.bind(loader)
+  loader.create = async entry => {
+    if (entry.name === '@deepseek-ai/dsh-forge-gitlab') throw new Error('this part is broken')
+    return create(entry)
+  }
+}
+`)
+    // The broken loader has to be there first, so the plugin gets a row behind it.
+    writeFileSync(patch, JSON.stringify([
+      { id: 'bundsh-git', disabled: true },
+      { insert: [{ id: 'broken-loader', name: plugin }, { id: 'git-behind-it', name: '@bundsh/git', config: { forge: true } }] },
+    ]))
+    await open(env, async (page, get) => {
+      expect(page).not.toContain('dsh-experimental-client-ui-forge')
+      expect((await get('/api/bundsh-git/state')).status).toBe(200)
+    }, ['--patch', patch])
   }, 60_000)
 
   test('hosts are read as the user types them and have one provider each', () => {

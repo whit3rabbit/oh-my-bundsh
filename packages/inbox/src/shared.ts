@@ -47,7 +47,7 @@ export interface Source {
 }
 
 export interface Snapshot {
-  /** Whether the forge plugin, which does the reading, is on. */
+  /** Whether forge in `git`, which does the reading, is on. */
   readonly available: boolean
   /** The boards that an entry can become a card on, or null while the kanban plugin is off. */
   readonly boards: readonly { readonly id: string; readonly title: string }[] | null

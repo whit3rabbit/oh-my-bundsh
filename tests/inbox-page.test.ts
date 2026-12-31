@@ -206,7 +206,7 @@ test('asks before it removes a repository, and says why a check failed', async (
   expect(changes).toEqual([{ action: 'remove', key: 'github.com/team/demo' }])
 })
 
-test('without the forge plugin it says how to turn it on', async () => {
+test('without forge it says how to turn it on', async () => {
   snapshot = { available: false, boards: null, sources: [source()] }
   show()
   await until(() => text().includes('Settings > Git'))

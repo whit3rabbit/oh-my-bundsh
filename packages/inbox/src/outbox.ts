@@ -73,7 +73,7 @@ export class Outbox {
   #signal(): AbortSignal { return AbortSignal.any([this.stopped, AbortSignal.timeout(TIMEOUT_MS)]) }
   #bot(): Bot {
     const bot = this.bot()
-    if (!bot) throw new InboxError('Turn on the plugin GitHub & GitLab first.')
+    if (!bot) throw new InboxError('Turn on GitHub, GitLab & Gitea under Settings > Git first.')
     return bot
   }
   #watched(key: string): Watched {

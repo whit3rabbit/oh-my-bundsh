@@ -47,7 +47,7 @@ To review with another model of the same provider, set `model` in your profile's
 
 The last report of each session is saved in `~/.bundsh/code-review`, readable only by you.
 
-The plugin contacts nothing itself. For a pull or merge request, the forge plugin runs `gh`, `glab` or `gt`. What the reviewer reads goes to the provider of its model.
+The plugin contacts nothing itself. For a pull or merge request, the [git](../git) plugin runs `gh`, `glab` or `gt`. What the reviewer reads goes to the provider of its model.
 
 ## Origin
 

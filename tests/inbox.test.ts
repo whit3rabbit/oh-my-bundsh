@@ -432,7 +432,7 @@ test('while it is off there is no page of it, and the agent never gets a tool', 
   expect(with_.agent!.tools).toEqual(without.agent!.tools)
 }, 60_000)
 
-test('without the forge plugin it says so, and runs nothing', async () => {
+test('without forge it says so, and runs nothing', async () => {
   const env = freshEnv()
   await bundsh(env, 'plugin', 'enable', 'inbox')
   await open(env, async (_, get) => {
@@ -511,7 +511,7 @@ test.skipIf(windows)('lists what names the account, only when the page asks, wri
   expect(file).not.toContain('Faster')
 
   // After a restart nothing is read until the page is open.
-  // The GitLab part of the engine looks up the sign-ins of `glab` by itself when the forge plugin is on.
+  // The GitLab part of the engine looks up the sign-ins of `glab` by itself when forge is on.
   const before = mine().length
   const app = launch({ env, cwd, args })
   await app.until('dsh web: http')

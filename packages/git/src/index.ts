@@ -478,17 +478,21 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
     })
   })
 
-  // Apply initial state before apply() completes so default worktrees (and forge if configured on) are immediately ready.
-  await syncWorktrees()
-  if (config.forge.get()) await syncForge()
-
+  /** One change after the other. What fails must not take Settings > Git with it, where the user turns it off. */
   let last = Promise.resolve()
-  ctx.on('loader/volatile-update' as never, (() => {
-    last = last
-      .then(async () => {
-        await syncWorktrees()
-        await syncForge()
-      })
-      .catch((error: unknown) => { ctx.logger.warn(`bundsh-git: could not apply updated settings: ${String(error)}`) })
-  }) as never)
+  const sync = (): Promise<void> => {
+    last = last.then(async () => {
+      for (const [part, start] of [['worktree tools', syncWorktrees], ['GitHub, GitLab & Gitea', syncForge]] as const) {
+        try {
+          await start()
+        } catch (error) {
+          ctx.logger.warn(`bundsh-git: could not apply the settings of ${part}: ${String(error)}`)
+        }
+      }
+    })
+    return last
+  }
+  ctx.on('loader/volatile-update' as never, (() => { void sync() }) as never)
+  // The first messages must already have the tools.
+  await sync()
 }

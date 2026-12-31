@@ -1,6 +1,6 @@
 # @bundsh/git
 
-The unified Git plugin for Oh My BunDSH. It adds **Settings > Git** with five tabs — **General**, **SSH**, **Accounts & tokens**, **GitHub, GitLab & Gitea**, and **Worktrees** — so identity, folder profiles, SSH keys, tokens, isolated worktrees, and pull/merge requests all live in one place.
+The unified Git plugin for Oh My BunDSH. It adds **Settings > Git** with five tabs (**General**, **SSH**, **Accounts & tokens**, **GitHub, GitLab & Gitea**, and **Worktrees**), so identity, folder profiles, SSH keys, tokens, isolated worktrees, and pull/merge requests all live in one place.
 
 It is **on by default**. Inside it:
 
@@ -101,7 +101,7 @@ When enabled, you get:
 
 ### Gitea notes
 
-You can follow a pull request in its session or paste its URL in **Code review** search. Merges, reviews and reruns pin the `headSha` you saw, keep the branch (`delete_branch_after_merge: false`), never send `force_merge`, and never retry after an unclear answer. Lists on the **Code review** page, thread resolution, comment edit/delete, reviewer requests, branch updates, close/reopen, auto-merge, and non-HTTPS or subpath servers are not yet supported. Multi-line comments require Gitea 29.
+You can follow a pull request in its session or paste its URL in **Code review** search. Merges, reviews and reruns pin the `headSha` you saw, keep the branch (`delete_branch_after_merge: false`), never send `force_merge`, and never retry after an unclear answer. Lists on the **Code review** page, thread resolution, comment edit/delete, reviewer requests, branch updates, close/reopen, auto-merge, and non-HTTPS or subpath servers are not yet supported. Multi-line comments require Gitea 29. Forgejo may work with `gt`, but nothing is promised.
 
 ### Enterprise / self-managed hosts
 
@@ -140,6 +140,7 @@ git worktree remove .agents/worktrees/<name>
 
 ## Limits
 
+- **GitLab runs [quick actions](https://docs.gitlab.com/user/project/quick_actions/) in comments.** A line such as `/merge` in a comment that you write yourself does what it says.
 - GitLab: viewed-file marks are browser-local, branch updates use rebase only, group reviewers and merge trains are unsupported, and subpath GitLab URLs do not work.
 - `change_request_create` only creates requests from branches in the same repository (not forks). `change_request_read` caps results at 60,000 characters.
 - Worktrees do not include uncommitted changes, `node_modules`, or submodules. Git LFS files remain placeholders while filters are disabled. On Windows, committing in a worktree requires approval or full access.

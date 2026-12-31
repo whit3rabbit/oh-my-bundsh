@@ -467,3 +467,52 @@ test('forgeHostSettings.open() navigates to Settings > Git and selects the GitHu
   root.render(requireReact('react').createElement(Page, pageInject()))
   await until(() => window.document.querySelector('[role="tab"][aria-selected="true"]')?.textContent === 'GitHub, GitLab & Gitea')
 })
+
+test('a host saved for GitHub, GitLab & Gitea is offered under Accounts & tokens at once', async () => {
+  await show()
+  await enter('Email', 'ada@example.com')
+  await openTab('GitHub, GitLab & Gitea')
+  await enter('GitHub Enterprise hosts', 'git.corp.example')
+  state = { ...state, knownHosts: [{ kind: 'github', host: 'git.corp.example', source: 'forge' }] }
+  await press('Save hosts')
+  await until(() => mutations.length === 1)
+  await openTab('Accounts & tokens')
+  await until(() => text().includes('git.corp.example'))
+  // What was typed elsewhere on the page stays.
+  await openTab('General')
+  expect(valueOf('Email')).toBe('ada@example.com')
+})
+
+test('a token that was forgotten is not shown as configured any more', async () => {
+  state = { ...state, knownHosts: [{ kind: 'github', host: 'github.com', source: 'pat', login: 'ada' }] }
+  programsAnswer = { ...programsAnswer, authSummary: [{ kind: 'github', host: 'github.com', hasPat: true, login: 'ada', envAllowed: false }] }
+  hook = route => route === 'auth/pat' ? Promise.resolve(Response.json({ message: 'Removed saved PAT for github.com.', knownHosts: [] })) : undefined
+  await show()
+  await openTab('GitHub, GitLab & Gitea')
+  await until(() => text().includes('Saved PAT (@ada)'))
+  await openTab('Accounts & tokens')
+  programsAnswer = { ...programsAnswer, authSummary: [] }
+  await press('Forget PAT')
+  await until(() => text().includes('Removed saved PAT'))
+  await openTab('GitHub, GitLab & Gitea')
+  await until(() => !text().includes('Configured bundsh auth'))
+})
+
+test('every tab that needs the settings of Git says why they could not be read', async () => {
+  hook = route => route === 'state' ? Promise.resolve(Response.json({ error: 'The file cannot be read.' }, { status: 500 })) : undefined
+  root.render(requireReact('react').createElement(Page, pageInject()))
+  for (const tab of ['General', 'SSH', 'Accounts & tokens']) {
+    await openTab(tab)
+    await until(() => window.document.querySelector('[role="alert"]')?.textContent === 'The file cannot be read.')
+  }
+})
+
+test('a look at another tab keeps the SSH hosts that were typed', async () => {
+  await show()
+  await openTab('SSH')
+  await press('Add host')
+  await enter('SSH host', 'git.example.com')
+  await openTab('General')
+  await openTab('SSH')
+  await until(() => valueOf('SSH host') === 'git.example.com')
+})

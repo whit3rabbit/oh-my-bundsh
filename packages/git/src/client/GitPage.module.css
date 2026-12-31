@@ -35,6 +35,10 @@
   gap: 12px;
 }
 
+.panel[hidden] {
+  display: none;
+}
+
 .header {
   display: flex;
   flex-wrap: wrap;
