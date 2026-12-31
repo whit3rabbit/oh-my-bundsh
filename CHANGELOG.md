@@ -44,6 +44,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Compaction in the mode `full` no longer loses a short message of yours because a later one starts with the same words
 - Kanban: a card goes on when you answer its session right after it blocked the card, instead of staying in **Blocked**
 - Kanban: the card and **Start** still say that an agent wrote the text after you changed a part of it, and what you type while a comment or an edit is being saved is no longer lost
+- Ghostty no longer takes control from an agent when the shell asks for a terminal report. Sidebar terminals now handle legacy mouse clicks, keep shortcut releases out of terminal programs and let Ctrl+Shift+C copy over HTTP. [Legacy mouse limits](packages/ghostty/README.md#different-from-xtermjs)
 - `bundsh uninstall` deletes only the engines that bundsh downloaded. Until now it deleted all of a folder named `engine` in `BUNDSH_HOME`, also when it was yours. A link or a file of that name is left alone
 - A planning model that no longer exists is not used any more: the session keeps its own model, as the settings say
 - Smart routes: after another model stood in for one that failed, a short message such as "go on" goes to the first model again once it had its rest

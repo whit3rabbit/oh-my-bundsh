@@ -13,12 +13,14 @@ It is on by default. To go back to xterm.js yourself, run `bundsh plugin disable
 ## Different from xterm.js
 
 - Shift+Enter sends its own code (`ESC [27;2;13~`), as the Ghostty app does. Programs that know it start a new line. A plain `zsh` or `bash` prompt may show part of the code instead of running the command.
+- Ctrl+Shift+C copies a selection even when the browser disables the Clipboard API over HTTP.
+- Legacy mouse reporting uses a single byte per coordinate. With a text-only engine, clicks past column or row 95 are ignored because the engine would change the bytes. Engines with `TerminalView.writeBinary` preserve them. SGR mouse reporting works with either engine.
 - The right-click menu has no **Copy** for terminal text. Use the keyboard.
 - A window that only watches a terminal follows a changed font size once you take control there.
 - The cursor does not adapt its color to the character under it.
 - Slightly fewer lines of scrollback are kept than configured.
 
-Only tested in Chromium on macOS. Japanese input and dead keys were tested with simulated events, not with a real input method.
+Tested in Chromium on macOS. Japanese input and dead keys were tested with simulated events, not with a real input method.
 
 ## Change it
 
@@ -28,7 +30,9 @@ Browsers cannot load TypeScript, so this package also holds what they load, in `
 bun scripts/build-ghostty.ts
 ```
 
-It needs the engine's dependencies, which `bun run engine:build` installs. A test fails when `lib` is out of date.
+Run `bun test tests/ghostty.test.ts tests/ghostty-browser.test.ts` with Chrome or Chromium and Python 3 installed. The browser test opens a fresh profile and checks what a real shell receives. Set `BUNDSH_DSH_BIN` to test another engine build.
+
+The build needs the engine's dependencies, which `bun run engine:build` installs. A test fails when `lib` is out of date.
 
 | Path | What it is |
 | --- | --- |

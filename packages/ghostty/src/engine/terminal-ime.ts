@@ -16,7 +16,7 @@ const COMPOSITION_KEY_CODE = 229
  * @param container - element above the emulator's textarea, so this runs before its own listeners.
  * @returns listener and data-event disposers; a commit still pending when disposed is discarded.
  */
-export function observeImeCommits(terminal: Terminal, container: HTMLElement): IDisposable {
+export function observeImeCommits(terminal: Pick<Terminal, 'onData' | 'input'>, container: HTMLElement): IDisposable {
   let disposed = false
   let forwarding = false
   let sent = 0

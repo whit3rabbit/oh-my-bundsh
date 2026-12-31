@@ -20,7 +20,8 @@ const names = [
 /** The parts of the built-in terminal that we use unchanged. gespenst has the types of xterm.js, which is not installed here. */
 export function engineSources(): Record<string, string> {
   return Object.fromEntries([['LICENSE', join(upstream, 'LICENSE')], ...names.map(name => [name, join(from, name)])]
-    .map(([name, file]) => [name, readFileSync(file as string, 'utf8').replace("from '@xterm/xterm'", "from '@gespenst/xterm'")]))
+    .map(([name, file]) => [name, readFileSync(file as string, 'utf8').replace("from '@xterm/xterm'", "from '@gespenst/xterm'")
+      .replace("observeImeCommits(terminal: Terminal,", "observeImeCommits(terminal: Pick<Terminal, 'onData' | 'input'>,")]))
 }
 
 export function copiedSources(): Record<string, string> {
