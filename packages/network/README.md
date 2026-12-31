@@ -36,7 +36,7 @@ It is a record, not proof. An agent with full access can read and change these f
 
 ## Keys and tokens
 
-They are masked before they are shown or saved: in headers, in the address and in JSON fields with names such as `authorization`, `api_key`, `access_token` or `session_id`, and wherever the same key appears again in that request. Also private keys in PEM, what follows `Bearer` or `Basic`, and keys that start like those of Anthropic, OpenAI, GitHub, AWS or Google. **Any other secret in the middle of a text, such as in a file that the agent read, is not recognized.**
+They are masked before they are shown or saved: in headers, in the address and in JSON fields with names such as `authorization`, `api_key`, `access_token`, `passphrase` or `session_id`, in lists such as `api_keys`, and wherever the same key appears again in that request. Also private keys in PEM, what follows `Bearer` or `Basic`, and keys that start like those of Anthropic, OpenAI, GitHub, GitLab, AWS, Google, Groq, xAI, Hugging Face, Slack or Stripe. In a file that the agent read, such as `.env`, also the value of a line like `DB_PASSWORD=…`, if the name says that it is a secret. **Any other secret in the middle of a text is not recognized**, such as a password in `DATABASE_URL=…`, one in an indented line, or what follows a space in a value without quotes.
 
 ## What is seen and what is not
 

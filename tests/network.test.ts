@@ -218,7 +218,7 @@ describe('what is inside', () => {
 
   test('never has a key that is known by its form, wherever it is', () => {
     const pem = (label: string): string => `-----BEGIN ${label}-----\nU0VDUkVU\n-----END ${label}-----`
-    const keys = ['Bearer SECRET12345', 'Basic U0VDUkVUOng=', 'sk-ant-api03-SECRETSECRETSECRET', 'sk-proj-SECRETSECRETSECRET1234', `ghp_${'SECRET'.repeat(5)}`, 'AKIASECRETSECRETSECR', `AIza${'SECRET'.repeat(6)}`, pem('PRIVATE KEY'), pem('RSA PRIVATE KEY'), pem('PGP PRIVATE KEY BLOCK')]
+    const keys = ['Bearer SECRET12345', 'Basic U0VDUkVUOng=', 'sk-ant-api03-SECRETSECRETSECRET', 'sk-proj-SECRETSECRETSECRET1234', `ghp_${'SECRET'.repeat(5)}`, 'AKIASECRETSECRETSECR', `AIza${'SECRET'.repeat(6)}`, `gsk_${'SECRET'.repeat(5)}`, `xai-${'SECRET'.repeat(5)}`, `hf_${'SECRET'.repeat(5)}`, `xoxb-${'1234-SECRET-'.repeat(3)}a`, `glpat-${'SECRET'.repeat(4)}`, `glpat-${'SECRET'.repeat(5)}.01.SECRET`, `sk_live_${'SECRET'.repeat(4)}`, `rk_live_${'SECRET'.repeat(4)}`, 'ASIASECRETSECRETSECR', pem('PRIVATE KEY'), pem('RSA PRIVATE KEY'), pem('PGP PRIVATE KEY BLOCK')]
     for (const key of keys) {
       for (const text of [`before ${key} after`, JSON.stringify({ note: `before ${key} after` })]) {
         const shown = inside(text).received!.text!
@@ -229,7 +229,7 @@ describe('what is inside', () => {
     // Something that only starts like a header must not hide the real one behind it.
     for (const start of ['-----BEGIN ', '-----BEGIN A', '-----BEGIN x\n', '-----BEGIN CERTIFICATE-----\nabc\n', `-----BEGIN ${'A'.repeat(200)}\n`]) expect(inside(start + pem('EC PRIVATE KEY')).received!.text).not.toContain('U0VDUkVU')
     expect(inside(pem('PRIVATE KEY').slice(0, 40)).received!.text).not.toContain('U0VD')
-    for (const plain of [pem('CERTIFICATE'), 'Basic information', 'task-management-for-everyone']) expect(inside(plain).received!.text).toBe(plain)
+    for (const plain of [pem('CERTIFICATE'), 'Basic information', 'task-management-for-everyone', 'hf_hub_download_with_all_the_options', 'xai-grok-code-fast-and-others', 'the sk_live_ prefix', 'ASIAN']) expect(inside(plain).received!.text).toBe(plain)
     const captures = new Captures()
     captures.start(1, 5, 'GET', 'https://a.example/?api_key=SECRET%2BA%3D', [])
     captures.add(1, 'received', 'you sent SECRET%2BA%3D, which is SECRET+A=')
@@ -237,7 +237,7 @@ describe('what is inside', () => {
   })
 
   test('never has such a key at the start of a line in JSON, where the line break is a letter', () => {
-    for (const key of ['Bearer SECRET12345', 'Basic U0VDUkVUOng=', 'sk-ant-api03-SECRETSECRETSECRET', `ghp_${'SECRET'.repeat(5)}`, `github_pat_${'SECRET'.repeat(5)}`, 'AKIASECRETSECRETSECR', `AIza${'SECRET'.repeat(6)}`]) {
+    for (const key of ['Bearer SECRET12345', 'Basic U0VDUkVUOng=', 'sk-ant-api03-SECRETSECRETSECRET', `ghp_${'SECRET'.repeat(5)}`, `github_pat_${'SECRET'.repeat(5)}`, 'AKIASECRETSECRETSECR', `AIza${'SECRET'.repeat(6)}`, `gsk_${'SECRET'.repeat(5)}`, `xai-${'SECRET'.repeat(5)}`, `hf_${'SECRET'.repeat(5)}`, `xoxb-${'1234-SECRET-'.repeat(3)}a`, `glpat-${'SECRET'.repeat(4)}`, `glpat-${'SECRET'.repeat(5)}.01.SECRET`, `sk_live_${'SECRET'.repeat(4)}`, `rk_live_${'SECRET'.repeat(4)}`, 'ASIASECRETSECRETSECR']) {
       for (const between of ['\n', '\t', '\r\n', '\f', '\u001b']) {
         const once = JSON.stringify({ note: `before${between}${key}${between}after` })
         for (const text of [once, JSON.stringify({ arguments: once })]) {
@@ -263,6 +263,54 @@ describe('what is inside', () => {
     }
     // Cut off, so all the rest may be the key.
     expect(inside('{"arguments":"{\\"api_key\\":\\"SECRET').received!.text).toBe(`{"arguments":"{\\"api_key\\":\\"${MASK}`)
+  })
+
+  test('never has a secret of a line such as those of .env, however deep in JSON', () => {
+    const file = [
+      'A=1', `GROQ_API_KEY=plain-SECRET`, '', 'export DB_PASSWORD=SECRETpw123', 'B=2', 'API_TOKEN="SECRET with space"', "SMTP_PASS='SECRET it is' # note", 'C="kept too"',
+      'JWT_SECRET=a\\SECRET\\nSECRET', 'X_SECRET="a\\"SECRET"', 'Y_SECRET=a"SECRET', 'Z_SECRET=a&SECRET', 'EMPTY_TOKEN=', '12: LINE_TOKEN=SECRET', '+DIFF_TOKEN=SECRET', '#OLD_TOKEN=SECRET', 'BACK_TOKEN=SECRET\\', 'D=4', 'LAST_KEY=SECRET',
+    ]
+    const masked = [
+      'A=1', `GROQ_API_KEY=${MASK}`, '', `export DB_PASSWORD=${MASK}`, 'B=2', `API_TOKEN="${MASK}"`, `SMTP_PASS='${MASK}' # note`, 'C="kept too"',
+      `JWT_SECRET=${MASK}`, `X_SECRET="${MASK}"`, `Y_SECRET=${MASK}`, `Z_SECRET=${MASK}`, 'EMPTY_TOKEN=', `12: LINE_TOKEN=${MASK}`, `+DIFF_TOKEN=${MASK}`, `#OLD_TOKEN=${MASK}`, `BACK_TOKEN=${MASK}`, 'D=4', `LAST_KEY=${MASK}`,
+    ]
+    for (const lineBreak of ['\n', '\r\n']) {
+      // Also with a secret in the first line, which stands behind a quote.
+      for (const from of [0, 1]) {
+        let text = file.slice(from).join(lineBreak)
+        const wanted = masked.slice(from).join(lineBreak)
+        expect(inside(text).received!.text).toBe(wanted)
+        for (let depth = 1; depth <= 4; depth++) {
+          text = JSON.stringify({ content: text, after: 'kept' })
+          let shown = inside(text).received!.text!
+          for (let level = 0; level < depth; level++) {
+            const outer = JSON.parse(shown)
+            expect(outer.after).toBe('kept')
+            shown = outer.content
+          }
+          expect(shown).toBe(wanted)
+        }
+      }
+    }
+    // Not closed, or cut off: the text around it still ends it.
+    expect(inside('{"a":"X\\nMY_TOKEN=\\"SECRET","b":"kept"}').received!.text).toBe(`{"a":"X\\nMY_TOKEN=\\"${MASK}","b":"kept"}`)
+    expect(inside('{"a":"X\\nMY_TOKEN=\'SECRET","b":"kept"}').received!.text).toBe(`{"a":"X\\nMY_TOKEN='${MASK}","b":"kept"}`)
+    expect(inside('{"a":"X\\nMY_TOKEN=SECRET').received!.text).toBe(`{"a":"X\\nMY_TOKEN=${MASK}`)
+    // A line break and `&` can also be written with their number, and `/` with a backslash.
+    expect(inside('{"a":"X\\u000aMY_TOKEN=SECRET\\u000aB=2"}').received!.text).toBe(`{"a":"X\\u000aMY_TOKEN=${MASK}\\u000aB=2"}`)
+    expect(inside('{"a":"https://b.example/?key=SECRET\\/SECRET\\u0026page=2\\u0026token=SECRET"}').received!.text).toBe(`{"a":"https://b.example/?key=${MASK}\\u0026page=2\\u0026token=${MASK}"}`)
+    for (const plain of ['{"a":"one\\nPORT=80\\nNAME=\\"x y\\"\\n"}', '{"a":"x\\nconst token = 5"}']) expect(inside(plain).received!.text).toBe(plain)
+  })
+
+  test('never has a key in a list, nor a verifier or passphrase', () => {
+    let text = JSON.stringify({ api_keys: ['SECRET', '', 'SEC"RET\\'], 'access-tokens': ['SECRET'], secrets: [], tokens: ['kept'], stop_tokens: ['kept'], code: 'kept', code_verifier: 'SECRET', codeVerifier: 'SECRET', passphrase: 'SECRET', last: ['kept'] }, undefined, 2)
+    for (let depth = 0; depth <= 4; depth++) {
+      let shown = JSON.parse(inside(text).received!.text!)
+      for (let level = 0; level < depth; level++) shown = JSON.parse(shown.arguments)
+      expect(shown).toEqual({ api_keys: [MASK, '', MASK], 'access-tokens': [MASK], secrets: [], tokens: ['kept'], stop_tokens: ['kept'], code: 'kept', code_verifier: MASK, codeVerifier: MASK, passphrase: MASK, last: ['kept'] })
+      text = JSON.stringify({ arguments: text })
+    }
+    expect(inside('{"api_keys":["SECRET","SECRET').received!.text).toBe(`{"api_keys":["${MASK}","${MASK}`)
   })
 
   test('never has the start of a key that the limit cut off', () => {
@@ -294,7 +342,9 @@ describe('what is inside', () => {
   })
 
   test('takes linear time to mask', () => {
-    for (const text of ['-----BEGIN '.repeat(20_000), '-----BEGIN PRIVATE KEY-----'.repeat(8_000), '-----BEGIN A-----'.repeat(12_000), 'sk-'.repeat(70_000), 'Bearer '.repeat(30_000), `Bearer ${'a'.repeat(200_000)}`, '"'.repeat(200_000), '"a":'.repeat(50_000), '\\"'.repeat(100_000), 'a'.repeat(200_000), '&a.'.repeat(70_000), `"token":"${'\\'.repeat(200_000)}`, '/bot1'.repeat(40_000), '\\nsk-'.repeat(50_000), '\\nBearer '.repeat(20_000), '\\'.repeat(200_000), '\\"api_key\\":'.repeat(15_000), '\\"api_key\\":\\"'.repeat(15_000), `\\"api_key\\":\\"${'\\'.repeat(200_000)}`, `\\"api_key\\":\\"${'\\\\\\"'.repeat(50_000)}`]) {
+    for (const text of ['-----BEGIN '.repeat(20_000), '-----BEGIN PRIVATE KEY-----'.repeat(8_000), '-----BEGIN A-----'.repeat(12_000), 'sk-'.repeat(70_000), 'Bearer '.repeat(30_000), `Bearer ${'a'.repeat(200_000)}`, '"'.repeat(200_000), '"a":'.repeat(50_000), '\\"'.repeat(100_000), 'a'.repeat(200_000), '&a.'.repeat(70_000), `"token":"${'\\'.repeat(200_000)}`, '/bot1'.repeat(40_000), '\\nsk-'.repeat(50_000), '\\nBearer '.repeat(20_000), '\\'.repeat(200_000), '\\"api_key\\":'.repeat(15_000), '\\"api_key\\":\\"'.repeat(15_000), `\\"api_key\\":\\"${'\\'.repeat(200_000)}`, `\\"api_key\\":\\"${'\\\\\\"'.repeat(50_000)}`,
+      '\\nA_KEY='.repeat(25_000), `\\nA_KEY=${'\\'.repeat(200_000)}`, `${'\\'.repeat(200_000)}nA_KEY=x`, `\\nA_KEY=\\"${'\\'.repeat(200_000)}`, `\\nA_KEY=\\"${'\\\\\\"'.repeat(50_000)}`, `\\nA_KEY='${'a'.repeat(200_000)}`, '\\nA_KEY=\\"'.repeat(20_000), "\\nA_KEY='".repeat(20_000), `\\nA_KEY=${'&a'.repeat(100_000)}`, `\\nA_KEY=${'\\u0026'.repeat(33_000)}`, '\\n'.repeat(100_000), '\\n1: '.repeat(40_000), '\\u0026key='.repeat(20_000), `?key=${'\\/'.repeat(100_000)}`, `?key=${'\\'.repeat(200_000)}`,
+      '"api_keys":['.repeat(17_000), `"api_keys":[${' '.repeat(200_000)}`, `"api_keys":[${'\\'.repeat(200_000)}`, `"api_keys":[${'\\n'.repeat(100_000)}`, `"api_keys":[${'"",'.repeat(66_000)}`, '\\"api_keys\\":[\\"'.repeat(11_000), 'gsk_'.repeat(50_000), 'xoxb-'.repeat(40_000), 'glpat-'.repeat(33_000), `glpat-${'.'.repeat(200_000)}`, `gsk_${'a'.repeat(200_000)}_`]) {
       const started = performance.now()
       expect(inside(text).received).toBeDefined()
       expect(performance.now() - started).toBeLessThan(1_000)
