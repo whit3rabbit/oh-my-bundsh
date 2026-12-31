@@ -43,6 +43,14 @@ describe('the engine that npm installed', () => {
     expect(text).toContain('--include=optional')
   })
 
+  test('missing, bundsh --version still names the version of bundsh', async () => {
+    const dir = plant({ ...Object.fromEntries(['bin/bundsh.cjs', 'upstream.json'].map(name => [name, readFileSync(join(packages, 'launcher', name), 'utf8')])), 'package.json': '{ "version": "1.2.3" }' })
+    const child = Bun.spawn(['node', join(dir, 'bin/bundsh.cjs'), '--version'], { stdout: 'pipe', stderr: 'pipe' })
+    const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])
+    expect(stdout).toBe('bundsh 1.2.3\n')
+    expect(stderr).toContain('npm did not install')
+  })
+
   test('its version comes from the release, and only from a privacy release', () => {
     expect(engineVersion('v0.4.0-alpha.2-bun1.5.0-r2-privacy')).toBe('0.4.0-alpha.2-bun1.5.0-r2')
     expect(() => engineVersion('v0.4.0-alpha.2-bun1.5.0-r2')).toThrow('not a privacy release')
