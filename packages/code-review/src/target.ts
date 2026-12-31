@@ -27,7 +27,7 @@ const MAX_CHOICES = 30
 
 const custom = (prompt: string): Target => ({ label: 'your request', prompt })
 
-/** What `@bundsh/forge` offers while it is on. Plugins may not import each other, so its `requests.ts` has the same type. */
+/** What `@bundsh/git` offers while Forge is on. Plugins may not import each other, so its `requests.ts` has the same type. */
 interface Forge {
   changes(session: Agent['session'], request: string, signal: AbortSignal): Promise<{ label: string; url: string; headSha: string; diff: string; left: readonly string[] }>
 }
@@ -38,7 +38,7 @@ const REQUEST = /^(?:(\d{1,10})|([#!]\d{1,10}|https?:\/\/[^\s/]+\/\S+\/(?:pulls?
 /** The reviewer gets the diff in its task, so it needs neither the network nor a sign-in. */
 async function changeRequest(ctx: Context, agent: Agent, request: string, wish: string | undefined, signal: AbortSignal): Promise<Target> {
   const forge = (ctx.get as (key: string) => unknown)('bundshForge') as Forge | undefined
-  if (forge === undefined) throw new Error('To review pull and merge requests, turn on the plugin "GitHub & GitLab" with `bundsh plugin enable forge`, restart bundsh, and sign in with `gh`, `glab` or `gt`.')
+  if (forge === undefined) throw new Error('To review pull and merge requests, enable GitHub, GitLab & Gitea under Settings > Git (with the git plugin on), and sign in with `gh`, `glab` or `gt`.')
   const { label, url, headSha, diff, left } = await forge.changes(agent.session, request, signal)
   // Their names come from the request, and the label becomes Markdown.
   const listed = left.slice(0, 10).map(path => `\`${path.replaceAll(/[`\s]+/gu, ' ').slice(0, 200)}\``).join(', ')

@@ -15,10 +15,9 @@ How to move to a new engine and how to publish a release. What users get, and wh
    bun run engine:build
    bun scripts/build-commands.ts
    bun scripts/build-context.ts
-   bun scripts/build-forge.ts
    bun scripts/build-genui.ts
    bun scripts/build-ghostty.ts
-   bun scripts/build-git-settings.ts
+   bun scripts/build-git.ts
    bun scripts/build-inbox.ts
    bun scripts/build-kanban.ts
    bun scripts/build-mcp.ts

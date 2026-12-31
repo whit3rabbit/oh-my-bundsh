@@ -21,8 +21,8 @@
       name: '@bundsh/router'
     - id: bundsh-system-prompt
       name: '@bundsh/system-prompt'
-    - id: bundsh-git-settings
-      name: '@bundsh/git-settings'
+    - id: bundsh-git
+      name: '@bundsh/git'
     - id: bundsh-ghostty
       name: '@bundsh/ghostty'
     - id: bundsh-herdr
@@ -33,13 +33,6 @@
       name: '@bundsh/session-search'
     - id: bundsh-project-picker
       name: '@bundsh/project-picker'
-    # Off, because most people do not want an agent that changes the directory it works in.
-    - id: bundsh-worktree
-      name: '@bundsh/worktree'
-      disabled: true
-    - id: bundsh-forge
-      name: '@bundsh/forge'
-      disabled: true
     - id: bundsh-marketplace
       name: '@bundsh/marketplace'
     - id: bundsh-skills-manager

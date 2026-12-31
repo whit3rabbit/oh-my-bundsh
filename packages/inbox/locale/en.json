@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Inbox",
-    "description": "Shows comments, issues and requests that name an account you chose, from GitHub, GitLab and Gitea repositories you chose. It reads only while its page is open, and an agent works on an entry only when you start it. It needs GitHub & GitLab."
+    "description": "Shows comments, issues and requests that name an account you chose, from repositories you chose. It reads only while its page is open, and an agent starts only when you say so. Needs GitHub, GitLab & Gitea under Settings > Git."
   }
 }

@@ -52,7 +52,7 @@ async function probe<Result>(run: string, config: Record<string, unknown>, rows:
 /** What a tool returned, or the message of its error. */
 interface Used { text?: string; failed?: string; sessionId?: string; route?: string; name?: string; forked?: boolean; sandbox?: string }
 interface Replied { kind: string; text?: string }
-const worktrees = [{ id: 'bundsh-worktree', disabled: false }]
+const worktrees = [{ id: 'bundsh-git', disabled: false, config: { worktrees: true } }]
 const noWorktrees = [{ id: 'bundsh-project-picker', disabled: true }]
 
 const ev = (type: string, data: unknown): EventItem => ({ type, data, seq: 0, time: 0 } as unknown as EventItem)
@@ -361,7 +361,7 @@ describe('in the real engine', () => {
           { say: 'wrote b.txt' },
         ],
       },
-    })
+    }, {}, worktrees)
 
     const res = enabled.withWt!.results[0] ?? ''
     expect(res).toContain('branch: feat-wt')
@@ -789,9 +789,9 @@ describe('in the real engine', () => {
     expect(o.insisted!.results[0]).toContain('not a git repository')
   }, 60_000)
 
-  test('a code task gets a worktree unasked only while the worktree plugin is on', async () => {
+  test('a code task gets a worktree unasked only while worktree tools are on', async () => {
     const cwd = repository()
-    const { task } = await runAgents({ task: { cwd, steps: [{ call: ['dispatch_code_task', { title: 'Task', name: 'coder', prompt: 'Look at a.txt' }] }, { call: ['read_transcript', { agent: 'coder', max_wait_seconds: 15 }] }] } })
+    const { task } = await runAgents({ task: { cwd, steps: [{ call: ['dispatch_code_task', { title: 'Task', name: 'coder', prompt: 'Look at a.txt' }] }, { call: ['read_transcript', { agent: 'coder', max_wait_seconds: 15 }] }] } }, {}, [{ id: 'bundsh-git', config: { worktrees: false } }])
     expect(task!.results[0]).toContain('shared workspace')
     expect(existsSync(join(cwd, '.agents/worktrees'))).toBe(false)
   }, 60_000)

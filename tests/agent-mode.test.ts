@@ -90,7 +90,8 @@ describe.skipIf(process.platform === 'win32')('in Agent Mode', () => {
       debug: agentMode({ cwd: debugged, steps: [use('debug', { action: 'launch', program: 'program' }), use('debug', { action: 'stop' })] }),
       sessions: agentMode({ cwd: temp(), steps: [use('list_sessions'), use('session_search', { query: 'nothing' })] }),
     }, { BUNDSH_HOME: home, PATH: [bin, process.env.PATH].join(delimiter) }, [
-      ...['auto', 'forge', 'worktree'].map(name => ({ id: `bundsh-${name}`, disabled: false })),
+      { id: 'bundsh-auto', disabled: false },
+      { id: 'bundsh-git', disabled: false, config: { forge: true, worktrees: true } },
       { id: 'bundsh-debug', config: { adapters: { native: { command: process.execPath, args: ['--no-env-file', '--config=/dev/null', resolve(import.meta.dir, 'fixtures/debug-adapter.js')] } } } },
     ])
   }, 120_000)

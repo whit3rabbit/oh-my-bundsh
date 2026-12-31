@@ -137,7 +137,7 @@ export function InboxPage({ openSession }: PageInjected): ReactNode {
       </div>
       {error && <p role="alert" className={css.error}>{error}</p>}
       {notice && <p role="status" className={css.note}>{notice}</p>}
-      {snapshot && !snapshot.available && <p role="status" className={css.note}>The inbox reads through the plugin GitHub &amp; GitLab, which is off. Turn it on under Plugins, or run: bundsh plugin enable forge</p>}
+      {snapshot && !snapshot.available && <p role="status" className={css.note}>The inbox reads through GitHub, GitLab &amp; Gitea, which is off. Turn it on under Settings &gt; Git.</p>}
 
       {/* The reason is below the list, which can be long. */}
       {failed.length > 0 && <p role="status" className={css.error}>Could not read {failed.map(nameOf).join(', ')}. The reason is below, under Repositories.</p>}

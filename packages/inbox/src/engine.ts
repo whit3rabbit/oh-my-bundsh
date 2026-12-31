@@ -1,4 +1,4 @@
-/** The services `bundshForgeEvents` of @bundsh/forge and `bundshKanbanCards` of @bundsh/kanban. Plugins never import each other, so their types are repeated here. */
+/** The services `bundshForgeEvents` of @bundsh/git and `bundshKanbanCards` of @bundsh/kanban. Plugins never import each other, so their types are repeated here. */
 import type { CardText } from './card.ts'
 import type { Repository } from './shared.ts'
 
@@ -57,10 +57,10 @@ export interface Engine {
     list(): readonly { readonly id: string; readonly title: string; readonly defaultEnvironmentId: string }[]
   }
 }
-/** The service of @bundsh/worktree, which is off unless the user turned it on. */
+/** The service of @bundsh/git (worktrees enabled by default). */
 export interface Worktrees { create(agent: AgentLike, request: object, signal: AbortSignal): Promise<{ readonly path: string; readonly branch: string; readonly baseCommit: string }> }
 
-/** The service `bundshForgeBot` of @bundsh/forge: what may be sent as the separate account. It keeps the token to itself. */
+/** The service `bundshForgeBot` of @bundsh/git: what may be sent as the separate account. It keeps the token to itself. */
 export interface Proposal {
   readonly target: string
   readonly ahead: number

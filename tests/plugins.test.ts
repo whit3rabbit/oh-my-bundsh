@@ -138,7 +138,7 @@ describe('turning a plugin on or off', () => {
     const file = join(profile, 'cordis.patch.yml')
     const scope = join(profile, 'node_modules/@bundsh')
     const mine = '# mine\n- id: bundsh-banner\n  disabled: true\n'
-    writeFileSync(file, `${mine}- id: bundsh-rewind\n  disabled: true\n- id: bundsh-speed\n  disabled: true\n- id: bundsh-stats\n  disabled: true\n`)
+    writeFileSync(file, `${mine}- id: bundsh-rewind\n  disabled: true\n- id: bundsh-speed\n  disabled: true\n- id: bundsh-stats\n  disabled: true\n- id: bundsh-git-settings\n  disabled: true\n- id: bundsh-forge\n  disabled: true\n- id: bundsh-worktree\n  disabled: true\n`)
     symlinkSync(join(profile, 'gone'), join(scope, 'speed'), 'junction')
     // The user's own package of that name.
     mkdirSync(join(scope, 'stats'))
@@ -146,14 +146,15 @@ describe('turning a plugin on or off', () => {
     expect(stdout).toMatch(/^on +commands /mu)
     expect(stdout).toMatch(/^on +context /mu)
     expect(stdout).toMatch(/^on +session-info /mu)
+    expect(stdout).toMatch(/^on +git /mu)
     expect(stdout).toMatch(/^off +banner /mu)
     expect(stderr).not.toContain('not found')
     expect(readFileSync(file, 'utf8')).toBe(mine)
     expect(readdirSync(scope)).not.toContain('speed')
     expect(existsSync(join(scope, 'stats'))).toBe(true)
-    for (const name of ['speed', 'bundsh-speed', '@bundsh/speed']) {
+    for (const [name, target] of [['speed', 'context'], ['bundsh-speed', 'context'], ['@bundsh/speed', 'context'], ['git-settings', 'git'], ['forge', 'git'], ['worktree', 'git']] as const) {
       const { code, stderr } = await bundsh(env, 'plugin', 'disable', name)
-      expect([name, code, stderr]).toEqual([name, 1, expect.stringContaining('speed is part of context now')])
+      expect([name, code, stderr]).toEqual([name, 1, expect.stringContaining(`${name.replace(/^(?:@bundsh\/|bundsh-)/u, '')} is part of ${target} now`)])
     }
     expect((await bundsh(env, 'plugin', 'disable', 'constructor')).stderr).toContain('no plugin named "constructor"')
     expect(readFileSync(file, 'utf8')).toBe(mine)

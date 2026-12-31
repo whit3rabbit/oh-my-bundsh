@@ -1,15 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="958" viewBox="0 0 960 958" role="img" aria-labelledby="title desc">
-  <title id="title">38 bundled plugins</title>
-  <desc id="desc">31 plugins start enabled. Worktree, forge, inbox, pet, genui, auto, and ssl-inspection are off by default.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="896" viewBox="0 0 960 896" role="img" aria-labelledby="title desc">
+  <title id="title">36 bundled plugins</title>
+  <desc id="desc">31 plugins start enabled. Inbox, pet, genui, auto, and ssl-inspection are off by default.</desc>
   <style>
     text { font: 18px Arial, sans-serif; fill: #402536 }
     .heading { font: bold 24px Georgia, serif; fill: #91381e }
     .name { font: bold 17px Menlo, Consolas, monospace }
     .label { font: bold 16px Arial, sans-serif; letter-spacing: 1.4px }
   </style>
-  <rect width="960" height="958" rx="16" fill="#fff4da"/>
+  <rect width="960" height="896" rx="16" fill="#fff4da"/>
   <path fill="#402536" d="M0 16Q0 0 16 0H944Q960 0 960 16V76H0Z"/>
-  <text x="30" y="50" style="font:bold 35px Georgia,serif;fill:#fff4da">38 bundled plugins</text>
+  <text x="30" y="50" style="font:bold 35px Georgia,serif;fill:#fff4da">36 bundled plugins</text>
   <g transform="translate(667 22)">
     <rect width="55" height="32" rx="16" fill="#ffbb43"/>
     <circle cx="39" cy="16" r="11" fill="#402536"/>
@@ -49,7 +49,7 @@
     <g transform="translate(0 133) scale(0.7222)" fill="none"><defs><linearGradient id="a19" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#FFB27A"/><stop offset="1" stop-color="#D8573A"/></linearGradient></defs><path d="M18 5C10.8 5 5 10.7 5 17.8C5 25 10.8 31 18 31C20 31 21 29.8 21 28.3C21 26.4 19.6 25.9 19.6 24.2C19.6 22.7 20.8 21.7 22.4 21.7H25.4C28.7 21.7 31 19.3 31 16.2C31 9.8 25.2 5 18 5Z" fill="url(#a19)"/><circle cx="11.5" cy="18" r="2.2" fill="#fff"/><circle cx="14" cy="11.8" r="2.2" fill="#fff"/><circle cx="20.6" cy="10.4" r="2.2" fill="#fff"/><circle cx="25.6" cy="14.8" r="2.2" fill="#fff"/></g><text x="36" y="152"><tspan class="name">themes</tspan><tspan x="202">Change the app’s colors</tspan></text>
     <g transform="translate(0 169) scale(0.7222)" fill="none"><defs><linearGradient id="a20" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b20" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><rect x="6" y="7" width="24" height="10" rx="5" fill="url(#a20)"/><circle cx="25" cy="12" r="3.2" fill="#fff"/><rect x="7.2" y="20.2" width="21.6" height="7.6" rx="3.8" stroke="url(#b20)" stroke-width="2.4"/><circle cx="11.6" cy="24" r="2" fill="#4BD3BC"/></g><text x="36" y="188"><tspan class="name">gallery</tspan><tspan x="202">Preview and switch plugins</tspan></text>
     <g transform="translate(0 205) scale(0.7222)" fill="none"><defs><linearGradient id="a21" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b21" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><path d="M10 6V30.5" stroke="url(#b21)" stroke-width="3" stroke-linecap="round"/><path d="M12.5 8H28.5L24.5 14L28.5 20H12.5V8Z" fill="url(#a21)"/></g><text x="36" y="224"><tspan class="name">banner</tspan><tspan x="202">Show version at startup</tspan></text>
-    <g transform="translate(0 241) scale(0.7222)" fill="none"><defs><linearGradient id="a94" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b94" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><circle cx="12" cy="13" r="7" stroke="url(#a94)" stroke-width="4"/><path d="M17 18L28.5 29.5M24 25L27.5 21.5" stroke="url(#a94)" stroke-width="4" stroke-linecap="round"/><circle cx="27" cy="9" r="4" fill="url(#b94)"/></g><text x="36" y="260"><tspan class="name">git-settings</tspan><tspan x="202">Set name, keys and tokens</tspan></text>
+    <g transform="translate(0 241) scale(0.7222)" fill="none"><defs><linearGradient id="a94" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b94" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><path d="M9 11V25M17 9H22C25 9 27 11 27 14V18M20.5 5.500L17 9L20.500 12.500" stroke="#6E9BF5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="9" r="4" fill="url(#a94)"/><circle cx="9" cy="27" r="4" fill="url(#a94)"/><circle cx="26" cy="25" r="7" fill="url(#b94)"/><path d="M22.800 25.200L25.200 27.500L29.300 22.900" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g><text x="36" y="260"><tspan class="name">git</tspan><tspan x="202">Config, worktrees and PRs</tspan></text>
   </g>
   <g transform="translate(500 466)">
     <text class="heading">Agents and sessions</text>
@@ -61,40 +61,30 @@
     <g transform="translate(0 169) scale(0.7222)" fill="none"><defs><linearGradient id="a26" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b26" x1="27" y1="22" x2="27" y2="32" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><g stroke="url(#a26)" stroke-width="2.6"><circle cx="17" cy="17" r="12"/><ellipse cx="17" cy="17" rx="5" ry="12"/><path d="M5 17.01L29 17"/></g><circle cx="27" cy="27" r="5" fill="url(#b26)"/></g><text x="36" y="188"><tspan class="name">network</tspan><tspan x="202">Audit what goes online</tspan></text>
     <g transform="translate(0 205) scale(0.7222)" fill="none"><defs><linearGradient id="a27" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient></defs><rect x="5.5" y="8" width="25" height="19" rx="3.5" fill="url(#a27)"/><path d="M9.5 18H13L15.5 13L19 22.5L21 18H23" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28.5" cy="9" r="4" fill="#4BE0B8"/></g><text x="36" y="224"><tspan class="name">herdr</tspan><tspan x="202">Check status from Herdr</tspan></text>
     <g transform="translate(0 241) scale(0.7222)" fill="none"><defs><linearGradient id="a90" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b90" x1="26" y1="5" x2="26" y2="15" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><path d="M18 7a8 8 0 0 0-8 8v5l-3 5h22l-3-5v-5a8 8 0 0 0-8-8z" fill="url(#a90)"/><path d="M14.5 28a3.6 3.6 0 0 0 7 0z" fill="url(#a90)"/><circle cx="26" cy="10" r="5" fill="url(#b90)" stroke="#fff" stroke-width="1.5"/></g><text x="36" y="260"><tspan class="name">notify</tspan><tspan x="202">Hear when you are needed</tspan></text>
-    <g transform="translate(0 277) scale(0.7222)" fill="none"><defs><linearGradient id="a91" x1="18" y1="8" x2="18" y2="29" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b91" x1="25" y1="19" x2="25" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><path d="M5 11a3 3 0 0 1 3-3h6l3 3.500h11a3 3 0 0 1 3 3V26a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Z" fill="url(#a91)"/><circle cx="26" cy="25" r="7" fill="url(#b91)"/><path d="m23 24 3 3 3-3" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g><text x="36" y="296"><tspan class="name">project-picker</tspan><tspan x="202">Pick project and branch</tspan></text>
+    <g transform="translate(0 277) scale(0.7222)" fill="none"><defs><linearGradient id="a97" x1="18" y1="8" x2="18" y2="29" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b97" x1="25" y1="19" x2="25" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><path d="M5 11a3 3 0 0 1 3-3h6l3 3.500h11a3 3 0 0 1 3 3V26a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3Z" fill="url(#a97)"/><circle cx="26" cy="25" r="7" fill="url(#b97)"/><path d="m23 24 3 3 3-3" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g><text x="36" y="296"><tspan class="name">project-picker</tspan><tspan x="202">Pick project and branch</tspan></text>
   </g>
-  <g transform="translate(0 24)">
-  <path fill="#ffcc72" d="M0 770H960V918Q960 934 944 934H16Q0 934 0 918Z"/>
-  <text x="30" y="846" class="label">7 OFF BY</text>
-  <text x="30" y="870" class="label">DEFAULT</text>
-  <path stroke="#ad6638" d="M132 792V912"/>
-  <g transform="translate(140 814)">
-    <g transform="translate(0 -19) scale(0.7222)" fill="none"><defs><linearGradient id="a28" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b28" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><path d="M11 10V26M11 20C11 16 25 19 25 13" stroke="#6E9BF5" stroke-width="2.6" stroke-linecap="round" fill="none"/><circle cx="11" cy="9" r="4" fill="url(#a28)"/><circle cx="11" cy="27" r="4" fill="url(#a28)"/><circle cx="25" cy="11" r="4" fill="url(#b28)"/></g><text x="34" class="name">worktree</text>
-    <text y="31" style="font-size:14px">Isolate Git changes</text>
-  </g>
-  <g transform="translate(340 814)">
-    <g transform="translate(0 -19) scale(0.7222)" fill="none"><defs><linearGradient id="a96" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b96" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><path d="M9 11V25M17 9H22C25 9 27 11 27 14V18M20.5 5.500L17 9L20.500 12.500" stroke="#6E9BF5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="9" r="4" fill="url(#a96)"/><circle cx="9" cy="27" r="4" fill="url(#a96)"/><circle cx="26" cy="25" r="7" fill="url(#b96)"/><path d="M22.800 25.200L25.200 27.500L29.300 22.900" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g><text x="34" class="name">forge</text>
-    <text y="31" style="font-size:14px">PRs and MRs</text>
-  </g>
-  <g transform="translate(540 814)">
+  <path fill="#ffcc72" d="M0 794H960V880Q960 896 944 896H16Q0 896 0 880Z"/>
+  <text x="30" y="838" class="label">5 OFF BY</text>
+  <text x="30" y="862" class="label">DEFAULT</text>
+  <path stroke="#ad6638" d="M132 812V878"/>
+  <g transform="translate(146 838)">
     <g transform="translate(0 -19) scale(0.7222)" fill="none"><defs><linearGradient id="a95" x1="18" y1="6" x2="18" y2="30" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b95" x1="18" y1="5" x2="18" y2="20" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><path d="M9.5 8h17l4.5 12v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-7z" fill="url(#a95)"/><path d="M5 20h7.5a5.5 5.5 0 0 0 11 0H31v1.5h-6.2a7 7 0 0 1-13.6 0H5z" fill="#fff" fill-opacity=".9"/><circle cx="27" cy="9" r="5" fill="url(#b95)"/></g><text x="34" class="name">inbox</text>
-    <text y="31" style="font-size:14px">See who asks for you</text>
+    <text y="27" style="font-size:14px">See who asks for you</text>
   </g>
-  <g transform="translate(740 814)">
+  <g transform="translate(312 838)">
     <g transform="translate(0 -19) scale(0.7222)" fill="none"><defs><linearGradient id="a29" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b29" x1="18" y1="4" x2="18" y2="12" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><path d="M20 11C20 7 16.5 5 14.5 6.5M20 11C20 7 23.500 5 25.500 6.500" stroke="url(#b29)" stroke-width="2.4" stroke-linecap="round"/><path d="M4 9.500C6.500 9 8 10 8.500 12C9.500 10.500 11 10 12.500 10.500C12.500 13 11.500 14.500 10 15.500L10 18L7 18C7 14.500 4 13 4 9.500Z" fill="url(#a29)"/><rect x="6" y="13" width="25" height="17" rx="8.500" fill="url(#a29)"/><path d="M9.500 25H27.500C26 28.500 24 30 21.500 30H15.500C13 30 11 28.500 9.500 25Z" fill="#D6EEFF"/><circle cx="15" cy="19" r="1.700" fill="#fff"/><circle cx="23" cy="19" r="1.700" fill="#fff"/></g><text x="34" class="name">pet</text>
-    <text y="31" style="font-size:14px">Watch sessions</text>
+    <text y="27" style="font-size:14px">Watch sessions</text>
   </g>
-  <g transform="translate(140 874)">
+  <g transform="translate(446 838)">
     <g transform="translate(0 -19) scale(0.7222)" fill="none"><defs><linearGradient id="a30" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b30" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><rect x="5" y="6" width="26" height="24" rx="5" fill="url(#a30)"/><path d="M11 18V21M16 13V21M21 15.5V21" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M10 26H26" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/><circle cx="21" cy="26" r="3" fill="url(#b30)" stroke="#fff" stroke-width="1.5"/></g><text x="34" class="name">genui</text>
-    <text y="31" style="font-size:14px">Get answers as cards</text>
+    <text y="27" style="font-size:14px">Get answers as cards</text>
   </g>
-  <g transform="translate(340 874)">
+  <g transform="translate(612 838)">
     <g transform="translate(0 -19) scale(0.7222)" fill="none"><defs><linearGradient id="a31" x1="18" y1="5" x2="18" y2="31" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient></defs><path d="M18 5.5L28.5 9V17C28.5 23.3 24.2 28.6 18 30.5C11.8 28.6 7.5 23.3 7.5 17V9L18 5.5Z" fill="url(#a31)"/><path d="M19.6 10.5L13.2 19H17.2L16.2 25L22.8 16.4H18.7L19.6 10.5Z" fill="#fff"/></g><text x="34" class="name">auto</text>
-    <text y="31" style="font-size:14px">Flag risky calls</text>
+    <text y="27" style="font-size:14px">Flag risky calls</text>
   </g>
-  <g transform="translate(540 874)">
+  <g transform="translate(742 838)">
     <g transform="translate(0 -19) scale(0.7222)" fill="none"><defs><linearGradient id="a93" x1="18" y1="4" x2="18" y2="32" gradientUnits="userSpaceOnUse"><stop stop-color="#7AC2FF"/><stop offset="1" stop-color="#4A65E8"/></linearGradient><linearGradient id="b93" x1="24" y1="18" x2="24" y2="33" gradientUnits="userSpaceOnUse"><stop stop-color="#6FF0C8"/><stop offset="1" stop-color="#2FB7B0"/></linearGradient></defs><path d="M16 4.5L27 8.5V16C27 23 22.5 28 16 31C9.5 28 5 23 5 16V8.5Z" stroke="url(#a93)" stroke-width="2.6" stroke-linejoin="round"/><circle cx="22" cy="22" r="6" fill="#fff" stroke="url(#b93)" stroke-width="2.6"/><path d="M26.5 26.5L31.5 31.5" stroke="url(#b93)" stroke-width="3" stroke-linecap="round"/></g><text x="36" class="name">ssl-inspection</text>
-    <text y="31" style="font-size:14px">See HTTPS traffic</text>
-  </g>
+    <text y="27" style="font-size:14px">See HTTPS traffic</text>
   </g>
 </svg>

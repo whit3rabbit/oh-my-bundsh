@@ -380,7 +380,7 @@ export function registerSpawnTools(ctx: Context): DispatchSpawner {
       if (fork) await assertForkable(parent)
       let note: string | undefined
       // Nobody asked for a worktree, so a directory that cannot have one must not stop the task. The service is there for
-      // the user's own choice too. Only the tools of @bundsh/worktree say that agents may use worktrees unasked.
+      // the user's own choice too. Only the worktree tools of @bundsh/git say that agents may use worktrees unasked.
       const unasked = ctx.tools.getRegistration('enter_worktree', parent) !== undefined
       if (args.worktree === undefined && !hasWorktreeOptions && worktrees !== undefined && unasked) {
         const obstacle = await worktreeObstacle(worktrees, parent, signal)
@@ -506,7 +506,7 @@ export function registerSpawnTools(ctx: Context): DispatchSpawner {
       fork: forkParameter,
       worktree: {
         type: 'boolean',
-        description: 'Run the child in an isolated Git worktree without moving the parent session. The worktree starts from a commit: uncommitted changes stay behind. Defaults to true when the worktree plugin is enabled and this checkout can have one.',
+        description: 'Run the child in an isolated Git worktree without moving the parent session. The worktree starts from a commit: uncommitted changes stay behind. Defaults to true when the tool `enter_worktree` is on and this checkout can have one.',
       },
       base_branch: {
         type: 'string',
