@@ -9,6 +9,7 @@ import workerCode from 'bundsh:worker'
 import { FENCE, WASM_ROUTE } from '../shared.ts'
 import { CardFence, type CardInjected } from './Card.tsx'
 import { Evaluator } from './evaluator.ts'
+import { visible } from './visible.ts'
 
 export const inject = ['slots', 'sessions']
 
@@ -37,7 +38,10 @@ export function apply(ctx: Context): void {
     inject: (sessionId): CardInjected => ({
       sessionId,
       evaluator,
-      draft: (text) => {
+      draft: (messages) => {
+        // Here, because everything that a card writes into the message box passes this function.
+        const text = messages.map(visible).filter(message => message.trim() !== '').join('\n\n')
+        if (text === '') return true
         const scope = ctx.sessions.scope(sessionId)
         const binding = ctx.sessions.binding(sessionId)
         const conversation = scope?.get('conversation')
