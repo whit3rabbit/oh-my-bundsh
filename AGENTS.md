@@ -66,7 +66,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `themes` | **Settings > Themes** and the format [`bundsh-theme/v1`](docs/themes.md). Never keep or send the text of a theme's value, only what `hex()` or `parseRadius()` wrote. It must refuse main text that cannot be read, which could hide an approval |
 | `thinking` | `/effort`, a control in the composer and a shortcut for the thinking effort |
 | `tool-ast` | `ast_grep` and `ast_edit` |
-| `worktree` | Turns on the engine's worktree tools. Off by default. Keep `retainOnArchive`: the engine's cleanup runs the repository's Git filters outside the sandbox |
+| `worktree` | Turns on the engine's worktree tools. Off by default. Keep `retainOnArchive`: the engine's cleanup deletes files that Git ignores, such as `.env`, and runs the repository's Git filters, though in the sandbox |
 
 | Test | Covers |
 | --- | --- |
