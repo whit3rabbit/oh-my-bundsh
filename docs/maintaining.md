@@ -90,6 +90,7 @@ The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.
 5. Check that the pinned engine is the newest finished `-privacy` release: `bun scripts/engine.ts pin --check`. The release fails otherwise.
 6. Check that every package in the table above is on npm, with `npm view <name> version`. A new one must be [added by hand](#add-a-package-to-npm) first.
 7. Merge when the checks of the pull request pass. They pack and install on all five systems too, if it changes one of the paths in `release.yml`. A version change does.
+8. Check that the network plugin can still read connections on macOS and Windows. The release does not wait for that: `gh run list --workflow network-readers.yml --branch main --limit 1` must show a run that passed. It runs only when its files change, so an old run is fine. If GitHub had no Mac for it, start it again with `gh workflow run network-readers.yml`, or run `bun test ./tests/network-readers.test.ts` on your own Mac.
 
 ### The tag publishes
 
