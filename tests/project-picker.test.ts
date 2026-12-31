@@ -98,12 +98,12 @@ test.skipIf(windows)('says when the folder cannot be made', async () => {
 }, 60_000)
 
 test.skipIf(windows)('without Git there is no worktree control, and the rest still starts', async () => {
-  // The programs that bundsh itself needs, but no Git.
+  // Only the program that bundsh itself needs. Not `/bin`: on Linux it is a link to `/usr/bin`, which has Git.
   const bin = temp()
   writeFileSync(join(bin, 'bun'), `#!/bin/sh\nexec '${process.execPath}' "$@"\n`)
   chmodSync(join(bin, 'bun'), 0o755)
   const home = temp()
-  await open(freshEnv({ HOME: home, PATH: [bin, '/bin'].join(':') }), async (page, get) => {
+  await open(freshEnv({ HOME: home, PATH: bin }), async (page, get) => {
     expect(page).toContain('@bundsh/project-picker')
     expect(page).not.toContain('@deepseek-ai/dsh-client-ui-worktree')
     expect((await get(NO_PROJECT_ROUTE, { method: 'POST' })).status).toBe(200)
