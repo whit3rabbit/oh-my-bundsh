@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+## [0.0.8] - 2026-12-31
+
+Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, sign-ins with a subscription instead of an API key, more themes and backgrounds, and a proxy that shows what other programs send. The engine is new, and sessions start in its Agent Mode.
+
 ### Added
 
 - **Subscription sign-ins** in **Settings > Providers**: use a plan instead of an API key. The engine signs in to OpenAI Codex (ChatGPT), GitHub Copilot, xAI and Kimi For Coding, and bundsh to MiniMax Coding Plan, Kilo Code, Cline, Mistral Vibe, Openference and InfCode. Each one first says what the provider may do about use outside its own tool, and starts only after you accept that. The sign-ins of bundsh were not tested with real accounts yet. [How it works](packages/providers/README.md#subscription-sign-ins)
@@ -249,6 +253,7 @@ The first release, with engine `v0.4.0-rc.1-bun1.5.0-privacy`.
 - 22 plugins, of which `auto` and `worktree` are off at first. The [README](https://github.com/whit3rabbit/oh-my-bundsh/tree/v0.0.1#included-plugins) says what each one does
 - The engine's browser, on by default, and its Computer Use on macOS, off by default
 
+[0.0.8]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.4...v0.0.5
