@@ -1,10 +1,17 @@
-/** Zero-dependency ZIP reader using node:zlib. Supports Stored (0) and Deflate (8) with strict safety checks. */
+/**
+ * Zero-dependency ZIP reader using node:zlib. Supports Stored (0) and Deflate (8) with strict safety checks.
+ * `themes` and `pet` have a copy, because plugins cannot import each other. Change it in `skills-manager` first.
+ */
 import { inflateRawSync } from 'node:zlib'
 
 export const MAX_ZIP_ARCHIVE_BYTES = 32 * 1024 * 1024
 export const MAX_ZIP_UNPACKED_BYTES = 64 * 1024 * 1024
 export const MAX_ZIP_ENTRIES = 1000
 export const MAX_ZIP_PATH_LENGTH = 512
+
+/** The most that is read, in bytes. A file from a stranger can say anything about its size, so what comes out is counted. */
+export interface ZipLimits { archive: number; unpacked: number; entries: number }
+const LIMITS: ZipLimits = { archive: MAX_ZIP_ARCHIVE_BYTES, unpacked: MAX_ZIP_UNPACKED_BYTES, entries: MAX_ZIP_ENTRIES }
 
 const EOCD_SIG = 0x06054b50
 const CENTRAL_SIG = 0x02014b50
@@ -56,9 +63,9 @@ function findEocd(view: DataView, length: number): number {
   throw new Error('Not a valid ZIP archive (end of central directory not found).')
 }
 
-export function readZip(bytes: Uint8Array): Map<string, ArchiveFile> {
-  if (bytes.byteLength > MAX_ZIP_ARCHIVE_BYTES) {
-    throw new Error(`ZIP archive exceeds the ${MAX_ZIP_ARCHIVE_BYTES / 1024 / 1024} MB limit.`)
+export function readZip(bytes: Uint8Array, limits: ZipLimits = LIMITS): Map<string, ArchiveFile> {
+  if (bytes.byteLength > limits.archive) {
+    throw new Error(`ZIP archive exceeds the ${limits.archive / 1024 / 1024} MB limit.`)
   }
   if (bytes.byteLength < 22) throw new Error('ZIP archive is too small or corrupted.')
 
@@ -76,8 +83,8 @@ export function readZip(bytes: Uint8Array): Map<string, ArchiveFile> {
   if (totalEntries === 0xffff || cdOffset === 0xffffffff || cdSize === 0xffffffff) {
     throw new Error('ZIP64 archives are not supported.')
   }
-  if (totalEntries > MAX_ZIP_ENTRIES) {
-    throw new Error(`ZIP archive contains more than ${MAX_ZIP_ENTRIES} entries.`)
+  if (totalEntries > limits.entries) {
+    throw new Error(`ZIP archive contains more than ${limits.entries} entries.`)
   }
   if (cdOffset + cdSize > bytes.byteLength) {
     throw new Error('ZIP central directory extends past the end of the file.')
@@ -117,8 +124,8 @@ export function readZip(bytes: Uint8Array): Map<string, ArchiveFile> {
     const path = validateArchivePath(rawName)
     if (isDir || path === '') continue
 
-    if (uncompressedSize > MAX_ZIP_UNPACKED_BYTES || unpackedTotal + uncompressedSize > MAX_ZIP_UNPACKED_BYTES) {
-      throw new Error(`ZIP archive exceeds the ${MAX_ZIP_UNPACKED_BYTES / 1024 / 1024} MB unpacked limit.`)
+    if (uncompressedSize > limits.unpacked || unpackedTotal + uncompressedSize > limits.unpacked) {
+      throw new Error(`ZIP archive exceeds the ${limits.unpacked / 1024 / 1024} MB unpacked limit.`)
     }
     if (localOffset + 30 > bytes.byteLength || view.getUint32(localOffset, true) !== LOCAL_SIG) {
       throw new Error(`ZIP local file header is damaged for ${path}.`)
@@ -135,10 +142,10 @@ export function readZip(bytes: Uint8Array): Map<string, ArchiveFile> {
       if (compressedSize !== uncompressedSize) throw new Error(`ZIP stored entry size mismatch for ${path}.`)
       data = new Uint8Array(compressed)
     } else if (method === 8) {
-      const remaining = MAX_ZIP_UNPACKED_BYTES - unpackedTotal
+      const remaining = limits.unpacked - unpackedTotal
       if (remaining === 0) {
         const probe = new Uint8Array(inflateRawSync(compressed, { maxOutputLength: 1 }))
-        if (probe.byteLength > 0) throw new Error(`ZIP archive exceeds the ${MAX_ZIP_UNPACKED_BYTES / 1024 / 1024} MB unpacked limit.`)
+        if (probe.byteLength > 0) throw new Error(`ZIP archive exceeds the ${limits.unpacked / 1024 / 1024} MB unpacked limit.`)
         data = probe
       } else {
         data = new Uint8Array(inflateRawSync(compressed, { maxOutputLength: remaining }))
@@ -148,8 +155,8 @@ export function readZip(bytes: Uint8Array): Map<string, ArchiveFile> {
     }
 
     unpackedTotal += data.byteLength
-    if (unpackedTotal > MAX_ZIP_UNPACKED_BYTES) {
-      throw new Error(`ZIP archive exceeds the ${MAX_ZIP_UNPACKED_BYTES / 1024 / 1024} MB unpacked limit.`)
+    if (unpackedTotal > limits.unpacked) {
+      throw new Error(`ZIP archive exceeds the ${limits.unpacked / 1024 / 1024} MB unpacked limit.`)
     }
     files.set(path, { data, executable: UNIX_HOSTS.includes(host) && ((externalAttr >>> 16) & 0o100) !== 0 })
   }

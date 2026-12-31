@@ -3,7 +3,6 @@ import * as fs from 'node:fs'
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { devNull, homedir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
-import { deflateRawSync } from 'node:zlib'
 import {
   buildStateView,
   createSkill,
@@ -26,6 +25,7 @@ import { readZip } from '../packages/skills-manager/src/zip.ts'
 import { buildClient } from '../scripts/build-skills-manager.ts'
 import { buildRunner } from '../scripts/build-skills-runner.ts'
 import { bundsh, freshEnv, launch, open, packages, runAgents, scripted, temp, type App } from './helpers.ts'
+import { makeZip } from './make-zip.ts'
 
 const skillDoc = (name: string, desc = `Description for ${name}`, body = `BODY-${name}`): string =>
   `---\nname: ${name}\ndescription: ${desc}\n---\n${body}\n`
@@ -36,60 +36,6 @@ function saveFiles(root: string, files: Record<string, string>): void {
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, content, 'utf8')
   }
-}
-
-/** Build a minimal ZIP buffer with stored (method 0) or deflated (method 8) entries. */
-function makeZip(entries: { name: string; data: string | Uint8Array; method?: 0 | 8; externalAttr?: number; madeBy?: number }[]): Uint8Array {
-  const localParts: Buffer[] = []
-  const centralParts: Buffer[] = []
-  let offset = 0
-  for (const entry of entries) {
-    const raw = typeof entry.data === 'string' ? Buffer.from(entry.data, 'utf8') : Buffer.from(entry.data)
-    const method = entry.method ?? 0
-    const comp = method === 8 ? deflateRawSync(raw) : raw
-    const nameBuf = Buffer.from(entry.name, 'utf8')
-
-    const local = Buffer.alloc(30)
-    local.writeUInt32LE(0x04034b50, 0)
-    local.writeUInt16LE(20, 4)
-    local.writeUInt16LE(0, 6)
-    local.writeUInt16LE(method, 8)
-    local.writeUInt32LE(0, 14) // crc unused by reader
-    local.writeUInt32LE(comp.length, 18)
-    local.writeUInt32LE(raw.length, 22)
-    local.writeUInt16LE(nameBuf.length, 26)
-    local.writeUInt16LE(0, 28)
-    localParts.push(local, nameBuf, comp)
-
-    const central = Buffer.alloc(46)
-    central.writeUInt32LE(0x02014b50, 0)
-    central.writeUInt16LE(entry.madeBy ?? 0x0314, 4)
-    central.writeUInt16LE(20, 6)
-    central.writeUInt16LE(0, 8)
-    central.writeUInt16LE(method, 10)
-    central.writeUInt32LE(0, 16)
-    central.writeUInt32LE(comp.length, 20)
-    central.writeUInt32LE(raw.length, 24)
-    central.writeUInt16LE(nameBuf.length, 28)
-    central.writeUInt16LE(0, 30)
-    central.writeUInt16LE(0, 32)
-    central.writeUInt32LE(entry.externalAttr ?? 0, 38)
-    central.writeUInt32LE(offset, 42)
-    centralParts.push(central, nameBuf)
-
-    offset += local.length + nameBuf.length + comp.length
-  }
-  const cd = Buffer.concat(centralParts)
-  const eocd = Buffer.alloc(22)
-  eocd.writeUInt32LE(0x06054b50, 0)
-  eocd.writeUInt16LE(0, 4)
-  eocd.writeUInt16LE(0, 6)
-  eocd.writeUInt16LE(entries.length, 8)
-  eocd.writeUInt16LE(entries.length, 10)
-  eocd.writeUInt32LE(cd.length, 12)
-  eocd.writeUInt32LE(offset, 16)
-  eocd.writeUInt16LE(0, 20)
-  return new Uint8Array(Buffer.concat([...localParts, cd, eocd]))
 }
 
 describe('token-count', () => {
@@ -118,6 +64,12 @@ describe('zip reader', () => {
     const files = readZip(zip)
     expect([...files.keys()].sort()).toEqual(['my-skill/SKILL.md', 'my-skill/notes.txt'])
     expect(new TextDecoder().decode(files.get('my-skill/notes.txt')?.data)).toBe('hello')
+  })
+
+  test('themes and pet have the same reader', () => {
+    // Plugins cannot import each other, so these have a copy. Change it here first.
+    const [mine, ...copies] = ['skills-manager', 'themes', 'pet'].map(name => readFileSync(join(packages, name, 'src/zip.ts'), 'utf8'))
+    for (const copy of copies) expect(copy === mine).toBe(true)
   })
 
   test('rejects traversal paths, absolute paths, and symlinks', () => {

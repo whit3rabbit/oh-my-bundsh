@@ -49,15 +49,15 @@ Ten come with it. The whale is ours (MIT). Biscuit, Chomp, Ember, Otto, Pinch, R
 - **What Petdex sees:** your IP address, and which pets you look at or download. `bundsh` loads the whole list and searches it on your computer, so Petdex does not see what you type.
 - **Check who made a pet.** Many show characters that belong to a company, and few name a license. Petdex's MIT license covers its code, not the pets.
 
-Downloads are in the `pets` folder of your `bundsh` home (`~/.bundsh`, or `BUNDSH_HOME`). A file is kept only if it is a picture in the right format, comes from Petdex's own server and is at most 8 MB.
+Downloads and imported pets are in the `pets` folder of your `bundsh` home (`~/.bundsh`, or `BUNDSH_HOME`). A file is kept only if it is a picture in the right format and at most 8 MB. A download must also come from Petdex's own server.
 
 Pets that you installed with Petdex's own tool (`npx petdex install <name>`) appear too. That tool is not ours, and has telemetry of its own.
 
 ### Your own
 
-Put a sheet in `~/.petdex/pets/<name>/spritesheet.png` or `~/.codex/pets/<name>/spritesheet.png`. WebP works too. Names have lowercase letters, digits and hyphens.
+Open **Settings > Pet** and press **Import a ZIP file**. It holds a `spritesheet.webp` or `spritesheet.png` and a `pet.json`, as the ZIP files of Petdex do. If you have a pet with that name, you are asked before it is replaced. This needs no connection.
 
-A sheet has 8 columns of 192x208 pixels and 9 rows, so it is 1536x1872. The rows are idle, moving right, moving left, waving, jumping, failed, waiting, working and reviewing. The 11 rows of version 2 (1536x2288) work, but the last two are not used. Files over 8 MB are ignored. A `pet.json` beside it with a `displayName` is optional.
+[How to make your own](../../docs/PETS.md) has the layout of the sheet, what each row is for, and the folders where pets can also be put by hand.
 
 ## What it costs
 

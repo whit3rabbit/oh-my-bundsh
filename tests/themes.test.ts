@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import { BUILTIN } from '../packages/themes/src/builtin.ts'
+import { unpack } from '../packages/themes/src/bundle.ts'
 import { BUILTIN_ANIMATIONS, BUILTIN_ATLAS } from '../packages/themes/src/animations.ts'
 import { ANIMATIONS, DEFAULT, EFFECTS, FITS, HIGHEST_FPS, MOST_BLUR, OVERLAYS, readAtlas, readChoice, sceneOf, type Atlas, type Choice } from '../packages/themes/src/background.ts'
 import { planFrames } from '../packages/themes/src/client/convert.ts'
@@ -16,6 +17,7 @@ import { type Preview, type State, type ThemeCard, ThemeLibrary } from '../packa
 import { MAX_THEMES, ThemeStore } from '../packages/themes/src/store.ts'
 import { buildClient } from '../scripts/build-themes.ts'
 import { type App, freshEnv, launch, packages, temp } from './helpers.ts'
+import { makeZip, type ZipEntry } from './make-zip.ts'
 
 const engineSource = join(import.meta.dir, '../upstream/dsh-bun/packages')
 const file = (value: unknown, name = 'theme.json'): ThemeFile => ({ name, text: typeof value === 'string' ? value : JSON.stringify(value) })
@@ -135,7 +137,7 @@ ${rules('.sidebar', tokens('#ff0000', '#00ff00'))}@media (max-width: 600px) { ${
 
   test('says what is wrong with a file that is none of these', () => {
     const refused: [ThemeFile[], string][] = [
-      [[], 'nothing to import'], [[file('  ')], 'nothing to import'], [[file('PK\u0003\u0004', 'a.zip')], 'ZIP'], [[file('{ "a": ')], 'not valid JSON'], [[file({ a: 1 })], 'not a theme format'],
+      [[], 'nothing to import'], [[file('  ')], 'nothing to import'], [[file('PK\u0003\u0004', 'theme')], 'does not end in .zip'], [[file('{ "a": ')], 'not valid JSON'], [[file({ a: 1 })], 'not a theme format'],
       [[file(template), file(template)], 'one theme at a time'], [[file('body { color: red }', 'a.css')], 'no background and text color'], [[file(`/*${'x'.repeat(2 * 1024 * 1024)}*/`, 'a.css')], '2 MB'],
     ]
     for (const [files, message] of refused) expect(() => importTheme(files), message).toThrow(message)
@@ -347,6 +349,93 @@ describe('backgrounds', () => {
     expect(parsed.background?.dark).toEqual({ picture })
     expect(left.sort()).toEqual(['background.dark.animation', 'background.dark.effect'])
   })
+})
+
+describe('a theme in a ZIP file', () => {
+  const zip = (entries: ZipEntry[], name = 'theme.zip'): ThemeFile => ({ name, text: data(Buffer.from(makeZip(entries)), 'application/zip') })
+  const entry = (name: string, content: unknown = theme()): ZipEntry => ({ name, data: typeof content === 'string' || content instanceof Uint8Array ? content : JSON.stringify(content), method: 8 })
+  const read = (...entries: ZipEntry[]): ReturnType<typeof importTheme> => importTheme(unpack([zip(entries)]))
+
+  test('names its pictures by their path, and comes out as if they were in it', () => {
+    const [still, side] = [png(8, 8), png(6, 6, [1, 2, 3])]
+    const background = (picture: string, atlas: string, own: string): object => ({ dark: { picture, overlay: 'rain', sidebar: { picture: own } }, light: { animation: { atlas, ...whaleFrames }, sidebar: 'page' } })
+    const wanted = importTheme([file(theme({ background: background(data(still), data(whale, 'image/webp'), data(side)) }))])
+    const files = [
+      entry('theme.json', theme({ background: background('backgrounds/dark.png', './backgrounds/whale.webp', 'side/dark.png') })),
+      // Two of the same name, and a preview that would be too large.
+      entry('backgrounds/dark.png', still), entry('side/dark.png', side), entry('backgrounds/whale.webp', whale), entry('preview.png', Buffer.alloc(10 * 1024 * 1024)), entry('LICENSE', 'MIT'), entry('README.md', '# Mine'),
+    ]
+    expect(read(...files)).toEqual(wanted)
+    expect(wanted.notes).toEqual([])
+    // As the Finder and GitHub pack it.
+    expect(read(...files.map(({ name, ...more }) => ({ name: `mine-main/${name}`, ...more })), entry('__MACOSX/mine-main/._theme.json', 'x'), entry('mine-main/.vscode/theme.json', '{}'))).toEqual(wanted)
+    // What the store keeps has the pictures in it.
+    expect(JSON.stringify(wanted.theme)).not.toContain('backgrounds/')
+  })
+
+  test('can be of every kind that is known, also our own export', () => {
+    expect(read(entry('mine.json')).theme.id).toBe('mine')
+    expect(read(entry('.omd-skin.json', { name: 'Omd', tokens: { common: {}, dark } })).source).toBe('Oh My DSH skin')
+    const css = rules(':root', tokens('#ffffff', '#111111')) + rules('[data-ds-dark-theme]', tokens('#101010', '#eeeeee'))
+    const skin = read(entry('paper/skin.json', { skinManifestVersion: 2, id: 'paper', name: 'Paper', contributes: { backgroundMedia: { dark: { type: 'image', src: 'assets/night.png' } } } }), entry('paper/skin.css', css), entry('paper/demo/other.css', 'body { color: red }'), entry('paper/assets/night.png', png(8, 8)))
+    expect(skin).toMatchObject({ source: 'Skin Center skin', theme: { id: 'paper', background: { dark: { picture: data(png(8, 8)) } } } })
+    expect(read(entry('skin.css', css)).source).toBe('stylesheet')
+  })
+
+  test('finds a picture whose name has an accent that is written as an escape', () => {
+    const text = JSON.stringify(theme({ background: { dark: { picture: 'n\u00e4chte.png' } } })).replace('\u00e4', '\\u00e4')
+    expect(text).toContain('n\\u00e4chte')
+    expect(read(entry('theme.json', text), entry('n\u00e4chte.png', png(8, 8))).theme.background?.dark?.picture).toStartWith('data:image/png;base64,')
+  })
+
+  test('says which picture is missing or not one, and never looks for it elsewhere', () => {
+    const notes = (picture: string, ...more: ZipEntry[]): string => {
+      const { theme: kept, notes } = read(entry('theme.json', theme({ colors: { dark }, background: { dark: { picture } } })), ...more)
+      expect(kept.background).toBeUndefined()
+      return notes.join()
+    }
+    for (const missing of ['a.png', '/etc/a.png', '../../a.png', 'C\\a.png']) expect(notes(missing)).toContain('a.png, which was not found')
+    for (const address of ['https://example.com/a.png', '//example.com/a.png', 'file:///a.png']) expect(notes(address, entry('a.png', png(8, 8)))).toContain('must be in the theme itself')
+    expect(notes('a.png', entry('a.png', '<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>'))).toContain('not a still PNG')
+    expect(notes('a.png', entry('a.png', Buffer.concat([png(8, 8), Buffer.alloc(LARGEST_PICTURE)])))).toContain('at most 4 MB')
+  })
+
+  test('finds a picture whose name differs only in case, or in how the system writes an accent', () => {
+    const named = (picture: string, inZip: string) => read(
+      { name: 'theme.json', data: JSON.stringify(theme({ background: { dark: { picture } } })) }, { name: inZip, data: png(20, 10) },
+    )
+    for (const [picture, inZip] of [['backgrounds/dark.png', 'backgrounds/Dark.PNG'], ['Dark.png', 'dark.png'], ['n\u00e4chte.png', 'na\u0308chte.png']] as const) {
+      const { theme: kept, notes } = named(picture, inZip)
+      expect(kept.background?.dark?.picture, `${picture} as ${inZip}`).toStartWith('data:image/png;base64,')
+      expect(notes.join(' ')).not.toContain('not found')
+    }
+  })
+
+  test('is refused if it holds no theme or several, or could do harm', () => {
+    expect(() => read(entry('readme.txt', 'x'))).toThrow('no theme')
+    expect(() => read(entry('a/theme.json'), entry('b/theme.json'))).toThrow('several themes')
+    expect(() => read(entry('nord.json'), entry('mine.json'))).toThrow('several themes')
+    expect(() => read(entry('theme.json', '{ "a": '))).toThrow('not valid JSON')
+    expect(() => read(entry('../theme.json'))).toThrow('Unsafe')
+    expect(() => read(entry('theme.json'), { ...entry('a.png', '/etc/passwd'), externalAttr: (0o120777 << 16) >>> 0 })).toThrow('Symlinks')
+    expect(() => read(entry('theme.json'), entry('zeros', Buffer.alloc(25 * 1024 * 1024)))).toThrow('24 MB')
+    expect(() => read(entry('theme.json'), ...Array.from({ length: 200 }, (_, i) => entry(`${i}`, 'x')))).toThrow('200 entries')
+    expect(() => unpack([zip([entry('theme.json')]), file(theme())])).toThrow('alone')
+    expect(() => unpack([{ name: 'a.zip', text: data(Buffer.from('not a ZIP file, only text'), 'application/zip') }])).toThrow('Not a valid ZIP')
+  })
+})
+
+test('the examples in docs/THEMES.md can be imported, and its limits are those of the code', () => {
+  const guide = readFileSync(join(packages, '../docs/THEMES.md'), 'utf8')
+  const examples = [...guide.matchAll(/^```json\n(\{.*?)^```$/gmsu)].map(match => match[1]!)
+  expect(examples).toHaveLength(2)
+  for (const example of examples) {
+    const picture = (name: string): ThemeFile => ({ name, text: data(png(8, 8)) })
+    const { notes, theme: read } = importTheme([file(example), picture('backgrounds/light.webp'), picture('backgrounds/dark.webp')])
+    expect(notes).toEqual([])
+    expect(read.id).toBe('harbor')
+  }
+  for (const name of [...COLORS, ...SYNTAX, ...RADII, ...EFFECTS, ...OVERLAYS, ...FITS]) expect(guide, name).toContain(`\`${name}\``)
 })
 
 describe('the themes that come with bundsh', () => {
@@ -581,6 +670,26 @@ test.concurrent('in the engine: a background picture goes in and out, and nothin
     })
     expect(Buffer.from(await answer.arrayBuffer()).equals(picture)).toBe(true)
     for (const id of ['', '..%2Fstate.json', '0'.repeat(64)]) expect((await send(`background?id=${id}`)).status).toBe(404)
+  })
+}, 60_000)
+
+test.concurrent('in the engine: a ZIP file is previewed, saved and used, also one as large as allowed', async () => {
+  const env = freshEnv()
+  const saved = join(env.BUNDSH_HOME as string, 'themes/zipped.theme.json')
+  // Pictures do not get smaller, so the padding is stored as it is.
+  const pack = (size: number): ThemeFile[] => [{ name: 'a.zip', text: data(Buffer.from(makeZip([
+    { name: 'theme.json', data: JSON.stringify(theme({ id: 'zipped', colors: { dark }, background: { dark: { picture: 'dark.png' } } })), method: 8 }, { name: 'dark.png', data: png(20, 10) }, { name: 'notes.txt', data: Buffer.alloc(size) },
+  ])), 'application/zip') }]
+  await use(launch({ env }), async ({ post, send }) => {
+    const files = pack(11 * 1024 * 1024 - 2000)
+    expect((await post<Preview>('inspect', { files })).data).toMatchObject({ card: { id: 'zipped', background: true }, notes: [expect.stringContaining('dark mode only')], replaces: false })
+    expect(existsSync(saved)).toBe(false)
+    expect((await post('import', { files })).ok).toBe(true)
+    expect(JSON.parse(readFileSync(saved, 'utf8')).background).toEqual({ dark: { picture: data(png(20, 10)) } })
+    expect((await post('select', { id: 'zipped' })).ok).toBe(true)
+    expect((await send(`background?id=${idOf(png(20, 10))}`)).status).toBe(200)
+    expect((await post<Preview>('inspect', { files })).data.replaces).toBe(true)
+    expect(await post('inspect', { files: pack(11 * 1024 * 1024) })).toMatchObject({ status: 400, error: expect.stringContaining('11 MB') })
   })
 }, 60_000)
 
