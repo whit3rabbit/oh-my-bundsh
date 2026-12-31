@@ -39,6 +39,8 @@ A task from `dispatch_task` or `/fork --ro` cannot change files, start helpers o
 
 **You cannot widen the task's permissions either.** `/permission` with a wider mode in its session answers with an error, because its shell commands, background jobs and programs would follow. A task that an older version let you widen is read-only again when it wakes. To let its work change files, use **Fork session** in the Web UI and widen the permissions of the fork (`/fork` in the task's session starts a task that is read-only too), or have its parent start a code task.
 
+**It can send messages only to the agents above it**, to which it reports anyway, and to read-only tasks that one of them started. A message wakes a helper that was done, and a code task that gets one may change files without asking you. So a read-only task that read a hostile page cannot have a code task do what it may not do itself. What the agents above it do with its report is up to them.
+
 **Read-only is about files.** The task may still use the web tools, and its commands may use the network. It can read any file that your session can read.
 
 ## Code tasks

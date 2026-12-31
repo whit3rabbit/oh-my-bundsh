@@ -33,6 +33,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 ### Fixed
 
 - Git: a discard, commit, push or other change in the Git tab goes only to the worktree on screen. Until now, when the agent had just read a file in another worktree, the change could land there and undo its work. If the session moved meanwhile, you see a message and nothing is changed
+- A read-only task can no longer send a message to a code task. Until now it could wake one that was done and have it change files, without asking you, for example after it read a hostile page. It still reaches the agents above it and read-only tasks beside it. [How it works](packages/dispatch/README.md#read-only-tasks)
 - Kanban: references to sessions and plugins, and names of skills such as `/deploy`, do nothing in what an agent wrote on a card. Until now, starting the card could add another session or a skill that you had not seen. They still work in what you write yourself. Cards that agents had changed are updated once at the first start. After that, an older bundsh can no longer open your boards. [How it works](packages/kanban/README.md#start-a-card)
 - Git: the graph marks the branch you are on, also when other branches are at the same commit
 - Git: unstaging a renamed file takes back both of its names. Until now the old one stayed staged as deleted
