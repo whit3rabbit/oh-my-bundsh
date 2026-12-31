@@ -73,6 +73,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `tests/smoke.test.ts` | The launcher, with the real engine |
 | `tests/plugins.test.ts` | The rules every plugin must meet. Covers a new package without a change |
 | `tests/<name>.test.ts` | What one plugin does. Every plugin must have one |
+| `tests/agent-mode.test.ts` | That our tools work from programs, and keep their limits, in the engine's default mode |
 | `tests/translations.test.ts` | That the Chinese README and Docker guide have the same structure, commands and links as the English ones |
 | `tests/helpers.ts` | `launch()` starts the Web UI. `runAgents()` runs an agent in it with a scripted model. Use it to test any tool, slash command or child agent |
 
@@ -102,7 +103,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **On a Mac, `/usr/bin/git` exists without Git**, and starting it opens Apple's installer. Look for the developer tools first, as `installed.ts` in `sidebar` does.
 - **Git behaves differently by version.** The README asks for 2.34, and `sidebar` refuses one older than 2.26, which has no `git config --show-scope`. With 2.34, one test of `sidebar-git.test.ts` fails: a switch in a partial clone leaves files out where a newer Git stops. After a change to `guard.ts`, also run that file with an older Git, such as that of Ubuntu 22.04 in Docker.
 - **bundsh brings no Git, on purpose.** Users get theirs, with its settings, sign-ins and security updates. The JavaScript and WebAssembly versions cover only a part of Git's commands, and would need the whole guard again. If one must be included, look at `dugite-native` first, which is the real Git for each system.
-- **In the engine's default mode the model has only the tool `run_code`.** Agent Mode (preset `ptc`) calls all other tools from a program, as `await tools.<name>({...})`. `runAgents()` uses `standard`, now called Legacy, unless a scenario names a `preset`. So a new tool also needs a scenario with `preset: 'ptc'`.
+- **In the engine's default mode the model has only the tool `run_code`.** Agent Mode (preset `ptc`) calls all other tools from a program, as `await tools.<name>({...})`. `runAgents()` uses `standard`, now called Legacy, unless a scenario names a `preset`. `tests/agent-mode.test.ts` checks that a program reaches every tool. A tool with a limit or an approval also needs a scenario there.
 - **`dispatch`, `code-review` and `inbox` name the preset `standard` on purpose.** The limits of `code-review` and `inbox` do not know `run_code`. If an engine drops `standard`, change those limits first, not only the name. `dispatch` handles `run_code`, because a fork takes the mode of its parent.
 - **The type check does not find everything that an engine update breaks.** Error codes and presets are plain strings: `INACTIVE_EFFECT` became `NOT_LIVE` and `DISPOSED` without an error. Read the engine's [upgrade guides](docs/maintaining.md#update-the-engine), and search for the old names.
 - **`helpers.ts` works only under `bun test`.** To keep a real app open for a look, write a test in `dist/` that starts it and sleeps.
