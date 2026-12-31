@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { API, AUTO_NS, BERT_KEY, INSTRUCTIONS, MAX_CHARS, SERVICES, WAIT_SECONDS, addressProblem, destinationOf, isLocal, keyOf, limitOf, readChoice, type Choice, type Kind, type Scope, type ServiceId, type Status, type TestResult, type Tuning } from '../shared.ts'
+import { API, AUTO_NS, BERT_KEY, INSTRUCTIONS, MAX_CHARS, ROUTER_PROVIDER, SERVICES, WAIT_SECONDS, addressProblem, destinationOf, isLocal, keyOf, limitOf, readChoice, type Choice, type Kind, type Scope, type ServiceId, type Status, type TestResult, type Tuning } from '../shared.ts'
 import css from './AutoPage.module.css'
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: { code: string; message: string } }
@@ -30,6 +30,9 @@ export interface AutoPageInjected {
   readonly remote: AutoRemote
   readonly onChanged: (listener: () => void) => () => void
 }
+
+/** How often the page asks again while auto mode is on but does not protect yet. */
+const ASK_AGAIN = 2_000
 
 interface Offer { readonly provider: string; readonly providerName: string; readonly model: string; readonly name: string; readonly efforts: readonly { readonly id: string; readonly name: string }[] }
 
@@ -227,6 +230,14 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const failures = useRef(0)
   const changes = useRef(0)
+  const reads = useRef(0)
+
+  /** An older answer that comes late must not replace a newer one. */
+  const readStatus = useCallback(async (): Promise<void> => {
+    const read = ++reads.current
+    const next = await request<Status>('status', 'GET')
+    if (read === reads.current) setStatus(next)
+  }, [])
 
   const load = useCallback(async (): Promise<void> => {
     if (remote === undefined) return
@@ -241,22 +252,42 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
       setChoice(next)
       const key = keyOf(next)
       setKeyState(key === undefined ? undefined : valueOf(await remote.credentials.describe([key]))[key])
-      setStatus(await request<Status>('status', 'GET'))
+      await readStatus()
     } catch (cause) {
       setError(messageOf(cause))
     }
-  }, [remote])
+  }, [remote, readStatus])
 
   useEffect(() => {
     if (remote === undefined || onChanged === undefined) return
     void load()
     void remote.models.catalog().then((result) => {
-      setOffers(valueOf(result).groups.flatMap(group => group.models.map(model => ({
+      // The host refuses a smart route, because it can pass calls to other providers.
+      setOffers(valueOf(result).groups.filter(({ id }) => id !== ROUTER_PROVIDER).flatMap(group => group.models.map(model => ({
         provider: group.id, providerName: group.name, model: model.id, name: model.name, efforts: model.reasoning?.efforts ?? [],
       }))))
     }).catch((cause: unknown) => { setError(messageOf(cause)) })
     return onChanged(() => { void load() })
   }, [remote, onChanged, load])
+
+  // The engine does not say when the local model has loaded or a hosted one answers again.
+  const waiting = status !== null && status.on && !status.ready
+  useEffect(() => {
+    if (!waiting) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let closed = false
+    const later = (): void => {
+      timer = setTimeout(() => {
+        // One that fails says nothing about auto mode, and the next one may work.
+        void readStatus().catch(() => {}).then(() => { if (!closed) later() })
+      }, ASK_AGAIN)
+    }
+    later()
+    return () => {
+      closed = true
+      clearTimeout(timer)
+    }
+  }, [waiting, readStatus])
 
   if (remote === undefined) return null
 
@@ -314,6 +345,8 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
     } finally {
       setTesting(false)
     }
+    // The test was a call like any other, so it can change whether auto mode protects. Its own result is on the page.
+    await readStatus().catch(() => {})
   }
 
   if (choice === null) return <div className={css.section}><h2 className={css.title}>Auto mode</h2>{error !== null && <p className={css.error} role="alert">{error}</p>}</div>

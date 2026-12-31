@@ -16,7 +16,7 @@ export const inject = ['loader']
 
 export async function apply(ctx: Context): Promise<void> {
   const { loader } = ctx as Context & { loader: Loader }
-  // The engine sends the browser half of a package only if the package has a loader entry, so `ctx.plugin()` is not
+  // The engine sends the browser half of a package only if the package has a loader entry, so `ctx.use()` is not
   // enough. An entry made here is kept in memory and never written to a configuration file.
   try {
     await ctx.effect(async () => {

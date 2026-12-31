@@ -3,7 +3,8 @@
  *
  * `build` compiles the checked-out commit and stages it in `dist/engine`. `update` moves the submodule to the newest
  * commit of its branch; build, test and commit the new pointer afterwards. `pin` writes the newest finished release to
- * `upstream.json`, which is what `bundsh setup` and the npm packages use, and `pin --check` fails if it is not there yet.
+ * `upstream.json`, which is what `bundsh setup` and the npm packages use, and `pin --check` fails if it is not there yet,
+ * or if the submodule, with which the tests run, is at another commit than that release.
  */
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -86,14 +87,49 @@ export function newestPin(releases: Release[]): Pin {
   throw new Error(`${pinned.repository} has no finished privacy release`)
 }
 
-async function pin(check: boolean): Promise<void> {
+/** The commit of the submodule in what `git ls-tree` prints. The checkout itself can be empty, or somewhere else. */
+export function submoduleCommit(tree: string): string {
+  const commit = /^160000 commit ([0-9a-f]{40,64})\t/mu.exec(tree)?.[1]
+  if (!commit) throw new Error('This commit has no submodule upstream/dsh-bun')
+  return commit
+}
+
+/** Why the engine that the tests build is not the one that users get, or undefined if it is. */
+export function engineMismatch(tag: string, shipped: string, tested: string): string | undefined {
+  if (shipped === tested) return undefined
+  return `The tests run with another engine than users get:
+  upstream/dsh-bun is at ${tested}
+  ${tag} is ${shipped}
+If the release is the right one, move the submodule, then build, test and commit it:
+  git -C upstream/dsh-bun fetch --depth 1 origin ${shipped} && git -C upstream/dsh-bun checkout --detach ${shipped}
+If the submodule is, release that commit in ${pinned.repository} first, then run: bun run engine:pin`
+}
+
+async function github<T>(path: string): Promise<T> {
   // The token only raises GitHub's rate limit, which the runners share.
   const token = process.env.GITHUB_TOKEN
-  const response = await fetch(`https://api.github.com/repos/${pinned.repository}/releases?per_page=50`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
-  if (!response.ok) throw new Error(`GitHub answered ${response.status} for the releases of ${pinned.repository}`)
-  const newest = newestPin(await response.json() as Release[])
+  const response = await fetch(`https://api.github.com/repos/${pinned.repository}/${path}`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
+  if (!response.ok) throw new Error(`GitHub answered ${response.status} for ${path} of ${pinned.repository}`)
+  return await response.json() as T
+}
+
+async function checkPin(newest: Pin): Promise<void> {
+  const problems: string[] = []
+  if (!Bun.deepEquals(newest, pinned as Pin)) problems.push(`upstream.json has ${pinned.tag}, but the newest release of ${pinned.repository} is ${newest.tag}, or its files changed. Run: bun run engine:pin`)
+  const tree = Bun.spawnSync(['git', 'ls-tree', 'HEAD', 'upstream/dsh-bun'], { cwd: root, stderr: 'inherit' })
+  // GitHub follows an annotated tag to its commit here. The address of the tag itself would give the tag's own hash.
+  const { sha } = await github<{ sha: string }>(`commits/refs/tags/${pinned.tag}`)
+  const mismatch = engineMismatch(pinned.tag, sha, submoduleCommit(tree.stdout.toString()))
+  if (mismatch) problems.push(mismatch)
+  // Together, because a new pin usually needs a new submodule too.
+  if (problems.length > 0) throw new Error(problems.join('\n\n'))
+  console.log(`${pinned.tag} is the newest release of ${pinned.repository}, and upstream/dsh-bun is at its commit ${sha}`)
+}
+
+async function pin(check: boolean): Promise<void> {
+  const newest = newestPin(await github<Release[]>('releases?per_page=50'))
+  if (check) return checkPin(newest)
   if (Bun.deepEquals(newest, pinned as Pin)) return console.log(`${pinned.tag} is the newest release of ${pinned.repository}`)
-  if (check) throw new Error(`upstream.json has ${pinned.tag}, but the newest release of ${pinned.repository} is ${newest.tag}, or its files changed. Run: bun run engine:pin`)
   const inline = ({ asset, sha256 }: Asset): string => `"asset": ${JSON.stringify(asset)}, "sha256": ${JSON.stringify(sha256)}`
   const platforms = Object.entries(newest.platforms).map(([platform, { desktop, ...runtime }]) =>
     `    ${JSON.stringify(platform)}: { ${inline(runtime)}${desktop ? `,\n      "desktop": { ${inline(desktop)} }` : ''} }`)

@@ -83,10 +83,23 @@ test('presetSetting expands flow-style YAML and ignores substring or comment mat
 
 test('browser detection ignores relative PATH entries and reports status for bundsh plugin enable browser', () => {
   expect(findInstalledBrowser({ PATH: '.:bin' }, 'linux', '/home/u', path => path === 'chromium' || path === 'bin/chromium')).toBeUndefined()
-  expect(findInstalledBrowser({ PATH: '/nix/bin' }, 'linux', '/home/u', path => path === '/nix/bin/brave')).toBe('/nix/bin/brave')
-  expect(findInstalledBrowser({}, 'darwin', '/home/u', path => path === '/home/u/Applications/Arc.app/Contents/MacOS/Arc'))
-    .toBe('/home/u/Applications/Arc.app/Contents/MacOS/Arc')
+  expect(findInstalledBrowser({ PATH: '/nix/bin' }, 'linux', '/home/u', path => path === '/nix/bin/brave-browser')).toBe('/nix/bin/brave-browser')
+  expect(findInstalledBrowser({}, 'darwin', '/home/u', path => path === '/home/u/Applications/Chromium.app/Contents/MacOS/Chromium'))
+    .toBe('/home/u/Applications/Chromium.app/Contents/MacOS/Chromium')
   expect(browserProgramLines('/usr/bin/chromium').join('\n')).toContain('found (/usr/bin/chromium)')
   expect(browserProgramLines(null).join('\n')).toContain('not found')
   expect(programsOf('browser').join('\n')).toContain('Chromium-based browser')
+})
+
+test('the browsers that the launcher looks for are those that the pinned engine can find', () => {
+  const lists = (file: string): string[] => {
+    const source = readFileSync(join(import.meta.dir, '..', file), 'utf8')
+    return ['MAC_APPS', 'WINDOWS_PATHS', 'UNIX_COMMANDS'].map((name) => {
+      const list = source.split(`const ${name} = `)[1]?.split('] as const')[0]
+      return `${name} ${list?.replaceAll(/\s+/gu, ' ')}`
+    })
+  }
+  const ours = lists('packages/launcher/src/programs.ts')
+  expect(ours.join()).toContain('google-chrome-stable')
+  expect(ours).toEqual(lists('upstream/dsh-bun/packages/experimental/browser-cdp/src/executable.ts'))
 })

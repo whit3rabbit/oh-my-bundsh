@@ -31,7 +31,7 @@
   ],
   "engines": {
     "bun": ">=1.5.0",
-    "dsh": "^0.4.0-rc.1"
+    "dsh": "^0.4.1-alpha.1"
   },
   "dsh": {
     "client": {
@@ -45,8 +45,8 @@
     }
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.3.0",
-    "@deepseek-ai/dsh-atomic-write": "^0.4.0-rc.1"
+    "@deepseek-ai/cordis": "~4.3.1-alpha.1",
+    "@deepseek-ai/dsh-atomic-write": "^0.4.1-alpha.1"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": {
@@ -57,8 +57,8 @@
     }
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.3.0",
-    "@deepseek-ai/dsh-atomic-write": "0.4.0-rc.1",
+    "@deepseek-ai/cordis": "4.3.1-alpha.1",
+    "@deepseek-ai/dsh-atomic-write": "0.4.1-alpha.1",
     "@types/react": "^18.3.0",
     "react": "^18.3.1"
   }

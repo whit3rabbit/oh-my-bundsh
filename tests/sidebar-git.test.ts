@@ -749,6 +749,56 @@ describe('one hunk', () => {
     expect(bytes('crlf.md').toString()).toBe(lines({ 3: 'x' }, '\r\n'))
   })
 
+  // Git takes the place of a hunk from its first line, and accepts any equal lines there. Here a change above moves each
+  // block to where another one was, so a wrong start changes that one without an error.
+  describe('of blocks that look the same is applied to the right one:', () => {
+    const names = ['one', 'two', 'three', 'four', 'five']
+    const imports = Array.from({ length: 9 }, (_, at) => `import ${at}\n`).join('')
+    const file = (top: string, on: readonly string[]): string =>
+      `top\n${top}${Array.from({ length: 9 }, (_, at) => `// ${at}\n`).join('')}${names.map(name => `${name}: {\n  a\n  b\n  c\n  enabled: ${on.includes(name)}\n  d\n  e\n  f\n}\n`).join('')}`
+    for (const [shift, before, after] of [['lines added above', '', imports], ['lines removed above', imports, '']] as const) {
+      for (const action of ['stage', 'unstage', 'discard'] as const) {
+        for (const [at, name] of names.entries()) {
+          test(`${action} ${name}, ${shift}`, async () => {
+            const [original, changed] = [file(before, []), file(after, names)]
+            const without = file(after, names.filter(other => other !== name))
+            commit('f.md', original)
+            writeFileSync(join(work, 'f.md'), changed)
+            if (action === 'unstage') raw(work, 'add', 'f.md')
+            // Hunk 0 is the change above.
+            await act('f.md', action, at + 1)
+            expect(index('f.md').toString()).toBe({ stage: file(before, [name]), unstage: without, discard: original }[action])
+            expect(bytes('f.md').toString()).toBe(action === 'discard' ? without : changed)
+          })
+        }
+      }
+    }
+  })
+
+  test('works at the start and end of a file, with one line, and where one side is empty', async () => {
+    const cases: [string, string, string][] = [
+      ['filled.md', '', 'a\nb\n'],
+      ['emptied.md', 'a\nb\n', ''],
+      ['one-filled.md', '', 'a\n'],
+      ['one-emptied.md', 'a\n', ''],
+      ['one-line.md', 'a\n', 'b\n'],
+      ['start-added.md', lines(), `new\n${lines()}`],
+      ['start-removed.md', `old\n${lines()}`, lines()],
+      ['end-added.md', lines(), `${lines()}new\n`],
+      ['end-removed.md', `${lines()}old\n`, lines()],
+    ]
+    for (const [name, before, after] of cases) {
+      commit(name, before)
+      writeFileSync(join(work, name), after)
+      await act(name, 'stage', 0)
+      expect(index(name).toString()).toBe(after)
+      await act(name, 'unstage', 0)
+      expect(index(name).toString()).toBe(before)
+      await act(name, 'discard', 0)
+      expect(bytes(name).toString()).toBe(before)
+    }
+  })
+
   test('is refused when the file changed after it was shown', async () => {
     commit('f.md', lines())
     writeFileSync(join(work, 'f.md'), lines({ 2: 'two', 30: 'thirty' }))

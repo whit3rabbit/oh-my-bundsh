@@ -13,6 +13,7 @@ import type {} from '@deepseek-ai/dsh-subagent'
 import type {} from '@deepseek-ai/dsh-tools'
 import { registerCommands } from './commands.ts'
 import { registerControlTools } from './control.ts'
+import { lowerHelpersWithTheirSession } from './lowered.ts'
 import type { DispatchConfig } from './services.ts'
 import { registerSessionTools, SessionReferenceTracker } from './sessions.ts'
 import { registerSpawnTools } from './spawn.ts'
@@ -44,6 +45,7 @@ export const Config: z<Partial<DispatchConfig>, DispatchConfig> = z.object({
 export function apply(ctx: Context, config: DispatchConfig): void {
   const tracker = new SessionReferenceTracker(ctx)
   const spawner = registerSpawnTools(ctx)
+  lowerHelpersWithTheirSession(ctx)
   registerSessionTools(ctx, tracker)
   registerTranscriptTool(ctx, config, tracker)
   registerControlTools(ctx, config)

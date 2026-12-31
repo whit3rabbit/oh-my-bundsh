@@ -212,14 +212,14 @@ export class RouterAdapter extends LlmAdapter {
       }
       // The engine ends every stream with a finish chunk. One without it is a lost connection.
       failure ??= { code: 'STREAM_CLOSED', message: `${nameOf(chosen)} ended without an answer` }
-      failed.push({ name: nameOf(chosen), why: reasonOf(failure.code) })
+      failed.push({ name: nameOf(chosen), why: reasonOf(failure) })
       if (failure.code === 'CONTEXT_WINDOW_EXCEEDED') {
         const limit = windowOf(chosen) ?? 0
         const larger = waiting.filter(other => (windowOf(other) ?? 0) > limit)
         // Without a larger one the engine has to hear of it, because then it compacts the conversation.
         if (larger.length === 0) return yield { type: 'finish', reason: { kind: 'error', failure } }
         waiting.splice(0, waiting.length, ...larger)
-      } else if (!canFallBack(failure.code)) {
+      } else if (!canFallBack(failure)) {
         return yield { type: 'finish', reason: { kind: 'error', failure } }
       }
       first ??= failure

@@ -202,7 +202,8 @@ export function openWithUrl(target: OpenWithTarget, path: string, config: OpenWi
   }
   if (!target.urlTemplate.includes('{path}') || !hasUrlScheme(target.urlTemplate))
     return undefined
-  return target.urlTemplate.replace('{path}', normalized)
+  // A function, because `replace` expands `$$`, `$&` and others in a text.
+  return target.urlTemplate.replace('{path}', () => normalized)
 }
 
 /**

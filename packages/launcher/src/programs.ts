@@ -6,10 +6,10 @@ import { delimiter, isAbsolute, join } from 'node:path'
 
 export interface Program { command: string; purpose: string; page: string }
 
+// These are the lists of the pinned engine, in `browser-cdp/src/executable.ts`. With more, this would report a browser that
+// the agent then cannot find. `tests/browser.test.ts` compares them.
 const MAC_APPS = [
-  ['Google Chrome', 'Google Chrome'], ['Google Chrome Beta', 'Google Chrome Beta'], ['Google Chrome Canary', 'Google Chrome Canary'],
-  ['Chromium', 'Chromium'], ['Microsoft Edge', 'Microsoft Edge'], ['Brave Browser', 'Brave Browser'],
-  ['Vivaldi', 'Vivaldi'], ['Arc', 'Arc'],
+  ['Google Chrome', 'Google Chrome'], ['Chromium', 'Chromium'], ['Microsoft Edge', 'Microsoft Edge'], ['Brave Browser', 'Brave Browser'],
 ] as const
 
 const WINDOWS_PATHS = [
@@ -18,9 +18,7 @@ const WINDOWS_PATHS = [
 ] as const
 
 const UNIX_COMMANDS = [
-  'google-chrome-stable', 'google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge-stable', 'microsoft-edge',
-  'brave-browser', 'brave', 'vivaldi-stable', 'vivaldi',
-  'com.google.Chrome', 'org.chromium.Chromium', 'com.brave.Browser', 'com.microsoft.Edge',
+  'google-chrome-stable', 'google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge-stable', 'microsoft-edge', 'brave-browser',
   'chromium-headless-shell',
 ] as const
 
@@ -56,7 +54,6 @@ export function findInstalledBrowser(
         .flatMap(root => WINDOWS_PATHS.map(parts => join(root, ...parts)))
       : UNIX_COMMANDS.flatMap(command => [
         '/usr/bin', '/usr/local/bin', '/snap/bin',
-        '/var/lib/flatpak/exports/bin', join(home, '.local', 'share', 'flatpak', 'exports', 'bin'),
         ...(env.PATH ?? '').split(delimiter).filter(entry => isAbsolute(entry)),
       ].map(dir => join(dir, command)))
   return candidates.find(candidate => has(candidate))
@@ -68,7 +65,7 @@ export function browserProgramLines(found: string | null = findInstalledBrowser(
     'It uses a Chromium-based browser that you install yourself:',
     found !== null
       ? `  browser  found (${found})`
-      : '  browser  not found — install Chrome, Edge, Brave, or Chromium, or configure one in Plugins > Browser > Settings',
+      : '  browser  not found. Install Chrome, Edge, Brave or Chromium, or set the path of one in Plugins > Browser > Settings',
   ]
 }
 

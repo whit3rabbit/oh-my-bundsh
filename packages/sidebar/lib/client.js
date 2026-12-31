@@ -33,7 +33,6 @@ window.__ModuleLoader__.load({
 		let _deepseek_ai_dsh_client_ui_primitives_client = require("@deepseek-ai/dsh-client-ui-primitives/client");
 		let react_dom = require("react-dom");
 		//#region src/shared/selection-settings.ts
-		/** One persisted selection-menu document, shared by settings and the lazy editor. */
 		const REWRITE_ACTIONS = [
 			"expand",
 			"humanize",
@@ -49,7 +48,6 @@ window.__ModuleLoader__.load({
 		function object(value) {
 			return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
 		}
-		/** Normalize unknown persisted input once; old/removed action IDs do not survive. */
 		function selectionSettingsOf(prefs) {
 			const raw = object(prefs.pluginSettings?.selection?.menu);
 			const customs = [];
@@ -82,26 +80,12 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/sidechat/sidechat-official.tsx
-		/** The official side-conversation plugin's package id (its tab type id too). */
 		const OFFICIAL_SIDECHAT_PLUGIN_ID = "@deepseek-ai/dsh-client-ui-sidechat";
-		/** The host resource address of one side conversation child. */
 		const OFFICIAL_SIDECHAT_ADDRESS = "dsh-resource://sidechat/session/";
-		/** The host resource address that opens one side conversation tab. */
 		function officialSidechatAddress(childId) {
 			return `${OFFICIAL_SIDECHAT_ADDRESS}${encodeURIComponent(childId)}`;
 		}
-		/** The error both the missing Remote and a missing Sidebar service throw. */
 		const OFFICIAL_SIDECHAT_API_UNAVAILABLE = "the official side conversation API is unavailable";
-		/**
-		* The live `remote:sidechat` namespace, or undefined when the mounted official
-		* plugin predates the Remote (0.2.x bundles only hold the legacy tab).
-		*
-		* Every Remote namespace is its own Cordis service (`remote:sidechat`). Read
-		* by its FULL name: Cordis gates the nested property read (`ctx.get('remote')
-		* .sidechat`) against this plugin's inject list, while the full-name service
-		* lookup resolves without that gate (the same seam `open-in-app.ts` uses for
-		* `remote.desktopFiles`).
-		*/
 		function officialSidechatRemoteOf(ctx) {
 			try {
 				const remote = ctx.get.call(ctx, "remote:sidechat");
@@ -110,18 +94,6 @@ window.__ModuleLoader__.load({
 				return;
 			}
 		}
-		/**
-		* Whether the official plugin holds the host's `sidechat` tab kind, and whether
-		* its `sidechat.fork` Remote is mounted too.
-		*
-		* The old 0.2.3-alpha.3 plugin registers the SAME `sidechat` tab type id but
-		* forks through the legacy `sessions.fork` flow with an inert Host half and no
-		* `remote:sidechat`; a tab-id-only probe would treat that incompatible plugin
-		* as the 0.3.0 backend and send every click down a doomed fork path.
-		* @param ctx - the client context.
-		* @returns `ready` for the 0.3.0+ plugin, `outdated` for the legacy tab kind,
-		*          `missing` when no official plugin holds the kind.
-		*/
 		function officialSidechatStateOf(ctx) {
 			if (typeof ctx.get !== "function") return "missing";
 			const tabs = ctx.get("sidebarRightTabs");
@@ -133,12 +105,6 @@ window.__ModuleLoader__.load({
 			}
 			return officialSidechatRemoteOf(ctx) === void 0 ? "outdated" : "ready";
 		}
-		/**
-		* Hold a registration for as long as the official plugin is installed.
-		* @param ctx - the client context.
-		* @param register - makes the registration and returns its disposer.
-		* @returns a disposer for both the watch and the registration.
-		*/
 		function whileSidechatInstalled(ctx, register) {
 			const seat = ctx.inject(["sidebarRightTabs"], (injected) => {
 				const tabs = injected.get("sidebarRightTabs");
@@ -162,42 +128,15 @@ window.__ModuleLoader__.load({
 				seat.dispose();
 			};
 		}
-		/**
-		* Whether the COMPATIBLE official side-conversation plugin is active for this
-		* DSH: it holds the host's `sidechat` kind AND mounts the `sidechat.fork`
-		* Remote. Only then is the official engine offerable — the engine IS that
-		* plugin's fork flow and tab, so offering it for the legacy plugin (which
-		* only registers the tab) would send users to a fork API that does not exist.
-		* @param ctx - the client context.
-		* @returns true while the official plugin's current tab type and Remote work.
-		*/
 		function officialSidechatInstalled(ctx) {
 			return officialSidechatStateOf(ctx) === "ready";
 		}
-		/**
-		* Map a failed fork to the user-facing cause.
-		*
-		* - `session/fork-unavailable`: the source has no started/completed turn yet;
-		* - the API-unavailable error: the official plugin's sidechat Remote is absent;
-		* - anything else: the generic creation failure.
-		* @param error - what `forkOfficialSidechat` / `openOfficialSidechat` threw.
-		* @returns the locale key of the actionable notice.
-		*/
 		function officialSidechatFailureKey(error) {
 			const message = error instanceof Error ? error.message : String(error);
 			if (message.includes("session/fork-unavailable")) return "sideChatNeedsTurn";
 			if (message.includes("the official side conversation API is unavailable")) return "sideChatOfficialOutdated";
 			return "sideChatCreateFailed";
 		}
-		/**
-		* Seed the host composer of a freshly opened official side conversation.
-		*
-		* The draft can only be written once the tab's own resource has RETAINED the
-		* child (the host's input facade requires a retained Session binding). The tab
-		* retains it on mount, so this waits a short, bounded time for that instead of
-		* holding its own reference — an extra retained reference would outlive the
-		* tab and keep the child's event window open.
-		*/
 		function seedOfficialDraft(ctx, childId, text) {
 			if (text === "") return;
 			let attempts = 0;
@@ -214,19 +153,6 @@ window.__ModuleLoader__.load({
 			};
 			globalThis.setTimeout(attempt, 0);
 		}
-		/**
-		* Fork a side conversation with the host's own semantics and open it in the
-		* official Side chat tab.
-		*
-		* Mirrors the official plugin's control exactly: fork at the latest completed
-		* turn, tag the child `origin: 'side'` (kept out of the left sidebar), open it
-		* beside the conversation that was on screen. A source without a completed turn
-		* rejects — the caller surfaces that as a normal failure.
-		* @param ctx - the client context.
-		* @param sessionId - the conversation the side chat starts from.
-		* @param draft - text to pre-fill into the child's composer.
-		* @returns the child Session id.
-		*/
 		async function forkOfficialSidechat(ctx, sessionId, draft = "") {
 			const remote = officialSidechatRemoteOf(ctx);
 			if (remote === void 0) throw new Error(OFFICIAL_SIDECHAT_API_UNAVAILABLE);
@@ -252,17 +178,6 @@ window.__ModuleLoader__.load({
 			right.openResourceIn(main, officialSidechatAddress(childId));
 			return childId;
 		}
-		/**
-		* Resolve the conversation a new side chat forks from.
-		*
-		* Side conversations do not nest, and the Host refuses a side source. When an
-		* entry point fires while a side conversation is the one on screen (the start
-		* page card lives in that tab too), the source is therefore its parent — the
-		* main conversation that lists it — not the side child.
-		* @param ctx - the client context.
-		* @param sessionId - the conversation the entry point saw on screen.
-		* @returns the main conversation to fork from.
-		*/
 		function sidechatSourceOf(ctx, sessionId) {
 			const sessions = ctx.get("sessions");
 			try {
@@ -271,34 +186,13 @@ window.__ModuleLoader__.load({
 			} catch {}
 			return sessionId;
 		}
-		/**
-		* Start a side conversation for a draft-bearing entry point (selection,
-		* rewrite, the hub's new button).
-		*
-		* There is ONE backend now: the official plugin's `sidechat.fork`. A
-		* deployment without that plugin has no side conversations at all, and the
-		* entry point's caller (the hub) offers the install action instead of falling
-		* back to the retired subagent engine.
-		* @param ctx - the client context.
-		* @param sessionId - the conversation the entry point saw on screen.
-		* @param text - the draft to pre-fill (empty opens an empty side chat).
-		* @returns the forked child id.
-		*/
 		async function startSideConversation(ctx, sessionId, text) {
 			return openOfficialSidechat(ctx, sidechatSourceOf(ctx, sessionId), text);
 		}
-		/** The embedded Chat view for a side conversation: the host's own chat tab. */
 		function SidechatChatView({ renderSlot }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(react_jsx_runtime.Fragment, { children: renderSlot("conversation.session", { view: "chat" }) });
 		}
-		/** A side conversation never adopts a Workspace: a pick resolves without effect. */
 		const ignoreWorkspacePick = () => Promise.resolve();
-		/**
-		* The occupant of the official tab's `sidechat.conversation` slot: the host
-		* Conversation content (Chat view + composer) with the child's Session scope.
-		* A side conversation always carries inherited history, so the blank-Session
-		* hero never shows.
-		*/
 		function OfficialSidechatConversation({ useSession, renderFactorySlot }) {
 			const phase = useSession((session) => session.openState === "loading" ? "settling" : "active");
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
@@ -313,19 +207,6 @@ window.__ModuleLoader__.load({
 				}, { slots: { views: SidechatChatView } })
 			});
 		}
-		/**
-		* Cover the official tab's conversation area for this activation.
-		*
-		* Registered UNCONDITIONALLY (the slot only exists while the official plugin is
-		* installed, and `inject` simply never fires otherwise): the official tab is
-		* only ever opened by the official engine or by the host's own `/side`, and in
-		* both cases the host Conversation is the intended content. Owning the slot at
-		* a negative priority is what keeps the replacement in OUR code, so the
-		* plugin's own loading/phase treatment can evolve without forking the official
-		* tab chrome.
-		* @param ctx - the client context.
-		* @returns a disposer releasing the occupant.
-		*/
 		function registerOfficialSidechatCover(ctx) {
 			try {
 				return ctx.slots.inject("sidechat.conversation", () => ctx.slots.register({
@@ -339,20 +220,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/locales/index.ts
-		/**
-		* Sidebar copy, following the DSH i18n system: the client apply attaches the
-		* locale service (`ctx.locale`) through {@link attachLocale}, and
-		* `t()`/`isZh()` resolve the host's active locale from it. Without an
-		* attached service (standalone/test compositions) the browser language is
-		* used.
-		*
-		* zh and en ship in the core bundle. The other official host languages ride
-		* the lazy `locale` chunk: the client apply loads it only when the host is
-		* on one of them, registers the dictionaries into `ctx.locale` and hands
-		* them to {@link attachLocaleDicts}. Any key a language lacks falls back to
-		* English, exactly like the host's own chain.
-		*/
-		/** The zh dictionary (also registered into the DSH locale registry under {@link LOCALE_NS}). */
 		const zh = {
 			selectionSettings: "划选操作",
 			selectionEnabled: "启用划选浮层",
@@ -407,6 +274,8 @@ window.__ModuleLoader__.load({
 			changesRedactOffLabel: "脱敏关",
 			changesRedactBanner: "已脱敏",
 			changesFold: "{count} 行…点击展开",
+			changesFoldHide: "折叠 {count} 行",
+			diffLineWhole: "整行",
 			changesFoldLoading: "展开中…",
 			changesFoldUnavailable: "上下文未加载",
 			changesContext: "上下文",
@@ -539,6 +408,7 @@ window.__ModuleLoader__.load({
 			refreshUnsavedConfirm: "文件已在磁盘更新，刷新将丢弃未保存编辑。继续吗？",
 			closeUnsavedConfirm: "该文件有未保存的编辑，关闭后将丢弃。继续吗？",
 			draftRestoreConfirm: "检测到未保存的草稿，恢复吗？（选择取消将丢弃该草稿）",
+			draftNotBackedUp: "未保存的修改无法备份。重新加载页面或退出应用后将丢失，请保存文件。",
 			switchUnsavedConfirm: "该文件有未保存的编辑，切换文件将丢弃这些内容。继续吗？",
 			save: "保存",
 			saved: "已保存",
@@ -1232,7 +1102,6 @@ window.__ModuleLoader__.load({
 			timelineFoldLevelLeafShort: "叶子折叠",
 			timelineFoldLevelNoneShort: "全部展开"
 		};
-		/** The en dictionary (key-set-equal to zh, enforced by the type annotation). */
 		const en = {
 			selectionSettings: "Selection actions",
 			selectionEnabled: "Enable selection popup",
@@ -1287,6 +1156,8 @@ window.__ModuleLoader__.load({
 			changesRedactOffLabel: "Redaction off",
 			changesRedactBanner: "Redacted",
 			changesFold: "{count} lines…click to expand",
+			changesFoldHide: "Collapse {count} lines",
+			diffLineWhole: "Whole line",
 			changesFoldLoading: "Expanding…",
 			changesFoldUnavailable: "Context unavailable",
 			changesContext: "context",
@@ -1419,6 +1290,7 @@ window.__ModuleLoader__.load({
 			refreshUnsavedConfirm: "The file changed on disk. Refreshing will discard unsaved edits. Continue?",
 			closeUnsavedConfirm: "This file has unsaved edits. Closing the tab will discard them. Continue?",
 			draftRestoreConfirm: "An unsaved draft was found. Restore it? (Cancel discards the draft.)",
+			draftNotBackedUp: "Your unsaved edits could not be backed up. They are lost if you reload the page or quit the app, so save the file.",
 			switchUnsavedConfirm: "This file has unsaved edits. Switching files will discard them. Continue?",
 			save: "Save",
 			saved: "Saved",
@@ -2112,56 +1984,15 @@ window.__ModuleLoader__.load({
 			timelineFoldLevelLeafShort: "Fold leaves",
 			timelineFoldLevelNoneShort: "Expand all"
 		};
-		/**
-		* The dictionary namespace this plugin owns in the DSH locale registry
-		* (`'sidebar'` is taken by DSH's own ui-sidebar, hence this distinct name).
-		*/
 		const LOCALE_NS = "betterSidebar";
-		/** The DSH locale service attached by the client apply (absent → browser detection). */
 		let localeService;
-		/** Lazily loaded non-zh/en dictionaries, keyed by host locale id. */
 		let localeDicts = {};
-		/**
-		* Attach (or detach, with undefined) the DSH locale service. The sidebar
-		* mounts its own React root outside the slot system's locale seat, so the
-		* service rides this module-level holder: components keep calling the plain
-		* `t()` function, and the Sidebar root's locale subscription re-renders the
-		* whole tree on switches.
-		*/
 		function attachLocale(service) {
 			localeService = service;
 		}
-		/**
-		* Translate a key in the HOST's own `chat` namespace — the wording the main
-		* conversation's merged "process" header uses (`message.stepProcess.*`,
-		* registered by `@deepseek-ai/dsh-client-ui-chat`). The Tasks page reads it so
-		* a running node reads exactly like the main agent's own activity line instead
-		* of inventing a second vocabulary (and without adding ~40 keys to 20 plugin
-		* dictionaries).
-		*
-		* Deliberately untyped: these keys are NOT a documented host contract. A host
-		* that renames one, or a deployment where the chat target never mounted,
-		* returns the key unchanged — the caller then falls back to its own wording
-		* ({@link chatT} answers undefined) rather than printing `message.…`.
-		*
-		* @param key - full `chat`-namespace key.
-		* @param params - `{name}` placeholders to interpolate (the host does this).
-		* @returns the translated text, or undefined when unavailable.
-		*/
 		function chatT(key, params) {
 			return hostT("chat", key, params);
 		}
-		/**
-		* Translate a key in one of the HOST's own locale namespaces. Same contract
-		* and same deliberately-untyped seam as {@link chatT} — the plugin reads host
-		* wording it would otherwise have to duplicate across 20 dictionaries (the
-		* chat activity line, the open-in-app application names).
-		*
-		* @param ns - host namespace (e.g. `'open-in-app'`).
-		* @param key - full namespace key (e.g. `'app.vscode'`).
-		* @param params - `{name}` placeholders to interpolate (the host does this).
-		* @returns the translated text, or undefined when unavailable.
-		*/
 		function hostT(ns, key, params) {
 			const service = localeService;
 			if (service === void 0) return void 0;
@@ -2174,42 +2005,28 @@ window.__ModuleLoader__.load({
 				return;
 			}
 		}
-		/** Install (or clear, with `{}`) the lazily loaded non-zh/en dictionaries. */
 		function attachLocaleDicts(dicts) {
 			localeDicts = dicts;
 		}
-		/**
-		* The active locale id: the DSH locale service's snapshot when attached, else
-		* the browser language.
-		*/
 		function activeLocale() {
 			return localeService?.getSnapshot().active ?? (typeof navigator !== "undefined" ? navigator.language : "") ?? "en";
 		}
-		/** Translate a copy key; `{name}` placeholders interpolate from `params`. */
 		function t(key, params) {
 			let text = dictFor(activeLocale())[key] ?? en[key] ?? key;
-			if (params !== void 0) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, String(value));
+			if (params !== void 0) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value));
 			return text;
 		}
-		/** The dictionary of one locale id: exact id, then its base language, else en. */
 		function dictFor(locale) {
 			const id = locale.toLowerCase();
 			if (id.startsWith("zh")) return zh;
 			return localeDicts[id] ?? localeDicts[id.split("-")[0]] ?? en;
 		}
-		/** Whether the active locale is Chinese (used for selectors). */
 		function isZh() {
 			return activeLocale().toLowerCase().startsWith("zh");
 		}
-		/**
-		* A signature of the effective UI language: the active locale id plus how many
-		* lazy dictionaries are loaded. Components that cache localized text OUTSIDE
-		* React state (CodeMirror's `phrases` facet) use it as an effect dependency.
-		*/
 		function localeSignature() {
 			return `${activeLocale()}:${Object.keys(localeDicts).length}`;
 		}
-		/** Format an ISO 8601 author date relative to now (刚刚 / N 分钟前 / N 小时前 / 昨天 / date). */
 		function relativeTime(iso) {
 			const then = Date.parse(iso);
 			if (Number.isNaN(then)) return iso;
@@ -2224,9 +2041,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/shared/html-route.ts
-		/** The route prefix both encoders/decoders agree on. */
 		const HTML_ROUTE_PREFIX = "/sidebar/html/";
-		/** Build the route URL for one absolute file path (client + tests). */
 		function encodeHtmlUrl(sessionId, path) {
 			const unc = /^[\\/]{2}[^\\/]/.test(path);
 			const segments = path.split(/[\\/]+/).filter((segment) => segment !== "");
@@ -2234,42 +2049,9 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/explorer/paths.ts
-		/**
-		* Path projection helpers shared by the explorer rows: workspace-relative
-		* mentions and session-cwd-relative "copy relative path".
-		* The fs-tree joins with '/' even on Windows, so both separators normalize
-		* to '/' before comparison.
-		*
-		* This module is dependency-free (no node:path in the client bundle): the
-		* host is the authority for path semantics, so this mirror deliberately
-		* accepts a SUPERSET of absolute forms — anything a Windows host would emit
-		* (drive letters, UNC) plus POSIX roots. A form the host would reject
-		* (e.g. a backslash UNC path on a POSIX host) passes through here and then
-		* fails loudly in the host's requireAbsolute instead of being silently
-		* joined onto the cwd.
-		*/
-		/**
-		* Mirror of the host's absolute-path notion (see fs-tree.requireAbsolute):
-		* POSIX roots, Windows drive letters, and Windows UNC network shares in
-		* both backslash (`\\server\share\...`) and forward-slash
-		* (`//server/share/...`) form. Deliberately a superset — see the module
-		* comment — so a produced UNC path is never joined onto the cwd.
-		*/
 		function isAbsolutePath$1(path) {
 			return path === "~" || path.startsWith("~/") || path.startsWith("~\\") || path.startsWith("/") || /^[A-Z]:[\\/]/i.test(path) || /^[\\/]{2}[^\\/]/.test(path);
 		}
-		/**
-		* The path relative to the session's working directory.
-		* @param cwd - the explorer root (absolute).
-		* @param path - an absolute entry path from the fs-tree.
-		* @returns the relative path with '/' separators ('.' for the cwd itself),
-		* or `path` unchanged when it lies outside the cwd.
-		*
-		* The prefix test is case-insensitive: Windows paths (and macOS's
-		* case-insensitive volumes) may arrive with different casing than the cwd
-		* row, and the containment decision must not depend on it. The returned
-		* relative text keeps the caller's own casing.
-		*/
 		function relativeTo(cwd, path) {
 			const base = cwd.replace(/[\\/]+$/, "");
 			const norm = (value) => value.replace(/\\/g, "/");
@@ -2279,13 +2061,6 @@ window.__ModuleLoader__.load({
 			if (nPath.toLowerCase().startsWith(`${nBase.toLowerCase()}/`)) return nPath.slice(nBase.length + 1);
 			return path;
 		}
-		/**
-		* Project an absolute explorer entry against the host-confirmed workspace
-		* root. Unlike copy-relative-path's `relativeTo`, mention insertion must
-		* never fall back to an absolute token. Unknown roots, traversal components
-		* and paths outside the workspace are refused. Windows drive/UNC paths are
-		* case-insensitive; POSIX paths retain their case-sensitive distinction.
-		*/
 		function workspaceRelativePath(root, path) {
 			if (root === void 0 || !isAbsolutePath$1(root) || !isAbsolutePath$1(path)) return void 0;
 			const norm = (value) => value.replace(/\\/g, "/").replace(/\/+$/, "");
@@ -2299,14 +2074,6 @@ window.__ModuleLoader__.load({
 			const relative = target.slice(base.length + 1);
 			return relative === "" || isAbsolutePath$1(relative) ? void 0 : relative;
 		}
-		/**
-		* Whether `target` lies under `base` (or equals it), tolerant of separator
-		* style and of letter case. Case-insensitive on every platform by design:
-		* the volume may report different casing than the cwd row, and this decision
-		* must not depend on it. Used by tab retargeting after rename/delete and by
-		* tree search expansion to decide whether an absolute row still belongs
-		* under the session root.
-		*/
 		function isWithinWorkspace(base, target) {
 			const norm = (value) => value.replace(/[\\/]+/g, "/").replace(/\/$/, "");
 			const b = norm(base);
@@ -2315,10 +2082,6 @@ window.__ModuleLoader__.load({
 			const lt = t.toLowerCase();
 			return lt === lb || lt.startsWith(`${lb}/`);
 		}
-		/**
-		* The paths that do not lie under another one of them. Deleting a folder takes its contents along. The spelling is
-		* compared exactly: here a wrong match would silently keep a file that the user chose to delete.
-		*/
 		function withoutNested(paths) {
 			const all = new Set(paths);
 			return paths.filter((path) => {
@@ -2326,31 +2089,16 @@ window.__ModuleLoader__.load({
 				return ![...path.matchAll(separator)].some(({ index }) => all.has(path.slice(0, index)));
 			});
 		}
-		/**
-		* The last path segment of a '/'- or '\'-separated path (a diff tab title,
-		* a worktree label). Returns the whole string when no separator is present.
-		*/
 		function baseName$1(path) {
 			const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
 			return at === -1 ? path : path.slice(at + 1);
 		}
-		/**
-		* The lowercased file extension of a path ('' when none). The dot must sit
-		* inside the last segment — a dot in a directory name is not an extension.
-		* Shared by the editor language mapping (lang.ts) and the viewer registry's
-		* extension matching (service.ts), which both live in the core bundle.
-		*/
 		function extOf$1(path) {
 			const at = path.lastIndexOf(".");
 			if (at === -1) return "";
 			const base = path.slice(at + 1).toLowerCase();
 			return base.includes("/") || base.includes("\\") ? "" : base;
 		}
-		/**
-		* Resolve a (possibly relative) path against the session cwd for the sidebar.
-		* Absolute detection mirrors the host (see {@link isAbsolutePath}): POSIX
-		* roots, drive letters and UNC shares must not be joined onto the cwd.
-		*/
 		function resolveSidebarPath(cwd, path) {
 			if (isAbsolutePath$1(path)) return path;
 			const base = cwd ?? "";
@@ -2358,20 +2106,6 @@ window.__ModuleLoader__.load({
 			const separator = base.includes("\\") ? "\\" : "/";
 			return `${base.replace(/[\\/]+$/, "")}${separator}${path}`;
 		}
-		/**
-		* Resolve one client path and normalize it to the base's separator dialect.
-		*
-		* A folder window roots the shared FileTree at this value. The tree keys each
-		* level by the root it REQUESTED, while every listing answer is keyed by the
-		* host's `path.resolve`'d absolute path — on Windows a chat file address
-		* ("research/workspace-sections-campaign/x", session-relative and
-		* `/`-separated) joined onto a `C:\…` cwd used to leave MIXED separators: two
-		* different strings for one directory, so the root level waited on its
-		* loading placeholder forever (#1029 follow-up). Normalizing to the base's
-		* dialect also drops a trailing separator, exactly as `path.resolve` does
-		* (a drive root keeps it). A non-Windows base returns the plain join: on
-		* POSIX a backslash is a legal filename character.
-		*/
 		function resolveNativeSidebarPath(cwd, path) {
 			const resolved = resolveSidebarPath(cwd, path);
 			if (cwd === void 0 || !cwd.includes("\\")) return resolved;
@@ -2381,56 +2115,11 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/desktop-env.ts
-		/**
-		* Absolute base for the plugin's own host transports — the HTTP routes
-		* (`/sidebar/api/*`, `/sidebar/file`, `/sidebar/bundle/*`, …) and the
-		* WebSockets (`/sidebar/ws/*`) resolve through the same source
-		* (see `host-route-url.ts`).
-		*
-		* A desktop shell may serve the GUI from a custom scheme: the official Electron
-		* shell uses `dsh-app://app/`, whose `location.host` is the literal string
-		* `app`. Resolving a route against that origin produces `ws://app/...`, which
-		* can never complete a DNS lookup — every socket the sidebar opens then fails
-		* with a connection error. The shell publishes the Host's real base through
-		* `__DSH_TRANSPORT__.streamBaseUrl`, the same source DSH's own downlink mux
-		* resolves through (`stream-client.ts` in `@deepseek-ai/dsh-api-gateway`), so
-		* prefer it and fall back to `document.baseURI` for ordinary http(s) pages —
-		* that base is also what carries a reverse-proxy directory prefix.
-		*
-		* This is the ONE shell fact the client still reads: the shell's own desktop
-		* stamps (`dsh-desktop-mode` / `-platform` / `-titlebar-inset`) and the
-		* `ctx.desktopWindow` geometry contract used to feed a title-bar "strip" the
-		* sidebar yielded at the top; that whole mechanism was removed (the plugin
-		* draws no top chrome, so nothing ever consumed the value — see
-		* docs/plans/2026-10-05-remove-titlebar-compat-strip.md).
-		* @returns A URL string usable as the base argument of `new URL`, or '' when
-		* neither source exists (non-DOM specs); route resolution then substitutes a
-		* placeholder origin it never actually requests.
-		*/
 		function hostTransportBase() {
 			const base = globalThis.__DSH_TRANSPORT__?.streamBaseUrl;
 			if (base !== void 0 && base !== "") return base;
 			return typeof document !== "undefined" && typeof document.baseURI === "string" ? document.baseURI : "";
 		}
-		/**
-		* Base for the plugin's own HTTP routes (`/sidebar/api/*`, `/sidebar/file`,
-		* `/sidebar/bundle/*`, …): the PAGE's own base, not the injected transport
-		* origin.
-		*
-		* The desktop shell makes those two different — page `dsh-app://app/`, injected
-		* `streamBaseUrl` = the Host's `http://127.0.0.1:<port>`. HTTP must stay on the
-		* page: the shell's `protocol.handle` forwards every non-static `dsh-app://app`
-		* path to the Host same-origin (that is how `fetch('/sidebar/api/…')` reached it
-		* before the prefix fix), while the Host's plugin routes answer no
-		* `Access-Control-Allow-*` headers, so a cross-origin `fetch` to the injected
-		* origin is blocked by the browser outright ("Failed to fetch"). WebSockets go
-		* the other way round — see `hostTransportBase` and `host-route-url.ts`.
-		*
-		* `document.baseURI` carries a reverse-proxy directory prefix too, so one rule
-		* covers both deployments.
-		* @returns A URL string usable as the base argument of `new URL`; the transport
-		* base only when no page base exists (specs, SSR).
-		*/
 		function hostHttpBase() {
 			const base = typeof document !== "undefined" ? document.baseURI : void 0;
 			if (typeof base === "string" && base !== "") return base;
@@ -2438,145 +2127,28 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/host-route-url.ts
-		/**
-		* Prefix-safe resolution of the plugin's own host routes (HTTP and WebSocket).
-		*
-		* The client half talks to the Host at `/sidebar/*`. Built with a leading
-		* slash those URLs pin themselves to the ORIGIN ROOT, so a GUI served under a
-		* reverse-proxy directory (`https://host/dataops/proxy/3080/`) sends every
-		* request OUTSIDE the prefix: the JSON API answers 404, lazy chunks never
-		* load, media and HTML previews stay blank, and the WebSockets close with
-		* 1006. Resolving a RELATIVE path against the page's own base keeps the
-		* request under the page's own directory.
-		*
-		* The two transports need DIFFERENT bases, and the desktop shell is why:
-		*
-		* - **HTTP** rides the PAGE base (`document.baseURI`). In the Electron shell
-		*   the page is `dsh-app://app/`, and the shell's protocol handler forwards
-		*   every non-static path to the Host (`protocol.handle` → `forwardWebRequest`
-		*   in the shell's `main.js`), so `dsh-app://app/sidebar/api/…` reaches the
-		*   Host same-origin — the exact shape `fetch('/sidebar/api/…')` produced
-		*   before the prefix fix. The shell also publishes
-		*   `__DSH_TRANSPORT__.streamBaseUrl` = the Host's real origin
-		*   (`new URL(hostUrl).origin`), which is a DIFFERENT origin from the page:
-		*   sending the plugin's JSON POSTs there makes them cross-origin, and the
-		*   plugin's routes answer no `Access-Control-Allow-*` headers (the shell's own
-		*   UI avoids this by going through the same-origin forwarding), so the browser
-		*   rejects them — every tree/git/editor request fails as "Failed to fetch".
-		* - **WebSocket** needs that injected base: a custom scheme cannot host `ws:`,
-		*   and `dsh-app://app`'s host is the literal string `app`, whose DNS lookup
-		*   never completes (see `desktop-env.ts`). The Host accepts the shell page's
-		*   origin on those sockets.
-		*
-		* A third base-independent fact rides on top: a paired REMOTE page reaches the
-		* Host only through the remote Web UI plugin's gated `/remote` channel, so a
-		* NAVIGATION — the one request kind the page cannot give a header — must name
-		* that channel explicitly (see {@link hostNavigationUrl}). Fetched routes must
-		* not: the channel rewrites those itself and attaches the cookieless device
-		* credential on the way. WebSockets must not either: their gated twins are a
-		* fixed list the channel registers, and a prefix outside that list only turns a
-		* 403 into a 404.
-		*/
-		/**
-		* Placeholder origin for the non-DOM case (specs / SSR): resolution needs an
-		*  absolute base, but the caller never issues the resulting request.
-		*/
 		const PLACEHOLDER_ORIGIN = "http://dsh.internal/";
-		/** The path prefix the gated channel answers on. */
 		const CHANNEL_PREFIX = "/remote";
-		/**
-		* The channel prefix host routes must carry on THIS page, or ''.
-		*
-		* A paired remote page reaches the Host through the remote Web UI plugin's
-		* `/remote` gateway. The harness browser-auth cookie is authority-bound and a
-		* phone never holds one, so the plugin's own fence (`connection.admit`) answers
-		* 403 to every `/sidebar/*` request that does not ride that channel. Fetch,
-		* WebSocket and resource `src` traffic is rewritten for us; a NAVIGATION — a
-		* download anchor, `window.open`, a link the user middle-clicks — cannot be,
-		* because the page cannot attach a header to it. Naming the channel in the URL
-		* is the only way such a request arrives, and the pairing cookie a navigation
-		* carries authenticates it.
-		*
-		* The seat is read as an opaque global rather than imported, so this package
-		* keeps no compile-time dependency on a plugin that may be absent, retired, or
-		* replaced: no seat means the page is local (or reaches the Host by some other
-		* means) and every route keeps its plain path.
-		* @returns `/remote` while the channel seat is installed, otherwise ''.
-		*/
 		function channelRoutePrefix() {
 			return globalThis.__DSH_REMOTE_CHANNEL_BOOT__ === void 0 ? "" : CHANNEL_PREFIX;
 		}
-		/**
-		* Resolve one host route against the injected base, without the channel
-		* prefix. Leading slashes are stripped on purpose — keeping one would discard
-		* a reverse-proxy prefix.
-		* @param path - The route, with or without a leading slash
-		* (`sidebar/api/fs.tree`, `sidebar/ws/fs-watch`).
-		* @param baseUrl - Override for the shared transport base; specs pass a static
-		* prefix so resolution stays pure.
-		* @returns The absolute route URL (the base's origin + any prefix included).
-		*/
 		function resolveRoute(path, baseUrl) {
 			return new URL(path.replace(/^\/+/, ""), directoryBase(baseUrl));
 		}
-		/**
-		* Resolve one HTTP host route against the injected base.
-		* @param path - The route, with or without a leading slash
-		* (`sidebar/api/fs.tree`, `sidebar/file?sessionId=…`).
-		* @param baseUrl - Override for the shared transport base; specs pass a static
-		* prefix so resolution stays pure.
-		* @returns The absolute route URL (the base's origin + any prefix included).
-		*/
 		function hostRouteUrl(path, baseUrl = hostHttpBase()) {
 			return resolveRoute(path, baseUrl);
 		}
-		/**
-		* Resolve one host route the browser will NAVIGATE to — a download anchor, a
-		* `window.open` target — on the channel when this page rides
-		* one.
-		*
-		* Deliberately separate from {@link hostRouteUrl}: a fetched route must stay on
-		* its plain path so the channel's own fetch patch still rewrites it AND attaches
-		* the cookieless device credential. A URL that already carries the channel
-		* prefix is skipped by that patch, so pre-prefixing a fetch would silently drop
-		* the credential and break a paired browser that blocks cookies. A navigation
-		* has the opposite constraint — the page cannot attach a header to it at all —
-		* so naming the channel in the URL is the only way it arrives, authenticated by
-		* the pairing cookie it carries.
-		* @param path - The route, with or without a leading slash
-		* (`sidebar/file?sessionId=…&download=1`).
-		* @param baseUrl - Override for the shared transport base.
-		* @returns The absolute route URL, channel-prefixed when the channel is
-		* installed (never doubled).
-		*/
 		function hostNavigationUrl(path, baseUrl = hostHttpBase()) {
 			const relative = path.replace(/^\/+/, "");
 			const prefix = channelRoutePrefix();
 			if (prefix === "" || relative.startsWith(`${prefix.slice(1)}/`)) return resolveRoute(relative, baseUrl);
 			return resolveRoute(`${prefix.slice(1)}/${relative}`, baseUrl);
 		}
-		/**
-		* {@link hostRouteUrl} with the `ws:`/`wss:` scheme `WebSocket` requires.
-		*
-		* Deliberately WITHOUT the channel prefix: the gated twins of these sockets are
-		* the fixed list the channel registers upgrade routes for, and a prefix on any
-		* other path only turns the fence's 403 into a 404.
-		* @param path - The socket route (`sidebar/ws/fs-watch`).
-		* @param baseUrl - Override for the transport base.
-		* @returns The absolute `ws:`/`wss:` URL.
-		*/
 		function hostWebSocketUrl(path, baseUrl = hostTransportBase()) {
 			const url = resolveRoute(path, baseUrl);
 			url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
 			return url;
 		}
-		/**
-		* Turn any transport base into a directory base: drop the query (the launch
-		* token rides there) and the hash, then force a trailing slash. DSH serves the
-		* GUI from a directory, so a base without the final slash is the same prefix
-		* with the browser's own trailing-slash elision — resolving against it
-		* verbatim would replace its last segment instead of appending to it.
-		*/
 		function directoryBase(baseUrl) {
 			const url = new URL(baseUrl === "" ? PLACEHOLDER_ORIGIN : baseUrl, PLACEHOLDER_ORIGIN);
 			url.search = "";
@@ -2586,7 +2158,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/api.ts
-		/** One wire failure. */
 		var SidebarApiError = class extends Error {
 			code;
 			constructor(code, message) {
@@ -2594,23 +2165,11 @@ window.__ModuleLoader__.load({
 				this.code = code;
 			}
 		};
-		/**
-		* Parse one `/sidebar` JSON response envelope into its value. A non-ok
-		* status, an unparseable body, or any shape other than `{ok: true, value}`
-		* surfaces as {@link SidebarApiError} carrying the wire code (falling back
-		* to the HTTP status). Shared by the JSON api route and the raw upload
-		* route, whose envelopes are identical.
-		*/
 		async function readEnvelope(response) {
 			const parsed = await response.json().catch(() => null);
 			if (!response.ok || parsed === null || parsed.ok !== true || parsed.value === void 0) throw new SidebarApiError(parsed?.error?.code ?? "http", parsed?.error?.message ?? `HTTP ${response.status}`);
 			return parsed.value;
 		}
-		/**
-		* POST one method to the plugin's own `/sidebar/api` route and unwrap the
-		* envelope. Exported for sibling client modules so they reuse
-		* ONE transport instead of re-implementing error/envelope handling.
-		*/
 		async function call(method, payload, signal) {
 			let response;
 			try {
@@ -2625,15 +2184,6 @@ window.__ModuleLoader__.load({
 			}
 			return readEnvelope(response);
 		}
-		/**
-		* One team-task write with the rejection turned back into a RESULT. Every
-		* other `/sidebar/api` caller lets a failed envelope throw (that is what
-		* {@link readEnvelope} is for); here the route's error CODE is data the task
-		* window needs — `team-conflict` means "someone changed this task, refresh",
-		* which is a different sentence from every other failure.
-		* @param method - `teams.taskCreate` or `teams.taskUpdate`.
-		* @param payload - the request plus its `rootSessionId`.
-		*/
 		async function writeTask(method, payload) {
 			try {
 				return {
@@ -2649,13 +2199,6 @@ window.__ModuleLoader__.load({
 				throw error;
 			}
 		}
-		/**
-		* Upload one file to the sidebar's raw upload route: the File goes straight
-		* into the POST body (no JSON/base64 re-encoding — the host streams it into
-		* the workspace). Failure surfaces as {@link SidebarApiError} with the wire
-		* code, exactly like every `/sidebar/api` call. An aborted `signal` rejects
-		* with the DOMException as-is (the caller decides whether that is an error).
-		*/
 		async function fetchUpload(scope, dir, relativePath, body, replace, signal) {
 			const params = new URLSearchParams({
 				sessionId: scope.sessionId,
@@ -2678,22 +2221,6 @@ window.__ModuleLoader__.load({
 			}
 			return readEnvelope(response);
 		}
-		/**
-		* Save one document through the sidebar's raw write route: the text IS the
-		* POST body, so the request never grows a JSON escaping layer and nothing caps
-		* the size a save can carry.
-		*
-		* The document is transported with LF line endings (CodeMirror has no other
-		* line model); the host restores the file's own encoding and line ending
-		* before writing, exactly as the old JSON route did.
-		*
-		* @param scope - the session scope.
-		* @param path - the file to write (absolute or session-relative).
-		* @param content - the document, LF line endings.
-		* @param expectedMtimeMs - the draft's baseline; a mismatch refuses with
-		*  `fs-conflict`. Omitted = no gate.
-		* @returns the fresh mtime baseline after the write.
-		*/
 		async function fetchWrite(scope, path, content, expectedMtimeMs) {
 			const params = new URLSearchParams({
 				sessionId: scope.sessionId,
@@ -2713,7 +2240,6 @@ window.__ModuleLoader__.load({
 			}
 			return readEnvelope(response);
 		}
-		/** Fold a scope into a JSON payload ({cwd} only when present). */
 		function scopePayload(scope, extra) {
 			return {
 				sessionId: scope.sessionId,
@@ -2722,21 +2248,12 @@ window.__ModuleLoader__.load({
 				...extra
 			};
 		}
-		/**
-		* Add a linked-worktree selection to a scoped Git request. The host validates
-		* membership before using it as a command cwd.
-		*/
 		function gitPayload(scope, worktree, extra) {
 			return scopePayload(scope, {
 				...worktree !== void 0 && worktree !== "" ? { worktree } : {},
 				...extra
 			});
 		}
-		/**
-		* Remote VSCode-family URLs must be consumed on the browser/client machine:
-		* the DSH host can be a headless remote server with no editor or DISPLAY.
-		* Local editor URLs and reveal actions still belong to the host opener.
-		*/
 		function shouldOpenExternalOnClient(payload) {
 			if (payload.action !== "url") return false;
 			let parsed;
@@ -2747,12 +2264,6 @@ window.__ModuleLoader__.load({
 			}
 			return parsed.protocol !== "http:" && parsed.protocol !== "https:" && parsed.hostname === "vscode-remote" && parsed.pathname.startsWith("/ssh-remote+");
 		}
-		/**
-		* Dispatch an external-open request to the correct machine. SSH remote-editor
-		* URLs stay in the synchronous user-click chain and navigate the client so
-		* its registered vscode:// / cursor:// handler can launch. Everything else
-		* keeps using the DSH host route.
-		*/
 		function openExternal(payload) {
 			if (!shouldOpenExternalOnClient(payload)) return call("open.external", payload);
 			try {
@@ -2762,113 +2273,41 @@ window.__ModuleLoader__.load({
 				return Promise.reject(error);
 			}
 		}
-		/** The sidebar API surface (session scope threaded through every call). */
 		const api = {
 			sessionCwd: (scope, signal) => call("session.cwd", scopePayload(scope, {}), signal),
 			fsTree: (scope, path, exclude, signal) => call("fs.tree", scopePayload(scope, {
 				path,
 				exclude
 			}), signal),
-			/**
-			* The real (canonical) spelling of one path, for handing it to the Host
-			* desktop.
-			*
-			* The Host verifies that `path.resolve()` of the string it is given equals
-			* the filesystem backend's realpath, so a path reaching through a junction or
-			* symlink is refused ("Path has no verified Host path") even when it names a
-			* real file. The browser half cannot compute one, so this asks the Host.
-			* A failed canonicalization degrades to the input, letting the caller keep
-			* its existing failure path.
-			*/
 			fsRealpath: (scope, path, signal) => call("fs.realpath", scopePayload(scope, { path }), signal).then((result) => result.path).catch(() => path),
-			/**
-			* Batch listing: every requested level in ONE request (the tree's mount and
-			* refresh send the expanded set instead of N `fsTree` calls). A level that
-			* failed carries `error` in place — the batch itself still succeeds.
-			* `exclude` carries the explorerExclude pref: matched entries never arrive
-			* (the host filters, so no client-side pass is needed).
-			*/
 			fsTrees: (scope, paths, exclude, signal) => call("fs.trees", scopePayload(scope, {
 				paths: [...paths],
 				exclude
 			}), signal),
-			/**
-			* Global recursive file search rooted at the session cwd (the editor
-			*  side panel's search box). A name query matches cwd-relative
-			*  '/'-separated paths; a separator-carrying fragment matches by PATH;
-			*  a query naming one path (absolute, `~/…`, `./x`, `../x`) is stat'ed
-			*  through the same resolution fs.read uses and yields the RESOLVED
-			*  absolute target as the single match. `dirs` names the subset that is a
-			*  directory (the list navigates the tree for those — `fs.read` refuses a
-			*  directory). `exclude` carries the explorerExclude pref: matched entries
-			*  never match and are never descended (host-side, in lockstep with the
-			*  tree; a pasted direct-open path is explicit intent and skips it).
-			*/
 			fsSearch: (scope, query, exclude, signal) => call("fs.search", scopePayload(scope, {
 				query,
 				exclude
 			}), signal),
 			fsRead: (scope, path, signal) => call("fs.read", scopePayload(scope, { path }), signal),
-			/**
-			* One page of a large text file, for the read-only paged preview.
-			*  `offset` is the byte position to start at (0 for the first page); the
-			*  response carries where to continue.
-			*/
 			fsReadPage: (scope, path, offset, signal) => call("fs.readPage", scopePayload(scope, {
 				path,
 				offset
 			}), signal),
-			/**
-			* Save a file through the raw `/sidebar/write` route (the document IS the
-			*  request body — no JSON escaping, so nothing caps the saved size).
-			*  `expectedMtimeMs` is the mtime the draft was based on: a file that
-			*  changed on disk since refuses with code `fs-conflict` (the editor then
-			*  offers a reload) instead of clobbering those bytes — and so does a file
-			*  that is no longer there at all, because a numeric baseline proves it was
-			*  read from an existing file. `null` (the file did not exist yet) and
-			*  omitted (older callers) both mean no gate. The response carries the
-			*  fresh baseline.
-			*/
 			fsWrite: (scope, path, content, expectedMtimeMs) => fetchWrite(scope, path, content, expectedMtimeMs ?? void 0),
-			/**
-			* Rename one tree row within its directory (single-segment name; the
-			*  server refuses existing destinations, the workspace root, and — while
-			*  the fence is armed — anything resolving outside the workspace).
-			*/
 			fsRename: (scope, path, name) => call("fs.rename", scopePayload(scope, {
 				path,
 				name
 			})),
-			/**
-			* Permanently delete one tree row (recursive for directories; a symlink
-			*  row unlinks the link only). The UI confirms before calling this.
-			*/
 			fsRemove: (scope, path) => call("fs.remove", scopePayload(scope, { path })),
-			/**
-			* Create one directory row inside `path` (single-segment name; the server
-			*  refuses existing destinations, the workspace root, and — while the fence
-			*  is armed — anything resolving outside the workspace).
-			*/
 			fsMkdir: (scope, path, name) => call("fs.mkdir", scopePayload(scope, {
 				path,
 				name
 			})),
-			/**
-			* Create one EMPTY file row inside `path` (single-segment name; the server
-			*  refuses existing destinations — without truncating them — plus the
-			*  characters and Windows device names a file name may not use).
-			*/
 			fsCreateFile: (scope, path, name) => call("fs.createFile", scopePayload(scope, {
 				path,
 				name
 			})),
-			/**
-			* Upload one file's raw bytes into `dir` (keeps the folder tree via
-			*  `relativePath`); the host streams it under the session workspace. A file
-			*  that exists refuses with code `fs-conflict` unless `replace` is set.
-			*/
 			uploadFile: (scope, dir, relativePath, body, replace, signal) => fetchUpload(scope, dir, relativePath, body, replace, signal),
-			/** Which of these paths below `dir` exist, at most `UPLOAD_CHECK_MAX_PATHS` at once. */
 			fsExisting: (scope, dir, relativePaths) => call("fs.existing", scopePayload(scope, {
 				dir,
 				relativePaths
@@ -2876,15 +2315,12 @@ window.__ModuleLoader__.load({
 			gitWorktrees: (scope, signal) => call("git.worktrees", scopePayload(scope, {}), signal),
 			gitInit: (scope) => call("git.init", scopePayload(scope, {})),
 			gitStatus: (scope, worktree, signal) => call("git.status", gitPayload(scope, worktree, {}), signal),
-			/** `version` names this exact diff, and is there only if its hunks can be staged one by one. */
 			gitDiff: (scope, path, staged, worktree, signal) => call("git.diff", gitPayload(scope, worktree, {
 				...path !== void 0 ? { path } : {},
 				staged
 			}), signal),
-			/** What the branch changed since it left `base` (a full ref name; the host picks the usual one without it). */
 			gitBranchChanges: (scope, base, worktree, signal) => call("git.branch-changes", gitPayload(scope, worktree, base === void 0 ? {} : { base }), signal),
 			gitBranchDiff: (scope, file, worktree, signal) => call("git.branch-diff", gitPayload(scope, worktree, file), signal),
-			/** The last turn that changed files, or null when none did since the engine started. */
 			lastTurn: (scope, signal) => call("changes.turn", scopePayload(scope, {}), signal),
 			turnDiff: (scope, seq, index, signal) => call("changes.turn-diff", scopePayload(scope, {
 				seq,
@@ -2894,44 +2330,18 @@ window.__ModuleLoader__.load({
 				seq,
 				index
 			}), signal),
-			/** Stage, unstage or discard one hunk of the diff `version`. Refused if the file changed since. */
 			gitHunk: (scope, hunk, worktree) => call("git.hunk", gitPayload(scope, worktree, hunk)),
 			gitStage: (scope, path, worktree) => call("git.stage", gitPayload(scope, worktree, { ...path !== void 0 ? { path } : {} })),
 			gitUnstage: (scope, path, worktree) => call("git.unstage", gitPayload(scope, worktree, { ...path !== void 0 ? { path } : {} })),
 			gitCommit: (scope, message, worktree) => call("git.commit", gitPayload(scope, worktree, { message })),
-			/**
-			* Push the selected checkout's branch to its upstream; git's own failure
-			*  message (no upstream, auth, non-fast-forward) crosses the wire as-is.
-			*/
 			gitPush: (scope, worktree) => call("git.push", gitPayload(scope, worktree, {})),
-			/**
-			* Pull into the selected checkout (`--ff-only` host-side: a diverged branch
-			*  fails loudly rather than opening a merge editor nobody can answer).
-			*/
 			gitPull: (scope, worktree) => call("git.pull", gitPayload(scope, worktree, {})),
-			/**
-			* Ask the host to generate a commit message from the pending changes: it
-			*  streams the diff through the harness LLM on the pinned route (or the
-			*  conversation's own) and answers with the route actually used.
-			*  `language` follows the sidebar's active locale ('zh' | 'en').
-			*/
 			gitSuggestMessage: (scope, language, worktree) => call("git.suggest-message", gitPayload(scope, worktree, { language })),
-			/**
-			* The discoverable provider/model catalog for the Git card's pinned-route
-			*  setting (advisory; empty when the harness exposes no LLM service).
-			*/
 			gitModels: (scope, signal) => call("git.models", scopePayload(scope, {}), signal),
-			/**
-			* The route the NEXT commit-message suggestion would use (pinned → the
-			*  conversation's own → the harness default); absent when none resolves.
-			*  Cheaper than `gitModels`: no catalog discovery.
-			*/
 			gitCommitModel: (scope, signal) => call("git.commit-model", scopePayload(scope, {}), signal),
 			gitBranch: (scope, worktree, signal) => call("git.branch", gitPayload(scope, worktree, {}), signal),
 			gitRepositories: (scope, signal) => call("git.repositories", scopePayload(scope, {}), signal),
-			/** Update the remote branches. Goes online, so only on the user's click. */
 			gitFetch: (scope, worktree) => call("git.fetch", gitPayload(scope, worktree, {})),
-			/** Put the staged changes into the last commit, with its own message or another. */
 			gitAmend: (scope, message, worktree) => call("git.amend", gitPayload(scope, worktree, message === void 0 ? {} : { message })),
 			gitBranchCreate: (scope, name, worktree) => call("git.branch-create", gitPayload(scope, worktree, { name })),
 			gitBranchRename: (scope, branch, name, worktree) => call("git.branch-rename", gitPayload(scope, worktree, {
@@ -2939,13 +2349,9 @@ window.__ModuleLoader__.load({
 				name
 			})),
 			gitBranchDelete: (scope, branch, worktree) => call("git.branch-delete", gitPayload(scope, worktree, { branch })),
-			/** Check out a branch in a folder of its own, and create the branch if there is none. */
 			gitWorktreeAdd: (scope, name, worktree) => call("git.worktree-add", gitPayload(scope, worktree, { name })),
-			/** Delete the folder of a worktree. Its branch stays. */
 			gitWorktreeRemove: (scope, path) => call("git.worktree-remove", gitPayload(scope, void 0, { path })),
-			/** The hooks that a commit or push there would start, and whether the user allowed them. */
 			gitHooks: (scope, worktree, signal) => call("git.hooks", gitPayload(scope, worktree, {}), signal),
-			/** Allow the hooks with this fingerprint. Refused if they changed since. */
 			gitHooksAllow: (scope, fingerprint, worktree) => call("git.hooks-allow", gitPayload(scope, worktree, { fingerprint })),
 			gitHooksForget: (scope, worktree) => call("git.hooks-forget", gitPayload(scope, worktree, {})),
 			gitStashes: (scope, worktree, signal) => call("git.stashes", gitPayload(scope, worktree, {}), signal),
@@ -2955,169 +2361,75 @@ window.__ModuleLoader__.load({
 			})),
 			gitStashApply: (scope, id, worktree) => call("git.stash-apply", gitPayload(scope, worktree, { id })),
 			gitStashDrop: (scope, id, worktree) => call("git.stash-drop", gitPayload(scope, worktree, { id })),
-			/** Give up an unfinished merge, cherry-pick or revert. */
 			gitAbort: (scope, operation, worktree) => call("git.abort", gitPayload(scope, worktree, { operation })),
 			gitPublish: (scope, worktree) => call("git.publish", gitPayload(scope, worktree, {})),
 			gitCheckout: (scope, branch, worktree) => call("git.checkout", gitPayload(scope, worktree, { branch })),
-			/** Read-only topological history; stale cursors require a fresh first page. */
 			gitGraph: (scope, options = {}, worktree, signal) => call("git.graph", gitPayload(scope, worktree, { ...options }), signal),
-			/** 图形界面超过分支上限时读取经状态指纹校验的分页历史。 */
 			gitHistory: (scope, options = {}, worktree, signal) => call("git.history", gitPayload(scope, worktree, options), signal),
-			/** Recent commit history, lazily pageable (skip/count; defaults 0/30). */
 			gitLog: (scope, count, skip, worktree, signal) => call("git.log", gitPayload(scope, worktree, {
 				...count !== void 0 ? { count } : {},
 				...skip !== void 0 ? { skip } : {}
 			}), signal),
-			/** Full patch text of one commit (diff display for the history rows). */
 			gitCommitDiff: (scope, hash, worktree, signal) => call("git.commit-diff", gitPayload(scope, worktree, { hash }), signal),
-			/**
-			* Metadata of ONE commit (message, author, parents, refs), the shape the
-			*  details card renders. The graph page carries it for its own rows; a
-			*  history row asks the host for it.
-			*/
 			gitCommitInfo: (scope, hash, worktree, signal) => call("git.commit-info", gitPayload(scope, worktree, { hash }), signal),
-			/**
-			* One file's content at a revision (`git show <rev>:<path>`); null when the
-			*  revision has no such path. The diff views' on-demand hunk-fold expansion
-			*  reads both sides' full contents through this.
-			*/
 			gitShow: (scope, rev, path, worktree, signal) => call("git.show", gitPayload(scope, worktree, {
 				rev,
 				path
 			}), signal),
-			/**
-			* ONE file's whole uncommitted change (worktree against HEAD, staged and
-			*  unstaged in one patch). The editor's change gutter maps this onto the
-			*  buffer's line numbers; untracked files are marked from the status store
-			*  instead, because no diff side ever lists them.
-			*/
 			gitDiffHead: (scope, path, worktree, signal) => call("git.diff-head", gitPayload(scope, worktree, { path }), signal),
-			/**
-			* Blame ONE line range (`git blame --porcelain -L`). Never throws: every
-			*  failure (untracked file, not a repository, command failure) answers with
-			*  an empty list. Called on hover only — a file is never prefetched.
-			*/
 			gitBlame: (scope, path, startLine, endLine, worktree, signal) => call("git.blame", gitPayload(scope, worktree, {
 				path,
 				startLine,
 				endLine
 			}), signal),
-			/**
-			* The session's file-tool events past `afterSeq` (absent = whole window,
-			*  floored at -1 host-side so a log opening on seq 0 is not dropped). With
-			*  `wait` the host parks the request until the next tool event (or 25 s)
-			*  instead of re-reading an unchanged window.
-			*/
 			changesOps: (scope, afterSeq, signal, wait = false) => call("changes.ops", scopePayload(scope, {
 				...afterSeq !== void 0 ? { afterSeq } : {},
 				...wait ? { wait: true } : {}
 			}), signal),
-			/** Discard the worktree changes of one file (the index is untouched). */
 			gitDiscard: (scope, path, worktree) => call("git.discard", gitPayload(scope, worktree, { path })),
-			/** Revert one commit onto the current branch. */
 			gitRevert: (scope, hash, worktree) => call("git.revert", gitPayload(scope, worktree, { hash })),
-			/** Cherry-pick one commit onto the current branch. */
 			gitCherryPick: (scope, hash, worktree) => call("git.cherry-pick", gitPayload(scope, worktree, { hash })),
-			/**
-			* One batch live-preview fetch for the whole Subagent tree. The payload is
-			* the already-resolved topology ROOT (not a session scope); the host
-			* enumerates descendants once and folds every child's newest process range
-			* into the main agent's merged-activity summary.
-			*/
 			subagentsLive: (rootSessionId, signal) => call("subagents.live", { rootSessionId }, signal),
-			/**
-			* The workflow runs of the whole tree, folded host-side from the
-			* `tool-workflow/*` session events (the same four types the official
-			* workflow-run panel folds). Empty when the tree never ran a workflow —
-			* absence is the normal case, never an error.
-			*/
 			workflowsList: (rootSessionId, signal) => call("workflows.list", { rootSessionId }, signal),
-			/** Create one shared task on the root-led team. */
 			teamsTaskCreate: (rootSessionId, req) => writeTask("teams.taskCreate", {
 				rootSessionId,
 				...req
 			}),
-			/** CAS-mutate one shared task; a stale revision yields `team-conflict`. */
 			teamsTaskUpdate: (rootSessionId, req) => writeTask("teams.taskUpdate", {
 				rootSessionId,
 				...req
 			}),
-			/** Read the side card preferences (plugin-global, no session scope). */
 			settingsGet: () => call("settings.get", {}),
-			/** Merge a patch into the side card preferences (revision-guarded). */
 			settingsUpdate: (patch, expectedRevision) => call("settings.update", {
 				patch,
 				...expectedRevision !== void 0 ? { expectedRevision } : {}
 			}),
-			/**
-			* External open for the file tree's "open with" menu. Remote SSH editor
-			*  URLs are launched on the browser/client machine; reveal and local URLs
-			*  keep using the host's platform opener.
-			*/
 			openExternal
 		};
-		/**
-		* Absolute URL of the media route for one path (images, PDF fetches, and
-		* viewer `mediaUrl` props). Keeps the bare `/sidebar/file` path while the
-		* remote channel is installed: the channel's fetch patch rewrites a bare
-		* route and attaches the cookieless device credential, and its `<img>` `src`
-		* patch covers image previews. A URL that already carries `/remote` skips
-		* both branches.
-		*/
 		function mediaUrl(scope, path) {
 			return fileUrl(scope, path, false, hostRouteUrl);
 		}
-		/**
-		* Absolute URL of the media route for a media element `src` (`<audio>` /
-		* `<video>`). The remote channel does not patch `HTMLMediaElement.src`, so a
-		* navigation-style `/remote` prefix is the only way a paired remote page can
-		* stream these files; without the channel seat this equals {@link mediaUrl}.
-		*/
 		function mediaSrcUrl(scope, path) {
 			return fileUrl(scope, path, false);
 		}
-		/**
-		* Absolute URL of the download route: serves raw bytes (binary-safe) with
-		*  `Content-Disposition: attachment`, so the browser saves the file.
-		*/
 		function downloadUrl(scope, path) {
 			return fileUrl(scope, path, true);
 		}
-		/**
-		* Start one archive build. The host fences the selection and returns an id
-		* IMMEDIATELY — the system's `zip` (or `tar`) packs it into a temp file in the
-		* background, polled through {@link api.archiveStatus}. `paths` are absolute
-		* paths in the session's namespace (the same values `fsTree` / `downloadUrl`
-		* take); `name` is a STEM, because the host appends the extension of the tool
-		* it actually has and returns the final name with the id.
-		*/
 		function archiveBuild(scope, paths, name) {
 			return call("archive.build", scopePayload(scope, {
 				paths: [...paths],
 				name
 			}));
 		}
-		/**
-		* Poll one archive build (its id came from {@link archiveBuild}). The session
-		*  scope rides along exactly like `archive.build`: the host requires BOTH keys
-		*  (`requireString(payload, 'id')` + `requireString(payload, 'sessionId')`), so
-		*  a bare `{ id }` payload is refused with a 400 and the status is never read.
-		*/
 		function archiveStatus(scope, id) {
 			return call("archive.status", scopePayload(scope, { id }));
 		}
-		/**
-		* Absolute URL of one FINISHED archive's bytes (the `archive.status` result
-		* must be `ready` first): GET /sidebar/archive?id=…&sessionId=… The session
-		* scope rides along because the host answers only the session that built it.
-		*/
 		function archiveDownloadUrl(scope, id) {
 			return hostNavigationUrl(`sidebar/archive?${new URLSearchParams({
 				sessionId: scope.sessionId,
 				id
 			}).toString()}`).href;
 		}
-		/** Shared URL builder for the /sidebar/file route (media vs download). */
 		function fileUrl(scope, path, download, resolve = hostNavigationUrl) {
 			const params = new URLSearchParams({
 				sessionId: scope.sessionId,
@@ -3127,50 +2439,14 @@ window.__ModuleLoader__.load({
 			if (download) params.set("download", "1");
 			return resolve(`sidebar/file?${params.toString()}`).href;
 		}
-		/**
-		* Absolute URL of the HTML preview route (see html-route.ts): the path is
-		* fully encoded so the previewed page's relative assets resolve back into
-		* the same route with the session scope intact. The UNC marker is
-		* platform-neutral — the host's requireAbsolute resolves the decoded
-		* forward-slash `//server/share/...` form on both win32 and POSIX — so no
-		* client-side platform signal is needed.
-		*/
 		function htmlUrl(scope, path) {
 			return hostRouteUrl(encodeHtmlUrl(scope.sessionId, resolveSidebarPath(scope.cwd, path))).href;
 		}
-		/**
-		* Read one session's blank phase. Blank sessions do not render the host's
-		* session header, so the plugin's header-registered dock entry is unreachable
-		* there (issue #698/#623) — the client uses this to render its fallback entry.
-		* @param sessionId - the session to read.
-		* @param signal - optional abort signal.
-		* @returns the phase (`blank: false` when the session does not exist).
-		*/
 		async function sessionPhase(sessionId, signal) {
 			return call("session.phase", { sessionId }, signal);
 		}
 		//#endregion
 		//#region src/client/shell/use-polling.ts
-		/**
-		* The sidebar's ONE polling loop: every timed client fetch — subagent live
-		* previews, side-chat transcript deltas, git status, session ops — funnels
-		* here so the cancellation-safety rules are written once instead of four
-		* times. The contract every poller gets:
-		*
-		* - While `enabled`, the task runs on the chosen cadence; the loop restarts
-		*   (and the old one is torn down) whenever `enabled`, the task identity, or
-		*   any option primitive changes — callers express "scope changed" through
-		*   the task's `useCallback` deps, exactly like an effect's dep array.
-		* - Each enabled run owns ONE AbortSignal for its whole lifetime; teardown
-		*   (unmount, `enabled` flip, identity change) aborts it AND stops all
-		*   scheduling. A task whose fetch settles late must check the signal
-		*   before writing state: an aborted fetch is NOT guaranteed to reject
-		*   (the transport may deliver the response anyway), so the signal is the
-		*   only reliable staleness guard.
-		* - A rejected task never breaks the loop — the scheduler swallows it and
-		*   the next tick retries. Sites that surface errors (setError banners and
-		*   friends) do so inside the task body; the scheduler always stays silent.
-		*/
 		function usePolling(enabled, task, { intervalMs, mode = "fixed-interval", immediate = false }) {
 			(0, react.useEffect)(() => {
 				if (!enabled) return;
@@ -3231,95 +2507,20 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/ime-guard.ts
-		/**
-		* IME-composition key guard.
-		*
-		* While a Chinese/Japanese/Korean input method is composing (the user is
-		* picking a candidate from the IME window), every pressed key BELONGS to the
-		* input method: arrows move the candidate highlight, Enter/Space confirm the
-		* composition, Escape cancels it. Page code must not process those keys —
-		* a component that does (a number stepper calling preventDefault() on
-		* ArrowUp/ArrowDown, a submit handler reacting to Enter, ...) silently
-		* breaks the IME: candidates stop responding, the composition gets torn
-		* apart, and only bare letters come out.
-		*
-		* This guard enforces that rule at the document boundary: a capture-phase
-		* keydown/keyup listener that stops the event from propagating further
-		* whenever a composition is in progress. Because it runs in the capture
-		* phase on `document` — the outermost node — it fires BEFORE React's
-		* delegated handlers (attached at the root container) and before any native
-		* target/bubble listener, so an inlined third-party component (e.g. the
-		* Univer office UI bundled into this plugin) can never intercept
-		* composition keys. The browser's native IME processing is untouched:
-		* stopPropagation only silences page JS, not the default action.
-		*
-		* TWO predicates, deliberately different, because the two kinds of call site
-		* pay different prices for a false positive:
-		*
-		* - `isImeComposition` — the capture guard's decision (narrow). A false
-		*   positive here costs `stopPropagation()`: the key is swallowed for EVERY
-		*   downstream listener, page-wide. Trusting a bare legacy 229 outside a
-		*   composition window did exactly that to layout-switcher utilities (#833,
-		*   see below), so 229 only counts while a composition is live.
-		* - `isLikelyImeKey` — the conservative disjunction
-		*   `isComposing || keyCode === 229`, for NON-intercepting callers that use
-		*   the answer as an early return (FileTree's rename / new-folder commit
-		*   handlers). A false positive there costs one skipped key while a false
-		*   negative commits a half-composed name, so the over-approximation wins.
-		*
-		* The conservative shape is also what DSH core itself uses, but only because
-		* no core call site stops propagation: `QuestionComposer` (ui-user-questions)
-		* has no composition tracking at all — just `isComposing || keyCode === 229` —
-		* and `InputBar` (ui-conversation, issue #535) ORs a live composition ref
-		* with the bare 229. This module is the one place where the wider rule is
-		* wrong, which is why the narrow decision lives behind its own name here.
-		*
-		* The legacy 229 signal is only trusted by the capture guard while (or right
-		* after) a real composition is running. Legacy engines (Safari) emit 229
-		* keydowns with `isComposing === false` *during* a composition, and that
-		* context is what distinguishes them from synthetic 229 keydowns emitted
-		* outside any IME — layout-switcher utilities (e.g. KeyRay's layout swap)
-		* send a keydown carrying the whole converted word as a multi-character
-		* unicode string, Chromium reports it as keyCode 229 / isComposing=false, and
-		* swallowing it made the backspaces land while the replacement text never
-		* did: the word silently disappeared instead of being rewritten.
-		*/
-		/** Live composition context, tracked by the guard's composition listeners. */
 		let guardComposing = false;
-		/**
-		* Grace window (ms) after compositionend that still counts as composition,
-		*  covering legacy engines' closing 229 keydown with isComposing === false.
-		*/
 		const GUARD_COMPOSITION_END_GRACE_MS = 50;
 		let guardComposingUntil = 0;
 		function imeCompositionLive() {
 			return guardComposing || Date.now() < guardComposingUntil;
 		}
-		/**
-		* The CAPTURE guard's decision: is this keyboard event part of an IME
-		*  composition? NOT a pure function of its argument — it consults the
-		*  guard's module-level composition state (above) to scope the legacy 229
-		*  signal. Never reuse it as a generic "is IME" helper: see the module doc
-		*  for why non-intercepting callers want `isLikelyImeKey` instead.
-		*/
 		function isImeComposition(event) {
 			if (event.isComposing === true) return true;
 			if (event.keyCode !== 229) return false;
 			return imeCompositionLive();
 		}
-		/**
-		* The CONSERVATIVE decision, for non-intercepting callers where misreading a
-		*  composition key costs more than ignoring an ordinary one: a bare 229 counts
-		*  even outside a composition window. Pure — reads no module state, so it
-		*  answers the same before, during and after a composition.
-		*/
 		function isLikelyImeKey(event) {
 			return event.isComposing === true || event.keyCode === 229;
 		}
-		/**
-		* Register the document-level capture guard. Returns the disposer
-		* (HMR-safe; call through `ctx.effect`).
-		*/
 		function registerImeGuard() {
 			const onKey = (event) => {
 				if (isImeComposition(event)) event.stopPropagation();
@@ -3483,7 +2684,6 @@ window.__ModuleLoader__.load({
 				className: clsx(kit_module_css_default.input, controls_module_css_default.textarea, className)
 			});
 		});
-		/** Keep the native input for forms, labels and keyboard operation. */
 		const Checkbox = (0, react.forwardRef)(({ className, ...props }, ref) => {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
 				className: controls_module_css_default.checkbox,
@@ -3530,7 +2730,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		});
-		/** Automatic activation, roving focus and one Tab stop per tablist. */
 		function Tabs({ value, options, onChange, ariaLabel, className, variant = "plain" }) {
 			const id = (0, react.useId)();
 			const list = (0, react.useRef)(null);
@@ -3608,69 +2807,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/ui/git-status.ts
-		/**
-		* The plugin's ONE git-status store.
-		*
-		* Before this module the git status was fetched by the changes tab alone
-		* (a 2 s poll inside `changes/git-lens.tsx`) while the file tree had no git
-		* data at all — so a VS Code-style "color the changed rows" feature would
-		* have added a SECOND poller of the same `git status --porcelain` call. The
-		* store keeps one snapshot per `sessionId + cwd + repoRoot + worktree`, one poller per
-		* key while at least one VISIBLE consumer is subscribed, and one path index
-		* built lazily per snapshot, so the tree (coloring) and the changes page
-		* (list) read the same answer.
-		*
-		* The path index is keyed case-insensitively with '/' separators: git reports
-		* repo-root-relative POSIX paths while the tree rows carry host paths (a
-		* Windows host mixes separators), and a color lookup must not depend on that
-		* difference. The cost is that two paths differing only in case share an
-		* entry — invisible in the tree, which lists one of them anyway.
-		*
-		* Coalescing: a `refresh()` that lands while a fetch is in flight is queued
-		* once and re-run when it settles — never dropped (the old `GitLens.refresh`
-		* returned early, so a click during the poll silently did nothing).
-		*
-		* Cadence: the fetch behind this store is `git status --untracked-files=all`
-		* plus two `--numstat` diffs, and on a repository holding a large UNIGNORED
-		* tree (a nested `node_modules`, a pnpm store) that is megabytes of output and
-		* a fifth of a second of CPU. It therefore runs on a SLOW baseline (30 s) and
-		* drops a tier whenever the last round trip came back slow — 2x, then 6x (the
-		* user's "60 s / 180 s"), and finally no automatic timer at all — so a
-		* pathological repository cannot keep a git process running forever. Every
-		* consumer keeps the event-driven refreshes (`refresh()`,
-		* `invalidateGitStatus`) at full speed, and any fast answer climbs back to the
-		* baseline, so the ladder is self-correcting rather than sticky.
-		*
-		* Two kinds of consumer exist, and the store separates them: one that WANTS
-		* the timer (`poll`, the default — the file tree's ink and the changes page)
-		* and one that only wants the answer (`poll: false` — the editor's gutter,
-		* which refreshes on mount and after a save). A non-polling consumer can never
-		* be the reason a timer runs, and it can never delay one either.
-		*
-		* Idle polls are silent: a fetch that returns the same status notifies nobody.
-		* Bumping the version on every tick re-rendered every consumer — the file
-		* tree's rows included — once per cadence for no reason, which is what the
-		* snapshot identity check above exists to prevent.
-		*
-		* Retention: remembering a key is not a lease on memory. The last consumer of
-		* a slot going away (unmount, a parked tab, a scope change) DROPS the slot —
-		* snapshot, index and listeners and all — so a long session that walks through
-		* files, worktrees and cwds cannot grow the map for the page's lifetime. Since
-		* v0.25 every visited native tab body stays mounted, so there is no host-side
-		* teardown that would have bounded this for us.
-		*
-		* Dropping is invisible to a consumer that still carries the slot object: its
-		* next render re-mints the key (`slotOf`) and `retain` re-registers that same
-		* object, so the next retain performs a FRESH fetch rather than serving a
-		* stale answer (and never mints a second slot for one key — two slots would
-		* mean two pollers). A slot with a fetch in flight is never dropped mid-flight
-		* (the answer has to land somewhere); it goes when that fetch settles. As a
-		* second bound the registry is capped at {@link SLOT_CAP} keys, because a
-		* consumer that mounts while invisible mints a slot it never retains and never
-		* releases — eviction only ever takes a slot with no retained consumer and no
-		* fetch in flight.
-		*/
-		/** The porcelain letter → tone rule (both sides share one vocabulary). */
 		function toneOfLetter(letter) {
 			switch (letter) {
 				case "M": return "modified";
@@ -3683,11 +2819,6 @@ window.__ModuleLoader__.load({
 				default: return;
 			}
 		}
-		/**
-		* Derive one path's status from its porcelain `XY` code, or `undefined` for a
-		* clean (`'  '`) or ignored (`'!!'`) entry. Untracked (`??`) reports 'U' —
-		* git's own letter for "not in the index" would be a blank.
-		*/
 		function statusOfXY(xy) {
 			if (xy === "??") return {
 				letter: "U",
@@ -3709,35 +2840,18 @@ window.__ModuleLoader__.load({
 				unstaged
 			};
 		}
-		/** The store's normalized path key (case-insensitive, '/' separators). */
 		function normPath(path) {
 			return path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 		}
-		/** Join a repo-root-relative git path onto the repo root. */
 		function joinRoot(root, rel) {
 			return `${root.replace(/[\\/]+$/, "")}/${rel.replace(/^[\\/]+/, "")}`;
 		}
-		/**
-		* Whether two sides carry the same line counts (both absent counts as equal —
-		* the entry simply has no reading on that side).
-		*/
 		function sameCounts(left, right) {
 			if (left === right) return true;
 			if (left === void 0 || right === void 0) return false;
 			if ("additions" in left && "additions" in right) return left.additions === right.additions && left.deletions === right.deletions;
 			return "binary" in left && "binary" in right;
 		}
-		/**
-		* Whether two status snapshots carry the same information. Compared field by
-		* field (never by serializing the whole object): the entries are the payload
-		* and their order is stable, so a length + pairwise compare is enough.
-		*
-		* Both sides' counts are compared, each on its own: a numstat-only change — an
-		* edit that adds lines without touching either porcelain letter, e.g. more
-		* lines appended to an already-modified file — must still publish a NEW
-		* snapshot, because keeping the previous identity would freeze the row's
-		* numbers at their first reading for as long as the porcelain codes stay put.
-		*/
 		function sameStatus(a, b) {
 			if (a === b) return true;
 			if (a.isRepo !== b.isRepo || a.problem?.platform !== b.problem?.platform || a.problem?.version !== b.problem?.version || a.branch !== b.branch || a.root !== b.root || a.upstream !== b.upstream || a.ahead !== b.ahead || a.behind !== b.behind || a.detached !== b.detached || a.operation !== b.operation || a.truncated !== b.truncated || a.entries.length !== b.entries.length) return false;
@@ -3748,7 +2862,6 @@ window.__ModuleLoader__.load({
 				return entry.path === other.path && entry.xy === other.xy && sameCounts(entry.staged, other.staged) && sameCounts(entry.unstaged, other.unstaged);
 			});
 		}
-		/** Build the lookup index for one snapshot (once per snapshot, O(rows × depth)). */
 		function buildIndex(snapshot) {
 			const files = /* @__PURE__ */ new Map();
 			const dirs = /* @__PURE__ */ new Set();
@@ -3775,26 +2888,12 @@ window.__ModuleLoader__.load({
 				dirs
 			};
 		}
-		/**
-		* The baseline cadence of an automatic poll. Deliberately slow: one fetch is a
-		* full `git status --untracked-files=all` (plus two `--numstat` diffs), and the
-		* ink it drives is decoration — the file tree's own listing comes from
-		* `fs.trees` and never waits for git. Every user-visible git action
-		* (stage / commit / discard, a manual refresh, a save in the editor) refreshes
-		* through `invalidateGitStatus` / `refresh()` immediately, so the cadence only
-		* governs how fast an EXTERNAL change shows up.
-		*/
 		const POLL_BASE_MS = 3e4;
-		/**
-		* Round trips slower than these drop the slot one tier (measured client-side,
-		*  so it covers both git's work and the transport).
-		*/
 		const SLOW_TIERS_MS = [
 			750,
 			2e3,
 			5e3
 		];
-		/** The interval factor of each tier: 30 s, 60 s, 180 s, then no timer at all. */
 		const TIER_FACTORS = [
 			1,
 			2,
@@ -3802,33 +2901,13 @@ window.__ModuleLoader__.load({
 			null
 		];
 		const slots$1 = /* @__PURE__ */ new Map();
-		/**
-		* The registry's hard ceiling. The primary rule is release-driven (see
-		* {@link release}); this cap is the backstop for keys nobody ever released —
-		* a consumer that mounts while invisible mints its slot without retaining it,
-		* and only the cap bounds that path. Eviction never touches a slot a consumer
-		* holds or one with a fetch in flight, so the cap is soft while many slots are
-		* genuinely live.
-		*/
 		const SLOT_CAP = 256;
-		/**
-		* Whether nothing depends on this slot: no consumer holds the answer and no
-		*  fetch is in flight.
-		*/
 		function evictable(slot) {
 			return slot.visible === 0 && !slot.running;
 		}
-		/**
-		* Drop one slot from the registry. Identity-checked, so a key that was
-		*  re-minted meanwhile keeps its live entry.
-		*/
 		function forget(slot) {
 			if (slots$1.get(slot.key) === slot) slots$1.delete(slot.key);
 		}
-		/**
-		* Make room for one key about to be minted: evict the oldest slots nobody
-		*  holds while the registry is at {@link SLOT_CAP}. Map order is mint order.
-		*/
 		function trimSlots() {
 			if (slots$1.size < SLOT_CAP) return;
 			for (const slot of slots$1.values()) {
@@ -3836,7 +2915,6 @@ window.__ModuleLoader__.load({
 				if (evictable(slot)) forget(slot);
 			}
 		}
-		/** The automatic cadence of one slot; `null` = no timer (tier 3). */
 		function intervalOf(slot) {
 			const factor = TIER_FACTORS[slot.tier] ?? null;
 			return factor === null ? null : slot.pollMs * factor;
@@ -3872,23 +2950,16 @@ window.__ModuleLoader__.load({
 			slots$1.set(key, slot);
 			return slot;
 		}
-		function notify$4(slot) {
+		function notify$5(slot) {
 			slot.version += 1;
 			for (const listener of slot.listeners) listener();
 		}
-		/**
-		* Move the slot to the tier the last round trip belongs in and re-arm the
-		* timer when that changed. The tier is a pure function of the most recent
-		* measurement, so a repository that recovers climbs straight back to the
-		* baseline — no streak counters, no stuck ladder.
-		*/
 		function noteFetchDuration(slot, durationMs) {
 			const tier = SLOW_TIERS_MS.filter((threshold) => durationMs >= threshold).length;
 			if (tier === slot.tier) return;
 			slot.tier = tier;
 			reschedule(slot);
 		}
-		/** Fetch one snapshot; a concurrent call just marks the slot dirty. */
 		function fetchSlot$1(slot) {
 			if (slot.running) {
 				slot.pending = true;
@@ -3898,7 +2969,7 @@ window.__ModuleLoader__.load({
 			const generation = ++slot.generation;
 			const wasLoading = slot.loading;
 			slot.loading = slot.snapshot === null;
-			if (slot.loading !== wasLoading) notify$4(slot);
+			if (slot.loading !== wasLoading) notify$5(slot);
 			let changed = false;
 			const startedAt = Date.now();
 			const scope = {
@@ -3930,7 +3001,7 @@ window.__ModuleLoader__.load({
 				slot.running = false;
 				const stillLoading = slot.loading;
 				slot.loading = false;
-				if (changed || stillLoading) notify$4(slot);
+				if (changed || stillLoading) notify$5(slot);
 				noteFetchDuration(slot, Date.now() - startedAt);
 				if (slot.pending) {
 					slot.pending = false;
@@ -3952,11 +3023,6 @@ window.__ModuleLoader__.load({
 			window.clearInterval(slot.timer);
 			slot.timer = void 0;
 		}
-		/**
-		* Re-arm the timer after the tier moved. A cadence change means a new handle
-		* (the interval is baked into the old one); a slot whose tier 3 stopped the
-		* timer stays stopped, and one with no polling consumer is left alone.
-		*/
 		function reschedule(slot) {
 			if (slot.pollers === 0) return;
 			stopTimer$2(slot);
@@ -3981,11 +3047,10 @@ window.__ModuleLoader__.load({
 				slot.snapshot = null;
 				slot.index = null;
 				slot.indexSource = null;
-				notify$4(slot);
+				notify$5(slot);
 				if (!slot.running) forget(slot);
 			}
 		}
-		/** The index for the current snapshot, rebuilt only when the snapshot changed. */
 		function indexOf$1(slot) {
 			if (slot.index === null || slot.indexSource !== slot.snapshot) {
 				slot.index = slot.snapshot === null ? {
@@ -3996,23 +3061,9 @@ window.__ModuleLoader__.load({
 			}
 			return slot.index;
 		}
-		/**
-		* Force a re-read of one session's git status (after stage/commit/discard,
-		* or from a manual refresh). Queues one fetch when another is in flight.
-		* Every live key of that session is refreshed, so the tree and the changes
-		* page never disagree.
-		*/
 		function invalidateGitStatus(sessionId) {
 			for (const slot of slots$1.values()) if (slot.sessionId === sessionId) fetchSlot$1(slot);
 		}
-		/**
-		* Subscribe to the shared git status of one session (optionally of one linked
-		* worktree). While `visible` is true the consumer holds the answer; while
-		* `poll` is also true it holds the automatic timer (at `pollMs`, escalated by
-		* the slow tiers). `poll: false` is for a consumer that wants one reading and
-		* event-driven refreshes — the editor's gutter — so it can never keep a git
-		* process running in the background.
-		*/
 		function useGitStatus(scope, options = {}) {
 			const { worktree, visible = true, pollMs = POLL_BASE_MS, poll = true } = options;
 			const slot = slotOf$1(scope, worktree);
@@ -4109,28 +3160,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/ui/kit.tsx
-		/**
-		* The plugin's GLOBAL UI atoms — the one place the files page, the changes
-		* page, the tasks page and every future page take their row chrome, badges,
-		* state lines and confirmations from.
-		*
-		* Why they exist: the repo carried 14 duplicated empty/error/hint classes
-		* across four stylesheets (two of them byte-identical), two copies of the
-		* Cancel/Confirm modal, five icon-button recipes (including a class-NAME
-		* collision: `.iconButton` was a 28px circle in one sheet and a 24px square
-		* in another) and five chip/toggle recipes. These components own those
-		* pictures ONCE, cut to the plugin's native scale (see
-		* `docs/plans/2026-09-27-files-changes-uiux.md` §1): 12px body, 11px meta,
-		* 28px controls/rows, 2/3/4/8px radii, one accent.
-		*
-		* Skin contract: every paint comes from `kit.module.css` and resolves to a
-		* `--dsw-*` / `--ds-*` token (`tests/theme.spec.ts` scans the sheet).
-		*/
-		/**
-		* A 32px (`md`), 26px (`sm`), or 20px (`xs`) square glyph button — the ONE
-		* icon button of the plugin. Callers that need a pressed state pass `active`;
-		* the danger tone only recolors the glyph/hover, never the geometry.
-		*/
 		const IconButton = (0, react.forwardRef)((props, ref) => {
 			const { icon, label, title, onClick, size = "md", active, disabled, danger, className, ...nativeProps } = props;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
@@ -4149,7 +3178,6 @@ window.__ModuleLoader__.load({
 				children: icon
 			});
 		});
-		/** A shared text action. Busy actions keep their label and width while waiting. */
 		const ActionButton = (0, react.forwardRef)(({ variant = "outline", busy, disabled, className, children, type = "button", size = "md", danger, ...props }, ref) => {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
 				...props,
@@ -4175,11 +3203,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		});
-		/**
-		* A small toggle chip (filters, list switches). `count` renders as a trailing
-		* figure in the meta rung; the chip's rest / hover / selected states are three
-		* different pictures (a bare fill swap reads as hover).
-		*/
 		function Chip(props) {
 			const { children, active, count, title, disabled, onClick, className, ...data } = props;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
@@ -4202,13 +3225,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/**
-		* The ONE download affix: a real anchor carrying `download`, so the file goes
-		* to disk instead of opening a tab. `button` is the bordered pill a fallback
-		* pane offers as its way out; `inline` is the underlined escape hatch a notice
-		* bar puts beside its sentence. Four surfaces cut this recipe by hand before
-		* (binary download, media fallback, PDF toolbar, large-file notice).
-		*/
 		function DownloadLink(props) {
 			const { href, children, variant = "button", className } = props;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("a", {
@@ -4218,10 +3234,6 @@ window.__ModuleLoader__.load({
 				children
 			});
 		}
-		/**
-		* A 28px section band: a label (with an optional count) that may carry ONE
-		* trailing action. The hairline under it is the page's only section divider.
-		*/
 		function SectionHeader(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: clsx(kit_module_css_default.sectionHeader, props.className),
@@ -4242,11 +3254,6 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
-		/**
-		* The plugin's state lines: empty / loading / error / warn / hint.
-		* `tone` picks the geometry (`page` = centered 16px block, `well` = the
-		* compact 4/12/8 line inside a list, `inline` = 10px micro copy).
-		*/
 		function Notice(props) {
 			const tone = props.tone ?? "well";
 			if (props.kind === "loading") return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(LoadingIndicator, {
@@ -4263,11 +3270,6 @@ window.__ModuleLoader__.load({
 				children: props.children
 			});
 		}
-		/**
-		* The ONE flat Linear modal shell of Better Sidebar: shares the exact token
-		* chrome, 1px hairline border, gutter spacing and footer separator of
-		* {@link ConfirmDialog}, without requiring raw host `Modal` + ad-hoc styles.
-		*/
 		function Dialog({ open, title, description, closeLabel, busy, size, tone, header, footer, className, contentClassName, onClose, children }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Modal, {
 				open,
@@ -4294,11 +3296,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		/**
-		* The ONE confirmation dialog: a quiet single-question body and a
-		* Cancel/Confirm footer, with `busy` locking both actions while the action
-		* runs. Destructive callers pass `danger` so the primary button reads as one.
-		*/
 		function ConfirmDialog(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Modal, {
 				open: props.open,
@@ -4329,7 +3326,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		/** A compact status badge: a git letter, an op kind, a diff tag, or a soft semantic status pill. */
 		function StatusBadge(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
 				className: clsx(kit_module_css_default.statusBadge, props.surface === "soft" && kit_module_css_default.statusBadgeSoft, props.className),
@@ -4348,7 +3344,6 @@ window.__ModuleLoader__.load({
 		var menu_module_css_default = { "menu": ["GanVGG_menu"].join(" ") };
 		//#endregion
 		//#region src/client/ui/menu.tsx
-		/** Preserve the host's placement and keyboard contracts on a plugin surface. */
 		function Menu$2({ listClassName, ...props }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Menu, {
 				...props,
@@ -4431,14 +3426,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/ui/patterns.tsx
-		/**
-		* One key-value fact: the label in the quiet rung, the value in the primary one.
-		*
-		* Deliberately not a `<dl>`: these rows are rendered inside lists, headers and
-		* definition tables whose markup the caller owns, and a nested definition list
-		* would fight the surrounding semantics. The label/value pair is readable in
-		* order either way.
-		*/
 		function FactRow({ label, value, mono, tone, action, className, ...dataProps }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				...dataProps,
@@ -4460,7 +3447,6 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
-		/** A stack of {@link FactRow}s, skipping nothing and inventing nothing. */
 		function FactList({ facts, className, label }) {
 			if (facts.length === 0) return null;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
@@ -4477,13 +3463,6 @@ window.__ModuleLoader__.load({
 				}, fact.key))
 			});
 		}
-		/**
-		* The one list-row shell: leading glyph, title (optionally a real button),
-		* subtitle, trailing facts, hover-revealed actions.
-		*
-		* Selected and dimmed are the only two visual states; everything else is the
-		* untouched surface, because a list of 25 rows must not repaint itself.
-		*/
 		function ListRow(props) {
 			const { leading, title, titleData, titleLabel, subtitle, meta, actions, titleAs = "plain", onTitleClick, selected, dimmed, disabled, onContextMenu, primary, className, "aria-expanded": expanded, "aria-controls": controls, "aria-label": ariaLabel, ...dataProps } = props;
 			const label = ariaLabel ?? titleLabel;
@@ -4549,9 +3528,7 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
-		/** A text title must not inherit the button's pointer cursor. */
 		const TITLE_TEXT = { cursor: "inherit" };
-		/** The one empty state: glyph, one-line title, optional description, actions. */
 		function EmptyState({ icon, title, description, actions, tone = "well", className, ...dataProps }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				...dataProps,
@@ -4576,14 +3553,6 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
-		/**
-		* The pane-filling "nothing to render here, here is the way out" shape: a
-		* centred {@link EmptyState} that fills the tab or window body.
-		*
-		* The binary and media fallbacks cut this same recipe by hand before (a flex
-		* column filling the pane, centred tertiary text, a download pill under it,
-		* 24/16 padding), so the layout lives here and the sentence stays the caller's.
-		*/
 		function FallbackPane({ icon, title, description, actions, role, className, ...dataProps }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 				...dataProps,
@@ -4598,13 +3567,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		/**
-		* Error + its retry, as ONE block.
-		*
-		* The retry belongs to the message: separated, a reader can miss which line it
-		* belongs to, and the four hand-written spellings this replaces had already
-		* drifted in exactly that way (two put the button above, two below).
-		*/
 		function ErrorBlock({ message, detail, retryLabel, onRetry, busy, className, ...dataProps }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				...dataProps,
@@ -4633,13 +3595,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/**
-		* A labelled control with its description and its error.
-		*
-		* Replaces the 15 stacked label+control blocks that each re-declared the same
-		* three typographic rungs. The label is a real `<label>` when `htmlFor` is
-		* given, so clicking it focuses the control.
-		*/
 		function Field({ label, description, error, htmlFor, layout = "stacked", children, className, ...dataProps }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				...dataProps,
@@ -4669,11 +3624,6 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
-		/**
-		* A flat Linear callout block: uniform 1px hairline border with a subtle tone
-		* tint on `bg-base`. Used for latest progress notes, uncertainties, and
-		* action-required notices inside windows and panels.
-		*/
 		function Callout({ label, tone = "neutral", className, children, ...dataProps }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				...dataProps,
@@ -4688,10 +3638,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/**
-		* Native `<details>` disclosure with a crisp chevron instead of the browser UA
-		* triangle. Keyboard and touch behaviour remain native.
-		*/
 		function Disclosure({ summary, meta, open, className, summaryClassName, bodyClassName, summaryAriaLabel, children, ...dataProps }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("details", {
 				...dataProps,
@@ -4732,12 +3678,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/ui/search-field.tsx
-		/**
-		* The shared search field: a 32px host-styled input with a leading glyph and
-		* optional trailing actions (clear, submit). Enter/Escape/IME semantics stay
-		* with the caller — this component only owns the chrome.
-		*/
-		/** The one 32px search field used by the tab, the packs and the task windows. */
 		const SearchField = (0, react.forwardRef)(({ icon, trailing, onClear, clearLabel, className, inputClassName, type = "text", ...input }, ref) => {
 			const hasValue = typeof input.value === "string" ? input.value.length > 0 : typeof input.value === "number" ? true : Array.isArray(input.value) && input.value.length > 0;
 			const showClear = onClear !== void 0 && hasValue && input.disabled !== true;
@@ -4784,7 +3724,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/ui/select-menu.tsx
-		/** Shared single and multiple choice control with host placement and keyboard behavior. */
 		function SelectMenu(props) {
 			const { options, ariaLabel, disabled, className, title, placeholder, size = "md", align = "start" } = props;
 			const [open, setOpen] = (0, react.useState)(false);
@@ -4895,7 +3834,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/ui/sidebar-toolbar.tsx
-		/** The single top row of a sidebar surface. */
 		function SidebarToolbar({ start, end, className }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: clsx(sidebar_toolbar_module_css_default.toolbar, className),
@@ -4914,39 +3852,6 @@ window.__ModuleLoader__.load({
 		collectStyle("@bundsh/sidebar/source-switcher.module.css", "._3Y0Zxq_root{width:100%;min-width:0;display:block;container-type:inline-size}._3Y0Zxq_wide{min-width:0;display:block}._3Y0Zxq_narrow{min-width:0;display:none}._3Y0Zxq_tabs{box-sizing:border-box;width:100%}._3Y0Zxq_tabs>[role=tab]{flex-basis:auto;font-size:12px}._3Y0Zxq_tabLabel{justify-content:center;align-items:center;gap:6px;min-width:0;max-width:100%;display:inline-flex}._3Y0Zxq_tabIcon{flex:none;align-items:center;display:inline-flex}._3Y0Zxq_tabIcon svg{display:block}._3Y0Zxq_tabText{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}._3Y0Zxq_select{border-color:var(--dsw-alias-border-l1);background:0 0;justify-content:flex-start;gap:4px;width:100%;min-height:26px;padding:2px 6px;font-size:12px;font-weight:500;line-height:16px;display:flex}._3Y0Zxq_select>svg:last-child{margin-inline-start:auto}@media (hover:none),(pointer:coarse){._3Y0Zxq_select{min-height:44px}}@container (width<=519px){._3Y0Zxq_wide{display:none}._3Y0Zxq_narrow{display:block}}");
 		["_3Y0Zxq_narrow"].join(" "), ["_3Y0Zxq_root"].join(" "), ["_3Y0Zxq_select"].join(" "), ["_3Y0Zxq_tabIcon"].join(" "), ["_3Y0Zxq_tabLabel"].join(" "), ["_3Y0Zxq_tabText"].join(" "), ["_3Y0Zxq_tabs"].join(" "), ["_3Y0Zxq_wide"].join(" ");
 		//#endregion
-		//#region src/client/ui/source-switcher.tsx
-		/**
-		* The shared single-source switcher: a full-width segmented track when the
-		* surface is wide enough, and the same values as a select on narrow surfaces
-		* (the Linear/VSCode rule: never a row of clipped buttons).
-		*
-		* Both forms render from ONE item list; CSS container queries pick the visible
-		* one, so no measurement observer is involved. The hidden form is
-		* `display: none` and therefore out of the tab order.
-		*/
-		//#endregion
-		//#region src/client/ui/use-scroll-load.ts
-		/**
-		* `useScrollLoad`: fetch the next page when the end sentinel approaches.
-		*
-		* The hook is deliberately caller-driven: it never owns a cursor, a page
-		* store or an in-flight latch. It only answers "the reader is near the end
-		* and the owner says another page exists" by invoking `onLoad`; the owner's
-		* synchronous in-flight guard is the single authority on duplicate requests.
-		*
-		* Three independent paths keep a list filled:
-		* - an IntersectionObserver on the sentinel, rooted at the scroll box;
-		* - a scroll listener on that box as the fallback (and the only path where
-		*   IntersectionObserver is unavailable);
-		* - one short-list fill at effect time, skipped while the box has no layout
-		*   (a hidden native-tab body reports `clientHeight === 0`).
-		*
-		* The effect is torn down when `enabled`/`hasMore` goes false, `loading`
-		* changes, or the component unmounts. `version` is the owner's re-arm key: a
-		* new page (or a filter reset) bumps it so the observer is recreated and the
-		* sentinel is evaluated again.
-		*/
-		//#endregion
 		//#region \0bundsh-css:src/client/ui/workbench-section.module.css.mjs
 		collectStyle("@bundsh/sidebar/workbench-section.module.css", ".KPJdxW_root{box-sizing:border-box;flex-direction:column;width:100%;min-width:0;min-height:0;display:flex}.KPJdxW_root[data-open=true]{flex:auto}.KPJdxW_root[data-open=false]{flex:none}.KPJdxW_root[data-size=compact][data-open=true]{flex:0 auto;max-height:40%}.KPJdxW_header{box-sizing:border-box;min-height:var(--ds-workbench-bar,28px);height:var(--ds-workbench-bar,28px);border-top:1px solid var(--dsw-alias-border-l2);background:0 0;flex:none;align-items:center;display:flex}.KPJdxW_heading{min-width:0;font:inherit;flex:auto;margin:0}.KPJdxW_toggle{box-sizing:border-box;width:100%;min-width:0;min-height:var(--ds-workbench-bar,28px);color:var(--dsw-alias-label-secondary);text-align:left;cursor:pointer;background:0 0;border:0;border-radius:0;align-items:center;gap:6px;padding:0 8px;font-size:13px;font-weight:500;line-height:20px;display:flex}.KPJdxW_toggle:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.KPJdxW_toggle:active{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary)}.KPJdxW_toggle:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,var(--dsw-alias-label-primary));outline-offset:-2px}.KPJdxW_root[data-level=\"1\"]>.KPJdxW_header .KPJdxW_toggle{padding-inline-start:20px}.KPJdxW_chevron{width:12px;height:20px;color:var(--dsw-alias-label-tertiary);flex:none;justify-content:center;align-items:center;display:inline-flex}.KPJdxW_chevron svg{flex:none;display:block}.KPJdxW_icon{color:var(--dsw-alias-label-secondary);flex:none;justify-content:center;align-items:center;display:inline-flex}.KPJdxW_icon svg{flex:none;width:14px;height:14px;display:block}.KPJdxW_title{text-overflow:ellipsis;white-space:nowrap;flex:auto;min-width:0;overflow:hidden}.KPJdxW_count{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;flex:none;padding:0 2px;font-size:11px;line-height:16px}.KPJdxW_actions{flex:none;align-items:center;gap:2px;padding-inline-end:6px;display:flex}.KPJdxW_body{box-sizing:border-box;flex-direction:column;flex:auto;min-width:0;min-height:0;display:flex}.KPJdxW_body[hidden]{display:none}@media (hover:none),(pointer:coarse){.KPJdxW_header,.KPJdxW_toggle{min-height:44px}}@media (prefers-reduced-motion:reduce){.KPJdxW_toggle{transition:none}}");
 		var workbench_section_module_css_default = {
@@ -4963,20 +3868,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/ui/workbench-section.tsx
-		/**
-		* One collapsible workbench section: the VSCode-style `>` bar.
-		*
-		* The header is a native button inside its heading, so Enter/Space activation,
-		* focus order and the pressed/expanded announcement come from the platform.
-		* `actions` sit BESIDE that button (never inside it): a toolbar control must
-		* stay clickable without collapsing or expanding the section.
-		*
-		* The body stays mounted while collapsed (`hidden`), which is what lets a
-		* caller's draft — a range form, a search box, an uncommitted selection — come
-		* back exactly as it was left. The owning page controls `open`; this component
-		* only requests the next value through `onOpenChange`.
-		*/
-		/** The VSCode-style collapsible section. */
 		function WorkbenchSection(props) {
 			const { title, icon, count, actions, open, onOpenChange, children, className, headerClassName, bodyClassName, headingId, level = 0, size = "fill" } = props;
 			const bodyId = (0, react.useId)();
@@ -5074,7 +3965,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/ui/workbench-stack.tsx
-		/** A vertical workbench stack. A sash redistributes only the two nearest open sections. */
 		const limit = (value) => Math.min(.999, Math.max(.001, value));
 		function Sash({ top, bottom, ratio, onPreview, onCommit }) {
 			const drag = (0, react.useRef)(null);
@@ -5309,23 +4199,8 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/editor/markdown-labels.tsx
-		/**
-		* How many distinct label sets the identity cache keeps. The plugin renders
-		* one label set per locale revision (one per official host language,
-		* and one per mounted view), so this is far above the real cardinality; the
-		* bound only keeps a pathological caller from growing the map forever.
-		*/
 		const LABELS_CACHE_CAP = 32;
-		/**
-		* Identity-stable nested label objects, keyed by the five label VALUES.
-		*
-		* A `Map` (not a `WeakMap`) on purpose: callers build their `MarkdownCopyLabels`
-		* bag inline on every render, so object identity is worthless as a key —
-		* only the rendered strings are. Every entry is a pure function of its key,
-		* so eviction costs a rebuild, never a wrong label.
-		*/
 		const labelsCache = /* @__PURE__ */ new Map();
-		/** The nested host `labels` for one label-value set, shared across renders. */
 		function cachedLabels(labels) {
 			const key = JSON.stringify([
 				labels.copyLabel,
@@ -5355,15 +4230,6 @@ window.__ModuleLoader__.load({
 			labelsCache.set(key, built);
 			return built;
 		}
-		/**
-		* MarkdownText props carrying the nested chrome labels, an optional page-base
-		*  image resolver, and — for a surface whose transcript knows which files the
-		*  thread produced — the inline-code file-mention vocabulary (`MarkdownText`
-		*  links a token only through it; omitting it leaves every token inert code).
-		*  The resolver's IDENTITY is a render-cache key inside `MarkdownText`, so
-		*  callers memoize it per vocabulary CONTENT instead of rebuilding it on every
-		*  render.
-		*/
 		function markdownTextProps(text, labels, pathImages, fileMentions) {
 			return {
 				text,
@@ -5374,39 +4240,9 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/viewport-inset.ts
-		/**
-		* How many CSS pixels at the top of the viewport the DESKTOP SHELL paints its
-		* native window controls over (minimize / maximize / close).
-		*
-		* Why this exists: on Windows the shell enables Electron's `titleBarOverlay`,
-		* which draws those buttons OVER the page and takes every pointer event in
-		* that band before it can reach the DOM. A floating surface pinned to the
-		* viewport top therefore loses its whole title bar: the close button looks
-		* dead while `document.elementFromPoint` still answers it (the two-point
-		* bisection in issue #805 measured the same mechanism for the mermaid zoom
-		* toolbar; the Tasks detail window is the same bug one component over).
-		*
-		* The ONE source is the standard Window Controls Overlay geometry. No
-		* preference, no settings row, no URL stamp, no shell-supplied service, and
-		* nothing is published to the DOM — the previous configurable "title-bar
-		* strip" was removed in #430 because it had grown five sources and zero
-		* consumers; this has one source and three real consumers.
-		*/
 		function overlayOf(navigatorLike) {
 			return navigatorLike?.windowControlsOverlay ?? void 0;
 		}
-		/**
-		* The safe gap below the native control band.
-		*
-		* `y + height` rather than `height` alone: the rect names the title-bar AREA,
-		* so its bottom edge is the first pixel the page can own (the two coincide on
-		* Windows, where `y` is 0, but a shell may inset the band).
-		*
-		* Everything unusable collapses to 0 — no API, `visible: false` (headless
-		* Chromium and some macOS builds expose the interface with no overlay), a
-		* zero-height band, or a throwing call. 0 keeps plain browsers and web
-		* profiles exactly as they were.
-		*/
 		function computeInset(candidate) {
 			if (candidate === void 0) return 0;
 			try {
@@ -5420,9 +4256,9 @@ window.__ModuleLoader__.load({
 		}
 		let source;
 		let snapshot = 0;
-		const listeners$5 = /* @__PURE__ */ new Set();
+		const listeners$6 = /* @__PURE__ */ new Set();
 		function emit() {
-			for (const listener of listeners$5) listener();
+			for (const listener of listeners$6) listener();
 		}
 		function reread() {
 			const next = computeInset(source);
@@ -5438,75 +4274,44 @@ window.__ModuleLoader__.load({
 			}
 		}
 		if (typeof window !== "undefined") window.addEventListener("resize", reread);
-		/** The current inset in CSS pixels (0 when there is none). */
 		function getViewportInset() {
 			return snapshot;
 		}
-		/** Subscribe to geometry changes; returns the disposer. */
 		function subscribeViewportInset(listener) {
-			listeners$5.add(listener);
+			listeners$6.add(listener);
 			return () => {
-				listeners$5.delete(listener);
+				listeners$6.delete(listener);
 			};
 		}
-		/** React consumer: the inset, re-rendering only when the shell band changes. */
 		function useViewportInsetTop() {
 			return (0, react.useSyncExternalStore)(subscribeViewportInset, getViewportInset, getViewportInset);
 		}
 		//#endregion
 		//#region src/client/shell/anchored-popover.tsx
-		/**
-		* The anchored floating popover of the Tasks page (node details, job output,
-		* workflow run detail): a viewport-anchored card portaled to `document.body`,
-		* positioned below its anchor and flipped above when the viewport bottom
-		* would clip it. Dismissal follows the proven selection-popup contract
-		* (fixes upstream issue #425): outside mousedown, Escape, document hidden,
-		* window blur, and the ANCHOR leaving the viewport (tab switches flip the
-		* pane to display:none, which has no DOM event — the IntersectionObserver
-		* geometry signal is the only reliable one).
-		*
-		* DRAGGABLE mode: the job-output popover must be movable (a long log needs to
-		* sit wherever the reader puts it). While `draggable`, dragging the card (or
-		* its `data-popover-handle` area) moves it; the offset is clamped to the
-		* viewport and a double click re-anchors it. The card stays portaled and
-		* viewport-positioned — DSH 0.1.5 has no host free-window API, so the drag
-		* is implemented here rather than reaching for a platform window.
-		*/
-		/** The popover's default visual width (viewport-clamped). */
 		const POP_WIDTH = 264;
-		/** Free space kept at the viewport edges. */
 		const VIEWPORT_MARGIN = 8;
-		/**
-		* Render a viewport-anchored popover. The caller owns WHAT is shown inside;
-		* this component owns geometry, dragging and dismissal. Changing the anchor
-		* re-measures and resets any drag offset.
-		*/
 		function AnchoredPopover(props) {
 			const { anchor, onClose, draggable = false, width = POP_WIDTH, children } = props;
 			const cardRef = (0, react.useRef)(null);
 			const onCloseRef = (0, react.useRef)(onClose);
 			onCloseRef.current = onClose;
 			const [pos, setPos] = (0, react.useState)(null);
-			/** Reader-applied drag offset (added to the anchored position). */
 			const [offset, setOffset] = (0, react.useState)({
 				x: 0,
 				y: 0
 			});
 			const offsetRef = (0, react.useRef)(offset);
 			offsetRef.current = offset;
-			/** Drag moves land at most once per frame (see ./frame-batcher.ts). */
 			const dragBatcher = (0, react.useRef)(createFrameBatcher()).current;
 			const pendingDragRef = (0, react.useRef)(null);
 			(0, react.useEffect)(() => () => {
 				dragBatcher.dispose();
 			}, [dragBatcher]);
-			/** The anchored baseline: a drag always starts from the measured position. */
 			const baseRef = (0, react.useRef)({
 				left: 0,
 				top: 0
 			});
 			const cardWidth = Math.min(width, window.innerWidth - 16);
-			/** The shell's native window-control band: pointer events die in it. */
 			const topFloor = VIEWPORT_MARGIN + useViewportInsetTop();
 			(0, react.useLayoutEffect)(() => {
 				if (anchor === null) {
@@ -5541,7 +4346,6 @@ window.__ModuleLoader__.load({
 					y: 0
 				});
 			}, [anchor]);
-			/** Drag the card (buttons inside it keep working). */
 			const onPointerDown = (0, react.useCallback)((event) => {
 				if (!draggable || event.button !== 0) return;
 				if (event.target.closest("button, input, textarea, select, a, [data-popover-no-drag]") !== null) return;
@@ -5647,11 +4451,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/git-graph-windowing.ts
-		/**
-		* Compute the mounted row range for one scroll position.
-		* @param options - row count/height, scroll position, viewport height and overscan.
-		* @returns The clamped half-open range plus the two spacer heights.
-		*/
 		function windowedRange(options) {
 			const { count, rowHeight, scrollTop, viewportHeight } = options;
 			const overscan = Math.max(0, options.overscan ?? 8);
@@ -5674,37 +4473,8 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/graph-layout.ts
-		/** Corner radius of a lane-change bend, clamped per edge by its real estate. */
 		const CORNER_RADIUS = 4;
-		/**
-		* Half of the rail stroke (`graph.module.css` paints `stroke-width: 1.5`).
-		*
-		* A join edge's crossing runs along the row's BOTTOM EDGE, and everything the
-		* SVG paints outside its box is covered by the NEXT row's background (siblings
-		* paint in order — `overflow: visible` alone cannot win that fight). Centring
-		* the crossing half a stroke above the boundary keeps the whole line inside the
-		* row while its lower edge still lands exactly ON the boundary, where the next
-		* row's vertical picks it up — measured at 8× zoom, the crossing renders the
-		* full 1.5px instead of the 0.75px half a stroke that spilled.
-		*/
 		const STROKE_INSET = .75;
-		/**
-		* The SVG path of one segment — a "rectangular" edge with ONE rounded elbow,
-		* never a bare diagonal.
-		*
-		* WHERE the elbow sits is what keeps every line one colour. An edge that
-		* OPENS a line (a merge's second parent) leaves the node horizontally and
-		* rounds down into its own new lane. An edge that JOINS a line (a branch
-		* ending at its fork) must instead run down its OWN lane and then turn into
-		* the surviving lane along the row boundary: rounding into the target lane
-		* and dropping there would paint a piece of the leaving branch's colour
-		* straight onto the surviving line — the exact "there is still a green
-		* stretch on the red main line" defect.
-		*
-		* A full-row crossing (neither end at a node; the current layout never emits
-		* one) bends twice at mid-height. Coordinates stay in the row-fraction space
-		* of {@link GraphSegment}; callers scale by the row height.
-		*/
 		function edgePath(segment, laneX, rowHeight) {
 			const x1 = laneX(segment.fromLane);
 			const x2 = laneX(segment.toLane);
@@ -5723,25 +4493,6 @@ window.__ModuleLoader__.load({
 			const ym = (y1 + y2) / 2;
 			return `M ${x1} ${y1} L ${x1} ${ym - dy * r} Q ${x1} ${ym} ${x1 + dx * r} ${ym} L ${x2 - dx * r} ${ym} Q ${x2} ${ym} ${x2} ${ym + dy * r} L ${x2} ${y2}`;
 		}
-		/**
-		* Lay out a unique, child-before-parent commit prefix, without looking ahead.
-		* Render segments before the node, whose center is (lane, 0.5). Scale x by the
-		* lane spacing (plus padding), y by row height. A crossing is not a junction;
-		* only an endpoint at a commit center represents a connection to that commit.
-		*
-		* Recompute on the entire concatenated prefix when fetching another page: every
-		* previously returned row, including its width and dangling edges, is unchanged.
-		* Missing parents deliberately remain reserved through the bottom edge. Do not
-		* truncate them based on whether a parent is currently loaded.
-		*
-		* First-parent continuations inherit their lane/color when possible. Other new
-		* branches and disconnected tips get monotonically allocated color indices;
-		* callers may reduce these modulo a theme palette. Vacant lanes are reused but
-		* live lanes never shift, avoiding accidental connections and pagination jitter.
-		*
-		* Cost is O(sum of frontier widths + edges), with O(frontier width) working
-		* space, excluding output. Width includes vacant slots between live lanes.
-		*/
 		function layoutGraph(nodes) {
 			const lanes = [];
 			const targets = /* @__PURE__ */ new Map();
@@ -5749,14 +4500,6 @@ window.__ModuleLoader__.load({
 			let nextColor = 0;
 			for (const node of nodes) {
 				let freeCursor = 0;
-				/**
-				* The next free lane, never the lane this row's node sits on: the node's
-				*  consumed lane LOOKS free, but the row still draws strokes there (the
-				*  node's own outgoing edges and its dot), so handing it to a new line
-				*  would paint that line's colour over the node's line — the reported
-				*  "there is still a green stretch on the red main line". `-1` means no
-				*  exclusion (the node has not picked its lane yet).
-				*/
 				const freeLane = (exclude) => {
 					while (lanes[freeCursor] !== void 0 || freeCursor === exclude) freeCursor++;
 					return freeCursor++;
@@ -5866,68 +4609,22 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/changes/git-graph-section.tsx
-		/**
-		* The Git lens's commit-graph area: read-only history, lazily paged, never
-		* checking anything out. No status subscription and no timer — the section
-		* unfolds, becomes visible, changes branch or takes a refresh tick, and those
-		* are the only request triggers.
-		*
-		* Mounted by {@link GitLens} on the repo/worktree target the lens has already
-		* selected; it owns its own bounded page (`git.graph`) and reports the
-		* selected commit upward for the tab's bottom pane (`details` tab).
-		*/
-		/**
-		* One-line rows: the GitLens-style picture is rail + ref pills + subject,
-		*  with the author and relative time pinned to the trailing edge so history
-		*  is scannable without hovering. The exact timestamp, the hash and the full
-		*  message live in the hover card and the details card.
-		*/
 		const ROW_HEIGHT = 28;
-		/**
-		* The lane palette is five theme slots. Every painter — lane paths, the node
-		*  dot and the ref pills — resolves through this ONE mapping; the colors
-		*  themselves live in `graph.module.css` (`[data-color]`).
-		*/
 		const PALETTE_SIZE = 5;
 		const colorSlot = (colorIndex) => colorIndex % PALETTE_SIZE;
 		const laneX = (lane) => 10 + lane * 12;
-		/**
-		* The `origin/main`-style refs of the loaded page, told apart from local
-		*  branches by the inventory's own full refs (a local branch may contain `/`).
-		*/
 		function remoteRefNames(branches) {
 			return new Set(branches.filter((item) => item.ref.startsWith("refs/remotes/")).map((item) => item.name));
 		}
-		/**
-		* The server's tag decoration prefix. A tag is the one ref kind that may share
-		*  its name with a branch, so the kind rides the name itself (`tag: v1`) rather
-		*  than a parallel map — and Git forbids spaces/colons in ref names, so the
-		*  prefix cannot collide with a real branch.
-		*/
 		const TAG_PREFIX = "tag: ";
-		/** Whether a decoration is a tag (`tag: ` prefix) rather than a branch/HEAD. */
 		function isTagRef(ref) {
 			return ref.startsWith(TAG_PREFIX);
 		}
-		/**
-		* HEAD is the local-current marker; remote refs read muted, local ones brand,
-		*  tags take their own neutral rung (never a lane colour). Exported for
-		*  {@link CommitDetails}, which renders the same pills.
-		*/
 		function refTone(ref, remotes) {
 			if (ref === "HEAD") return "head";
 			if (isTagRef(ref)) return "tag";
 			return remotes.has(ref) ? "remote" : "local";
 		}
-		/**
-		* The pills one entry's refs render as, in the refs' own order. A literal
-		*  `HEAD` never becomes a pill of its own — it folds into the current local
-		*  branch's pill as a leading check, the convention every graph tool shares
-		*  (GitLens, GitKraken, …); only a DETACHED head renders it standalone. The
-		*  current branch's pill takes the emphasised `head` tone. Tags are skipped by
-		*  that fold: they are decorations, not the checked-out branch (a tag may even
-		*  share a branch's name).
-		*/
 		function refPills(refs, remotes) {
 			const atHead = refs.includes("HEAD");
 			const named = refs.filter((ref) => ref !== "HEAD");
@@ -5944,16 +4641,6 @@ window.__ModuleLoader__.load({
 			});
 			return pills;
 		}
-		/**
-		* One pill: the ref-kind icon (branch / remote globe) plus the name, with a
-		*  leading check when this is the branch the worktree stands on. `slot` paints
-		*  the pill in the commit's LANE colour (the same palette mapping the edges
-		*  and the node dot resolve through), so a branch head is recognisable by
-		*  colour alone. A tag is not a lane painter: it paints the neutral label rung,
-		*  carries no glyph, and the server's `tag: ` name prefix is its kind marker.
-		*  Shared by the graph rows, the hover card and the details card so a ref reads
-		*  the same everywhere.
-		*/
 		function RefPill({ pill, slot }) {
 			const tag = pill.tone === "tag";
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
@@ -5987,20 +4674,9 @@ window.__ModuleLoader__.load({
 			const active = (0, react.useRef)(null);
 			const pageRef = (0, react.useRef)(null);
 			const failedAppend = (0, react.useRef)(false);
-			/**
-			* One append in flight at a time: the end sentinel can re-intersect while a
-			*  page is still arriving, and two appends over one cursor would ask for the
-			*  same rows twice.
-			*/
 			const appending = (0, react.useRef)(false);
 			const scrollRef = (0, react.useRef)(null);
 			const sentinelRef = (0, react.useRef)(null);
-			/**
-			* The scroll container's measured viewport, and the per-frame coalescer that
-			* keeps it in step with a scroll stream (a trackpad fires several scroll
-			* events per display frame; one commit per frame is enough to move the
-			* window, and each commit reads layout once).
-			*/
 			const [view, setView] = (0, react.useState)({
 				scrollTop: 0,
 				height: 0
@@ -6043,12 +4719,6 @@ window.__ModuleLoader__.load({
 			(0, react.useEffect)(() => () => {
 				scrollBatcher.dispose();
 			}, [scrollBatcher]);
-			/**
-			* Row hover preview: the middle information rung between the one-line row
-			*  (pills + subject) and the details card (everything). It opens only after
-			*  a short dwell so scrolling past rows never flashes cards; the pointer
-			*  leaving the row closes it (Escape / off-screen are AnchoredPopover's).
-			*/
 			const hoverTimer = (0, react.useRef)(null);
 			const [hover, setHover] = (0, react.useState)(null);
 			const cancelHover = () => {
@@ -6156,11 +4826,6 @@ window.__ModuleLoader__.load({
 				refreshTick,
 				retry
 			]);
-			/**
-			* Infinite scroll: the next page is requested as soon as the end sentinel
-			*  scrolls into view. The button below the rows stays as the fallback path
-			*  (and the only path where IntersectionObserver is unavailable).
-			*/
 			const requestRef = (0, react.useRef)(request);
 			requestRef.current = request;
 			(0, react.useEffect)(() => {
@@ -6195,18 +4860,7 @@ window.__ModuleLoader__.load({
 			const remotes = (0, react.useMemo)(() => remoteRefNames(branches), [branches]);
 			const selectedIndex = selectedRef?.kind === "commit" && selectedRef.worktree === worktree && (selectedRef.repoRoot ?? "") === (scope.repoRoot ?? page?.root ?? "") ? page?.entries.findIndex((entry) => entry.hashFull === selectedRef.hashFull) ?? -1 : -1;
 			const selected = selectedIndex >= 0 ? page?.entries[selectedIndex] : void 0;
-			/**
-			* The selected row's palette slot: the details card's pills wear the same
-			*  lane colour as the graph row the commit sits on.
-			*/
 			const selectedSlot = selectedIndex >= 0 ? colorSlot(rows[selectedIndex].colorIndex) : 0;
-			/**
-			* Report the selection upward for the changes tab's bottom pane. The
-			*  callback rides a ref so a fresh parent closure cannot re-fire the effect;
-			*  its deps are the selection itself. A HIDDEN lens keeps its report — the
-			*  pane below is shared by all lenses and stays put when the view above
-			*  switches; unmounting (tab close, scope change) is what clears it.
-			*/
 			const detailsRef = (0, react.useRef)(onDetailsChange);
 			detailsRef.current = onDetailsChange;
 			(0, react.useEffect)(() => {
@@ -6417,41 +5071,13 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/commit-details.tsx
-		/**
-		* The bottom pane's `details` tab: the commit card the graph lens used to
-		* render under its own list (title, author, date, full hash + copy, parents,
-		* refs, message), lifted out of {@link GitGraphSection} so selecting a commit no
-		* longer stacks a second pane below the shared diff preview — the two views are
-		* now tabs of ONE pane (see `ChangesTab` / `DiffPane`).
-		*
-		* Frameless by design: the pane frame, the tab strip and the height belong to
-		* the shared bottom region, so this fills whatever body it is given and scrolls
-		* itself — there is no inner height cap and no nested scroller any more, and
-		* the message is rendered through the same `MarkdownText` the rest of the
-		* plugin uses instead of a `<pre>`.
-		*/
-		/**
-		* How many file rows the card lists before summarizing the rest. A commit
-		*  that rewrites a vendor tree must not mount thousands of rows in the pane.
-		*/
 		const DETAIL_FILE_LIMIT = 30;
-		/**
-		* `git log %B` is the RAW body: its first line is the very subject the card
-		* already shows as its title, so the markdown block renders only what follows
-		* (the split GitHub's commit page makes). When the first line is not the
-		* subject — a hand-written message whose `%s` was folded differently — the
-		* whole body renders rather than silently dropping a line.
-		*/
 		function messageBodyOf(entry) {
 			const lines = entry.message.replace(/\r\n/g, "\n").split("\n");
 			return ((lines[0] ?? "").trim() === entry.subject.trim() ? lines.slice(1) : lines).join("\n").trim();
 		}
 		function CommitDetails({ entry, remotes = /* @__PURE__ */ new Set(), slot, files, onOpenFile, selectedPath }) {
 			const body = messageBodyOf(entry);
-			/**
-			* The commit's line totals: the header row's `+n −m` and nothing invented
-			*  for a binary-only commit (both stay 0 and the pair is not drawn).
-			*/
 			const totals = (files ?? []).reduce((sum, file) => ({
 				additions: sum.additions + file.additions,
 				deletions: sum.deletions + file.deletions
@@ -6587,11 +5213,6 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
-		/**
-		* One file row's inner text: the path, its badge and its counts. Shared by
-		*  the actionable (button) and read-only (span) shapes so one row's text can
-		*  never depend on whether clicking is available.
-		*/
 		function FileRow$2({ file }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
 				/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
@@ -6620,38 +5241,13 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/sidechat/conversation-draft.ts
-		/**
-		* The separating space an append needs on its left — one space, but never
-		* doubled against existing whitespace. Both the string append and the span
-		* channel (which does no splice math of its own) obey this single rule. A
-		* blank draft takes no separator: it is replaced outright.
-		*/
 		function leadFor(draft) {
 			if (draft.trim() === "") return "";
 			return /\s$/.test(draft) ? "" : " ";
 		}
-		/** `draft` with `text` appended behind one separating space when needed. */
 		function appendText(draft, text) {
 			return `${draft}${leadFor(draft)}${text}`;
 		}
-		/**
-		* Fold one clipboard-projection offset to its detect-projection twin.
-		*
-		* The host maintains two coordinate systems over the same document: the
-		* clipboard projection (`InputState.draft`, `occurrences`) expands every chip
-		* to its whole `clipboardText`, while the detect projection — the one every
-		* insert/replace event's `span` must speak — collapses each chip to a single
-		* placeholder character. Deriving a span from a draft offset without folding
-		* therefore overshoots by `length - 1` per chip, and the host rejects the
-		* out-of-range span (`applied = false`) — the second chip insert of a session
-		* would silently fail.
-		*
-		* An offset inside a chip's expansion snaps to that chip's trailing edge: the
-		* host only ever replaces whole chips, never splits one. An offset exactly at
-		* a chip's START resolves to the position BEFORE the chip — the host's own
-		* `detectOffsetOfClipboardOffset` reads that case as "inside" and returns the
-		* trailing edge, which would move a caret one chip too far right.
-		*/
 		function foldClipboardOffset(draft, occurrences, offset) {
 			const target = Math.max(0, Math.min(offset, draft.length));
 			let shrink = 0;
@@ -6665,17 +5261,6 @@ window.__ModuleLoader__.load({
 			}
 			return target - shrink;
 		}
-		/**
-		* The detect-projection offset that appends at the document end, or
-		* `undefined` when it cannot be derived.
-		*
-		* `foldClipboardOffset` alone is not enough: a command chip (`/goal `, present
-		* while `phase === 'claimed'`) collapses to one detect character but never
-		* appears in `occurrences` — the host only collects reference chips. The chip
-		* covers `claim.token.trimEnd()`; its separator remains a separate text node,
-		* so only the command's own characters
-		* fold away and one placeholder takes their place.
-		*/
 		function appendOffset(snapshot) {
 			const { draft, claim } = snapshot;
 			const occurrences = snapshot.occurrences ?? [];
@@ -6687,19 +5272,6 @@ window.__ModuleLoader__.load({
 				length: occurrence.length
 			})), rest.length);
 		}
-		/**
-		* Mint one reference chip through the host's own `insertReference` — the
-		* same facade method the native `@` picker's event listener calls, so the
-		* composer shows a compact chip while the model receives `reference.text`.
-		* The host runs its own admission-phase and revision guards and reports
-		* whether the edit applied.
-		*
-		* The chip's `clipboardText` is the compact `label`, not the full payload —
-		* see {@link PendingReference.clipboardText}.
-		*
-		* Returns false when the host refused the insert (stale revision, a frozen
-		* submission phase, or no chip channel at all) so the caller can fall back.
-		*/
 		function insertDraftReference(ctx, sessionId, reference) {
 			let before;
 			try {
@@ -6747,11 +5319,6 @@ window.__ModuleLoader__.load({
 				return revisionChanged(ctx, sessionId, before);
 			}
 		}
-		/**
-		* Whether the session's draft revision moved past `revision` — the only
-		* trustworthy success signal after an exception swallowed the host's answer.
-		* A missing service or snapshot counts as "no evidence of success".
-		*/
 		function revisionChanged(ctx, sessionId, revision) {
 			try {
 				const actx = ctx.sessions.scope(sessionId);
@@ -6763,14 +5330,6 @@ window.__ModuleLoader__.load({
 				return false;
 			}
 		}
-		/**
-		* Append `text` to the session's composer draft. Returns false — and logs —
-		* when the conversation service or the session scope is unavailable.
-		*
-		* The host composer is a Lexical contenteditable with no caret API on this
-		* face, so this appends at the end; a mid-draft insert would need the caret
-		* the host does not publish here.
-		*/
 		function appendToDraft(ctx, sessionId, text) {
 			let before;
 			try {
@@ -6812,33 +5371,9 @@ window.__ModuleLoader__.load({
 				return revisionChanged(ctx, sessionId, before);
 			}
 		}
-		/**
-		* Insert one reference as a chip, degrading to its plain-text form when the
-		* host has no chip channel or refuses the insert. This is the ONE place the
-		* fallback policy lives: the explorer's `@` button and the viewer selection
-		* popup both come through here.
-		*/
 		function insertReferenceOrText(ctx, sessionId, reference) {
 			return insertDraftReference(ctx, sessionId, reference) || appendToDraft(ctx, sessionId, reference.text);
 		}
-		/**
-		* The DSH `@` spelling for one relative path, mirroring the host grammar
-		* (`formatFileMention` in `@deepseek-ai/dsh-file-reference`): plain when
-		* there is no whitespace, quoted when there is, and `undefined` when the
-		* path contains a control character or an embedded quote the editor grammar
-		* cannot represent.
-		*
-		* Files and folders share this one constructor so the quoting rule cannot
-		* drift between them. A folder spells the trailing slash *inside* the quotes
-		* (`@"my dir/"`, `@docs/`): the host's folder token matcher
-		* (`FOLDER_REF_RE` in `dsh-client-ui-conversation`) only accepts a quoted
-		* directory once the quote closes, and the message bubble's tokenizer
-		* (`@"[^"\n]+"` in `dsh-client-ui-primitives`) only classifies a closed
-		* quoted token as a folder — unquoted `@my dir/` decorates as a file chip
-		* covering just `my`. The host's own picker emits the *open* form
-		* (`@"my dir/`) while the user is still descending through completion; a
-		* programmatic reference is a finished mention, so it closes the quote.
-		*/
 		function mentionFor(relativePath, kind) {
 			const path = relativePath.replace(/[\\/]+$/, "");
 			if (/[\u0000-\u001F\u007F-\u009F"]/u.test(path)) return void 0;
@@ -6848,23 +5383,9 @@ window.__ModuleLoader__.load({
 				label: baseName$1(path)
 			};
 		}
-		/**
-		* A complete directory token (`@docs/`, `@"my dir/"`): the explorer inserts a
-		* finished mention, so the trailing slash sits inside the closing quote.
-		* Separators normalize to '/' first (the fs-tree spelling); the spelling
-		* itself is {@link mentionFor}'s single job, folder kind — this helper adds no
-		* quoting rule of its own.
-		*/
 		function directoryMention(relativePath) {
 			return mentionFor(relativePath.replace(/\\/g, "/"), "folder")?.mention;
 		}
-		/**
-		* Insert an explorer entry using WorkspaceView.path, selected by exact
-		* session membership (the same lookup as the native conversation shell).
-		* Read the public workspace snapshot at click time so reconnects and session
-		* changes cannot leave a captured root stale. Missing/unready membership or
-		* an unrepresentable path is a logged no-op; never guess from session cwd.
-		*/
 		function focusComposer(ctx, sessionId) {
 			try {
 				const actx = ctx.sessions.scope(sessionId);
@@ -6910,25 +5431,18 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/shared/prefs-shared.ts
-		/** The Timeline feature's plugin-owned settings key under `pluginSettings`. */
 		const TIMELINE_PREFS_ID = "timeline";
-		/** Whether Better Sidebar covers the official Timeline tab body. */
 		const TIMELINE_TAKEOVER_SETTING = "takeover";
-		/** Auto-fold aggressiveness for completed Timeline tasks (`stage` = highest). */
 		const TIMELINE_FOLD_LEVEL_SETTING = "foldLevel";
 		const TIMELINE_FOLD_LEVEL_DEFAULT = "stage";
-		/** Normalize a stored Timeline takeover flag (absent or non-false = enabled). */
 		function parseTimelineTakeover(value) {
 			return value !== false;
 		}
-		/** Normalize a stored Timeline fold level (defaults to highest-level `'stage'`). */
 		function parseTimelineFoldLevel(value) {
 			if (value === "stage" || value === "leaf" || value === "none") return value;
 			return TIMELINE_FOLD_LEVEL_DEFAULT;
 		}
-		/** The stock exclude list (VS Code ships a similar files.exclude default). */
 		const EXPLORER_EXCLUDE_DEFAULTS = [".DS_Store", "Thumbs.db"];
-		/** Fallback prefs used whenever the settings document is unreachable or malformed. */
 		const SIDEBAR_PREFS_DEFAULTS = {
 			autoOpenSubagent: true,
 			autoOpenJobs: true,
@@ -6957,48 +5471,20 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/shell/state.ts
-		/**
-		* Per-session sidebar state: the bottom workbench's split-pane tree, open
-		* tabs, and the explorer expansion set. One state instance per conversation
-		* id, persisted to localStorage under `dsh-sidebar:v1:<id>` so a reload
-		* restores the exact layout of the session it belongs to — switching
-		* conversations swaps the whole state (memory + isolation).
-		*
-		* The split tree is a recursive structure: a leaf holds a tab group, a split
-		* divides the space row- or column-wise with fractional sizes. All tree
-		* operations are pure functions over the node, unit-tested in tests/state.spec.ts.
-		*/
-		/** The folder that the paths of a diff start from. */
 		function diffRootOf(ref, cwd) {
 			return ref.kind === "turn" ? ref.cwd : ref.repoRoot ?? ref.worktree ?? cwd;
 		}
-		/** `origin/main` for `refs/remotes/origin/main`. */
 		function shortRef(name) {
 			return name.replace(/^refs\/(?:heads|remotes)\//u, "");
 		}
 		let nextIdCounter = 0;
-		/** Unique pane/tab id within one state instance. */
 		function uid(prefix) {
 			nextIdCounter += 1;
 			return `${prefix}:${nextIdCounter}`;
 		}
-		/**
-		* Mint a fresh uid-based tab id. The `'editor:' + path` convention only
-		*  covers openSidebarFile opens (per-path dedupe); opens that must not
-		*  dedupe (the tree's "open to the side") mint through here.
-		*/
 		function mintTabId() {
 			return uid("tab");
 		}
-		/**
-		* The largest numeric suffix across a raw persisted state's counter ids
-		* (`pane:N` / `tab:N` / `split:N`). The uid counter is module-global and
-		* resets on every reload, so a split minted AFTER a reload would collide
-		* with the persisted ids (a fresh "pane:1" beside the persisted "pane:1");
-		* mapLeaf would then visit BOTH leaves and every open would land in both
-		* panes of the split. Seeding the counter past the persisted ids keeps
-		* fresh ids disjoint.
-		*/
 		function maxCounterId(parsed) {
 			let max = 0;
 			const consider = (id) => {
@@ -7018,12 +5504,6 @@ window.__ModuleLoader__.load({
 			walk(parsed?.bottomSplits);
 			return max;
 		}
-		/**
-		* A fresh default state: one empty pane in the bottom workbench, closed.
-		* (The right column belongs to DSH's native Sidebar, so this plugin's own
-		* layout has nothing to seed — its welcome cards offer the openable types on
-		* first expansion.)
-		*/
 		function makeDefaultState() {
 			const bottomLeaf = {
 				kind: "leaf",
@@ -7042,7 +5522,6 @@ window.__ModuleLoader__.load({
 				bottomSplits: bottomLeaf
 			};
 		}
-		/** Walk the tree and apply `visit` to the leaf with the given id. */
 		function mapLeaf(node, paneId, visit) {
 			if (node.kind === "leaf") {
 				if (node.id === paneId) {
@@ -7062,12 +5541,10 @@ window.__ModuleLoader__.load({
 				children: split.children.map((child) => mapLeaf(child, paneId, visit))
 			};
 		}
-		/** The first leaf of the tree (fallback pane when activePane is gone). */
 		function firstLeaf(node) {
 			if (node.kind === "leaf") return node;
 			return firstLeaf(node.children[0]);
 		}
-		/** Find the leaf containing a tab id, if any. */
 		function leafWithTab(node, tabId) {
 			if (node.kind === "leaf") return node.tabs.some((tab) => tab.id === tabId) ? node : void 0;
 			for (const child of node.children) {
@@ -7075,22 +5552,13 @@ window.__ModuleLoader__.load({
 				if (found !== void 0) return found;
 			}
 		}
-		/** All leaves of the tree, depth-first. */
 		function allLeaves(node) {
 			if (node.kind === "leaf") return [node];
 			return node.children.flatMap(allLeaves);
 		}
-		/** Whether a tab is open anywhere in the session's workbench. */
 		function tabOpenIn(state, tabId) {
 			return allLeaves(state.bottomSplits).some((leaf) => leaf.tabs.some((tab) => tab.id === tabId));
 		}
-		/**
-		* Split a leaf by inserting a fresh leaf holding `tab` beside it — the
-		* VSCode drag-to-edge gesture. `dir` is the split direction ('row' for
-		* left/right, 'col' for up/down); `front` places the new leaf first (left/
-		* up) or second (right/down).
-		* @returns the new tree plus the fresh leaf's id (the drop's active pane).
-		*/
 		function insertLeafAt(node, paneId, dir, tab, front) {
 			const fresh = {
 				kind: "leaf",
@@ -7114,11 +5582,6 @@ window.__ModuleLoader__.load({
 				leafId
 			};
 		}
-		/**
-		* The VSCode drag gesture: move a tab out of its pane and either merge it
-		* into the target pane (center) or split the target pane with the tab in a
-		* fresh leaf (edge). The source pane collapses when it empties.
-		*/
 		function moveTabToEdge(state, fromPane, tabId, toPane, zone) {
 			if (fromPane === toPane && zone === "center") return moveTab(state, fromPane, tabId, toPane, -1);
 			const node = state.bottomSplits;
@@ -7157,10 +5620,6 @@ window.__ModuleLoader__.load({
 				activePane: inserted.leafId
 			};
 		}
-		/**
-		* Remove a leaf from the tree. A split left with one child promotes that
-		* child; removing the last leaf yields an empty leaf.
-		*/
 		function removeLeafAt(node, paneId) {
 			if (node.kind === "leaf") return node.id === paneId ? {
 				...node,
@@ -7180,7 +5639,6 @@ window.__ModuleLoader__.load({
 				children
 			};
 		}
-		/** Close a tab; an emptied leaf is removed (unless it is the only pane). */
 		function closeTab(state, paneId, tabId) {
 			const key = "bottomSplits";
 			let emptied = false;
@@ -7194,7 +5652,6 @@ window.__ModuleLoader__.load({
 				[key]: emptied ? removeLeafAt(splits, paneId) : splits
 			};
 		}
-		/** Activate a tab in its pane (the pane's own tree). */
 		function activateTab(state, paneId, tabId) {
 			const key = "bottomSplits";
 			return {
@@ -7205,18 +5662,12 @@ window.__ModuleLoader__.load({
 				})
 			};
 		}
-		/**
-		* Mark one tab TYPE as having a page the reader has not looked at yet (the
-		* dot drawn on its tab). Identity-preserving when it is already marked, so a
-		* repeat activation does not churn the store (and therefore localStorage).
-		*/
 		function markUnread(state, type) {
 			return state.unread.includes(type) ? state : {
 				...state,
 				unread: [...state.unread, type]
 			};
 		}
-		/** Clear one tab type's unread mark (the reader just looked at its page). */
 		function clearUnread(state, type) {
 			if (!state.unread.includes(type)) return state;
 			return {
@@ -7224,23 +5675,9 @@ window.__ModuleLoader__.load({
 				unread: state.unread.filter((entry) => entry !== type)
 			};
 		}
-		/** Whether one tab type is currently marked unread. */
 		function isUnread(state, type) {
 			return state !== void 0 && state.unread.includes(type);
 		}
-		/**
-		* Update the display fields of one open tab (title / path / meta) without
-		*  re-opening it. The browser tab persists its current URL and hostname
-		*  title through this reducer so a reload restores the visited page. A
-		*  missing tab id is a no-op. The tab may live in either tree or a free
-		*  window.
-		*
-		*  A PATH CHANGE is a new open: the transient landing line (#826) is dropped
-		*  with it. `line` belongs to the navigation that delivered the file, not to
-		*  the tab — an in-place switch or a rename that kept it would send the next
-		*  file to the previous file's line (and force a markdown file into the
-		*  editor, which is how the reader gets stuck).
-		*/
 		function patchTab(state, tabId, patch) {
 			let changed = false;
 			const apply = (tab) => {
@@ -7273,15 +5710,6 @@ window.__ModuleLoader__.load({
 				bottomSplits
 			} : state;
 		}
-		/**
-		* Land a tab in the workbench's first pane — the plugin's own opens (its
-		* bottom-panel + menu, and every open when no native surface is installed):
-		* the plugin owns no right column any more (DSH's native sidebar is the
-		* right one), so the bottom workbench is the only tree.
-		* @param state - the session state.
-		* @param tab - the tab to land.
-		* @returns the next state, with the bottom panel open.
-		*/
 		function openTabInBottomPane(state, tab) {
 			const targetId = firstLeaf(state.bottomSplits).id;
 			for (const leaf of allLeaves(state.bottomSplits)) {
@@ -7298,10 +5726,6 @@ window.__ModuleLoader__.load({
 				})
 			};
 		}
-		/**
-		* 在底部工作台窗格之间移动标签，或在同一窗格内重排。
-		* index 对应移动前的目标标签位置，-1 表示追加。
-		*/
 		function moveTab(state, fromPane, tabId, toPane, index = -1) {
 			if (fromPane === toPane) {
 				const source = leafWithTab(state.bottomSplits, tabId);
@@ -7348,20 +5772,6 @@ window.__ModuleLoader__.load({
 				activePane: toPane
 			};
 		}
-		/**
-		* Open a diff tab the VSCode way: an existing instance of the same change is
-		* focused wherever it lives; otherwise the tab joins the first pane that
-		* already holds diff tabs (diff panes are sticky — repeated clicks stack
-		* there); on the FIRST diff of a layout the source pane splits vertically so
-		* the diff lands in a fresh pane below it ("默认在下半栏新增一个").
-		*
-		* This is split-tree placement surgery, not registry dispatch: the diff tab
-		* descriptor's `dedupeKey` is `(tab) => tab.id`, and the existing-instance
-		* check below is exactly that rule — the two agree by construction (asserted
-		* in tests). Diff tabs minted by the Git view carry change-derived ids, so
-		* the id check is the per-change dedupe.
-		* @returns the new state, with the diff pane active.
-		*/
 		function openDiffTab(state, sourcePaneId, tab) {
 			const existingLeaf = leafWithTab(state.bottomSplits, tab.id);
 			if (existingLeaf !== void 0) return activateTab(state, existingLeaf.id, tab.id);
@@ -7382,19 +5792,12 @@ window.__ModuleLoader__.load({
 				activePane: result.leafId
 			};
 		}
-		/** Expand/collapse the bottom workbench. */
 		function toggleBottomPanel(state) {
 			return {
 				...state,
 				bottomOpen: !state.bottomOpen
 			};
 		}
-		/**
-		* Set the bottom workbench height (clamped to the contract range). The
-		* upper bound leaves the conversation column at least {@link CONVERSATION_MIN}
-		* tall — without the cap the workbench could swallow the whole viewport and
-		* squeeze the conversation to zero height.
-		*/
 		function setBottomHeight(state, height) {
 			const viewport = typeof window !== "undefined" ? window.innerHeight : Infinity;
 			const max = Math.max(120, viewport - 280);
@@ -7403,7 +5806,6 @@ window.__ModuleLoader__.load({
 				bottomHeight: Math.min(max, Math.max(120, Math.round(height)))
 			};
 		}
-		/** Toggle a directory in the explorer expansion set. */
 		function toggleExpanded(state, path) {
 			const expanded = state.expanded.includes(path) ? state.expanded.filter((item) => item !== path) : [...state.expanded, path];
 			return {
@@ -7411,14 +5813,6 @@ window.__ModuleLoader__.load({
 				expanded
 			};
 		}
-		/**
-		* The absolute ancestor directories between the explorer root (`cwd`) and each
-		* given path, EXCLUDING the paths themselves: the levels a lazy tree must have
-		* expanded before those rows can exist. Empty strings and non-strings are
-		* skipped; the result is de-duplicated in first-seen order.
-		* @param cwd - the explorer's root (session working directory).
-		* @param files - absolute paths whose ancestors are wanted.
-		*/
 		function ancestorDirs(cwd, files) {
 			const found = /* @__PURE__ */ new Set();
 			const rootParts = (cwd ?? "").split(/[\\/]+/).filter((part) => part !== "");
@@ -7431,7 +5825,6 @@ window.__ModuleLoader__.load({
 			}
 			return [...found];
 		}
-		/** Adjust one split divider: `i` is the left/top child index, delta in fractions. */
 		function resizeSplit(node, splitId, index, delta) {
 			if (node.kind === "leaf") return node;
 			if (node.id === splitId) {
@@ -7451,10 +5844,6 @@ window.__ModuleLoader__.load({
 				children: node.children.map((child) => resizeSplit(child, splitId, index, delta))
 			};
 		}
-		/**
-		* State-level {@link resizeSplit} route: the divider may live in either
-		*  tree (split ids are globally unique).
-		*/
 		function resizeSplitIn(state, splitId, index, delta) {
 			const key = "bottomSplits";
 			return {
@@ -7463,16 +5852,7 @@ window.__ModuleLoader__.load({
 			};
 		}
 		const STORAGE_PREFIX$1 = "dsh-sidebar:v1";
-		/**
-		* URL escape hatch (#369): loading the app with `?dsh-sidebar-reset` drops
-		* the persisted layout for the session instead of restoring it. When a
-		* restored tab hangs the page on mount (the #369 freeze loop), reloading
-		* into the same state replays the hang forever; this param starts from the
-		* default layout and clears the stored copy, breaking the loop. Persisting
-		* resumes as soon as the param is gone from the URL.
-		*/
 		const RESET_PARAM = "dsh-sidebar-reset";
-		/** Whether the current page load asked for a persisted-state reset. */
 		function resetRequested() {
 			try {
 				return new URLSearchParams(window.location.search).has(RESET_PARAM);
@@ -7496,14 +5876,6 @@ window.__ModuleLoader__.load({
 			} catch {}
 			return makeDefaultState();
 		}
-		/**
-		* Structural validation of one persisted state. A malformed or stale shape
-		* (older layouts, hand-edited storage) must fall back to the default instead
-		* of crashing the panel on every reload; the restored width is also clamped
-		* to the current viewport so a stale fullscreen width can never crush the
-		* app shell (margin-right larger than the window) or cover the whole screen.
-		* @returns a clean state, or undefined to fall back to the default.
-		*/
 		function sanitizeState(parsed) {
 			if (parsed === null || typeof parsed !== "object") return void 0;
 			const record = parsed;
@@ -7536,20 +5908,11 @@ window.__ModuleLoader__.load({
 				bottomSplits
 			};
 		}
-		/** Collapse persisted split panes left empty after ephemeral diff tabs are dropped. */
 		function pruneEmptyPanes(node) {
 			const leaves = allLeaves(node);
 			if (!leaves.some((leaf) => leaf.tabs.length > 0)) return node;
 			return leaves.reduce((tree, leaf) => leaf.tabs.length === 0 ? removeLeafAt(tree, leaf.id) : tree, node);
 		}
-		/**
-		* One tree node id, deduplicated against the ids already seen in this
-		* state. Duplicates are exactly the pre-seeding counter-reset corruption
-		* (a "pane:1"/"split:1" minted after a reload beside the persisted ones):
-		* keeping both would make mapLeaf visit two leaves at once and every open
-		* would land in both panes, so the repeat gets a fresh id.
-		* @returns the id to use (the original, or a fresh uid for repeats).
-		*/
 		function uniqueNodeId(id, seen, reid) {
 			if (!seen.has(id)) {
 				seen.add(id);
@@ -7560,12 +5923,6 @@ window.__ModuleLoader__.load({
 			reid.set(id, fresh);
 			return fresh;
 		}
-		/**
-		* Validate one persisted tab record. @returns the clean tab, `'diff'` for an
-		* ephemeral diff tab (dropped everywhere — diff tabs never survive a reload),
-		* or undefined when the record is malformed (structural corruption when it
-		* comes from a split-tree leaf; a malformed FLOAT tab only drops the window).
-		*/
 		function sanitizePersistedTab(tab) {
 			if (tab === null || typeof tab !== "object") return void 0;
 			const candidate = tab;
@@ -7592,7 +5949,6 @@ window.__ModuleLoader__.load({
 				...candidate.meta !== void 0 ? { meta: candidate.meta } : {}
 			};
 		}
-		/** Validate one split-tree node (leaf or split) and rebuild it cleanly. */
 		function sanitizeNode(node, seen, reid) {
 			if (node === null || typeof node !== "object") return void 0;
 			const record = node;
@@ -7638,17 +5994,7 @@ window.__ModuleLoader__.load({
 				};
 			}
 		}
-		/**
-		* How many session states stay in memory at once. `bySession` used to grow for
-		* the life of the page — nothing deleted an entry — which under the host's
-		* `keepMounted` tab bodies means one permanent entry per conversation ever
-		* visited. The CURRENT session is always kept; everything else is an LRU of
-		* the most recently touched sessions. Eviction is transparent: the state also
-		* lives in localStorage (a pending debounced write is flushed first), so
-		* switching back to an evicted session reloads exactly what was there.
-		*/
 		const SESSION_STATE_CAP = 32;
-		/** The session-scoped store: one state per conversation, localStorage-backed. */
 		var SidebarStore = class {
 			bySession = /* @__PURE__ */ new Map();
 			snapshot = {
@@ -7657,56 +6003,17 @@ window.__ModuleLoader__.load({
 				prefs: { ...SIDEBAR_PREFS_DEFAULTS }
 			};
 			listeners = /* @__PURE__ */ new Set();
-			/**
-			* Per-session persist debounce timers (v0.12.0+: one per session, so a
-			*  targeted open never cancels another session's pending write).
-			*/
 			persistTimers = /* @__PURE__ */ new Map();
-			/**
-			* The `getSessionStates()` answer, rebuilt on the next read after a write.
-			* Callers use the map as a memo input / `useSyncExternalStore` value, so a
-			* fresh copy per call invalidated every downstream memo on each render.
-			*/
 			sessionStatesCache;
-			/** User-facing side card prefs seeding brand-new session states (defaults until the settings RPC resolves). */
 			prefs = { ...SIDEBAR_PREFS_DEFAULTS };
-			/**
-			* Whether a REAL settings document has been applied yet. The seed defaults
-			* above are not the user's choice: both background auto-open switches
-			* (`autoOpenSubagent` / `autoOpenJobs`) default to ON, so a store still on
-			* the seed values would open the Tasks page against a switch the user turned
-			* OFF. `setPrefs` is only ever called with an answer from the settings read
-			* (in-time, late, or its documented defaults fallback) or with a settings
-			* write, so its first call is the moment the choice is actually known. The
-			* two auto-open triggers gate on this (#923: a remote/tablet client spends
-			* seconds on the settings route, and a feed transition in that window
-			* expanded the column with no gesture).
-			*/
 			prefsReady = false;
-			/**
-			* External disable (the dsh-web-ui family's aionui-panel provider choice):
-			* while true the sidebar must not mount at all. Not part of the snapshot —
-			* nothing renders on it; the mount gate and the intercept predicates read
-			* it directly.
-			*/
 			suspended = false;
-			/**
-			* Set the external-disable flag (from the settings route) and remember it
-			* for the mount gate and the intercept predicates.
-			*/
 			setSuspended(suspended) {
 				this.suspended = suspended;
 			}
-			/** Whether the sidebar is externally disabled (aionui-panel chosen). */
 			getSuspended() {
 				return this.suspended;
 			}
-			/**
-			* Replace the side card prefs (the settings RPC result / settings page
-			* write). Notifies like any store change: the snapshot carries the prefs,
-			* so consumers that gate on enable switches (the + menu, derived flows)
-			* re-render with the new values immediately.
-			*/
 			setPrefs(prefs) {
 				this.prefs = { ...prefs };
 				this.prefsReady = true;
@@ -7716,20 +6023,12 @@ window.__ModuleLoader__.load({
 				};
 				this.notify();
 			}
-			/** The current side card prefs (seeds new sessions; persisted states win). */
 			getPrefs() {
 				return { ...this.prefs };
 			}
-			/**
-			* Whether {@link setPrefs} has applied a real settings document yet. False
-			* means {@link getPrefs} still returns {@link SIDEBAR_PREFS_DEFAULTS}: their
-			* ON values for the auto-open switches are NOT the user's choice, so the
-			* background auto-open triggers must not act on them (see the field).
-			*/
 			isPrefsReady() {
 				return this.prefsReady;
 			}
-			/** Select a session (or none); loads its persisted state. */
 			setSession(sessionId) {
 				if (this.snapshot.sessionId === sessionId) return;
 				if (sessionId === void 0) this.snapshot = {
@@ -7756,37 +6055,12 @@ window.__ModuleLoader__.load({
 					this.listeners.delete(listener);
 				};
 			}
-			/**
-			* Mark one tab type as unread in the CURRENT session (the dot on its tab).
-			*
-			* Reached from the background-activation path alone, so it refuses to
-			* notify when there is nothing to draw: a repeat mark keeps the state
-			* reference AND skips the listener fan-out, which is what lets a test (and
-			* the render path) treat a notification as "the marker really changed".
-			* Returns whether the marker was set.
-			*/
 			markUnread(type) {
 				const state = this.snapshot.state;
 				if (state === void 0 || state.unread.includes(type)) return false;
 				this.reduce((current) => markUnread(current, type));
 				return true;
 			}
-			/**
-			* Clear one tab type's unread mark in a NAMED session — the reader switched
-			* to that page. The current session goes through the publishing path (the
-			* dot has to disappear from the shell AND from the native chip, both of
-			* which read the published snapshot); a session that is not on screen takes
-			* the targeted path, which publishes nothing: its stored state is updated so
-			* the mark is already gone when the reader switches to it.
-			*
-			* `reduceFor` is deliberately not used for the current session: it never
-			* touches the published snapshot, so reading the mark back (or rendering
-			* from it) would keep seeing the old value.
-			*
-			* A type that is not marked is a strict no-op in both paths — no notify, no
-			* persist — so a carrier can call this on every visibility change.
-			* Returns whether a mark was cleared.
-			*/
 			clearUnread(type, sessionId) {
 				const state = this.snapshot.state;
 				const target = sessionId ?? this.snapshot.sessionId;
@@ -7804,7 +6078,6 @@ window.__ModuleLoader__.load({
 			getSnapshot() {
 				return this.snapshot;
 			}
-			/** Mutate the current session's state (no-op without a session). */
 			update(mutator) {
 				const sessionId = this.snapshot.sessionId;
 				const state = this.snapshot.state;
@@ -7820,47 +6093,17 @@ window.__ModuleLoader__.load({
 				this.schedulePersist(sessionId, draft);
 				this.notify();
 			}
-			/**
-			* Whether a tab still exists in its session's state. Views use this on
-			* unmount to tell "the tab was closed" (release the terminal now) from
-			* "the tree re-rendered / the conversation switched" (the tab is still
-			* open — keep the terminal alive through the host's reconnect grace).
-			* Checks the session's own map entry (the current snapshot may already
-			* point at another session when a conversation switch unmounts the old
-			* one's tabs).
-			*/
 			tabOpen(sessionId, tabId) {
 				const state = this.bySession.get(sessionId) ?? (this.snapshot.sessionId === sessionId ? this.snapshot.state : void 0);
 				return state !== void 0 && tabOpenIn(state, tabId);
 			}
-			/**
-			* One session's cached state, or `undefined` when it has never been loaded
-			* in this run (see {@link getSessionStates} for the whole map). The
-			* reference is STABLE while nothing writes that session — the store's state
-			* objects are immutable and replaced wholesale — so a hot reader may use it
-			* as a memo input instead of copying the whole map per render.
-			*/
 			getSessionState(sessionId) {
 				return this.bySession.get(sessionId);
 			}
-			/**
-			* Read-only view of EVERY cached session's state (v0.17.0+): the whole-map
-			* read, for a caller that needs several sessions at once (a per-session
-			* question should use {@link getSessionState} — it does not allocate).
-			* Callers MUST treat the returned map as read-only (mutations go through
-			* {@link reduce} / {@link reduceFor}); it is a cached SNAPSHOT, invalidated
-			* by the next write, so two reads with no write between them return the same
-			* object — a fresh copy per call invalidated every consumer's memo on every
-			* render. A session that has never been visited in this run is absent (its
-			* pinned tabs are not visible until first load — accepted as YAGNI by the
-			* design), and the same is true of a session evicted by the retention cap
-			* ({@link SESSION_STATE_CAP}) until it is loaded again.
-			*/
 			getSessionStates() {
 				if (this.sessionStatesCache === void 0) this.sessionStatesCache = new Map(this.bySession);
 				return this.sessionStatesCache;
 			}
-			/** Apply a pure reducer (returns the next state). */
 			reduce(reducer) {
 				const sessionId = this.snapshot.sessionId;
 				const state = this.snapshot.state;
@@ -7876,13 +6119,6 @@ window.__ModuleLoader__.load({
 				this.schedulePersist(sessionId, next);
 				this.notify();
 			}
-			/**
-			* Apply a pure reducer to a TARGET session's state (not the active one),
-			* loading it on demand and persisting the result — WITHOUT switching the
-			* active snapshot or notifying (the UI must not follow along). Used by the
-			* service's targeted `openTab(seed, scope)`: the open lands in the target
-			* session's layout and is visible whenever the user switches to it.
-			*/
 			reduceFor(sessionId, reducer) {
 				const counterBefore = nextIdCounter;
 				const cached = this.bySession.get(sessionId);
@@ -7895,22 +6131,12 @@ window.__ModuleLoader__.load({
 				if (next === state) return;
 				this.schedulePersist(sessionId, next);
 			}
-			/**
-			* Record one session's state: refresh its recency and bound the map.
-			* Every write to `bySession` goes through here, so the LRU order and the
-			* `getSessionStates()` snapshot stay in step with the entries.
-			*/
 			putSession(sessionId, state) {
 				this.bySession.delete(sessionId);
 				this.bySession.set(sessionId, state);
 				this.sessionStatesCache = void 0;
 				this.evictSessions();
 			}
-			/**
-			* Drop the least recently touched sessions beyond {@link SESSION_STATE_CAP}.
-			* The current session is never dropped, and an evicted session's state is
-			* not lost: it lives in localStorage, so the next `setSession` reloads it.
-			*/
 			evictSessions() {
 				if (this.bySession.size <= SESSION_STATE_CAP) return;
 				for (const id of [...this.bySession.keys()]) {
@@ -7920,12 +6146,6 @@ window.__ModuleLoader__.load({
 					this.bySession.delete(id);
 				}
 			}
-			/**
-			* Write one session's state NOW instead of waiting for its debounce timer.
-			* Eviction flushes before dropping an entry: the in-memory copy is what the
-			* reader sees until they switch back, and a pending write that landed after
-			* a switch-back would leave the reloaded state behind the storage one.
-			*/
 			flushPersist(sessionId) {
 				const timer = this.persistTimers.get(sessionId);
 				if (timer === void 0) return;
@@ -7948,23 +6168,6 @@ window.__ModuleLoader__.load({
 				}, 200);
 				this.persistTimers.set(sessionId, timer);
 			}
-			/**
-			* Fan one store change out to every subscribed listener. A throwing
-			* listener is CONTAINED instead of aborting the loop.
-			*
-			* `service.subscribeState` hands this store's own `subscribe` to consumer
-			* plugins, and `notify()` runs inline in whatever call site mutated the
-			* store — `setSession` from the Sidebar's mount effect, `reduce` from a
-			* click handler. An exception escaping here therefore surfaces as a
-			* render/commit-phase error, and the shell's ROOT RenderBoundary swaps the
-			* ENTIRE sidebar for its error strip: one plugin misreading a field this
-			* store no longer carries (0.19.0 dropped the right column's `splits`
-			* tree) takes the panel down for every other plugin and for the user.
-			*
-			* Isolating per listener also keeps the remaining listeners running —
-			* React's own useSyncExternalStore callback shares this loop, so a crash
-			* in one subscriber no longer costs the healthy ones their re-render.
-			*/
 			notify() {
 				for (const listener of [...this.listeners]) try {
 					listener();
@@ -7973,28 +6176,11 @@ window.__ModuleLoader__.load({
 				}
 			}
 		};
-		/**
-		* Create one sidebar store instance. Production code calls this only from
-		* the client plugin's `apply` (the instance is handed to components as a
-		* prop); tests call it directly. No module-level singleton: the store's
-		* lifetime belongs to the plugin activation, exactly like the official
-		* `createXXXStore()` factory rule.
-		*/
 		function createSidebarStore() {
 			return new SidebarStore();
 		}
 		//#endregion
 		//#region src/client/diff/diff-comments.ts
-		/**
-		* Comments on lines of a diff, collected until the user puts them into the
-		* message. They live in this page only: a reload drops them, and nothing is
-		* sent or written to disk.
-		*
-		* They belong to the session and not to a diff view, because a view is rebuilt
-		* whenever its file changes, and the agent may be changing it while the user
-		* types. For the same reason a comment keeps a copy of its lines.
-		*/
-		/** The source of a path in a Git diff, which counts from the repository and not from the session's folder. */
 		function gitCommentSource(ref, scope, path) {
 			const absolute = resolveSidebarPath(diffRootOf(ref, scope.cwd), path);
 			return {
@@ -8003,31 +6189,29 @@ window.__ModuleLoader__.load({
 				numbered: true
 			};
 		}
-		/** Enough to find the place again. The model can read the file for the rest. */
 		const MAX_QUOTED_ROWS = 40;
 		const MAX_QUOTED_CHARS = 500;
 		const EMPTY$2 = [];
 		const bySession = /* @__PURE__ */ new Map();
-		const listeners$4 = /* @__PURE__ */ new Set();
+		const listeners$5 = /* @__PURE__ */ new Set();
 		let nextId = 1;
 		function write(sessionId, comments) {
 			if (comments.length === 0) bySession.delete(sessionId);
 			else bySession.set(sessionId, comments);
-			for (const listener of listeners$4) listener();
+			for (const listener of listeners$5) listener();
 		}
 		function commentsOf(sessionId) {
 			return bySession.get(sessionId) ?? EMPTY$2;
 		}
 		function subscribe$2(listener) {
-			listeners$4.add(listener);
+			listeners$5.add(listener);
 			return () => {
-				listeners$4.delete(listener);
+				listeners$5.delete(listener);
 			};
 		}
 		function useDiffComments(sessionId) {
 			return (0, react.useSyncExternalStore)(subscribe$2, () => commentsOf(sessionId));
 		}
-		/** Start an empty comment on these rows. Returns its id, by which its rows and text can change. */
 		function addComment(sessionId, source, rows) {
 			const id = nextId++;
 			write(sessionId, [...commentsOf(sessionId), {
@@ -8038,7 +6222,6 @@ window.__ModuleLoader__.load({
 			}]);
 			return id;
 		}
-		/** Returns false when the comment is gone. */
 		function updateComment(sessionId, id, change) {
 			const comments = commentsOf(sessionId);
 			if (!comments.some((comment) => comment.id === id)) return false;
@@ -8056,7 +6239,6 @@ window.__ModuleLoader__.load({
 			const last = numbers.at(-1);
 			return first === last ? String(first) : `${first}-${last}`;
 		}
-		/** `12-14`, or `-12` for lines that are gone. Empty when the numbers are not those of the file. */
 		function linesOf({ rows, numbered }) {
 			if (!numbered) return "";
 			const now = rows.flatMap((row) => row.newLine ?? []);
@@ -8064,7 +6246,6 @@ window.__ModuleLoader__.load({
 			const before = rows.flatMap((row) => row.oldLine ?? []);
 			return before.length > 0 ? `-${span(before)}` : "";
 		}
-		/** Written for the model, so it stays English. */
 		function placeOf(comment) {
 			const lines = linesOf(comment);
 			const where = lines === "" ? "" : lines.startsWith("-") ? `, removed line ${lines.slice(1)}` : `, line ${lines}`;
@@ -8080,7 +6261,6 @@ window.__ModuleLoader__.load({
 			const fence = "`".repeat(longest + 1);
 			return `${fence}diff\n${body}\n${fence}`;
 		}
-		/** What goes into the message for these comments, as one reference. */
 		function buildCommentsInsert(comments, label) {
 			return {
 				label,
@@ -8089,7 +6269,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0bundsh-css:src/client/diff/diff.module.css.mjs
-		collectStyle("@bundsh/sidebar/diff.module.css", ".oEvX-a_rows{font-family:var(--ds-font-family-code,monospace);padding:4px 0 8px;font-size:11px}.oEvX-a_row{cursor:default;align-items:flex-start;gap:5px;padding:0 10px;line-height:18px;display:flex}.oEvX-a_row[data-folded=true]{cursor:pointer}.oEvX-a_lineNo{width:2.5em;color:var(--dsw-alias-label-tertiary);text-align:right;user-select:none;flex:none;font-size:10px}.oEvX-a_sign{text-align:center;user-select:none;flex:none;width:1em;font-weight:700}.oEvX-a_row[data-kind=del] .oEvX-a_sign,.oEvX-a_row[data-kind=del] .oEvX-a_text{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row[data-kind=add] .oEvX-a_sign,.oEvX-a_row[data-kind=add] .oEvX-a_text{color:var(--dsw-alias-state-success-primary)}.oEvX-a_row[data-kind=mod] .oEvX-a_sign,.oEvX-a_row[data-kind=mod] .oEvX-a_text{color:var(--dsw-alias-state-business-primary)}.oEvX-a_row[data-kind=context] .oEvX-a_sign,.oEvX-a_row[data-kind=context] .oEvX-a_text{color:var(--dsw-alias-label-secondary)}.oEvX-a_row[data-kind=read] .oEvX-a_text{color:var(--dsw-alias-label-primary)}.oEvX-a_row[data-kind=del]{background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent)}.oEvX-a_row[data-kind=add]{background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, transparent)}.oEvX-a_row[data-kind=mod]{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 8%, transparent)}.oEvX-a_row .oEvX-a_text{white-space:pre-wrap;word-break:break-word;flex:1;min-width:0}.oEvX-a_row[data-folded=true] .oEvX-a_text{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.oEvX-a_row[data-kind=meta] .oEvX-a_metaText{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_inlineChange{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 26%, transparent);border-radius:3px;padding:0 1px}.oEvX-a_tokComment{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_tokKeyword{color:color-mix(in oklab, var(--dsw-alias-state-business-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokString{color:color-mix(in oklab, var(--dsw-alias-state-success-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_tokType{color:color-mix(in oklab, var(--dsw-alias-brand-primary) 60%, var(--dsw-alias-state-success-primary))}.oEvX-a_tokNumber{color:var(--dsw-alias-state-warn-primary)}.oEvX-a_tokFunction{color:color-mix(in oklab, var(--dsw-alias-state-warn-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokMacro{color:color-mix(in oklab, var(--dsw-alias-state-error-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_foldRow{padding:0 10px}.oEvX-a_foldRow[data-expandable=true]{cursor:pointer}.oEvX-a_foldRow[data-expandable=true]:hover{background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_foldRow[data-expanded=true]{cursor:default;padding:0}.oEvX-a_foldRow[data-expanded=true] .oEvX-a_foldMarker{display:none}.oEvX-a_foldMarker{color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-interactive-bg-hover);border-radius:4px;align-items:center;gap:5px;margin:2px 0;padding:2px 7px;display:inline-flex}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker{color:var(--dsw-alias-label-secondary)}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker:before{content:\"›\";color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out)}.oEvX-a_expand{width:calc(100% - 20px);margin:4px 10px;display:flex}.oEvX-a_files{flex-direction:column;display:flex}.oEvX-a_fileBlock{border-bottom:1px solid var(--dsw-alias-border-l1);flex-direction:column;display:flex}.oEvX-a_file{width:100%;font:inherit;text-align:left;cursor:pointer;background:0 0;border:0;align-items:center;gap:6px;padding:6px 10px;font-size:11px;display:flex}.oEvX-a_file:disabled{cursor:default}.oEvX-a_file:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_fileChevron{width:12px;color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out);flex:none}.oEvX-a_fileChevronExpanded{transform:rotate(90deg)}.oEvX-a_filePath{font-family:var(--ds-font-family-code,monospace);color:var(--dsw-alias-label-primary);word-break:break-all;min-width:0}.oEvX-a_fileOld{text-overflow:ellipsis;white-space:nowrap;max-width:40%;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,monospace);flex:none;overflow:hidden}.oEvX-a_fileTag{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);border-radius:4px;flex:none;padding:0 5px;font-size:10px;line-height:16px}.oEvX-a_fileStats{font:var(--dsw-font-xxxs-11);flex:none;gap:5px;margin-left:auto;display:inline-flex}.oEvX-a_statAdd{color:var(--dsw-alias-state-success-primary)}.oEvX-a_statDel{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row:focus-visible,.oEvX-a_foldRow:focus-visible,.oEvX-a_file:focus-visible,.oEvX-a_expand:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){.oEvX-a_fileChevron{transition:none}}.oEvX-a_tab{min-width:0;height:100%;min-height:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);background:var(--dsw-alias-bg-base);flex-direction:column;display:flex}.oEvX-a_tabHeader{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:8px;min-height:36px;padding:0 8px 0 12px;display:flex}.oEvX-a_tabTitle{text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;overflow:hidden}.oEvX-a_tabBody{flex:1;min-height:0;overflow-y:auto}.oEvX-a_lineNo,.oEvX-a_fileStats{font-variant-numeric:tabular-nums}@media (pointer:coarse){.oEvX-a_file{min-height:44px}}.oEvX-a_row{position:relative}.oEvX-a_commentButton{width:16px;height:16px;font:700 12px/16px var(--ds-font-family-code,monospace);color:var(--dsw-alias-bg-base);background:var(--dsw-alias-state-business-primary);cursor:pointer;opacity:0;user-select:none;border:0;border-radius:4px;padding:0;position:absolute;top:1px;left:2px}.oEvX-a_row:hover .oEvX-a_commentButton,.oEvX-a_commentButton:focus-visible{opacity:1}.oEvX-a_commentButton:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:1px}@media (hover:none){.oEvX-a_commentButton{opacity:.6}}.oEvX-a_comments{border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);flex-direction:column;flex:none;align-items:flex-end;gap:6px;min-height:0;max-height:50%;padding:8px 10px;display:flex}.oEvX-a_commentList{flex-direction:column;align-self:stretch;gap:8px;min-height:0;padding:2px;display:flex;overflow-y:auto}.oEvX-a_comment{flex-direction:column;flex:none;gap:3px;display:flex}.oEvX-a_commentHead{align-items:center;gap:6px;display:flex}.oEvX-a_commentPlace{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-primary);font:11px var(--ds-font-family-code,monospace);flex:1;overflow:hidden}.oEvX-a_commentQuote{border-left:2px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font:11px/16px var(--ds-font-family-code,monospace);white-space:pre;text-overflow:ellipsis;padding-left:6px;overflow:hidden}.oEvX-a_comment .oEvX-a_commentText{height:38px;min-height:0}.oEvX-a_pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr);display:grid}.oEvX-a_pair .oEvX-a_row{min-width:0}.oEvX-a_pair .oEvX-a_row[data-side=left]{border-right:1px solid var(--dsw-alias-border-l1)}.oEvX-a_row[data-kind=none]{background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_hunkBar{font-family:var(--dsw-font-family);z-index:1;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);justify-content:flex-end;gap:6px;padding:3px 10px;display:flex;position:sticky;top:0}");
+		collectStyle("@bundsh/sidebar/diff.module.css", ".oEvX-a_rows{font-family:var(--ds-font-family-code,monospace);padding:4px 0 8px;font-size:11px}.oEvX-a_row{cursor:default;align-items:flex-start;gap:5px;padding:0 10px;line-height:18px;display:flex}.oEvX-a_row[data-folded=true]{cursor:pointer}.oEvX-a_lineNo{width:2.5em;color:var(--dsw-alias-label-tertiary);text-align:right;user-select:none;flex:none;font-size:10px}.oEvX-a_sign{text-align:center;user-select:none;flex:none;width:1em;font-weight:700}.oEvX-a_row[data-kind=del] .oEvX-a_sign,.oEvX-a_row[data-kind=del] .oEvX-a_text{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row[data-kind=add] .oEvX-a_sign,.oEvX-a_row[data-kind=add] .oEvX-a_text{color:var(--dsw-alias-state-success-primary)}.oEvX-a_row[data-kind=mod] .oEvX-a_sign,.oEvX-a_row[data-kind=mod] .oEvX-a_text{color:var(--dsw-alias-state-business-primary)}.oEvX-a_row[data-kind=context] .oEvX-a_sign,.oEvX-a_row[data-kind=context] .oEvX-a_text{color:var(--dsw-alias-label-secondary)}.oEvX-a_row[data-kind=read] .oEvX-a_text{color:var(--dsw-alias-label-primary)}.oEvX-a_row[data-kind=del]{background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent)}.oEvX-a_row[data-kind=add]{background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, transparent)}.oEvX-a_row[data-kind=mod]{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 8%, transparent)}.oEvX-a_row .oEvX-a_text{white-space:pre-wrap;word-break:break-word;flex:1;min-width:0}.oEvX-a_row[data-folded=true] .oEvX-a_text{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.oEvX-a_row[data-kind=meta] .oEvX-a_metaText{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_inlineChange{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 26%, transparent);border-radius:3px;padding:0 1px}.oEvX-a_tokComment{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_tokKeyword{color:color-mix(in oklab, var(--dsw-alias-state-business-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokString{color:color-mix(in oklab, var(--dsw-alias-state-success-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_tokType{color:color-mix(in oklab, var(--dsw-alias-brand-primary) 60%, var(--dsw-alias-state-success-primary))}.oEvX-a_tokNumber{color:var(--dsw-alias-state-warn-primary)}.oEvX-a_tokFunction{color:color-mix(in oklab, var(--dsw-alias-state-warn-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokMacro{color:color-mix(in oklab, var(--dsw-alias-state-error-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_foldRow{padding:0 10px;position:relative}.oEvX-a_foldRow[data-expandable=true]{cursor:pointer}.oEvX-a_foldRow[data-expandable=true]:hover{background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_foldRow[data-expanded=true]{cursor:default;padding:0}.oEvX-a_foldRow[data-expanded=true] .oEvX-a_foldMarker{z-index:1;background:var(--dsw-alias-bg-layer-1);margin:0;position:absolute;top:0;left:10px}.oEvX-a_foldRow[data-expanded=true] .oEvX-a_foldMarker:not(:focus-visible){opacity:0;pointer-events:none}.oEvX-a_foldMarker{font:inherit;text-align:inherit;cursor:inherit;color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-interactive-bg-hover);border:0;border-radius:4px;align-items:center;gap:5px;margin:2px 0;padding:2px 7px;display:inline-flex}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker{color:var(--dsw-alias-label-secondary)}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker:before{content:\"›\";color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out)}.oEvX-a_expand{width:calc(100% - 20px);margin:4px 10px;display:flex}.oEvX-a_files{flex-direction:column;display:flex}.oEvX-a_fileBlock{border-bottom:1px solid var(--dsw-alias-border-l1);flex-direction:column;display:flex}.oEvX-a_file{width:100%;font:inherit;text-align:left;cursor:pointer;background:0 0;border:0;align-items:center;gap:6px;padding:6px 10px;font-size:11px;display:flex}.oEvX-a_file:disabled{cursor:default}.oEvX-a_file:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_fileChevron{width:12px;color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out);flex:none}.oEvX-a_fileChevronExpanded{transform:rotate(90deg)}.oEvX-a_filePath{font-family:var(--ds-font-family-code,monospace);color:var(--dsw-alias-label-primary);word-break:break-all;min-width:0}.oEvX-a_fileOld{text-overflow:ellipsis;white-space:nowrap;max-width:40%;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,monospace);flex:none;overflow:hidden}.oEvX-a_fileTag{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);border-radius:4px;flex:none;padding:0 5px;font-size:10px;line-height:16px}.oEvX-a_fileStats{font:var(--dsw-font-xxxs-11);flex:none;gap:5px;margin-left:auto;display:inline-flex}.oEvX-a_statAdd{color:var(--dsw-alias-state-success-primary)}.oEvX-a_statDel{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row:focus-visible,.oEvX-a_foldRow:focus-visible,.oEvX-a_file:focus-visible,.oEvX-a_expand:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){.oEvX-a_fileChevron{transition:none}}.oEvX-a_tab{min-width:0;height:100%;min-height:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);background:var(--dsw-alias-bg-base);flex-direction:column;display:flex}.oEvX-a_tabHeader{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:8px;min-height:36px;padding:0 8px 0 12px;display:flex}.oEvX-a_tabTitle{text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;overflow:hidden}.oEvX-a_tabBody{flex:1;min-height:0;overflow-y:auto}.oEvX-a_lineNo,.oEvX-a_fileStats{font-variant-numeric:tabular-nums}@media (pointer:coarse){.oEvX-a_file{min-height:44px}}.oEvX-a_row{position:relative}.oEvX-a_commentButton{width:16px;height:16px;font:700 12px/16px var(--ds-font-family-code,monospace);color:var(--dsw-alias-bg-base);background:var(--dsw-alias-state-business-primary);cursor:pointer;opacity:0;user-select:none;border:0;border-radius:4px;padding:0;position:absolute;top:1px;left:2px}.oEvX-a_row:hover .oEvX-a_commentButton,.oEvX-a_commentButton:focus-visible{opacity:1}.oEvX-a_commentButton:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:1px}@media (hover:none){.oEvX-a_commentButton{opacity:.6}}.oEvX-a_lineButton{width:16px;height:16px;font:700 12px/16px var(--ds-font-family-code,monospace);color:var(--dsw-alias-bg-base);background:var(--dsw-alias-state-business-primary);user-select:none;border:0;border-radius:4px;padding:0;position:absolute;top:1px;right:2px}.oEvX-a_lineButton:not(:focus-visible){opacity:0;pointer-events:none}.oEvX-a_foldMarker:focus-visible,.oEvX-a_lineButton:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}.oEvX-a_comments{border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);flex-direction:column;flex:none;align-items:flex-end;gap:6px;min-height:0;max-height:50%;padding:8px 10px;display:flex}.oEvX-a_commentList{flex-direction:column;align-self:stretch;gap:8px;min-height:0;padding:2px;display:flex;overflow-y:auto}.oEvX-a_comment{flex-direction:column;flex:none;gap:3px;display:flex}.oEvX-a_commentHead{align-items:center;gap:6px;display:flex}.oEvX-a_commentPlace{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-primary);font:11px var(--ds-font-family-code,monospace);flex:1;overflow:hidden}.oEvX-a_commentQuote{border-left:2px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font:11px/16px var(--ds-font-family-code,monospace);white-space:pre;text-overflow:ellipsis;padding-left:6px;overflow:hidden}.oEvX-a_comment .oEvX-a_commentText{height:38px;min-height:0}.oEvX-a_pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr);display:grid}.oEvX-a_pair .oEvX-a_row{min-width:0}.oEvX-a_pair .oEvX-a_row[data-side=left]{border-right:1px solid var(--dsw-alias-border-l1)}.oEvX-a_row[data-kind=none]{background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_hunkBar{font-family:var(--dsw-font-family);z-index:1;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);justify-content:flex-end;gap:6px;padding:3px 10px;display:flex;position:sticky;top:0}");
 		var diff_module_css_default = {
 			"comment": ["oEvX-a_comment"].join(" "),
 			"commentButton": ["oEvX-a_commentButton"].join(" "),
@@ -8113,6 +6293,7 @@ window.__ModuleLoader__.load({
 			"foldRow": ["oEvX-a_foldRow"].join(" "),
 			"hunkBar": ["oEvX-a_hunkBar"].join(" "),
 			"inlineChange": ["oEvX-a_inlineChange"].join(" "),
+			"lineButton": ["oEvX-a_lineButton"].join(" "),
 			"lineNo": ["oEvX-a_lineNo"].join(" "),
 			"metaText": ["oEvX-a_metaText"].join(" "),
 			"pair": ["oEvX-a_pair"].join(" "),
@@ -8136,10 +6317,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/diff/diff-comment-tray.tsx
-		/**
-		* The comments of a session, under the diff they were made in. Every diff view
-		* of the session shows all of them, so none is forgotten in a closed tab.
-		*/
 		function DiffCommentTray({ ctx, sessionId }) {
 			const comments = useDiffComments(sessionId);
 			const [failed, setFailed] = (0, react.useState)(false);
@@ -8228,7 +6405,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/diff/highlight.ts
-		/** Token classes that imply their own color; `plain` inherits the row color. */
 		const COLORED = /* @__PURE__ */ new Set([
 			"comment",
 			"string",
@@ -8240,7 +6416,6 @@ window.__ModuleLoader__.load({
 		]);
 		const LETTER = /[A-Za-z_$]/u;
 		const WORD = /[\w$]/u;
-		/** One-character whitespace test (see the scan loop: it must never slice). */
 		const WHITESPACE = /^\s/u;
 		const ANYWORD = {
 			wordStart: LETTER,
@@ -8281,7 +6456,6 @@ window.__ModuleLoader__.load({
 			wordStart: LETTER,
 			wordBody: WORD
 		};
-		/** SQL: '--' line comments plus '#', quoting with single quotes. */
 		const SQL_LANG = {
 			lineComments: ["--", "#"],
 			strings: ["'"],
@@ -8293,7 +6467,6 @@ window.__ModuleLoader__.load({
 			macro: false,
 			...ANYWORD
 		};
-		/** Windows batch: 'REM'/'::' comments, '%' variable quoting. */
 		const CMD_LANG = {
 			lineComments: ["::"],
 			strings: ["\""],
@@ -8304,7 +6477,6 @@ window.__ModuleLoader__.load({
 			wordStart: LETTER,
 			wordBody: WORD
 		};
-		/** PowerShell: '#' comments, quoted strings including here-string quotes. */
 		const PS_LANG = {
 			lineComments: ["#"],
 			blockComment: ["<#", "#>"],
@@ -8316,7 +6488,6 @@ window.__ModuleLoader__.load({
 			macro: false,
 			...ANYWORD
 		};
-		/** Markdown: no tokenizer; the whole line stays plain. */
 		const MD_LANG = {
 			lineComments: [],
 			strings: [],
@@ -8326,19 +6497,16 @@ window.__ModuleLoader__.load({
 			wordStart: LETTER,
 			wordBody: WORD
 		};
-		/** JS keyword list, shared by js/jsx/mjs/cjs. */
 		const JS_WORDS = `async await break case catch class const continue debugger default delete do else
   export extends false finally for from function get if implements import in instanceof interface
   let new null of return set static super switch this throw true try typeof undefined var void
   while with yield`;
-		/** TS keyword list, shared by ts/tsx/mts/cts. */
 		const TS_WORDS = `abstract any as asserts async await boolean break case catch class const constructor
   continue debugger declare default delete do else enum export extends false finally for from
   function get if implements import in infer instanceof interface is keyof let module namespace
   never new null number object of override private protected public readonly return satisfies set
   static string super switch symbol this throw true try type typeof undefined union unknown var
   void while with yield`;
-		/** CSS family: block comments delimited by slash-star, hyphenated property words. */
 		const CSS_LANG = {
 			lineComments: [],
 			blockComment: ["/*", "*/"],
@@ -8370,7 +6538,6 @@ window.__ModuleLoader__.load({
 			wordStart: /[A-Za-z-]/u,
 			wordBody: /[A-Za-z0-9-]/u
 		};
-		/** Markup family (HTML/XML/SVG/Vue): markup comments plus common tags. */
 		const MARKUP_LANG = {
 			lineComments: [],
 			blockComment: ["<!--", "-->"],
@@ -8387,7 +6554,6 @@ window.__ModuleLoader__.load({
 			wordStart: LETTER,
 			wordBody: WORD
 		};
-		/** Extension → language id, mirroring the read tool's hint table. */
 		const LANGS = {
 			ts: C_FAMILY(TS_WORDS),
 			tsx: C_FAMILY(TS_WORDS),
@@ -8485,13 +6651,6 @@ window.__ModuleLoader__.load({
 			lua: HASH_FAMILY(`and break do else elseif end false for function goto if in local nil not or
     repeat return then true until while`)
 		};
-		/**
-		* Language id for a file path's extension (the read tool's mapping): the
-		* lowercase extension without its dot; dotfiles and unknown extensions map to
-		* undefined (plain text).
-		* @param path - the op's file path exactly as recorded.
-		* @returns the language id, or undefined for plain text.
-		*/
 		function langOfPath(path) {
 			const base = path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
 			const dot = base.lastIndexOf(".");
@@ -8499,7 +6658,6 @@ window.__ModuleLoader__.load({
 			const ext = base.slice(dot + 1).toLowerCase();
 			return Object.hasOwn(LANGS, ext) ? ext : void 0;
 		}
-		/** Scan one line, entering from (and reporting) block-comment state. */
 		function scanLine(line, lang, inBlock = false) {
 			if (line.length === 0) return {
 				tokens: [],
@@ -8622,32 +6780,17 @@ window.__ModuleLoader__.load({
 				inBlock: inComment
 			};
 		}
-		/** True when the language has multi-line block-comment delimiters. */
 		function hasBlockComment(lang) {
 			return lang !== void 0 && LANGS[lang]?.blockComment !== void 0;
 		}
-		/** Token classes worth wrapping in a span; plain runs join the parent text node. */
 		function isColored(token) {
 			return COLORED.has(token.type);
 		}
-		/**
-		* Longest-common-subsequence table over line equality.
-		* @param oldLines - old side lines.
-		* @param newLines - new side lines.
-		* @returns the LCS length matrix (rows index oldLines, columns newLines).
-		*/
 		function lcsTable(oldLines, newLines) {
 			const table = Array.from({ length: oldLines.length + 1 }, () => new Array(newLines.length + 1).fill(0));
 			for (let i = oldLines.length - 1; i >= 0; i -= 1) for (let j = newLines.length - 1; j >= 0; j -= 1) table[i][j] = oldLines[i] === newLines[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
 			return table;
 		}
-		/**
-		* Pair each del-run with the add-run that follows it: the overlapping
-		* `min(len)` rows on both sides become 'mod' so rewrites tint distinctly and
-		* receive intra-line highlighting. Pure — returns a new array when anything
-		* changed. Shared by the LCS walk and the unified-diff converter so git
-		* hunks rewrite-pair exactly like session ops do.
-		*/
 		function pairMods(rows) {
 			const out = rows.slice();
 			let k = 0;
@@ -8674,20 +6817,6 @@ window.__ModuleLoader__.load({
 			}
 			return out;
 		}
-		/**
-		* Line diff by LCS walk with rewrite pairing: the raw walk emits context/del/
-		* add rows; `pairMods` marks rewritten pairs as 'mod'.
-		*
-		* Inputs whose line-count product exceeds {@link MAX_LCS_CELLS} skip the dense
-		* table entirely (it would allocate hundreds of MB on the main thread) and
-		* degrade to every old line as 'del' (old order, `oldLine` 1..n) followed by
-		* every new line as 'add' (new order, `newLine` 1..m). The degenerate output
-		* carries no 'context' and no 'mod' rows: pairing is skipped too, since with no
-		* alignment found every del/add pair would be marked rewritten.
-		* @param oldText - the previous content; empty string diffs against nothing.
-		* @param newText - the next content.
-		* @returns ordered diff rows, old-side deletions before new-side additions.
-		*/
 		function diffLines(oldText, newText) {
 			const oldLines = oldText.length === 0 ? [] : oldText.split("\n");
 			const newLines = newText.length === 0 ? [] : newText.split("\n");
@@ -8751,16 +6880,6 @@ window.__ModuleLoader__.load({
 			}
 			return pairMods(raw);
 		}
-		/**
-		* Group a line diff into hunks and folded context runs. Consecutive changes
-		* whose gap fits within the context window merge into one hunk; unchanged
-		* regions between hunks (and any surrounding the whole diff) become fold
-		* segments that default collapsed. This yields the file-hunk presentation
-		* familiar from terminal diffs (Claude Code / git hunk headers).
-		* @param rows - the flat diff rows.
-		* @param context - how many unchanged rows around a change stay visible.
-		* @returns ordered segments (hunks and folds).
-		*/
 		function buildDiffSegments(rows, context = 3) {
 			if (rows.length === 0) return [];
 			const changeIndexes = rows.flatMap((row, index) => row.kind === "context" || row.kind === "meta" ? [] : [index]);
@@ -8820,15 +6939,6 @@ window.__ModuleLoader__.load({
 		function lastNewLine(rows) {
 			for (let i = rows.length - 1; i >= 0; i -= 1) if (rows[i].newLine !== void 0) return rows[i].newLine;
 		}
-		/**
-		* Intra-line diff by common prefix/suffix: the shared leading and trailing
-		* characters stay unchanged, and only the differing middle is marked changed
-		* on both sides. This never highlights identical characters and keeps a small
-		* edit inside a long line immediately visible. Pure, no React/DOM.
-		* @param oldText - the old line.
-		* @param newText - the new line.
-		* @returns per-side segments marking changed runs.
-		*/
 		function diffInline(oldText, newText) {
 			const minLen = Math.min(oldText.length, newText.length);
 			let prefix = 0;
@@ -8861,12 +6971,6 @@ window.__ModuleLoader__.load({
 				next: segments(newText, newMidStart, newMidEnd)
 			};
 		}
-		/**
-		* Merge adjacent inline segments sharing the same changed flag, so rendering
-		* wraps each run — not each character — in one span.
-		* @param segments - the raw per-character-heavy inline segments.
-		* @returns coalesced segments; identical text joined into runs.
-		*/
 		function coalesceInline(segments) {
 			const out = [];
 			for (const seg of segments) {
@@ -8879,13 +6983,11 @@ window.__ModuleLoader__.load({
 			}
 			return out;
 		}
-		/** Human byte count for the panel meta row. */
 		function formatBytes(bytes) {
 			if (bytes < 1024) return `${String(bytes)} B`;
 			if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
 			return `${(bytes / 1048576).toFixed(1)} MB`;
 		}
-		/** Put the lines that were removed beside those that replaced them, in the order of the unified view. */
 		function splitRows(rows) {
 			const out = [];
 			let removed = [];
@@ -8917,7 +7019,6 @@ window.__ModuleLoader__.load({
 			flush();
 			return out;
 		}
-		/** Whether a file has two sides to compare. One that was added or deleted has a single one. */
 		function hasTwoSides(segments) {
 			let before = false;
 			let after = false;
@@ -8931,7 +7032,6 @@ window.__ModuleLoader__.load({
 			}
 			return false;
 		}
-		/** One file of the engine's record of a turn, in the shape of a parsed diff. */
 		function turnDiffFile(diff) {
 			const text = diff.kind === "text";
 			return {
@@ -8970,7 +7070,6 @@ window.__ModuleLoader__.load({
 				}) : []
 			};
 		}
-		/** Parse the hunk header `@@ -a[,b] +c[,d] @@ section` (section may contain '@@'). */
 		function parseHunkHeader(line) {
 			const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/.exec(line);
 			if (match === null) return null;
@@ -8980,9 +7079,7 @@ window.__ModuleLoader__.load({
 				header: match[5] ?? ""
 			};
 		}
-		/** A git C-quoted path literal (`"a/x y.md"`, escapes included). */
 		const QUOTED_PATH = "\"(?:[^\"\\\\]|\\\\.)*\"";
-		/** git's single-character C escapes, mapped to their byte. */
 		const C_ESCAPES = {
 			"a": 7,
 			"b": 8,
@@ -8996,16 +7093,6 @@ window.__ModuleLoader__.load({
 		};
 		const pathEncoder = new TextEncoder();
 		const pathDecoder = new TextDecoder();
-		/**
-		* Undo git's C-quoting of a path (`"a/\346\226\207.md"` → `a/中文.md`).
-		* git quotes a path holding a byte outside ASCII, a control character, a
-		* quote or a backslash; `-c core.quotePath=false` (see `runGit`) already
-		* removes the non-ASCII half for our own commands, so this is the remaining
-		* defensive half — and what keeps replayed/pasted diff text readable.
-		* Unquoted input comes back unchanged.
-		* @param raw - the path as it appears in the diff text.
-		* @returns the literal path.
-		*/
 		function decodeGitPath(raw) {
 			if (raw.length < 2 || !raw.startsWith("\"") || !raw.endsWith("\"")) return raw;
 			const body = raw.slice(1, -1);
@@ -9033,15 +7120,9 @@ window.__ModuleLoader__.load({
 			}
 			return pathDecoder.decode(new Uint8Array(bytes));
 		}
-		/** A `---`/`+++` header value: git appends a TAB when the path has a space. */
 		function headerPath(raw) {
 			return decodeGitPath(raw.endsWith("	") ? raw.slice(0, -1) : raw);
 		}
-		/**
-		* Both sides of a `diff --git` header, or null when it cannot be split.
-		* Needed for the sections that never reach `---`/`+++` — a mode-only change
-		* (its path is the same on both sides, which is what the split looks for).
-		*/
 		function pathsFromGitHeader(rest) {
 			const quoted = new RegExp(`^(${QUOTED_PATH}) (${QUOTED_PATH})$`).exec(rest);
 			if (quoted !== null) return {
@@ -9058,7 +7139,6 @@ window.__ModuleLoader__.load({
 			}
 			return null;
 		}
-		/** Both sides of a `Binary files A and B differ` line (A or B may be /dev/null). */
 		function pathsFromBinaryLine(raw) {
 			const body = raw.slice(13).replace(/ differ$/, "");
 			const quoted = new RegExp(`^(${QUOTED_PATH}) and (${QUOTED_PATH})$`).exec(body);
@@ -9078,26 +7158,6 @@ window.__ModuleLoader__.load({
 			}
 			return null;
 		}
-		/**
-		* Parse `git diff --no-color` output into file sections and hunks. Rows
-		* outside a file section (leading noise) and metadata rows between the
-		* `diff --git`/`---`/`+++` headers and the first hunk (index lines, mode
-		* changes, rename/similarity lines) are skipped.
-		*
-		* Paths come from whichever header names them: `---`/`+++` win when present,
-		* otherwise the section's own `rename from|to`, `Binary files … differ` or
-		* `diff --git` line supplies them. git emits no `---`/`+++` at all for a
-		* binary file, a pure rename and a mode-only change, so without those
-		* fallbacks the section renders as an anonymous header (the badge with no
-		* file name the reader cannot place).
-		*
-		* Both of those header branches are gated on `!inHunk`, because a hunk line can
-		* wear the same prefix: a deleted line is `-` plus its text, so deleting `-- x`
-		* emits `--- x` — a hunk line that starts exactly like the separator, and one
-		* that used to be read as a NEW file's header (truncating the hunk here, then
-		* stamping the deleted text onto the path). The hunk is the tiebreaker: git
-		* never writes `---`/`+++` inside one.
-		*/
 		function parseUnifiedDiff(text) {
 			const files = [];
 			let current = null;
@@ -9212,7 +7272,6 @@ window.__ModuleLoader__.load({
 			flushHunk();
 			return { files };
 		}
-		/** One DiffLine row mapped onto the shared DiffRow model. */
 		function rowOfLine(line) {
 			if (line.kind === "meta") return {
 				kind: "meta",
@@ -9236,13 +7295,6 @@ window.__ModuleLoader__.load({
 				text: line.text
 			};
 		}
-		/**
-		* Convert one parsed unified-diff file into renderer segments: each hunk's
-		* lines become a paired-mod hunk segment, and the unemitted context gaps
-		* between hunks (git already trimmed them) become non-expandable folds that
-		* still carry their old/new line ranges. The rewrite pairing applies within
-		* each hunk, exactly like session-op diffs.
-		*/
 		function unifiedSegments(file) {
 			const segments = [];
 			file.hunks.forEach((hunk, index) => {
@@ -9276,7 +7328,6 @@ window.__ModuleLoader__.load({
 			});
 			return segments;
 		}
-		/** Build the untracked-file shape: one file, one hunk of pure additions. */
 		function untrackedFile(path, content) {
 			const lines = [];
 			const body = content.endsWith("\n") ? content.slice(0, -1) : content;
@@ -9304,15 +7355,6 @@ window.__ModuleLoader__.load({
 				}]
 			};
 		}
-		/**
-		* Materialize a git gap fold's hidden rows from the two sides' full file
-		* contents, by the fold's known line ranges: the old side drives context
-		* rows (each mapped onto the new side through the fold's offset — a gap is
-		* an unchanged run, so the sides align), and new-side lines the old range
-		* never reaches become pure additions. Line numbers clip to the actual
-		* content (a no-newline file's ranges can overrun by one); `\r` endings
-		* survive verbatim, like git's own context lines.
-		*/
 		function foldRowsFromContents(fold, oldContent, newContent) {
 			const oldLines = oldContent.length === 0 ? [] : oldContent.split("\n");
 			const newLines = newContent.length === 0 ? [] : newContent.split("\n");
@@ -9343,20 +7385,11 @@ window.__ModuleLoader__.load({
 			});
 			return rows;
 		}
-		/** Strip the `a/` / `b/` prefix git puts on diff paths (not on /dev/null). */
 		function displayPath(path) {
 			if (path === "/dev/null") return path;
 			if (path.startsWith("a/") || path.startsWith("b/")) return path.slice(2);
 			return path;
 		}
-		/**
-		* The diff's insert/delete counts (the "+n −m" header chips), in git's
-		* accounting: one rewritten line is one insertion plus one deletion. It
-		* renders as a pair of `mod` rows (one per side), so count SIDES rather than
-		* rows — counting each `mod` row as both an add and a delete reported a
-		* single-line rewrite as +2 −2, which matched neither `git diff --numstat`
-		* nor the `-old` / `+new` pair drawn on screen.
-		*/
 		function diffStats(segments) {
 			let added = 0;
 			let deleted = 0;
@@ -9376,32 +7409,10 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/diff/diff-rows.tsx
-		/**
-		* The one diff renderer every file-change surface shares (the changes tab's
-		* inline preview pane and the diff tab): fold-capable hunk rows with old/new
-		* line gutters, rewrite (mod) tinting with intra-line character highlights,
-		* lightweight syntax coloring, and long-line folding. Presentational — the
-		* segments arrive precomputed (session ops via buildDiffSegments, git diffs
-		* via unifiedSegments) so both producers render identically; the one
-		* exception is git gap folds, whose rows git never emitted and a caller
-		* supplies on demand through resolveFold (first click fetches, then they
-		* toggle like any fold).
-		*/
-		/** Long diff lines fold to one ellipsized row; the threshold is the char count. */
 		const FOLD_THRESHOLD = 120;
-		/** Rendered hunk rows per file capped at this count; expand reveals the rest. */
 		const MAX_ROWS = 600;
-		/**
-		* A single row longer than this renders a bounded preview instead of its full
-		* text. The shared tokenizer is linear now, but a multi-MB minified line still
-		* costs the browser >100ms to lay out even when folded, and nobody can read it
-		* in the pane. Folded rows show {@link FOLDED_PREVIEW_CHARS}; expanding one
-		* shows {@link MAX_RENDERED_LINE_CHARS}. The full line stays available in the
-		* content tab / source file.
-		*/
 		const MAX_RENDERED_LINE_CHARS = 2e4;
 		const FOLDED_PREVIEW_CHARS = 2e3;
-		/** Token class -> CSS color class ('' inherits the row's diff color). */
 		const TOKEN_CLASS = {
 			plain: "",
 			comment: diff_module_css_default.tokComment ?? "",
@@ -9412,12 +7423,10 @@ window.__ModuleLoader__.load({
 			function: diff_module_css_default.tokFunction ?? "",
 			macro: diff_module_css_default.tokMacro ?? ""
 		};
-		/** One token span's class list: its color class, plus the change tint. */
 		function tokenSpanClass(type, changed) {
 			const color = TOKEN_CLASS[type];
 			return changed ? `${color} ${diff_module_css_default.inlineChange}` : color;
 		}
-		/** Render scanned tokens as colored nodes; uncolored runs stay text. */
 		function tokensToNodes(tokens, changed = false, keyOffset = 0) {
 			const nodes = [];
 			for (const token of tokens) if (!changed && !isColored(token)) nodes.push(token.text);
@@ -9427,12 +7436,6 @@ window.__ModuleLoader__.load({
 			}, String(keyOffset + nodes.length)));
 			return nodes;
 		}
-		/**
-		* Intra-line diffs for mod-row pairs, keyed by row identity: each mod-run's
-		* first half (old side) pairs with its second half (new side), each pair
-		* diffed by common prefix/suffix so both sides highlight the exact changed
-		* substring.
-		*/
 		function buildInlineMap(segments) {
 			const map = /* @__PURE__ */ new Map();
 			for (const segment of segments) {
@@ -9460,11 +7463,6 @@ window.__ModuleLoader__.load({
 			}
 			return map;
 		}
-		/**
-		* Per-row block-comment entry state for a diff: the old side threads along
-		* old-line order and the new side along new-line order (the row order
-		* preserves both), so multi-line comments color correctly on each side.
-		*/
 		function diffBlockEntries(segments, lang) {
 			const entries = /* @__PURE__ */ new Map();
 			if (!hasBlockComment(lang)) return entries;
@@ -9482,7 +7480,6 @@ window.__ModuleLoader__.load({
 			}
 			return entries;
 		}
-		/** One file's diff rows: fold chips between hunks, highlighted code rows. */
 		function DiffRows({ segments, lang, resolveFold, comment, split: wanted = false, hunkBar }) {
 			const split = (0, react.useMemo)(() => wanted && hasTwoSides(segments), [wanted, segments]);
 			const [expandedLines, setExpandedLines] = (0, react.useState)(/* @__PURE__ */ new Set());
@@ -9519,7 +7516,6 @@ window.__ModuleLoader__.load({
 					id: addComment(comment.sessionId, comment.source, [rows[index]])
 				};
 			};
-			/** One diff row: colored sign + syntax-colored text, long-line fold toggle. With a side, one cell of the split view. */
 			const renderDiffRow = (rows, index, segIndex, side) => {
 				const row = rows[index];
 				const rowKey = `${segIndex}-${String(index)}`;
@@ -9537,6 +7533,16 @@ window.__ModuleLoader__.load({
 				}, rowKey);
 				const isLong = row.text.length > FOLD_THRESHOLD;
 				const isFolded = isLong && !expandedLines.has(rowKey);
+				const toggleLine = () => {
+					setExpandedLines((prev) => {
+						const next = new Set(prev);
+						if (next.has(rowKey)) next.delete(rowKey);
+						else next.add(rowKey);
+						return next;
+					});
+				};
+				const lineTabStop = isLong && !lineStops.has(side);
+				if (lineTabStop) lineStops.add(side);
 				const blockEntry = blockEntries.get(row) ?? false;
 				const preview = row.text.length > MAX_RENDERED_LINE_CHARS ? `${row.text.slice(0, isFolded ? FOLDED_PREVIEW_CHARS : MAX_RENDERED_LINE_CHARS)}…` : null;
 				return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
@@ -9544,14 +7550,7 @@ window.__ModuleLoader__.load({
 					"data-kind": row.kind,
 					"data-side": side,
 					"data-folded": isFolded ? "true" : void 0,
-					onClick: isLong ? () => {
-						setExpandedLines((prev) => {
-							const next = new Set(prev);
-							if (next.has(rowKey)) next.delete(rowKey);
-							else next.add(rowKey);
-							return next;
-						});
-					} : void 0,
+					onClick: isLong ? toggleLine : void 0,
 					title: isFolded ? preview ?? row.text : void 0,
 					children: [
 						comment !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
@@ -9566,6 +7565,19 @@ window.__ModuleLoader__.load({
 								pick(rows, index, event.shiftKey, side);
 							},
 							children: "+"
+						}),
+						isLong && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: diff_module_css_default.lineButton,
+							tabIndex: lineTabStop ? 0 : -1,
+							"data-side": side,
+							"aria-expanded": !isFolded,
+							"aria-label": `${t("diffLineWhole")} ${String((side === "left" ? row.oldLine : row.newLine) ?? row.oldLine ?? "")}`,
+							onClick: (event) => {
+								event.stopPropagation();
+								toggleLine();
+							},
+							children: isFolded ? "+" : "-"
 						}),
 						side !== "right" && number(row.oldLine),
 						side !== "left" && number(row.newLine),
@@ -9593,7 +7605,6 @@ window.__ModuleLoader__.load({
 					]
 				}, side ?? rowKey);
 			};
-			/** All or the first lines of one stretch, in one column or two. */
 			const renderRows = (rows, segIndex, limit = Infinity) => {
 				if (!split) {
 					const nodes = rows.slice(0, limit).map((_, index) => renderDiffRow(rows, index, segIndex));
@@ -9626,6 +7637,7 @@ window.__ModuleLoader__.load({
 			const firstHunk = segments.findIndex((segment) => segment.kind === "hunk");
 			let renderedRows = 0;
 			let hunkIndex = -1;
+			const lineStops = /* @__PURE__ */ new Set();
 			const renderSegment = (segment, segIndex) => {
 				if (segment.kind === "hunk") {
 					hunkIndex += 1;
@@ -9634,14 +7646,7 @@ window.__ModuleLoader__.load({
 					renderedRows += shown;
 					return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", { children: [!capped && hunkBar?.(hunkIndex), nodes] }, `hunk-${String(segIndex)}`);
 				}
-				if (foldFailed.has(segIndex)) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-					className: diff_module_css_default.foldRow,
-					children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-						className: diff_module_css_default.foldMarker,
-						title: t("changesContext"),
-						children: t("changesFoldUnavailable")
-					})
-				}, `fold-${String(segIndex)}`);
+				const failed = foldFailed.has(segIndex);
 				const resolvedRows = foldData.get(segIndex);
 				if (!((segment.rows !== void 0 || resolvedRows !== void 0 || resolveFold !== void 0) && segment.count >= 3)) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 					className: diff_module_css_default.foldRow,
@@ -9654,11 +7659,11 @@ window.__ModuleLoader__.load({
 				const loading = foldLoading.has(segIndex);
 				const isExpanded = expandedFolds.has(segIndex);
 				const revealed = segment.rows ?? resolvedRows;
-				return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					className: diff_module_css_default.foldRow,
-					"data-expandable": loading ? void 0 : "true",
+					"data-expandable": loading || failed ? void 0 : "true",
 					"data-expanded": isExpanded ? "true" : void 0,
-					onClick: loading ? void 0 : () => {
+					onClick: loading || failed ? void 0 : () => {
 						if (revealed !== void 0) {
 							setExpandedFolds((prev) => {
 								const next = new Set(prev);
@@ -9690,23 +7695,28 @@ window.__ModuleLoader__.load({
 							setFoldFailed((prev) => new Set(prev).add(segIndex));
 						});
 					},
-					children: isExpanded && revealed !== void 0 ? renderRows(revealed, segIndex).nodes : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+						type: "button",
 						className: diff_module_css_default.foldMarker,
 						title: t("changesContext"),
-						children: loading ? t("changesFoldLoading") : t("changesFold", { count: segment.count })
-					})
+						"aria-expanded": isExpanded,
+						"aria-disabled": loading || failed ? true : void 0,
+						children: failed ? t("changesFoldUnavailable") : loading ? t("changesFoldLoading") : t(isExpanded ? "changesFoldHide" : "changesFold", { count: segment.count })
+					}), isExpanded && revealed !== void 0 && renderRows(revealed, segIndex).nodes]
 				}, `fold-${String(segIndex)}`);
 			};
 			const moveFocus = (event) => {
 				const from = event.target;
+				const kind = [diff_module_css_default.commentButton, diff_module_css_default.lineButton].find((name) => name !== void 0 && from.classList.contains(name));
+				if (kind === void 0) return;
 				const { side } = from.dataset;
 				if (side !== void 0 && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
 					event.preventDefault();
-					from.closest(`.${diff_module_css_default.pair}`)?.querySelector(`button[data-side="${event.key === "ArrowLeft" ? "left" : "right"}"]`)?.focus();
+					from.closest(`.${diff_module_css_default.pair}`)?.querySelector(`.${kind}[data-side="${event.key === "ArrowLeft" ? "left" : "right"}"]`)?.focus();
 					return;
 				}
 				if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-				const buttons = [...event.currentTarget.querySelectorAll(`.${diff_module_css_default.commentButton}`)].filter((button) => button.dataset.side === side);
+				const buttons = [...event.currentTarget.querySelectorAll(`.${kind}`)].filter((button) => button.dataset.side === side);
 				const at = buttons.indexOf(from);
 				if (at === -1) return;
 				event.preventDefault();
@@ -9716,7 +7726,7 @@ window.__ModuleLoader__.load({
 			const hiddenRows = segments.reduce((sum, s) => sum + (s.kind === "hunk" ? s.rows.length : 0), 0) - renderedRows;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: diff_module_css_default.rows,
-				onKeyDown: comment === void 0 ? void 0 : moveFocus,
+				onKeyDown: moveFocus,
 				children: [parts, hiddenRows > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
 					size: "sm",
 					className: diff_module_css_default.expand,
@@ -9727,7 +7737,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/** The read view: a line-numbered, syntax-colored slice of a read file. */
 		function ReadRows({ lines, lang }) {
 			const rows = (0, react.useMemo)(() => {
 				let state = false;
@@ -9757,31 +7766,11 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/diff/diff-files.tsx
-		/**
-		* A full unified-diff document (one changed file, or every file of a commit
-		* patch): collapsible per-file headers — source files open by default, tests
-		* / docs / generated files stay folded — each expanded file rendering through
-		* the shared {@link DiffRows} (so git diffs get the same rewrite tinting,
-		* intra-line highlights, syntax colors and hunk folds as session-op diffs).
-		* Untracked files produce no `git diff` output; the caller passes their
-		* content to render as a full-file addition instead.
-		*/
 		const TEST_PATH = /(^|\/)(?:__tests__|tests?|specs?|fixtures?|mocks?|snapshots?)(?:\/|$)|\.(?:test|spec)\.[^/]+$/i;
 		const DOC_PATH = /(^|\/)(?:docs?|documentation)(?:\/|$)|(^|\/)(?:readme|changelog|contributing|license|authors|notice)(\.[^/]*)?$/i;
 		const GENERATED_PATH = /(^|\/)(?:dist|build|coverage|generated|vendor|node_modules)(?:\/|$)|(^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|composer\.lock|cargo\.lock|poetry\.lock)$/i;
 		const SOURCE_PATH = /\.(?:js|jsx|mjs|cjs|ts|tsx|mts|cts|py|pyw|rb|php|java|kt|kts|scala|go|rs|swift|[chr]|cc|cpp|cxx|hpp|hh|hxx|cs|fs|fsx|vb|dart|lua|ex|exs|erl|hrl|clj|cljs|cljc|groovy|sh|bash|zsh|fish|ps1|sql|vue|svelte|astro|html|htm|css|scss|sass|less)$/i;
-		/**
-		* How many changed lines the default expansion may mount.
-		*
-		* Source files open by default, but a commit that rewrites a dozen of them
-		* used to mount every row at once (each file renders through DiffRows, capped
-		* at 600 rows). The budget keeps the first screen useful without paying for
-		* the whole patch: the FIRST source file always opens (an all-folded pane
-		* reads as empty), and everything past the budget stays folded with its +/−
-		* stats still on the header, one click away.
-		*/
 		const DEFAULT_EXPANDED_LINE_BUDGET = 2e3;
-		/** Source files open by default; tests, docs, generated files and unknown types stay folded. */
 		function defaultExpandedFiles(files) {
 			const expanded = /* @__PURE__ */ new Set();
 			if (files.length === 1) {
@@ -9800,7 +7789,6 @@ window.__ModuleLoader__.load({
 			});
 			return expanded;
 		}
-		/** The file header badge: added / deleted / renamed / binary (absent for a plain edit). */
 		function fileTag(file) {
 			if (file.binary) return {
 				tone: "neutral",
@@ -9932,7 +7920,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/diff/split-toggle.tsx
-		/** The switch between one column and two, in the header of every diff. */
 		function SplitToggle({ layout }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Chip, {
 				active: layout.wanted,
@@ -9943,14 +7930,9 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/diff/use-diff-layout.ts
-		/**
-		* Whether diffs show both sides next to each other. The user chooses once for all diffs of this browser. Where the
-		* panel is too narrow for two columns it shows one, and the choice stays for when there is room again.
-		*/
 		const KEY = "dsh-sidebar:v1:diff-split";
-		/** Two columns of about 30 characters each. */
 		const MIN_WIDTH = 520;
-		const listeners$3 = /* @__PURE__ */ new Set();
+		const listeners$4 = /* @__PURE__ */ new Set();
 		let chosen;
 		function read() {
 			if (chosen === void 0) try {
@@ -9961,9 +7943,9 @@ window.__ModuleLoader__.load({
 			return chosen;
 		}
 		function subscribe$1(listener) {
-			listeners$3.add(listener);
+			listeners$4.add(listener);
 			return () => {
-				listeners$3.delete(listener);
+				listeners$4.delete(listener);
 			};
 		}
 		function toggle() {
@@ -9971,7 +7953,7 @@ window.__ModuleLoader__.load({
 			try {
 				localStorage.setItem(KEY, chosen ? "1" : "0");
 			} catch {}
-			for (const listener of listeners$3) listener();
+			for (const listener of listeners$4) listener();
 		}
 		function useDiffLayout() {
 			const wanted = (0, react.useSyncExternalStore)(subscribe$1, read, () => false);
@@ -9999,7 +7981,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/diff/hunk-actions.tsx
-		/** Stage, Unstage and Discard on each hunk of a file's uncommitted changes, for every panel that shows them. */
 		function useHunkActions(ref, scope, { hunks, reloading, reload }) {
 			const [running, setRunning] = (0, react.useState)(false);
 			const [error, setError] = (0, react.useState)(null);
@@ -10080,23 +8061,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/diff/use-git-diff.ts
-		/**
-		* The ONE loader behind every git diff surface: the changes tab's inline
-		* preview pane (`changes/diff-pane.tsx`) and the dedicated diff tab
-		* (`diff-tab.tsx`) used to carry byte-identical copies of three behaviors —
-		* the staged-side fallback (an empty requested side retries the other one),
-		* the untracked full-addition fallback (`git diff` never lists an untracked
-		* file, so its content is read through the media route), and the per-file
-		* fold-content cache the on-demand hunk expansion shares between sibling
-		* folds. They live here once so a fix in one surface cannot miss the other.
-		*
-		* The hook is inert (`loading:false`, no fetch) for a `null` ref, which is
-		* how the preview pane hosts non-git (session-op) targets.
-		*/
-		/**
-		* Load one git diff target (worktree change or commit patch) and expose its
-		* on-demand fold expansion. `ref === null` keeps every value inert.
-		*/
 		function useGitDiffTarget(ref, scope) {
 			const [tick, setTick] = (0, react.useState)(0);
 			const [loading, setLoading] = (0, react.useState)(ref !== null);
@@ -10300,18 +8264,9 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/editor/html-preview-inline.ts
-		/**
-		* Same protocol, credentials, host and port — `URL.origin` is `null` for
-		*  custom schemes such as `dsh-app:`, so it cannot be used here.
-		*/
 		function sameOrigin(a, b) {
 			return a.protocol === b.protocol && a.username === b.username && a.password === b.password && a.hostname === b.hostname && a.port === b.port;
 		}
-		/**
-		* Resolve a same-origin resource reference. Returns undefined for empty /
-		* fragment destinations, external origins, and every non-http(s)/non-custom
-		* protocol this preview cannot inline.
-		*/
 		function inlineableUrl(reference, baseUrl) {
 			const trimmed = reference.trim();
 			if (trimmed === "" || trimmed.startsWith("#")) return void 0;
@@ -10327,27 +8282,9 @@ window.__ModuleLoader__.load({
 			if (!sameOrigin(url, base)) return void 0;
 			return url;
 		}
-		/** Whether a page may be given a resource of this type, which the route tells by the file's extension. */
 		function inlineableMedia(mediaType) {
 			return /^(?:text\/(?:css|javascript)$|(?:image|font|audio|video)\/)/.test(mediaType);
 		}
-		/**
-		* Whether a resolved resource URL lies inside the previewed file's own folder:
-		* same origin, the document is a `/sidebar/html/<session>/...` route, and the
-		* resource path is the document's folder prefix followed only by plain name
-		* segments. Each segment is checked DECODED, because the route decodes it
-		* before joining the path: an empty, `.` or `..` segment, or one hiding a `/`
-		* or `\` (`%2F`, `%5C`, or a raw backslash, which a non-special scheme keeps
-		* in the path), is refused. Everything else — a walk out of the folder,
-		* another session's route, `/sidebar/file` or any other same-origin endpoint —
-		* is never fetched. The folder comes from `documentUrl`, never from an
-		* authored `<base>`, so a page cannot widen it.
-		* @param resourceUrl - The absolute resource URL about to be fetched.
-		* @param documentUrl - The previewed file's absolute route URL.
-		* @param routePrefix - Path of the html route on this page, which is below the
-		*  origin root when a reverse proxy serves the app from a directory.
-		* @returns true only for a file at or below the document's folder.
-		*/
 		function insidePreviewFolder(resourceUrl, documentUrl, routePrefix) {
 			let resource;
 			let page;
@@ -10374,28 +8311,18 @@ window.__ModuleLoader__.load({
 				return name !== "" && name !== "." && name !== ".." && !name.includes("/") && !name.includes("\\");
 			});
 		}
-		/**
-		* Base64 in bounded chunks so a multi-megabyte asset cannot overflow the
-		*  argument stack through `String.fromCharCode(...bytes)`.
-		*/
 		function bytesToBase64(bytes) {
 			let binary = "";
 			const chunk = 32768;
 			for (let offset = 0; offset < bytes.length; offset += chunk) binary += String.fromCharCode(...bytes.subarray(offset, offset + chunk));
 			return btoa(binary);
 		}
-		/** The displayable `data:` URL for one fetched resource. */
 		function dataUrlOf(resource) {
 			return `data:${resource.mediaType === "" ? "application/octet-stream" : resource.mediaType};base64,${bytesToBase64(resource.bytes)}`;
 		}
-		/** Decode a text resource (HTML is fetched separately by the caller). */
 		function decodeText(bytes) {
 			return new TextDecoder("utf-8").decode(bytes);
 		}
-		/**
-		* Per-document resource cache: the same image/CSS URL used twice is fetched
-		* once, and every failure is memoized as "not inlined" instead of retried.
-		*/
 		var ResourceCache = class {
 			fetchResource;
 			entries = /* @__PURE__ */ new Map();
@@ -10411,24 +8338,11 @@ window.__ModuleLoader__.load({
 				return entry;
 			}
 		};
-		/** `url(...)` in CSS, with or without quotes. */
 		const CSS_URL_RE = /url\(\s*(?:(["'])(.*?)\1|([^'")\s]+))\s*\)/gi;
-		/** `@import "x";` / `@import url(x) screen;`. */
 		const CSS_IMPORT_RE = /@import\s+(?:url\(\s*)?(?:(["'])(.*?)\1|([^'")\s;]+))\s*(?:\)\s*)?([^;]*);/gi;
-		/** The referenced URL of one `url(...)` match. */
 		function cssUrlOf(match) {
 			return match[2] ?? match[3];
 		}
-		/**
-		* Rewrite one stylesheet's `@import` and `url(...)` references to inlined
-		* content. Imported stylesheets are recursively expanded; a cycle yields an
-		* empty expansion. Failures leave the authored reference untouched.
-		* @param css - The stylesheet source.
-		* @param cssUrl - The stylesheet's own URL (base for relative references).
-		* @param cache - Per-document resource cache.
-		* @param seen - Stylesheet URLs already on the current import chain.
-		* @returns The rewritten CSS.
-		*/
 		async function inlineCss(css, cssUrl, cache, seen = /* @__PURE__ */ new Set()) {
 			if (seen.has(cssUrl)) return "";
 			const chain = new Set(seen);
@@ -10466,7 +8380,6 @@ window.__ModuleLoader__.load({
 				return urlReplacements.get(reference) ?? match;
 			});
 		}
-		/** Inline one attribute that holds a single resource URL. */
 		async function inlineAttribute(element, attribute, baseUrl, cache) {
 			const reference = element.getAttribute(attribute);
 			if (reference === null) return;
@@ -10476,10 +8389,6 @@ window.__ModuleLoader__.load({
 			if (resource === void 0) return;
 			element.setAttribute(attribute, dataUrlOf(resource));
 		}
-		/**
-		* Rewrite a `srcset` attribute. A value already carrying an inline/data URL
-		*  is left alone: splitting it on commas would mangle the payload.
-		*/
 		async function inlineSrcset(value, baseUrl, cache) {
 			if (/\b(?:data|blob):/i.test(value)) return value;
 			const candidates = value.split(",").map((candidate) => candidate.trim()).filter((candidate) => candidate !== "");
@@ -10500,7 +8409,6 @@ window.__ModuleLoader__.load({
 			}
 			return rewritten.join(", ");
 		}
-		/** Inline one stylesheet `<link>` as a `<style>` element. */
 		async function inlineStylesheet(link, baseUrl, cache) {
 			const reference = link.getAttribute("href");
 			if (reference === null) return;
@@ -10514,7 +8422,6 @@ window.__ModuleLoader__.load({
 			style.textContent = await inlineCss(decodeText(resource.bytes), url.href, cache);
 			link.replaceWith(style);
 		}
-		/** Inline one external script as its own text. */
 		async function inlineScript(script, baseUrl, cache) {
 			const reference = script.getAttribute("src");
 			if (reference === null) return;
@@ -10531,19 +8438,9 @@ window.__ModuleLoader__.load({
 			script.removeAttribute("src");
 			script.textContent = decodeText(resource.bytes).replace(/<\/script/gi, "<\\/script");
 		}
-		/** Whether a `link` element is a stylesheet. */
 		function isStylesheet(link) {
 			return (link.getAttribute("rel") ?? "").toLowerCase().split(/\s+/).includes("stylesheet") && link.hasAttribute("href");
 		}
-		/**
-		* Build the self-contained document for one HTML file.
-		* @param html - The authored HTML text.
-		* @param documentUrl - The file's absolute route URL (the base for relatives).
-		* @param fetchResource - Resource fetcher (injected; may fail); only called
-		*  for URLs inside the document's own folder.
-		* @param routePrefix - See {@link insidePreviewFolder}.
-		* @returns The rewritten, UTF-8, self-contained HTML.
-		*/
 		async function inlineHtmlDocument(html, documentUrl, fetchResource, routePrefix) {
 			const doc = new DOMParser().parseFromString(html, "text/html");
 			const baseElement = doc.querySelector("base[href]");
@@ -10599,31 +8496,10 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/editor/html-preview.ts
-		/**
-		* Shared vocabulary of the sidebar's HTML preview surfaces (the editor's
-		* html viewer and the changes tab's op render preview): the sandbox tokens
-		* both preview iframes load with.
-		*/
-		/**
-		* The sandbox tokens of an HTML preview iframe. NO allow-same-origin (the
-		* preview must stay in an opaque origin — with the route's own origin it
-		* could read session data) and NO allow-top-navigation (a previewed page
-		* must not hijack the GUI).
-		*/
 		const HTML_IFRAME_SANDBOX = "allow-scripts allow-popups allow-downloads allow-modals";
 		//#endregion
 		//#region src/client/editor/html-preview-frame.tsx
-		/**
-		* The HTML preview iframe shared by the editor's html viewer and the changes
-		* tab. The frame must be self-contained: it is sandboxed, so the engine refuses
-		* its requests for its own CSS and images (see `html-preview-inline.ts`). So
-		* the trusted top frame fetches the document and its local resources, rewrites
-		* them, and frames the result as a sandboxed `blob:` document. The sandbox
-		* attribute never gains `allow-same-origin`.
-		*/
-		/** How much one preview may load. All of it is held in memory, in the page of the app. */
 		const INLINE_MAX_BYTES = 67108864;
-		/** Fetch the same-origin resources of one document for the inliner, as far as the budget goes. */
 		function resourceFetcher(page, signal) {
 			let left = INLINE_MAX_BYTES;
 			return async (href) => {
@@ -10676,11 +8552,6 @@ window.__ModuleLoader__.load({
 				};
 			};
 		}
-		/**
-		* Render the HTML preview: fetch the saved document and its local assets from
-		* the top frame, then frame an inlined blob. A fetch failure falls
-		* back to route-src rather than inventing a new error surface.
-		*/
 		function HtmlPreviewFrame(props) {
 			const { src, title, className } = props;
 			const baseUrl = props.baseUrl ?? hostHttpBase();
@@ -10734,51 +8605,9 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/editor/markdown-code.ts
-		/**
-		* The ONE code-region mask the two markdown source rewriters share
-		* (`markdown-images.ts` for image destinations, `markdown-navigation.ts` for
-		* link destinations).
-		*
-		* Both rewrites are regex passes over raw markdown, so anything that LOOKS like
-		* a link or an image inside a code region must be left verbatim: a README that
-		* documents `[x](./a.md#标题)` or `![i](./p.png)` means to show that syntax, not
-		* to have it rewritten. Masking preserves the region byte for byte — the
-		* sentinel is a NUL, which cannot appear in markdown source, and the original
-		* text goes back in after the pass.
-		*
-		* What counts as a code region is CommonMark's own rule: an INLINE code span
-		* (a backtick run closed by a run of the same length), and a FENCED block — an
-		* opening fence of three or more backticks OR three or more tildes, closed by a
-		* fence of the same character at least as long as the opener. The fence line
-		* itself is masked too (its leading run is what a backtick-span scan would
-		* otherwise mistake for a code span), and an unclosed fence runs to the end of
-		* the text, exactly as a renderer treats it.
-		*
-		* Both fence characters matter: `~~~` is a legal fence in CommonMark and in
-		* every renderer this plugin draws through, so an image or a link demonstrated
-		* inside one is as much an example as one inside ``` ``` ```.
-		*/
-		/** A backtick or tilde fence: three or more, at up to three spaces of indent. */
 		const FENCE_RE = /^ {0,3}(`{3,}|~{3,})([^\n]*)$/gm;
-		/**
-		* An inline code span: a backtick run, then the next run of the SAME length.
-		*
-		* A span is INLINE, so it may wrap a line ending but never a blank line — that
-		* ends the paragraph. Without the bound, one stray backtick paired with a run
-		* half a document later: the "span" then covered whole sections (and, after
-		* the fence pass, the fence placeholders inside them), so the image/link
-		* rewrites skipped every destination in that region — and a single-pass
-		* restore could not put the swallowed fences back (see
-		* {@link maskCodeRegions}). CRLF documents spell the blank line `\r\n\r\n`,
-		* so the `\r` is allowed too.
-		*/
 		const CODE_SPAN_RE = /(`+)(?:(?!\n[ \t\r]*\n)[\s\S])*?\1/g;
-		/** A masked region's placeholder: NUL + index + NUL. */
 		const MASK_RE = /\0(\d+)\0/g;
-		/**
-		* The length of the fence run at the start of `line` — its leading `\`` or `~`
-		* characters. Zero when the line is not a fence (or not one of ours).
-		*/
 		function fenceRun(line) {
 			const marker = line.charAt(0);
 			if (marker !== "`" && marker !== "~") return null;
@@ -10789,29 +8618,12 @@ window.__ModuleLoader__.load({
 				length
 			} : null;
 		}
-		/**
-		* Whether a line closes a fence opened by `marker` × `length` (CommonMark).
-		*  The tail may carry a CRLF terminator: `\r` is the line's ending, not
-		*  content, and reading it as content left every fence in a CRLF document
-		*  unclosed — the masked region then ran to the end of the file and the link /
-		*  rewrite passes skipped everything after the first fence.
-		*/
 		function closesFence(line, marker, length) {
 			if (line.charAt(0) !== marker) return false;
 			let run = 0;
 			while (line.charAt(run) === marker) run += 1;
 			return run >= length && /^[ \t\r]*$/.test(line.slice(run));
 		}
-		/**
-		* Every fenced block in `text`, as half-open ranges that INCLUDE the fence
-		* lines.
-		*
-		* The scan is a single forward walk that cannot be fooled by a fence-looking
-		* line inside a block or before the opener: a closing fence has to be the same
-		* character at least as long as its opener, and a fence nested inside a longer
-		* one is content, not a delimiter. An unclosed fence runs to the end of the
-		* text — the extent a renderer gives it.
-		*/
 		function fenceRegions(text) {
 			const regions = [];
 			let searchFrom = 0;
@@ -10844,11 +8656,6 @@ window.__ModuleLoader__.load({
 			}
 			return regions;
 		}
-		/**
-		* Mask the fenced blocks and inline code spans of one markdown text.
-		* @param text - the markdown source.
-		* @returns the masked text and its restore function.
-		*/
 		function maskCodeRegions(text) {
 			const masks = [];
 			const mask = (region) => {
@@ -10872,44 +8679,13 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/editor/markdown-images.ts
-		/**
-		* True for a destination that is a remote URL — an absolute `scheme:` URL
-		* that is not a Windows drive path (`C:\...`). http/https/data/mailto etc.
-		* all match here.
-		*/
 		function isRemoteUrl(dest) {
 			return /^[a-z][a-z0-9+.-]*:/i.test(dest) && !/^[A-Z]:[\\/]/i.test(dest);
 		}
-		/**
-		* A `data:` image the renderer's vocabulary may show. Markdown-syntax
-		* destinations never render a bare `data:` URL (the shared renderer only
-		* shows absolute http(s) unless the owner's `pathImages` vouches for the
-		* target), but the vocabulary itself accepts `data:`. Local previews may
-		* therefore pass an image data URI through, which is also how a pasted
-		* screenshot survives a self-contained document. Only `data:image/` is
-		* admitted: `data:text/html` and friends stay inert alt text.
-		* @param destination - One authored image destination.
-		* @returns The trimmed data URI, or undefined when it is not an image data URI.
-		*/
 		function imageDataUrl(destination) {
 			const trimmed = destination.trim();
 			return /^data:image\//i.test(trimmed) ? trimmed : void 0;
 		}
-		/**
-		* The local path of an authored `file:` URL, or undefined when the
-		* destination is not a well-formed file URL. This is how a Markdown file can
-		* name a local image with the browser's own file-URL spelling
-		* (`file:///C:/pics/a.png`, `file:///home/me/a.png`) without the preview ever
-		* handing the `file:` scheme to the renderer: the path goes through the same
-		* session media route as every other local image. VSCode's Markdown preview
-		* does the equivalent through its webview resource provider.
-		*
-		* A non-empty host is a UNC path (`file://server/share/a.png` ->
-		* `//server/share/a.png`); `localhost` is the local machine. Query and hash
-		* are not part of a local filename and are dropped.
-		* @param destination - One authored image destination.
-		* @returns The local path, or undefined when this is not a file URL.
-		*/
 		function fileUrlToLocalPath(destination) {
 			const trimmed = destination.trim();
 			if (!/^file:/i.test(trimmed)) return void 0;
@@ -10935,16 +8711,6 @@ window.__ModuleLoader__.load({
 			const local = /^\/[A-Z]:[\\/]/i.test(pathname) ? pathname.slice(1) : pathname;
 			return local.startsWith("//") ? local : normalizeLocalPath(local);
 		}
-		/**
-		* Collapse `.`/`..` segments of an absolute local path, preserving its root
-		* (POSIX `/`), its Windows drive (`C:\`), or its UNC `\\server\share`
-		* prefix. The host's `requireAbsolute` (`path.resolve`) normalizes anyway,
-		* but producing a canonical path here keeps the media URLs clean.
-		* Shared with the markdown navigation resolver (`markdown-navigation.ts`),
-		* which canonicalizes a claimed link target the same way. Image destinations
-		* may still be workspace-relative: preserve their leading parents until the
-		* workspace root is known, without changing navigation's absolute-path default.
-		*/
 		function normalizeLocalPath(path, preserveRelativeParents = false) {
 			const drive = /^([A-Z]:)[\\/]/i.exec(path)?.[1];
 			const rooted = drive !== void 0 || path.startsWith("/") || path.startsWith("\\");
@@ -10962,27 +8728,11 @@ window.__ModuleLoader__.load({
 			const separator = path.startsWith("\\") ? "\\" : "/";
 			return `${path.startsWith("/") ? "/" : path.startsWith("\\") ? "\\\\" : ""}${out.join(separator)}`;
 		}
-		/**
-		* The absolute spelling of one target for routes that require it (the desktop
-		* shell's host `api/file`): a relative target joins the session workspace
-		* root. Returns undefined when the target is relative and no root is known —
-		* the caller then falls back to alt text instead of an absolute-path 400.
-		* @param target - A target produced by {@link markdownImageTarget}.
-		* @param cwd - The session workspace root, when known.
-		* @returns The absolute target, or undefined.
-		*/
 		function absoluteTarget(target, cwd) {
 			if (isAbsolutePath$1(target)) return target;
 			if (cwd === void 0 || cwd === "") return void 0;
 			return normalizeLocalPath(`${cwd.replace(/[\\/]+$/, "")}/${target}`);
 		}
-		/**
-		* Percent-decode one authored destination exactly once (the renderer hands
-		* the rewrite hook the spelling the author wrote). A malformed escape is
-		* refused rather than thrown.
-		* @param value - The authored destination.
-		* @returns The decoded destination, or undefined for a malformed escape.
-		*/
 		function decodeDestination(value) {
 			try {
 				return decodeURIComponent(value);
@@ -10990,20 +8740,6 @@ window.__ModuleLoader__.load({
 				return;
 			}
 		}
-		/**
-		* The absolute local target of one markdown destination, or undefined when
-		* the destination is not a local path this vocabulary serves. Relative
-		* destinations resolve against the opened file's own directory; remote URLs,
-		* `#`-anchors, empty destinations and queries are refused (the renderer keeps
-		* its alt-text fallback for those).
-		* The result may still be RELATIVE when the opened file's path is relative
-		* (an editor tab opened from a chat address can carry a workspace-relative
-		* path). The plugin media route accepts that together with `cwd`; the desktop
-		* shell's host file route does not — see {@link absoluteTarget}.
-		* @param destination - One decoded image destination.
-		* @param filePath - The path of the opened `.md` file.
-		* @returns The normalized target path, or undefined.
-		*/
 		function markdownImageTarget(destination, filePath) {
 			const dest = destination.trim();
 			if (dest === "" || dest.startsWith("#") || isRemoteUrl(dest)) return void 0;
@@ -11012,15 +8748,6 @@ window.__ModuleLoader__.load({
 			const directory = slash === -1 ? "" : filePath.slice(0, slash + 1);
 			return normalizeLocalPath(isAbsolutePath$1(dest) ? dest : directory + dest, true);
 		}
-		/**
-		* Absolute URL of the plugin's session media route for one local image,
-		* resolved against the page base (browser deployments).
-		* @param target - Local image path (absolute, or relative to `scope.cwd` when
-		* the opened file itself carries a workspace-relative path).
-		* @param scope - The session scope (sessionId + cwd) for the media route.
-		* @param baseUrl - The page base (`hostHttpBase()`); injected for pure tests.
-		* @returns The absolute media URL.
-		*/
 		function markdownMediaUrl(target, scope, baseUrl) {
 			const params = new URLSearchParams({
 				sessionId: scope.sessionId,
@@ -11029,28 +8756,9 @@ window.__ModuleLoader__.load({
 			if (scope.cwd !== void 0 && scope.cwd !== "") params.set("cwd", scope.cwd);
 			return hostRouteUrl(`sidebar/file?${params.toString()}`, baseUrl).href;
 		}
-		/**
-		* Absolute URL of the Host's authenticated file route on the page base — the
-		* only local-file image shape the desktop shell page can display (see the
-		* module comment).
-		* @param target - Absolute local path of the image.
-		* @param baseUrl - The page base (`dsh-app://app/`); injected for pure tests.
-		* @returns The absolute file URL.
-		*/
 		function desktopFileUrl(target, baseUrl) {
 			return hostRouteUrl(`api/file?${new URLSearchParams({ path: target }).toString()}`, baseUrl).href;
 		}
-		/**
-		* Build the `pathImages` vocabulary for one markdown surface: `MarkdownText`
-		* asks it for an authored local image destination and gets back a displayable
-		* absolute URL on the page base, so the same code works in a browser and in
-		* the desktop shell. An authored `data:image/` URI is passed through as-is;
-		* every other `data:` payload stays rejected.
-		* @param scope - The session scope (sessionId + cwd) for the plugin media route.
-		* @param filePath - The path of the opened `.md` file (may be workspace-relative).
-		* @param baseUrl - The page base; defaults to `hostHttpBase()`.
-		* @returns The owner's local-path image vocabulary.
-		*/
 		function createMarkdownPathImages(scope, filePath, baseUrl = hostHttpBase()) {
 			let desktop = false;
 			try {
@@ -11075,36 +8783,17 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/editor/mermaid-blocks.ts
-		/** CommonMark opening fence: 0-3 spaces indent + a run of 3+ backticks or tildes. */
 		const OPEN_FENCE_RE = /^ {0,3}(`{3,}|~{3,})/;
-		/**
-		* A closing-fence line: 0-3 spaces indent + 3+ backticks/tildes + trailing
-		*  spaces only. The optional `\r` is a CRLF line's terminator, not content: a
-		*  CRLF document reaches this regex with its line endings intact, and without
-		*  the `\r` no fence would ever close (the block would swallow the rest of the
-		*  file).
-		*/
 		const CLOSE_FENCE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*\r?$/;
-		/** Parse the info string from the line tail after the fence run; null when invalid. */
 		function fenceInfo(rest, fence) {
 			const info = rest.trimStart().split(/\s+/)[0] ?? "";
 			if (fence.charAt(0) === "`" && info.includes("`")) return null;
 			return info;
 		}
-		/** True when the fence info string names mermaid (bare or `mermaid{...}`). */
 		function isMermaidInfo(info) {
 			const word = info.toLowerCase();
 			return word === "mermaid" || word.startsWith("mermaid{");
 		}
-		/**
-		* Split markdown source into md/mermaid blocks for detection: only fences
-		* whose info string names mermaid are lifted; every other line stays in the
-		* markdown stream untouched. CommonMark fence rules are honored — opening
-		* fences of 3+ backticks OR tildes, and a closing fence must use the same
-		* character with at least as many characters as the opening fence. An
-		* unterminated mermaid fence swallows the rest of the file (the same
-		* recovery CommonMark applies to open fences).
-		*/
 		function splitMermaidBlocks(text) {
 			if (text === "") return [];
 			const lines = text.split("\n");
@@ -11236,69 +8925,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/shell/chunk-loader.ts
-		/**
-		* Lazy chunk loader for the client bundle. The heavy preview libraries
-		* (CodeMirror's editor stack, mermaid — several MB) live in separate
-		* build-time bundles (`lib/client-<name>.js`) fetched only on first use of
-		* the feature that needs them, so startup downloads/parses only the ~1MB
-		* core bundle. (The office stack — Univer / docx-preview /
-		* pptx-renderer — is no longer bundled here: Office previews moved to the
-		* recommended office plugin, see plugins-viewers.ts.)
-		*
-		* How a chunk script works (see tsdown.config.ts chunkBundle):
-		*
-		*   globalThis.__dshChunks__ = globalThis.__dshChunks__ || {};
-		*   globalThis.__dshChunks__["editor"] = (require, collectStyle) => { ...exports };
-		*
-		* The script registers its factory on a plugin-owned global registry (NOT
-		* through window.__ModuleLoader__.load — the module loader's import() only
-		* resolves seed words, shell-own modules, registered factories, and boot
-		* graph rows; a chunk id is none of those, so resolution would be version-
-		* dependent). Materialization is plugin-owned:
-		*
-		* 1. inject <script src="/sidebar/bundle/<name>.js"> (classic same-origin
-		*    script; the official /plugins/<id>/client.js route cannot serve
-		*    arbitrary file names, so the plugin's own host route serves the chunks),
-		* 2. read the factory from the global registry,
-		* 3. call it with a require that resolves the platform externals through
-		*    the injected module system's `import(spec)` (the `ctx.modules` service)
-		*    — the seed-word branch, the one part of the module system that is
-		*    stable across versions.
-		*
-		* Caching contract (three layers, each with a failure path):
-		* - In-memory: one in-flight promise per chunk, memoized until
-		*   {@link resetChunks}; a failed load removes its entry so the next call
-		*   retries from scratch. HMR re-activation keeps the resolved exports of
-		*   unchanged chunks (ETag revalidation via
-		*   {@link revalidateChunksOnReactivate}) — the next lazy open skips the
-		*   re-inject / re-execute.
-		* - Script execution: each re-execution overwrites the global registry slot
-		*   (assignment, never registration) — no "duplicate factory registration"
-		*   class of errors; a failed materialization clears the cache so the retry
-		*   re-injects and re-executes.
-		* - HTTP: the bundle route revalidates every request (`cache-control:
-		*   no-cache` + ETag, 304 when unchanged), so page refreshes and HMR
-		*   re-activations never re-download a multi-MB chunk that did not change.
-		*
-		* HMR: each plugin activation calls {@link revalidateChunksOnReactivate},
-		* which HEADs every loaded chunk against the bundle route and keeps the
-		* in-memory cache for the ones whose ETag is unchanged (a hot-reloaded core
-		* bundle therefore does not re-execute multi-MB chunk scripts). Chunk-only
-		* source edits still need a manual page refresh (the HMR poll watches only
-		* client.js); an edit that does land while a core HMR happens is caught by
-		* the ETag comparison on the next activation.
-		*/
-		/**
-		* The platform externals a chunk bundle may require (mirror of
-		* CLIENT_EXTERNALS in tsdown.config.ts — the chunk builds keep these
-		* external and the loader resolves them here). A superset is safe: the
-		* require only answers what the chunk actually asks for. The shell's static
-		* module table seeds React, Cordis, and the UI libraries (primitives/slots).
-		* `@deepseek-ai/dsh-client-runtime` was removed upstream in DSH 0.1.2-alpha
-		* (its seed row became bare-name `@deepseek-ai/dsh-client-store`) and no
-		* chunk ever required it, so its row is gone; so are dsh-client-web-react /
-		* dsh-client-schema-form, dropped back in DSH 0.1.0-rc.8.
-		*/
 		const CHUNK_EXTERNALS = [
 			"react",
 			"react/jsx-runtime",
@@ -11308,40 +8934,16 @@ window.__ModuleLoader__.load({
 			"@deepseek-ai/dsh-client-ui-slots/client",
 			"@deepseek-ai/dsh-client-ui-primitives/client"
 		];
-		/** Chunk script endpoint served by the plugin host half (src/bundle-route.ts). */
 		const CHUNK_URL = (name) => hostRouteUrl(`sidebar/bundle/${name}.js`).href;
-		/**
-		* Bound on the revalidation HEAD round-trip. A timeout fails open (drop +
-		*  re-fetch on the next open) so a stuck bundle route can never wedge lazy
-		*  chunk loads behind the revalidation barrier.
-		*/
 		const CHUNK_REVALIDATE_TIMEOUT_MS = 5e3;
-		/** The module system injected by the client half at activation (rc.8+). */
 		let injectedModuleSystem;
-		/**
-		* Plugin-owned page global carrying the injected module system across
-		* bundle copies: the lazy chunk bundles (client-editor.js etc.) inline their
-		* own chunk-loader instance, and rc.8 no longer exposes the shell module
-		* system as a page global — so the core bundle's injection must be visible
-		* to the chunk copies through a namespace of our own.
-		*/
 		const MODULE_SYSTEM_GLOBAL = "__dshSidebarModuleSystem__";
-		/**
-		* Inject the client module system the chunk externals resolve through.
-		* Called by the client half's apply() with `ctx.modules` (rc.8+); pass
-		* undefined to clear (tests). Survives {@link resetChunks} — the module
-		* system is shell state, not chunk state, and stays live across HMR.
-		*/
 		function setChunkModuleSystem(system) {
 			injectedModuleSystem = system;
 			const g = globalThis;
 			if (system === void 0) delete g[MODULE_SYSTEM_GLOBAL];
 			else g[MODULE_SYSTEM_GLOBAL] = system;
 		}
-		/**
-		* Resolve the shell-installed module system (injected, then the plugin
-		*  global shared with chunk-bundle copies).
-		*/
 		function moduleSystem() {
 			return injectedModuleSystem ?? globalThis[MODULE_SYSTEM_GLOBAL];
 		}
@@ -11364,9 +8966,7 @@ window.__ModuleLoader__.load({
 			document.head.append(el);
 		});
 		let scriptLoader = defaultScriptLoader;
-		/** Test/dev hook: resolve a chunk without fetching a script (e.g. vitest). */
 		const testLoaders = /* @__PURE__ */ new Map();
-		/** Memoized externals require, resolved once per page from the seed table. */
 		let externalsRequire;
 		async function buildExternalsRequire(modules) {
 			if (externalsRequire !== void 0) return externalsRequire;
@@ -11385,24 +8985,9 @@ window.__ModuleLoader__.load({
 			return externalsRequire;
 		}
 		const cache = /* @__PURE__ */ new Map();
-		/** Chunk names whose exports are currently cached (loaded successfully). */
 		const loadedChunks = /* @__PURE__ */ new Set();
-		/**
-		* ETags observed for loaded chunks (HEAD revalidation, see
-		*  {@link revalidateChunksOnReactivate}).
-		*/
 		const chunkEtags = /* @__PURE__ */ new Map();
-		/**
-		* Pending revalidation barrier: while set, {@link loadChunk} awaits it
-		*  before serving cache (see revalidateChunksOnReactivate).
-		*/
 		let revalidation = null;
-		/**
-		* Best-effort ETag capture for revalidation. The script tag itself exposes
-		*  no response headers, so after a successful load we HEAD the bundle route
-		*  once. Failures (including a stuck route — bounded by the timeout) are
-		*  ignored — revalidation then fails open (re-fetch).
-		*/
 		async function recordEtag(name) {
 			try {
 				const etag = (await fetch(CHUNK_URL(name), {
@@ -11415,13 +9000,6 @@ window.__ModuleLoader__.load({
 				chunkEtags.delete(name);
 			}
 		}
-		/**
-		* Load (once) and materialize a lazy chunk, returning its module exports.
-		* Concurrent callers share one in-flight load; a failure clears the cache
-		* entry so the next call retries (the script re-executes and overwrites its
-		* global registry slot — assignments are idempotent).
-		* @param name - the chunk to load.
-		*/
 		async function loadChunk(name) {
 			const mount = activeStyleMount();
 			const chunk = await cacheChunk(name);
@@ -11464,23 +9042,6 @@ window.__ModuleLoader__.load({
 			});
 			return task;
 		}
-		/**
-		* HMR-safe re-activation hook (index.tsx calls this instead of a full
-		* reset): keep the resolved exports of every loaded chunk and drop only the
-		* ones whose script changed on disk — the bundle route revalidates every
-		* request (cache-control: no-cache + ETag), so an unchanged chunk keeps its
-		* memory cache and the next lazy open skips the re-inject / re-execute.
-		* Fail-open: an unreachable, ETag-less, or timed-out chunk is dropped
-		* (re-fetch on next open). Test-registry entries are always cleared
-		* (per-test fixtures).
-		* A page refresh remains the authoritative reset (the HMR poll watches only
-		* client.js; chunk-only edits surface here on the next core re-activation).
-		*
-		* The returned promise is also a BARRIER for {@link loadChunk}: while a
-		* revalidation is pending, every chunk load awaits it before serving cache,
-		* so a lazy tab opening mid-revalidation can never render stale exports
-		* that the sweep is about to invalidate (CR #232 P1).
-		*/
 		function revalidateChunksOnReactivate() {
 			testLoaders.clear();
 			const task = (async () => {
@@ -11512,18 +9073,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/lazy-chunk.tsx
-		/**
-		* Lazy chunk view wrapper: mounts a component that lives in a lazy chunk,
-		* showing a loading placeholder while the chunk script loads and an error +
-		* retry affordance on failure. Used by the built-in tab/viewer descriptors.
-		*
-		* Contract note: {@link lazyChunkComponent} returns a plain render-prop
-		* function — the descriptor contract is `component: (props) => ReactNode`,
-		* and the repo renders descriptors BOTH ways: Sidebar calls
-		* `descriptor.component(props)` directly, EditorHost renders it via
-		* `createElement`. The wrapper function body therefore contains no hooks;
-		* all state lives in the inner {@link LazyChunkView} component.
-		*/
 		function LazyChunkView({ chunk, pick, props }) {
 			const [attempt, setAttempt] = (0, react.useState)(0);
 			const [state, setState] = (0, react.useState)({ status: "loading" });
@@ -11572,16 +9121,6 @@ window.__ModuleLoader__.load({
 			});
 			return (0, react.createElement)(state.Comp, props);
 		}
-		/**
-		* Build a descriptor-compatible lazy wrapper for a chunk-resident component.
-		* The returned function is the descriptor `component` itself: it returns an
-		* element and never calls hooks, so both invocation styles (plain function
-		* call and createElement/JSX render) work. `pick` must be a module-level
-		* function (stable identity) — an inline lambda would re-trigger the load
-		* effect on every render.
-		* @param chunk - the chunk name (see chunk-loader.ts).
-		* @param pick - select the component from the chunk's exports.
-		*/
 		function lazyChunkComponent(chunk, pick) {
 			return (props) => (0, react.createElement)(LazyChunkView, {
 				chunk,
@@ -11591,7 +9130,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/editor/mermaid-lazy.tsx
-		/** Shared with the legacy no-HTML preview path in TextEditor (re-exported). */
 		const LazyMermaidMarkdown = lazyChunkComponent("mermaid", (mod) => mod.MermaidMarkdown);
 		//#endregion
 		//#region \0bundsh-css:src/client/shell/workbench.module.css.mjs
@@ -11692,7 +9230,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/editor/pdf-view.tsx
-		/** Browser-native PDF preview with an always-available download fallback. */
 		function PdfView(props) {
 			const { scope, path, title } = props;
 			const [load, setLoad] = (0, react.useState)({ status: "loading" });
@@ -11793,26 +9330,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/explorer/path-line.ts
-		/**
-		* A trailing line spec: `:<line>`, `:<line>-<end>` or `:<line>:<column>`.
-		*
-		* Line numbers are 1-based with no leading zero, exactly as the host's own
-		* fragment rule (`^L([1-9]\d*)`) — so `version:0` and a bare `:0` are file
-		* names, not line references. The regex is anchored at the END of the string,
-		* which is what keeps `data:2024.csv` and `C:` intact.
-		*/
 		const TRAILING_LINE_SPEC = /:([1-9]\d{0,8})(?:-([1-9]\d{0,8}))?(?::([1-9]\d{0,8}))?$/u;
-		/**
-		* Split a trailing `path:line` spec off a path.
-		*
-		* Rejected on purpose, because stripping them would break a path that is
-		* already a valid file name: a spec with nothing in front of it (`:131`), a
-		* one-character remainder (`C:131`, where `C` could only be a drive letter),
-		* and an inverted range (`a.c:20-12`) — the host rejects that one too.
-		* @param path - a path as a caller holds it, in either separator spelling.
-		* @returns the path without the spec plus the line it named, or `undefined`
-		* when the path carries no trailing line spec.
-		*/
 		function splitTrailingLineSpec(path) {
 			const match = TRAILING_LINE_SPEC.exec(path);
 			if (match === null) return void 0;
@@ -11838,38 +9356,6 @@ window.__ModuleLoader__.load({
 				return;
 			}
 		}
-		/**
-		* Resolve an address's path against its base, spelled the way the base is.
-		*
-		* The address grammar is `/`-separated on every platform, so joining one onto
-		* a Windows base with `resolveSidebarPath` alone leaves a MIXED spelling:
-		* `C:\repo` + `src/a.ts` → `C:\repo\src/a.ts`, while the file tree, the git
-		* panel and every `join`-based producer spell the same file
-		* `C:\repo\src\a.ts`. Two spellings of one file is two tab identities (the
-		* editor's `dedupeKey`/id is path-derived) and two answers to "is it the same
-		* path", so the address boundary folds the separators to the base's style.
-		* POSIX keeps the path verbatim: there `\` is a legal file-name character, not
-		* a separator (the same reason `resolveSidebarPath` never folds on POSIX).
-		*
-		* A UNC prefix is NOT a separator run to fold: `\\server\share` is one path
-		* root, and folding its two leading separators into one turns an absolute
-		* network path into a drive-root-relative one. On Windows the host then runs
-		* `path.resolve()` on it, anchoring `\wsl.localhost\...` on the host process
-		* drive (`C:\wsl.localhost\...`, ENOENT) — every file opened from a
-		* `\\wsl.localhost\<distro>\...` workspace failed that way. Keep exactly the
-		* two leading separators and fold only the rest.
-		*
-		* A POSIX root in front of a drive letter is not a root either: `/D:/repo/a.ts`
-		* is how Git Bash and WSL tools spell a Windows absolute path, and a reply
-		* that quotes such output carries it into a chat link. Folding produced
-		* `\D:\repo\a.ts`, whose drive letter no longer starts the path, so the host
-		* resolved it against its own current drive (`C:\D:\repo\...`, ENOENT) and
-		* every link written that way opened "file not found".
-		*
-		* @param base - the workspace root whose separator style decides the answer.
-		* @param path - an address path (relative to `base`) or an absolute path.
-		* @returns the resolved path in `base`'s separator style.
-		*/
 		function resolveAddressPath(base, path) {
 			const windows = base !== void 0 && base.includes("\\");
 			const resolved = resolveSidebarPath(base, windows ? stripSlashedDrive(path) : path);
@@ -11877,84 +9363,25 @@ window.__ModuleLoader__.load({
 			const folded = resolved.replace(/[/\\]+/g, "\\");
 			return /^[\\/]{2}/.test(resolved) ? `\\\\${folded.replace(/^\\+/, "")}` : folded;
 		}
-		/**
-		* Drop the root separators a drive path carries in front of its letter: /D:/x,
-		* //D:/x, \D:\x and \\D:\x all name the volume D:. A drive letter names a
-		* volume only at the START of a path, and a two-separator run would otherwise
-		* read as a UNC root, so the strip must happen BEFORE the path is resolved and
-		* before the UNC check. A UNC root carries no drive letter and never matches.
-		* @param path - A path that may start with root separators before a drive.
-		* @returns The path with that separator run removed, or path itself.
-		*/
 		function stripSlashedDrive(path) {
 			return path.replace(/^[\\/]+([A-Z]:[\\/])/i, "$1");
 		}
 		//#endregion
 		//#region src/client/shell/resource-address.ts
-		/**
-		* The DSH resource-address grammar for files (`dsh-resource://file/…`).
-		*
-		* DSH's right Sidebar opens content by ADDRESS, and a file's address IS the
-		* tab's content identity: the same address is the same tab. Two scopes exist:
-		*
-		* - `dsh-resource://file/session/<sessionId>/<path>` names a file by its path
-		*   relative to that session's workspace root OR by its absolute path kept
-		*   absolute inside the session scope (`src/a.ts` vs `/outside/a.ts` — the
-		*   leading `/` survives; the host resolves it against the root it holds for
-		*   the session);
-		* - `dsh-resource://file/absolute/<path>` names a file by its absolute path
-		*   with the leading `/` dropped (`absolute/home/me/x.txt`; Windows
-		*   `absolute/C:/x/y.txt`; a UNC path keeps an empty first segment,
-		*   `absolute//server/share/x.txt`). It carries no session. `fileAddressFor`
-		*   no longer produces this scope on DSH 0.1.5-alpha.2, but it must keep
-		*   parsing: legacy and third-party addresses still spell it.
-		*
-		* Every id and path segment is component-encoded, so a name carrying `#`, `?`
-		* or a space survives the round trip; `:` stays literal so a drive letter
-		* reads as written.
-		*
-		* The plugin parses these addresses itself instead of importing
-		* `@deepseek-ai/dsh-util-workspace-path`: the client bundle's purity gate
-		* forbids value-importing an unlisted `@deepseek-ai/*` package. This module
-		* mirrors that package's implementation — `packages/util/workspace-path/src/file-address.ts`
-		* and `fileAddressFor` in `packages/util/workspace-path/src/index.ts` in
-		* DSH 0.1.5-alpha.2 (github.com/deepseek-ai/deepseek-harness, tag
-		* `dsh-v0.1.5-alpha.2`) — and is pinned by tests/resource-address.spec.ts.
-		*/
-		/** The scheme and type every file address opens with. */
 		const FILE_ADDRESS_PREFIX = "dsh-resource://file/";
-		/** Component-encode one id or path segment, keeping `:` literal for drive letters. */
 		function encodeSegment(segment) {
 			return encodeURIComponent(segment).replace(/%3A/gi, ":");
 		}
-		/** Encode a `/`-separated path segment by segment. */
 		function encodePath(path) {
 			return path.split("/").map(encodeSegment).join("/");
 		}
-		/** Whether a decoded first path segment is a Windows drive (`C:`). */
 		function isDriveSegment(segment) {
 			return segment !== void 0 && /^[A-Z]:$/i.test(segment);
 		}
-		/**
-		* Build the address of a file read through one session.
-		* @param sessionId - the session whose workspace root resolves the path.
-		* @param path - absolute or workspace-relative path; backslashes are normalized
-		*   to `/`, and leading `./` prefixes are dropped (a leading `/` is KEPT: an
-		*   absolute path stays absolute inside the session scope).
-		* @returns the `dsh-resource://file/session/<sessionId>/<path>` address.
-		*/
 		function sessionFileAddress(sessionId, path) {
 			const normalized = path.replace(/\\/g, "/").replace(/^(?:\.\/)+/, "");
 			return `${FILE_ADDRESS_PREFIX}session/${encodeSegment(sessionId)}/${encodePath(normalized)}`;
 		}
-		/**
-		* Read a file address back into its parts without resolving `.` or `..`.
-		* Query and fragment suffixes are ignored; encoded path segments are decoded.
-		* @param address - a candidate address.
-		* @returns the parts, or `undefined` when the string is not a
-		*   `dsh-resource://file/` URI in a known scope with a path, or a segment is
-		*   not validly encoded.
-		*/
 		function parseFileAddress(address) {
 			try {
 				if (!address.startsWith("dsh-resource://file/")) return void 0;
@@ -11987,22 +9414,9 @@ window.__ModuleLoader__.load({
 				return;
 			}
 		}
-		/** Whether a path is absolute in either spelling the host accepts. */
 		function isAbsolutePath(path) {
 			return path.startsWith("/") || /^[A-Z]:[/\\]/i.test(path) || path.startsWith("\\\\");
 		}
-		/**
-		* The address for a path as a caller holds it: ALWAYS session-scoped. A
-		* relative path, or an absolute path inside the session's workspace, becomes
-		* the relative spelling; an absolute path outside it, or one whose workspace
-		* root is unknown, keeps its absolute path in that session's address. (Mirror
-		* of `fileAddressFor` — on alpha.2 this helper no longer produces the
-		* `absolute` scope, though such addresses still parse.)
-		* @param sessionId - the session the path is read in.
-		* @param cwd - that session's workspace root, when known.
-		* @param path - absolute or workspace-relative path, either separator spelling.
-		* @returns the `dsh-resource://file/…` address.
-		*/
 		function fileAddressFor(sessionId, cwd, path) {
 			const normalized = path.replace(/\\/g, "/");
 			if (!isAbsolutePath(normalized)) return sessionFileAddress(sessionId, normalized);
@@ -12013,25 +9427,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/explorer/sidebar-file.ts
-		/** The kind this plugin's own file editor registers its tab type under. */
 		const EDITOR_KIND$2 = "editor";
-		/**
-		* The tab type that would open `address` besides this plugin's own editor.
-		*
-		* Probing is the whole fix for #695: the registry's ranking — not this
-		* plugin's hard-coded `editor` — decides who owns a file address, and the
-		* plugin itself already relies on that ranking (its editor holds
-		* `dsh-resource://file/**` at the `extension` band, which is why it beats the
-		* built-in `text` preview at `fallback` in the first place). For a file no
-		* other type claims, the editor IS the best candidate, so the answer is
-		* undefined and every caller keeps its previous path verbatim.
-		*
-		* @param ctx - client context; `ctx.get` is used because the registry is
-		* optional (a stripped-down host may not provide it).
-		* @param address - the `dsh-resource://file/…` address of the file being opened.
-		* @returns the claiming type's kind, or undefined when the editor ranks first
-		* (or the probe cannot run — the probe is best-effort by contract).
-		*/
 		function claimingNativeKind(ctx, address) {
 			try {
 				const tabs = ctx.get("sidebarRightTabs");
@@ -12043,25 +9439,6 @@ window.__ModuleLoader__.load({
 				return;
 			}
 		}
-		/**
-		* Open one file through the native surface when a type other than this
-		* plugin's editor claims it.
-		*
-		* The address is built WITH the session's stored header cwd — the base the
-		* host builds and reads its own addresses with, see
-		* `src/client/address-base.ts` — so a claimed file opened here dedupes against
-		* the tab the chat path already opened for the same file, and the address
-		* resolves the same way wherever it is read.
-		*
-		* @param ctx - client context (`sidebarRightTabs` for the probe,
-		* `sidebarRight` for the open).
-		* @param sessionId - the session whose workspace the path resolves in.
-		* @param cwd - that session's workspace root, when known; used only when the
-		* session list cannot answer for `sessionId`.
-		* @param path - absolute or session-relative file path.
-		* @returns true when the claiming type was handed the file; false leaves the
-		* caller on its editor path (unclaimed file, no registry, or no surface).
-		*/
 		function openClaimedNativeFile(ctx, sessionId, cwd, path) {
 			const address = fileAddressFor(sessionId, addressBaseOf(ctx, sessionId) ?? cwd, path);
 			if (claimingNativeKind(ctx, address) === void 0) return false;
@@ -12075,31 +9452,6 @@ window.__ModuleLoader__.load({
 			opener.openResource(address);
 			return true;
 		}
-		/**
-		* Open a file in the sidebar's editor — unless a native type claims it.
-		*
-		* Routes through the sidebar service so the editor descriptor's dedupeKey
-		* (per-path) applies; the id is path-derived so multiple editors coexist.
-		*
-		* A RELATIVE path resolves against the caller's live workspace root when it
-		* has one (`options.cwd`, what every internal caller takes from
-		* `useSessionRoot`), and only falls back to the session list's stored cwd: the
-		* stored value is the session HEADER cwd, which the agent may have left for a
-		* linked worktree, and resolving an intended-relative path against it while
-		* the file tree, the editor's own path input and every route resolve against
-		* the worktree is exactly the "same relative path, two files, no error"
-		* divergence of #950. An ABSOLUTE path is unaffected by either base.
-		*
-		* @param ctx - client context carrying `betterSidebar`.
-		* @param sessionId - the session whose workspace resolves a relative path.
-		* @param path - absolute or session-relative file path.
-		* @param options - `line`: the 1-based line a file reference named
-		* (`a.c#L131`, #826), omitted on an ordinary open — it rides the open as a
-		* transient navigation, the editor lands on it once (leaving preview, which
-		* renders no source lines) and the record forgets it afterwards; `cwd`: the
-		* caller's live workspace root for a relative path.
-		* @returns nothing.
-		*/
 		function openSidebarFile(ctx, sessionId, path, options = {}) {
 			const summary = ctx.sessions.list.getSnapshot().byId[sessionId];
 			const absolute = resolveAddressPath(options.cwd ?? summary?.cwd, path);
@@ -12116,100 +9468,21 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/editor/markdown-navigation.ts
-		/**
-		* Cross-file / anchor navigation for the markdown the PLUGIN draws (the editor
-		* preview, the side-chat transcript, the changes reading pane, a task note).
-		*
-		* THE HOST CONTRACT this module works against (DSH 0.2.0-rc.1,
-		* `@deepseek-ai/dsh-client-ui-primitives`): `MarkdownText` renders a local
-		* destination as a clickable file link ONLY when a surrounding
-		* `MarkdownDelegateProvider` supplies `openFile` — otherwise the link is plain
-		* text, and there is no `a[href]` for a click listener to intercept. Worse for
-		* us, its `parseFileLink` accepts a fragment ONLY in the line grammar
-		* (`#L24` / `#L24-L30`); a heading fragment (`./other.md#标题`) makes the whole
-		* destination invalid, so the link would render as inert prose. That is why
-		* this module owns a SOURCE rewrite as well as a DOM pass. Markdown images
-		* take the vocabulary route instead (the owning surface's `pathImages`, see
-		* `markdown-images.ts`), which is why the source rewrite below skips a
-		* reference definition an image uses:
-		*
-		* - {@link rewriteLocalMarkdownLinks} (source, before rendering): a claimed
-		*   link's non-line fragment is carried past the host parser as `%23` (an
-		*   encoded `#`, decoded back by the host into the path it hands `openFile`);
-		*   a local destination the plugin does NOT claim gets a `?` appended, which
-		*   `parseFileLink` refuses — the link keeps rendering as plain text instead of
-		*   becoming a file-mention button that would do nothing.
-		* - {@link markdownAnchorTarget} (pure judge): turns either shape back into
-		*   "same document fragment" / "file to open" / "not ours".
-		* - {@link assignHeadingIds} + {@link hideEmptyAnchors} (DOM, after rendering):
-		*   GitHub-style heading slugs (the renderer ships bare `h1..h6`), and the
-		*   explicit `<a id="x"></a>` anchors collapsed without losing their id.
-		*
-		* Relative targets resolve against the RENDERED DOCUMENT's own directory (a
-		* link in `/ws/docs/README.md` is relative to `/ws/docs`), falling back to the
-		* session cwd for prose surfaces that render no file at all.
-		*
-		* Cross-file fragments travel through {@link rememberMarkdownAnchor}: the click
-		* happens on the SOURCE document's surface while the jump belongs to the TARGET
-		* document, which does not exist yet — so the fragment is parked by session +
-		* absolute path and taken by the target's own surface once it mounts. The
-		* host's routing is untouched.
-		*
-		* KNOWN NARROW EDGES (deliberate, recorded rather than fixed — neither one
-		* corrupts anything):
-		* - A destination containing an ESCAPED parenthesis (`[x](./a\(1\).md)`) or a
-		*   single-quoted title (`[x](./a.md 'title')`) does not match the link grammar
-		*   below, so {@link rewriteLocalMarkdownLinks} never claims it. It keeps
-		*   rendering as plain text — exactly what it did before this feature existed,
-		*   i.e. no regression, but also no jump.
-		* - A `#L24` line destination belongs to the host's own grammar: the renderer
-		*   leaves the destination alone and hands the number over as `options.line`,
-		*   so the surface forwards it as the open's landing line (see
-		*   {@link lineOfHostFragment}) — it is NOT a heading anchor and never parks.
-		*/
-		/** Vertical breathing room above a jumped-to heading (px). */
 		const SCROLL_TOP_PADDING = 8;
-		/**
-		* How long a parked cross-file fragment stays eligible (ms). A click whose
-		*  open never lands must not make an unrelated later open of the same file
-		*  jump; the newest click for a key always replaces the previous one.
-		*/
 		const PENDING_TTL_MS = 15e3;
-		/**
-		* The fragment separator this module writes into a source destination
-		*  (`%23` = an encoded `#`) so a heading fragment survives the host's parser.
-		*/
 		const ENCODED_HASH = "%23";
-		/** A URL scheme (`https:`, `mailto:`, `data:`). */
 		const SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
-		/** A Windows drive prefix: `C:\x.md` matches {@link SCHEME_RE} but is a path. */
 		const DRIVE_RE = /^[A-Z]:[\\/]/i;
-		/**
-		* The extensions a markdown link may claim (this batch claims markdown only —
-		*  a `.txt`/`.png`/`.ts` link keeps the browser's own behavior).
-		*/
 		const MARKDOWN_EXT_RE = /\.(?:md|markdown)$/i;
-		/** The host's own fragment grammar for a line destination (`#L24`, `#L24-L30`). */
 		const HOST_LINE_FRAGMENT_RE = /^L[1-9]\d*(?:-L[1-9]\d*)?$/;
-		/** Whether a fragment is the host's line destination rather than an anchor. */
 		function isHostLineFragment(fragment) {
 			return HOST_LINE_FRAGMENT_RE.test(fragment);
 		}
-		/**
-		* The FIRST line a host line fragment names (`L24` → 24, `L24-L30` → 24), or
-		* undefined when the fragment is a heading anchor.
-		*
-		* The host hands the same number over as `MarkdownDelegate.openFile`'s
-		* `options.line`, so this is the fallback for a caller that only has the
-		* destination (and the single place that knows the grammar — the editor has
-		* one caret, so a range contributes its start).
-		*/
 		function lineOfHostFragment(fragment) {
 			if (!isHostLineFragment(fragment)) return void 0;
 			const line = Number.parseInt(fragment.slice(1).split("-", 1)[0] ?? "", 10);
 			return Number.isSafeInteger(line) && line > 0 ? line : void 0;
 		}
-		/** Percent-decode one URL piece, tolerating a malformed escape (a literal `%`). */
 		function decodePercent(value) {
 			try {
 				return decodeURIComponent(value);
@@ -12217,21 +9490,14 @@ window.__ModuleLoader__.load({
 				return value;
 			}
 		}
-		/** The directory part of a path, trailing separator included (`''` when none). */
 		function directoryOf(path) {
 			const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
 			return at === -1 ? "" : path.slice(0, at + 1);
 		}
-		/** Join a directory and a relative path with `/` (normalized by the caller). */
 		function joinPath(directory, relative) {
 			if (directory === "") return relative;
 			return `${directory.replace(/[\\/]+$/, "")}/${relative}`;
 		}
-		/**
-		* Find a destination's fragment separator — a literal `#` (as authored, or as
-		* the host hands a decoded destination back to `openFile`) or the encoded
-		* `%23` this module writes into the source. Returns null when there is none.
-		*/
 		function separatorOf(destination) {
 			const literal = destination.indexOf("#");
 			const encoded = destination.indexOf(ENCODED_HASH);
@@ -12249,48 +9515,10 @@ window.__ModuleLoader__.load({
 				length: 3
 			};
 		}
-		/**
-		* The characters GitHub's heading slug DROPS beyond punctuation and symbols:
-		* pictographs (every emoji), the variation selectors that follow a good many of
-		* them (`🖼️` is U+1F5BC + U+FE0F — GitHub's own pipeline renders an emoji as an
-		* `<img>`, so neither character reaches the slug text), regional-indicator pairs
-		* (flag emoji, which are `\p{So}` but outside `Extended_Pictographic`), and the
-		* control/format/unassigned characters. Combining marks are deliberately NOT
-		* here — `\p{M}` survives, as it does on GitHub.
-		*/
 		const DROPPED_EXTRA_RE = /[\p{Extended_Pictographic}\u{1F000}-\u{1FAFF}\u{FE00}-\u{FE0F}\p{C}]/gu;
-		/**
-		* The GitHub heading slug of one heading's text — the id GitHub itself would
-		* give that heading, so the anchors a README's table of contents carries
-		* resolve. GitHub's slugger (`github-slugger`) lower-cases ASCII, drops
-		* punctuation and symbols, and turns EACH space into its own `-`; it does not
-		* trim and does not collapse runs, which is why `## 🛠️ Development & Build`
-		* has the id `-development--build` (the leading dash is the space the emoji
-		* left behind, the double dash is the removed `&`). Letters, digits and
-		* combining marks of ANY script survive, so a Chinese heading keeps its own
-		* text as its id.
-		*
-		* The one deliberate difference from `github-slugger` is where the emoji are
-		* removed: GitHub strips them while rendering the heading (to `<img>`), before
-		* the slugger ever sees the text, so a slugger run on plain text would keep
-		* `🚀` and produce `🚀-安装` instead of GitHub's real `-安装`. This function
-		* drops them here, in the same pass, which yields GitHub's actual ids.
-		* @param text - the heading's rendered text.
-		* @returns the slug (`''` for a heading with no letters or digits at all).
-		*/
 		function githubHeadingSlug(text) {
 			return text.toLowerCase().replace(DROPPED_EXTRA_RE, "").replace(/[^\p{L}\p{N}\p{M} _-]/gu, "").replace(/ /g, "-");
 		}
-		/**
-		* Give every heading under `root` a slug `id`, in document order, `-1`/`-2`
-		* suffixed on repeats. Authored ids are kept AND reserved first, so a generated
-		* slug can never collide with an explicit anchor later in the document; a
-		* heading whose text carries no letters or digits is left alone (an empty id
-		* resolves nothing). Idempotent: a second pass over the same tree — the
-		* mutation re-runs the surface installer depends on — changes nothing.
-		* @param root - the surface container (React owns the tree; ids live outside
-		*   React's props, so React never removes them).
-		*/
 		function assignHeadingIds(root) {
 			const headings = [...root.querySelectorAll("h1, h2, h3, h4, h5, h6")];
 			const taken = /* @__PURE__ */ new Set();
@@ -12305,13 +9533,6 @@ window.__ModuleLoader__.load({
 				taken.add(id);
 			}
 		}
-		/**
-		* Collapse the explicit anchors GitHub-style READMEs carry (`<a id="x"></a>`):
-		* an `<a>` with an id, no child elements and no text is marked `hidden` — out
-		* of the way visually, still in the DOM, so `#x` deep links (and the jump
-		* helper below) still resolve. Anchors with any content are untouched.
-		* @param root - the surface container.
-		*/
 		function hideEmptyAnchors(root) {
 			for (const anchor of root.querySelectorAll("a[id]")) {
 				if (anchor.children.length > 0) continue;
@@ -12319,25 +9540,10 @@ window.__ModuleLoader__.load({
 				anchor.hidden = true;
 			}
 		}
-		/** One post-render pass: heading ids plus empty-anchor collapsing. */
 		function prepareMarkdownAnchors(root) {
 			assignHeadingIds(root);
 			hideEmptyAnchors(root);
 		}
-		/**
-		* The pure link judge: what a destination inside a plugin markdown surface
-		* means, or null to leave it entirely alone.
-		*
-		* Fed either shape the pipeline produces — a destination as authored (the
-		* source rewriter's input) or the decoded destination the host hands
-		* `openFile` (where this module's `%23` has already become a `#`).
-		* @param destination - the link destination (a raw `href`-style string).
-		* @param docPath - the absolute path of the markdown document being rendered;
-		*   relative targets resolve against its directory. Absent for prose surfaces.
-		* @param cwd - the session workspace root, the base for prose surfaces.
-		* @param allLocalFiles - claim source files too, accepting only empty or line fragments.
-		* @returns the resolved target, or null for every link the plugin does not own.
-		*/
 		function markdownAnchorTarget(destination, docPath, cwd, allLocalFiles = false) {
 			const raw = destination.trim();
 			if (raw === "") return null;
@@ -12359,48 +9565,22 @@ window.__ModuleLoader__.load({
 				fragment
 			};
 		}
-		/**
-		* Resolve a claimed markdown destination against the document that authored it.
-		* Absolute paths (POSIX, drive, UNC) are normalized in place; a relative path
-		* joins the document's own directory (or the session cwd); with neither base
-		* known the relative spelling is handed on untouched for the opener to resolve
-		* against the session cwd.
-		*/
 		function resolveTargetPath(path, docPath, cwd) {
 			if (isAbsolutePath$1(path)) return normalizeLocalPath(path);
 			const directory = docPath !== void 0 && docPath !== "" ? directoryOf(docPath) : cwd ?? "";
 			if (directory === "") return path.replace(/^(?:\.\/)+/, "").replace(/\\/g, "/");
 			return normalizeLocalPath(joinPath(directory, path));
 		}
-		/**
-		* Whether a destination's path part is a LOCAL path the host would otherwise
-		* turn into a clickable file link (once a surface provides `openFile`). Remote
-		* URLs, scheme-relative URLs and anything already carrying a query (which
-		* `parseFileLink` refuses on its own) are excluded.
-		*/
 		function isLocalDestination(pathPart) {
 			if (pathPart === "" || pathPart.includes("?")) return false;
 			if (pathPart.startsWith("//")) return false;
 			if (SCHEME_RE.test(pathPart) && !DRIVE_RE.test(pathPart)) return false;
 			return true;
 		}
-		/**
-		* A local path as a MARKDOWN destination. Markdown treats a backslash before
-		* ASCII punctuation as an escape, so `C:\ws\_analysis\r.md` parses to
-		* `C:\ws_analysis\r.md` — one separator gone, and the file cannot be found
-		* (issue #1037). Emitting forward slashes keeps every separator, and Windows
-		* accepts both spellings for the real open. A UNC prefix stays untouched:
-		* `\\server\share` must not become the scheme-relative `//server/share`.
-		*/
 		function markdownPathOf(path) {
 			if (path.startsWith("\\\\")) return path;
 			return path.replace(/\\/g, "/");
 		}
-		/**
-		* Rewrite ONE destination for the host renderer (see the module comment).
-		* Idempotent: an already-rewritten `%23` destination, a line destination and a
-		* fragment-less link all come back untouched.
-		*/
 		function rewriteDestination(destination, docPath, cwd, allLocalFiles = false) {
 			const separator = separatorOf(destination);
 			const pathPart = separator === null ? destination : destination.slice(0, separator.at);
@@ -12415,34 +9595,8 @@ window.__ModuleLoader__.load({
 			if (isHostLineFragment(fragment)) return `${markdownPathOf(pathPart)}${destination.slice(separator.at)}`;
 			return `${markdownPathOf(pathPart)}${ENCODED_HASH}${fragment.replace(/\?/g, "%3F")}`;
 		}
-		/**
-		* Make the host renderer able to SERVE the local links of one markdown text:
-		* a claimed `.md`/`.markdown` destination gets its heading fragment carried as
-		* `%23`. Other local destinations stay inert unless `allLocalFiles` opts the
-		* surface into opening source files as well.
-		*
-		* Code regions are masked first (see `maskCodeRegions` — fenced blocks opened
-		* by ``` ``` ``` OR `~~~`, and inline code spans), so documentation that
-		* demonstrates `[x](./a.md#标题)` is not mutated. Image destinations are left
-		* to the renderer's local-image vocabulary (`pathImages`), so
-		* a reference definition an IMAGE uses is skipped here as well — neutering it
-		* would take the image away from that vocabulary. A definition used only by
-		* links is still pinned inert like any other unclaimed local destination.
-		* @param text - the markdown source about to be rendered.
-		* @param docPath - the rendered document's absolute path (relative-link base).
-		* @param cwd - the session workspace root, the base for prose surfaces.
-		* @returns the markdown with local link destinations rewritten in place.
-		*/
 		function rewriteLocalMarkdownLinks(text, docPath, cwd, allLocalFiles = false) {
 			const { masked, restore } = maskCodeRegions(text);
-			/**
-			* Reference labels image syntax resolves through, so those definitions are
-			*  left for the renderer's `pathImages` vocabulary instead of being pinned
-			*  inert. The label grammar image syntax uses: full `![alt][id]`,
-			*  collapsed `![][id]` and the shortcut `![alt]` (which resolves to the
-			*  label text itself). Code regions are already masked, so an example inside
-			*  a fence is never harvested.
-			*/
 			const imageLabels = /* @__PURE__ */ new Set();
 			{
 				const labelRe = /!\[([^\]]*)\](?:\[((?:[^\][]|\[[^\]]*\])*)\])?/g;
@@ -12464,14 +9618,6 @@ window.__ModuleLoader__.load({
 				return `${head}${bracketed ? `<${rewritten}>` : rewritten}`;
 			}));
 		}
-		/**
-		* The element a fragment names, or null. Both the fragment as written and its
-		* slug form are tried, so `#Some Heading` and `#some-heading` both land. The
-		* scan is a linear walk over `[id]` rather than a selector: ids come from
-		* arbitrary markdown text and need no CSS escaping this way.
-		* @param root - the surface container.
-		* @param fragment - the percent-decoded fragment.
-		*/
 		function findAnchorTarget(root, fragment) {
 			const wanted = /* @__PURE__ */ new Set([fragment, githubHeadingSlug(fragment)]);
 			wanted.delete("");
@@ -12479,49 +9625,24 @@ window.__ModuleLoader__.load({
 			for (const element of root.querySelectorAll("[id]")) if (wanted.has(element.id)) return element;
 			return null;
 		}
-		/** Whether an element can scroll its own content right now. */
 		function isScrollable(element) {
 			const overflowY = window.getComputedStyle(element).overflowY;
 			return (overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay") && element.scrollHeight > element.clientHeight;
 		}
-		/**
-		* The scroller a jump writes to: the nearest scrollable ancestor of the surface
-		* container — the preview's own scroll box — falling back to the container
-		* itself. Never `window.scrollTo` (nor `scrollIntoView`, which walks every
-		* scrollable ancestor and would drag the whole sidebar).
-		*/
 		function scrollHostFor(container) {
 			for (let node = container; node !== null; node = node.parentElement) if (isScrollable(node)) return node;
 			return container;
 		}
-		/**
-		* A `hidden` element has no layout box, so measuring it would report the
-		* viewport origin: resolve a hidden explicit anchor through its nearest visible
-		* ancestor, which is exactly where the id sits in the flow.
-		*/
 		function visibleAncestorOf(target) {
 			let node = target;
 			while (node.hidden && node.parentElement !== null) node = node.parentElement;
 			return node;
 		}
-		/**
-		* Scroll one element to the top of the surface's own scroller (the measured box
-		* of `container`, so nothing outside it moves).
-		* @param container - the surface container.
-		* @param target - the element to reveal.
-		*/
 		function scrollAnchorIntoView(container, target) {
 			const scroller = scrollHostFor(container);
 			const offset = visibleAncestorOf(target).getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
 			scroller.scrollTop = Math.max(0, offset - SCROLL_TOP_PADDING);
 		}
-		/**
-		* Land `fragment` inside `container`: open a collapsed `<details>` ancestor
-		* (the same courtesy the preview's own outline pays) and scroll the surface's
-		* own scroller. A missing target is a silent no-op — a stale link must neither
-		* throw nor move the reader.
-		* @returns whether the document actually carries the fragment.
-		*/
 		function jumpToFragment(container, fragment) {
 			if (fragment === "") {
 				scrollHostFor(container).scrollTop = 0;
@@ -12533,27 +9654,10 @@ window.__ModuleLoader__.load({
 			scrollAnchorIntoView(container, target);
 			return true;
 		}
-		/** The pending cross-file fragments, keyed by session + absolute target path. */
 		const pendingAnchors = /* @__PURE__ */ new Map();
-		/**
-		* The lookup key of one document: session + its path, separator- and
-		*  traversal-normalized so the two spellings a surface and the editor hold
-		*  (`/p/a.md` vs `\p\a.md`, cwd-relative vs absolute) meet.
-		*/
 		function anchorKey(sessionId, cwd, path) {
 			return `${sessionId}::${normalizeLocalPath(isAbsolutePath$1(path) ? path : joinPath(cwd ?? "", path)).replace(/\\/g, "/")}`;
 		}
-		/**
-		* Drop every parked fragment whose TTL ran out.
-		*
-		* The TTL is already honoured when a fragment is TAKEN, but a fragment parked
-		* for a document the reader never opens is never taken — it would sit in the
-		* map for the page's lifetime (since v0.25 every visited native tab body stays
-		* mounted, and every cross-file link click parks one entry). Sweeping on WRITE
-		* is what bounds it: a write is the only event that can add an entry.
-		*
-		* @returns how many expired entries were dropped.
-		*/
 		function sweepPendingAnchors() {
 			const now = Date.now();
 			let dropped = 0;
@@ -12564,14 +9668,6 @@ window.__ModuleLoader__.load({
 			}
 			return dropped;
 		}
-		/**
-		* Park the fragment a cross-file link wants to land on, for the target
-		* document's own surface to take once it mounts.
-		* @param sessionId - the session both documents live in.
-		* @param cwd - that session's workspace root (path resolution).
-		* @param path - the target file (absolute, or cwd-relative).
-		* @param fragment - the decoded fragment (`''` parks nothing).
-		*/
 		function rememberMarkdownAnchor(sessionId, cwd, path, fragment) {
 			if (fragment === "") return;
 			sweepPendingAnchors();
@@ -12580,12 +9676,6 @@ window.__ModuleLoader__.load({
 				at: Date.now()
 			});
 		}
-		/**
-		* Take (and clear) the fragment parked for one document. The entry is always
-		* consumed — a surface that takes it and finds no such heading does not leave
-		* it behind for a later, unrelated open.
-		* @returns the fragment, or null when nothing (fresh) is parked.
-		*/
 		function takeMarkdownAnchor(sessionId, cwd, path) {
 			const key = anchorKey(sessionId, cwd, path);
 			const entry = pendingAnchors.get(key);
@@ -12595,52 +9685,11 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/editor/use-markdown-surface.ts
-		/**
-		* React glue for ONE plugin-drawn markdown surface (the container that holds
-		* the rendered markdown). It returns three things the caller wires up:
-		*
-		* - `surfaceRef`: a CALLBACK REF for that container. The installer behind it
-		*   runs the DOM pass from `markdown-navigation.ts` (heading slugs + collapsed
-		*   explicit anchors) on mount and after every content mutation — the pattern
-		*   the raw-HTML preview pass already uses, which keeps late content (the lazy
-		*   mermaid chunk, shiki highlighting) covered and makes the pass self-healing
-		*   when React re-renders a subtree it owns — and then applies the cross-file
-		*   fragment parked for this document. A callback ref (not a `RefObject`)
-		*   because the container mounts and unmounts with its host — the preview
-		*   container disappears on every preview→edit flip — and only a ref callback
-		*   fires on both edges (React 18 hands it `null` on unmount, which is where
-		*   the observer is torn down). Its identity is keyed on (session, path) alone,
-		*   so an ordinary re-render never detaches anything.
-		* - `openFile`: the host delegate's file handler. The host renderer only makes
-		*   a local markdown link clickable when a `MarkdownDelegateProvider` supplies
-		*   this, which is why every caller wraps its markdown in that provider with
-		*   `openFile={surface.openFile}`: the provider's scope IS the claim boundary,
-		*   and a link rendered outside it (the host's chat prose, any other panel) is
-		*   never seen by this plugin.
-		* - `rewrite`: the source-side pass (`rewriteLocalMarkdownLinks`) that runs
-		*   BEFORE rendering, so a heading fragment survives the host's parser and a
-		*   link the plugin does not claim stays inert prose.
-		*/
-		/**
-		* The DOM marker the installer puts on the container it owns (the claim
-		*  boundary is the provider scope; this makes the surface inspectable in a
-		*  browser and pointable from a spec).
-		*/
 		const MARKDOWN_SURFACE_ATTR = "data-dsh-md-surface";
-		/**
-		* Wire one plugin markdown surface.
-		* @param opts - the surface's context, session and rendered document path.
-		* @returns the container ref, the delegate handler and the source rewrite.
-		*/
 		function useMarkdownSurface(opts) {
 			const { ctx, sessionId, cwd, path, allLocalFiles = false } = opts;
 			const containerRef = (0, react.useRef)(null);
 			const detachRef = (0, react.useRef)(null);
-			/**
-			* The session workspace root: the caller's scope when it has one, else the
-			*  session summary (a stripped-down host or a bare spec context may have no
-			*  session list at all — the opener then resolves against its own cwd).
-			*/
 			const resolveCwd = (0, react.useCallback)(() => cwd ?? ctx.sessions?.list?.getSnapshot?.()?.byId?.[sessionId]?.cwd, [
 				ctx,
 				sessionId,
@@ -12692,19 +9741,9 @@ window.__ModuleLoader__.load({
 				])
 			};
 		}
-		/**
-		* Install the post-render half on one container: the DOM pass, its mutation
-		* re-runs, and the pending cross-file fragment.
-		* @returns the disposer (observer + marker).
-		*/
 		function attachMarkdownSurface(container, sessionId, path, resolveCwd) {
 			container.setAttribute(MARKDOWN_SURFACE_ATTR, "");
 			prepareMarkdownAnchors(container);
-			/**
-			* The fragment this surface still owes the reader (taken once, then carried
-			*  here until the heading actually renders — the content may arrive a beat
-			*  after the container does).
-			*/
 			let pending = path === void 0 || path === "" ? null : takeMarkdownAnchor(sessionId, resolveCwd(), path);
 			const applyPending = () => {
 				if (pending !== null && jumpToFragment(container, pending)) pending = null;
@@ -12731,51 +9770,14 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/explorer/open-in-app.ts
-		/**
-		* The client half of "open with an application" — a thin adapter over DSH's
-		* OWN open-in-app capability, replacing the plugin's former home-grown
-		* vocabulary (URL templates, SSH hosts, custom editors, a spawn route).
-		*
-		* Two host facilities back this, and the adapter simply picks the right one:
-		*
-		* - The Host Remote: DSH 0.3.0 exposes the verified desktop handoffs under
-		*   `ctx.remote:desktopFiles` — `canOpen()` reports whether this deployment
-		*   can hand a path to a native desktop, `applications({path})` lists the OS
-		*   handlers REGISTERED for one file, and `open({path, action?, application?})`
-		*   opens a path or reveals it in the file manager. 0.2.x hosts shipped the
-		*   same operations under `ctx.remote.session`; this adapter targets the 0.3
-		*   namespace (the support line moved together). The host validates the path
-		*   and the application id before spawning anything.
-		* - The host's webServer routes: `GET /open-in-app/apps` is the probed
-		*   application CATALOG (menu order) and `POST /open-in-app/open` launches
-		*   one catalog app on a DIRECTORY — the "open this workspace in VS Code"
-		*   gesture. Catalog ids are not file-handler ids, so `open()` tries the
-		*   Remote first and falls back to the catalog route.
-		*
-		* Everything degrades to "no control" when the host says the desktop is
-		* unavailable: the caller hides the section instead of offering dead rows.
-		*/
-		/** The host route paths (see `@deepseek-ai/dsh-host-open-in-app/shared`). */
 		const APPS_PATH = "/open-in-app/apps";
 		const ICON_PATH = "/open-in-app/icon";
 		const OPEN_PATH = "/open-in-app/open";
-		/** The host's `open-in-app` locale namespace, read through the plugin's bridge. */
 		function appLabel(id) {
 			const text = hostT("open-in-app", `app.${id}`);
 			if (text !== void 0) return text;
 			return id.charAt(0).toUpperCase() + id.slice(1);
 		}
-		/**
-		* The remote namespace, or undefined when the client assembly lacks it.
-		*
-		* Every Remote namespace is its own Cordis service (`remote:desktopFiles`),
-		* and the context guards a nested property read without a matching `inject`
-		* entry: `ctx.get('remote').desktopFiles` throws even when `remote` is
-		* injected. Reading the service by its FULL name resolves it without that
-		* gate, so a composition without the Host Remote assembly degrades to "no
-		* control" instead of taking a render down with it; the shape probe below
-		* still rejects an assembly that serves something else.
-		*/
 		function remoteOf(ctx) {
 			try {
 				const files = ctx.get("remote:desktopFiles");
@@ -12784,10 +9786,8 @@ window.__ModuleLoader__.load({
 				return;
 			}
 		}
-		/** Build the adapter for one client ctx. */
 		function createOpenInApp(ctx) {
 			const remote = remoteOf(ctx);
-			/** Tri-state availability; one shared probe per page. */
 			let availability = null;
 			let probing = null;
 			const probe = async () => {
@@ -12887,37 +9887,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/redact.ts
-		/**
-		* Secret redaction for rendered file content. The tracer replays read/write
-		* tool results into the DOM (diff, read view, markdown mode) — when the
-		* model reads a credentials file, that plaintext must not land on screen or
-		* in inspectable DOM. Two layers, both pure and unit-tested:
-		*
-		* 1. Path layer: files whose NAME marks them as secrets (.env, *secret*,
-		*    credential*, *token*, *api-key*, private keys, …) are masked whole —
-		*    every non-empty line becomes [REDACTED].
-		* 2. Content layer: for ordinary files, secret-SHAPED lines and tokens are
-		*    masked in place (api_key/access_token/password assignments, sk-/AKIA/
-		*    ghp_/xox prefixes, Bearer headers, PEM private-key block headers).
-		*
-		* Redaction is display-only: the session log and the tool results keep their
-		* original bytes; this layer guarantees only that this plugin never renders
-		* the secret. It is NOT a security boundary against a same-context malicious
-		* plugin (which can read anything on the page or call host APIs itself) —
-		* it removes the tracer's own contribution to secret exposure.
-		*/
-		/** Placeholder substituted for every secret found. */
 		const REDACTED = "[REDACTED]";
-		/**
-		* Filename substrings that mark a whole file as sensitive. Each pattern is
-		* matched case-insensitively against the full path with a RIGHT boundary
-		* (the pattern must not continue into `[a-z0-9]`) so `tokenizer.ts`,
-		* `dev.environment.ts`, and `style.keys.ts` stay ordinary files while
-		* `.env.local`, `credentials.json`, and `id_rsa` still mask whole. Plurals
-		* are listed only where the plural names a secret STORE (credentials /
-		* secrets / passwords); a bare `tokens` is usually documentation
-		* (api-tokens.md) and is deliberately absent.
-		*/
 		const SENSITIVE_PATH_RES = [
 			".env",
 			"secret",
@@ -12939,31 +9909,13 @@ window.__ModuleLoader__.load({
 			".p12",
 			".pfx"
 		].map((pattern) => new RegExp(`${escapeRe(pattern)}(?![a-z0-9])`, "i"));
-		/** Escape literal text for embedding into a RegExp. */
 		function escapeRe(text) {
 			return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 		}
-		/**
-		* Whether a path's own name marks the file as sensitive (case-insensitive,
-		* matched against the full path so .env in any directory counts).
-		*/
 		function isSensitivePath(path) {
 			return SENSITIVE_PATH_RES.some((re) => re.test(path));
 		}
-		/**
-		* Assignment-shaped secret lines: "api_key: …", "TOKEN = …", "password": ….
-		* The key name survives; the value is masked so the user still sees WHICH
-		* field was secret.
-		*/
 		const ASSIGNMENT_RE = /^(\s*["']?[\w.-]*["']?\s*[:=]\s*)(\S.*)$/;
-		/**
-		* Field names whose assigned value is a secret. Stored in NORMALIZED form
-		* (lower-case, separators stripped — see normalizeField) so api_key/API-KEY/
-		* "api-key" all match one entry. Generic bare words (key / token / auth /
-		* pass) are deliberately EXCLUDED: they label far more ordinary content
-		* (keyboard keys, CSS custom properties, lexical tokens) than secrets —
-		* Bearer-scheme headers stay covered by BEARER_RE below.
-		*/
 		const SECRET_FIELDS = /* @__PURE__ */ new Set([
 			"apikey",
 			"secret",
@@ -12982,9 +9934,7 @@ window.__ModuleLoader__.load({
 			"secretaccesskey",
 			"authorization"
 		]);
-		/** Bearer-scheme token in free text (covers HTTP headers in logs/configs). */
 		const BEARER_RE = /(\bBearer\s+)[\w\-.+/]{16,}/gi;
-		/** Well-known credential token prefixes (OpenAI/AWS/GitHub/Slack/Google). */
 		const TOKEN_RES = [
 			/\bsk-[\w-]{12,}/g,
 			/\bAKIA[0-9A-Z]{16}\b/g,
@@ -12993,15 +9943,12 @@ window.__ModuleLoader__.load({
 			/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g,
 			/\bya29\.[\w-]{20,}\b/g
 		];
-		/** Mask an entire non-empty line, keeping whitespace shape. */
 		function maskLine(line) {
 			return line.trim().length === 0 ? line : REDACTED;
 		}
-		/** Normalize a field name for SECRET_FIELDS lookup. */
 		function normalizeField(raw) {
 			return raw.replace(/["'\s:=]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 		}
-		/** Redact one possibly-secret assignment line; undefined when not a secret field. */
 		function redactAssignment(line) {
 			const match = ASSIGNMENT_RE.exec(line);
 			const prefix = match?.[1];
@@ -13009,14 +9956,9 @@ window.__ModuleLoader__.load({
 			if (!SECRET_FIELDS.has(normalizeField(prefix))) return void 0;
 			return prefix + REDACTED;
 		}
-		/** Whether a line is the header of a PEM private-key block. */
 		function isPemPrivateKeyHeader(line) {
 			return line.includes("-----BEGIN") && line.includes("PRIVATE KEY-----");
 		}
-		/**
-		* Redact secret-shaped content from an ordinary file's text. Only the secret
-		* itself is masked; surrounding code/config stays readable.
-		*/
 		function redactContentText(text) {
 			return text.split("\n").map((line) => {
 				if (isPemPrivateKeyHeader(line)) return REDACTED;
@@ -13027,10 +9969,6 @@ window.__ModuleLoader__.load({
 				return masked;
 			}).join("\n");
 		}
-		/**
-		* Apply the full two-layer redaction for one file's text. Sensitive paths
-		* mask whole lines; ordinary files mask only secret-shaped spans.
-		*/
 		function redactText(path, text) {
 			if (isSensitivePath(path)) return {
 				text: text.split("\n").map(maskLine).join("\n"),
@@ -13044,11 +9982,9 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/ops.ts
-		/** The stable identity of one row: split apply_patch rows mint an id. */
 		function fileOpId(op) {
 			return op.id ?? op.callId;
 		}
-		/** Tool names mapped to each op kind; unknown names are ignored. */
 		const READ_TOOLS = /* @__PURE__ */ new Set([
 			"read",
 			"view",
@@ -13061,16 +9997,11 @@ window.__ModuleLoader__.load({
 			"str-replace-editor",
 			"multi-edit"
 		]);
-		/** Classify one tool name; undefined when the tool touches no file. */
 		function kindOf(name) {
 			if (READ_TOOLS.has(name)) return "read";
 			if (WRITE_TOOLS.has(name)) return "write";
 			if (EDIT_TOOLS.has(name)) return "edit";
 		}
-		/**
-		* Parse one tool-call arguments JSON body defensively: the payload is
-		* model-emitted wire data, so every field is checked before use.
-		*/
 		function parseArgs(argsRaw) {
 			try {
 				const parsed = JSON.parse(argsRaw);
@@ -13080,7 +10011,6 @@ window.__ModuleLoader__.load({
 				return {};
 			}
 		}
-		/** Finish one parsed patch section; additions are writes, every other file is an edit. */
 		function finishPatchSection(section) {
 			const path = section.kind === "update" && section.moveTo !== void 0 && section.moveTo !== "" ? section.moveTo : section.path;
 			if (path === "") return void 0;
@@ -13102,12 +10032,6 @@ window.__ModuleLoader__.load({
 				path
 			};
 		}
-		/**
-		* Parse the file sections of an apply_patch payload into one operation per
-		* touched file. Model-emitted wire data is scanned defensively: unknown lines
-		* are ignored rather than throwing, and only recognized section headers mint
-		* rows. An update with `*** Move to:` is reported once under its destination.
-		*/
 		function parseApplyPatch(input) {
 			const ops = [];
 			let section;
@@ -13188,7 +10112,6 @@ window.__ModuleLoader__.load({
 			flush();
 			return ops;
 		}
-		/** Narrow the optional `meta.diffs` payload emitted by apply_patch results. */
 		function parseMetaDiffs(meta) {
 			if (meta === null || typeof meta !== "object" || Array.isArray(meta)) return [];
 			const diffs = meta.diffs;
@@ -13208,16 +10131,10 @@ window.__ModuleLoader__.load({
 			}
 			return out;
 		}
-		/** A path comparison key tolerant of slash style and Windows drive casing. */
 		function pathMatchKey(cwd, path) {
 			const unified = resolveNativeSidebarPath(cwd, path).replace(/\\/g, "/");
 			return /^[A-Z]:\//i.test(unified) || unified.startsWith("//") ? unified.toLowerCase() : unified;
 		}
-		/**
-		* Fold result-time diffs into one edit payload per path. Creations carry no
-		* result diff (their content came from the call arguments); deletions and
-		* generic edits get their known old/new text here.
-		*/
 		function metaEdits(meta, cwd) {
 			const grouped = /* @__PURE__ */ new Map();
 			for (const diff of parseMetaDiffs(meta)) {
@@ -13240,12 +10157,10 @@ window.__ModuleLoader__.load({
 			});
 			return out;
 		}
-		/** PTC sub-call arguments arrive already parsed (an object, never a string). */
 		function ptcArgs(value) {
 			if (value === null || typeof value !== "object" || Array.isArray(value)) return {};
 			return value;
 		}
-		/** Extract the path field common to every file tool's arguments. */
 		function pathOf(args) {
 			for (const key of [
 				"file_path",
@@ -13256,7 +10171,6 @@ window.__ModuleLoader__.load({
 				if (typeof value === "string" && value.length > 0) return value;
 			}
 		}
-		/** The finalized plain text of one tool result (its text blocks joined). */
 		function resultText(message) {
 			if (!Array.isArray(message.content)) return void 0;
 			const parts = [];
@@ -13267,27 +10181,11 @@ window.__ModuleLoader__.load({
 			}
 			return parts.length > 0 ? parts.join("\n") : void 0;
 		}
-		/** Whether a tool result reported an error. */
 		function resultIsError(message) {
 			return message.isError === true;
 		}
-		/**
-		* Fold a session event log into the file operations it contains, newest
-		* first. A `tool/call` seeds a running op (payload from the model's
-		* arguments); its `tool/result` settles it (read content, error text).
-		*
-		* A `<code>` block's file tools never surface as `tool/call`: they arrive as
-		* a PTC pair — `tool/ptc-dispatch-start` (arguments as a parsed OBJECT, keyed
-		* by `subCallId`) and `tool/ptc-dispatch` (the same payload plus the result).
-		* The dispatch row is self-contained, so a missing start still yields a row,
-		* and the pair inherits the start's time to order as ONE operation.
-		* @param events - the session's append-only event log (oldest → newest).
-		* @param cwd - the session working directory used to resolve relative paths.
-		* @returns the ordered operation list.
-		*/
 		function extractFileOps(events, cwd) {
 			const byKey = /* @__PURE__ */ new Map();
-			/** `apply_patch` call identity → its split row keys and start time. */
 			const patchCalls = /* @__PURE__ */ new Map();
 			const foldPatchCall = (baseCallId, args, time) => {
 				const input = args.input;
@@ -13354,7 +10252,8 @@ window.__ModuleLoader__.load({
 								...base,
 								edit: {
 									oldString,
-									newString
+									newString,
+									replaceAll: args.replace_all === true
 								}
 							} : base;
 						} else if (kind === "write") {
@@ -13418,14 +10317,8 @@ window.__ModuleLoader__.load({
 			}
 			return [...byKey.values()].sort((a, b) => b.time - a.time);
 		}
-		/**
-		* The last content known for a path before the given operation, synthesized
-		* from earlier ops: a write's payload is authoritative, an edit implies its
-		* old side. Best effort — a write with no known prior content diffs against
-		* nothing (all-added).
-		*/
 		function knownContentBefore(ops, path, before) {
-			const ofFile = ops.filter((op) => op.path === path || op === before).sort((a, b) => a.time - b.time);
+			const ofFile = ops.filter((op) => op === before || op.path === path && !op.isError).sort((a, b) => a.time - b.time);
 			const last = ofFile.indexOf(before) - 1;
 			for (let i = last; i >= 0; i -= 1) {
 				const op = ofFile[i];
@@ -13433,31 +10326,31 @@ window.__ModuleLoader__.load({
 				if (op.kind === "edit" && op.edit !== void 0 && i === last) return op.edit.oldString;
 			}
 		}
-		/**
-		* The read-tool response's `<content>` body split into lines with the
-		* "(Showing lines …)" note dropped — the shared envelope core both read
-		* parsers consume: {@link parseReadLines} recovers line numbers from the
-		* "<n>: " prefixes, {@link parseReadContent} keeps the raw text.
-		*/
+		function contentAfterEdit(edit, prior) {
+			if (prior === void 0 || !prior.includes(edit.oldString)) return void 0;
+			const literal = () => edit.newString;
+			return edit.replaceAll === true && edit.oldString !== "" ? prior.replaceAll(edit.oldString, literal) : prior.replace(edit.oldString, literal);
+		}
+		function diffOf(op, prior) {
+			if (op.kind === "read") return [];
+			if (op.kind === "edit" && op.edit !== void 0) {
+				const { oldString, newString } = op.edit;
+				const after = contentAfterEdit(op.edit, prior);
+				return prior !== void 0 && after !== void 0 ? diffLines(prior, after) : diffLines(oldString, newString);
+			}
+			if (op.kind === "write") {
+				const content = op.content ?? "";
+				return diffLines((prior !== void 0 && prior !== content ? prior : void 0) ?? "", content);
+			}
+			return [];
+		}
 		function contentLines(raw) {
 			const contentMatch = raw.match(/<content>([\s\S]*?)<\/content>/);
 			return (contentMatch ? contentMatch[1] : raw).split("\n").filter((line) => !/^\s*\(Showing lines .*\)\s*$/.test(line));
 		}
-		/**
-		* Strip the DSH read-tool response envelope down to the file's raw content,
-		* PRESERVING blank lines (unlike {@link parseReadLines}, which drops them):
-		* drops the <content> wrapper, the "(Showing lines ...)" note, and the
-		* per-line "<n>: " prefixes. The markdown reading mode needs the blank lines
-		* because markdown block structure depends on them.
-		*/
 		function parseReadContent(raw) {
 			return contentLines(raw).map((line) => line.replace(/^\s*\d+:\s/, "")).join("\n").replace(/^\n+/, "").replace(/\n+$/, "");
 		}
-		/**
-		* Parse a DSH read result into file lines with their real line numbers:
-		* drops the <content> envelope and "(Showing lines ...)" note; recovers the
-		* "<n>: " prefix as the line number, falling back to sequential counting.
-		*/
 		function parseReadLines(raw) {
 			const result = [];
 			let fallback = 1;
@@ -13482,69 +10375,12 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/diff-pane.tsx
-		/**
-		* The changes tab's shared bottom preview pane: one selected target — a git
-		* worktree change, a commit patch, or a session file op — rendered through
-		* the unified diff stack (the same one the diff tab uses). Git targets load
-		* through the shared {@link useGitDiffTarget} hook (refreshable, with the
-		* untracked full-addition fallback); op targets are pure snapshots. The pane
-		* is resizable by drag (clamped; the height commits to the tab's persisted
-		* meta on release) and by keyboard; git targets can expand into a dedicated
-		* diff tab via the shell.
-		*
-		* The pane's views are TABS, one per question: `content` answers "what is in
-		* the file" (every read op, and the rendered view for md/html/pdf ops — the
-		* plugin's renderers no longer hide behind a toggle inside the diff view),
-		* `diff` answers "what changed" (git targets, write/edit ops), and extra
-		* views the caller hosts (the graph commit's `details` card) sit ahead of
-		* both. A read op has no `diff` tab — nothing changed. With one or zero tabs
-		* the pane is byte-for-byte the strip-less preview of before.
-		*
-		* Closing the pane is ONE action, not a per-view one: while the strip is up,
-		* its right end carries the pane's close button, so the exit sits on the same
-		* row as the tabs and never moves or disappears with the active view. A
-		* strip-less preview keeps the button in the diff head (its only row).
-		*/
-		/** Drag handle height clamp (px) and keyboard-resize step. */
 		const HEIGHT_MIN = 140;
 		const HEIGHT_STEP = 24;
-		/**
-		* Clamp one pane height to the pane's own bounds: never below the content
-		* minimum, never above 70% of the window. Both the drag handler and the
-		* RESTORE path (a height persisted under a taller window) run through this,
-		* so a saved value can never open the pane taller than the viewport allows.
-		*/
 		function clampPaneHeight(value) {
 			return Math.min(Math.max(value, HEIGHT_MIN), Math.round(window.innerHeight * .7));
 		}
-		/**
-		* The redaction preference, persisted under the repo's sidebar storage
-		*  prefix (see state.ts's `dsh-sidebar:v1`).
-		*/
 		const REDACTION_KEY = "dsh-sidebar:v1:redaction";
-		/**
-		* Diff material for one op snapshot: an edit reconstructs the full file
-		*  from the window's known prior content when possible (hunk-style context);
-		*  a write with unknown prior content renders all-added.
-		*/
-		function diffOf(op, prior) {
-			if (op.kind === "read") return [];
-			if (op.kind === "edit" && op.edit !== void 0) {
-				const { oldString, newString } = op.edit;
-				if (prior !== void 0 && prior.includes(oldString)) return diffLines(prior, prior.replace(oldString, newString));
-				return diffLines(oldString, newString);
-			}
-			if (op.kind === "write") {
-				const content = op.content ?? "";
-				return diffLines((prior !== void 0 && prior !== content ? prior : void 0) ?? "", content);
-			}
-			return [];
-		}
-		/**
-		* The render view of one html op target. Extracted
-		*  (and exported) so the always-sandboxed contract is pinned directly by the
-		*  sandbox spec.
-		*/
 		function HtmlRenderPreview(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 				className: changes_module_css_default.htmlPane,
@@ -13555,10 +10391,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		/**
-		* One header pill toggle — the redaction / reading / render toggles share the
-		*  shape: the global {@link Chip} (its active state is the "on" picture).
-		*/
 		function PaneToggle(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Chip, {
 				active: props.on,
@@ -13567,15 +10399,6 @@ window.__ModuleLoader__.load({
 				children: props.label
 			});
 		}
-		/**
-		* A compact tab strip — a real tablist with roving focus: the active tab is
-		* the only tab stop, and Left/Right/Home/End move focus AND selection (the
-		* standard automatic-activation model). Born as the bottom pane's strip
-		* (details / diff). Rendered only when the caller hosts more than one view,
-		* so a diff-only preview never grows a strip. It is the flexible half of the
-		* pane's strip row: the row's own chrome (border, padding, the close button
-		* after it) belongs to the caller, not to the tablist.
-		*/
 		function PaneTabStrip(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Tabs, {
 				value: props.active,
@@ -13588,19 +10411,6 @@ window.__ModuleLoader__.load({
 				className: props.className === void 0 ? changes_module_css_default.paneTabs : `${changes_module_css_default.paneTabs} ${props.className}`
 			});
 		}
-		/**
-		* The reading-mode body of one markdown op target: the shared MarkdownText
-		*  pass. Mermaid fences render through the same chunk-resident renderer the
-		*  editor preview uses (one MarkdownText pass with the fences lifted out); the
-		*  plain path stays byte-for-byte for documents without any.
-		*
-		*  The body is also a markdown SURFACE: heading slugs, anchor jumps and `.md`
-		*  link claiming, with relative targets resolved against the previewed file's
-		*  own directory (see use-markdown-surface). Local images resolve through the
-		*  owner's `pathImages` vocabulary, based on the PAGE base — the same shape the
-		*  editor preview uses (see markdown-images.ts): a transport-origin http URL
-		*  would be cross-site and rejected from the desktop shell's page.
-		*/
 		function MdReadingView(props) {
 			const codeLabels = {
 				copyLabel: t("copy"),
@@ -13634,7 +10444,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		/** The diff tab a git preview expands into (the shell owns placement). */
 		function diffTabOf(ref) {
 			if (ref.kind === "branch" || ref.kind === "turn") return {
 				id: ref.kind === "branch" ? `diff:b:${encodeURIComponent(ref.repoRoot ?? "")}:${encodeURIComponent(ref.worktree ?? "")}:${ref.mergeBase}:${ref.path}` : `diff:t:${ref.seq}:${ref.index}`,
@@ -13655,7 +10464,6 @@ window.__ModuleLoader__.load({
 				diff: ref
 			};
 		}
-		/** One tab's "nothing here" body — a page-level empty notice. */
 		function PaneEmpty({ text }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 				className: changes_module_css_default.paneBody,
@@ -13668,25 +10476,12 @@ window.__ModuleLoader__.load({
 		}
 		function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, onExpand, tabs, bodies, activeTab, onSelectTab }) {
 			const gitRef = target.kind === "git" ? target.ref : null;
-			/**
-			* The git target when it is one file that exists now: every kind but a
-			*  commit. Its content view reads the live file.
-			*/
 			const gitLive = gitRef !== null && gitRef.kind !== "commit" ? gitRef : null;
-			/**
-			* The git target when it is a COMMIT: the only one whose content view
-			*  reads a historical revision instead of the live worktree file.
-			*/
 			const gitCommit = gitRef !== null && gitRef.kind === "commit" ? gitRef : null;
 			const loaded = useGitDiffTarget(gitRef, scope);
 			const { loading, error, parsed, untracked, refresh, resolveFold } = loaded;
 			const hunks = useHunkActions(gitRef, scope, loaded);
 			const layout = useDiffLayout();
-			/**
-			* The host's "open / reveal outside the GUI" capability. Probed once per
-			*  pane: a desktop-less deployment hides the two exits instead of offering
-			*  dead buttons.
-			*/
 			const openInApp = (0, react.useMemo)(() => createOpenInApp(ctx), [ctx]);
 			const [appReady, setAppReady] = (0, react.useState)(() => openInApp.available() === true);
 			(0, react.useEffect)(() => {
@@ -13705,38 +10500,16 @@ window.__ModuleLoader__.load({
 					cancelled = true;
 				};
 			}, [openInApp]);
-			/** The path the content view is about: a worktree file's, or an op's. */
 			const targetPath = gitLive !== null ? gitLive.path : target.kind === "op" ? target.path : "";
-			/**
-			* A target whose content view may RENDER: a non-error op, or a worktree
-			*  file (the plugin's renderers are the reason the content tab exists).
-			*/
 			const renderable = target.kind === "op" && !target.op.isError || gitLive !== null;
 			const mdOp = renderable && /\.(md|markdown|mdx)$/i.test(targetPath);
 			const htmlOp = renderable && /\.(html?)$/i.test(targetPath);
 			const pdfOp = renderable && /\.pdf$/i.test(targetPath);
-			/**
-			* Source vs rendered inside the CONTENT tab. Markdown starts rendered (the
-			*  sanitized MarkdownText is the point of the tab); html starts on SOURCE —
-			*  selecting a row must never auto-load an iframe without an explicit click
-			*  (the sandbox spec pins this).
-			*/
 			const [contentRaw, setContentRaw] = (0, react.useState)(htmlOp);
 			const opKind = target.kind === "op" ? target.op.kind : null;
 			const opError = target.kind === "op" && target.op.isError;
-			/**
-			* What this target can offer: every read op has a content view, md/html/pdf
-			*  ops have one whatever they did, and a git WORKTREE file has one too (the
-			*  file itself, next to its patch).
-			*/
 			const hasContentTab = target.kind === "git" ? true : opKind !== null && !opError && (opKind === "read" || mdOp || htmlOp || pdfOp);
 			const hasDiffTab = target.kind === "git" || opKind !== null && (opKind !== "read" || opError);
-			/**
-			* The host may PIN the tab set (the changes tab pins details/content/diff
-			*  so the panel is identical in every lens); otherwise the set is composed
-			*  from what this target offers. An unlisted / absent active id lands on the
-			*  built-in home (`diff`, else `content`, else the first pinned view).
-			*/
 			const allTabs = tabs !== void 0 ? [...tabs] : [...hasContentTab ? [{
 				id: "content",
 				label: t("changesContentTab")
@@ -13834,6 +10607,7 @@ window.__ModuleLoader__.load({
 						...read.masked !== void 0 ? { read: read.masked } : {},
 						...content.masked !== void 0 ? { content: content.masked } : {},
 						...opRaw.edit !== void 0 ? { edit: {
+							...opRaw.edit,
 							oldString: editOld.masked ?? opRaw.edit.oldString,
 							newString: editNew.masked ?? opRaw.edit.newString
 						} } : {},
@@ -13860,19 +10634,12 @@ window.__ModuleLoader__.load({
 			} : void 0;
 			const opStats = (0, react.useMemo)(() => diffStats(opSegments), [opSegments]);
 			const opReadLines = (0, react.useMemo)(() => op?.kind === "read" && op.read !== void 0 ? parseReadLines(op.read) : [], [op]);
-			/**
-			* The textual source behind the content view — the op's snapshot for op
-			*  targets, the file on disk for a git worktree file.
-			*/
 			const contentSrc = (0, react.useMemo)(() => {
 				if (gitLive !== null) return gitContent.status === "text" ? gitContent.text : "";
 				if (target.kind !== "op" || op === null) return "";
 				if (op.kind === "read") return parseReadContent(op.read ?? "");
 				if (op.kind === "write") return op.content ?? "";
-				if (op.kind === "edit" && op.edit !== void 0) {
-					if (prior !== void 0 && prior.includes(op.edit.oldString)) return prior.replace(op.edit.oldString, op.edit.newString);
-					return op.edit.newString;
-				}
+				if (op.kind === "edit" && op.edit !== void 0) return contentAfterEdit(op.edit, prior) ?? op.edit.newString;
 				return "";
 			}, [
 				gitLive,
@@ -13881,30 +10648,16 @@ window.__ModuleLoader__.load({
 				prior,
 				gitContent
 			]);
-			/**
-			* The display path (for the language highlighter) and the resolved path the
-			*  media/html routes need — a child-repo path is relative to its repo root,
-			*  exactly as the diff loader resolves it.
-			*/
 			const contentPath = targetPath;
 			const contentAbs = (0, react.useMemo)(() => gitLive !== null ? resolveSidebarPath(diffRootOf(gitLive, scope.cwd), gitLive.path) : resolveSidebarPath(scope.cwd, contentPath), [
 				gitLive,
 				scope,
 				contentPath
 			]);
-			/**
-			* Source lines: a read keeps its ORIGINAL numbering (`opReadLines`), a
-			*  whole-file source is renumbered from 1.
-			*/
 			const contentLines = (0, react.useMemo)(() => contentSrc === "" ? [] : contentSrc.split("\n").map((text, index) => ({
 				line: index + 1,
 				text
 			})), [contentSrc]);
-			/**
-			* Reading mode receives the source as authored: local images resolve
-			*  through the surface's `pathImages` vocabulary in `MdReadingView` (the
-			*  source rewrite below cannot vouch for them from the desktop shell).
-			*/
 			const contentText = (0, react.useMemo)(() => mdOp && !contentRaw ? contentSrc : "", [
 				mdOp,
 				contentRaw,
@@ -13915,11 +10668,6 @@ window.__ModuleLoader__.load({
 				scope,
 				contentAbs
 			]);
-			/**
-			* ONE parse of the patch per target: the header stats and the file rows both
-			* read it. Parsing an ≤8MB patch twice on the UI thread (once here for the
-			* stats, once inside DiffFiles) was visible when a large commit was opened.
-			*/
 			const gitParsed = parsed !== null && parsed.files.length > 0 ? parsed : null;
 			const gitStats = (0, react.useMemo)(() => {
 				if (gitParsed === null) return null;
@@ -13935,10 +10683,6 @@ window.__ModuleLoader__.load({
 					deleted
 				};
 			}, [gitParsed]);
-			/**
-			* The commit's changed files, straight off the shared parse: the details
-			*  card lists exactly what the patch shows, counts included.
-			*/
 			const commitFiles = (0, react.useMemo)(() => {
 				if (gitCommit === null || gitParsed === null) return [];
 				return gitParsed.files.map((file) => {
@@ -13958,13 +10702,6 @@ window.__ModuleLoader__.load({
 				return commitFiles.find((file) => file.path === commitPath) ?? commitFiles.find((file) => !file.binary && !file.deleted) ?? commitFiles[0];
 			}, [commitFiles, commitPath]);
 			const [commitContent, setCommitContent] = (0, react.useState)({ status: "idle" });
-			/**
-			* The scope the commit's blob reads must run in: the commit's OWN
-			*  repository. A container workspace (session cwd = the aggregate repo)
-			*  previews child-repo commits, and without `repoRoot` the read runs in the
-			*  container, where the commit does not exist — git fails, `git.show`
-			*  answers null, and every file of the commit read as deleted.
-			*/
 			const commitScope = (0, react.useMemo)(() => ({
 				sessionId: scope.sessionId,
 				cwd: scope.cwd,
@@ -14009,15 +10746,10 @@ window.__ModuleLoader__.load({
 				line: index + 1,
 				text
 			})) : [], [commitContent]);
-			/**
-			* Show ONE file of the previewed commit in the content tab (the details
-			*  card's file rows call this).
-			*/
 			const openCommitFile = (path) => {
 				setCommitPath(path);
 				onSelectTab?.("content");
 			};
-			/** The caller-hosted views, resolved against this pane's own material. */
 			const bodyOf = (id) => {
 				const body = bodies?.[id];
 				return typeof body === "function" ? body({
@@ -14060,10 +10792,6 @@ window.__ModuleLoader__.load({
 				window.addEventListener("pointerup", onUp);
 			};
 			const title = target.kind === "op" ? target.path : target.ref.kind === "commit" ? `${target.ref.hash} ${target.ref.subject}` : target.ref.path;
-			/**
-			* The head's own caption: on a commit's content tab it names the FILE being
-			*  read, not the commit (the hash badge already carries the commit).
-			*/
 			const paneTitle = active === "content" && gitCommit !== null && commitFile !== void 0 ? commitFile.path : title;
 			const stats = gitStats ?? (target.kind === "op" && op !== null && op.kind !== "read" && !op.isError ? opStats : null);
 			const handle = /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
@@ -14084,12 +10812,6 @@ window.__ModuleLoader__.load({
 					}
 				}
 			});
-			/**
-			* The pane's ONE close affordance. While the strip is up it rides the
-			*  strip row's right end (see `strip`), so closing the pane never depends on
-			*  which view is on screen; a strip-less preview keeps it in the diff head,
-			*  its only row.
-			*/
 			const closeButton = /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconButton, {
 				size: "sm",
 				icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconCloseOutlineRegular, { size: 14 }),
@@ -14116,17 +10838,7 @@ window.__ModuleLoader__.load({
 					})
 				]
 			});
-			/**
-			* Which rendering the content view uses. Resolved up front so this stays a
-			*  single switch (an aliased-condition narrowing would turn `target` into
-			*  `never` in the remaining branch).
-			*/
 			const contentView = pdfOp && contentAbs !== "" ? "pdf" : htmlOp && !contentRaw && htmlRenderSrc !== "" ? "html" : mdOp && !contentRaw && contentText !== "" ? "md" : "source";
-			/**
-			* The `content` tab's body: the plugin's rendered view for md/html/pdf
-			*  (with the source toggle for md/html), line-numbered source otherwise, and
-			*  the worktree file itself for a git target — the diff tab keeps the patch.
-			*/
 			const contentBody = contentView === "pdf" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 				className: changes_module_css_default.htmlPane,
 				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(PdfView, {
@@ -14403,32 +11115,12 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/explorer/file-icons.tsx
-		/**
-		* A file row: the host's own classifier and artwork for any path. Unknown
-		* extensions land on the generic document glyph, exactly like the host's
-		* explorer.
-		* @param path - the row's path (any separator; the classifier reads the basename).
-		* @param size - the square edge in px.
-		* @returns the host's file-type glyph.
-		*/
 		function builtinFileIcon(path, size) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.FileTypeIcon, {
 				path,
 				size
 			});
 		}
-		/**
-		* A directory row: the host's folder glyph.
-		*
-		* The host ships ONE folder drawing (`kind: 'folder'` resolves to its
-		* monochrome `IconFolderClose16`, which rides `currentColor` and therefore
-		* still follows the skin), and the classifier never returns a folder kind of
-		* its own. The expansion state is already legible from the tree's own chevron
-		* and row affordances, so this deliberately does not invent a second folder
-		* drawing.
-		* @param size - the square edge in px.
-		* @returns the host's folder glyph.
-		*/
 		function builtinFolderIcon(size) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.FileTypeIcon, {
 				kind: "folder",
@@ -14437,7 +11129,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/change-row-parts.tsx
-		/** What the rows of every list of changed files have in common. */
 		const BADGE_TONE = {
 			modified: "modified",
 			added: "added",
@@ -14447,14 +11138,6 @@ window.__ModuleLoader__.load({
 			copied: "renamed",
 			conflict: "conflict"
 		};
-		/**
-		* The tree's indent guides: one hairline per level ABOVE the row (the group's
-		*  own column carries no line), drawn in the same 12px column the old nested
-		*  tree used to draw at — 17px for the first level, +12 per level — so a deep
-		*  path reads as deep as it did before the SCM rewrite. The lines are absolutely
-		*  placed (no part in the flex row's metrics) and span the whole 28px band, so
-		*  they stay continuous across every sibling and every hover/selected fill.
-		*/
 		function IndentGuides(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(react_jsx_runtime.Fragment, { children: Array.from({ length: props.depth }, (_, index) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 				className: changes_module_css_default.guide,
@@ -14463,12 +11146,6 @@ window.__ModuleLoader__.load({
 				style: { left: (index + 1) * 12 + 5 }
 			}, index)) });
 		}
-		/**
-		* The `+N` / `−M` pair, ink and sign included: shared by a file row and its
-		*  group header so the two can never drift apart. A zero side is omitted (the
-		*  diff pane's own convention), and both numbers stay on the element as
-		*  `data-` attributes for the row's tests.
-		*/
 		function PlusMinus(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
 				className: changes_module_css_default.lineCounts,
@@ -14484,12 +11161,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/**
-		* One row's line counts (#131): the numbers for a text change and the binary
-		*  mark when git has none for a blob. git never diffs an untracked entry (its
-		*  `U` badge already says so), and an entry whose numstat read failed must not
-		*  show an invented `+0 −0` — both render nothing.
-		*/
 		function LineCounts(props) {
 			const { counts } = props;
 			if (counts === void 0) return null;
@@ -14505,24 +11176,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/change-tree.ts
-		/**
-		* Directories before files, then by name — case-insensitively, and with runs
-		* of digits compared by value: `v2.tex` before `v10.tex`, a
-		* 20-digit number keeping every digit (BigInt), and equal values falling back to
-		* their leading-zero count (fewer first: `v1` before `v01`) so the change list
-		* matches the file tree's number-aware order.
-		*
-		* Only digit runs are handled that way. Letters, punctuation, accents and
-		* non-Latin names still go through the pinned collation below, untouched, so
-		* their relative order is exactly what it was before.
-		*
-		* The collation is PINNED (`'en'`, `sensitivity: 'base'`) rather than left to
-		* the runtime's default locale: `localeCompare(other)` alone follows whatever
-		* locale the browser/Node happens to run under, so the same change list could
-		* order differently on two machines. Base sensitivity makes case and accent
-		* variants compare equal, and the code-point tiebreak below then decides —
-		* a total order that does not move when the input order changes.
-		*/
 		function compareNames(left, right) {
 			const collate = (a, b) => a.localeCompare(b, "en", { sensitivity: "base" });
 			const isDigit = (code) => code >= 48 && code <= 57;
@@ -14573,13 +11226,11 @@ window.__ModuleLoader__.load({
 			if (left.kind !== right.kind) return left.kind === "dir" ? -1 : 1;
 			return compareNames(left.name, right.name);
 		}
-		/** The number of changed files under a finished child list. */
 		function countFiles(nodes) {
 			let count = 0;
 			for (const node of nodes) count += node.kind === "dir" ? node.changes : 1;
 			return count;
 		}
-		/** Materialize one draft directory, compressing its single-child chain. */
 		function finishDir(draft) {
 			let name = draft.name;
 			let current = draft;
@@ -14597,7 +11248,6 @@ window.__ModuleLoader__.load({
 				changes: countFiles(children)
 			};
 		}
-		/** Finish a draft's children (directories first, then its own files). */
 		function finishChildren(draft) {
 			const nodes = [];
 			for (const child of draft.dirs.values()) nodes.push(finishDir(child));
@@ -14605,18 +11255,6 @@ window.__ModuleLoader__.load({
 			nodes.sort(compareNodes);
 			return nodes;
 		}
-		/**
-		* Fold one group's changed files (unstaged or staged) into a directory tree.
-		* Rows without a porcelain status (clean, ignored) are skipped, a repeated
-		* path counts once, and an empty input yields an empty list.
-		* @param entries - the group's `git status` entries.
-		* @param side - which band's reading to put on the leaves. The entries carry
-		*   both sides (a path can be in both groups), so the tree must be told which
-		*   one its rows stand for. `undefined` leaves the leaves count-less, which is
-		*   what the MERGE band wants: a conflict is not a line-count story, and
-		*   neither side's number may be presented as "the" number for it.
-		* @returns the tree's roots, ready to render in order.
-		*/
 		function buildChangeTree(entries, side) {
 			const root = {
 				name: "",
@@ -14659,14 +11297,6 @@ window.__ModuleLoader__.load({
 			}
 			return finishChildren(root);
 		}
-		/**
-		* Sum one group tree's line counts (#131): the group header's total is exactly
-		* the sum of the numbers its own file rows print. Binary rows, rows without
-		* counts (untracked files) and rows whose two numbers are both zero (a pure
-		* rename, a mode-only change — their rows print nothing) contribute nothing,
-		* never a fabricated 0 — and folding a directory is a view state, so every
-		* member counts either way.
-		*/
 		function sumLineCounts(nodes) {
 			const totals = {
 				additions: 0,
@@ -14691,7 +11321,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/git-dialogs.tsx
-		/** The dialogs of the Git tab's menu that ask for more than a yes: a branch name, and what to do with stashes. */
 		function NameDialog({ request, onClose }) {
 			const [name, setName] = (0, react.useState)(request.value);
 			const [option, setOption] = (0, react.useState)(true);
@@ -14856,7 +11485,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/git-missing.tsx
-		/** Of the computer that runs bundsh, which is not always the one with the browser. */
 		const COMMANDS = {
 			darwin: "xcode-select --install",
 			win32: "winget install --id Git.Git -e --source winget",
@@ -14892,13 +11520,11 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/visible-text.ts
-		/** Characters that are not seen, or that change the order of the others, could make a script look harmless. */
 		function visible(text) {
 			return text.replaceAll("\r\n", "\n").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Cn}]/gu, (character) => character === "\n" || character === "	" ? character : `[U+${character.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}]`);
 		}
 		//#endregion
 		//#region src/client/changes/hooks-dialog.tsx
-		/** Shows every hook file of a repository before any of them may run. */
 		function File({ file }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("details", {
 				className: changes_module_css_default.hookFile,
@@ -15019,43 +11645,15 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/commit-model-settings.tsx
-		/**
-		* The Git card's pinned-model setting: which provider/model drafts commit
-		* messages. It renders through the descriptor's `settings.render` seam because
-		* the option list is DISCOVERED at runtime (`git.models` asks the harness what
-		* it can serve) — a declarative toggle can only declare a static option set.
-		*
-		* Shape: a "follow the conversation" SWITCH plus a searchable `provider/model`
-		* box. Following is the default (an empty stored value), and it disables the
-		* box: while the panel tracks the conversation there is nothing to pin. The
-		* box is a filter over the discovered catalog AND accepts a hand-typed
-		* `provider/model` route, so a model the harness never advertises stays
-		* selectable.
-		*
-		* The value lives in the descriptor's own plugin-settings blob
-		* (`pluginSettings.git.commitModel`); empty/absent means "follow".
-		*
-		* The same panel hosts the commit-message language preference
-		* (`pluginSettings.git.commitLanguage`: auto / zh / en).
-		*/
-		/** The plugin-owned setting key (mirrored host-side in src/index.ts). */
 		const COMMIT_MODEL_SETTING_KEY = "commitModel";
-		/** The plugin-owned setting key for commit message language preference. */
 		const COMMIT_LANG_SETTING_KEY = "commitLanguage";
-		/** Validate one stored language value; unknown/absent falls back to 'auto'. */
 		function parseCommitLanguage(value) {
 			return value === "zh" || value === "en" ? value : "auto";
 		}
-		/** Cap of the filtered candidate list (a huge catalog stays scrollable). */
 		const OPTION_LIMIT = 40;
-		/** The stored `provider/model` route of one option ('' = follow). */
 		function routeValue(provider, model) {
 			return `${provider}/${model}`;
 		}
-		/**
-		* Build the candidate list: harness default and used routes first, then the
-		*  adapter catalog. De-duplicated by route, newest/most-relevant first.
-		*/
 		function optionsOf(catalog) {
 			if (catalog === null) return [];
 			const options = [];
@@ -15105,14 +11703,6 @@ window.__ModuleLoader__.load({
 			const needle = query.trim().toLowerCase();
 			const matches = (0, react.useMemo)(() => needle === "" ? options.slice(0, OPTION_LIMIT) : options.filter((option) => option.value.toLowerCase().includes(needle)).slice(0, OPTION_LIMIT), [options, needle]);
 			const listOpen = open && !follow && matches.length > 0;
-			/**
-			* The primitives Menu lays its portalled list out from the anchor rect but
-			* sizes it from CSS (`min-width: 218px`, `max-width: 360px`) — it has no
-			* "match the anchor width" mode, and its `className` only reaches the root
-			* wrapper. The list is a direct child of <body> (portal), so it is reachable
-			* here: while open, pin its width to the input's own width so the dropdown
-			* is never narrower than the box it drops out of.
-			*/
 			(0, react.useLayoutEffect)(() => {
 				if (!listOpen) return;
 				const sync = () => {
@@ -15135,7 +11725,6 @@ window.__ModuleLoader__.load({
 					window.removeEventListener("resize", sync);
 				};
 			}, [listOpen, matches.length]);
-			/** Commit one typed/clicked route (both halves must be non-empty). */
 			const commitRoute = (raw) => {
 				const trimmed = raw.trim();
 				const slash = trimmed.indexOf("/");
@@ -15301,14 +11890,7 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/changes/graph-author-picker.tsx
-		/**
-		* The graph's author picker: the section header's control beside the branch
-		* picker. It lists every commit identity of the current branch scope, opens a
-		* searchable panel and applies on confirm. An empty value means every author;
-		* picking an author never checks anything out.
-		*/
 		const identityOf = (author) => `${author.name} <${author.email}>`;
-		/** The header-right author picker. */
 		function GraphAuthorPicker(props) {
 			const { authors, value, onChange } = props;
 			const [open, setOpen] = (0, react.useState)(false);
@@ -15423,16 +12005,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/graph-branch-picker.tsx
-		/**
-		* The graph's branch picker (#1370 follow-up): the section header's right-side
-		* control. It replaces the native select that used to live in the graph
-		* toolbar, opens a searchable panel and applies on confirm.
-		*
-		* AUTO is the default: the current branch. ALL clears the filter, and the
-		* branch list picks one full ref. (Multi-select needs the host graph route to
-		* take several refs; that is a separate contract change.)
-		*/
-		/** The header-right branch picker. */
 		function GraphBranchPicker(props) {
 			const { branches, currentBranch, value, onChange } = props;
 			const [open, setOpen] = (0, react.useState)(false);
@@ -15581,19 +12153,10 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/repo-tree.ts
-		/**
-		* Compare checkout roots the way the Git lens does: slash direction and a
-		*  Windows drive spelling's case fold, POSIX paths stay case-sensitive.
-		*/
 		function repositoryTreeKey(root) {
 			const key = root.replaceAll("\\", "/").replace(/\/+$/, "");
 			return /^[a-z]:\//i.test(key) ? key.toLowerCase() : key;
 		}
-		/**
-		* Build the parent/child tree. Sibling order follows discovery order, and a
-		* malformed parent link (self, unknown root, or a cycle) leaves the repository
-		* as a top-level row instead of hiding it or recursing forever.
-		*/
 		function buildRepositoryTree(repositories) {
 			const nodes = /* @__PURE__ */ new Map();
 			for (const repo of repositories) {
@@ -15629,10 +12192,6 @@ window.__ModuleLoader__.load({
 			});
 			return roots.map((root) => freeze(root, 0));
 		}
-		/**
-		* Flatten the tree in display order, skipping children of collapsed nodes.
-		* `isOpen` is consulted only for nodes that actually have children.
-		*/
 		function visibleRepositoryRows(roots, isOpen) {
 			const rows = [];
 			const visit = (node) => {
@@ -15664,24 +12223,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/changes/repositories-section.tsx
-		/**
-		* The Source Control "Repositories" disclosure: VS Code's repository tree
-		* between Changes and Graph. Each row carries the repository icon (selected
-		* icon for the active plain repository, archive for a submodule, worktree
-		* glyph for a linked checkout), its name, its HEAD (branch, tag or short
-		* commit) and the sync/publish action. Clicking the HEAD opens a host Menu
-		* with that repository's branches, so a submodule can switch branch without
-		* changing the lens's active repository. There is deliberately no per-row
-		* ellipsis menu.
-		*
-		* UI semantics reference: VS Code scmRepositoriesViewPane.ts,
-		* scmRepositoryRenderer.ts and extensions/git statusbar.ts (not a runtime
-		* dependency).
-		*/
-		/**
-		* Small inline glyphs copied from VS Code's MIT-licensed codicons so the
-		*  repository/HEAD/action icons match the reference without a new dependency.
-		*/
 		function Glyph(props) {
 			const size = props.size ?? 14;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("svg", {
@@ -16009,13 +12550,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/review-list.tsx
-		/**
-		* The files that the branch, or the last turn, changed. They are for reading: what stages, discards and commits belongs
-		* to the working tree, and its view stays the only place for it.
-		*/
-		/** The engine answers from memory, so asking often costs little. */
 		const TURN_POLL_MS = 3e3;
-		/** The shape that the tree of the working tree is built from. */
 		function entryOf(path, letter, counts) {
 			return {
 				path,
@@ -16250,50 +12785,48 @@ window.__ModuleLoader__.load({
 			});
 		}
 		//#endregion
+		//#region src/client/changes/write-target.ts
+		function rootKey(value) {
+			const key = (value ?? "").replaceAll("\\", "/").replace(/\/+$/, "");
+			return /^[a-z]:\//i.test(key) ? key.toLowerCase() : key;
+		}
+		function sameRepoRoot(left, right) {
+			return rootKey(left) === rootKey(right);
+		}
+		function writeTarget(scope, root, statusWorktree, selectedWorktree) {
+			if (statusWorktree !== void 0) return {
+				scope,
+				worktree: statusWorktree
+			};
+			if (root === void 0) return {
+				scope,
+				worktree: void 0
+			};
+			return sameRepoRoot(selectedWorktree, root) ? {
+				scope,
+				worktree: selectedWorktree
+			} : {
+				scope: {
+					...scope,
+					repoRoot: root
+				},
+				worktree: void 0
+			};
+		}
+		//#endregion
 		//#region src/client/changes/git-lens.tsx
-		/**
-		* Source Control inside the unchanged changes-tab shell: independent Changes
-		* and Graph disclosures, a draft above the resource groups, and a sticky
-		* checkout/sync footer. Status still comes from the one shared Git poller;
-		* mutations, worktree inventory and history reuse the existing host routes.
-		*
-		* UI semantics reference: VS Code 76f9f309edc0682f4ef9465be8d12af754b87236,
-		* extensions/git and src/vs/workbench/contrib/scm (not a runtime dependency).
-		*/
-		/** Whether the entry carries STAGED (index) changes — the X letter is set. */
 		function isStagedEntry(entry) {
 			return statusOfXY(entry.xy)?.staged === true;
 		}
-		/**
-		* Whether the entry carries UNSTAGED (worktree) changes — the Y letter is set
-		*  (untracked `??` counts as unstaged: it is a worktree-only change). A file
-		*  with both letters set ('MM') lands in BOTH sections.
-		*/
 		function isUnstagedEntry(entry) {
 			return statusOfXY(entry.xy)?.unstaged === true;
 		}
-		/**
-		* Whether a row is untracked (`??`): git diff never includes it, so the
-		*  preview and the discard action must know.
-		*/
 		function isUntrackedStatus(status) {
 			return status.tone === "untracked";
 		}
-		/**
-		* Whether one changed file can be discarded. Only the WORKTREE side can be
-		*  discarded, and only for a tracked path: the backend restores the path from
-		*  the index (`git checkout -- <path>`), which is what leaves a partly staged
-		*  file's staged half intact. An untracked path has no index entry to restore
-		*  and an unmerged one is git's to resolve, so neither gets a discard action.
-		*/
 		function isDiscardableFile(node, staged) {
 			return !staged && !isUntrackedStatus(node.status) && node.status.tone !== "conflict";
 		}
-		/**
-		* The discardable leaf paths of one group (or of one folder's children), in
-		*  the tree's display order. The bulk actions reuse the single-file predicate:
-		*  they must never offer more than the file rows do.
-		*/
 		function discardablePaths(nodes, staged) {
 			if (staged) return [];
 			const paths = [];
@@ -16307,41 +12840,12 @@ window.__ModuleLoader__.load({
 			for (const node of nodes) visit(node);
 			return paths;
 		}
-		/** The porcelain tone → the kit badge tone (a copy reads as a rename). */
-		/**
-		* One thrown value as display text (every error line here normalizes through
-		*  this so non-Error rejections never render as '[object Object]').
-		*/
-		/** Whether an action stopped at hooks that the user can allow. */
 		function stoppedAtHooks(reason) {
 			return reason instanceof SidebarApiError ? reason.code === "git-hooks" : reason instanceof Error && reason.cause !== void 0 && stoppedAtHooks(reason.cause);
 		}
 		function errorMessage(reason) {
 			return reason instanceof Error ? reason.message : String(reason);
 		}
-		/**
-		* One checkout root in the form comparisons use: `git rev-parse` reports
-		*  forward slashes, React state may carry the shell's backslashes, Windows
-		*  folds case, and a trailing separator means the same directory.
-		*
-		*  Case folds only for Windows spellings. POSIX keeps case: a container
-		*  workspace can legally hold `Foo` and `foo` as two different checkouts, and
-		*  folding would light up both chips.
-		*/
-		function rootKey(value) {
-			const key = (value ?? "").replaceAll("\\", "/").replace(/\/+$/, "");
-			return /^[a-z]:\//i.test(key) ? key.toLowerCase() : key;
-		}
-		/** Whether two spellings name the SAME checkout root. */
-		function sameRepoRoot(left, right) {
-			return rootKey(left) === rootKey(right);
-		}
-		/**
-		* Whether two inventory listings say the same thing. Every listing pass answers
-		* with a fresh array of fresh rows, so identity alone would republish on each
-		* poll; a field-by-field compare is what lets an unchanged silent tick stay
-		* silent (see `runOnce`).
-		*/
 		function sameWorktrees(left, right) {
 			if (left === right) return true;
 			if (left.length !== right.length) return false;
@@ -16350,19 +12854,6 @@ window.__ModuleLoader__.load({
 				return entry.path === other.path && entry.branch === other.branch && entry.current === other.current && entry.changes === other.changes;
 			});
 		}
-		/**
-		* Write one scope's draft into the record, remembering at most
-		* {@link COMMIT_DRAFT_CAP} scopes. Re-writing a key moves it to the back, so
-		* the draft evicted past the cap is the scope typed into longest ago — a typed
-		* message for another project is never what a commit here submits (the record
-		* is keyed by scope, and `commit()` reads only its own key).
-		*
-		* @param prev - the current record (never mutated).
-		* @param key - the scope key (session + cwd).
-		* @param text - the draft (`''` = cleared; the key stays, so it reads back as
-		*  an empty box rather than as a missing one).
-		* @returns the next record.
-		*/
 		function withCommitDraft(prev, key, text) {
 			const next = { ...prev };
 			delete next[key];
@@ -16371,21 +12862,7 @@ window.__ModuleLoader__.load({
 			for (const stale of keys.slice(0, Math.max(0, keys.length - 32))) delete next[stale];
 			return next;
 		}
-		/**
-		* History batch size: the log loads lazily in pages so a long history never
-		*  floods the panel at once (the end of the log is reached by paging).
-		*/
-		/**
-		* Cadence of the background worktree re-list: the shared status store already
-		*  polls the selected checkout's status, so the inventory (a different call)
-		*  only needs to notice a linked checkout the agent created mid-session —
-		*  within ~30s, without a second git process per status tick.
-		*/
 		const WORKTREE_POLL_MS = 3e4;
-		/**
-		* A stable empty entry list: the tree memo must not rebuild on every render
-		*  just because `snapshot?.entries ?? []` minted a new array.
-		*/
 		const NO_ENTRIES = [];
 		const MINUS_ICON = /* @__PURE__ */ (0, react_jsx_runtime.jsx)("svg", {
 			width: 12,
@@ -16419,16 +12896,6 @@ window.__ModuleLoader__.load({
 				strokeLinecap: "round"
 			})]
 		});
-		/**
-		* A CONTENT key for one status answer. The shared store mints a brand-new
-		* entries array for every poll — idle polls with byte-identical content
-		* included — so array identity cannot decide whether the tree must be rebuilt.
-		* This string can: the same paths, porcelain codes and line counts always
-		* produce the same key, and a key change is exactly when the tree, its totals
-		* and the row objects need to be recomputed. The counts belong in the key
-		* because an edit that only moves lines leaves `xy` alone (#131): without them
-		* the memoized rows would keep printing their first reading.
-		*/
 		function entriesKey(entries) {
 			let key = "";
 			for (const entry of entries) {
@@ -16437,12 +12904,10 @@ window.__ModuleLoader__.load({
 			}
 			return key;
 		}
-		/** One side's counts as a key fragment ('' when that side has none). */
 		function sideKey(counts) {
 			if (counts === void 0) return "";
 			return "additions" in counts ? `${counts.additions}/${counts.deletions}` : "binary";
 		}
-		/** The preview ref for one changed file (one ref per path+side). */
 		function worktreeRefOf(path, untracked, staged, worktree, repoRoot) {
 			return {
 				kind: "worktree",
@@ -16453,19 +12918,6 @@ window.__ModuleLoader__.load({
 				repoRoot
 			};
 		}
-		/**
-		* One changed file's row: the host's file artwork + porcelain letter + the
-		*  file's own name + the trailing action pair — a discard (left) then the stage
-		*  / unstage, the Source Control order — revealed on hover/focus.
-		*  The repo path is NOT repeated here: the tree already places this row under
-		*  its directory, and the directory row spells that path out.
-		*
-		*  Memoized, and every prop keeps its identity across a status poll that
-		*  changed nothing: the tree is content-keyed (so `node` is the same object),
-		*  the callbacks are state-free, and `glyph` is a stable resolver. The icon
-		*  resolution inside the row therefore doubles as the re-render probe the
-		*  specs use — an idle poll must not resolve a single icon.
-		*/
 		const FileRow$1 = (0, react.memo)((props) => {
 			const { row: node, staged, busy, selected } = props;
 			const action = staged ? t("unstage") : t("stage");
@@ -16531,15 +12983,6 @@ window.__ModuleLoader__.load({
 				]
 			});
 		});
-		/**
-		* One directory row: the disclosure chevron + folder artwork + the folder's
-		*  repo-relative path (with its leaf segment kept visible when the pane
-		*  truncates) + how much changed below, plus the SAME trailing action a file
-		*  row carries — applied to the whole subtree (only this group's paths when
-		*  conflicts exist). The action is a sibling of the disclosure button, so a
-		*  click can never fold the row; it stops propagation anyway so the intent
-		*  survives a future nesting change. Memoized like {@link FileRow}.
-		*/
 		const DirRow$1 = (0, react.memo)((props) => {
 			const { row: node, staged, open, busy, merge } = props;
 			const key = `${merge ? "m" : staged ? "s" : "u"}:${node.path}`;
@@ -16615,17 +13058,8 @@ window.__ModuleLoader__.load({
 		function GitLens(props) {
 			const { scope, onOpenFile, onPreview, selectedRef, visible, active = visible, ctx } = props;
 			const service = ctx?.get("betterSidebar");
-			/**
-			* The file row's artwork: a registered icon wins, else the host's own
-			*  (the same chain the file tree runs, so both pages agree).
-			*/
 			const fileGlyph = (0, react.useCallback)((path) => service === void 0 ? builtinFileIcon(path, 14) : service.fileIcon(path, 14), [service]);
 			const folderGlyph = (0, react.useCallback)((path, open) => service === void 0 ? builtinFolderIcon(14) : service.folderIcon(path, open, 14), [service]);
-			/**
-			* The prompt language for the next suggestion: the Git card preference,
-			*  read at click time so changing it applies without remounting this
-			*  kept-mounted tab; `auto` follows the sidebar's active locale.
-			*/
 			const commitPromptLanguage = () => {
 				const stored = service?.getSnapshot().prefs.pluginSettings.git?.commitLanguage;
 				const preference = parseCommitLanguage(stored);
@@ -16634,67 +13068,30 @@ window.__ModuleLoader__.load({
 			const [worktrees, setWorktrees] = (0, react.useState)([]);
 			const [selectedWorktree, setSelectedWorktree] = (0, react.useState)();
 			const [repoRoot, setRepoRoot] = (0, react.useState)();
-			/**
-			* The scope the Graph section reads with: the session's, plus the selected
-			*  child repository once discovery picked one.
-			*/
 			const graphScope = (0, react.useMemo)(() => repoRoot === void 0 ? scope : {
 				...scope,
 				repoRoot
 			}, [scope, repoRoot]);
-			/**
-			* Every repository of the session workspace, kept once discovered: the
-			*  status of a SELECTED child reports only itself, so the selector's option
-			*  list cannot be re-derived from the current snapshot alone.
-			*/
 			const [repoChoices, setRepoChoices] = (0, react.useState)([]);
-			/** The full Repositories tree inventory from `git.repositories`. */
 			const [repositories, setRepositories] = (0, react.useState)([]);
 			const [branchNames, setBranchNames] = (0, react.useState)([]);
-			/**
-			* Bumped by every explicit refresh, the repo/worktree switch and the
-			*  branch switch: the commit graph (a child of the Graph section) re-reads
-			*  its own bounded page on each tick instead of duplicating status here.
-			*/
 			const [graphRefresh, setGraphRefresh] = (0, react.useState)(0);
 			const [changesOpen, setChangesOpen] = (0, react.useState)(true);
 			const [view, setView] = (0, react.useState)("working");
-			/** Bumped by the refresh button for the Branch and Last turn views, which read on their own. */
 			const [reviewRefresh, setReviewRefresh] = (0, react.useState)(0);
 			const [graphBranch, setGraphBranch] = (0, react.useState)({
 				mode: "auto",
 				ref: ""
 			});
 			const [graphBranches, setGraphBranches] = (0, react.useState)([]);
-			/**
-			* Author filter keyed by the checkout scope: a new session/repo/worktree
-			*  must not send the previous checkout's identity on its first render.
-			*/
 			const [graphAuthorSelection, setGraphAuthorSelection] = (0, react.useState)();
 			const [graphAuthors, setGraphAuthors] = (0, react.useState)([]);
 			const [graphOpen, setGraphOpen] = (0, react.useState)(true);
 			const [repositoriesOpen, setRepositoriesOpen] = (0, react.useState)(true);
-			/** Section weights of the changes/graph stack; kept in memory, the Git page has no settings key yet. */
 			const [sectionWeights, setSectionWeights] = (0, react.useState)({});
-			/**
-			* The open More Actions menu: the trigger's viewport corner (null = closed).
-			* Its repo/worktree rows carry nested submenus, which the primitives anchor
-			* with static CSS growing RIGHT of the card — past the right edge of this
-			* docked panel. This menu is button-anchored (no cursor point to publish),
-			* so open/close keeps the measured corner and hands it to the same flip
-			* mechanism as the file-tree row menu.
-			*/
 			const [moreMenu, setMoreMenu] = (0, react.useState)(null);
 			const moreOpen = moreMenu !== null;
 			const [branchOpen, setBranchOpen] = (0, react.useState)(false);
-			/**
-			* Commit drafts, one per scope: the Commit button asks only for a message
-			*  and a staged row, so a draft typed against another project would submit
-			*  verbatim under this one. Keyed rather than cleared on a scope swap, so a
-			*  kept-mounted tab shows a conversation its own message when it comes back
-			*  (#712) — bounded to the newest {@link COMMIT_DRAFT_CAP} scopes, because
-			*  that tab lives for the whole page.
-			*/
 			const [commitDrafts, setCommitDrafts] = (0, react.useState)({});
 			const draftWorktree = selectedWorktree === worktrees.find((entry) => entry.current)?.path ? "" : selectedWorktree ?? "";
 			const draftKey = `${scope.sessionId}\u0000${scope.cwd ?? ""}\u0000${repoRoot ?? ""}\u0000${draftWorktree}`;
@@ -16704,19 +13101,9 @@ window.__ModuleLoader__.load({
 			};
 			const [busy, setBusy] = (0, react.useState)(false);
 			const actionLock = (0, react.useRef)(null);
-			/**
-			* Whether a commit-message suggestion is being generated host-side (the
-			*  host streams the diff through the harness LLM — no agent is spawned).
-			*/
 			const [suggesting, setSuggesting] = (0, react.useState)(false);
-			/** The route the next suggestion would use, for the button's tooltip. */
 			const [commitModel, setCommitModel] = (0, react.useState)(void 0);
-			/**
-			* Whether a COMMIT is in flight (a subset of `busy`, which also covers
-			*  staging/checkout): the input reports it with its own busy label.
-			*/
 			const [committing, setCommitting] = (0, react.useState)(false);
-			/** The commit box grows with its text, up to the scroll cap below. */
 			const commitBoxRef = (0, react.useRef)(null);
 			(0, react.useLayoutEffect)(() => {
 				const box = commitBoxRef.current;
@@ -16731,59 +13118,24 @@ window.__ModuleLoader__.load({
 				changesOpen,
 				visible
 			]);
-			/** One footer status channel for generation and Git mutations. */
 			const [actionError, setActionError] = (0, react.useState)(null);
-			/** The lens-level error banner (refresh / branch switch / history paging). */
 			const [viewError, setViewError] = (0, react.useState)(null);
-			/** The open file-row context menu (cursor position for the portaled Menu). */
 			const [fileMenu, setFileMenu] = (0, react.useState)(null);
-			/** The open history-row context menu. */
 			const [historyMenu, setHistoryMenu] = (0, react.useState)(null);
-			/** The pending destructive action awaiting confirmation. */
 			const [confirm, setConfirm] = (0, react.useState)(null);
 			const [hooksRequest, setHooksRequest] = (0, react.useState)(null);
 			const [naming, setNaming] = (0, react.useState)(null);
-			const [stashOpen, setStashOpen] = (0, react.useState)(false);
-			/**
-			* Collapsed directory rows, keyed per GROUP + path: a directory that has
-			*  changes on both sides folds independently in each section (and the two
-			*  groups never fight over one key). Default: everything expanded.
-			*/
+			const [stashTarget, setStashTarget] = (0, react.useState)(null);
 			const [collapsed, setCollapsed] = (0, react.useState)(() => /* @__PURE__ */ new Set());
-			/**
-			* The selected checkout, readable synchronously by the refresh chain
-			*  without making every callback depend on the state it writes.
-			*/
 			const chosenPathRef = (0, react.useRef)(void 0);
-			/**
-			* The automatic preference for a dirty linked checkout runs ONCE per
-			*  scope: after it (or after any explicit user choice) a later re-list
-			*  must never yank the view off the checkout the user is working in.
-			*/
 			const autoSelectDone = (0, react.useRef)(false);
-			/**
-			* The scope and repo the git calls target, readable at call time: a repo
-			*  switch refreshes with the NEW root even before React re-renders.
-			*/
 			const scopeRef = (0, react.useRef)({
 				sessionId: scope.sessionId,
 				cwd: scope.cwd
 			});
 			const repoRootRef = (0, react.useRef)(void 0);
-			/**
-			* Bumped whenever the scope resets: a late response of the previous scope
-			*  can never publish rows into the new one.
-			*/
 			const scopeGen = (0, react.useRef)(0);
-			/**
-			* Bumped whenever the repository inventory resets or a newer load starts:
-			*  a late answer of the previous scope can never publish into the new one.
-			*/
 			const repositoriesGen = (0, react.useRef)(0);
-			/**
-			* The refresh chain's queue: a request landing while one runs is replayed
-			*  once after it settles — a manual refresh is never silently dropped.
-			*/
 			const gate = (0, react.useRef)({
 				inFlight: false,
 				queued: false,
@@ -16795,7 +13147,6 @@ window.__ModuleLoader__.load({
 					cwd: scope.cwd
 				};
 			}, [scope.sessionId, scope.cwd]);
-			/** The session scope every git call of this lens targets right now. */
 			const gitScopeNow = (0, react.useCallback)(() => {
 				const base = scopeRef.current;
 				return repoRootRef.current === void 0 ? { ...base } : {
@@ -16803,13 +13154,6 @@ window.__ModuleLoader__.load({
 					repoRoot: repoRootRef.current
 				};
 			}, []);
-			/**
-			* Load the Repositories tree's rows for the whole workspace. The inventory
-			*  is intentionally separate from the 2.5 s status poll: it spawns a few
-			*  probes per repository and is refreshed on explicit/non-silent refreshes
-			*  (mount, visibility, refresh, checkout and actions), not on every status
-			*  tick. A transient failure keeps the previous list.
-			*/
 			const loadRepositories = (0, react.useCallback)(async (signal) => {
 				const generation = ++repositoriesGen.current;
 				try {
@@ -16821,11 +13165,6 @@ window.__ModuleLoader__.load({
 					setRepositories(list);
 				} catch {}
 			}, []);
-			/**
-			* Label the generate button with the model the next suggestion would use.
-			*  Re-read whenever the panel becomes visible: the pinned route lives in the
-			*  side card settings, so a change made there lands on the next visit.
-			*/
 			const scopeSessionId = scope.sessionId;
 			const scopeCwd = scope.cwd;
 			(0, react.useEffect)(() => {
@@ -16860,13 +13199,6 @@ window.__ModuleLoader__.load({
 				visible,
 				poll: active
 			});
-			/**
-			* The last answer seen for THIS scope. While the lens is hidden the shared
-			*  store may forget the slot (nothing in the session is watching it, and the
-			*  store drops a slot whose last consumer left), so a RETAINED lens keeps
-			*  painting the rows it already had instead of flashing its loading state the
-			*  moment the user switches back. A scope change starts it over.
-			*/
 			const lastStatus = (0, react.useRef)({
 				key: "",
 				value: null
@@ -16878,14 +13210,16 @@ window.__ModuleLoader__.load({
 			};
 			if (status.snapshot !== null) lastStatus.current.value = status.snapshot;
 			const snapshot = status.snapshot ?? lastStatus.current.value;
+			const shown = writeTarget({
+				sessionId: scope.sessionId,
+				cwd: scope.cwd,
+				...repoRoot === void 0 ? {} : { repoRoot }
+			}, snapshot?.root, statusWorktree, selectedWorktree);
+			const shownRef = (0, react.useRef)(shown);
+			shownRef.current = shown;
 			const graphAuthor = graphAuthorSelection?.key === statusKey ? graphAuthorSelection.value : "";
 			const actualRoot = snapshot?.root;
 			const resolvedRepository = (actualRoot === void 0 ? void 0 : repoChoices.find((root) => sameRepoRoot(root, actualRoot))) ?? actualRoot;
-			/**
-			* The Repositories tree: host summaries once loaded, otherwise a minimal
-			*  snapshot-derived list so switching still works while the inventory loads
-			*  or if the route is temporarily unavailable.
-			*/
 			const treeRepositories = (0, react.useMemo)(() => {
 				if (repositories.length > 0) return repositories;
 				return repoChoices.map((root) => ({
@@ -16899,12 +13233,10 @@ window.__ModuleLoader__.load({
 				const roots = snapshot?.repositories;
 				if (roots !== void 0 && roots.length > 0) setRepoChoices(roots);
 			}, [snapshot]);
-			/** Select one checkout (or none) and remember the choice synchronously. */
 			const selectWorktree = (target) => {
 				chosenPathRef.current = target;
 				setSelectedWorktree(target);
 			};
-			/** Drop every checkout-derived surface before another one loads. */
 			const clearDerived = () => {
 				scopeGen.current += 1;
 				actionLock.current = null;
@@ -16922,10 +13254,6 @@ window.__ModuleLoader__.load({
 				setMoreMenu(null);
 				setBranchOpen(false);
 			};
-			/**
-			* Load the branch choices of one checkout; its history is the commit
-			*  graph's own business (the Graph section reads `git.graph` in pages).
-			*/
 			const loadTarget = (0, react.useCallback)(async (target) => {
 				const generation = scopeGen.current;
 				const gitScope = gitScopeNow();
@@ -16936,11 +13264,6 @@ window.__ModuleLoader__.load({
 				if (generation !== scopeGen.current || target !== chosenPathRef.current) return;
 				setBranchNames(branchResult.names);
 			}, [gitScopeNow]);
-			/**
-			* One listing pass: re-read the worktree inventory, apply the first-pass
-			*  automatic selection, then load the chosen checkout's derived surfaces.
-			*  The shared status store follows the same selection on its own.
-			*/
 			const runOnce = (0, react.useCallback)(async (silent, signal) => {
 				const generation = scopeGen.current;
 				if (!silent) loadRepositories(signal);
@@ -16979,7 +13302,6 @@ window.__ModuleLoader__.load({
 				loadRepositories,
 				loadTarget
 			]);
-			/** Run one refresh, replaying a request that arrives mid-flight exactly once. */
 			const refresh = (0, react.useCallback)(async (silent = false, signal) => {
 				const current = gate.current;
 				if (current.inFlight) {
@@ -17033,20 +13355,12 @@ window.__ModuleLoader__.load({
 				if (!rising) return;
 				refresh(false);
 			}, [visible]);
-			/**
-			* The inventory poll: a linked checkout created mid-session shows up
-			*  without a manual refresh (the status poll itself belongs to the store).
-			*/
 			const pollInventory = (0, react.useCallback)((signal) => refresh(true, signal), [refresh]);
 			usePolling(visible && active, pollInventory, {
 				intervalMs: WORKTREE_POLL_MS,
 				mode: "self-scheduling"
 			});
-			/** Lock one target's mutation and refresh even a partially failed sync. */
-			const runAction = async (action, failure = errorMessage, onSuccess, target = {
-				scope: gitScopeNow(),
-				worktree: selectedWorktree
-			}) => {
+			const runAction = async (action, failure = errorMessage, onSuccess, target = shown) => {
 				if (actionLock.current !== null) return;
 				const lock = Symbol();
 				actionLock.current = lock;
@@ -17078,21 +13392,16 @@ window.__ModuleLoader__.load({
 				}
 			};
 			const stageError = (reason) => t("changesStageFailed", { message: errorMessage(reason) });
-			/**
-			* The remote actions prepend their own label: git's message for a missing
-			*  upstream or a diverged branch says nothing about which button ran.
-			*/
 			const pushError = (reason) => `${t("pushError")}: ${errorMessage(reason)}`;
 			const pullError = (reason) => `${t("pullError")}: ${errorMessage(reason)}`;
-			const stageEntry = (path, staged, merge = false) => {
-				const gitScope = gitScopeNow();
-				const target = selectedWorktree;
+			const stageEntry = (path, staged, merge = false, at = shown) => {
+				const { scope: gitScope, worktree: target } = at;
 				const rows = staged ? stagedEntries : merge || mergeEntries.some((entry) => entry.path === path) ? mergeEntries : unstagedEntries;
 				const paths = mergeEntries.length === 0 ? [path] : rows.filter((entry) => path === void 0 || entry.path === path || entry.path.startsWith(`${path}/`)).map((entry) => entry.path);
 				runAction(async () => {
 					for (const selectedPath of paths) if (staged) await api.gitUnstage(gitScope, selectedPath, target);
 					else await api.gitStage(gitScope, selectedPath, target);
-				}, stageError);
+				}, stageError, void 0, at);
 			};
 			const stageAll = (staged, merge = false) => {
 				stageEntry(void 0, staged, merge);
@@ -17101,19 +13410,11 @@ window.__ModuleLoader__.load({
 				const message = commitMsg.trim();
 				if (!canCommit || actionLock.current) return;
 				setCommitting(true);
-				runAction(() => api.gitCommit(gitScopeNow(), message, selectedWorktree), errorMessage, () => {
+				runAction(() => api.gitCommit(shown.scope, message, shown.worktree), errorMessage, () => {
 					writeDraft("");
 				});
 			};
-			/**
-			* The generate button's label/tooltip: names the model when one resolves,
-			*  so the user knows which provider the draft will run on.
-			*/
 			const generateLabel = commitModel === void 0 ? t("generateCommitMessage") : t("generateCommitMessageWith", { model: commitModel });
-			/**
-			* Ask the host to draft a commit message from the pending changes, then
-			*  fill the message box (still editable; regenerating is allowed).
-			*/
 			const suggestMessage = async () => {
 				if (actionLock.current !== null || entries.length === 0) return;
 				const lock = Symbol();
@@ -17122,7 +13423,7 @@ window.__ModuleLoader__.load({
 				setSuggesting(true);
 				setActionError(null);
 				try {
-					const { message } = await api.gitSuggestMessage(gitScopeNow(), commitPromptLanguage(), selectedWorktree);
+					const { message } = await api.gitSuggestMessage(shown.scope, commitPromptLanguage(), shown.worktree);
 					if (generation === scopeGen.current) writeDraft(message);
 				} catch (reason) {
 					if (generation !== scopeGen.current) return;
@@ -17135,27 +13436,20 @@ window.__ModuleLoader__.load({
 					}
 				}
 			};
-			/**
-			* Push the selected checkout's branch. Local commits and the remote ride the
-			*  SAME status line as every other git action — the failures share one cause
-			*  (no upstream, auth, divergence), so a second error channel would only
-			*  split the user's attention.
-			*/
 			const push = () => {
-				runAction(() => api.gitPush(gitScopeNow(), selectedWorktree), pushError);
+				runAction(() => api.gitPush(shown.scope, shown.worktree), pushError);
 			};
-			/** Pull into the selected checkout (fast-forward only host-side). */
 			const pull = () => {
-				runAction(() => api.gitPull(gitScopeNow(), selectedWorktree), pullError);
+				runAction(() => api.gitPull(shown.scope, shown.worktree), pullError);
 			};
 			const createBranch = () => {
-				const gitScope = gitScopeNow();
+				const { scope: gitScope, worktree } = shown;
 				setNaming({
 					title: t("gitBranchCreate"),
 					confirmLabel: t("gitBranchCreateConfirm"),
 					value: "",
 					onConfirm: (name) => {
-						runAction(() => api.gitBranchCreate(gitScope, name, selectedWorktree));
+						runAction(() => api.gitBranchCreate(gitScope, name, worktree));
 					}
 				});
 			};
@@ -17171,7 +13465,7 @@ window.__ModuleLoader__.load({
 				}
 			};
 			const createWorktree = () => {
-				const gitScope = gitScopeNow();
+				const { scope: gitScope, worktree } = shown;
 				setNaming({
 					title: t("gitWorktreeCreate"),
 					description: t("gitWorktreeCreateDesc"),
@@ -17181,14 +13475,14 @@ window.__ModuleLoader__.load({
 					onConfirm: (name, open) => {
 						const generation = scopeGen.current;
 						runAction(async () => {
-							const { path } = await api.gitWorktreeAdd(gitScope, name, selectedWorktree);
+							const { path } = await api.gitWorktreeAdd(gitScope, name, worktree);
 							if (canOpenSession && open && generation === scopeGen.current) await openSession(path);
 						});
 					}
 				});
 			};
 			const removeWorktree = (target) => {
-				const gitScope = gitScopeNow();
+				const gitScope = shown.scope;
 				runConfirmed({
 					title: t("gitWorktreeRemove"),
 					description: t("gitWorktreeRemoveDesc", {
@@ -17200,32 +13494,31 @@ window.__ModuleLoader__.load({
 				});
 			};
 			const renameBranch = () => {
-				const gitScope = gitScopeNow();
+				const { scope: gitScope, worktree } = shown;
 				setNaming({
 					title: t("gitBranchRename"),
 					confirmLabel: t("gitBranchRenameConfirm"),
 					value: branch,
 					onConfirm: (name) => {
-						runAction(() => api.gitBranchRename(gitScope, branch, name, selectedWorktree));
+						runAction(() => api.gitBranchRename(gitScope, branch, name, worktree));
 					}
 				});
 			};
 			const deleteBranch = (name) => {
-				const gitScope = gitScopeNow();
+				const { scope: gitScope, worktree } = shown;
 				runConfirmed({
 					title: t("gitBranchDelete"),
 					description: t("gitBranchDeleteDesc", { branch: name }),
 					confirmLabel: t("gitBranchDelete"),
-					onConfirm: () => api.gitBranchDelete(gitScope, name, selectedWorktree)
+					onConfirm: () => api.gitBranchDelete(gitScope, name, worktree)
 				});
 			};
-			/** Names the commit first, because it is the one that changes. */
 			const amend = async () => {
-				const gitScope = gitScopeNow();
+				const { scope: gitScope, worktree } = shown;
 				const generation = scopeGen.current;
 				const message = commitMsg.trim();
 				try {
-					const { subject } = await api.gitCommitInfo(gitScope, "HEAD", selectedWorktree);
+					const { subject } = await api.gitCommitInfo(gitScope, "HEAD", worktree);
 					if (generation !== scopeGen.current) return;
 					runConfirmed({
 						title: t("gitAmend"),
@@ -17239,7 +13532,7 @@ window.__ModuleLoader__.load({
 						}),
 						confirmLabel: t("gitAmend"),
 						onConfirm: async () => {
-							await api.gitAmend(gitScope, message === "" ? void 0 : message, selectedWorktree);
+							await api.gitAmend(gitScope, message === "" ? void 0 : message, worktree);
 							if (message !== "" && generation === scopeGen.current) writeDraft("");
 						}
 					});
@@ -17248,18 +13541,17 @@ window.__ModuleLoader__.load({
 				}
 			};
 			const abortOperation = (operation) => {
-				const gitScope = gitScopeNow();
+				const { scope: gitScope, worktree } = shown;
 				runConfirmed({
 					title: t("gitAbort", { operation }),
 					description: t("gitAbortDesc", { operation }),
 					confirmLabel: t("gitAbort", { operation }),
-					onConfirm: () => api.gitAbort(gitScope, operation, selectedWorktree)
+					onConfirm: () => api.gitAbort(gitScope, operation, worktree)
 				});
 			};
 			const sync = () => {
 				if (!canSync) return;
-				const gitScope = gitScopeNow();
-				const target = selectedWorktree;
+				const { scope: gitScope, worktree: target } = shown;
 				runAction(async () => {
 					try {
 						await api.gitPull(gitScope, target);
@@ -17273,11 +13565,6 @@ window.__ModuleLoader__.load({
 					}
 				});
 			};
-			/**
-			* Switching the selected checkout changes which rows are legitimate to act
-			*  on: clear the derived surfaces before the asynchronous refresh resolves
-			*  so a stale history row can never run over the new checkout's repository.
-			*/
 			const chooseWorktree = (target) => {
 				if (target === chosenPathRef.current) return;
 				autoSelectDone.current = true;
@@ -17285,12 +13572,6 @@ window.__ModuleLoader__.load({
 				clearDerived();
 				refresh(false);
 			};
-			/**
-			* Switching the selected child repository: both the inventory and the
-			*  status key follow the new root, and exactly ONE full refresh runs. The
-			*  checkout choice resets to the new repository's current one — an explicit
-			*  user choice never triggers the automatic linked-checkout preference.
-			*/
 			const chooseRepo = (target) => {
 				if (target === repoRoot) return;
 				autoSelectDone.current = true;
@@ -17314,7 +13595,7 @@ window.__ModuleLoader__.load({
 				setBusy(true);
 				setViewError(null);
 				try {
-					await api.gitCheckout(gitScopeNow(), branch, selectedWorktree);
+					await api.gitCheckout(shown.scope, branch, shown.worktree);
 					invalidateGitStatus(scope.sessionId);
 					if (generation === scopeGen.current) await refresh(false);
 				} catch (reason) {
@@ -17326,11 +13607,6 @@ window.__ModuleLoader__.load({
 					}
 				}
 			};
-			/**
-			* Switch one repository row's branch (a child repository included) without
-			*  changing the active repository; the same busy lock and refresh chain as
-			*  the footer checkout keep every derived surface in step.
-			*/
 			const checkoutRepository = async (root, branch) => {
 				if (actionLock.current !== null) return;
 				const lock = Symbol();
@@ -17354,10 +13630,6 @@ window.__ModuleLoader__.load({
 					}
 				}
 			};
-			/**
-			* Sync (pull --ff-only, then push) one repository row; failures land on the
-			*  shared footer status line, matching the lens's other remote actions.
-			*/
 			const syncRepository = (repo) => {
 				const targetScope = {
 					...scopeRef.current,
@@ -17379,7 +13651,6 @@ window.__ModuleLoader__.load({
 					worktree: void 0
 				});
 			};
-			/** Publish an unpushed branch row (`git push --set-upstream`). */
 			const publishRepository = (repo) => {
 				const targetScope = {
 					...scopeRef.current,
@@ -17390,35 +13661,26 @@ window.__ModuleLoader__.load({
 					worktree: void 0
 				});
 			};
-			/** Run one destructive operation after the confirm dialog, then refresh. */
-			const runConfirmed = (confirmState) => {
-				setConfirm(confirmState);
+			const runConfirmed = (confirmState, target = shown) => {
+				setConfirm({
+					...confirmState,
+					target
+				});
 			};
 			const confirmPending = () => {
 				const pending = confirm;
 				if (pending === null) return;
 				setConfirm(null);
-				runAction(pending.onConfirm);
+				runAction(pending.onConfirm, errorMessage, void 0, pending.target);
 			};
-			/**
-			* Arm the confirmation for one unstaged row's discard. The same dialog the
-			*  row menu arms: a destructive worktree write always asks first, and the
-			*  description names the path and says the change is not recoverable.
-			*/
 			const discardEntry = (node) => {
 				runConfirmed({
 					title: t("discardTitle"),
 					description: t("discardDesc", { path: node.path }),
 					confirmLabel: t("discard"),
-					onConfirm: () => api.gitDiscard(gitScopeNow(), node.path, selectedWorktree)
+					onConfirm: () => api.gitDiscard(shown.scope, node.path, shown.worktree)
 				});
 			};
-			/**
-			* Confirm and discard a group's or folder's tracked worktree changes one
-			*  path at a time. A folder action must not let `git checkout -- <dir>` walk
-			*  over unmerged entries, untracked paths, or changes that are not in this
-			*  list: each path goes through the same single-file route as a row.
-			*/
 			const discardPaths = (paths, description, confirmLabel) => {
 				if (paths.length === 0) return;
 				runConfirmed({
@@ -17426,13 +13688,11 @@ window.__ModuleLoader__.load({
 					description,
 					confirmLabel,
 					onConfirm: async () => {
-						const gitScope = gitScopeNow();
-						const target = selectedWorktree;
+						const { scope: gitScope, worktree: target } = shown;
 						for (const path of paths) await api.gitDiscard(gitScope, path, target);
 					}
 				});
 			};
-			/** Copy `text` to the clipboard (best-effort; no visual feedback needed — the menu closes). */
 			const copy = (text) => {
 				(0, _deepseek_ai_dsh_client_ui_primitives_client.writeClipboard)(text);
 			};
@@ -17441,11 +13701,11 @@ window.__ModuleLoader__.load({
 				event.stopPropagation();
 				setHistoryMenu({
 					entry,
+					at: shownRef.current,
 					x: event.clientX,
 					y: event.clientY
 				});
 			};
-			/** The preview ref for one commit. */
 			const commitRefOf = (entry) => ({
 				kind: "commit",
 				hash: entry.hash,
@@ -17454,10 +13714,9 @@ window.__ModuleLoader__.load({
 				worktree: selectedWorktree,
 				repoRoot
 			});
-			/** Whether a worktree row is the one currently previewed. */
 			const isPreviewedWorktree = (path, staged) => {
 				if (selectedRef === null || selectedRef.kind !== "worktree") return false;
-				return selectedRef.path === path && selectedRef.staged === staged && (selectedRef.worktree ?? "") === (selectedWorktree ?? "") && (selectedRef.repoRoot ?? "") === (repoRoot ?? snapshot?.root ?? "");
+				return selectedRef.path === path && selectedRef.staged === staged && (selectedRef.worktree ?? "") === (shown.worktree ?? "") && (selectedRef.repoRoot ?? "") === (shown.scope.repoRoot ?? snapshot?.root ?? "");
 			};
 			const entries = snapshot?.entries ?? NO_ENTRIES;
 			const contentKey = (0, react.useMemo)(() => entriesKey(entries), [entries]);
@@ -17481,10 +13740,6 @@ window.__ModuleLoader__.load({
 			}, [contentKey]);
 			const unstagedTotal = (0, react.useMemo)(() => sumLineCounts(unstagedTree), [unstagedTree]);
 			const stagedTotal = (0, react.useMemo)(() => sumLineCounts(stagedTree), [stagedTree]);
-			/**
-			* Discard every discardable change under one folder row (only the unstaged
-			*  group's rows reach this; the dialog names the folder and the count).
-			*/
 			const discardFolderEntry = (folder) => {
 				const paths = discardablePaths(unstagedTree, false).filter((path) => path.startsWith(`${folder}/`));
 				discardPaths(paths, t("discardFolderDesc", {
@@ -17492,7 +13747,6 @@ window.__ModuleLoader__.load({
 					count: paths.length
 				}), t("discard"));
 			};
-			/** Discard every discardable change in the unstaged group at once. */
 			const discardAllEntry = (paths) => {
 				discardPaths(paths, t("discardAllDesc", { count: paths.length }), t("discardAll"));
 			};
@@ -17508,10 +13762,6 @@ window.__ModuleLoader__.load({
 			});
 			const canSync = isRepo && !busy && !suggesting && branch !== "" && snapshot?.detached !== true && snapshot?.upstream !== void 0 && snapshot.ahead !== void 0 && snapshot.behind !== void 0 && snapshot.operation === void 0 && mergeEntries.length === 0;
 			const syncLabel = snapshot?.detached === true || branch === "" ? t("gitDetached") : snapshot?.upstream === void 0 ? t("gitNoUpstream") : snapshot.ahead === void 0 || snapshot.behind === void 0 ? t("gitSyncUnavailable") : `${t("gitSync")}: ${snapshot.upstream} · ${snapshot.behind}↓ ${snapshot.ahead}↑`;
-			/**
-			* Fold or unfold one directory row (keyed per group, see `collapsed`).
-			*  Stable: it is a memoized row's prop.
-			*/
 			const toggleDir = (0, react.useCallback)((key) => {
 				setCollapsed((current) => {
 					const next = new Set(current);
@@ -17520,11 +13770,6 @@ window.__ModuleLoader__.load({
 					return next;
 				});
 			}, []);
-			/**
-			* The latest-value holder for the actions a memoized row calls: a row's
-			*  props must keep their identity across polls, so these callbacks read the
-			*  current closures through the ref instead of closing over them.
-			*/
 			const rowActions = (0, react.useRef)({
 				preview: (_node, _staged) => {},
 				stage: (_path, _staged, _merge) => {},
@@ -17534,7 +13779,7 @@ window.__ModuleLoader__.load({
 			(0, react.useEffect)(() => {
 				rowActions.current = {
 					preview: (node, staged) => {
-						onPreview(worktreeRefOf(node.path, isUntrackedStatus(node.status), staged, chosenPathRef.current, repoRootRef.current ?? snapshot?.root));
+						onPreview(worktreeRefOf(node.path, isUntrackedStatus(node.status), staged, shown.worktree, shown.scope.repoRoot ?? snapshot?.root));
 					},
 					stage: (path, staged, merge) => {
 						stageEntry(path, staged, merge);
@@ -17547,7 +13792,6 @@ window.__ModuleLoader__.load({
 					}
 				};
 			});
-			/** Stable row callbacks (see rowActions). */
 			const previewFile = (0, react.useCallback)((node, staged) => {
 				rowActions.current.preview(node, staged);
 			}, []);
@@ -17567,11 +13811,11 @@ window.__ModuleLoader__.load({
 					path: node.path,
 					staged,
 					untracked: isUntrackedStatus(node.status),
+					at: shownRef.current,
 					x: event.clientX,
 					y: event.clientY
 				});
 			}, []);
-			/** Indent the content, not its container: hover and selection stay full-width. */
 			const renderFile = (node, staged, depth = 0) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FileRow$1, {
 				row: node,
 				depth,
@@ -17863,13 +14107,10 @@ window.__ModuleLoader__.load({
 																setMoreMenu(null);
 																if (id === "push") push();
 																else if (id === "pull") pull();
-																else if (id === "fetch") runAction(() => api.gitFetch(gitScopeNow(), selectedWorktree), (reason) => `${t("gitFetchError")}: ${errorMessage(reason)}`);
+																else if (id === "fetch") runAction(() => api.gitFetch(shown.scope, shown.worktree), (reason) => `${t("gitFetchError")}: ${errorMessage(reason)}`);
 																else if (id === "amend") amend();
-																else if (id === "stashes") setStashOpen(true);
-																else if (id === "hooks") setHooksRequest({
-																	scope: gitScopeNow(),
-																	worktree: selectedWorktree
-																});
+																else if (id === "stashes") setStashTarget(shown);
+																else if (id === "hooks") setHooksRequest(shown);
 																else if (id === "branch-create") createBranch();
 																else if (id === "branch-rename") renameBranch();
 																else if (id.startsWith("delete:")) deleteBranch(id.slice(7));
@@ -18209,7 +14450,7 @@ window.__ModuleLoader__.load({
 								return;
 							}
 							if (id === "stage") {
-								stageEntry(target.path, target.staged);
+								stageEntry(target.path, target.staged, false, target.at);
 								return;
 							}
 							if (id === "discard") {
@@ -18217,8 +14458,8 @@ window.__ModuleLoader__.load({
 									title: t("discardTitle"),
 									description: t("discardDesc", { path: target.path }),
 									confirmLabel: t("discard"),
-									onConfirm: () => api.gitDiscard(gitScopeNow(), target.path, selectedWorktree)
-								});
+									onConfirm: () => api.gitDiscard(target.at.scope, target.path, target.at.worktree)
+								}, target.at);
 								return;
 							}
 							if (id === "relative") {
@@ -18301,16 +14542,16 @@ window.__ModuleLoader__.load({
 									title: t("revertTitle"),
 									description: t("revertDesc", { subject: target.entry.subject }),
 									confirmLabel: t("revertCommit"),
-									onConfirm: () => api.gitRevert(gitScopeNow(), target.entry.hashFull, selectedWorktree)
-								});
+									onConfirm: () => api.gitRevert(target.at.scope, target.entry.hashFull, target.at.worktree)
+								}, target.at);
 								return;
 							}
 							if (id === "cherryPick") runConfirmed({
 								title: t("cherryPickTitle"),
 								description: t("cherryPickDesc", { subject: target.entry.subject }),
 								confirmLabel: t("cherryPickCommit"),
-								onConfirm: () => api.gitCherryPick(gitScopeNow(), target.entry.hashFull, selectedWorktree)
-							});
+								onConfirm: () => api.gitCherryPick(target.at.scope, target.entry.hashFull, target.at.worktree)
+							}, target.at);
 						},
 						portal: true,
 						compact: true,
@@ -18333,30 +14574,29 @@ window.__ModuleLoader__.load({
 							setNaming(null);
 						}
 					}),
-					stashOpen && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(StashDialog, {
-						scope: gitScopeNow(),
-						worktree: selectedWorktree,
+					stashTarget !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(StashDialog, {
+						scope: stashTarget.scope,
+						worktree: stashTarget.worktree,
 						dirty: entries.length > 0,
 						onClose: () => {
-							setStashOpen(false);
+							setStashTarget(null);
 						},
 						onStash: (message, untracked) => {
-							setStashOpen(false);
-							runAction(() => api.gitStash(gitScopeNow(), message, untracked, selectedWorktree));
+							setStashTarget(null);
+							runAction(() => api.gitStash(stashTarget.scope, message, untracked, stashTarget.worktree), errorMessage, void 0, stashTarget);
 						},
 						onApply: (stash) => {
-							setStashOpen(false);
-							runAction(() => api.gitStashApply(gitScopeNow(), stash.id, selectedWorktree));
+							setStashTarget(null);
+							runAction(() => api.gitStashApply(stashTarget.scope, stash.id, stashTarget.worktree), errorMessage, void 0, stashTarget);
 						},
 						onDrop: (stash) => {
-							setStashOpen(false);
-							const gitScope = gitScopeNow();
+							setStashTarget(null);
 							runConfirmed({
 								title: t("gitStashDropTitle"),
 								description: t("gitStashDropDesc", { message: stash.message }),
 								confirmLabel: t("gitStashDrop"),
-								onConfirm: () => api.gitStashDrop(gitScope, stash.id, selectedWorktree)
-							});
+								onConfirm: () => api.gitStashDrop(stashTarget.scope, stash.id, stashTarget.worktree)
+							}, stashTarget);
 						}
 					}),
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(ConfirmDialog, {
@@ -18377,15 +14617,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/session-lens.tsx
-		/**
-		* The session lens of the changes tab: agent truth — every file the model
-		* read, wrote, or edited in this session, one operation per row, newest first,
-		* with kind filters. Clicking an op previews it in the tab's shared bottom
-		* pane (see {@link DiffPane}): writes and edits as line diffs, reads as a
-		* line-numbered content view, failures as their real error text. The ops
-		* arrive pre-folded from the tab (which owns the event poll); this
-		* component is purely presentational.
-		*/
 		const KIND_LABEL = {
 			read: "changesRead",
 			write: "changesWrite",
@@ -18497,46 +14728,9 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/changes-tab.tsx
-		/**
-		* The unified changes tab: one tab, two lenses on "what changed?" — Git
-		* (repository truth: staged/unstaged files, commit box, history) and the
-		* session round (agent truth: every file the model read, wrote, or edited).
-		* A 36px header carries the underline lens tabs — the host conversation
-		* page's strip, drawn from theme tokens in this tab's own sheet — and the
-		* current lens's refresh action; both lenses preview their selections in a
-		* shared resizable bottom pane ({@link DiffPane}), and git targets expand into the
-		* dedicated diff tab docked in the workbench's diff pane. The bottom pane is
-		* ONE region with a tab strip when a Git Graph commit supplies a second view:
-		* `details` (that commit's card, {@link CommitDetails}) and `diff` (the shared
-		* preview). Every other preview — a worktree file, a history row, a session op
-		* — keeps the pane diff-only, exactly as before. The active lens, the pane
-		* height and the pane tab persist in the tab's meta, so the tab reopens
-		* exactly where it was left.
-		*
-		* The session events ride the host's `changes.ops` route (the client runtime
-		* exposes no event-log face): the tab pulls the delta past its cursor and
-		* folds it into ops, and publishes the op count to a module-level cache the
-		* tab-strip badge reads. The pull is one catch-up whenever the tab becomes
-		* visible and then a cadence ONLY while the session lens is on screen — the
-		* git lens has no use for the session event log (and the shared git-status
-		* store owns its own poller).
-		*/
-		/** The default preview pane height (px) before the first drag. */
 		const PANE_HEIGHT_DEFAULT = 300;
-		/**
-		* Cap on accumulated events: the lens shows the recent window, not eternity
-		*  (the host enforces the same bound per response).
-		*/
 		const EVENTS_CAP = 4e3;
-		/**
-		* Live op count per session: the tab's poller writes, the badge reads (a
-		*  badge cannot fetch — it must resolve synchronously during render).
-		*/
 		const opCounts = /* @__PURE__ */ new Map();
-		/**
-		* The session's traced-op count as of the last poll (undefined before the
-		*  tab has ever pulled; 0 hides the badge pill).
-		*/
 		function opCountOf(sessionId) {
 			return opCounts.get(sessionId);
 		}
@@ -18545,16 +14739,7 @@ window.__ModuleLoader__.load({
 			const lensId = (0, react.useId)();
 			const [lens, setLens] = (0, react.useState)(meta.lens === "session" ? "session" : "git");
 			const [selection, setSelection] = (0, react.useState)(null);
-			/**
-			* The Git Graph's selected commit (its card + the ref tones it needs), or
-			*  null while nothing is selected there. Null keeps the pane diff-only.
-			*/
 			const [graphDetails, setGraphDetails] = (0, react.useState)(null);
-			/**
-			* The pane's active tab: null only before anything picks one, so the FIRST
-			*  graph commit lands on `details` while a tab already chosen (including one
-			*  restored from the meta) is kept — the `diff` default with no strip.
-			*/
 			const [bottomTab, setBottomTab] = (0, react.useState)(meta.paneTab === "details" || meta.paneTab === "content" || meta.paneTab === "diff" ? meta.paneTab : null);
 			const [paneHeight, setPaneHeight] = (0, react.useState)(() => clampPaneHeight(typeof meta.previewH === "number" ? meta.previewH : PANE_HEIGHT_DEFAULT));
 			const eventsRef = (0, react.useRef)([]);
@@ -18562,12 +14747,6 @@ window.__ModuleLoader__.load({
 			const seqRef = (0, react.useRef)(-1);
 			const primedRef = (0, react.useRef)(false);
 			const pollGen = (0, react.useRef)(0);
-			/**
-			* One delta request in flight at a time (the poller is fixed-interval, so a
-			*  slow host would otherwise run two pulls over the same cursor and append
-			*  the same delta twice). A pull that arrives while one is running is a
-			*  no-op: the in-flight answer already carries everything up to now.
-			*/
 			const pullingRef = (0, react.useRef)(false);
 			const [opsError, setOpsError] = (0, react.useState)(false);
 			const [tick, setTick] = (0, react.useState)(0);
@@ -18616,10 +14795,6 @@ window.__ModuleLoader__.load({
 			}, [visible, pull]);
 			usePolling(visible && lens === "session", pull, { intervalMs: 2500 });
 			const ops = opsRef.current;
-			/**
-			* The preview target of the current selection, re-derived every render so
-			*  an op that settled (or fell out of the window) is reflected immediately.
-			*/
 			const previewTarget = (0, react.useMemo)(() => {
 				if (selection === null) return null;
 				if (selection.kind === "git") return selection;
@@ -18632,27 +14807,17 @@ window.__ModuleLoader__.load({
 					prior: knownContentBefore(ops, selection.path, op)
 				};
 			}, [selection, ops]);
-			/** Persist a meta patch onto the tab (lens choice, pane height, pane tab). */
 			const patchMeta = (patch) => {
 				ctx.get("betterSidebar")?.updateTab(tab.id, { meta: {
 					...tab.meta ?? {},
 					...patch
 				} }, scope.sessionId);
 			};
-			/**
-			* Switch the bottom pane's tab (a strip click) and persist the choice
-			*  beside lens / previewH, so the pane reopens on the same view.
-			*/
 			const chooseBottomTab = (next) => {
 				if (next === bottomTab) return;
 				setBottomTab(next);
 				patchMeta({ paneTab: next });
 			};
-			/**
-			* The graph lens's selected commit, or null. Its arrival is what arms the
-			*  pane's two-tab strip, and the FIRST one of a tab's life lands on `details`
-			*  (the graph's own card); a tab the user already worked on keeps its tab.
-			*/
 			const reportGraphDetails = (selection) => {
 				setGraphDetails(selection);
 				if (selection !== null && bottomTab === null) chooseBottomTab("details");
@@ -18662,7 +14827,6 @@ window.__ModuleLoader__.load({
 				setLens(next);
 				patchMeta({ lens: next });
 			};
-			/** Preview one git change (worktree file or commit) from the Git lens. */
 			const previewGit = (ref) => {
 				setSelection({
 					kind: "git",
@@ -18670,21 +14834,12 @@ window.__ModuleLoader__.load({
 				});
 				chooseBottomTab("diff");
 			};
-			/**
-			* Preview one commit from the GRAPH lens: the pane stays on whatever tab
-			*  the user is on (the default is decided when the entry arrives).
-			*/
 			const previewGraphCommit = (ref) => {
 				setSelection({
 					kind: "git",
 					ref
 				});
 			};
-			/**
-			* Preview one session op by callId (the tab re-derives it each render). A
-			*  READ lands on the content tab — nothing changed, so there is no diff —
-			*  a write/edit lands on the diff.
-			*/
 			const previewOp = (path, op) => {
 				setSelection({
 					kind: "op",
@@ -18693,10 +14848,6 @@ window.__ModuleLoader__.load({
 				});
 				chooseBottomTab(op.kind === "read" ? "content" : "diff");
 			};
-			/**
-			* Expand the current git preview into the dedicated diff tab, docked
-			*  into the workbench's diff pane.
-			*/
 			const expandPreview = () => {
 				if (previewTarget?.kind !== "git") return;
 				onOpenDiff?.(diffTabOf(previewTarget.ref));
@@ -18822,14 +14973,6 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
-		/**
-		* The `details` tab's body for ANY previewed commit. The graph page carries a
-		* commit's full metadata for the rows it loaded, but a history row does not —
-		* and the graph's selection can be stale while another commit is previewed.
-		* So: use the graph entry only when it IS this commit, otherwise ask the host
-		* for the same shape (`git.commit-info`). The file list and its counts ride in
-		* from the pane's patch parse, which is what makes the card complete.
-		*/
 		function CommitDetailsBody(props) {
 			const commit = props.commitRef !== null && props.commitRef.kind === "commit" ? props.commitRef : null;
 			const graph = props.graph !== null && commit !== null && props.graph.entry.hashFull === commit.hashFull ? props.graph : null;
@@ -18918,18 +15061,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/diff-tab.tsx
-		/**
-		* The diff tab: one change opened from the changes tab, like VSCode's diff
-		* editor. A worktree ref loads the file's unified diff (`git diff`, staged or
-		* not; untracked files — which git diff never covers — render as a full-file
-		* addition from their content), a commit ref loads the commit's full patch
-		* (`git.show`-style). The header carries a refresh button because the tab
-		* stays mounted while the changes tab's staging/discard operations change the
-		* very content it shows. Loading IS the shared `useGitDiffTarget` hook (the
-		* changes tab's inline preview runs the same one, so the staged-side and
-		* untracked fallbacks and the per-file fold cache cannot drift apart);
-		* rendering goes through the shared {@link DiffFiles} renderer.
-		*/
 		function DiffTab(props) {
 			const { ctx, scope, diff } = props;
 			const comment = {
@@ -19281,22 +15412,10 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/shared/fs-batch.ts
-		/** Row bound of one `fs.existing` request. A dropped folder may hold more, so the client splits on it. */
 		const UPLOAD_CHECK_MAX_PATHS = 1e3;
-		/**
-		* Host directory listing lifetime. A reconnect may have missed invalidations
-		* during the outage, so its catch-up read must outlive a pre-reconnect entry.
-		*/
 		const DIRECTORY_CACHE_TTL_MS = 1500;
 		//#endregion
 		//#region src/client/shell/icons.tsx
-		/**
-		* Icons the sidebar needs beyond the primitives set: the bottom-workbench
-		* toggle and the settings-page / file-viewer glyphs. Per-tab icons live on
-		* the tab descriptors (`descriptor.icon`), not in a type-keyed switch — the
-		* icon mapping was registry-ized with the tab types.
-		*/
-		/** Bottom toggle: reuse the native panel glyph, rotated toward the bottom. */
 		function IconPanelBottomOutline16({ size = 16, className }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 				className,
@@ -19309,11 +15428,6 @@ window.__ModuleLoader__.load({
 				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconPanelLeftOutlineRegular, { size })
 			});
 		}
-		/**
-		* Settings-navigation glyph for the "Side card" section. The shell asks for a
-		* square edge and tints the SVG with `currentColor`, so this stays a plain
-		* two-tone outline mark: the side panel plus the two rails it docks against.
-		*/
 		function IconSideCardNav({ size = 16, className }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
 				width: size,
@@ -19351,10 +15465,6 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
-		/**
-		* Upload glyph in the app's outline style: an arrow rising into a tray
-		*  (the file-manager "upload into the workspace" action).
-		*/
 		function IconUploadOutline16({ size = 16, className }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
 				width: size,
@@ -19377,7 +15487,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/** Markdown viewer glyph: the classic "M with a down arrow" badge. */
 		function IconMarkdownOutline16({ size = 16, className }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
 				width: size,
@@ -19403,7 +15512,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/** HTML viewer glyph: a document frame with a "‹/›" tag pair. */
 		function IconHtmlOutline16({ size = 16, className }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
 				width: size,
@@ -19435,13 +15543,6 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
-		/**
-		* Visual Studio Code brand mark for the file-tree "open with" menu. The
-		* path is the Simple Icons `visualstudiocode` glyph (CC0 1.0,
-		* simple-icons@11.0.0 — later releases dropped it over Microsoft's brand
-		* policy, so it is inlined here rather than pulled from react-icons),
-		* rendered monochrome via currentColor to follow the active skin.
-		*/
 		function IconVscode16({ size = 16, className }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("svg", {
 				width: size,
@@ -19453,7 +15554,6 @@ window.__ModuleLoader__.load({
 				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", { d: "M23.15 2.587L18.21.21a1.494 1.494 0 0 0-1.705.29l-9.46 8.63-4.12-3.128a.999.999 0 0 0-1.276.057L.327 7.261A1 1 0 0 0 .326 8.74L3.899 12 .326 15.26a1 1 0 0 0 .001 1.479L1.65 17.94a.999.999 0 0 0 1.276.057l4.12-3.128 9.46 8.63a1.492 1.492 0 0 0 1.704.29l4.942-2.377A1.5 1.5 0 0 0 24 20.06V3.939a1.5 1.5 0 0 0-.85-1.352zm-5.146 14.861L10.826 12l7.178-5.448v10.896z" })
 			});
 		}
-		/** Image viewer glyph: a photo frame with a horizon and a sun. */
 		function IconImageOutline16({ size = 16, className }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
 				width: size,
@@ -19489,10 +15589,6 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
-		/**
-		* Zoom-out glyph: the minus half of the zoom pair (the plus comes from the
-		*  primitives set, which has no minus).
-		*/
 		function IconMinusOutline16({ size = 16, className }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("svg", {
 				width: size,
@@ -19509,11 +15605,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		/**
-		* The measurement mark itself: one segment, a perpendicular boundary rule near
-		* each end, and a dot on each end. Both distance icons render THIS drawing —
-		* the single-axis one only rotates it — so the pair never drifts apart.
-		*/
 		const MeasureSegmentGlyph = /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
 			/* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
 				d: "M4.2 11.8 11.8 4.2",
@@ -19540,10 +15631,6 @@ window.__ModuleLoader__.load({
 				fill: "currentColor"
 			})
 		] });
-		/**
-		* Single-axis distance glyph: the same drawing as the two-axis icon, rotated
-		* 45° around the canvas center so the segment stands upright.
-		*/
 		function IconMeasureAxisOutline16({ size = 16, className }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("svg", {
 				width: size,
@@ -19558,7 +15645,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		/** Two-axis distance glyph: a diagonal segment between two end ticks. */
 		function IconMeasureLineOutline16({ size = 16, className }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("svg", {
 				width: size,
@@ -19570,7 +15656,6 @@ window.__ModuleLoader__.load({
 				children: MeasureSegmentGlyph
 			});
 		}
-		/** Delete-one-measurement glyph: an eraser on a baseline. */
 		function IconEraseOutline16({ size = 16, className }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
 				width: size,
@@ -19605,10 +15690,6 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
-		/**
-		* Pan glyph: an open hand (the primitives set has no hand). The 24-unit
-		* viewBox keeps the finger outlines readable at the 14px toolbar size.
-		*/
 		function IconHandOutline16({ size = 16, className }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
 				width: size,
@@ -19649,7 +15730,6 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
-		/** Select / move measurement glyph: a crisp pointer arrow. */
 		function IconSelectOutline16({ size = 16, className }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("svg", {
 				width: size,
@@ -19668,7 +15748,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0bundsh-css:src/client/explorer/explorer.module.css.mjs
-		collectStyle("@bundsh/sidebar/explorer.module.css", "._25kxVG_explorer{flex-direction:column;flex:1;min-height:0;display:flex}._25kxVG_explorerBody{flex:1;min-height:0;padding:4px 8px 8px;overflow:hidden auto}._25kxVG_explorerRow{box-sizing:border-box;width:100%;max-width:100%;height:28px;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);text-align:left;cursor:pointer;white-space:nowrap;animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);background:0 0;border:none;border-radius:4px;align-items:center;gap:6px;padding:0 8px;display:flex;position:relative}._25kxVG_explorerRow:hover{background:var(--dsw-alias-interactive-bg-hover)}._25kxVG_explorerRowSelected{background:var(--dsw-alias-interactive-bg-active)}._25kxVG_explorerRowSelected:before{content:\"\";background:var(--dsw-alias-state-business-primary);border-radius:1px;width:2px;position:absolute;top:4px;bottom:4px;left:0}._25kxVG_explorerGitName[data-git-tone=modified]{color:var(--dsw-alias-state-warn-primary)}._25kxVG_explorerGitName[data-git-tone=added],._25kxVG_explorerGitName[data-git-tone=untracked]{color:var(--dsw-alias-state-success-primary)}._25kxVG_explorerGitName[data-git-tone=deleted]{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerGitName[data-git-tone=renamed]{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerGitName[data-git-tone=copied]{color:var(--dsw-alias-state-success-primary)}._25kxVG_explorerGitName[data-git-tone=conflict]{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerDirChanged{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerRowRevealed{background:var(--dsw-alias-state-business-tertiary)}._25kxVG_explorerRowRevealed+._25kxVG_explorerRowRevealed{border-top-left-radius:0;border-top-right-radius:0}._25kxVG_explorerRowRevealedNext{border-bottom-right-radius:0;border-bottom-left-radius:0}._25kxVG_explorerDir{font:var(--dsw-font-xxs-strong-12)}._25kxVG_explorerHidden{opacity:.45}._25kxVG_explorerSymlink{color:var(--dsw-alias-label-tertiary);flex:none}._25kxVG_explorerBroken ._25kxVG_explorerName{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerName{text-overflow:ellipsis;white-space:nowrap;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;min-width:0;overflow:hidden}._25kxVG_explorerRenaming{cursor:text}._25kxVG_explorerRenameInput{box-sizing:border-box;border:1px solid var(--dsw-alias-state-business-primary);background:var(--dsw-alias-bg-layer-1);min-width:0;height:22px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:3px;flex:auto;padding:0 6px}._25kxVG_explorerRenameInput:focus{border-color:var(--dsw-alias-state-business-primary);outline:none}._25kxVG_explorerActionError{box-sizing:border-box;border:1px solid var(--dsw-alias-state-error-primary);background:var(--dsw-alias-bg-layer-1);border-radius:8px;align-items:flex-start;gap:6px;width:100%;margin-bottom:4px;padding:6px 8px;display:flex}._25kxVG_explorerActionErrorText{overflow-wrap:anywhere;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-state-error-primary);flex:auto}._25kxVG_explorerSelectionBar{z-index:1;box-sizing:border-box;background:var(--dsw-alias-bg-layer-2);border-radius:4px;align-items:center;gap:6px;width:100%;min-height:28px;margin-top:4px;padding:2px 8px;display:flex;position:sticky;bottom:0}._25kxVG_explorerSelectionText{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-secondary);flex:auto;overflow:hidden}._25kxVG_explorerSelectionActions{flex-wrap:wrap;flex:none;justify-content:flex-end;gap:4px;max-width:72%;display:flex}._25kxVG_explorerAppIcon{object-fit:contain;width:14px;height:14px;display:block}._25kxVG_explorerHiddenPane{display:none}._25kxVG_explorerRef,._25kxVG_explorerCopied{margin-left:auto}._25kxVG_explorerRef{border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);height:20px;color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxxs-strong-11);cursor:pointer;border-radius:999px;flex:none;align-items:center;padding:0 8px;display:none}._25kxVG_explorerRef:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}._25kxVG_explorerRow:hover ._25kxVG_explorerRef,._25kxVG_explorerRow:focus-within ._25kxVG_explorerRef{display:inline-flex}._25kxVG_explorerCopied{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);flex:none}._25kxVG_explorerAction{color:var(--dsw-alias-label-tertiary);display:none}._25kxVG_explorerRow:hover ._25kxVG_explorerAction,._25kxVG_explorerRow:focus-within ._25kxVG_explorerAction{display:inline-flex}._25kxVG_explorerError{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-state-error-primary);cursor:default}@keyframes _25kxVG_dsh-row-in{0%{opacity:0}}._25kxVG_explorerEmpty{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);text-align:center;padding:16px}._25kxVG_explorerRowDropTarget{background:var(--dsw-alias-interactive-bg-hover-accent);outline:1px dashed var(--dsw-alias-state-business-primary);outline-offset:-1px}._25kxVG_editorTreePanel{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;position:relative}._25kxVG_editorTreePanelFull{flex:1}._25kxVG_editorTreeSearch{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:6px;padding:6px 8px;display:flex}[data-dsh-native-tab-host] ._25kxVG_editorTreeSearch{box-sizing:border-box;border-bottom:.5px solid var(--dsw-alias-border-l3);height:38px;padding:0 8px}._25kxVG_editorSearchInput{border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);min-width:0;height:26px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:6px;flex:1;padding:0 10px}._25kxVG_editorSearchInput:focus{border-color:var(--dsw-alias-border-l2);outline:none}._25kxVG_editorSearchHint{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);padding:8px 12px}._25kxVG_editorSearchResult{box-sizing:border-box;width:100%;height:28px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);text-align:left;cursor:pointer;background:0 0;border:none;border-radius:4px;align-items:center;gap:6px;padding:0 8px;line-height:28px;display:flex;overflow:hidden}._25kxVG_editorSearchResultDir{color:var(--dsw-alias-label-secondary)}._25kxVG_editorSearchResultLabel{text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow:hidden}._25kxVG_editorSearchResult:hover{background:var(--dsw-alias-interactive-bg-hover)}._25kxVG_uploadDropMask{z-index:1001;pointer-events:none;background:color-mix(in srgb, var(--dsw-alias-bg-base) 62%, transparent);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);position:fixed;inset:0}._25kxVG_uploadDropZone{z-index:1002;pointer-events:none;border:2px dashed var(--dsw-alias-border-l2);background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 4%, transparent);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);border-radius:8px;justify-content:center;align-items:flex-start;padding:12px;display:flex;position:fixed}._25kxVG_uploadDropHero{flex-direction:column;align-items:center;gap:8px;max-width:100%;padding-top:8px;display:flex}._25kxVG_uploadDropZonePill{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);max-width:100%;height:28px;box-shadow:var(--dsw-shadow-lv2);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxxs-11);border-radius:999px;align-items:center;gap:6px;padding:0 12px;display:flex}._25kxVG_uploadDropZoneText{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}._25kxVG_uploadDropChatHint{z-index:1003;pointer-events:none;animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);justify-content:center;align-items:center;padding:24px;display:flex;position:fixed;top:0;bottom:0;left:0}._25kxVG_uploadDropChatCard{text-align:center;max-width:100%;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);flex-direction:column;align-items:center;gap:10px;display:flex}._25kxVG_uploadOverlay{z-index:30;background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);justify-content:center;align-items:center;display:flex;position:absolute;inset:0}._25kxVG_uploadOverlayCard{border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);min-width:240px;max-width:min(420px,100% - 48px);box-shadow:var(--dsw-shadow-lv3);border-radius:8px;flex-direction:column;gap:10px;padding:16px;display:flex}._25kxVG_uploadOverlayTitle{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);align-items:center;gap:6px;display:flex}._25kxVG_uploadOverlayTitle>svg{flex:none}._25kxVG_uploadOverlayTitle>span{white-space:nowrap;text-overflow:ellipsis;min-width:0;overflow:hidden}._25kxVG_uploadOverlayProgress{background:var(--dsw-alias-border-l2);border-radius:3px;height:6px;overflow:hidden}._25kxVG_uploadOverlayProgressFill{background:var(--dsw-alias-interactive-bg-hover-accent);height:100%;transition:width .15s var(--ds-ease-in-out);border-radius:3px}._25kxVG_uploadOverlayStatus{min-height:1em;font:var(--dsw-font-xxxs-11);font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}._25kxVG_uploadOverlayCancel{border:1px solid var(--dsw-alias-border-l2);height:28px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);cursor:pointer;background:0 0;border-radius:4px;align-self:flex-end;padding:0 12px}._25kxVG_uploadOverlayCancel:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l2)}._25kxVG_uploadOverlayCancel:disabled{opacity:.4;cursor:default}._25kxVG_openWithLabel{align-items:center;gap:8px;width:100%;min-width:0;display:flex}._25kxVG_openWithName{text-overflow:ellipsis;white-space:nowrap;flex:auto;min-width:0;overflow:hidden}._25kxVG_openWithPin{width:16px;height:16px;color:var(--dsw-alias-label-tertiary);cursor:pointer;border-radius:5px;flex:none;justify-content:center;align-items:center;display:inline-flex}._25kxVG_openWithPin:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}._25kxVG_openWithPinActive{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerRow:focus-visible,._25kxVG_explorerRef:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){._25kxVG_explorerRow{transition:none;animation:none}}");
+		collectStyle("@bundsh/sidebar/explorer.module.css", "._25kxVG_explorer{flex-direction:column;flex:1;min-height:0;display:flex}._25kxVG_explorerBody{flex:1;min-height:0;padding:4px 8px 8px;scroll-padding-bottom:36px;overflow:hidden auto}._25kxVG_explorerRow{box-sizing:border-box;width:100%;max-width:100%;height:28px;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);text-align:left;cursor:pointer;white-space:nowrap;animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);background:0 0;border:none;border-radius:4px;align-items:center;gap:6px;padding:0 8px;display:flex;position:relative}._25kxVG_explorerRow:hover{background:var(--dsw-alias-interactive-bg-hover)}._25kxVG_explorerRowSelected{background:var(--dsw-alias-interactive-bg-active)}._25kxVG_explorerRowSelected:before{content:\"\";background:var(--dsw-alias-state-business-primary);border-radius:1px;width:2px;position:absolute;top:4px;bottom:4px;left:0}._25kxVG_explorerGitName[data-git-tone=modified]{color:var(--dsw-alias-state-warn-primary)}._25kxVG_explorerGitName[data-git-tone=added],._25kxVG_explorerGitName[data-git-tone=untracked]{color:var(--dsw-alias-state-success-primary)}._25kxVG_explorerGitName[data-git-tone=deleted]{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerGitName[data-git-tone=renamed]{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerGitName[data-git-tone=copied]{color:var(--dsw-alias-state-success-primary)}._25kxVG_explorerGitName[data-git-tone=conflict]{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerDirChanged{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerRowRevealed{background:var(--dsw-alias-state-business-tertiary)}._25kxVG_explorerRowRevealed+._25kxVG_explorerRowRevealed{border-top-left-radius:0;border-top-right-radius:0}._25kxVG_explorerRowRevealedNext{border-bottom-right-radius:0;border-bottom-left-radius:0}._25kxVG_explorerDir{font:var(--dsw-font-xxs-strong-12)}._25kxVG_explorerHidden{opacity:.45}._25kxVG_explorerSymlink{color:var(--dsw-alias-label-tertiary);flex:none}._25kxVG_explorerBroken ._25kxVG_explorerName{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerName{text-overflow:ellipsis;white-space:nowrap;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;min-width:0;overflow:hidden}._25kxVG_explorerRenaming{cursor:text}._25kxVG_explorerRenameInput{box-sizing:border-box;border:1px solid var(--dsw-alias-state-business-primary);background:var(--dsw-alias-bg-layer-1);min-width:0;height:22px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:3px;flex:auto;padding:0 6px}._25kxVG_explorerRenameInput:focus{border-color:var(--dsw-alias-state-business-primary);outline:none}._25kxVG_explorerActionError{box-sizing:border-box;border:1px solid var(--dsw-alias-state-error-primary);background:var(--dsw-alias-bg-layer-1);border-radius:8px;align-items:flex-start;gap:6px;width:100%;margin-bottom:4px;padding:6px 8px;display:flex}._25kxVG_explorerActionErrorText{overflow-wrap:anywhere;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-state-error-primary);flex:auto}._25kxVG_explorerSelectionBar{z-index:1;box-sizing:border-box;background:var(--dsw-alias-bg-layer-2);border-radius:4px;align-items:center;gap:6px;width:100%;min-height:28px;margin-top:4px;padding:2px 8px;display:flex;position:sticky;bottom:0}._25kxVG_explorerSelectionText{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-secondary);flex:auto;overflow:hidden}._25kxVG_explorerSelectionActions{flex-wrap:wrap;flex:none;justify-content:flex-end;gap:4px;max-width:72%;display:flex}._25kxVG_explorerAppIcon{object-fit:contain;width:14px;height:14px;display:block}._25kxVG_explorerHiddenPane{display:none}._25kxVG_explorerRef,._25kxVG_explorerCopied{margin-left:auto}._25kxVG_explorerRef{border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);height:20px;color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxxs-strong-11);cursor:pointer;border-radius:999px;flex:none;align-items:center;padding:0 8px;display:none}._25kxVG_explorerRef:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}._25kxVG_explorerRow:hover ._25kxVG_explorerRef,._25kxVG_explorerRow:focus-within ._25kxVG_explorerRef{display:inline-flex}._25kxVG_explorerCopied{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);flex:none}._25kxVG_explorerAction{color:var(--dsw-alias-label-tertiary);display:none}._25kxVG_explorerRow:hover ._25kxVG_explorerAction,._25kxVG_explorerRow:focus-within ._25kxVG_explorerAction{display:inline-flex}._25kxVG_explorerMenuButton{color:var(--dsw-alias-label-tertiary);display:none}._25kxVG_explorerRow:focus-visible ._25kxVG_explorerMenuButton{display:inline-flex}@media (hover:hover){._25kxVG_explorerRow:hover ._25kxVG_explorerMenuButton{display:inline-flex}}._25kxVG_explorerError{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-state-error-primary);cursor:default}@keyframes _25kxVG_dsh-row-in{0%{opacity:0}}._25kxVG_explorerEmpty{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);text-align:center;padding:16px}._25kxVG_explorerRowDropTarget{background:var(--dsw-alias-interactive-bg-hover-accent);outline:1px dashed var(--dsw-alias-state-business-primary);outline-offset:-1px}._25kxVG_editorTreePanel{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;position:relative}._25kxVG_editorTreePanelFull{flex:1}._25kxVG_editorTreeSearch{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:6px;padding:6px 8px;display:flex}[data-dsh-native-tab-host] ._25kxVG_editorTreeSearch{box-sizing:border-box;border-bottom:.5px solid var(--dsw-alias-border-l3);height:38px;padding:0 8px}._25kxVG_editorSearchInput{border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);min-width:0;height:26px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:6px;flex:1;padding:0 10px}._25kxVG_editorSearchInput:focus{border-color:var(--dsw-alias-border-l2);outline:none}._25kxVG_editorSearchHint{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);padding:8px 12px}._25kxVG_editorSearchResult{box-sizing:border-box;width:100%;height:28px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);text-align:left;cursor:pointer;background:0 0;border:none;border-radius:4px;align-items:center;gap:6px;padding:0 8px;line-height:28px;display:flex;overflow:hidden}._25kxVG_editorSearchResultDir{color:var(--dsw-alias-label-secondary)}._25kxVG_editorSearchResultLabel{text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow:hidden}._25kxVG_editorSearchResult:hover{background:var(--dsw-alias-interactive-bg-hover)}._25kxVG_uploadDropMask{z-index:1001;pointer-events:none;background:color-mix(in srgb, var(--dsw-alias-bg-base) 62%, transparent);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);position:fixed;inset:0}._25kxVG_uploadDropZone{z-index:1002;pointer-events:none;border:2px dashed var(--dsw-alias-border-l2);background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 4%, transparent);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);border-radius:8px;justify-content:center;align-items:flex-start;padding:12px;display:flex;position:fixed}._25kxVG_uploadDropHero{flex-direction:column;align-items:center;gap:8px;max-width:100%;padding-top:8px;display:flex}._25kxVG_uploadDropZonePill{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);max-width:100%;height:28px;box-shadow:var(--dsw-shadow-lv2);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxxs-11);border-radius:999px;align-items:center;gap:6px;padding:0 12px;display:flex}._25kxVG_uploadDropZoneText{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}._25kxVG_uploadDropChatHint{z-index:1003;pointer-events:none;animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);justify-content:center;align-items:center;padding:24px;display:flex;position:fixed;top:0;bottom:0;left:0}._25kxVG_uploadDropChatCard{text-align:center;max-width:100%;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);flex-direction:column;align-items:center;gap:10px;display:flex}._25kxVG_uploadOverlay{z-index:30;background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);justify-content:center;align-items:center;display:flex;position:absolute;inset:0}._25kxVG_uploadOverlayCard{border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);min-width:240px;max-width:min(420px,100% - 48px);box-shadow:var(--dsw-shadow-lv3);border-radius:8px;flex-direction:column;gap:10px;padding:16px;display:flex}._25kxVG_uploadOverlayTitle{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);align-items:center;gap:6px;display:flex}._25kxVG_uploadOverlayTitle>svg{flex:none}._25kxVG_uploadOverlayTitle>span{white-space:nowrap;text-overflow:ellipsis;min-width:0;overflow:hidden}._25kxVG_uploadOverlayProgress{background:var(--dsw-alias-border-l2);border-radius:3px;height:6px;overflow:hidden}._25kxVG_uploadOverlayProgressFill{background:var(--dsw-alias-interactive-bg-hover-accent);height:100%;transition:width .15s var(--ds-ease-in-out);border-radius:3px}._25kxVG_uploadOverlayStatus{min-height:1em;font:var(--dsw-font-xxxs-11);font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}._25kxVG_uploadOverlayCancel{border:1px solid var(--dsw-alias-border-l2);height:28px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);cursor:pointer;background:0 0;border-radius:4px;align-self:flex-end;padding:0 12px}._25kxVG_uploadOverlayCancel:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l2)}._25kxVG_uploadOverlayCancel:disabled{opacity:.4;cursor:default}._25kxVG_openWithLabel{align-items:center;gap:8px;width:100%;min-width:0;display:flex}._25kxVG_openWithName{text-overflow:ellipsis;white-space:nowrap;flex:auto;min-width:0;overflow:hidden}._25kxVG_openWithPin{width:16px;height:16px;color:var(--dsw-alias-label-tertiary);cursor:pointer;border-radius:5px;flex:none;justify-content:center;align-items:center;display:inline-flex}._25kxVG_openWithPin:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}._25kxVG_openWithPinActive{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerRow:focus-visible,._25kxVG_explorerRef:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-1px}@media (prefers-reduced-motion:reduce){._25kxVG_explorerRow{transition:none;animation:none}}");
 		var explorer_module_css_default = {
 			"dsh-row-in": ["_25kxVG_dsh-row-in"].join(" "),
 			"editorSearchHint": ["_25kxVG_editorSearchHint"].join(" "),
@@ -19694,6 +15774,7 @@ window.__ModuleLoader__.load({
 			"explorerGitName": ["_25kxVG_explorerGitName"].join(" "),
 			"explorerHidden": ["_25kxVG_explorerHidden"].join(" "),
 			"explorerHiddenPane": ["_25kxVG_explorerHiddenPane"].join(" "),
+			"explorerMenuButton": ["_25kxVG_explorerMenuButton"].join(" "),
 			"explorerName": ["_25kxVG_explorerName"].join(" "),
 			"explorerRef": ["_25kxVG_explorerRef"].join(" "),
 			"explorerRenameInput": ["_25kxVG_explorerRenameInput"].join(" "),
@@ -19726,13 +15807,6 @@ window.__ModuleLoader__.load({
 			"uploadOverlayStatus": ["_25kxVG_uploadOverlayStatus"].join(" "),
 			"uploadOverlayTitle": ["_25kxVG_uploadOverlayTitle"].join(" ")
 		};
-		/**
-		* The fold chain starting at `entry`: successive sole directory children
-		* while each link's level is loaded, still holds exactly one healthy
-		* directory child, and the chain stays within the depth cap. The returned
-		* chain always starts with `entry` itself; its LAST element is the level
-		* the expanded row renders.
-		*/
 		function compactChain(entry, levelOf) {
 			const chain = [entry];
 			const visited = /* @__PURE__ */ new Set([entry.path]);
@@ -19750,25 +15824,6 @@ window.__ModuleLoader__.load({
 			}
 			return chain;
 		}
-		/**
-		* The collapsed singleton directories whose levels still need loading, so
-		* fold chains can extend past what the user has expanded. Walks down from the
-		* RENDERED levels (`roots` — the workspace root plus every expanded
-		* directory) along the very same {@link compactChain} the row renderer builds
-		* its label with, so the walk inherits that chain's
-		* {@link MAX_COMPACT_DEPTH} cap: past the cap the breadcrumb stops folding and
-		* the preload stops asking for links the renderer would never draw. (The
-		* previous every-loaded-level scan kept pulling link 33, 34, … for a chain
-		* the row had already stopped folding at 32 — one serial POST plus one
-		* whole-tree render per wasted link.)
-		*
-		* Each arrival may reveal the next link, so the caller re-runs this after
-		* every cache update. `visited` dedupes that walk and keeps it terminating:
-		* chains cannot cycle (the host never marks symlink children).
-		* @param levels - the tree's level cache, keyed by absolute path.
-		* @param roots - the levels the tree actually renders, in any order.
-		* @returns the absolute paths of the frontier links still to load.
-		*/
 		function compactLoadTargets(levels, roots) {
 			const targets = /* @__PURE__ */ new Set();
 			const visited = /* @__PURE__ */ new Set();
@@ -19794,31 +15849,15 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/explorer/file-tree-sort.ts
-		/** The default choice — natural (number-aware) name order, NOT the host's arrival order. */
 		const DEFAULT_FILE_TREE_SORT = {
 			key: "name",
 			dirsFirst: true
 		};
-		/**
-		* The extension shown as a row's "type": the text after the LAST dot,
-		* lowercased, `''` for a directory or a dot-less name (a leading dot is a
-		* hidden file's marker, not an extension, so `.gitignore` has none).
-		*/
 		function typeOf(name, isDir) {
 			if (isDir) return "";
 			const at = name.lastIndexOf(".");
 			return at <= 0 ? "" : name.slice(at + 1).toLowerCase();
 		}
-		/**
-		* Natural ("number-aware") name order: each name splits into alternating
-		* non-digit and digit runs. Non-digit runs compare by lowercased code unit, so
-		* the host's case tie-break survives (names differing only in case fall back to
-		* their original code-point order, `A` before `a`); digit runs compare by value
-		* through BigInt, so `v2` precedes `v10` and a 20-digit number keeps every digit.
-		* Digit runs of equal value are ordered by leading-zero count (fewer first: `v1`
-		* before `v01`), then by what follows. The fall-through below gives any two
-		* distinct names a non-zero, antisymmetric result, and NaN is never returned.
-		*/
 		function compareName(a, b) {
 			const na = a.name;
 			const nb = b.name;
@@ -19857,17 +15896,6 @@ window.__ModuleLoader__.load({
 			if (na === nb) return 0;
 			return na < nb ? -1 : 1;
 		}
-		/**
-		* Order one level's rows for display. The input is never mutated (the level
-		* cache is shared). The default {@link DEFAULT_FILE_TREE_SORT} is a natural
-		* (number-aware) name order, so it is deliberately NOT `fs-tree.ts`'s server
-		* order as soon as a name carries digits — that is a client-side choice; the
-		* server-side `compareEntries` is untouched.
-		*
-		* @param entries - the level's rows, in host order.
-		* @param sort - the caller's choice (key + folders-first switch).
-		* @returns a new array; the rows themselves are the same objects.
-		*/
 		function sortEntries(entries, sort) {
 			return [...entries].sort((a, b) => {
 				if (sort.dirsFirst && a.isDir !== b.isDir) return a.isDir ? -1 : 1;
@@ -19881,36 +15909,14 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/explorer/upload.ts
-		/**
-		* File-upload plumbing for the files window: turn a file picker or a drag-drop
-		* into per-file raw-byte uploads through the sidebar's `/sidebar/upload` route.
-		*
-		* Folders keep their tree in both flows: the picker's `webkitdirectory`
-		* selection arrives as Files with `webkitRelativePath` filled, and dropped
-		* folders — which never surface in `dataTransfer.files` — are traversed via
-		* `webkitGetAsEntry`, so the relative path is preserved for every nested file
-		* and the host recreates the tree under the chosen directory. The File is
-		* streamed straight into the POST body (no base64 inflation); uploads run
-		* sequentially so one slow file cannot starve the others, and each result
-		* reports its own outcome (the tree keeps going after a failure). An
-		* optional `AbortSignal` stops the queue at the next item boundary and
-		* aborts the in-flight request; the host cleans up its temp file when the
-		* request stream dies.
-		*/
-		/**
-		* Sanitize a relative target: absolute paths, traversal, and empty segments
-		*  are rejected (the host enforces the same rules with a 400).
-		*/
 		function sanitizeRelativePath(rel) {
 			if (rel === "" || isAbsolutePath$1(rel)) return void 0;
 			if (rel.split(/[\\/]/).some((s) => s === "" || s === "." || s === "..")) return void 0;
 			return rel;
 		}
-		/** The picker's relative path: webkitRelativePath when present, else the name. */
 		function relativePathOf(file) {
 			return sanitizeRelativePath(file.webkitRelativePath || file.name || "");
 		}
-		/** Collect a picker selection (webkitdirectory folders carry relative paths). */
 		function uploadItemsFromFiles(files) {
 			const items = [];
 			for (const file of files) {
@@ -19922,10 +15928,6 @@ window.__ModuleLoader__.load({
 			}
 			return items;
 		}
-		/**
-		* Read one dropped file-system entry into upload items; directories
-		*  recurse, prefixing their name onto every descendant's relative path.
-		*/
 		async function itemsFromEntry(entry, prefix) {
 			if (entry.isFile) {
 				const file = await new Promise((resolve, reject) => {
@@ -19951,29 +15953,13 @@ window.__ModuleLoader__.load({
 			}
 			return [];
 		}
-		/**
-		* Collect a drag-drop payload. Dropped folders do NOT surface in
-		* `dataTransfer.files` — they arrive as directory items, so entries are
-		* captured via `webkitGetAsEntry` and traversed (draining readEntries
-		* batches), keeping each nested file's relative path. MUST be invoked
-		* synchronously from the drop handler: the dataTransfer enters protected
-		* mode once the event dispatch ends, while the captured entry handles stay
-		* readable asynchronously. Falls back to the flat file list when the entry
-		* API is unavailable; an entry that fails to read is skipped, not fatal.
-		*/
 		async function uploadItemsFromDrop(data) {
 			if (data === void 0) return [];
 			const entries = [...data.items].map((item) => item.kind === "file" ? item.webkitGetAsEntry() : null).filter((entry) => entry !== null);
 			if (entries.length === 0) return uploadItemsFromFiles(data.files);
 			return (await Promise.all(entries.map((entry) => itemsFromEntry(entry, "").catch(() => [])))).flat();
 		}
-		/** How long a success hint stays before fading (failures stay until the next action). */
 		const UPLOAD_HINT_MS = 3500;
-		/**
-		* One-line upload progress text: 'Uploading into {dir}…' while no file is in
-		* flight, then 'Uploading {done}/{total}: {name}' per file. Shared by the tree
-		* hint and the full-window upload overlay.
-		*/
 		function uploadHintText(done, total, current, dir, t) {
 			return current === "" ? t("uploadingTo", { dir }) : t("uploadProgress", {
 				done,
@@ -19981,12 +15967,7 @@ window.__ModuleLoader__.load({
 				name: current
 			});
 		}
-		/** How many names the question lists before it only counts. */
 		const ASK_NAMES_MAX = 5;
-		/**
-		* Ask before an upload replaces files. Yes replaces all of them; no leaves them
-		* out and keeps the rest of the upload. Without `confirm` nothing is replaced.
-		*/
 		async function settleExisting(scope, dir, items, t) {
 			const existing = /* @__PURE__ */ new Set();
 			for (let at = 0; at < items.length; at += UPLOAD_CHECK_MAX_PATHS) {
@@ -20004,12 +15985,6 @@ window.__ModuleLoader__.load({
 				replace: true
 			} : item) : items.filter((item) => !existing.has(item.relativePath));
 		}
-		/**
-		* Upload every item into `dir` (absolute, inside the session workspace),
-		* sequentially, reporting progress as `(done, total, currentRelativePath)`.
-		* Resolves with one result per item — never rejects; `signal.aborted` stops
-		* the queue at the next item boundary (completed items stay uploaded).
-		*/
 		async function uploadToDir(scope, dir, items, onProgress, signal) {
 			const results = [];
 			let done = 0;
@@ -20037,7 +16012,6 @@ window.__ModuleLoader__.load({
 			onProgress?.(done, items.length, "");
 			return results;
 		}
-		/** Fold a result list into a one-line status for the tree hint. */
 		function summarizeResults(results, t) {
 			const okCount = results.filter((r) => r.ok).length;
 			const failed = results.find((r) => !r.ok);
@@ -20046,38 +16020,8 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/explorer/use-dir-watch.ts
-		/**
-		* Live refresh for the file tree.
-		*
-		* The tree lists a folder when it is expanded and caches the level, so
-		* anything written outside the plugin — a build, a formatter, the model's own
-		* `bash` — stayed invisible until the reader refreshed. DSH 0.1.7 gave its own
-		* tree per-directory watching; this plugin owns its tree (it took the `files`
-		* kind over), so it carries its own.
-		*
-		* One socket per session, open for as long as the tree is mounted AND visible.
-		* The client announces the folders it has expanded and the host watches
-		* exactly those; every notice names a directory whose listing is stale, and
-		* the tree drops that one cached level and re-lists it. Folders the reader
-		* collapsed are un-watched, so a long session does not accumulate handles.
-		*
-		* The host keeps every visited tab body mounted, so an un-gated watcher would
-		* keep one socket (and its own set of up to 64 `fs.watch` handles on the host)
-		* open per tree the reader ever opened, re-listing parked trees for nobody.
-		* A parked tree (`visible: false`) therefore closes its socket outright — the
-		* host releases that connection's handles when it goes — rather than sending
-		* `unwatch` per path, and a tree with nothing to watch (no session, no root)
-		* never opens one. Coming back reconnects and force-refreshes every watched
-		* directory once, because whatever changed while it was parked was noticed by
-		* nobody.
-		*/
-		/** How long to wait before re-opening a dropped socket; failures back off to the cap. */
 		const RETRY_BASE_MS = 1e3;
 		const RETRY_MAX_MS = 15e3;
-		/**
-		* Keep the file tree's expanded folders watched for the component's lifetime.
-		* @param options - session, root, expanded directories, visibility, and the staleness callback.
-		*/
 		function useDirectoryWatch(options) {
 			const { sessionId, root, dirs, visible = true, onStale } = options;
 			const dirsKey = dirs.join("\0");
@@ -20089,13 +16033,8 @@ window.__ModuleLoader__.load({
 			wantedRef.current = wanted;
 			const staleRef = (0, react.useRef)(onStale);
 			staleRef.current = onStale;
-			/** Set by the socket effect; reconciles the host's watch set with the tree's. */
 			const reconcileRef = (0, react.useRef)(() => {});
 			const wantedKey = (0, react.useMemo)(() => wanted.join("\0"), [wanted]);
-			/**
-			* Whether a socket should exist at all: a parked tree and a tree with an
-			* empty watch set (no session, or no root and nothing expanded) hold none.
-			*/
 			const armed = visible && sessionId !== void 0 && wanted.length > 0;
 			(0, react.useEffect)(() => {
 				if (!armed || sessionId === void 0) return;
@@ -20105,7 +16044,6 @@ window.__ModuleLoader__.load({
 				let catchUp;
 				let closed = false;
 				let failures = 0;
-				/** Directories the host confirmed it is watching (its own resolved paths). */
 				const watching = /* @__PURE__ */ new Set();
 				const send = (op, path) => {
 					if (socket !== null && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({
@@ -20113,11 +16051,6 @@ window.__ModuleLoader__.load({
 						path
 					}));
 				};
-				/**
-				* Bring the host's watch set in line with the tree's expanded set. The
-				* host answers every `watch` with the directory it resolved, so `watching`
-				* is the host's own answer rather than a client-side guess.
-				*/
 				const reconcile = () => {
 					const wanted = new Set(wantedRef.current);
 					for (const path of wanted) send("watch", path);
@@ -20180,13 +16113,6 @@ window.__ModuleLoader__.load({
 			(0, react.useEffect)(() => {
 				reconcileRef.current();
 			}, [wantedKey]);
-			/**
-			* Re-armed after being parked: the socket is brand new (the old one's
-			* notices are gone with it), so nothing the host saw while the tree was
-			* hidden was delivered. Re-list every watched directory once instead of
-			* showing a listing that may be minutes old — as ONE batch (the caller
-			* re-lists the set in a single `fs.trees` request), not one per directory.
-			*/
 			const wasArmedRef = (0, react.useRef)(armed);
 			(0, react.useEffect)(() => {
 				const previous = wasArmedRef.current;
@@ -20197,104 +16123,50 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/explorer/file-tree.tsx
-		/**
-		* The controlled file tree behind the files window's tree panel (TreePanel
-		* wraps it with the search box): a lazy VSCode-style tree rooted at the
-		* session's working directory. Levels load on expansion (one API call per
-		* directory; a stale response is dropped by generation guard + abort),
-		* directories sort first, hidden entries render dimmed. The expansion set
-		* lives in the per-session state (owned by the caller); the caller also owns
-		* the refresh affordance — a `refreshTick` bump wipes the level cache so the
-		* visible set reloads. Chains of dirs holding exactly one real dir child each
-		* fold into one breadcrumb row (`a/b/c`, VSCode "compact folders"); clicking
-		* the row toggles the whole chain.
-		*
-		* Selection (VS Code semantics, no modifier = the old click semantics
-		* untouched): Ctrl/Cmd+click toggles a row and sets the anchor, Shift+click
-		* selects the visible range from the anchor (in the tree's own row order —
-		* `sort` included), Escape / a blank click clears,
-		* right-clicking outside the selection collapses it onto the row. A non-empty
-		* selection shows the batch bar above the root row (copy paths / delete /
-		* clear); the batch delete confirms once and removes sequentially.
-		*
-		* Git ink: rows read the shared `useGitStatus` store (the changes page reads
-		* the same snapshot) — a changed file's name takes its tone and a letter
-		* badge, a directory with a change below it is tinted without a letter, and a
-		* non-repo silently renders plain.
-		*
-		* Row actions: hovering a row reveals an @-reference button on the far right
-		* (appends `@<relative path>` to the composer draft), and right-click opens a
-		* context menu: file rows offer the caller's open escapes (new tab / to the
-		* side, only when the callbacks exist), the host's "open in app" section and
-		* a download action (the host serves raw bytes, binary-safe); directory rows
-		* offer "upload here", "new folder" and "new file" (an inline editor at the
-		* top of that level; the two creators are mutually exclusive); every row can
-		* append its absolute path to the composer draft ("add to conversation", only
-		* when the caller wires it) and copy the relative or absolute path (with a
-		* brief "copied" label replacing the button after a successful write).
-		*
-		* Rows are memoized components (FileRow / DirRow) fed by stable callbacks and
-		* per-row booleans, so a copy flash, a drag target or a selection change only
-		* re-renders the rows it touches — not the whole tree.
-		*
-		* Uploads start here (drag-drop or the context menu picker) but run in the
-		* caller: every request is reported through `onUploadRequest(dir, items)`
-		* (VSCode semantics — a drop on a file row targets its parent directory),
-		* and `busy` gates new drags while one upload is in flight.
-		*/
 		const LONG_PRESS_MS = 480;
 		const LONG_PRESS_SLOP_PX = 10;
 		const LONG_PRESS_CLICK_MS = 800;
-		/** Root label: the last path segment (mirror of the host rootLabel). */
+		function nearestRow({ rows, rowOf }, path) {
+			for (let at = path;;) {
+				const row = rowOf.get(at);
+				if (row !== void 0) return row;
+				const up = parentOf(at);
+				if (up === at) return rows[0]?.path;
+				at = up;
+			}
+		}
+		function rowAfterRemoval({ rows }, removed) {
+			const gone = (path) => removed.some((prefix) => path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}\\`));
+			const first = rows.findIndex((row) => gone(row.path));
+			if (first === -1) return removed[0] === void 0 ? void 0 : parentOf(removed[0]);
+			const parent = rows[first].parent;
+			return (rows.slice(first + 1).find((row) => row.parent === parent && !gone(row.path)) ?? rows[first - 1])?.path;
+		}
 		function baseName(path) {
 			const trimmed = path.replace(/[\\/]+$/, "");
 			const at = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
 			return at === -1 ? trimmed : trimmed.slice(at + 1);
 		}
-		/** The containing directory of an absolute row path (never the root edge here). */
 		function parentOf(path) {
 			const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
 			return at <= 0 ? path : path.slice(0, at);
 		}
-		/**
-		* A direct child path of one tree level (row paths may use either separator;
-		*  node:fs accepts the mixed form on Windows, where this runs).
-		*/
 		function joinChild(dir, name) {
 			return `${dir.replace(/[\\/]+$/, "")}/${name}`;
 		}
-		/**
-		* Client-side collision guard for the inline new-file editor: the typed name
-		*  must not already be taken in the level being edited. The SERVER refuses a
-		*  taken destination too — this is the same rule answered from the rows the
-		*  user is looking at, so the refusal arrives before a round trip (and on a
-		*  level whose listing is stale the server still has the last word).
-		*  Case-insensitive: the primary platforms (Windows/macOS) resolve names
-		*  that way, and on case-sensitive ones a refusal is merely conservative.
-		*/
+		function childOf(dir, name) {
+			return `${dir.replace(/[\\/]+$/, "")}${dir.includes("\\") ? "\\" : "/"}${name}`;
+		}
 		function nameTaken(entries, name) {
 			if (entries === void 0) return false;
 			const want = name.toLowerCase();
 			return entries.some((entry) => entry.name.toLowerCase() === want);
 		}
-		/**
-		* Only OS file drags belong to the upload surface; in-app drags (tab reorder,
-		*  split zones) must pass through untouched to the pane's tab-drop handling
-		*  (mirror of sidebar.tsx's panel-host shield gate).
-		*/
 		function isFileDrag(event) {
 			return event.dataTransfer?.types.includes("Files") ?? false;
 		}
-		/** How long the row's "copied" label stays after a successful write. */
 		const COPIED_MS = 1200;
-		/**
-		* How many per-path open-with listings one tree keeps. The host answers from
-		* the machine's own application registry, so a handful covers any realistic
-		* menu session; the cap is what keeps the map from growing for the life of the
-		* page (the host keeps every visited tab body mounted).
-		*/
 		const APPS_CACHE_MAX = 32;
-		/** One changed row's tooltip word (the badge's status vocabulary). */
 		function gitToneLabel(tone) {
 			switch (tone) {
 				case "added": return t("gitStatusAdded");
@@ -20306,11 +16178,9 @@ window.__ModuleLoader__.load({
 				case "modified": return t("gitStatusModified");
 			}
 		}
-		/** The badge tone for one git tone (the kit has no separate 'copied' ink). */
 		function badgeToneOf(tone) {
 			return tone === "copied" ? "added" : tone;
 		}
-		/** One external action's label, resolved (a thunk re-reads the live locale). */
 		function actionLabelOf(action) {
 			if (typeof action.label === "string") return action.label;
 			try {
@@ -20320,19 +16190,10 @@ window.__ModuleLoader__.load({
 				return action.id;
 			}
 		}
-		/** One external action's glyph at `size` (a factory gets the size). */
 		function actionIconOf(action, size) {
 			if (typeof action.icon === "function") return action.icon(size);
 			return action.icon;
 		}
-		/**
-		* The external actions claiming one row, in registry order. `when` is
-		* crash-isolated: a throwing predicate hides its own row instead of breaking
-		* the tree (the registries' `fileIcon` follows the same policy).
-		*
-		* Directories are excluded unless the descriptor opts in with `dirs: true`;
-		* `hoverOnly` keeps just the descriptors that asked for a row button.
-		*/
 		function applicableFileActions(actions, row, options) {
 			const applicable = [];
 			for (const action of actions) {
@@ -20352,13 +16213,6 @@ window.__ModuleLoader__.load({
 			}
 			return applicable;
 		}
-		/**
-		* One open-in-app entry's leading glyph, mirroring the official
-		*  OpenTargetButton ApplicationIcon: the host's icon data URL (from the
-		*  remote desktopFiles applications listing or the host icon route), falling
-		*  back to the official native-open glyph when the host has no icon or the
-		*  image fails to load.
-		*/
 		function AppGlyph(props) {
 			const { icon } = props.entry;
 			const [failedSource, setFailedSource] = (0, react.useState)(null);
@@ -20375,8 +16229,22 @@ window.__ModuleLoader__.load({
 				}
 			});
 		}
+		function RowMenuButton(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconButton, {
+				size: "xs",
+				className: explorer_module_css_default.explorerMenuButton,
+				tabIndex: -1,
+				"aria-haspopup": "menu",
+				label: t("gitMoreActions"),
+				icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconEllipsisOutlineRegular, { size: 14 }),
+				onClick: (event) => {
+					event.stopPropagation();
+					props.actions.menuButton(event, props.path, props.isDir);
+				}
+			});
+		}
 		const FileRow = (0, react.memo)((props) => {
-			const { entry, depth, iconsVersion, service, selected, revealed, revealedNext, dropTarget, copied, gitTone, gitLetter, fileActions, root, sessionId, actions } = props;
+			const { entry, depth, tabStop, iconsVersion, service, selected, revealed, revealedNext, dropTarget, copied, gitTone, gitLetter, fileActions, root, sessionId, actions } = props;
 			const icon = service !== void 0 ? service.fileIcon(entry.path, 14) : builtinFileIcon(entry.path, 14);
 			const rowButtons = applicableFileActions(fileActions, {
 				path: entry.path,
@@ -20385,13 +16253,16 @@ window.__ModuleLoader__.load({
 				isDir: false
 			}, { hoverOnly: true }).filter((action) => action.icon !== void 0);
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-				role: "button",
-				tabIndex: 0,
+				role: "treeitem",
+				tabIndex: tabStop ? 0 : -1,
+				"aria-level": depth + 1,
+				"aria-label": gitTone === void 0 ? entry.name : `${entry.name}, ${gitToneLabel(gitTone)}`,
+				"data-dsh-tree-path": entry.path,
 				className: clsx(explorer_module_css_default.explorerRow, entry.hidden && explorer_module_css_default.explorerHidden, entry.broken && explorer_module_css_default.explorerBroken, selected && explorer_module_css_default.explorerRowSelected, dropTarget && explorer_module_css_default.explorerRowDropTarget, revealed && explorer_module_css_default.explorerRowRevealed, revealed && revealedNext && explorer_module_css_default.explorerRowRevealedNext),
 				"data-dsh-revealed": revealed ? "true" : void 0,
 				"data-dsh-revealed-next": revealed && revealedNext ? "true" : void 0,
 				"data-dsh-selected": selected ? "true" : void 0,
-				"aria-pressed": selected,
+				"aria-selected": selected,
 				style: { paddingLeft: depth * 22 + 6 },
 				title: entry.broken ? `${entry.path} — ${t("brokenSymlink")}` : entry.path,
 				onClick: (event) => {
@@ -20399,10 +16270,7 @@ window.__ModuleLoader__.load({
 					actions.activate(event, entry.path, false);
 				},
 				onKeyDown: (event) => {
-					if (event.key === "Enter" || event.key === " ") {
-						event.preventDefault();
-						actions.activate(event, entry.path, false);
-					}
+					actions.keyDown(event, entry.path, false, entry.path);
 				},
 				onDragOver: (event) => {
 					actions.dragOver(event, parentOf(entry.path));
@@ -20447,6 +16315,7 @@ window.__ModuleLoader__.load({
 					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 						type: "button",
 						className: explorer_module_css_default.explorerRef,
+						tabIndex: -1,
 						"aria-label": t("referenceFile"),
 						title: t("referenceFile"),
 						onClick: (event) => {
@@ -20458,6 +16327,7 @@ window.__ModuleLoader__.load({
 					rowButtons.map((action) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconButton, {
 						size: "xs",
 						className: explorer_module_css_default.explorerAction,
+						tabIndex: -1,
 						label: actionLabelOf(action),
 						title: actionLabelOf(action),
 						icon: actionIconOf(action, 14),
@@ -20465,22 +16335,32 @@ window.__ModuleLoader__.load({
 							event.stopPropagation();
 							actions.fileAction(action.id, entry.path, false);
 						}
-					}, action.id))
+					}, action.id)),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowMenuButton, {
+						path: entry.path,
+						isDir: false,
+						actions
+					})
 				]
 			});
 		});
 		const DirRow = (0, react.memo)((props) => {
-			const { entry, chain, depth, expanded, iconsVersion, service, selected, revealed, revealedNext, dropTarget, gitChanged, copied, actions } = props;
+			const { entry, chain, depth, tabStop, expanded, iconsVersion, service, selected, revealed, revealedNext, dropTarget, gitChanged, copied, actions } = props;
 			const target = chain[chain.length - 1];
+			const label = chain.map((link) => link.name).join("/");
 			const icon = service !== void 0 ? service.folderIcon(target.path, expanded, 14) : builtinFolderIcon(14);
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-				role: "button",
-				tabIndex: 0,
+				role: "treeitem",
+				tabIndex: tabStop ? 0 : -1,
+				"aria-level": depth + 1,
+				"aria-expanded": expanded,
+				"aria-label": label,
+				"data-dsh-tree-path": entry.path,
 				className: clsx(explorer_module_css_default.explorerRow, explorer_module_css_default.explorerDir, entry.hidden && explorer_module_css_default.explorerHidden, selected && explorer_module_css_default.explorerRowSelected, dropTarget && explorer_module_css_default.explorerRowDropTarget, revealed && explorer_module_css_default.explorerRowRevealed, revealed && revealedNext && explorer_module_css_default.explorerRowRevealedNext),
 				"data-dsh-revealed": revealed ? "true" : void 0,
 				"data-dsh-revealed-next": revealed && revealedNext ? "true" : void 0,
 				"data-dsh-selected": selected ? "true" : void 0,
-				"aria-pressed": selected,
+				"aria-selected": selected,
 				style: { paddingLeft: depth * 22 + 6 },
 				title: target.path,
 				onClick: (event) => {
@@ -20488,10 +16368,7 @@ window.__ModuleLoader__.load({
 					actions.activate(event, entry.path, true, chain);
 				},
 				onKeyDown: (event) => {
-					if (event.key === "Enter" || event.key === " ") {
-						event.preventDefault();
-						actions.activate(event, entry.path, true, chain);
-					}
+					actions.keyDown(event, entry.path, true, target.path, chain);
 				},
 				onDragOver: (event) => {
 					actions.dragOver(event, target.path);
@@ -20518,7 +16395,7 @@ window.__ModuleLoader__.load({
 					icon,
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 						className: clsx(explorer_module_css_default.explorerName, gitChanged && explorer_module_css_default.explorerDirChanged),
-						children: chain.length > 1 ? chain.map((link) => link.name).join("/") : entry.name
+						children: label
 					}),
 					entry.isSymlink && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconLinkOutlineRegular, {
 						size: 12,
@@ -20530,6 +16407,7 @@ window.__ModuleLoader__.load({
 					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 						type: "button",
 						className: explorer_module_css_default.explorerRef,
+						tabIndex: -1,
 						"aria-label": t("referenceFile"),
 						title: t("referenceFile"),
 						onClick: (event) => {
@@ -20537,14 +16415,28 @@ window.__ModuleLoader__.load({
 							actions.reference(target.path, true);
 						},
 						children: t("referenceFile")
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowMenuButton, {
+						path: target.path,
+						isDir: true,
+						actions
 					})
 				]
 			});
 		});
 		const RootRow = (0, react.memo)((props) => {
-			const { path, iconsVersion, service, dropTarget, gitChanged, copied, actions } = props;
+			const { path, tabStop, iconsVersion, service, dropTarget, gitChanged, copied, actions } = props;
 			const icon = service !== void 0 ? service.folderIcon(path, true, 14) : builtinFolderIcon(14);
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				role: "treeitem",
+				tabIndex: tabStop ? 0 : -1,
+				"aria-level": 1,
+				"aria-expanded": true,
+				"aria-label": baseName(path),
+				"data-dsh-tree-path": path,
+				onKeyDown: (event) => {
+					actions.keyDown(event, path, true, path);
+				},
 				className: clsx(explorer_module_css_default.explorerRow, dropTarget && explorer_module_css_default.explorerRowDropTarget),
 				style: { paddingLeft: 6 },
 				title: path,
@@ -20581,6 +16473,7 @@ window.__ModuleLoader__.load({
 					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 						type: "button",
 						className: explorer_module_css_default.explorerRef,
+						tabIndex: -1,
 						"aria-label": t("referenceFile"),
 						title: t("referenceFile"),
 						onClick: (event) => {
@@ -20588,142 +16481,71 @@ window.__ModuleLoader__.load({
 							actions.reference(path, true);
 						},
 						children: t("referenceFile")
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowMenuButton, {
+						path,
+						isDir: true,
+						actions
 					})
 				]
 			});
 		});
-		/** The scope a set of props belongs to (undefined while `cwd` is unresolved). */
 		function scopeOf(live) {
 			return live.cwd === void 0 ? void 0 : {
 				sessionId: live.sessionId,
 				cwd: live.cwd
 			};
 		}
-		/**
-		* Whether a scope captured when an action was ARMED is still the one on
-		* screen.
-		*
-		* The workbench REUSES this component across a session swap, so anything the
-		* user aimed at in project A (a confirmation, a selection, a drop target) can
-		* still be in state while project B is on screen. Clearing that state is the
-		* swap effect's job — but an effect is PASSIVE, and a click landing between
-		* the swap's commit and that effect reads the stale state while
-		* `propsRef.current` already holds the new scope. The request would then carry
-		* project B's scope with project A's absolute path, and the host applies it
-		* verbatim (containment was removed on purpose): a cross-project delete.
-		* Every mutation therefore re-checks the scope it was armed under, AT THE CALL
-		* SITE, instead of trusting the effect to have run.
-		* @param armed - The scope captured when the action was armed.
-		* @param live - The scope the component is rendering for now.
-		* @returns True only when both are present and identical.
-		*/
 		function sameScope(armed, live) {
 			return armed !== void 0 && live !== void 0 && armed.sessionId === live.sessionId && armed.cwd === live.cwd;
 		}
 		function FileTree(props) {
 			const { sessionId, cwd, expanded, revealed, onOpenFileNewTab, onOpenFileSide, openInApp, openWithTargets, openWithPinned, openWithSsh, onOpenWith, onToggleOpenWithPin, openWithShowPluginTargets, exclude, onPathRenamed, onPathDeleted, refreshTick, onUploadRequest, busy, hidden, visible, service } = props;
 			const sort = props.sort ?? DEFAULT_FILE_TREE_SORT;
-			/** The live props for the stable callbacks below (identity churns per render). */
 			const propsRef = (0, react.useRef)(props);
 			propsRef.current = props;
-			/** Live visibility for the load effects: a parked tree fetches nothing. */
 			const visibleRef = (0, react.useRef)(visible !== false);
 			visibleRef.current = visible !== false;
 			const [data, setData] = (0, react.useState)({});
-			/**
-			* Registry revision for the file-icon feature: bumps on ANY registry
-			* change (register/dispose of tabs, viewers, or icons — one listener
-			* set) so rows re-resolve their icons. Handed to the memoized rows as a
-			* prop precisely so the bump reaches them.
-			*/
 			const [iconsVersion, setIconsVersion] = (0, react.useState)(0);
 			(0, react.useEffect)(() => service?.subscribe(() => {
 				setIconsVersion((version) => version + 1);
 			}), [service]);
-			/**
-			* The external file actions in render order. Re-read on every registry
-			* change (`iconsVersion` IS that revision — one listener set for tabs,
-			* viewers, icons and actions) and memoized because the memoized rows take it
-			* as a prop: a fresh array per render would defeat `memo()`.
-			*/
 			const fileActions = (0, react.useMemo)(() => {
 				return service?.getFileActions() ?? [];
 			}, [service, iconsVersion]);
-			/**
-			* One directory's leading glyph for the surfaces WITHOUT a memoized row
-			*  (the inline rename and new-folder editors).
-			*/
 			const dirRowIcon = (path, open) => service !== void 0 ? service.folderIcon(path, open, 14) : builtinFolderIcon(14);
 			const dataRef = (0, react.useRef)(data);
-			/** Bumped whenever the cache is wiped: a response from an older generation is dropped. */
 			const generationRef = (0, react.useRef)(0);
-			/** The row whose path was just copied ("copied" label replaces its button). */
 			const [copiedPath, setCopiedPath] = (0, react.useState)(null);
-			/** Open context menu: the row path (and whether it is a directory) plus the cursor position. */
 			const [rowMenu, setRowMenu] = (0, react.useState)(null);
 			const rowMenuRef = (0, react.useRef)(rowMenu);
 			rowMenuRef.current = rowMenu;
-			/** The open-in-app rows for the open menu (null entries = listing failed). */
 			const [apps, setApps] = (0, react.useState)(null);
-			/** The row being renamed inline: its path plus the edit buffer. */
 			const [renaming, setRenaming] = (0, react.useState)(null);
-			/** The inline new-folder editor: the directory it inserts into plus the buffer. */
 			const [newFolder, setNewFolder] = (0, react.useState)(null);
-			/** The inline new-file editor: the directory it inserts into plus the buffer. */
 			const [newFile, setNewFile] = (0, react.useState)(null);
-			/**
-			* The delete awaiting the confirmation modal's yes (single row), plus the
-			* scope it was ARMED under — see {@link sameScope}: the confirmation can
-			* outlive the project it was opened in, and the scope captured here is what
-			* keeps the request from landing in the next one.
-			*/
 			const [confirmDelete, setConfirmDelete] = (0, react.useState)(null);
-			/** The batch delete awaiting the confirmation modal's yes (plus its armed scope). */
 			const [confirmDeleteSelected, setConfirmDeleteSelected] = (0, react.useState)(null);
-			/** True while the batch delete walks its paths (locks the dialog). */
 			const [deletingSelected, setDeletingSelected] = (0, react.useState)(false);
-			/** The last mutation failure (dismissable strip above the tree). */
 			const [actionError, setActionError] = (0, react.useState)(null);
-			/** External action runs in flight (`id\u0000path`): a double press fires once. */
 			const runningFileActionsRef = (0, react.useRef)(/* @__PURE__ */ new Set());
-			/** A failed re-list that kept the previous rows on screen (hint line). */
 			const [loadError, setLoadError] = (0, react.useState)(null);
-			/** The multi-selection (absolute paths) and its Shift anchor. */
 			const [selected, setSelected] = (0, react.useState)(() => /* @__PURE__ */ new Set());
 			const anchorRef = (0, react.useRef)(null);
-			/** Whether a dragged-over state exists at all (drives the portaled drop zone). */
 			const [dropOver, setDropOver] = (0, react.useState)(false);
-			/** The directory a drag is hovering right now (null = body, drop to root). */
 			const [dropTarget, setDropTarget] = (0, react.useState)(null);
-			/**
-			* Enter/leave depth under the tree body. dragenter/dragleave fire per
-			* element along the drag path (and bubble), so a counter — DSH InputBar's
-			* own pattern — is the flicker-free signal; relatedTarget is unreliable
-			* across engines for drag events.
-			*/
 			const dropDepth = (0, react.useRef)(0);
-			/** Explorer body element; its viewport rect anchors the portaled drop zone. */
 			const bodyRef = (0, react.useRef)(null);
-			/** The body's viewport rect captured at drag entry (null = not measured). */
 			const [dropRect, setDropRect] = (0, react.useState)(null);
-			/** Context-menu "upload here" target directory. */
 			const pendingUploadDir = (0, react.useRef)(void 0);
 			const fileInputRef = (0, react.useRef)(null);
-			/** Reset all drag state (drop landed, the drag left, or a new drag begins). */
 			const resetDrop = (0, react.useCallback)(() => {
 				dropDepth.current = 0;
 				setDropOver(false);
 				setDropTarget(null);
 				setDropRect(null);
 			}, []);
-			/**
-			* Drop handlers: always swallow the event (a dropped file must never open
-			* in the browser), then report the target directory to the caller. A drop
-			* ends the drag without further leave events, so the depth resets here.
-			* The payload collection is async (dropped folders are traversed through
-			* their entry handles — captured synchronously inside uploadItemsFromDrop
-			* while the dataTransfer is still live), so the request rides a then.
-			*/
 			const reportDrop = (0, react.useCallback)((dir, transfer) => {
 				if (propsRef.current.busy) return;
 				const armed = scopeOf(propsRef.current);
@@ -20787,7 +16609,6 @@ window.__ModuleLoader__.load({
 				if (propsRef.current.busy) return;
 				setDropTarget(dir);
 			}, []);
-			/** A row drop: a directory targets itself, a file its parent (VSCode semantics). */
 			const handleDrop = (0, react.useCallback)((event, path, isDir) => {
 				handleDirDrop(event, isDir ? path : parentOf(path));
 			}, [handleDirDrop]);
@@ -20798,26 +16619,7 @@ window.__ModuleLoader__.load({
 				};
 				setData(dataRef.current);
 			}, []);
-			/**
-			* Which in-flight request owns each `{}` placeholder in the level cache.
-			*
-			* The placeholder is the tree's "Loading…" state for a level, and only the
-			* call that wrote it may settle it. Without this bookkeeping a DROPPED answer
-			* (the generation guard in `loadLevels`) left the placeholder behind forever:
-			* every later load treats a cached level as loaded — the empty `{}` marker
-			* included — so the level was never re-requested and that subtree sat on its
-			* loading row for the rest of the mount. Reproduced locally 2026-10-12 (the
-			* drop path fires on a refresh tick, an exclude change and unmount), and the
-			* shape matches the same day's CI failure: the listing answers arrived,
-			* `names=[]`, and no row rendered even 5s later.
-			*/
 			const pendingRef = (0, react.useRef)(/* @__PURE__ */ new Map());
-			/**
-			* Drop the `{}` placeholders `generation` still owns, so the levels they cover
-			* become retryable again. Levels that already carry a listing (or an error)
-			* are left alone — a dropped answer must not blank rows that are on screen.
-			* @returns the paths actually released (empty when nothing was left pending).
-			*/
 			const releasePlaceholders = (0, react.useCallback)((generation, paths) => {
 				const released = [];
 				let next = null;
@@ -20835,35 +16637,7 @@ window.__ModuleLoader__.load({
 				setData(next);
 				return released;
 			}, []);
-			/**
-			* The exclude list by VALUE. The caller owns the array identity (the prefs
-			* store hands out one stable reference per document), but the level cache,
-			* the request payload and the reload effect all key on the CONTENT: a
-			* value-equal list that churned identity would otherwise re-list the whole
-			* tree on every render. Declared here because `loadLevels` below reads it.
-			*/
 			const excludeKey = (exclude ?? []).join("\0");
-			/**
-			* List a SET of directories into the cache with ONE `fs.trees` request.
-			*
-			* The visible set (the workspace root plus every expanded directory) is
-			* always loaded this way, so mounting the tree, a refresh tick and expanding
-			* a directory each cost exactly one POST — not one per level (the N+1 the
-			* file list was reported for). Levels already loaded (including the empty
-			* placeholder of an in-flight fetch) are left alone, so an expand only asks
-			* for what is genuinely missing — but only a LISTING settles a level: a
-			* cached failure is asked for again, so one bad read does not stick for the
-			* rest of the mount. A stale response — the cache was wiped by a refresh
-			* tick — is dropped instead of overwriting fresher data.
-			*
-			* A level the host failed to read comes back with its own `error` and is
-			* stored on that level alone (the other levels render normally). When the
-			* WHOLE request fails, the levels that already had a listing keep it (plus a
-			* hint) and only the levels with nothing to show carry the message.
-			*
-			* `force` re-lists levels even when they are cached — the refresh tick's
-			* path — while leaving their current rows untouched until the answer lands.
-			*/
 			const loadLevels = (0, react.useCallback)((paths, options) => {
 				if (visibleRef.current === false) return;
 				const force = options?.force === true;
@@ -20937,31 +16711,12 @@ window.__ModuleLoader__.load({
 				storeLevel,
 				releasePlaceholders
 			]);
-			/**
-			* Re-list one directory in place (a watch notice, or the parent of a landed
-			* mutation).
-			*
-			* The re-list is FORCED but not preceded by dropping the level: a watch
-			* notice usually lands while the directory is on screen with its rows, and
-			* deleting the cached level first replaced every row with a "Loading…"
-			* placeholder — the whole folder blinked and rebuilt on each disk change
-			* (a build, a formatter, the model's own `bash`). The fresh listing simply
-			* overwrites the old one when it arrives; a failed re-list keeps the rows it
-			* has and adds the hint line.
-			*/
 			const retryDir = (0, react.useCallback)((dir) => {
 				loadLevels([dir], { force: true });
 			}, [loadLevels]);
-			/** Re-list a SET of directories in ONE batch (the parked→visible re-arm). */
 			const retryDirs = (0, react.useCallback)((dirs) => {
 				if (dirs.length > 0) loadLevels([...dirs], { force: true });
 			}, [loadLevels]);
-			/**
-			* Settle the tree after one rename/delete landed at `prefix`: drop every
-			* cached level at or under the old path, collapse the now-stale expanded
-			* directories below it, and reload the immediate parent so the new shape
-			* shows without a full refresh tick.
-			*/
 			const pruneTree = (0, react.useCallback)((prefix) => {
 				const parent = parentOf(prefix);
 				const under = (key) => key === prefix || key.startsWith(`${prefix}/`) || key.startsWith(`${prefix}\\`);
@@ -20971,11 +16726,10 @@ window.__ModuleLoader__.load({
 				for (const dir of propsRef.current.expanded) if (under(dir)) propsRef.current.onToggle(dir);
 				if (parent !== prefix) retryDir(parent);
 			}, [retryDir]);
-			/** Client-side twin of the server's name rule (the server re-validates). */
 			const validName = (name) => name !== "" && name !== "." && name !== ".." && !name.includes("/") && !name.includes("\\");
-			/** Commit the inline rename: trim, no-op guard, then fs.rename + settle. */
-			const commitRename = (path, raw) => {
+			const commitRename = (path, raw, byKey = false) => {
 				setRenaming(null);
+				if (byKey) wantedRowRef.current = path;
 				const name = raw.trim();
 				if (cwd === void 0 || name === baseName(path) || !validName(name)) {
 					if (name !== baseName(path) && !validName(name)) setActionError(t("renameInvalid"));
@@ -20986,6 +16740,7 @@ window.__ModuleLoader__.load({
 					cwd
 				}, path, name).then((result) => {
 					setActionError(null);
+					if (byKey) wantRow(path.slice(0, path.length - baseName(path).length) + name, path);
 					pruneTree(path);
 					onPathRenamed?.(path, result.path);
 				}).catch((error) => {
@@ -21054,7 +16809,6 @@ window.__ModuleLoader__.load({
 					behavior: "smooth"
 				});
 			}, [revealed, data]);
-			/** Copy `text`; on success flip the row's copied label for a moment. */
 			const copyPath = (0, react.useCallback)((text, path) => {
 				(0, _deepseek_ai_dsh_client_ui_primitives_client.writeClipboard)(text).then((ok) => {
 					if (!ok) return;
@@ -21064,19 +16818,44 @@ window.__ModuleLoader__.load({
 					}, COPIED_MS);
 				});
 			}, []);
-			/** The selection's mirror for the stable callbacks (state itself re-renders). */
+			const treeRef = (0, react.useRef)(null);
+			const [focusedPath, setFocusedPath] = (0, react.useState)(null);
+			const treeRowsRef = (0, react.useRef)({
+				rows: [],
+				rowOf: /* @__PURE__ */ new Map()
+			});
+			const wantedRowRef = (0, react.useRef)(null);
+			const rowElement = (0, react.useCallback)((path) => {
+				const row = nearestRow(treeRowsRef.current, path);
+				return [...treeRef.current?.querySelectorAll("[data-dsh-tree-path]") ?? []].find((element) => element.dataset.dshTreePath === row);
+			}, []);
+			const wantRow = (0, react.useCallback)((path, from) => {
+				const active = document.activeElement;
+				if (active === null || active === document.body || active === rowElement(from) || bodyRef.current?.contains(active) === true && active.closest("[role=\"toolbar\"]") !== null) wantedRowRef.current = path;
+			}, [rowElement]);
+			(0, react.useLayoutEffect)(() => {
+				const wanted = wantedRowRef.current;
+				if (wanted === null) return;
+				const active = document.activeElement;
+				const lost = active === null || active === document.body;
+				if (!lost && (bodyRef.current?.contains(active) !== true || active.matches("input"))) {
+					wantedRowRef.current = null;
+					return;
+				}
+				const level = dataRef.current[parentOf(wanted)];
+				const settled = level?.entries !== void 0 || level?.error !== void 0;
+				if (!treeRowsRef.current.rowOf.has(wanted) && !(lost && settled)) return;
+				wantedRowRef.current = null;
+				rowElement(wanted)?.focus();
+			});
 			const selectedRef = (0, react.useRef)(selected);
-			/** Path → whether the row is a directory (the delete callback needs it). */
 			const kindRef = (0, react.useRef)(/* @__PURE__ */ new Map());
-			/** The visible rows in depth-first order: the Shift range's coordinate space. */
 			const visibleRowsRef = (0, react.useRef)([]);
-			/** The expanded set for the stable callbacks. */
 			const expandedSetRef = (0, react.useRef)(/* @__PURE__ */ new Set());
 			const setSelection = (0, react.useCallback)((next) => {
 				selectedRef.current = next;
 				setSelected(next);
 			}, []);
-			/** Ctrl/Cmd+click: toggle one row and move the Shift anchor onto it. */
 			const toggleSelect = (0, react.useCallback)((path, isDir) => {
 				const next = new Set(selectedRef.current);
 				if (next.has(path)) next.delete(path);
@@ -21087,7 +16866,6 @@ window.__ModuleLoader__.load({
 				anchorRef.current = path;
 				setSelection(next);
 			}, [setSelection]);
-			/** Shift+click: select the visible range between the anchor and the row. */
 			const selectRange = (0, react.useCallback)((path, isDir) => {
 				const rows = visibleRowsRef.current;
 				const anchor = anchorRef.current;
@@ -21112,31 +16890,13 @@ window.__ModuleLoader__.load({
 				anchorRef.current = null;
 				setSelection(/* @__PURE__ */ new Set());
 			}, [setSelection]);
-			/**
-			* Bumped by the swap effect below, and the boundary it marks is shared: the
-			* two asynchronous paths this component starts — the batch-delete walk and
-			* the archive build — capture their OWN scope, so the requests they issue
-			* stay correct across a swap, while everything they SETTLE (pruneTree, the
-			* error strip, the selection, the busy flags, the archive job) is state of
-			* the project on screen, which may no longer be the one they started in.
-			* Work whose generation is stale goes quiet instead.
-			*/
 			const scopeGenRef = (0, react.useRef)(0);
-			/**
-			* A session/cwd swap REUSES this component: the workbench keeps one mounted
-			* instance per tab id, and tab ids restart per session. Every path-shaped
-			* piece of state here therefore outlives the project it was picked in — and
-			* the selection is the dangerous one, because "delete selected" sends THIS
-			* session's scope with the PREVIOUS session's absolute paths, which the host
-			* applies verbatim (containment was removed on purpose): it deleted another
-			* project's files. The rest is the same leak in harmless clothing — a menu,
-			* an inline editor, an armed confirmation aimed at a row that is no longer
-			* on screen.
-			*/
 			(0, react.useEffect)(() => {
 				clearSelection();
 				anchorRef.current = null;
 				kindRef.current.clear();
+				setFocusedPath(null);
+				wantedRowRef.current = null;
 				setRowMenu(null);
 				setApps(null);
 				setCopiedPath(null);
@@ -21160,23 +16920,14 @@ window.__ModuleLoader__.load({
 			const copySelectedPaths = (0, react.useCallback)(() => {
 				(0, _deepseek_ai_dsh_client_ui_primitives_client.writeClipboard)([...selectedRef.current].join("\n"));
 			}, []);
-			/**
-			* Run the confirmed single-row delete: fs.remove + settle + close tabs.
-			*
-			* The confirmation carries the scope it was armed under, and the request is
-			* refused when that is no longer the scope on screen. Relying on the swap
-			* effect alone is not enough: a click that lands before React flushes that
-			* passive effect sends the NEW session's scope with the OLD project's
-			* absolute path, which the host applies verbatim — it deleted another
-			* project's file.
-			* @param target - The row awaiting deletion, plus its armed scope.
-			*/
 			const performDelete = (target) => {
 				if (!sameScope(target.scope, scopeOf(propsRef.current))) return;
 				const generation = scopeGenRef.current;
 				api.fsRemove(target.scope, target.path).then(() => {
 					if (generation !== scopeGenRef.current) return;
 					setActionError(null);
+					const next = rowAfterRemoval(treeRowsRef.current, [target.path]);
+					if (next !== void 0) wantRow(next, target.path);
 					pruneTree(target.path);
 					onPathDeleted?.(target.path, target.isDir);
 					anchorRef.current = null;
@@ -21186,6 +16937,11 @@ window.__ModuleLoader__.load({
 					setActionError(error instanceof Error ? error.message : String(error));
 				});
 			};
+			const toggleDir = (0, react.useCallback)((path, chain) => {
+				const links = chain !== void 0 && chain.length > 0 ? chain.map((link) => link.path) : [path];
+				const open = links.some((link) => expandedSetRef.current.has(link));
+				for (const link of links) if (expandedSetRef.current.has(link) === open) propsRef.current.onToggle(link);
+			}, []);
 			const handleActivate = (0, react.useCallback)((event, path, isDir, chain) => {
 				if (event.ctrlKey || event.metaKey) {
 					toggleSelect(path, isDir);
@@ -21200,20 +16956,14 @@ window.__ModuleLoader__.load({
 					propsRef.current.onOpenFile(path);
 					return;
 				}
-				const links = chain !== void 0 && chain.length > 0 ? chain.map((link) => link.path) : [path];
-				const open = links.some((link) => expandedSetRef.current.has(link));
-				for (const link of links) if (expandedSetRef.current.has(link) === open) propsRef.current.onToggle(link);
+				toggleDir(path, chain);
 			}, [
 				clearSelection,
 				selectRange,
+				toggleDir,
 				toggleSelect
 			]);
-			/**
-			* The ONE place that decides what "the row menu is open" means: a path, a
-			* kind and a point. Right-click and long-press both come through here, so
-			* the two entry points can never drift apart.
-			*/
-			const openRowMenuAt = (0, react.useCallback)((path, isDir, x, y) => {
+			const openRowMenuAt = (0, react.useCallback)((path, isDir, x, y, fromRow = false) => {
 				if (!selectedRef.current.has(path)) {
 					anchorRef.current = path;
 					kindRef.current.set(path, isDir);
@@ -21223,19 +16973,90 @@ window.__ModuleLoader__.load({
 					path,
 					isDir,
 					x,
-					y
+					y,
+					fromRow
 				});
 			}, [setSelection]);
+			const menuRowRef = (0, react.useRef)(null);
+			const menuRow = (0, react.useCallback)(() => menuRowRef.current, []);
+			const menuKeyRef = (0, react.useRef)(false);
+			const openMenuFromRow = (0, react.useCallback)((anchor, path, isDir) => {
+				const row = anchor.closest("[data-dsh-tree-path]");
+				const rect = anchor.getBoundingClientRect();
+				row?.focus({ preventScroll: true });
+				menuRowRef.current = row;
+				openRowMenuAt(path, isDir, rect.left + (anchor === row ? Number.parseFloat(row.style.paddingLeft) || 0 : 0), rect.bottom, true);
+			}, [openRowMenuAt]);
+			const handleMenuButton = (0, react.useCallback)((event, path, isDir) => {
+				openMenuFromRow(event.currentTarget, path, isDir);
+			}, [openMenuFromRow]);
 			const handleContextMenu = (0, react.useCallback)((event, path, isDir) => {
 				event.preventDefault();
 				event.stopPropagation();
+				const byKey = menuKeyRef.current && event.button !== 2;
+				menuKeyRef.current = false;
+				if (byKey) {
+					openMenuFromRow(event.currentTarget, path, isDir);
+					return;
+				}
+				menuRowRef.current = null;
 				openRowMenuAt(path, isDir, event.clientX, event.clientY);
-			}, [openRowMenuAt]);
+			}, [openMenuFromRow, openRowMenuAt]);
+			const handleRowKeyDown = (0, react.useCallback)((event, path, isDir, menuPath, chain) => {
+				if (event.target !== event.currentTarget) return;
+				const isRoot = path === propsRef.current.cwd;
+				menuKeyRef.current = event.key === "ContextMenu";
+				if (event.key === "Enter" || event.key === " ") {
+					event.preventDefault();
+					if (!isRoot) handleActivate(event, path, isDir, chain);
+					return;
+				}
+				if (rowMenuRef.current !== null || event.ctrlKey || event.metaKey || event.altKey) return;
+				if (event.key === "F10" && event.shiftKey) {
+					event.preventDefault();
+					openMenuFromRow(event.currentTarget, menuPath, isDir);
+					return;
+				}
+				if (event.shiftKey) return;
+				const { rows } = treeRowsRef.current;
+				const at = rows.findIndex((row) => row.path === path);
+				if (at === -1) return;
+				const isOpen = isDir && (isRoot || (chain ?? []).some((link) => expandedSetRef.current.has(link.path)));
+				let next;
+				switch (event.key) {
+					case "ArrowDown":
+						next = rows[at + 1]?.path;
+						break;
+					case "ArrowUp":
+						next = rows[at - 1]?.path;
+						break;
+					case "Home":
+						next = rows[0]?.path;
+						break;
+					case "End":
+						next = rows[rows.length - 1]?.path;
+						break;
+					case "ArrowRight":
+						if (isDir && !isOpen) toggleDir(path, chain);
+						else if (rows[at + 1]?.parent === path) next = rows[at + 1]?.path;
+						break;
+					case "ArrowLeft":
+						if (isOpen && !isRoot) toggleDir(path, chain);
+						else if (!isRoot) next = rows[at].parent;
+						break;
+					default: return;
+				}
+				event.preventDefault();
+				if (next !== void 0) rowElement(next)?.focus();
+			}, [
+				handleActivate,
+				openMenuFromRow,
+				rowElement,
+				toggleDir
+			]);
 			const longPressTimerRef = (0, react.useRef)(void 0);
 			const longPressClickTimerRef = (0, react.useRef)(void 0);
-			/** The point the watched press began at (undefined = no press watched). */
 			const longPressPointRef = (0, react.useRef)(void 0);
-			/** A press that fired swallows the click that follows it. */
 			const longPressClickRef = (0, react.useRef)(false);
 			const clearLongPress = (0, react.useCallback)(() => {
 				if (longPressTimerRef.current !== void 0) {
@@ -21277,6 +17098,7 @@ window.__ModuleLoader__.load({
 						longPressClickTimerRef.current = void 0;
 						longPressClickRef.current = false;
 					}, LONG_PRESS_CLICK_MS);
+					menuRowRef.current = null;
 					openRowMenuAt(path, isDir, point.x, point.y);
 				}, LONG_PRESS_MS);
 			}, [clearLongPress, openRowMenuAt]);
@@ -21301,16 +17123,6 @@ window.__ModuleLoader__.load({
 			const handleReference = (0, react.useCallback)((path, isDir) => {
 				propsRef.current.onReferenceFile(path, isDir);
 			}, []);
-			/**
-			* Run one external file action. The registry is read LIVE rather than off
-			* the rendered list: a plugin can register between the menu opening and the
-			* click, and a disposed one must not run its stale closure.
-			*
-			* The failure policy is the strip's: a throw or a rejection lands as
-			* `error.message`, a resolution reports nothing (the owner shows its own
-			* outcome). Runs are guarded per (id, path), so a double press while the
-			* first is still in flight cannot fire the work twice.
-			*/
 			const handleFileAction = (0, react.useCallback)((id, path, isDir) => {
 				const current = propsRef.current;
 				const action = current.service?.getFileActions().find((candidate) => candidate.id === id);
@@ -21343,6 +17155,8 @@ window.__ModuleLoader__.load({
 			const actions = (0, react.useMemo)(() => ({
 				activate: handleActivate,
 				contextMenu: handleContextMenu,
+				keyDown: handleRowKeyDown,
+				menuButton: handleMenuButton,
 				touchStart: handleRowTouchStart,
 				touchMove: handleRowTouchMove,
 				touchEnd: handleRowTouchEnd,
@@ -21354,6 +17168,8 @@ window.__ModuleLoader__.load({
 			}), [
 				handleActivate,
 				handleContextMenu,
+				handleRowKeyDown,
+				handleMenuButton,
 				handleRowTouchStart,
 				handleRowTouchMove,
 				handleRowTouchEnd,
@@ -21365,7 +17181,6 @@ window.__ModuleLoader__.load({
 			]);
 			const newFolderRef = (0, react.useRef)(newFolder);
 			newFolderRef.current = newFolder;
-			/** Open the inline editor at the TOP of `dir`'s level (expanding it first). */
 			const startNewFolder = (dir) => {
 				const live = propsRef.current;
 				if (live.cwd !== void 0 && dir !== live.cwd && !expandedSetRef.current.has(dir)) live.onToggle(dir);
@@ -21375,13 +17190,9 @@ window.__ModuleLoader__.load({
 					value: ""
 				});
 			};
-			/**
-			* Commit the inline new-folder name: Enter, blur, or the editor's own
-			* cancel path. The ref guard makes the commit idempotent — a blur that
-			* lands after Enter must not fire a second mkdir.
-			*/
-			const commitNewFolder = (dir, raw) => {
+			const commitNewFolder = (dir, raw, byKey = false) => {
 				if (newFolderRef.current === null) return;
+				if (byKey) wantedRowRef.current = dir;
 				newFolderRef.current = null;
 				setNewFolder(null);
 				const name = raw.trim();
@@ -21396,6 +17207,7 @@ window.__ModuleLoader__.load({
 					cwd: live.cwd
 				}, dir, name).then(() => {
 					setActionError(null);
+					if (byKey) wantRow(childOf(dir, name), dir);
 					if (dir !== live.cwd && !expandedSetRef.current.has(dir)) live.onToggle(dir);
 					retryDir(dir);
 				}).catch((error) => {
@@ -21408,7 +17220,6 @@ window.__ModuleLoader__.load({
 			};
 			const newFileRef = (0, react.useRef)(newFile);
 			newFileRef.current = newFile;
-			/** Open the inline editor at the TOP of `dir`'s level (expanding it first). */
 			const startNewFile = (dir) => {
 				const live = propsRef.current;
 				if (live.cwd !== void 0 && dir !== live.cwd && !expandedSetRef.current.has(dir)) live.onToggle(dir);
@@ -21418,16 +17229,9 @@ window.__ModuleLoader__.load({
 					value: ""
 				});
 			};
-			/**
-			* Commit the inline new-file name: Enter, blur, or the editor's own cancel
-			* path. The ref guard makes the commit idempotent — a blur that lands after
-			* Enter must not fire a second create. Creates an EMPTY file through
-			* `fs.createFile` (the server refuses a taken destination without truncating
-			* it); a name the level already lists is refused here first, so the two
-			* obvious mistakes never cost a round trip.
-			*/
-			const commitNewFile = (dir, raw) => {
+			const commitNewFile = (dir, raw, byKey = false) => {
 				if (newFileRef.current === null) return;
+				if (byKey) wantedRowRef.current = dir;
 				newFileRef.current = null;
 				setNewFile(null);
 				const name = raw.trim();
@@ -21446,6 +17250,7 @@ window.__ModuleLoader__.load({
 					cwd: live.cwd
 				}, dir, name).then(() => {
 					setActionError(null);
+					if (byKey) wantRow(childOf(dir, name), dir);
 					if (dir !== live.cwd && !expandedSetRef.current.has(dir)) live.onToggle(dir);
 					retryDir(dir);
 				}).catch((error) => {
@@ -21456,11 +17261,6 @@ window.__ModuleLoader__.load({
 				newFileRef.current = null;
 				setNewFile(null);
 			};
-			/**
-			* Delete every selected row, ONE AT A TIME (the host refuses nothing here,
-			* but a partial batch must be debuggable). The first failure stops the walk
-			* and lands in the error strip; already-removed rows settle as they go.
-			*/
 			const performBatchDelete = (armed) => {
 				const live = propsRef.current;
 				if (live.cwd === void 0 || deletingSelected) return;
@@ -21472,6 +17272,7 @@ window.__ModuleLoader__.load({
 				setConfirmDeleteSelected(null);
 				if (paths.length === 0) return;
 				const generation = scopeGenRef.current;
+				const next = rowAfterRemoval(treeRowsRef.current, paths);
 				setDeletingSelected(true);
 				(async () => {
 					const removed = [];
@@ -21495,20 +17296,13 @@ window.__ModuleLoader__.load({
 					}
 					if (generation !== scopeGenRef.current) return;
 					setDeletingSelected(false);
+					if (next !== void 0) wantRow(next, paths[0]);
 					clearSelection();
 				})();
 			};
-			/** Report one failed hand-off (open / reveal / app listing) in the strip. */
 			const reportOpenFailure = (0, react.useCallback)((path) => {
 				setActionError(t("openInAppFailed", { path }));
 			}, []);
-			/**
-			* Whether the host can hand paths to a native desktop — probed ONCE per
-			* handle, on mount. The adapter starts in its `null` (unprobed) state, and
-			* only the probe publishes the answer, so the menu reads this state instead
-			* of the tri-state getter: reading `available()` alone left the whole
-			* section permanently invisible (nothing ever probed).
-			*/
 			const [appReady, setAppReady] = (0, react.useState)(() => openInApp?.available() === true);
 			(0, react.useEffect)(() => {
 				if (openInApp === void 0) {
@@ -21530,16 +17324,6 @@ window.__ModuleLoader__.load({
 					cancelled = true;
 				};
 			}, [openInApp]);
-			/**
-			* The host's application list, CACHED per path (the successful answers only;
-			* a failed listing is retried on the next open). The list is a property of
-			* the machine + the path, so reopening the same row's menu is instant: no
-			* request, no disabled "Loading…" frame. A newly installed application shows
-			* up on the next tree mount — the alternative (re-probing per open) is the
-			* churn the menu was reported for. The cache is bounded (LRU): the host
-			* keeps every visited tab body mounted, so an unbounded per-tree map of
-			* paths would live for the life of the page.
-			*/
 			const appsCacheRef = (0, react.useRef)(/* @__PURE__ */ new Map());
 			(0, react.useEffect)(() => {
 				if (rowMenu === null || openInApp === void 0 || !appReady) return;
@@ -21605,38 +17389,15 @@ window.__ModuleLoader__.load({
 					reportOpenFailure(path);
 				});
 			}, [reportOpenFailure]);
-			/**
-			* The menu label of one plugin open target: a locale key for the built-ins,
-			*  the user's own name for custom editors, plus the SSH hint in remote mode.
-			*/
 			const openWithLabelOf = (target) => {
 				const name = target.nameKey !== void 0 ? t(target.nameKey) : target.name;
 				return openWithSsh === true && !target.localOnly ? `${name}${t("openWithSshSuffix")}` : name;
 			};
-			/**
-			* The plugin's own open-with targets as SUBMENU rows: one row per target with
-			* its brand mark, the SSH hint in remote mode, and the pin hot zone (main's
-			* interaction). The built-in `explorer` target is dropped while the host is
-			* ready — the host's own reveal row replaces it, and two identical "File
-			* Manager" rows would be noise; without the host the target stays, so reveal
-			* is never lost.
-			*
-			* Visibility (the user's "有本机检测到的关联应用时就不显示固定的 openwith
-			* 项目"): when the host reports applications for THIS path, the plugin rows
-			* only appear if the caller turned `openWithShowPluginTargets` on (the
-			* `openWithPluginTargets` setting). An unavailable host, or an empty/failed
-			* listing, keeps them — that is what makes a remote (SSH) session usable.
-			*/
 			const pluginTargetRows = (hostHasApps) => {
 				if (openWithTargets === void 0 || onOpenWith === void 0) return [];
 				if (hostHasApps && openWithShowPluginTargets !== true) return [];
 				const targets = appReady ? openWithTargets.filter((target) => target.id !== "explorer") : openWithTargets;
 				const pinnedIds = openWithPinned ?? [];
-				/**
-				* Brand marks for the built-ins (monochrome silhouettes, currentColor);
-				*  reveal gets the folder glyph, custom editors a generic code mark.
-				*  The compact menu's icon slot is 14px, so every mark renders at 14.
-				*/
 				const itemIcon = (target) => {
 					if (target.kind === "reveal") return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(VscFolderOpened, { size: 14 });
 					if (target.id === "vscode") return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconVscode16, { size: 14 });
@@ -21668,21 +17429,7 @@ window.__ModuleLoader__.load({
 					};
 				});
 			};
-			/** The host's application list for one path (undefined while it is unknown). */
 			const hostEntries = (target) => apps !== null && apps.path === target.path ? apps.entries : void 0;
-			/**
-			* The submenu behind the "打开方式" row — this menu's ONE place for "open with
-			* something else": the host's detected applications (the default handler is
-			* hoisted to level 1 for files), then, per the visibility rule above, the
-			* plugin's own fixed targets. A pending listing shows one disabled line; an
-			* empty/failed listing the disabled `openInAppEmpty` line.
-			*
-			* Title: the frozen shape asked for a `t('openInApp')` label, but that key no
-			* longer exists in the dictionaries (it was removed together with the
-			* standalone section it used to head), and `openWithMenu` is the one
-			* available synonym ("在应用中打开" / "Open with") — of the two near-duplicate
-			* labels the task allowed keeping one, so this is it.
-			*/
 			const openWithSubmenu = (target) => {
 				const entries = hostEntries(target);
 				const hostHasApps = entries !== void 0 && entries !== null && entries.length > 0;
@@ -21715,11 +17462,6 @@ window.__ModuleLoader__.load({
 					submenu: rows
 				};
 			};
-			/**
-			* The level-1 "default open" row for a file: the host's default handler, one
-			* click away without opening a submenu. Absent while the listing is unknown,
-			* when the host has no default, or for directories (no default concept).
-			*/
 			const defaultAppRow = (target) => {
 				if (!appReady || target.isDir) return null;
 				const fallback = hostEntries(target)?.find((entry) => entry.isDefault);
@@ -21730,10 +17472,6 @@ window.__ModuleLoader__.load({
 					icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(AppGlyph, { entry: fallback })
 				};
 			};
-			/**
-			* The "打开方式" group of the ONE row menu: the host default, the submenu and
-			*  (host permitting) reveal. Empty when neither half can offer anything.
-			*/
 			const openWithSection = (target) => {
 				const fallback = defaultAppRow(target);
 				const entries = hostEntries(target);
@@ -21753,16 +17491,6 @@ window.__ModuleLoader__.load({
 				});
 				return rows;
 			};
-			/**
-			* The selection's ZIP row: two or more selected rows archive together, and a
-			* LONE directory archives its own subtree. A lone FILE is skipped — it would
-			* only duplicate the plain download row.
-			*/
-			/**
-			* External file actions as menu entries (feature `fileActions`), preceded by
-			* a separator when any apply. The tree renders them after its open/download
-			* rows and before the copy/mutation block it owns.
-			*/
 			const fileActionEntries = (target) => {
 				const applicable = applicableFileActions(propsRef.current.service?.getFileActions() ?? [], {
 					path: target.path,
@@ -21794,7 +17522,6 @@ window.__ModuleLoader__.load({
 				}];
 				return [];
 			};
-			/** Download a file through the host route (raw bytes, binary-safe). */
 			const downloadFile = (path) => {
 				const url = downloadUrl({
 					sessionId,
@@ -21807,34 +17534,11 @@ window.__ModuleLoader__.load({
 				anchor.click();
 				anchor.remove();
 			};
-			/**
-			* Zip the selection through the host's ASYNC archive route:
-			*
-			*   archiveBuild(scope, paths, stem) → { id, name }
-			*   → poll archiveStatus(id) every 250ms (self-scheduling: one request in
-			*     flight) while the system's zip/tar packs into a temp file; the strip
-			*     shows a plain "packing" line, because a child process reports no
-			*     per-entry progress
-			*   → state 'ready' → a plain `<a download>` on the route URL, which the
-			*     browser streams to disk (see saveArchive for why it is not a blob)
-			*   → any failure (tool missing / build / status) → `zipFailed` in the strip.
-			*
-			* `archiveBusyRef` keeps a repeated pick from starting a second job — the
-			* visible packing line is the feedback.
-			*/
 			const [archiveBusy, setArchiveBusy] = (0, react.useState)(false);
 			const archiveBusyRef = (0, react.useRef)(false);
-			/** The job being polled (state so the poller starts/stops with it). */
 			const [archiveJobId, setArchiveJobId] = (0, react.useState)(null);
 			const archiveJobRef = (0, react.useRef)(null);
-			/**
-			* Whether the CURRENT job's `ready` status was already handed to the
-			*  download. The download route CONSUMES the task, so a second hand-off
-			*  would either fetch a deleted id (404 → a bogus `zipFailed` strip next to
-			*  a file that did land) or click the anchor twice.
-			*/
 			const archiveHandedOffRef = (0, react.useRef)(false);
-			/** End the job: drop the progress line and release the guard. */
 			const settleArchive = (0, react.useCallback)(() => {
 				archiveBusyRef.current = false;
 				archiveJobRef.current = null;
@@ -21853,22 +17557,6 @@ window.__ModuleLoader__.load({
 				setActionError(t("zipFailed", { message }));
 				settleArchive();
 			}, [settleArchive]);
-			/**
-			* Save the finished archive through a plain anchor on the route URL.
-			*
-			* Deliberately NOT `fetch → blob → objectURL` any more, which is what the
-			* flow used to do: a Blob holds the whole archive in the TAB's memory, so a
-			* multi-gigabyte selection would kill the page — the very thing the host
-			* side was just changed to stop doing. A plain anchor hands the URL to the
-			* browser's download machinery, which streams it to disk.
-			*
-			* The cost, stated plainly: the route's JSON error envelope can no longer be
-			* inspected, so a failure at this point saves a JSON body under the archive's
-			* name. Everything that realistically fails — no tool installed, an
-			* unreadable selection, a tool that exited non-zero — is caught by the
-			* `archive.status` poll BEFORE this runs, so what is left is an
-			* already-consumed or expired task between the poll and the click.
-			*/
 			const saveArchive = (0, react.useCallback)((id, name) => {
 				setActionError(null);
 				const anchor = document.createElement("a");
@@ -21887,10 +17575,6 @@ window.__ModuleLoader__.load({
 				sessionId,
 				settleArchive
 			]);
-			/**
-			* The poller's callbacks, read through a ref so the polling TASK stays
-			*  identity-stable (a churned task restarts the loop every render).
-			*/
 			const archiveHandlersRef = (0, react.useRef)({
 				fail: failArchive,
 				save: saveArchive
@@ -21958,21 +17642,10 @@ window.__ModuleLoader__.load({
 			const expandedSet = (0, react.useMemo)(() => new Set(expanded), [expanded]);
 			const revealedSet = (0, react.useMemo)(() => new Set(revealed), [revealed]);
 			expandedSetRef.current = expandedSet;
-			/**
-			* The tree's shared git status (the changes page reads the same snapshot);
-			*  a parked tab unsubscribes from the poll.
-			*/
 			const gitStatus = useGitStatus({
 				sessionId,
 				cwd
 			}, { visible: visible !== false });
-			/**
-			* Fold chains (VSCode "compact folders"): resolved ONCE per level-cache
-			* revision and REUSED while it stands. {@link DirRow} is memoized on prop
-			* identity, so handing it a freshly built array on every render would
-			* re-render every directory row for a selection, a hover or a copy flash —
-			* exactly what the row memoization exists to prevent.
-			*/
 			const chainFor = (0, react.useMemo)(() => {
 				const cache = /* @__PURE__ */ new Map();
 				return (entry) => {
@@ -21983,14 +17656,6 @@ window.__ModuleLoader__.load({
 					return chain;
 				};
 			}, [data]);
-			/**
-			* One level's rows in the caller's chosen order, resolved ONCE per
-			* level-cache revision and reused by both walkers below: `renderLevel` draws
-			* them and {@link visibleRows} ranges over them, so re-sorting per render
-			* would both repeat the comparison and hand the memoized rows a fresh array.
-			* `sortEntries` copies (the level cache keeps the host's own order and is
-			* never reordered in place).
-			*/
 			const entriesFor = (0, react.useMemo)(() => {
 				const cache = /* @__PURE__ */ new Map();
 				return (dir) => {
@@ -22001,27 +17666,45 @@ window.__ModuleLoader__.load({
 					return sorted;
 				};
 			}, [data, sort]);
-			const { rows: visibleRows, parentChains } = (0, react.useMemo)(() => {
+			const { rows: visibleRows, parentChains, treeRows } = (0, react.useMemo)(() => {
 				const parentChains = /* @__PURE__ */ new Map();
 				const rows = [];
-				const walk = (dir, parentChain) => {
+				const treeRows = {
+					rows: [],
+					rowOf: /* @__PURE__ */ new Map()
+				};
+				const walk = (dir, parent, parentChain) => {
 					if (data[dir]?.entries === void 0) return;
 					for (const entry of entriesFor(dir)) {
 						rows.push({
 							path: entry.path,
 							isDir: entry.isDir
 						});
+						treeRows.rows.push({
+							path: entry.path,
+							parent
+						});
+						treeRows.rowOf.set(entry.path, entry.path);
 						if (!entry.isDir) continue;
 						const chain = chainFor(entry);
+						for (const link of chain) treeRows.rowOf.set(link.path, entry.path);
 						const tail = chain[chain.length - 1].path;
 						if (parentChain !== void 0) parentChains.set(tail, parentChain);
-						if (chain.some((link) => expandedSet.has(link.path))) walk(tail, chain);
+						if (chain.some((link) => expandedSet.has(link.path))) walk(tail, entry.path, chain);
 					}
 				};
-				if (root !== void 0) walk(root);
+				if (root !== void 0) {
+					treeRows.rows.push({
+						path: root,
+						parent: root
+					});
+					treeRows.rowOf.set(root, root);
+					walk(root, root);
+				}
 				return {
 					rows,
-					parentChains
+					parentChains,
+					treeRows
 				};
 			}, [
 				chainFor,
@@ -22031,30 +17714,15 @@ window.__ModuleLoader__.load({
 				root
 			]);
 			visibleRowsRef.current = visibleRows;
+			treeRowsRef.current = treeRows;
+			const tabStop = nearestRow(treeRows, focusedPath ?? root ?? "");
 			const menuParentChain = rowMenu?.isDir === true ? parentChains.get(rowMenu.path) : void 0;
-			/**
-			* Focus + select an inline editor once, on mount. The callback identity
-			* must stay STABLE (useCallback []): an inline arrow re-runs on every
-			* render (detach null → attach el), and focus()/select() mid-keystroke
-			* would reselect the whole buffer while typing. TextInput forwards the native
-			* ref so focus and selection stay attached to the actual field.
-			*/
 			const renameInputRef = (0, react.useCallback)((el) => {
 				if (el !== null) {
 					el.focus();
 					el.select();
 				}
 			}, []);
-			/**
-			* The inline rename editor replacing one row (dirs and files alike):
-			*  same indent/icon/height for a seamless swap, Enter/blur commits,
-			*  Escape cancels. Composition keys must not commit the name; this handler
-			*  is a NON-intercepting early return (no stopPropagation), so it asks the
-			*  conservative isLikelyImeKey — the document capture guard only swallows
-			*  keys inside a live composition window by design (bare legacy 229
-			*  keydowns pass it, #833), which is right for the guard and not enough
-			*  here.
-			*/
 			const renderRenameRow = (entry, depth) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: clsx(explorer_module_css_default.explorerRow, explorer_module_css_default.explorerRenaming),
 				style: { paddingLeft: depth * 22 + 6 },
@@ -22074,9 +17742,10 @@ window.__ModuleLoader__.load({
 						if (isLikelyImeKey(event)) return;
 						if (event.key === "Enter") {
 							event.preventDefault();
-							commitRename(renaming?.path ?? entry.path, renaming?.value ?? "");
+							commitRename(renaming?.path ?? entry.path, renaming?.value ?? "", true);
 						} else if (event.key === "Escape") {
 							event.preventDefault();
+							wantedRowRef.current = entry.path;
 							setRenaming(null);
 						}
 					},
@@ -22085,11 +17754,6 @@ window.__ModuleLoader__.load({
 					}
 				})]
 			}, entry.path);
-			/**
-			* The inline new-folder editor at the top of one level: the same
-			*  interaction contract as the rename editor (Enter commits, Escape
-			*  cancels, blur commits, conservatively IME-guarded).
-			*/
 			const renderNewFolderRow = (dir, depth) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: clsx(explorer_module_css_default.explorerRow, explorer_module_css_default.explorerRenaming),
 				style: { paddingLeft: depth * 22 + 6 },
@@ -22110,9 +17774,10 @@ window.__ModuleLoader__.load({
 						if (isLikelyImeKey(event)) return;
 						if (event.key === "Enter") {
 							event.preventDefault();
-							commitNewFolder(dir, newFolder?.value ?? "");
+							commitNewFolder(dir, newFolder?.value ?? "", true);
 						} else if (event.key === "Escape") {
 							event.preventDefault();
+							wantedRowRef.current = dir;
 							cancelNewFolder();
 						}
 					},
@@ -22121,13 +17786,6 @@ window.__ModuleLoader__.load({
 					}
 				})]
 			});
-			/**
-			* The inline new-file editor at the top of one level: the same interaction
-			* contract as the new-folder editor (Enter commits, Escape cancels, blur
-			* commits, conservatively IME-guarded). The glyph follows the typed name, so
-			* the extension's icon updates while typing (an empty buffer probes with a
-			* neutral carrier name).
-			*/
 			const renderNewFileRow = (dir, depth) => {
 				const typed = newFile?.value.trim() ?? "";
 				const probe = joinChild(dir, typed === "" ? "untitled" : typed);
@@ -22151,9 +17809,10 @@ window.__ModuleLoader__.load({
 							if (isLikelyImeKey(event)) return;
 							if (event.key === "Enter") {
 								event.preventDefault();
-								commitNewFile(dir, newFile?.value ?? "");
+								commitNewFile(dir, newFile?.value ?? "", true);
 							} else if (event.key === "Escape") {
 								event.preventDefault();
+								wantedRowRef.current = dir;
 								cancelNewFile();
 							}
 						},
@@ -22177,27 +17836,12 @@ window.__ModuleLoader__.load({
 					children: level.error
 				})] });
 				const entries = entriesFor(dir);
-				/**
-				* Is the row AFTER this one revealed too? Consecutive revealed rows merge
-				* into one tinted block, and `+` only sees the PREVIOUS sibling — the
-				* bottom edge therefore needs the next one. That used to be a
-				* `.explorerRowRevealed:has(+ .explorerRowRevealed)` rule, which the style
-				* engine re-evaluated on every tree update (issue #1365). Adjacency is
-				* already known here: the next entry of this level.
-				* @param index - The entry's index in this level's render order.
-				*/
 				const nextIsRevealed = (index) => {
 					const next = entries[index + 1];
 					if (next === void 0 || next.isDir) return false;
 					if (renaming !== null && renaming.path === next.path) return false;
 					return revealedSet.has(next.path);
 				};
-				/**
-				* Is the FIRST row of `child`'s level revealed? A directory row's next
-				* sibling element is the first row it unfolds, so the merge can cross a
-				* level boundary.
-				* @param child - The directory whose level would render next.
-				*/
 				const firstChildIsRevealed = (child) => {
 					if (newFolder?.dir === child || newFile?.dir === child) return false;
 					const level = data[child];
@@ -22219,6 +17863,7 @@ window.__ModuleLoader__.load({
 								entry,
 								chain,
 								depth,
+								tabStop: tabStop === entry.path,
 								expanded: isOpen,
 								iconsVersion,
 								service,
@@ -22235,6 +17880,7 @@ window.__ModuleLoader__.load({
 						return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FileRow, {
 							entry,
 							depth,
+							tabStop: tabStop === entry.path,
 							iconsVersion,
 							service,
 							selected: selected.has(entry.path),
@@ -22301,16 +17947,28 @@ window.__ModuleLoader__.load({
 							role: "status",
 							children: t("loading")
 						}),
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)(RootRow, {
-							path: root,
-							iconsVersion,
-							service,
-							dropTarget: dropTarget === root,
-							gitChanged: gitStatus.dirHasChanges(root),
-							copied: copiedPath === root,
-							actions
+						/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							ref: treeRef,
+							role: "tree",
+							"aria-label": t("explorer"),
+							"aria-multiselectable": true,
+							onFocus: (event) => {
+								const path = event.target.dataset.dshTreePath;
+								if (path === void 0) return;
+								wantedRowRef.current = null;
+								setFocusedPath(path);
+							},
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(RootRow, {
+								path: root,
+								tabStop: tabStop === root,
+								iconsVersion,
+								service,
+								dropTarget: dropTarget === root,
+								gitChanged: gitStatus.dirHasChanges(root),
+								copied: copiedPath === root,
+								actions
+							}), renderLevel(root, 1)]
 						}),
-						renderLevel(root, 1),
 						selected.size > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 							className: explorer_module_css_default.explorerSelectionBar,
 							role: "toolbar",
@@ -22432,6 +18090,11 @@ window.__ModuleLoader__.load({
 							}] : [],
 							...rowMenu === null ? [] : fileActionEntries(rowMenu),
 							...rowMenu === null ? [] : zipEntries(rowMenu),
+							...rowMenu?.fromRow === true ? [{
+								id: "reference",
+								label: t("referenceFile"),
+								icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconLinkOutlineRegular, { size: 14 })
+							}] : [],
 							...rowMenu === null || props.onAddToConversation === void 0 ? [] : [{
 								id: "add-to-conversation",
 								label: t("addToConversation"),
@@ -22506,6 +18169,10 @@ window.__ModuleLoader__.load({
 								downloadArchive([...selected]);
 								return;
 							}
+							if (id === "reference") {
+								handleReference(target.path, target.isDir);
+								return;
+							}
 							if (id === "add-to-conversation") {
 								propsRef.current.onAddToConversation?.(target.path, target.isDir);
 								return;
@@ -22522,6 +18189,7 @@ window.__ModuleLoader__.load({
 							if (id === "collapse-to-parent") {
 								if (menuParentChain === void 0) return;
 								clearSelection();
+								wantedRowRef.current = menuParentChain[0].path;
 								for (const link of menuParentChain) if (expandedSetRef.current.has(link.path)) propsRef.current.onToggle(link.path);
 								return;
 							}
@@ -22543,6 +18211,7 @@ window.__ModuleLoader__.load({
 							if (id === "delete") {
 								const armed = scopeOf(propsRef.current);
 								if (armed === void 0) return;
+								rowElement(target.path)?.focus({ preventScroll: true });
 								setConfirmDelete({
 									path: target.path,
 									isDir: target.isDir,
@@ -22556,6 +18225,8 @@ window.__ModuleLoader__.load({
 						portal: true,
 						compact: true,
 						contextual: true,
+						autoFocus: rowMenu?.fromRow === true,
+						returnFocus: menuRow,
 						align: "start",
 						anchorPoint: rowMenu === null ? void 0 : {
 							x: rowMenu.x,
@@ -22602,51 +18273,12 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/explorer/line-target.ts
-		/**
-		* The one-shot landing RANGE that rides beside a line navigation.
-		*
-		* A file open carries a single 1-based line through the host's own navigation
-		* parameter (`#826`), so the viewer can land the reader. The quote chip needs
-		* two more facts: where the quoted span ENDS, and whether the click is a NEW
-		* navigation when it names the SAME line again. The host's parameter map
-		* declares only `line` for a file resource, and its tab adapter deliberately
-		* drops a navigation whose `line` did not move — so a second click on the same
-		* chip would otherwise be indistinguishable from the previous landing, and an
-		* arm left behind by it could flash a later ordinary open. Rather than smuggle
-		* undeclared keys through host-owned params (nothing validates them at run
-		* time, so it would work right up until upstream tightened the shape), both
-		* facts ride this module-level side channel:
-		*
-		* - the END line, armed by the code opening the file;
-		* - a NONCE bumped on every arm, so the editor's "already landed here" journal
-		*   treats a re-click as a new navigation instead of the same `path#line`.
-		*
-		* The key is `${path}#${line}` — deliberately the SAME key the editor's own
-		* landed-once journal uses. The arm is spent by the editor that hands the
-		* navigation to its viewer, so re-renders never replay it and a later ordinary
-		* open of the same line finds nothing. Core bundle only (no CodeMirror import):
-		* the flash itself lives in `quote-flash.ts`, which is bundled with the editor
-		* chunk.
-		*/
-		/**
-		* Max armed ranges held at once; the oldest is dropped (a stale arm only
-		*  loses a decoration, never the navigation).
-		*/
 		const MAX_ARMED = 32;
 		const armed = /* @__PURE__ */ new Map();
 		let nextNonce = 1;
 		function keyOf$2(path, line) {
 			return `${path}#${line}`;
 		}
-		/**
-		* Arm the flash end (and a fresh navigation identity) for the next landing on
-		* `path:line`.
-		* @param path - the file's path (the same spelling the open carries).
-		* @param line - the 1-based landing line.
-		* @param lineEnd - the 1-based last line of the range; `undefined` arms a
-		*   single-line landing (a fresh jump without a flash range).
-		* @returns the new navigation's nonce.
-		*/
 		function armLineEnd(path, line, lineEnd) {
 			const key = keyOf$2(path, line);
 			const nonce = nextNonce++;
@@ -22662,37 +18294,19 @@ window.__ModuleLoader__.load({
 			}
 			return nonce;
 		}
-		/**
-		* Read the pending navigation for `path:line` WITHOUT spending it. Render-safe
-		* (a pure map read): React may render twice, and a discarded render must not
-		* eat the arm the committed one still needs.
-		* @param path - the file's path.
-		* @param line - the 1-based landing line.
-		* @returns the pending arm, or `undefined` when this is not an armed open.
-		*/
 		function peekLineTarget(path, line) {
 			return armed.get(keyOf$2(path, line));
 		}
-		/**
-		* Spend the pending navigation for `path:line` once the editor has handed it
-		* to its viewer (idempotent). Only the editor that actually applied the
-		* navigation calls this, so a later ordinary open of the same line cannot
-		* inherit a stale flash.
-		* @param path - the file's path.
-		* @param line - the 1-based landing line.
-		*/
 		function consumeLineTarget(path, line) {
 			armed.delete(keyOf$2(path, line));
 		}
 		//#endregion
 		//#region src/client/explorer/open-with.ts
-		/** The default open-with configuration (fresh documents). */
 		const OPEN_WITH_DEFAULTS = {
 			sshHost: "",
 			customEditors: [],
 			pinned: []
 		};
-		/** The built-in open targets, in menu order. */
 		const OPEN_WITH_BUILTINS = [
 			{
 				id: "explorer",
@@ -22730,23 +18344,11 @@ window.__ModuleLoader__.load({
 				localOnly: true
 			}
 		];
-		/**
-		* Whether a persisted value makes a structurally valid custom-editor row.
-		*  Name/template may be empty — the settings panel edits rows in place and
-		*  an in-progress row must survive the round-trip; the MENU hides rows that
-		*  fail the stricter {@link isValidCustomEditor} check.
-		*/
 		function isCustomEditor(value) {
 			if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
 			const record = value;
 			return typeof record.id === "string" && record.id !== "" && typeof record.name === "string" && typeof record.urlTemplate === "string" && typeof record.isVscodeFamily === "boolean";
 		}
-		/**
-		* Parse the persisted `openWith` blob (tolerant): malformed fields fall back
-		* to the defaults, malformed custom-editor rows are dropped, and pinned ids
-		* are kept verbatim (unknown ids are pruned when the targets are resolved —
-		* the menu is the only consumer of the resolved list).
-		*/
 		function parseOpenWithConfig(raw) {
 			if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return { ...OPEN_WITH_DEFAULTS };
 			const record = raw;
@@ -22756,22 +18358,9 @@ window.__ModuleLoader__.load({
 				pinned: Array.isArray(record.pinned) ? record.pinned.filter((id) => typeof id === "string" && id !== "") : []
 			};
 		}
-		/** Whether a custom editor id belongs to this config (id prefix match). */
 		function customIdOf(id) {
 			return `custom:${id}`;
 		}
-		/**
-		* The menu-visible open targets, in order (built-ins then custom editors).
-		* In SSH mode the local-only URL openers (Zed, custom editors without the
-		* VSCode dialect) are dropped — they cannot reach a remote path. The
-		* `explorer` target is NOT dropped: it reveals a path in the file manager of
-		* the machine that owns the workspace, which is exactly where the host half
-		* runs, and it is the only reveal left when the DSH host's own open-in-app
-		* capability is unavailable (older host, no desktop session). A headless
-		* remote cannot raise a file manager anyway — that is the same silent
-		* no-op the other external launches already have. Unknown pinned ids are
-		* pruned here too.
-		*/
 		function resolveOpenWithTargets(config) {
 			const ssh = config.sshHost.trim() !== "";
 			return [...OPEN_WITH_BUILTINS, ...config.customEditors.filter(isValidCustomEditor).map((editor) => ({
@@ -22783,17 +18372,9 @@ window.__ModuleLoader__.load({
 				localOnly: !editor.isVscodeFamily
 			}))].filter((target) => !(ssh && target.localOnly && target.kind !== "reveal"));
 		}
-		/** The SSH hint appended to a target's label in remote mode. */
 		function openWithSshActive(config) {
 			return config.sshHost.trim() !== "";
 		}
-		/**
-		* The URL to open for one resolved target, or undefined when the target has
-		* no URL form (reveal) or the template is malformed. The path is inserted
-		* RAW into the template (browsers percent-encode as needed; VSCode-family
-		* URL parsers consume the absolute path with its leading slash, e.g.
-		* `vscode://file//home/u/f.ts` or `vscode://file/C:/Users/u/f.ts`).
-		*/
 		function openWithUrl(target, path, config) {
 			if (target.kind !== "url" || target.urlTemplate === void 0) return void 0;
 			const normalized = normalizeUrlPath(path);
@@ -22803,84 +18384,46 @@ window.__ModuleLoader__.load({
 				return `${scheme}://vscode-remote/ssh-remote+${config.sshHost.trim()}${normalized}`;
 			}
 			if (!target.urlTemplate.includes("{path}") || !hasUrlScheme(target.urlTemplate)) return void 0;
-			return target.urlTemplate.replace("{path}", normalized);
+			return target.urlTemplate.replace("{path}", () => normalized);
 		}
-		/**
-		* Whether a template starts with a `scheme://` prefix (the only shape the
-		*  host's external opener accepts and the settings panel suggests).
-		*/
 		function hasUrlScheme(template) {
 			return /^[a-z][a-z0-9+.-]*:\/\//i.test(template);
 		}
-		/** The scheme of a URL template (the part before the first ':'), or undefined. */
 		function schemeOf(template) {
 			const at = template.indexOf(":");
 			if (at <= 0) return void 0;
 			const scheme = template.slice(0, at);
 			return /^[a-z][a-z0-9+.-]*$/i.test(scheme) ? scheme : void 0;
 		}
-		/** Normalize a filesystem path for embedding in a URL (backslashes → '/'). */
 		function normalizeUrlPath(path) {
 			return path.replace(/\\/g, "/");
 		}
-		/** A fresh custom-editor id (uuid when available, time-based fallback). */
 		function newCustomEditorId() {
 			if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
 			return `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
 		}
-		/** Validate one custom-editor row before the settings panel accepts it. */
 		function isValidCustomEditor(row) {
 			return row.name.trim() !== "" && row.urlTemplate.includes("{path}") && /^[a-z][a-z0-9+.-]*:\/\//i.test(row.urlTemplate.trim());
 		}
 		//#endregion
 		//#region src/client/editor/editor-draft-backup.ts
-		/**
-		* Durable backups of unsaved editor drafts.
-		*
-		* Why this exists: the two host-owned paths that can take an editor tab away
-		* without asking are not interceptable with a confirmation.
-		*
-		* - The native right column's tab strip (its × / middle click / context menu /
-		*   page.close) runs `ctx.sidebarRight.registerCloseHandler` before removing
-		*   the record, but that hook is a synchronous CLEANUP callback
-		*   ("Failure preserves the tab"), not a confirmation channel: vetoing means
-		*   throwing, which the host logs as "Sidebar tab close failed:" and which
-		*   escapes from `replaceTab` and the public `close()` callers. It may flush a
-		*   draft, never ask.
-		* - The Desktop shell quits on its own (Electron main intercepts `before-quit`
-		*   and the page receives no cancellable quit event), so Cmd+Q cannot show a
-		*   page-level prompt either.
-		*
-		* The remaining protection is to keep the draft somewhere that survives both:
-		* a small localStorage entry keyed by `sessionId::path`, offered back when the
-		* same file is opened again (TextEditor shows the restore prompt).
-		*
-		* Cost rules (steady-state):
-		* - Writing is a single trailing throttle armed only by an edit and disarmed
-		*   by the flush; idle tabs hold no timer and no polling is added.
-		* - At most {@link DRAFT_BACKUP_LIMIT} drafts and {@link DRAFT_BACKUP_TOTAL_CHARS}
-		*   characters live in storage; the oldest entry is evicted first (FIFO).
-		* - A draft larger than {@link DRAFT_BACKUP_CHARS} is not stored at all (a
-		*   single entry would evict the whole budget).
-		* - An entry is deleted the moment its draft stops being unsaved (save, or a
-		*   confirmed discard) and when the throttle is cleared.
-		*/
-		/** localStorage prefix; every key under it is one of our drafts. */
 		const STORAGE_PREFIX = "bundsh-sidebar:draft:";
-		/**
-		* One mounted editor's live text reader, keyed by `sessionId::path`.
-		* Reading at flush time (rather than per keystroke) keeps the backup free of
-		* the O(document) stringification the editor deliberately avoids on every key.
-		*/
-		const sources = /* @__PURE__ */ new Map();
-		/** Keys whose draft changed since the last write. */
-		const pending$1 = /* @__PURE__ */ new Set();
-		let timer$2 = null;
-		/** The map/storage key of one draft: ids and paths only mean something in a session. */
+		const LOAD_TIMEOUT_MS = 3e3;
+		const DATABASE = "bundsh-sidebar";
+		const DRAFTS = "drafts";
+		const SHARED_KEY = Symbol.for("@bundsh/sidebar.draft-backups");
+		const shared = globalThis[SHARED_KEY] ??= {
+			sources: /* @__PURE__ */ new Map(),
+			pending: /* @__PURE__ */ new Set(),
+			timer: null,
+			kept: /* @__PURE__ */ new Map(),
+			listeners: /* @__PURE__ */ new Set(),
+			database: null
+		};
+		const { sources, pending: pending$1, kept, listeners: listeners$3 } = shared;
 		function keyOf$1(sessionId, path) {
 			return `${sessionId}::${path}`;
 		}
-		/** localStorage, when this runtime has it (specs, SSR). */
 		function storage() {
 			try {
 				return typeof localStorage === "undefined" ? void 0 : localStorage;
@@ -22888,82 +18431,148 @@ window.__ModuleLoader__.load({
 				return;
 			}
 		}
-		/** One stored entry; malformed values are treated as absent. */
+		function parseDraft(value) {
+			if (typeof value !== "object" || value === null) return void 0;
+			const { text, savedAt, baseMtimeMs } = value;
+			if (typeof text !== "string" || typeof savedAt !== "number") return void 0;
+			return typeof baseMtimeMs === "number" ? {
+				text,
+				savedAt,
+				baseMtimeMs
+			} : {
+				text,
+				savedAt
+			};
+		}
 		function readStored(key) {
-			const raw = storage()?.getItem(STORAGE_PREFIX + key);
-			if (raw === void 0 || raw === null) return void 0;
 			try {
-				const parsed = JSON.parse(raw);
-				if (typeof parsed !== "object" || parsed === null) return void 0;
-				const { text, savedAt, baseMtimeMs } = parsed;
-				if (typeof text !== "string" || typeof savedAt !== "number") return void 0;
-				return typeof baseMtimeMs === "number" ? {
-					text,
-					savedAt,
-					baseMtimeMs
-				} : {
-					text,
-					savedAt
-				};
+				const raw = storage()?.getItem(STORAGE_PREFIX + key);
+				return typeof raw === "string" ? parseDraft(JSON.parse(raw)) : void 0;
 			} catch {
 				return;
 			}
 		}
-		/** Every stored key with its timestamp, oldest first. */
-		function storedDrafts(store) {
-			const entries = [];
-			for (let index = 0; index < store.length; index += 1) {
-				const key = store.key(index);
-				if (key === null || !key.startsWith(STORAGE_PREFIX)) continue;
-				const entry = readStored(key.slice(21));
-				entries.push({
-					key,
-					savedAt: entry?.savedAt ?? 0,
-					chars: entry?.text.length ?? 0
-				});
-			}
-			return entries.sort((left, right) => left.savedAt - right.savedAt);
+		function newest(key) {
+			const stored = readStored(key);
+			const other = kept.get(key)?.draft;
+			return stored === void 0 || other !== void 0 && other.savedAt >= stored.savedAt ? other : stored;
 		}
-		/** Evict the oldest entries until both budgets hold. */
-		function evict(store) {
-			const entries = storedDrafts(store);
-			let chars = entries.reduce((sum, entry) => sum + entry.chars, 0);
-			while (entries.length > 0 && (entries.length > 8 || chars > 6e5)) {
-				const oldest = entries.shift();
-				if (oldest === void 0) break;
-				store.removeItem(oldest.key);
-				chars -= oldest.chars;
-			}
-		}
-		/** Persist one draft, dropping older ones when storage is full. */
-		function writeDraft(key, text, baseMtimeMs) {
+		function writeStored(key, draft) {
 			const store = storage();
-			if (store === void 0) return;
-			if (text.length === 0 || text.length > 2e5) return;
-			if (readStored(key)?.text === text) return;
-			const payload = JSON.stringify({
-				text,
-				savedAt: Date.now(),
-				baseMtimeMs
-			});
-			try {
-				store.setItem(STORAGE_PREFIX + key, payload);
-			} catch {
-				const older = storedDrafts(store).filter((entry) => entry.key !== STORAGE_PREFIX + key);
-				for (const entry of older) store.removeItem(entry.key);
-				try {
-					store.setItem(STORAGE_PREFIX + key, payload);
-				} catch {
-					return;
-				}
+			if (store === void 0 || draft.text.length > 2e5) return false;
+			let [count, chars] = [1, draft.text.length];
+			for (let index = 0; index < store.length; index += 1) {
+				const other = store.key(index);
+				if (other === null || !other.startsWith(STORAGE_PREFIX) || other === STORAGE_PREFIX + key) continue;
+				count += 1;
+				chars += readStored(other.slice(21))?.text.length ?? 0;
 			}
-			evict(store);
+			if (count > 8 || chars > 6e5) return false;
+			try {
+				store.setItem(STORAGE_PREFIX + key, JSON.stringify(draft));
+				return true;
+			} catch {
+				return false;
+			}
 		}
-		/** Write every pending draft now (the close / unload flush). */
+		function openDatabase() {
+			if (shared.database !== null) return shared.database;
+			const opening = new Promise((resolve, reject) => {
+				const request = indexedDB.open(DATABASE, 1);
+				request.onupgradeneeded = () => {
+					request.result.createObjectStore(DRAFTS);
+				};
+				request.onerror = () => {
+					reject(request.error);
+				};
+				request.onsuccess = () => {
+					const forget = () => {
+						shared.database = null;
+					};
+					request.result.onclose = forget;
+					request.result.onversionchange = () => {
+						request.result.close();
+						forget();
+					};
+					resolve(request.result);
+				};
+			});
+			shared.database = opening;
+			opening.catch(() => {
+				shared.database = null;
+			});
+			return opening;
+		}
+		async function transact(run) {
+			const database = await openDatabase();
+			await new Promise((resolve, reject) => {
+				const transaction = database.transaction(DRAFTS, "readwrite");
+				transaction.oncomplete = () => {
+					resolve();
+				};
+				transaction.onabort = () => {
+					reject(transaction.error);
+				};
+				run(transaction.objectStore(DRAFTS));
+			});
+		}
+		function removeKept(key) {
+			transact((drafts) => {
+				drafts.delete(key);
+			}).catch(() => {});
+		}
+		function notify$4() {
+			for (const listener of [...listeners$3]) listener();
+		}
+		function keep(key, draft) {
+			const entry = {
+				draft,
+				state: "writing"
+			};
+			if (kept.get(key)?.state === "failed") entry.state = "failed";
+			kept.set(key, entry);
+			transact((drafts) => {
+				drafts.put(draft, key);
+			}).then(() => {
+				entry.state = "stored";
+				const old = readStored(key);
+				if (old !== void 0 && old.savedAt <= draft.savedAt) storage()?.removeItem(STORAGE_PREFIX + key);
+				for (const [name, other] of kept) if (other === entry && !sources.has(name)) kept.delete(name);
+				notify$4();
+			}, (error) => {
+				console.error("[bundsh-sidebar] an unsaved draft has no backup:", error);
+				entry.state = "failed";
+				const name = [...kept].find(([, other]) => other === entry)?.[0];
+				if (name !== void 0) {
+					storage()?.removeItem(STORAGE_PREFIX + name);
+					removeKept(name);
+				}
+				notify$4();
+			});
+		}
+		function writeDraft(key, text, baseMtimeMs) {
+			const previous = newest(key);
+			const entry = kept.get(key);
+			if (previous?.text === text && entry?.state !== "failed") return;
+			const draft = {
+				text,
+				savedAt: Math.max(Date.now(), (previous?.savedAt ?? 0) + 1),
+				...baseMtimeMs === void 0 ? {} : { baseMtimeMs }
+			};
+			if (!writeStored(key, draft)) {
+				keep(key, draft);
+				return;
+			}
+			if (entry !== void 0) {
+				kept.delete(key);
+				removeKept(key);
+				notify$4();
+			}
+		}
 		function flushDraftBackups() {
-			if (timer$2 !== null) {
-				clearTimeout(timer$2);
-				timer$2 = null;
+			if (shared.timer !== null) {
+				clearTimeout(shared.timer);
+				shared.timer = null;
 			}
 			const keys = [...pending$1];
 			pending$1.clear();
@@ -22973,79 +18582,80 @@ window.__ModuleLoader__.load({
 				if (text !== null && text !== void 0) writeDraft(key, text, source?.readBase?.() ?? void 0);
 			}
 		}
-		/** Drop one file's backup (saved, discarded, or restored). Idempotent. */
+		async function loadDraftBackup(sessionId, path) {
+			const key = keyOf$1(sessionId, path);
+			let timeout;
+			let request;
+			try {
+				await Promise.race([transact((drafts) => {
+					request = drafts.get(key);
+				}), new Promise((_, reject) => {
+					timeout = setTimeout(() => {
+						reject(/* @__PURE__ */ new Error("IndexedDB does not answer"));
+					}, LOAD_TIMEOUT_MS);
+				})]);
+			} catch {
+				return;
+			} finally {
+				clearTimeout(timeout);
+			}
+			const state = kept.get(key)?.state;
+			if (state === "writing" || state === "failed") return;
+			const draft = parseDraft(request?.result);
+			if (draft === void 0) kept.delete(key);
+			else kept.set(key, {
+				draft,
+				state: "loaded"
+			});
+		}
+		function hasUnstoredDrafts() {
+			return [...kept.values()].some(({ state }) => state === "writing" || state === "failed");
+		}
 		function clearDraftBackup(sessionId, path) {
 			const key = keyOf$1(sessionId, path);
 			pending$1.delete(key);
 			storage()?.removeItem(STORAGE_PREFIX + key);
+			removeKept(key);
+			if (kept.delete(key)) notify$4();
 		}
-		/**
-		* Move the backup of a renamed file whose editor is not mounted, so that the next open under the new name offers it.
-		* A mounted editor moves its own, which is newer than what is stored. The entry is moved as it is: its time says which
-		* draft is newer, and its base what a save may replace.
-		* @param sessionId - the session owning the tab.
-		* @param from - the path before.
-		* @param to - the path now.
-		*/
 		function moveDraftBackup(sessionId, from, to) {
 			const [old, next] = [keyOf$1(sessionId, from), keyOf$1(sessionId, to)];
-			const store = storage();
-			const entry = readStored(old);
-			if (store === void 0 || entry === void 0 || old === next || sources.has(old) || sources.has(next)) return;
-			if ((readStored(next)?.savedAt ?? -Infinity) >= entry.savedAt) return;
-			const raw = store.getItem(STORAGE_PREFIX + old);
-			store.removeItem(STORAGE_PREFIX + old);
-			try {
-				store.setItem(STORAGE_PREFIX + next, raw);
-			} catch {
-				store.setItem(STORAGE_PREFIX + old, raw);
+			if (old === next || sources.has(old) || sources.has(next)) return;
+			const entry = newest(old);
+			if (entry !== void 0 && (newest(next)?.savedAt ?? -Infinity) < entry.savedAt) {
+				const held = kept.get(old);
+				storage()?.removeItem(STORAGE_PREFIX + old);
+				if (held?.draft === entry) {
+					kept.delete(old);
+					kept.set(next, held);
+				} else if (!writeStored(next, entry)) keep(next, entry);
 			}
+			transact((drafts) => {
+				const from = drafts.get(old);
+				from.onsuccess = () => {
+					const draft = parseDraft(from.result);
+					if (draft === void 0) return;
+					const to = drafts.get(next);
+					to.onsuccess = () => {
+						if (Math.max(parseDraft(to.result)?.savedAt ?? -Infinity, readStored(next)?.savedAt ?? -Infinity) >= draft.savedAt) return;
+						drafts.put(draft, next);
+						drafts.delete(old);
+					};
+				};
+			}).catch(() => {});
 		}
 		//#endregion
 		//#region src/client/editor/editor-dirty.ts
-		/**
-		* Unsaved-edit registry: which editor tabs currently hold a draft that
-		* differs from disk. The editor host registers its tab's dirty state here
-		* (the toolbar report already carries it), so the flows that would silently
-		* drop the draft can ask first:
-		*
-		* - the sidebar's tab close (the X button, the middle click, the tab context
-		*   menu, and the tree's close-on-rename/delete path all land there),
-		* - the browser unload (refresh / close tab / navigate away) through a
-		*   `beforeunload` guard.
-		*
-		* A confirmed discard also drops the file's durable draft backup
-		* (`editor-draft-backup.ts`): that backup is the same draft and must not be
-		* offered back on the next open.
-		*
-		* Module-level and keyed by `sessionId::tabId`: a tab id is unique only WITHIN
-		* one session — the native right column counts its own `tab1`…, and the bottom
-		* workbench reuses `editor:<path>` for the same file in every session. Keyed by
-		* the bare tab id, session B's editor mounting over the same id DELETED session
-		* A's record (its mount reports `dirty === false`), so A's still-live draft
-		* outlived its guard and a refresh dropped it without a word. The native
-		* surface accounts the same way (`viewKey`, native/tab-adapter.tsx).
-		* An entry is written while a tab is dirty and deleted the moment it goes
-		* clean (save) or its host unmounts (tab closed, in-place path switch), so a
-		* stale entry can never keep a guard armed.
-		*/
 		const dirtyTabs = /* @__PURE__ */ new Map();
 		const listeners$2 = /* @__PURE__ */ new Set();
-		/** Monotonic change counter: a stable `useSyncExternalStore` snapshot. */
 		let revision = 0;
-		/** The map key of one tab: ids only identify a tab inside their session. */
 		function keyOf(sessionId, tabId) {
 			return `${sessionId}::${tabId}`;
 		}
-		/** Notify every subscriber (the `beforeunload` guard). */
 		function notify$3() {
 			revision += 1;
 			for (const listener of [...listeners$2]) listener();
 		}
-		/**
-		* Publish one tab's dirty state: `true` registers the draft (session + path
-		* ride along for scoped queries), `false` / `undefined` clears it.
-		*/
 		function setEditorDirty(tabId, dirty, sessionId, path) {
 			const key = keyOf(sessionId, tabId);
 			if (!dirty) {
@@ -23061,12 +18671,6 @@ window.__ModuleLoader__.load({
 			});
 			notify$3();
 		}
-		/**
-		* Drop a tab's entry (its editor host unmounted). Idempotent.
-		* @param sessionId - the owning session; omitted drops the id in EVERY session
-		*  (the shape tests use for cleanup — a caller that knows its session should
-		*  always name it, or it would clear a same-numbered tab elsewhere).
-		*/
 		function clearEditorDirty(tabId, sessionId) {
 			if (sessionId !== void 0) {
 				if (dirtyTabs.delete(keyOf(sessionId, tabId))) notify$3();
@@ -23080,46 +18684,23 @@ window.__ModuleLoader__.load({
 			}
 			if (removed) notify$3();
 		}
-		/**
-		* Whether one tab holds an unsaved draft.
-		* @param sessionId - the owning session; omitted matches the id in any session
-		*  (the conservative read: a caller that cannot name the session should still
-		*  warn rather than pass a live draft through).
-		*/
 		function isEditorDirty(tabId, sessionId) {
 			if (sessionId !== void 0) return dirtyTabs.has(keyOf(sessionId, tabId));
 			for (const entry of dirtyTabs.values()) if (entry.tabId === tabId) return true;
 			return false;
 		}
-		/** How many tabs hold unsaved drafts across every session (the unload guard). */
 		function dirtyCount() {
 			return dirtyTabs.size;
 		}
-		/** Subscribe to dirty-set changes; returns the disposer. */
 		function subscribeEditorDirty(listener) {
 			listeners$2.add(listener);
 			return () => {
 				listeners$2.delete(listener);
 			};
 		}
-		/** The change counter (a stable `useSyncExternalStore` snapshot). */
 		function editorDirtyRevision() {
 			return revision;
 		}
-		/**
-		* Ask before dropping `tabId`'s unsaved draft. Returns true when the caller
-		* may proceed (the tab is clean, the user confirmed, or no `confirm` is
-		* available — letting a tab become unclosable would be worse than skipping one
-		* prompt). On confirm the entry is cleared immediately, so a follow-up close in
-		* the same tick does not double-prompt; the editor host's own cleanup would do
-		* it one commit later anyway.
-		*
-		* Shared by the sidebar's tab close and the file tree's close-on-delete so
-		* both paths warn exactly once, with the same copy, and drop the durable
-		* backup of every discarded draft.
-		* @param sessionId - the owning session (see {@link isEditorDirty} for the
-		*  omitted case).
-		*/
 		function confirmDiscardDraft(tabId, message, sessionId) {
 			const matches = [...dirtyTabs.entries()].filter(([key, entry]) => entry.tabId === tabId && (sessionId === void 0 || key === keyOf(sessionId, tabId)));
 			if (matches.length === 0) return true;
@@ -23133,37 +18714,10 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/explorer/tree-mutations.ts
-		/**
-		* The rename-marker key for one tab: the session its editor runs in, plus the
-		* tab id.
-		*
-		* Native tab ids restart per session — `tab1` exists in every conversation —
-		* so the id alone is not an identity. Keyed by the id alone, two seats' editors
-		* shared one marker, and an editor whose own path did NOT move (its effect
-		* clears the marker it finds) wiped the other seat's pending move; that other
-		* editor then reloaded the renamed file and dropped the draft this whole
-		* mechanism exists to protect. The session half is the one the editor reads in
-		* its `scope.sessionId`, so the writers here and the reader in `EditorHost`
-		* build the same key.
-		*/
 		function pathTabKey(sessionId, tabId) {
 			return `${sessionId}\u0000${tabId}`;
 		}
-		/**
-		* Retargets a rename has announced — the editor's side of the move.
-		*
-		* A tab is re-pointed by patching its `path`, and the editor host reloads
-		* whenever that path changes. Reloading a renamed file would swap the loaded
-		* document for the very same bytes while dropping the draft that lives only in
-		* the editor instance, so the retarget announces itself here instead: the
-		* editor keeps its document and the next save simply lands on the new name.
-		*
-		* A list per key rather than one slot: two tabs can still share a key (two
-		* seats showing the same session's file under the same id), and each of them
-		* has to claim the move on its own.
-		*/
 		const retargetedPaths = /* @__PURE__ */ new Map();
-		/** Announce that `key`'s file moved from `from` to `to`. */
 		function markRetargetedPath(key, from, to) {
 			const pending = retargetedPaths.get(key);
 			if (pending === void 0) retargetedPaths.set(key, [{
@@ -23175,10 +18729,6 @@ window.__ModuleLoader__.load({
 				to
 			});
 		}
-		/**
-		* Whether this exact move is one `key` has not applied yet. Consumes it: a
-		*  tab that never sees the move must not swallow a later, unrelated one.
-		*/
 		function consumeRetargetedPath(key, from, to) {
 			const pending = retargetedPaths.get(key);
 			if (pending === void 0) return false;
@@ -23188,23 +18738,12 @@ window.__ModuleLoader__.load({
 			if (pending.length === 0) retargetedPaths.delete(key);
 			return true;
 		}
-		/** Whether `key` has this move still to apply, without consuming it: safe to ask while rendering. */
 		function hasRetargetedPath(key, from, to) {
 			return retargetedPaths.get(key)?.some((entry) => entry.from === from && entry.to === to) ?? false;
 		}
-		/**
-		* Forget a key's pending retargets. Called where the announcement can no
-		*  longer be claimed — the editor unmounted (a fresh mount loads the record's
-		*  current path anyway), loaded something else, or its tab is being closed —
-		*  so the map cannot grow for the life of the page.
-		*/
 		function clearRetargetedPath(key) {
 			retargetedPaths.delete(key);
 		}
-		/**
-		* Every open tab that carries a file path, from BOTH tab spaces — the bottom
-		*  workbench of EVERY cached session, and the native records.
-		*/
 		function pathTabsOf(store, native) {
 			const tabs = [];
 			for (const [sessionId, state] of store.getSessionStates()) for (const leaf of allLeaves(state.bottomSplits)) for (const tab of leaf.tabs) {
@@ -23230,34 +18769,11 @@ window.__ModuleLoader__.load({
 			});
 			return tabs;
 		}
-		/**
-		* Where `path` moves to when `oldPath` (a file OR a directory) became
-		* `newPath`, or undefined when the tab is unaffected. A renamed directory
-		* takes its subtree along, so `dir/a.ts` follows `dir` → `renamed` — the same
-		* containment rule the delete path uses.
-		*/
 		function movedPath(path, oldPath, newPath) {
 			if (!isWithinWorkspace(oldPath, path)) return void 0;
 			const tail = relativeTo(oldPath, path);
 			return tail === "." ? newPath : `${newPath}/${tail}`;
 		}
-		/**
-		* Retarget tabs after `oldPath` became `newPath`.
-		*
-		*  Files and anything under a renamed DIRECTORY are retargeted — the same
-		*  subtree rule the delete path uses — in EVERY session the store has cached.
-		*  The move is announced through {@link markRetargetedPath} so the editor keeps
-		*  its document (and an unsaved draft) instead of reloading the new name.
-		*
-		*  The TITLE follows only when it was DERIVED from the file name — an editor
-		*  page opened the way the plugin opens one is titled with the basename, so a
-		*  rename has to carry it along; a title its author chose is not the tree's to
-		*  rewrite. The host's agent-opens push is the live case: the model asks for a
-		*  file with a title of its own (`use-host-feeds` → `openFile(scope, path,
-		*  title)`), and a consumer plugin may label a page itself. A directory rename
-		*  never retitles a descendant anyway (their basenames do not change), so this
-		*  is the same rule seen from the file side.
-		*/
 		function retargetPathTabs(ctx, store, oldPath, newPath) {
 			const service = ctx.get("betterSidebar");
 			if (service === void 0) return;
@@ -23272,19 +18788,6 @@ window.__ModuleLoader__.load({
 				}, tab.sessionId);
 			}
 		}
-		/**
-		* Close tabs at or under the removed `target` (a directory takes its whole
-		*  subtree of open files with it). A tab holding an unsaved draft asks first
-		*  (the same guard + copy as the sidebar's tab close); declining keeps the
-		*  tab — which is the user's call for the bottom workbench, and stays a
-		*  conflict-gated save on the native side, never a silent re-create.
-		*
-		*  The question is asked in the tab's OWN session: the draft registry is keyed
-		*  by `sessionId::tabId`, so a bare id read would look up a same-numbered tab in
-		*  some other session (or nothing at all) and close a live draft unprompted.
-		*  Every session the store has cached is walked (a background conversation's
-		*  page would otherwise come back with its next save).
-		*/
 		function closePathTabs(ctx, store, target, unsavedMessage) {
 			const service = ctx.get("betterSidebar");
 			if (service === void 0) return;
@@ -23297,14 +18800,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/explorer/upload-overlay.tsx
-		/**
-		* Full-window upload progress over the files tree: a flat scrim (same mask
-		* token as the repo's Modal primitive) with a card showing the target
-		* directory, file-level progress, and a cancel button. Esc cancels too —
-		* clicking the scrim does not, so a stray click can never abort an upload.
-		* Rendered inside TreePanel (absolute inset-0), so it covers only the file
-		* window and never the conversation column.
-		*/
 		function UploadOverlay(props) {
 			const { dir, done, total, current, onCancel, cancelling } = props;
 			(0, react.useEffect)(() => {
@@ -23363,55 +18858,19 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/explorer/tree-panel.tsx
-		/**
-		* The files window's tree surface: a global file-name search box on top
-		* (300ms debounce; an in-flight search is aborted by the next keystroke)
-		* over the shared controlled FileTree. The results panel and the tree are
-		* BOTH mounted: the query only parks one of them (`hidden`), so clearing the
-		* search is free — the tree keeps its level cache and the live directory
-		* watcher (the old conditional render dropped both and refetched the whole
-		* visible set on every query change). Owns its refresh tick: the icon next to
-		* the search input clears the tree cache, and the sort menu beside it owns the
-		* tree's row order (passed down; the default is the host's own order).
-		* EditorHost docks it as the tab's right panel (wrapped in a drag-resize
-		* handle) and provides the file context-menu open escapes.
-		*
-		* Uploads (header pickers, the tree's drag-drop and "upload here" menu)
-		* all funnel through here: one session at a time, shown in a full-window
-		* progress overlay with cancel, followed by a tree refresh and a one-line
-		* hint under the search row (success fades, failures and cancels stay).
-		* OS file drags are shielded at the panel host (see sidebar.tsx), so a
-		* drop over the file window uploads here and never reaches DSH's chat
-		* intake.
-		*/
 		function TreePanel(props) {
 			const { sessionId, cwd, expanded, revealed, onToggle, onOpenFile, onOpenFileNewTab, onOpenFileSide, openInApp, openWithTargets, openWithPinned, openWithSsh, onOpenWith, onToggleOpenWithPin, openWithShowPluginTargets, exclude, onReferenceFile, onAddToConversation, onPathRenamed, onPathDeleted, visible, full, service } = props;
 			const [query, setQuery] = (0, react.useState)("");
 			const [results, setResults] = (0, react.useState)(null);
 			const [error, setError] = (0, react.useState)(null);
 			const [refreshTick, setRefreshTick] = (0, react.useState)(0);
-			/**
-			* The explorer's row order (the header's sort control). Starts at the
-			* default — name order, folders first — which is the order the host already
-			* returns, so the tree looks exactly as it did before the control existed.
-			*/
 			const [sort, setSort] = (0, react.useState)(DEFAULT_FILE_TREE_SORT);
 			const [sortOpen, setSortOpen] = (0, react.useState)(false);
-			/**
-			* External toolbar actions and docks (features `treeToolbarActions` /
-			* `treeDocks`). The registry is snapshotted on mount and re-read on every
-			* registration change; the tree keeps no state of its own for them, so the
-			* descriptors' own `label`/`pressed`/`disabled` are asked per render.
-			*/
 			const [treeToolbarActions, setTreeToolbarActions] = (0, react.useState)([]);
 			const [treeDocks, setTreeDocks] = (0, react.useState)([]);
-			/** The one external action currently running (id), or null. */
 			const [pendingTreeAction, setPendingTreeAction] = (0, react.useState)(null);
-			/** The last external action failure (the strip under the search row). */
 			const [treeActionError, setTreeActionError] = (0, react.useState)(null);
-			/** Bumped when an action settles so `pressed` is re-asked in place. */
 			const [, setTreeActionTick] = (0, react.useState)(0);
-			/** Ids whose `onAction` is in flight (guards a second press of the same id). */
 			const runningTreeActions = (0, react.useRef)(/* @__PURE__ */ new Set());
 			(0, react.useEffect)(() => {
 				if (service === void 0) return;
@@ -23434,24 +18893,14 @@ window.__ModuleLoader__.load({
 					window.removeEventListener("dsh-sidebar:refresh-files", bump);
 				};
 			}, [visible]);
-			/** One-line upload status under the search row ('' hides the hint). */
 			const [uploadStatus, setUploadStatus] = (0, react.useState)("");
-			/** Whether the status line is a failure/cancel (error color, stays visible). */
 			const [uploadFailed, setUploadFailed] = (0, react.useState)(false);
-			/** The in-flight upload session (null → no overlay, buttons enabled). */
 			const [upload, setUpload] = (0, react.useState)(null);
-			/** True between the cancel click and the session settling (button disabled). */
 			const [cancelling, setCancelling] = (0, react.useState)(false);
-			/**
-			* Set by cancelUpload; the settle path shows 'upload cancelled' instead of
-			*  summarizing the partial results.
-			*/
 			const cancelledRef = (0, react.useRef)(false);
 			const fileInputRef = (0, react.useRef)(null);
 			const folderInputRef = (0, react.useRef)(null);
-			/** True from a request until its upload starts or is dropped (no second request in between). */
 			const askingRef = (0, react.useRef)(false);
-			/** Ask about files that exist, then start one upload session into `dir`. */
 			const requestUpload = (dir, items) => {
 				if (items.length === 0 || cwd === void 0 || upload !== null || askingRef.current) return;
 				askingRef.current = true;
@@ -23472,7 +18921,6 @@ window.__ModuleLoader__.load({
 					askingRef.current = false;
 				});
 			};
-			/** Start one upload session into `dir` (absolute, inside the workspace). */
 			const startUpload = (dir, items) => {
 				if (cwd === void 0) return;
 				cancelledRef.current = false;
@@ -23514,7 +18962,6 @@ window.__ModuleLoader__.load({
 					}, UPLOAD_HINT_MS);
 				});
 			};
-			/** Cancel the in-flight upload (aborts the request; the host drops its temp). */
 			const cancelUpload = () => {
 				if (upload === null || cancelling) return;
 				cancelledRef.current = true;
@@ -23559,19 +19006,7 @@ window.__ModuleLoader__.load({
 				excludeKey
 			]);
 			const busy = upload !== null;
-			/**
-			* Directory hits (the host reports them separately): a click navigates the
-			*  tree for those rows instead of opening them as files.
-			*/
 			const dirHits = (0, react.useMemo)(() => new Set(results?.dirs), [results]);
-			/**
-			* Jump to a DIRECTORY hit in the tree. Results include directories (they
-			* show where matches live) and `fs.read` refuses one, so opening such a row
-			* as a file surfaced a bare `"…" is a directory` error. Expand the folder
-			* and its ancestors instead — `onToggle` FLIPS a row, so only collapsed
-			* paths are touched — and clear the query so the tree, not the parked
-			* results panel, is what the user sees next.
-			*/
 			const openSearchDir = (rel) => {
 				const target = resolveSidebarPath(cwd, rel);
 				if (cwd !== void 0 && isWithinWorkspace(cwd, target)) {
@@ -23607,7 +19042,6 @@ window.__ModuleLoader__.load({
 					return false;
 				}
 			});
-			/** Run one external action; one at a time, failures land in the strip. */
 			const runTreeToolbarAction = (action) => {
 				if (visible === false) return;
 				if (runningTreeActions.current.has(action.id)) return;
@@ -23885,99 +19319,15 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/ops-stream.ts
-		/**
-		* The session's live FILE-OPERATION stream — the signal the editor's
-		* auto-refresh rides (#855).
-		*
-		* The model's file tools leave their calls in the session event log — as a
-		* plain `tool/call` + `tool/result` pair, or as a PTC pair
-		* (`tool/ptc-dispatch-start` / `tool/ptc-dispatch`) when the call ran inside
-		* `<code>` — and the plugin's own `changes.ops` route ships those rows as a
-		* `seq > afterSeq` delta (see `src/index.ts`). This module folds those deltas
-		* into "which file did the model just write or edit", which is the whole
-		* question an open preview has to answer.
-		*
-		* Design constraints it exists to honour:
-		*
-		* - **One poller per session, not one per tab.** The native right sidebar
-		*   keeps every visited tab body mounted (`keepMounted`), so an N-editor
-		*   session would otherwise run N identical `changes.ops` polls. Members
-		*   (editor tabs) elect ONE leader per session; that leader owns the single
-		*   `usePolling` loop and every member reads the same published state. Any
-		*   member leaving re-elects, and the loop stops when the last one goes.
-		* - **The plugin's own `changes.ops` delta stream, on ONE poller per session.**
-		*   No `fs.watch`, no `fsRead` fingerprint polling, and no per-tab interval —
-		*   a per-tab poll would multiply the same request by the number of mounted
-		*   editors. Requests ride `use-polling.ts` (the sidebar's one polling loop)
-		*   on the changes tab's own 2.5s cadence, and stop entirely while no editor
-		*   of the session is on screen. A primed stream asks the host to WAIT for the
-		*   next tool event (25s ceiling) instead of re-reading an unchanged window,
-		*   so an idle session costs one parked request rather than a full replay. The
-		*   plugin's OWN saves go through `/sidebar/file` and leave no session event,
-		*   so a reload can never re-trigger itself.
-		* - **Settled successes only.** A `write`/`edit` call fires once its result
-		*   landed without an error, so a half-written file never reaches a preview
-		*   and a failed call never triggers a pointless reload.
-		* - **Nothing historical fires.** The first pull of a fresh stream is the
-		*   BASELINE: every op the session already settled is recorded as seen and
-		*   published to nobody. Only an op that settles while someone is watching
-		*   can refresh anything.
-		* - **Session-scoped.** Streams are keyed by session id; a touch published
-		*   for one session is invisible to every other session's editors.
-		*
-		* The stream record outlives its members (only the poller stops): a tab that
-		* becomes visible again re-joins, the leader resumes from the persisted `seq`
-		* cursor, and the missed delta is folded then — so a file the model rewrote
-		* while the tab was parked is still seen as touched. What it does NOT do is
-		* live for the page: the record map is bounded and least-recently-joined
-		* first (see {@link STREAM_CAP}). A session evicted after that many newer ones
-		* re-joins as a FRESH stream, which re-baselines exactly like a page reload
-		* (see {@link pullStream}) — the only state a returner can lose, and only
-		* after the bound was actually reached.
-		*/
-		/** The delta cadence: the changes tab's session-lens poll of the same route. */
 		const FILE_OPS_INTERVAL_MS = 2500;
-		/**
-		* Events kept for cross-tick `tool/call` → `tool/result` pairing: a call may
-		* be delivered in one delta and settle in the next. Only the tail matters
-		* (a call that old has long since settled), and the bound is what keeps a
-		* long session's fold cheap.
-		*/
 		const EVENT_WINDOW = 400;
-		/**
-		* Events kept once the last member goes away. The cursor, the baseline and
-		* the published touches all survive, so a returning tab resumes the delta it
-		* missed — but a session's tool traffic (write payloads, read results) must
-		* not be pinned for the page's lifetime just because a tab was visited.
-		*/
 		const IDLE_EVENT_WINDOW = 32;
-		/** Touched paths remembered per session (oldest insertion evicted past this). */
 		const TOUCH_WINDOW = 256;
-		/**
-		* How many session records the store holds. The record already shrinks to what
-		* a re-join needs once its last member goes ({@link IDLE_EVENT_WINDOW} events
-		* plus the published touches), but the MAP itself was "alive for the page":
-		* every session an editor tab had ever watched kept its cursor, baseline and
-		* touch table forever. A session still inside this window resumes from its
-		* cursor and folds the delta it missed; the oldest record that nobody is
-		* watching is what a new mint evicts.
-		*/
 		const STREAM_CAP = 32;
-		/** The state every session starts from (a stable identity: the store contract). */
 		const EMPTY_STATE = {
 			revision: 0,
 			touched: /* @__PURE__ */ new Map()
 		};
-		/**
-		* The comparison key of one path, so a model-spelled path and an editor tab's
-		* absolute path meet: relative paths are resolved against the session cwd
-		* ({@link resolveSidebarPath}), `.`/`..` segments are folded lexically, both
-		* separators unify to '/', and Windows-style paths (drive letters, UNC
-		* shares) fold case — the same file may be spelled either way there.
-		* @param cwd - the session working directory (undefined = nothing to join onto).
-		* @param path - an absolute or session-relative path.
-		* @returns the comparison key (never a path to hand back to the host).
-		*/
 		function fileOpKey(cwd, path) {
 			const unified = resolveSidebarPath(cwd, path).replace(/\\/g, "/");
 			const windows = /^[A-Z]:\//i.test(unified) || unified.startsWith("//");
@@ -23993,9 +19343,7 @@ window.__ModuleLoader__.load({
 			const key = `${unified.startsWith("/") ? "/" : ""}${segments.join("/")}`;
 			return windows ? key.toLowerCase() : key;
 		}
-		/** Every session's stream, bounded by {@link STREAM_CAP} (see `streamOf`). */
 		const streams = /* @__PURE__ */ new Map();
-		/** The stream record of one session, created on first use. */
 		function streamOf(sessionId) {
 			const existing = streams.get(sessionId);
 			if (existing !== void 0) return existing;
@@ -24018,13 +19366,11 @@ window.__ModuleLoader__.load({
 			streams.set(sessionId, stream);
 			return stream;
 		}
-		/** Move one session's record to the back of the eviction order (LRU). */
 		function touchStream(sessionId, stream) {
 			if (streams.get(sessionId) !== stream) return;
 			streams.delete(sessionId);
 			streams.set(sessionId, stream);
 		}
-		/** Publish one delta's settled write/edit ops to every member of the stream. */
 		function publish$1(stream, ops) {
 			const revision = stream.state.revision + 1;
 			const touched = new Map(stream.state.touched);
@@ -24046,12 +19392,6 @@ window.__ModuleLoader__.load({
 			};
 			for (const listener of stream.listeners) listener();
 		}
-		/**
-		* Fold one delta (plus the retained window) into the stream.
-		* @param baseline - true for a fresh stream's FIRST fold: everything already
-		* settled predates the editors that are joining, so it marks state without
-		* publishing anything.
-		*/
 		function fold(stream, events, baseline) {
 			const merged = [...stream.events, ...events];
 			stream.events = merged.length > EVENT_WINDOW ? merged.slice(merged.length - EVENT_WINDOW) : merged;
@@ -24064,7 +19404,6 @@ window.__ModuleLoader__.load({
 			const present = new Set(ops.map((op) => fileOpId(op)));
 			for (const callId of stream.published) if (!present.has(callId)) stream.published.delete(callId);
 		}
-		/** One leader's delta pull: advance the cursor, then fold (or baseline) it. */
 		async function pullStream(stream, scope, signal) {
 			const { events, lastSeq } = await api.changesOps(scope, stream.primed ? stream.seq : void 0, signal, stream.primed);
 			if (signal.aborted === true) return;
@@ -24074,16 +19413,6 @@ window.__ModuleLoader__.load({
 			stream.primed = true;
 			if (events.length > 0) fold(stream, events, baseline);
 		}
-		/**
-		* Join one session's file-operation stream while `enabled`, and read its
-		* published state. Every mounted editor of a session calls this; exactly one
-		* of them (the elected leader) runs the poll.
-		* @param scope - the session whose log is watched (sessionId + cwd).
-		* @param enabled - whether this tab is on screen and holds a real file (a
-		* parked tab must not keep polling, and a folder/path-less window has no file
-		* to watch).
-		* @returns the session's published touches, stable between deltas.
-		*/
 		function useFileOpStream(scope, enabled) {
 			const { sessionId } = scope;
 			const [leading, setLeading] = (0, react.useState)(false);
@@ -24136,13 +19465,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/prefs.ts
-		/**
-		* Validate one raw resolved value into {@link SidebarPrefs}. Used for the
-		* settings.get payload AND the settings.update response (both carry the
-		* layered resolved value); any malformed field falls back to its default.
-		* @param value - the raw resolved section from the settings wire.
-		* @returns validated prefs (always well-formed).
-		*/
 		function parsePrefs(value) {
 			if (value === null || typeof value !== "object") return { ...SIDEBAR_PREFS_DEFAULTS };
 			const record = value;
@@ -24173,11 +19495,9 @@ window.__ModuleLoader__.load({
 				guideTakeover: typeof record.guideTakeover === "boolean" ? record.guideTakeover : SIDEBAR_PREFS_DEFAULTS.guideTakeover
 			};
 		}
-		/** One positive safe integer, or the fallback (row counts are 1-based). */
 		function positiveIntegerOf(value, fallback) {
 			return typeof value === "number" && Number.isSafeInteger(value) && value >= 1 ? value : fallback;
 		}
-		/** A trimmed, de-duplicated string list preserving first-seen order. */
 		function uniqueStringListOf(value) {
 			if (!Array.isArray(value)) return [];
 			const out = [];
@@ -24191,36 +19511,19 @@ window.__ModuleLoader__.load({
 			}
 			return out;
 		}
-		/**
-		* Validate the plugin-owned settings map (v0.12.0+): `{ descriptorId: { key:
-		* value } }`, nested open maps. Any non-object value (or a malformed whole)
-		* falls back to the empty map — the schema defaults already guard the wire
-		* shape, this is the client's second line. The one CONTRACTED value inside the
-		* open map is the side-chat composer's submit key (a mode, not free-form data):
-		* it is normalized to a known mode here, so an absent / legacy / hand-edited
-		* value reaches the view as the default instead of as an unknown gesture.
-		*/
 		function pluginSettingsMapOf(value) {
 			if (value === null || typeof value !== "object" || Array.isArray(value)) return {};
 			const out = {};
 			for (const [id, blob] of Object.entries(value)) if (blob !== null && typeof blob === "object" && !Array.isArray(blob)) out[id] = blob;
 			return out;
 		}
-		/** Whether Better Sidebar covers the official Timeline tab body. */
 		function timelineTakeoverOf(prefs) {
 			return parseTimelineTakeover(prefs.pluginSettings[TIMELINE_PREFS_ID]?.[TIMELINE_TAKEOVER_SETTING]);
 		}
-		/** Configured auto-fold level for completed Timeline tasks (`stage` | `leaf` | `none`). */
 		function timelineFoldLevelOf(prefs) {
 			const bag = prefs.pluginSettings[TIMELINE_PREFS_ID];
 			return parseTimelineFoldLevel(bag?.[TIMELINE_FOLD_LEVEL_SETTING]);
 		}
-		/**
-		* Validate the exclude-pattern list: a JSON array whose string entries
-		* survive (trimmed; blanks dropped). Anything else falls back to the stock
-		* list — the schema defaults already guard the wire shape, this is the
-		* client's second line.
-		*/
 		function stringArrayOf(value) {
 			if (!Array.isArray(value)) return [...EXPLORER_EXCLUDE_DEFAULTS];
 			const out = [];
@@ -24231,11 +19534,6 @@ window.__ModuleLoader__.load({
 			}
 			return out;
 		}
-		/**
-		* Validate one enable-switch map (per-tab / per-viewer). Only boolean values
-		* survive; a non-object or a non-boolean entry falls back to the empty map /
-		* drops the entry — an absent key means the feature stays enabled.
-		*/
 		function booleanMapOf(value) {
 			if (value === null || typeof value !== "object" || Array.isArray(value)) return {};
 			const out = {};
@@ -24256,30 +19554,7 @@ window.__ModuleLoader__.load({
 				};
 			}
 		}
-		/**
-		* The first-paint budget for the boot settings read. A cold start or a slow
-		*  host / LAN can push the route past this; the sidebar still mounts on the
-		*  defaults, and {@link awaitBootDecision} adopts the eventual answer.
-		*/
 		const BOOT_DECISION_TIMEOUT_MS = 2e3;
-		/**
-		* Resolve the boot decision within `timeoutMs`, and when the settings route
-		* misses that budget, keep watching the SAME read so its answer is still
-		* applied late. A timed-out boot must not strand the store on its defaults
-		* forever: the store's own `settings/document-updated` path fires on a
-		* DOCUMENT change, not on a late read, so a disabled third-party tab type
-		* would otherwise stay registered until the user toggled it (#1159).
-		*
-		* `loadBootDecision` never rejects (it falls back to the schema defaults), so
-		* only the late-resolving case needs a continuation. `onLate` runs at most
-		* once, and only when the timeout won the race — never after an in-time
-		* answer. The caller still owns its liveness / supersession checks (a
-		* disposed fiber, or a newer settings update that already applied).
-		* @param settings - the settings wire face (the plugin api by default).
-		* @param onLate - receives the answer that landed after the timeout.
-		* @param timeoutMs - the first-paint budget in milliseconds.
-		* @returns the in-time decision, or null when the timeout won the race.
-		*/
 		async function awaitBootDecision(settings, onLate, timeoutMs = BOOT_DECISION_TIMEOUT_MS) {
 			const read = loadBootDecision(settings);
 			let timer;
@@ -24294,25 +19569,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/plugin-settings.ts
-		/**
-		* Pending-writes queue for the file tree's open-with config: pin toggles and
-		* (outside the settings popup) config edits land in the sidebar prefs as
-		* `pluginSettings['editor']`. Writes are serialized through one promise chain
-		* so a quick burst of pin clicks can never read a stale pluginSettings map
-		* and drop an earlier toggle; each write pushes the whole open map patch
-		* through the revision-free settings route and adopts the returned document.
-		*
-		* (The settings popup has its own serialized commit — SideCardSection's —
-		* so its rows and this helper rarely race; the shared route's last-write-wins
-		* semantics cover the uncommon overlap.)
-		*/
 		let queue$2 = Promise.resolve();
-		/**
-		* Merge one plugin-owned settings blob of one descriptor and persist it.
-		* @param store - the sidebar store (its prefs are replaced by the write result).
-		* @param descriptorId - the descriptor whose blob is patched ('editor' here).
-		* @param updater - pure patch function; receives a shallow copy of the blob.
-		*/
 		function updatePluginSettings(store, descriptorId, updater) {
 			queue$2 = queue$2.then(async () => {
 				const prefs = store.getPrefs();
@@ -24328,33 +19585,15 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/editor/editor-load.ts
-		/**
-		* Whether one `fs.read` failure means the target is a DIRECTORY.
-		*
-		* The host answers a directory with the dedicated `fs-directory` wire code
-		* (`readText` in src/index.ts). That answer is not an error to show: the
-		* editor host promotes the tab to the plugin's folder window instead, so a
-		* chat folder link, a `sidebar_open` folder open whose seed lost `meta.dir`,
-		* and a directory pasted into the address bar all land on the tree. The test
-		* is structural on purpose — the jsdom fixtures model the wire error as a
-		* plain `{ code, message }` object, and the code is the whole contract.
-		*/
 		function isDirectoryReadError(error) {
 			return typeof error === "object" && error !== null && error.code === "fs-directory";
 		}
-		/** Decode the host's base64 head bytes into the sniffing buffer. */
 		function decodeHead(headBase64) {
 			const binary = atob(headBase64);
 			const bytes = new Uint8Array(binary.length);
 			for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
 			return bytes;
 		}
-		/**
-		* Dispatch one matched viewer's fetchStrategy. A missing viewer or a
-		* `binary-download` strategy both mean "no client-side renderer" → the
-		* download UI. `mediaUrlOf` builds the media URL for `mediaUrl`/`none`
-		* strategies (pure, but scope-bound — injected by the host).
-		*/
 		function planFirstMatch(viewer, mediaUrlOf) {
 			if (viewer === void 0 || viewer.fetchStrategy === "binary-download") return { kind: "binary" };
 			switch (viewer.fetchStrategy) {
@@ -24374,19 +19613,6 @@ window.__ModuleLoader__.load({
 				};
 			}
 		}
-		/**
-		* Decide what an fsRead result means for the editor.
-		* - Text: the first match stands (content is valid for any fsRead viewer).
-		* - Too large to edit: the viewer still renders, but with `largeFile` instead
-		*   of a document — it shows the read-only paged preview. The head bytes ride
-		*   the result so a `detect` viewer gets the same chance it gets on a binary
-		*   read, which is what keeps a media viewer working for a huge image and what
-		*   lets a plugin claim an oversized format it recognises.
-		* - Binary: the host head bytes enable a re-match — a `detect` viewer (e.g.
-		*   a plugin sniffing a binary format) may claim the file. `custom` viewers
-		*   load their own bytes; `mediaUrl`/`none` viewers render the media route;
-		*   an fsRead viewer or nothing cannot render binary → download UI.
-		*/
 		function planFsReadOutcome(viewer, result, rematch, mediaUrlOf) {
 			if (result.kind === "text") return {
 				kind: "render",
@@ -24422,13 +19648,11 @@ window.__ModuleLoader__.load({
 		const SETTINGS_ID = "markdown";
 		const PREVIEW_KEY = "previewFontPx";
 		const EDIT_KEY = "editFontPx";
-		/** Clamp any stored or requested value into the supported 10–32 band. */
 		function clampMarkdownFont(value) {
 			const numeric = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
 			if (!Number.isFinite(numeric)) return 13;
 			return Math.min(32, Math.max(10, Math.round(numeric)));
 		}
-		/** The persisted pair; absent / malformed entries fall back to 13px each. */
 		function markdownFontSizesOf(prefs) {
 			const blob = prefs.pluginSettings[SETTINGS_ID] ?? {};
 			return {
@@ -24436,14 +19660,9 @@ window.__ModuleLoader__.load({
 				edit: clampMarkdownFont(blob[EDIT_KEY] ?? 13)
 			};
 		}
-		/** Size of one surface. */
 		function markdownFontSizeOf(prefs, surface) {
 			return markdownFontSizesOf(prefs)[surface];
 		}
-		/**
-		* The store selector used by both the editor and the host header. Returns a
-		*  primitive number so `useSyncExternalStore` sees a stable snapshot.
-		*/
 		function useMarkdownFontSize(store, surface) {
 			const subscribe = (0, react.useCallback)((listener) => store.subscribe(listener), [store]);
 			const snapshot = (0, react.useCallback)(() => markdownFontSizeOf(store.getPrefs(), surface), [store, surface]);
@@ -24451,12 +19670,6 @@ window.__ModuleLoader__.load({
 			return (0, react.useSyncExternalStore)(subscribe, snapshot, serverSnapshot);
 		}
 		let queue$1 = Promise.resolve();
-		/**
-		* Persist one surface's new size. The store updates optimistically so every
-		*  mounted markdown tab (and the header) follows the click immediately; the
-		*  queued write sends the latest pair, and a reply never rolls back a newer
-		*  click. Failures are logged and keep the chosen value for this session.
-		*/
 		function setMarkdownFontSize(store, surface, value) {
 			const next = clampMarkdownFont(value);
 			const prefs = store.getPrefs();
@@ -24557,24 +19770,10 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/editor/markdown-path-repair.ts
-		/** The maximum number of candidate paths checked after a Markdown path failure. */
 		const MAX_INSERTIONS = 8;
-		/**
-		* Check whether a path uses a Windows drive or UNC absolute-path form.
-		*
-		* @param path - Path received from the host Markdown renderer
-		* @returns Whether the path is absolute in Windows syntax
-		*/
 		function isWindowsAbsolutePath(path) {
 			return /^[A-Za-z]:[\\/]/u.test(path) || /^(?:\\\\[^\\/]+[\\/][^\\/]+|\/\/[^/]+\/[^/]+)/u.test(path);
 		}
-		/**
-		* Build Windows path candidates by restoring separators before Markdown punctuation.
-		*
-		* @param path - The decoded path received from the host Markdown renderer.
-		* @returns Candidate paths, or an empty list when the path is not Windows-absolute
-		*   or contains more than eight punctuation positions.
-		*/
 		function markdownPathRepairCandidates(path) {
 			if (!isWindowsAbsolutePath(path)) return [];
 			const isDrivePath = /^[A-Za-z]:[\\/]/u.test(path);
@@ -24603,35 +19802,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/editor/editor-host.tsx
-		/**
-		* The editor tab host: the single FILES WINDOW. It resolves a file's
-		* previewer through the sidebar registry (`matchFileViewer`), fetches bytes
-		* per the matched viewer's fetch strategy, and renders its component — or
-		* the shared download pane when nothing can render the file. A tab without
-		* a path (the seeded "Files" home) renders an empty-state hint instead of
-		* the viewer loading flow; that path-less window IS the file explorer.
-		*
-		* The chrome depends on the `editorExplorer` mode (read reactively so
-		* toggling it re-renders without a reload):
-		* - merged (in-place): tree click / path-input Enter switch the CURRENT
-		*   tab in place (updateTab rewrites path/title; the tab keeps its id and
-		*   meta, so treeOpen/treeWidth survive the switch);
-		* - split: they open through `openSidebarFile` (a per-path dedupe tab),
-		*   and a PATH-LESS window is the standalone explorer — it renders ONLY
-		*   the tree panel (search + FileTree, full-window), no editor chrome.
-		*   Editor tabs (with a path) keep the full chrome in both modes.
-		* The tree's context menu offers the explicit escapes in both modes: open
-		* in a new tab (per-path dedupe) or to the side (a fresh tab in a fresh
-		* rightward split of the current pane).
-		*
-		* The strategy dispatch is pure (planFirstMatch / planFsReadOutcome in
-		* editor-load.ts); this component only wires it to the host APIs.
-		*/
-		/**
-		* Resolve a descriptor's `string | (() => string)` text, first non-empty wins.
-		* A throwing thunk is logged and skipped: one broken label must not take the
-		* whole header down.
-		*/
 		function textOf$1(...values) {
 			for (const value of values) {
 				if (value === void 0) continue;
@@ -24648,66 +19818,36 @@ window.__ModuleLoader__.load({
 			}
 			return "";
 		}
-		/** The docked tree panel's width bounds (drag-resize clamps into them). */
 		const TREE_WIDTH_DEFAULT = 240;
 		const TREE_WIDTH_MIN = 160;
 		const TREE_WIDTH_MAX = 480;
-		/**
-		* Stable empty blob for the editor pluginSettings read (a fresh `?? {}`
-		*  would change identity every snapshot and loop useSyncExternalStore).
-		*/
 		const EMPTY_PLUGIN_BLOB = {};
-		/** The tab's persisted meta object (a malformed meta reads as empty). */
 		function metaOf(tab) {
 			return tab.meta !== null && typeof tab.meta === "object" && !Array.isArray(tab.meta) ? tab.meta : {};
 		}
-		/**
-		* Read the persisted tree-panel flag of one editor tab: an explicit
-		*  boolean meta wins; otherwise path-less tabs (the seeded home) default
-		*  open and file tabs default closed.
-		*/
 		function treeOpenOf(tab) {
 			const treeOpen = metaOf(tab).treeOpen;
 			return typeof treeOpen === "boolean" ? treeOpen : tab.path === void 0 || tab.path === "";
 		}
-		/** Read the persisted tree-panel width (clamped; default 240). */
 		function treeWidthOf(tab) {
 			const width = metaOf(tab).treeWidth;
 			return typeof width === "number" && Number.isFinite(width) ? Math.min(TREE_WIDTH_MAX, Math.max(TREE_WIDTH_MIN, Math.round(width))) : TREE_WIDTH_DEFAULT;
 		}
-		/**
-		* Merge a patch into the tab's persisted meta (rides the layout).
-		*
-		* `sessionId` is the seat session: native ids restart per session and every
-		* visited tab's body stays mounted (0.1.7 `keepMounted`), so the tab this call
-		* means must be named, not inferred from whichever seat is on screen.
-		*/
 		function patchMeta(ctx, tab, sessionId, patch) {
 			ctx.get("betterSidebar")?.updateTab(tab.id, { meta: {
 				...metaOf(tab),
 				...patch
 			} }, sessionId);
 		}
-		/** Clamp one dock width into the contract range. */
 		function clampTreeWidth(value) {
 			return Math.min(TREE_WIDTH_MAX, Math.max(TREE_WIDTH_MIN, Math.round(value)));
 		}
-		/**
-		* Whether one external-open call was accepted: a rejected launch is logged
-		*  for diagnosis and answered `false`, so the caller can surface it.
-		*/
 		function accepted(pending) {
 			return pending.then(() => true, (error) => {
 				console.error("open external failed", error);
 				return false;
 			});
 		}
-		/**
-		* Ask before a reload/switch drops a draft. A host without confirm blocks
-		*  the action: refusing is recoverable, while silently discarding is not.
-		*  (The tab-close guard intentionally proceeds instead — an unclosable tab
-		*  is worse than one skipped prompt.)
-		*/
 		function confirmDiscard(message) {
 			return typeof window.confirm === "function" ? window.confirm(message) : false;
 		}
@@ -24720,12 +19860,6 @@ window.__ModuleLoader__.load({
 			const [load, setLoad] = (0, react.useState)({ status: "loading" });
 			const [fileErrorAction, setFileErrorAction] = (0, react.useState)(null);
 			const [reloadSeq, setReloadSeq] = (0, react.useState)(0);
-			/**
-			* External header buttons (feature `tabActions`). The registry lives on the
-			* client service, so the header subscribes to it instead of receiving the
-			* list as a prop: an editor tab renders inside the host's tree, and the
-			* plugins that contribute buttons activate AFTER this component mounted.
-			*/
 			const tabActionService = ctx.get("betterSidebar");
 			const [tabActions, setTabActions] = (0, react.useState)(() => tabActionService?.getTabActions() ?? []);
 			(0, react.useEffect)(() => {
@@ -24736,9 +19870,7 @@ window.__ModuleLoader__.load({
 				sync();
 				return tabActionService.subscribe(sync);
 			}, [tabActionService]);
-			/** A failure reported by an external action; cleared on the next reload. */
 			const [actionError, setActionError] = (0, react.useState)(null);
-			/** Runs in flight, keyed `actionId:tabId`, so a double press is ignored. */
 			const runningActions = (0, react.useRef)(/* @__PURE__ */ new Set());
 			const [spentLine, setSpentLine] = (0, react.useState)(null);
 			const lineKey = tab.line === void 0 ? null : `${path}#${tab.line}`;
@@ -24805,17 +19937,6 @@ window.__ModuleLoader__.load({
 			const showEmpty = path === "";
 			const treeOnly = showEmpty && !inPlace;
 			const folderRoot = isDir ? path : void 0;
-			/**
-			* Open a file from THIS window (tree click / search row / path input):
-			* merged mode switches this tab in place (stable id, meta survives);
-			* split mode opens a per-path dedupe tab through openSidebarFile.
-			*
-			* A file another native tab type claims (a `.drawio` canvas, say) diverts
-			* to THAT type's tab in BOTH modes (#695) — an in-place switch would
-			* swallow it into this plugin's editor, and the claiming type could never
-			* render from the tree. Both helpers fall back verbatim for every other
-			* file, so the editor keeps exactly its previous behavior.
-			*/
 			const openFile = (absolute) => {
 				if (inPlace) {
 					if (openClaimedNativeFile(ctx, scope.sessionId, scope.cwd, absolute)) return;
@@ -24829,22 +19950,9 @@ window.__ModuleLoader__.load({
 					}, scope.sessionId);
 				} else openSidebarFile(ctx, scope.sessionId, absolute, { cwd: scope.cwd });
 			};
-			/** The context menu's explicit "new tab" escape (per-path dedupe). */
 			const openFileNewTab = (absolute) => {
 				openSidebarFile(ctx, scope.sessionId, absolute, { cwd: scope.cwd });
 			};
-			/**
-			* The context menu's "open to the side": a fresh editor tab (uid id — the
-			* `'editor:' + path` convention would clash with the id safety net on a
-			* second side-open of the same file) in a rightward split of THIS pane.
-			*
-			* Native right-Sidebar tabs do NOT live in `bottomSplits`, so the bottom
-			* branch would fall through to `firstLeaf` — a pane the user has not
-			* expanded, i.e. "nothing happened". Those tabs instead ask the host for a
-			* second pane through the service (`target: 'side'` → the host's
-			* `preferNewPane`), which is the same gesture in the surface the user is
-			* actually looking at.
-			*/
 			const openFileSide = (absolute) => {
 				if (service !== void 0 && !store.tabOpen(scope.sessionId, tab.id)) {
 					service.openTab({
@@ -24871,20 +19979,6 @@ window.__ModuleLoader__.load({
 					};
 				});
 			};
-			/**
-			* The context menu's "open with" action: reveal the path in the OS file
-			*  manager, or hand the target's URL to its opener — local `file` URLs go
-			*  to the host's external opener, while the SSH-remote form for
-			*  VSCode-family editors launches on the browser/client machine (see
-			*  api.openExternal).
-			*
-			*  Answers whether the hand-off was accepted. The host route now reports a
-			*  real failure when EVERY opener candidate fails (see
-			*  `src/open-external.ts`) instead of the old silent `{ started: true }`, so
-			*  a refusal is returned to the tree, which renders it — the log stays for
-			*  diagnosis. A missing handler on the other machine is still the OS's or
-			*  browser's own dialog.
-			*/
 			const openWith = (targetId, absolute) => {
 				const target = openWithTargets.find((item) => item.id === targetId);
 				if (target === void 0) return Promise.resolve(false);
@@ -24903,10 +19997,6 @@ window.__ModuleLoader__.load({
 					cwd: scope.cwd
 				}));
 			};
-			/**
-			* Toggle one target's pinned state. The write is serialized (see
-			*  plugin-settings.ts) and the menu re-renders when the store prefs land.
-			*/
 			const toggleOpenWithPin = (targetId) => {
 				updatePluginSettings(store, "editor", (blob) => {
 					const config = parseOpenWithConfig(blob.openWith);
@@ -24978,21 +20068,8 @@ window.__ModuleLoader__.load({
 				const finalWidth = clampTreeWidth(drag.startWidth + (drag.startX - event.clientX));
 				if (finalWidth !== treeWidthOf(tab)) patchMeta(ctx, tab, scope.sessionId, { treeWidth: finalWidth });
 			};
-			/**
-			* The rename-marker key for this tab (see `pathTabKey`): the session this
-			*  editor reads and writes in, plus the tab id.
-			*/
 			const retargetKey = pathTabKey(scope.sessionId, tab.id);
-			/**
-			* The path this editor last loaded (or was mounted on) — the rename retarget
-			*  announces itself as a move away from it.
-			*/
 			const loadedPathRef = (0, react.useRef)(path);
-			/**
-			* Whether `load` still holds the file shown before: the effect below replaces
-			*  it only after this render. The viewer must not see that content under the
-			*  new path, because it takes a new path for a rename and keeps the draft.
-			*/
 			const staleLoad = loadedPathRef.current !== path && !hasRetargetedPath(retargetKey, loadedPathRef.current, path);
 			(0, react.useEffect)(() => () => {
 				clearRetargetedPath(retargetKey);
@@ -25053,7 +20130,7 @@ window.__ModuleLoader__.load({
 								});
 							});
 							return;
-						case "fetchFsRead": api.fsRead(scope, path).then((result) => {
+						case "fetchFsRead": Promise.all([api.fsRead(scope, path), loadDraftBackup(scope.sessionId, path)]).then(([result]) => {
 							if (cancelled) return;
 							const outcome = planFsReadOutcome(action.viewer, result, (head) => ctx.get("betterSidebar")?.matchFileViewer(path, head), mediaUrlOf);
 							apply(outcome, result.mtimeMs);
@@ -25156,7 +20233,6 @@ window.__ModuleLoader__.load({
 				prevSaveState.current = current;
 			}, [toolbar?.saveState, toolbar?.mode]);
 			const ops = useFileOpStream(scope, visible && !showEmpty && !isDir);
-			/** The stream revision this tab's current path is known fresh at. */
 			const opBaseline = (0, react.useRef)(null);
 			(0, react.useEffect)(() => {
 				const key = `${scope.sessionId}\u0000${path}`;
@@ -25185,7 +20261,6 @@ window.__ModuleLoader__.load({
 				toolbar?.mode
 			]);
 			const treeOpen = treeOpenOf(tab);
-			/** Persist the panel flag on the tab (survives reloads with the layout). */
 			const toggleTree = () => {
 				patchMeta(ctx, tab, scope.sessionId, { treeOpen: !treeOpen });
 			};
@@ -25220,10 +20295,6 @@ window.__ModuleLoader__.load({
 					service: ctx.get("betterSidebar")
 				})
 			});
-			/**
-			* The buttons this tab shows: `when` runs once per render and a throwing
-			* predicate drops its own button rather than the whole header.
-			*/
 			const visibleTabActions = tabActions.filter((action) => {
 				if (action.when === void 0) return true;
 				try {
@@ -25240,7 +20311,6 @@ window.__ModuleLoader__.load({
 					return false;
 				}
 			});
-			/** Run one external action; the header owns the in-flight guard. */
 			const runTabAction = (action) => {
 				if (!visible) return;
 				const key = `${action.id}:${tab.id}`;
@@ -25531,14 +20601,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/**
-		* The header's path input: shows the current file relative to the session
-		* cwd (absolute when outside it). Enter resolves the typed path (relative
-		* input joins onto the cwd — the same resolution `openSidebarFile` uses)
-		* and opens it through the parent's mode-aware open (in-place switch or a
-		* per-path dedupe tab); Escape/blur restores the current value. The parent
-		* keys it by `path` so an in-place switch remounts and reseeds the draft.
-		*/
 		function EditorPathInput(props) {
 			const { path, cwd, onOpen } = props;
 			const display = path === "" ? "" : relativeTo(cwd ?? "", path);
@@ -25660,17 +20722,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/explorer/open-with-settings.tsx
-		/**
-		* The editor tab's custom settings panel ("打开方式"): the file tree's
-		* "open with" configuration — the optional SSH host marking the workspace as
-		* remote, and the user-defined editors (name + URL template with `{path}` +
-		* whether they speak the VSCode URL dialect). Persisted as the editor
-		* blob's `openWith` key through the settings popup's `updatePluginSetting`.
-		*
-		* The popup renders the declarative rows (the editorExplorer picker) ABOVE
-		* this panel — SettingsBody renders the custom panel after the row list, so
-		* this component owns only its own section.
-		*/
 		function OpenWithSettings(props) {
 			const { pluginSettings, updatePluginSetting } = props;
 			const [draft, setDraft] = (0, react.useState)(() => parseOpenWithConfig(pluginSettings.openWith));
@@ -25789,21 +20840,12 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/native/tab-kinds.ts
-		/**
-		* Host tab kind of the plugin's own pages.
-		*
-		* The side-chat page is namespaced so the official
-		* `@deepseek-ai/dsh-client-ui-sidechat` plugin can own the plain `sidechat`
-		* kind: the host allows one implementation per kind, and a bare `sidechat`
-		* would make the two plugins collide at registration time.
-		*/
 		const SIDECHAT_NATIVE_KIND = "bundsh-sidebar:sidechat";
 		//#endregion
 		//#region \0bundsh-css:src/client/builtins/tab-icons.module.css.mjs
 		collectStyle("@bundsh/sidebar/tab-icons.module.css", "._5i1Tfa_files{color:var(--dsw-alias-brand-primary,var(--dsw-alias-label-primary))}._5i1Tfa_changes{color:var(--dsw-alias-state-success-primary,var(--dsw-alias-brand-primary,var(--dsw-alias-label-primary)))}._5i1Tfa_tasks{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-label-primary))}._5i1Tfa_sidechat{color:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary,var(--dsw-alias-label-primary)))}._5i1Tfa_terminal{color:var(--dsw-alias-label-primary)}");
 		//#endregion
 		//#region src/client/builtins/tab-icons.tsx
-		/** The styled wrapper classes; typed so a renamed rule fails the build. */
 		const css = {
 			"changes": ["_5i1Tfa_changes"].join(" "),
 			"files": ["_5i1Tfa_files"].join(" "),
@@ -25811,33 +20853,19 @@ window.__ModuleLoader__.load({
 			"tasks": ["_5i1Tfa_tasks"].join(" "),
 			"terminal": ["_5i1Tfa_terminal"].join(" ")
 		};
-		/** Surround a glyph with the class that hands it its token-driven color. */
 		function themed(className, glyph) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 				className,
 				children: glyph
 			});
 		}
-		/** Match the Local files source and the host's folder artwork. */
 		const filesTabIcon = (size) => themed(css.files, /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.FileTypeIcon, {
 			kind: "folder",
 			size
 		}));
-		/** Changes / diff: the commit glyph, green like the diff affordances. */
 		const changesTabIcon = (size) => themed(css.changes, /* @__PURE__ */ (0, react_jsx_runtime.jsx)(VscGitCommit, { size }));
-		/**
-		* Tasks (subagents and background jobs) — the live-activity amber. The glyph
-		* is layered sheets, not a checklist: this page lists RUNNING work (subagent
-		* sessions plus the host's background jobs), not a to-do list.
-		*/
 		const tasksTabIcon = (size) => themed(css.tasks, /* @__PURE__ */ (0, react_jsx_runtime.jsx)(VscLayers, { size }));
-		/** Side chat — the conversational/secondary accent. */
 		const sidechatTabIcon = (size) => themed(css.sidechat, /* @__PURE__ */ (0, react_jsx_runtime.jsx)(VscCommentDiscussion, { size }));
-		/**
-		* Terminal — primary ink, the shell is text. Rendered one step down from the
-		* strip's 14px: the VSCodicon terminal is a wide filled rectangle and read
-		* heavier than its neighbours at full size.
-		*/
 		const terminalTabIcon = (size) => themed(css.terminal, /* @__PURE__ */ (0, react_jsx_runtime.jsx)(VscTerminal, { size: Math.max(10, Math.round(size * .85)) }));
 		//#endregion
 		//#region \0bundsh-css:src/client/sidechat/sidechat-home.module.css.mjs
@@ -25850,19 +20878,10 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/sidechat/sidechat-install.ts
-		/** Exact semver only: a tag or range cannot name the release matching the Host. */
 		const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Z.-]+)?(?:\+[0-9A-Z.-]+)?$/i;
 		function exactVersion(value) {
 			return typeof value === "string" && EXACT_VERSION.test(value) ? value : void 0;
 		}
-		/**
-		* The running DSH release.
-		*
-		* DSH publishes its client packages (including the official side-chat plugin)
-		* at the Host version, and the client boot manifest carries that release
-		* identity. Read the parsed manifest from the injected module system first,
-		* then the raw boot global that manifest was parsed from.
-		*/
 		function hostVersionOf(ctx) {
 			try {
 				const version = exactVersion(ctx.get.call(ctx, "modules")?.manifest?.release?.version);
@@ -25871,18 +20890,6 @@ window.__ModuleLoader__.load({
 			const boot = globalThis.__DSH_BOOT__;
 			return exactVersion(boot?.release?.version);
 		}
-		/**
-		* The specs a fresh installation tries, in order.
-		*
-		* The exact release of the running Host goes first; a host-pinned
-		* `installTarget` wins when the catalog lists one for that same release. The
-		* `next` tag is the only fallback: `alpha` belongs to an older prerelease line
-		* and `latest` still points at 0.2.3-alpha.3, whose client speaks the retired
-		* side-chat API and declares no DSH peers, so the Host cannot reject it.
-		* Every candidate must resolve to the expected release (enforced by the Host's
-		* `expected` option); when none does, the caller reports the failure instead
-		* of installing an incompatible shell.
-		*/
 		function sidechatSpecs(hostVersion, target) {
 			const specs = [];
 			const add = (spec) => {
@@ -25893,7 +20900,6 @@ window.__ModuleLoader__.load({
 			add(`${OFFICIAL_SIDECHAT_PLUGIN_ID}@next`);
 			return specs;
 		}
-		/** Read the plugin-manager Remote namespace, or undefined when the panel is absent. */
 		function pluginManagerOf(ctx) {
 			const read = ctx.get;
 			try {
@@ -25902,15 +20908,6 @@ window.__ModuleLoader__.load({
 				return;
 			}
 		}
-		/**
-		* Install or enable the official side-conversation plugin.
-		*
-		* An installed-but-disabled bundle is only re-enabled (its files are already
-		* in the profile); a missing one is installed with enablement in the same
-		* operation, exactly like the Plugins page's "install and enable" path.
-		* @param ctx - the client context.
-		* @returns what the caller should tell the user, and whether a reload is due.
-		*/
 		async function ensureOfficialSidechat(ctx) {
 			const manager = pluginManagerOf(ctx);
 			if (manager === void 0) return {
@@ -25968,7 +20965,6 @@ window.__ModuleLoader__.load({
 				};
 			}
 		}
-		/** Try the Host-version candidates in order; each attempt is pinned by `expected`. */
 		async function installOfficialSidechat(manager, expectedVersion, target) {
 			const specs = sidechatSpecs(expectedVersion, target);
 			let lastError = "install-failed";
@@ -25996,15 +20992,6 @@ window.__ModuleLoader__.load({
 				message: lastError
 			};
 		}
-		/**
-		* Read the installed official side-chat bundle's version and compare it with
-		* the running Host release.
-		*
-		* `unknown` covers any read we cannot make (no plugin manager, no boot release,
-		* the bundle not installed, a failed listing) — never a reason to prompt.
-		* @param ctx - the client context.
-		* @returns a mismatch only when both exact versions are known and differ.
-		*/
 		async function officialSidechatVersionOf(ctx) {
 			const manager = pluginManagerOf(ctx);
 			const host = hostVersionOf(ctx);
@@ -26023,16 +21010,6 @@ window.__ModuleLoader__.load({
 				return { kind: "unknown" };
 			}
 		}
-		/**
-		* Reinstall the official side-chat plugin at the running Host release.
-		*
-		* A live (HMR) Host refuses `installBundle` for a package the profile already
-		* depends on (`already-installed`), so a wrong-version plugin is corrected by
-		* removing the installed copy first and then installing the Host release
-		* exactly like a fresh install (Host-version candidates with `expected`).
-		* @param ctx - the client context.
-		* @returns what the caller should tell the user, and whether a reload is due.
-		*/
 		async function reinstallOfficialSidechat(ctx) {
 			const manager = pluginManagerOf(ctx);
 			if (manager === void 0) return {
@@ -26074,21 +21051,8 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/sidechat/sidechat-list.ts
-		/** The host resource address of one side conversation child. */
 		const SIDECHAT_ADDRESS = "dsh-resource://sidechat/session/";
-		/** An empty snapshot for a context without the sessions service. */
 		const EMPTY_SIDECHAT_LIST = { byId: {} };
-		/**
-		* The side conversations one main conversation forked.
-		*
-		* The source's `sideConversations` projection is authoritative (it is what the
-		* official Session panel section lists); before that projection is loaded it
-		* is read as empty, and the live rows answer the same question from their
-		* durable `origin`/`parentId`.
-		* @param list - the session list snapshot.
-		* @param parentId - the main conversation.
-		* @returns child rows in projection order; unknown rows are skipped.
-		*/
 		function sidechatChildrenOf(list, parentId) {
 			const ids = (parentId === void 0 ? void 0 : list.projectionsBySession?.[parentId]?.values?.sideConversations) ?? Object.values(list.byId).filter((row) => row.origin === "side" && row.parentId === parentId).map((row) => row.id);
 			const seen = /* @__PURE__ */ new Set();
@@ -26101,24 +21065,9 @@ window.__ModuleLoader__.load({
 			}
 			return rows;
 		}
-		/**
-		* The siblings offered by the header switch menu: every side conversation of
-		* the same source except the one whose header is open.
-		* @param list - the session list snapshot.
-		* @param sessionId - the open side conversation.
-		* @param parentId - its source conversation, when known.
-		* @returns sibling rows in projection order.
-		*/
 		function sidechatSiblingsOf(list, sessionId, parentId) {
 			return sidechatChildrenOf(list, parentId).filter((row) => row.id !== sessionId);
 		}
-		/**
-		* Open one side conversation in the right Sidebar of the mounted conversation
-		* (exactly what the official Session panel section does).
-		* @param ctx - the client context.
-		* @param fallbackSessionId - the conversation to host the tab when none is mounted.
-		* @param childId - the side conversation to open.
-		*/
 		function openSidechatTab(ctx, fallbackSessionId, childId) {
 			const right = ctx.get("sidebarRight");
 			if (right?.openResourceIn === void 0) return;
@@ -26128,50 +21077,18 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/sidechat/side-chat-home.tsx
-		/**
-		* The plugin's Side chat page: the hub for the OFFICIAL plugin's side
-		* conversations.
-		*
-		* The conversation itself is the official plugin's tab — one page per side
-		* conversation, host Chat view and host composer (see sidechat-official.tsx).
-		* This page is what the plugin still owns around it:
-		*
-		* - the entry: "new side conversation" forks the current conversation with the
-		*   host's own semantics and opens the official tab;
-		* - the management: the current conversation's side conversations, listed from
-		*   the same `sideConversations` projection the official Session panel section
-		*   reads, so a closed tab is still here to reopen (closing a tab is not
-		*   closing the conversation);
-		* - the install step: on a deployment without the official plugin, the page
-		*   explains that and offers the one action that fixes it.
-		*
-		* It deliberately renders no transcript and no composer: a second conversation
-		* view would be the backend this page replaced.
-		*/
-		/**
-		* One line describing the install outcome (absent while nothing ran).
-		* @param outcome - the last install attempt's result, if any.
-		* @param reinstalled - whether the last attempt was a reinstall.
-		* @returns the message, or undefined before the first attempt.
-		*/
 		function outcomeMessage(outcome, reinstalled = false) {
 			if (outcome === void 0 || outcome.kind === "ready") return void 0;
 			if (outcome.kind === "reload-required") return t(reinstalled ? "sideChatOfficialReinstalled" : "sideChatOfficialReady");
 			if (outcome.kind === "restart-required") return t("sideChatOfficialRestart");
 			return `${t("sideChatOfficialFailed")}: ${outcome.message}`;
 		}
-		/** Open the host's plugin manager, or undefined on a host without it. */
 		function openPluginsOf(ctx) {
 			const navigation = ctx.get("pluginNavigation");
 			return typeof navigation?.openList === "function" ? () => {
 				navigation.openList();
 			} : void 0;
 		}
-		/**
-		* Render the hub for one conversation's side conversations.
-		* @param props - the client context and the conversation the page is bound to.
-		* @returns the page body.
-		*/
 		function SideChatHome({ ctx, sessionId }) {
 			const store = ctx.get("sessions")?.list;
 			const subscribe = (0, react.useCallback)((onChange) => store === void 0 ? () => {} : store.subscribe(onChange), [store]);
@@ -26312,17 +21229,9 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/** Whether a viewport width is narrow (mobile). */
 		function isNarrowWidth(width) {
 			return width < 768;
 		}
-		/**
-		* Live narrow-viewport flag for components. Reads `window.innerWidth` and
-		* re-measures on resize (rAF-throttled, the repo's existing drag pattern).
-		* Deliberately avoids `matchMedia` (jsdom does not implement it) — the
-		* resize listener is equally exact for a breakpoint that never changes
-		* while the page is open.
-		*/
 		function useViewportSize() {
 			const [size, setSize] = (0, react.useState)(() => ({
 				width: typeof window === "undefined" ? 0 : window.innerWidth,
@@ -26354,7 +21263,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/native/surface.ts
-		/** The native controller, probed at call time (the service can arrive late). */
 		function controllerOf(ctx) {
 			try {
 				return ctx.get("sidebarRight");
@@ -26362,23 +21270,6 @@ window.__ModuleLoader__.load({
 				return;
 			}
 		}
-		/**
-		* The on-screen-session feed, as anything outside this module should read it.
-		*
-		* The session-list snapshot carries NO current-session field in any DSH
-		* release (0.1.6 and 0.1.7 both publish only `ids` / `byId` / `phase` plus
-		* projections), so a read of one was always `undefined`: `mounted` is the
-		* only sanctioned source, and the plugin's own type invented the field it
-		* used to read.
-		*
-		* The probe tolerates a host without `mounted` (or a controller the runtime
-		* has not provided yet — the seat race this plugin already hit once on
-		* 0.1.5): the session list then doubles as the change pulse, so a late
-		* service is still picked up on the next list publish instead of never.
-		*
-		* @param ctx - the client context.
-		* @returns the observable face of the mounted seat's session id.
-		*/
 		function mountedSessions(ctx) {
 			return {
 				getSnapshot: () => {
@@ -26395,24 +21286,9 @@ window.__ModuleLoader__.load({
 				}
 			};
 		}
-		/**
-		* The session whose seat is on screen, or `undefined` — no seat is mounted
-		* (global panel, column not mounted) or the host has no mounted feed. Callers
-		* treat `undefined` as "not this session": nothing the plugin draws belongs to
-		* that surface, so it must neither write into it nor manage its column.
-		*
-		* @param ctx - the client context.
-		* @returns the on-screen session id, when there is one.
-		*/
 		function mountedSessionId(ctx) {
 			return mountedSessions(ctx).getSnapshot();
 		}
-		/**
-		* Bind the plugin's write face to the native controller.
-		* @param ctx - the client context (session list + `ctx.sidebarRight`).
-		* @param records - the plugin's native tab record registry.
-		* @returns the surface, plus a disposer unbinding its two feed subscriptions.
-		*/
 		function createNativeSurface(ctx, records) {
 			const pending = [];
 			const controller = () => controllerOf(ctx);
@@ -26473,19 +21349,6 @@ window.__ModuleLoader__.load({
 			const enqueue = (entry) => {
 				if (!place(entry)) pending.push(entry);
 			};
-			/**
-			* The seat session a bare tab id belongs to.
-			*
-			* The public write face speaks ids without sessions (its consumer contract),
-			* while records are per seat session — the same native id names a tab in
-			* EVERY session. The mounted seat answers for a caller acting on what is on
-			* screen; with no seat mounted (a global panel) a unique match across the
-			* live sessions still resolves, and an id that names a tab in more than one
-			* session resolves to none — guessing would write into another conversation.
-			* @param tabId - the native tab id.
-			* @param sessionId - the explicit session, when the caller has one.
-			* @returns the owning session, or undefined.
-			*/
 			const sessionOf = (tabId, sessionId) => {
 				if (sessionId !== void 0) {
 					const inventory = controller()?.openTabs?.getSnapshot();
@@ -26503,15 +21366,6 @@ window.__ModuleLoader__.load({
 				}
 				return found;
 			};
-			/**
-			* Forget the records of sessions that no longer exist.
-			*
-			* A `keepMounted` body survives until its tab or its session ends, and a
-			* session the user DELETED never unmounts anything the plugin can hook, so
-			* its records (and their tree/edit state) would live for the life of the
-			* page. The mounted session is always kept: it can be missing from `byId`
-			* for a moment while the list reloads.
-			*/
 			const evictGoneSessions = () => {
 				try {
 					const live = new Set(Object.keys(ctx.sessions.list.getSnapshot().byId ?? {}));
@@ -26612,7 +21466,6 @@ window.__ModuleLoader__.load({
 			const face = record(value);
 			return face !== void 0 && names.every((name) => typeof face[name] === "function");
 		}
-		/** Re-prove the optional runtime faces; never treat package installation as readiness. */
 		function facesOf(ctx) {
 			try {
 				const right = ctx.get("sidebarRight");
@@ -26647,7 +21500,6 @@ window.__ModuleLoader__.load({
 				return false;
 			}
 		}
-		/** Create once in apply(), not once per keepMounted view. No idle timers or requests. */
 		function createContextDiagnostics(ctx) {
 			let snapshot = {
 				available: false,
@@ -26870,39 +21722,16 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/shell/context-diagnostics.tsx
-		/**
-		* The UI half of the optional dsh-context diagnostics: three entry points into
-		* ONE conversation's "Context" view (an agent node's detail card, a background
-		* job's output window, the session header's utilities row) and the frame-wide
-		* error alert they share.
-		*
-		* Availability comes from the controller (./context-diagnostics-controller.ts), never from
-		* a guess here: it re-proves the optional runtime faces and answers `available`
-		* (the tab type AND its keyed body), and its single `busy` flag disables all
-		* three entry points for the duration of an open.
-		*
-		* The controller is threaded PER ACTIVATION — created in ./index.tsx, handed to
-		* the host's two slots by closure, to the plugin's tree through the provider,
-		* and to the native bodies through the native surface's deps bag. No
-		* module-level store on purpose: two activations must never share one, and a
-		* body unmounting must never clear another entry point's controller.
-		*/
-		/** The entry id both slot registrations use. */
 		const HEADER_ENTRY_ID = "bundsh-sidebar:context-diagnostics";
-		/** Testid of an entry point's control; ABSENT while the control is not offered. */
 		const DIAGNOSTICS_ENTRY_ATTR = "data-dsh-ctx-entry";
-		/** Testid of the frame-wide alert. */
 		const DIAGNOSTICS_ALERT_ATTR = "data-dsh-ctx-alert";
-		/** The controller's carrier; `undefined` = this tree has no diagnostics. */
 		const DiagnosticsStoreContext = (0, react.createContext)(void 0);
-		/** Thread one activation's controller into a subtree (shell, native tab body). */
 		function ContextDiagnosticsHost(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DiagnosticsStoreContext.Provider, {
 				value: props.controller,
 				children: props.children
 			});
 		}
-		/** The controller in scope for this tree (undefined = no entry point renders). */
 		function useDiagnosticsStore() {
 			return (0, react.useContext)(DiagnosticsStoreContext);
 		}
@@ -26911,11 +21740,6 @@ window.__ModuleLoader__.load({
 		}
 		const NO_SUBSCRIBE = () => () => {};
 		const NO_SNAPSHOT = () => void 0;
-		/**
-		* One entry point's control, shared so the three surfaces cannot drift apart:
-		* the gate (capability available AND a resolved target), the single-open
-		* disable, and the e2e handle.
-		*/
 		function ContextDiagnosticsButton(props) {
 			const { kind, target, iconSize, className } = props;
 			const store = useDiagnosticsStore();
@@ -26937,13 +21761,6 @@ window.__ModuleLoader__.load({
 				}
 			});
 		}
-		/**
-		* The header's control: an entry is drawn for the session the SLOT was mounted
-		* with and can outlive it by a moment while the host rebuilds the row, so the
-		* click re-checks `sidebarRight.mounted` and refuses to act once that session
-		* left the screen — a stale header must never navigate into the previous
-		* conversation.
-		*/
 		function ContextDiagnosticsHeader(props) {
 			const { controller, sessionId, isCurrent } = props;
 			const snapshot = useDiagnosticsSnapshot(controller);
@@ -26967,7 +21784,6 @@ window.__ModuleLoader__.load({
 				}
 			});
 		}
-		/** The copy key of one failure reason. */
 		function reasonKey(reason) {
 			switch (reason) {
 				case "navigation": return "contextDiagnosticsNavigation";
@@ -26976,12 +21792,6 @@ window.__ModuleLoader__.load({
 				case "unavailable": return "contextDiagnosticsUnavailable";
 			}
 		}
-		/**
-		* The ONE error alert (`shell.overlay`), dismissed by the controller's own
-		* `dismissError()` — never a timer. Gated on the ERROR only, not on
-		* `available`: an open already in flight when the capability went away must
-		* still report why it failed.
-		*/
 		function ContextDiagnosticsAlert(props) {
 			const { controller } = props;
 			const error = useDiagnosticsSnapshot(controller)?.error;
@@ -27022,15 +21832,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		/**
-		* Contribute the header control and the frame-wide alert. Both ride
-		* `slots.inject`: neither declaration is guaranteed to be on the ledger at
-		* activation (the header and the frame come from other entries), and the
-		* callback re-runs if one collapses and is re-declared.
-		* @param ctx - the client context (slots + the native right column probe).
-		* @param controller - the controller of this activation.
-		* @returns a disposer unregistering both entries.
-		*/
 		function registerContextDiagnosticsUI(ctx, controller) {
 			const disposers = [];
 			try {
@@ -27061,51 +21862,19 @@ window.__ModuleLoader__.load({
 				disposers.length = 0;
 			};
 		}
-		/** The activation's diagnostics controller (one per client activation). */
 		function createContextDiagnosticsHost(ctx) {
 			return createContextDiagnostics(ctx);
 		}
-		/**
-		* A tree node's navigable address, when the tree really has one: the ROOT node
-		*  carries none (it IS the main session) and is addressed by its own id, and an
-		*  incomplete pair (a stale parent, a synthesized member) yields no control.
-		*/
 		function diagnosticAddressOf(nodeId, address) {
 			return address !== void 0 && address.parentSessionId !== "" && address.childSessionId === nodeId ? address : void 0;
 		}
 		//#endregion
 		//#region src/client/tasks/jobs-client.ts
-		/**
-		* The Tasks page's read of the HOST's client jobs service (`ctx.jobs`).
-		*
-		* The plugin used to carry its own three-route jobs transport: a per-session
-		* `jobs.list` fan-out every 3s, a `job_output` trace replayed from the owner
-		* session's event log (the registry's only read is the model's CONSUMING
-		* cursor, which a human pane must never move), and a kill passthrough. The
-		* host service replaces all three — and this module is the whole data layer of
-		* that swap, kept apart from the DRAWER so the auto-open trigger in
-		* `sidebar/use-host-feeds.ts` reads the same feed the page renders.
-		*
-		* Structural detection only (the plugin never imports the host package): a
-		* deployment without the service sees `undefined` and renders no jobs surface.
-		*/
-		/** The empty snapshot a deployment without the jobs service reads. */
 		const EMPTY_JOBS = {
 			rows: {},
 			observed: {}
 		};
-		/**
-		* Cordis wraps a service in a fresh caller-bound proxy on each `ctx.get`.
-		* The jobs model, a plain observable owned by that service, stays stable.
-		* Keep one proxy per context and live model so React does not release and
-		* re-open its roster watch on every push, treating the new job as baseline.
-		* Probing each time still allows a late provider or a replaced model.
-		*/
 		const jobsByContext = /* @__PURE__ */ new WeakMap();
-		/**
-		* The client jobs service, when this deployment mounts the host jobs UI.
-		* @param ctx - the client context.
-		*/
 		function clientJobs(ctx) {
 			const service = ctx.get("jobs");
 			if (service === void 0 || typeof service.watchRows !== "function" || typeof service.observe !== "function" || typeof service.kill !== "function" || service.state === void 0) {
@@ -27121,24 +21890,11 @@ window.__ModuleLoader__.load({
 			});
 			return service;
 		}
-		/**
-		* Subscribe to the jobs snapshot (roster + observations).
-		* @param jobs - the client jobs service (absent → an empty snapshot forever).
-		*/
 		function useJobsSnapshot(jobs) {
 			const subscribe = (0, react.useMemo)(() => (callback) => jobs === void 0 ? () => {} : jobs.state.subscribe(callback), [jobs]);
 			const read = (0, react.useCallback)(() => jobs === void 0 ? EMPTY_JOBS : jobs.state.getSnapshot(), [jobs]);
 			return (0, react.useSyncExternalStore)(subscribe, read);
 		}
-		/**
-		* Watch (and release) one roster per session, while the page is on screen. The
-		* host shares a single stream between watchers of one session, so this is
-		* cheap; the key is the joined id list so a re-render with the same tree does
-		* not re-subscribe.
-		* @param jobs - the client jobs service.
-		* @param sessionIds - the tree's sessions (the root included).
-		* @param active - whether the page is visible at all.
-		*/
 		function useJobWatchers(jobs, sessionIds, active) {
 			const key = sessionIds.join(",");
 			(0, react.useEffect)(() => {
@@ -27153,12 +21909,6 @@ window.__ModuleLoader__.load({
 				active
 			]);
 		}
-		/**
-		* Observe ONE job's output while its panel is open; the release runs on close.
-		* @param jobs - the client jobs service.
-		* @param ownerSessionId - the session the roster carried the job under.
-		* @param jobId - the observed job (undefined closes the observation).
-		*/
 		function useJobObservation(jobs, ownerSessionId, jobId) {
 			(0, react.useEffect)(() => {
 				if (jobs === void 0 || jobId === void 0) return;
@@ -27169,18 +21919,6 @@ window.__ModuleLoader__.load({
 				jobId
 			]);
 		}
-		/**
-		* One job's rows as the drawer renders them, deduped across the tree.
-		*
-		* An UNOWNED job is visible to every watched session, so the union of rosters
-		* repeats it: rows are keyed by job id and attributed to the watched session
-		* whose roster carried them (which is also the session the observation and the
-		* kill go through). Jobs owned by a session outside the tree are dropped.
-		*
-		* @param snapshot - the client service snapshot.
-		* @param byId - the session mirror (owner labels).
-		* @param treeIds - the tree's session ids (root included).
-		*/
 		function collectRows(snapshot, byId, treeIds) {
 			const rows = [];
 			const seen = /* @__PURE__ */ new Set();
@@ -27196,33 +21934,20 @@ window.__ModuleLoader__.load({
 			}
 			return rows;
 		}
-		/** How much of the title bar / an edge must stay reachable when a window is larger than the viewport. */
 		const KEEP_ON_SCREEN = 48;
-		/** Clamp one number into `[min, max]` (max first, so an inverted range is safe). */
 		function clampNumber(value, min, max) {
 			return Math.min(Math.max(min, value), Math.max(min, max));
 		}
-		/**
-		* Clamp one axis of a window's origin: keep the whole window on screen when
-		* it fits, otherwise keep {@link KEEP_ON_SCREEN}px of it reachable.
-		*/
 		function clampWindowOrigin(start, size, viewport, minStart = 8) {
 			const fullyInside = viewport - size - 8;
 			return fullyInside >= minStart ? clampNumber(start, minStart, fullyInside) : clampNumber(start, KEEP_ON_SCREEN - size, viewport - KEEP_ON_SCREEN);
 		}
-		/**
-		* The resize floor that actually fits the viewport. The 320×240 floor is a
-		* DESKTOP floor: on a 320px-wide viewport a literal 320px window could not
-		* honour the safe margin at all, so the floor yields to the available area
-		* (a 320px phone gets a 304px window, not a window whose edges are clipped).
-		*/
 		function effectiveMin(viewport, min) {
 			return {
 				width: Math.min(min.width, Math.max(1, viewport.width - 16)),
 				height: Math.min(min.height, Math.max(1, viewport.height - 16))
 			};
 		}
-		/** The usable content area after the safe margin. */
 		function availableSize(viewport, min) {
 			const floor = effectiveMin(viewport, min);
 			return {
@@ -27230,10 +21955,6 @@ window.__ModuleLoader__.load({
 				height: Math.max(floor.height, viewport.height - 16)
 			};
 		}
-		/**
-		* Place one already-resolved size: below-right of `anchor` when given,
-		* otherwise centred, then clamped into the viewport.
-		*/
 		function placeWindowBox(options) {
 			const { size, viewport, anchor } = options;
 			const min = options.min ?? {
@@ -27249,7 +21970,6 @@ window.__ModuleLoader__.load({
 				height: size.height
 			}, viewport, min, topFloor);
 		}
-		/** Clamp one box into the viewport (size first, then origin). */
 		function clampWindowBox(box, viewport, min = {
 			width: 320,
 			height: 240
@@ -27266,13 +21986,6 @@ window.__ModuleLoader__.load({
 				top: Math.round(clampWindowOrigin(box.top, height, viewport.height, topFloor))
 			};
 		}
-		/**
-		* Resize one box from its own right/bottom edge with the ORIGIN FIXED: a
-		* reader dragging the corner must not see the window slide left/up when the
-		* growing edge reaches the viewport boundary — the size caps in place.
-		* {@link clampWindowBox} is for placement changes (drag, restore, viewport
-		* re-clamp), where moving the box IS the point.
-		*/
 		function resizeWindowFromEdge(box, size, viewport, min = {
 			width: 320,
 			height: 240
@@ -27287,7 +22000,6 @@ window.__ModuleLoader__.load({
 				height: Math.round(height)
 			};
 		}
-		/** The full-viewport box a maximized window occupies. */
 		function maximizedWindowBox(viewport, topFloor = 0) {
 			return {
 				left: 0,
@@ -27296,7 +22008,6 @@ window.__ModuleLoader__.load({
 				height: Math.max(1, Math.round(viewport.height - topFloor))
 			};
 		}
-		/** Bottom → top. */
 		const stack = [];
 		const listeners$1 = /* @__PURE__ */ new Set();
 		let keyDownInstalled = false;
@@ -27321,7 +22032,6 @@ window.__ModuleLoader__.load({
 		function indexOf(entry) {
 			return stack.indexOf(entry);
 		}
-		/** Register one mounted floating window. The returned registration owns its entry. */
 		function registerWindowLayer(options) {
 			const entry = {
 				key: options.key,
@@ -27355,18 +22065,12 @@ window.__ModuleLoader__.load({
 				}
 			};
 		}
-		/** Subscribe to z-order / membership changes. */
 		function subscribeWindowLayer(listener) {
 			listeners$1.add(listener);
 			return () => {
 				listeners$1.delete(listener);
 			};
 		}
-		/**
-		* React binding for one floating window: registers on mount (with an
-		* optional stable key), exposes the live z-index and returns a raise callback
-		* for pointer/focus events.
-		*/
 		function useWindowLayer(options) {
 			const { key, close, enabled = true } = options;
 			const closeRef = (0, react.useRef)(close);
@@ -27425,48 +22129,8 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/shell/floating-window.tsx
-		/**
-		* The plugin's reusable PERSISTENT floating window: a draggable, resizable,
-		* body-portaled card with its own title bar, close button and scrolling body.
-		*
-		* Why a second window primitive next to {@link AnchoredPopover}: that one is a
-		* POPOVER — it is anchored to an element, sized to its content, and dismissed
-		* by any interaction outside it (outside mousedown, window blur, its anchor
-		* leaving the viewport). That contract is exactly wrong for a surface the
-		* reader WATCHES for minutes: a job's output must survive clicking elsewhere,
-		* must not grow past the viewport, and must keep its place while the work
-		* runs. This component therefore carries the opposite lifecycle — only the
-		* close control and Escape end it — plus the two interactions a watched pane
-		* needs: move it out of the way, and resize it to the log at hand.
-		*
-		* Since S6 it is also the SHELL of the public window host:
-		* - geometry can be controlled (`box` + `onBoxChange`) so the host keeps the
-		*   reader's placement across content updates;
-		* - maximize/restore is built in (controlled through `maximized` +
-		*   `onMaximizeChange`, or owned internally by the legacy callers);
-		* - `onBeforeClose` is the draft guard for the close button AND Escape;
-		* - z-order and Escape are shared with every other mounted window through
-		*   {@link useWindowLayer}: Escape closes only the TOP window, and a pointer
-		*   or focus raise brings a window above its siblings;
-		* - the title bar carries identity/navigation/window controls only; resource
-		*   actions render on a toolbar row below it, and primary actions stay in the
-		*   stable footer.
-		*
-		* Mechanics reuse the two proven patterns of this codebase rather than
-		* inventing a third: the MOVE rides window-level pointer listeners (the
-		* `AnchoredPopover` drag — capture on the container would retarget the
-		* derived click and kill the buttons inside), and the RESIZE rides
-		* `setPointerCapture` on the handle plus a `createFrameBatcher` per-frame
-		* commit (the `EditorHost` docked-panel resize; a per-event setState on a
-		* streamed log is the visible drag lag of #315).
-		*
-		* Skin contract: tokens only (`--dsw-alias-*` / `--dsw-font-*`), the floating
-		* layer uses a stronger 2px edge and 6px corners to separate it from the page.
-		*/
-		/** Default share of the viewport a fresh (legacy, unchecked) window takes. */
 		const DEFAULT_WIDTH_RATIO = .7;
 		const DEFAULT_HEIGHT_RATIO = .6;
-		/** Clamp the legacy 70%/60% measurement into the live viewport. */
 		function initialBox(anchor, size, min, viewport, topFloor) {
 			const narrow = size === void 0 && isNarrowWidth(viewport.width);
 			return placeWindowBox({
@@ -27480,18 +22144,12 @@ window.__ModuleLoader__.load({
 				topFloor
 			});
 		}
-		/**
-		* Whether a React node actually renders something. `null`/`false`/`''` and an
-		* empty array are how callers CLEAR a row; rendering an empty bordered strip
-		* for them is a visible shell bug.
-		*/
 		function hasNode(value) {
 			if (value === null || value === void 0 || value === false || value === true || value === "") return false;
 			if (Array.isArray(value)) return value.some(hasNode);
 			if ((0, react.isValidElement)(value) && value.type === react.Fragment) return hasNode(value.props.children);
 			return true;
 		}
-		/** The restore glyph (the host set ships only the fullscreen/maximize one). */
 		function RestoreIcon({ size = 16 }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
 				width: size,
@@ -27515,7 +22173,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/** The surface-transfer glyph stays visible beside its label at every width. */
 		function SidebarIcon() {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
 				width: "14",
@@ -27538,11 +22195,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/**
-		* Render a persistent floating window. The caller owns WHAT is shown (body,
-		* toolbar, footer); this component owns the frame, the geometry, the two drag
-		* gestures and the dismissal contract (close control + Escape only).
-		*/
 		function FloatingWindow(props) {
 			const { title, onClose, initialSize, minSize, anchor, actions, toolbar, footer, bodyRef, bodyLayout = "fill", box: controlledBox, onBoxChange, maximized: controlledMaximized, onMaximizeChange, maximizable = true, zIndex, layerKey, titleLeading, dirty, saving, onBeforeClose, closeLabel, portalTarget, docked = false, onDock, onFloat, children } = props;
 			const min = (0, react.useMemo)(() => ({
@@ -27566,11 +22218,6 @@ window.__ModuleLoader__.load({
 			const maximizeControlled = controlledMaximized !== void 0 || onMaximizeChange !== void 0;
 			const maximizedControlledRef = (0, react.useRef)(maximizeControlled);
 			maximizedControlledRef.current = maximizeControlled;
-			/**
-			* The box is measured ONCE, on mount, from the live viewport: a later
-			* re-render (a streamed output frame, a status flip) must never move or
-			* resize a window the reader placed. A controlled box skips that entirely.
-			*/
 			const [ownedBox, setOwnedBox] = (0, react.useState)(null);
 			const [ownedMaximized, setOwnedMaximized] = (0, react.useState)(false);
 			const restoreBoxRef = (0, react.useRef)(null);
@@ -27591,7 +22238,6 @@ window.__ModuleLoader__.load({
 					height: window.innerHeight
 				}, topFloorRef.current));
 			}, []);
-			/** Keep the box reachable after a viewport change (a rotation, a split pane). */
 			(0, react.useEffect)(() => {
 				const onResize = () => {
 					if (controlledRef.current) return;
@@ -27614,7 +22260,6 @@ window.__ModuleLoader__.load({
 					window.removeEventListener("resize", onResize);
 				};
 			}, [min, topFloor]);
-			/** A band that appears/disappears re-clamps the placed window (lift only). */
 			(0, react.useEffect)(() => {
 				if (controlledRef.current) return;
 				const current = currentBoxRef.current;
@@ -27629,11 +22274,6 @@ window.__ModuleLoader__.load({
 				}
 				setOwnedBox(clampWindowBox(current, viewport, min, topFloor));
 			}, [min, topFloor]);
-			/**
-			* Close path shared by the button and Escape: run the draft guard first.
-			* The layer's Escape handler calls exactly this method, so a dirty window is
-			* never discarded silently.
-			*/
 			const closingRef = (0, react.useRef)(false);
 			const requestClose = (0, react.useCallback)(async () => {
 				if (closingRef.current) return;
@@ -27677,12 +22317,10 @@ window.__ModuleLoader__.load({
 					setOwnedBox(clampWindowBox(restoreBoxRef.current ?? current ?? maximizedWindowBox(viewport, topFloor), viewport, min, topFloor));
 				}
 			}, [min, topFloor]);
-			/** Live drag teardown: a window closed mid-drag must not leave window listeners behind. */
 			const dragCleanupRef = (0, react.useRef)(null);
 			(0, react.useEffect)(() => () => {
 				dragCleanupRef.current?.();
 			}, []);
-			/** Drag the window by its title bar (buttons inside it keep working). */
 			const dragBatcher = (0, react.useRef)(createFrameBatcher()).current;
 			const pendingDragRef = (0, react.useRef)(null);
 			(0, react.useEffect)(() => () => {
@@ -27729,7 +22367,6 @@ window.__ModuleLoader__.load({
 				min,
 				topFloor
 			]);
-			/** Resize from one edge handle: `axis` picks which dimension the handle owns. */
 			const resizeBatcher = (0, react.useRef)(createFrameBatcher()).current;
 			(0, react.useEffect)(() => () => {
 				resizeBatcher.dispose();
@@ -27930,102 +22567,38 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region ../../node_modules/.bun/@formkit+auto-animate@0.10.0/node_modules/@formkit/auto-animate/index.mjs
-		/**
-		* A set of all the parents currently being observe. This is the only non weak
-		* registry.
-		*/
 		const parents = /* @__PURE__ */ new Set();
-		/**
-		* Element coordinates that is constantly kept up to date.
-		*/
 		const coords = /* @__PURE__ */ new WeakMap();
-		/**
-		* Siblings of elements that have been removed from the dom.
-		*/
 		const siblings = /* @__PURE__ */ new WeakMap();
-		/**
-		* Animations that are currently running.
-		*/
 		const animations = /* @__PURE__ */ new WeakMap();
-		/**
-		* A map of existing intersection observers used to track element movements.
-		*/
 		const intersections = /* @__PURE__ */ new WeakMap();
-		/**
-		* A map of existing mutation observers used to track element movements.
-		*/
 		const mutationObservers = /* @__PURE__ */ new WeakMap();
-		/**
-		* Intervals for automatically checking the position of elements occasionally.
-		*/
 		const intervals = /* @__PURE__ */ new WeakMap();
-		/**
-		* The configuration options for each group of elements.
-		*/
 		const options = /* @__PURE__ */ new WeakMap();
-		/**
-		* Debounce counters by id, used to debounce calls to update positions.
-		*/
 		const debounces = /* @__PURE__ */ new WeakMap();
-		/**
-		* All parents that are currently enabled are tracked here.
-		*/
 		const enabled = /* @__PURE__ */ new WeakSet();
-		/**
-		* The document used to calculate transitions.
-		*/
 		let root;
-		/**
-		* The root’s XY scroll positions.
-		*/
 		let scrollX = 0;
 		let scrollY = 0;
-		/**
-		* Used to sign an element as the target.
-		*/
 		const TGT = "__aa_tgt";
-		/**
-		* Used to sign an element as being part of a removal.
-		*/
 		const DEL = "__aa_del";
-		/**
-		* Used to sign an element as being "new". When an element is removed from the
-		* dom, but may cycle back in we can sign it with new to ensure the next time
-		* it is recognized we consider it new.
-		*/
 		const NEW = "__aa_new";
-		/**
-		* Callback for handling all mutations.
-		* @param mutations - A mutation list
-		*/
 		const handleMutations = (mutations) => {
 			const elements = getElements(mutations);
 			if (elements) elements.forEach((el) => animate(el));
 		};
-		/**
-		*
-		* @param entries - Elements that have been resized.
-		*/
 		const handleResizes = (entries) => {
 			entries.forEach((entry) => {
 				if (entry.target === root) updateAllPos();
 				if (coords.has(entry.target)) updatePos(entry.target);
 			});
 		};
-		/**
-		* Determine if an element is fully outside of the current viewport.
-		* @param el - Element to test
-		*/
 		function isOffscreen(el) {
 			const rect = el.getBoundingClientRect();
 			const vw = (root === null || root === void 0 ? void 0 : root.clientWidth) || 0;
 			const vh = (root === null || root === void 0 ? void 0 : root.clientHeight) || 0;
 			return rect.bottom < 0 || rect.top > vh || rect.right < 0 || rect.left > vw;
 		}
-		/**
-		* Observe this elements position.
-		* @param el - The element to observe the position of.
-		*/
 		function observePosition(el) {
 			const oldObserver = intersections.get(el);
 			oldObserver === null || oldObserver === void 0 || oldObserver.disconnect();
@@ -28053,11 +22626,6 @@ window.__ModuleLoader__.load({
 			observer.observe(el);
 			intersections.set(el, observer);
 		}
-		/**
-		* Update the exact position of a given element.
-		* @param el - An element to update the position of.
-		* @param debounce - Whether or not to debounce the update. After an animation is finished, it should update as soon as possible to prevent flickering on quick toggles.
-		*/
 		function updatePos(el, debounce = true) {
 			clearTimeout(debounces.get(el));
 			const optionsOrPlugin = getOptions(el);
@@ -28071,47 +22639,23 @@ window.__ModuleLoader__.load({
 				} catch {}
 			}, delay));
 		}
-		/**
-		* Updates all positions that are currently being tracked.
-		*/
 		function updateAllPos() {
 			clearTimeout(debounces.get(root));
 			debounces.set(root, setTimeout(() => {
 				parents.forEach((parent) => forEach(parent, (el) => lowPriority(() => updatePos(el))));
 			}, 100));
 		}
-		/**
-		* Its possible for a quick scroll or other fast events to get past the
-		* intersection observer, so occasionally we need want "cold-poll" for the
-		* latests and greatest position. We try to do this in the most non-disruptive
-		* fashion possible. First we only do this ever couple seconds, staggard by a
-		* random offset.
-		* @param el - Element
-		*/
 		function poll(el) {
 			setTimeout(() => {
 				intervals.set(el, setInterval(() => lowPriority(updatePos.bind(null, el)), 2e3));
 			}, Math.round(2e3 * Math.random()));
 		}
-		/**
-		* Perform some operation that is non critical at some point.
-		* @param callback
-		*/
 		function lowPriority(callback) {
 			if (typeof requestIdleCallback === "function") requestIdleCallback(() => callback());
 			else requestAnimationFrame(() => callback());
 		}
-		/**
-		* A resize observer, responsible for recalculating elements on resize.
-		*/
 		let resize;
-		/**
-		* Ensure the browser is supported.
-		*/
 		const supportedBrowser = typeof window !== "undefined" && "ResizeObserver" in window;
-		/**
-		* If this is in a browser, initialize our Web APIs
-		*/
 		if (supportedBrowser) {
 			root = document.documentElement;
 			new MutationObserver(handleMutations);
@@ -28122,12 +22666,6 @@ window.__ModuleLoader__.load({
 			});
 			resize.observe(root);
 		}
-		/**
-		* Retrieves all the elements that may have been affected by the last mutation
-		* including ones that have been removed and are no longer in the DOM.
-		* @param mutations - A mutation list.
-		* @returns
-		*/
 		function getElements(mutations) {
 			if (mutations.reduce((nodes, mutation) => {
 				return [
@@ -28163,20 +22701,10 @@ window.__ModuleLoader__.load({
 				return elements;
 			}, /* @__PURE__ */ new Set());
 		}
-		/**
-		* Assign the target to an element.
-		* @param el - The root element
-		* @param child
-		*/
 		function target(el, child) {
 			if (!child && !(TGT in el)) Object.defineProperty(el, TGT, { value: el });
 			else if (child && !(TGT in child)) Object.defineProperty(child, TGT, { value: el });
 		}
-		/**
-		* Determines what kind of change took place on the given element and then
-		* performs the proper animation based on that.
-		* @param el - The specific element to animate.
-		*/
 		function animate(el) {
 			var _a, _b;
 			const isMounted = el.isConnected;
@@ -28188,19 +22716,9 @@ window.__ModuleLoader__.load({
 			else if (preExisting && !isMounted) remove(el);
 			else add(el);
 		}
-		/**
-		* Removes all non-digits from a string and casts to a number.
-		* @param str - A string containing a pixel value.
-		* @returns
-		*/
 		function raw(str) {
 			return Number(str.replace(/[^0-9.\-]/g, ""));
 		}
-		/**
-		* Get the scroll offset of elements
-		* @param el - Element
-		* @returns
-		*/
 		function getScrollOffset(el) {
 			let p = el.parentElement;
 			while (p) {
@@ -28215,11 +22733,6 @@ window.__ModuleLoader__.load({
 				y: 0
 			};
 		}
-		/**
-		* Get the coordinates of elements adjusted for scroll position.
-		* @param el - Element
-		* @returns
-		*/
 		function getCoords(el) {
 			const rect = el.getBoundingClientRect();
 			const { x, y } = getScrollOffset(el);
@@ -28230,14 +22743,6 @@ window.__ModuleLoader__.load({
 				height: rect.height
 			};
 		}
-		/**
-		* Returns the width/height that the element should be transitioned between.
-		* This takes into account box-sizing.
-		* @param el - Element being animated
-		* @param oldCoords - Old set of Coordinates coordinates
-		* @param newCoords - New set of Coordinates coordinates
-		* @returns
-		*/
 		function getTransitionSizes(el, oldCoords, newCoords) {
 			let widthFrom = oldCoords.width;
 			let heightFrom = oldCoords.height;
@@ -28259,39 +22764,19 @@ window.__ModuleLoader__.load({
 				heightTo
 			].map(Math.round);
 		}
-		/**
-		* Retrieves animation options for the current element.
-		* @param el - Element to retrieve options for.
-		* @returns
-		*/
 		function getOptions(el) {
 			return TGT in el && options.has(el[TGT]) ? options.get(el[TGT]) : {
 				duration: 250,
 				easing: "ease-in-out"
 			};
 		}
-		/**
-		* Returns the target of a given animation (generally the parent).
-		* @param el - An element to check for a target
-		* @returns
-		*/
 		function getTarget(el) {
 			if (TGT in el) return el[TGT];
 		}
-		/**
-		* Checks if animations are enabled or disabled for a given element.
-		* @param el - Any element
-		* @returns
-		*/
 		function isEnabled(el) {
 			const target = getTarget(el);
 			return target ? enabled.has(target) : false;
 		}
-		/**
-		* Iterate over the children of a given parent.
-		* @param parent - A parent element
-		* @param callback - A callback
-		*/
 		function forEach(parent, ...callbacks) {
 			callbacks.forEach((callback) => callback(parent, options.has(parent)));
 			for (let i = 0; i < parent.children.length; i++) {
@@ -28299,24 +22784,13 @@ window.__ModuleLoader__.load({
 				if (child) callbacks.forEach((callback) => callback(child, options.has(child)));
 			}
 		}
-		/**
-		* Always return tuple to provide consistent interface
-		*/
 		function getPluginTuple(pluginReturn) {
 			if (Array.isArray(pluginReturn)) return pluginReturn;
 			return [pluginReturn];
 		}
-		/**
-		* Determine if config is plugin
-		*/
 		function isPlugin(config) {
 			return typeof config === "function";
 		}
-		/**
-		* The element in question is remaining in the DOM.
-		* @param el - Element to flip
-		* @returns
-		*/
 		function remain(el) {
 			const oldCoords = coords.get(el);
 			const newCoords = getCoords(el);
@@ -28359,10 +22833,6 @@ window.__ModuleLoader__.load({
 			coords.set(el, newCoords);
 			animation.addEventListener("finish", updatePos.bind(null, el, false), { once: true });
 		}
-		/**
-		* Adds the element with a transition.
-		* @param el - Animates the element being added.
-		*/
 		function add(el) {
 			if (NEW in el) delete el[NEW];
 			const newCoords = getCoords(el);
@@ -28400,11 +22870,6 @@ window.__ModuleLoader__.load({
 			animations.set(el, animation);
 			animation.addEventListener("finish", updatePos.bind(null, el, false), { once: true });
 		}
-		/**
-		* Clean up after removing an element from the dom.
-		* @param el - Element being removed
-		* @param styles - Optional styles that should be removed from the element.
-		*/
 		function cleanUp(el, styles) {
 			var _a;
 			el.remove();
@@ -28421,10 +22886,6 @@ window.__ModuleLoader__.load({
 				if (styles && el instanceof HTMLElement) for (const style in styles) el.style[style] = "";
 			}, 0);
 		}
-		/**
-		* Animates the removal of an element.
-		* @param el - Element to remove
-		*/
 		function remove(el) {
 			var _a;
 			if (!siblings.has(el) || !coords.has(el)) return;
@@ -28479,20 +22940,6 @@ window.__ModuleLoader__.load({
 			animations.set(el, animation);
 			animation.addEventListener("finish", () => cleanUp(el, styleReset), { once: true });
 		}
-		/**
-		* If the element being removed is at the very bottom of the page, and the
-		* the page was scrolled into a space being "made available" by the element
-		* that was removed, the page scroll will have jumped up some amount. We need
-		* to offset the jump by the amount that the page was "automatically" scrolled
-		* up. We can do this by comparing the scroll position before and after the
-		* element was removed, and then offsetting by that amount.
-		*
-		* @param el - The element being deleted
-		* @param finalX - The final X scroll position
-		* @param finalY - The final Y scroll position
-		* @param optionsOrPlugin - The options or plugin
-		* @returns
-		*/
 		function adjustScroll(el, finalX, finalY, optionsOrPlugin) {
 			const scrollDeltaX = scrollX - finalX;
 			const scrollDeltaY = scrollY - finalY;
@@ -28523,11 +22970,6 @@ window.__ModuleLoader__.load({
 			}
 			smoothScroll();
 		}
-		/**
-		* Determines the position of the element being removed.
-		* @param el - The element being deleted
-		* @returns
-		*/
 		function deletePosition(el) {
 			var _a;
 			const oldCoords = coords.get(el);
@@ -28544,13 +22986,6 @@ window.__ModuleLoader__.load({
 				height
 			];
 		}
-		/**
-		* A function that automatically adds animation effects to itself and its
-		* immediate children. Specifically it adds effects for adding, moving, and
-		* removing DOM elements.
-		* @param el - A parent element to add animations to.
-		* @param options - An optional object of options.
-		*/
 		function autoAnimate(el, config = {}) {
 			if (supportedBrowser && resize) {
 				if (!(window.matchMedia("(prefers-reduced-motion: reduce)").matches && !isPlugin(config) && !config.disrespectUserMotionPreference)) {
@@ -28622,8 +23057,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/use-auto-animate.ts
-		/** Flow-list motion. Canvas nodes use their own coordinate-space tween. */
-		/** The library passes the previous box first, then the current box for a move. */
 		const tasksFlowAnimation = (element, action, previous, current) => {
 			const frames = action === "remain" && previous !== void 0 && current !== void 0 ? [{ transform: `translate(${previous.left - current.left}px, ${previous.top - current.top}px)` }, { transform: "translate(0, 0)" }] : action === "remove" ? [{
 				opacity: 1,
@@ -28643,7 +23076,6 @@ window.__ModuleLoader__.load({
 				easing: "ease-out"
 			});
 		};
-		/** Attach only while both the native surface and the document are visible. */
 		function useAutoAnimateRef(ref, visible = true) {
 			(0, react.useEffect)(() => {
 				const element = ref.current;
@@ -28667,20 +23099,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/tasks/block-labels.ts
-		/**
-		* Display copy for the host primitives the sidebar renders OUTSIDE the main
-		* conversation: `TerminalBlock` (a captured command's output surface) is
-		* cordis-free and takes every label as a prop, so the owning render site must
-		* supply them.
-		*
-		* One builder, two consumers (the Side Chat tool card and the Tasks page's
-		* background-job output panel): the two surfaces must read identically, and a
-		* new required label on the host side has exactly one place to land.
-		*/
-		/**
-		* The sidebar's Blocks reuse the Side Chat dictionary's chrome family (copy
-		* pair + the collapse/expand family that is common to every Block kind).
-		*/
 		function blockLabels() {
 			return {
 				copy: t("copy"),
@@ -28691,7 +23109,6 @@ window.__ModuleLoader__.load({
 				expandAria: (hidden) => t("sideChatBlockExpandAria", { hidden })
 			};
 		}
-		/** Labels for one `TerminalBlock` (a captured command plus its output). */
 		function terminalBlockLabels() {
 			return {
 				...blockLabels(),
@@ -28707,23 +23124,9 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/tasks/subagent-lineage.ts
-		/**
-		* Side Chat threads ride the subagent origin (main-list hiding + the RPC
-		* ownership fence) but they are NOT subagent topology: they carry the
-		* durable 'Side: ' label and live as sidebar tabs. Excluding them here
-		* keeps the auto-open trigger and the Subagent page counts clean.
-		*/
 		function isSideThreadSummary(summary) {
 			return summary.origin === "subagent" && summary.displayTitle.startsWith("Side: ");
 		}
-		/**
-		* Yield `start`'s uninterrupted subagent-origin chain upward: each summary
-		* while it is a subagent with a known parent, then its parent row, and so
-		* on. A revisited id ends the walk (cycles fail soft); the row that BREAKS
-		* the chain — the first non-subagent ancestor, or a parent id with no row —
-		* is deliberately NOT yielded: callers observe it through where the walk
-		* stopped (the row after the last yielded one is `byId[last.parentId]`).
-		*/
 		function* subagentOriginChain(byId, start) {
 			const seen = /* @__PURE__ */ new Set();
 			let current = start;
@@ -28733,13 +23136,6 @@ window.__ModuleLoader__.load({
 				current = byId[current.parentId];
 			}
 		}
-		/**
-		* The main agent of the current session's tree: walk the durable parent
-		* chain upward until the first non-subagent session. The Subagent page shows
-		* THIS root's full topology regardless of how deep the current selection is
-		* (a session whose row is still hydrating, or a broken chain, degrades to
-		* the session itself).
-		*/
 		function rootAncestor(byId, sessionId) {
 			if (sessionId === void 0) return void 0;
 			const start = byId[sessionId];
@@ -28749,11 +23145,6 @@ window.__ModuleLoader__.load({
 			if (last === void 0) return start.id;
 			return byId[last.parentId]?.id ?? sessionId;
 		}
-		/**
-		* Index every subagent descendant under each ancestor it reaches through an
-		* uninterrupted subagent-origin chain (same semantics as the official
-		* `indexSubagentDescendants`; cycles fail soft).
-		*/
 		function countSubagentDescendants(byId, sessionId) {
 			const totals = {
 				count: 0,
@@ -28769,13 +23160,6 @@ window.__ModuleLoader__.load({
 			}
 			return totals;
 		}
-		/**
-		* Every session id of the topology tree rooted at `rootId` (the root plus
-		* each session whose uninterrupted subagent-origin chain reaches it — same
-		* lineage semantics as {@link countSubagentDescendants}; cycles fail soft).
-		* Sessions outside the tree (orphans, other trees) are excluded, so the
-		* jobs section never shows foreign work.
-		*/
 		function treeSessionIds(byId, rootId) {
 			const ids = /* @__PURE__ */ new Set();
 			if (rootId === void 0 || byId[rootId] === void 0) return ids;
@@ -28793,39 +23177,13 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/tasks/subagent-jobs.ts
-		/** Whether the registry still holds the job open (its duration ticks). */
 		function isJobLive(job) {
 			return job.status === "running" || job.status === "stopping";
 		}
-		/**
-		* Whether a NEW background job appeared for the current session between two
-		* roster frames (a job id the previous frame lacked). Unlike the subagent
-		* auto-open (0 → N only), ANY new job id triggers: the agent may start
-		* several jobs over a session, and each new one should surface the Tasks page
-		* that contains the background-jobs section.
-		*
-		* `since` (epoch ms) is the moment the caller STARTED watching the roster, and
-		* it is what keeps a page load honest now that the roster arrives as a push
-		* stream: the host's client jobs model drops a session's key when it sees no
-		* jobs, so an empty first frame is indistinguishable from "not delivered yet".
-		* A job that already existed when the watcher opened therefore looks brand new
-		* to an id-set diff — comparing its start time against `since` filters it out,
-		* while a job the agent starts afterwards still triggers.
-		*
-		* @param prev - the previous frame's rows.
-		* @param next - the current frame's rows.
-		* @param since - epoch ms the watch began; omitted skips the age test.
-		* @returns whether genuinely new work appeared.
-		*/
 		function detectNewJob(prev, next, since) {
 			const prevIds = new Set(prev.map((job) => job.id));
 			return next.some((job) => !prevIds.has(job.id) && (since === void 0 || job.startedAt >= since));
 		}
-		/**
-		* Live rows first in start order, then settled rows newest-first (mirror of
-		* the official ui-jobs ordering); a tie falls back to start order so the
-		* sort never depends on the host's map iteration.
-		*/
 		function orderJobs(rows) {
 			return [...rows].sort((left, right) => {
 				const liveLeft = isJobLive(left.job);
@@ -28835,11 +23193,6 @@ window.__ModuleLoader__.load({
 				return finished !== 0 ? finished : left.job.startedAt - right.job.startedAt;
 			});
 		}
-		/**
-		* Status marker semantics. `stopping` and `killed` share the attention
-		* color: both mean the work ended (or is ending) on request rather than on
-		* its own.
-		*/
 		function jobDotState(status) {
 			switch (status) {
 				case "running": return "ongoing";
@@ -28849,7 +23202,6 @@ window.__ModuleLoader__.load({
 				case "failed": return "error";
 			}
 		}
-		/** Human status word of one wire status (localized through the passed translator). */
 		function jobStatusLabel(status, t) {
 			switch (status) {
 				case "running": return t("jobStatusRunning");
@@ -28859,11 +23211,6 @@ window.__ModuleLoader__.load({
 				case "failed": return t("jobStatusFailed");
 			}
 		}
-		/**
-		* Elapsed time in at most two adjacent units (mirror of the official
-		* ui-jobs duration wording). A background job that outlives an hour is
-		* already exceptional, so hours is the widest unit.
-		*/
 		function formatJobDuration(elapsedMs, t) {
 			const total = Math.max(0, Math.floor(elapsedMs / 1e3));
 			const seconds = total % 60;
@@ -28932,36 +23279,8 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/tasks/jobs-drawer.tsx
-		/**
-		* The background-jobs bottom drawer of the Tasks page and its output popover.
-		*
-		* Drawer: the tree's jobs (owner-labeled, fed by the HOST's client jobs
-		* service — see jobs-client.ts) collapse into a bottom bar that AUTO-COLLAPSES
-		* once the tree has many agents — the manual toggle always wins afterwards.
-		*
-		* Window: clicking a row opens a PERSISTENT floating window (FloatingWindow —
-		* draggable, resizable, closed only by its own button or Escape), because a
-		* job's output is something the reader watches for minutes: the popover it
-		* used to open was dismissed by any click elsewhere and had no height bound,
-		* so a chatty job ran off the bottom of the screen. The window's BODY is the
-		* scroll container, so the output stays readable whatever its length. It shows
-		* what the host streams for an OBSERVER (never the model's consuming cursor),
-		* with a copy action in the title bar, a follow-latest switch and the
-		* two-click kill in the footer, and a terminal-style tail while the job runs.
-		*
-		* Every control is a host primitive (Button / Tag / Switch / StateDot /
-		* TerminalBlock).
-		*/
-		/** How long the kill button stays armed before it needs re-confirming. */
 		const JOB_KILL_ARM_MS = 3e3;
-		/** The cadence of a live row's elapsed text. */
 		const ELAPSED_TICK_MS = 1e3;
-		/**
-		* Whether the PAGE is hidden (a background browser tab). The drawer's clock
-		* must not tick for a document nobody is looking at, and it must show the
-		* truth the moment the page comes back — hence a subscription rather than a
-		* one-shot read.
-		*/
 		function usePageHidden() {
 			const [hidden, setHidden] = (0, react.useState)(() => typeof document !== "undefined" && document.hidden === true);
 			(0, react.useEffect)(() => {
@@ -28976,17 +23295,6 @@ window.__ModuleLoader__.load({
 			}, []);
 			return hidden;
 		}
-		/**
-		* One live row's elapsed text. The clock lives HERE — in the span it prints —
-		* and not in the drawer: `setNow(Date.now())` in the drawer handed React a new
-		* value every second, so the whole row list was rebuilt once per tick (and a
-		* parked Tasks tab kept doing it). A memoized span that owns its own second
-		* re-renders one text node per tick instead, and creates no timer at all while
-		* the row is settled, the drawer is collapsed (nothing renders it) or the page
-		* is not really on screen. Leaving and re-entering visibility re-reads the
-		* clock, so the elapsed time shown on return is current, not the value frozen
-		* when the tab was parked.
-		*/
 		const LiveElapsed = (0, react.memo)((props) => {
 			const { startedAt, finishedAt, live, visible } = props;
 			const running = live && visible;
@@ -29004,7 +23312,6 @@ window.__ModuleLoader__.load({
 			const elapsed = (live ? now : finishedAt ?? startedAt) - startedAt;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(react_jsx_runtime.Fragment, { children: formatJobDuration(elapsed, t) });
 		});
-		/** The Tag tone of one job status. */
 		function jobTone(job) {
 			if (job.status === "running") return "info";
 			if (job.status === "completed") return "success";
@@ -29014,16 +23321,13 @@ window.__ModuleLoader__.load({
 		function JobsDrawer(props) {
 			const { rows, agentCount, jobs, onOpenOutput, openJobId, visible = true, autoCollapse = true } = props;
 			const autoOpen = !autoCollapse || agentCount < 8;
-			/** Manual override; undefined = follow the auto rule. */
 			const [manualOpen, setManualOpen] = (0, react.useState)(void 0);
 			const open = manualOpen ?? autoOpen;
-			/** The rows: a job arriving or settling slides in instead of blinking. */
 			const rowsRef = (0, react.useRef)(null);
 			useAutoAnimateRef(rowsRef, visible && open);
 			const [armedId, setArmedId] = (0, react.useState)(void 0);
 			const [killingId, setKillingId] = (0, react.useState)(void 0);
 			const [killErrorId, setKillErrorId] = (0, react.useState)(void 0);
-			/** The page's own visibility: the elapsed clocks below are gated on it. */
 			const pageHidden = usePageHidden();
 			const ticking = visible && !pageHidden;
 			const liveCount = (0, react.useMemo)(() => rows.reduce((count, row) => count + (isJobLive(row.job) ? 1 : 0), 0), [rows]);
@@ -29160,13 +23464,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/**
-		* The output WINDOW of one job: what the host streams for an observer of this
-		* job, inside the plugin's persistent floating window. The window owns the
-		* frame, the geometry and the dismissal contract; this component owns the
-		* content (status header rows, the terminal tail) and the footer controls
-		* (follow-latest, two-click kill).
-		*/
 		function JobOutputWindow(props) {
 			const { jobs, job, ownerSessionId, observed, diagnostics: diagnosticTarget, anchor, onClose } = props;
 			const [follow, setFollow] = (0, react.useState)(true);
@@ -29196,7 +23493,6 @@ window.__ModuleLoader__.load({
 				live,
 				follow
 			]);
-			/** Two-click kill from the window (the roster settles the row afterwards). */
 			const kill = async () => {
 				if (jobs === void 0) return;
 				setKilling(true);
@@ -29318,36 +23614,18 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/tasks/session-metrics.ts
-		/** The billed input tokens: every bucket that is not output. */
 		function inputTokens(usage) {
 			return usage.uncachedInputTokens + usage.cacheReadTokens + usage.cacheWriteTokens;
 		}
-		/** The session's total tokens (input buckets + output). */
 		function totalTokens(usage) {
 			return inputTokens(usage) + usage.outputTokens;
 		}
-		/**
-		* The node's elapsed working time in ms, or undefined when the host published
-		* no timing for it.
-		*
-		* @param timing - the session's `subagentTiming`.
-		* @param now - the clock the caller's render is pinned to.
-		*/
 		function elapsedMs(timing, now) {
 			if (timing === void 0) return void 0;
 			const active = timing.active === void 0 ? 0 : Math.max(0, now - timing.active.since);
 			const total = timing.settledMs + active;
 			return total > 0 ? total : void 0;
 		}
-		/**
-		* Fold the projection snapshot into one metrics row per session.
-		*
-		* Sessions the snapshot does not carry are simply absent (the page's own poll
-		* fills them in), and a session carrying neither key is omitted so the caller's
-		* map stays small.
-		*
-		* @param projections - `SessionListState.projectionsBySession`.
-		*/
 		function sessionMetrics(projections) {
 			const out = {};
 			for (const [sessionId, snapshot] of Object.entries(projections ?? {})) {
@@ -29361,10 +23639,6 @@ window.__ModuleLoader__.load({
 			}
 			return out;
 		}
-		/**
-		* Compact token count the way the main conversation prints usage
-		*  (517 / 12.2K / 1.2M — the host's own formatter is not exported).
-		*/
 		function formatTokens(n) {
 			const scaled = (v) => v >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10);
 			if (n < 1e3) return String(n);
@@ -29373,18 +23647,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/tasks/subagent-catalog.ts
-		/**
-		* Fold the snapshot's projection values into per-parent catalog views.
-		*
-		* An `idle` row has been published but not read yet (the manager seeds rows
-		* from the persisted checkpoint before the connection's read lands): it is
-		* `loading` when it carries no value at all and `ready` when a value is
-		* already there — the same reading upstream's own catalog view uses.
-		*
-		* @param projections - `SessionListState.projectionsBySession` (optional: a
-		*   host without the projection store leaves every catalog empty).
-		* @returns one view per session the snapshot knows about.
-		*/
 		function subagentCatalogs(projections) {
 			const views = {};
 			for (const [sessionId, snapshot] of Object.entries(projections ?? {})) {
@@ -29397,44 +23659,17 @@ window.__ModuleLoader__.load({
 			}
 			return views;
 		}
-		/**
-		* Whether a child is a KNOWN LEAF: its own catalog finished loading and holds
-		* no children. Everything else (a catalog still loading, one that failed, or
-		* one this snapshot does not carry yet) keeps its disclosure — the topology
-		* then draws the child's own level, whose rows hydrate when the projection
-		* lands.
-		*
-		* @param catalogs - the views of one snapshot ({@link subagentCatalogs}).
-		* @param childSessionId - the child row whose own catalog decides.
-		*/
 		function isKnownLeaf(catalogs, childSessionId) {
 			const catalog = catalogs[childSessionId];
 			return catalog?.state === "ready" && catalog.entries.length === 0;
 		}
-		/**
-		* One child's live view, or undefined when the batch has not reported it yet
-		* (the first poll of a freshly rooted tree).
-		*
-		* The `subagents.live` route reports EVERY tree child with an explicit
-		* `running` flag — the previous "absent means not running" reading cannot
-		* survive a route that also reports settled children's summaries.
-		*
-		* @param live - the batch live map (`session id → live view`).
-		* @param childSessionId - the child row being drawn.
-		*/
 		function childLive(live, childSessionId) {
 			return live[childSessionId];
 		}
 		//#endregion
 		//#region src/client/tasks/subagent-chat.ts
-		/** The host's tab kind for an embedded child conversation. */
 		const SUBAGENT_CHAT_KIND = "subagentchat";
-		/** The host's `dsh-resource://` prefix for that tab type. */
 		const SUBAGENT_CHAT_ADDRESS = "dsh-resource://subagentchat/session/";
-		/**
-		* The host's own subagent-chat resource address for one child session.
-		* @param address - the child's lineage (parent, child, mode).
-		*/
 		function subagentChatAddress(address) {
 			const query = new URLSearchParams({
 				parent: address.parentSessionId,
@@ -29442,7 +23677,6 @@ window.__ModuleLoader__.load({
 			});
 			return `${SUBAGENT_CHAT_ADDRESS}${encodeURIComponent(address.childSessionId)}?${query}`;
 		}
-		/** Whether the host can host a child transcript in its right column. */
 		function hasTranscriptAside(ctx) {
 			try {
 				if (ctx.get("sidebarRightTabs")?.get?.("subagentchat") === void 0) return false;
@@ -29451,15 +23685,6 @@ window.__ModuleLoader__.load({
 				return false;
 			}
 		}
-		/**
-		* Open one child's transcript in the native right sidebar.
-		*
-		* @param ctx - the client context.
-		* @param address - the child to open.
-		* @returns whether the sidebar took it; `false` means the caller must fall back
-		*   to the main-view jump (no such tab type, no right column, or the host threw
-		*   because no session seat is mounted).
-		*/
 		function openTranscriptAside(ctx, address, preferNewPane = false) {
 			if (!hasTranscriptAside(ctx)) return false;
 			try {
@@ -29475,18 +23700,11 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/tasks/subagent-detect.ts
-		/** Count the direct subagent children of one session (durable `origin` rows). */
 		function directSubagentCount(byId, sessionId) {
 			let count = 0;
 			for (const summary of Object.values(byId)) if (summary.origin === "subagent" && summary.parentId === sessionId && !isSideThreadSummary(summary)) count += 1;
 			return count;
 		}
-		/**
-		* Whether a new direct subagent appeared under `sessionId` between two
-		* consecutive list snapshots (the count crossed 0 → >0). Switching to a
-		* session that already has subagents yields `false` (its baseline starts at
-		* the current count), so the auto-open never fights an existing layout.
-		*/
 		function detectNewDirectSubagent(prev, next, sessionId) {
 			return directSubagentCount(prev.byId, sessionId) === 0 && directSubagentCount(next.byId, sessionId) > 0;
 		}
@@ -29508,7 +23726,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/tasks/activity-icons.tsx
-		/** The explicit category map, one family per kind of work. */
 		const ACTIVITY_GLYPHS = {
 			read: (size) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconCodeOutlineRegular, { size }),
 			readImage: (size) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconCodeOutlineRegular, { size }),
@@ -29524,32 +23741,15 @@ window.__ModuleLoader__.load({
 			questions: (size) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconQuestionOutlineRegular, { size }),
 			tools: (size) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconEllipsisOutlineRegular, { size })
 		};
-		/**
-		* The glyph of one activity line.
-		*
-		* @param kind - the newest range's running category, or undefined while
-		*   nothing is dispatched (the host's "thinking" wording, which is what the
-		*   live line prints in that case).
-		*/
 		function activityGlyph(kind) {
 			if (kind === void 0) return (size) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconThinkOutlineRegular, { size });
 			return ACTIVITY_GLYPHS[kind];
 		}
 		//#endregion
 		//#region src/client/tasks/process-labels.ts
-		/** The host's `' · '` line separator (`message.turnProcess.separator`). */
 		function separator(t) {
 			return t("message.turnProcess.separator") ?? " · ";
 		}
-		/**
-		* The live line of one stage: the running category's `…ing` wording plus the
-		* running call's detail, or the "thinking" default while nothing is dispatched
-		* (exactly the host's `ProcessGroupHeader` label rule).
-		*
-		* @param summary - the newest stage's summary (absent while the child has none).
-		* @param t - host translator (defaults to the `chat` namespace bridge).
-		* @returns the line, or undefined when there is nothing to say.
-		*/
 		function liveActivityLabel(summary, t = chatT) {
 			const activity = summary?.running ?? "thinking";
 			const preparing = summary?.preparing === true;
@@ -29558,15 +23758,6 @@ window.__ModuleLoader__.load({
 			const detail = preparing ? "" : summary?.runningDetail ?? "";
 			return detail === "" ? label : `${label}${separator(t)}${detail}`;
 		}
-		/**
-		* The settled range's title: the top three categories' `done.*` wording joined
-		* the way the host joins it (two labels share the "已" prefix; more than three
-		* append the "等" suffix). Counts are never printed.
-		*
-		* @param summary - a stage's summary.
-		* @param t - host translator (defaults to the `chat` namespace bridge).
-		* @returns the title, or undefined when the host wording is unavailable.
-		*/
 		function doneActivityTitle(summary, t = chatT) {
 			const counts = summary?.counts ?? [];
 			if (counts.length === 0) return t("message.stepProcess.done.thinking");
@@ -29642,11 +23833,8 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/tasks/tasks-shared.tsx
-		/** Preview cap of one tool-call argument line. */
 		const ARGS_PREVIEW = 48;
-		/** Preview cap of one text line. */
 		const TEXT_PREVIEW = 72;
-		/** The host StateDot semantic of a node display state. */
 		function nodeDotState(state) {
 			switch (state) {
 				case "running": return "ongoing";
@@ -29655,31 +23843,14 @@ window.__ModuleLoader__.load({
 				case "error": return "error";
 			}
 		}
-		/** The short state word of a node (the meta line's second token). */
 		function stateLabel(state) {
 			return t(state === "running" ? "tasksStateRunning" : state === "idle" ? "subagentInactive" : state === "error" ? "tasksStateError" : "tasksStateDone");
 		}
-		/**
-		* The merged activity line of one agent node — the ONE rule both surfaces
-		* read (the card's bottom bar and the node detail popover).
-		*
-		* - a RUNNING node shows the host's own live wording for its newest range
-		*   ("正在读取文件 · main.ts"), which is what the main conversation shows for
-		*   the same work;
-		* - a settled one shows the same summary in its completed form (the host's
-		*   `done.*` phrasing) — running wording on a finished node would claim it is
-		*   analysing something it already answered;
-		* - a node the live channel carries NO summary for answers undefined, and the
-		*   callers fall back to the state word. That case must stay distinguishable:
-		*   the host's `thinking` wording is what a range with nothing dispatched
-		*   reads as, not what "we know nothing about this node" reads as.
-		*/
 		function activityLine(node) {
 			const summary = node.live?.summary;
 			if (summary === void 0) return void 0;
 			return node.state === "running" ? liveActivityLabel(summary) : doneActivityTitle(summary);
 		}
-		/** The task status label key. */
 		function taskStatusKey(status) {
 			switch (status) {
 				case "pending": return "teamTaskPending";
@@ -29688,62 +23859,37 @@ window.__ModuleLoader__.load({
 				case "deleted": return "teamTaskDeleted";
 			}
 		}
-		/**
-		* Whether a shared task is HELD UP by its blockers.
-		*
-		* The service's `ready` flag means exactly one thing: "a pending task whose
-		* every blocker completed, so it can be CLAIMED". It is therefore false for
-		* every task that is not queued — which makes `!ready` the wrong test for
-		* "blocked": a claimed task (in_progress) and a finished one both report
-		* `ready: false`, and reading the flag alone labelled a task that is actively
-		* being worked on as 阻塞 (reproduced on the real board: claiming a task made
-		* its Tag flip from 待办 to 阻塞).
-		*/
 		function taskBlocked(task) {
 			return task.status === "pending" && !task.ready;
 		}
-		/** The status word of a task row: its own status, or 阻塞 when held up. */
 		function taskStatusLabel(task) {
 			return t(taskBlocked(task) ? "teamTaskBlocked" : taskStatusKey(task.status));
 		}
-		/** The tone of a task's status Tag (or dot) — the same three-way rule. */
 		function taskTone(task) {
 			if (task.status === "completed") return "success";
 			return taskBlocked(task) ? "warning" : "info";
 		}
-		/** The host StateDot semantic of a task row/line. */
 		function taskDotState(task) {
 			if (task.status === "completed") return "done";
 			return taskBlocked(task) ? "warning" : "ongoing";
 		}
-		/** First `limit` characters with an ellipsis when truncated. */
 		function preview(text, limit = ARGS_PREVIEW) {
 			return text.length > limit ? `${text.slice(0, limit)}…` : text;
 		}
-		/** Collapse whitespace for single-line previews. */
 		function flatten(text) {
 			return text.replace(/\s+/g, " ").trim();
 		}
-		/** The host icon of one agent node (the lead and plain children share one). */
 		function AgentGlyph(props) {
 			const size = props.size ?? 11;
 			if (props.node.team?.role === "teammate") return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconUserOutlineRegular, { size });
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconAgentPresetOutlineRegular, { size });
 		}
-		/** The workflow-run glyph. */
 		function WorkflowGlyph(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconBranchOutlineRegular, { size: props.size ?? 11 });
 		}
-		/** The fold aggregate glyph. */
 		function FoldGlyph(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconChecklistOutlineRegular, { size: props.size ?? 11 });
 		}
-		/**
-		* The mode word of one catalog row, or undefined when it names no mode. DSH
-		* 0.1.7 added `unknown` (a child the host's catalog fold kept without a
-		* readable descriptor): it claims NEITHER mode, so the segment is omitted
-		* rather than mislabelled.
-		*/
 		function modeLabel(mode) {
 			switch (mode) {
 				case "one-shot": return t("subagentModeOneShot");
@@ -29752,13 +23898,6 @@ window.__ModuleLoader__.load({
 				case void 0: return;
 			}
 		}
-		/**
-		* The mono meta line of an agent card — at most two short tokens:
-		* - the topology root: 主代理 · 状态
-		* - any other agent: 模式 · 状态 (a teammate without a catalog mode falls back
-		*   to its team role, the one durable identity the roster still carries — the
-		*   `agentTeam` projection has no model field to print, see team-projection.ts)
-		*/
 		function agentMeta(node) {
 			const state = stateLabel(node.state);
 			if (node.parentId === void 0) return `${t("subagentMainAgent")} · ${state}`;
@@ -29767,7 +23906,6 @@ window.__ModuleLoader__.load({
 			const fallback = node.team === void 0 ? void 0 : teamRoleLabel(node.team);
 			return fallback === void 0 ? state : `${fallback} · ${state}`;
 		}
-		/** The short card label and full route of the recorded model. */
 		function agentModelLabels(node) {
 			if (node.model === void 0) return void 0;
 			const { provider, model, reasoningEffort } = node.model;
@@ -29777,39 +23915,20 @@ window.__ModuleLoader__.load({
 				route: `${provider}/${label}`
 			};
 		}
-		/** Include the full model route in the node's accessible name. */
 		function agentAccessibleLabel(node) {
 			const identity = `${node.label} ${agentMeta(node)}`;
 			const model = agentModelLabels(node);
 			return model === void 0 ? identity : `${identity} · ${t("tasksNodeModel")} ${model.route}`;
 		}
-		/**
-		* The identity CHIP of an agent card: the word that rides BESIDE the kind badge
-		* (一次性 / 可持续), or the one team state the badge cannot express (准备中 /
-		* 出错).
-		*
-		* It is a chip and not a line of its own because the mode is the same word on
-		* every card of its kind: as a mono meta line it cost a 16px row to repeat
-		* itself, and the reader's report was exactly "模型一次性的子代理一直显示一次性".
-		* A plain teammate answers undefined — the badge already reads 成员 — and the
-		* root answers undefined too (its badge reads 主代理).
-		*
-		* The state stays out of it: the card's bottom bar carries it (its dot, and its
-		* word whenever no activity line takes that place), and the accessible name
-		* keeps {@link agentMeta} with the state included, because a screen reader
-		* never sees the bar's dot.
-		*/
 		function agentChip(node) {
 			if (node.parentId === void 0) return void 0;
 			const mode = modeLabel(node.mode);
 			if (mode !== void 0) return mode;
 		}
-		/** The roster row's own identity word (the fallback for a modelless teammate). */
 		function teamRoleLabel(team) {
 			if (team.role === "lead") return void 0;
 			return t("tasksKindTeammate");
 		}
-		/** The mono meta line of a workflow run card: status · member tally. */
 		function workflowMeta(node) {
 			const { run } = node;
 			let done = 0;
@@ -29823,7 +23942,6 @@ window.__ModuleLoader__.load({
 				total
 			})}`;
 		}
-		/** The workflow run status label key. */
 		function workflowStatusKey(status) {
 			switch (status) {
 				case "running": return "workflowRunning";
@@ -29832,15 +23950,9 @@ window.__ModuleLoader__.load({
 				case "failed": return "workflowFailed";
 			}
 		}
-		/** The task a node surfaces first: in-progress, else pending, else the last. */
 		function primaryTask(tasks) {
 			return tasks.find((task) => task.status === "in_progress") ?? tasks.find((task) => task.status === "pending") ?? tasks[tasks.length - 1];
 		}
-		/**
-		* The node's shared-task line: an icon, the primary task's subject, its
-		* status word, and a `+N` tail when the agent owns more. Renders nothing
-		* without tasks, so non-team nodes keep the three-line shape.
-		*/
 		function TaskLine(props) {
 			const tasks = props.tasks ?? [];
 			const primary = primaryTask(tasks);
@@ -29881,16 +23993,6 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
-		/**
-		* The live activity row of a RUNNING agent: the merged process summary the
-		* main conversation would show for the child's newest range (category wording
-		* + the running call's detail), plus the flattened last text line underneath.
-		* A running node with neither reads as thinking.
-		*
-		* The glyph follows the summary's own CATEGORY (the host's `ProcessActivity`),
-		* so "正在读取文件" is prefixed by the read family and "正在运行命令" by the
-		* command one — one fixed glyph made every row claim to be a shell command.
-		*/
 		function LiveLine(props) {
 			const { live } = props;
 			const activity = liveActivityLabel(live?.summary);
@@ -29914,47 +24016,13 @@ window.__ModuleLoader__.load({
 				children: preview(flatten(live.text), TEXT_PREVIEW)
 			})] });
 		}
-		/**
-		* The fold aggregate's name line: two label previews, plus `+N` when the group
-		* holds more.
-		*
-		* A roster aggregate can swallow dozens of members, and the card has one line
-		* for them. Naming two and saying how many are left over is what keeps that
-		* line honest at any size — the exact `+N` the team task line already uses,
-		* not a second convention. The group's total is also on the badge, so `+N` is
-		* a tail, never the only count.
-		*
-		* @param previews - member labels, in page order (see {@link TasksFoldNode.previews}).
-		* @param count - how many members the group holds in total.
-		*/
 		function foldPreviews(previews, count) {
 			const tail = count > previews.length ? ` +${count - previews.length}` : "";
 			return `${previews.join(" / ")}${tail}`;
 		}
-		/**
-		* The fold aggregate's failures, as its own line: `出错 N`, or undefined when
-		* the group has none. The `done` row's bottom bar prints exactly this and
-		* nothing else, because the badge above it already carries the count
-		* (`✓ N 已完成`) — the same number twice on a 190px card was one of them
-		* saying it again.
-		*/
 		function foldErrorTally(node) {
 			return node.errorCount > 0 ? `${t("tasksStateError")} ${node.errorCount}` : void 0;
 		}
-		/**
-		* The fold aggregate's full tally (its accessible name and tooltip).
-		*
-		* The two groups read differently on purpose. The `done` row counts its
-		* finished members and calls out failures beside them (`✓ 4 已完成 · 出错 1`
-		* — a row of nothing but failures is `出错 N`), because "✓ N 已完成" alone
-		* would quietly include them. The `idle` row says what the members are doing
-		* now: nothing (`N 待命`), which is why they were swept away.
-		*
-		* The VISIBLE surfaces split this differently: the graph card's badge carries
-		* the count and its bar carries {@link foldErrorTally}, so the tally's count
-		* half is printed once. This full string stays the accessible name — a screen
-		* reader never sees the badge.
-		*/
 		function foldTally(node) {
 			if (node.foldKind === "idle") return t("tasksFoldIdle", { count: node.count });
 			const parts = [];
@@ -29965,33 +24033,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/tasks/task-window.tsx
-		/**
-		* The ONE task window: view, edit and create all live here, and every task
-		* surface (the board's rows, an agent node's task line, the node detail
-		* popover) opens THIS component — pointer targets stay thin, the window owns
-		* the behaviour.
-		*
-		* Shape: the plugin's shared {@link FloatingWindow} — a draggable, resizable,
-		* body-portaled card with a title bar and a fixed action row, NOT a popover.
-		* A task edit is a sustained interaction (a long markdown description), so it
-		* gets the same lifecycle a watched job output gets: it survives clicking
-		* elsewhere and only the close button or Escape ends it. Details render as
-		* multi-line MARKDOWN; 编辑 switches the same window into multi-line editing,
-		* and the footer keeps its actions while the body scrolls.
-		* Actions: owner reassignment (Pills, CAS-immediate), edit/save, reopen or
-		* complete, and a two-step delete.
-		*
-		* Host primitives everywhere (Button / Input / Pill / Tag / StateDot) plus the
-		* plugin's own `MultilineField` (the host set ships no multi-line input) and
-		* the shared `MarkdownText` renderer with the plugin's copy labels.
-		*/
-		/** The wire code of a stale-revision write (see src/team-routes.ts). */
 		const CONFLICT_CODE = "team-conflict";
-		/**
-		* The plugin's own multi-line input: the host primitive set ships no
-		* textarea, so this is OUR component (token-styled, drag-exempt) and every
-		* multi-line edit in the page goes through it.
-		*/
 		function MultilineField(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(TextArea, {
 				id: props.id,
@@ -30006,7 +24048,6 @@ window.__ModuleLoader__.load({
 				}
 			});
 		}
-		/** The owner picker (Pills; CAS-immediate, so it is never a draft field). */
 		function OwnerPicker(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: tasks_panels_module_css_default.taskOwnerRow,
@@ -30031,16 +24072,6 @@ window.__ModuleLoader__.load({
 				}, member.id))]
 			});
 		}
-		/**
-		* The read-only body: the owner line and the markdown description. The status
-		* and the owner NAME live in the window's own head row (see `TaskWindow`); this
-		* body carries the editable owner picker beside the prose it belongs to.
-		*
-		* The description is a markdown SURFACE like every other one the plugin draws:
-		* heading slugs, in-note anchor jumps and `.md` link claiming. It renders no
-		* file of its own, so a relative link target resolves against the session cwd
-		* (`sessionId` is the team root the window was opened for).
-		*/
 		function TaskViewBody(props) {
 			const { task } = props;
 			const surface = useMarkdownSurface({
@@ -30093,16 +24124,6 @@ window.__ModuleLoader__.load({
 				})
 			] });
 		}
-		/**
-		* The editing body: subject (host Input) + description (our multi-line field).
-		*
-		* A BLANK subject is the form's only invalid state. Save stays disabled until
-		* it is filled, so the state must also be REPORTED — otherwise clearing the
-		* field greys the button with no reason given. The input carries
-		* `aria-invalid` and points at the hint below it, which reuses the subject's
-		* own placeholder copy (no new i18n key): it reads as the field's rule, and it
-		* appears only once the reader has been in the field.
-		*/
 		function TaskEditBody(props) {
 			const subjectId = (0, react.useId)();
 			const subjectHintId = (0, react.useId)();
@@ -30142,40 +24163,19 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/**
-		* The ONE task window: the plugin's floating shell wrapping the view/edit body
-		* and the action row, so reading, writing and the mutation state all stay in
-		* one component.
-		*/
 		function TaskWindow(props) {
 			const { rootId, task, members, ctx, onClose } = props;
 			const creating = task === void 0;
 			const [editing, setEditing] = (0, react.useState)(creating);
 			const [subject, setSubject] = (0, react.useState)(task?.subject ?? "");
 			const [description, setDescription] = (0, react.useState)(task?.description ?? "");
-			/** The reader has been in the subject field (see TaskEditBody's contract). */
 			const [subjectTouched, setSubjectTouched] = (0, react.useState)(false);
 			const [busy, setBusy] = (0, react.useState)(false);
 			const [note, setNote] = (0, react.useState)(void 0);
 			const [armedDelete, setArmedDelete] = (0, react.useState)(false);
-			/**
-			* Revision the draft was opened against: the projection keeps delivering
-			*  new revisions while the window stays open, and saving with the live one
-			*  would silently overwrite a teammate's write.
-			*/
 			const editRevisionRef = (0, react.useRef)(task?.revision);
-			/**
-			* Render-time mirror of the projection's latest revision: `mutate`'s
-			*  closure captures the `task` of the render that began the save, which can
-			*  be stale by the time a conflict comes back.
-			*/
 			const latestRevisionRef = (0, react.useRef)(task?.revision);
 			latestRevisionRef.current = task?.revision;
-			/**
-			* The revision a rejected Save submitted. The conflict response carries no
-			*  revision of its own, so when the mirror has not moved past it yet the true
-			*  base is the NEXT revision the projection delivers (see the effect below).
-			*/
 			const staleFromRef = (0, react.useRef)(void 0);
 			const seedRef = (0, react.useRef)({
 				subject: task?.subject ?? "",
@@ -30203,7 +24203,6 @@ window.__ModuleLoader__.load({
 				staleFromRef.current = void 0;
 			}, [task?.revision]);
 			const teammates = members.filter((member) => member.role === "teammate");
-			/** Run one CAS mutation with the shared busy/conflict handling. */
 			const mutate = async (action, options = {}) => {
 				if (busy) return;
 				setBusy(true);
@@ -30230,7 +24229,6 @@ window.__ModuleLoader__.load({
 					setBusy(false);
 				}
 			};
-			/** Save the draft (create closes the window; edit returns to the view). */
 			const save = () => {
 				const nextSubject = subject.trim();
 				if (nextSubject === "") return;
@@ -30245,7 +24243,6 @@ window.__ModuleLoader__.load({
 					description: description.trim()
 				}), { close: creating });
 			};
-			/** Reassign the task (or return it to the unowned pool). */
 			const reassign = (owner) => {
 				if (task === void 0 || busy) return;
 				mutate(() => api.teamsTaskUpdate(rootId, {
@@ -30512,22 +24509,6 @@ window.__ModuleLoader__.load({
 		var tasks_canvas_module_css_default = { "loading": ["bMNg1a_loading"].join(" ") };
 		//#endregion
 		//#region src/client/tasks/tasks-card.tsx
-		/**
-		* The kind badge's word: the SAME vocabulary the rest of the page uses (the
-		* header already calls the root "主代理"), so no sixth word is invented for it.
-		*
-		* The two aggregates say different things, because they hold different work:
-		* `done` keeps "✓ N 已完成" (finished and failed rows alike) while `idle`
-		* counts its waiting members. One mixed row could only have hedged
-		* ("✓ 2 已完成 · 3 待命"), which is exactly what splitting them removed.
-		*
-		* The badge is where an aggregate's COUNT lives, so it interpolates the real
-		* number: the idle branch used to print the literal copy 'N 个待命', which
-		* read as an unfilled placeholder on every idle aggregate.
-		* @param kind - card kind.
-		* @param count - folded member count (the fold aggregate's badge only).
-		* @param foldKind - which aggregate (`done` unless stated).
-		*/
 		function cardKindLabel(kind, count = 0, foldKind = "done") {
 			switch (kind) {
 				case "main": return t("subagentMainAgent");
@@ -30537,25 +24518,18 @@ window.__ModuleLoader__.load({
 				case "fold": return foldKind === "idle" ? t("tasksFoldIdleGroup", { count }) : t("tasksFoldCompleted", { count });
 			}
 		}
-		/**
-		* The depth class of a node's group colour (levels past 3 share the last one).
-		* Typed `string | undefined` because the CSS-module map is an open record: a
-		* typo'd class name would otherwise pass `tsc` as a `string`.
-		*/
 		function depthClass(depth) {
 			if (depth <= 0) return task_card_module_css_default.depth0;
 			if (depth === 1) return task_card_module_css_default.depth1;
 			if (depth === 2) return task_card_module_css_default.depth2;
 			return task_card_module_css_default.depth3;
 		}
-		/** The phase class of a workflow member's badge (phases past 3 share the last one). */
 		function phaseClass(index) {
 			if (index <= 0) return task_card_module_css_default.phase0;
 			if (index === 1) return task_card_module_css_default.phase1;
 			if (index === 2) return task_card_module_css_default.phase2;
 			return task_card_module_css_default.phase3;
 		}
-		/** The top segment: the node's identity. */
 		function CardTop(props) {
 			const { kind, count, foldKind, depth, phase, chip, text } = props;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
@@ -30607,18 +24581,9 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
-		/** The bottom bar: the node's activity (or its state word), dot and chevron. */
 		function CardBar(props) {
 			const { state, activity, running } = props;
 			const line = activity === void 0 || activity === "" ? void 0 : activity;
-			/**
-			* Which states still print their word. The activity line REPLACES it for
-			* work that the line already describes — a running node's own native status
-			* and a settled node's completed summary. `idle` and `error` keep the word:
-			* a teammate between turns and a failed node both read as "finished
-			* something" from their summary alone, which is exactly the misreading the
-			* two states must not allow.
-			*/
 			const showStateWord = props.stateWord !== false && (line === void 0 || state === "idle" || state === "error");
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 				className: task_card_module_css_default.cardBar,
@@ -30654,15 +24619,12 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/tasks/tasks-model.ts
-		/** Human label of one catalog child (the classic rule). */
 		function childLabel(entry, summary) {
 			return entry.label ?? summary?.displayTitle ?? entry.id;
 		}
-		/** Manual folds preserve the existing per-node running/current guards. */
 		function nodeFoldable(node, currentSessionId) {
 			return !node.current && node.id !== currentSessionId && node.state !== "running";
 		}
-		/** Count one future fold group's members by display state. */
 		function tally(folded) {
 			const counts = {
 				done: 0,
@@ -30674,31 +24636,9 @@ window.__ModuleLoader__.load({
 			else if (node.state === "error") counts.error += 1;
 			return counts;
 		}
-		/**
-		* The id of one fold GROUP (the aggregate card a set of folded members
-		* collapses into). Derived from the parent and the group kind only, so the id
-		* is stable while membership changes underneath it — the page keys the
-		* reader's per-group expansions by exactly this string.
-		*
-		* @param foldKind - which group (`done` = finished/failed, `idle` = waiting).
-		* @param parentId - the parent whose children were folded.
-		*/
 		function foldGroupId(foldKind, parentId) {
 			return foldKind === "idle" ? `fold:${parentId}:idle` : `fold:${parentId}`;
 		}
-		/**
-		* Build one aggregate row for the given group of children.
-		*
-		* `foldKind` decides which members the row owns: the `done` group takes the
-		* finished and failed ones, the `idle` group the waiting members. The caller
-		* passes only its own members, so the counts and previews come straight off
-		* that list.
-		*
-		* @param foldKind - which group this row is.
-		* @param parentId - the row's parent (its tree position).
-		* @param depth - the row's tree depth.
-		* @param members - the children this group swallowed, in page order.
-		*/
 		function foldNode(foldKind, parentId, depth, members) {
 			const counts = tally(members);
 			return {
@@ -30715,15 +24655,9 @@ window.__ModuleLoader__.load({
 				previews: members.slice(0, 2).map((member) => member.label)
 			};
 		}
-		/**
-		* Map a team member's derived status onto the node display state. The status
-		* already folds in the session's own run bit (./team-projection.ts), so this
-		* is a vocabulary translation and nothing more.
-		*/
 		function teamState(status) {
 			return status === "running" ? "running" : "idle";
 		}
-		/** The workflow member's display state from its outcome (undefined = live). */
 		function memberOutcomeState(outcome) {
 			switch (outcome) {
 				case void 0: return "running";
@@ -30732,12 +24666,6 @@ window.__ModuleLoader__.load({
 				case "failed": return "error";
 			}
 		}
-		/**
-		* Build the ordered (pre-order) node list of the Tasks page. The result is
-		* stable for a stable input set: catalog order is preserved, runs follow
-		* their origin's agent children in startedSeq order, and each fold node
-		* trails its parent's remaining children.
-		*/
 		function buildTasksModel(input) {
 			const { byId, catalogs, rootId, currentSessionId, live, runs, teamMembers, folded, foldedIds } = input;
 			const expandedGroups = input.expandedGroups;
@@ -30752,7 +24680,6 @@ window.__ModuleLoader__.load({
 			};
 			const teamTasks = input.teamTasks ?? [];
 			const teamById = new Map(teamMembers.map((member) => [member.id, member]));
-			/** Owner display name → node id (the board assigns by member name). */
 			const nodeByOwner = /* @__PURE__ */ new Map();
 			for (const member of teamMembers) nodeByOwner.set(member.name, member.id);
 			nodeByOwner.set("", rootId);
@@ -30787,23 +24714,11 @@ window.__ModuleLoader__.load({
 			};
 			const out = [];
 			const seen = /* @__PURE__ */ new Set([rootId]);
-			/**
-			* Every session id the catalogs know about, anywhere in the tree. A
-			* workflow member whose `childId` is listed under a DIFFERENT parent (or
-			* whose catalog row is missing from the run's origin) must NOT be
-			* synthesized into a second node with the same id: duplicate ids collide in
-			* React keys and in the edge map. Known ids keep their single real node;
-			* unknown ones are synthesized below.
-			*/
 			const knownAgentIds = /* @__PURE__ */ new Set();
 			for (const catalog of Object.values(catalogs)) {
 				if (catalog?.state !== "ready") continue;
 				for (const entry of catalog.entries) knownAgentIds.add(entry.id);
 			}
-			/**
-			* The agent children of one parent, in catalog order (side threads
-			*  excluded), with workflow runs appended in start order.
-			*/
 			const buildChildren = (parentId, depth) => {
 				const catalog = catalogs[parentId];
 				const entries = catalog?.state === "ready" ? catalog.entries : [];
@@ -30999,7 +24914,6 @@ window.__ModuleLoader__.load({
 			}
 			return projected;
 		}
-		/** Derive the edge list of a built model (pre-order preserved). */
 		function tasksEdges(nodes) {
 			const byNodeId = new Map(nodes.map((node) => [node.id, node]));
 			const edges = [];
@@ -31015,59 +24929,20 @@ window.__ModuleLoader__.load({
 			}
 			return edges;
 		}
-		/** One line of the card's text tail — `.cardText`'s 10px/1.3 box. */
 		const NODE_TEXT_LINE_H = 13;
-		/** The text tail's lead above the first line (`margin-top` in `.cardText`). */
 		const NODE_TEXT_LEAD_H = 2;
-		/**
-		* The readability floor the fit honours: the canvas may shrink to this scale
-		* before the layout starts wrapping (TasksGraph's fit and {@link bandColsFor}'s
-		* column budget must agree, so the constant lives here, next to the geometry).
-		*/
 		const GRAPH_FIT_MIN_SCALE = .78;
-		/**
-		* The row pitch one model actually needs: the tallest card it draws plus the
-		* gutter. Card heights differ by kind and by content (a run keeps its meta line;
-		* an agent may add a task row and up to {@link NODE_TEXT_MAX_LINES} lines of text
-		* tail), so the pitch is measured from the model instead of hard-picked — a card
-		* taller than the pitch would overlap the row below it and its phase frame.
-		*
-		* @param nodes - the model's node list.
-		*/
 		function rowStrideFor(nodes) {
 			let tallest = 91;
 			for (const node of nodes) tallest = Math.max(tallest, nodeHeight(node));
 			return tallest + 53;
 		}
-		/**
-		* The display height of one node: the base card, plus the text-tail lines a
-		* running/settled child renders under its name, plus the shared-task row a team
-		* member renders. The merged activity lives in the state bar every card draws,
-		* so it costs no height.
-		*
-		* The tail's reservation is computed from the TEXT, not fixed at the maximum:
-		* a card that reserved three lines to show one would wear a 26px hole above its
-		* bar (the reader's own "空荡荡" report, in a different place), so the estimate
-		* is deliberately conservative — it floors the wrapped line count, which means
-		* a long tail is clamped one line short rather than overflowing the box.
-		*/
 		function nodeHeight(node) {
 			if (node.kind !== "agent") return 107;
 			const base = node.model === void 0 ? 91 : 107;
 			const lines = textTailLines(node.live?.text);
 			return base + (lines * NODE_TEXT_LINE_H + (lines === 0 ? 0 : NODE_TEXT_LEAD_H)) + ((node.tasks?.length ?? 0) > 0 ? 18 : 0);
 		}
-		/**
-		* How many lines a card's text tail takes, 0 when the node has none.
-		*
-		* An ESTIMATE by character width, because the layout runs before the browser
-		* wraps anything: CJK reads at the font's full size and latin at a bit over
-		* half of it, over the card's inner width. Floored on purpose (see
-		* {@link nodeHeight}), and capped at {@link NODE_TEXT_MAX_LINES}.
-		*
-		* @param text - the child's newest assistant text (flattened by the caller).
-		* @param cardWidth - the card's outer width (defaults to the graph's).
-		*/
 		function textTailLines(text, cardWidth = 190) {
 			if (text === void 0 || text === "") return 0;
 			const usable = Math.max(40, cardWidth - 18);
@@ -31076,23 +24951,12 @@ window.__ModuleLoader__.load({
 			const lines = Math.ceil(units * .9 / usable);
 			return Math.max(1, Math.min(3, lines));
 		}
-		/**
-		* Chunk one sibling band into rows of at most `cols` children. Counting (not
-		* width-packing) keeps the graph SHAPE: a level stays a row of siblings, and
-		* a nested subtree never forces its aunts into a ladder of one-child rows.
-		* Wide subtrees are handled by the fit scale instead.
-		*/
 		function bands(children, cols) {
 			if (children.length <= cols) return [children.slice()];
 			const out = [];
 			for (let index = 0; index < children.length; index += cols) out.push(children.slice(index, index + cols));
 			return out;
 		}
-		/**
-		* Lay out the model top-down, wrapping wide sibling bands.
-		* @param nodes - the model's pre-order node list (roots = parentless rows).
-		* @param options - see {@link LayoutOptions}.
-		*/
 		function layoutTasksGraph(nodes, options = {}) {
 			const cols = Math.max(1, options.maxBandCols ?? 4);
 			const stride = rowStrideFor(nodes);
@@ -31193,27 +25057,11 @@ window.__ModuleLoader__.load({
 				height
 			};
 		}
-		/**
-		* How many sibling columns fit the given container width at ~1:1 scale. The
-		* canvas keeps its readability floor instead of shrinking: at 360px two cards
-		* per row, at 720px four.
-		*/
 		function bandColsFor(containerWidth, minScale = GRAPH_FIT_MIN_SCALE) {
 			const usable = (containerWidth <= 0 ? 360 : containerWidth) / minScale - 32;
 			const cols = Math.floor((usable + 28) / 218);
 			return Math.min(4, Math.max(1, cols));
 		}
-		/**
-		* The layout for one container width: the WIDEST sibling arrangement whose
-		* canvas still fits `containerWidth / minScale` — i.e. the least-tall layout
-		* the reader can see without zooming below the readability floor. Wrapping
-		* more than needed turns the graph into a ladder; wrapping too little forces
-		* an unreadable scale, so the loop tries the widest first and narrows.
-		*
-		* @param nodes - the model's node list.
-		* @param containerWidth - the canvas viewport width in px.
-		* @param minScale - the readability floor the fit honours (default 0.78).
-		*/
 		function layoutTasksGraphForWidth(nodes, containerWidth, minScale = .78) {
 			const budget = containerWidth <= 0 ? Number.POSITIVE_INFINITY : (containerWidth - 24) / minScale;
 			const widest = bandColsFor(containerWidth <= 0 ? 360 : containerWidth);
@@ -31237,11 +25085,9 @@ window.__ModuleLoader__.load({
 			}
 			return layoutFor(1);
 		}
-		/** The tween's easing: fast out of the gate, gently into place (ease-out cubic). */
 		function easeOut(progress) {
 			return 1 - (1 - Math.min(1, Math.max(0, progress))) ** 3;
 		}
-		/** Geometry of one box, or undefined when the tween has no previous slot for it. */
 		function geometryOf(box) {
 			return box === void 0 ? void 0 : {
 				x: box.x,
@@ -31250,15 +25096,6 @@ window.__ModuleLoader__.load({
 				h: box.h
 			};
 		}
-		/**
-		* Interpolate one box between two geometries. A box with no `from` (it just
-		* entered) stays at its target — the entrance animation owns that moment, and
-		* sliding it in from a slot it never had would be a lie.
-		*
-		* @param from - the previously displayed geometry (undefined = just entered).
-		* @param to - the target box.
-		* @param progress - 0…1, already eased by the caller.
-		*/
 		function tweenBox(from, to, progress) {
 			if (from === void 0) return to;
 			const mix = (a, b) => a + (b - a) * progress;
@@ -31270,16 +25107,7 @@ window.__ModuleLoader__.load({
 				h: mix(from.h, to.h)
 			};
 		}
-		/**
-		* The layout as it should be DRAWN right now: the target for a first render and
-		* for a reader who asked for less motion, a tweened copy after that.
-		*
-		* @param layout - the freshly computed layout (the tween's target).
-		* @returns boxes to render, plus the target canvas extent (the canvas never
-		*   resizes mid-flight: the tween only moves the cards inside it).
-		*/
 		function useTweenedLayout(layout) {
-			/** The geometry the current animation starts from (the last drawn state). */
 			const fromRef = (0, react.useRef)(void 0);
 			const [drawnBoxes, setDrawnBoxes] = (0, react.useState)(layout.boxes);
 			(0, react.useEffect)(() => {
@@ -31310,13 +25138,6 @@ window.__ModuleLoader__.load({
 			(0, react.useEffect)(() => () => {
 				fromRef.current = void 0;
 			}, []);
-			/**
-			* What to draw. The tween's boxes are completed with the TARGET geometry for
-			* any node they do not carry yet: a node that just entered has no previous
-			* slot to travel from, and the render that introduces it must already have a
-			* box for it (its CSS entrance is that moment — leaving it out for the one
-			* render before the effect runs would blink the whole node away).
-			*/
 			const boxes = (0, react.useMemo)(() => {
 				for (const id of layout.boxes.keys()) if (!drawnBoxes.has(id)) {
 					const merged = new Map(drawnBoxes);
@@ -31335,11 +25156,9 @@ window.__ModuleLoader__.load({
 				layout.height
 			]);
 		}
-		/** Whether the reader asked the platform for less motion. */
 		function prefersReducedMotion$1() {
 			return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 		}
-		/** Whether two box maps already agree on every geometry. */
 		function sameGeometry(a, b) {
 			if (a.size !== b.size) return false;
 			for (const [id, box] of b) {
@@ -31349,7 +25168,6 @@ window.__ModuleLoader__.load({
 			}
 			return true;
 		}
-		/** One tweened copy of `to`, using `from` for the boxes that were on screen. */
 		function interpolate(from, to, progress) {
 			const out = /* @__PURE__ */ new Map();
 			for (const [id, box] of to) out.set(id, tweenBox(geometryOf(from.get(id)), box, progress));
@@ -31357,11 +25175,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/tasks/tasks-view-glide.ts
-		/**
-		* The transform that fits and centres the content, or undefined when the
-		* container has no size yet (the sidebar mounts hidden at zero size, so a fit
-		* before its first measure must do nothing rather than divide by zero).
-		*/
 		function fitTransform$1(input) {
 			const { containerW, containerH } = input;
 			if (containerW === 0 || containerH === 0) return void 0;
@@ -31374,13 +25187,6 @@ window.__ModuleLoader__.load({
 				k
 			};
 		}
-		/**
-		* One frame of a glide between two transforms.
-		*
-		* @param from - where the frame is.
-		* @param to - where it is going.
-		* @param progress - 0…1, already eased by the caller.
-		*/
 		function lerpTransform(from, to, progress) {
 			const mix = (a, b) => a + (b - a) * progress;
 			return {
@@ -31391,29 +25197,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/tasks/tasks-graph.tsx
-		/**
-		* The workflow-graph mode of the Tasks page: layered agent / workflow nodes
-		* over bezier edges on a dotted grid, drag-pan from the BACKGROUND only
-		* (never from a node — capturing pointers on the container retargets the
-		* derived click and silently swallows node clicks), wheel pan and Ctrl+wheel /
-		* trackpad pinch zoom to the cursor,
-		* dashed phase frames, fold aggregate nodes, and the bottom-right horizontal
-		* control cluster (view toggle / fold / zoom out / level / zoom in / fit)
-		* that stays reachable in BOTH modes.
-		*
-		* Fitting: the canvas auto-fits while the reader has not touched the view,
-		* re-running on container resize and layout growth (the sidebar mounts
-		* hidden at zero size, so a one-shot fit on mount is not enough), centering
-		* on both axes and scaling UP to {@link FIT_MAX_SCALE} so a small tree fills
-		* the narrow panel instead of hugging the top-left corner.
-		*
-		* Cards: the node card recipe of tasks-graph.module.css with a TWO-line
-		* clamped title (the card reserve in tasks-graph-layout.ts is sized for that
-		* second line, plus one row per live / task line the card renders) and the
-		* full name in the `title` attribute. While the root catalog hydrates, an
-		* empty canvas shows the same hint as the tree (`loading`).
-		*/
-		/** Whether the reader asked the platform for less motion. */
 		function prefersReducedMotion() {
 			return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 		}
@@ -31423,53 +25206,31 @@ window.__ModuleLoader__.load({
 			if (index === 2) return graph_canvas_module_css_default.phaseFrame2;
 			return graph_canvas_module_css_default.phaseFrame3;
 		}
-		/**
-		* The zoom bounds of the canvas. The upper bound is deliberately above 1: on
-		*  a narrow panel the reader zooms IN to read a card, and the fit's own cap
-		*  (FIT_MAX_SCALE) is what keeps a two-node tree from ballooning.
-		*/
 		const ZOOM_MIN = .4;
 		const ZOOM_MAX = 2;
-		/** One display frame, not each wheel event, gets at most ~6% of zoom. */
 		const WHEEL_ZOOM_FACTOR = 1.06;
 		const WHEEL_ZOOM_RATE$1 = .0014;
 		const WHEEL_LINE_PX = 16;
-		/** Native controls/editors keep their own wheel behavior (nodes remain a canvas). */
 		const WHEEL_NATIVE_TARGET = "[data-graph-controls], button, input, textarea, select, a[href], [role=\"slider\"], [role=\"spinbutton\"], [contenteditable]:not([contenteditable=\"false\"])";
-		/** Upper bound of the auto-fit scale (never balloon a two-node tree). */
 		const FIT_MAX_SCALE = 1.3;
-		/** Breathing room the fit leaves around the CONTENT box, per axis. */
 		const FIT_MARGIN = 24;
-		/** How much of the canvas must stay on screen while panning (px). */
 		const PAN_KEEP = 72;
-		/** The perpendicular stub each connector leaves a card with (px, pre-scale). */
 		const EDGE_STUB = 8;
-		/** Drag-vs-click separation: pointer travel below this stays a click. */
 		const CLICK_TOLERANCE_PX = 4;
-		/**
-		* The card kind of one agent node: the node's own role decides the badge, so a
-		* teammate never reads as a plain subagent and the root never reads as a child.
-		*/
 		function agentCardKind(node) {
 			if (node.team?.role === "teammate") return "teammate";
 			return node.parentId === void 0 ? "main" : "subagent";
 		}
-		/** Members of one run that already reported an outcome. */
 		function doneMembers(node) {
 			let done = 0;
 			for (const phase of node.run.phases) for (const member of phase.members) if (member.outcome !== void 0) done += 1;
 			return done;
 		}
-		/** Members of one run across every phase. */
 		function totalMembers(node) {
 			let total = 0;
 			for (const phase of node.run.phases) total += phase.members.length;
 			return total;
 		}
-		/**
-		* The shared view-mode toggle (glyph + label) both modes render in their
-		*  bottom-right control cluster.
-		*/
 		function ViewModeToggle(props) {
 			const { mode, onModeChange } = props;
 			const toTree = mode === "graph";
@@ -31487,15 +25248,6 @@ window.__ModuleLoader__.load({
 				children: label
 			});
 		}
-		/** The fold toggle (expand / re-collapse the settled aggregates). */
-		/**
-		* The cluster's fold switch. Its glyph names the action it will take, not the
-		* state it is in: while the settled nodes are folded the button offers to
-		* EXPAND (chevron down), and while they are open it offers to FOLD (chevron
-		* up, the same collapse direction the cards' own bar buttons wear). The old
-		* single checklist glyph read identically in both states, which is what the
-		* reader reported as "折叠按钮和展开一样".
-		*/
 		function FoldToggleButton(props) {
 			const { folded, onToggleFold } = props;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Button, {
@@ -31518,19 +25270,15 @@ window.__ModuleLoader__.load({
 				k: 1
 			});
 			const [dragging, setDragging] = (0, react.useState)(false);
-			/** Pointer travel of the in-flight gesture (click suppression). */
 			const travelRef = (0, react.useRef)(0);
-			/** The reader moved/zoomed: stop auto-fitting over their view. */
 			const touchedRef = (0, react.useRef)(false);
 			const tfRef = (0, react.useRef)(tf);
-			/** Event handoffs in one frame must see the latest commit, before React paints. */
 			const commitTf = (0, react.useCallback)((next) => {
 				tfRef.current = next;
 				setTf(next);
 			}, []);
 			const wheelBatcher = (0, react.useRef)(createFrameBatcher()).current;
 			const pendingWheelRef = (0, react.useRef)(null);
-			/** A newer pointer/button/fit intent wins over an unpainted wheel frame. */
 			const cancelWheel = (0, react.useCallback)(() => {
 				wheelBatcher.dispose();
 				pendingWheelRef.current = null;
@@ -31540,7 +25288,6 @@ window.__ModuleLoader__.load({
 			const panActiveRef = (0, react.useRef)(false);
 			const draggingRef = (0, react.useRef)(false);
 			const panCleanupRef = (0, react.useRef)(null);
-			/** End pointer ownership without applying a stale queued pan. */
 			const cancelPan = (0, react.useCallback)(() => {
 				panCleanupRef.current?.();
 				panCleanupRef.current = null;
@@ -31550,33 +25297,18 @@ window.__ModuleLoader__.load({
 				draggingRef.current = false;
 				setDragging(false);
 			}, [panBatcher]);
-			/** Container width drives the sibling-band wrap (see bandColsFor). */
 			const [width, setWidth] = (0, react.useState)(0);
 			const layout = (0, react.useMemo)(() => layoutTasksGraphForWidth(nodes, width, GRAPH_FIT_MIN_SCALE), [nodes, width]);
-			/**
-			* What is actually drawn: the layout tweened towards, frame by frame, in the
-			* canvas's OWN coordinates (see tasks-layout-tween.ts — a screen-space FLIP
-			* library cannot work under the fit's scale). Cards, connectors and phase
-			* frames all read it, so the lines travel WITH the cards instead of snapping
-			* to the new geometry.
-			*/
 			const drawn = useTweenedLayout(layout);
 			const edges = (0, react.useMemo)(() => tasksEdges(nodes), [nodes]);
 			const nodeById = (0, react.useMemo)(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
-			/** A running view glide (see fit): cancelled by any reader gesture. */
 			const glideRef = (0, react.useRef)(0);
-			/** Stop a glide where it is (the reader took the wheel). */
 			const stopGlide = (0, react.useCallback)(() => {
 				if (glideRef.current !== 0) {
 					cancelAnimationFrame(glideRef.current);
 					glideRef.current = 0;
 				}
 			}, []);
-			/**
-			* The frame the auto-fit wants right now, or undefined before the container
-			* has been measured (the sidebar mounts hidden at zero size). The arithmetic
-			* lives in tasks-view-glide.ts, where a test can reach it.
-			*/
 			const fitTarget = (0, react.useCallback)(() => {
 				const container = containerRef.current;
 				if (container === null) return void 0;
@@ -31593,15 +25325,6 @@ window.__ModuleLoader__.load({
 					maxScale: FIT_MAX_SCALE
 				});
 			}, [layout.width, layout.height]);
-			/**
-			* Put the frame where the fit wants it, either at once (a resize while the
-			* reader drags the panel edge, a fresh session) or as a GLIDE — the layout
-			* tween moves the cards, and the frame has to travel with them instead of
-			* jumping to the new framing a frame later. That glide is what makes "stay
-			* auto-fitted" and "never yank the view" the same behavior.
-			*
-			* @param animate - glide instead of snapping.
-			*/
 			const applyFit = (0, react.useCallback)((animate) => {
 				cancelWheel();
 				cancelPan();
@@ -31627,15 +25350,9 @@ window.__ModuleLoader__.load({
 				fitTarget,
 				stopGlide
 			]);
-			/** The reader's own re-fit (the ⌂ button and a background double-click). */
 			const fit = (0, react.useCallback)(() => {
 				applyFit(true);
 			}, [applyFit]);
-			/**
-			* Keep the canvas reachable: a pan or a zoom-out may never push the whole
-			* graph off screen (the classic "I dragged it away and cannot find it").
-			* `PAN_KEEP` px of content stay inside the container on every axis.
-			*/
 			const clampTf = (0, react.useCallback)((next) => {
 				const container = containerRef.current;
 				if (container === null) return next;
@@ -31653,12 +25370,10 @@ window.__ModuleLoader__.load({
 					k: next.k
 				};
 			}, [layout.width, layout.height]);
-			/** The ⌂ button: refit AND re-enable auto-fit for later resizes. */
 			const refit = (0, react.useCallback)(() => {
 				touchedRef.current = false;
 				fit();
 			}, [fit]);
-			/** The newest `applyFit`, so the effects below can depend on WHAT changed. */
 			const fitRef = (0, react.useRef)(applyFit);
 			fitRef.current = applyFit;
 			(0, react.useLayoutEffect)(() => {
@@ -31681,13 +25396,6 @@ window.__ModuleLoader__.load({
 					observer.disconnect();
 				};
 			}, [fit]);
-			/**
-			* Plain wheel pans; Ctrl+wheel (also trackpad pinch) zooms to the cursor.
-			* Compose/clamp every event but paint once per frame. The scale budget is
-			* relative to the FRAME'S starting scale, never a fresh 6% per event: a large
-			* delta or a burst cannot compound straight to a zoom bound.
-			* A background pointer pan owns its whole gesture, so wheel cannot race it.
-			*/
 			(0, react.useEffect)(() => {
 				const container = containerRef.current;
 				if (container === null) return;
@@ -31752,7 +25460,6 @@ window.__ModuleLoader__.load({
 				stopGlide,
 				wheelBatcher
 			]);
-			/** Toolbar steps are absolute percentage points, not scale multipliers. */
 			const zoomBy = (0, react.useCallback)((step) => {
 				cancelWheel();
 				cancelPan();
@@ -31776,32 +25483,12 @@ window.__ModuleLoader__.load({
 				commitTf,
 				stopGlide
 			]);
-			/**
-			* Drag-pan. The gesture only ever starts on the BACKGROUND: a pointerdown
-			* on a node (or the control cluster) is left alone, so the node's own click
-			* fires. Listeners live on `window` — never `setPointerCapture` on the
-			* container, which retargets the derived click event and silently kills
-			* every node interaction.
-			*/
-			/**
-			* Double-clicking the BACKGROUND re-fits and hands the view back to auto-fit
-			* (the gesture a pan/zoom away from the graph needs); a double-click on a
-			* card stays the card's own.
-			*/
 			const onDoubleClick = (0, react.useCallback)((event) => {
 				const target = event.target;
 				if (target.closest("[data-graph-node]") !== null) return;
 				if (target.closest("[data-graph-controls]") !== null) return;
 				refit();
 			}, [refit]);
-			/**
-			* The pan is applied at most once per animation frame. A pointer stream fires
-			* several times faster than the display (a 1000 Hz mouse, a trackpad, some
-			* Electron builds), and committing every move re-renders the whole canvas —
-			* cards and edges — at event cadence. The latest position is composed in a
-			* ref and the frame task reads it, so coalescing loses nothing; release
-			* flushes synchronously so the final position is never dropped.
-			*/
 			(0, react.useEffect)(() => () => {
 				panCleanupRef.current?.();
 				panCleanupRef.current = null;
@@ -31875,7 +25562,6 @@ window.__ModuleLoader__.load({
 				panBatcher,
 				stopGlide
 			]);
-			/** Suppress node clicks that ended a drag gesture. */
 			const clickAllowed = (0, react.useCallback)(() => travelRef.current <= CLICK_TOLERANCE_PX, []);
 			const phaseFrames = (0, react.useMemo)(() => {
 				const frames = [];
@@ -31907,13 +25593,6 @@ window.__ModuleLoader__.load({
 				}
 				return frames;
 			}, [nodes, drawn]);
-			/**
-			* The connector between two boxes: a straight PERPENDICULAR stub out of the
-			* parent's bottom and into the child's top, joined by one bezier. The stubs
-			* are what make the hierarchy legible where several lines leave one card —
-			* a pure bottom-center-to-top-center bezier leaves at an angle, so a ranked
-			* tree reads as a fan of diagonals over the cards between the rows.
-			*/
 			const edgePath = (from, to) => {
 				const x1 = from.x + from.w / 2;
 				const y1 = from.y + from.h;
@@ -32050,7 +25729,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		/** One agent node card: identity on top, the state bar at the bottom. */
 		function renderAgentNode(node, style, onNodeInfo, onOpenTask, clickAllowed, onFold, AgentCardBadges) {
 			const settled = node.state === "done" || node.state === "error";
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
@@ -32075,34 +25753,12 @@ window.__ModuleLoader__.load({
 				})
 			}, node.id);
 		}
-		/** Position changes do not rebuild the card's text, badges or task controls. */
 		const AgentCardContents = (0, react.memo)((props) => {
 			const { node, onOpenTask, onFold, AgentCardBadges } = props;
 			const badgeSessionId = agentCardSessionId(node);
-			/**
-			* Whether this card offers its own fold chevron. A WAITING member counts:
-			* it is not executing either, and the chevron is the reader's own trigger
-			* (independent of the page-level rule and of the idle head count). The
-			* `settled` flag stays a separate idea — that one controls how the card
-			* RECEDES, and an idle teammate is not finished work.
-			*
-			* The ROOT never offers it: the model pushes the root card unconditionally
-			* (it is the page's anchor and its tree's parent), so a chevron there is a
-			* control that cannot fire — exactly the dead-button shape the manual-fold
-			* design set out to avoid (issue #784). `parentId` is absent on the root row
-			* and only there.
-			*/
 			const foldable = (node.state === "done" || node.state === "error" || node.state === "idle") && node.parentId !== void 0;
-			/** The merged process line the bar shows in place of the state word. */
 			const activity = activityLine(node);
-			/** The identity word beside the kind badge. */
 			const chip = agentChip(node);
-			/**
-			* The newest assistant text, under the name: what the node is SAYING (a
-			* running child) or said last (a settled one). The bar keeps the merged
-			* activity — the two answer different questions — and the line count comes
-			* from the layout so the card never renders taller than its box.
-			*/
 			const tail = node.live?.text === void 0 ? void 0 : flatten(node.live.text);
 			const model = agentModelLabels(node);
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(CardTop, {
@@ -32130,7 +25786,6 @@ window.__ModuleLoader__.load({
 				} } : {}
 			})] });
 		});
-		/** One workflow run node card: same frame, its own badges and state. */
 		function renderWorkflowNode(node, style, onWorkflowInfo, clickAllowed) {
 			const running = node.run.status === "running";
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
@@ -32161,19 +25816,6 @@ window.__ModuleLoader__.load({
 				})]
 			}, node.id);
 		}
-		/**
-		* One fold aggregate node: the finished or the waiting members of one parent,
-		* collapsed. Its bar is the action row — the group's own glyph, the word that
-		* names what a click does, and the expand chevron — so the whole card stays one
-		* click target.
-		*
-		* The count is printed ONCE: the badge above names it, so the bar carries the
-		* ACTION instead (a bare chevron in an otherwise empty strip read as a broken
-		* card), plus the one fact the badge cannot say — a stray failure ("出错 N"
-		* would otherwise hide inside the ✓). The full tally stays the card's
-		* accessible name and tooltip, which a screen reader reads instead of the
-		* badge's inner text.
-		*/
 		function renderFoldNode(node, style, onExpandGroup, clickAllowed) {
 			const errors = foldErrorTally(node);
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
@@ -32254,37 +25896,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/tasks/tasks-popovers.tsx
-		/**
-		* The anchored-popover CONTENTS of the Tasks page (geometry and dismissal
-		* live in AnchoredPopover): the agent node detail with a transcript jump and
-		* the workflow run detail with clickable member rows. Both share one grammar:
-		* a letter-spaced uppercase head, a [glyph][title] title row, a dt/dd
-		* key/value grid, a titled well and one full-width jump action.
-		*
-		* The two cards are ONE skeleton: the same head band, the same [glyph][title]
-		* title row (the card's own host glyph, never a typed character), the same
-		* inset list well of 28px rows, and one l1 hairline around whatever closes the
-		* card. The only intended difference is where a group header sits: a single
-		* list keeps its label fixed above the well, while a multi-phase run scrolls
-		* each phase label with its own rows.
-		*
-		* Every control is a host primitive (`Button` / `StateDot` / `Tag`) — a row
-		* that opens something IS a `<button>`, so it is keyboard reachable — and the
-		* boxes around them are the page's own module classes (`popCard`, `popRows`,
-		* `popList*`). The card is the portal's content root, so it paints the floating
-		* surface itself: the popover shell only positions the box it portals.
-		*
-		* A member row with a child session jumps to that transcript; a member without
-		* one (a declaration that never spawned) stays a plain tally line.
-		*
-		* The team board is NOT here: it is always visible as a strip above the
-		* canvas (team-board.tsx).
-		*/
-		/**
-		* The usage row's tooltip: the four buckets the host bills separately, in the
-		* host's own words (the `chat` namespace's usage dialog). Undefined when that
-		* wording is unavailable — an empty `title` would still swallow the hover.
-		*/
 		function usageTitle(usage) {
 			const parts = [
 				[chatT("message.turnUsage.input"), usage.uncachedInputTokens],
@@ -32294,7 +25905,6 @@ window.__ModuleLoader__.load({
 			].filter(([label]) => label !== void 0).map(([label, count]) => `${label ?? ""} ${formatTokens(count)}`);
 			return parts.length === 0 ? void 0 : parts.join(" · ");
 		}
-		/** The display-state label key. */
 		function stateKey(state) {
 			switch (state) {
 				case "running": return "tasksStateRunning";
@@ -32303,14 +25913,12 @@ window.__ModuleLoader__.load({
 				case "error": return "tasksStateError";
 			}
 		}
-		/** The popover's key/value grid. */
 		function PopRows(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("dl", {
 				className: tasks_popovers_module_css_default.popRows,
 				children: props.children
 			});
 		}
-		/** One key/value row of a popover. */
 		function PopRow(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("dt", {
 				className: tasks_popovers_module_css_default.popKey,
@@ -32320,7 +25928,6 @@ window.__ModuleLoader__.load({
 				children: props.children
 			})] });
 		}
-		/** The title row both popovers open with: the card's host glyph, then the name. */
 		function PopTitleRow(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: tasks_popovers_module_css_default.popTitleRow,
@@ -32335,20 +25942,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/**
-		* The transcript jump, offered the way the host's own subagent list offers it:
-		* the primary action opens the child's transcript in the NATIVE right sidebar
-		* (the `subagentchat` tab type — the page never re-implements a transcript
-		* pane), and the caret beside it opens the main window instead.
-		*
-		* The ROOT node has no child to embed — it IS the main session — and a host
-		* without the `subagentchat` type has no sidebar to open into, so both keep the
-		* single button.
-		*
-		* The optional `children` slot carries the card's OTHER footer control (the
-		* diagnostics jump): the two live in one row so the card still has exactly one
-		* action band, and the split's own box stays fixed-width beside it.
-		*/
 		function JumpActions(props) {
 			const { node, asideAvailable, onJump } = props;
 			const [open, setOpen] = (0, react.useState)(false);
@@ -32409,40 +26002,15 @@ window.__ModuleLoader__.load({
 				props.children
 			] });
 		}
-		/**
-		* The agent node detail popover.
-		*
-		* The merged activity is a SUBTITLE, not a fact: it sits under the title in
-		* the card's smallest voice instead of filling a row of the key/value grid
-		* (where the right-aligned value column ellipsised it at 280px and the label
-		* "最近活动" spent a third of the width saying what the position already says).
-		* With no process data at all the block renders nothing — a settled node must
-		* never claim to be analysing a request.
-		*/
 		function AgentNodePopover(props) {
 			const { node, onJump, onOpenTask } = props;
-			/** The row's mode word; `unknown` claims no mode and this row is omitted. */
 			const nodeMode = modeLabel(node.mode);
 			const model = agentModelLabels(node);
 			const liveText = node.live?.text !== void 0 ? flatten(node.live.text) : void 0;
-			/** Tokens the node's own session was billed for (host projection). */
 			const usage = node.metrics?.usage;
-			/**
-			* How long it worked. Read per render on purpose: the page re-reads its live
-			* snapshot every 3s, which is also the cadence at which a running node's open
-			* turn grows (the projection's `through` only moves when an event commits).
-			*/
 			const elapsed = elapsedMs(node.metrics?.timing, Date.now());
 			const usageTip = usage === void 0 ? void 0 : usageTitle(usage);
 			const activity = activityLine(node);
-			/**
-			* The diagnostics jump's address: a child node carries the durable
-			* parent/child address its catalog row built, and the ROOT node has none —
-			* it IS the tree's main session — so it is addressed by its own session id.
-			* A node whose address is incomplete (a stale parent, a synthesized member)
-			* yields no diagnostics control; the transcript's original footer gate is
-			* independent of this optional integration.
-			*/
 			const diagnosticsAddress = node.parentId === void 0 ? void 0 : diagnosticAddressOf(node.id, node.childAddress);
 			const diagnosticsTarget = (node.parentId === void 0 ? true : diagnosticsAddress !== void 0) ? {
 				sessionId: node.id,
@@ -32563,11 +26131,9 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
-		/** The workflow run detail popover (phases with clickable member rows). */
 		function WorkflowNodePopover(props) {
 			const { node, onJumpMember } = props;
 			const { run } = node;
-			/** A member with no outcome yet still runs; only completed/failed settle. */
 			const memberDot = (outcome) => {
 				if (outcome === void 0) return "ongoing";
 				if (outcome === "completed") return "done";
@@ -32658,29 +26224,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/tasks/tasks-tree.tsx
-		/**
-		* The tree mode of the Tasks page: the SAME unified model rendered as the
-		* classic indentation tree — nested children on a hairline thread, the plugin's
-		* row metrics (12px title / 11px mono meta), the left accent bar on the current
-		* session, dashed fold rows, and the shared bottom-right control cluster (view
-		* toggle + fold toggle) so switching back is always possible.
-		*
-		* Behaviour contract: `role="tree"` / `role="treeitem"` + `aria-level`, a
-		* `[data-tasks-row]` focus order, ArrowUp / ArrowDown / Home / End focus moves,
-		* Enter / Space activation, and the fold rows (a fold row reveals its OWN
-		* group; the control cluster keeps the page-level switch).
-		*
-		* A 2px accent bar marks the current session. Settled rows recede and
-		* truncated labels, workflow names and fold previews keep their full text
-		* in `title`.
-		*/
-		/**
-		* One nesting level of the tree: it exists as a COMPONENT so every level can own
-		* a FLIP host of its own. The library watches a container's direct children
-		* only, so a single host on the scroll container would animate the top level and
-		* leave every nested fold to blink — the reader's "嵌套层级也要有动效".
-		*/
-		/** The human name of a row, whatever kind it is (the disclosure names it). */
 		function nodeLabel(node) {
 			if (node.kind === "agent") return node.label;
 			if (node.kind === "workflow") return node.run.name;
@@ -32699,7 +26242,6 @@ window.__ModuleLoader__.load({
 			const { visible = true, nodes, folded, collapsedIds, onToggleCollapse, onCollapseAll, onExpandAll, onNodeInfo, onWorkflowInfo, onOpenTask, onToggleFold, onExpandGroup, mode, onModeChange, loading } = props;
 			const bodyRef = (0, react.useRef)(null);
 			useAutoAnimateRef(bodyRef, visible);
-			/** children by parent id (model order preserved). */
 			const childrenOf = (0, react.useMemo)(() => {
 				const map = /* @__PURE__ */ new Map();
 				const ids = new Set(nodes.map((node) => node.id));
@@ -32711,7 +26253,6 @@ window.__ModuleLoader__.load({
 				}
 				return map;
 			}, [nodes]);
-			/** Arrow-key navigation over the visible rows (official catalog recipe). */
 			const focusAt = (0, react.useCallback)((index) => {
 				const items = bodyRef.current?.querySelectorAll("[data-tasks-row]") ?? [];
 				if (items.length === 0) return;
@@ -32766,20 +26307,12 @@ window.__ModuleLoader__.load({
 					action();
 				}
 			};
-			/** One row plus its nested children. The .treeChild wrapper draws the connector. */
 			const renderNode = (node, depth, last) => {
 				const children = childrenOf.get(node.id) ?? [];
-				/** The mode chip this row shows (also decides what the mono line holds). */
 				const chip = node.kind === "agent" ? agentChip(node) : void 0;
 				const model = node.kind === "agent" ? agentModelLabels(node) : void 0;
 				const badgeSessionId = node.kind === "agent" ? agentCardSessionId(node) : void 0;
 				const AgentCardBadges = props.AgentCardBadges;
-				/**
-				* The row's own wrapper is the child of its parent's level: it draws the
-				* elbow that connects it to that level's thread, and the LAST sibling stops
-				* its segment at the row's marker so the thread never hangs past the group.
-				*/
-				/** Whether this row's subtree is folded away right now. */
 				const collapsed = children.length > 0 && collapsedIds.has(node.id);
 				const wrap = (body) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					className: clsx(tasks_tree_module_css_default.treeChild, last && tasks_tree_module_css_default.treeChildLast),
@@ -32788,12 +26321,6 @@ window.__ModuleLoader__.load({
 						items: children.map((child) => renderNode(child, depth + 1, child === children[children.length - 1]))
 					})]
 				}, node.id);
-				/**
-				* The row's own disclosure control, placed at the row's END like the canvas
-				* card's own chevron (and measured the same 16px). Rendered only for a row
-				* that has children: a leaf gets no dead control, and the reader can read
-				* the row's shape from the chevron's direction alone.
-				*/
 				const disclosure = children.length === 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconButton, {
 					size: "sm",
 					className: tasks_tree_module_css_default.treeDisclosure,
@@ -33003,44 +26530,9 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/tasks/team-board.tsx
-		/**
-		* The Agent Teams board — ALWAYS VISIBLE under the page header whenever the
-		* tree's root leads a team. Every control is a host primitive (Menu / Pill /
-		* Tag / Button / StateDot); the page ships no native form control of its own.
-		*
-		* Layout: the strip is full width because the native sidebar is narrow — a
-		* member row of Pills (also the owner filter), then task rows (subject +
-		* owner + status Tag + ONE overflow Menu).
-		*
-		* Readability: the four blocks (bar / filters / rows / footer) share one 12px
-		* gutter and one 6px vertical beat, divided by the 1px l1 rules the stylesheet
-		* draws; a row sits on the 28px rhythm and every line that can be ellipsised
-		* (subject, owner) carries its full text as `title`.
-		*
-		* Behaviour: a row and EVERY entry of its menu open the shared task window,
-		* which is the ONE surface owning view / edit / create and every CAS mutation
-		* — the menu is that window's affordance list hoisted onto the row, not a
-		* second mutation path. A conflict therefore still surfaces in the window and
-		* re-syncs through the parent's poller.
-		*/
-		/**
-		* The status dot of one roster row: the member's derived status (see
-		* ./team-projection.ts — the session's own run bit).
-		*/
 		function memberDotState(status) {
 			return status === "running" ? "ongoing" : "idle";
 		}
-		/**
-		* One task's row menu: the shared task window's own affordance list hoisted
-		* onto the row — complete (or reopen, once completed), edit, reassign the
-		* owner, delete. Every entry opens that window rather than mutating anything,
-		* so the labels mirror the window's actions and the delete stays NEUTRAL: it
-		* does not delete, it opens the surface whose own delete is the two-step
-		* confirm (a permanently red row would over-signal).
-		*
-		* The owner submenu lists TEAMMATES only — a shared task is handed to a
-		* worker, not back to the lead (the member chips above still list everyone).
-		*/
 		function taskMenuItems(task, teammates) {
 			const completed = task.status === "completed";
 			return [
@@ -33077,23 +26569,10 @@ window.__ModuleLoader__.load({
 				}
 			];
 		}
-		/**
-		* One board row: state dot, subject, owner, status Tag, and the row's overflow
-		* Menu.
-		*
-		* The press target is a real `<button>` covering the row (the whole row opens
-		* the shared task window) and the Menu is its SIBLING — a control may not nest
-		* inside another, and the trigger is the only part of the row that belongs to
-		* the menu. The row node is held in a ref so a menu pick can hand a MOUNTED
-		* anchor to the window: the menu list is portaled and unmounts the moment an
-		* entry is picked, while the window measures its anchor on mount.
-		*/
 		function TeamTaskRow(props) {
 			const { task, teammates, onOpenTask } = props;
 			const [menuOpen, setMenuOpen] = (0, react.useState)(false);
-			/** The row itself: the anchor every window opened from this row shares. */
 			const rowRef = (0, react.useRef)(null);
-			/** Every entry lands on the same surface (the window owns the actions). */
 			const openWindow = () => {
 				const row = rowRef.current;
 				if (row !== null) onOpenTask(task, row);
@@ -33244,48 +26723,12 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/tasks/team-projection.ts
-		/**
-		* The root agent's fixed name (the host's `ROOT_AGENT_NAME`). Named here
-		* rather than imported: a client bundle may not value-import the host's
-		* subagent package, and the Lead is the only row whose name is not a catalog
-		* entry.
-		*/
 		const ROOT_AGENT_NAME = "lead";
-		/**
-		* The team board led by `rootId`, or undefined when that session leads none.
-		*
-		* ABSENT MEANS NO TEAM, and there are three ways to get there: the deployment
-		* never mounted the Team layer (no projection key at all), the session leads no
-		* team (`enabled: false` — the durable mode selection), or the root is a
-		* teammate rather than the Lead. All three collapse into "the page draws no
-		* Teams block", which is the same silent degradation the 0.1.6 route expressed
-		* as `{available:false}` and `{team:null}`.
-		*
-		* A host that still publishes the pre-0.2.2 value carries no `enabled` flag;
-		* that reads as enabled, which keeps the board visible exactly where it used
-		* to be.
-		*
-		* @param projections - `SessionListState.projectionsBySession`.
-		* @param rootId - the tree's root session (the only session that can be Lead).
-		*/
 		function teamProjectionOf(projections, rootId) {
 			if (rootId === void 0) return void 0;
 			const team = projections?.[rootId]?.values.agentTeam;
 			return team?.enabled === false ? void 0 : team;
 		}
-		/**
-		* Build the roster: the Lead, then the Lead's direct children from its catalog.
-		*
-		* The catalog is the ONLY roster source now (see the module header), so a child
-		* that the catalog does not list is not a member — there is no second list to
-		* disagree with, which is what kept the old `members` drift invisible.
-		*
-		* @param team - the Lead's projection ({@link teamProjectionOf}).
-		* @param rootId - the tree's root session id.
-		* @param entries - the Lead's `subagentCatalog` rows, in catalog order.
-		* @param live - the `subagents.live` map (`session id → live view`).
-		* @param byId - the session list by id (the Lead's own running flag lives here).
-		*/
 		function teamMembersOf(team, rootId, entries, live, byId) {
 			if (team === void 0 || rootId === void 0) return [];
 			const statusOf = (id) => (byId[id]?.running ?? live[id]?.running) === true ? "running" : "idle";
@@ -33303,53 +26746,10 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/tasks/subagent-view.tsx
-		/**
-		* Tasks page (task management): the FULL agent topology of the current
-		* tree's main session, rendered in the user-approved postmodern style as a
-		* workflow GRAPH canvas (default) or the classic indentation TREE — one
-		* unified model (tasks-model.ts) feeds both, so the fold state and the
-		* bottom-right view toggle never diverge.
-		*
-		* Beyond the topology this page now folds in:
-		* - WORKFLOW RUNS: the host folds `tool-workflow/*` session events of the
-		*   whole tree (workflows.list); a run hangs under its origin agent with its
-		*   member agents re-parented below it and phase frames behind them;
-		* - AGENT TEAMS (experimental host layer): when the root leads a team, its
-		*   `agentTeam` Session projection feeds the always-visible team strip and
-		*   enriches the matching nodes; the projection is absent without the layer,
-		*   so the whole surface hides itself with no banner and no polling;
-		* - BACKGROUND JOBS: a bottom drawer replaces the old in-page section and
-		*   auto-collapses once the tree has many agents; job output opens as a
-		*   persistent floating window (the host's own client jobs service — never
-		*   the model's cursor).
-		*
-		* Node click jumps straight into the transcript (root → main session); the
-		* ⓘ button opens the detail popover. Completed leaf agents fold into one
-		* aggregate node per GROUP (finished work / waiting members); clicking an
-		* aggregate reveals THAT group, while the control cluster's switch keeps the
-		* page-level expand/collapse.
-		*
-		* The shell itself is the page's own module stylesheet plus host primitives:
-		* the header's refresh and the failure banner's retry are host `Button`s, the
-		* descendant count is mono micro-type, and the canvas / tree / board / drawer
-		* own their own chrome.
-		*/
-		/** Poll cadence of the live "last text + tool call" lines while a child runs. */
 		const POLL_MS$2 = 3e3;
-		/** Poll cadence of the workflow-run and team views while the page is visible. */
 		const TELEMETRY_POLL_MS = 5e3;
-		/**
-		* The empty live map / run list: ONE identity, so a reset that changes
-		*  nothing (or a poll that returns nothing) never re-renders the page.
-		*/
 		const NO_LIVE = {};
 		const NO_RUNS = [];
-		/**
-		* Whether two activity summaries say the same thing. Every field the cards
-		* read is compared — the activity line (`running`, `preparing`,
-		* `runningDetail`) and the settled tally (`counts`) — and nothing else, so a
-		* re-serialized but equal summary is not a change.
-		*/
 		function sameSummary(left, right) {
 			if (left === right) return true;
 			if (left === void 0 || right === void 0) return false;
@@ -33359,31 +26759,17 @@ window.__ModuleLoader__.load({
 				return entry.kind === other.kind && entry.count === other.count;
 			});
 		}
-		/**
-		* Whether two children's live views say the same thing (see the card render
-		*  sites for the fields: the running flag, the detail text, the summary).
-		*/
 		function sameLiveView(left, right) {
 			if (left === right) return true;
 			if (left === void 0 || right === void 0) return false;
 			return left.running === right.running && left.text === right.text && left.lastEventTime === right.lastEventTime && sameSummary(left.summary, right.summary);
 		}
-		/**
-		* Whether two `subagents.live` answers are the same map. The route answers with
-		* a FRESH object graph on every tick; publishing it unconditionally re-derived
-		* the whole agent tree and the graph layout every 3 s although nothing had
-		* changed.
-		*/
 		function sameLive(left, right) {
 			if (left === right) return true;
 			const keys = Object.keys(left);
 			if (keys.length !== Object.keys(right).length) return false;
 			return keys.every((key) => Object.hasOwn(right, key) && sameLiveView(left[key], right[key]));
 		}
-		/**
-		* Whether two workflow-run answers are the same list (runs → phases →
-		*  members, field by field).
-		*/
 		function sameRuns(left, right) {
 			if (left === right) return true;
 			if (left.length !== right.length) return false;
@@ -33400,20 +26786,8 @@ window.__ModuleLoader__.load({
 				});
 			});
 		}
-		/**
-		* One shared live-preview poller for the whole tree. At most ONE
-		* `subagents.live` request in flight (self-scheduling); a response settling
-		* after the poller stopped is dropped via the aborted signal.
-		*/
 		function useSubagentLive(rootId, active) {
 			const [live, setLive] = (0, react.useState)(NO_LIVE);
-			/**
-			* What has been PUBLISHED. An equal answer must not reach React at all: even
-			* handing `setLive` an updater that returns the previous state lets React
-			* render the component once ("React may still need to render that specific
-			* component again before bailing out"), and one render re-derives the whole
-			* tasks model and the graph layout hanging off it.
-			*/
 			const published = (0, react.useRef)(NO_LIVE);
 			(0, react.useEffect)(() => {
 				published.current = NO_LIVE;
@@ -33434,7 +26808,6 @@ window.__ModuleLoader__.load({
 			});
 			return live;
 		}
-		/** The folded workflow runs of the tree (poll-driven; empty when none). */
 		function useWorkflowRuns(rootId, active) {
 			const [runs, setRuns] = (0, react.useState)(NO_RUNS);
 			const published = (0, react.useRef)(NO_RUNS);
@@ -33457,12 +26830,6 @@ window.__ModuleLoader__.load({
 			});
 			return runs;
 		}
-		/**
-		* The tree's background jobs, read through the HOST's client jobs service
-		* (`ctx.jobs` — see jobs-client.ts). Watching is per tree session (the host
-		* shares one stream between watchers) and only while the page is on screen;
-		* a deployment without the service renders no jobs surface at all.
-		*/
 		function useTreeJobs(ctx, byId, rootId, active) {
 			const jobs = (0, react.useMemo)(() => clientJobs(ctx), [ctx]);
 			const snapshot = useJobsSnapshot(jobs);
@@ -33479,12 +26846,6 @@ window.__ModuleLoader__.load({
 				observed: snapshot.observed
 			};
 		}
-		/**
-		* The sidebar's Tasks page.
-		* @param props - current session id, visibility, the client context, the
-		*   shared store (the prefs drive the default view mode), and the optional
-		*   jump-notify hook fired right before `openSubagent`.
-		*/
 		function SubagentView(props) {
 			const { sessionId, active, ctx, store, onOpenChild } = props;
 			const AgentCardBadges = active ? props.AgentCardBadges : void 0;
@@ -33515,26 +26876,9 @@ window.__ModuleLoader__.load({
 			const autoFoldBranches = foldOverride ?? prefs.tasksAutoFoldBranches;
 			const autoFoldIdle = foldOverride ?? prefs.tasksAutoFoldIdle;
 			const folded = autoFoldSettled || autoFoldBranches || autoFoldIdle;
-			/**
-			* Nodes the reader folded by hand from their own card bar. Kept apart from
-			* `folded` (the global rule) so the control cluster and a single card never
-			* fight.
-			*/
 			const [foldedIds, setFoldedIds] = (0, react.useState)(() => /* @__PURE__ */ new Set());
-			/**
-			* The fold GROUPS the reader opened by clicking one aggregate card. Expanding
-			* an aggregate reveals that group ONLY — it used to clear the manual folds and
-			* switch the global rule off, so one click unfolded the whole page. The
-			* control cluster keeps the page-level expand/collapse; collapsing there drops
-			* these per-group openings (a global collapse must really collapse).
-			*/
 			const [expandedGroups, setExpandedGroups] = (0, react.useState)(() => /* @__PURE__ */ new Set());
 			const [teamBoardCollapsed, setTeamBoardCollapsed] = (0, react.useState)(false);
-			/**
-			* Tree-mode SUBTREE disclosure: rows whose children the reader folded away.
-			* Kept here (not inside TasksTree) so switching modes and coming back keeps
-			* the shape the reader left, and cleared by 全部展开.
-			*/
 			const [collapsedIds, setCollapsedIds] = (0, react.useState)(() => /* @__PURE__ */ new Set());
 			const [popover, setPopover] = (0, react.useState)(null);
 			const model = (0, react.useMemo)(() => rootId === void 0 ? [] : buildTasksModel({
@@ -33572,27 +26916,11 @@ window.__ModuleLoader__.load({
 				foldedIds,
 				expandedGroups
 			]);
-			/**
-			* The tree's agent nodes by their session id — the ONLY sanctioned source of
-			* a job's diagnostics target. A jobs row is a roster entry under a WATCHED
-			* session (`row.ownerSessionId`) whose real owner is `job.owner`; a roster
-			* payload without an owner is announced under the watching session, which is
-			* not necessarily the session that owns the job. Resolving through the model
-			* therefore answers both halves at once: whether the owning session is in
-			* this tree at all, and what that node's address is (the root node has none
-			* — it IS the tree's main session — and must be addressed by its own id).
-			*/
 			const agentNodeBySession = (0, react.useMemo)(() => {
 				const nodes = /* @__PURE__ */ new Map();
 				for (const node of model) if (node.kind === "agent") nodes.set(node.id, node);
 				return nodes;
 			}, [model]);
-			/**
-			* The diagnostics target of one conversation, when this tree holds its node.
-			* The label is the NODE's own — the card's durable label, resolved by the
-			* model — never a caller's title: a jobs row only knows the watched
-			* session's display title, which is not the owning agent's name.
-			*/
 			const diagnosticsTargetOf = (0, react.useCallback)((ownerId) => {
 				const node = agentNodeBySession.get(ownerId);
 				if (node === void 0) return void 0;
@@ -33604,13 +26932,6 @@ window.__ModuleLoader__.load({
 					...address === void 0 ? {} : { address }
 				};
 			}, [agentNodeBySession]);
-			/**
-			* Show one conversation in the main view. DSH moved child and session
-			* navigation OFF `ISessions` (0.1.6's `open` / `openSubagent` are gone from
-			* the runtime, and the optional calls this page used were silently dead)
-			* onto the workspace face, which owns the main-view selection. The old
-			* names stay as the fallback for a host that predates the move.
-			*/
 			const openConversation = (0, react.useCallback)((target) => {
 				const workspace = ctx.get("uiWorkspace");
 				if (typeof workspace?.openSession === "function") {
@@ -33620,14 +26941,6 @@ window.__ModuleLoader__.load({
 				if (typeof target === "string") sessions.open?.(target);
 				else sessions.openSubagent?.(target);
 			}, [ctx, sessions]);
-			/**
-			* Show one child session. `'right'` (the default) hands the transcript to
-			* the host's OWN right-sidebar tab in its CURRENT pane; `'side'` asks the
-			* host to split a second pane; `'main'` is the old behavior: the shell
-			* re-roots the Tasks page on the child and the main view follows. The
-			* sidebar forms are skipped when the deployment cannot host one (no
-			* `subagentchat` type, no right column, or no mounted seat).
-			*/
 			const openChild = (0, react.useCallback)((address, place = "right") => {
 				if (place !== "main" && openTranscriptAside(ctx, address, place === "side")) return;
 				onOpenChild?.(address);
@@ -33641,7 +26954,6 @@ window.__ModuleLoader__.load({
 				openConversation,
 				onOpenChild
 			]);
-			/** Jump back to the main agent (the topology root) from its node. */
 			const openMain = (0, react.useCallback)(() => {
 				if (rootId === void 0) return;
 				try {
@@ -33654,7 +26966,6 @@ window.__ModuleLoader__.load({
 				const face = sessions;
 				(face.refreshProjections ?? face.refreshSubagents)?.(parentSessionId);
 			}, [sessions]);
-			/** Jump from the detail window into the node's transcript. */
 			const jumpToNode = (0, react.useCallback)((node, place = "right") => {
 				if (node.childAddress !== void 0) {
 					openChild(node.childAddress, place);
@@ -33666,13 +26977,7 @@ window.__ModuleLoader__.load({
 					setPopover(null);
 				}
 			}, [openChild, openMain]);
-			/**
-			* Whether this deployment can host a child transcript in its right column.
-			* Read once per ctx (the services arrive with the profile, not later), and it
-			* drives whether the detail window offers the choice at all.
-			*/
 			const asideAvailable = (0, react.useMemo)(() => hasTranscriptAside(ctx), [ctx]);
-			/** One tree row's disclosure: show or hide that node's own subtree. */
 			const toggleCollapse = (0, react.useCallback)((nodeId) => {
 				setCollapsedIds((current) => {
 					const next = new Set(current);
@@ -33680,17 +26985,14 @@ window.__ModuleLoader__.load({
 					return next;
 				});
 			}, []);
-			/** 全部收起: every node that HAS children, so only the roots stay visible. */
 			const collapseAllTree = (0, react.useCallback)(() => {
 				const parents = /* @__PURE__ */ new Set();
 				for (const node of model) if (node.parentId !== void 0) parents.add(node.parentId);
 				setCollapsedIds((current) => current.size === parents.size && [...parents].every((id) => current.has(id)) ? current : parents);
 			}, [model]);
-			/** 全部展开: forget every subtree fold. */
 			const expandAllTree = (0, react.useCallback)(() => {
 				setCollapsedIds((current) => current.size === 0 ? current : /* @__PURE__ */ new Set());
 			}, []);
-			/** Fold one settled node into its parent's aggregate (its card's chevron). */
 			const foldNode = (0, react.useCallback)((node) => {
 				setFoldedIds((current) => {
 					const next = new Set(current);
@@ -33698,13 +27000,6 @@ window.__ModuleLoader__.load({
 					return next;
 				});
 			}, []);
-			/**
-			* Expand ONE aggregate: the group the reader clicked shows its members while
-			* every other group stays folded. The members it held are also released from
-			* the manual per-node set — clicking an aggregate means "show me these nodes
-			* now", and a hand-folded member left in `foldedIds` would stay hidden inside
-			* a group the reader just opened.
-			*/
 			const expandGroup = (0, react.useCallback)((node) => {
 				setExpandedGroups((current) => {
 					if (current.has(node.id)) return current;
@@ -33719,16 +27014,10 @@ window.__ModuleLoader__.load({
 					return next;
 				});
 			}, []);
-			/**
-			* The control cluster's page-level switch. COLLAPSING there re-folds every
-			* group, so the per-group openings are dropped with it; expanding leaves them
-			* (an unfolded page already shows everything they would reveal).
-			*/
 			const toggleFold = (0, react.useCallback)(() => {
 				if (!folded) setExpandedGroups((current) => current.size === 0 ? current : /* @__PURE__ */ new Set());
 				setFoldOverride(!folded);
 			}, [folded]);
-			/** Open the shared task window from a board row (undefined = create). */
 			const openTaskFromBoard = (0, react.useCallback)((task, anchor) => {
 				setPopover({
 					kind: "task",
@@ -33736,7 +27025,6 @@ window.__ModuleLoader__.load({
 					anchor
 				});
 			}, []);
-			/** Open the shared task window by id (node task lines, detail lists). */
 			const openTaskById = (0, react.useCallback)((taskId, anchor) => {
 				setPopover({
 					kind: "task",
@@ -33749,13 +27037,11 @@ window.__ModuleLoader__.load({
 				runningCount: 0
 			} : countSubagentDescendants(byId, rootId), [byId, rootId]);
 			const agentCount = totals.count + 1;
-			/** The tree's ordered job rows (owner-labeled, off the host's push roster). */
 			const treeJobs = useTreeJobs(ctx, byId, rootId, active);
 			const jobRows = treeJobs.rows;
 			const openJob = popover?.kind === "job" ? jobRows.find((row) => row.job.id === popover.jobId) : void 0;
 			useJobObservation(treeJobs.jobs, openJob?.ownerSessionId, openJob?.job.id);
 			const observedJob = openJob === void 0 ? void 0 : treeJobs.observed[openJob.job.id];
-			/** Catalogs that failed to load (surfaced as one banner in both modes). */
 			const failedParents = (0, react.useMemo)(() => Object.entries(catalogs).filter(([, catalog]) => catalog?.state === "error").map(([parent]) => parent), [catalogs]);
 			const summaryBackedLoading = rootId !== void 0 && (catalogs[rootId] === void 0 || catalogs[rootId]?.state === "ready" && catalogs[rootId]?.entries.length === 0) && Object.values(byId).some((summary) => summary.origin === "subagent" && summary.parentId === rootId && !isSideThreadSummary(summary));
 			const readyEmpty = rootId !== void 0 && catalogs[rootId]?.state === "ready" && catalogs[rootId]?.entries.length === 0 && runs.length === 0 && teamMembers.length === 0 && !Object.values(byId).some((summary) => summary.origin === "subagent" && summary.parentId === rootId && !isSideThreadSummary(summary));
@@ -33776,7 +27062,6 @@ window.__ModuleLoader__.load({
 				jobRows,
 				model
 			]);
-			/** The current popover's resolved content (subjects re-resolve live). */
 			const popoverContent = (() => {
 				if (popover === null) return null;
 				if (popover.kind === "task") {
@@ -33973,14 +27258,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/terminal/terminal-client.ts
-		/**
-		* The host terminal service, when this deployment mounts it.
-		*
-		* Structural detection (`view` + `close` + `recover` are the members this
-		* plugin calls); a service that does not look like the pinned contract reads
-		* as absent rather than throwing at the first keystroke.
-		* @param ctx - the client context.
-		*/
 		function webTerminals(ctx) {
 			const service = ctx.get("webTerminals");
 			if (service === void 0 || service === null) return void 0;
@@ -33988,57 +27265,21 @@ window.__ModuleLoader__.load({
 			if (typeof service.recover !== "function") return void 0;
 			return service;
 		}
-		/** Namespace for the plugin's own occurrence key and content identity. */
 		const TERMINAL_NS = "bundsh-sidebar:terminal-bottom";
-		/** The persisted `tab.meta` field identifying ONE terminal tab instance. */
 		const INSTANCE_FIELD = "terminalInstance";
-		/** The persisted `tab.meta` field holding the content-identity generation. */
 		const RUN_FIELD = "terminalRun";
-		/**
-		* The content identity of the bottom terminal at `run`.
-		*
-		* The host keys its recovery binding on `(sessionId, contentId)`, so a stable
-		* value is what makes a page reload adopt the SAME host terminal instead of
-		* allocating a new one. A "new terminal" (the run bump) deliberately changes
-		* it: the old binding points at a process that is gone — a host restart, or a
-		* terminal closed elsewhere — and reusing it would wedge the tab on
-		* `missingTerminal` forever.
-		*
-		* The SAME value is the occurrence key the host memoizes one view by
-		* (`view(sessionId, key, contentId)`), so a run bump has to move both: the
-		* namespace is what keeps it from colliding with a host layout tab id (`tab1`).
-		*
-		* The bottom workbench hosts SEVERAL terminals (#774 follow-up), so each tab
-		* carries its own `instance`, spliced in before the run suffix: two tabs never
-		* share an id and therefore never share a shell. A tab WITHOUT an instance —
-		* one persisted before the follow-up — keeps the byte-identical legacy
-		* identity, so its host binding still reattaches.
-		* @param run - the content-identity generation (0 for a tab's first terminal).
-		* @param instance - the tab's own instance id (`undefined` on legacy tabs).
-		*/
 		function bottomTerminalContentId(run, instance) {
 			const base = instance === void 0 || instance === "" ? TERMINAL_NS : `${TERMINAL_NS}:${instance}`;
 			return run === 0 ? base : `${base}#${run}`;
 		}
-		/** The per-tab instance id a tab carries (absent/legacy tabs read as `undefined`). */
 		function terminalInstanceOf(tab) {
 			const instance = (tab.meta !== null && typeof tab.meta === "object" && !Array.isArray(tab.meta) ? tab.meta : {})[INSTANCE_FIELD];
 			return typeof instance === "string" && instance !== "" ? instance : void 0;
 		}
-		/** The content-identity generation a tab carries (absent/corrupt reads as 0). */
 		function terminalRunOf(tab) {
 			const run = (tab.meta !== null && typeof tab.meta === "object" && !Array.isArray(tab.meta) ? tab.meta : {})[RUN_FIELD];
 			return typeof run === "number" && Number.isSafeInteger(run) && run >= 0 ? run : 0;
 		}
-		/**
-		* End the tab's host terminal (the descriptor's `onClose`). Unmounting the
-		* view deliberately does NOT do this — that is the host's "a view survives DOM
-		* unmount" contract, and it is what lets a reload reattach — so without this
-		* every closed bottom terminal would leave its shell running invisibly.
-		* @param ctx - the client context.
-		* @param tab - the closing tab (its `meta` names the content identity).
-		* @param sessionId - the tab's session.
-		*/
 		function closeBottomTerminal(ctx, tab, sessionId) {
 			const service = webTerminals(ctx);
 			if (service === void 0) return;
@@ -34047,40 +27288,9 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/terminal/terminal-lazy.tsx
-		/** The terminal view, deferred until its tab is first mounted. */
 		const LazyTerminalBottom = lazyChunkComponent("terminal", (mod) => mod.TerminalBottomView);
 		//#endregion
 		//#region src/client/builtins/tabs.tsx
-		/**
-		* The built-in tab descriptors: the plugin registers its own pages
-		* (editor / git — the unified changes tab / subagent / sidechat / terminal-bottom /
-		* diff) through
-		* the same {@link BetterSidebarService} external plugins use — eating its
-		* own dogfood. The editor IS the files window (the old standalone explorer
-		* merged into it).
-		*
-		* DSH 0.1.6-alpha.2 ships its own right-Sidebar terminal and browser tab
-		* types, so this plugin contributes neither: the host's `terminal` kind owns
-		* interactive shells outright, and the host's `browser` kind (delegated to
-		* from the chat's http(s) links) owns embedded pages. See
-		* docs/plans/2026-09-21-dsh-0.1.6-alpha.2-adaptation.md.
-		*
-		* `terminal-bottom` (#774) is the one type that is NOT a host tab: it is the
-		* plugin's own bottom workbench terminal, driving the host's session-scoped
-		* terminal service through a self-drawn xterm. It declares `bottomOnly` so it
-		* can never become a second right-Sidebar terminal capsule beside the host's
-		* own. See docs/plans/2026-10-05-bottom-terminal-tab.md.
-		*/
-		/**
-		* A fresh, collision-resistant id for a tab minted at open time.
-		*
-		* `crypto.randomUUID` is restricted to secure contexts: a GUI served over
-		* plain `http://` on a LAN address exposes `crypto` but no `randomUUID`,
-		* and the unguarded calls used to take Side Chat and the bottom terminal down
-		* entirely (#1166). `getRandomValues` carries no such restriction, so the
-		* fallback keeps real entropy and only adds a base36 timestamp for
-		* readability — the ids only have to stay unique within one tab strip.
-		*/
 		function freshId() {
 			if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
 			const random = /* @__PURE__ */ new Uint32Array(2);
@@ -34091,7 +27301,6 @@ window.__ModuleLoader__.load({
 			}
 			return `${Date.now().toString(36)}-${Array.from(random, (part) => part.toString(36)).join("-")}`;
 		}
-		/** The side conversation hub, registered only while the engine's own side conversation plugin is there. */
 		const sidechatTab = {
 			id: "sidechat",
 			nativeKind: SIDECHAT_NATIVE_KIND,
@@ -34104,7 +27313,6 @@ window.__ModuleLoader__.load({
 				sessionId: scope.sessionId
 			})
 		};
-		/** The 6 built-in tab descriptors (the host owns the right-Sidebar terminal and browser). */
 		function builtinTabs(ctx, AgentCardBadges) {
 			return [
 				{
@@ -34324,46 +27532,18 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/builtins/image-view.ts
-		/** Smallest zoom (0.1%); below it a large document would lose its frame. */
 		const MIN_SCALE = .001;
-		/**
-		* Compute the 2×2 checkerboard tile size (in CSS px) when zoomed past the
-		* pixel-grid threshold, choosing an integer N×N subdivision per image pixel
-		* (`N = max(1, round(scale / 8))`) so every pixel boundary lands cleanly on a
-		* checker edge with zero moiré while keeping each square close to 8 CSS px.
-		* Returns `null` when the pixel grid is hidden (caller keeps fixed 16 px tile).
-		* @param scale - CSS pixels per image pixel.
-		* @returns the CSS `background-size` tile dimension, or `null`.
-		*/
 		function checkerTileSize(scale) {
 			if (scale <= 8) return null;
 			return scale / Math.max(1, Math.round(scale / 8)) * 2;
 		}
-		/**
-		* How much empty stage a zoomed-in image may be pushed aside by, as a share of
-		* the stage's own width/height. A percentage (not a pixel count) keeps the same
-		* hand-feel whatever the sidebar's width is: the reader can always push one
-		* image edge a quarter of the stage inward, so at most half the stage is blank
-		* at a time. Images that fit the stage are still centered; only the axis that
-		* overflows gets the allowance.
-		*/
 		const OVERSCROLL_RATIO = .25;
-		/** Clamp `value` into `[min, max]` (inclusive). */
 		function clamp(value, min, max) {
 			return Math.min(max, Math.max(min, value));
 		}
-		/** Whether a size can be laid out (a decoded image may report 0 while loading). */
 		function hasSize(size) {
 			return size.width > 0 && size.height > 0;
 		}
-		/**
-		* The transform that shows the whole image, centered and never upscaled past
-		* 100% (a 16×16 icon should not open as a blurry 400 px square). An invalid
-		* size answers the unmoved identity so the caller can render before decode.
-		* @param image - the decoded image size.
-		* @param stage - the stage's content size.
-		* @returns the fit transform.
-		*/
 		function fitTransform(image, stage) {
 			if (!hasSize(image) || !hasSize(stage)) return {
 				scale: 1,
@@ -34374,13 +27554,6 @@ window.__ModuleLoader__.load({
 			const availableHeight = Math.max(1, stage.height - 32);
 			return centerTransform(clamp(Math.min(1, availableWidth / image.width, availableHeight / image.height), MIN_SCALE, 32), image, stage);
 		}
-		/**
-		* Center an image at `scale` inside the stage.
-		* @param scale - CSS pixels per image pixel.
-		* @param image - the decoded image size.
-		* @param stage - the stage's content size.
-		* @returns the centered transform.
-		*/
 		function centerTransform(scale, image, stage) {
 			return {
 				scale,
@@ -34388,15 +27561,6 @@ window.__ModuleLoader__.load({
 				ty: (stage.height - image.height * scale) / 2
 			};
 		}
-		/**
-		* Keep the view reachable: an image smaller than the stage is centered (there
-		* is nothing to pan), a larger one may be pushed up to {@link OVERSCROLL_RATIO}
-		* of the stage inward on each overflowing axis, leaving blank stage there.
-		* @param view - the candidate transform.
-		* @param image - the decoded image size.
-		* @param stage - the stage's content size.
-		* @returns the clamped transform (the input object when it already fits).
-		*/
 		function clampTransform(view, image, stage) {
 			if (!hasSize(image) || !hasSize(stage)) return view;
 			const scaledWidth = image.width * view.scale;
@@ -34412,12 +27576,6 @@ window.__ModuleLoader__.load({
 				ty
 			};
 		}
-		/**
-		* One axis of the auto-scroll rule: how far the view should pan this frame when
-		* the drawing pointer sits near (or past) a stage edge. Speed ramps linearly
-		* from 0 at `edge` px inside the stage to `maxStep` at the stage border and
-		* stays there outside it.
-		*/
 		function autoScrollAxis(position, length, edge, maxStep) {
 			if (!(length > 0)) return 0;
 			const leftDepth = edge - position;
@@ -34426,30 +27584,12 @@ window.__ModuleLoader__.load({
 			const speed = maxStep * clamp(Math.max(leftDepth, rightDepth) / edge, 0, 1);
 			return leftDepth >= rightDepth ? speed : -speed;
 		}
-		/**
-		* The view pan a drawing gesture should get this frame. Both axes are judged
-		* independently. The caller still clamps the result, which stops the scroll at
-		* the overscroll boundary instead of running forever.
-		* @param point - the pointer in stage coordinates (may be outside the stage).
-		* @param stage - the stage's content size.
-		* @param edge - the trigger band width (default {@link AUTO_SCROLL_EDGE}).
-		* @param maxStep - the top speed (default {@link AUTO_SCROLL_MAX_STEP}).
-		* @returns the pan delta; `{ x: 0, y: 0 }` means "no scrolling".
-		*/
 		function autoScrollDelta(point, stage, edge = 24, maxStep = 12) {
 			return {
 				x: autoScrollAxis(point.x, stage.width, edge, maxStep),
 				y: autoScrollAxis(point.y, stage.height, edge, maxStep)
 			};
 		}
-		/**
-		* Zoom around one stage point, keeping the image point under it stationary.
-		* The caller still clamps the result (an edge anchor may be pulled back).
-		* @param view - the current transform.
-		* @param scale - the requested scale.
-		* @param anchor - the stage point that must not move.
-		* @returns the anchored transform.
-		*/
 		function zoomAt(view, scale, anchor) {
 			if (view.scale <= 0) return {
 				scale,
@@ -34463,51 +27603,24 @@ window.__ModuleLoader__.load({
 				ty: anchor.y - (anchor.y - view.ty) * ratio
 			};
 		}
-		/**
-		* Convert a stage point into image edge coordinates (fractional until snapped).
-		* @param view - the current transform.
-		* @param point - the stage point.
-		* @returns the edge coordinates (may sit outside the image).
-		*/
 		function stageToEdge(view, point) {
 			return {
 				x: (point.x - view.tx) / view.scale,
 				y: (point.y - view.ty) / view.scale
 			};
 		}
-		/**
-		* Convert an image edge point back into stage coordinates.
-		* @param view - the current transform.
-		* @param point - the edge coordinates.
-		* @returns the stage point.
-		*/
 		function edgeToStage(view, point) {
 			return {
 				x: view.tx + point.x * view.scale,
 				y: view.ty + point.y * view.scale
 			};
 		}
-		/**
-		* Snap a fractional edge point to the nearest pixel border inside the image.
-		* 0 is the top/left outer border, `width`/`height` the bottom/right one.
-		* @param point - the fractional edge coordinates.
-		* @param image - the decoded image size.
-		* @returns the snapped edge point.
-		*/
 		function snapToEdge(point, image) {
 			return {
 				x: clamp(Math.round(point.x), 0, image.width),
 				y: clamp(Math.round(point.y), 0, image.height)
 			};
 		}
-		/**
-		* The pixel cell under a stage point, or `null` when the point is outside the
-		* image. Used by the hover coordinate readout.
-		* @param view - the current transform.
-		* @param point - the stage point.
-		* @param image - the decoded image size.
-		* @returns the 0-based pixel index.
-		*/
 		function pixelUnderStage(view, point, image) {
 			const edge = stageToEdge(view, point);
 			if (edge.x < 0 || edge.y < 0 || edge.x >= image.width || edge.y >= image.height) return null;
@@ -34516,12 +27629,6 @@ window.__ModuleLoader__.load({
 				y: clamp(Math.floor(edge.y), 0, image.height - 1)
 			};
 		}
-		/**
-		* Measure one segment between two snapped edge points.
-		* @param a - the start edge.
-		* @param b - the end edge.
-		* @returns dx / dy / Euclidean length.
-		*/
 		function distanceOf(a, b) {
 			const dx = b.x - a.x;
 			const dy = b.y - a.y;
@@ -34531,15 +27638,6 @@ window.__ModuleLoader__.load({
 				length: Math.hypot(dx, dy)
 			};
 		}
-		/**
-		* Lock one segment to its dominant axis. A single-axis measurement may only be
-		* horizontal or vertical: a mostly horizontal drag keeps the start row, a
-		* mostly vertical drag keeps the start column. Ties (`|dx| === |dy|`) go
-		* horizontal.
-		* @param a - the fixed start edge.
-		* @param b - the pointer's snapped edge.
-		* @returns the end edge, moved onto the dominant axis.
-		*/
 		function constrainAxis(a, b) {
 			if (Math.abs(b.x - a.x) >= Math.abs(b.y - a.y)) return {
 				x: b.x,
@@ -34550,16 +27648,6 @@ window.__ModuleLoader__.load({
 				y: b.y
 			};
 		}
-		/**
-		* Move one endpoint of an existing segment strictly along its original
-		* direction (lengthening or shortening without ever changing orientation or
-		* collapsing to zero length).
-		* @param fixed - the stationary endpoint in image edge coordinates.
-		* @param moving - the endpoint being dragged (defines the original direction).
-		* @param pointerEdge - the current pointer position in fractional image edges.
-		* @param image - the decoded image size.
-		* @returns the new snapped position for `moving`.
-		*/
 		function resizeSegmentEndpoint(fixed, moving, pointerEdge, image) {
 			const dx = moving.x - fixed.x;
 			const dy = moving.y - fixed.y;
@@ -34596,16 +27684,6 @@ window.__ModuleLoader__.load({
 				y: nextY
 			};
 		}
-		/**
-		* Translate a whole segment by `delta` (in fractional image edges), snapping
-		* to integer pixel borders while clamping so both endpoints stay inside the
-		* image and the segment keeps its exact `dx` and `dy`.
-		* @param a - original start endpoint.
-		* @param b - original end endpoint.
-		* @param delta - pointer movement in image edges since drag start.
-		* @param image - the decoded image size.
-		* @returns the translated endpoints.
-		*/
 		function translateSegment(a, b, delta, image) {
 			const minDx = -Math.min(a.x, b.x);
 			const maxDx = image.width - Math.max(a.x, b.x);
@@ -34624,14 +27702,6 @@ window.__ModuleLoader__.load({
 				}
 			};
 		}
-		/**
-		* Distance from a point to a segment, in the segment's own units (the caller
-		* passes stage-space points, so the answer is CSS px).
-		* @param point - the query point.
-		* @param a - the segment's start.
-		* @param b - the segment's end.
-		* @returns the shortest distance to the segment.
-		*/
 		function distanceToSegment(point, a, b) {
 			const dx = b.x - a.x;
 			const dy = b.y - a.y;
@@ -34640,55 +27710,27 @@ window.__ModuleLoader__.load({
 			const t = clamp(((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared, 0, 1);
 			return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
 		}
-		/** One axis of the "covered pixel nearest this endpoint" rule. */
 		function endpointAxis(edge, other, size) {
 			if (edge === other) return clamp(edge, 0, size - 1);
 			return clamp(edge > other ? edge - 1 : edge, 0, size - 1);
 		}
-		/**
-		* The pixel cell nearest one endpoint of a segment, on each axis.
-		*
-		* A vertical segment from edge 0 to edge 5 covers rows 0–4: the start label is
-		* row 0 and the end label is row 4. Selecting the other way around flips the
-		* labels, never the count.
-		* @param point - this endpoint (snapped edge coordinates).
-		* @param other - the other endpoint.
-		* @param image - the decoded image size.
-		* @returns the 0-based pixel label for this endpoint.
-		*/
 		function endpointPixel(point, other, image) {
 			return {
 				x: endpointAxis(point.x, other.x, image.width),
 				y: endpointAxis(point.y, other.y, image.height)
 			};
 		}
-		/**
-		* Format a zoom scale as the percentage the toolbar shows. Every interaction
-		* step is quantized to 1% first (see {@link quantizeZoom}), so the display is
-		* a whole number above 1%. Below 1% (only a very large document fitted down)
-		* one decimal still has to exist, or the readout would collapse to 0%.
-		* @param scale - CSS pixels per image pixel (1 = 100%).
-		* @returns a compact percentage.
-		*/
 		function formatZoom(scale) {
 			const percent = scale * 100;
 			if (percent >= 1) return `${Math.round(percent)}%`;
 			if (percent >= .1) return `${percent.toFixed(1)}%`;
 			return `${percent.toFixed(2)}%`;
 		}
-		/**
-		* Snap a zoom scale to a whole percentage point (0.1% below 1%).
-		* The fit scale is intentionally left exact; it is a one-shot framing, not a
-		* step the reader takes.
-		* @param scale - the raw scale produced by a wheel notch or a toolbar button.
-		* @returns the quantized scale, inside the supported range.
-		*/
 		function quantizeZoom(scale) {
 			const clamped = Math.min(32, Math.max(MIN_SCALE, scale));
 			if (clamped >= .01) return Math.round(clamped * 100) / 100;
 			return Math.round(clamped * 1e3) / 1e3;
 		}
-		/** Default font sizes matching `--dsw-font-xl-24` and `--dsw-font-l-20`. */
 		const DEFAULT_RESULT_FONT_SIZE = 24;
 		const DEFAULT_POINT_FONT_SIZE = 20;
 		const DEFAULT_HANDLE_RADIUS = 4;
@@ -34696,7 +27738,6 @@ window.__ModuleLoader__.load({
 		const DEFAULT_LINE_CLEARANCE = 8;
 		const DEFAULT_ENDPOINT_CLEARANCE = 8;
 		const DEFAULT_LABEL_GAP = 6;
-		/** Build a {@link LabelRect} from its center and size. */
 		function makeLabelRect(centerX, centerY, width, height) {
 			const hw = width / 2;
 			const hh = height / 2;
@@ -34711,14 +27752,6 @@ window.__ModuleLoader__.load({
 				centerY
 			};
 		}
-		/**
-		* Estimate a label's rendered screen size (CSS px) for `tabular-nums` sans-serif
-		* text. Slightly conservative so the actual glyph box stays inside the reserved
-		* AABB across OS fonts.
-		* @param text - label text.
-		* @param fontSize - font size in CSS px.
-		* @returns estimated `{ width, height }`.
-		*/
 		function estimateLabelSize(text, fontSize) {
 			let emWidth = 0;
 			for (const ch of text) if (ch === "." || ch === "," || ch === "(" || ch === ")") emWidth += .38;
@@ -34729,21 +27762,17 @@ window.__ModuleLoader__.load({
 				height: Math.ceil(fontSize * 1.35) + 4
 			};
 		}
-		/** Whether two axis-aligned boxes overlap (or come closer than `gap`). */
 		function rectsOverlap(a, b, gap = 0) {
 			return !(a.right + gap <= b.left || b.right + gap <= a.left || a.bottom + gap <= b.top || b.bottom + gap <= a.top);
 		}
-		/** Whether a point lies inside (or on the boundary of) a rectangle. */
 		function pointInRect(p, rect) {
 			return p.x >= rect.left && p.x <= rect.right && p.y >= rect.top && p.y <= rect.bottom;
 		}
-		/** Minimum distance from a point to a rectangle (0 if inside). */
 		function distancePointToRect(p, rect) {
 			const dx = p.x < rect.left ? rect.left - p.x : p.x > rect.right ? p.x - rect.right : 0;
 			const dy = p.y < rect.top ? rect.top - p.y : p.y > rect.bottom ? p.y - rect.bottom : 0;
 			return Math.hypot(dx, dy);
 		}
-		/** Liang–Barsky segment-vs-AABB intersection test. */
 		function segmentIntersectsRect(a, b, rect) {
 			if (pointInRect(a, rect) || pointInRect(b, rect)) return true;
 			const dx = b.x - a.x;
@@ -34764,14 +27793,6 @@ window.__ModuleLoader__.load({
 			};
 			return clip(-dx, a.x - rect.left) && clip(dx, rect.right - a.x) && clip(-dy, a.y - rect.top) && clip(dy, rect.bottom - a.y);
 		}
-		/**
-		* Exact minimum Euclidean distance from an AABB to a line segment in stage
-		* pixels (0 when the segment touches or intersects the rectangle).
-		* @param rect - label bounding box.
-		* @param a - segment start.
-		* @param b - segment end.
-		* @returns minimum distance in CSS px.
-		*/
 		function distanceRectToSegment(rect, a, b) {
 			if (segmentIntersectsRect(a, b, rect)) return 0;
 			const d0 = distancePointToRect(a, rect);
@@ -34794,32 +27815,9 @@ window.__ModuleLoader__.load({
 			}, a, b);
 			return Math.min(d0, d1, d2, d3, d4, d5);
 		}
-		/**
-		* Distance from the box center offset needed so a box of half-extents `(hw, hh)`
-		* clears a point/line along unit direction `(dx, dy)` by `margin`.
-		*/
 		function supportOffset(hw, hh, dx, dy, margin) {
 			return hw * Math.abs(dx) + hh * Math.abs(dy) + margin;
 		}
-		/**
-		* Place the three measurement labels (`result`, `start`, `end`) in stage
-		* space with drag-order symmetry and AABB collision avoidance.
-		*
-		* The segment is first canonicalized (`p0` is the leftmost, or topmost on a
-		* vertical line) so dragging A→B and B→A produce identical geometry with no
-		* inward collisions. Candidate offsets along the canonical normal and outward
-		* tangents are then scored and pushed out until every label clears the
-		* segment (plus handle dots and ticks) and all three boxes are pairwise
-		* disjoint.
-		*
-		* @param start - measured start point in stage CSS px.
-		* @param end - measured end point in stage CSS px.
-		* @param resultText - formatted length text (e.g. `"9.22 px"`).
-		* @param startText - formatted start pixel text (e.g. `"(10,20)"`).
-		* @param endText - formatted end pixel text (e.g. `"(19,22)"`).
-		* @param options - optional clearance and typography overrides.
-		* @returns positioned screen-space boxes for `result`, `start`, and `end`.
-		*/
 		function layoutMeasurementLabels(start, end, resultText, startText, endText, options = {}) {
 			const handleRadius = options.handleRadius ?? DEFAULT_HANDLE_RADIUS;
 			const strokeHalfWidth = options.strokeHalfWidth ?? DEFAULT_STROKE_HALF_WIDTH;
@@ -34875,10 +27873,6 @@ window.__ModuleLoader__.load({
 			const sizeResult = estimateLabelSize(resultText, resultFontSize);
 			const size0 = estimateLabelSize(text0, pointFontSize);
 			const size1 = estimateLabelSize(text1, pointFontSize);
-			/**
-			* Find the closest collision-free position for a box of `size` anchored at
-			* `anchor`, searching candidate rays in preference order.
-			*/
 			const placeFromCandidates = (anchor, size, dirs, baseMargin, placed) => {
 				const hw = size.width / 2;
 				const hh = size.height / 2;
@@ -34971,29 +27965,11 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/builtins/image-preview.tsx
-		/**
-		* The built-in raster image viewer: continuous pixel-accurate zoom, pan, pixel
-		* grid (> 1000%), and (when enabled in settings) single-axis / two-axis
-		* distance measurement, endpoint handle resizing, select-and-move, per-line
-		* eraser, auto-scroll while dragging, and pixel readout.
-		*
-		* The bitmap keeps its natural size and shares ONE `translate(tx,ty) scale(s)`
-		* container with the measurement SVG geometry, so 100% is exactly one image
-		* pixel per CSS pixel, `image-rendering: pixelated` keeps every magnified pixel
-		* a whole device-pixel block, and measured lines can never drift off pixel
-		* borders at fractional zoom.
-		*/
-		/** How far a right-button drag must travel before it is a pan, not a menu click. */
 		const RIGHT_DRAG_THRESHOLD = 4;
-		/** How close a pointer must land to a line/handle to hit it, in CSS px. */
 		const HIT_RADIUS = 8;
-		/** The hovered measurement under the eraser or selection, in CSS px. */
 		const HIGHLIGHT_STROKE = 5;
-		/** Endpoint handle dot radius in CSS px (fixed 8 px diameter, no hover resize). */
 		const HANDLE_RADIUS = 4;
-		/** How much one wheel notch multiplies the scale (trackpad events are finer). */
 		const WHEEL_ZOOM_RATE = .0015;
-		/** Preset zoom levels offered in the zoom percentage dropdown menu. */
 		const ZOOM_PRESETS = [
 			.25,
 			.5,
@@ -35004,9 +27980,7 @@ window.__ModuleLoader__.load({
 			16,
 			32
 		];
-		/** Minimum horizontal gap (CSS px) between adjacent bottom toolbar capsules. */
 		const TOOLBAR_MIN_GAP = 10;
-		/** The media type the host menu needs for one raster extension. */
 		function imageMediaType(path) {
 			switch (path.slice(path.lastIndexOf(".") + 1).toLowerCase()) {
 				case "jpg":
@@ -35018,12 +27992,10 @@ window.__ModuleLoader__.load({
 				default: return "image/png";
 			}
 		}
-		/** Format a pixel length: whole numbers stay clean, diagonals keep 2 decimals. */
 		function formatLength(length) {
 			if (Math.abs(length - Math.round(length)) < 1e-6) return String(Math.round(length));
 			return length.toFixed(2);
 		}
-		/** Pick the resize cursor that matches a segment's orientation. */
 		function resizeCursorFor(a, b) {
 			const dx = b.x - a.x;
 			const dy = b.y - a.y;
@@ -35031,11 +28003,6 @@ window.__ModuleLoader__.load({
 			if (dx === 0) return "resize-ns";
 			return dx * dy > 0 ? "resize-nwse" : "resize-nesw";
 		}
-		/**
-		* The stage's screen size. Read from the DOM on demand: the viewer only needs
-		* it when the reader zooms or pans, so a ResizeObserver-driven state store
-		* would re-render for sizes nobody is using.
-		*/
 		function stageSizeOf(stage) {
 			if (stage === null) return {
 				width: 0,
@@ -35047,7 +28014,6 @@ window.__ModuleLoader__.load({
 				height: rect.height
 			};
 		}
-		/** One bare red label centered on its collision-avoided screen-space box. */
 		function MeasureLabel(props) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 				className: `${image_preview_module_css_default.imageLabel} ${props.kind === "result" ? image_preview_module_css_default.imageLabelResult : image_preview_module_css_default.imageLabelPoint}`,
@@ -35064,39 +28030,24 @@ window.__ModuleLoader__.load({
 		}
 		function ImagePreviewDocument(props) {
 			const { scope, path, title, mediaUrl, store } = props;
-			/** The host's shared menu service, when this host provides it. */
 			const menus = props.ctx.get?.("contextMenus");
-			/**
-			* Per-viewer opt-in toggle (`settings.toggles` on the `image` viewer): off by
-			* default so the viewer keeps P1's minimal host-like surface; when on, the
-			* single-row measurement capsule and pixel readout stay visible.
-			*/
 			const measureToolsEnabled = (0, react.useSyncExternalStore)((0, react.useCallback)((callback) => store?.subscribe?.(callback) ?? (() => {}), [store]), (0, react.useCallback)(() => store?.getSnapshot?.()?.prefs?.imageMeasureTools === true, [store]), (0, react.useCallback)(() => store?.getSnapshot?.()?.prefs?.imageMeasureTools === true, [store]));
-			/** The decoded image size; `null` until the bitmap reports it. */
 			const [image, setImage] = (0, react.useState)(null);
-			/** Zoom + pan. Always clamped to the current stage by the setters below. */
 			const [view, setView] = (0, react.useState)({
 				scale: 1,
 				tx: 0,
 				ty: 0
 			});
-			/** Active tool when measurement tools are enabled (defaults to single-axis). */
 			const [tool, setTool] = (0, react.useState)("axis");
-			/** A pointer pan is active right now (left/middle pan or right-drag pan). */
 			const [panning, setPanning] = (0, react.useState)(false);
-			/** A right-button drag pan is temporarily borrowing the hand's pressed state. */
 			const [rightPanning, setRightPanning] = (0, react.useState)(false);
-			/** The measurement under the eraser, so it can be highlighted before a click. */
 			const [eraseHover, setEraseHover] = (0, react.useState)(null);
-			/** Selected measurement id (under the select tool). */
 			const [selectedId, setSelectedId] = (0, react.useState)(null);
-			/** Stage cursor override when hovering a handle or draggable line body. */
 			const [hoverAction, setHoverAction] = (0, react.useState)(null);
 			const [annotations, setAnnotations] = (0, react.useState)([]);
 			const [draft, setDraft] = (0, react.useState)(null);
 			const [hover, setHover] = (0, react.useState)(null);
 			const [failed, setFailed] = (0, react.useState)(false);
-			/** Mirrors `fitRef` so the zoom menu can mark "Fit to window" as active. */
 			const [fitted, setFitted] = (0, react.useState)(true);
 			const [zoomMenuOpen, setZoomMenuOpen] = (0, react.useState)(false);
 			const [zoomMenuPoint, setZoomMenuPoint] = (0, react.useState)(void 0);
@@ -35110,17 +28061,12 @@ window.__ModuleLoader__.load({
 			const imageRef = (0, react.useRef)(null);
 			const viewRef = (0, react.useRef)(view);
 			viewRef.current = view;
-			/** Whether the view still follows the stage size (the reader has not moved it). */
 			const fitRef = (0, react.useRef)(true);
 			const interactionRef = (0, react.useRef)(null);
 			const nextIdRef = (0, react.useRef)(0);
-			/** Latest pointer stage point for an in-flight measurement/edit (read by auto-scroll). */
 			const gesturePointRef = (0, react.useRef)(null);
-			/** Pending animation frame for edge auto-scroll. */
 			const autoScrollRef = (0, react.useRef)(null);
-			/** A right-button drag happened, so the contextmenu that follows must not open. */
 			const suppressMenuRef = (0, react.useRef)(false);
-			/** Effective tool on the stage: always pan when measurement tools are off. */
 			const activeTool = measureToolsEnabled ? tool : "pan";
 			const stopAutoScroll = (0, react.useCallback)(() => {
 				if (autoScrollRef.current !== null) {
@@ -35138,10 +28084,6 @@ window.__ModuleLoader__.load({
 					stopAutoScroll();
 				};
 			}, [measureToolsEnabled, stopAutoScroll]);
-			/**
-			* Commit a clamped view. `fitted` records whether the reader owns the view:
-			* a fitted image keeps refitting on panel resize, a moved one does not.
-			*/
 			const commitView = (0, react.useCallback)((next, isFitted) => {
 				const current = imageRef.current;
 				if (current === null) return;
@@ -35151,7 +28093,6 @@ window.__ModuleLoader__.load({
 				viewRef.current = clamped;
 				setView(clamped);
 			}, []);
-			/** Fit the whole image, centered, never past 100%. */
 			const fitImage = (0, react.useCallback)(() => {
 				const current = imageRef.current;
 				if (current === null) return;
@@ -35161,7 +28102,6 @@ window.__ModuleLoader__.load({
 				viewRef.current = fittedView;
 				setView(fittedView);
 			}, []);
-			/** Zoom by `factor` around the stage center (toolbar buttons). */
 			const zoomBy = (0, react.useCallback)((factor) => {
 				if (imageRef.current === null) return;
 				const stage = stageSizeOf(stageRef.current);
@@ -35172,7 +28112,6 @@ window.__ModuleLoader__.load({
 				const scale = quantizeZoom(viewRef.current.scale * factor);
 				commitView(zoomAt(viewRef.current, scale, anchor), false);
 			}, [commitView]);
-			/** Jump to an explicit zoom scale around the stage center (zoom menu presets). */
 			const zoomTo = (0, react.useCallback)((scale) => {
 				const stage = stageSizeOf(stageRef.current);
 				const anchor = {
@@ -35248,7 +28187,6 @@ window.__ModuleLoader__.load({
 					stage.removeEventListener("wheel", onWheel);
 				};
 			}, []);
-			/** One pointer event in stage coordinates. */
 			const stagePointOf = (event) => {
 				const rect = event.currentTarget.getBoundingClientRect();
 				return {
@@ -35256,10 +28194,6 @@ window.__ModuleLoader__.load({
 					y: event.clientY - rect.top
 				};
 			};
-			/**
-			* Apply a pointer update to any in-flight measurement, endpoint resize, or
-			* whole-line move gesture under `currentView`.
-			*/
 			const applyDragAt = (0, react.useCallback)((interaction, point, currentView) => {
 				const current = imageRef.current;
 				if (current === null) return;
@@ -35300,10 +28234,6 @@ window.__ModuleLoader__.load({
 				const pixel = pixelUnderStage(currentView, point, current);
 				setHover((previous) => previous?.x === pixel?.x && previous?.y === pixel?.y ? previous : pixel);
 			}, []);
-			/**
-			* One frame of edge auto-scroll while dragging. Stops automatically when the
-			* pointer leaves the edge band or `clampTransform` reaches overscroll.
-			*/
 			const autoScrollTick = (0, react.useCallback)(() => {
 				autoScrollRef.current = null;
 				const interaction = interactionRef.current;
@@ -35327,7 +28257,6 @@ window.__ModuleLoader__.load({
 				applyDragAt(interaction, point, next);
 				autoScrollRef.current = requestAnimationFrame(autoScrollTick);
 			}, [applyDragAt]);
-			/** Start auto-scrolling when the pointer is in an edge band. */
 			const updateAutoScroll = (0, react.useCallback)((point) => {
 				if (autoScrollRef.current !== null) return;
 				const delta = autoScrollDelta(point, stageSizeOf(stageRef.current));
@@ -35335,11 +28264,6 @@ window.__ModuleLoader__.load({
 				if (typeof requestAnimationFrame !== "function") return;
 				autoScrollRef.current = requestAnimationFrame(autoScrollTick);
 			}, [autoScrollTick]);
-			/**
-			* Find the nearest endpoint handle dot within {@link HIT_RADIUS} CSS px.
-			* Handles take precedence over line bodies so dragging an endpoint is always
-			* easy to grab.
-			*/
 			const handleTargetAt = (point) => {
 				if (image === null) return null;
 				let hit = null;
@@ -35357,10 +28281,6 @@ window.__ModuleLoader__.load({
 				}
 				return hit;
 			};
-			/**
-			* Find the measurement segment nearest a stage point within {@link HIT_RADIUS}
-			* CSS px (used by both the eraser and the select-and-move tool).
-			*/
 			const segmentTargetAt = (point) => {
 				if (image === null) return null;
 				let target = null;
@@ -35534,7 +28454,6 @@ window.__ModuleLoader__.load({
 				applyDragAt(interaction, point, viewRef.current);
 				updateAutoScroll(point);
 			};
-			/** End a gesture; `commit` turns a measurement into a persistent annotation. */
 			const endInteraction = (event, commit) => {
 				const interaction = interactionRef.current;
 				if (interaction === null || interaction.pointerId !== event.pointerId) return;
@@ -35560,12 +28479,6 @@ window.__ModuleLoader__.load({
 					b: interaction.b
 				}]);
 			};
-			/**
-			* A right-drag pan suppresses the menu for its gesture. A plain right click
-			* opens the host's shared image menu (copy image / download / save as /
-			* reveal), exactly as the host's own preview would: the viewer supplies the
-			* captured image target and the host resolves the actions.
-			*/
 			const onContextMenu = (event) => {
 				if (suppressMenuRef.current) {
 					event.preventDefault();
@@ -35595,7 +28508,6 @@ window.__ModuleLoader__.load({
 					setHoverAction(null);
 				}
 			};
-			/** The zoom buttons and tools are inert until the bitmap reports a size. */
 			const ready = image !== null && !failed;
 			const zoomLabel = formatZoom(view.scale);
 			const measureToolbarLayout = (0, react.useCallback)(() => {
@@ -35663,11 +28575,6 @@ window.__ModuleLoader__.load({
 			const activeZoomMenuId = fitted ? "fit" : ZOOM_PRESETS.find((scale) => Math.abs(view.scale - scale) < 1e-4)?.toString();
 			const displayWidth = image === null ? 0 : image.width * view.scale;
 			const displayHeight = image === null ? 0 : image.height * view.scale;
-			/**
-			* Draw one measurement (committed or draft). The SVG geometry is in IMAGE
-			* edge coordinates inside the bitmap's scaled container so lines can never
-			* drift off pixel borders; labels sit in screen space at the mapped points.
-			*/
 			const renderMeasurement = (measurement, key, isDraft, highlighted = false) => {
 				if (image === null) return null;
 				const { a, b } = measurement;
@@ -36088,25 +28995,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/builtins/media-preview.tsx
-		/**
-		* Inline media preview — the pane behind an opened `.mp4` (or `.mp3`).
-		*
-		* Why this exists: without a viewer for these extensions the open fell through
-		* to the `code` catch-all, whose `fsRead` strategy classifies any NUL-carrying
-		* file as binary and lands on the download pane — the only way to watch a clip
-		* the agent just produced was to download it and leave the GUI.
-		*
-		* The player is the BARE element on the media route: `/sidebar/file` answers a
-		* media container with its real content type (see `MEDIA_TYPES` in
-		* `src/index.ts`) and honours `Range` (see `file-stream.ts`), so the element
-		* streams from disk and seeks natively. Nothing here copies bytes into a Blob
-		* or buffers the file, which is what keeps a 10-minute clip as cheap as a
-		* 10-second one.
-		*
-		* The transport is chosen by container, not by a user setting: an audio file's
-		* whole UI IS its transport, while a video needs the stage for the picture.
-		*/
-		/** Extensions rendered with an `<audio>` transport instead of a video stage. */
 		const AUDIO_EXTS = [
 			"mp3",
 			"m4a",
@@ -36117,11 +29005,9 @@ window.__ModuleLoader__.load({
 			"oga",
 			"opus"
 		];
-		/** Lowercase extension without its dot; `''` for a path that carries none. */
 		function extOf(path) {
 			return /\.([A-Za-z0-9]+)$/u.exec(path)?.[1]?.toLowerCase() ?? "";
 		}
-		/** Whether this path belongs on the audio transport. */
 		function mediaIsAudio(path) {
 			return AUDIO_EXTS.includes(extOf(path));
 		}
@@ -36158,53 +29044,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/builtins/viewers.tsx
-		/**
-		* The 6 built-in file viewer descriptors (markdown / html / jsonl / image /
-		* media / code), exactly like external plugins register theirs.
-		*
-		* DSH 0.1.7 ships `ui-sidebar-documentpreview`, its own code / spreadsheet /
-		* office / pdf / image / html / markdown / text previews with zoom and
-		* auto-refresh, so this plugin yields every READ-ONLY preview it used to own
-		* and keeps only the surfaces where it is not equivalent:
-		*  - `markdown` — this plugin's own renderer (front matter, embedded HTML
-		*    sanitation, floating TOC), which the user prefers to the host's;
-		*  - `html` — the sandboxed iframe preview, which runs the page's scripts
-		*    (the host's shows it without them);
-		*  - `jsonl` — a record-per-row preview (the host maps `.jsonl` to its JSON
-		*    highlighter but renders it as one long text document) with the JSONL
-		*    editor behind the mode toggle;
-		*  - `image` — raster images: the host viewport zooms, but it has no pixel
-		*    grid and no nearest-neighbour rendering so "100%" really is one image
-		*    pixel per CSS pixel. SVG stays with the host: it is vector artwork;
-		*  - `media` — the bare `<video>` / `<audio>` player on the file route;
-		*  - `code` — the catch-all (`exts: []`, lowest priority) that claims any
-		*    file no other viewer did, and it is an EDITABLE CodeMirror with save —
-		*    the host's equivalents are read-only previews.
-		* The yielded ids (pdf / binary-download) are deliberately NOT registered
-		* here; an external plugin may still claim them through this service. Office
-		* previews (.docx / .xlsx / .pptx) were already not built in — they live in
-		* the recommended office plugin (see plugins-viewers.ts), which registers the
-		* same ids through this service.
-		*
-		* The heavy viewers (the CodeMirror-backed markdown/html/code) render
-		* through {@link lazyChunkComponent} wrappers — their libraries are fetched
-		* only when such a file is first opened (see chunk-loader.ts). The
-		* descriptor metadata (id/exts/priority) is identical either way, so
-		* matching semantics and external-plugin overrides are unaffected; the
-		* `component` wrapper keeps the descriptor contract `(props) => ReactNode`.
-		*
-		* Every viewer carries the declarative settings-surface fields — `title`
-		* and `icon` — so the Side card settings page can render the enable/disable
-		* inventory without hardcoding (eating our own dogfood).
-		*/
-		/**
-		* Lazy wrapper over the chunk-resident viewer component. The `pick`
-		* function is module-level (stable identity — the wrapper effect depends
-		* on it); the cast bridges the chunk exports record to the descriptor prop
-		* shape (the view reads only its own subset of FileViewerProps).
-		*/
 		const LazyTextEditor = lazyChunkComponent("editor", (mod) => mod.TextEditor);
-		/** The 6 built-in file viewer descriptors. */
 		function builtinViewers() {
 			return [
 				{
@@ -36302,13 +29142,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/builtins/index.ts
-		/**
-		* Register all built-in tabs and viewers with the service. Returns a
-		* disposer that unregisters everything (cordis auto-invokes it on fiber
-		* disposal). The `ctx` is threaded into the descriptor factory that needs it
-		* (the bottom terminal's `onClose` probes `ctx.webTerminals` to end the host
-		* process; components read `ctx.betterSidebar` from their props).
-		*/
 		function registerBuiltins(ctx, service, AgentCardBadges) {
 			const disposers = [];
 			for (const tab of builtinTabs(ctx, AgentCardBadges)) disposers.push(service.registerTab(tab));
@@ -36322,37 +29155,18 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/native/guide-ids.ts
-		/**
-		* Identity vocabulary shared by the native tab registration and the start-page
-		* takeover. Kept dependency-free so the catalog and the slot registration can
-		* both use it without importing each other.
-		*/
-		/** The kind the plugin's files window owns (page + file viewer). */
 		const EDITOR_KIND$1 = "editor";
-		/** The built-in page kind this plugin takes over. */
 		const FILES_KIND = "files";
-		/** The prefix of every implementation id this plugin registers natively. */
 		const NATIVE_ID_PREFIX = "bundsh-sidebar:";
-		/** The plugin's implementation id for a descriptor (unique across kinds). */
 		function nativeId(descriptorId) {
 			return NATIVE_ID_PREFIX + descriptorId;
 		}
-		/**
-		* Whether an implementation id is one of this plugin's own native
-		* registrations. The host registry's `entries()` lists EVERY kind in force,
-		* this plugin's included, and the settings inventory must not repeat a type
-		* that already has its own switch.
-		* @param providerId - a registration's implementation id.
-		* @returns true when this plugin registered it.
-		*/
 		function isNativeOwnedId(providerId) {
 			return providerId.startsWith(NATIVE_ID_PREFIX);
 		}
-		/** Stable identity of one host guide card: provider implementation + entry id. */
 		function guideKeyOf(providerId, entryId) {
 			return `${providerId}::${entryId}`;
 		}
-		/** The native identity a Better Sidebar descriptor registers under. */
 		function guideIdentityOfDescriptor(descriptorId) {
 			if (descriptorId === "editor") return {
 				providerId: nativeId(FILES_KIND),
@@ -36365,11 +29179,6 @@ window.__ModuleLoader__.load({
 				kind: descriptorId
 			};
 		}
-		/**
-		* The Better Sidebar descriptor that owns one native guide card, when it is
-		* one of ours. The files takeover is its own registration id but is the
-		* editor descriptor's page.
-		*/
 		function descriptorIdOfGuideEntry(providerId, entryId) {
 			if (providerId === nativeId("files") && entryId === "files") return EDITOR_KIND$1;
 			if (!providerId.startsWith(NATIVE_ID_PREFIX)) return void 0;
@@ -36379,17 +29188,14 @@ window.__ModuleLoader__.load({
 		//#endregion
 		//#region src/client/native/guide-catalog.ts
 		const EMPTY$1 = [];
-		/** A descriptor glyph as a component the guide card can render. */
 		function descriptorIcon(icon) {
 			if (icon === void 0) return void 0;
 			if (typeof icon === "function") return (props) => icon(props.size ?? 16);
 			return () => icon;
 		}
-		/** A descriptor's copy, resolved through the same thunk contract as the guide. */
 		function descriptorTitle(title) {
 			return typeof title === "function" ? title : () => title;
 		}
-		/** Keep localized descriptions live and isolate faulty third-party providers to their own card. */
 		function guideDescription(value) {
 			if (typeof value === "string") return { description: () => value };
 			if (typeof value !== "function") return {};
@@ -36402,14 +29208,6 @@ window.__ModuleLoader__.load({
 				}
 			} };
 		}
-		/**
-		* Merge the live guide cards with every enabled descriptor's synthetic card.
-		*
-		* A disabled Better Sidebar type unregisters its native type, so it vanishes
-		* from the live catalog; the settings/reorder inventory still needs its row so
-		* the switch can turn it back on. These synthetic rows never enter the grid
-		* (the grid receives the live catalog), only the editable inventory.
-		*/
 		function mergeGuideEntries(entries, descriptors, tabsEnabled) {
 			const byKey = new Set(entries.map((entry) => entry.key));
 			const merged = [...entries];
@@ -36434,7 +29232,6 @@ window.__ModuleLoader__.load({
 			}
 			return merged;
 		}
-		/** One registry snapshot, normalized. */
 		function entriesOf$1(registry) {
 			if (registry === void 0) return EMPTY$1;
 			return registry.guide().map((entry) => {
@@ -36451,11 +29248,6 @@ window.__ModuleLoader__.load({
 				};
 			});
 		}
-		/**
-		* Create the catalog and wait for the host registry.
-		* @param ctx - the client context.
-		* @returns the catalog plus the disposer releasing its registry subscription.
-		*/
 		function createNativeGuideCatalog(ctx) {
 			const listeners = /* @__PURE__ */ new Set();
 			let snapshot = EMPTY$1;
@@ -36498,17 +29290,9 @@ window.__ModuleLoader__.load({
 		//#endregion
 		//#region src/client/native/host-tabs.ts
 		const EMPTY = [];
-		/**
-		* The address a page type is opened as. The host mints exactly this for a
-		* kind-opened page (a `multiple` type appends its own id), and a page type's
-		* `title` is the only title a type WITHOUT a guide card has.
-		* @param kind - the type discriminator.
-		* @returns the page address.
-		*/
 		function pageAddress(kind) {
 			return `sidebar://${kind}`;
 		}
-		/** A type's copy, read without letting host code throw out of a render. */
 		function copyOf(read, fallback) {
 			try {
 				const text = read();
@@ -36517,11 +29301,9 @@ window.__ModuleLoader__.load({
 				return fallback;
 			}
 		}
-		/** A page type's title: the address the host opens it as is what its title takes. */
 		function titleOfKind(definition) {
 			return copyOf(() => definition.title(pageAddress(definition.kind)), definition.kind);
 		}
-		/** One registry snapshot, normalized to the foreign types only. */
 		function entriesOf(registry) {
 			if (registry === void 0) return EMPTY;
 			let definitions;
@@ -36550,11 +29332,6 @@ window.__ModuleLoader__.load({
 			}
 			return rows;
 		}
-		/**
-		* Create the catalog and wait for the host registry.
-		* @param ctx - the client context.
-		* @returns the catalog plus the disposer releasing its registry subscription.
-		*/
 		function createHostTabCatalog(ctx) {
 			const listeners = /* @__PURE__ */ new Set();
 			let snapshot = EMPTY;
@@ -36596,50 +29373,9 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/use-session-root.ts
-		/**
-		* The root the explorer and the git panel should use for one session.
-		*
-		* The client session list carries the session HEADER cwd, captured once when
-		* the session started. The HOST is the authority on where the session is
-		* actually working, because it can follow the agent into a linked git worktree
-		* including one belonging to a different repository. Ask the host, prefer
-		* its answer, and re-ask when the window regains focus, when the document
-		* becomes visible again, when a file refresh is requested, and on a slow timer
-		* so a mid-session worktree move is picked up.
-		*
-		* ONE store per `sessionId` (the `ui/git-status.ts` shape: a module-level Map
-		* of slots with `retain()` / `release()` and `useSyncExternalStore`). The host
-		* keeps every visited native tab body mounted, so a per-hook poller meant one
-		* 5 s `session.cwd` POST per live body — three visited tabs on one session
-		* were three requests per tick, and each of those lands in the host's
-		* `activeWorktreeRootOf` (up to four real `git` spawns on a cache miss, whose
-		* TTL is shorter than this cadence). The store therefore runs EXACTLY ONE
-		* timer per session, and only while at least one subscriber reports itself
-		* visible (`visible: false` is what the host hands a parked tab body, and the
-		* sidebar shell passes its own panel-open state). A parked body holds no timer
-		* and issues no request; `document.hidden` pauses the timers the same way.
-		*
-		* A parked body keeps its last answer — releasing the last visible subscriber
-		* stops the timer but does not drop the resolved root, so re-showing a tab
-		* paints the worktree the session was in instead of falling back to the frozen
-		* list cwd. Becoming visible again (a subscriber turning visible, the document
-		* turning visible, or the window regaining focus) refreshes immediately once
-		* instead of waiting for the next tick. Both listeners belong to the store:
-		* the old per-instance `window.focus` listener was added once per mounted hook
-		* and never removed for the life of the page.
-		*
-		* Shared by both client surfaces: the plugin's own sidebar shell
-		* (`sidebar.tsx`) and the native DSH right-sidebar tab body
-		* (`native/tab-adapter.tsx`). They used to disagree — the native body read the
-		* frozen list summary directly, so a host-side worktree change never reached
-		* the file list drawn in the host's own right Sidebar.
-		*/
-		/** How often the host is re-asked while the document is visible. */
 		const SESSION_ROOT_POLL_MS = 5e3;
 		const slots = /* @__PURE__ */ new Map();
-		/** Whether the store's one-shot window/document listeners are attached. */
 		let listening = false;
-		/** The slot of one session, created on first use. */
 		function slotOf(sessionId) {
 			const existing = slots.get(sessionId);
 			if (existing !== void 0) return existing;
@@ -36660,10 +29396,6 @@ window.__ModuleLoader__.load({
 			slot.version += 1;
 			for (const listener of slot.listeners) listener();
 		}
-		/**
-		* Ask the host where the session is working now. A hidden document issues
-		* nothing: the answer would only drive panels nobody can see.
-		*/
 		function fetchSlot(slot) {
 			if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
 			const generation = ++slot.generation;
@@ -36685,15 +29417,9 @@ window.__ModuleLoader__.load({
 			window.clearInterval(slot.timer);
 			slot.timer = void 0;
 		}
-		/** Re-read every session that has at least one visible subscriber. */
 		function refreshVisible() {
 			for (const slot of slots.values()) if (slot.visible > 0) fetchSlot(slot);
 		}
-		/**
-		* Attach the store's listeners once, on the first slot: `focus` and the file
-		* refresh are window events, so per-hook listeners accumulated for the life of
-		* the page (a body that remounts on every session switch added another).
-		*/
 		function attachListeners() {
 			if (listening) return;
 			listening = true;
@@ -36711,25 +29437,16 @@ window.__ModuleLoader__.load({
 				}
 			});
 		}
-		/** One more visible subscriber: the first one owns the timer and re-reads now. */
 		function retain(slot) {
 			slot.visible += 1;
 			if (slot.visible > 1) return;
 			startTimer$1(slot);
 			fetchSlot(slot);
 		}
-		/** One fewer visible subscriber: the last one takes the timer with it. */
 		function release(slot) {
 			slot.visible = Math.max(0, slot.visible - 1);
 			if (slot.visible === 0) stopTimer$1(slot);
 		}
-		/**
-		* Resolve the live workspace root for one session.
-		* @param ctx - client plugin context (owns the session list feed + API).
-		* @param sessionId - the session to resolve; `undefined` resolves to `undefined`.
-		* @param options - `visible: false` parks this caller (no polling).
-		* @returns the host's active root, falling back to the list summary cwd.
-		*/
 		function useSessionRoot(ctx, sessionId, options = {}) {
 			const { visible = true } = options;
 			const summaryCwd = (0, react.useSyncExternalStore)((0, react.useMemo)(() => (listener) => ctx.sessions.list.subscribe(listener), [ctx]), () => sessionId === void 0 ? void 0 : ctx.sessions.list.getSnapshot().byId[sessionId]?.cwd);
@@ -36753,12 +29470,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/changes/changes-chip.tsx
-		/**
-		* `main +12 -4` by the message box: the branch and what is not committed yet. A click opens the Git tab.
-		*
-		* It starts no timer of its own, because it is on screen all the time. It reads when a run ends, when the window comes
-		* back to the front and when the pointer reaches it, and gets every newer answer that another view asked for.
-		*/
 		function registerChangesChip(ctx, store) {
 			function ChangesChip({ sessionId, useSession }) {
 				const session = String(sessionId);
@@ -36834,32 +29545,12 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/service.ts
-		/**
-		* Reserved `exts` values that claim DIRECTORY rows instead of file
-		* extensions: `'folder'` matches a closed directory, `'folder-open'` an
-		* expanded one (`folderIcon(path, open)` resolves them). They are filtered out of
-		* real-extension matching, so a file literally named `x.folder` is NOT
-		* claimed by a folder registration.
-		*/
 		const FOLDER_EXT = "folder";
 		const FOLDER_OPEN_EXT = "folder-open";
-		/** The file name of a path (both separators). */
 		function baseNameOf(path) {
 			const at = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
 			return at === -1 ? path : path.slice(at + 1);
 		}
-		/**
-		* Find the tab type that claims an intercepted external-link URL (v0.13.0+).
-		* Walks the descriptors in REGISTRATION order and returns the first one
-		* that declares `urlTarget` and matches `url`; a throwing predicate is
-		* swallowed (console.error, type skipped) so one broken plugin can never
-		* break the whole link pipeline. The caller passes the ENABLED tab
-		* descriptors (enablement is the caller's prefs domain — filter
-		* `service.getTabs()` through `tabsEnabled` before matching) and falls
-		* back to the built-in browser tab when nothing claims the URL (the
-		* browser never declares `urlTarget` itself, so it can never shadow a
-		* plugin claim).
-		*/
 		function matchUrlTarget(tabs, url) {
 			for (const tab of tabs) {
 				if (tab.urlTarget === void 0) continue;
@@ -36873,55 +29564,7 @@ window.__ModuleLoader__.load({
 				if (claimed) return tab;
 			}
 		}
-		/**
-		* The plugin version this service instance reports. Keep in lockstep with
-		* `package.json`'s version — `tests/service.spec.ts` asserts the pair.
-		*/
 		const SIDEBAR_SERVICE_VERSION = "0.36.0";
-		/**
-		* Monotonic capability list consumers use to gate new API usage (features
-		* are never removed). Each string names a v0.12.0+ capability:
-		* - 'badge': TabDescriptor.badge
-		* - 'tabLifecycle': TabDescriptor.onOpen/onActivate/onClose
-		* - 'updateTab': BetterSidebarService.updateTab
-		* - 'openFile': BetterSidebarService.openFile
-		* - 'targetedOpen': BetterSidebarService.openTab(seed, scope?)
-		* - 'stateSubscription': getSnapshot/subscribeState
-		* - 'tabMeta': SidebarTab.meta (seeds, createTab, updateTab, persistence)
-		* - 'pluginSettings': SidebarSettingsDeclaration.pluginToggles/render
-		* - 'urlTarget' (v0.13.0): TabDescriptor.urlTarget (external-link claims)
-		* - 'settingSelect': SidebarSettingToggle type 'select' (options/multi)
-		* - 'fileIcons' (v0.19.0): registerFileIcon/getFileIcons/matchFileIcon —
-		*   external file-tree icons overriding the built-in glyphs, matched by
-		*   extension (`exts`), exact file name (`names`), or directory name
-		*   (`folderNames`).
-		* - 'rightActions' (v0.25.0): TabDescriptor.rightActions — the active tab's
-		*   right-aligned action area rendered at the tab strip's right end.
-		* - 'settingPatterns': SidebarSettingToggle type 'patterns' (editable
-		*   string-list row, committed as one string[] value).
-		* - 'fileActions' (v0.31.0): registerFileAction/getFileActions — external
-		*   contributions to the file tree's row menu (and, with `row: true`, a
-		*   hover button on the row). The callback is client-side only: the tree
-		*   supplies the entry point and the error strip, the owner does the work.
-		* - 'tabActions' (v0.31.0): registerTabAction/getTabActions — external buttons
-		*   in the editor header (right of save/reload/tree). Same contract as
-		*   `fileActions`: the header supplies the entry point, the owner does the
-		*   work.
-		* - 'treeToolbarActions' (v0.33.0): registerTreeToolbarAction/
-		*   getTreeToolbarActions — external buttons in the file tree's search row
-		*   (right of refresh/sort/upload). A descriptor can flip one cell between
-		*   start and stop through `pressed` / `disabled`, and the same context
-		*   (sessionId/root/visible/now) reaches rendering and `onAction`.
-		* - 'treeDocks' (v0.33.0): registerTreeDock/getTreeDocks — external
-		*   components docked under the file list (below the tree, above the upload
-		*   overlay), mounted with `(sessionId, root, visible)`.
-		* - 'agentCardBadges': registerAgentCardBadge — inline badge content on
-		*   real session cards in the Tasks graph and tree.
-		*
-		* v0.19.0 REMOVED 'floatWindows': the free-window feature is gone (DSH 0.1.5
-		* owns the right column, so the plugin keeps only its bottom workbench).
-		* Consumers must not gate on it any more.
-		*/
 		const SIDEBAR_FEATURES = [
 			"badge",
 			"tabLifecycle",
@@ -36943,7 +29586,6 @@ window.__ModuleLoader__.load({
 			"treeDocks",
 			"agentCardBadges"
 		];
-		/** Run one plugin callback; a throw is logged and never breaks the caller. */
 		function safeCall(fn) {
 			try {
 				fn();
@@ -36951,16 +29593,6 @@ window.__ModuleLoader__.load({
 				console.error("[bundsh-sidebar] plugin callback error:", error);
 			}
 		}
-		/**
-		* Create one BetterSidebar service bound to a store. The service owns the
-		* tab/viewer registries (Map + listener set) and proxies openTab/closeTab
-		* to the store's reducer. One instance per client plugin activation.
-		*/
-		/**
-		* Whether one tab type opts into independent native page occurrences.
-		* @param descriptor - the registered descriptor.
-		* @returns the current flag, evaluating a dynamic predicate.
-		*/
 		function isMultipleTab(descriptor) {
 			const multiple = descriptor.multiple;
 			return typeof multiple === "function" ? multiple() : multiple === true;
@@ -36975,7 +29607,6 @@ window.__ModuleLoader__.load({
 			const treeToolbarActions = /* @__PURE__ */ new Map();
 			const treeDocks = /* @__PURE__ */ new Map();
 			const listeners = /* @__PURE__ */ new Set();
-			/** The native right-Sidebar write face, installed by the client half. */
 			let surface;
 			const notify = () => {
 				for (const fn of [...listeners]) fn();
@@ -36986,16 +29617,6 @@ window.__ModuleLoader__.load({
 					listeners.delete(listener);
 				};
 			};
-			/**
-			* Retire one session's unread mark for a tab type. The argument ORDER is
-			* the service's own `(type, sessionId)` — this is the implementation of
-			* {@link BetterSidebarService.clearUnread} and takes its parameter list
-			* verbatim, so the facade cannot silently swap them.
-			*
-			* Named-session aware on purpose (see {@link SidebarStore.clearUnread}): the
-			* current session publishes the change so both carriers re-render, while a
-			* session that is not on screen is updated in place without waking the shell.
-			*/
 			const clearUnreadFor = (type, sessionId) => {
 				store.clearUnread(type, sessionId);
 			};
@@ -37047,11 +29668,6 @@ window.__ModuleLoader__.load({
 					}
 				};
 			};
-			/**
-			* External actions in render order: `order` ascending, then registration
-			* order (Map insertion is stable, and `Array#sort` is stable, so equal
-			* orders keep the order they registered in).
-			*/
 			const getFileActions = () => Array.from(fileActions.values()).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 			const registerTabAction = (descriptor) => {
 				if (tabActions.has(descriptor.id)) throw new Error(`[bundsh-sidebar] tab action "${descriptor.id}" already registered`);
@@ -37064,7 +29680,6 @@ window.__ModuleLoader__.load({
 					}
 				};
 			};
-			/** External tab actions in render order — same ranking as the file rows. */
 			const getTabActions = () => Array.from(tabActions.values()).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 			const registerTreeToolbarAction = (descriptor) => {
 				if (treeToolbarActions.has(descriptor.id)) throw new Error(`[bundsh-sidebar] tree toolbar action "${descriptor.id}" already registered`);
@@ -37077,7 +29692,6 @@ window.__ModuleLoader__.load({
 					}
 				};
 			};
-			/** External tree toolbar actions in render order — same ranking as the tab header. */
 			const getTreeToolbarActions = () => Array.from(treeToolbarActions.values()).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 			const registerTreeDock = (descriptor) => {
 				if (treeDocks.has(descriptor.id)) throw new Error(`[bundsh-sidebar] tree dock "${descriptor.id}" already registered`);
@@ -37090,7 +29704,6 @@ window.__ModuleLoader__.load({
 					}
 				};
 			};
-			/** External docks in stacking order — top to bottom, same ranking. */
 			const getTreeDocks = () => Array.from(treeDocks.values()).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 			const rankedFileIcons = () => Array.from(fileIcons.values()).sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
 			const matchFileIcon = (path) => {
@@ -37111,7 +29724,6 @@ window.__ModuleLoader__.load({
 				const want = open ? FOLDER_OPEN_EXT : FOLDER_EXT;
 				for (const d of ranked) if (d.exts?.includes(want) === true) return d;
 			};
-			/** Run one registered factory; a throw is logged and returns undefined. */
 			const safeIcon = (d, path, size, open) => {
 				try {
 					return d.icon(path, size, open);
@@ -37322,18 +29934,6 @@ window.__ModuleLoader__.load({
 				if (created !== void 0) safeCall(() => descriptor.onOpen?.(created, callbackScope));
 				else if (activated !== void 0) safeCall(() => descriptor.onActivate?.(activated, callbackScope));
 			};
-			/**
-			* Apply a store mutation in the session it names.
-			*
-			* A session that is not on screen takes the TARGETED channel (`reduceFor`),
-			* the same one a targeted `openTab(seed, scope)` uses: it writes that
-			* session's own state and persists it without touching the published
-			* snapshot. The publishing channel cannot stand in for it — the row is not in
-			* the ACTIVE session's tree, so the reduce is a silent no-op at best, and
-			* patching a same-numbered row of the active session is the other possible
-			* outcome. The active session keeps the publishing path so the shell
-			* re-renders with the new title/path.
-			*/
 			const reduceInSession = (sessionId, reducer) => {
 				if (sessionId === store.getSnapshot().sessionId) store.reduce(reducer);
 				else store.reduceFor(sessionId, reducer);
@@ -37370,11 +29970,8 @@ window.__ModuleLoader__.load({
 					}
 				}
 			};
-			/** The snapshot the store publishes (state/prefs carry the active session). */
 			const getSnapshot = () => store.getSnapshot();
-			/** Store changes: session switch, state mutations, prefs writes. */
 			const subscribeState = (listener) => store.subscribe(listener);
-			/** Patch an open tab's display fields (a missing tab id is a no-op). */
 			const updateTab = (tabId, patch, sessionId) => {
 				if (surface?.update(tabId, patch, sessionId) === true) return;
 				const patchOne = (state) => patchTab(state, tabId, {
@@ -37385,7 +29982,6 @@ window.__ModuleLoader__.load({
 				if (sessionId === void 0) store.reduce(patchOne);
 				else reduceInSession(sessionId, patchOne);
 			};
-			/** Activate an open tab (the tab-bar activation path; fires onActivate). */
 			const activateTab$1 = (tabId, scope) => {
 				const activatedSessionId = scope?.sessionId ?? store.getSnapshot().sessionId;
 				if (activatedSessionId !== void 0) {
@@ -37409,25 +30005,6 @@ window.__ModuleLoader__.load({
 					}
 				}
 			};
-			/**
-			* Open a file in the sidebar editor of `scope`'s session (title defaults
-			*  to the file name; the tab id is path-derived, like the internal
-			*  open-path interception, so distinct files open side by side).
-			*
-			*  The `editor` seed does NOT hard-code the winner (#695): with the native
-			*  surface installed, `openTab`'s native branch turns the path seed into a
-			*  resource address and the HOST's tab registry decides the claiming type —
-			*  a third-party type registered with a more specific pattern (a `.drawio`
-			*  canvas, say) renders its own tab, and the plugin's editor only takes
-			*  files nobody else claims. (This module holds no ctx, so the probe used
-			*  by the tree's own carriers lives in sidebar-file.ts instead.)
-			*
-			*  `options.line` rides the seed's own landing line (#826) and
-			*  `options.lineEnd` arms the landing flash's span through the side channel
-			*  in line-target.ts — the host's resource parameter map declares `line`
-			*  only, and smuggling a second key through host-owned params would work
-			*  exactly until upstream tightened that shape.
-			*/
 			const openFile = (scope, path, title, options) => {
 				if (options?.line !== void 0) armLineEnd(path, options.line, options.lineEnd);
 				openTab({
@@ -37486,12 +30063,6 @@ window.__ModuleLoader__.load({
 				clearUnread: clearUnreadFor
 			};
 		}
-		/**
-		* Apply dedup: if a tab whose `dedupeKey` matches an existing tab of the
-		* same type exists, focus it; otherwise land the tab through `land` (the id
-		* safety net + landing are that reducer's job — not re-implemented here).
-		* `single: true` resolves to the id-key sugar when no explicit key is given.
-		*/
 		function applyDedupe(state, tab, descriptor, land = openTabInBottomPane) {
 			const dedupeKey = descriptor.dedupeKey ?? (descriptor.single === true ? () => descriptor.id : void 0);
 			const key = dedupeKey?.(tab);
@@ -37501,14 +30072,12 @@ window.__ModuleLoader__.load({
 			}
 			return land(state, tab);
 		}
-		/** Find which pane hosts a tab id ('' if none). */
 		function findPaneIdOf(state, tabId) {
 			for (const leaf of allLeaves(state.bottomSplits)) if (leaf.tabs.some((t) => t.id === tabId)) return leaf.id;
 			return state.activePane ?? "";
 		}
 		//#endregion
 		//#region src/client/native/guide-icon.tsx
-		/** Draw the registered icon or the native guide's cube for an entry without one. */
 		function GuideEntryIcon({ icon: Icon }) {
 			if (Icon !== void 0) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Icon, { size: 16 });
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("svg", {
@@ -37525,18 +30094,12 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/** One or two columns for a pane width. */
 		function columnsForWidth(width) {
 			return width >= 520 ? 2 : 1;
 		}
-		/** Normalize a stored row count; anything below one falls back to the default. */
 		function normalizeGuideRows(rows) {
 			return Number.isSafeInteger(rows) && rows >= 1 ? rows : 6;
 		}
-		/**
-		* Sort entries by the stored order. Keys absent from the order follow in their
-		* registration order; keys in the order that no longer exist do not matter.
-		*/
 		function orderGuideEntries(entries, order) {
 			const rank = /* @__PURE__ */ new Map();
 			for (const [index, key] of order.entries()) if (!rank.has(key)) rank.set(key, index);
@@ -37551,17 +30114,6 @@ window.__ModuleLoader__.load({
 				return left.index - right.index;
 			}).map((item) => item.entry);
 		}
-		/**
-		* Move one key one place in an explicit order. The move is a pure function of
-		* the order it is given, so the reorder dialog builds it from the CURRENT
-		* local order (not a render-time snapshot) — two presses inside one render
-		* must accumulate instead of computing the same next array twice (#1339).
-		* @param keys - the full order the move starts from.
-		* @param key - the card to move.
-		* @param delta - -1 for one place up, 1 for one place down.
-		* @returns the next order, or null when the key is absent or the move leaves
-		*   the list.
-		*/
 		function moveGuideEntry(keys, key, delta) {
 			const at = keys.indexOf(key);
 			const to = at + delta;
@@ -37572,15 +30124,6 @@ window.__ModuleLoader__.load({
 			next.splice(to, 0, moved);
 			return next;
 		}
-		/**
-		* Resolve the cards one start page draws.
-		*
-		* Hidden cards are removed before the capacity check, so hiding a card never
-		* creates an artificial overflow. Once the remaining list exceeds the row
-		* budget, ONE slot goes to the "More" card: visible cards are
-		* "capacity - 1", and the rest live in its menu. At the minimum capacity of
-		* one, the page therefore shows the More card alone.
-		*/
 		function computeGuideLayout(entries, options) {
 			const rows = normalizeGuideRows(options.rows);
 			const columns = columnsForWidth(options.width);
@@ -37645,12 +30188,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/native/guide-rows.tsx
-		/**
-		* The maximum-row control shared by the settings section and the guide's
-		* reorder dialog. One implementation keeps the clamping and the commit-on-
-		* blur/Enter behavior identical in both places.
-		*/
-		/** A compact number input that commits on blur or Enter. */
 		function GuideRowsInput({ value, onCommit, label }) {
 			const commit = (raw, input) => {
 				const parsed = Number(raw);
@@ -37675,12 +30212,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/native/guide-order.tsx
-		/**
-		* Shared start-page order editor: the settings section renders the list inline,
-		* the guide's "More" menu renders it inside a dialog. Both act on the same
-		* catalog/order/visibility vocabulary.
-		*/
-		/** The inline order/visibility list. */
 		function GuideOrderList({ entries, hidden, onMove, onToggle }) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 				className: guide_module_css_default.orderList,
@@ -37743,7 +30274,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		/** The order editor opened from the guide's "More" menu. */
 		function GuideOrderDialog(props) {
 			const { open, onClose, entries, hidden, onMove, onToggle, rows, onRows } = props;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(Dialog, {
@@ -37783,36 +30313,14 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/native/guide-prefs.ts
-		/**
-		* Local-first, coalesced writes for the start page's own preferences from the
-		* guide card's "Reorder" dialog. The settings section has its own
-		* revision-guarded queue; this one uses the same revision-free settings route
-		* as the editor's plugin-owned settings.
-		*
-		* The store is the authority for the edit in progress: a press applies before
-		* the next render, a burst of presses becomes ONE wire write, and a reply
-		* never moves the guide fields this dialog owns backwards. A slow settings
-		* route can answer with a document older than the presses it acknowledges —
-		* adopting that document wholesale is what made the rows snap back (#1339).
-		*/
-		/** One wire write per burst of presses; every extra press only re-arms it. */
 		const DEBOUNCE_MS = 200;
 		let queue = Promise.resolve();
-		/** The coalesced patch of the burst waiting out the debounce. */
 		let pending = null;
 		let timer$1 = null;
-		/** Increments on every local write; an older burst's reply is stale. */
 		let generation = 0;
-		/** Whether a wire value is a plain record (the maps the host deep-merges). */
 		function isPlainRecord$1(value) {
 			return value !== null && typeof value === "object" && !Array.isArray(value);
 		}
-		/**
-		* Merge two wire patches the way the host's settings.update merges a plain
-		* object: nested plain objects merge recursively, arrays and scalars replace.
-		* Used to build the burst's one patch AND to keep a nested-map edit from
-		* dropping a sibling key.
-		*/
 		function mergeWirePatch$1(target, patch) {
 			const next = { ...target };
 			for (const [key, value] of Object.entries(patch)) {
@@ -37821,15 +30329,9 @@ window.__ModuleLoader__.load({
 			}
 			return next;
 		}
-		/** Apply one patch over prefs, deep-merging the nested maps this writer sends. */
 		function applyPatch(prefs, patch) {
 			return parsePrefs(mergeWirePatch$1(prefs, patch));
 		}
-		/**
-		* Adopt a write reply without undoing the guide fields this writer owns: the
-		* reply may predate the press that caused it, so the local values stay
-		* authoritative. Everything else in the document is adopted as before.
-		*/
 		function adoptReply(value, local) {
 			return parsePrefs(mergeWirePatch$1(parsePrefs(value), {
 				guideOrder: local.guideOrder,
@@ -37838,7 +30340,6 @@ window.__ModuleLoader__.load({
 				tabsEnabled: local.tabsEnabled
 			}));
 		}
-		/** Persist one patch of start-page preferences. */
 		function writeGuidePrefs(store, patch) {
 			store.setPrefs(applyPatch(store.getPrefs(), patch));
 			generation += 1;
@@ -37861,15 +30362,12 @@ window.__ModuleLoader__.load({
 				});
 			}, DEBOUNCE_MS);
 		}
-		/** Persist the full explicit order. */
 		function saveGuideOrder(store, order) {
 			writeGuidePrefs(store, { guideOrder: [...order] });
 		}
-		/** Persist one card's start-page visibility. */
 		function setGuideEntryHidden(store, key, hidden) {
 			writeGuidePrefs(store, { guideHidden: { [key]: hidden } });
 		}
-		/** Persist one Better Sidebar type's feature switch (the sidebar-content state). */
 		function setGuideEntryEnabled(store, descriptorId, enabled) {
 			const current = store.getPrefs().tabsEnabled;
 			writeGuidePrefs(store, { tabsEnabled: {
@@ -37877,24 +30375,11 @@ window.__ModuleLoader__.load({
 				[descriptorId]: enabled
 			} });
 		}
-		/** Persist the maximum row count. */
 		function saveGuideRows(store, rows) {
 			writeGuidePrefs(store, { guideRows: rows });
 		}
 		//#endregion
 		//#region src/client/native/guide.tsx
-		/**
-		* The plugin's start page: the native guide slot's chain replacement.
-		*
-		* It draws the host's registered guide cards itself so the page can use a
-		* two-column grid, a configurable row budget, and a "More" card. A card is
-		* opened through the guide tab's own actions, exactly like the shipped guide
-		* does, so the guide tab is replaced rather than left behind.
-		*/
-		/**
-		* Menu glyphs sit in a fixed 14px box; some custom icons keep their own
-		*  baseline, so center the SVG explicitly or it rides 2px above the label.
-		*/
 		function menuIcon(icon) {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 				className: guide_module_css_default.menuIcon,
@@ -37902,7 +30387,6 @@ window.__ModuleLoader__.load({
 				children: icon
 			});
 		}
-		/** The terminal card's shell menu: the host's shell catalog, drawn natively here. */
 		function TerminalMenu(props) {
 			const { entry, shellMenu, onOpen } = props;
 			const [open, setOpen] = (0, react.useState)(false);
@@ -37989,7 +30473,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		/** One card in the start-page grid. */
 		function GuideCard(props) {
 			const { entry, onOpen, shellMenu } = props;
 			const description = entry.description?.();
@@ -38025,7 +30508,6 @@ window.__ModuleLoader__.load({
 				}) : null]
 			});
 		}
-		/** The whole start-page grid, including the More card and the order dialog. */
 		function GuideGrid(props) {
 			const { entries, prefs, width, onOpen, onMove, onToggleHidden, onSaveRows, onBrowsePlugins, onCreatePlugin, shellMenu } = props;
 			const inventory = props.inventory ?? entries;
@@ -38073,7 +30555,6 @@ window.__ModuleLoader__.load({
 					icon: menuIcon(/* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconEllipsisOutlineRegular, { size: 14 }))
 				}
 			];
-			/** The grid body; the More anchor is a card-sized Menu trigger. */
 			const moreCard = /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 				className: guide_module_css_default.moreSlot,
 				children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.Menu, {
@@ -38163,7 +30644,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/** Measure the pane width so the grid can choose one or two columns. */
 		function useGuideWidth(ref) {
 			const [width, setWidth] = (0, react.useState)(0);
 			(0, react.useLayoutEffect)(() => {
@@ -38182,7 +30662,6 @@ window.__ModuleLoader__.load({
 			}, [ref]);
 			return width;
 		}
-		/** The chain component registered into the host's guide slot. */
 		function NativeGuide(props) {
 			const { catalog, store, service, shellMenu, onBrowsePlugins, onCreatePlugin, useTabInfo, ctx, sessionId } = props;
 			const entries = (0, react.useSyncExternalStore)(catalog.subscribe, catalog.getSnapshot, catalog.getSnapshot);
@@ -38196,11 +30675,6 @@ window.__ModuleLoader__.load({
 			const width = useGuideWidth(rootRef);
 			const actions = useTabInfo?.()?.tab.actions;
 			const [forkNotice, setForkNotice] = (0, react.useState)(null);
-			/**
-			* The order a reorder press builds on, read at CLICK time. The store is
-			* updated on every press, so two presses inside one render still accumulate
-			* instead of both computing the same next array (#1339).
-			*/
 			const moveOrder = (key, delta) => {
 				const current = store.getPrefs();
 				const next = moveGuideEntry(orderGuideEntries(mergeGuideEntries(cardEntries, service.getTabs(), current.tabsEnabled), current.guideOrder).map((entry) => entry.key), key, delta);
@@ -38289,22 +30763,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/render-boundary.tsx
-		/**
-		* The generic render error boundary for the sidebar tree: a render error in
-		* the wrapped subtree shows a dismissible error strip (retry re-renders the
-		* children) instead of blanking the shell. Used at two scopes:
-		*
-		* - ROOT (index.tsx, `css.boundaryError`): last-resort containment for
-		*   errors in the sidebar shell itself (Workbench, drag layout, …) — a full
-		*   swap keeps the page alive.
-		* - PER-TAB (sidebar.tsx TabContent, `css.tabBoundaryError`): a crashing
-		*   viewer/editor shows a strip inside ITS OWN pane; the workbench shell, the
-		*   other tabs, and the panel itself stay alive (issue #31 — a tab crash
-		*   must never take down the whole sidebar).
-		*
-		* The className prop selects the strip's geometry: the root's full-height
-		* fixed rail vs. the tab's pane-filling block.
-		*/
 		var RenderBoundary = class extends react.Component {
 			state = { error: null };
 			static getDerivedStateFromError(error) {
@@ -38329,21 +30787,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/shell/session-scope.ts
-		/**
-		* The one place a {@link SessionScope} object is built for a component tree.
-		*
-		* A scope is handed to tab bodies, badges, right-actions and the + menu, and
-		* those key memos and effects off it. Building `{ sessionId, cwd }` inline on
-		* every render made every such dependency look changed whenever the sidebar
-		* shell re-rendered, so the same bug kept reappearing one call site at a time
-		* (the tab cell's diff preview re-ran its whole-document rewrite and its
-		* content tab re-issued a whole-file `fs.read`; a badge or an external
-		* plugin's memo would churn the same way).
-		*
-		* Consumers that hand a scope to a tab body must use this; consumers that only
-		* build one to pass INTO an api call (`api.fsRead({ sessionId, cwd }, …)`) do
-		* not — the object never outlives the call there.
-		*/
 		function useSessionScope(sessionId, cwd) {
 			return (0, react.useMemo)(() => sessionId === void 0 ? void 0 : {
 				sessionId,
@@ -38352,25 +30795,11 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/sidechat/path-in-chat.ts
-		/**
-		* Append one absolute path to a session's composer draft.
-		* @param ctx - the client context.
-		* @param sessionId - the session whose draft receives the path.
-		* @param path - the row's absolute path (file or directory).
-		* @returns whether the host accepted the insert.
-		*/
 		function appendPathToConversation(ctx, sessionId, path) {
 			return appendToDraft(ctx, sessionId, path);
 		}
 		//#endregion
 		//#region src/client/sidechat/reference-in-chat.ts
-		/**
-		* Reference one path in the session's conversation draft.
-		* @param ctx - the client context.
-		* @param sessionId - the session whose draft receives the reference.
-		* @param path - the absolute entry path the explorer row carries.
-		* @param isDir - whether the path is a directory (folder mention vs file chip).
-		*/
 		function referenceInChat(ctx, sessionId, path, isDir) {
 			insertWorkspaceReference(ctx, sessionId, path, isDir);
 		}
@@ -38385,63 +30814,17 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/native/tab-adapter.tsx
-		/**
-		* The plugin's side of a native right-Sidebar tab.
-		*
-		* A plugin tab descriptor is one registration in the plugin's own registry
-		* (`ctx.betterSidebar`); this module adapts the native tab record to that
-		* descriptor's component contract. The native surface carries the tab's
-		* record (id, kind, title, content identity, navigation params, lifetime
-		* signal); the plugin's components expect a `SidebarTab` plus the explorer
-		* state the plugin's own layout used to hold — both live here.
-		*
-		* The adapter owns three things the native layout does not carry:
-		*
-		* - a synthetic plugin `SidebarTab` per native tab id, minted from the native
-		*   record + `navigation.params` and kept live across navigations, so a
-		*   component that retitles itself (`updateTab`) or rewrites its path (the
-		*   editor's in-place file switch) keeps working;
-		* - the explorer's expansion/reveal sets live in the per-session state the
-		*   workbench already uses. Native records project both sets, so an explicit
-		*   file reveal reaches existing and newly mounted native files trees;
-		* - the per-kind instance counter behind titles like "Terminal 2".
-		*
-		* Nothing here is a singleton: the registry is created once per client
-		* activation and handed to every registration.
-		*/
-		/** The chip glyph's size: the tab strip's own icon scale. */
 		const CHIP_ICON_SIZE = 16;
-		/** The editor kind: a chip for a file row shows the file's own glyph. */
 		const EDITOR_KIND = "editor";
-		/**
-		* The record key: one native tab id names a tab in EVERY session (the host's
-		* per-session counter restarts at `tab1`), and DSH 0.1.7 keeps visited bodies
-		* mounted through hiding, tab selection and Session switches
-		* (`SidebarRightTabDefinition.keepMounted`). Two sessions' `tab1` are therefore
-		* ALIVE AT THE SAME TIME — a registry keyed by the bare id would hand one
-		* session's tree/scroll/draft state to the other. The seat's session is part
-		* of the record's identity.
-		*/
 		function viewKey(sessionId, id) {
 			return `${sessionId}::${id}`;
 		}
-		/** Whether two expansion sets hold the same paths in the same order. */
 		function samePaths(left, right) {
 			return left.length === right.length && left.every((path, index) => path === right[index]);
 		}
-		/** Create the record registry for one client activation. */
 		function createNativeTabRecords() {
 			const views = /* @__PURE__ */ new Map();
 			const instances = /* @__PURE__ */ new Map();
-			/**
-			* Record key -> the navigation revision whose seed meta was last adopted.
-			*
-			* `meta` has two writers: an opener's navigation and the view itself through
-			* `updateTab`. The native surface re-delivers the SAME navigation on every
-			* render, so adopting the seed unconditionally would let the plugin's own
-			* write be overwritten on the next pass. Only a revision this record has not
-			* adopted yet may seed.
-			*/
 			const navigationRevisions = /* @__PURE__ */ new Map();
 			const listeners = /* @__PURE__ */ new Set();
 			const notify = () => {
@@ -38454,17 +30837,9 @@ window.__ModuleLoader__.load({
 				});
 				notify();
 			};
-			/** The session-state authority (bound through {@link NativeTabRecords.attachStore}). */
 			let store;
-			/** The session's expansion set (absent session = nothing expanded yet). */
 			const expandedOf = (sessionId) => store?.getSessionState(sessionId)?.expanded ?? [];
 			const revealedOf = (sessionId) => store?.getSessionState(sessionId)?.revealed ?? [];
-			/**
-			* Re-read every view's expansion/reveal projection from the session state. Views
-			* that changed get a version bump (which is what re-renders their bodies);
-			* identical sets keep their array identity so the tree's `expanded` prop —
-			* and therefore its load effect — stays stable.
-			*/
 			const syncExpanded = () => {
 				if (store === void 0) return;
 				let changed = false;
@@ -38640,22 +31015,9 @@ window.__ModuleLoader__.load({
 				}
 			};
 		}
-		/** Subscribe a component to its own record's mutations. */
 		function useRecordVersion(records, sessionId, id) {
 			return (0, react.useSyncExternalStore)((listener) => records.subscribe(listener), () => records.versionOf(sessionId, id));
 		}
-		/**
-		* One plugin tab rendered inside the native right Sidebar: the descriptor's
-		* own component with the plugin's props, over a synthetic record minted from
-		* the native tab.
-		*
-		* The record OUTLIVES this component on purpose. `keepMounted` holds a body
-		* mounted through hiding and tab switches, but a Session switch still remounts
-		* it on the host side (measured: `drop`+`mint` for the SAME key inside one
-		* switch), and the reader's exploration state only lives in the record. The
-		* registry therefore keeps it until the tab is closed (`surface.close`) or its
-		* session disappears (`retain`) — see the record registry's own notes.
-		*/
 		function NativeTabBody(props) {
 			const { ctx, store, service, records, descriptorId, useTabInfo } = props;
 			const info = useTabInfo();
@@ -38735,20 +31097,6 @@ window.__ModuleLoader__.load({
 				}
 			}))));
 		}
-		/**
-		* A live tab chip: the type's glyph followed by the synthetic record's title
-		* (the editor rewrites it on an in-place file switch, the side chat on the
-		* thread's first prompt). Without this registration the chip would keep the
-		* title captured when the tab opened.
-		*
-		* The host's tab definition has no icon field — a chip is drawn from the
-		* `title` text alone — but this slot IS the chip's content, so the glyph is
-		* ours to add. Placement follows the plugin's own semantics: an editor tab
-		* with a path shows that file's icon (the same glyph the tree row shows), and
-		* every other tab shows its descriptor's icon. Both ride
-		* `descriptor.icon`, so the workbench strip, the guide capsules and the chip
-		* cannot drift apart.
-		*/
 		function NativeTabTitle(props) {
 			const { records, service, descriptorId, sessionId, paramsOf, useTabInfo } = props;
 			const info = useTabInfo();
@@ -38786,11 +31134,6 @@ window.__ModuleLoader__.load({
 				unread ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(UnreadDot, {}) : null
 			] });
 		}
-		/**
-		* The native chip's unread mark. `role="img"` + a label so the dot is
-		* announced rather than skipped as decoration (the glyph beside it is the
-		* decorative one — `aria-hidden` — while this carries the state).
-		*/
 		function UnreadDot() {
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 				className: tab_adapter_module_css_default.chipUnread,
@@ -38801,29 +31144,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/native/index.ts
-		/**
-		* Extensions DSH's own previews own, and this plugin therefore refuses.
-		*
-		* DSH 0.1.7 grew a real document-preview package (host-side Office→PDF
-		* conversion, a worker-backed spreadsheet table, image/PDF zoom viewports and
-		* per-directory auto-refresh) for exactly these formats, while the plugin's
-		* equivalents are read-only fallbacks. The plugin keeps what the built-in does
-		* NOT do: Markdown through its own renderer, HTML through its sandboxed route
-		* and — through the `code`
-		* catch-all — a genuinely EDITABLE CodeMirror buffer for every text file.
-		*
-		* Refusing here is what hands the address over: `canOpen` returning false
-		* leaves the built-in `text` type (the `fallback` band) as the only claimant.
-		*
-		* The list is exactly the set the host renders — nothing more. Nine extensions
-		* that the host has NO renderer for (`xlsb xlt xltx xltm ots dot dotx avif`)
-		* used to be refused here too, and refusing them turned "the plugin shows a
-		* download panel" into "the host shows 'preview is not available for this file
-		* type yet'" — a dead end. They are claimed again, so the `code` catch-all
-		* takes them to the binary download pane. `fods` stays refused on purpose: the
-		* host's plain-text fallback renders flat ODS XML, which beats a download.
-		* `tests/native-surface.spec.ts` pins both directions of this boundary.
-		*/
 		const HOST_OWNED_EXTS = /* @__PURE__ */ new Set([
 			"xlsx",
 			"xls",
@@ -38837,13 +31157,6 @@ window.__ModuleLoader__.load({
 			"ppt",
 			"pptx"
 		]);
-		/**
-		* Raster image extensions the built-in `image` viewer owns. They are not in
-		* {@link HOST_OWNED_EXTS}, so the editor claims them — but only while a
-		* plugin viewer actually renders them. With the viewer disabled, the address
-		* must fall back to the host preview instead of the code catch-all's download
-		* pane (see the `canOpen` check below).
-		*/
 		const IMAGE_VIEWER_EXTS = /* @__PURE__ */ new Set([
 			"png",
 			"jpg",
@@ -38853,21 +31166,14 @@ window.__ModuleLoader__.load({
 			"bmp",
 			"ico"
 		]);
-		/** Lowercase extension without its dot, or `''` for a dotfile / no extension. */
 		function extensionOf(path) {
 			const name = path.slice(path.lastIndexOf("/") + 1);
 			const dot = name.lastIndexOf(".");
 			return dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
 		}
-		/**
-		* Whether DSH's own preview owns one path.
-		* @param path - the address's decoded path.
-		* @returns true for a {@link HOST_OWNED_EXTS} extension (a dotfile is not one).
-		*/
 		function hostOwnedPath(path) {
 			return HOST_OWNED_EXTS.has(extensionOf(path));
 		}
-		/** Register a type unless another plugin already owns its kind (DSH 0.3.0 rejects a second owner). */
 		function registerTabType(tabs, definition) {
 			let owner;
 			try {
@@ -38881,82 +31187,25 @@ window.__ModuleLoader__.load({
 				throw error;
 			}
 		}
-		/** Whether a registry error says another plugin already owns one tab kind. */
 		function isDuplicateKindError(error, kind) {
 			return error instanceof Error && error.message.includes(`tab kind "${kind}"`) && /already registered|duplicate/i.test(error.message);
 		}
-		/** The descriptor's title text, evaluated fresh for the current locale. */
 		function titleOf(descriptor) {
 			return typeof descriptor.title === "function" ? descriptor.title() : descriptor.title;
 		}
-		/**
-		* The guide fields carrying the descriptor's own description line, evaluated
-		* fresh for the current locale. DSH 0.1.5-rc.1+ renders `description` only
-		* while the guide lists at most 4 entries, and a descriptor that declares
-		* none must reach the host with NO `description` field at all — the host has
-		* no fallback of its own, so an empty string would render as a blank second
-		* line rather than a clean title-only capsule.
-		* @param descriptor - the tab descriptor owning the guide entry.
-		* @returns the `description` field, or an empty object.
-		*/
 		function guideDescriptionOf(descriptor) {
 			const description = descriptor?.description;
 			return description === void 0 ? {} : { description: () => typeof description === "function" ? description() : description };
 		}
-		/**
-		* The guide row's glyph for a descriptor icon (nothing when it has none).
-		* The native guide renders `entry.icon`, so a takeover registered without one
-		* is the only row in the list with a blank leading slot.
-		* @param icon - the descriptor's icon value.
-		* @returns the guide-entry icon fields, or an empty object.
-		*/
 		function guideIconOf(icon) {
 			return typeof icon === "function" ? { icon: (props) => icon(props.size ?? 16) } : {};
 		}
-		/**
-		* The chip title of a file address: its own file name. A resource tab is
-		* identified by its address, so the strip must name the FILE — the
-		* descriptor's title ("Files") would make every open file look identical.
-		* @param address - the native tab's content address.
-		* @returns the file name, or undefined when the address is not a file.
-		*/
 		function fileTitleOf(address) {
 			const parsed = parseFileAddress(address);
 			if (parsed === void 0) return void 0;
 			const segments = (splitTrailingLineSpec(parsed.path)?.path ?? parsed.path).split("/").filter((segment) => segment !== "");
 			return segments.length === 0 ? void 0 : segments[segments.length - 1];
 		}
-		/**
-		* The plugin-side seed a file-address tab carries.
-		*
-		* The path comes from the address, and that is also where a `path:line` spec
-		* the host's markdown grammar left in it has to come off: DSH reads a `#`-less
-		* destination as the file name verbatim, so `[a/b.c](a/b.c:131)` addresses a
-		* file called `b.c:131` and the editor reports it missing (#826). The tab
-		* TITLE is seeded from the same spec, because the host derives it from the same
-		* string and would otherwise label the tab `b.c:131`.
-		*
-		* The LINE rides along in the same seed. DSH's own `#L131` form already
-		* arrives as `navigation.params.line` (the host parses it and sends it down),
-		* so seeding it here is what makes both spellings land on the same row — see
-		* {@link NativeTabParams.line}. The range end and the column are deliberately
-		* dropped: {@link splitTrailingLineSpec} parses them, and a start line is all
-		* the editor has anywhere to put a cursor.
-		*
-		* `base` is where an address-relative path is resolved, and it must be the
-		* base the ADDRESS was built with — the session's stored header cwd, see
-		* `src/client/address-base.ts` — never the tab body's worktree root. Without
-		* it the seed stays relative and every downstream reader (the viewer's
-		* `fs.read`, the editor, the directory watch) re-bases it on the ACTIVE
-		* worktree: a chat link to `<repo>/frontend/.worktrees/wt/a.md` arrives as
-		* `frontend/.worktrees/wt/a.md` and is joined onto the worktree root a second
-		* time (#947), or silently reads the same-named file of another checkout
-		* (#950). Omitted (a caller with no session context) keeps the historical
-		* relative seed.
-		* @param info - the native tab record the body is drawing.
-		* @param base - the address's own base, when the caller knows it.
-		* @returns the seed, or `undefined` when the tab is not a file address.
-		*/
 		function fileParamsOf(info, base) {
 			const address = parseFileAddress(info.tab.contentId);
 			if (address === void 0) return void 0;
@@ -38969,20 +31218,6 @@ window.__ModuleLoader__.load({
 				line: spec.line
 			};
 		}
-		/**
-		* Run one registration disposer, reporting a failure instead of propagating
-		* it: releasing a registration must never mask the error being handled, and
-		* one broken entry must not leave the others registered.
-		*
-		* A release failure is logged, NOT routed through `reportFailure` (the visible
-		* diagnostic strip), on purpose: both callers run while the surface is being
-		* taken down — the drop loop and the seat teardown — where a strip would just
-		* be noise, and an id that really stays taken cannot hide anyway: the next
-		* registration attempt for it goes through the strip as
-		* `register … error: … already registered`.
-		* @param dispose - the disposer to run.
-		* @param what - the registration's name, for the log line.
-		*/
 		function disposeSafely(dispose, what) {
 			try {
 				dispose();
@@ -38990,16 +31225,10 @@ window.__ModuleLoader__.load({
 				console.error(`[bundsh-sidebar] ${what} release failed:`, error);
 			}
 		}
-		/** Cordis refuses effects on a context whose plugin is already unloading. */
 		function isInactiveContextError(error) {
-			return typeof error === "object" && error !== null && error.code === "INACTIVE_EFFECT";
+			const code = typeof error === "object" && error !== null ? error.code : void 0;
+			return code === "NOT_LIVE" || code === "DISPOSED";
 		}
-		/**
-		* Register the plugin's tabs into the native right Sidebar and keep them in
-		* step with the plugin's own registry and settings.
-		* @param deps - client context, the plugin store/service, and the records.
-		* @returns a disposer unregistering everything.
-		*/
 		function registerNativeSurface(deps) {
 			const { ctx, store, service, records, reportFailure, diagnostics, guideCatalog, hostTabs } = deps;
 			records.attachStore(store);
@@ -39080,16 +31309,6 @@ window.__ModuleLoader__.load({
 					const address = parseFileAddress(info.tab.contentId);
 					return address !== void 0 && address.scope === "session" ? address.sessionId : void 0;
 				};
-				/**
-				* Register the body + chip-title slots for one native implementation id.
-				*
-				* A slot registration can fail long after the TYPE registration succeeded
-				* (`ctx.effect` on a context that is already inactive, i.e. during a
-				* plugin reload/disposal), so the disposers are collected as they are
-				* handed out and the partial set is released on the way out: the caller
-				* must be able to roll its type registration back WITHOUT losing track of
-				* a slot that did register.
-				*/
 				const registerSlots = (id, injected, params) => {
 					const disposers = [];
 					try {
@@ -39120,7 +31339,6 @@ window.__ModuleLoader__.load({
 					}
 					return disposers;
 				};
-				/** One descriptor's native type + body + title, as one disposable. */
 				const registerDescriptor = (descriptor) => {
 					const id = nativeId(descriptor.id);
 					const isEditor = descriptor.id === EDITOR_KIND$1;
@@ -39175,7 +31393,6 @@ window.__ModuleLoader__.load({
 						disposeSafely(disposeType, `native tab type "${id}"`);
 					};
 				};
-				/** One `files`-kind takeover: the plugin's explorer under the built-in kind. */
 				const registerFilesKind = (editor) => {
 					const id = "bundsh-sidebar:files";
 					const disposeType = tabs.register({
@@ -39210,7 +31427,6 @@ window.__ModuleLoader__.load({
 						disposeSafely(disposeType, `native tab type "${id}"`);
 					};
 				};
-				/** Bring the live registrations in line with the registry + the settings. */
 				const sync = () => {
 					syncGuide();
 					const wanted = /* @__PURE__ */ new Map();
@@ -39275,67 +31491,23 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/right-panel-open.ts
-		/**
-		* 宿主右侧面板当前是否**展开**。
-		*
-		* 插件不拥有右侧栏（那是宿主 `ui-sidebar-right` 的地盘，插件只往里投 tab 类型与
-		* tab 体），所以没有服务端的开关可读；宿主把状态打在自己的角落控件上：
-		*
-		* - **收起**时该座位是 `[data-sidebar-right-expand]`（aria-label「Open right sidebar」）；
-		* - **展开**时那个属性整个消失，同一座位换成 `[data-sidebar-right-toggle]`
-		*   （aria-label「Collapse right sidebar」），旁边还并排着 Split / Fullscreen。
-		*
-		* 两个条件都要求，是为了让**失败方向安全**：宿主哪天改了命名，这里读成 `false`
-		* （= 不隐藏），按钮照旧出现、位置由 {@link ./dock-fallback.tsx} 的让位逻辑兜住；
-		* 而不是读成「永远展开」把按钮永久藏掉。
-		*
-		* **全模块只有一份答案、一条表**（v0.25 的稳态开销治理）：早先每个消费者各建一条
-		* 500ms 的表、各做两趟全文档 `querySelectorAll`（本文件 + `dock-fallback.tsx` 共两条），
-		* 与挂载了多少个消费者成正比。现在订阅者只是引用计数——0 → 1 才起表并立刻读一次，
-		* 1 → 0 就停表；消费者再多也只有一条表。
-		*
-		* **页面不可见时表本身不存在**（不是「tick 进来再早退」）：隐藏的页面没有要服务的
-		* 版面，`visibilitychange` 回到可见时才立刻读一次并重新起表。
-		*/
-		/** 复核间隔：与备用入口的位置对齐同一节拍（500ms）。 */
 		const POLL_MS$1 = 500;
-		/** 共享的展开态答案；所有消费者读同一份。 */
 		let open = false;
-		/** 当前订阅者；0 → 1 起表（并立刻读一次），1 → 0 停表。 */
 		const listeners = /* @__PURE__ */ new Set();
-		/** 全模块**唯一**的定时器：消费者再多也只有这一条。 */
 		let timer;
-		/** 真实浏览器里的 document；SSR / 极端环境缺席。 */
 		function pageDocument() {
 			return typeof document === "undefined" ? void 0 : document;
 		}
-		/** 页面是否可见（document 缺席时按可见处理，与旧行为一致）。 */
 		function pageVisible() {
 			const doc = pageDocument();
 			return doc === void 0 || doc.visibilityState !== "hidden";
 		}
-		/** 读一次宿主角落控件：这个元素**可见**才算数（见 {@link readRightPanelOpen}）。 */
 		function isVisible(element) {
 			const rect = element.getBoundingClientRect();
 			if (rect.width <= 0 || rect.height <= 0) return false;
 			const style = getComputedStyle(element);
 			return style.visibility !== "hidden" && style.display !== "none";
 		}
-		/**
-		* 读取一次宿主右侧面板的展开态。
-		*
-		* **判据必须是「可见」，不能只是「在不在 DOM 里」**：实测宿主把两个角落控件都
-		* 放在文档里（落屏时 `[data-sidebar-right-expand]` 与 `[data-sidebar-right-toggle]`
-		* 各 1 个、面板明明已经展开），只有**可见性**才区分得开——展开时可见的是
-		* Collapse（`data-sidebar-right-toggle`），收起时可见的是 Open（`data-sidebar-right-expand`）。
-		* 早先按「属性在不在」判定会一直读成「没展开」，按钮于是照旧出现在宿主编簇旁边。
-		*
-		* **先问「收起态」再问「展开态」**：收起时可见的是 Open 控件（`expand`），一旦量到它
-		* 就能立刻返回 `false` —— 展开态那批 toggle 一次都不用碰，而它们在 DOM 里始终存在，
-		* 量它们纯属白做。只有当 expand 全都不可见时才轮到 toggle（`true` = 至少一个可见）。
-		* 两趟各是一趟循环，不建临时数组，也不对没参与判定的元素读布局。
-		* @returns 展开时为 true；`document` 缺席（SSR/极端环境）时为 false。
-		*/
 		function readRightPanelOpen() {
 			const doc = pageDocument();
 			if (doc === void 0) return false;
@@ -39344,7 +31516,6 @@ window.__ModuleLoader__.load({
 			for (const element of doc.querySelectorAll("[data-sidebar-right-toggle]")) if (isVisible(element)) return true;
 			return false;
 		}
-		/** 读一次并广播——答案没变时连 `open` 都不动（订阅者的 setState 会自然 bail out）。 */
 		function publish() {
 			const next = readRightPanelOpen();
 			if (next === open) return;
@@ -39356,7 +31527,6 @@ window.__ModuleLoader__.load({
 			clearInterval(timer);
 			timer = void 0;
 		}
-		/** 起表；页面不可见时**不建表**（不是建了再早退）。 */
 		function startTimer() {
 			if (timer !== void 0) return;
 			if (!pageVisible()) return;
@@ -39386,21 +31556,11 @@ window.__ModuleLoader__.load({
 				pageDocument()?.removeEventListener("visibilitychange", onVisibilityChange);
 			};
 		}
-		/**
-		* 首帧同步读取（与旧实现同为渲染期读一次）：可见时读一次并更新共享缓存，但不广播——
-		* 渲染期不能触发别人的更新，其他消费者各自的 state 会在下一次 tick 或订阅时对齐。
-		* 页面不可见时直接用缓存，一次版都不量。
-		*/
 		function primeOpen() {
 			if (!pageVisible()) return open;
 			open = readRightPanelOpen();
 			return open;
 		}
-		/**
-		* 跟踪宿主右侧面板的展开态。
-		* @returns 展开时为 true（首帧同步读取，之后由模块级共享 poller 每 500ms 复核；
-		*  订阅者归零即停表，页面隐藏期间不起表）。
-		*/
 		function useRightPanelOpen() {
 			const [isOpen, setIsOpen] = (0, react.useState)(primeOpen);
 			(0, react.useEffect)(() => subscribe(setIsOpen), []);
@@ -39408,36 +31568,9 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/session-phase.ts
-		/**
-		* 会话相位的客户端读取（issue #698 / #623）。
-		*
-		* blank 会话里宿主不渲染会话头，插件的会话头入口随之不可达；客户端据此在输入区渲染
-		* 备用入口，并在会话脱离 blank（发出第一条消息）后退场、把入口还给会话头。
-		*
-		* 判定来自插件 host 半区的只读路由（与会话对象同源），**不做任何 DOM 探测**。
-		* 轮询策略：仅在 blank 期间重取——首次 1s，相位没变则退避（×1.5，上限 5s）；翻转为非 blank
-		* （发出第一条消息）即停止；路由/宿主不支持时按非 blank 降级（入口留在会话头，行为与今天一致）。
-		*
-		* 两条稳态约束（v0.25 的稳态开销治理）：
-		* - **页面不可见时不发请求**（隐藏的标签页没有要服务的相位），回到可见时由
-		*   `visibilitychange` 立刻补一次；
-		* - **值没变就不写 state**：相位对象每次都是新的 JSON，无条件 `setPhase(next)` 会让
-		*   一个开着不管的 blank 会话每秒重渲染一次。只有 `blank` 真的翻转才提交。
-		*/
-		/** 首次与「刚回到前台」的轮询间隔：用户刚发出第一条消息时入口要尽快退场。 */
 		const POLL_MS = 1e3;
-		/** 相位没变时的退避上限：开着不管的 blank 会话每 5s 才探一次（原先恒为 1s）。 */
 		const MAX_POLL_MS = 5e3;
-		/** 每次「没变」把间隔乘以这个系数，直到 {@link MAX_POLL_MS}。 */
 		const BACKOFF = 1.5;
-		/**
-		* 跟踪一个会话的 blank 相位。
-		*
-		* 自调度（setTimeout）而不是 setInterval：上一次请求落地后才排下一次；页面隐藏时**不挂任何定时器**，
-		* 回到可见（或窗口重新获得焦点）立刻补一次并把间隔重置回 {@link POLL_MS}。
-		* @param sessionId - 当前会话（undefined 时不读取，返回 undefined）。
-		* @returns 相位；尚未读到时为 undefined（调用方应视为非 blank，先不渲染备用入口）。
-		*/
 		function useSessionPhase(sessionId) {
 			const [phase, setPhase] = (0, react.useState)(void 0);
 			const pushedRef = (0, react.useRef)(void 0);
@@ -39461,7 +31594,6 @@ window.__ModuleLoader__.load({
 					done = true;
 					clear();
 				};
-				/** 只有 `blank` 真的翻转才提交（见 pushedRef 的注释）。 */
 				const push = (next) => {
 					const previous = pushedRef.current;
 					if (previous !== void 0 && previous.blank === next.blank) return;
@@ -39535,45 +31667,11 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/shell/dock-fallback.tsx
-		/**
-		* 空白会话专用的底部工作台开关（issue #698 / #623 / #989）。
-		*
-		* blank 会话里宿主不渲染会话头，本插件挂在 `header.utilities` 的入口随之不可达；
-		* 这里把同一个开关以 `position: fixed` 放到宿主「Open right sidebar」按钮的**左侧紧邻**
-		* （按该按钮的 rect 对齐，随窗口 resize 与 500ms 周期重对齐）。宿主右侧面板展开时
-		* 那个座位搬进面板内部，入口改锚**面板左缘**——blank 会话里它是唯一一个入口，
-		* 展开态藏掉就等于「先开右栏就再也打不开底部工作台」（#989，与 #1053 同一口径）。
-		*
-		* **重对齐的周期表只在入口真的渲染时存在**（v0.25 的稳态开销治理）：正常会话里本组件
-		* 返回 `null`，而 `measure()` 的让位走查要做命中测试——表挂在早退之前时，一个看不见的
-		* 入口会一直烧着这些测量。窗口 resize 监听则是常驻的（见下面的两个 effect）。
-		*
-		* **相位不足以判定互斥**：相位是每 1s 轮询来的，而会话头的入口由宿主在它认为合适的
-		* 时机渲染，两者之间必然有窗口；相位读取失败时还会按「非 blank」降级，一个从未成功
-		* 读到的会话可能一直停在 blank。而两套入口在版面上是**同一个位置**——真同时在场就是
-		* 精确重叠成一团。所以除了相位，再加一条与相位无关的兜底：**会话头那套入口只要真的
-		* 在 DOM 里，备用入口就让位**（`data-dsh-bottom-toggle` 不在 `[data-dsh-dock-fallback]`
-		* 内的那个）。
-		*/
-		/** 按钮尺寸与宿主展开按钮一致（28px），间距 8px。 */
 		const BUTTON_SIZE = 28;
 		const GAP = 8;
-		/** 让位时的搜索步长（像素）：够细以免跨过窄芯片，够粗以免几百次命中测试。 */
 		const STEP_PX = 4;
-		/** 周期重对齐间隔：与宿主角落控件出现的时机无关，500ms 足够跟上版面漂移。 */
 		const REALIGN_MS = 500;
-		/** 让位走查的步数上限：100 步 × 4px = 400px。 */
 		const MAX_RETREAT_STEPS = 100;
-		/**
-		* 整个槽位是否空着——**必须采样多个点**。
-		*
-		* 只测中心点是不够的：槽位宽 28px，中心空着不代表左右两边不压着邻居
-		* （实测中心判空、box 却压在 Split/Fullscreen 上）。这里沿水平方向采 5 个点，
-		* 全部未被占才算空。
-		* @param left - 槽位左边（视口坐标）。
-		* @param top - 槽位上边（视口坐标）。
-		* @returns 整格都空时为 true。
-		*/
 		function slotFree(left, top, size) {
 			const cy = top + size / 2;
 			for (const dx of [
@@ -39585,31 +31683,10 @@ window.__ModuleLoader__.load({
 			]) if (slotOccupied(left + dx, cy)) return false;
 			return true;
 		}
-		/** 超过这个宽度就认为它是「背景板」而不是占位控件（不透明整行容器不算占位）。 */ /** 超过这个宽度就认为它是「背景板」而不是占位控件（不透明整行容器不算占位）。 */
 		const MAX_OCCUPANT_W = 300;
-		/**
-		* 会话头那套入口现在是否在 DOM 里（备用入口自身不算）。
-		* @returns 只要存在一个不在 `[data-dsh-dock-fallback]` 里的
-		*  `[data-dsh-bottom-toggle]` 就为 true。
-		*/
 		function headerEntryPresent() {
 			return [...document.querySelectorAll("[data-dsh-bottom-toggle]")].some((element) => element.closest("[data-dsh-dock-fallback]") === null);
 		}
-		/**
-		* 该槽位是否被宿主的东西占着。
-		*
-		* **用命中测试，不猜宿主的 DOM 形状**：早先的版本把「占位」定义成
-		* `button, [role="button"]`，而右侧栏的**页签芯片**未必是这两者——于是页签一多，
-		* 让位会在芯片上停下来（tab 多的时候位置就错）。`elementsFromPoint` 直接把该点下面
-		* 的整摞元素交出来，芯片、图标、文字都跑不掉，与宿主用什么标签、什么类名无关。
-		*
-		* 判定为「占着」的条件：这一摞里存在一个**不透明**或**可交互**的元素（我们自己的
-		* 外壳、`html`/`body` 除外）。只负责排版的透明容器（会话头的 titleRow、面板的
-		* tabStrip 外框等）不算。
-		* @param cx - 槽位中心 x（视口坐标）。
-		* @param cy - 槽位中心 y（视口坐标）。
-		* @returns 被占时为 true。
-		*/
 		function slotOccupied(cx, cy) {
 			if (typeof document.elementsFromPoint !== "function") return slotOccupiedByRect(cx, cy);
 			return document.elementsFromPoint(cx, cy).some((element) => {
@@ -39621,25 +31698,9 @@ window.__ModuleLoader__.load({
 				return background !== "" && background !== "transparent" && background !== "rgba(0, 0, 0, 0)";
 			});
 		}
-		/**
-		* 命中测试缺席时（jsdom）的占位判定：拿同排宿主按钮的 rect 做相交测试。
-		* 真实浏览器不会走这条路径（见 {@link slotOccupied}）。
-		* @param cx - 槽位中心 x（视口坐标）。
-		* @param cy - 槽位中心 y（视口坐标）。
-		* @returns 被占时为 true。
-		*/
 		function slotOccupiedByRect(cx, cy) {
 			return [...document.querySelectorAll("button, [role=\"button\"]")].filter((element) => !element.hasAttribute("data-dsh-bottom-toggle")).map((element) => element.getBoundingClientRect()).filter((box) => box.width > 4 && box.height > 4).some((box) => cx > box.left - GAP / 2 && cx < box.right + GAP / 2 && cy > box.top && cy < box.bottom);
 		}
-		/**
-		* 右侧栏展开时的锚点：**面板自身的左缘**（而不是面板里面那簇角落控件）。
-		*
-		* 展开态下宿主的 Split / Fullscreen / Collapse 搬进了右栏面板内部（实测
-		* `分栏@1334 / 全屏@1370 / 收起@1406`，面板左缘 792）。锚在那簇控件左侧会落在面板里、
-		* 盖住面板内容；锚在面板左缘则落在**会话头那一行的右端空位**上——正是收起态入口的
-		* 同一列（收起态实测 1364，展开态 756），视觉上始终「贴着右侧栏的左边」。
-		* @returns 视口坐标下的 top/left；面板不可量时返回 undefined（调用方退回旧锚点）。
-		*/
 		function panelEdge() {
 			const rect = firstVisibleRect("[data-sidebar-right-panel]");
 			if (rect === void 0) return void 0;
@@ -39649,42 +31710,12 @@ window.__ModuleLoader__.load({
 				left: rect.left - GAP - BUTTON_SIZE
 			};
 		}
-		/**
-		* 第一个**真的占版面**的匹配元素的 rect（不可见的保留副本一律跳过）。
-		* @param selector - 宿主元素的稳定 data 属性选择器。
-		* @returns 可见 rect；一个都没有时 undefined。
-		*/
 		function firstVisibleRect(selector) {
 			for (const element of document.querySelectorAll(selector)) {
 				const rect = element.getBoundingClientRect();
 				if (rect.width > 0 && rect.height > 0) return rect;
 			}
 		}
-		/**
-		* 量本按钮应放的 top/left：贴在宿主「右侧栏角落控件」的**左侧空位**上。
-		*
-		* 三件事都不能靠猜：
-		*
-		* 1. **锚点要认控件的两种形态**——右侧栏关闭时它带 `data-sidebar-right-expand`，
-		*    打开时该属性整个消失、同一座位换成 `data-sidebar-right-toggle`。只认前者会落到
-		*    视口兜底坐标（`innerWidth - 44`），而那里正是宿主自己的角落按钮群。展开态改用
-		*    {@link panelEdge}（见那里的理由）。
-		* 2. **让位不能让一个固定偏移**——宿主的角落控件是肩并肩一簇（实测打开态：
-		*    `Split@2094 / Fullscreen@2130 / Collapse@2166`，各 28px、间隔 8px）。只往左挪
-		*    `GAP + BUTTON_SIZE` 正好落在**下一个**按钮上（实测精确压住 Fullscreen 28x28px）。
-		* 3. **占位与否要真的去问页面**——见 {@link slotOccupied}：页签芯片会把那一排填满，
-		*    按角色筛元素是筛不干净的。
-		*
-		* 因此这里从锚点左侧起逐像素左移，取**最近的一个真的空着**的槽位。走查是**有界**的：
-		* 最多 {@link MAX_RETREAT_STEPS} 步（400px）——真实的宿主编簇只有几个 28px 按钮，退过
-		* 400px 说明整排都被占着，而每一步都要采样 5 个点做命中测试，不封顶的走查（旧值 400 步）
-		* 会把一次 tick 变成上千次命中测试。走查有两条下限：macOS 桌面壳的标题栏左侧是系统窗口
-		* 按钮（红绿灯，约 88px），原生控件不会出现在命中测试栈里，所以那条下限必须显式保留；
-		* 若下限之上仍无空位，接受与宿主内容重叠——空白会话没有别的底部工作台 opener，宁可叠
-		* 内容也不叠系统控件、更不能把唯一入口藏掉。
-		* @param expanded - 宿主右侧面板是否展开（展开态锚面板左缘，见 {@link panelEdge}）。
-		* @returns 视口坐标下的 top/left。
-		*/
 		function measure(expanded) {
 			const anchored = expanded ? panelEdge() : void 0;
 			const rect = document.querySelector("[data-sidebar-right-expand], [data-sidebar-right-toggle]")?.getBoundingClientRect();
@@ -39755,16 +31786,9 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/layout-push.ts
-		/**
-		* Size written to `--dsh-sidebar-height`. The conversation column (output +
-		* composer) must keep at least {@link CONVERSATION_MIN} of the viewport after
-		* the bottom workbench claims height; a closed workbench pushes 0. The right
-		* column belongs to DSH's native Sidebar, so this shell pushes no width.
-		*/
 		function finiteNonNegative(value) {
 			return Number.isFinite(value) ? Math.max(0, value) : 0;
 		}
-		/** Compute the live layout-push height for the bottom workbench. */
 		function bottomPushHeight(input) {
 			if (!input.open) return 0;
 			const viewportHeight = finiteNonNegative(input.viewportHeight);
@@ -39773,39 +31797,10 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/right-panel-fullscreen.ts
-		/**
-		* 宿主右侧面板是否处于**全屏**，镜像到 `<body>` 的
-		* `data-dsh-sidebar-fullscreen`。
-		*
-		* 这条状态早先直接写在 CSS 里：`body:has([data-sidebar-right-panel="fullscreen"])
-		* .bottomPanel`。语义没错，代价错：`:has()` 的失效集合只能**向上**标脏，而 body
-		* 是任何一次 DOM 变更的祖先，于是流式输出的每一帧都要重新求值这条规则、并把
-		* `.bottomPanel` 的后代重新匹配一遍 —— 单次 DOM 变更的样式重算被抬到 40-51ms
-		* （issue #1365 实测；同一页面删掉 `:has()` 规则后 1.6-4.2ms）。layout.css 当年
-		* 因为同样的原因把 `:has()` 换成了 `[data-dsh-center-col]` 标签，这里走同一条路。
-		*
-		* 镜像而不自建状态：宿主的 `data-sidebar-right-panel` 是**唯一权威**（普通态
-		* `"push"`、全屏态 `"fullscreen"`，被保留的会话还会留下不可见的副本）。本模块
-		* 只镜像当前会话的面板；会话或面板归属未知时仍按全屏标记判断。
-		*
-		* 观察面刻意只取**属性变更**：`attributeFilter` 在事件产生前就过滤掉其它属性，
-		* 别的属性再怎么变都不产生回调。进入/退出全屏正是宿主在同一个面板元素上翻属性
-		* 值，这是唯一的热路径。面板元素的整体挂载/卸载不在观察面上 —— 宿主为保留的
-		* 会话保留面板副本（实测元素不随会话切换消失）；真要漏一次，下一次属性变更或
-		* 插件重新激活时的初次读取会纠正它。
-		*/
-		/** 宿主面板的态属性（普通态 `push`、全屏态 `fullscreen`）。 */
 		const HOST_PANEL_ATTR = "data-sidebar-right-panel";
 		const HOST_SESSION_ATTR = "data-sidebar-right-session";
-		/** 全屏态选择器：与原 `body:has(...)` 规则的参数逐字一致。 */
 		const FULLSCREEN_SELECTOR = `[${HOST_PANEL_ATTR}="fullscreen"]`;
-		/** 本模块写到 `<body>` 上的标签（sidebar.module.css 据此收起工作台）。 */
 		const FULLSCREEN_BODY_ATTR = "data-dsh-sidebar-fullscreen";
-		/**
-		* 读一次宿主面板的全屏态并同步到 `<body>`。`<body>` 缺席（SSR、极端环境）
-		* 时什么都不做。
-		* @returns 当前是否全屏。
-		*/
 		function syncRightPanelFullscreen(ownerSessionId) {
 			const body = typeof document === "undefined" ? null : document.body;
 			if (body === null) return false;
@@ -39818,10 +31813,6 @@ window.__ModuleLoader__.load({
 			else body.removeAttribute(FULLSCREEN_BODY_ATTR);
 			return fullscreen;
 		}
-		/**
-		* 开始把宿主的全屏态镜像到 `<body>`：立刻读一次，此后只在该属性变化时重读。
-		* @returns 拆掉观察者并抹掉自己写的标签（侧栏卸载 / 插件停用时调用）。
-		*/
 		function installRightPanelFullscreenFlag(getOwnerSessionId) {
 			const doc = typeof document === "undefined" ? void 0 : document;
 			if (doc === void 0) return () => {};
@@ -39846,25 +31837,11 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/tab-content-memo.ts
-		/**
-		* True when the cell may skip a re-render (all render-affecting fields
-		*  unchanged). Callback/context identities are deliberately ignored: their
-		*  captured dependencies are stable or covered by the compared fields
-		*  (onReferenceFile → sessionId/cwd, onSubagentJump/onToggleDir → stable
-		*  refs/closures, onOpenDiff → paneId).
-		*/
 		function tabContentCompare(prev, next) {
 			return prev.tab === next.tab && prev.paneId === next.paneId && prev.sessionId === next.sessionId && prev.cwd === next.cwd && prev.visible === next.visible && prev.expanded === next.expanded && prev.revealed === next.revealed && prev.localeRevision === next.localeRevision && prev.tabsVersion === next.tabsVersion;
 		}
 		//#endregion
 		//#region src/client/shell/tab-content.tsx
-		/**
-		* The tab-content cell + the + menu builder, extracted from sidebar.tsx
-		* (behavior identical): one memoized cell dispatches a tab to its registry
-		* descriptor's component, and buildNewTabOptions derives the + menu rows
-		* from the same registry.
-		*/
-		/** Render the content of one tab (dispatched by type). */
 		const TabContent = (0, react.memo)((props) => {
 			const { tab, sessionId, cwd, expanded, revealed, onToggleDir, onReferenceFile, onAddToConversation, ctx, store, visible, onSubagentJump, onOpenDiff } = props;
 			const scope = useSessionScope(sessionId, cwd);
@@ -39891,13 +31868,6 @@ window.__ModuleLoader__.load({
 				onSubagentJump
 			}));
 		}, tabContentCompare);
-		/**
-		* The + menu options for the current state, driven by the tab registry.
-		* Hidden tabs (editor/diff) never show; `available` returning false shows
-		* a disabled row instead of hiding the option.
-		* Tabs the user disabled in the side card settings are filtered out
-		* entirely — re-enabling them is the settings page's job.
-		*/
 		function buildNewTabOptions(state, ctx, scope) {
 			const service = ctx.get("betterSidebar");
 			if (service === void 0) return [];
@@ -39910,52 +31880,15 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/center-column.ts
-		/**
-		* Anchor selector for the DSH AppFrame conversation slot host: the conversation
-		* renders under the root-scoped keyed `main` slot (ConversationPanel ->
-		* `renderSlot('main.conversation')`), which the slot host marks with
-		* `data-slot="main.conversation"`.
-		*/
 		const CENTER_COLUMN_SELECTOR = "#root [data-slot=\"main.conversation\"]";
-		/** Last full DOM validation for each center-column node. Weak keys avoid leaks. */
 		const validatedAt = /* @__PURE__ */ new WeakMap();
-		/**
-		* The html-style watcher is an HMR/layout resync signal. Remember the last
-		* fingerprint per document so a style change can bypass the connected-node
-		* fast path immediately, without requiring Sidebar to run a second locator.
-		*/
 		const documentStyleState = /* @__PURE__ */ new WeakMap();
-		/**
-		* From the matched conversation slot host, walk up through transparent slot
-		* hosts to the real column: DSH slot hosts render with `display: contents`,
-		* so on alpha.2 the `main.conversation` host (and any further keyed slot
-		* wrappers above it) contributes no box, and the center column is the first
-		* ancestor whose computed display is NOT `contents`.
-		*/
 		function columnOfSlotHost(host) {
 			const view = host.ownerDocument.defaultView;
 			let node = host.parentElement;
 			while (node !== null && (view?.getComputedStyle(node).display ?? "") === "contents") node = node.parentElement;
 			return node;
 		}
-		/**
-		* Resolve the AppFrame center column while keeping streaming mutations cheap.
-		*
-		* Sidebar intentionally keeps both recovery mechanisms that predate #403:
-		* the `#root` subtree MutationObserver catches boot/HMR DOM swaps, and the
-		* 1.5s interval is a last-resort safety net for interleavings no observer is
-		* guaranteed to see (#248). The expensive part was letting every scheduled
-		* locate scan `#root` with querySelector at streaming-token cadence.
-		*
-		* Once a connected column is cached, normal calls therefore reuse it without
-		* a document query. A full query is still forced when either:
-		* - the cached node disconnects;
-		* - `<html style>` changes (the existing HMR/layout resync signal); or
-		* - 1.5s has elapsed since the last full validation (the safety-net cadence).
-		*
-		* This preserves recovery semantics while bounding whole-tree selector work
-		* to low-frequency validation instead of chat mutation frequency.
-		*/
 		function resolveCenterColumn(current, options = {}) {
 			const doc = options.document ?? current?.ownerDocument ?? document;
 			const now = (options.now ?? Date.now)();
@@ -39980,26 +31913,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/use-center-column.ts
-		/**
-		* Center-column tracking (extracted from sidebar.tsx, behavior identical):
-		* the bottom workbench spans ONLY the app shell's center column ("squeezes
-		* the agent output area") — it starts at the app sidebar's right edge and
-		* ends at the details column's left edge. Measured directly from the
-		* AppFrame's center column DOM (center-column.ts anchors on the conversation
-		* slot host — `main.conversation` on DSH 0.1.5-alpha.2+, `conversation` on
-		* alpha.1 — and walks up the transparent `display: contents` slot hosts to
-		* the column; layout.css's center column) so the workbench tracks the
-		* column's real horizontal edges. A frame that never appears keeps the
-		* initial zero-size fallback (the panel renders at 0 width until measured).
-		* The rect lives in a REF (not state): reacting per frame with setState
-		* re-renders the whole Sidebar (every mounted tab) at animation cadence —
-		* the visible toggle jank (#315). measureCenter writes the bottom panel's
-		* edges directly (same DOM-write pattern as applyDrag) with zero React
-		* work; while the bottom panel is closed it skips layout reads entirely,
-		* and while the host marks the frame `[data-animating]` it debounces the
-		* ResizeObserver measurement until the transition settles. `centerMeasured`
-		* flips ONCE to gate the hidden→visible first-paint fallback.
-		*/
 		function useCenterColumn(bottomRef, bottomOpen) {
 			const centerRectRef = (0, react.useRef)({
 				left: 0,
@@ -40140,98 +32053,12 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/use-host-feeds.ts
-		/**
-		* Host-feed subscriptions (extracted from sidebar.tsx, behavior identical):
-		* the WebSocket push (agent opens) and the session-list / job-list driven
-		* auto-activation triggers (subagent, background jobs, topology
-		* jump-back). All of it reacts to the host's live feeds for the CURRENT
-		* session; the sidebar shell only consumes the returned jump-back ref.
-		*/
-		/**
-		* Application-level heartbeat interval (ms) for the agent-opens socket. The
-		* browser WebSocket API cannot emit protocol-level pings and an idle socket
-		* carries no bytes at all, so a load balancer's idle/send timeout closes it
-		* (ALB: 60 s by default, 300 s ceiling). A data frame well below those
-		* thresholds keeps the connection alive; the host registers no `message`
-		* listener, so an unknown frame is ignored.
-		*/
 		const HEARTBEAT_INTERVAL_MS = 2e4;
-		/** Heartbeat payload: `kind` is not file/folder/url, so the host ignores it. */
 		const HEARTBEAT_FRAME = "{\"kind\":\"ping\"}";
-		/** First reconnect delay (ms); doubles per consecutive failure. */
 		const RECONNECT_BASE_MS = 2e3;
-		/** Ceiling for the exponential reconnect backoff (ms). */
 		const RECONNECT_MAX_MS = 3e4;
-		/**
-		* Subagent auto-open debounce (ms). The host delivers a new child's origin
-		* and its title in SEPARATE frames: a Side Chat thread's first visible
-		* frame still shows a fallback title (no 'Side: ' prefix), so an immediate
-		* 0→N decision mistakes it for a genuine subagent and pops the task page.
-		* The trigger therefore re-evaluates against the live snapshot once the
-		* title frame has had time to land.
-		*/
 		const AUTO_OPEN_DEBOUNCE_MS = 500;
-		/**
-		* How long a conversation's activity has to STAY settled before the column
-		* the background auto-activation opened is handed back (ms). The grace window
-		* is what keeps a burst of work — a job that ends and a subagent that starts
-		* a moment later — from folding the column between two waves.
-		*/
 		const AUTO_COLLAPSE_IDLE_MS = 3e3;
-		/**
-		* Activate the Tasks page (the `subagent` tab type) in DSH's native right
-		* Sidebar — the landing the two auto-open switches promise: the right column
-		* IS the sidebar the user means, while the plugin's own bottom workbench only
-		* serves its own flows (its `+` menu and the first-expansion terminal). Every
-		* other open in this plugin already lands there, so a `target: 'bottom'` here
-		* puts the Tasks page in the bottom bar instead.
-		*
-		* A background activation must not take over a narrow viewport: below 768px
-		* the host draws that column FULLSCREEN, so the tab is placed and the column
-		* is put back to collapsed — parked, waiting behind the expand control,
-		* instead of covering the chat. The host expands on every open
-		* (`openContent` plans `setExpanded(true)`) and offers no option to suppress
-		* it, hence the read-then-restore pair: both commits land in one React batch,
-		* so the column never renders the intermediate state. The viewport is read
-		* when the activation FIRES (the debounced subagent trigger included), so a
-		* resize while arming is honoured.
-		*
-		* A background activation must not replace the page the reader is on either,
-		* on ANY viewport: the host's open focuses what it opens, so "activate" means
-		* "take the column over", and doing that while the reader is in a document
-		* (a file, a diff, a side chat) throws their page out of view on every new
-		* subagent / background job — the one thing a DELAYED trigger may never do.
-		* The gate is the wide-viewport twin of the park below and asks the same
-		* question — is the column in use? — of the same session: a COLLAPSED column
-		* shows nothing, so its tabs may be re-pointed freely (that is where the two
-		* switches still land, and where the narrow park keeps them), while an
-		* EXPANDED one showing a page other than the Tasks page is in use and is left
-		* alone. A column already on the Tasks page is re-focused in place as before
-		* (single-instance semantics make it a no-op).
-		*
-		* Leaving it at that would DROP the event: the page the background work
-		* belongs to must still be created, it just may not take the column over.
-		* So a gated activation opens the same page with `reveal: false` — the host
-		* places the tab without focusing it (`openContent`'s `revealIfOpened: false`
-		* suppresses exactly the focus op; the page kind has no focus path of its own,
-		* and re-opening a page that IS already there is a focus either way, which is
-		* precisely what the gate refuses) — and marks the tab type unread, which is
-		* the dot the reader follows to it later. The two halves are one change:
-		* without the dot the tab would be created invisibly, and without the open
-		* there would be nothing for the dot to point at.
-		*
-		* @param ctx - the client context (`ctx.sidebarRight` + `ctx.betterSidebar`).
-		* @param store - the plugin store (the unread dot lives in the session state).
-		* @param sessionId - the session the feed reports the activity for.
-		* @param options.background - `true` for background activity (refuses a
-		*   column the reader is using, parks on narrow viewports); `false` for the
-		*   explicit topology jump-back, which is a user gesture and always leaves the
-		*   column as the host expanded it.
-		* @returns the column this activation OPENED and may therefore hand back
-		*   later (the opt-in auto-collapse), or `undefined` when the plugin owns
-		*   nothing here: a gated (dot-only) activation, a narrow park, a jump-back,
-		*   or a column the reader had already expanded.
-		*/
 		function activateTasksPage(ctx, store, sessionId, options) {
 			const column = ctx.get("sidebarRight");
 			const onScreen = mountedSessionId(ctx) === sessionId;
@@ -40264,36 +32091,12 @@ window.__ModuleLoader__.load({
 		}
 		function useHostFeeds(feeds) {
 			const { ctx, store, sessionList, sessionId } = feeds;
-			/**
-			* The column the background auto-activation opened and has not handed back
-			* yet, plus the opt-in that governs whether it ever will. State (not a ref)
-			* because the deadline effect below must re-run when ownership is taken at
-			* an otherwise identical render.
-			*/
 			const [autoCollapseTarget, setAutoCollapseTarget] = (0, react.useState)();
 			const autoCollapseEnabled = store.getPrefs().autoCollapseAfterIdle;
 			const ownedTarget = (0, react.useRef)(autoCollapseTarget);
 			(0, react.useEffect)(() => {
 				ownedTarget.current = autoCollapseTarget;
 			}, [autoCollapseTarget]);
-			/**
-			* Agent opens push: subscribe to the host's `sidebar_open` requests for
-			* this session (the model actively opens a file / folder / HTTP(S) page).
-			* The host pushes one JSON request per open; the sidebar routes it to the
-			* matching built-in tab: a file opens in the editor (per-path dedupe), a
-			* folder opens a file window whose tree is rooted at the folder
-			* (`meta.dir`), and a URL opens in DSH's own browser tab type. The effect
-			* owns the connection for as long as the session is shown: an application
-			* heartbeat keeps an idle socket alive past a load balancer's idle/send
-			* timeout, and a dropped socket reconnects forever with a bounded
-			* exponential backoff. A connection that stays up (or delivers a frame) ends
-			* the consecutive-failure series, so unrelated drops never accumulate into a
-			* permanent stop. The host queue keeps undelivered requests and replays them
-			* on the first attach, so a refresh or a session switch lands the opens the
-			* model queued while no view was connected.
-			* While the side-card setting is off, pushes are ignored as a defensive
-			* gate — the host already unregisters the tool and drains the queue.
-			*/
 			(0, react.useEffect)(() => {
 				if (sessionId === void 0) return;
 				let socket = null;
@@ -40368,41 +32171,6 @@ window.__ModuleLoader__.load({
 				ctx,
 				store
 			]);
-			/**
-			* Subagent auto-activation: the moment the current conversation spawns its
-			* FIRST direct subagent (a 0 → N transition on the list feed), the "auto
-			* open" pref is on, and the Tasks tab type is enabled in settings, activate
-			* the Tasks page in DSH's native right Sidebar. Single-instance semantics
-			* focus an existing tab in place; a new tab lands in that column and is
-			* never duplicated. Landing it EXPANDS the column on wide viewports, while
-			* a narrow viewport (where the host draws that column fullscreen) parks the
-			* tab instead of taking the screen over — see {@link activateTasksPage},
-			* which also refuses a column the reader has expanded onto another page.
-			* Switching to a session that already has subagents never triggers — its
-			* baseline starts at the current count — so a deliberate layout is never
-			* fought.
-			*
-			* MOBILE: while the viewport is narrow (the plugin's own bracket), the
-			* `mobileNoAutoOpen` preference suppresses this takeover entirely — on a
-			* phone the Tasks page costs the whole screen, and the reader has not asked
-			* for it. The viewport is read when the trigger FIRES, like the park gate.
-			*
-			* SETTINGS: the store starts on the schema defaults, where BOTH auto-open
-			* switches are ON, and only learns the user's values once the boot settings
-			* read lands. Until then this trigger refuses to act
-			* (`store.isPrefsReady()`): a remote / tablet client can spend seconds on
-			* that read, and a session-list transition inside the window used to pop the
-			* Tasks page open although the switch was OFF (#923 — measured on a 1024 px
-			* tablet with no gesture). The transition is DROPPED, not replayed: after the
-			* read lands it no longer describes new work.
-			*
-			* The decision is DEBOUNCED (AUTO_OPEN_DEBOUNCE_MS): a Side Chat thread
-			* is also a subagent-origin child, and its 'Side: ' title lands one frame
-			* after its origin — an immediate check would misread that first frame as
-			* a new subagent and pop this page on every thread creation. The timer
-			* re-evaluates the ORIGINAL baseline against the live snapshot; by then
-			* the title filter (isSideThreadSummary) sees the settled label.
-			*/
 			const listBaselineRef = (0, react.useRef)(void 0);
 			const autoOpenPendingRef = (0, react.useRef)(null);
 			(0, react.useEffect)(() => {
@@ -40440,38 +32208,6 @@ window.__ModuleLoader__.load({
 				if (pending !== null) window.clearTimeout(pending.timer);
 				autoOpenPendingRef.current = null;
 			}, [sessionId]);
-			/**
-			* Job auto-activation: the moment a NEW background job appears for the
-			* current conversation (a job id the previous read of its list lacked), the
-			* auto-open pref is on, and the Tasks tab type is enabled, activate the Tasks
-			* page that contains the background-jobs section — in DSH's native right
-			* Sidebar, expanded on wide viewports and parked on narrow ones exactly like
-			* the subagent trigger ({@link activateTasksPage}, which leaves a column the
-			* reader has expanded onto another page untouched). Unlike that trigger
-			* (0 → N only), ANY new job id triggers: the agent may start several jobs in
-			* one session, and each should surface.
-			*
-			* MOBILE: `mobileNoAutoOpen` suppresses this one too on a narrow viewport
-			* (one switch for both triggers — a phone should not be taken over by either
-			* kind of background work).
-			*
-			* SETTINGS: like the subagent trigger, this one refuses to act until the boot
-			* settings read has landed (`store.isPrefsReady()`) — the store's seed
-			* defaults have `autoOpenJobs` ON, and a tablet / remote client sits on them
-			* for seconds while the settings route answers (#923). The event is dropped,
-			* not replayed.
-			*
-			* The roster is PUSHED by the host's own client jobs service: one
-			* reference-counted `watchRows` stream for the current session replaces the
-			* 3s `jobs.list` poll this used to run. A fresh page load never triggers —
-			* the FIRST frame only arms the baseline — and a deployment without the
-			* jobs service leaves the baseline unarmed, so the first roster that does
-			* arrive is never mistaken for new work.
-			*
-			* `detectNewJob` also compares against the moment the watch STARTED: the
-			* first frame of a session that already had running jobs must not surface
-			* them as new work.
-			*/
 			const jobsService = (0, react.useMemo)(() => clientJobs(ctx), [ctx]);
 			const jobsSnapshot = useJobsSnapshot(jobsService);
 			const jobBaselineRef = (0, react.useRef)(void 0);
@@ -40510,18 +32246,6 @@ window.__ModuleLoader__.load({
 				store,
 				ctx
 			]);
-			/**
-			* Topology jump-back: clicking a subagent node on the Subagent page calls
-			* the official `openSubagent`, which switches the sidebar to that child
-			* session's OWN layout (a fresh child session defaults to the explorer).
-			* The README contract says the Subagent page must stay open with the jumped
-			* node highlighted — so once the current session becomes the recorded jump
-			* target, re-open the Tasks page on top of the child's layout, in DSH's
-			* native right Sidebar. This one is an explicit user gesture, so it always
-			* takes the host's expansion (no narrow-viewport parking). Only this node
-			* click arms the flag, so switching to a subagent session by any other means
-			* keeps that session's own layout untouched.
-			*/
 			const subagentJumpRef = (0, react.useRef)(void 0);
 			(0, react.useEffect)(() => {
 				const pending = subagentJumpRef.current;
@@ -40558,20 +32282,6 @@ window.__ModuleLoader__.load({
 				autoCollapseEnabled,
 				sessionId
 			]);
-			/**
-			* Auto-collapse (opt-in): the column {@link activateTasksPage} opened for
-			* background activity is handed back once THIS conversation's own activity
-			* has settled — no live job and no running direct subagent — and has stayed
-			* settled for the whole grace window. The deadline is computed OUTSIDE the
-			* effect: a push about another session must not restart the timer, while a
-			* push about this one (a fresh job, a subagent starting) clears it.
-			*
-			* The timer re-verifies everything it can: the reader may have switched
-			* sessions, turned the opt-in off, started more work, or taken the column
-			* over (another tab, a float, a manual collapse — which is theirs to keep).
-			* Only the dock pane still showing the tab this activation opened is ever
-			* folded, and the tab itself stays open, so nothing is lost by folding.
-			*/
 			const autoCollapseIdle = autoCollapseTarget !== void 0 && isSessionActivityIdle(sessionList, autoCollapseTarget.sessionId, jobsSnapshot.rows[autoCollapseTarget.sessionId]);
 			(0, react.useEffect)(() => {
 				if (autoCollapseTarget === void 0) return;
@@ -40608,17 +32318,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/tab-bar.tsx
-		/**
-		* The tab strip of one pane: tabs capped at 160px (ellipsized),
-		* overflow scrolls horizontally, a close button per tab, a four-way split
-		* button cluster, and the + menu that opens new tabs (explorer / git). Tabs
-		* are draggable; dropping onto another tab inserts before it, dropping on the
-		* strip background appends to this pane. Right-clicking a tab opens the tab
-		* context menu (close / close others / close to the left / close to the
-		* right / close all — every close scoped to this pane — plus reveal the
-		* right-clicked tab's file in the OS file manager).
-		*/
-		/** Drag payload for tab moves (HTML5 DnD dataTransfer). */
 		const TAB_DRAG_TYPE = "application/x-dsh-tab";
 		function serializeDrag(payload) {
 			return JSON.stringify(payload);
@@ -40632,7 +32331,6 @@ window.__ModuleLoader__.load({
 				return null;
 			}
 		}
-		/** Global tab-drag flag: PDF iframes become non-interactive synchronously. */
 		function setTabDragging(active) {
 			if (active) document.body.setAttribute("data-dsh-tab-dragging", "");
 			else document.body.removeAttribute("data-dsh-tab-dragging");
@@ -40946,34 +32644,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/workbench.tsx
-		/**
-		* The split-pane workbench: renders the recursive split tree. A split lays
-		* children out row- or column-wise with draggable dividers (fractional
-		* sizes); a leaf renders its tab strip plus the active tab's content.
-		*
-		* Splitting is VSCode-style DRAG-TO-EDGE, not buttons: while dragging a tab
-		* over a pane, a drop overlay shows five zones — four edges (left/right/up/
-		* down) that split the pane with the tab in a fresh leaf, and the center
-		* that merges the tab into the pane. The tree and all operations live in
-		* state.ts; this file is pure presentation over them.
-		*/
-		/**
-		* One divider: pointer-capture drag translating px deltas into fractions.
-		* Deltas are incremental — each move reports the displacement since the
-		* previous move — because the store adds every reported delta to the pane
-		* sizes; a cumulative (since-pointer-down) delta would be re-added on each
-		* move and the divider would run away from the cursor.
-		*
-		* The moves are BATCHED per frame (createFrameBatcher): a pointer stream
-		* fires faster than the display refresh, and applying each move is a store
-		* reduce that re-renders both workbenches (terminals, editors, trees) per
-		* event — the visible drag lag on slower CPUs (#315). The batch accumulates
-		* the incremental deltas in a ref and applies the summed fraction at most
-		* once per frame; the sum equals what the per-event application would have
-		* produced (the reducer clamps each application, and at a settled position
-		* a clamped sum is clamped to the same boundary), so the result is
-		* indistinguishable at rest and at most one frame behind the cursor.
-		*/
 		function Divider(props) {
 			const { dir, onResize } = props;
 			const last = (0, react.useRef)({
@@ -41018,7 +32688,6 @@ window.__ModuleLoader__.load({
 				}
 			});
 		}
-		/** Map a pointer position inside a pane to the VSCode drop zone (25% edges). */
 		function zoneAt(event, pane) {
 			const rect = pane.getBoundingClientRect();
 			if (rect.width === 0 || rect.height === 0) return "center";
@@ -41030,11 +32699,6 @@ window.__ModuleLoader__.load({
 			if (y > .75) return "down";
 			return "center";
 		}
-		/** The icon of one openable type card (mirror of the + menu options). */
-		/**
-		* An empty pane's welcome cards: the openable types as cards, clicked to
-		* open (instead of a bare "this pane is empty" message).
-		*/
 		function PaneEmptyCards(props) {
 			const { newTabOptions, onNewTab } = props;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
@@ -41051,7 +32715,6 @@ window.__ModuleLoader__.load({
 				}, option.id))
 			});
 		}
-		/** A leaf: tab strip + active content + VSCode-style drop target for tabs. */
 		function LeafView(props) {
 			const { leaf, newTabOptions, actions, onNewTab, renderTab, getTabIcon, getTabBadge, getTabRightActions, onRevealInFileManager, isTabUnread } = props;
 			const [dropZone, setDropZone] = (0, react.useState)(null);
@@ -41131,7 +32794,6 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
-		/** Recursive node renderer. */
 		function NodeView(props) {
 			const { node, state, newTabOptions, actions, onNewTab, renderTab, getTabIcon, getTabBadge, getTabRightActions, onRevealInFileManager, isTabUnread } = props;
 			if (node.kind === "leaf") return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(LeafView, {
@@ -41178,12 +32840,6 @@ window.__ModuleLoader__.load({
 				})] }, child.id))
 			});
 		}
-		/**
-		* The workbench: the split tree filling the sidebar body. `tree` selects
-		*  which tree renders (the right panel's by default; the bottom panel passes
-		*  `state.bottomSplits` — the actions route by pane id, so one action set
-		*  serves both).
-		*/
 		function Workbench(props) {
 			const { state, tree, newTabOptions, actions, onNewTab, renderTab, getTabIcon, getTabBadge, getTabRightActions, onRevealInFileManager, isTabUnread } = props;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
@@ -41205,63 +32861,17 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/sidebar.tsx
-		/**
-		* The sidebar shell: ONE surface — the bottom workbench docked to the
-		* conversation column.
-		*
-		* DSH 0.1.5 owns the right column: its native Sidebar hosts every tab type
-		* this plugin registers (client/native/), so this shell renders no right
-		* panel of its own. What remains plugin-owned is the bottom workbench: it
-		* spans ONLY the AppFrame's center column (the agent output area), from the
-		* app shell's own left sidebar to the details column's left edge, so neither
-		* sidebar gives up any position. Its height drags from its top edge, and the
-		* expand/collapse control is a header button registered into DSH's
-		* `conversation.session.header.utilities` list slot
-		* (sidebar/bottom-toggle.tsx) — the header's right corner belongs to the
-		* native sidebar's own expand control.
-		*
-		* The panel is mounted inside the unified panel host — a fixed,
-		* viewport-sized containing block ([data-dsh-panel-host]) appended to
-		* document.body — instead of a fixed-position element, so a desktop shell's
-		* intermediate wrapper transforms can never hijack its containing block.
-		* The whole layout lives in the per-session store, so switching
-		* conversations swaps the workbench.
-		*
-		* The shell binds the workbench actions to the store and dispatches tab
-		* content to the views. New tabs come from the + menu (explorer / git;
-		* editors open from the explorer).
-		*/
-		/**
-		* OS file drags over the sidebar belong to the sidebar, not to the chat:
-		* DSH's composer (InputBar) listens for file drags on the DOCUMENT and
-		* answers with a full-screen "drop image here" mask plus image intake on
-		* drop. The panel host swallows the whole event quartet —
-		* enter/over/leave/drop — so the region is a black hole to that document
-		* listener. All four must be stopped: InputBar keeps an enter/leave depth
-		* counter, and a leave that escapes without its matching enter unbalances
-		* the count (this was the full-screen mask flickering over the sidebar).
-		* The conversation column keeps DSH's native overlay and intake untouched;
-		* gated on the 'Files' type so in-app drags (tab reorder, split zones)
-		* propagate exactly as before.
-		*/
 		function swallowOsFileDrag(event) {
 			if (!(event.dataTransfer?.types.includes("Files") ?? false)) return;
 			event.preventDefault();
 			event.stopPropagation();
 		}
-		/** The four drag events a file drag must never carry past the panel host. */
 		const osFileDragShield = {
 			onDragEnter: swallowOsFileDrag,
 			onDragOver: swallowOsFileDrag,
 			onDragLeave: swallowOsFileDrag,
 			onDrop: swallowOsFileDrag
 		};
-		/**
-		* Append one user-space stylesheet (preset or custom CSS) as a tagged
-		* `<style>` element. The tag attribute carries the source identity so the
-		* running configuration is inspectable in DevTools; the returned tag is
-		* removed by the caller's effect cleanup.
-		*/
 		function injectUserCss(attr, id, cssText) {
 			const tag = document.createElement("style");
 			tag.setAttribute(attr, id);
@@ -41316,7 +32926,7 @@ window.__ModuleLoader__.load({
 			const dirtyRevision = (0, react.useSyncExternalStore)(subscribeEditorDirty, () => editorDirtyRevision());
 			(0, react.useEffect)(() => {
 				const onBeforeUnload = (event) => {
-					if (dirtyCount() === 0) return;
+					if (dirtyCount() === 0 && !hasUnstoredDrafts()) return;
 					flushDraftBackups();
 					event.preventDefault();
 					event.returnValue = "";
@@ -41363,29 +32973,10 @@ window.__ModuleLoader__.load({
 				draggingRef
 			]);
 			const clampHeight = (height) => Math.min(Math.max(120, Math.round(height)), Math.max(120, window.innerHeight - 280));
-			/**
-			* Single writer for the layout-push variable: the app shell gives up the
-			*  workbench's height while it is open (0 while collapsed) through
-			*  layout.css's margin on the center column. Every size change — drag
-			*  frames and committed state — flows through here so the push never
-			*  forks between paths. The right column is DSH's native Sidebar, so no
-			*  width is written.
-			*/
 			const writeGeometry = (height) => {
 				document.documentElement.style.setProperty("--dsh-sidebar-height", `${height}px`);
 			};
-			/**
-			* Last height a drag actually applied to the DOM (updated by applyDrag).
-			*  When a pointer stream dies without any position info (issue #247: an
-			*  ultra-fast flick whose release events carried no usable coordinates),
-			*  the abort path adopts this instead of rolling back to the pre-drag
-			*  value — the DOM's current size is the only truthful record left.
-			*/
 			const lastDragHeight = (0, react.useRef)(null);
-			/**
-			* Apply a drag height to the DOM without touching React state or the
-			*  store. The layout push rides the shared writer (writeGeometry).
-			*/
 			const applyDrag = (height) => {
 				lastDragHeight.current = height;
 				bottomRef.current?.style.setProperty("height", `${height}px`);
@@ -41406,10 +32997,6 @@ window.__ModuleLoader__.load({
 					}
 				});
 			};
-			/**
-			* Flush any pending drag write and stop scheduling (the store commit on
-			*  pointer up applies the final clamped values).
-			*/
 			const stopDragScheduling = () => {
 				if (dragFrame.current !== null) {
 					cancelAnimationFrame(dragFrame.current);
@@ -41417,16 +33004,6 @@ window.__ModuleLoader__.load({
 				}
 				pendingDrag.current = null;
 			};
-			/**
-			* Finalize the drag on pointer up: flush the LAST drag frame to the DOM
-			* synchronously, then commit the SAME clamped value to the store. A fast
-			* release cancels the rAF before it ran — without the flush the DOM would
-			* sit at the pre-drag size until React re-renders with the committed
-			* value, and a value that never made it into a move handler would never
-			* be applied at all. The measurement pause ends here too: the center
-			* column is re-measured BEFORE the committed re-render lands, so the
-			* panel's React-rendered edges already reflect the new height.
-			*/
 			const commitDrag = (height) => {
 				stopDragScheduling();
 				applyDrag(height);
@@ -41434,34 +33011,7 @@ window.__ModuleLoader__.load({
 				measureCenter();
 				store.reduce((s) => setBottomHeight(s, height));
 			};
-			/**
-			* Set once a drag's pointerup handler commits — premature capture loss
-			*  (pointercancel / lostpointercapture without pointerup) must then be told
-			*  apart from a normal release.
-			*/
 			const dragCommitted = (0, react.useRef)(false);
-			/**
-			* Abort a drag whose pointer stream was interrupted (pointercancel, or
-			* capture lost before pointerup): no pointerup will arrive, so without
-			* this the dragging state would stick true and center-column measurement
-			* would stay paused forever — the panel freezes at stale edges and stops
-			* tracking layout changes.
-			*
-			* A FAST release is the common trigger: browsers merge pointermove bursts,
-			* and an ultra-fast flick can cancel the stream before ANY move lands.
-			* The commit order is therefore: the LAST KNOWN dragged size (the rAF
-			* pending value) first, then the interrupting event's own pointer
-			* position (only pointercancel is trusted to carry coordinates —
-			* lostpointercapture's coordinates are not guaranteed, so the handlers
-			* pass the event only from pointercancel), and finally the size the drag
-			* last APPLIED to the DOM (lastDragHeight). A drag that produced none of
-			* those (pure down+up at the same spot) commits the store's own height —
-			* a no-op, never an explicit rollback (issue #247).
-			*
-			* Every commit path marks the drag committed, so the interrupt
-			* double-fire (pointercancel → lostpointercapture) cannot commit once
-			* and then roll the same drag back.
-			*/
 			const abortDrag = (reset, event) => {
 				if (dragCommitted.current) return;
 				const pending = pendingDrag.current;
@@ -41546,42 +33096,14 @@ window.__ModuleLoader__.load({
 				ctx,
 				shellScope
 			]);
-			/**
-			* The explorer's @-reference button. The token is spelled against the
-			* host-confirmed workspace root (see `referenceInChat`), directories as a
-			* complete plain-text folder mention so DSH's folder decoration and
-			* completion keep working, files as a structured chip like the native `@`
-			* picker. Resolves the session-scope ctx, the conversation input service
-			* and the workspace snapshot at click time; a missing service or an
-			* unresolved workspace degrades to a logged no-op, never a crash. Defined
-			* above the no-session early return — a hook must never sit behind a
-			* conditional return (React counts hooks per render).
-			*/
 			const referenceInChat$1 = (0, react.useCallback)((path, isDir) => {
 				if (sessionId === void 0) return;
 				referenceInChat(ctx, sessionId, path, isDir);
 			}, [ctx, sessionId]);
-			/**
-			* The explorer's row-menu "add to conversation": append the row's absolute
-			* path to this session's composer draft as plain text (see
-			* `path-in-chat.ts` for why it is not an `@` chip). Wired only where a
-			* conversation exists, so a tree outside a session keeps the menu it had.
-			*/
 			const addToConversation = (0, react.useCallback)((path) => {
 				if (sessionId === void 0) return;
 				appendPathToConversation(ctx, sessionId, path);
 			}, [ctx, sessionId]);
-			/**
-			* The tab context menu's "reveal in the file manager" row. The host's
-			* open-in-app capability is the ONLY path this plugin reveals through
-			* (`ctx.remote.session.openWorkspacePath({action:'reveal'})`, shared with
-			* the explorer's own reveal row via `createOpenInApp`); a deployment
-			* without a desktop (plain web) answers false, which is logged and
-			* otherwise a no-op — the bottom panel has no error strip to write to, and
-			* a failed reveal must never take the strip down. Defined above the
-			* no-session early return — a hook must never sit behind a conditional
-			* return (React counts hooks per render).
-			*/
 			const openInApp = (0, react.useMemo)(() => createOpenInApp(ctx), [ctx]);
 			const revealTabFile = (0, react.useCallback)((path) => {
 				openInApp.reveal(path).then((ok) => {
@@ -41611,24 +33133,12 @@ window.__ModuleLoader__.load({
 					target: "bottom"
 				}, shellScope);
 			};
-			/**
-			* The tab icon from the tab-type registry. An editor tab WITH a file path
-			* (the per-path windows of split mode — `meta.dir` marks folder windows,
-			* which keep the folder glyph) shows the same file icon the tree row shows
-			* (`fileIcon`, feature `fileIcons`); every other tab uses its tab-type
-			* descriptor icon.
-			*/
 			const tabIconOf = (tab) => {
 				if (tab.type === "editor" && tab.path !== void 0 && tab.meta?.dir !== true) return ctx.get("betterSidebar")?.fileIcon(tab.path, 14) ?? null;
 				const descriptor = ctx.get("betterSidebar")?.getTab(tab.type);
 				if (descriptor === void 0) return null;
 				return typeof descriptor.icon === "function" ? descriptor.icon(14) : descriptor.icon;
 			};
-			/**
-			* The tab badge from the tab-type registry: a count (99+ capped) or a
-			* short text pill. A throwing badge is swallowed (no pill) — the tab
-			* strip must never break because a plugin's badge computation failed.
-			*/
 			const tabBadgeOf = (tab) => {
 				const descriptor = ctx.get("betterSidebar")?.getTab(tab.type);
 				if (descriptor?.badge === void 0 || shellScope === void 0) return null;
@@ -41646,22 +33156,7 @@ window.__ModuleLoader__.load({
 					children: text
 				});
 			};
-			/**
-			* Whether one workbench tab carries the unread dot: its page holds
-			* background work the reader has not looked at yet. Reads the SAME session
-			* state the native chip does, so the two carriers cannot disagree, and the
-			* shell re-renders on the store change that sets or retires the mark.
-			*/
 			const isTabUnread = (tab) => isUnread(state, tab.type);
-			/**
-			* The active tab's right-aligned action area from the tab-type registry:
-			* a descriptor that declares `rightActions` supplies its own toolbar
-			* rendered at its pane's tab-strip right end. The open `tab` and its
-			* `paneId` ride along so the resolver can target the right instance (a
-			* split workbench renders one strip per pane, each with its own active
-			* tab). A throwing resolver is swallowed (no actions) — the tab strip
-			* must never break because a plugin's resolver failed.
-			*/
 			const tabRightActionsOf = (tab, paneId) => {
 				const descriptor = ctx.get("betterSidebar")?.getTab(tab.type);
 				if (descriptor?.rightActions === void 0 || shellScope === void 0) return null;
@@ -41672,13 +33167,6 @@ window.__ModuleLoader__.load({
 					return null;
 				}
 			};
-			/**
-			* Render one tab's content. `active` (from the workbench) tells whether
-			* this tab is the active one in its pane; combined with the panel's
-			* open/closed state it gates live views (the Subagent topology pauses its
-			* polling while the page is not actually visible). The pane id travels
-			* with the tab so diff tabs can split below their source pane.
-			*/
 			const renderTab = (tab, active, paneId) => {
 				return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(TabContent, {
 					tab,
@@ -41788,10 +33276,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/**
-		* The header control that expands/collapses the bottom workbench (see
-		*  sidebar/bottom-toggle.tsx — registered into DSH's session header).
-		*/
 		function BottomDockToggle(props) {
 			const { store } = props;
 			const open = (0, react.useSyncExternalStore)((0, react.useCallback)((callback) => store.subscribe(callback), [store]), (0, react.useCallback)(() => store.getSnapshot(), [store])).state?.bottomOpen === true;
@@ -41815,7 +33299,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/bottom-toggle.tsx
-		/** Register the header toggle; returns the disposer. */
 		function registerBottomToggle(ctx, store) {
 			return ctx.slots.inject("conversation.session.header.utilities", () => ctx.slots.register({
 				name: "conversation.session.header.utilities",
@@ -41826,55 +33309,11 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/close-window.tsx
-		/**
-		* 一键关闭窗口：注册进 DSH 会话头 utilities（`conversation.session.header.utilities`），
-		* 落在这一排的最靠里一席（工作台开关 10、dsh-context 诊断入口 20 之后）。
-		*
-		* 为什么是这个席位：宿主没有窗口标题栏/窗口控件插槽（list-slot 全集里只有
-		* conversation.* / sidebar.* / settings.* / shell.* / main），macOS 走
-		* `titleBarStyle: "hiddenInset"` 也没有原生关窗按钮，所以「关窗」只能挂在插件
-		* 自己已有的面上；会话头 utilities 是插件本来就在用的同一排，入口落在 flow 里，
-		* 不需要绝对定位或测量宿主控件。
-		*
-		* 为什么只在 macOS 桌面渲染：关窗的唯一公开通道是宿主的 `shortcuts` 服务的
-		* `closeWindow()`，它转发到 preload 的 `window.dshDesktop.keyboard.closeWindow(revision)`，
-		* 再由主进程 `window.close()` 生效（主进程的 `window.on('close')` 会
-		* preventDefault + hide，所以「关窗」等于收起窗口、不退出进程，与 App 的最小化到
-		* 后台一致）。
-		*
-		* - macOS 桌面壳走 `titleBarStyle: "hiddenInset"`，没有原生关窗按钮，需要插件补一个；
-		* - Windows / Linux 桌面壳保留了原生标题栏关闭按钮，再放一个只在会话头里出现的
-		*   关窗入口是重复的，因此不渲染；
-		* - Web 部署里 `shortcuts` 服务也存在，但没有 keyboard 桥，`closeWindow()` 必然
-		*   throw 'Desktop keyboard bridge unavailable'，因此也不渲染。
-		*
-		* 判据是 preload 写在 `<html data-platform>` 上的平台戳（darwin | win32 | linux），
-		* 不是 userAgent 嗅探。
-		*/
-		/** 本控件在 `conversation.session.header.utilities` 里的 entry id。 */
 		const CLOSE_WINDOW_ENTRY_ID = "bundsh-sidebar:close-window";
-		/** 控件的 testid；非 macOS 桌面（Web / Windows / Linux）下不存在（控件不渲染）。 */
 		const CLOSE_WINDOW_ATTR = "data-dsh-close-window";
-		/**
-		* 当前页面是否跑在 macOS 桌面窗口里。
-		*
-		* 判据是 Electron preload 在页面加载前写到 `<html>` 上的 `data-platform`
-		* （darwin | win32 | linux，见宿主 `lib/types/preload-platform.js` 的
-		* `markDocumentPlatform()`）。只有 `darwin` 为真：Windows / Linux 桌面壳有原生
-		* 标题栏关闭按钮，Web 部署没有这个戳、也没有 keyboard 桥；welcome 窗口虽然也是
-		* Electron，但它的 preload 不打这个戳，而且本插件本来也不在 welcome 窗口里运行。
-		*/
 		function macosDesktopWindowOpen() {
 			return document.documentElement.dataset.platform === "darwin";
 		}
-		/**
-		* 点击时才读宿主服务，不在注册时缓存：
-		* - `shortcuts` 可能比本插件晚激活（cordis 的服务按 inject 顺序上线）；
-		* - Web 部署里服务也在，只是没有 keyboard 桥，要按方法是否存在来判断。
-		*
-		* `ctx.get(name, false)` 是显式读服务（不受 `inject` 声明限制），strict=false
-		* 表示服务缺席时返回 undefined 而不是抛错；整段再兜一层 try，兼容不认识的宿主。
-		*/
 		function closeFaceOf(ctx) {
 			try {
 				const face = ctx.get("shortcuts", false);
@@ -41886,13 +33325,6 @@ window.__ModuleLoader__.load({
 				return;
 			}
 		}
-		/**
-		* 会话头里的关窗按钮。
-		*
-		* 点击后先禁用（关窗是异步的：IPC 往返 + 主进程判断），失败时恢复并只打一条
-		* 控制台错误——这个通道的失败几乎只发生在「窗口没有焦点」，而用户点按钮这件事
-		* 本身就把焦点给了窗口，所以不值得为它再造一套浮层提示。
-		*/
 		function CloseWindowButton(props) {
 			const [busy, setBusy] = (0, react.useState)(false);
 			if (!macosDesktopWindowOpen()) return null;
@@ -41919,15 +33351,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		/**
-		* 注册关窗按钮；返回 disposer。
-		*
-		* `slots.inject` 而不是直接 register：这个 list 的声明由宿主 ui-conversation
-		* 的父 entry 建立，本插件激活时可能还没上 ledger；声明塌掉再重建时回调会重跑。
-		* `order: 30` 落在同一 list 的末尾：工作台开关是 10、dsh-context 的诊断入口是 20，
-		* 关窗取最后一席——这一排紧挨着宿主右侧栏自己的折叠按钮（corner 单占席位），
-		* 「关窗」作为最后动作放在最靠里侧是宿主右栏控件簇的习惯排法。
-		*/
 		function registerCloseWindow(ctx) {
 			return ctx.slots.inject("conversation.session.header.utilities", () => ctx.slots.register({
 				name: "conversation.session.header.utilities",
@@ -41941,34 +33364,13 @@ window.__ModuleLoader__.load({
 				} })
 			}, CloseWindowButton));
 		}
-		/**
-		* Share of the budget one pass must consume before it runs. Without slack a
-		* 60 Hz panel — 16.6–16.7 ms frames against a 16.67 ms budget — alternates
-		* pass/skip and halves every resident loop to 30 fps; with it a 60 Hz panel
-		* passes every frame and a 300 Hz one passes every fifth, still 60/s. Panels
-		* whose frame interval divides the budget badly round DOWN to the next whole
-		* frame (144 Hz → 48/s, 75 Hz → 37.5/s): a guard may under-shoot its cap,
-		* never exceed it.
-		*/
 		const BUDGET_SLACK = .9;
-		/**
-		* Drive a resident loop from `pass`, at most `fps` times per second while the
-		* page is visible.
-		*
-		* `pass` returns whether the loop should keep going: the first `false` stops
-		* it, so a loop that reached its goal does not need an external stop. Calling
-		* {@link FrameLoop.stop} from inside `pass` also takes effect — the frame
-		* chosen after a pass is only armed while the loop is still alive.
-		*/
 		function createFrameLoop(pass, options = {}) {
 			const requested = options.fps;
 			const budget = 1e3 / (requested !== void 0 && Number.isFinite(requested) && requested > 0 ? requested : 60) * BUDGET_SLACK;
 			const hidden = options.hidden ?? (() => document.hidden);
-			/** Whether the loop should arm another frame. */
 			let alive = false;
-			/** The pending frame, or null when the loop is idle. */
 			let frame = null;
-			/** Timestamp of the last paid pass; `-Infinity` lets a fresh loop pay at once. */
 			let paidAt = Number.NEGATIVE_INFINITY;
 			const step = (now) => {
 				frame = null;
@@ -42006,25 +33408,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/link-intercept.ts
-		/**
-		* External-link interception: clicking an http(s) link that a REGISTERED tab
-		* type CLAIMS through `urlTarget` opens that type in the sidebar. Everything
-		* else is left alone — the plugin never `preventDefault`s a link it cannot
-		* serve, because the destination of a chat link is not the plugin's call:
-		* since DSH 0.1.7 the host's `ui-chat` `openExternalLink` applies the user's
-		* `linkOpening` setting and the host's own browser tab (a kind the Web
-		* profile disables), and inside plugin-drawn markdown (sidechat
-		* transcripts, editor previews, HTML previews, diff panes) the anchor's own
-		* default (`window.open`) applies.
-		*
-		* A Ctrl/Cmd/Shift/Alt-modified click always bypasses the takeover so the
-		* user can still force a real browser tab.
-		*
-		* Only the GUI's OWN document is watched — links inside a sandboxed iframe
-		* live in another document and never bubble here (and their clicks must keep
-		* working inside the sidebar).
-		*/
-		/** `new URL(value)`, or null for an unparsable href. */
 		function parseUrl(value) {
 			try {
 				return new URL(value);
@@ -42032,13 +33415,6 @@ window.__ModuleLoader__.load({
 				return null;
 			}
 		}
-		/**
-		* The pure decision: the URL a click may hand to the sidebar, or null to let
-		*  the click fall through. Extracted so the policy is unit-testable without a
-		*  DOM. `anchorHref` must be the ABSOLUTE href (`<a>.href` already is).
-		*  The protocol/same-origin policy lives HERE; whether some enabled tab type
-		*  actually claims the URL is the caller's `takeoverEnabled` callback.
-		*/
 		function shouldInterceptLink(anchorHref, selfOrigin) {
 			const url = parseUrl(anchorHref);
 			if (url === null) return null;
@@ -42048,35 +33424,16 @@ window.__ModuleLoader__.load({
 			} catch {}
 			return url.href;
 		}
-		/** Whether a left-click may be taken over (unmodified left click only). */
 		function isPlainLeftClick(event) {
 			return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 		}
-		/**
-		* The caller-side gate: take a link over only when the sidebar is not
-		* suspended AND some enabled tab type claims the URL. An unclaimed link is
-		* the host's to route (its `openExternalLink` / the anchor's own default).
-		*/
 		function shouldTakeOverLink(url, opts) {
 			if (opts.suspended) return false;
 			return opts.resolveTarget(url) !== void 0;
 		}
-		/**
-		* Whether a claimed type is still on offer at OPEN time: registered in the
-		* tab registry AND not switched off in the settings. The claim (gate) and the
-		* open are two separate turns of the event loop, so the type may disappear in
-		* between — a plugin unloaded, the user disabled it, the registry reset.
-		*/
 		function isTargetAvailable(type, tabs, tabsEnabled) {
 			return tabs.some((tab) => tab.id === type && tabsEnabled[tab.id] !== false);
 		}
-		/**
-		* Open an intercepted link: the sidebar tab when the claimed type is still
-		* available, a real browser tab otherwise. The fallback is not decoration —
-		* the plugin's own `openTab` silently ignores an unknown / disabled type
-		* (service.ts returns early), so without it a taken-over click would do
-		* nothing at all. Returns the path taken (tests assert the fallback).
-		*/
 		function openInterceptedLink(url, deps) {
 			const parsed = parseUrl(url);
 			const type = parsed === null ? void 0 : deps.resolveTarget(parsed);
@@ -42091,10 +33448,6 @@ window.__ModuleLoader__.load({
 			window.open(url, "_blank", "noopener,noreferrer");
 			return "window";
 		}
-		/**
-		* Register the document-level click capture that funnels CLAIMED external
-		* links into the sidebar. Returns the disposer (HMR-safe).
-		*/
 		function registerLinkInterception(opts) {
 			const onClick = (event) => {
 				if (!isPlainLeftClick(event)) return;
@@ -42135,7 +33488,6 @@ window.__ModuleLoader__.load({
 			insertMain: "selectionInsertMain",
 			insertSide: "selectionInsertSide"
 		};
-		/** The settings document uses the same revision-guarded writer as the other groups. */
 		function SelectionSettingsPanel({ value, sessionId, onChange }) {
 			const [catalog, setCatalog] = (0, react.useState)(null);
 			const [error, setError] = (0, react.useState)(null);
@@ -42570,7 +33922,6 @@ window.__ModuleLoader__.load({
 				}
 			};
 		}
-		/** Parse the host `timeline` projection wire payload safely. */
 		function parseTimelineView(raw) {
 			if (!isRecord(raw) || !Array.isArray(raw.trees)) return null;
 			const trees = raw.trees.map(asTree).filter((item) => item !== null);
@@ -42611,11 +33962,6 @@ window.__ModuleLoader__.load({
 		function remainderState(status) {
 			return status === "active" || status === "blocked" ? status : "pending";
 		}
-		/**
-		* Exact port of `@deepseek-ai/dsh-timeline` `measureAll`:
-		* computes weighted completion, status rollup, serial/parallel remaining work,
-		* and optional 4-segment breakdown (`ProgressParts`) for every task and the virtual root (`null`).
-		*/
 		function measureAll(tasks, withParts = false) {
 			const children = /* @__PURE__ */ new Map();
 			for (const task of tasks) {
@@ -42688,7 +34034,6 @@ window.__ModuleLoader__.load({
 			visit(null, "serial");
 			return result;
 		}
-		/** Effective priority of each task (inherits ancestor priority unless overridden). */
 		function prioritiesOf(tasks) {
 			const byId = new Map(tasks.map((task) => [task.id, task]));
 			const result = /* @__PURE__ */ new Map();
@@ -42731,7 +34076,6 @@ window.__ModuleLoader__.load({
 		function pendingControl(annotations, target, trees, now) {
 			return annotations.findLast((item) => item.control?.outcome === null && now - item.createdAt < 12e4 && controlTargetsOverlap(item.target, target, trees));
 		}
-		/** Keep incomplete work below 100% at the chosen precision. */
 		function formatProgress(value, decimals = 2) {
 			const percent = Math.max(0, Math.min(1, value)) * 100;
 			return Math.min(percent, value < 1 ? 100 - 10 ** -decimals : 100).toFixed(decimals);
@@ -42800,11 +34144,6 @@ window.__ModuleLoader__.load({
 			if (s.toDateString() === e.toDateString()) return `${sClock} – ${eClock}`;
 			return `${`${pad2(s.getMonth() + 1)}/${pad2(s.getDate())}`} ${sClock} – ${`${pad2(e.getMonth() + 1)}/${pad2(e.getDate())}`} ${eClock}`;
 		}
-		/**
-		* Resolve the actual active execution window of a report.
-		* When `report.ranges` is present, its min..max reflects the real turn burst
-		* rather than the multi-day idle watermark stored in `report.start .. report.end`.
-		*/
 		function reportEffectiveWindow(report) {
 			if (report.ranges !== void 0 && report.ranges.length > 0) {
 				const sorted = [...report.ranges].sort((a, b) => a[1] - b[1]);
@@ -42840,10 +34179,6 @@ window.__ModuleLoader__.load({
 			total += Math.max(0, burstEnd - burstStart);
 			return total;
 		}
-		/**
-		* Compute actual active agent work duration for a plan, excluding multi-hour/day
-		* idle hiatuses between sessions.
-		*/
 		function computeActiveWorkMs(tree, reports, working, now) {
 			const relevantReports = reports.filter((report) => {
 				if (report.source === "no-activity") return false;
@@ -42917,7 +34252,6 @@ window.__ModuleLoader__.load({
 				estimateBasis
 			};
 		}
-		/** Find tasks whose revision history or update timestamp falls inside the report's active window. */
 		function correlateTasksForReport(trees, report) {
 			const collect = (rangeStart, rangeEnd) => {
 				const byKey = /* @__PURE__ */ new Map();
@@ -42960,7 +34294,6 @@ window.__ModuleLoader__.load({
 			}
 			return collect(report.start, report.end);
 		}
-		/** Find active reports whose time window contains any revision or activity timestamp of `task`. */
 		function correlateReportsForTask(task, reports) {
 			const stamps = [];
 			for (const rev of task.history) if (rev.at > 0) stamps.push(rev.at);
@@ -42969,10 +34302,6 @@ window.__ModuleLoader__.load({
 			if (stamps.length === 0) return [];
 			return reports.filter((report) => report.source !== "no-activity" && stamps.some((ts) => ts >= report.start && ts <= report.end)).sort((a, b) => b.end !== a.end ? b.end - a.end : a.level - b.level);
 		}
-		/**
-		* Group reports by rollup hierarchy: higher-level reports contain their child
-		* reports when present in `reports`, while unrolled newest reports appear at root.
-		*/
 		function buildReportHierarchy(reports) {
 			const byId = new Map(reports.map((report) => [report.id, report]));
 			const nestedIds = /* @__PURE__ */ new Set();
@@ -42994,12 +34323,6 @@ window.__ModuleLoader__.load({
 			};
 			return reports.filter((report) => !nestedIds.has(report.id)).sort((a, b) => b.end - a.end).map((report) => buildBranch(report, /* @__PURE__ */ new Set()));
 		}
-		/**
-		* Collapse degenerate 1-to-1 single-child rollup chains (e.g. a 4h rollup wrapping
-		* a single 1h rollup wrapping a single 15m report over the exact same single turn)
-		* so the timeline never displays 3 stacked copies of the same summary, while keeping
-		* `inspectableChildren` available for on-demand hierarchy inspection.
-		*/
 		function unwrapDegenerateRollup(branch) {
 			const collapsedLevels = [];
 			let cursor = branch;
@@ -43059,7 +34382,6 @@ window.__ModuleLoader__.load({
 				tone: "success"
 			};
 		}
-		/** Validate a `.timeline.json` file client-side before sending to `/timeline` import RPC. */
 		function validateCheckpointPreview(content) {
 			if (new TextEncoder().encode(content).byteLength > 2097152) throw new Error("Timeline checkpoint exceeds 2 MiB");
 			const parsed = JSON.parse(content);
@@ -43085,13 +34407,8 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/timeline/projection.ts
-		/**
-		* Client projection & settings observers for the official `@deepseek-ai/dsh-timeline`
-		* plugin, plus a visibility-gated minute clock (`setTimeout`, never `setInterval`).
-		*/
 		const OFFICIAL_TIMELINE_PLUGIN_ID = "@deepseek-ai/dsh-timeline";
 		const TIMELINE_PROJECTION = "timeline";
-		/** Whether the official `@deepseek-ai/dsh-timeline` plugin currently holds `timeline`. */
 		function officialTimelineInstalled(ctx) {
 			if (typeof ctx.get !== "function") return false;
 			const tabs = ctx.get("sidebarRightTabs");
@@ -43109,11 +34426,6 @@ window.__ModuleLoader__.load({
 				return;
 			}
 		}
-		/**
-		* Subscribe to one session's `timeline` projection.
-		* Uses the host slot's `hostView` when passed by `useProjection('timeline')`,
-		* falling back to `sessions.binding(sessionId)` and `sessions.list` published values.
-		*/
 		function useTimelineView(ctx, sessionId, hostView) {
 			const list = ctx.sessions.list;
 			const listSnapshot = (0, react.useSyncExternalStore)((0, react.useCallback)((listener) => list.subscribe(listener), [list]), (0, react.useCallback)(() => list.getSnapshot(), [list]));
@@ -43153,7 +34465,6 @@ window.__ModuleLoader__.load({
 				rollupFactors
 			};
 		}
-		/** Read official `@deepseek-ai/dsh-timeline` settings (`timeline-experimental`) reactively. */
 		function useTimelineSettings(ctx) {
 			const form = (0, react.useMemo)(() => {
 				try {
@@ -43165,10 +34476,6 @@ window.__ModuleLoader__.load({
 			const snapshot = (0, react.useSyncExternalStore)((0, react.useCallback)((listener) => form.subscribe(listener), [form]), (0, react.useCallback)(() => form.getSnapshot(), [form]));
 			return (0, react.useMemo)(() => parseTimelineSettings(snapshot.value), [snapshot.value]);
 		}
-		/**
-		* Visibility-gated minute clock (`setTimeout` aligned to minute boundary,
-		* zero `setInterval` timers so steady-state timer ledger stays clean).
-		*/
 		function useMinuteClock(active) {
 			const [minute, setMinute] = (0, react.useState)(() => minuteAt(Date.now()));
 			(0, react.useEffect)(() => {
@@ -43199,65 +34506,13 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/shell/side-card-section.tsx
-		/**
-		* "Side card" settings section: the user-facing preferences for the sidebar
-		* panel, rendered natively in the DSH Settings shell (nav label "Side card").
-		*
-		* The section is DECLARATIVE and GROUPED (S8). Its groups form one horizontal tab row, which scrolls locally when
-		* the settings column is narrow:
-		*  - 常规: new conversations open the panel by default, the default panel width
-		*    as a percent of the window, the open-path interception toggle, and the
-		*    narrow-viewport ("手机") switches — the DSH settings-row recipe
-		*    (title/desc left + control right, hairline separators);
-		*  - 标签页: one compact ROW per REGISTERED tab type (built-ins and external
-		*    plugins alike), clicked to toggle `prefs.tabsEnabled[id]`, with the
-		*    secondary-settings popup. Programmatic-only types (`hidden: true`, e.g.
-		*    the built-in diff page or dsh-remote's `dsh-remote:file`) are NOT listed:
-		*    they have no + menu row and no native guide entry, so a switch could only
-		*    break their opens without hiding anything (#1009);
-		*  - 文件预览: one compact ROW per REGISTERED file viewer
-		*    (`prefs.viewersEnabled[id]`);
-		*  - 开始页: the start-page takeover switch, the card row budget, the vertical
-		*    alignment, and the ordered card/visibility list — the same preferences
-		*    the host's native start page reads;
-		*  - 外观: the existing custom-CSS escape hatch.
-		*
-		* Every existing preference keeps its key, value and save semantics: writes
-		* ride the plugin's own fenced settings route with the shared revision guard
-		* (the S1 namespace discovered at runtime by the host's `ownEntryId`), the
-		* shared SidebarStore is refreshed on success, and the sidebar's consumption
-		* points re-render immediately. A 409 conflict now KEEPS the user's edit,
-		* re-reads the revision and retries once; a still-failing write shows the
-		* conflict copy and never claims the value was saved. A failed non-conflict
-		* write reverts the optimistic UI, as before.
-		*
-		* No second settings store, namespace or RPC exists: both entry points (the
-		* existing Sidebar settings seat and the host's plugin settings seat S9
-		* mounts) use THIS component and the same inject faces.
-		*/
-		/**
-		* Host preferences the General group owns (approved S8 spec §2: 常规 covers
-		* auto-open / mobile behavior). A feature popup must not render a second
-		* control for the same key — the Subagents tab still DECLARES these two for
-		* history, but the one settings home is General.
-		*/
 		const GENERAL_OWNED_SETTING_KEYS = /* @__PURE__ */ new Set(["autoOpenSubagent", "autoOpenJobs"]);
-		/**
-		* The last revision every mounted section has seen for one settings face.
-		*
-		* Both settings entry points render this component against the SAME document.
-		* A slow mount read in one entry must not overwrite a newer save made by the
-		* other, so the known revision is shared per injected face (production: the
-		* one `api` object; tests: the injected fake).
-		*/
 		const knownSettingsRevisions = /* @__PURE__ */ new WeakMap();
-		/** Record a revision if it is newer than everything seen for this face. */
 		function noteSettingsRevision(face, revision) {
 			if (revision === void 0) return;
 			const known = knownSettingsRevisions.get(face);
 			if (known === void 0 || revision > known) knownSettingsRevisions.set(face, revision);
 		}
-		/** The label of each group, keyed by the group id. */
 		const SETTINGS_GROUP_LABEL = {
 			general: () => t("settingsGeneralTitle"),
 			tabs: () => t("settingsGroupTabs"),
@@ -43285,29 +34540,19 @@ window.__ModuleLoader__.load({
 			viewers: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconInspectOutlineRegular, { size: 14 }),
 			appearance: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconPersonalizationOutlineRegular, { size: 14 })
 		};
-		/** The one-line wire failure text (no prefix). */
 		function errorTextOf(error) {
 			return error instanceof Error ? error.message : String(error);
 		}
-		/** Whether one failure is the settings revision conflict (HTTP 409). */
 		function isSettingsConflict(error) {
 			return error instanceof Error && "code" in error && error.code === "settings-conflict";
 		}
-		/** Map one wire failure to the inline message (the conflict gets friendly copy). */
 		function messageOf(error) {
 			if (isSettingsConflict(error)) return `${t("settingsSaveFailed")} ${t("settingsConflict")}`;
 			return `${t("settingsSaveFailed")} ${errorTextOf(error)}`;
 		}
-		/** Whether a wire value is a plain record (the maps the host deep-merges). */
 		function isPlainRecord(value) {
 			return value !== null && typeof value === "object" && !Array.isArray(value);
 		}
-		/**
-		* Merge two wire patches the way the host's settings.update merges a plain
-		* object: nested plain objects merge recursively, arrays and scalars replace.
-		* Used for both the kept-409 patch chain and the local rollback, so a sparse
-		* nested-map edit never drops a sibling key.
-		*/
 		function mergeWirePatch(target, patch) {
 			const next = { ...target };
 			for (const [key, value] of Object.entries(patch)) {
@@ -43316,52 +34561,30 @@ window.__ModuleLoader__.load({
 			}
 			return next;
 		}
-		/** Resolve an i18n-friendly string-or-function value. */
 		function textOf(value) {
 			if (value === void 0) return "";
 			return typeof value === "function" ? value() : value;
 		}
-		/** Resolve a descriptor icon (ReactNode or size function). */
 		function iconOf(icon, size) {
 			if (icon === void 0) return null;
 			return typeof icon === "function" ? icon(size) : icon;
 		}
-		/**
-		* The tab inventory: the types that actually reach the side card, in + menu
-		* order. `hidden` types are programmatic-only (no + menu row, no native
-		* guide entry), so they have no side-card presence to switch — listing them
-		* produced switches whose only observable effect was to refuse their own
-		* opens (#1009).
-		* @param tabs - the service's whole registry.
-		* @returns a sorted copy without the hidden types.
-		*/
 		function tabInventory(tabs) {
 			return tabs.filter((tab) => tab.hidden !== true).sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
 		}
-		/** An empty, reference-stable guide inventory for harness renders without a catalog. */
 		const EMPTY_GUIDE_ENTRIES = [];
-		/** An empty, reference-stable host-type inventory for renders without the registry. */
 		const EMPTY_HOST_TABS = [];
 		const NOOP_SUBSCRIBE = () => () => {};
-		/** Viewer inventory order: priority desc (the catch-all `code` comes last). */
 		function viewerOrder(a, b) {
 			return (b.priority ?? 0) - (a.priority ?? 0);
 		}
-		/** Whether a feature declares any secondary settings (gear button shows). */
 		function hasSettings(feature) {
 			const settings = feature.settings;
 			return settings !== void 0 && ((settings.toggles?.filter((toggle) => !GENERAL_OWNED_SETTING_KEYS.has(toggle.key)).length ?? 0) > 0 || (settings.pluginToggles?.length ?? 0) > 0 || settings.render !== void 0);
 		}
-		/** A feature's display name (viewers fall back to their id). */
 		function featureNameOf(feature) {
 			return textOf("title" in feature ? feature.title : void 0) || feature.id;
 		}
-		/**
-		* Merge one plugin-owned setting into a pluginSettings map (pure, v0.12.0+).
-		* Sequential merges are additive: each call spreads the map it was GIVEN,
-		* so building from the latest optimistic map keeps earlier keys intact
-		* (two same-tick writes must not drop each other).
-		*/
 		function mergePluginSetting(pluginSettings, descriptorId, key, value) {
 			return {
 				...pluginSettings,
@@ -43371,11 +34594,6 @@ window.__ModuleLoader__.load({
 				}
 			};
 		}
-		/**
-		* Render a custom settings panel (`settings.render`) with error containment:
-		* a throwing panel shows an inline error line instead of breaking the whole
-		* settings page.
-		*/
 		function SettingsRender(props) {
 			let content;
 			try {
@@ -43393,13 +34611,6 @@ window.__ModuleLoader__.load({
 			}
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(react_jsx_runtime.Fragment, { children: content });
 		}
-		/**
-		* The body of a feature's secondary settings popup: one row (title/desc +
-		* control) per declared setting. Switches reuse the host control; text and
-		* number rows render a free-form / numeric input committed on blur/Enter
-		* (clamped to the declared min/max). Extracted so the rows are testable
-		* without opening the Modal (the Modal portal renders only while open).
-		*/
 		function FeatureSettingsRows(props) {
 			const { toggles, prefs, onToggle, onCommit, onSelectValue, onPatterns, valueSource, errorFor, rowKeyPrefix = "" } = props;
 			const read = valueSource ?? ((key) => prefs[key]);
@@ -43452,12 +34663,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		/**
-		* One text/number row: a controlled input whose draft is local state,
-		* committed on blur/Enter through the parent's onCommit. The parent's
-		* canonical return is adopted (clamped numbers, stored value for invalid
-		* input); a `unit` suffix renders after the input (e.g. 'px').
-		*/
 		function TypedRow(props) {
 			const { toggle, title, value, error, errorKey, onCommit } = props;
 			const [draft, setDraft] = (0, react.useState)(value);
@@ -43500,12 +34705,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/**
-		* The multi-line custom-CSS input (the user-space escape hatch): a monospace
-		* textarea whose draft is local state, committed on blur or Cmd/Ctrl+Enter
-		* through the parent's handler. Keyed by the stored value so an external
-		* commit remounts it with the canonical text (same pattern as TypedRow).
-		*/
 		function CssDraft(props) {
 			const { value, onCommit, label, placeholder } = props;
 			const [draft, setDraft] = (0, react.useState)(value);
@@ -43527,7 +34726,6 @@ window.__ModuleLoader__.load({
 				}
 			});
 		}
-		/** Preserve descriptor scalar types while the shared menu owns all interaction. */
 		function SettingSelect(props) {
 			const { label, value, options, multi, onSelect, placeholder } = props;
 			const picked = multi ? Array.isArray(value) ? value : [] : [value];
@@ -43556,15 +34754,6 @@ window.__ModuleLoader__.load({
 				}
 			});
 		}
-		/**
-		* One select row: a dropdown over the toggle's declared `options` (the
-		* shared SelectMenu). When any option carries an icon, the dropdown renders
-		* big-icon option cards (icon + title + desc) and the closed anchor shows
-		* the selected option's icon as well; without icons both are a single line
-		* of text. Single-pick commits the option's value and closes; `multi`
-		* toggles membership, commits the picked values as an array (in options
-		* order), and stays open.
-		*/
 		function SelectRow(props) {
 			const { toggle, title, value, error, errorKey, onSelectValue } = props;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(SettingRow, {
@@ -43591,13 +34780,6 @@ window.__ModuleLoader__.load({
 				})]
 			});
 		}
-		/**
-		* One patterns row (`type: 'patterns'`): an editable string list — the
-		* committed values render as removable chips, and a permanently-present
-		* input adds new entries (Enter or the add button; blanks and duplicates
-		* are dropped). Every add/remove commits the WHOLE list through the
-		* parent's onPatterns — the list is one atomic pref value.
-		*/
 		function PatternsRow(props) {
 			const { toggle, title, value, error, errorKey, onPatterns } = props;
 			const patterns = Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
@@ -43669,16 +34851,6 @@ window.__ModuleLoader__.load({
 				]
 			});
 		}
-		/**
-		* The secondary settings popup body of one feature (tab or viewer):
-		* - the host-prefs `toggles` rows, then the plugin-owned `pluginToggles`
-		*   rows (their values live in `pluginSettings[feature.id]`, projected onto
-		*   the prefs face so the shared row renderer reads them);
-		* - `settings.render` (custom panel) AFTER those rows when declared — the
-		*   custom panel is an extension of the row list, not a replacement, so a
-		*   feature can keep its declarative rows (e.g. the editor's
-		*   open-behavior picker) and still ship a custom configuration area.
-		*/
 		function SettingsBody(props) {
 			const { feature, prefs, store, service, writeErrors = {}, onToggle, onCommit, onSelectValue, onPatterns, onPluginToggle, onPluginCommit, onPluginSelectValue, onPluginPatterns, onPluginWrite, onClose } = props;
 			const render = feature.settings?.render;
@@ -43730,11 +34902,6 @@ window.__ModuleLoader__.load({
 				children: message
 			}, key))] })] });
 		}
-		/**
-		* Render the Side card preferences section.
-		* @param props - composed slot props (runtime share + injected store/service).
-		* @returns the section element tree.
-		*/
 		function SideCardSection(props) {
 			const { store, service, guideCatalog, hostTabs } = props;
 			const settingsId = (0, react.useId)();
@@ -43802,15 +34969,6 @@ window.__ModuleLoader__.load({
 				if (inFlightWritesRef.current > 0 || unsavedPatchRef.current !== null) return;
 				setPrefs(store.getPrefs());
 			}), [store]);
-			/**
-			* Persist one patch through the settings route (serialized, revision-guarded).
-			* Nested maps are sent SPARSE: the host deep-merges plain objects, so a
-			* concurrent entry's sibling key (e.g. `tabsEnabled.other`) survives even
-			* when this entry's local map is older. A 409 re-reads the revision while
-			* keeping the edit on screen, then retries the same patch once. A kept 409
-			* edit is retried together with the next write, so it is never silently
-			* dropped from the UI while missing on the server.
-			*/
 			const commit = (patch, rowKey) => {
 				dirtyRef.current = true;
 				let conflicted = false;
@@ -43916,14 +35074,12 @@ window.__ModuleLoader__.load({
 					};
 				});
 			};
-			/** Record one row's save failure (S8 §7: the error belongs to that row). */
 			const setWriteError = (rowKey, message) => {
 				setWriteErrors((current) => ({
 					...current,
 					[rowKey]: message
 				}));
 			};
-			/** Clear one row's save failure. */
 			const clearWriteError = (rowKey) => {
 				setWriteErrors((current) => {
 					if (current[rowKey] === void 0) return current;
@@ -43932,13 +35088,6 @@ window.__ModuleLoader__.load({
 					return next;
 				});
 			};
-			/**
-			* Settle one commit. Success adopts the server values (and clears the errors
-			* of rows whose kept 409 edits this write finally saved). A non-conflict
-			* failure rolls back to the last SERVER-CONFIRMED values (plus any edit the
-			* 409 path is still keeping for the next write) — not to this write's own
-			* pre-write snapshot, which may already contain an earlier failed edit.
-			*/
 			const applyOutcome = (outcome, rowKey) => {
 				if (outcome.ok) {
 					let display = outcome.prefs;
@@ -43958,14 +35107,6 @@ window.__ModuleLoader__.load({
 				}
 				setWriteError(rowKey, outcome.message ?? t("settingsSaveFailed"));
 			};
-			/**
-			* Optimistically apply one pref patch, then commit.
-			* @param patch - the full local value (the UI reads this shape).
-			* @param rowKey - the row that owns the write (its inline error home).
-			* @param wirePatch - the sparse patch to send (defaults to `patch`); nested
-			*   maps send only the touched key so the host's deep merge preserves the
-			*   other entry's edits.
-			*/
 			const applyPref = (patch, rowKey, wirePatch = patch) => {
 				const next = {
 					...optimisticRef.current,
@@ -43976,31 +35117,24 @@ window.__ModuleLoader__.load({
 				clearWriteError(rowKey);
 				commit(wirePatch, rowKey).then((outcome) => applyOutcome(outcome, rowKey));
 			};
-			/** Flip one per-tab enable switch (send ONLY that key; the host deep-merges). */
 			const onToggleTab = (id, next) => {
 				applyPref({ tabsEnabled: {
 					...optimisticRef.current.tabsEnabled,
 					[id]: next
 				} }, `tab:${id}`, { tabsEnabled: { [id]: next } });
 			};
-			/** Flip one per-viewer enable switch (sparse map, same reason). */
 			const onToggleViewer = (id, next) => {
 				applyPref({ viewersEnabled: {
 					...optimisticRef.current.viewersEnabled,
 					[id]: next
 				} }, `viewer:${id}`, { viewersEnabled: { [id]: next } });
 			};
-			/** Hide/show one start-page card without touching its tab type. */
 			const onToggleGuide = (key, shown) => {
 				const next = { ...optimisticRef.current.guideHidden };
 				if (shown) delete next[key];
 				else next[key] = true;
 				applyPref({ guideHidden: next }, `guide:${key}`, { guideHidden: { [key]: !shown } });
 			};
-			/**
-			* One unified switch: Better Sidebar types use the same feature switch as
-			* the card above; host/third-party types only have start-page visibility.
-			*/
 			const onToggleGuideEntry = (entry, shown) => {
 				if (entry.descriptorId === void 0) {
 					onToggleGuide(entry.key, shown);
@@ -44011,7 +35145,6 @@ window.__ModuleLoader__.load({
 					[entry.descriptorId]: shown
 				} }, `tab:${entry.descriptorId}`, { tabsEnabled: { [entry.descriptorId]: shown } });
 			};
-			/** Move one card within the current explicit order. */
 			const onMoveGuide = (key, delta) => {
 				const keys = orderedGuide.map((entry) => entry.key);
 				const at = keys.indexOf(key);
@@ -44023,28 +35156,15 @@ window.__ModuleLoader__.load({
 				next.splice(to, 0, moved);
 				applyPref({ guideOrder: next }, "pref:guideOrder");
 			};
-			/** Flip one declaratively-declared toggle (a SidebarPrefs boolean field). */
 			const onToggleSetting = (toggle, next) => {
 				applyPref({ [toggle.key]: next }, `pref:${toggle.key}`);
 			};
-			/**
-			* Commit one declaratively-declared select row (the option's value, or an
-			*  array of values under `multi`).
-			*/
 			const onSelectSetting = (toggle, next) => {
 				applyPref({ [toggle.key]: next }, `pref:${toggle.key}`);
 			};
-			/** Commit one declaratively-declared patterns row (the whole string list). */
 			const onPatternsSetting = (toggle, next) => {
 				applyPref({ [toggle.key]: next }, `pref:${toggle.key}`);
 			};
-			/**
-			* Commit one declaratively-declared text/number row. Numbers are parsed
-			* and clamped to the toggle's declared min/max (an unparsable input falls
-			* back to the CURRENT stored value, mirroring the width row); text rows
-			* persist as-is (empty is meaningful, e.g. the theme-default font).
-			* Returns the canonical value the row should display.
-			*/
 			const onCommitSetting = (toggle, raw) => {
 				if (toggle.type === "number") {
 					const parsed = Number(raw);
@@ -44059,19 +35179,15 @@ window.__ModuleLoader__.load({
 				applyPref({ [toggle.key]: raw }, `pref:${toggle.key}`);
 				return raw;
 			};
-			/** Commit the free-form custom CSS (the user-space escape hatch). */
 			const commitCustomCss = (raw) => {
 				applyPref({ customCss: raw }, "pref:customCss");
 			};
-			/** Persist one plugin-owned setting of one descriptor (sparse pluginSettings map). */
 			const applyPluginSetting = (descriptorId, key, value) => {
 				applyPref({ pluginSettings: mergePluginSetting(optimisticRef.current.pluginSettings, descriptorId, key, value) }, `plugin:${descriptorId}:${key}`, { pluginSettings: { [descriptorId]: { [key]: value } } });
 			};
-			/** Flip one plugin-owned switch row (same row shape, plugin-scoped key). */
 			const onPluginToggle = (descriptorId, toggle, next) => {
 				applyPluginSetting(descriptorId, toggle.key, next);
 			};
-			/** Commit one plugin-owned text/number row (clamped like the host rows). */
 			const onPluginCommitSetting = (descriptorId, toggle, raw) => {
 				if (toggle.type === "number") {
 					const parsed = Number(raw);
@@ -44087,7 +35203,6 @@ window.__ModuleLoader__.load({
 				applyPluginSetting(descriptorId, toggle.key, raw);
 				return raw;
 			};
-			/** One inventory row: a persistent visual toggle and a separate settings action. */
 			const renderCard = (props) => {
 				const hasSettingsAction = props.onOpenSettings !== void 0;
 				return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
@@ -44137,12 +35252,6 @@ window.__ModuleLoader__.load({
 					]
 				});
 			};
-			/**
-			* One READ-ONLY card: a tab type the host or another plugin owns. The host
-			* registry only lets a registrant release its own kind — there is no
-			* per-kind visibility switch to flip — so these rows inform the reader that
-			* the page exists and that this plugin cannot turn it off (#874).
-			*/
 			const renderHostCard = (entry) => {
 				const Icon = entry.icon;
 				return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
@@ -44168,10 +35277,6 @@ window.__ModuleLoader__.load({
 					})
 				});
 			};
-			/**
-			* The tab inventory: one card per registered tab type + the dashed
-			* add-plugin entry (the same cards as before the grouping refactor).
-			*/
 			const renderTabsGroup = () => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: side_card_section_module_css_default.group,
 				children: [
@@ -44274,7 +35379,6 @@ window.__ModuleLoader__.load({
 					] })
 				]
 			});
-			/** The file-viewer inventory + the dashed add-previewer entry. */
 			const renderViewersGroup = () => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: side_card_section_module_css_default.group,
 				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("h2", {
@@ -44301,7 +35405,6 @@ window.__ModuleLoader__.load({
 					}) }, viewer.id))
 				})]
 			});
-			/** One row-addressed save failure (the row renders its own message). */
 			const renderWriteError = (rowKey) => writeErrors[rowKey] === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
 				className: side_card_section_module_css_default.rowError,
 				role: "alert",
@@ -44606,12 +35709,6 @@ window.__ModuleLoader__.load({
 		["T1eBRa_above"].join(" "), ["T1eBRa_below"].join(" "), ["T1eBRa_chips"].join(" "), ["T1eBRa_diff"].join(" "), ["T1eBRa_diffAdd"].join(" "), ["T1eBRa_diffContext"].join(" "), ["T1eBRa_diffDel"].join(" "), ["T1eBRa_diffRow"].join(" "), ["T1eBRa_diffSign"].join(" "), ["T1eBRa_diffText"].join(" "), ["T1eBRa_editInput"].join(" "), ["T1eBRa_editPanel"].join(" "), ["T1eBRa_editRow"].join(" "), ["T1eBRa_error"].join(" "), ["T1eBRa_errorCard"].join(" "), ["T1eBRa_errorText"].join(" "), ["T1eBRa_floating"].join(" "), ["T1eBRa_panel"].join(" "), ["T1eBRa_pillAction"].join(" "), ["T1eBRa_pillBar"].join(" "), ["T1eBRa_pillLoading"].join(" "), ["T1eBRa_resultFooter"].join(" "), ["T1eBRa_resultView"].join(" "), ["T1eBRa_surface"].join(" "), ["T1eBRa_translation"].join(" ");
 		//#endregion
 		//#region src/client/selection/selection-actions.tsx
-		/**
-		* The menu over a text selection in the editor: insert into the conversation,
-		* translate, or rewrite. The menu never touches the composer draft or the
-		* document itself: inserting goes through the handler the page installs, and a
-		* rewrite changes the editor only after the reader accepted its diff.
-		*/
 		const SELECTION_BRIDGE_KEY = Symbol.for("@bundsh/sidebar.selection-bridge");
 		function selectionBridge() {
 			const page = globalThis;
@@ -44622,13 +35719,11 @@ window.__ModuleLoader__.load({
 				settings: selectionSettingsOf({})
 			};
 		}
-		/** Install (or clear) what "insert" does. */
 		function setSelectionInsertHandler(handler, sideChat) {
 			const bridge = selectionBridge();
 			bridge.onInsert = handler;
 			bridge.sideChat = sideChat;
 		}
-		/** The live document is page-owned so lazy editor and core never diverge. */
 		function setSelectionMenuSettings(settings, language) {
 			const bridge = selectionBridge();
 			bridge.settings = settings;
@@ -44637,14 +35732,12 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/sidechat/chat-mentions.ts
-		/** 根据会话工作目录判定绝对 Markdown 路径，并拒绝宿主会改写的 POSIX 路径。 */
 		function isAbsoluteMarkdownPath(value, cwd) {
 			if (!/\.(?:md|markdown)$/i.test(value) || /[\s\p{Cc}]/u.test(value)) return false;
 			const windowsWorkspace = cwd !== void 0 && (/^[A-Z]:[\\/]/i.test(cwd) || /^\\\\[^\\/]+[\\/][^\\/]+(?:[\\/]|$)/.test(cwd));
 			if (value.startsWith("/")) return windowsWorkspace || !value.includes("\\");
 			return windowsWorkspace && (/^[A-Z]:[\\/]/i.test(value) || /^\\\\[^\\/]+[\\/][^\\/]+[\\/]/.test(value));
 		}
-		/** Resolve the host gesture binding without letting a host refusal break the click path. */
 		function triggerPropsOf(getFileTriggerProps, path) {
 			if (getFileTriggerProps === void 0) return void 0;
 			try {
@@ -44653,7 +35746,6 @@ window.__ModuleLoader__.load({
 				return;
 			}
 		}
-		/** 在宿主文件认领结果之后追加绝对 Markdown 路径入口。 */
 		function markdownMentionsFor(owner, stock, cwd, isActive = () => true, getFileTriggerProps) {
 			return { resolve(value) {
 				const existing = stock?.resolve(value);
@@ -44670,7 +35762,6 @@ window.__ModuleLoader__.load({
 				};
 			} };
 		}
-		/** 随宿主服务生命周期注册聊天 Markdown 路径，并在释放后停止扩展认领结果。 */
 		function registerChatMarkdownMentions(ctx) {
 			const seat = ctx.inject(["chatFileMentions"], (injected) => {
 				const service = injected.get("chatFileMentions");
@@ -44692,21 +35783,11 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/sidechat/selection-quote.ts
-		/** The input-trigger source name the quote chips route by. */
 		const QUOTE_SOURCE = "betterSidebarQuote";
-		/** localStorage key for the quote record store (FIFO, see module doc). */
 		const QUOTE_STORE_KEY = "bundsh-sidebar:quote-refs";
 		const records = /* @__PURE__ */ new Map();
-		/**
-		* Monotonic chip numbering; restored from the store so numbers keep growing
-		*  across reloads instead of colliding with chips still in old drafts.
-		*/
 		let nextN = 1;
 		let storeLoaded = false;
-		/**
-		* Read the persisted store into memory. Safe to call repeatedly: the merge is
-		* idempotent and `nextN` never moves backwards.
-		*/
 		function readStoreIntoMemory() {
 			try {
 				if (typeof localStorage === "undefined") return;
@@ -44721,7 +35802,6 @@ window.__ModuleLoader__.load({
 				}
 			} catch {}
 		}
-		/** First-load wrapper (startup and insert paths). */
 		function loadStore() {
 			if (storeLoaded) return;
 			storeLoaded = true;
@@ -44732,19 +35812,11 @@ window.__ModuleLoader__.load({
 			const record = value;
 			return typeof record.id === "string" && typeof record.sessionId === "string" && typeof record.n === "number" && typeof record.path === "string" && typeof record.text === "string" && typeof record.label === "string" && typeof record.clipboardText === "string";
 		}
-		/**
-		* Resolve one quote record by chip `ref`. The persisted store is re-read on
-		* every resolve: the record may have been written by the other bundle
-		* instance, whose in-memory map this instance never sees directly.
-		* @param ref - the chip's reference id.
-		* @returns the record, or `undefined` when it is not (or no longer) stored.
-		*/
 		function resolveQuote(ref) {
 			loadStore();
 			readStoreIntoMemory();
 			return records.get(ref);
 		}
-		/** Build the source object the host registers (one per module instance). */
 		function createQuoteSource(ctx) {
 			return {
 				trigger: "@",
@@ -44779,31 +35851,9 @@ window.__ModuleLoader__.load({
 				}
 			};
 		}
-		/** Whether a quote source is live (ours or the other bundle instance's). */
 		let sourceReady = false;
-		/**
-		* The disposer of the source THIS instance registered. `undefined` while the
-		*  live source is BORROWED (the other module instance owns it — duplicate
-		*  registration is a real error in the host, see `tryRegisterOnce`).
-		*/
 		let registeredDisposer;
-		/**
-		* Whether the live source is the other instance's (readiness is a borrow,
-		*  and every commit re-probes for the moment that owner releases it).
-		*/
 		let borrowed = false;
-		/**
-		* One synchronous registration attempt. Duplicate tolerance here is about the
-		* BORROWED case, not about calling `registerSource` twice: this module ships
-		* in both the core bundle and the editor chunk (two independent module
-		* instances), so the host's "already registered" error usually means the other
-		* instance owns the live source — inserts and click routing work identically
-		* either way. But the borrowing instance holds no disposer, so it cannot learn
-		* when that owner unregisters (a fiber disposal does not reach it): readiness
-		* is therefore re-probed on every commit that does not own the source, and a
-		* released slot is taken over instead of leaving a dead chip behind. Every
-		* outcome logs; nothing stays silent.
-		*/
 		function tryRegisterOnce(ctx) {
 			if (sourceReady && registeredDisposer !== void 0) return true;
 			try {
@@ -44827,16 +35877,6 @@ window.__ModuleLoader__.load({
 				return false;
 			}
 		}
-		/**
-		* Register the quote-chip input-trigger source once the host service shows up,
-		* retrying briefly because the plugin's apply can run before the host package
-		* provides the service. Returns the disposer (idempotent). A commit that finds
-		* the source unregistered re-attempts on the spot (see
-		* {@link insertQuoteChip}) — the self-heal covers fiber disposals (session
-		* switch, socket reconnect, HMR) that never get a re-apply.
-		* @param ctx - the client context.
-		* @returns the disposer.
-		*/
 		function registerQuoteSource(ctx) {
 			let retries = 0;
 			let timer;
@@ -44871,51 +35911,10 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/sidechat/sidechat-header.tsx
-		/**
-		* The plugin's side-conversation controls, docked in the host composer tool row
-		* of an OFFICIAL side conversation.
-		*
-		* The official plugin owns the tab, the transcript and the composer; its
-		* EMBEDDED conversation renders no Session header, so the composer row is the
-		* one always-visible strip of chrome. The plugin's own actions adapt to the
-		* space that row has:
-		*
-		* - WIDE (the normal docked pane): each action is its own quiet glyph —
-		*   new side conversation, the side-conversation selector, and save as new
-		*   session — sitting on the LEFT of the composer row, beside the Host's
-		*   permission mode, so the right side stays the model + send cluster.
-		* - NARROW (a floating/narrow pane): those three fold into one "more" glyph
-		*   whose menu carries them, so the row never overflows.
-		*
-		* The actions themselves:
-		* - new side conversation — forks the source conversation and opens its tab;
-		* - selector — the source's side conversations, from the same
-		*   `sideConversations` projection the official Session panel section lists;
-		* - save as new session — a plain `sessions.fork` of this child (omitting
-		*   `origin`, so the Host creates an ORDINARY Session) renamed to the side
-		*   conversation's title and opened.
-		*
-		* The occupant renders nothing for a main conversation and nothing for a
-		* subagent child (those have no side conversations of their own).
-		*/
-		/**
-		* Composer-card width below which the three actions fold into the "more" menu.
-		* Above it the row has room for three 32px controls next to the host's own
-		* (already icon-only) controls; below it, one control is the honest maximum.
-		*/
 		const WIDE_MIN_WIDTH = 480;
-		/** Fork a fresh side conversation from the source and open its tab. */
 		async function createSidechat(ctx, parentId) {
 			await openOfficialSidechat(ctx, parentId, "");
 		}
-		/**
-		* Promote the side conversation into an ordinary top-level Session.
-		*
-		* Omitting `origin` is what tells the Host to create an ordinary Session: the
-		* fork's prefix is the side conversation's latest completed turn, and the
-		* child is renamed back to the side title (a numbered fork title would read as
-		* another side conversation). The side child keeps existing either way.
-		*/
 		async function saveAsNewSession(ctx, row) {
 			const sessions = ctx.get("sessions");
 			if (sessions?.fork === void 0) throw new Error("session fork is unavailable");
@@ -44925,16 +35924,6 @@ window.__ModuleLoader__.load({
 			if (binding !== void 0 && title !== "") await binding.session.rename(title);
 			sessions.open?.(childId);
 		}
-		/**
-		* Render the side-conversation controls beside the host composer's submit
-		* action, as glyphs when the row has room and as one "more" menu when it does
-		* not.
-		*
-		* A non-side Session renders nothing at all (the seat is shared with every
-		* conversation in the app).
-		* @param props - the host session id plus the plugin context.
-		* @returns the controls, or null outside a side conversation.
-		*/
 		function SidechatComposerMenu({ ctx, sessionId }) {
 			const store = ctx.get("sessions")?.list;
 			const subscribe = (0, react.useCallback)((onChange) => store === void 0 ? () => {} : store.subscribe(onChange), [store]);
@@ -44980,7 +35969,6 @@ window.__ModuleLoader__.load({
 					setBusy(false);
 				});
 			};
-			/** Every side conversation of the source, the current one included. */
 			const threadItems = [row, ...siblings].map((candidate) => ({
 				id: candidate.id,
 				label: candidate.displayTitle,
@@ -44989,7 +35977,6 @@ window.__ModuleLoader__.load({
 					size: 8
 				}) } : {}
 			}));
-			/** The narrow variant's single menu: new, the sibling list, save. */
 			const menuItems = [{
 				id: "$new",
 				label: t("sideChatNew"),
@@ -45101,13 +36088,6 @@ window.__ModuleLoader__.load({
 				})
 			});
 		}
-		/**
-		* Take the composer's left-hand control seat (after the permission mode) and
-		* render the controls only for side conversations. `inject` waits for the conversation plugin's
-		* declaration, so this stays inert on a host that renders no composer.
-		* @param ctx - the client context.
-		* @returns a disposer releasing the occupant.
-		*/
 		function registerSidechatComposerMenu(ctx) {
 			try {
 				return ctx.slots.inject("conversation.input.left", () => ctx.slots.register({
@@ -45132,14 +36112,12 @@ window.__ModuleLoader__.load({
 				this.name = "TimelineEditError";
 			}
 		};
-		/** Generate a `note-<16 hex chars>` id accepted by official `annotationId` schema. */
 		function newAnnotationId() {
 			const bytes = /* @__PURE__ */ new Uint8Array(8);
 			if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") crypto.getRandomValues(bytes);
 			else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
 			return `note-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 		}
-		/** Generate a UUID-shaped or random request id safe in non-secure HTTP contexts. */
 		function newRequestId() {
 			if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
 			const bytes = /* @__PURE__ */ new Uint8Array(16);
@@ -45215,7 +36193,6 @@ window.__ModuleLoader__.load({
 			lines.push(`${t("timelineDiscussionRef")}: ${annotation.id}`);
 			return lines.join("\n");
 		}
-		/** Save one discussion note and notify the agent (best-effort). */
 		async function saveAnnotation(ctx, sessionId, input, signal) {
 			const id = input.id ?? newAnnotationId();
 			const result = await edit(ctx, {
@@ -45241,7 +36218,6 @@ window.__ModuleLoader__.load({
 				notified
 			};
 		}
-		/** Send a pause or resume request for a whole plan or a single task/branch. */
 		async function requestControl(ctx, sessionId, input, signal) {
 			const id = newAnnotationId();
 			const text = t(input.action === "resume" ? "timelineResumeRequest" : "timelinePauseRequest");
@@ -45283,7 +36259,6 @@ window.__ModuleLoader__.load({
 				notified
 			};
 		}
-		/** Update or clear a task's user priority (`P0`–`P3` or `null`). */
 		async function setPriority(ctx, sessionId, tree, task, priority, signal) {
 			if ((await edit(ctx, {
 				action: "priority",
@@ -45293,7 +36268,6 @@ window.__ModuleLoader__.load({
 				priority
 			}, signal)).action !== "priority") throw new TimelineEditError("Invalid Timeline priority response");
 		}
-		/** Remove one task tree and its tree/task discussions from the session. */
 		async function removeTree(ctx, sessionId, tree, signal) {
 			const result = await edit(ctx, {
 				action: "remove",
@@ -45307,7 +36281,6 @@ window.__ModuleLoader__.load({
 				draft: result.draft === true
 			};
 		}
-		/** Import a `.timeline.json` checkpoint into the current session. */
 		async function importTree(ctx, sessionId, input, signal) {
 			if (new TextEncoder().encode(input.content).byteLength > 2097152) throw new TimelineEditError("Timeline checkpoint exceeds 2 MiB");
 			const result = await edit(ctx, {
@@ -45325,13 +36298,6 @@ window.__ModuleLoader__.load({
 				notified: result.notified
 			};
 		}
-		/**
-		* Build a portable `.timeline.json` checkpoint matching `@deepseek-ai/dsh-timeline`'s
-		* `Checkpoint.fromTree` + `Checkpoint.toJson` contract:
-		* - parent/group tasks MUST omit `status` and `done` (groups derive both from leaves)
-		* - includes non-control tree/task discussions (`discussions`)
-		* - omits default values (`status: 'pending'`, `done: [0, 1]`, `weight: 1`, empty strings, `null` priority)
-		*/
 		function buildCheckpointJson(tree, annotations, now, sessionId) {
 			const done = tree.tasks.every((task) => task.status === "done" || task.status === "retired");
 			const lastUpdated = Math.max(tree.createdAt, ...tree.tasks.map((task) => task.updatedAt));
@@ -45376,7 +36342,6 @@ window.__ModuleLoader__.load({
 		function safeFileName(title) {
 			return [...title].map((char) => char.charCodeAt(0) < 32 ? "-" : char).join("").replace(/[<>:"/\\|?*]/g, "-").slice(0, 80) || "timeline";
 		}
-		/** Export one task tree and its discussions as a `.timeline.json` download. */
 		function exportTree(tree, annotations, sessionId) {
 			const text = `${JSON.stringify(buildCheckpointJson(tree, annotations, Date.now(), sessionId), null, 2)}\n`;
 			if (new TextEncoder().encode(text).byteLength > 2097152) throw new TimelineEditError("Timeline checkpoint exceeds 2 MiB");
@@ -45392,20 +36357,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/timeline/chronicle-model.ts
-		/**
-		* Unified Chronological Stream (`时间脉络`) model.
-		*
-		* Merges all three timestamped Timeline data streams onto one reverse-chronological
-		* axis (newest first):
-		* 1. Interval Reports (`TimelineReport`) — using real active burst windows (`report.ranges`)
-		*    and collapsing degenerate 1-to-1 single-child rollup chains (`unwrapDegenerateRollup`)
-		* 2. Task Milestones (`task.history` revisions & synthetic task transitions) — clustered
-		*    into 5-minute work bursts so even fresh (<15m) sessions have a rich, live timeline
-		* 3. Discussions & Control Requests (`TimelineAnnotation`) — interleaved at exact timestamps
-		*
-		* Also computes hiatus dividers (`>= 30m` gaps) and a non-linear Episode Scrubber so
-		* multi-day idle gaps never compress active work into invisible 1-pixel specks.
-		*/
 		const MILESTONE_CLUSTER_GAP_MS = 5 * MINUTE_MS;
 		const HIATUS_GAP_MS = 30 * MINUTE_MS;
 		function collectMilestoneEvents(view) {
@@ -45616,15 +36567,6 @@ window.__ModuleLoader__.load({
 		function foldNodeId(parentKey) {
 			return `fold:${parentKey}:done`;
 		}
-		/**
-		* Build the ordered node list for Outline and Flow views.
-		* - `plan` node is always depth 0 (`plan:${tree.id}`)
-		* - Retired tasks are excluded (same as `measureAll`)
-		* - Optional `statusFilter` keeps matching leaves and their ancestor groups
-		* - Optional `unwrapSingleRoot` hoists a lone root group whose title matches
-		*   `tree.title` to eliminate triple title repetition and an extra indent level
-		* - Completed sibling leaves fold in-place per contiguous run when `statusFilter === 'all'`
-		*/
 		function buildTimelineGraphModel(options) {
 			const { tree, measures, priorities, annotations, foldLevel = "stage", statusFilter = "all", unwrapSingleRoot = true, foldedIds, expandedGroups, collapsedIds, toggledStageIds } = options;
 			const autoFoldStages = foldLevel === "stage";
@@ -45838,9 +36780,6 @@ window.__ModuleLoader__.load({
 		};
 		//#endregion
 		//#region src/client/timeline/segmented-progress.tsx
-		/**
-		* Shared presentation helpers and SegmentedProgress bar for Timeline UI.
-		*/
 		function timelineDotState(status) {
 			switch (status) {
 				case "active": return "ongoing";
@@ -45887,10 +36826,6 @@ window.__ModuleLoader__.load({
 			pending: "timelinePendingWork",
 			blocked: "timelineBlockedWork"
 		};
-		/**
-		* Determinate weighted progress bar supporting both segmented 4-state view
-		* (with interactive hover/keyboard Tooltip breakdown) and solid single-bar mode.
-		*/
 		function SegmentedProgress({ value, status, label, decimals = 2, parts, size = "md", className }) {
 			const [hovered, setHovered] = (0, react.useState)(null);
 			const [dismissed, setDismissed] = (0, react.useState)(false);
@@ -46287,21 +37222,9 @@ window.__ModuleLoader__.load({
 				}
 			};
 		}
-		/** Shared per-activation fallback store when callers do not inject one. */
 		const sharedTimelineViewStore = createTimelineViewStore();
 		//#endregion
 		//#region src/client/timeline/timeline-detail-window.tsx
-		/**
-		* Persistent draggable/resizable `FloatingWindow` detail view for Tasks, Plans,
-		* and Reports (`v7` — rebuilt completely on Sidebar's unified UI kit).
-		*
-		* Uses:
-		* - `FloatingWindow` with `titleLeading` (`IconButton`), `toolbar` (status + priority + control),
-		*   scrollable body (`bg-base` content cards over `bg-layer-1` chrome), and `footer` (discussion composer)
-		* - Sidebar UI kit: `ActionButton`, `Callout`, `Disclosure`, `EmptyState`, `FactList`,
-		*   `Field`, `IconButton`, `ListRow`, `Menu`, `Notice`, `SectionHeader`, `StatusBadge`, `TextArea`
-		* - Zero raw host `Button` or `Tag`
-		*/
 		function markdownLabels() {
 			return {
 				copyLabel: t("copy"),
@@ -47323,10 +38246,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/timeline/timeline-discussions-drawer.tsx
-		/**
-		* Collapsible bottom Discussions Drawer modeled directly on `jobs-drawer.tsx`.
-		* Uses Sidebar unified `ActionButton`, `Chip`, and `StatusBadge`.
-		*/
 		function targetLabel(view, target) {
 			if (target.kind === "report") {
 				const report = view.reports.find((item) => item.id === target.report);
@@ -47466,20 +38385,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/timeline/timeline-reports.tsx
-		/**
-		* Structured 2-Column Chronological Stream (`时间脉络` — `v6`):
-		*
-		* - Day section dividers (`12月2日 周三 ────────`)
-		* - Fixed 44px left time gutter (`20:40` / `58s`) + crisp 1px border-l2 spine
-		*   with type-differentiated markers (filled dot = Report, square = Milestone, ring = Discussion)
-		* - Three visually distinct single-layer surfaces (zero boxes inside boxes):
-		*   1. Report Card (`bg-layer-1` + `1px border-l2`): header with cadence badge (`4h`/`1h`/`15m`)
-		*      + tool count, clean summary body, and an always-inspectable Rollup Hierarchy footer
-		*      (`查看下级汇总: 1h · 15m`) so the 4h → 1h → 15m hierarchy is visible & navigable on demand
-		*   2. Task Milestone Block (`bg-base` + `1px border-l1`): leaf-only progress list with
-		*      interactive `展开其余 N 项` toggle
-		*   3. Discussion Card (`bg-base` + `1px border-l1` + left quote bar): target + status + Q&A preview
-		*/
 		function formatDayGroup(ms, now) {
 			const locale = isZh() ? "zh-CN" : "en";
 			const d = new Date(ms);
@@ -48054,10 +38959,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/timeline/timeline-transfer-modal.tsx
-		/**
-		* Import / Delete modal for Timeline `.timeline.json` checkpoints.
-		* Uses Sidebar's unified `Dialog`, `ActionButton`, `FactList`, `Field`, `Checkbox`, and `Notice`.
-		*/
 		function TimelineTransferModal({ ctx, sessionId, mode, tree, view, running, decimals, onClose, onImported, onRemoved }) {
 			const fileInputRef = (0, react.useRef)(null);
 			const versionRef = (0, react.useRef)(0);
@@ -48250,22 +39151,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/timeline/timeline-tree.tsx
-		/**
-		* Unified Timeline Task View (`v7`):
-		*
-		* Single cohesive hierarchy for ALL tasks (no dual `tree` vs `graph` mode split):
-		* - L1 Top-level stages render as crisp `bg-layer-1` section bars with a 2px
-		*   bottom progress hairline, chevron toggle, optional weight share, and tabular
-		*   progress + leaf count. Completed stages auto-collapse by default under the
-		*   highest fold level (`foldLevel === 'stage'`).
-		* - L2+ Serial children render on `bg-base` with crisp `border-l2` tree elbow
-		*   connectors (`├─` / `└─`), quiet hover quick actions, and subtle 2px left
-		*   status indicator on active/blocked leaves.
-		* - Parallel groups (`task.mode === 'parallel'`) natively fan out their children
-		*   into responsive 2-column side-by-side swimlanes right in place (gracefully
-		*   stacking to 1 column on narrow viewports).
-		* - Full keyboard navigation (`ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight`/`Home`/`End`/`Enter`/`Space`).
-		*/
 		function TreeLevel({ items, visible, parallel = false }) {
 			const ref = (0, react.useRef)(null);
 			useAutoAnimateRef(ref, visible);
@@ -48613,21 +39498,6 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/timeline/timeline-panel.tsx
-		/**
-		* Main Timeline replacement page (`v7` — Unified Hierarchy & Sidebar UI Kit):
-		* - Flush 36px underline-tab Header (`任务` / `时间脉络`), multi-plan switcher
-		*   (only when >1 plan), whole-plan Play/Pause, and overflow menu
-		* - Calm 3-line Plan Summary on `bg-layer-1`: Title + `StatusBadge` + tabular %,
-		*   ONE continuous 4px `SegmentedProgress` bar, and honest Active Work + ETA line
-		* - Unified Sidebar `Chip` filter strip + compact fold-level `Menu` (`stage` / `leaf` / `none`)
-		* - Single-line `待操作` notice only when latest report has `userActions`
-		* - ONE unified task presentation (`TimelineTree`) supporting both serial elbows and
-		*   native 2-column parallel swimlanes
-		* - Bottom Discussions Drawer shown on `任务` tab (hidden on `时间脉络` where
-		*   discussions are already inline)
-		* - Hidden `<span className="dsh-timeline" data-timeline-dock-open={...} hidden />`
-		*   for composer `TaskDock` synchronization
-		*/
 		function TimelinePanel({ ctx, store, sessionId, hostView, hostRunning, active = true, dockOpen = true, viewStore = sharedTimelineViewStore }) {
 			const { view, available } = useTimelineView(ctx, sessionId, hostView);
 			const settings = useTimelineSettings(ctx);
@@ -49459,10 +40329,6 @@ window.__ModuleLoader__.load({
 				}
 			});
 		}
-		/**
-		* Conditionally cover the official `@deepseek-ai/dsh-timeline` tab body while
-		* `timelineTakeoverOf(prefs)` is enabled.
-		*/
 		function registerOfficialTimelineCover(ctx, store) {
 			const viewStore = createTimelineViewStore();
 			let disposeSlot;
@@ -49511,17 +40377,6 @@ window.__ModuleLoader__.load({
 		collectStyle("@bundsh/sidebar/layout.css", "/**\n * Layout push: the bottom workbench occupies layout instead of floating over\n * the conversation. The right column belongs to DSH's native Sidebar, so this\n * stylesheet pushes no width — only the workbench's height.\n *\n * The workbench squeezes only the conversation column. The anchor is the\n * [data-dsh-center-col] tag the Sidebar shell's locator writes on the\n * frame's measured center grid item (sidebar.tsx locate — not a positional\n * path: the frame also contains an overlay layer and drag handles). A\n * stretched grid item shrinks by its bottom margin, so the conversation\n * output and composer lift without touching either sidebar.\n *\n * The size rides a CSS variable updated by the Sidebar shell (0 while\n * collapsed). Expand/collapse uses the host theme duration; drags disable\n * transitions so the reserved edge tracks the pointer.\n */\n/* The AppFrame's center column. The Sidebar shell's locator (sidebar.tsx\n   locate/measureCenter, resolving via center-column.ts) tags the measured\n   column node with [data-dsh-center-col] — one attribute write per node\n   lifetime. The locator anchors on the conversation slot host\n   (`main.conversation` on DSH 0.1.5-alpha.2+, `conversation` on alpha.1)\n   and skips the transparent display:contents slot hosts above it. The rule\n   used to anchor on a structural has()-selector over the conversation slot\n   wrapper, whose match cache invalidates on every #root subtree mutation\n   (the streaming chat mutates it constantly), re-evaluating the selector\n   against the whole document; the tag is evaluated once per node instead.\n   A stretched grid item shrinks by its margins, so the conversation\n   content (output + input bar) lifts without touching the sidebars. */\n#root [data-dsh-center-col] {\n  margin-bottom: var(--dsh-sidebar-height, 0px);\n  /* Grid/flex items default to min-height:auto. A long unbreakable token\n     (OAuth URL) then grows this column past the viewport and clips the\n     composer + left-rail Settings row. min-height:0 lets the cell shrink;\n     overflow-wrap lets the token wrap instead of forcing its intrinsic\n     size. The host's own descendants remain responsible for scrolling. */\n  min-height: 0;\n  overflow-wrap: anywhere;\n  transition: margin-bottom var(--ds-transition-duration-slow) var(--ds-ease-in-out);\n}\n\n/* When the sidebar is collapsed, the toggle cluster reclaims the top-right\n   corner. Push the DSH session header's right padding out so its right-aligned\n   utilities (the \"Session log\" download capsule) yield the corner instead of\n   hiding under the cluster. The header default right-pads 28px; the 2-button\n   cluster spans right 10→70px, so 78px clears it with an 8px gap. Anchor on\n   the header's slot host wrapper ([data-slot=\"conversation.session.header\"])\n   rather than a positional path: DSH 0.1.x nests the header several levels\n   under the center column. The Sidebar shell toggles the body attribute with\n   the panel open state. */\nbody[data-dsh-sidebar-collapsed] [data-slot=\"conversation.session.header\"] > header {\n  padding-right: 78px;\n}\n\nbody[data-dsh-sidebar-dragging] #root [data-dsh-center-col] {\n  transition: none;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  #root [data-dsh-center-col] {\n    transition: none;\n  }\n}\n\n/* The official side-conversation pane is narrow, and the two widest controls\n   in its Host composer are the ones the Host owns. Fold exactly those two down\n   to their icons first — the permission mode and the model selector — so the\n   composer row keeps its room for the input affordances. The current values\n   stay available through each trigger's `aria-label`/`title` and through the\n   menus they open; the main conversation keeps its labelled controls because\n   this is scoped to the side pane. */\n[data-sidechat] [data-slot=\"conversation.input.permission\"] button > span:not(:first-child),\n[data-sidechat] [data-slot=\"conversation.input.model\"] button > span,\n[data-sidechat] [data-slot=\"conversation.input.model\"] button > :last-child {\n  display: none;\n}\n\n/* The Host hides the model glyph while the label is visible, so the collapsed\n   variant has to bring it back; that glyph is the whole control now. */\n[data-sidechat] [data-slot=\"conversation.input.model\"] button > svg:first-child {\n  display: block;\n  flex: none;\n}\n\n[data-sidechat] [data-slot=\"conversation.input.permission\"] button,\n[data-sidechat] [data-slot=\"conversation.input.model\"] button {\n  padding-inline: 8px;\n}\n");
 		//#endregion
 		//#region src/client/index.tsx
-		/**
-		* Client half of bundsh-sidebar: resolves the user's "Side card"
-		* preferences through the plugin's own fenced settings route, mounts the
-		* right sidebar portal (inside an error boundary so a rendering failure
-		* shows an error strip instead of a blank panel), and contributes the Side
-		* card settings section to the DSH Settings shell. Requires the runtime's
-		* slots and sessions services; the bundle itself is a module-table consumer
-		* only (react + ui-primitives, all provided or inlined — the editor and
-		* mermaid libraries arrive as lazy chunks).
-		*/
-		/** Official host languages whose dictionaries ride the lazy `locale` chunk. */
 		const LAZY_LOCALES = /* @__PURE__ */ new Set([
 			"ja",
 			"de",
@@ -49530,20 +40385,6 @@ window.__ModuleLoader__.load({
 			"pt",
 			"ru"
 		]);
-		/**
-		* Services required before mounting (provided by the client runtime; the
-		*  locale service backs the sidebar's copy — see locales.ts). `modules`
-		*  (rc.8+) is the client module system the chunk loader resolves its
-		*  externals through; `connection` (0.1.2-alpha.2+) is the Remote transport's
-		*  recovery lifecycle the side chat's disconnect banner reads — Cordis guards
-		*  service access without inject.
-		*
-		*  `remote` (0.1.7) is the Host Remote transport the "open in app" adapter
-		*  reaches through; the adapter resolves the `remote:desktopFiles` namespace
-		*  service by its full name with an unchecked read, so this entry alone is
-		*  declared. Requiring the nested namespace here would gate the whole panel on
-		*  one optional capability existing.
-		*/
 		const inject = [
 			"slots",
 			"sessions",
@@ -49552,17 +40393,6 @@ window.__ModuleLoader__.load({
 			"connection",
 			"remote"
 		];
-		/**
-		* Error boundary over the sidebar tree (root scope): a render error in the
-		* sidebar SHELL itself must never blank the page silently — the shared
-		* RenderBoundary shows a dismissible error strip and logs the stack. The
-		* per-tab scope (sidebar.tsx) catches viewer/editor crashes first; this root
-		* boundary stays as the last resort for Workbench/shell errors.
-		*/
-		/**
-		* Client plugin body.
-		* @param ctx - the client cordis context (slots, sessions).
-		*/
 		function apply(ctx) {
 			ctx.effect(mountStyles, "bundsh-sidebar: styles");
 			attachLocale(ctx.locale);
@@ -49696,7 +40526,6 @@ window.__ModuleLoader__.load({
 					let mounted = false;
 					let bodyObserver;
 					let hostCheckFrame = null;
-					/** The degraded-mode viewport sync (see scheduleHostCheck), while it runs. */
 					let hostSync;
 					const stopHostSync = () => {
 						hostSync?.stop();
@@ -49717,11 +40546,6 @@ window.__ModuleLoader__.load({
 						host?.remove();
 						host = void 0;
 					};
-					/**
-					* Re-attach the host if the page (a desktop shell wrapper, SPA
-					*  navigation, …) ever removes it from <body>. Cheap: childList only,
-					*  no subtree, no attribute filtering.
-					*/
 					const guardAnchor = () => {
 						if (bodyObserver !== void 0) return;
 						bodyObserver = new MutationObserver(() => {
@@ -49729,20 +40553,6 @@ window.__ModuleLoader__.load({
 						});
 						bodyObserver.observe(document.body, { childList: true });
 					};
-					/**
-					* One-shot geometry self-check: if the host page transforms
-					*  <html>/<body> itself (exotic shells), a fixed panel host would
-					*  track the transformed box instead of the viewport. Flip the
-					*  degraded mode and pin the host to the viewport until the ancestor
-					*  transform is actually gone. The normal path (no page-level
-					*  transform) never runs the sync loop.
-					*
-					*  The sync is a RESIDENT loop that reads layout on every pass
-					*  (getBoundingClientRect + a computed-zoom walk up the ancestor chain),
-					*  so it runs behind `createFrameLoop`: an uncapped one forces layout at
-					*  the panel's refresh rate — five times the work for the same answer on
-					*  a 300 Hz display (#1355).
-					*/
 					const scheduleHostCheck = () => {
 						let attempts = 0;
 						const probe = () => {

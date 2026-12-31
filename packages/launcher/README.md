@@ -18,6 +18,7 @@ The [main README](https://github.com/whit3rabbit/oh-my-bundsh#readme) is the one
 | `src/plugins.ts` | `bundsh plugin list`, `enable` and `disable` |
 | `src/desktop.ts` | `bundsh desktop`: opens the engine's window around this launcher, and makes its icon |
 | `src/uninstall.ts` | `bundsh uninstall` |
+| `src/installation.ts` | Which command updates or removes this bundsh: npm, Homebrew, Docker or a clone |
 | `upstream.json` | The pinned engine release, with a SHA-256 of the engine and of the window for each platform. Linux on ARM has no window |
 
 Of its commands, only `bundsh setup` downloads anything, and it checks the SHA-256 before it unpacks the engine.

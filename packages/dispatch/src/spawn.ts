@@ -49,9 +49,34 @@ const isAllowedForReadOnly = (name: string): boolean => name === 'run_code' || R
 /** Tools whose programs are held back by the sandbox alone, and not by the name of the tool. */
 const COMMAND_TOOLS: readonly string[] = ['bash', 'pwsh', 'run_code']
 
+/**
+ * Why a read-only task may not write to this agent, or undefined when it may. A message wakes the one who gets it, also
+ * after its work was done, and that one acts with its own permissions. So it may go only to those that the task reports
+ * to anyway, and to other read-only tasks. Names mean what they mean for the engine, which looks the name up again.
+ */
+async function recipientDenial(ctx: Context, agent: Agent, name: string, signal: AbortSignal): Promise<string | undefined> {
+  const targetId = await ctx.subagents.resolveName(agent, name, signal)
+  const root = ctx.subagents.rootOf(agent)
+  if (targetId === root.id) return undefined
+  const members = new Map((await ctx.subagents.listDescendants(root.id, signal)).map(entry => [entry.id, entry]))
+  const ancestors = new Set([root.id])
+  for (let id = members.get(agent.id)?.parentId; id !== undefined && !ancestors.has(id); id = members.get(id)?.parentId) ancestors.add(id)
+  if (ancestors.has(targetId)) return undefined
+  const target = members.get(targetId)
+  // Only a continuable child has a session of ours, where the label brings the limits with it.
+  const readOnly = target?.kind === 'child' && target.mode === 'continuable' && target.label.startsWith(TASK_LABEL_PREFIX)
+  // The other task reports to its parent, so that one has to be an ancestor of this task too. Otherwise it could pass on
+  // a message to a code task that this one may not reach.
+  if (readOnly && ancestors.has(target.parentId)) return undefined
+  return `Read-only dispatch task may not send a message to ${JSON.stringify(name)}. It can reach only the agents above it, such as "lead", and read-only tasks that one of them started. Report to the agent that started you instead.`
+}
+
 /** Why a read-only task may not make this call, or undefined when it may. */
-function readOnlyDenial(ctx: Context, agent: Agent, { name, arguments: args }: Readonly<ToolExecution>): string | undefined {
+function readOnlyDenial(ctx: Context, agent: Agent, checked: WeakSet<object>, execution: Readonly<ToolExecution>): string | undefined {
+  const { name, arguments: args } = execution
   if (!isAllowedForReadOnly(name)) return `Read-only dispatch task may not use ${name}.`
+  // Another plugin can allow a call before `recipientDenial` was asked.
+  if (name === 'send_message' && !checked.has(execution)) return 'Read-only dispatch task may not send this message, because its recipient was not checked.'
   // An approved request widens the sandbox for one call, without an event that `holdReadOnly` could refuse.
   const wanted = (args as { sandbox_permissions?: unknown } | null | undefined)?.sandbox_permissions
   if (wanted !== undefined && wanted !== 'read-only') return 'Read-only dispatch task may not ask for wider permissions.'
@@ -268,7 +293,18 @@ export function registerSpawnTools(ctx: Context): DispatchSpawner {
       holdReadOnly(ctx, agent)
       const { tools } = agent.ctx
       tools.restrict({ allow: READ_ONLY_TOOLS.filter(name => tools.getRegistration(name, agent) !== undefined) })
-      tools.guard(execution => readOnlyDenial(ctx, agent, execution))
+      // A guard cannot wait, and finding the recipient of a message reads sessions.
+      const checked = new WeakSet<object>()
+      agent.ctx.on('tools/pre-execute', async (execution, next) => {
+        if (execution.name === 'send_message') {
+          const to = (execution.arguments as { agent?: unknown } | null | undefined)?.agent
+          const reason = typeof to === 'string' ? await recipientDenial(ctx, agent, to, execution.signal) : undefined
+          if (reason !== undefined) return { kind: 'deny', reason }
+          checked.add(execution)
+        }
+        return await next()
+      })
+      tools.guard(execution => readOnlyDenial(ctx, agent, checked, execution))
     }
 
     const worktreeRequest = pendingWorktrees.get(agent.id)

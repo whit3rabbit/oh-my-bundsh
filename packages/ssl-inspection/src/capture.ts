@@ -17,17 +17,33 @@ const MAX_UNPACKED = 8 * 1024 * 1024
 const MAX_TEXT = 512 * 1024
 
 export const MASK = '[masked]'
-const SECRET_NAME = /auth|cookie|token|secret|passw|api-?_?key|credential|signature|session|^(?:key|code|sig)$|[-_]key$/iu
+const SECRET_NAME = /auth|cookie|token|secret|passw|passphrase|[-_]pass$|verifier|api-?_?key|credential|signature|session|^(?:key|code|sig)$|[-_]key$/iu
 /** Narrower, because a body has many names that only look like these, such as `max_tokens`. */
-const SECRET_FIELD = /(?:token|secret|password|passwd|api-?_?key|access-?_?key|private-?_?key|signing-?_?key|encryption-?_?key|credentials?|authorization|cookie|auth|bearer|jwt|session-?_?id)$/iu
+const SECRET_FIELD = /(?:token|secret|password|passwd|passphrase|code-?_?verifier|api-?_?key|access-?_?key|private-?_?key|signing-?_?key|encryption-?_?key|credentials?|authorization|cookie|auth|bearer|jwt|session-?_?id)$/iu
+/** Lists with secrets. Not all in the plural: a list of `tokens` or `stop_tokens` is one of words. */
+const SECRET_LIST = /(?:secret|password|passphrase|api-?_?key|access-?_?key|private-?_?key|(?:access|refresh|auth|api|bearer)-?_?token|credential)s?$/iu
 /** Shorter ones would also hide ordinary words. */
 const MIN_SECRET = 8
 /** Keys that are known by how they start. In JSON, a line break before one is `\n` or `\u000a`, whose last letter looks like a part of the key. */
-const RAW_SECRET = /(?:\b|(?<=\\(?:[bfnrt]|u[\dA-Fa-f]{4})))(?:sk-ant-[\w-]{16,}|sk-(?:proj-)?[\w-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,})\b/gu
+const RAW_SECRET = /(?:\b|(?<=\\(?:[bfnrt]|u[\dA-Fa-f]{4})))(?:sk-ant-[\w-]{16,}|sk-(?:proj-)?[\w-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|A[KS]IA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|gsk_[A-Za-z0-9]{20,}|xai-[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|xox[a-z]-[A-Za-z0-9%-]{10,}|glpat-[\w.-]{20,}|[sr]k_live_[A-Za-z0-9]{10,})\b/gu
 /** Not `Basic information`: a key has a digit, a capital or an equals sign. */
 const AUTH_SCHEME = /(?:\b|(?<=\\(?:[bfnrt]|u[\dA-Fa-f]{4})))(Bearer|Basic) (?=[a-z._~+/-]*[A-Z0-9=])[A-Za-z0-9._~+/=-]{8,}/gu
 /** A field with a text in JSON that is itself a text in JSON, up to four deep. Each level doubles the backslashes before a quote and adds one. */
 const NESTED_FIELD = /(?<!\\)(\\{15}|\\{7}|\\{3}|\\)"([\w.-]{1,64})\1"\s{0,8}:\s{0,8}\1"/gu
+/** The same for a list, also in JSON that is not inside a text. */
+const LIST_FIELD = /(?<!\\)(\\{15}|\\{7}|\\{3}|\\|)"([\w.-]{1,64})\1"\s{0,8}:\s{0,8}\[/gu
+/** What may stand between two texts of a list. Inside a text, a line break is an escape. */
+const LIST_GAP = /(?:[\s,]|\\{1,8}[nrt])*/uy
+/**
+ * `NAME=value` at the start of a line or of a text in JSON, such as a line of `.env`. In JSON, a line break is an escape.
+ * The agent's read tool puts `12: ` before a line, and a diff puts a sign there.
+ */
+const LINE_SECRET = /(?:^|(?<=\\[nr]|\\u000[aAdD]|"))(?:\d{1,7}: ?)?[-+#]? ?(?:export {1,4})?([\w.%-]{1,64})=/gmu
+/** Behind the backslashes: what ends a word. */
+const ESCAPED_SPACE = /[bfnrt]|u00[01][\dA-Fa-f]|u0020/uy
+const ESCAPED_AND = /u0026/uy
+/** `&` may be a part of a password, but not when another field follows. */
+const NEXT_FIELD = /[\w.%-]{1,64}=/uy
 const PEM_START = '-----BEGIN '
 
 /** Private keys in PEM, and those of PGP. It looks for the parts one after another, so that a long text takes linear time. */
@@ -53,23 +69,109 @@ function maskPemBlocks(text: string): string {
   return out + text.slice(cursor)
 }
 
-/** The secret fields that `NESTED_FIELD` finds. No pattern looks for the end, because one would take quadratic time on many backslashes. */
+/** Where a text in JSON ends, whose quotes have `depth` backslashes. No pattern looks for it, because one would take quadratic time on many backslashes. */
+function endOfText(text: string, start: number, depth: number): number {
+  for (let from = start, quote; (quote = text.indexOf('"', from)) !== -1; from = quote + 1) {
+    let slashes = 0
+    while (quote - slashes > from && text[quote - slashes - 1] === '\\') slashes++
+    // More backslashes belong to a quote inside the value, or to backslashes at its end. Fewer end the text around it.
+    if (slashes < depth || slashes % (2 * depth + 2) === depth) return quote - Math.min(slashes, depth)
+  }
+  return text.length
+}
+
+/** The secret fields that `NESTED_FIELD` finds. */
 function maskNestedFields(text: string): string {
   let out = ''
   let cursor = 0
   for (const { 0: head, 1: { length: depth } = '', 2: name = '', index } of text.matchAll(NESTED_FIELD)) {
     const start = index + head.length
     if (start < cursor || !SECRET_FIELD.test(name)) continue
-    let end = text.length
-    for (let from = start, quote; (quote = text.indexOf('"', from)) !== -1; from = quote + 1) {
-      let slashes = 0
-      while (quote - slashes > from && text[quote - slashes - 1] === '\\') slashes++
-      // More backslashes belong to a quote inside the value, or to backslashes at its end. Fewer end the text around it.
-      if (slashes < depth || slashes % (2 * depth + 2) === depth) {
-        end = quote - Math.min(slashes, depth)
-        break
-      }
+    const end = endOfText(text, start, depth)
+    if (end === start) continue
+    out += `${text.slice(cursor, start)}${MASK}`
+    cursor = end
+  }
+  return out + text.slice(cursor)
+}
+
+/** The texts in lists such as `"api_keys": ["…"]`. */
+function maskLists(text: string): string {
+  let out = ''
+  let cursor = 0
+  for (const { 0: head, 1: slashes = '', 2: name = '', index } of text.matchAll(LIST_FIELD)) {
+    if (index < cursor || !SECRET_LIST.test(name)) continue
+    const quote = `${slashes}"`
+    for (let at = index + head.length; ;) {
+      at += matchAt(LIST_GAP, text, at)
+      if (!text.startsWith(quote, at)) break
+      const start = at + quote.length
+      const end = endOfText(text, start, slashes.length)
+      if (end > start) out += `${text.slice(cursor, start)}${MASK}`
+      else out += text.slice(cursor, start)
+      cursor = end
+      if (!text.startsWith(quote, end)) break
+      at = end + quote.length
     }
+  }
+  return out + text.slice(cursor)
+}
+
+/** The length of what a sticky pattern finds there. */
+function matchAt(pattern: RegExp, text: string, at: number): number {
+  pattern.lastIndex = at
+  return pattern.exec(text)?.[0].length ?? 0
+}
+
+/**
+ * Where the value of `NAME=value` ends. `escape` is how many backslashes an escape has there: 0 in plain text, 1 in JSON,
+ * 2 in JSON inside JSON, then 4 and 8. A backslash of the value itself has twice as many, and a quote of it one less than that.
+ */
+function endOfValue(text: string, start: number, escape: number, quoted: string): number {
+  const inner = Math.max(0, 2 * escape - 1)
+  for (let at = start; at < text.length; at++) {
+    const from = at
+    while (text[at] === '\\') at++
+    const slashes = at - from
+    const char = text[at]
+    if (char === '"') {
+      // The end of the text around it.
+      if (escape && (slashes < inner && slashes < escape || slashes % (2 * escape) === escape - 1)) return at - Math.min(slashes, escape - 1)
+      if (quoted === '"' && slashes % (2 * inner + 2) === inner) return at - inner
+    } else if (char === quoted) return at
+    if (quoted) continue
+    const escaped = escape > 0 && slashes > 0 && (slashes < escape || slashes % (2 * escape) === escape)
+    const before = at - Math.min(slashes, escape)
+    if (char !== undefined && /\s/u.test(char)) return at
+    if (escaped && matchAt(ESCAPED_SPACE, text, at)) return before
+    const and = char === '&' ? 1 : escaped ? matchAt(ESCAPED_AND, text, at) : 0
+    if (and && matchAt(NEXT_FIELD, text, at + and)) return and === 1 ? at : before
+  }
+  return text.length
+}
+
+/** The secrets that `LINE_SECRET` finds. */
+function maskLines(text: string): string {
+  let out = ''
+  let cursor = 0
+  for (const { 0: head, 1: name = '', index } of text.matchAll(LINE_SECRET)) {
+    if (index < cursor || !SECRET_NAME.test(name)) continue
+    // What stands before the line says how deep in JSON it is.
+    let last = index - 1
+    if (/^u000[ad]$/iu.test(text.slice(Math.max(0, index - 5), index))) last = index - 5
+    let first = last
+    while (text[first - 1] === '\\') first--
+    let escape = 0
+    if (text[last] === '"') escape = last - first + 1
+    else if (index > 0 && !/[\n\r\u2028\u2029]/u.test(text[index - 1]!)) escape = last - first
+    // The lowest bit, because all others are backslashes of the text itself.
+    escape &= -escape
+    let start = index + head.length
+    let quoted = ''
+    const quote = `${'\\'.repeat(Math.max(0, 2 * escape - 1))}"`
+    if (text.startsWith(quote, start)) quoted = '"', start += quote.length
+    else if (text[start] === "'" || text[start] === '`') quoted = text[start]!, start++
+    const end = endOfValue(text, start, escape, quoted)
     if (end === start) continue
     out += `${text.slice(cursor, start)}${MASK}`
     cursor = end
@@ -110,14 +212,16 @@ function cutKey(text: string, secrets: Iterable<string>): number {
 function mask(text: string, secrets: Iterable<string>): string {
   let result = text
   for (const secret of secrets) result = result.replaceAll(secret, MASK)
-  result = maskNestedFields(maskPemBlocks(result))
-  return result
+  result = maskLists(maskNestedFields(maskPemBlocks(result)))
+  result = result
     .replaceAll(AUTH_SCHEME, (_, scheme: string) => `${scheme} ${MASK}`)
     .replaceAll(RAW_SECRET, MASK)
     .replaceAll(/"([\w.-]{1,64})"(\s{0,8}:\s{0,8})"(?:[^"\\]|\\.)+/gu, (all, name: string, between: string) => SECRET_FIELD.test(name) ? `"${name}"${between}"${MASK}` : all)
-    .replaceAll(/([?&]|^)([\w.%-]{1,64})=[^&\s"'<>]+/gmu, (all, before: string, name: string) => SECRET_NAME.test(name) ? `${before}${name}=${MASK}` : all)
+    // Some write `&` as an escape, and `/` too.
+    .replaceAll(/([?&]|\\u0026)([\w.%-]{1,64})=(?:[^&\s"'<>\\]|\\{1,8}\/)+/gu, (all, before: string, name: string) => SECRET_NAME.test(name) ? `${before}${name}=${MASK}` : all)
     // Telegram has the key in the path.
     .replaceAll(/\/bot\d{1,20}:[\w-]+/gu, `/bot${MASK}`)
+  return maskLines(result)
 }
 
 /** What must not be seen anywhere else in the same request either. The longest first: a short one can be the start of another, whose rest would stay. */

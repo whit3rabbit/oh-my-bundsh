@@ -273,7 +273,8 @@ export class Rewind {
     // `fs/observed` is not sent: the model has not seen the new content, so it must read the file again before an edit.
     for (const [position, { target, version, move }] of ready.entries()) {
       try {
-        if (move.to !== null) await fs.writeBytes(target, move.to, version === undefined ? { kind: 'createIfAbsent' } : { kind: 'replaceIfVersion', version }, signal, policy)
+        // The engine does not record permissions, and a deleted file may have held a key. So only the user can read one that comes back.
+        if (move.to !== null) await fs.writeBytes(target, move.to, { createMode: 0o600, expected: version === undefined ? { kind: 'createIfAbsent' } : { kind: 'replaceIfVersion', version } }, signal, policy)
         else if (version !== undefined) await fs.deleteFile(target, { version }, signal, policy)
       } catch (error) {
         return position === 0 ? reasonOf(error) : `it is there under both names, because ${reasonOf(error)}`

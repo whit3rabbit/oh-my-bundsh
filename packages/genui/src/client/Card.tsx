@@ -11,8 +11,8 @@ import { Draw, webAddress } from './views.tsx'
 export interface CardInjected {
   readonly sessionId: SessionId
   readonly evaluator: Evaluator
-  /** Puts text into the message box. False when that is not possible now. */
-  readonly draft: (text: string) => boolean
+  /** Puts what the user can see of the messages into the message box. False when that is not possible now. */
+  readonly draft: (messages: readonly string[]) => boolean
 }
 
 type FenceSlot = 'conversation.chat.markdown.fence'
@@ -62,7 +62,7 @@ export function CardFence({ code, streaming, children, sessionId, evaluator, dra
         setState(next.state)
         remember(`${sessionId}\n${source}`, next.state)
         for (const address of next.opens ?? []) open(address)
-        if (next.says !== undefined) setNotice(draft(next.says.join('\n\n')) ? '' : 'The message box is busy. Try again when it is free.')
+        if (next.says !== undefined) setNotice(draft(next.says) ? '' : 'The message box is busy. Try again when it is free.')
       }
     } catch (error) {
       if (!mounted.current) return
@@ -128,11 +128,11 @@ export function CardFence({ code, streaming, children, sessionId, evaluator, dra
   )
 }
 
-function Problem({ text, repair, draft }: { text: string; repair: string | undefined; draft: (text: string) => boolean }): ReactNode {
+function Problem({ text, repair, draft }: { text: string; repair: string | undefined; draft: CardInjected['draft'] }): ReactNode {
   return (
     <p className={css.problem}>
       {text}
-      {repair !== undefined && <button type="button" className={css.source} onClick={() => { draft(repair) }}>Ask for a repair</button>}
+      {repair !== undefined && <button type="button" className={css.source} onClick={() => { draft([repair]) }}>Ask for a repair</button>}
     </p>
   )
 }

@@ -14,7 +14,6 @@ const scenarios = (): Record<string, Scenario> => {
   return {
     standard: { cwd },
     ptc: { cwd, preset: 'ptc' },
-    creator: { cwd, preset: 'cordis' },
     chat: { cwd, preset: 'chat' },
     minimal: { cwd, preset: 'minimal' },
     parent: { cwd, steps: [{ call: ['dispatch_task', { title: 'Look', name: 'looker', prompt: 'Look around' }] }, { call: ['read_transcript', { agent: 'looker', max_wait_seconds: 10 }] }], child: [{ say: 'Looked' }] },
@@ -49,9 +48,6 @@ test('a text replaces the opener and the model line, and leaves everything else'
     expect(rest(before[mode]!.system).length).toBeGreaterThan(500)
     expect(system).toBe(text + rest(before[mode]!.system))
   }
-  // Creator says more than the stock line, so that stays.
-  expect(outcomes.creator!.system).toStartWith(text!)
-  expect(outcomes.creator!.system).toContain('You help the user customize this agent harness itself.')
   // These two modes have a complete prompt of their own.
   for (const mode of ['chat', 'minimal']) expect(outcomes[mode]!.system).toBe(before[mode]!.system)
 

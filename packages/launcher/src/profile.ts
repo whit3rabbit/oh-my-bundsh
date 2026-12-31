@@ -57,7 +57,16 @@ export function save(file: string, text: string): void {
 }
 
 function readManifest(home: string): Manifest {
-  return JSON.parse(readFileSync(join(profileDir(home), 'package.json'), 'utf8')) as Manifest
+  const file = join(profileDir(home), 'package.json')
+  const text = readFileSync(file, 'utf8')
+  let manifest: unknown
+  try { manifest = JSON.parse(text) } catch { /* Reported below, with the file. */ }
+  if (typeof manifest === 'object' && manifest !== null && !Array.isArray(manifest)) return manifest as Manifest
+  // Not replaced here: the user may still repair it, and it is the only list of the plugins they added.
+  throw new Error(`${file} is damaged, so bundsh cannot start. Repair it, or:
+  1. Delete that one file. Keep the rest of the folder: cordis.patch.yml has your settings.
+  2. Start bundsh, which writes the file again. Your sessions, settings and API keys are in other files and stay.
+  3. Add your own plugins again, if you had any: bundsh plugin add <package>. Browser and Computer Use may be back at their defaults.`)
 }
 
 function saveManifest(home: string, manifest: Manifest): void {
