@@ -39,7 +39,8 @@ async function herdr(answer = (socket: Socket, _count: number): void => { socket
     requests,
     states: () => requests.map(({ method, params }) => params.state ?? method),
     /** Without repeats: on a slow computer an answer can take more than the second that the plugin waits, and then it sends the state again. */
-    statesOfAgents(): string[] { return ofAgents(this.states().filter((state, index, all) => state !== all[index - 1])) },
+    statesOnce(): string[] { return this.states().filter((state, index, all) => state !== all[index - 1]) },
+    statesOfAgents(): string[] { return ofAgents(this.statesOnce()) },
   }
 }
 const servers: Server[] = []
@@ -59,12 +60,12 @@ async function start(env: Record<string, string | undefined>, args: string[] = [
 test.concurrent('claims its pane before there is a session, and gives it back at the end', async () => {
   const pane = await herdr()
   await start(freshEnv(pane.env))
-  expect(pane.states()).toEqual(['idle', RELEASE])
+  expect(pane.statesOnce()).toEqual(['idle', RELEASE])
   for (const { params } of pane.requests) expect(params).toMatchObject({ pane_id: 'w1:p1', source: 'bundsh', agent: 'bundsh' })
   // Herdr would ignore a second bundsh in the same pane if its numbers started lower.
   await start(freshEnv(pane.env))
+  expect(pane.statesOnce()).toEqual(['idle', RELEASE, 'idle', RELEASE])
   const numbers = pane.requests.map(({ params }) => params.seq)
-  expect(numbers).toHaveLength(4)
   expect(numbers).toEqual([...new Set(numbers)].sort((a, b) => a - b))
 }, 60_000)
 
