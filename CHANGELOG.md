@@ -27,6 +27,8 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Changed
 
+- The engine is now `v0.4.1-alpha.1-bun1.5.0-privacy`. New sessions start in **Agent Mode**, where the model works through small programs that call its tools, instead of one tool at a time. The old Standard mode is now called Legacy and is off: turn it on under **Settings > Session modes > Advanced settings**. Your existing sessions keep the mode they had. The Creator mode is gone, and its sessions go on in Legacy
+- The engine's list of models lost 22 entries, most of them on Amazon Bedrock. If a session or setting uses one, choose another model under **Settings > Models**. [Which ones](https://github.com/whit3rabbit/dsh-bun/blob/v0.4.1-alpha.1-bun1.5.0-privacy/docs/upgrade-guide/v0.4.1-alpha.1/pi-ai-1-12-model-catalog/guide.md)
 - `/undo` and `/redo` now belong to the plugin `commands`, together with `/init`. They work as before. If you had turned off `rewind`, they are on again: to turn off all three, use `bundsh plugin disable commands`
 - **Network** masks more keys: private keys in PEM and of PGP, secret fields in the arguments of a tool, what follows `Bearer` or `Basic`, and keys that start like those of Anthropic, OpenAI, GitHub, AWS or Google
 

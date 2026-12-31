@@ -198,9 +198,10 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     })
 
     if (Object.keys(ready).length > 0) {
-      const fork = ctx.plugin((inner) => {
-        inner.plugin(stdio, { servers: ready })
-        inner.plugin(tool, {})
+      // `use()` was called `plugin()` before engine 0.4.1. The old name still works, but is deprecated.
+      const fork = ctx.use((inner) => {
+        inner.use(stdio, { servers: ready })
+        inner.use(tool, {})
         inner.systemPrompt.section({
           name: 'bundsh:lsp',
           order: inner.systemPrompt.getSectionOrder('TOOL_LSP'),
