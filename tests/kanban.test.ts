@@ -409,7 +409,7 @@ describe('runs and tool edge cases', () => {
     const store = new BoardStore(temp(), { pid: process.pid, instance: 'a' })
     store.createBoard('w')
     const handlers = new Map<string, (session: object, event: object) => void>()
-    new Runs({} as never, store, () => {}).follow({ on: (name: string, run: () => void) => { handlers.set(name, run) } } as never)
+    new Runs({ agents: { get: () => undefined, list: () => [] } } as never, store, () => {}).follow({ on: (name: string, run: () => void) => { handlers.set(name, run) } } as never)
     const say = (session: string, type: string, data: object, origin?: string): void => { handlers.get('session/event')!({ id: session, header: { origin } }, { type, data }) }
     const started = (session: string): Card => {
       const { card, run } = store.claim(store.create(USER, 'w', session).id, 1)
@@ -439,6 +439,164 @@ describe('runs and tool edge cases', () => {
     }
     expect([moved, done, archived].map(({ id }) => store.get(id).status)).toEqual(['review', 'done', 'blocked'])
     store.close()
+  })
+
+  /** The engine's events for a card whose session is `root`, in the order that the engine sends them. */
+  function helped(at = temp(), living: string[] = []) {
+    const store = new BoardStore(at, { pid: process.pid, instance: 'a' })
+    store.createBoard('w')
+    const card = store.create(USER, 'w', 'Fix the parser')
+    store.attach(store.claim(card.id, card.revision).run, 'root')
+    interface Fake { id: string; status: string; session: object; inbox: { nextTurn: object[]; nextStep: object[] } }
+    const agents = new Map<string, Fake>()
+    const add = (id: string, parent?: string, status = 'idle'): void => {
+      agents.set(id, { id, status, inbox: { nextTurn: [], nextStep: [] }, session: { id, header: parent ? { origin: 'subagent', parentSession: parent } : {} } })
+    }
+    add('root')
+    for (const id of living) add(id, 'root', 'running')
+    const handlers = new Map<string, (...args: unknown[]) => void>()
+    const engine = { agents: { get: (id: string) => agents.get(id), list: () => [...agents.values()] } }
+    new Runs(engine as never, store, () => {}).follow({ on: (name: string, run: () => void) => { handlers.set(name, run) } } as never)
+    const emit = (name: string, ...args: unknown[]): void => { handlers.get(name)?.(...args) }
+    const status = (id: string, now: string): void => { const agent = agents.get(id)!; agent.status = now; emit('agent/status', { agent, status: now }) }
+    const start = (id: string, parent = 'root', local = true): void => {
+      if (local) add(id, parent)
+      emit('subagent/start', { id, runId: `run-${id}`, parentSessionId: parent, local })
+      if (local) status(id, 'running')
+    }
+    /** The engine closes a child, tells its parent, and only then says that it ended. */
+    const end = (id: string, tell: () => void = () => {}, stopReason = 'completed'): void => {
+      const agent = agents.get(id)
+      if (agent) {
+        status(id, 'idle')
+        agents.delete(id)
+        emit('agent/disposed', { agent })
+      }
+      tell()
+      emit('subagent/end', { id, runId: `run-${id}`, stopReason })
+    }
+    const turn = (text: string, reason: object = { kind: 'completed' }): void => {
+      const { session } = agents.get('root')!
+      status('root', 'running')
+      emit('session/event', session, { type: 'turn/start', data: { turn: 1 } })
+      emit('session/event', session, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text }] } } })
+      emit('session/event', session, { type: 'turn/end', data: { reason } })
+      status('root', 'idle')
+    }
+    return { store, id: card.id, at, agents, emit, status, start, end, turn, now: () => store.get(card.id) }
+  }
+
+  test('a card keeps running while a helper of its session works', () => {
+    const { store, id, start, end, turn, now } = helped()
+    start('child')
+    turn('I started a helper.')
+    expect(now().status).toBe('running')
+    expect(() => store.claim(id, now().revision)).toThrow('already running')
+    expect(() => store.archive(id, now().revision, true)).toThrow('is running')
+    // Its parent is told first and works again, so its next answer counts and not the one before.
+    end('child', () => { turn('The helper fixed it.') })
+    expect(now().status).toBe('review')
+    expect(store.runs(id)).toMatchObject([{ outcome: 'review', summary: 'The helper fixed it.' }])
+    expect(store.history(id).map(({ what }) => what)).toEqual(['created', 'started', 'is ready for review'])
+    store.close()
+  })
+
+  test('the end of the last helper settles the card when its session does not wake', () => {
+    // One that outlives its own parent, one of another program, and one that failed.
+    const { store, id, start, end, turn, now } = helped()
+    start('child')
+    start('grandchild', 'child')
+    start('external', 'root', false)
+    turn('I started helpers.')
+    end('child')
+    // Its parent is gone, and it starts another.
+    start('late', 'child')
+    end('grandchild', undefined, 'error')
+    end('external', undefined, 'aborted')
+    expect(now().status).toBe('running')
+    end('late')
+    expect(now().status).toBe('review')
+    expect(store.runs(id)).toMatchObject([{ outcome: 'review', summary: 'I started helpers.' }])
+    store.close()
+  })
+
+  test('a helper from before the plugin loaded counts, and one of another session does not', () => {
+    const { store, start, end, turn, now, agents } = helped(temp(), ['child'])
+    agents.set('other', { ...agents.get('root')!, id: 'other', session: { id: 'other', header: {} } })
+    start('unrelated', 'other')
+    turn('I started a helper.')
+    expect(now().status).toBe('running')
+    end('child')
+    expect(now().status).toBe('review')
+    store.close()
+  })
+
+  test('a stop or a failure blocks the card once no helper works, and one that only waits holds nothing', async () => {
+    const stopped = helped()
+    stopped.start('child')
+    stopped.turn('', { kind: 'aborted', reason: { kind: 'user' } })
+    expect(stopped.now().status).toBe('running')
+    stopped.end('child', undefined, 'aborted')
+    expect(stopped.now()).toMatchObject({ status: 'blocked', block: { kind: 'stopped' } })
+    stopped.store.close()
+
+    // The user stopped the helper, which keeps a message that nobody wakes it for. The engine never ends it.
+    const parked = helped()
+    parked.start('child')
+    parked.turn('I started a helper.')
+    parked.agents.get('child')!.inbox.nextStep.push({})
+    parked.status('child', 'idle')
+    await Bun.sleep(0)
+    expect(parked.now().status).toBe('review')
+    parked.store.close()
+
+    // A message that wakes it is in its inbox for a moment before it works.
+    const woken = helped()
+    woken.start('child')
+    woken.turn('I started a helper.')
+    const child = woken.agents.get('child')!
+    woken.status('child', 'idle')
+    child.inbox.nextTurn.push({})
+    woken.emit('agent/inbox/inserted', { agent: child })
+    woken.status('child', 'running')
+    await Bun.sleep(0)
+    expect(woken.now().status).toBe('running')
+    woken.store.close()
+  })
+
+  test('what the agent says about its card counts at once, also while a helper works', () => {
+    const { store, start, end, turn, now } = helped()
+    start('child')
+    store.settle('root', 'blocked', { block: { kind: 'needs-input', reason: 'Which color?' } })
+    expect(now().status).toBe('blocked')
+    end('child')
+    expect(now()).toMatchObject({ status: 'blocked', block: { reason: 'Which color?' } })
+    turn('Blue it is.')
+    expect(now().status).toBe('review')
+    store.close()
+  })
+
+  test('a card whose helper worked when bundsh ended is interrupted', () => {
+    const { store, id, at, agents, start, end, turn, now, emit } = helped()
+    start('child')
+    turn('I started a helper.')
+    // A crash: nothing more happens here, and the next bundsh finds the card.
+    const next = new BoardStore(at, { pid: process.pid, instance: 'b' })
+    expect(next.recover()).toBe(1)
+    expect(next.get(id)).toMatchObject({ status: 'blocked', block: { kind: 'interrupted' } })
+    next.close()
+    store.close()
+
+    // A normal end: the engine stops the helpers first, and leaves their notice in the inbox of a session it wakes no more.
+    const closing = helped()
+    closing.start('child')
+    closing.turn('I started a helper.')
+    const root = closing.agents.get('root')!
+    closing.end('child', () => { root.inbox.nextStep.push({ source: { kind: 'subagent-settled', senderSessionId: 'child' } }) }, 'aborted')
+    expect(closing.now().status).toBe('running')
+    closing.emit('agent/disposed', { agent: root })
+    expect(closing.now()).toMatchObject({ status: 'blocked', block: { kind: 'interrupted' } })
+    closing.store.close()
   })
 
   test('tool list pagination, show omitted comments, request_review validation, and read-only subagent exclusion', async () => {
@@ -537,6 +695,7 @@ interface Message { session: string; from: string; text: string }
 /**
  * Sessions repeat what they are told, or make the tool call that it holds. `folder` is a workspace, which otherwise the Web UI makes when it opens.
  * To a message with `Which color? <queue> <answer>` the user answers just before the turn ends, so the session never rests in between.
+ * A helper that is told `Work for <n> seconds` does, unless it is stopped.
  */
 function withWorkspace(env: Record<string, string | undefined>, folder: string, scenarios: Record<string, Scenario> = {}): ReturnType<typeof scripted> & { messages: () => Message[] } {
   const messages = join(temp(), 'messages')
@@ -549,12 +708,17 @@ export const name = 'workspace'
 export const inject = ['workspaceRegistry']
 export async function apply(ctx, { folder, messages }) {
   const answers = new Map()
+  const work = new Map()
   ctx.on('session/event', (session, event) => {
     if (event.type === 'user/message') appendFileSync(messages, JSON.stringify({ session: session.id, from: event.data.source.kind, text: event.data.content.map(block => block.text ?? '').join(' ') }) + '\\n')
     const found = event.type === 'user/message' && /Which color\\? (next-turn|next-step) ([^"]+)"/.exec(event.data.content.map(block => block.text ?? '').join(' '))
     if (found) answers.set(session.id, found)
+    const seconds = event.type === 'user/message' && /Work for (\\d+) seconds/.exec(event.data.content.map(block => block.text ?? '').join(' '))
+    if (seconds) work.set(session.id, Number(seconds[1]))
   }, { global: true })
-  ctx.on('agent/turn-stopping', ({ agent }) => {
+  ctx.on('agent/turn-stopping', async ({ agent, signal }) => {
+    const seconds = agent.session.header.origin === 'subagent' && work.get(agent.id)
+    if (seconds) await new Promise(resolve => { setTimeout(resolve, seconds * 1000); signal.addEventListener('abort', resolve) })
     const [, queue, text] = answers.get(agent.id) ?? []
     if (!queue) return
     answers.delete(agent.id)
@@ -708,6 +872,34 @@ test.concurrent.skipIf(process.platform === 'win32')('a card that was running wh
   }, args)
   await open(env, async (_, get) => {
     expect((await page(get).detail(id)).card).toMatchObject({ status: 'blocked', block: { kind: expect.stringMatching(/interrupted|stopped/u) } })
+  }, args)
+}, 60_000)
+
+test.concurrent.skipIf(process.platform === 'win32')('a card keeps running while a real helper works, and is interrupted with it', async () => {
+  const env = freshEnv()
+  const { args } = withWorkspace(env, temp())
+  const helper = (seconds: number): [string, object] => ['dispatch_code_task', { title: 'Help', worktree: false, prompt: `Work for ${seconds} seconds` }]
+  let left = 0
+  await open(env, async (_, get) => {
+    const { change, snapshot, detail, reach, run } = page(get)
+    const { id: workspace } = await until(async () => (await snapshot()).workspaces[0])
+    await change({ action: 'create-board', workspace })
+    const { id } = await run(workspace, helper(3))
+    const { runs, history } = await reach(id, 'review')
+    expect(runs[0]!.endedAt! - runs[0]!.startedAt).toBeGreaterThan(3_000)
+    // One run without a rest in between, which ends with what the session said about the result.
+    expect(history.map(({ what }) => what)).toEqual(['created', 'started', 'is ready for review'])
+    expect(runs[0]?.summary).toContain('closing message')
+
+    left = (await run(workspace, helper(30))).id
+    await Bun.sleep(2_000)
+    const { card } = await detail(left)
+    expect(card.status).toBe('running')
+    expect(await change({ action: 'start', id: left, revision: card.revision })).toMatchObject({ status: 403 })
+    expect(await change({ action: 'archive', id: left, revision: card.revision, archived: true })).toMatchObject({ status: 403 })
+  }, args)
+  await open(env, async (_, get) => {
+    expect((await page(get).detail(left)).card).toMatchObject({ status: 'blocked', block: { kind: 'interrupted' } })
   }, args)
 }, 60_000)
 

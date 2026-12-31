@@ -1,8 +1,9 @@
 /** Starts a session for a card when the user asks for it, and moves the card as that session works, waits and ends. */
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
-import type {} from '@deepseek-ai/dsh-agent'
+import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
+import type {} from '@deepseek-ai/dsh-subagent'
 import { rootOf, type Engine } from './engine.ts'
 import type { Block, Card } from './shared.ts'
 import { BoardError, type BoardStore } from './store.ts'
@@ -20,8 +21,13 @@ function blockOf(reason: End): Block | undefined {
 }
 
 export class Runs {
-  /** How the latest turn of a session ended, and its last words, until the session rests. */
-  private readonly ends = new Map<string, { reason?: End; text?: string }>()
+  /** How the latest turn of a session ended, and its last words, until the session rests and none of its helpers works. */
+  private readonly ends = new Map<string, { reason?: End; text?: string; resting?: boolean }>()
+  /**
+   * Child agents, by id, with the session at the top of their tree. One that ended stays until that session closes,
+   * because its own children can outlive it, and then nothing else leads from them to the top.
+   */
+  private readonly helpers = new Map<string, { readonly root: string; live: boolean }>()
   /** Which waits are open, by pause id. The page shows such a card as one that needs the user. */
   private readonly waits = new Map<unknown, { readonly root: string; readonly agent: string }>()
 
@@ -53,8 +59,55 @@ export class Runs {
     return this.store.get(id)
   }
 
+  /** Whether a child agent of this session, or a child of one, still works. */
+  private helped(root: string): boolean {
+    for (const [id, helper] of this.helpers) {
+      if (!helper.live || helper.root !== root) continue
+      const agent = this.engine.agents.get(id)
+      // One that rests with messages left waits for somebody to wake it, maybe for ever. Without any, the engine is about
+      // to end it. One that is no agent here is a program, or is being closed, and its end is still to come.
+      if (!agent || agent.status === 'running' || (agent.inbox.nextTurn.length === 0 && agent.inbox.nextStep.length === 0)) return true
+    }
+    return false
+  }
+
+  /** Moves the card of a session that rests, unless a helper still works: then the end of the last one does. */
+  private settle(root: string): void {
+    const end = this.ends.get(root)
+    if (!end?.resting || this.helped(root)) return
+    this.ends.delete(root)
+    if (!end.reason) return
+    const block = blockOf(end.reason)
+    this.store.settle(root, block ? 'blocked' : 'review', { ...block && { block }, ...end.text && { summary: end.text } })
+  }
+
+  /** A helper may have stopped with messages left. Whoever wakes it puts the message there first, so look after that. */
+  private look(agent: Agent): void {
+    const helper = this.helpers.get(agent.id)
+    if (helper?.live) queueMicrotask(() => { this.settle(helper.root) })
+  }
+
   /** Every listener is global, because the sessions belong to other parts of the engine. */
   follow(ctx: Context): void {
+    // Those that started before this plugin did. One that rests has ended, or gets no end that would be told.
+    for (const { id, session, status } of this.engine.agents.list()) {
+      if (session.header.origin === 'subagent' && status === 'running') this.helpers.set(id, { root: rootOf(this.engine, session).id, live: true })
+    }
+    ctx.on('subagent/start', ({ id, parentSessionId }) => {
+      const parent = this.engine.agents.get(parentSessionId)
+      const root = this.helpers.get(parentSessionId)?.root ?? (parent ? rootOf(this.engine, parent.session).id : parentSessionId)
+      this.helpers.set(id, { root, live: true })
+    }, { global: true })
+    ctx.on('subagent/end', ({ id }) => {
+      const helper = this.helpers.get(id)
+      if (!helper) return
+      helper.live = false
+      // The engine has already told the parent, which works again by now. If the notice only lies there, the session is
+      // being closed with its helpers, and is interrupted.
+      const unread = this.engine.agents.get(helper.root)?.inbox.nextStep.some(({ source }) => source.kind === 'subagent-settled' && source.senderSessionId === id)
+      if (!unread) this.settle(helper.root)
+    }, { global: true })
+    ctx.on('agent/inbox/inserted', ({ agent }) => { this.look(agent) }, { global: true })
     ctx.on('session/event', (session, event) => {
       if (session.header.origin === 'subagent') return
       // An answer can come before the session rests, such as right after it blocked its card. Its status stays `running`
@@ -72,17 +125,19 @@ export class Runs {
       this.ends.set(session.id, end)
     }, { global: true })
     ctx.on('agent/status', ({ agent, status }) => {
-      if (agent.session.header.origin === 'subagent') return
+      if (agent.session.header.origin === 'subagent') {
+        if (status === 'idle') this.look(agent)
+        return
+      }
       if (status === 'running') {
         this.ends.delete(agent.id)
         this.store.resume(agent.id)
         return
       }
       const end = this.ends.get(agent.id)
-      this.ends.delete(agent.id)
-      if (!end?.reason) return
-      const block = blockOf(end.reason)
-      this.store.settle(agent.id, block ? 'blocked' : 'review', { ...block && { block }, ...end.text && { summary: end.text } })
+      if (!end) return
+      end.resting = true
+      this.settle(agent.id)
     }, { global: true })
     ctx.on('agent/paused', ({ agent, id }) => {
       // A question of a child agent is one for the card, too.
@@ -105,6 +160,7 @@ export class Runs {
       }
       if (removed) this.changed()
       if (agent.session.header.origin !== 'subagent') {
+        for (const [id, { root }] of this.helpers) if (root === agent.id) this.helpers.delete(id)
         this.store.settle(agent.id, 'blocked', { block: { kind: 'interrupted', reason: 'The session was closed while it worked.' } })
       }
     }, { global: true })
