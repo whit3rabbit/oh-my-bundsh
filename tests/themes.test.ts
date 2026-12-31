@@ -1,12 +1,16 @@
 import { describe, expect, test } from 'bun:test'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { crc32, deflateSync } from 'node:zlib'
 import { BUILTIN } from '../packages/themes/src/builtin.ts'
-import { contrast, parseColor, type Rgba } from '../packages/themes/src/color.ts'
+import { DEFAULT, EFFECTS, FITS, HIGHEST_FPS, MOST_BLUR, readAtlas, readChoice, sceneOf, type Atlas, type Choice } from '../packages/themes/src/background.ts'
+import { planFrames } from '../packages/themes/src/client/convert.ts'
+import { contrast, mix, parseColor, strongest, type Rgba } from '../packages/themes/src/color.ts'
 import { readVariables } from '../packages/themes/src/css-tokens.ts'
 import { COLORS, RADII, readTheme, REQUIRED, SYNTAX, type Mode } from '../packages/themes/src/format.ts'
 import { exportTheme, importTheme, type ThemeFile } from '../packages/themes/src/import.ts'
 import { bootStyle, compile, type Compiled } from '../packages/themes/src/palette.ts'
+import { idOf, LARGEST_PICTURE, pictureOf } from '../packages/themes/src/pictures.ts'
 import { type Preview, type State, type ThemeCard, ThemeLibrary } from '../packages/themes/src/library.ts'
 import { MAX_THEMES, ThemeStore } from '../packages/themes/src/store.ts'
 import { buildClient } from '../scripts/build-themes.ts'
@@ -72,6 +76,11 @@ describe('a theme in our format', () => {
     expect(schema.$defs.colors.required.sort()).toEqual([...REQUIRED].sort())
     expect(Object.keys(schema.$defs.syntax.properties).sort()).toEqual([...SYNTAX].sort())
     expect(Object.keys(schema.properties.radius.properties).sort()).toEqual([...RADII].sort())
+    const { background } = schema.$defs
+    expect(background.properties.effect.enum).toEqual([...EFFECTS])
+    expect(background.properties.fit.enum).toEqual([...FITS])
+    expect(background.properties.blur.maximum).toBe(MOST_BLUR)
+    expect(background.properties.animation.properties.fps.maximum).toBe(HIGHEST_FPS)
   })
 })
 
@@ -149,6 +158,133 @@ ${rules('.sidebar', tokens('#ff0000', '#00ff00'))}@media (max-width: 600px) { ${
   })
 })
 
+/** A PNG of one color. */
+function png(width: number, height: number, [r, g, b]: number[] = [200, 80, 40], extra?: string): Buffer {
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data])
+    const [size, sum] = [Buffer.alloc(4), Buffer.alloc(4)]
+    size.writeUInt32BE(data.length)
+    sum.writeUInt32BE(crc32(body))
+    return Buffer.concat([size, body, sum])
+  }
+  const head = Buffer.alloc(13)
+  head.writeUInt32BE(width)
+  head.writeUInt32BE(height, 4)
+  head.set([8, 2], 8)
+  const row = Buffer.concat([Buffer.from([0]), Buffer.concat(Array.from({ length: width }, () => Buffer.from([r ?? 0, g ?? 0, b ?? 0])))])
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), ...extra ? [chunk(extra, Buffer.alloc(8))] : [], chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: height }, () => row)))), chunk('IEND', Buffer.alloc(0))])
+}
+const data = (bytes: Buffer, type = 'image/png'): string => `data:${type};base64,${bytes.toString('base64')}`
+const whale = readFileSync(join(engineSource, 'client/ui-brand-official/src/client/assets/breach-atlas.webp'))
+const whaleFrames: Atlas = { width: 192, height: 108, columns: 12, frames: 137, fps: 24, ink: true }
+
+describe('backgrounds', () => {
+  test('an animation of any size and length is planned within the limits', () => {
+    for (const [width, height] of [[1, 1], [16, 4000], [4000, 16], [200, 200], [1920, 1080], [3000, 3000]] as const) {
+      for (const seconds of [0.02, 3, 60, 4000]) {
+        for (const rate of [0.3, 10, 50]) {
+          const plan = planFrames(width, height, seconds, rate)
+          expect(() => readAtlas(plan), JSON.stringify([width, height, seconds, rate, plan])).not.toThrow()
+        }
+      }
+    }
+    // A short one keeps its rate. A longer one gives up frames before its end.
+    expect(planFrames(480, 270, 2, 20)).toMatchObject({ width: 384, height: 216, fps: 20, frames: 40 })
+    expect(planFrames(480, 270, 6, 20)).toMatchObject({ fps: 12, frames: 72 })
+  })
+
+  test("a picture is known by its bytes, also DeepSeek's own animation", () => {
+    expect(pictureOf(png(40, 30))).toEqual({ type: 'image/png', width: 40, height: 30 })
+    expect(pictureOf(whale)).toEqual({ type: 'image/webp', width: 2304, height: 1296 })
+    // A JPEG whose size stands behind another segment
+    expect(pictureOf(Buffer.from(`ffd8ffe00010${'00'.repeat(14)}ffc0001108001e0028${'00'.repeat(20)}`, 'hex'))).toEqual({ type: 'image/jpeg', width: 40, height: 30 })
+    const moving = Buffer.concat([Buffer.from('RIFF0000WEBPVP8X0000', 'latin1'), Buffer.from([2, 0, 0, 0, 9, 0, 0, 9, 0, 0]), Buffer.alloc(10)])
+    for (const bad of [Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>'), Buffer.from('<!doctype html><script>alert(1)</script>'), Buffer.from('GIF89a'.padEnd(40)), png(4, 4, [], 'acTL'), moving, Buffer.alloc(0), Buffer.from('ffd8'.padEnd(80, '0'), 'hex'), Buffer.concat([Buffer.from('ffd8', 'hex'), Buffer.alloc(4_000_000, 0xFF)])]) expect(pictureOf(bad)).toBeUndefined()
+  })
+
+  test('a theme brings its pictures itself, and what is wrong with one is named', () => {
+    const read = (background: unknown): { background: unknown; left: string[] } => {
+      const left: string[] = []
+      return { background: readTheme(theme({ colors: { dark }, background: { dark: background } }), entry => left.push(entry)).background?.dark, left }
+    }
+    const picture = data(png(8, 8))
+    expect(read({ picture, strength: 0.5, blur: 8, fit: 'tile', sidebar: { picture } })).toEqual({ background: { picture, strength: 0.5, blur: 8, fit: 'tile', sidebar: { picture } }, left: [] })
+    expect(read({ animation: { atlas: data(whale, 'image/webp'), ...whaleFrames }, sidebar: 'page' })).toEqual({ background: { animation: { atlas: data(whale, 'image/webp'), ...whaleFrames }, sidebar: 'page' }, left: [] })
+    for (const effect of EFFECTS) expect(read({ effect }).background).toEqual({ effect })
+    // Only the picture is kept of the text.
+    expect(read({ picture: `${picture}");x:url(//evil` }).background).toEqual({ picture: expect.stringMatching(/^data:image\/png;base64,[\w+/]+=*$/u) })
+    for (const bad of ['https://example.com/a.png', '//example.com/a.png', '../a.png', '/etc/passwd', 'a'.repeat(64), data(Buffer.from('<svg/>'.padEnd(60)), 'image/svg+xml'), data(Buffer.from('<html>'.padEnd(60))), 7]) {
+      expect(read({ picture: bad })).toEqual({ background: undefined, left: [expect.stringContaining('background.dark.picture')] })
+      expect(read({ effect: 'dots', sidebar: { picture: bad } })).toEqual({ background: { effect: 'dots' }, left: [expect.stringContaining('background.dark.sidebar')] })
+    }
+    const frames = (more: object): string => read({ animation: { atlas: data(whale, 'image/webp'), ...whaleFrames, ...more } }).left.join()
+    expect(frames({ columns: 11 })).toContain('size that its frames need')
+    expect(frames({ width: 400, height: 300 })).toContain('384 x 216')
+    expect(frames({ frames: 500 })).toContain('24 MB')
+    for (const wrong of [{ fps: 60 }, { frames: 1e9 }, { columns: 0 }, { width: 1.5 }, { height: '9' }]) expect(frames(wrong)).toContain('in their limits')
+    expect(read({ effect: 'rain' }).left).toEqual(['background.dark.effect'])
+    expect(read({ effect: 'dots', strength: 2, blur: -1, fit: 'x', url: 'y' })).toEqual({ background: { effect: 'dots' }, left: ['background.dark.strength', 'background.dark.blur', 'background.dark.fit', 'background.dark.url'] })
+    // A background needs colors to stand on.
+    expect(readTheme(theme({ colors: { dark }, background: { light: { effect: 'dots' } } })).background).toBeUndefined()
+  })
+
+  test('comes back the same from our own export, and is not in the one for DSH Theme', () => {
+    const read = readTheme(theme({ background: { dark: { picture: data(png(8, 8)), sidebar: 'page' }, light: { effect: 'waves' } } }))
+    expect(importTheme([file(exportTheme(read, 'bundsh-theme/v1'))]).theme).toEqual(read)
+    expect(exportTheme(read, 'dsh-theme-plugin/v1')).not.toContain('data:image')
+  })
+
+  test('wallpapers of both kinds of skins are read from the file or from those selected with it', () => {
+    const css = file(rules(':root', tokens('#ffffff', '#111111')) + rules("[data-ds-dark-theme]", tokens('#101010', '#eeeeee')), 'skin.css')
+    const picture = data(png(8, 8))
+    const night: ThemeFile = { name: 'night.PNG', text: picture }
+    const media = (src: string, type = 'image'): object => ({ light: { type, src, scrim: 0.2 }, dark: { type, src, scrim: 0.2 } })
+    const skins: ((background: object, more: ThemeFile[]) => ReturnType<typeof importTheme>)[] = [
+      (background, more) => importTheme([file({ format: 'dsh-theme-plugin/v1', id: 'x', name: 'X', tokens: { light: tokens('#ffffff', '#111111'), dark: tokens('#101010', '#eeeeee') }, background }), ...more]),
+      (backgroundMedia, more) => importTheme([file({ skinManifestVersion: 2, id: 'x', name: 'X', contributes: { stylesheet: 'skin.css', backgroundMedia } }), css, ...more]),
+    ]
+    for (const skin of skins) {
+      const both = { light: { picture, sidebar: 'page' }, dark: { picture, sidebar: 'page' } }
+      expect(skin(media(picture), []).theme.background).toEqual(both as never)
+      expect(skin(media('assets/night.png'), [night])).toMatchObject({ theme: { background: both } })
+      expect(skin(media('assets/night.png'), [night]).notes.join()).not.toContain('wallpaper')
+      for (const [src, type, note] of [['assets/night.png', 'image', 'Select night.png together'], ['a/b.mp4', 'video', 'is a video'], ['a/b.svg', 'image', 'is an SVG'], ['https://example.com/a.png', 'image', 'on a website'], [data(Buffer.from('GIF89a'.padEnd(60))), 'image', 'not a still']] as const) {
+        const { theme: { background }, notes } = skin(media(src, type), [])
+        expect(background).toBeUndefined()
+        expect(notes.join()).toContain(note)
+      }
+    }
+  })
+
+  test('text stays readable on every pixel, in all of our themes', () => {
+    for (const entry of BUILTIN) {
+      const compiled = compile(entry)
+      for (const mode of ['light', 'dark'] as const) {
+        const [bg, text, muted] = ['bg-base', 'label-primary', 'label-secondary'].map(name => color(compiled, mode, `--dsw-alias-${name}`)) as [Rgba, Rgba, Rgba]
+        const texts = [{ color: text, least: 4.5 }, { color: muted, least: 3 }]
+        for (const [low, high] of [['#000000', '#ffffff'], ['#203040', '#506070'], ['#a08060', '#f0e0d0']].map(pair => pair.map(value => parseColor(value) as Rgba) as [Rgba, Rgba])) {
+          const most = strongest(bg, [low, high], texts)
+          expect(most).toBeGreaterThan(0.1)
+          for (let step = 0; step <= 10; step++) {
+            const pixel = mix(bg, mix(low, high, step / 10), most)
+            expect(contrast(text, pixel)).toBeGreaterThanOrEqual(4.5)
+            expect(contrast(muted, pixel)).toBeGreaterThanOrEqual(3)
+          }
+        }
+      }
+    }
+  })
+
+  test("the user's choice comes before the theme's, and changes nothing by default", () => {
+    const theirs = { page: { effect: 'waves' }, sidebar: 'page', strength: 0.3 } as const
+    expect(sceneOf(DEFAULT)).toEqual({ sidebar: 'plain', motion: 'once', strength: 0.8, blur: 0, fit: 'cover' })
+    expect(sceneOf(DEFAULT, theirs)).toMatchObject(theirs)
+    expect(sceneOf({ ...DEFAULT, page: 'none' }, theirs)).toEqual({ sidebar: 'plain', motion: 'once', strength: 0.3, blur: 0, fit: 'cover' })
+    expect(sceneOf({ ...DEFAULT, page: 'effect', effect: 'dots', sidebar: 'plain', strength: 1 }, theirs)).toMatchObject({ page: { effect: 'dots' }, sidebar: 'plain', strength: 1 })
+    for (const bad of [{}, { ...DEFAULT, page: 'x' }, { ...DEFAULT, page: 'picture' }, { ...DEFAULT, page: 'effect' }, { ...DEFAULT, sidebar: 'picture' }, { ...DEFAULT, strength: 3 }, { ...DEFAULT, picture: { id: '../../state.json' } }, { ...DEFAULT, sidebarPicture: { id: 'a'.repeat(64), atlas: whaleFrames } }]) expect(() => readChoice(bad)).toThrow()
+  })
+})
+
 describe('the themes that come with bundsh', () => {
   test.each(BUILTIN.map(entry => [entry.id, entry] as const))('%s is valid, has both modes, and its text has a good contrast', (_, entry) => {
     expect(readTheme(entry)).toEqual(entry)
@@ -190,6 +326,48 @@ test('packages/themes/lib/client.js matches its source', async () => {
 })
 
 describe('the store', () => {
+  test('the background stays when the theme changes, and pictures that nothing names are deleted', async () => {
+    const root = temp()
+    const store = new ThemeStore(root)
+    const library = new ThemeLibrary(store)
+    const folder = join(root, 'themes/backgrounds')
+    const [first, second] = [await library.addPicture(png(8, 8)), await library.addPicture(png(9, 9))]
+    writeFileSync(join(folder, 'notes.txt'), 'not ours')
+    const choice: Choice = { ...DEFAULT, page: 'picture', picture: { id: first } }
+    await library.choose(choice)
+    expect(readdirSync(folder).sort()).toEqual([first, 'notes.txt'].sort())
+    await library.select('nord')
+    expect(new ThemeLibrary(new ThemeStore(root)).state()).toMatchObject({ selected: 'nord', choice, backgrounds: {} })
+    // The picture is kept while another option is in use.
+    await library.choose({ ...choice, page: 'none' })
+    expect(library.picture(first)?.type).toBe('image/png')
+    await expect(library.choose({ ...choice, picture: { id: second } })).rejects.toThrow('gone')
+    await expect(library.choose({ ...choice, picture: { id: first, atlas: whaleFrames } })).rejects.toThrow('size that its frames need')
+    await library.choose(null)
+    expect(readdirSync(folder)).toEqual(['notes.txt'])
+    expect(store.background()).toEqual(DEFAULT)
+    writeFileSync(join(root, 'themes/background.json'), '{ "page": ')
+    expect(store.background()).toEqual(DEFAULT)
+  })
+
+  test("a theme's picture is asked for by its id, also after a restart, and never listed", async () => {
+    const root = temp()
+    const library = new ThemeLibrary(new ThemeStore(root))
+    const bytes = png(8, 8)
+    const mine = file(theme({ background: { dark: { picture: data(bytes), sidebar: 'page' } } }))
+    const backgrounds = { dark: { page: { picture: { id: idOf(bytes) } }, sidebar: 'page' } }
+    expect(library.inspect([mine])).toMatchObject({ backgrounds, card: { background: true } })
+    expect(existsSync(join(root, 'themes'))).toBe(false)
+    expect(library.picture(idOf(bytes))?.bytes.equals(bytes)).toBe(true)
+    await library.save([mine])
+    expect(await library.select('mine')).toMatchObject({ backgrounds })
+    const next = new ThemeLibrary(new ThemeStore(root))
+    expect(next.picture(idOf(bytes))?.bytes.equals(bytes)).toBe(true)
+    expect(JSON.stringify(next.state())).not.toContain('data:image')
+    expect(await next.select('nord')).toMatchObject({ backgrounds: {} })
+    expect(next.picture(idOf(bytes))).toBeUndefined()
+  })
+
   test('a theme that the user saved before we had one with that id stays theirs, and ours is back once it is gone', async () => {
     const store = new ThemeStore(temp())
     const library = new ThemeLibrary(store)
@@ -228,6 +406,7 @@ describe('the store', () => {
 interface Client {
   page(): Promise<string>
   state(): Promise<State>
+  send(path: string, init?: RequestInit): Promise<Response>
   post<T>(path: string, body: unknown, headers?: Record<string, string>): Promise<{ status: number; ok: boolean; data: T; error: string }>
 }
 async function use(app: App, work: (client: Client) => Promise<void>): Promise<void> {
@@ -241,6 +420,7 @@ async function use(app: App, work: (client: Client) => Promise<void>): Promise<v
     await work({
       page: async () => (await fetch(at('/'), { headers: { cookie } })).text(),
       state: async () => ((await (await fetch(at('/api/bundsh-themes/state'), { headers: { cookie } })).json()) as { data: State }).data,
+      send: (path, init) => fetch(at(`/api/bundsh-themes/${path}`), { ...init, headers: { cookie, ...init?.headers as Record<string, string> } }),
       post: async (path, body, headers = {}) => {
         const response = await fetch(at(`/api/bundsh-themes/${path}`), { method: 'POST', headers: { cookie, 'content-type': 'application/json', 'x-bundsh-themes': '1', ...headers }, body: JSON.stringify(body) })
         const text = await response.text()
@@ -299,7 +479,7 @@ test.concurrent('in the engine: refuses other sites, bad files and unknown theme
     for (const [path, body, error] of [
       ['select', { id: 'none' }, 'no such theme'], ['delete', { id: 'nord' }, 'no such theme'], ['delete', { id: '../../settings' }, 'no such theme'], ['export', { id: 'nord', format: 'zip' }, 'no such format'],
       ['import', { files: [] }, '1 to 10 files'], ['import', { files: [file({ a: 1 })] }, 'not a theme format'], ['import', { files: [file(theme({ colors: { dark: { ...dark, text: dark.bg } } }))] }, 'cannot be read'],
-      ['import', { files: [file(' '.repeat(5 * 1024 * 1024))] }, '2 MB'],
+      ['import', { files: [file('x'.repeat(5 * 1024 * 1024))] }, '2 MB'],
     ] as const) {
       const answer = await post(path, body)
       expect(answer, path).toMatchObject({ status: 400, ok: false })
@@ -307,6 +487,36 @@ test.concurrent('in the engine: refuses other sites, bad files and unknown theme
     }
     expect((await state()).selected).toBeNull()
     expect(existsSync(join(env.BUNDSH_HOME as string, 'themes'))).toBe(false)
+  })
+}, 60_000)
+
+test.concurrent('in the engine: a background picture goes in and out, and nothing else does', async () => {
+  const env = freshEnv()
+  const folder = join(env.BUNDSH_HOME as string, 'themes/backgrounds')
+  const headers = { 'x-bundsh-themes': '1', 'content-type': 'application/octet-stream' }
+  const add = (send: Client['send'], bytes: Buffer, more: Record<string, string> = {}): Promise<Response> => send('picture', { method: 'POST', headers: { ...headers, ...more }, body: new Uint8Array(bytes) })
+  const picture = png(20, 10)
+  const choice: Choice = { ...DEFAULT, page: 'picture', picture: { id: idOf(picture) }, sidebar: 'page', motion: 'loop', strength: 0.5 }
+  await use(launch({ env }), async ({ send, post, state }) => {
+    expect((await state()).choice).toEqual(DEFAULT)
+    expect((await add(send, picture, { 'x-bundsh-themes': '' })).status).toBe(403)
+    expect((await add(send, picture, { origin: 'https://evil.example' })).status).toBe(403)
+    expect((await add(send, picture, { 'content-type': 'image/png' })).status).toBe(415)
+    expect((await add(send, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>'))).status).toBe(400)
+    expect(await (await add(send, Buffer.concat([picture, Buffer.alloc(LARGEST_PICTURE)]))).json()).toMatchObject({ ok: false, error: expect.stringContaining('4 MB') })
+    expect(existsSync(folder)).toBe(false)
+    expect(await (await add(send, picture)).json()).toEqual({ ok: true, data: { id: idOf(picture) } })
+    expect((await post('choose', { choice })).data as unknown).toEqual(choice)
+    expect((await post('choose', { choice: { ...choice, picture: { id: '../../state.json' } } })).status).toBe(400)
+  })
+  await use(launch({ env }), async ({ send, state }) => {
+    expect((await state()).choice).toEqual(choice)
+    const answer = await send(`background?id=${idOf(picture)}`)
+    expect(Object.fromEntries(['content-type', 'x-content-type-options', 'content-security-policy', 'cache-control'].map(name => [name, answer.headers.get(name)]))).toEqual({
+      'content-type': 'image/png', 'x-content-type-options': 'nosniff', 'content-security-policy': "sandbox; default-src 'none'", 'cache-control': 'private, max-age=31536000, immutable',
+    })
+    expect(Buffer.from(await answer.arrayBuffer()).equals(picture)).toBe(true)
+    for (const id of ['', '..%2Fstate.json', '0'.repeat(64)]) expect((await send(`background?id=${id}`)).status).toBe(404)
   })
 }, 60_000)
 

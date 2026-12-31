@@ -35,11 +35,44 @@ Import the file again after a change. A theme with the same `id` is replaced.
 | | Optional: `surface-solid` (menus, dialogs), `sidebar`, `text`, `muted`, `border`, `hover`, `selected`, `on-accent`, `focus`, `success`, `warning`, `danger`, `code-bg` |
 | `syntax` | `constant`, `string`, `comment`, `keyword`, `parameter`, `function`, `string-expression`, `punctuation`, `link` |
 | `radius` | `xs`, `sm`, `md`, `lg`, `xl`, `panel`: corners from `0px` to `32px` |
+| `background` | See [Background](#background) |
 | `tokens` | Single color tokens of the engine: `--dsw-alias-*`, `--dsw-specific-*`, `--shiki-token-*`. They win over everything above. The engine may rename them in a new version |
 
 A color can be any CSS color, such as `#7cc4ff`, `rgb(124 196 255)` or `oklch(0.8 0.1 240)`. An editor that knows JSON Schema completes and checks the file with [`schema.json`](../packages/themes/template/schema.json).
 
 **Readability.** Main text with a contrast below 3 to 1 is refused, because an approval prompt could not be read. Signals, lesser text, buttons and code colors below that are moved until they can be read, and the import says how many. Backgrounds are made solid.
+
+## Background
+
+A theme can bring a background for each mode. The user can choose another one, or none.
+
+```json
+"background": {
+  "dark": { "effect": "aurora", "sidebar": "page", "strength": 0.8 }
+}
+```
+
+| Field | Values |
+| --- | --- |
+| `effect` | `aurora`, `waves` or `dots`, drawn in the accent color |
+| `picture` | A still PNG, JPEG or WebP picture of at most 4 MB, as `data:image/webp;base64,…`. Addresses and paths are left out |
+| `animation` | Frames in one picture, see below. Use one of `effect`, `picture` and `animation` |
+| `sidebar` | `plain` (default), `page` to continue the page's, or `{ "picture": "data:…" }` |
+| `strength` | From 0 to 1. At 1 it is as strong as it can be while text stays easy to read. Default: 0.8 |
+| `blur` | From 0 to 40 pixels, for still pictures |
+| `fit` | `cover` (default), `contain` or `tile` |
+
+An older bundsh leaves the background out and uses the colors.
+
+**Animations** have the layout of the whale that DeepSeek plays on its home page: frames of one size in rows, from left to right, in one PNG or WebP picture.
+
+```json
+"animation": { "atlas": "data:image/webp;base64,…", "width": 192, "height": 108, "columns": 12, "frames": 137, "fps": 24, "ink": true }
+```
+
+- A frame may have at most 384 x 216 pixels, and all frames together 24 MB, at 4 bytes a pixel. At most 24 frames a second, and 12 while it keeps moving.
+- With `ink`, each pixel is a dot in the accent color: red is its size and green its opacity. Without it, frames are ordinary pictures.
+- To make one from a GIF, choose the GIF as your own background. The result is in `~/.bundsh/themes/backgrounds`, and its numbers are in `background.json`.
 
 ## Themes made for others
 
@@ -50,7 +83,7 @@ A color can be any CSS color, such as `#7cc4ff`, `rgb(124 196 255)` or `oklch(0.
 | Skin Center skin | The tokens in `skin.css`. Select `skin.json` too for the name and license |
 | Dream Skin pack, or a list of `--dsw-*` tokens | The tokens |
 
-Only colors and corner sizes come along. Wallpapers, fonts, layouts, animations and scripts do not, and the import names what it left out. A skin that relies on its wallpaper will look plainer. Themes that are plugins with code of their own cannot be imported. For a ZIP file, unpack it and select the files in it.
+Colors, corner sizes and the pictures of wallpapers come along. If the wallpaper is a file of its own, select it together with the others. Videos, SVG pictures, fonts, layouts and scripts do not come along, and the import names what it left out. Text stands on a calmer wallpaper than in the original, so that it can be read. Themes that are plugins with code of their own cannot be imported. For a ZIP file, unpack it and select the files in it.
 
 Of the 68 skins in [dsh-skins](https://github.com/zhu1090093659/dsh-skins) on 2026-12-27, 65 can be imported. The other three set no background and text color.
 

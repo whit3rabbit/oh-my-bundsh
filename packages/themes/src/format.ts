@@ -1,5 +1,7 @@
 /** The theme format `bundsh-theme/v1`: what a theme may say, and the reader that every theme goes through, wherever it is from. */
+import { EFFECTS, readAtlas, readLook, type Atlas, type Effect, type Fit } from './background.ts'
 import { hex, parseColor } from './color.ts'
+import { written } from './pictures.ts'
 
 export const FORMAT = 'bundsh-theme/v1'
 export const MODES = ['light', 'dark'] as const
@@ -15,6 +17,16 @@ export const RADII = ['xs', 'sm', 'md', 'lg', 'xl', 'panel'] as const
 export type RadiusName = typeof RADII[number]
 
 export type Colors = Partial<Record<ColorName, string>>
+/** `picture` and `atlas` hold the picture itself, as `data:image/webp;base64,…`. One of `picture`, `animation` and `effect`. */
+export interface Background {
+  picture?: string
+  animation?: Atlas & { atlas: string }
+  effect?: Effect
+  sidebar?: 'plain' | 'page' | { picture: string }
+  strength?: number
+  blur?: number
+  fit?: Fit
+}
 export interface Theme {
   format: typeof FORMAT
   id: string
@@ -25,6 +37,7 @@ export interface Theme {
   colors: Partial<Record<Mode, Colors>>
   syntax?: Partial<Record<Mode, Partial<Record<SyntaxName, string>>>>
   radius?: Partial<Record<RadiusName, string>>
+  background?: Partial<Record<Mode, Background>>
   /** Single tokens of the engine. They win over what is derived from `colors`. */
   tokens?: Partial<Record<Mode, Record<string, string>>>
 }
@@ -81,12 +94,42 @@ const perMode = (value: unknown, where: string): Json => {
   return value
 }
 
+function readBackground(value: unknown, where: string, report: Report): Background | undefined {
+  if (!isObject(value)) {
+    if (value !== undefined) report(where)
+    return undefined
+  }
+  const read: Background = {}
+  // A theme without its picture is still a theme, so what is wrong is named and left out.
+  const attempt = (name: string, run: () => void): void => {
+    try { run() } catch (error) { report(`${where}.${name} (${(error as Error).message.replace(/\.$/u, '')})`) }
+  }
+  if (value.picture !== undefined) attempt('picture', () => { read.picture = written(value.picture) })
+  else if (value.animation !== undefined) {
+    attempt('animation', () => {
+      const atlas = readAtlas(value.animation)
+      read.animation = { ...atlas, atlas: written((value.animation as Json).atlas, atlas) }
+    })
+  } else if (value.effect !== undefined) {
+    const effect = EFFECTS.find(name => name === value.effect)
+    if (effect) read.effect = effect
+    else report(`${where}.effect`)
+  }
+  const { sidebar } = value
+  if (sidebar === 'plain' || sidebar === 'page') read.sidebar = sidebar
+  else if (isObject(sidebar)) attempt('sidebar', () => { read.sidebar = { picture: written(sidebar.picture) } })
+  else if (sidebar !== undefined) report(`${where}.sidebar`)
+  Object.assign(read, readLook(value, name => report(`${where}.${name}`)))
+  for (const name of Object.keys(value).slice(0, 50)) if (!['picture', 'animation', 'effect', 'sidebar', 'strength', 'blur', 'fit'].includes(name)) report(`${where}.${label(name, 100)}`)
+  return read.picture || read.animation || read.effect || (read.sidebar && read.sidebar !== 'page') ? read : undefined
+}
+
 /** Reads a theme in our own format. Every color in the result was written by `hex`. Unknown entries are reported and left out. */
 export function readTheme(value: unknown, report: Report = () => {}): Theme {
   if (!isObject(value) || value.format !== FORMAT) throw new Error(`This is not a "${FORMAT}" theme.`)
   const name = label(value.name)
   if (!name) throw new Error('The theme has no name.')
-  const input = { colors: perMode(value.colors, 'colors'), syntax: perMode(value.syntax, 'syntax'), tokens: perMode(value.tokens, 'tokens') }
+  const input = { colors: perMode(value.colors, 'colors'), syntax: perMode(value.syntax, 'syntax'), tokens: perMode(value.tokens, 'tokens'), background: perMode(value.background, 'background') }
   const known = (names: readonly string[]) => (entry: string): boolean => names.includes(entry)
   const colors = both(mode => readColors<ColorName>(input.colors[mode], `colors.${mode}`, known(COLORS), report))
   const syntax = both(mode => readColors<SyntaxName>(input.syntax[mode], `syntax.${mode}`, known(SYNTAX), report))
@@ -107,6 +150,8 @@ export function readTheme(value: unknown, report: Report = () => {}): Theme {
     theme.colors[mode] = colors[mode]
     if (Object.keys(syntax[mode]).length > 0) (theme.syntax ??= {})[mode] = syntax[mode]
     if (Object.keys(tokens[mode]).length > 0) (theme.tokens ??= {})[mode] = tokens[mode]
+    const background = readBackground(input.background[mode], `background.${mode}`, report)
+    if (background) (theme.background ??= {})[mode] = background
   }
   if (!theme.colors.light && !theme.colors.dark) throw new Error('The theme has no colors.')
 

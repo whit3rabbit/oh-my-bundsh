@@ -1,7 +1,7 @@
 {
   "name": "@bundsh/themes",
   "version": "0.0.1",
-  "description": "Color themes for the Web UI, with a settings page to choose, import and export them",
+  "description": "Color themes and backgrounds for the Web UI, with a settings page to choose, import and export them",
   "icon": "./icon.svg",
   "license": "MIT",
   "repository": {

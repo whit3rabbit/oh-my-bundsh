@@ -48,6 +48,20 @@ export function contrast(text: Rgba, background: Rgba): number {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 }
 
+/** How much of a picture may cover `background` so that every text stays readable, from 0 to 1. `low` and `high` hold the least and the most of each channel in the picture. */
+export function strongest(background: Rgba, [low, high]: readonly [Rgba, Rgba], texts: readonly { color: Rgba; least: number }[]): number {
+  const readable = (amount: number): boolean => texts.every(({ color, least }) => {
+    const [dark, light] = [mix(background, low, amount), mix(background, high, amount)]
+    const text = luminance(color)
+    // Between the two, some pixel has the brightness of the text.
+    if (text >= luminance(dark) && text <= luminance(light)) return false
+    return Math.min(contrast(color, dark), contrast(color, light)) >= Math.min(least, contrast(color, background))
+  })
+  let steps = 0
+  while (steps < 100 && readable((steps + 1) / 100)) steps++
+  return steps / 100
+}
+
 export const WHITE: Rgba = [255, 255, 255, 1]
 export const BLACK: Rgba = [0, 0, 0, 1]
 
