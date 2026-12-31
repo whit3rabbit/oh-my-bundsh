@@ -11,7 +11,7 @@ import type {} from '@deepseek-ai/dsh-session-projection'
 import type {} from '@deepseek-ai/dsh-shell'
 import type {} from '@deepseek-ai/dsh-subagent'
 import { defineTool, ToolArgsError, ToolContextUnavailableError, type ToolExecution } from '@deepseek-ai/dsh-tools'
-import { getSubagentModelSelection, getWorktrees, type CreatedWorktreeInfo, type WorktreesServiceLike } from './services.ts'
+import { getSubagentModelSelection, getSubprocess, getWorktrees, type CreatedWorktreeInfo, type WorktreesServiceLike } from './services.ts'
 
 /** Marks a read-only dispatched task in its durable subagent descriptor label. */
 export const TASK_LABEL_PREFIX = '[dispatch:ro] '
@@ -146,13 +146,16 @@ async function assertForkable(parent: Agent): Promise<void> {
 }
 
 /** Why a worktree cannot be created from the parent's directory, or undefined when it can. */
-async function worktreeObstacle(worktrees: WorktreesServiceLike, parent: Agent, signal: AbortSignal): Promise<string | undefined> {
+async function worktreeObstacle(ctx: Context, worktrees: WorktreesServiceLike, parent: Agent, signal: AbortSignal): Promise<string | undefined> {
   try {
     const source = await worktrees.inspectSource(parent.session, signal)
     if (source === undefined) return 'this directory is not in a Git checkout'
     if (source.commit === null) return 'the repository has no commit yet'
     if (source.blocker === 'read-only') return 'this session may not write files'
     if (source.blocker !== null) return 'the root of the Git checkout is outside this session\'s workspace'
+    // The engine makes the folder of a worktree with Node.js, which the app from Homebrew and the Docker image lack.
+    const path = (await getSubprocess(ctx)?.trustedPathEnv([]))?.PATH
+    if (path !== undefined && Bun.which('node', { PATH: path }) === null) return 'Node.js, which makes the worktree, was not found'
     return undefined
   } catch {
     signal.throwIfAborted()
@@ -383,7 +386,7 @@ export function registerSpawnTools(ctx: Context): DispatchSpawner {
       // the user's own choice too. Only the worktree tools of @bundsh/git say that agents may use worktrees unasked.
       const unasked = ctx.tools.getRegistration('enter_worktree', parent) !== undefined
       if (args.worktree === undefined && !hasWorktreeOptions && worktrees !== undefined && unasked) {
-        const obstacle = await worktreeObstacle(worktrees, parent, signal)
+        const obstacle = await worktreeObstacle(ctx, worktrees, parent, signal)
         useWorktree = obstacle === undefined
         if (obstacle !== undefined) note = `It has no worktree of its own, because ${obstacle}.`
       }

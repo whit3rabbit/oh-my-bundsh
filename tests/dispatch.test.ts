@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
 import { parseForkArgs, parseTalkArgs } from '../packages/dispatch/src/commands.ts'
 import { extractMentionedSessionId, referencedId } from '../packages/dispatch/src/sessions.ts'
 import { truncate } from '../packages/dispatch/src/text.ts'
@@ -794,6 +794,19 @@ describe('in the real engine', () => {
     const { task } = await runAgents({ task: { cwd, steps: [{ call: ['dispatch_code_task', { title: 'Task', name: 'coder', prompt: 'Look at a.txt' }] }, { call: ['read_transcript', { agent: 'coder', max_wait_seconds: 15 }] }] } }, {}, [{ id: 'bundsh-git', config: { worktrees: false } }])
     expect(task!.results[0]).toContain('shared workspace')
     expect(existsSync(join(cwd, '.agents/worktrees'))).toBe(false)
+  }, 60_000)
+
+  // As in the app from Homebrew and the Docker image. The engine makes the folder of a worktree with Node.js.
+  test.skipIf(process.platform === 'win32')('a code task works in the shared files without Node.js, unless it asked for a worktree', async () => {
+    const [bin, cwd, asked] = [temp(), repository(), repository()]
+    for (const name of ['bun', 'git']) symlinkSync(name === 'bun' ? process.execPath : Bun.which(name)!, join(bin, name))
+    const PATH = [bin, ...['/usr/bin', '/bin', '/usr/sbin', '/sbin'].filter(directory => !existsSync(join(directory, 'node')))].join(delimiter)
+    expect(Bun.which('node', { PATH })).toBeNull()
+    const start = (more: object): Step => ({ call: ['dispatch_code_task', { title: 'Task', name: 'coder', prompt: 'Look at a.txt', ...more }] })
+    const o = await runAgents({ unasked: { cwd, steps: [start({})] }, asked: { cwd: asked, steps: [start({ worktree: true })] } }, { PATH })
+    expect(o.unasked!.results[0]).toContain('shared workspace). It has no worktree of its own, because Node.js, which makes the worktree, was not found.')
+    expect(existsSync(join(cwd, '.agents/worktrees'))).toBe(false)
+    expect(o.asked!.results[0]).toContain('"node" was not found')
   }, 60_000)
 
   test('an agent in a worktree still finds the sessions of its project', async () => {

@@ -26,6 +26,10 @@ export interface WorktreesServiceLike {
   ): Promise<CreatedWorktreeInfo>
 }
 
+export interface TrustedPathLike {
+  trustedPathEnv(directories: readonly string[]): Promise<Readonly<Record<string, string>>>
+}
+
 export interface SessionControllerLike {
   resolveAgent(sessionId: SessionId): Promise<{ agent: Agent } | { error: Error & { code?: string } }>
 }
@@ -56,6 +60,10 @@ function getOptionalService<T>(ctx: Context, name: string): T | undefined {
 
 export const getWorktrees = (ctx: Context): WorktreesServiceLike | undefined =>
   getOptionalService<WorktreesServiceLike>(ctx, 'worktrees')
+
+/** Where the engine finds the programs that it starts, without the entries that a repository can fill. */
+export const getSubprocess = (ctx: Context): TrustedPathLike | undefined =>
+  getOptionalService<TrustedPathLike>(ctx, 'subprocess')
 
 export const getSessionController = (ctx: Context): SessionControllerLike | undefined =>
   getOptionalService<SessionControllerLike>(ctx, 'sessionController')
