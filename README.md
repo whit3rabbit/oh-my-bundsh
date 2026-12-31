@@ -132,7 +132,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [skills-manager](packages/skills-manager/README.md) | Create, import, disable and share skills. |
 | [mcp](packages/mcp/README.md) | Add, test, switch and remove MCP servers. |
 | [themes](packages/themes/README.md) | Choose a theme, import one or build one from three colors. Put a picture or an animation behind the page and the sidebar. |
-| [git-settings](packages/git-settings/README.md) | Set your Git name and email, SSH keys, tokens and signed commits. |
+| [git-settings](packages/git-settings/README.md) | Set your Git name and email, also for one folder, SSH keys, tokens and signed commits. |
 | [gallery](packages/gallery/README.md) | Preview and switch plugins on the Plugins page. |
 | [banner](packages/banner/README.md) | Show the plugin version at startup. A template for your own plugin. |
 
@@ -203,7 +203,7 @@ These go online when you use them:
 
 - Your model provider, and refreshing its model list. **Refresh** on a hosted provider also gets prices from models.dev, at most once a day
 - Web search, web fetch, and the agent's browser. Once you allow one public site, its pages can load from, and send to, any public address
-- Git network operations, and web content in file previews
+- Git network operations, sign-ins that you start or check under **Settings > Git**, and web content in file previews
 - `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, and the Marketplace tab of the Skills page
 - `/auto setup`, Auto mode with a hosted model, and **Settings > Pet** after you connect to Petdex
 - **Settings > Prices** when you update the prices, and Session info once you turned on automatic updates there

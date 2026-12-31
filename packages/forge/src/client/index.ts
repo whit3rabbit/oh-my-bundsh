@@ -16,6 +16,10 @@ export const inject = ['slots', 'remote', 'remote:settings']
 
 export function apply(ctx: Context): void {
   const remote = ctx.remote as unknown as HostsRemote & { $on(event: string, listener: () => void): () => void }
+  const openGitSettings = (): void => {
+    const nav = (ctx.get as (key: string) => unknown)('settingsNavigation') as { open(target: { section: string }): void } | undefined
+    nav?.open({ section: 'bundsh-git-settings' })
+  }
 
   ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section',
@@ -24,6 +28,7 @@ export function apply(ctx: Context): void {
     label: () => 'GitHub & GitLab',
     inject: (): HostsPageInjected => ({
       remote,
+      openGitSettings,
       onChanged: (listener) => {
         const stop = [remote.$on('settings/document-updated', listener), ctx.on('connection/reset', listener)]
         return () => { for (const off of stop) off() }
@@ -50,6 +55,7 @@ export function apply(ctx: Context): void {
       inject: (sessionId): RequestLabelInjected => ({
         follow: signal => forgePanel.follow(sessionId, signal),
         onReset: listener => ctx.on('connection/reset', listener),
+        openGitSettings,
         draft: (prompt) => {
           const binding = scope.sessions.binding(sessionId)
           const input = scope.sessions.scope(sessionId)?.get('conversation')?.input

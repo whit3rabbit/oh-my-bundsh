@@ -22,7 +22,7 @@ Open **Inbox** on the left, enter the address of a repository and the name of th
 - **Make a card** puts the entry on a board of [Kanban](../kanban), see below.
 - The list looks back 14 days. A mention in an older description is not news. An assignment is shown as long as something happened there in that time.
 - **Edited** means that the text was changed after it was posted.
-- Your sign-in with `gh`, `glab` or `gt` must be able to read the repository. It may be another account than the one you look for.
+- Your sign-in with `gh`, `glab` or `gt`, or your token under **Settings > Git**, must be able to read the repository. It may be another account than the one you look for.
 
 ## Make a card
 
@@ -74,7 +74,7 @@ The inbox can write to the host as the account that it looks for, never as you. 
 
 1. Use a separate account, and give it only the right to write in the repository: **Write** on GitHub and Gitea, **Developer** on GitLab. An account that can manage the repository is refused, and so is the one that you are signed in with. It is also refused if the host does not say what it may do. On GitLab, it must therefore be a member of the project or of a group with access, also for a comment in a public project. Roles that your company made itself are not checked.
 2. Signed in as that account, make a token: on GitHub a fine-grained one for this repository with write access to Contents, Issues and Pull requests, on GitLab one with the scope `api`, on Gitea one with write access to repository and issue and read access to user.
-3. In **Inbox**, press **Add token** at the repository, and **Check and save**. All repositories on that host with the same account use it.
+3. In **Inbox**, press **Add token** at the repository, and **Check and save**. All repositories on that host with the same account use it. Over a connection without encryption, the page takes no token.
 
 Then a run that is over has two more buttons. Both first show everything that will be sent, and only **Send as** sends it:
 
@@ -98,7 +98,7 @@ Then a run that is over has two more buttons. Both first show everything that wi
 
 Only while its page is open and visible: when you open it, every 2 minutes, and with **Check now**. One check takes 2 to 16 requests for each repository, depending on the host and on how much happened. It never goes online at startup or in the background. During a run, the agent's messages go to your model provider, as in any session.
 
-It contacts only the hosts of the repositories that you added, through `gh`, `glab` and `gt`. Every request of the list reads. Only when you add a token, or press **Answer…**, **Open a draft…** or **Send as**, bundsh asks the host itself, with the token of the separate account.
+It contacts only the hosts of the repositories that you added, through `gh`, `glab` and `gt`, or itself with your token of **Settings > Git**. Every request of the list reads. Only when you add a token, or press **Answer…**, **Open a draft…** or **Send as**, bundsh asks the host itself, with the token of the separate account.
 
 ## Limits
 
