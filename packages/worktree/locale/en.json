@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Worktrees",
-    "description": "Lets the agent work in a second copy of your project on its own branch. Use this, not the engine's Git worktrees, and never both: that one deletes copies with nothing uncommitted when you archive a session, with ignored files such as .env."
-  }
-}

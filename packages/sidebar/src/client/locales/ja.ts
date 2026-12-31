@@ -356,6 +356,7 @@ export const ja: Record<string, string> = {
   changesTurnHint: 'ファイルを変更した最後のターンで変わった内容です。bundsh の起動以降のターンのみ対象です。',
   changesTurnEmpty: 'bundsh の起動以降、ファイルを変更したターンはありません',
   changesChip: '{root} の未コミットの変更。クリックして開きます。',
+  branchSwitch: 'ブランチ {branch}。クリックして切り替えます。',
   diffSplit: '並べて表示',
   diffSplitHint: '変更前と変更後の行を並べて表示',
   diffSplitNarrow: 'パネルが狭いため 2 列で表示できません',

@@ -7,6 +7,7 @@ import type { ExportFormat, ThemeFile } from '../packages/themes/src/import.ts'
 import { ThemeLibrary } from '../packages/themes/src/library.ts'
 import { ThemeStore } from '../packages/themes/src/store.ts'
 import { packages, temp } from './helpers.ts'
+import { makeZip } from './make-zip.ts'
 
 type Component = () => unknown
 type Layer = Record<string, { light: string; dark: string }>
@@ -14,7 +15,7 @@ type Layer = Record<string, { light: string; dark: string }>
 const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/package.json'))('jsdom')
 // The sidebar has a React with a matching React DOM.
 const requireReact = createRequire(join(packages, 'sidebar/package.json'))
-const names = ['window', 'document', 'fetch', 'HTMLElement', 'Node', 'requestAnimationFrame', 'cancelAnimationFrame', 'getComputedStyle', 'matchMedia', 'addEventListener', 'removeEventListener']
+const names = ['window', 'document', 'fetch', 'HTMLElement', 'Node', 'FileReader', 'requestAnimationFrame', 'cancelAnimationFrame', 'getComputedStyle', 'matchMedia', 'addEventListener', 'removeEventListener']
 const globals = globalThis as Record<string, unknown>
 const before = Object.fromEntries(names.map(name => [name, globals[name]]))
 
@@ -56,7 +57,7 @@ async function engine(url: string, init?: RequestInit): Promise<Response> {
 
 beforeAll(() => {
   window = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
-  Object.assign(globals, { window, document: window.document, HTMLElement: window.HTMLElement, Node: window.Node, fetch: engine })
+  Object.assign(globals, { window, document: window.document, HTMLElement: window.HTMLElement, Node: window.Node, FileReader: window.FileReader, fetch: engine })
   // jsdom draws nothing, so what the background looks like is tested in Chrome, in themes-browser.test.ts.
   window.HTMLCanvasElement.prototype.getContext = () => null
   for (const name of ['requestAnimationFrame', 'cancelAnimationFrame', 'getComputedStyle', 'addEventListener', 'removeEventListener'] as const) globals[name] = window[name].bind(window)
@@ -202,6 +203,25 @@ test('files that are selected together are read as one skin', async () => {
   expect(library.state().selected).toBeNull()
 })
 
+test('a ZIP file is shown before it is kept, whatever type the system gives it', async () => {
+  ;(await button('Import')).click()
+  const input = await until(() => all<HTMLInputElement>('[role=dialog] input[type=file]')[0])
+  const choose = (name: string, content: BlobPart): void => {
+    // jsdom reads only files of its own.
+    Object.defineProperty(input, 'files', { configurable: true, value: [new window.File([content], name, { type: 'application/x-zip-compressed' })] })
+    input.dispatchEvent(new window.Event('change', { bubbles: true }))
+  }
+  choose('mine.ZIP', makeZip([{ name: 'mine/theme.json', data: JSON.stringify(mine), method: 8 }]) as Uint8Array<ArrayBuffer>)
+  await until(() => background() === '#101418')
+  expect(library.list().some(({ id }) => id === 'mine')).toBe(false)
+  choose('large.zip', new Uint8Array(11 * 1024 * 1024 + 1))
+  expect((await until(() => all('[role=dialog] [role=alert]')[0])).textContent).toContain('11 MB')
+  choose('mine.zip', makeZip([{ name: 'theme.json', data: JSON.stringify(mine) }]) as Uint8Array<ArrayBuffer>)
+  await until(() => all('[role=dialog] [role=alert]').length === 0)
+  ;(await button('Save and use')).click()
+  await until(() => used()[0] === 'Mine')
+})
+
 test('a refused theme says why, and cannot be saved', async () => {
   ;(await button('Import')).click()
   await paste({ ...mine, colors: { dark: { ...mine.colors.dark, text: '#101418' } } })
@@ -286,4 +306,62 @@ test("a theme's background is shown before it is kept, and the user can turn it 
   ;(await option('Page', 'None')).click()
   await until(() => !backdrop())
   expect(library.state().choice.page).toBe('none')
+})
+
+test('built-in animations can be picked and reset, and mode changes update the theme background hint', async () => {
+  await until(() => pressed('Page')[0] === 'From the theme')
+  ;(await option('Page', 'Animation')).click()
+  await until(() => library.state().choice.animation === 'tide')
+  expect(pressed('Animation')).toEqual(['Tide'])
+  ;(await option('Animation', 'Orbit')).click()
+  await until(() => library.state().choice.animation === 'orbit')
+  ;(await option('Animation', 'Rain')).click()
+  await until(() => library.state().choice.animation === 'rain')
+  expect(library.state().choice).toEqual({ page: 'animation', animation: 'rain', sidebar: 'theme', motion: 'once' })
+  ;(await button('Reset')).click()
+  await until(() => library.state().choice.page === 'theme')
+  expect(library.state().choice).toEqual({ page: 'theme', sidebar: 'theme', motion: 'once' })
+
+  // A theme with a dark-only background updates the hint live when switching light <-> dark.
+  await library.save([{ name: 'dark-bg.json', text: JSON.stringify({ ...mine, id: 'dark-bg', name: 'DarkBG', colors: { light: { bg: '#fafafa', surface: '#ffffff', accent: '#1f5fa8' }, dark: mine.colors.dark }, background: { dark: { effect: 'dots' } } }) }])
+  closePage()
+  openPage()
+  await pick('DarkBG')
+  await until(() => used()[0] === 'DarkBG')
+  expect(all('.bth-background')[0]?.textContent).not.toContain('This theme has no background')
+  scheme = 'light'
+  for (const listener of listeners) listener()
+  await until(() => all('.bth-background')[0]?.textContent?.includes('This theme has no background'))
+  scheme = 'dark'
+  for (const listener of listeners) listener()
+  await until(() => !all('.bth-background')[0]?.textContent?.includes('This theme has no background'))
+})
+
+test('overlays appear when a page background is active, keep blur on still pictures, and clear on reset', async () => {
+  await until(() => pressed('Page')[0] === 'From the theme')
+  expect(all('[role=group][aria-label=Overlay]')).toEqual([])
+  const pngData = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'
+  await library.save([{ name: 'still-bg.json', text: JSON.stringify({ ...mine, id: 'still-bg', name: 'StillBG', background: { dark: { picture: pngData } } }) }])
+  closePage()
+  openPage()
+  await pick('StillBG')
+  await until(() => used()[0] === 'StillBG')
+  await until(() => pressed('Overlay')[0] === 'None')
+  expect(all('[role=group][aria-label=Motion]')).toEqual([])
+  expect(all('.bth-background input[type=range]').length).toBe(2)
+
+  ;(await option('Overlay', 'Rain')).click()
+  await until(() => library.state().choice.overlay === 'rain')
+  expect(pressed('Overlay')).toEqual(['Rain'])
+  expect(all('[role=group][aria-label=Motion]').length).toBe(1)
+  // Blur stays available on a still picture even while an animated overlay plays over it.
+  expect(all('.bth-background input[type=range]').length).toBe(2)
+
+  ;(await option('Overlay', 'Lens flares')).click()
+  await until(() => library.state().choice.overlay === 'flares')
+  expect(pressed('Overlay')).toEqual(['Lens flares'])
+
+  ;(await button('Reset')).click()
+  await until(() => library.state().choice.overlay === undefined)
+  expect(library.state().choice).toEqual({ page: 'theme', sidebar: 'theme', motion: 'once' })
 })

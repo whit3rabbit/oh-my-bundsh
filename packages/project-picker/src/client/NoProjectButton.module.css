@@ -1,0 +1,44 @@
+/* The size and ink of the engine's own controls in this row. */
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.chip:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.chip:disabled {
+  cursor: progress;
+}
+
+.chip[aria-pressed='true'] {
+  color: var(--dsw-alias-label-primary);
+  cursor: default;
+}
+
+/* The engine made this row for one control. With three, a narrow window needs a second line. */
+div:has(> * > * > .chip) {
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}

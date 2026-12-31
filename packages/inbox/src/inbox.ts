@@ -41,9 +41,9 @@ export class Inbox {
     switch (change.action) {
       case 'add': {
         const reader = this.reader()
-        if (reader === undefined) throw new InboxError('Turn on the plugin GitHub & GitLab first.')
+        if (reader === undefined) throw new InboxError('Turn on GitHub, GitLab & Gitea under Settings > Git first.')
         const repository = reader.repository(change.address)
-        if (repository === undefined) throw new InboxError('That is not the address of a repository on a known host. You can add hosts under Settings > GitHub & GitLab.')
+        if (repository === undefined) throw new InboxError('That is not the address of a repository on a known host. You can add hosts under Settings > Git.')
         const account = ACCOUNT.exec(change.account.trim())?.[1]
         if (account === undefined) throw new InboxError('Enter the name of one account, such as my-bot.')
         this.store.add(repository, account)

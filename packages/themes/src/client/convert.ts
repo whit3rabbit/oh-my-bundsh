@@ -73,18 +73,23 @@ async function animated(file: File, decoder: Decoder, count: number): Promise<Co
   const [canvas, context] = sheet(width * columns, height * Math.ceil(frames / columns))
   let index = -1
   let shown: Awaited<ReturnType<Decoder['decode']>>['image'] | undefined
-  for (let frame = 0; frame < frames; frame++) {
-    const wanted = Math.max(0, ends.findIndex(end => end > (frame + 0.5) / fps))
-    if (wanted !== index) {
-      shown?.close()
-      shown = (await decoder.decode({ frameIndex: wanted })).image
-      index = wanted
+  try {
+    for (let frame = 0; frame < frames; frame++) {
+      const found = ends.findIndex(end => end > (frame + 0.5) / fps)
+      const wanted = found < 0 ? ends.length - 1 : found
+      if (wanted !== index) {
+        shown?.close()
+        shown = (await decoder.decode({ frameIndex: wanted })).image
+        index = wanted
+      }
+      if (shown) context.drawImage(shown, frame % columns * width, Math.floor(frame / columns) * height, width, height)
     }
-    if (shown) context.drawImage(shown, frame % columns * width, Math.floor(frame / columns) * height, width, height)
+    const cut = frames / fps < total - 0.5
+    return { bytes: await encode(canvas), atlas: { width, height, columns, frames, fps }, ...cut && { note: `${file.name} was cut to its first ${Math.round(frames / fps)} seconds.` } }
+  } finally {
+    shown?.close()
+    canvas.width = canvas.height = 0
   }
-  shown?.close()
-  const cut = frames / fps < total - 0.5
-  return { bytes: await encode(canvas), atlas: { width, height, columns, frames, fps }, ...cut && { note: `${file.name} was cut to its first ${Math.round(frames / fps)} seconds.` } }
 }
 
 /** `moving` keeps an animation. Without it, only the first frame is used. */
@@ -105,9 +110,16 @@ export async function convert(file: File, moving: boolean): Promise<Converted> {
     } else if (file.type === 'image/gif') note = 'This browser cannot read the frames of an animation, so only the first one is used. Add it in Chrome or Edge to have it move.'
   }
   const image = await createImageBitmap(file).catch(() => { throw new Error('The browser cannot read this picture.') })
-  const scale = Math.min(1, LARGEST_SIDE / Math.max(image.width, image.height))
-  const [canvas, context] = sheet(Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale)))
-  context.drawImage(image, 0, 0, canvas.width, canvas.height)
-  image.close()
-  return { bytes: await encode(canvas), ...note && { note } }
+  try {
+    const scale = Math.min(1, LARGEST_SIDE / Math.max(image.width, image.height))
+    const [canvas, context] = sheet(Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale)))
+    try {
+      context.drawImage(image, 0, 0, canvas.width, canvas.height)
+      return { bytes: await encode(canvas), ...note && { note } }
+    } finally {
+      canvas.width = canvas.height = 0
+    }
+  } finally {
+    image.close()
+  }
 }

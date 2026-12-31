@@ -5,9 +5,11 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { inflateSync } from 'node:zlib'
+import { readPet } from '../packages/pet/src/bundle.ts'
 import { pictureOf } from '../packages/pet/src/picture.ts'
 import { drawWhale } from '../scripts/draw-whale.ts'
 import { bundsh, freshEnv, open, packages, temp } from './helpers.ts'
+import { makeZip, type ZipEntry } from './make-zip.ts'
 
 const root = join(packages, 'pet')
 /** What the engine gives the page for a request. Through a variable: the submodule has its own type check. */
@@ -171,6 +173,91 @@ test('Petdex is asked only while it is connected, and what it sends is not trust
   }
 }, 60_000)
 
+describe('a pet in a ZIP file', () => {
+  const otto = readFileSync(sheetOf('otto'))
+  const about = { id: 'mine', displayName: ' My owl ', author: 'Ann', license: 'MIT', description: 'x', evil: '../..' }
+  const json = (value: unknown = about, name = 'pet.json'): ZipEntry => ({ name, data: JSON.stringify(value), method: 8 })
+  const sheet = (name = 'spritesheet.webp', data: Uint8Array = otto): ZipEntry => ({ name, data })
+  const zip = (...entries: ZipEntry[]): Buffer => Buffer.from(makeZip(entries))
+
+  test('is read as Petdex and the Finder pack it, and has an id in any case', () => {
+    const wanted = { id: 'mine', name: 'My owl', by: 'Ann', license: 'MIT', source: 'zip', type: 'image/webp', body: otto }
+    expect(readPet(zip(json(), sheet()), 'x.zip')).toEqual(wanted)
+    expect(readPet(zip(json(), json('x', '__MACOSX/._pet.json'), sheet(), sheet('__MACOSX/._spritesheet.webp', Buffer.from('x')), sheet('__MACOSX/spritesheet.webp', Buffer.from('x'))), '')).toEqual(wanted)
+    expect(readPet(zip(json(about, 'owl/pet.json'), sheet('owl/spritesheet.webp'), { name: 'owl/LICENSE', data: 'MIT' }), '')).toEqual(wanted)
+    expect(readPet(zip(sheet('spritesheet.png', drawWhale())), 'Big Whale.ZIP')).toMatchObject({ id: 'big-whale', name: 'big-whale', type: 'image/png' })
+    expect(readPet(zip(json({ displayName: '../../Émile' }), sheet()), '')).toMatchObject({ id: 'mile', name: '../../Émile' })
+    for (const nothing of [null, [], 7, { id: 7, displayName: {} }]) expect(readPet(zip(json(nothing), sheet()), '…')).toMatchObject({ id: 'pet', name: 'pet' })
+  })
+
+  test('is refused with a reason if it is not one', () => {
+    const wrong = drawWhale()
+    wrong.writeUInt32BE(1535, 16)
+    for (const [bytes, reason] of [
+      [Buffer.from('no ZIP file, but long enough'), 'Not a valid ZIP'],
+      [zip(json()), 'no pet in this ZIP file'],
+      [zip(sheet('a/spritesheet.webp'), sheet('b/spritesheet.webp')), 'several pets'],
+      [zip(sheet('spritesheet.png', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>'))), 'not a PNG or WebP'],
+      [zip(sheet('spritesheet.png', wrong)), '1535 x 1872'],
+      [zip({ ...sheet('spritesheet.png', Buffer.concat([drawWhale(), Buffer.alloc(8 * 1024 * 1024)])), method: 8 }), '8 MB'],
+      [zip({ name: 'pet.json', data: '{ "id": ' }, sheet()), 'not valid JSON'],
+      [zip(sheet('../spritesheet.webp')), 'Unsafe'],
+      [zip({ ...sheet(), externalAttr: (0o120777 << 16) >>> 0 }), 'Symlinks'],
+      [zip(sheet(), { name: 'zeros', data: Buffer.alloc(17 * 1024 * 1024), method: 8 }), '16 MB'],
+    ] as const) expect(() => readPet(bytes, ''), reason).toThrow(reason)
+  })
+
+  test('is added, replaced after a question, and removed, without Petdex', async () => {
+    let asked = 0
+    const petdex = Bun.serve({ port: 0, fetch: () => { asked++; return new Response() } })
+    const env = freshEnv(homeEnv(temp()))
+    const patch = join(temp(), 'patch.yml')
+    writeFileSync(patch, JSON.stringify([{ id: 'bundsh-pet', disabled: false, config: { petdex: petdex.url.origin, assets: petdex.url.origin } }]))
+    try {
+      await open(env, async (_page, get) => {
+        const send = async (body: Buffer, query = '', headers: Record<string, string> = { 'x-bundsh-pet': '1' }): Promise<[number, unknown]> => {
+          const answer = await get(`/bundsh-pet/import${query}`, { method: 'POST', headers, body: new Uint8Array(body) })
+          return [answer.status, await answer.json()]
+        }
+        const list = async (): Promise<{ source: string }[]> => (await (await get('/bundsh-pet/list')).json() as { source: string }[]).filter(({ source }) => source !== 'bundled')
+        const folder = join(env.BUNDSH_HOME!, 'pets')
+
+        expect((await send(zip(json(), sheet()), '', {}))[0]).toBe(403)
+        expect((await get('/bundsh-pet/import')).status).toBe(404)
+        expect(await send(zip(json()))).toEqual([400, { error: expect.stringContaining('no pet') }])
+        expect(await send(Buffer.alloc(9 * 1024 * 1024 + 1))).toEqual([413, { error: expect.stringContaining('9 MB') }])
+        expect(existsSync(folder)).toBe(false)
+
+        expect(await send(zip(json(), sheet()))).toEqual([200, { id: 'mine', name: 'My owl' }])
+        expect(await list()).toEqual([{ id: 'mine', source: 'downloaded', name: 'My owl', by: 'Ann', zip: true }] as never)
+        // Only what is known of the file is kept.
+        expect(JSON.parse(readFileSync(join(folder, 'mine/pet.json'), 'utf8'))).toEqual({ id: 'mine', displayName: 'My owl', author: 'Ann', license: 'MIT', source: 'zip' })
+        expect(Buffer.from(await (await get('/bundsh-pet/downloaded/mine')).arrayBuffer()).equals(otto)).toBe(true)
+
+        const other = zip(json({ ...about, displayName: 'Whale' }), sheet('spritesheet.png', drawWhale()))
+        expect(await send(other)).toEqual([409, { error: 'You have a pet "mine" already.' }])
+        expect((await list())[0]).toMatchObject({ name: 'My owl' })
+        expect((await send(other, '?replace=1'))[0]).toBe(200)
+        expect(readdirSync(join(folder, 'mine')).sort()).toEqual(['pet.json', 'spritesheet.png'])
+        expect(Buffer.from(await (await get('/bundsh-pet/downloaded/mine?v=2')).arrayBuffer()).equals(drawWhale())).toBe(true)
+
+        expect((await get('/bundsh-pet/online/remove/mine', { method: 'POST', headers: { 'x-bundsh-pet': '1' } })).status).toBe(200)
+        expect(await list()).toEqual([])
+        expect(asked).toBe(0)
+      }, ['--patch', patch])
+    } finally {
+      await petdex.stop(true)
+    }
+  }, 60_000)
+})
+
+test('docs/PETS.md has the rows that client.js plays', () => {
+  const table = [...readFileSync(join(packages, '../docs/PETS.md'), 'utf8').matchAll(/^\| (\d) \| `([a-z-]+)` \| (\d) \| (\d+) ms \|/gmu)].map(([, row, name, frames, length]) => [name, Number(row) - 1, Number(frames), Number(length)])
+  const played = [...readFileSync(join(root, 'client.js'), 'utf8').matchAll(/^ {6}'([a-z-]+)': \[(\d), (\d), (\d+)\],$/gmu)].map(([, name, ...numbers]) => [name, ...numbers.map(Number)])
+  expect(played).toHaveLength(9)
+  expect(table).toEqual(played)
+})
+
 describe('the pets that come with it', () => {
   /** How opaque each pixel is. Bun writes PNG files with 8 bits for each of red, green, blue and alpha. */
   async function alphaOf(file: string): Promise<(x: number, y: number) => number> {
@@ -229,7 +316,7 @@ describe('the pets that come with it', () => {
   })
 
   test('it stays small', () => {
-    expect(statSync(join(root, 'client.js')).size).toBeLessThan(42_000)
+    expect(statSync(join(root, 'client.js')).size).toBeLessThan(43_000)
     expect(bundled.reduce((sum, id) => sum + statSync(sheetOf(id)).size, 0)).toBeLessThan(4_500_000)
   })
 })
@@ -552,6 +639,13 @@ describe('in the page', () => {
     await settled({ pet: 'petdex/gone' })
     expect(pet().querySelector('i')!.style.backgroundImage).toContain('/bundled/whale')
     stop()
+    // The version makes the browser load a sheet that was replaced.
+    await settled({ pet: 'downloaded/owl', version: 5 })
+    expect(pet().querySelector('i')!.style.backgroundImage).toContain('/downloaded/owl?v=5')
+    stop()
+    await settled({ pet: 'downloaded/owl', version: '5/../x' })
+    expect(pet().querySelector('i')!.style.backgroundImage).toMatch(/\/downloaded\/owl"?\)/u)
+    stop()
     await settled({ pet: '../../api' })
     expect(pet().querySelector('i')!.style.backgroundImage).toContain('/bundled/whale')
   })
@@ -658,7 +752,7 @@ describe('the settings page', () => {
     await until(() => window.document.querySelectorAll('img').length === 24)
     await click('Show more')
     await until(() => window.document.querySelectorAll('img').length === 30)
-    const input = window.document.querySelector('input')!
+    const input = window.document.querySelector<HTMLInputElement>('input[type=search]')!
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, 'cat 12')
     input.dispatchEvent(new window.Event('input', { bubbles: true }))
     await until(() => window.document.querySelectorAll('img').length === 1)
@@ -672,6 +766,55 @@ describe('the settings page', () => {
     await click('Remove My cat')
     await until(() => !button('Remove My cat'))
     expect(stored().pet).toBe('bundled/whale')
+  })
+
+  test('a pet from a ZIP file is used at once, and replaces another only after a click', async () => {
+    const before = globals.fetch as (path: string, init?: object) => Promise<Response>
+    const sent: [string, unknown][] = []
+    globals.fetch = async (path: string, init: { headers?: Record<string, string>; body?: unknown } = {}) => {
+      if (!path.startsWith('/bundsh-pet/import')) return before(path, init)
+      expect(init.headers!['x-bundsh-pet']).toBe('1')
+      sent.push([path, init.body])
+      if (path.includes('bad')) return Response.json({ error: 'There is no pet in this ZIP file.' }, { status: 400 })
+      if (pets.length > 1 && !path.includes('replace=1')) return Response.json({ error: 'You have a pet "owl" already.' }, { status: 409 })
+      pets = [pets[0]!, { id: 'owl', source: 'downloaded', name: 'Owl', zip: true } as typeof pets[number]]
+      return Response.json({ id: 'owl', name: 'Owl' })
+    }
+    const input = window.document.querySelector<HTMLInputElement>('input[type=file]')!
+    const choose = (name: string): File => {
+      const file = new File(['x'], name)
+      Object.defineProperty(input, 'files', { configurable: true, value: [file] })
+      input.dispatchEvent(new window.Event('change', { bubbles: true }))
+      return file
+    }
+    const version = (): number => (stored() as unknown as { version: number }).version
+
+    const first = choose('my owl.zip')
+    await until(() => stored().pet === 'downloaded/owl')
+    await until(() => text().includes('From a ZIP file'))
+    expect(sent).toEqual([['/bundsh-pet/import?file=my%20owl.zip', first]])
+    const old = version()
+    expect(old).toBeGreaterThan(0)
+
+    await click('Use Whale')
+    const second = choose('my owl.zip')
+    await until(() => text().includes('You have a pet "owl" already.'))
+    await click('Cancel')
+    await until(() => !button('Replace it'))
+    expect([sent.length, stored().pet]).toEqual([2, 'bundled/whale'])
+    choose('my owl.zip')
+    await click('Replace it')
+    await until(() => stored().pet === 'downloaded/owl')
+    expect(sent.at(-1)).toEqual(['/bundsh-pet/import?file=my%20owl.zip&replace=1', second])
+    // The browser keeps the picture of an address.
+    expect(version()).toBeGreaterThan(old)
+    await until(() => !button('Replace it'))
+
+    choose('bad.zip')
+    await until(() => window.document.querySelector('[role=alert]')?.textContent === 'There is no pet in this ZIP file.')
+    await click('Remove Owl')
+    await until(() => stored().pet === 'bundled/whale')
+    expect(asked).toContain('POST remove/owl')
   })
 
   test('it says what went wrong, and works again', async () => {

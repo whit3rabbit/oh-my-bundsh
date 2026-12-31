@@ -5,7 +5,7 @@ import { COLORS, FORMAT, MODES, isColorToken, isObject, label, parseRadius, radi
 import { compile, type Compiled } from './palette.ts'
 import { written } from './pictures.ts'
 
-/** The text of a picture is its data address, `data:image/webp;base64,…`. */
+/** The text of a picture is its data address, `data:image/webp;base64,…`. The name can be a path, if it is from a ZIP file. */
 export interface ThemeFile { name: string; text: string }
 export interface Imported {
   theme: Theme
@@ -118,12 +118,53 @@ function fromOmd(value: Json, left: string[]): Theme {
   return theme
 }
 
+/** Names that a Mac or Windows takes for the same file: they ignore case, and a Mac can write an accent in two ways. */
+export const sameName = (name: string): string => name.normalize('NFC').toLowerCase()
+const base = (path: string): string => sameName(path.slice(path.lastIndexOf('/') + 1))
+
+/** A picture that was selected too, by the path that a theme gives, or else by its name. */
+function pictureAt(pictures: ThemeFile[], src: string): string | undefined {
+  const path = sameName(src.replace(/^\.\//u, ''))
+  return (pictures.find(({ name }) => sameName(name) === path) ?? pictures.find(({ name }) => base(name) === base(path)))?.text
+}
+
+/** A theme of ours with the pictures themselves where it names files that were selected too. An address stays, and is refused later. */
+function withPictures(value: Json, pictures: ThemeFile[], left: string[]): Json {
+  if (!isObject(value.background)) return value
+  const put = (holder: Json, key: string): Json => {
+    const src = holder[key]
+    if (typeof src !== 'string' || src.startsWith('data:') || /^(?:[a-z][a-z\d+.-]*:|\/\/)/iu.test(src.slice(0, 40))) return holder
+    const { [key]: _, ...others } = holder
+    const picture = pictureAt(pictures, src.slice(0, 500))
+    if (picture) return { ...others, [key]: picture }
+    left.push(`the picture ${label(base(src.slice(0, 500)))}, which was not found. Put it into the ZIP file of the theme, or select it together with this file`)
+    return others
+  }
+  const background: Json = { ...value.background }
+  for (const mode of MODES) {
+    const own = background[mode]
+    if (!isObject(own)) continue
+    const filled = put(own, 'picture')
+    if (isObject(filled.animation)) {
+      const animation = put(filled.animation, 'atlas')
+      if (animation.atlas === undefined) delete filled.animation
+      else filled.animation = animation
+    }
+    if (isObject(filled.sidebar)) {
+      const sidebar = put(filled.sidebar, 'picture')
+      if (sidebar.picture === undefined) delete filled.sidebar
+      else filled.sidebar = sidebar
+    }
+    background[mode] = filled
+  }
+  return { ...value, background }
+}
+
 /** The wallpapers of a DSH Theme or Skin Center skin: `{ light: { type, src }, dark: … }`. `src` is data, or the name of a file that was selected too. Returns what was left out. */
 function wallpapers(theme: Theme, value: unknown, pictures: ThemeFile[]): string[] {
   if (!value || (typeof value === 'object' && Object.keys(value).length === 0)) return []
   if (!isObject(value) || !MODES.some(mode => isObject(value[mode]))) return ['its wallpaper']
   const problems = new Set<string>()
-  const base = (path: string): string => path.slice(path.lastIndexOf('/') + 1).toLowerCase()
   for (const mode of MODES) {
     const media = value[mode]
     if (!isObject(media) || !theme.colors[mode]) continue
@@ -132,7 +173,7 @@ function wallpapers(theme: Theme, value: unknown, pictures: ThemeFile[]): string
     else if (/^(?:data:image\/svg|.{0,500}\.svg$)/iu.test(src.slice(0, 500))) problems.add('its wallpaper, which is an SVG')
     else if (/^(?:[a-z]+:)?\/\//iu.test(src.slice(0, 40))) problems.add('its wallpaper, which is on a website')
     else {
-      const picture = src.startsWith('data:') ? src : pictures.find(({ name }) => base(name) === base(src))?.text
+      const picture = src.startsWith('data:') ? src : pictureAt(pictures, src)
       if (!picture) {
         problems.add(src ? `its wallpaper. Select ${label(base(src))} together with this file to use it` : 'its wallpaper')
         continue
@@ -166,7 +207,7 @@ function fromCss(files: ThemeFile[], manifest: Json | undefined, pictures: Theme
 function fromJson(value: Json, css: ThemeFile[], pictures: ThemeFile[], left: string[]): { theme: Theme; source: string } {
   if (value.format === FORMAT) {
     const unknown: string[] = []
-    const theme = readTheme(value, entry => unknown.push(entry))
+    const theme = readTheme(withPictures(value, pictures, left), entry => unknown.push(entry))
     if (unknown.length > 0) left.push(`${unknown.slice(0, 5).join(', ')}${unknown.length > 5 ? ` and ${unknown.length - 5} more` : ''}`)
     return { theme, source: 'bundsh theme' }
   }
@@ -221,7 +262,7 @@ export function importTheme(selected: ThemeFile[]): Imported {
   if (files.length === 0 || files.every(file => !file.text.trim())) throw new Error('There is nothing to import.')
   if (files.reduce((sum, file) => sum + withoutPictures(file.text), 0) > MAX_IMPORT_BYTES) throw new Error('A theme may have at most 2 MB, without its pictures.')
   if (selected.reduce((sum, file) => sum + file.text.length, 0) > MAX_IMPORT_BYTES + MAX_PICTURE_TEXT) throw new Error('The pictures of a theme may have at most 9 MB together.')
-  if (files.some(file => file.text.startsWith('PK\u0003\u0004'))) throw new Error('This is a ZIP file. Unpack it and select the theme.json or skin.css inside.')
+  if (files.some(file => file.text.startsWith('PK\u0003\u0004'))) throw new Error('This is a ZIP file, but its name does not end in .zip.')
   const jsons = files.filter(file => /^\s*\{\s*(?:"|\})/u.test(file.text.slice(0, 2000).replace(/^\uFEFF/u, '')))
   if (jsons.length > 1) throw new Error('Select one theme at a time.')
   const css = files.filter(file => !jsons.includes(file))

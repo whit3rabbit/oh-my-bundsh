@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
     const HEIGHT = 104
     const KEY = 'bundsh-pet'
     const DEFAULT = 'bundled/whale'
-    const SOURCES = { bundled: 'Comes with bundsh', downloaded: 'Downloaded from Petdex', petdex: 'From ~/.petdex/pets', codex: 'From ~/.codex/pets' }
+    const SOURCES = { bundled: 'Comes with bundsh', downloaded: 'Downloaded from Petdex', zip: 'From a ZIP file', petdex: 'From ~/.petdex/pets', codex: 'From ~/.codex/pets' }
     /** The end of a turn and the end of its session's work arrive separately, in no fixed order. */
     const SETTLE = 250
     const PANEL = 340
@@ -93,13 +93,16 @@ window.__ModuleLoader__.load({
 
     /** What the pet remembers in this browser. */
     function createMemory() {
-      let value = { pet: DEFAULT, hidden: false, answers: true }
+      let value = { pet: DEFAULT, hidden: false, answers: true, version: 0 }
       try { value = { ...value, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { /* Not ours, or no storage. */ }
       if (!/^(?:bundled|downloaded|petdex|codex)\/[a-z\d-]+$/u.test(value.pet)) value.pet = DEFAULT
       return createStore(value, (now) => {
         try { localStorage.setItem(KEY, JSON.stringify(now)) } catch { /* It still applies until the page closes. */ }
       })
     }
+
+    /** The address of a sheet. The browser keeps sheets for an hour, so the version changes when the user replaces one. */
+    const addressOf = (pet, version) => `/bundsh-pet/${pet}${Number(version) ? `?v=${Number(version)}` : ''}`
 
     /** Where the pet is, and whether the user wants to see more than the pet. */
     function createStage() {
@@ -329,16 +332,18 @@ window.__ModuleLoader__.load({
 
       let stopped = false
       function load() {
-        const { pet, hidden } = memory.get()
+        const { pet, hidden, version } = memory.get()
         if (stopped) return
-        if (hidden || pet === shown) {
+        const address = addressOf(pet, version)
+        const wanted = () => !stopped && addressOf(memory.get().pet, memory.get().version) === address
+        if (hidden || address === shown) {
           play()
           return
         }
         const image = new Image()
         image.onload = () => {
-          if (stopped || memory.get().pet !== pet) return
-          shown = pet
+          if (!wanted()) return
+          shown = address
           height = Math.max(2, Math.round(image.naturalHeight / 208))
           sprite.style.backgroundImage = `url("${image.src}")`
           sprite.style.backgroundSize = `800% ${height * 100}%`
@@ -348,8 +353,8 @@ window.__ModuleLoader__.load({
           play()
         }
         // The user removed it, for example with `petdex`.
-        image.onerror = () => { if (!stopped && memory.get().pet === pet && pet !== DEFAULT) memory.set({ pet: DEFAULT }) }
-        image.src = `/bundsh-pet/${pet}`
+        image.onerror = () => { if (wanted() && pet !== DEFAULT) memory.set({ pet: DEFAULT }) }
+        image.src = address
       }
 
       listen(button, 'pointerenter', (event) => {
@@ -573,19 +578,19 @@ window.__ModuleLoader__.load({
     async function ask(path, options) {
       const answer = await fetch(`/bundsh-pet/${path}`, options)
       const value = await answer.json().catch(() => undefined)
-      if (!answer.ok || value === undefined) throw new Error(value?.error ?? 'bundsh did not answer.')
+      if (!answer.ok || value === undefined) throw Object.assign(new Error(value?.error ?? 'bundsh did not answer.'), { status: answer.status })
       return value
     }
     const post = path => ask(`online/${path}`, { method: 'POST', headers: { 'x-bundsh-pet': '1' } })
 
     /** The first frame of a pet on this computer. A whole sheet takes 11 MB of memory, so it is not kept. */
-    function Face({ pet }) {
+    function Face({ pet, version }) {
       const canvas = useRef(null)
       useEffect(() => {
         let gone = false
         const controller = new AbortController()
         void (async () => {
-          const response = await fetch(`/bundsh-pet/${pet}`, { signal: controller.signal })
+          const response = await fetch(addressOf(pet, version), { signal: controller.signal })
           if (!response.ok) return
           const sheet = await response.blob()
           const picture = await createImageBitmap(sheet, 0, 0, 192, 208)
@@ -599,18 +604,21 @@ window.__ModuleLoader__.load({
           gone = true
           controller.abort()
         }
-      }, [pet])
+      }, [pet, version])
       return h('canvas', { ref: canvas, width: 192, height: 208, 'aria-hidden': true })
     }
 
     function Settings({ memory }) {
-      const { pet: chosen, hidden, answers } = useSyncExternalStore(memory.subscribe, memory.get)
+      const { pet: chosen, hidden, answers, version } = useSyncExternalStore(memory.subscribe, memory.get)
       const [pets, setPets] = useState([])
       const [connected, setConnected] = useState()
       const [query, setQuery] = useState('')
       const [found, setFound] = useState()
       const [busy, setBusy] = useState()
       const [problem, setProblem] = useState()
+      /** A ZIP file whose pet would take the place of another one. */
+      const [taken, setTaken] = useState()
+      const picker = useRef(null)
       const fail = (error) => { if (error.name !== 'AbortError') setProblem(error.message) }
       const refresh = async () => { setPets(await ask('list')) }
 
@@ -635,6 +643,18 @@ window.__ModuleLoader__.load({
         try { await work() } catch (error) { fail(error) }
         setBusy(undefined)
       }
+      const add = (file, replace) => run('import', async () => {
+        setTaken(undefined)
+        if (file.size > 9 * 1024 * 1024) throw new Error('The ZIP file of a pet may have at most 9 MB.')
+        try {
+          const { id } = await ask(`import?file=${encodeURIComponent(file.name)}${replace ? '&replace=1' : ''}`, { method: 'POST', headers: { 'x-bundsh-pet': '1', 'content-type': 'application/zip' }, body: file })
+          await refresh()
+          memory.set({ pet: `downloaded/${id}`, hidden: false, version: Date.now() })
+        } catch (error) {
+          if (error.status !== 409) throw error
+          setTaken({ file, question: error.message })
+        }
+      })
       const use = pet => { memory.set({ pet, hidden: false }) }
       const button = (label, onClick, props) => h(Button, { size: 'sm', variant: 'outline', disabled: busy !== undefined, onClick, ...props }, label)
       const card = (key, face, name, detail, ...actions) => h('li', { key, 'data-chosen': key === chosen },
@@ -652,9 +672,20 @@ window.__ModuleLoader__.load({
         h('p', null, 'When a session that is not open asks for approval, the pet shows what it wants to do, and you can allow it once or reject it there.'),
         problem && h('p', { role: 'alert' }, problem),
         h('h3', null, 'On this computer'),
-        h('ul', null, pets.map(({ id, source, name, by }) => {
+        h('div', null,
+          button(busy === 'import' ? 'Importing…' : 'Import a ZIP file', () => { picker.current.click() }),
+          h('input', { ref: picker, type: 'file', hidden: true, accept: '.zip,application/zip', 'aria-label': 'ZIP file with a pet', onChange: (event) => {
+            const [file] = event.target.files
+            // The same file can be chosen again after a change.
+            event.target.value = ''
+            if (file) void add(file)
+          } }),
+          h('small', null, 'With a spritesheet.webp or spritesheet.png, and a pet.json.')),
+        taken && h('div', { role: 'status' }, taken.question,
+          button('Replace it', () => add(taken.file, true)), button('Cancel', () => { setTaken(undefined) })),
+        h('ul', null, pets.map(({ id, source, name, by, zip }) => {
           const key = `${source}/${id}`
-          return card(key, h(Face, { pet: key }), name, by ? `by ${by}` : SOURCES[source], choose(key, name),
+          return card(key, h(Face, { pet: key, version }), name, by ? `by ${by}` : SOURCES[zip ? 'zip' : source], choose(key, name),
             source === 'downloaded' && button(busy === key ? 'Removing…' : 'Remove', () => run(key, async () => {
               await post(`remove/${id}`)
               if (memory.get().pet === key) memory.set({ pet: DEFAULT })
@@ -733,7 +764,7 @@ window.__ModuleLoader__.load({
             const { pet, hidden } = memory.get()
             return [
               hidden ? { id: 'show', label: 'Show the pet' } : { id: 'hide', label: 'Hide the pet' },
-              ...(await answer.json()).map(({ id, source, name }) => ({ id: `${source}/${id}`, label: name, detail: SOURCES[source], active: `${source}/${id}` === pet }))
+              ...(await answer.json()).map(({ id, source, name, zip }) => ({ id: `${source}/${id}`, label: name, detail: SOURCES[zip ? 'zip' : source], active: `${source}/${id}` === pet }))
                 // The list scrolls to the chosen one, which must not hide the row above.
                 .sort((a, b) => b.active - a.active),
               ...ctx.get('settingsNavigation') ? [{ id: 'more', label: 'Get more pets', detail: 'Opens Settings > Pet' }] : [],

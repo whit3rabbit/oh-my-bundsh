@@ -38,7 +38,14 @@ function shipped(): Row[] {
 const shortName = (id: string): string => id.replace(/^bundsh-/u, '')
 
 /** Plugins that are part of another one now. */
-const MERGED: Record<string, string> = { rewind: 'commands', speed: 'context', stats: 'session-info' }
+const MERGED: Record<string, string> = {
+  rewind: 'commands',
+  speed: 'context',
+  stats: 'session-info',
+  'git-settings': 'git',
+  forge: 'git',
+  worktree: 'git',
+}
 
 /**
  * Remove what an earlier version left in the profile for a plugin that is part of another one now: its link, which leads

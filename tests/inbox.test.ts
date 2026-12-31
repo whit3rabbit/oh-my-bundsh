@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { delimiter, join, parse } from 'node:path'
-import { eventReader, type EventReader, type ForgeEvent } from '../packages/forge/src/events.ts'
+import { eventReader, type EventReader, type ForgeEvent } from '../packages/git/src/events.ts'
 import { cardOf } from '../packages/inbox/src/card.ts'
 import { Inbox } from '../packages/inbox/src/inbox.ts'
 import { itemOf, mentions, ownWords } from '../packages/inbox/src/mention.ts'
@@ -120,7 +120,7 @@ describe('a check', () => {
     later(61_000)
     expect(await box.read(true)).toMatchObject({ available: false, sources: [{ items: [{}] }, {}] })
     expect(asked).toHaveLength(6)
-    expect(() => { box.change({ action: 'add', address: 'c', account: 'x' }) }).toThrow('GitHub & GitLab')
+    expect(() => { box.change({ action: 'add', address: 'c', account: 'x' }) }).toThrow('Settings > Git')
   })
 
   test('that fails keeps what was read before, and does not stop the others', async () => {
@@ -427,12 +427,12 @@ test('while it is off there is no page of it, and the agent never gets a tool', 
   const env = freshEnv()
   expect((await bundsh(env, 'plugin', 'list')).stdout).toMatch(/^off +inbox /mu)
   await open(env, async (html) => { expect(html).not.toContain('"@bundsh/inbox"') })
-  const both = [{ id: 'bundsh-inbox', disabled: false }, { id: 'bundsh-forge', disabled: false }]
+  const both = [{ id: 'bundsh-inbox', disabled: false }, { id: 'bundsh-git', disabled: false, config: { forge: true } }]
   const [without, with_] = await Promise.all([runAgents({ agent: { cwd: temp() } }, {}, both.slice(1)), runAgents({ agent: { cwd: temp() } }, {}, both)])
   expect(with_.agent!.tools).toEqual(without.agent!.tools)
 }, 60_000)
 
-test('without the forge plugin it says so, and runs nothing', async () => {
+test('without forge it says so, and runs nothing', async () => {
   const env = freshEnv()
   await bundsh(env, 'plugin', 'enable', 'inbox')
   await open(env, async (_, get) => {
@@ -445,13 +445,14 @@ test('without the forge plugin it says so, and runs nothing', async () => {
 test.skipIf(windows)('lists what names the account, only when the page asks, writes no text to its file, and makes a card on a click', async () => {
   const { cwd, bin, planted, ran } = programs({ ...GITHUB, ...GITEA })
   const env = freshEnv({ PATH: [planted, bin, process.env.PATH].join(delimiter), GH_HOST: 'evil.example', GH_TOKEN: 'x' })
-  for (const plugin of ['forge', 'inbox']) await bundsh(env, 'plugin', 'enable', plugin)
+  await bundsh(env, 'plugin', 'enable', 'inbox')
   // The Web UI makes a workspace when it opens in a browser.
   const fixture = join(env.BUNDSH_HOME!, 'profiles/bundsh/node_modules/@fixture/workspace')
   mkdirSync(fixture, { recursive: true })
   writeFileSync(join(fixture, 'package.json'), '{ "name": "@fixture/workspace", "version": "0.0.0", "type": "module", "main": "./index.js" }')
   writeFileSync(join(fixture, 'index.js'), "export const name = 'workspace'\nexport const inject = ['workspaceRegistry']\nexport const apply = async (ctx, { folder }) => { await ctx.workspaceRegistry.create(folder) }\n")
   const { args } = scripted(env, {}, [
+    { id: 'bundsh-git', disabled: false, config: { forge: true } },
     { id: 'agent-default-model', config: { provider: 'scripted', model: 'scripted' } },
     { insert: [{ id: 'fixture-workspace', name: '@fixture/workspace', config: { folder: temp() } }] },
   ])
@@ -510,9 +511,9 @@ test.skipIf(windows)('lists what names the account, only when the page asks, wri
   expect(file).not.toContain('Faster')
 
   // After a restart nothing is read until the page is open.
-  // The GitLab part of the engine looks up the sign-ins of `glab` by itself when the forge plugin is on.
+  // The GitLab part of the engine looks up the sign-ins of `glab` by itself when forge is on.
   const before = mine().length
-  const app = launch({ env, cwd })
+  const app = launch({ env, cwd, args })
   await app.until('dsh web: http')
   await Bun.sleep(1000)
   await app.stop()

@@ -1,5 +1,5 @@
 /**
- * Sends an answer or a draft about a run, as the separate account, through @bundsh/forge. Only a click of the user leads
+ * Sends an answer or a draft about a run, as the separate account, through @bundsh/git. Only a click of the user leads
  * here, after the page showed the whole text and every changed line. What was shown is kept, and that is what goes out.
  */
 import { randomUUID } from 'node:crypto'
@@ -73,7 +73,7 @@ export class Outbox {
   #signal(): AbortSignal { return AbortSignal.any([this.stopped, AbortSignal.timeout(TIMEOUT_MS)]) }
   #bot(): Bot {
     const bot = this.bot()
-    if (!bot) throw new InboxError('Turn on the plugin GitHub & GitLab first.')
+    if (!bot) throw new InboxError('Turn on GitHub, GitLab & Gitea under Settings > Git first.')
     return bot
   }
   #watched(key: string): Watched {

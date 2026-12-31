@@ -2,10 +2,9 @@
 
 A list of what people ask of one account, such as a bot of your team: comments that name it, new issues that name it, and open issues and requests that are assigned to it. It reads GitHub, GitLab and Gitea.
 
-It is off by default, and reads through [GitHub & GitLab](../forge), which is off by default too. Turn on both and restart `bundsh`:
+It is off by default, and reads through **GitHub, GitLab & Gitea** in the [Git](../git) plugin (which is off by default too). Turn on the inbox, restart `bundsh`, and toggle **GitHub, GitLab & Gitea** on under **Settings > Git**:
 
 ```sh
-bundsh plugin enable forge
 bundsh plugin enable inbox
 ```
 
@@ -34,11 +33,7 @@ The card says in our words who asks for what and where. The title and text from 
 
 ## Run an agent on an entry
 
-A run lets an agent work on an entry at once, in a Git worktree of its own. It needs the plugin [Worktrees](../worktree), which is off by default:
-
-```sh
-bundsh plugin enable worktree
-```
+A run lets an agent work on an entry at once, in a Git worktree of its own. It needs Git and the plugin [Project picker](../project-picker), which is on by default.
 
 Press **Run…**, read the whole text that the agent will get, choose the workspace that has the code, and press **Start run**. The workspace must be the top folder of a Git repository with a commit. The worktree starts from that commit, so changes that you did not commit are not in it.
 
@@ -124,7 +119,7 @@ A run treats its text as hostile: it may well persuade the model. What the model
 ## For developers
 
 - [src/mention.ts](src/mention.ts) decides what belongs in the list, [src/inbox.ts](src/inbox.ts) when to read, [src/card.ts](src/card.ts) writes a card, [src/runs.ts](src/runs.ts) starts and ends a run, [src/confine.ts](src/confine.ts) decides what it may do, [src/log.ts](src/log.ts) keeps its log, [src/outbox.ts](src/outbox.ts) prepares and sends an answer or draft, [src/diff.ts](src/diff.ts) shows its changes, and [src/store.ts](src/store.ts) keeps the file.
-- The plugin starts no program itself. It asks the service `bundshForgeEvents`, which `forge` offers in [events.ts](../forge/src/events.ts), and for cards `bundshKanbanCards`, which `kanban` offers in [cards.ts](../kanban/src/cards.ts). A run uses the service `worktrees` of the engine. What it sends goes through `bundshForgeBot`, which `forge` offers in [bot.ts](../forge/src/bot.ts) and which holds the rules and the token.
+- The plugin starts no program itself. It asks the service `bundshForgeEvents`, which `git` offers in [events.ts](../git/src/events.ts), and for cards `bundshKanbanCards`, which `kanban` offers in [cards.ts](../kanban/src/cards.ts). A run uses the service `worktrees` of the engine. What it sends goes through `bundshForgeBot`, which `git` offers in [bot.ts](../git/src/bot.ts) and which holds the rules and the token.
 - After a change in `src/client` or `src/shared.ts`, run `bun scripts/build-inbox.ts`.
 
 Written for this repository. MIT, see [LICENSE](LICENSE).

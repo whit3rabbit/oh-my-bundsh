@@ -19,11 +19,10 @@
     "@bundsh/context": "workspace:*",
     "@bundsh/debug": "workspace:*",
     "@bundsh/dispatch": "workspace:*",
-    "@bundsh/forge": "workspace:*",
     "@bundsh/gallery": "workspace:*",
     "@bundsh/genui": "workspace:*",
     "@bundsh/ghostty": "workspace:*",
-    "@bundsh/git-settings": "workspace:*",
+    "@bundsh/git": "workspace:*",
     "@bundsh/herdr": "workspace:*",
     "@bundsh/inbox": "workspace:*",
     "@bundsh/kanban": "workspace:*",
@@ -34,6 +33,7 @@
     "@bundsh/network": "workspace:*",
     "@bundsh/notify": "workspace:*",
     "@bundsh/pet": "workspace:*",
+    "@bundsh/project-picker": "workspace:*",
     "@bundsh/providers": "workspace:*",
     "@bundsh/read-guard": "workspace:*",
     "@bundsh/router": "workspace:*",
@@ -46,7 +46,6 @@
     "@bundsh/system-prompt": "workspace:*",
     "@bundsh/themes": "workspace:*",
     "@bundsh/thinking": "workspace:*",
-    "@bundsh/tool-ast": "workspace:*",
-    "@bundsh/worktree": "workspace:*"
+    "@bundsh/tool-ast": "workspace:*"
   }
 }

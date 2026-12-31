@@ -3,18 +3,21 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import { BUILTIN } from '../packages/themes/src/builtin.ts'
-import { DEFAULT, EFFECTS, FITS, HIGHEST_FPS, MOST_BLUR, readAtlas, readChoice, sceneOf, type Atlas, type Choice } from '../packages/themes/src/background.ts'
+import { unpack } from '../packages/themes/src/bundle.ts'
+import { BUILTIN_ANIMATIONS, BUILTIN_ATLAS } from '../packages/themes/src/animations.ts'
+import { ANIMATIONS, DEFAULT, EFFECTS, FITS, HIGHEST_FPS, MOST_BLUR, OVERLAYS, readAtlas, readChoice, sceneOf, type Atlas, type Choice } from '../packages/themes/src/background.ts'
 import { planFrames } from '../packages/themes/src/client/convert.ts'
 import { contrast, mix, parseColor, strongest, type Rgba } from '../packages/themes/src/color.ts'
 import { readVariables } from '../packages/themes/src/css-tokens.ts'
 import { COLORS, RADII, readTheme, REQUIRED, SYNTAX, type Mode } from '../packages/themes/src/format.ts'
 import { exportTheme, importTheme, type ThemeFile } from '../packages/themes/src/import.ts'
 import { bootStyle, compile, type Compiled } from '../packages/themes/src/palette.ts'
-import { idOf, LARGEST_PICTURE, pictureOf } from '../packages/themes/src/pictures.ts'
+import { checkPicture, idOf, LARGEST_PICTURE, pictureOf } from '../packages/themes/src/pictures.ts'
 import { type Preview, type State, type ThemeCard, ThemeLibrary } from '../packages/themes/src/library.ts'
 import { MAX_THEMES, ThemeStore } from '../packages/themes/src/store.ts'
 import { buildClient } from '../scripts/build-themes.ts'
 import { type App, freshEnv, launch, packages, temp } from './helpers.ts'
+import { makeZip, type ZipEntry } from './make-zip.ts'
 
 const engineSource = join(import.meta.dir, '../upstream/dsh-bun/packages')
 const file = (value: unknown, name = 'theme.json'): ThemeFile => ({ name, text: typeof value === 'string' ? value : JSON.stringify(value) })
@@ -78,6 +81,7 @@ describe('a theme in our format', () => {
     expect(Object.keys(schema.properties.radius.properties).sort()).toEqual([...RADII].sort())
     const { background } = schema.$defs
     expect(background.properties.effect.enum).toEqual([...EFFECTS])
+    expect(background.properties.overlay.enum).toEqual([...OVERLAYS])
     expect(background.properties.fit.enum).toEqual([...FITS])
     expect(background.properties.blur.maximum).toBe(MOST_BLUR)
     expect(background.properties.animation.properties.fps.maximum).toBe(HIGHEST_FPS)
@@ -133,7 +137,7 @@ ${rules('.sidebar', tokens('#ff0000', '#00ff00'))}@media (max-width: 600px) { ${
 
   test('says what is wrong with a file that is none of these', () => {
     const refused: [ThemeFile[], string][] = [
-      [[], 'nothing to import'], [[file('  ')], 'nothing to import'], [[file('PK\u0003\u0004', 'a.zip')], 'ZIP'], [[file('{ "a": ')], 'not valid JSON'], [[file({ a: 1 })], 'not a theme format'],
+      [[], 'nothing to import'], [[file('  ')], 'nothing to import'], [[file('PK\u0003\u0004', 'theme')], 'does not end in .zip'], [[file('{ "a": ')], 'not valid JSON'], [[file({ a: 1 })], 'not a theme format'],
       [[file(template), file(template)], 'one theme at a time'], [[file('body { color: red }', 'a.css')], 'no background and text color'], [[file(`/*${'x'.repeat(2 * 1024 * 1024)}*/`, 'a.css')], '2 MB'],
     ]
     for (const [files, message] of refused) expect(() => importTheme(files), message).toThrow(message)
@@ -208,7 +212,8 @@ describe('backgrounds', () => {
       return { background: readTheme(theme({ colors: { dark }, background: { dark: background } }), entry => left.push(entry)).background?.dark, left }
     }
     const picture = data(png(8, 8))
-    expect(read({ picture, strength: 0.5, blur: 8, fit: 'tile', sidebar: { picture } })).toEqual({ background: { picture, strength: 0.5, blur: 8, fit: 'tile', sidebar: { picture } }, left: [] })
+    expect(read({ picture, overlay: 'rain', strength: 0.5, blur: 8, fit: 'tile', sidebar: { picture } })).toEqual({ background: { picture, overlay: 'rain', strength: 0.5, blur: 8, fit: 'tile', sidebar: { picture } }, left: [] })
+    expect(read({ picture, overlay: 'hail' })).toEqual({ background: { picture }, left: ['background.dark.overlay'] })
     expect(read({ animation: { atlas: data(whale, 'image/webp'), ...whaleFrames }, sidebar: 'page' })).toEqual({ background: { animation: { atlas: data(whale, 'image/webp'), ...whaleFrames }, sidebar: 'page' }, left: [] })
     for (const effect of EFFECTS) expect(read({ effect }).background).toEqual({ effect })
     // Only the picture is kept of the text.
@@ -229,7 +234,7 @@ describe('backgrounds', () => {
   })
 
   test('comes back the same from our own export, and is not in the one for DSH Theme', () => {
-    const read = readTheme(theme({ background: { dark: { picture: data(png(8, 8)), sidebar: 'page' }, light: { effect: 'waves' } } }))
+    const read = readTheme(theme({ background: { dark: { picture: data(png(8, 8)), overlay: 'snow', sidebar: 'page' }, light: { effect: 'waves' } } }))
     expect(importTheme([file(exportTheme(read, 'bundsh-theme/v1'))]).theme).toEqual(read)
     expect(exportTheme(read, 'dsh-theme-plugin/v1')).not.toContain('data:image')
   })
@@ -281,8 +286,156 @@ describe('backgrounds', () => {
     expect(sceneOf(DEFAULT, theirs)).toMatchObject(theirs)
     expect(sceneOf({ ...DEFAULT, page: 'none' }, theirs)).toEqual({ sidebar: 'plain', motion: 'once', strength: 0.3, blur: 0, fit: 'cover' })
     expect(sceneOf({ ...DEFAULT, page: 'effect', effect: 'dots', sidebar: 'plain', strength: 1 }, theirs)).toMatchObject({ page: { effect: 'dots' }, sidebar: 'plain', strength: 1 })
-    for (const bad of [{}, { ...DEFAULT, page: 'x' }, { ...DEFAULT, page: 'picture' }, { ...DEFAULT, page: 'effect' }, { ...DEFAULT, sidebar: 'picture' }, { ...DEFAULT, strength: 3 }, { ...DEFAULT, picture: { id: '../../state.json' } }, { ...DEFAULT, sidebarPicture: { id: 'a'.repeat(64), atlas: whaleFrames } }]) expect(() => readChoice(bad)).toThrow()
+    expect(sceneOf({ ...DEFAULT, page: 'animation', animation: 'tide' }, theirs, BUILTIN_ANIMATIONS)).toMatchObject({ page: { picture: BUILTIN_ANIMATIONS.tide } })
+    expect(readChoice({ ...DEFAULT, page: 'animation', animation: 'orbit' })).toEqual({ ...DEFAULT, page: 'animation', animation: 'orbit' })
+    expect(readChoice({ ...DEFAULT, page: 'effect', effect: 'aurora', overlay: 'flares' })).toEqual({ ...DEFAULT, page: 'effect', effect: 'aurora', overlay: 'flares' })
+    expect(readChoice({ ...DEFAULT, overlay: 'none' })).toEqual({ ...DEFAULT, overlay: 'none' })
+    expect(sceneOf({ ...DEFAULT, page: 'effect', effect: 'aurora' }, { overlay: 'rain' })).toMatchObject({ page: { effect: 'aurora' }, overlay: 'rain' })
+    expect(sceneOf({ ...DEFAULT, page: 'effect', effect: 'aurora', overlay: 'none' }, { overlay: 'rain' })).not.toHaveProperty('overlay')
+    expect(sceneOf({ ...DEFAULT, page: 'none', overlay: 'rain' })).not.toHaveProperty('overlay')
+    for (const bad of [{}, { ...DEFAULT, page: 'x' }, { ...DEFAULT, page: 'picture' }, { ...DEFAULT, page: 'effect' }, { ...DEFAULT, page: 'animation' }, { ...DEFAULT, page: 'animation', animation: 'unknown' }, { ...DEFAULT, overlay: 'hail' }, { ...DEFAULT, sidebar: 'picture' }, { ...DEFAULT, strength: 3 }, { ...DEFAULT, picture: { id: '../../state.json' } }, { ...DEFAULT, sidebarPicture: { id: 'a'.repeat(64), atlas: whaleFrames } }]) expect(() => readChoice(bad)).toThrow()
   })
+
+  test('built-in animated backgrounds match DeepSeek atlas format and are served by id', () => {
+    const library = new ThemeLibrary(new ThemeStore(temp()))
+    const state = library.state()
+    expect(Object.keys(state.animations).sort()).toEqual([...ANIMATIONS].sort())
+    let total = 0
+    for (const name of ANIMATIONS) {
+      const pic = state.animations[name]
+      expect(pic.id).toMatch(/^[a-f\d]{64}$/u)
+      expect(pic.atlas).toEqual(BUILTIN_ATLAS)
+      const bytes = readFileSync(join(packages, 'themes/backgrounds', `${name}.webp`))
+      total += bytes.length
+      expect(bytes.length).toBeLessThan(300 * 1024)
+      expect(pictureOf(bytes)).toEqual({ type: 'image/webp', width: 2304, height: 864 })
+      expect(() => checkPicture(bytes, BUILTIN_ATLAS)).not.toThrow()
+      expect(library.picture(pic.id)?.bytes.equals(bytes)).toBe(true)
+    }
+    expect(total).toBeLessThan(800 * 1024)
+  })
+
+  test('pictureOf distinguishes real APNG acTL chunks from IDAT bytes and handles JPEG standalone markers', () => {
+    // Craft a still PNG whose raw IDAT chunk happens to contain the ASCII sequence "acTL".
+    const chunk = (type: string, data: Buffer): Buffer => {
+      const body = Buffer.concat([Buffer.from(type, 'latin1'), data])
+      const [size, sum] = [Buffer.alloc(4), Buffer.alloc(4)]
+      size.writeUInt32BE(data.length)
+      sum.writeUInt32BE(crc32(body))
+      return Buffer.concat([size, body, sum])
+    }
+    const head = Buffer.alloc(13)
+    head.writeUInt32BE(12, 0)
+    head.writeUInt32BE(8, 4)
+    head.set([8, 2], 8)
+    const idatWithActl = Buffer.concat([Buffer.from('xxacTLyy', 'latin1'), Buffer.alloc(20)])
+    const stillWithActlBytes = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', idatWithActl), chunk('IEND', Buffer.alloc(0))])
+    expect(pictureOf(stillWithActlBytes)).toEqual({ type: 'image/png', width: 12, height: 8 })
+    // Real APNG chunk before IDAT must still be rejected.
+    expect(pictureOf(png(12, 8, [10, 20, 30], 'acTL'))).toBeUndefined()
+
+    // JPEG with TEM (0x01) and RST0 (0xD0) standalone markers before SOF0.
+    const jpegWithStandalone = Buffer.from(`ffd8ff01ffd0ffc0001108001e0028${'00'.repeat(20)}`, 'hex')
+    expect(pictureOf(jpegWithStandalone)).toEqual({ type: 'image/jpeg', width: 40, height: 30 })
+    // JPEG reaching SOS (0xDA) before any SOF returns undefined.
+    const jpegSosFirst = Buffer.from(`ffd8ffda0008${'00'.repeat(20)}ffc0001108001e0028${'00'.repeat(10)}`, 'hex')
+    expect(pictureOf(jpegSosFirst)).toBeUndefined()
+  })
+
+  test('readTheme reports ignored mutually exclusive background keys', () => {
+    const left: string[] = []
+    const picture = data(png(8, 8))
+    const parsed = readTheme(theme({ colors: { dark }, background: { dark: { picture, effect: 'aurora', animation: { atlas: data(whale, 'image/webp'), ...whaleFrames } } } }), entry => left.push(entry))
+    expect(parsed.background?.dark).toEqual({ picture })
+    expect(left.sort()).toEqual(['background.dark.animation', 'background.dark.effect'])
+  })
+})
+
+describe('a theme in a ZIP file', () => {
+  const zip = (entries: ZipEntry[], name = 'theme.zip'): ThemeFile => ({ name, text: data(Buffer.from(makeZip(entries)), 'application/zip') })
+  const entry = (name: string, content: unknown = theme()): ZipEntry => ({ name, data: typeof content === 'string' || content instanceof Uint8Array ? content : JSON.stringify(content), method: 8 })
+  const read = (...entries: ZipEntry[]): ReturnType<typeof importTheme> => importTheme(unpack([zip(entries)]))
+
+  test('names its pictures by their path, and comes out as if they were in it', () => {
+    const [still, side] = [png(8, 8), png(6, 6, [1, 2, 3])]
+    const background = (picture: string, atlas: string, own: string): object => ({ dark: { picture, overlay: 'rain', sidebar: { picture: own } }, light: { animation: { atlas, ...whaleFrames }, sidebar: 'page' } })
+    const wanted = importTheme([file(theme({ background: background(data(still), data(whale, 'image/webp'), data(side)) }))])
+    const files = [
+      entry('theme.json', theme({ background: background('backgrounds/dark.png', './backgrounds/whale.webp', 'side/dark.png') })),
+      // Two of the same name, and a preview that would be too large.
+      entry('backgrounds/dark.png', still), entry('side/dark.png', side), entry('backgrounds/whale.webp', whale), entry('preview.png', Buffer.alloc(10 * 1024 * 1024)), entry('LICENSE', 'MIT'), entry('README.md', '# Mine'),
+    ]
+    expect(read(...files)).toEqual(wanted)
+    expect(wanted.notes).toEqual([])
+    // As the Finder and GitHub pack it.
+    expect(read(...files.map(({ name, ...more }) => ({ name: `mine-main/${name}`, ...more })), entry('__MACOSX/mine-main/._theme.json', 'x'), entry('mine-main/.vscode/theme.json', '{}'))).toEqual(wanted)
+    // What the store keeps has the pictures in it.
+    expect(JSON.stringify(wanted.theme)).not.toContain('backgrounds/')
+  })
+
+  test('can be of every kind that is known, also our own export', () => {
+    expect(read(entry('mine.json')).theme.id).toBe('mine')
+    expect(read(entry('.omd-skin.json', { name: 'Omd', tokens: { common: {}, dark } })).source).toBe('Oh My DSH skin')
+    const css = rules(':root', tokens('#ffffff', '#111111')) + rules('[data-ds-dark-theme]', tokens('#101010', '#eeeeee'))
+    const skin = read(entry('paper/skin.json', { skinManifestVersion: 2, id: 'paper', name: 'Paper', contributes: { backgroundMedia: { dark: { type: 'image', src: 'assets/night.png' } } } }), entry('paper/skin.css', css), entry('paper/demo/other.css', 'body { color: red }'), entry('paper/assets/night.png', png(8, 8)))
+    expect(skin).toMatchObject({ source: 'Skin Center skin', theme: { id: 'paper', background: { dark: { picture: data(png(8, 8)) } } } })
+    expect(read(entry('skin.css', css)).source).toBe('stylesheet')
+  })
+
+  test('finds a picture whose name has an accent that is written as an escape', () => {
+    const text = JSON.stringify(theme({ background: { dark: { picture: 'n\u00e4chte.png' } } })).replace('\u00e4', '\\u00e4')
+    expect(text).toContain('n\\u00e4chte')
+    expect(read(entry('theme.json', text), entry('n\u00e4chte.png', png(8, 8))).theme.background?.dark?.picture).toStartWith('data:image/png;base64,')
+  })
+
+  test('says which picture is missing or not one, and never looks for it elsewhere', () => {
+    const notes = (picture: string, ...more: ZipEntry[]): string => {
+      const { theme: kept, notes } = read(entry('theme.json', theme({ colors: { dark }, background: { dark: { picture } } })), ...more)
+      expect(kept.background).toBeUndefined()
+      return notes.join()
+    }
+    for (const missing of ['a.png', '/etc/a.png', '../../a.png', 'C\\a.png']) expect(notes(missing)).toContain('a.png, which was not found')
+    for (const address of ['https://example.com/a.png', '//example.com/a.png', 'file:///a.png']) expect(notes(address, entry('a.png', png(8, 8)))).toContain('must be in the theme itself')
+    expect(notes('a.png', entry('a.png', '<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>'))).toContain('not a still PNG')
+    expect(notes('a.png', entry('a.png', Buffer.concat([png(8, 8), Buffer.alloc(LARGEST_PICTURE)])))).toContain('at most 4 MB')
+  })
+
+  test('finds a picture whose name differs only in case, or in how the system writes an accent', () => {
+    const named = (picture: string, inZip: string) => read(
+      { name: 'theme.json', data: JSON.stringify(theme({ background: { dark: { picture } } })) }, { name: inZip, data: png(20, 10) },
+    )
+    for (const [picture, inZip] of [['backgrounds/dark.png', 'backgrounds/Dark.PNG'], ['Dark.png', 'dark.png'], ['n\u00e4chte.png', 'na\u0308chte.png']] as const) {
+      const { theme: kept, notes } = named(picture, inZip)
+      expect(kept.background?.dark?.picture, `${picture} as ${inZip}`).toStartWith('data:image/png;base64,')
+      expect(notes.join(' ')).not.toContain('not found')
+    }
+  })
+
+  test('is refused if it holds no theme or several, or could do harm', () => {
+    expect(() => read(entry('readme.txt', 'x'))).toThrow('no theme')
+    expect(() => read(entry('a/theme.json'), entry('b/theme.json'))).toThrow('several themes')
+    expect(() => read(entry('nord.json'), entry('mine.json'))).toThrow('several themes')
+    expect(() => read(entry('theme.json', '{ "a": '))).toThrow('not valid JSON')
+    expect(() => read(entry('../theme.json'))).toThrow('Unsafe')
+    expect(() => read(entry('theme.json'), { ...entry('a.png', '/etc/passwd'), externalAttr: (0o120777 << 16) >>> 0 })).toThrow('Symlinks')
+    expect(() => read(entry('theme.json'), entry('zeros', Buffer.alloc(25 * 1024 * 1024)))).toThrow('24 MB')
+    expect(() => read(entry('theme.json'), ...Array.from({ length: 200 }, (_, i) => entry(`${i}`, 'x')))).toThrow('200 entries')
+    expect(() => unpack([zip([entry('theme.json')]), file(theme())])).toThrow('alone')
+    expect(() => unpack([{ name: 'a.zip', text: data(Buffer.from('not a ZIP file, only text'), 'application/zip') }])).toThrow('Not a valid ZIP')
+  })
+})
+
+test('the examples in docs/THEMES.md can be imported, and its limits are those of the code', () => {
+  const guide = readFileSync(join(packages, '../docs/THEMES.md'), 'utf8')
+  const examples = [...guide.matchAll(/^```json\n(\{.*?)^```$/gmsu)].map(match => match[1]!)
+  expect(examples).toHaveLength(2)
+  for (const example of examples) {
+    const picture = (name: string): ThemeFile => ({ name, text: data(png(8, 8)) })
+    const { notes, theme: read } = importTheme([file(example), picture('backgrounds/light.webp'), picture('backgrounds/dark.webp')])
+    expect(notes).toEqual([])
+    expect(read.id).toBe('harbor')
+  }
+  for (const name of [...COLORS, ...SYNTAX, ...RADII, ...EFFECTS, ...OVERLAYS, ...FITS]) expect(guide, name).toContain(`\`${name}\``)
 })
 
 describe('the themes that come with bundsh', () => {
@@ -305,7 +458,7 @@ describe('the themes that come with bundsh', () => {
 test('the browser packages name only colors that the engine has, so that a theme reaches them', () => {
   const sheets = [...new Bun.Glob('**/src/**/*.{css,ts,tsx}').scanSync({ cwd: engineSource, followSymlinks: false })].filter(path => !path.includes('node_modules')).map(path => readFileSync(join(engineSource, path), 'utf8')).join('\n')
   const known = new Set([...sheets.matchAll(/(--dsw-alias-[a-z\d-]+)['"]?\s*[:\]]/gu)].map(match => match[1]))
-  for (const name of ['providers', 'skills-manager', 'themes', 'thinking', 'model-switch', 'kanban']) {
+  for (const name of ['providers', 'skills-manager', 'themes', 'thinking', 'model-switch', 'kanban', 'git']) {
     const used = new Set([...readFileSync(join(packages, name, 'lib/client.js'), 'utf8').matchAll(/var\((--dsw-alias-[a-z\d-]+)/gu)].map(match => match[1]))
     expect([...used].filter(token => !known.has(token)), name).toEqual([])
   }
@@ -517,6 +670,26 @@ test.concurrent('in the engine: a background picture goes in and out, and nothin
     })
     expect(Buffer.from(await answer.arrayBuffer()).equals(picture)).toBe(true)
     for (const id of ['', '..%2Fstate.json', '0'.repeat(64)]) expect((await send(`background?id=${id}`)).status).toBe(404)
+  })
+}, 60_000)
+
+test.concurrent('in the engine: a ZIP file is previewed, saved and used, also one as large as allowed', async () => {
+  const env = freshEnv()
+  const saved = join(env.BUNDSH_HOME as string, 'themes/zipped.theme.json')
+  // Pictures do not get smaller, so the padding is stored as it is.
+  const pack = (size: number): ThemeFile[] => [{ name: 'a.zip', text: data(Buffer.from(makeZip([
+    { name: 'theme.json', data: JSON.stringify(theme({ id: 'zipped', colors: { dark }, background: { dark: { picture: 'dark.png' } } })), method: 8 }, { name: 'dark.png', data: png(20, 10) }, { name: 'notes.txt', data: Buffer.alloc(size) },
+  ])), 'application/zip') }]
+  await use(launch({ env }), async ({ post, send }) => {
+    const files = pack(11 * 1024 * 1024 - 2000)
+    expect((await post<Preview>('inspect', { files })).data).toMatchObject({ card: { id: 'zipped', background: true }, notes: [expect.stringContaining('dark mode only')], replaces: false })
+    expect(existsSync(saved)).toBe(false)
+    expect((await post('import', { files })).ok).toBe(true)
+    expect(JSON.parse(readFileSync(saved, 'utf8')).background).toEqual({ dark: { picture: data(png(20, 10)) } })
+    expect((await post('select', { id: 'zipped' })).ok).toBe(true)
+    expect((await send(`background?id=${idOf(png(20, 10))}`)).status).toBe(200)
+    expect((await post<Preview>('inspect', { files })).data.replaces).toBe(true)
+    expect(await post('inspect', { files: pack(11 * 1024 * 1024) })).toMatchObject({ status: 400, error: expect.stringContaining('11 MB') })
   })
 }, 60_000)
 

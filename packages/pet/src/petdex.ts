@@ -2,10 +2,10 @@
  * Browses Petdex and downloads pets from it, only while the user has it connected. The page never contacts Petdex, and
  * a search runs here in Petdex's list, so what the user types stays on this computer.
  */
-import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ID, LARGEST, pictureOf, sheetOf } from './picture.ts'
+import { Refusal, savePet, text } from './store.ts'
 
 export interface Addresses { petdex: string; assets: string }
 
@@ -18,17 +18,8 @@ const FRESH = 10 * 60_000
 const TIMEOUT = 60_000
 const MB = 1024 * 1024
 
-/** A failure that the page shows as it is. */
-export class Refusal extends Error {
-  status: number
-  constructor(status: number, message: string) {
-    super(message)
-    this.status = status
-  }
-}
-
 export class Petdex {
-  /** The pets that were downloaded here. Petdex's own tool has another folder, which is not ours to change. */
+  /** The pets that were downloaded here or came in a ZIP file. Petdex's own tool has another folder, which is not ours to change. */
   readonly pets: string
   readonly #settings: string
   readonly #at: Addresses
@@ -77,20 +68,7 @@ export class Petdex {
     const body = await this.#get(sheet, LARGEST)
     const picture = sheetOf(body)
     if (!picture) throw new Refusal(502, `${name} is not in the format of a pet.`)
-    const folder = join(this.pets, id)
-    const file = `spritesheet.${picture.type.slice('image/'.length)}`
-    const partial = join(folder, `${randomUUID()}.partial`)
-    await mkdir(folder, { recursive: true })
-    try {
-      await writeFile(join(folder, 'pet.json'), `${JSON.stringify({ id, displayName: name, author: by, source: `https://petdex.dev/pets/${id}` }, undefined, 2)}\n`)
-      // The sheet is what makes a pet, so it comes last and whole.
-      await writeFile(partial, body)
-      await rename(partial, join(folder, file))
-      const alternate = file.endsWith('.webp') ? 'spritesheet.png' : 'spritesheet.webp'
-      await rm(join(folder, alternate), { force: true })
-    } finally {
-      await rm(partial, { force: true })
-    }
+    await savePet(this.pets, { id, name, by, source: `https://petdex.dev/pets/${id}`, type: picture.type, body })
   }
 
   async remove(id: string): Promise<void> {
@@ -125,12 +103,11 @@ export class Petdex {
       throw error
     }
     if (!Array.isArray(pets)) throw new Refusal(502, 'Petdex sent a list that cannot be read.')
-    const text = (value: unknown): string | undefined => typeof value === 'string' && value.trim() ? value.trim().slice(0, 60) : undefined
     return pets.flatMap((pet: Record<string, unknown> | null) => {
       const { slug, displayName, kind, submittedBy, spritesheetUrl } = pet ?? {}
       if (typeof slug !== 'string' || !ID.test(slug) || typeof spritesheetUrl !== 'string' || !this.#isAsset(spritesheetUrl)) return []
-      const by = text(submittedBy)
-      return [{ id: slug, name: text(displayName) ?? slug, kind: text(kind) ?? '', sheet: spritesheetUrl, ...by && { by } }]
+      const by = text(submittedBy, 60)
+      return [{ id: slug, name: text(displayName, 60) ?? slug, kind: text(kind, 60) ?? '', sheet: spritesheetUrl, ...by && { by } }]
     })
   }
 

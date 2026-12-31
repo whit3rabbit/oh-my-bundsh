@@ -65,7 +65,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ### Git、GitHub、GitLab 和 Gitea
 
-没有 Git 也能使用 bundsh，但 Git 标签页、工作树和 `/review` 需要 2.34 或更高版本。它使用你自己安装的 Git 和你的设置，不自带 Git。[GitHub & GitLab](packages/forge/README.md) 插件还需要对应平台的程序。Docker 镜像中已包含全部程序。
+没有 Git 也能使用 bundsh，但 Git 标签页、工作树和 `/review` 需要 2.34 或更高版本。它使用你自己安装的 Git 和你的设置，不自带 Git。统一的 [Git](packages/git/README.md) 插件将 Git 身份、文件夹配置、SSH 密钥、令牌、agent 工作树工具以及 GitHub、GitLab 和 Gitea 的拉取和合并请求集中到 **Settings > Git** 下。GitHub、GitLab 和 Gitea 还需要对应平台的程序；Docker 镜像中已包含全部程序。
 
 | | macOS | Windows | Linux |
 | --- | --- | --- | --- |
@@ -74,7 +74,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | GitLab：`glab` | `brew install glab` | `winget install --id GLab.GLab` | [安装说明](https://gitlab.com/gitlab-org/cli#installation) |
 | Gitea：`gt` | `brew install gitea-cli` | `winget install --id Gitea.CLI` | [安装说明](https://gitea.com/gitea/cli#installation) |
 
-安装后请重新启动 bundsh。如果缺少某个程序，Git 标签页、**Settings > GitHub & GitLab** 和 `bundsh plugin enable` 会给出提示。如果仓库包含大文件，还需安装 [Git LFS](https://git-lfs.com) 并运行 `git lfs install`。
+安装后请重新启动 bundsh。如果缺少某个程序，Git 标签页和 **Settings > Git** 会给出提示。如果仓库包含大文件，还需安装 [Git LFS](https://git-lfs.com) 并运行 `git lfs install`。
 
 <a id="first-start"></a>
 
@@ -88,7 +88,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ## 功能
 
-![37 个自带插件，按任务分组。其中 30 个默认开启，worktree、forge、inbox、pet、genui、auto 和 ssl-inspection 默认关闭。](assets/features.svg)
+![36 个自带插件，按任务分组。其中 31 个默认开启，inbox、pet、genui、auto 和 ssl-inspection 默认关闭。](assets/features.svg)
 
 在**插件 > Oh My BunDSH** 下开关插件，或使用 `bundsh plugin`。[更新日志](CHANGELOG.md)说明各版本带来了什么，以及哪些内容尚未发布。
 
@@ -125,6 +125,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 | 插件 | 作用 |
 | --- | --- |
+| [project-picker](packages/project-picker/README.md) | 为新会话选择项目、分支或 worktree，也可以不使用项目。 |
 | [dispatch](packages/dispatch/README.md) | 委派任务、fork 对话，以及向其他会话发送消息。 |
 | [inbox](packages/inbox/README.md) | 列出你选定的仓库中提及某个账号的评论和 issue，可让 agent 处理其中一条，并发送其回复或草稿。 |
 | [kanban](packages/kanban/README.md) | 为每个工作区维护一个看板，并从卡片启动会话。 |
@@ -142,7 +143,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [skills-manager](packages/skills-manager/README.md) | 创建、导入、停用和共用 skill。 |
 | [mcp](packages/mcp/README.md) | 添加、测试、开关和移除 MCP 服务器。 |
 | [themes](packages/themes/README.md) | 选择主题，导入主题，或用三种颜色制作主题。可以为页面和侧边栏设置图片或动画背景。 |
-| [git-settings](packages/git-settings/README.md) | 设置 Git 的姓名和邮箱（也可只用于某个文件夹）、SSH 密钥、令牌和提交签名。 |
+| [git](packages/git/README.md) | 统一的 **Settings > Git**：设置身份、文件夹配置、SSH 密钥、令牌和提交签名，开关 agent 工作树工具，以及 GitHub、GitLab 和 Gitea 的拉取和合并请求。 |
 | [gallery](packages/gallery/README.md) | 在插件页面预览和开关插件。 |
 | [banner](packages/banner/README.md) | 启动时显示插件版本。可作为你自己插件的模板。 |
 
@@ -150,8 +151,6 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 | 插件 | 作用 |
 | --- | --- |
-| [worktree](packages/worktree/README.md) | 让 agent 使用单独的 Git 分支和目录。 |
-| [forge](packages/forge/README.md) | 在对话旁跟踪、评审和合并 GitHub 与 Gitea 上的拉取请求，以及 GitLab 上的合并请求。 |
 | [pet](packages/pet/README.md) | 养一只宠物，它显示你的会话状态，并让你回应会话的请求。 |
 | [genui](packages/genui/README.md) | 让模型用图表、表格和计算器回答。 |
 | [ssl-inspection](packages/ssl-inspection/README.md) | 通过你电脑上的代理，查看、暂停和修改其他程序通过 HTTPS 发送的内容。 |

@@ -1,0 +1,40 @@
+{
+  "name": "@bundsh/project-picker",
+  "version": "0.0.1",
+  "description": "Choose the project, branch or Git worktree of a new session above the message box, or work without a project",
+  "icon": "./icon.svg",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git", "directory": "packages/project-picker" },
+  "publishConfig": { "access": "public" },
+  "type": "module",
+  "exports": { ".": "./index.js", "./client": "./lib/client.js", "./locale/*.json": "./locale/*.json", "./package.json": "./package.json" },
+  "files": ["index.js", "icon.svg", "preview.svg", "locale", "src", "lib"],
+  "bundsh": {
+    "programs": [
+      { "command": "git", "purpose": "Git 2.34 or newer", "page": "https://git-scm.com/downloads" },
+      { "command": "node", "purpose": "Node.js", "page": "https://nodejs.org" }
+    ]
+  },
+  "engines": { "bun": ">=1.5.0", "dsh": "^0.4.1-alpha.1" },
+  "dsh": {
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ],
+      "platform": "web"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.3.1-alpha.1",
+    "@deepseek-ai/dsh-experimental-worktree": "^0.4.1-alpha.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": { "optional": true },
+    "@deepseek-ai/dsh-experimental-worktree": { "optional": true }
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.3.1-alpha.1",
+    "@deepseek-ai/dsh-experimental-worktree": "0.4.1-alpha.1"
+  }
+}

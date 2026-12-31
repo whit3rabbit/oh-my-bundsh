@@ -1,0 +1,79 @@
+{
+  "name": "@bundsh/git",
+  "version": "0.0.1",
+  "description": "Git settings, profiles, SSH keys, tokens, worktrees, and GitHub, GitLab and Gitea pull and merge requests",
+  "icon": "./icon.svg",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git",
+    "directory": "packages/git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "icon.svg",
+    "preview.svg",
+    "locale",
+    "src",
+    "lib",
+    "LICENSE",
+    "README.md"
+  ],
+  "bundsh": {
+    "programs": [
+      { "command": "git", "purpose": "Git 2.34 or newer", "page": "https://git-scm.com/downloads" },
+      { "command": "node", "purpose": "Node.js (for worktrees)", "page": "https://nodejs.org" },
+      { "command": "gh", "purpose": "GitHub", "page": "https://cli.github.com" },
+      { "command": "glab", "purpose": "GitLab", "page": "https://gitlab.com/gitlab-org/cli" },
+      { "command": "gt", "purpose": "Gitea", "page": "https://gitea.com/gitea/cli" }
+    ]
+  },
+  "engines": {
+    "bun": ">=1.5.0",
+    "dsh": "^0.4.1-alpha.1"
+  },
+  "dsh": {
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-api-remotes"
+      ],
+      "platform": "web"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.3.1-alpha.1",
+    "@deepseek-ai/dsh-agent": "^0.4.1-alpha.1",
+    "@deepseek-ai/dsh-experimental-tool-worktree": "^0.4.1-alpha.1",
+    "@deepseek-ai/dsh-sandbox-policy": "^0.4.1-alpha.1",
+    "@deepseek-ai/dsh-tools": "^0.4.1-alpha.1",
+    "@deepseek-ai/schemastery": "~3.21.1-alpha.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": { "optional": true },
+    "@deepseek-ai/dsh-agent": { "optional": true },
+    "@deepseek-ai/dsh-experimental-tool-worktree": { "optional": true },
+    "@deepseek-ai/dsh-sandbox-policy": { "optional": true },
+    "@deepseek-ai/dsh-tools": { "optional": true },
+    "@deepseek-ai/schemastery": { "optional": true }
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.3.1-alpha.1",
+    "@deepseek-ai/dsh-agent": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-experimental-tool-worktree": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-sandbox-policy": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-tools": "0.4.1-alpha.1",
+    "@deepseek-ai/schemastery": "3.21.1-alpha.1"
+  }
+}

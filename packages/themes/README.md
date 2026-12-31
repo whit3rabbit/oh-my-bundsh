@@ -8,11 +8,11 @@ It is on by default, but nothing changes until you choose a theme or a backgroun
 
 Open **Settings > Themes** and click a theme. **Engine default** brings the usual look back. There are no slash commands and no tools for the agent.
 
-- **Import** reads a file or pasted text, and shows the theme before you save it.
+- **Import** reads a ZIP file with a theme and its pictures, a single file or pasted text, and shows the theme before you save it.
 - **Get template** saves a file to start your own theme from.
 - **Export** saves a theme for bundsh or for the DSH Theme plugin. **Delete** is there for themes that you saved.
 
-[How to make, import and ship themes](../../docs/themes.md) has the format, the files that can be imported, and the API for other plugins.
+[How to make, share and import themes](../../docs/THEMES.md) has the format, the layout of a ZIP file, the files that can be imported, and the API for other plugins.
 
 ## Background
 
@@ -20,8 +20,9 @@ Under the themes, in **Background**. It is off until you choose one, or a theme 
 
 | Setting | Choices |
 | --- | --- |
-| Page | **From the theme**, **None**, **Effect** (Aurora, Waves or Dots, in the colors of the theme) or **My picture** |
+| Page | **From the theme**, **None**, **Effect** (Aurora, Waves or Dots, in the colors of the theme), **Animation** (Tide, Orbit, Rain or Pulse, seamlessly looping dot atlases in DeepSeek's format) or **My picture** |
 | Sidebar | **From the theme**, **Plain**, **Continue the page's** or **My picture**, which is always still. This is the left sidebar. The right one stays plain |
+| Overlay | **None**, **Rain**, **Snow**, **Lens flares**, **Lightning**, **Fireflies** or **Light rays**, drawn over any background while keeping blur on still pictures and text readable |
 | Motion | **Play once** when the page opens, **Keep moving** or **Still** |
 | Strength, Blur, Size | Blur is for still pictures |
 
@@ -35,7 +36,7 @@ Under the themes, in **Background**. It is off until you choose one, or a theme 
 - **The engine does the coloring.** The page sets one layer of tokens with the engine's `theme.overrideTokens`. Light, Dark and System under **General** work as before.
 - **No flash at the start.** The engine half adds the chosen colors to the page as a style, and the browser half removes it once its layer is there.
 - **Only colors, lengths and pictures.** Every value is read into numbers and written again, so no address, rule or script of a theme can reach the page. Token names must match a pattern. Pictures are checked by their first bytes, and only PNG, JPEG and WebP get through.
-- **Text stays readable.** See [Readability](../../docs/themes.md#make-a-theme).
+- **Text stays readable.** See [Readability](../../docs/THEMES.md#make-a-theme).
 - **No requests.** Themes and pictures come from files that you select. The model has no tool for them.
 
 ## Files
@@ -51,10 +52,16 @@ In `~/.bundsh/themes/`: `state.json` with your choice, and `<id>.theme.json` for
 
 ## Development
 
-After a change in `src/client`, or to `template/theme.json`:
+After a change in `src/client`, `src/background.ts`, or to `template/theme.json`:
 
 ```sh
 bun scripts/build-themes.ts
+```
+
+After a change to `scripts/draw-backgrounds.ts`:
+
+```sh
+bun scripts/draw-backgrounds.ts
 ```
 
 ## Origin

@@ -1,8 +1,12 @@
 /** What stands behind the page and the sidebar: as a theme says it, as the user chose it, and what comes out of both. Used in the engine and in the browser. */
 export const EFFECTS = ['aurora', 'waves', 'dots'] as const
+export const ANIMATIONS = ['tide', 'orbit', 'rain', 'pulse'] as const
+export const OVERLAYS = ['rain', 'snow', 'flares', 'lightning', 'fireflies', 'sunbeams'] as const
 export const FITS = ['cover', 'contain', 'tile'] as const
 export const MOTIONS = ['once', 'loop', 'still'] as const
 export type Effect = typeof EFFECTS[number]
+export type BuiltinAnimation = typeof ANIMATIONS[number]
+export type Overlay = typeof OVERLAYS[number]
 export type Fit = typeof FITS[number]
 export type Motion = typeof MOTIONS[number]
 
@@ -22,14 +26,16 @@ export type Page = { effect: Effect } | { picture: Picture }
 export type Sidebar = 'plain' | 'page' | { picture: Picture }
 
 /** A theme's background for one mode. */
-export interface ThemeBackground { page?: Page; sidebar?: Sidebar; strength?: number; blur?: number; fit?: Fit }
+export interface ThemeBackground { page?: Page; sidebar?: Sidebar; overlay?: Overlay; strength?: number; blur?: number; fit?: Fit }
 
 /** The user's choice. What is not set comes from the theme, if that has it. */
 export interface Choice {
-  page: 'theme' | 'none' | 'effect' | 'picture'
+  page: 'theme' | 'none' | 'effect' | 'animation' | 'picture'
   sidebar: 'theme' | 'plain' | 'page' | 'picture'
   motion: Motion
   effect?: Effect
+  animation?: BuiltinAnimation
+  overlay?: 'none' | Overlay
   picture?: Picture
   sidebarPicture?: Picture
   /** From 0 to 1, of what leaves the text easy to read. */
@@ -40,18 +46,21 @@ export interface Choice {
 }
 export const DEFAULT: Choice = { page: 'theme', sidebar: 'theme', motion: 'once' }
 
-export interface Scene { page?: Page; sidebar: Sidebar; motion: Motion; strength: number; blur: number; fit: Fit }
+export interface Scene { page?: Page; sidebar: Sidebar; overlay?: Overlay; motion: Motion; strength: number; blur: number; fit: Fit }
 
 /** What to draw. The user's choice comes first. */
-export function sceneOf(choice: Choice, theme: ThemeBackground = {}): Scene {
+export function sceneOf(choice: Choice, theme: ThemeBackground = {}, animations: Partial<Record<BuiltinAnimation, Picture>> = {}): Scene {
   const page = choice.page === 'theme' ? theme.page
     : choice.page === 'effect' && choice.effect ? { effect: choice.effect }
-      : choice.page === 'picture' && choice.picture ? { picture: choice.picture } : undefined
+      : choice.page === 'animation' && choice.animation && animations[choice.animation] ? { picture: animations[choice.animation]! }
+        : choice.page === 'picture' && choice.picture ? { picture: choice.picture } : undefined
   const sidebar = choice.sidebar === 'theme' ? theme.sidebar ?? 'plain'
     : choice.sidebar === 'picture' ? choice.sidebarPicture ? { picture: choice.sidebarPicture } : 'plain' : choice.sidebar
+  const overlay = !page ? undefined : choice.overlay === 'none' ? undefined : choice.overlay ?? theme.overlay
   return {
     ...page && { page },
     sidebar: sidebar === 'page' && !page ? 'plain' : sidebar,
+    ...overlay && { overlay },
     motion: choice.motion,
     strength: choice.strength ?? theme.strength ?? 0.8,
     blur: choice.blur ?? theme.blur ?? 0,
@@ -106,18 +115,24 @@ const readPicture = (value: unknown): Picture => {
 /** Reads a choice from the page or from the disk. */
 export function readChoice(value: unknown): Choice {
   if (!isObject(value)) throw new Error('A background must be an object.')
-  const page = one(['theme', 'none', 'effect', 'picture'], value.page)
+  const page = one(['theme', 'none', 'effect', 'animation', 'picture'], value.page)
   const sidebar = one(['theme', 'plain', 'page', 'picture'], value.sidebar)
   const motion = one(MOTIONS, value.motion)
   if (!page || !sidebar || !motion) throw new Error('A background needs page, sidebar and motion.')
   const effect = one(EFFECTS, value.effect)
+  const animation = one(ANIMATIONS, value.animation)
+  const overlay = one(['none', ...OVERLAYS], value.overlay)
   if (page === 'effect' && !effect) throw new Error('There is no such effect.')
+  if (page === 'animation' && !animation) throw new Error('There is no such animation.')
+  if (value.overlay !== undefined && !overlay) throw new Error('"overlay" is out of its limits.')
   if ((page === 'picture' && !value.picture) || (sidebar === 'picture' && !value.sidebarPicture)) throw new Error('Choose a picture first.')
   const sidebarPicture = value.sidebarPicture === undefined ? undefined : readPicture(value.sidebarPicture)
   if (sidebarPicture?.atlas) throw new Error('The sidebar shows still pictures only.')
   return {
     page, sidebar, motion,
     ...effect && { effect },
+    ...animation && { animation },
+    ...overlay && { overlay },
     ...value.picture !== undefined && { picture: readPicture(value.picture) },
     ...sidebarPicture && { sidebarPicture },
     ...readLook(value, (name) => { throw new Error(`"${name}" is out of its limits.`) }),

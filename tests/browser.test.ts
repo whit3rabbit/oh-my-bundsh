@@ -114,6 +114,9 @@ test('browser detection ignores relative PATH entries and reports status for bun
   expect(findInstalledBrowser({ PATH: '/nix/bin' }, 'linux', '/home/u', path => path === '/nix/bin/brave-browser')).toBe('/nix/bin/brave-browser')
   expect(findInstalledBrowser({}, 'darwin', '/home/u', path => path === '/home/u/Applications/Chromium.app/Contents/MacOS/Chromium'))
     .toBe('/home/u/Applications/Chromium.app/Contents/MacOS/Chromium')
+  // The names of the programs are compared below, but not the folders. Flatpak has its own.
+  expect(findInstalledBrowser({}, 'linux', '/home/u', path => path === '/home/u/.local/share/flatpak/exports/bin/com.google.Chrome'))
+    .toBe('/home/u/.local/share/flatpak/exports/bin/com.google.Chrome')
   expect(browserProgramLines('/usr/bin/chromium').join('\n')).toContain('found (/usr/bin/chromium)')
   expect(browserProgramLines(null).join('\n')).toContain('not found')
   expect(programsOf('browser').join('\n')).toContain('Chromium-based browser')

@@ -106,7 +106,7 @@ function holdReadOnly(ctx: Context, agent: Agent): void {
 }
 
 const WORKTREE_MISSING_MESSAGE
-  = 'Git worktree isolation requires the worktree plugin. Run `bundsh plugin enable worktree` (and restart), or pass worktree: false to run in the shared workspace.'
+  = 'Git worktree isolation requires Git and the project-picker plugin. Run `bundsh plugin enable project-picker` (and restart), or pass worktree: false to run in the shared workspace.'
 
 interface PendingWorktree {
   readonly name?: string
@@ -379,8 +379,10 @@ export function registerSpawnTools(ctx: Context): DispatchSpawner {
       const agentOptions = resolveChildModelOptions(ctx, parent, args, fork)
       if (fork) await assertForkable(parent)
       let note: string | undefined
-      // Nobody asked for a worktree, so a directory that cannot have one must not stop the task.
-      if (args.worktree === undefined && !hasWorktreeOptions && worktrees !== undefined) {
+      // Nobody asked for a worktree, so a directory that cannot have one must not stop the task. The service is there for
+      // the user's own choice too. Only the worktree tools of @bundsh/git say that agents may use worktrees unasked.
+      const unasked = ctx.tools.getRegistration('enter_worktree', parent) !== undefined
+      if (args.worktree === undefined && !hasWorktreeOptions && worktrees !== undefined && unasked) {
         const obstacle = await worktreeObstacle(worktrees, parent, signal)
         useWorktree = obstacle === undefined
         if (obstacle !== undefined) note = `It has no worktree of its own, because ${obstacle}.`
@@ -504,7 +506,7 @@ export function registerSpawnTools(ctx: Context): DispatchSpawner {
       fork: forkParameter,
       worktree: {
         type: 'boolean',
-        description: 'Run the child in an isolated Git worktree without moving the parent session. The worktree starts from a commit: uncommitted changes stay behind. Defaults to true when the worktree plugin is enabled and this checkout can have one.',
+        description: 'Run the child in an isolated Git worktree without moving the parent session. The worktree starts from a commit: uncommitted changes stay behind. Defaults to true when the tool `enter_worktree` is on and this checkout can have one.',
       },
       base_branch: {
         type: 'string',

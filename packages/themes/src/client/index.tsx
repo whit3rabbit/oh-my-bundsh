@@ -1,6 +1,7 @@
 /** Browser entry for @bundsh/themes: shows the chosen theme, and adds the settings page. */
 import * as primitives from '@deepseek-ai/dsh-client-ui-primitives'
-import { DEFAULT, type Choice } from '../background.ts'
+import { DEFAULT, type BuiltinAnimation, type Choice, type Picture } from '../background.ts'
+import type { Mode } from '../format.ts'
 import type { Active } from '../library.ts'
 import { api } from './api.ts'
 import { createBackdrop } from './backdrop.ts'
@@ -39,37 +40,51 @@ export function apply(ctx: ClientContext): void {
   const backdrop = createBackdrop(ctx)
   let used: Active = { active: null, backgrounds: {} }
   let choice: Choice = DEFAULT
+  let animations: Partial<Record<BuiltinAnimation, Picture>> = {}
+  let currentMode: Mode = ctx.theme.getTheme().active.colorScheme
+  const modeListeners = new Set<(mode: Mode) => void>()
+  ctx.on('theme/change', () => {
+    const next = ctx.theme.getTheme().active.colorScheme
+    if (next === currentMode) return
+    currentMode = next
+    for (const listener of modeListeners) listener(next)
+  })
   /** The page may have changed the theme before the first answer is there. */
   let changed = false
   let ended = false
-  ctx.effect(() => () => { ended = true }, 'bundsh-themes: end')
+  ctx.effect(() => () => { ended = true; modeListeners.clear() }, 'bundsh-themes: end')
   const stage: Stage = {
     use(next) {
       if (ended) return
       changed = true
       used = next
       layer.show(used.active)
-      backdrop.show(choice, used.backgrounds)
+      backdrop.show(choice, used.backgrounds, animations)
       removeBootStyle()
     },
     preview(next) {
       if (ended) return
       const { active, backgrounds } = next ?? used
       layer.show(active)
-      backdrop.show(choice, backgrounds)
+      backdrop.show(choice, backgrounds, animations)
       removeBootStyle()
     },
-    choose(next) {
+    choose(next, nextAnimations) {
       if (ended) return
+      if (nextAnimations) animations = nextAnimations
       choice = next
-      backdrop.show(choice, used.backgrounds)
+      backdrop.show(choice, used.backgrounds, animations)
     },
     mode: () => ctx.theme.getTheme().active.colorScheme,
+    onMode(listener) {
+      modeListeners.add(listener)
+      return () => { modeListeners.delete(listener) }
+    },
   }
   // If this fails, the style for the first paint stays, which shows the same colors.
   api.state().then((state) => {
     if (changed) return
-    stage.choose(state.choice)
+    stage.choose(state.choice, state.animations)
     stage.use(state)
   }, () => {})
 

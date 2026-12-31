@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Project picker",
+    "description": "Choose where a new session works, in the row above the message box: a project, one of its branches, a Git worktree of its own, or no project at all."
+  }
+}

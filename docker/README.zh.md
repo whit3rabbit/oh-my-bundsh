@@ -69,7 +69,7 @@ docker run -it --rm --name bundsh -e HERDR_ENV -e HC_TERMINAL_ID \
 其他命令会交给 `bundsh`，或者运行镜像中的程序：
 
 ```sh
-docker exec bundsh bundsh plugin enable worktree
+docker exec bundsh bundsh plugin enable inbox
 ```
 
 更改插件后需要重启。
@@ -78,16 +78,15 @@ docker exec bundsh bundsh plugin enable worktree
 
 ### GitHub、GitLab 和 Gitea
 
-镜像中包含 `gh`、`glab` 和 `gt`。在 bundsh 运行时登录你需要的那一个，然后启用 [GitHub & GitLab](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/packages/forge/README.md) 插件：
+镜像中包含 `gh`、`glab` 和 `gt`。在 bundsh 运行时登录你需要的那一个，然后在 [Git](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/packages/git/README.md) 插件的 **Settings > Git** 中启用 **GitHub, GitLab & Gitea**：
 
 ```sh
 docker exec -it bundsh gh auth login
 docker exec -it bundsh glab auth login
 docker exec -it bundsh gt auth login
-docker exec bundsh bundsh plugin enable forge
 ```
 
-之后请重启容器，每次更改插件后都需要这样做。如果要让 Git 本身也通过 HTTPS 使用该登录信息，还要运行 `docker exec bundsh gh auth setup-git`。
+开启后请刷新浏览器页面。如果要让 Git 本身也通过 HTTPS 使用该登录信息，还要运行 `docker exec bundsh gh auth setup-git`。
 
 - **登录信息是卷 `bundsh-home` 中的一个文件**，没有加密，因为容器中没有钥匙串。agent 可以读取它。请使用只能访问所需仓库的令牌，以限制 agent 能做的事。
 - **`GH_TOKEN`、`GITLAB_TOKEN` 或 `GITEA_TOKEN` 中的令牌不会传给该插件。** 引擎不会把这类名称的变量传给它启动的程序。请改用上面的方式登录，或在 **Settings > Git** 中导入该令牌。
@@ -152,7 +151,7 @@ USER dsh
 使用 npm 上的版本构建。`ENGINE` 是该版本 `upstream.json` 中的标签，去掉开头的 `v`：
 
 ```sh
-docker build --build-arg VERSION=0.0.8 --build-arg ENGINE=0.4.1-alpha.1-bun1.5.0-privacy -t bundsh:test docker
+docker build --build-arg VERSION=0.0.8 --build-arg ENGINE=0.4.1-alpha.1-bun1.5.0-r3-privacy -t bundsh:test docker
 ```
 
 在 ARM 上用克隆的仓库构建。在 x64 上请使用 `linux-x64`。如需浏览器，请加上 `--build-arg VARIANT=-browser`，并把 `slim` 换成 `browser`：

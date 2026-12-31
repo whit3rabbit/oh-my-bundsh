@@ -1,7 +1,7 @@
 /** Settings → Themes: choose, import, export and delete themes. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import template from '../../template/theme.json'
-import type { Choice } from '../background.ts'
+import type { BuiltinAnimation, Choice, Picture } from '../background.ts'
 import type { Mode } from '../format.ts'
 import type { Active, Preview, State, ThemeCard } from '../library.ts'
 import { api, type ThemeFile } from './api.ts'
@@ -16,16 +16,23 @@ export interface Stage {
   /** Shows another theme until the next call. `undefined` goes back to the one in use. */
   preview(theme: Active | undefined): void
   /** The user's background, whatever the theme is. */
-  choose(choice: Choice): void
+  choose(choice: Choice, animations?: Partial<Record<BuiltinAnimation, Picture>>): void
   mode(): Mode
+  onMode(listener: (mode: Mode) => void): () => void
 }
+
+/** As in bundle.ts, so that a large file is refused before it is sent. */
+const LARGEST_ZIP = 11 * 1024 * 1024
 
 const message = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-/** A picture is made small here, and sent as the data address that a theme holds. */
+/** A picture is made small here, and sent as the data address that a theme holds. A ZIP file is sent in the same way, and unpacked by the engine. */
 async function readFile(file: File): Promise<ThemeFile> {
-  if (!file.type.startsWith('image/') || file.type.includes('svg')) return { name: file.name, text: await file.text() }
-  const { bytes } = await convert(file, false)
+  const zip = /\.zip$/iu.test(file.name)
+  if (zip && file.size > LARGEST_ZIP) throw new Error('A ZIP file may have at most 11 MB.')
+  if (!zip && (!file.type.startsWith('image/') || file.type.includes('svg'))) return { name: file.name, text: await file.text() }
+  // Systems have several names for this type.
+  const bytes = zip ? file.slice(0, file.size, 'application/zip') : (await convert(file, false)).bytes
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => { resolve({ name: file.name, text: String(reader.result) }) }
@@ -140,16 +147,18 @@ function ImportDialog({ ui, stage, onDone, onClose }: { ui: DshPrimitives; stage
       <div className="bth-form">
         <p>Colors, corner sizes and pictures are taken from the file. Videos, fonts, layouts and scripts are not. Pictures of others may not be free to use: check the license.</p>
         <label>
-          Theme file: theme.json or .omd-skin.json, or the skin.json and skin.css of a skin together, with its wallpaper
+          A ZIP file with a theme, or its files: theme.json or .omd-skin.json, or the skin.json and skin.css of a skin together, with its wallpaper
           <input
             type="file"
             multiple
-            accept=".json,.css,application/json,text/css,image/png,image/jpeg,image/webp,image/gif,image/avif"
+            accept=".zip,.json,.css,application/zip,application/json,text/css,image/png,image/jpeg,image/webp,image/gif,image/avif"
             onChange={(event) => {
               const chosen = [...event.currentTarget.files ?? []]
+              event.currentTarget.value = ''
               if (chosen.length === 0) return
+              const mine = ++turn.current
               void Promise.all(chosen.map(readFile))
-                .then(inspect, (problem: unknown) => { setError(message(problem)) })
+                .then((loaded) => { if (mine === turn.current) void inspect(loaded) }, (problem: unknown) => { if (mine === turn.current) setError(message(problem)) })
             }}
           />
         </label>
@@ -191,11 +200,13 @@ function ImportDialog({ ui, stage, onDone, onClose }: { ui: DshPrimitives; stage
 
 export function ThemesPage({ ui, stage }: { ui: DshPrimitives; stage: Stage }) {
   const [state, setState] = useState<State>()
+  const [mode, setMode] = useState<Mode>(() => stage.mode())
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [dialog, setDialog] = useState<{ kind: 'import' } | { kind: 'export' | 'delete'; card: ThemeCard }>()
 
   const background = useRef<HTMLDivElement>(null)
+  useEffect(() => stage.onMode(setMode), [stage])
 
   const act = async (work: () => Promise<void>): Promise<void> => {
     setBusy(true)
@@ -206,7 +217,7 @@ export function ThemesPage({ ui, stage }: { ui: DshPrimitives; stage: Stage }) {
   const load = async (): Promise<void> => {
     const next = await api.state()
     setState(next)
-    stage.choose(next.choice)
+    stage.choose(next.choice, next.animations)
     stage.use(next)
   }
   useEffect(() => { void act(load) }, [])
@@ -248,9 +259,10 @@ export function ThemesPage({ ui, stage }: { ui: DshPrimitives; stage: Stage }) {
         <BackgroundSection
           ui={ui}
           choice={state.choice}
-          theme={state.backgrounds[stage.mode()]}
+          theme={state.backgrounds[mode]}
+          animations={state.animations}
           onShow={(choice) => {
-            stage.choose(choice)
+            stage.choose(choice, state.animations)
             setState(before => before && { ...before, choice })
           }}
         />

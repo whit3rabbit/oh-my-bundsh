@@ -67,7 +67,7 @@ If neither Landlock nor `bwrap` can run, bundsh still starts, but refuses the ag
 Other commands go to `bundsh`, or run a program of the image:
 
 ```sh
-docker exec bundsh bundsh plugin enable worktree
+docker exec bundsh bundsh plugin enable inbox
 ```
 
 A change to the plugins needs a restart.
@@ -76,16 +76,15 @@ A change to the plugins needs a restart.
 
 ### GitHub, GitLab and Gitea
 
-`gh`, `glab` and `gt` are in the image. Sign in to the one you need while bundsh runs, then turn on the [GitHub & GitLab](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/packages/forge/README.md) plugin:
+`gh`, `glab` and `gt` are in the image. Sign in to the one you need while bundsh runs, then enable **GitHub, GitLab & Gitea** under **Settings > Git** in the [Git](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/packages/git/README.md) plugin:
 
 ```sh
 docker exec -it bundsh gh auth login
 docker exec -it bundsh glab auth login
 docker exec -it bundsh gt auth login
-docker exec bundsh bundsh plugin enable forge
 ```
 
-Restart the container after that, as for every change to the plugins. For Git itself to use the sign-in over HTTPS, also run `docker exec bundsh gh auth setup-git`.
+Reload the browser page after turning it on. For Git itself to use the sign-in over HTTPS, also run `docker exec bundsh gh auth setup-git`.
 
 - **The sign-in is a file in the volume `bundsh-home`**, not encrypted, because a container has no keychain. The agent can read it. A token that can reach only the repositories you need limits what it can do.
 - **A token in `GH_TOKEN`, `GITLAB_TOKEN` or `GITEA_TOKEN` does not reach the plugin.** The engine keeps variables with such names from the programs that it starts. Sign in as above instead, or import the token under **Settings > Git**.
@@ -148,7 +147,7 @@ USER dsh
 From what npm serves. `ENGINE` is the tag in the `upstream.json` of that version, without the `v`:
 
 ```sh
-docker build --build-arg VERSION=0.0.8 --build-arg ENGINE=0.4.1-alpha.1-bun1.5.0-privacy -t bundsh:test docker
+docker build --build-arg VERSION=0.0.8 --build-arg ENGINE=0.4.1-alpha.1-bun1.5.0-r3-privacy -t bundsh:test docker
 ```
 
 From a clone, on ARM. On x64, use `linux-x64`. For the browser, add `--build-arg VARIANT=-browser`, and `browser` instead of `slim`:
