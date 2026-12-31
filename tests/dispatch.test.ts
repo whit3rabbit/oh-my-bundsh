@@ -30,14 +30,14 @@ function repository(): string {
 }
 
 /** Start the Web UI with a probe from fixtures/dispatch-probe.js and return what it saw. */
-async function probe<Result>(run: string, config: Record<string, unknown>): Promise<Result> {
+async function probe<Result>(run: string, config: Record<string, unknown>, rows: object[] = []): Promise<Result> {
   const files = temp()
   const plugin = join(files, 'dispatch-probe')
   mkdirSync(plugin)
   copyFileSync(join(import.meta.dir, 'fixtures/dispatch-probe.js'), join(plugin, 'index.js'))
   writeFileSync(join(plugin, 'package.json'), '{ "name": "@fixture/dispatch-probe", "version": "0.0.0", "type": "module", "main": "./index.js" }')
   const [output, patch] = [join(files, 'out.json'), join(files, 'patch.yml')]
-  writeFileSync(patch, JSON.stringify([{ insert: [{ id: 'dispatch-probe', name: plugin, config: { ...config, run, output } }] }]))
+  writeFileSync(patch, JSON.stringify([{ insert: [{ id: 'dispatch-probe', name: plugin, config: { ...config, run, output } }] }, ...rows]))
   const app = launch({ args: ['--patch', patch] })
   try {
     await app.until('dispatch probe finished')
@@ -601,6 +601,37 @@ describe('in the real engine', () => {
         if (programs) expect(results[1]).toMatch(/denied|not permitted|Read-only file system/u)
         else expect(results[2]).toBe('Error: Read-only dispatch task may not use write.')
       }
+    }, 60_000)
+  }
+
+  for (const programs of [false, true]) {
+    test(`a read-only task can write only to its ancestors and to read-only tasks beside it${programs ? ', also with programs' : ''}`, async () => {
+      const here = temp()
+      const r = await probe<{ audit: Record<string, string>; helper?: Record<string, string>; heard: Record<string, boolean> }>('messages', { here, programs }, [{ id: 'subagent', config: { maxDepth: 2 } }])
+      // What was written comes first: it is what must never happen, whatever stopped it.
+      expect(readdirSync(here)).toEqual([])
+      expect(r.heard).toEqual({ fixer: false, busy: false, peer: true })
+      const refused = expect.stringContaining('Read-only dispatch task may not send a message to')
+      const sent = expect.not.stringMatching(/may not|not found|rror/u)
+      const audit = {
+        'fixer': refused, 'fixer id': refused, 'busy': refused, 'busy id': refused, 'nobody': refused, 'no/body': expect.stringContaining('was not found'),
+        'lead': sent, 'probe-parent': sent, 'peer': sent, 'peer id': sent,
+      }
+      if (programs) {
+        expect(r.audit).toEqual(audit)
+        return
+      }
+      expect(r.audit).toEqual({
+        ...audit,
+        'builder': refused,
+        // It cannot write, but it reports to a code task that is not above this one.
+        'builder/helper': refused,
+        // The engine adds the tools of the board after the task's tools were limited, so it has none of them. If that
+        // changes, decide first who may write there: code tasks take what is on the board, and it does not say whose it is.
+        'team_task_create': 'Error: unknown tool "team_task_create"',
+        'team_task_update': 'Error: unknown tool "team_task_update"',
+      })
+      expect(r.helper).toEqual({ builder: sent, lead: sent, peer: sent, fixer: refused })
     }, 60_000)
   }
 
