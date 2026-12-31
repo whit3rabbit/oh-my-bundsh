@@ -32,6 +32,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Fixed
 
+- Cards: a button no longer puts invisible characters into the message box. Until now, a card made from a hostile page could hide instructions there, and you would have sent them as your own words
 - Kanban: references to sessions and plugins, and names of skills such as `/deploy`, do nothing in what an agent wrote on a card. Until now, starting the card could add another session or a skill that you had not seen. They still work in what you write yourself. Cards that agents had changed are updated once at the first start. After that, an older bundsh can no longer open your boards. [How it works](packages/kanban/README.md#start-a-card)
 - Git: the graph marks the branch you are on, also when other branches are at the same commit
 - Git: unstaging a renamed file takes back both of its names. Until now the old one stayed staged as deleted

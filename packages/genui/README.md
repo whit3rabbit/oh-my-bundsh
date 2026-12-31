@@ -42,6 +42,7 @@ A card can come from text that the model read, so it is treated as untrusted:
 - It is drawn in a frame that says "Card made by the model", which it cannot leave.
 - It runs no script. It chooses from a fixed list of components, colors and sizes, and all its text is shown as text.
 - It can do nothing without your click. A link opens only `http` and `https` addresses, and shows the address when you point at it.
+- What a button writes into the message box has no invisible characters, which could carry instructions that you did not see. Only those that emoji and scripts such as Persian need stay.
 - It is calculated in a worker, away from the page. One that takes longer than a second is stopped, and you see its source.
 
 Makes no network requests, except from the page to the engine that serves it, at the first card.
