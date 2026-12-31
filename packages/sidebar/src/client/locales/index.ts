@@ -1900,7 +1900,8 @@ export function t(key: CopyKey, params?: Record<string, string | number>): strin
   let text: string = dictFor(activeLocale())[key] ?? en[key] ?? key
   if (params !== undefined) {
     for (const [name, value] of Object.entries(params)) {
-      text = text.replaceAll(`{${name}}`, String(value))
+      // A function, because `replaceAll` expands `$$`, `$&` and others in a text.
+      text = text.replaceAll(`{${name}}`, () => String(value))
     }
   }
   return text

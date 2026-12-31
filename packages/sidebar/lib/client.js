@@ -2188,7 +2188,7 @@ window.__ModuleLoader__.load({
 		/** Translate a copy key; `{name}` placeholders interpolate from `params`. */
 		function t(key, params) {
 			let text = dictFor(activeLocale())[key] ?? en[key] ?? key;
-			if (params !== void 0) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, String(value));
+			if (params !== void 0) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value));
 			return text;
 		}
 		/** The dictionary of one locale id: exact id, then its base language, else en. */
@@ -13354,7 +13354,8 @@ window.__ModuleLoader__.load({
 								...base,
 								edit: {
 									oldString,
-									newString
+									newString,
+									replaceAll: args.replace_all === true
 								}
 							} : base;
 						} else if (kind === "write") {
@@ -13422,16 +13423,40 @@ window.__ModuleLoader__.load({
 		* The last content known for a path before the given operation, synthesized
 		* from earlier ops: a write's payload is authoritative, an edit implies its
 		* old side. Best effort — a write with no known prior content diffs against
-		* nothing (all-added).
+		* nothing (all-added). An op that failed changed nothing, so it is skipped.
 		*/
 		function knownContentBefore(ops, path, before) {
-			const ofFile = ops.filter((op) => op.path === path || op === before).sort((a, b) => a.time - b.time);
+			const ofFile = ops.filter((op) => op === before || op.path === path && !op.isError).sort((a, b) => a.time - b.time);
 			const last = ofFile.indexOf(before) - 1;
 			for (let i = last; i >= 0; i -= 1) {
 				const op = ofFile[i];
 				if (op.kind === "write" && op.content !== void 0) return op.content;
 				if (op.kind === "edit" && op.edit !== void 0 && i === last) return op.edit.oldString;
 			}
+		}
+		/** The file after an edit; undefined when the content before it is unknown or lacks the passage. */
+		function contentAfterEdit(edit, prior) {
+			if (prior === void 0 || !prior.includes(edit.oldString)) return void 0;
+			const literal = () => edit.newString;
+			return edit.replaceAll === true && edit.oldString !== "" ? prior.replaceAll(edit.oldString, literal) : prior.replace(edit.oldString, literal);
+		}
+		/**
+		* Diff material for one op snapshot: an edit reconstructs the full file
+		*  from the window's known prior content when possible (hunk-style context);
+		*  a write with unknown prior content renders all-added.
+		*/
+		function diffOf(op, prior) {
+			if (op.kind === "read") return [];
+			if (op.kind === "edit" && op.edit !== void 0) {
+				const { oldString, newString } = op.edit;
+				const after = contentAfterEdit(op.edit, prior);
+				return prior !== void 0 && after !== void 0 ? diffLines(prior, after) : diffLines(oldString, newString);
+			}
+			if (op.kind === "write") {
+				const content = op.content ?? "";
+				return diffLines((prior !== void 0 && prior !== content ? prior : void 0) ?? "", content);
+			}
+			return [];
 		}
 		/**
 		* The read-tool response's `<content>` body split into lines with the
@@ -13522,24 +13547,6 @@ window.__ModuleLoader__.load({
 		*  prefix (see state.ts's `dsh-sidebar:v1`).
 		*/
 		const REDACTION_KEY = "dsh-sidebar:v1:redaction";
-		/**
-		* Diff material for one op snapshot: an edit reconstructs the full file
-		*  from the window's known prior content when possible (hunk-style context);
-		*  a write with unknown prior content renders all-added.
-		*/
-		function diffOf(op, prior) {
-			if (op.kind === "read") return [];
-			if (op.kind === "edit" && op.edit !== void 0) {
-				const { oldString, newString } = op.edit;
-				if (prior !== void 0 && prior.includes(oldString)) return diffLines(prior, prior.replace(oldString, newString));
-				return diffLines(oldString, newString);
-			}
-			if (op.kind === "write") {
-				const content = op.content ?? "";
-				return diffLines((prior !== void 0 && prior !== content ? prior : void 0) ?? "", content);
-			}
-			return [];
-		}
 		/**
 		* The render view of one html op target. Extracted
 		*  (and exported) so the always-sandboxed contract is pinned directly by the
@@ -13834,6 +13841,7 @@ window.__ModuleLoader__.load({
 						...read.masked !== void 0 ? { read: read.masked } : {},
 						...content.masked !== void 0 ? { content: content.masked } : {},
 						...opRaw.edit !== void 0 ? { edit: {
+							...opRaw.edit,
 							oldString: editOld.masked ?? opRaw.edit.oldString,
 							newString: editNew.masked ?? opRaw.edit.newString
 						} } : {},
@@ -13869,10 +13877,7 @@ window.__ModuleLoader__.load({
 				if (target.kind !== "op" || op === null) return "";
 				if (op.kind === "read") return parseReadContent(op.read ?? "");
 				if (op.kind === "write") return op.content ?? "";
-				if (op.kind === "edit" && op.edit !== void 0) {
-					if (prior !== void 0 && prior.includes(op.edit.oldString)) return prior.replace(op.edit.oldString, op.edit.newString);
-					return op.edit.newString;
-				}
+				if (op.kind === "edit" && op.edit !== void 0) return contentAfterEdit(op.edit, prior) ?? op.edit.newString;
 				return "";
 			}, [
 				gitLive,
@@ -22843,7 +22848,7 @@ window.__ModuleLoader__.load({
 				return `${scheme}://vscode-remote/ssh-remote+${config.sshHost.trim()}${normalized}`;
 			}
 			if (!target.urlTemplate.includes("{path}") || !hasUrlScheme(target.urlTemplate)) return void 0;
-			return target.urlTemplate.replace("{path}", normalized);
+			return target.urlTemplate.replace("{path}", () => normalized);
 		}
 		/**
 		* Whether a template starts with a `scheme://` prefix (the only shape the
