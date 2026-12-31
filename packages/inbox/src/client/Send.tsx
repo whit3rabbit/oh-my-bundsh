@@ -22,11 +22,12 @@ export function Token({ source: { key, repository, account, bot }, busy, onChang
     try {
       await post(SEND_ROUTE, change)
       setOpen(false)
-      setToken('')
       onChanged()
     } catch (failure) {
       setError(messageOf(failure))
     } finally {
+      // Also after a mistake: a secret should not stay on the page.
+      if (change.action === 'token') setToken('')
       setWorking(false)
     }
   }
@@ -40,17 +41,28 @@ export function Token({ source: { key, repository, account, bot }, busy, onChang
       </div>
       {error && <p role="alert" className={css.error}>{error}</p>}
       {open && (
-        <form className={css.dialog} onSubmit={(event: FormEvent) => { event.preventDefault(); void send({ action: 'token', key, token }) }}>
-          <p className={css.note}>
-            Sign in to {repository.host} as @{account} and make {SCOPES[repository.forge] ?? 'a token'}. The account must be separate from yours, and may not manage the repository.
-            bundsh keeps the token in the file with your other keys, as plain text that only you can read. A session with a shell runs as you, so it could read it too. A run of the inbox cannot.
-          </p>
-          <div className={css.bar}>
-            <Input className={css.address ?? ''} type="password" autoComplete="off" aria-label={`Token of @${account}`} value={token} onChange={(event) => { setToken(event.target.value) }} />
-            <Button variant="primary" type="submit" size="sm" disabled={working || !token.trim()}>{working ? 'Checking…' : 'Check and save'}</Button>
-            <Button variant="outline" size="sm" onClick={() => { setOpen(false); setToken(''); setError(undefined) }}>Cancel</Button>
-          </div>
-        </form>
+        window.isSecureContext
+          ? (
+            <form className={css.dialog} onSubmit={(event: FormEvent) => { event.preventDefault(); void send({ action: 'token', key, token }) }}>
+              <p className={css.note}>
+                Sign in to {repository.host} as @{account} and make {SCOPES[repository.forge] ?? 'a token'}. The account must be separate from yours, and may not manage the repository.
+                bundsh keeps the token in the file with your other keys, as plain text that only you can read. A session with a shell runs as you, so it could read it too. A run of the inbox cannot.
+              </p>
+              <div className={css.bar}>
+                <Input className={css.address ?? ''} type="password" autoComplete="off" aria-label={`Token of @${account}`} value={token} onChange={(event) => { setToken(event.target.value) }} />
+                <Button variant="primary" type="submit" size="sm" disabled={working || !token.trim()}>{working ? 'Checking…' : 'Check and save'}</Button>
+                <Button variant="outline" size="sm" onClick={() => { setOpen(false); setToken(''); setError(undefined) }}>Cancel</Button>
+              </div>
+            </form>
+          )
+          : (
+            <div className={css.dialog}>
+              <p className={css.warning} role="note">This page came over a connection without encryption, where others could read a token. Open bundsh over HTTPS or on the computer it runs on.</p>
+              <div className={css.bar}>
+                <Button variant="outline" size="sm" onClick={() => { setOpen(false); setToken(''); setError(undefined) }}>Close</Button>
+              </div>
+            </div>
+          )
       )}
     </>
   )

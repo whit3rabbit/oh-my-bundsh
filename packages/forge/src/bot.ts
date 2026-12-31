@@ -52,12 +52,12 @@ const messageOf = (error: unknown): string => error instanceof Error ? error.mes
 
 export class Bot {
   /**
-   * @param own - the name of the account that the user is signed in with for reading.
+   * @param own - the names of the accounts that the user is signed in with.
    * @param fetcher - for tests.
    */
   constructor(
     private readonly forge: EventSource, private readonly credentials: Credentials,
-    private readonly own: (repository: Repository, signal: AbortSignal) => Promise<string>, private readonly fetcher: typeof fetch = fetch,
+    private readonly own: (repository: Repository, signal: AbortSignal) => Promise<readonly string[]>, private readonly fetcher: typeof fetch = fetch,
   ) {}
 
   /** Whether there is a token. Asks no host. */
@@ -177,7 +177,7 @@ export class Bot {
       const api = apiOf(repository, (method, path, body, stop) => this.#request(token, repository, method, path, body, stop))
       const [who, admin, own] = await Promise.all([api.who(signal), api.isAdmin(signal), this.own(repository, signal)])
       if (!same(who.login, account)) throw new BotError(`That token belongs to @${who.login}, not to @${account}.`, 'none')
-      if (same(who.login, own)) throw new BotError(`You are signed in as @${own} yourself. The inbox writes only with a separate account, so that others can tell you apart and it cannot do what you can.`, 'none')
+      if (own.some(name => same(who.login, name))) throw new BotError(`You are signed in as @${who.login} yourself. The inbox writes only with a separate account, so that others can tell you apart and it cannot do what you can.`, 'none')
       if (!who.admin && admin === undefined) throw new BotError(`${host} does not say what @${who.login} may do in ${owner}/${name}. ${forge === 'gitlab' ? 'Make it a member with the role Developer' : 'Give it the right to write'}, and check that its token may read that.`, 'none')
       if (who.admin || admin) throw new BotError(`@${who.login} may manage ${owner}/${name}. Give it only the right to write, so that it cannot change the rules that protect your branches.`, 'none')
       return api

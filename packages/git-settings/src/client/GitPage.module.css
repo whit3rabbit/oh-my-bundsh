@@ -1,6 +1,7 @@
 .section,
 .part,
-.field {
+.field,
+.card {
   display: flex;
   flex-direction: column;
 }
@@ -27,6 +28,14 @@
   border-top: 1px solid var(--dsw-alias-border-l2);
 }
 
+.card {
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+
 .field {
   gap: 6px;
   min-width: 0;
@@ -38,7 +47,8 @@
 
 .pair,
 .row,
-.actions {
+.actions,
+.badges {
   display: flex;
   flex-wrap: wrap;
 }
@@ -53,10 +63,48 @@
   gap: 8px;
 }
 
+.badges {
+  align-items: center;
+  gap: 6px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.badgeOk {
+  border-color: var(--dsw-alias-state-success-primary);
+  color: var(--dsw-alias-state-success-primary);
+}
+
+.badgeWarn {
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-label-primary);
+}
+
+.badgeBad {
+  border-color: var(--dsw-alias-state-error-primary);
+  color: var(--dsw-alias-state-error-primary);
+}
+
 .row .input,
 .actions .input {
   flex: 1 1 160px;
   width: auto;
+}
+
+.inputSmall {
+  flex: 0 1 92px !important;
+  width: 92px;
 }
 
 .grow {
@@ -89,8 +137,17 @@
 
 .error {
   color: var(--dsw-alias-state-error-primary);
+  font-size: 12px;
+  line-height: 18px;
   overflow-wrap: anywhere;
   white-space: pre-line;
+}
+
+.ok {
+  color: var(--dsw-alias-state-success-primary);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
 }
 
 .notice,
@@ -104,8 +161,20 @@
   overflow-wrap: anywhere;
 }
 
+.warnBox {
+  padding: 8px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
 .changes ul,
-.changes pre {
+.changes pre,
+.card pre {
   margin: 6px 0 0;
 }
 
@@ -113,9 +182,11 @@
   padding-left: 18px;
 }
 
-.changes pre {
+.changes pre,
+.card pre {
   font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .input {
@@ -148,4 +219,21 @@
 .check input {
   flex: none;
   margin: 4px 0 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hostMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 220px;
+  min-width: 0;
 }

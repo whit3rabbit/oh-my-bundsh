@@ -382,6 +382,40 @@ describe.skipIf(windows)('the reader of forge', () => {
     writeFileSync(join(bin, 'fake.js'), `const [entry] = ${JSON.stringify(GITHUB['gh repos/team/demo/issues'])}\nprocess.stdout.write(JSON.stringify(Array(100).fill(entry)))`)
     expect((await eventReader(source, async () => bin).recent(demo, new Date(), signal)).truncated).toBe(true)
   })
+
+  test('uses bundshGitAuth direct HTTPS GET without spawning a CLI when configured', async () => {
+    const seen: string[] = []
+    const reader = eventReader(source, async () => temp(), () => ({
+      tokenFor: async (kind, host) => kind === 'github' && host === 'github.com' ? { token: 'pat-12345', source: 'pat' } : undefined,
+      describe: async () => ({ hasPat: true, envAllowed: false }),
+    }), (async (url: string, init?: RequestInit) => {
+      seen.push(`${init?.method} ${url}`)
+      expect(new Headers(init?.headers).get('authorization')).toBe('Bearer pat-12345')
+      expect(init?.redirect).toBe('manual')
+      return Response.json([])
+    }) as unknown as typeof fetch)
+    expect(await reader.recent(demo, new Date(NOW - 86_400_000), signal)).toEqual({ events: [], truncated: false })
+    expect(seen).toHaveLength(3)
+    expect(seen[0]).toContain('https://api.github.com/repos/team/demo/issues')
+  })
+
+  test('names every account of the user: that of the token, and that of the program', async () => {
+    const auth = { tokenFor: async () => ({ token: 'x'.repeat(8), source: 'pat' as const }), describe: async () => ({ hasPat: true, envAllowed: false }) }
+    const host = (async () => Response.json({ id: 1, login: 'reader' })) as unknown as typeof fetch
+    const own = (script: string | undefined): Promise<readonly string[]> => {
+      const bin = temp()
+      if (script !== undefined) {
+        writeFileSync(join(bin, 'gh'), `#!/bin/sh\n${script}\n`)
+        chmodSync(join(bin, 'gh'), 0o755)
+      }
+      return eventReader(source, async () => bin, () => auth, host).own(demo, signal)
+    }
+    expect(await own(`echo '{"id":2,"login":"ada"}'`)).toEqual(['reader', 'ada'])
+    expect(await own('echo "To get started with GitHub CLI, please run:  gh auth login" >&2; exit 4')).toEqual(['reader'])
+    expect(await own(undefined)).toEqual(['reader'])
+    // It is not known who that is, so nothing may be sent as another account.
+    await expect(own('echo "connection refused" >&2; exit 1')).rejects.toThrow('connection refused')
+  })
 })
 
 const page = (get: (path: string, init?: RequestInit) => Promise<Response>) => {

@@ -4,7 +4,7 @@
  */
 import type { Repository } from './requests.ts'
 import { fields, list, text, time, web } from './gitea/read.ts'
-import { failureOf, gtRunner } from './gitea/gt.ts'
+import { failureOf, gtRunner, type GitAuthLookup } from './gitea/gt.ts'
 import { runner, type Ran, type Run, type TrustedPath } from './run.ts'
 import { clip, reveal } from './text.ts'
 
@@ -48,8 +48,8 @@ export interface EventReader {
 }
 /** For this plugin only. */
 export interface OwnAccount {
-  /** The name of the account that the user is signed in with. */
-  own(repository: Repository, signal: AbortSignal): Promise<string>
+  /** The accounts that the user is signed in with: that of a token from Settings > Git, and that of `gh`, `glab` or `gt`. */
+  own(repository: Repository, signal: AbortSignal): Promise<readonly string[]>
 }
 
 /** The part of the engine's forge service that this needs. */
@@ -78,6 +78,7 @@ function said({ code, stderr }: Ran, tool: string, host: string): string {
 const signIn = (tool: string, host: string): string => `You are not signed in. Run \`${tool} auth login ${tool === 'gt' ? '--host' : '--hostname'} ${host}\` in a terminal.`
 
 type Get = (path: string) => Promise<unknown>
+class SignedOutError extends Error {}
 
 function person(value: unknown): Person | null {
   const { id, login, username, type, bot } = fields(value)
@@ -190,30 +191,88 @@ function joined(events: readonly ForgeEvent[], truncated: boolean): Events {
   return { events: all.sort((a, b) => b.at.localeCompare(a.at)), truncated }
 }
 
-export function eventReader(forge: EventSource, trustedPath: TrustedPath): EventReader & OwnAccount {
+type ForgeKind = 'github' | 'gitlab' | 'gitea'
+
+async function fetchGet(
+  family: ForgeKind,
+  host: string,
+  path: string,
+  token: string,
+  signal: AbortSignal,
+  fetcher: typeof fetch,
+): Promise<unknown> {
+  const root = family === 'gitlab' ? `https://${host}/api/v4`
+    : family === 'gitea' ? `https://${host}/api/v1`
+      : host === 'github.com' || host.endsWith('.ghe.com') ? `https://api.${host}` : `https://${host}/api/v3`
+  const header: Record<string, string> = family === 'gitlab'
+    ? { 'PRIVATE-TOKEN': token }
+    : family === 'gitea'
+      ? { authorization: `token ${token}` }
+      : { authorization: `Bearer ${token}` }
+  const response = await fetcher(`${root}/${path.replace(/^\/+/u, '')}`, {
+    method: 'GET',
+    redirect: 'manual',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+    headers: { ...header, accept: 'application/json', 'user-agent': 'bundsh' },
+  })
+  if (response.status === 401) {
+    await response.body?.cancel()
+    throw new Error(`The token for ${host} was not accepted. Update it under Settings > Git.`)
+  }
+  if (response.status === 404) {
+    await response.body?.cancel()
+    throw new Error('The host knows no such repository, or your sign-in may not see it.')
+  }
+  if (response.status >= 300 && response.status < 400) {
+    await response.body?.cancel()
+    throw new Error(`${host} redirected the request, which is refused to protect your token.`)
+  }
+  if (!response.ok) {
+    await response.body?.cancel()
+    throw new Error(`${host} answered HTTP ${response.status}.`)
+  }
+  try { return await response.json() } catch { throw new Error('The host sent something that is not JSON.') }
+}
+
+export function eventReader(
+  forge: EventSource,
+  trustedPath: TrustedPath,
+  auth?: () => GitAuthLookup | undefined,
+  fetcher: typeof fetch = fetch,
+): EventReader & OwnAccount {
   const tools: Record<string, { run: Run; tool: string; read: typeof github }> = {
     github: { run: runner(TOOLS.github, trustedPath), tool: 'gh', read: github },
     gitlab: { run: runner(TOOLS.gitlab, trustedPath), tool: 'glab', read: gitlab },
     gitea: { run: gtRunner(trustedPath), tool: 'gt', read: gitea },
   }
-  /** Asks as the user, with GET requests only. */
-  const reach = ({ forge: family, host, owner, name }: Repository, signal: AbortSignal): { get: Get; read: typeof github } => {
+  /** Asks as the user, with GET requests only: `get` with a token of Settings > Git if there is one, `ask` always through the program. */
+  const reach = ({ forge: family, host, owner, name }: Repository, signal: AbortSignal): { get: Get; ask: Get; token: () => Promise<string | undefined>; read: typeof github } => {
     const known = Object.hasOwn(tools, family) ? tools[family] : undefined
     // The list of hosts may have changed since the repository was added.
     const served = forge.repositoryFromRemote(`https://${host}/${owner}/${name}`)
     if (known === undefined || served?.forge !== family || served.host !== host) throw new Error(`${host} is not in the list of hosts any more. Add it under Settings > GitHub & GitLab.`)
     const { run, tool, read } = known
-    const get: Get = async (path) => {
+    const kind = family as ForgeKind
+    const token = async (): Promise<string | undefined> => (await auth?.()?.tokenFor(kind, host))?.token
+    const ask: Get = async (path) => {
       const ran = await run(tool === 'gt' ? ['--no-input', '--host', host, 'api', path] : ['api', '--hostname', host, path], signal)
-      if ('message' in ran) throw new Error(ran.code === 'tool-missing' ? `${tool} was not found. Install it, and sign in with it.` : ran.message)
+      if ('message' in ran) {
+        if (ran.code === 'tool-missing') throw new SignedOutError(`${tool} was not found. Install it, and sign in with it.`)
+        throw new Error(ran.message)
+      }
       if (ran.code !== 0) {
-        if (tool !== 'gt') throw new Error(said(ran, tool, host))
-        const failure = failureOf(ran)
-        throw new Error(failure.code === 'unauthenticated' ? signIn(tool, host) : failure.code === 'not-found' ? 'The host knows no such repository, or your sign-in may not see it.' : failure.message)
+        const failure = tool === 'gt' ? failureOf(ran) : undefined
+        const why = failure === undefined ? said(ran, tool, host)
+          : failure.code === 'unauthenticated' ? signIn(tool, host) : failure.code === 'not-found' ? 'The host knows no such repository, or your sign-in may not see it.' : failure.message
+        throw why === signIn(tool, host) ? new SignedOutError(why) : new Error(why)
       }
       try { return JSON.parse(ran.stdout) } catch { throw new Error('The host sent something that is not JSON.') }
     }
-    return { get, read }
+    const get: Get = async (path) => {
+      const secret = await token()
+      return secret === undefined ? ask(path) : fetchGet(kind, host, path, secret, signal, fetcher)
+    }
+    return { get, ask, token, read }
   }
   return {
     repository(address) {
@@ -226,9 +285,19 @@ export function eventReader(forge: EventSource, trustedPath: TrustedPath): Event
       return read(get, repository, since.toISOString().replace(/\.\d+/u, ''))
     },
     async own(repository, signal) {
-      const who = person({ id: 0, ...fields(await reach(repository, signal).get('user')) })
-      if (who === null) throw new Error('The host did not say who you are.')
-      return who.login
+      const { get, ask, token } = reach(repository, signal)
+      const named = async (from: Get): Promise<string> => {
+        const who = person({ id: 0, ...fields(await from('user')) })
+        if (who === null) throw new Error('The host did not say who you are.')
+        return who.login
+      }
+      if (await token() === undefined) return [await named(ask)]
+      // The program can be signed in as someone else, who is the user as well. Only a program without a sign-in has nobody to name.
+      const [read, program] = await Promise.all([named(get), named(ask).catch((error: unknown) => {
+        if (error instanceof SignedOutError) return undefined
+        throw error
+      })])
+      return program === undefined ? [read] : [read, program]
     },
   }
 }

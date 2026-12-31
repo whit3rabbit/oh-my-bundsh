@@ -8,10 +8,10 @@ import type { ForgeProvider, ForgeRegistrationHandle } from '@deepseek-ai/dsh-ex
 import z from '@deepseek-ai/schemastery'
 import { Bot, type Credentials } from './bot.ts'
 import { eventReader, type EventSource } from './events.ts'
-import { gtRunner } from './gitea/gt.ts'
+import { gtRunner, type GitAuthLookup } from './gitea/gt.ts'
 import { giteaProvider } from './gitea/provider.ts'
 import { Requests, type Changes } from './requests.ts'
-import { HOST, PROGRAMS, PROGRAMS_ROUTE, PUBLIC, served, type Hosts, type Installed } from './shared.ts'
+import { HOST, PROGRAMS, PROGRAMS_ROUTE, PUBLIC, served, type AuthSummaryEntry, type Hosts, type Installed, type ProgramsResponse } from './shared.ts'
 import { registerTools } from './tools.ts'
 
 /** The part of the engine's loader that we use. */
@@ -59,6 +59,9 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
   const { loader } = ctx as Context & { loader: Loader }
   const hosts = (): Hosts => served({ github: config.githubHosts.get(), gitlab: config.gitlabHosts.get(), gitea: config.giteaHosts.get() })
   const providers = new Map<EngineProvider, string>()
+  // Both plugins do without each other. Asked at each use, because either can be switched later.
+  const auth = (): GitAuthLookup | undefined => (ctx.get as (key: string) => unknown)('bundshGitAuth') as GitAuthLookup | undefined
+  ctx.provide('bundshForgeHosts' as never, { list: hosts } as never)
 
   for (const { name: part, provider } of PARTS) {
     // The engine sends the browser half of a package only if the package has a loader entry, so `ctx.use()` is not
@@ -82,13 +85,13 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
     const { forge, subprocess } = scope as unknown as Services
     const path = async (): Promise<string> => (await subprocess.trustedPathEnv([])).PATH ?? ''
     const gt = gtRunner(path)
-    const provider = (list: readonly string[]): ForgeProvider => giteaProvider(gt, list, engine)
+    const provider = (list: readonly string[]): ForgeProvider => giteaProvider(gt, list, engine, auth)
     const handle = forge.register(provider(hosts().gitea))
     const own = { serve: (list: readonly string[]) => { handle.replace(provider(list)) } }
     gitea = own
     scope.effect(() => () => { if (gitea === own) gitea = undefined }, 'bundsh-forge: Gitea')
     // For @bundsh/inbox, which asks for it by name and does without it when this plugin is off.
-    const reader = eventReader(forge, path)
+    const reader = eventReader(forge, path, auth)
     scope.provide('bundshForgeEvents' as never, reader as never)
     // What the inbox may send as the separate account. The token stays on this side.
     scope.inject(['credentials'] as never, (inner) => {
@@ -105,7 +108,11 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
       fetch: async () => {
         const { PATH = '' } = await subprocess.trustedPathEnv([])
         const installed = Object.fromEntries(PROGRAMS.map(program => [program, Bun.which(program, { PATH }) !== null])) as Installed
-        return Response.json(installed, { headers: { 'cache-control': 'no-store' } })
+        const [current, gitAuth] = [hosts(), auth()]
+        const authSummary: AuthSummaryEntry[] = gitAuth === undefined
+          ? []
+          : await Promise.all((['github', 'gitlab', 'gitea'] as const).flatMap(kind => current[kind].map(async host => ({ kind, host, ...await gitAuth.describe(kind, host) }))))
+        return Response.json({ ...installed, authSummary } satisfies ProgramsResponse, { headers: { 'cache-control': 'no-store' } })
       },
     }), 'bundsh-forge: programs')
   })

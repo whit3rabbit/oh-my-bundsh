@@ -1,7 +1,7 @@
 {
   "name": "@bundsh/git-settings",
   "version": "0.0.1",
-  "description": "A settings page for the name, SSH keys, tokens and common settings of Git",
+  "description": "A settings page for the name, profiles, SSH keys, tokens and common settings of Git",
   "icon": "./icon.svg",
   "license": "MIT",
   "repository": {
