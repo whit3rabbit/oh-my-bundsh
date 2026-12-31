@@ -28,6 +28,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Changed
 
+- The plugin **Separate checkout** is now called **Worktrees**. Its description says why to use it and not the engine's **Git worktrees**
 - **Settings > Providers**: the form of a local server says how much context the agent needs, and for Ollama how to raise it
 - `/undo` and `/redo` now belong to the plugin `commands`, together with `/init`. They work as before. If you had turned off `rewind`, they are on again: to turn off all three, use `bundsh plugin disable commands`
 - **Network** masks more keys: private keys in PEM and of PGP, secret fields in the arguments of a tool, what follows `Bearer` or `Basic`, and keys that start like those of Anthropic, OpenAI, GitHub, AWS or Google
