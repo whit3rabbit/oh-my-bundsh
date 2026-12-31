@@ -199,7 +199,11 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
 
     if (Object.keys(ready).length > 0) {
       const fork = ctx.plugin((inner) => {
-        inner.plugin(stdio, { servers: ready })
+        for (const [id, server] of Object.entries(ready)) {
+          const own = inner.isolate('subprocess')
+          own.provide('subprocess', freshLsp.countStarts(id, inner.subprocess))
+          own.plugin(stdio, { servers: { [id]: server } })
+        }
         inner.plugin(tool, {})
         inner.systemPrompt.section({
           name: 'bundsh:lsp',
