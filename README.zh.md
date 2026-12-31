@@ -161,7 +161,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ### 引擎内置功能
 
-- **[agent 的浏览器](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.zh.md)，默认开启。** agent 在独立的会话中使用你的 Chrome、Edge、Brave 或 Chromium，不带你的登录状态。你可以观看，也可以接管操作。访问新的公开网站或专用网络地址之前，它会先询问。用 `bundsh plugin disable browser` 关闭它。
+- **[agent 的浏览器](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.zh.md)，默认开启。** agent 在独立的会话中使用你的 Chrome、Edge、Brave 或 Chromium，不带你的登录状态。你可以观看，也可以接管操作。访问新的公开网站或专用网络地址之前，它会先询问。用 `bundsh plugin disable browser` 关闭它。[技术细节](docs/browser.md)
 - **[自动电脑操作](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/computer-use/cua/README.zh.md)，默认关闭，仅限 macOS。** agent 操作你的桌面应用，每个应用都会先征求你的同意。它会让每次请求增加约 6,000 个 token，对 32K 的上下文窗口来说太多。
 - **[自动化任务](https://github.com/whit3rabbit/dsh-bun/blob/privacy/docs/user/guide/schedule.zh.md)。** 让 agent 稍后或定期执行某件事，并在单独的页面中管理。
 - **[计划模式](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/plan/plan-mode/README.zh.md)和 [goal](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/goal/command-goal/README.zh.md)。** 用 `/plan` 在开始工作前先批准计划，或用 `/goal` 为会话设定目标。

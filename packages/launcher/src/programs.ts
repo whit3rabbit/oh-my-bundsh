@@ -1,13 +1,75 @@
 /** What a plugin uses that the user has to install, from `bundsh.programs` in its `package.json`. */
 import { spawnSync } from 'node:child_process'
+import { accessSync, constants, statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { delimiter, isAbsolute, join } from 'node:path'
 
 export interface Program { command: string; purpose: string; page: string }
+
+const MAC_APPS = [
+  ['Google Chrome', 'Google Chrome'], ['Google Chrome Beta', 'Google Chrome Beta'], ['Google Chrome Canary', 'Google Chrome Canary'],
+  ['Chromium', 'Chromium'], ['Microsoft Edge', 'Microsoft Edge'], ['Brave Browser', 'Brave Browser'],
+  ['Vivaldi', 'Vivaldi'], ['Arc', 'Arc'],
+] as const
+
+const WINDOWS_PATHS = [
+  ['Google', 'Chrome', 'Application', 'chrome.exe'], ['Microsoft', 'Edge', 'Application', 'msedge.exe'],
+  ['BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe'], ['Chromium', 'Application', 'chrome.exe'],
+] as const
+
+const UNIX_COMMANDS = [
+  'google-chrome-stable', 'google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge-stable', 'microsoft-edge',
+  'brave-browser', 'brave', 'vivaldi-stable', 'vivaldi',
+  'com.google.Chrome', 'org.chromium.Chromium', 'com.brave.Browser', 'com.microsoft.Edge',
+  'chromium-headless-shell',
+] as const
+
+function isExecutableFile(path: string): boolean {
+  try {
+    accessSync(path, constants.X_OK)
+    return statSync(path).isFile()
+  } catch {
+    return false
+  }
+}
 
 /** Only looks for it. A Mac has `/usr/bin/git` also without Git, and starting that one would open an installer. */
 function installed(command: string): boolean {
   const file = Bun.which(command)
   if (file === '/usr/bin/git' && process.platform === 'darwin') return spawnSync('/usr/bin/xcode-select', ['-p'], { stdio: 'ignore' }).status === 0
   return file !== null
+}
+
+/** Read-only check for an installed Chromium-based browser, ignoring relative PATH entries and CWD. */
+export function findInstalledBrowser(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+  platform: NodeJS.Platform = process.platform,
+  home: string = homedir(),
+  has: (path: string) => boolean = isExecutableFile,
+): string | undefined {
+  const candidates = platform === 'darwin'
+    ? ['/Applications', join(home, 'Applications')].flatMap(root =>
+      MAC_APPS.map(([app, binary]) => join(root, `${app}.app`, 'Contents', 'MacOS', binary)))
+    : platform === 'win32'
+      ? [env.ProgramFiles, env['ProgramFiles(x86)'], env.LOCALAPPDATA]
+        .filter((root): root is string => root !== undefined && isAbsolute(root))
+        .flatMap(root => WINDOWS_PATHS.map(parts => join(root, ...parts)))
+      : UNIX_COMMANDS.flatMap(command => [
+        '/usr/bin', '/usr/local/bin', '/snap/bin',
+        '/var/lib/flatpak/exports/bin', join(home, '.local', 'share', 'flatpak', 'exports', 'bin'),
+        ...(env.PATH ?? '').split(delimiter).filter(entry => isAbsolute(entry)),
+      ].map(dir => join(dir, command)))
+  return candidates.find(candidate => has(candidate))
+}
+
+/** Lines to print after the built-in browser was turned on. */
+export function browserProgramLines(found: string | null = findInstalledBrowser() ?? null): string[] {
+  return [
+    'It uses a Chromium-based browser that you install yourself:',
+    found !== null
+      ? `  browser  found (${found})`
+      : '  browser  not found — install Chrome, Edge, Brave, or Chromium, or configure one in Plugins > Browser > Settings',
+  ]
 }
 
 /** Lines to print after a plugin was turned on. */
