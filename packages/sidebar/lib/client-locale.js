@@ -4,9 +4,6 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 	var exports = module.exports;
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 	//#region src/client/locales/de.ts
-	/**
-	* German dictionary for better-sidebar.
-	*/
 	const de = {
 		selectionSettings: "Auswahlaktionen",
 		selectionEnabled: "Auswahl-Pop-up aktivieren",
@@ -888,9 +885,6 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 	};
 	//#endregion
 	//#region src/client/locales/es.ts
-	/**
-	* Spanish dictionary for better-sidebar.
-	*/
 	const es = {
 		selectionSettings: "Acciones de selección",
 		selectionEnabled: "Activar el menú emergente de selección",
@@ -1772,14 +1766,6 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 	};
 	//#endregion
 	//#region src/client/locales/fr.ts
-	/**
-	* French translation of the better-sidebar copy.
-	*
-	* Mirrors the key set of the zh dictionary in `locales.ts` (enforced by
-	* the `Record<keyof typeof zh, string>` type annotation). Delivered by the
-	* lazy `locale` chunk and read by `t()` when the host locale is `fr`.
-	*/
-	/** fr dictionary for the `betterSidebar` namespace. */
 	const fr = {
 		selectionSettings: "Actions sur la sélection",
 		selectionEnabled: "Activer le pop-up de sélection",
@@ -2661,21 +2647,6 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 	};
 	//#endregion
 	//#region src/client/locales/ja.ts
-	/**
-	* The ja (Japanese) dictionary for the betterSidebar namespace.
-	*
-	* Mirrors the key set of `zh` in `locales.ts`. The sidebar's `t()` reads
-	* it when the host's active locale is `ja` (delivered by the lazy `locale`
-	* chunk); missing keys fall back to `en`.
-	*
-	* Translation conventions:
-	* - Common dev-tool loanwords stay in katakana (ターミナル, ブラウザー, サンドボックス).
-	* - Git vocabulary follows the GitHub Japan style guide (ステージ, コミット, ブランチ).
-	* - Settings labels end in する/名/方法 to mirror the zh 「…行为/方式」 cadence.
-	* - Placeholders keep `{name}` verbatim (interpolation runs after lookup).
-	* - English brand names (VS Code, Cursor, Zed, SSH) stay as-is.
-	*/
-	/** The ja dictionary (key-set-equal to zh, enforced by the type annotation in locales.ts). */
 	const ja = {
 		selectionSettings: "選択範囲の操作",
 		selectionEnabled: "選択ポップアップを有効にする",
@@ -4438,18 +4409,6 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 	};
 	//#endregion
 	//#region src/client/locales/ru.ts
-	/**
-	* Russian (ru) dictionary for the better-sidebar plugin.
-	*
-	* Translated from the Simplified-Chinese (zh) source-of-truth dictionary in
-	* `./locales.ts`. Placeholders like `{name}` / `{path}` / `{dir}` are
-	* preserved verbatim; technical terms (Git, SSH, HTTP, URL, Markdown, PDF,
-	* VS Code, Tab, cherry-pick, etc.) are kept in English where idiomatic in
-	* Russian product UI.
-	*
-	* Tone: formal «Вы». Key set is type-checked against `zh` via the import in
-	* `locales.ts` (`Record<keyof typeof zh, string>`).
-	*/
 	const ru = {
 		selectionSettings: "Действия с выделенным",
 		selectionEnabled: "Включить всплывающее меню выделения",
@@ -5331,12 +5290,6 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 	};
 	//#endregion
 	//#region src/client/chunks/locale.tsx
-	/**
-	* Lazy chunk entry: the official host languages beyond zh/en. Built as
-	* `lib/client-locale.js` and fetched from /sidebar/bundle only when the host
-	* is on one of them — never import this module from the core bundle.
-	*/
-	/** Key-set check against zh (type-only, erased before bundling). */
 	const checked = (dict) => dict;
 	//#endregion
 	exports.localeDicts = {
