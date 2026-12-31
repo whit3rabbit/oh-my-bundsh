@@ -3,8 +3,9 @@
  * Derived from https://github.com/MichengAI/dsh-code-review (Apache-2.0), whose requests follow OpenAI Codex.
  * Copyright 2026 MichengAI contributors. Copyright OpenAI.
  */
-import { devNull, homedir } from 'node:os'
-import { delimiter, isAbsolute, relative, sep } from 'node:path'
+import { realpathSync } from 'node:fs'
+import { devNull } from 'node:os'
+import { delimiter, isAbsolute } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-subprocess'
@@ -102,23 +103,21 @@ export async function chooseTarget(ctx: Context, agent: Agent, input: string, si
   }
 }
 
-function contains(directory: string, path: string): boolean {
-  const between = relative(directory, path)
-  return between === '' || (between !== '..' && !between.startsWith(`..${sep}`) && !isAbsolute(between))
-}
+/** The engine's build has it, the published types do not yet. */
+interface TrustedPath { trustedPathEnv(directories: readonly string[]): Promise<Readonly<Record<string, string>>> }
 
 /**
- * PATH without the entries a repository can fill: relative ones, those inside `directories`, and `node_modules/.bin`,
- * which package scripts add. The same rule as in the other plugins that start programs from PATH.
+ * PATH without `node_modules/.bin`, which package scripts add. The engine drops what a repository can fill, but keeps
+ * one of a folder above the session's that is in no repository, and one of the home directory.
  */
-export function trustedPath(path: string, directories: string[], home = homedir()): string {
-  // In the home directory or above, everything the user installed would count as inside.
-  const repositories = directories.filter(directory => !contains(directory, home))
-  return path.split(delimiter).filter(entry => isAbsolute(entry)
-    && !repositories.some(repository => contains(repository, entry))
-    && !/[\\/]node_modules[\\/]\.bin[\\/]?$/u.test(entry)).join(delimiter)
+export function withoutPackageBins(path: string): string {
+  return path.split(delimiter).filter((entry) => {
+    if (!isAbsolute(entry)) return false
+    let real = entry
+    try { real = realpathSync(entry) } catch { /* It does not exist, so it has no program. */ }
+    return ![entry, real].some(spelling => /[\\/]node_modules[\\/]\.bin[\\/]*$/iu.test(spelling))
     // An empty PATH would mean the working directory.
-    || devNull
+  }).join(delimiter) || devNull
 }
 
 interface Git {
@@ -135,7 +134,8 @@ interface Git {
 async function openGit(ctx: Context, agent: Agent, signal: AbortSignal): Promise<Git> {
   const cwd = await ctx.workingDirectory.ensure(agent, signal)
   // A session can be in another directory than the one bundsh started in, and a repository can fill either.
-  const PATH = trustedPath(process.env.PATH ?? '', [process.cwd(), cwd])
+  const trusted = await (ctx.subprocess as typeof ctx.subprocess & TrustedPath).trustedPathEnv([process.cwd(), cwd])
+  const PATH = withoutPackageBins(trusted.PATH ?? '')
   const executable = await ctx.subprocess.resolveExecutable('git', { PATH }, signal)
   /** Output lines, or undefined when git refuses. */
   const run = async (...args: string[]): Promise<string[] | undefined> => {

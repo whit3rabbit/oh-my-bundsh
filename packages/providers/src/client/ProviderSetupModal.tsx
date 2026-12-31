@@ -567,6 +567,18 @@ export function ProviderSetupView({
               </ui.Button>
             )}
           </div>
+          {entry?.group === 'local' && (
+            <p className="bpv-hint">
+              Load the model with a context of at least 32K, because the agent's first message needs about 15,000 tokens.
+              The number under Context must match the server. It does not change it.
+              {entry.provider === 'ollama' && (
+                <>
+                  {' '}Ollama often loads only 4K. Raise it with the context length slider in the settings of its app, or start it with{' '}
+                  <code>OLLAMA_CONTEXT_LENGTH=32768 ollama serve</code>.
+                </>
+              )}
+            </p>
+          )}
           <div className="bpv-models-box">
             <div className="bpv-model-add">
               <input

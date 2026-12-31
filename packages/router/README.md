@@ -31,9 +31,9 @@ You can still choose any model directly. A route changes nothing for sessions th
 
 ## When a model fails
 
-The next model takes over before you see anything if a provider reports a rate limit, a used-up quota, a refused key, an unknown model, or a server or network error. The failed one then rests: 30 seconds after a server or network error, a minute after a rate limit, 10 minutes after the others, or as long as the provider says, up to an hour. After a refused key or a used-up account, all models of that provider rest. If all of them rest, they are tried anyway.
+The next model takes over before you see anything if a provider reports a rate limit, a used-up quota or too few credits, a refused key, an unknown or retired model, or a server or network error. The failed one then rests: 30 seconds after a server or network error, a minute after a rate limit, 10 minutes after the others, or as long as the provider says, up to an hour. After a refused key, all models of that provider rest. After a used-up quota only that model rests, because many quotas belong to one model and most providers do not say which kind it was. The exception is a DeepSeek account that you signed in to: when its quota is used up, all its models rest. If all models of a route rest, they are tried anyway.
 
-Another model is **not** asked when a provider refuses the content, when the request itself is wrong, or when you stop the agent. If a provider says that the conversation is too long, only a larger model takes over, and without one the engine compacts the conversation. If the connection breaks in the middle of an answer, the engine repeats that step, and the route then uses another model.
+Another model is **not** asked when a provider refuses the content, also when moderation flags your message, when the request itself is wrong, or when you stop the agent. If a provider says that the conversation is too long, only a larger model takes over, and without one the engine compacts the conversation. If the connection breaks in the middle of an answer, the engine repeats that step, and the route then uses another model.
 
 ## What you see
 
@@ -45,6 +45,8 @@ Another model is **not** asked when a provider refuses the content, when the req
 - **Statistics and the model name of a session show the route**, not the model behind it, because the engine records what you chose.
 - The engine compacts a conversation by the largest model of the route. Smaller models are passed over once it is too long for them, so do not mix very different sizes. The page tells you when you do.
 - A thinking effort is set for each model on the page. The `/effort` control does not appear for a route.
+- Many providers report a flagged message with the same status as a refused key, 403. The plugin knows the wording of OpenRouter, OpenAI and xAI. A refusal in other words counts as a refused key, so the next model is asked.
+- If a provider stops an answer and its explanation has a word such as "network" or "connection", the engine reports a network error, so the next model is asked.
 - The route does not know prices or how much of your quota is left.
 - Which model failed is forgotten when `bundsh` restarts.
 

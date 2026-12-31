@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { copiedSources, engineSources } from '../scripts/copy-lsp.ts'
 import { describeUnavailable } from '../packages/lsp/src/commands.ts'
@@ -101,6 +101,60 @@ describe('a server that is still loading', () => {
     await waiting.rename?.({ ...request, newName: 'y' })
     expect(asking).toBe(2)
     expect(() => waiting.diagnose?.(request)).toThrow('cannot be trusted')
+  })
+
+  /** A server that loads again after each start, which `crash` causes: at once, or in the middle of the next rename. */
+  const restarting = () => {
+    const starts = new Map<string, number>()
+    const asked = new Map<string, number>()
+    let crashing = 0
+    const start = (root: string): void => { starts.set(root, (starts.get(root) ?? 0) + 1); asked.set(root, 0) }
+    const provider: Provider = {
+      ...answers().provider,
+      query: ({ workspaceRoot }) => {
+        if (!asked.has(workspaceRoot)) start(workspaceRoot)
+        asked.set(workspaceRoot, asked.get(workspaceRoot)! + 1)
+        return Promise.resolve({ kind: 'locations', resolvedWorkspaceUri: 'file:///w', locations: asked.get(workspaceRoot)! > 2 ? [place] : [] })
+      },
+      rename: ({ workspaceRoot }) => {
+        if (crashing > 0) { crashing--; start(workspaceRoot) }
+        const edits = Array.from({ length: asked.get(workspaceRoot)! > 2 ? 3 : 1 }, () => ({ range: place.range, newText: 'y' }))
+        return Promise.resolve([{ uri: place.uri, edits }])
+      },
+    }
+    const servers = { path: (root: string) => Promise.resolve(root.replace('/link', '/w')), starts: (path: string) => starts.get(path) ?? 0 }
+    return { provider, servers, restart: start, crashInRename: (times: number) => { crashing = times } }
+  }
+
+  test('is asked again after a restart, but not because another project or another path of it restarted', async () => {
+    const { provider, servers, restart } = restarting()
+    const waiting = patient(provider, 2_000, servers)
+    expect(await waiting.query(request)).toMatchObject({ locations: [place] })
+    restart('/w')
+    expect(await waiting.query(request)).toMatchObject({ locations: [place] })
+
+    // Two paths of one project share a server, so a restart counts for both.
+    const empty = patient({ ...provider, query: () => Promise.resolve({ kind: 'locations', resolvedWorkspaceUri: 'file:///w', locations: found.splice(0, 1) }) }, 0, servers)
+    const found = [place]
+    await empty.query(request)
+    restart('/other')
+    expect(await empty.query({ ...request, workspaceRoot: '/link' })).toMatchObject({ locations: [] })
+    restart('/w')
+    await expect(empty.query({ ...request, workspaceRoot: '/link' })).rejects.toMatchObject({ code: 'LSP_LOADING' })
+  })
+
+  test('never returns part of a rename, also when it restarts in the middle of one', async () => {
+    const { provider, servers, restart, crashInRename } = restarting()
+    const edits = async (loadingMs: number): Promise<number | undefined> => (await patient(provider, loadingMs, servers).rename?.({ ...request, newName: 'y' }))?.[0]?.edits.length
+    const waiting = patient(provider, 2_000, servers)
+    await waiting.query(request)
+    restart('/w')
+    expect((await waiting.rename?.({ ...request, newName: 'y' }))?.[0]?.edits.length).toBe(3)
+    crashInRename(1)
+    expect((await waiting.rename?.({ ...request, newName: 'y' }))?.[0]?.edits.length).toBe(3)
+    // One that restarts every time must end in an error, not in a loop.
+    crashInRename(Infinity)
+    await expect(edits(500)).rejects.toMatchObject({ code: 'LSP_LOADING' })
   })
 
   test('stops being asked when the call is cancelled', async () => {
@@ -433,6 +487,25 @@ test('a server the user adds is confined, and gets neither secrets nor a PATH fr
   expect(user?.system).not.toMatch(/\.missing|\.go,/u)
 }, 60_000)
 
+test('a server that restarted is waited for again, before an empty answer or a rename counts', async () => {
+  const cwd = project({ 'a.load': 'old\n', 'b.load': 'old\n' }, join(outside, 'repo-restart'))
+  const references = lsp('findReferences', 'a.load', 1, 1)
+  const restart = [lsp('hover', 'a.load', 1, 1), shell('sleep 1')]
+  const { user } = await runAgents({ user: { cwd, steps: [
+    references, ...restart, references, ...restart, rename('a.load', 1, 1, 'new', true), rename('a.load', 1, 1, 'crash', true), shell('cat a.load b.load'),
+  ] } }, {}, [{ id: 'bundsh-lsp', config: { servers: {
+    loading: { command: process.execPath, args: [join(import.meta.dir, 'fixtures/loading-server.js')], extensions: { '.load': 'load' }, emptyWhileLoading: true },
+  } } }])
+  const results = user?.results ?? []
+  expect(results[0]).toContain('b.load:1:1')
+  expect(results[1]).toContain('bye')
+  expect(results[3]).toContain('b.load:1:1')
+  expect(results[6]).toStartWith('Renamed old to new: 2 lines in 2 files.')
+  // This one ends a server that has loaded, so its first answer comes from a new process.
+  expect(results[7]).toStartWith('Renamed new to crash: 2 lines in 2 files.')
+  expect(results[8]).toContain('crash\ncrash')
+}, 60_000)
+
 // These run where the server is installed. Each repository plants commands that the server or its tools could run.
 describe('servers the user installed', () => {
   test.skipIf(!Bun.which('gopls') || !Bun.which('go'))('gopls', async () => {
@@ -507,6 +580,31 @@ describe('servers the user installed', () => {
     expect(rust?.results[2]).toStartWith('Renamed greet to hello: 2 lines in 2 files.')
     expect(rust?.results[3]).toContain('src/main.rs: NOT CHECKED.')
     expect(['rust-build', 'rust-macro', 'rust-config', 'rust-toolchain'].filter(sprung)).toEqual([])
+  }, 90_000)
+
+  test.skipIf(!posix || !Bun.which('rust-analyzer') || !Bun.which('cargo') || run(import.meta.dir, 'rust-analyzer', '--version') !== 0)('rust-analyzer that was killed', async () => {
+    const cwd = project({
+      'Cargo.toml': '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n',
+      'src/greeting.rs': 'pub fn greet() -> &\'static str { "hi" }\n',
+      'src/main.rs': 'mod greeting;\nfn main() { println!("{}", greeting::greet()); }\n',
+      'generation': '0',
+    })
+    // The agent's shell may not signal a server, so this kills it when the file changes.
+    const killable = join(project({ 'killable.js': `
+      const { readFileSync } = require('fs')
+      const generation = () => readFileSync('generation', 'utf8')
+      const first = generation()
+      const server = Bun.spawn(['rust-analyzer'], { stdio: ['inherit', 'inherit', 'inherit'] })
+      setInterval(() => { if (generation() !== first) server.kill('SIGKILL') }, 50)
+      process.exit(await server.exited)
+    ` }), 'killable.js')
+    const references = lsp('findReferences', 'src/greeting.rs', 1, 8)
+    const kill = (generation: number): Step => shell(`printf ${generation} > generation; sleep 2`)
+    const { rust } = await runAgents({ rust: { cwd, steps: [references, kill(1), references, kill(2), rename('src/greeting.rs', 1, 8, 'hello', true)] } },
+      {}, [{ id: 'bundsh-lsp', config: { servers: { rust: { command: process.execPath, args: [killable] } } } }])
+    expect(rust?.results[0]).toContain('main.rs:2:38')
+    expect(rust?.results[2]).toContain('main.rs:2:38')
+    expect(rust?.results[4]).toStartWith('Renamed greet to hello: 2 lines in 2 files.')
   }, 90_000)
 })
 
@@ -643,7 +741,9 @@ describe('layered LSP config', () => {
     zig.reason = '"zls" not found on PATH'
     expect(describeUnavailable(records, 'main.go')).toBe('go: disabled by config')
     expect(describeUnavailable(records, 'main.zig')).toBe('zig: "zls" not found on PATH')
-    expect(describeUnavailable(records, 'init.lua')).toBe('lua: disabled by default (enable in lsp.json)')
+    expect(describeUnavailable(records, 'init.lua')).toStartWith('lua: disabled by default (enable in lsp.json). ')
+    expect(describeUnavailable(records, 'main.odin', '/state/lsp.json'))
+      .toContain('put {"servers":{"odin":{"disabled":false}}} in /state/lsp.json and run /lsp reload')
     expect(describeUnavailable(records, 'notes.unknown')).toBeUndefined()
   })
 })
@@ -722,6 +822,26 @@ describe('user config files, XDG confinement, and /lsp command in the real engin
     expect(after?.results[0]).toContain('"writes"')
   }, 60_000)
 
+  test.skipIf(!posix)('an opt-in server stays off, says how to turn it on, and then works', async () => {
+    const cwd = project({ 'main.zig': 'x\n' }, join(outside, 'repo-opt-in'))
+    const state = temp()
+    const bin = temp()
+    project({ zls: `#!/bin/sh\necho ran >> '${join(traps, 'zls')}'\nexec '${process.execPath}' '${join(import.meta.dir, 'fixtures/language-server.js')}' 0\n` }, bin)
+    const env = { BUNDSH_HOME: state, PATH: `${bin}${delimiter}${process.env.PATH}` }
+    const { off } = await runAgents({ off: { cwd, steps: [lsp('hover', 'main.zig', 1, 1), check('main.zig')] } }, env)
+    // The answer names the text and the file, so do exactly what it says.
+    const [, text, file] = /put (\{.*\}) in (\S+) and run \/lsp reload/u.exec(off?.results[0] ?? '') ?? []
+    expect(off?.results[1]).toContain('/lsp reload')
+    expect(realpathSync(dirname(file!))).toBe(realpathSync(state))
+    expect(sprung('zls')).toBe(false)
+    writeFileSync(file!, text!)
+    const { on } = await runAgents({ on: { cwd, steps: [lsp('hover', 'main.zig', 1, 1)] } }, env)
+    expect(on?.results[0]).toContain('"writes"')
+    // On a Mac the server can write to the temporary directory, so this shows that the check above could have failed.
+    // The sandbox of Linux hides that directory. There only the answers show whether the server ran.
+    if (process.platform === 'darwin') expect(sprung('zls')).toBe(true)
+  }, 60_000)
+
   test.skipIf(!Bun.which('ruff'))('enabling opt-in ruff preset overrides .py without conflict', async () => {
     const cwd = project({ 'main.py': 'import os\nx = 1\n' })
     const state = temp()
@@ -736,13 +856,23 @@ describe('user config files, XDG confinement, and /lsp command in the real engin
     expect(py?.replies[1]?.text).toContain('handled by ruff')
   }, 60_000)
 
-  test('includes all 54 stdio LSP presets with 43 opt-in', () => {
+  test('includes all 54 stdio LSP presets with 48 opt-in', () => {
     const defaults = defaultServers('/tmp/lsp', '')
     expect(Object.keys(defaults).length).toBe(54)
     for (const id of ['ruby-lsp', 'sourcekit-lsp', 'jdtls', 'hls', 'elixirls', 'omnisharp', 'tlaplus', 'typescript-language-server', 'biome', 'eslint']) {
       expect(defaults[id]?.disabledByDefault).toBe(true)
     }
-    expect(Object.values(defaults).filter(server => server.disabledByDefault === true).length).toBe(43)
+    expect(Object.values(defaults).filter(server => server.disabledByDefault === true).length).toBe(48)
+  })
+
+  // Before you add a server here, read "Safety" in packages/lsp/README.md. It needs one of these two kinds of evidence.
+  test('only servers that were checked against a hostile repository are on by default', () => {
+    // Tests in this file plant commands in a repository and check that none runs.
+    const tested = ['typescript', 'python', 'go', 'clang', 'rust']
+    // Their source starts no program.
+    const read = ['markdown']
+    const on = Object.entries(defaultServers('/tmp/lsp', '')).filter(([, server]) => server.disabledByDefault !== true).map(([id]) => id)
+    expect(on.sort()).toEqual([...tested, ...read].sort())
   })
 
   test('lists default denied credential paths and preserves per-server network overrides', () => {

@@ -71,7 +71,7 @@ Zen (pay for what you use) and Go (subscription) are both in the list. Create a 
 
 - The plugin contacts nothing at startup and adds no model. The page goes online only when you click **Fetch models**, **Refresh** or **Refresh all**, never on a schedule (for the 35 services whose models the engine ships, the list is there without that, except for OpenRouter).
 - Local servers are not searched for. Each entry has the server's default address on this machine; change it if yours differs.
-- **Load local models with a context of at least 32K tokens.** The first message of a new session is about 15,000 tokens before you add anything, so a server set to 4K or 8K cannot run the agent.
+- **Load local models with a context of at least 32K tokens.** The first message of a new session is about 15,000 tokens before you add anything, so a server set to 4K or 8K cannot run the agent. The context in the form must match the server, and does not change it. Ollama [starts with 4K](https://docs.ollama.com/context-length) on a computer with less than 24 GiB of video memory. Raise it with the slider in the settings of its app, or with `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`.
 - Some entries are labeled "China-based company". The engine's privacy settings hide a part of them, and this list shows them again. The label says where the company is based, not where its servers are.
 - Icons are files in this package, never loaded from another site. A provider without one gets its initials on a color.
 - Your prompts go to the provider that you choose, under its terms. The **Free Tier** tab and its notes are what OmniRoute states. We did not check each of them.

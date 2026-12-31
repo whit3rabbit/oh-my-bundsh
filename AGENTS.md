@@ -66,7 +66,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `themes` | **Settings > Themes** and the format [`bundsh-theme/v1`](docs/themes.md). Never keep or send the text of a theme's value, only what `hex()` or `parseRadius()` wrote. It must refuse main text that cannot be read, which could hide an approval |
 | `thinking` | `/effort`, a control in the composer and a shortcut for the thinking effort |
 | `tool-ast` | `ast_grep` and `ast_edit` |
-| `worktree` | Turns on the engine's worktree tools. Off by default. Keep `retainOnArchive`: the engine's cleanup runs the repository's Git filters outside the sandbox |
+| `worktree` | Turns on the engine's worktree tools. Off by default. Keep `retainOnArchive`: the engine's cleanup deletes files that Git ignores, such as `.env`, and runs the repository's Git filters, though in the sandbox |
 
 | Test | Covers |
 | --- | --- |
@@ -86,7 +86,7 @@ bun run typecheck
 bun test                # some minutes, needs the built engine. In parallel parts, add --max-concurrency 4
 ```
 
-`.github/workflows/test.yml` runs the last two on Linux for every pull request, the tests in two jobs with `--shard`. On Linux, have Chrome or Chromium installed.
+`.github/workflows/test.yml` runs the last two on Linux for every pull request, the tests in two jobs with `--shard`. `network-readers.yml` runs one file on macOS and Windows too, when what it covers changes. On Linux, have Chrome or Chromium installed.
 
 Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from your own `dsh-bun` checkout. `bundsh desktop` in a clone needs `BUNDSH_DESKTOP_BIN`: the path of `dsh-desktop`, on a Mac inside the app that `scripts/pack-npm.ts` lays out if you want to use `--install`.
 

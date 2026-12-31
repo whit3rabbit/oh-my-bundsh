@@ -8,7 +8,7 @@ import { pluginHint } from '../packages/launcher/src/plugins.ts'
 import { prepareProfile, profileDir } from '../packages/launcher/src/profile.ts'
 import { purge, purgeable, removeInstallation } from '../packages/launcher/src/uninstall.ts'
 import upstream from '../packages/launcher/upstream.json' with { type: 'json' }
-import { newestPin, type Release } from '../scripts/engine.ts'
+import { engineMismatch, newestPin, type Release, submoduleCommit } from '../scripts/engine.ts'
 import { engineReadme, engineVersion, replaceLinks } from '../scripts/pack-npm.ts'
 import { bundsh, freshEnv, packages, temp } from './helpers.ts'
 
@@ -43,6 +43,14 @@ describe('the engine that npm installed', () => {
     expect(text).toContain('--include=optional')
   })
 
+  test('missing, bundsh --version still names the version of bundsh', async () => {
+    const dir = plant({ ...Object.fromEntries(['bin/bundsh.cjs', 'upstream.json'].map(name => [name, readFileSync(join(packages, 'launcher', name), 'utf8')])), 'package.json': '{ "version": "1.2.3" }' })
+    const child = Bun.spawn(['node', join(dir, 'bin/bundsh.cjs'), '--version'], { stdout: 'pipe', stderr: 'pipe' })
+    const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])
+    expect(stdout).toBe('bundsh 1.2.3\n')
+    expect(stderr).toContain('npm did not install')
+  })
+
   test('its version comes from the release, and only from a privacy release', () => {
     expect(engineVersion('v0.4.0-alpha.2-bun1.5.0-r2-privacy')).toBe('0.4.0-alpha.2-bun1.5.0-r2')
     expect(() => engineVersion('v0.4.0-alpha.2-bun1.5.0-r2')).toThrow('not a privacy release')
@@ -73,6 +81,19 @@ describe('the engine that npm installed', () => {
     expect(pinned(Object.values(pin.platforms).flatMap(({ desktop }) => desktop ?? []))).toEqual(windows.map(name => `${name} v2-privacy/${name}`))
     expect(Object.entries(pin.platforms).filter(([, { desktop }]) => !desktop).map(([name]) => name)).toEqual(['linux-arm64'])
     expect(() => newestPin([release('v3', 13)])).toThrow('no finished privacy release')
+  })
+
+  test('must be built from the commit that the tests run with', () => {
+    const [shipped, tested] = ['a'.repeat(40), 'b'.repeat(40)]
+    expect(submoduleCommit(`160000 commit ${tested}\tupstream/dsh-bun\n`)).toBe(tested)
+    // Nothing there, or a folder in its place.
+    for (const tree of ['', `040000 tree ${tested}\tupstream/dsh-bun\n`]) expect(() => submoduleCommit(tree)).toThrow('no submodule')
+    expect(engineMismatch('v2-privacy', shipped, shipped)).toBeUndefined()
+    const problem = engineMismatch('v2-privacy', shipped, tested)
+    expect(problem).toContain(`upstream/dsh-bun is at ${tested}`)
+    expect(problem).toContain(`v2-privacy is ${shipped}`)
+    expect(problem).toContain(`checkout --detach ${shipped}`)
+    expect(problem).toContain('bun run engine:pin')
   })
 
   test.skipIf(process.platform === 'win32')('its links become files, and an unknown kind of link stops the packing', () => {

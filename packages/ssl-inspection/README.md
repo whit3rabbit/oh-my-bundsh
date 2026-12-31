@@ -60,7 +60,7 @@ If you turn saving off, the saved key and password are deleted, and new ones are
 
 ## What it keeps
 
-The latest 1,000 requests, and what was inside them up to 32 MB, in memory only. Keys and tokens are masked before the page gets them, as in the [network](../network/README.md#keys-and-tokens) plugin. **Any other secret in the middle of a text is not recognized.** The settings are in `ssl-inspection/state.json`, with the password if you save the certificate.
+The latest 1,000 requests, and what was inside them up to 32 MB, in memory only. Keys and tokens are masked before the page gets them, as in the [network](../network/README.md#keys-and-tokens) plugin, also in lines such as `DB_PASSWORD=…` of a `.env` file. **Any other secret in the middle of a text is not recognized.** The settings are in `ssl-inspection/state.json`, with the password if you save the certificate.
 
 It contacts only the servers that programs ask it for.
 

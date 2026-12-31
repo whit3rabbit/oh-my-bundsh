@@ -5,7 +5,7 @@ import type { SkillCandidate, SkillDefinition, SkillProviderControl } from '@dee
 import { isSkillName } from '@deepseek-ai/dsh-skill'
 import { parseFrontmatter, readServedSkill, replaceDisabledNativeSkills, scanExternalSkillsForCwd, type RawDiscovered, type RootSpec } from './discovery.ts'
 import { offSources, type ManagerStore } from './store.ts'
-import type { MarketplaceBridge } from './types.ts'
+import type { ManagerStateFile, MarketplaceBridge } from './types.ts'
 
 const EXTERNAL_PROVIDER = 'bundsh-skills-manager-external'
 const SHADOW_PROVIDER = 'bundsh-skills-manager-off'
@@ -53,6 +53,8 @@ export class SkillsManagerProvider {
   private externalControl: SkillProviderControl | undefined
   private readonly shadowControls = new Map<SkillProviderControl, () => void>()
   private bridge: MarketplaceBridge | undefined
+  /** The engine may have kept a list made while every source was off, because the settings file could not be read. */
+  private servedUnknown = false
 
   constructor(
     private readonly ctx: Context,
@@ -64,7 +66,7 @@ export class SkillsManagerProvider {
         name: EXTERNAL_PROVIDER,
         list: ({ cwd, hostIsOnlyMachine }) => {
           if (hostIsOnlyMachine) return Promise.resolve([])
-          const disabledSources = offSources(this.store.read())
+          const disabledSources = offSources(this.readState())
           const discovered = scanExternalSkillsForCwd(cwd, disabledSources)
           return Promise.resolve(discovered
             .filter(item => !item.error)
@@ -88,6 +90,21 @@ export class SkillsManagerProvider {
       for (const dispose of this.shadowControls.values()) dispose()
       this.shadowControls.clear()
     }, 'bundsh-skills-manager: shadow providers')
+  }
+
+  private readState(): ManagerStateFile {
+    const state = this.store.read()
+    if (this.store.problem?.lastKnown === false) this.servedUnknown = true
+    return state
+  }
+
+  /** Nothing watches the settings file, so a user who repaired it gets the skills back when the page asks again. */
+  noticeRepair(): void {
+    if (!this.servedUnknown) return
+    this.store.read()
+    if (this.store.problem?.lastKnown === false) return
+    this.servedUnknown = false
+    this.invalidate()
   }
 
   setBridge(bridge: MarketplaceBridge | undefined): void {
@@ -126,7 +143,7 @@ export class SkillsManagerProvider {
       return {
         name: SHADOW_PROVIDER,
         list: ({ cwd, hostIsOnlyMachine }) => {
-          const state = this.store.read()
+          const state = this.readState()
           const hidden = new Set<string>(state.disabledSkills.filter(isSkillName))
           // When marketplace bridge is absent, shadow disabled skills directly here.
           // Even when bridge is present, a source that is off as a whole is handled here.
@@ -186,13 +203,13 @@ export class SkillsManagerProvider {
   /** Toggle a skill's enabled state, delegating to @bundsh/marketplace when available so /skills stays in sync. */
   async toggleSkill(name: string, enabled: boolean): Promise<void> {
     if (this.bridge) {
-      await this.bridge.setSkillDisabled(name, !enabled)
       if (enabled) {
-        // Ensure a stale local shadow entry never keeps the skill hidden.
+        // Ensure a stale local shadow entry never keeps the skill hidden. First, because it can be refused.
         await this.store.update((state) => {
           state.disabledSkills = state.disabledSkills.filter(item => item !== name)
         })
       }
+      await this.bridge.setSkillDisabled(name, !enabled)
     } else {
       await this.store.update((state) => {
         state.disabledSkills = enabled

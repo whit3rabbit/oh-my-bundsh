@@ -18,13 +18,16 @@ const zone = process.env.TZ
 let window: Window & typeof globalThis
 let page: Component
 let root: { render(node: unknown): void; unmount(): void }
-let plugins: { id: string; enabled: boolean; approved: boolean }[]
+let plugins: { id: string; enabled: boolean; approved: boolean; leftOut?: string[] }[]
 let needsApproval: boolean
 /** What the engine says about an install that worked. */
-let installed: { approved: boolean; upToDate?: boolean }
+let installed: { approved: boolean; upToDate?: boolean; leftOut?: string[] }
+/** Plugins of a new catalog that are not supported. */
+let skipped: { name: string; reason: string }[]
 let roots: unknown[]
 let skills: unknown[]
 let workspaces: unknown[]
+let stateProblem: unknown
 /** What the engine answers about `npx skills`. Text is an error. */
 let npx: Record<string, unknown>
 let asked: [path: string, body: Record<string, unknown>][]
@@ -39,22 +42,23 @@ async function engine(url: string, init?: RequestInit): Promise<Response> {
   const ok = (data: unknown) => Response.json({ ok: true, data })
   if (slow.includes(path)) {
     const error = await new Promise<string | undefined>((resolve) => { answer = resolve })
-    return error ? Response.json({ ok: false, error }, { status: 400 }) : ok({ skills: [], ...installed })
+    return error ? Response.json({ ok: false, error }, { status: 400 }) : ok({ skills: [], leftOut: [], ...installed })
   }
   if (path === '/entry-location') return ok({ location: 'both' })
   if (path === '/trash') return ok({ items: [{ id: 't', name: 'old', description: '', rootKey: 'dsh', rootLabel: 'Bundsh skills', originalPath: '/x', deletedAt: evening }] })
-  if (path === '/state') return ok({ scope: 'global', roots, skills, workspaces, ...workspaces.length > 0 && { workspace: '/work/demo' }, trashCount: 1 })
+  if (path === '/state') return ok({ scope: 'global', roots, skills, workspaces, ...workspaces.length > 0 && { workspace: '/work/demo' }, trashCount: 1, stateProblem })
   if (path.startsWith('/npx/')) {
     asked.push([path, JSON.parse(String(init?.body))])
     const reply = npx[path]
     if (typeof reply === 'string') return Response.json({ ok: false, error: reply }, { status: 400 })
     return ok(reply)
   }
+  if (path === '/marketplace/catalog-add') return ok({ name: 'more', count: 2, skipped })
   if (path === '/marketplace/plugin-preview') return ok({ id: 'demo@local', commit: 'c'.repeat(40), digest: 'd', needsApproval, alreadyApproved: !needsApproval, programs: ['MCP server slow runs: x'], leftOut: [], skills: ['one'] })
   if (path === '/marketplace') return ok({
     available: true, skills: [],
     catalogs: [{ name: 'local', source: '/catalog', updated: evening, plugins: ['demo@local', 'other@local'].map(id => ({ id, description: '', installed: plugins.some(plugin => plugin.id === id) })) }],
-    plugins: plugins.map(plugin => ({ ...plugin, commit: 'c'.repeat(40), skills: [], programs: ['MCP server slow runs: x'], servers: [{ name: 'slow', state: 'connected' }] })),
+    plugins: plugins.map(plugin => ({ leftOut: [], ...plugin, commit: 'c'.repeat(40), skills: [], programs: ['MCP server slow runs: x'], servers: [{ name: 'slow', state: 'connected' }] })),
   })
   throw new Error(`The page asked for ${path}`)
 }
@@ -93,9 +97,11 @@ afterAll(() => {
 
 beforeEach(() => {
   plugins = []
+  skipped = []
   roots = []
   skills = []
   workspaces = []
+  stateProblem = undefined
   npx = { '/npx/list': { skills: [] } }
   asked = []
   needsApproval = true
@@ -119,6 +125,10 @@ async function until<T>(find: () => T | undefined | null | false): Promise<T> {
 const all = <T extends HTMLElement>(selector: string): T[] => [...window.document.querySelectorAll<T>(selector)]
 const click = async (text: string): Promise<void> => { (await until(() => all<HTMLButtonElement>('button').find(element => element.textContent === text && !element.disabled))).click() }
 const notice = (text: string) => until(() => all('.bsm-banner').find(element => element.textContent?.startsWith(text)))
+const type = (input: HTMLInputElement, text: string): void => {
+  Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, text)
+  input.dispatchEvent(new window.Event('input', { bubbles: true }))
+}
 /** Answer the question about a plugin's programs, once the page behind it has loaded again: until then its buttons are off. */
 async function decide(text: string): Promise<void> {
   await until(() => all('[role=dialog]')[0] && all<HTMLButtonElement>('.bsm-row button').every(element => !element.disabled))
@@ -204,11 +214,61 @@ test('the page goes by what the engine did, not by what was asked for', async ()
   await notice('Upgraded demo@local (skills & commands only).')
 })
 
+test('a new catalog names the plugins that it skipped', async () => {
+  await click('Marketplace')
+  const source = await until(() => all<HTMLInputElement>('input[placeholder^="owner/repo"]')[0])
+  type(source, 'me/more')
+  await click('Add catalog')
+  expect((await notice('Added catalog "more"')).querySelector('span')?.textContent).toBe('Added catalog "more" (2 plugins).')
+  skipped = [{ name: 'from-npm', reason: 'npm is not supported' }, { name: 'odd', reason: 'no source' }]
+  type(source, 'me/more')
+  await click('Add catalog')
+  await notice('Added catalog "more" (2 plugins). Not supported: from-npm (npm is not supported), odd (no source).')
+})
+
+test('what bundsh does not load of a plugin is said after the install, and stays in the list', async () => {
+  const leftOut = ['agents: not supported', '2 links left out']
+  const said = 'Not loaded: agents: not supported; 2 links left out'
+  await click('Marketplace')
+  await click('Install')
+  await decide('Allow everything')
+  await notice('Installing demo@local')
+  plugins = [{ id: 'demo@local', enabled: true, approved: true, leftOut }]
+  installed = { approved: true, leftOut }
+  answer()
+  await notice(`Installed demo@local. ${said}`)
+  const inList = () => all('.bsm-row').some(row => row.textContent?.includes('programs allowed') && row.textContent.includes(said))
+  await until(inList)
+  needsApproval = false
+  await click('Upgrade')
+  await notice('Upgrading demo@local')
+  answer()
+  await notice(`Upgraded demo@local. ${said}`)
+  plugins = [{ id: 'demo@local', enabled: true, approved: true }]
+  await click('Refresh')
+  await until(() => !inList())
+})
+
 test('dates are those of the user, not of UTC', async () => {
   await click('Marketplace')
   await until(() => all('.bsm-group-path').some(element => element.textContent === '/catalog · updated 2026-12-26'))
   await click('Trash (1)')
   await until(() => all('.tag').some(element => element.textContent === '2026-12-26'))
+})
+
+test('a damaged settings file is named on the page, with what it means and what to do, until it is repaired', async () => {
+  const file = '/home/.bundsh/skills-manager/state.json'
+  stateProblem = { file, reason: 'Unexpected token', lastKnown: false }
+  await click('Trash (1)')
+  const unknown = await notice(`${file} cannot be read`)
+  for (const part of ['Unexpected token', 'every source is off', 'Repair the file, or delete it']) expect(unknown.textContent).toContain(part)
+  expect(unknown.querySelector('button')).toBeNull()
+  stateProblem = { file, reason: 'Unexpected token', lastKnown: true }
+  await click('Refresh')
+  await until(() => unknown.textContent?.includes('still in use'))
+  stateProblem = undefined
+  await click('Refresh')
+  await until(() => all('.bsm-banner').length === 0)
 })
 
 /** The shared folder with a skill from `npx skills` and one written by hand, and Claude Code, which links to the first. */
@@ -272,8 +332,7 @@ test('skills are added from a source, for the apps that the user ticks', async (
   await refresh()
   await click('Add skills')
   const source = await until(() => all<HTMLInputElement>('#bsm-npx-source')[0])
-  Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(source, ' owner/repo ')
-  source.dispatchEvent(new window.Event('input', { bubbles: true }))
+  type(source, ' owner/repo ')
   await click('Fetch skills')
   const boxes = await until(() => all<HTMLInputElement>('[role=dialog] input[type=checkbox]').length === 3 && all<HTMLInputElement>('[role=dialog] input[type=checkbox]'))
   expect(boxes.map(box => box.checked)).toEqual([false, false, false])

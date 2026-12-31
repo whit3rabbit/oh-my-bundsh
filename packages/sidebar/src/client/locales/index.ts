@@ -68,6 +68,8 @@ export const zh = {
   changesRedactOffLabel: '脱敏关',
   changesRedactBanner: '已脱敏',
   changesFold: '{count} 行…点击展开',
+  changesFoldHide: '折叠 {count} 行',
+  diffLineWhole: '整行',
   changesFoldLoading: '展开中…',
   changesFoldUnavailable: '上下文未加载',
   changesContext: '上下文',
@@ -200,6 +202,7 @@ export const zh = {
   refreshUnsavedConfirm: '文件已在磁盘更新，刷新将丢弃未保存编辑。继续吗？',
   closeUnsavedConfirm: '该文件有未保存的编辑，关闭后将丢弃。继续吗？',
   draftRestoreConfirm: '检测到未保存的草稿，恢复吗？（选择取消将丢弃该草稿）',
+  draftNotBackedUp: '未保存的修改无法备份。重新加载页面或退出应用后将丢失，请保存文件。',
   switchUnsavedConfirm: '该文件有未保存的编辑，切换文件将丢弃这些内容。继续吗？',
   save: '保存',
   saved: '已保存',
@@ -954,6 +957,8 @@ export const en: Record<keyof typeof zh, string> = {
   changesRedactOffLabel: 'Redaction off',
   changesRedactBanner: 'Redacted',
   changesFold: '{count} lines…click to expand',
+  changesFoldHide: 'Collapse {count} lines',
+  diffLineWhole: 'Whole line',
   changesFoldLoading: 'Expanding…',
   changesFoldUnavailable: 'Context unavailable',
   changesContext: 'context',
@@ -1086,6 +1091,7 @@ export const en: Record<keyof typeof zh, string> = {
   refreshUnsavedConfirm: 'The file changed on disk. Refreshing will discard unsaved edits. Continue?',
   closeUnsavedConfirm: 'This file has unsaved edits. Closing the tab will discard them. Continue?',
   draftRestoreConfirm: 'An unsaved draft was found. Restore it? (Cancel discards the draft.)',
+  draftNotBackedUp: 'Your unsaved edits could not be backed up. They are lost if you reload the page or quit the app, so save the file.',
   switchUnsavedConfirm: 'This file has unsaved edits. Switching files will discard them. Continue?',
   save: 'Save',
   saved: 'Saved',
@@ -1900,7 +1906,8 @@ export function t(key: CopyKey, params?: Record<string, string | number>): strin
   let text: string = dictFor(activeLocale())[key] ?? en[key] ?? key
   if (params !== undefined) {
     for (const [name, value] of Object.entries(params)) {
-      text = text.replaceAll(`{${name}}`, String(value))
+      // A function, because `replaceAll` expands `$$`, `$&` and others in a text.
+      text = text.replaceAll(`{${name}}`, () => String(value))
     }
   }
   return text

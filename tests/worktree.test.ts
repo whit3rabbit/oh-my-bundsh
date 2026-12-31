@@ -58,7 +58,7 @@ test('runs nothing that the repository configures, not even after the session is
   const { archived } = await runAgents({
     // Git asks the filter about a file whose time changed.
     archived: { cwd, archive: true, steps: [enter, bash('sleep 1; touch a.txt'), exit] },
-    // Gives the engine time for the cleanup, which would run outside the sandbox.
+    // Gives the engine time for the cleanup, which would run the filter and remove the worktree.
     later: { cwd: temp(), steps: [bash('sleep 2')] },
   }, {}, on)
   expect(JSON.parse(archived?.results[0] ?? '')).toMatchObject({ created: true })

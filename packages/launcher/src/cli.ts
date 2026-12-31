@@ -2,8 +2,12 @@
 // Those flags matter: Bun otherwise loads .env and bunfig.toml from the current directory, so starting
 // bundsh inside an untrusted repository would run that repository's code.
 import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import manifest from '../package.json' with { type: 'json' }
+import upstream from '../upstream.json' with { type: 'json' }
 import { checkLibraries, findDesktop, hasIcon, installIcon, removeIcon, writeLaunchFile } from './desktop.ts'
 import { bundshHome, findEngine, hasOtherEngine, installedEngine, installEngine, packagedEngine, releaseUrl } from './engine.ts'
+import { removeCommand, updateCommand } from './installation.ts'
 import { forgetMerged, listPlugins, pluginHint, programsOf, setPlugin } from './plugins.ts'
 import { hasOwnPlugins, PROFILE, prepareProfile } from './profile.ts'
 import { purge, purgeable, removeInstallation } from './uninstall.ts'
@@ -22,6 +26,7 @@ const HELP = `Usage:
   bundsh plugin <args>            manage your own plugins, for example: bundsh plugin add <package>
   bundsh uninstall [--purge]      remove what bundsh wrote to this computer. Keeps your sessions, settings and
                                   keys, unless you add --purge
+  bundsh version                  show the version of bundsh and of its engine, for a bug report. Also --version
   bundsh help                     show this text
 
 Environment:
@@ -131,11 +136,20 @@ function uninstall(home: string, options: string[]): void {
   const left = LEFT_BEHIND[process.platform]
   if (left) console.error(left)
   // Not done here: this program runs from that package, and Windows does not delete a program that runs.
-  // Homebrew installs all of it inside a Mac app (scripts/pack-cask.ts).
-  if (packagedEngine()) console.error(`To remove the program: ${import.meta.dir.includes('.app/Contents/Resources/') ? 'brew uninstall --cask bundsh' : 'npm uninstall -g bundsh'}`)
+  if (packagedEngine()) console.error(`To remove the program: ${removeCommand()}`)
+}
+
+/** What to name in a bug report. It starts nothing, so it also works when the engine is missing or broken. */
+function versionText(): string {
+  const override = process.env.BUNDSH_DSH_BIN?.trim()
+  return `bundsh ${manifest.version}\nengine ${override ? `${resolve(override)}, from BUNDSH_DSH_BIN instead of ${upstream.tag}` : upstream.tag}\n`
 }
 
 async function main(args: string[]): Promise<number> {
+  if (['--version', '-V', 'version'].includes(args[0] ?? '')) {
+    process.stdout.write(versionText())
+    return 0
+  }
   const home = bundshHome()
   if (args[0] === 'help' || args[0] === 'desktop' && ['--help', '-h'].includes(args[1] ?? '')) {
     process.stdout.write(HELP)
@@ -149,6 +163,10 @@ async function main(args: string[]): Promise<number> {
     uninstall(home, args.slice(1))
     return 0
   }
+  // An error, so that a script does not take the answer for an update.
+  if (args[0] === 'update') throw new Error(`this command updates nothing itself. Quit bundsh if it is running, then run:\n${updateCommand(packagedEngine() !== undefined)}`)
+  // The Web UI takes options only, and would complain about a number of arguments. An option can have a value, so only the first counts.
+  if (args[0] !== undefined && !args[0].startsWith('-') && !['desktop', 'plugin'].includes(args[0])) throw new Error(`unknown command "${args[0]}". Run: bundsh help`)
   const engine = findEngine(home)
   if (!engine) {
     console.error(hasOtherEngine(home) ? 'This bundsh needs a newer engine. Run: bundsh setup' : 'The dsh-bun engine is not installed. Run: bundsh setup')

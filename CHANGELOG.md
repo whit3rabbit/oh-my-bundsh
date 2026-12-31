@@ -23,32 +23,47 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Git: if it is missing or too old, the Git tab says so and shows how to install it. Until now it said that the folder was no repository. **Settings > GitHub & GitLab** and `bundsh plugin enable` say which programs are missing, and the README has [the commands to install them](README.md#git-github-gitlab-and-gitea)
 - Git: hooks such as those of Husky can run. At the first commit or push you see all their files and allow them, and you are asked again when one changes. Until now such a commit needed a terminal. [What an approval covers](packages/sidebar/README.md#hooks-of-a-repository)
 - Git: create a worktree for a new or existing branch, open a session in it, and remove it when its work is safe, in the **⋯** menu under **Worktree**. The sidebar's file search leaves out the files in `.agents/worktrees`
+- How to make a plugin of your own from `banner`, outside this repository. A plain copy was installed but never started. [The steps](packages/banner/README.md#outside-this-repository)
 - The branch and the number of changed lines, such as `main +12 -4`, beside the message box. Click them to open the Git tab
+- `bundsh version` shows the version of bundsh and of its engine. `bundsh --version` does the same: until now it showed only the engine's, which many releases of bundsh share
 
 ### Changed
 
 - The engine is now `v0.4.1-alpha.1-bun1.5.0-privacy`. New sessions start in **Agent Mode**, where the model works through small programs that call its tools, instead of one tool at a time. The old Standard mode is now called Legacy and is off: turn it on under **Settings > Session modes > Advanced settings**. Your existing sessions keep the mode they had. The Creator mode is gone, and its sessions go on in Legacy
 - The engine's list of models lost 22 entries, most of them on Amazon Bedrock. If a session or setting uses one, choose another model under **Settings > Models**. [Which ones](https://github.com/whit3rabbit/dsh-bun/blob/v0.4.1-alpha.1-bun1.5.0-privacy/docs/upgrade-guide/v0.4.1-alpha.1/pi-ai-1-12-model-catalog/guide.md)
+- The language servers for Zig, Gleam, Odin, Terraform and Nix are off until you turn them on, because they can run code from the project you open. To turn one on, put `{ "servers": { "zig": { "disabled": false } } }` in `~/.bundsh/lsp.json`, with `gleam`, `odin`, `terraform` or `nix` for the others, and run `/lsp reload`. [Why](packages/lsp/README.md#safety)
+- The plugin **Separate checkout** is now called **Worktrees**. Its description says why to use it and not the engine's **Git worktrees**
+- **Settings > Providers**: the form of a local server says how much context the agent needs, and for Ollama how to raise it
 - `/undo` and `/redo` now belong to the plugin `commands`, together with `/init`. They work as before. If you had turned off `rewind`, they are on again: to turn off all three, use `bundsh plugin disable commands`
-- **Network** masks more keys: private keys in PEM and of PGP, secret fields in the arguments of a tool, what follows `Bearer` or `Basic`, and keys that start like those of Anthropic, OpenAI, GitHub, AWS or Google
+- **Network** masks more keys: private keys in PEM and of PGP, secret fields in the arguments of a tool, what follows `Bearer` or `Basic`, lines such as `DB_PASSWORD=…` in a `.env` file that the agent read, lists such as `api_keys`, and keys that start like those of Anthropic, OpenAI, GitHub, GitLab, AWS, Google, Groq, xAI, Hugging Face, Slack or Stripe
 
 ### Fixed
 
+- Rust, Ruby and other servers that load slowly: when the language server restarts, for example after you stop a long search, `lsp` and `lsp_rename` wait until it has loaded the project again. Until now the agent could read that nobody uses a function, or rename only some of its uses
+- The file tree and the diffs in the sidebar work with the keyboard and tell a screen reader more: arrow keys go through the files, Shift+F10 or the new **⋯** button opens the menu of a row, and hidden or cut off lines of a diff open with Enter. Until now, rename, new file and new folder needed a mouse or a touch screen. [The keys](packages/sidebar/README.md)
+- Git: a discard, commit, push or other change in the Git tab goes only to the worktree on screen. Until now, when the agent had just read a file in another worktree, the change could land there and undo its work. If the session moved meanwhile, you see a message and nothing is changed
+- A read-only task can no longer send a message to a code task. Until now it could wake one that was done and have it change files, without asking you, for example after it read a hostile page. It still reaches the agents above it and read-only tasks beside it. [How it works](packages/dispatch/README.md#read-only-tasks)
+- Cards: a button no longer puts invisible characters into the message box. Until now, a card made from a hostile page could hide instructions there, and you would have sent them as your own words
 - Kanban: references to sessions and plugins, and names of skills such as `/deploy`, do nothing in what an agent wrote on a card. Until now, starting the card could add another session or a skill that you had not seen. They still work in what you write yourself. Cards that agents had changed are updated once at the first start. After that, an older bundsh can no longer open your boards. [How it works](packages/kanban/README.md#start-a-card)
 - Git: the graph marks the branch you are on, also when other branches are at the same commit
 - Git: unstaging a renamed file takes back both of its names. Until now the old one stayed staged as deleted
 - Files: renaming an open file, or a folder above it, keeps what you typed and did not save yet. Until now it was lost, or the text from before the last save came back. It also works for a tab of a session that is not on screen. **Save** in the header also writes to the new name
+- Files: edits that you did not save survive closing the tab or the app, whatever the size of the file, and all files keep them. Until now they were lost above 200,000 characters or with more than 8 files, and an older version could come back instead. If the browser cannot store them, the editor says so
 - Files: a file in an encoding that bundsh does not know, such as Latin-1, opens read-only. Saving it replaced each accented letter for good. A GBK file with a long start in plain English stays GBK, and a file with Windows line endings and a very long first line keeps them
 - Files: a rename that changes only upper and lower case works on macOS and Windows, and deleting a selection that holds a folder and files in it no longer stops half way
 - Git: **Unstage all** during a merge no longer cancels the merge. Long diffs show Chinese and other non-English text correctly. Slow commits, pulls and pushes get 10 minutes instead of 30 seconds, and one that is stopped no longer leaves the repository locked
 - Changes: a file that the agent wrote several times is compared with the version before, not with the first one
+- Changes: the **Session** view shows an edit as the agent wrote it. Until now `$$` or `$&` in the new text was altered, also in what **Add to message** quotes, an edit that replaces every match showed only the first, and a write that was refused counted as the text before
+- Files: a file with `$$` or `$&` in its name opens in VS Code, Cursor, Zed or an editor of your own. Until now they were asked for a different file. Messages in the sidebar show such names of files and branches correctly
 - `/undo` no longer deletes a file that was there before the turn, such as an ignored `.env.local` after the agent changed `.gitignore`. It also goes on to an older turn when nothing of the newest one can be put back
 - Compaction in the mode `full` no longer loses a short message of yours because a later one starts with the same words
+- Kanban: a card stays in **Running** while a helper agent of its session still works. Until now it went to **Review** as soon as the session waited for its helper, so it could be started a second time in the same folder
 - Kanban: a card goes on when you answer its session right after it blocked the card, instead of staying in **Blocked**
 - Kanban: the card and **Start** still say that an agent wrote the text after you changed a part of it, and what you type while a comment or an edit is being saved is no longer lost
 - Ghostty no longer takes control from an agent when the shell asks for a terminal report. Sidebar terminals now handle legacy mouse clicks, keep shortcut releases out of terminal programs and let Ctrl+Shift+C copy over HTTP. [Legacy mouse limits](packages/ghostty/README.md#different-from-xtermjs)
 - `bundsh uninstall` deletes only the engines that bundsh downloaded. Until now it deleted all of a folder named `engine` in `BUNDSH_HOME`, also when it was yours. A link or a file of that name is left alone
 - A planning model that no longer exists is not used any more: the session keeps its own model, as the settings say
+- Smart routes: another model takes over when one was retired or does not exist, or when your credits do not suffice. Until now the error ended the turn. A message that the moderation of OpenRouter, OpenAI or xAI refuses no longer goes to the next provider, and the provider that refused it does not rest
 - Smart routes: after another model stood in for one that failed, a short message such as "go on" goes to the first model again once it had its rest
 - Tools with unusual descriptions of their input work with more OpenAI and local models: a few such descriptions became stricter than the original, or pointed to a part that was gone
 - Session info: a fork counts only its own runs, tokens, cost and subagents, not those of the session it came from. **Load earlier entries** no longer adds the same entries twice, and no duration reads "1 min 60 s"
@@ -63,6 +78,15 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Themes: the command and the description in an approval can be read with every theme
 - Network: a key that starts with another one in the same request is masked whole
 - Skills: when you switch off one of the engine's own folders, a marketplace plugin's skill of the same name stays hidden, as the README says. It was used without its paths, so its scripts were not found
+- Auto mode: a smart route can no longer be the model that checks tool calls. When its first provider failed, the call and your messages went to another one, which you had not chosen for that. If you had chosen a route, `/auto` says that you are not protected until you choose one model
+- Auto mode: its settings page no longer keeps saying "NOT protecting you" after the model has loaded or answers again
+- Auto mode: a reply of a text model with a very long run of spaces no longer blocks bundsh
+- Skills page: a damaged settings file no longer turns on again what you switched off, and is no longer overwritten. The page names the file and keeps the settings from before. When there are none, as after a restart, every source is off until you repair or delete the file. [What happens then](packages/skills-manager/README.md#a-damaged-settings-file)
+- Skills: scripts of a skill that you import as a `.zip` stay executable. Until now they failed with "Permission denied"
+- Skills page: the **Marketplace** tab names the plugins of a new catalog that are not supported, and what an installed plugin has that bundsh does not load, as `/marketplace` does
+- A mistyped command, such as `bundsh plugins`, is named as unknown. Until now the answer was "too many arguments". `bundsh update` says how to update, for npm, Homebrew, Docker or a clone
+- When the file that lists your profile's plugins is damaged, bundsh names it and says how to start again without losing sessions, settings or keys. Until now it said only `JSON Parse error`
+- `/review` no longer runs a `git` that a repository brings when your `PATH` leads there through a link, in another letter case, or to a folder above the session's, such as `bin` with direnv
 
 ## [0.0.7] - 2026-12-29
 

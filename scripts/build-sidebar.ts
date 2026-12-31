@@ -199,6 +199,8 @@ export async function buildSidebar(outDir: string): Promise<void> {
     plugins: [boundary, await styles(chunk), generated, collect],
     outputOptions: {
       entryFileNames: file, banner, footer, intro: 'var module = { exports: {} }; var exports = module.exports;', codeSplitting: false,
+      // Documentation comments were a fifth of client.js. Names and layout stay as they are. License comments stay too.
+      comments: { legal: true, annotation: true, jsdoc: false },
     },
   })
   await one('src/client/index.tsx', 'client.js', `window.__ModuleLoader__.load({ id: ${JSON.stringify(id)}, factory: (require) => {`, 'return module.exports; } });', false)

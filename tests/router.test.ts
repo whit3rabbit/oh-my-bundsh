@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { RouterAdapter } from '../packages/router/src/adapter.ts'
 import { EASIER_MESSAGES, nextLevel, order, targetsFor, type Need } from '../packages/router/src/choose.ts'
 import { classify } from '../packages/router/src/classify.ts'
-import { Health, canFallBack } from '../packages/router/src/health.ts'
+import { Health, canFallBack, reasonOf } from '../packages/router/src/health.ts'
 import { STATUS_ROUTE, keyOf, readRoutes, type Route, type Target } from '../packages/router/src/shared.ts'
 import { freshEnv, launch, open, temp } from './helpers.ts'
 
@@ -87,17 +87,89 @@ test('a model rests after a failure, and a refused key rests the whole provider'
   let now = 0
   const health = new Health(() => now)
   const [one, two] = [target('a/1'), target('a/2')]
-  health.failed(one, { code: 'RATE_LIMIT', providerRetryAfterMs: 5_000 })
+  health.failed(one, { code: 'RATE_LIMIT', message: '', providerRetryAfterMs: 5_000 })
   expect([health.cooling(one), health.cooling(two)]).toEqual([true, false])
   now = 5_001
   expect(health.cooling(one)).toBe(false)
-  health.failed(one, { code: 'AUTH' })
+  health.failed(one, { code: 'AUTH', message: '' })
   expect(health.cooling(two)).toBe(true)
   health.worked(two)
   expect(health.cooling(one)).toBe(false)
-  health.failed(one, { code: 'CONTENT_REFUSED' })
+  health.failed(one, { code: 'CONTENT_REFUSED', message: '' })
   expect(health.cooling(one)).toBe(false)
-  expect(['CONTENT_REFUSED', 'INVALID_REQUEST', 'ABORTED'].filter(canFallBack)).toEqual([])
+  expect(['CONTENT_REFUSED', 'INVALID_REQUEST', 'ABORTED'].filter(code => canFallBack({ code, message: '' }))).toEqual([])
+})
+
+/** Failures as the engine passes them on, with the status and text it got from a provider. */
+const http = (status: number, message: string, code = 'PI_AI_ERROR') => ({ code, status, message: `${status} ${message}` })
+const rests = (failure: { code: string; status?: number; message: string }): boolean[] => {
+  const health = new Health(() => 0)
+  health.failed(target('a/1'), failure)
+  return ['a/1', 'a/2'].map(name => health.cooling(target(name)))
+}
+
+test.each([
+  ['a retired model', http(410, 'This model has been retired'), 'model not found'],
+  ['an unknown model', http(404, 'The model `gpt-9` does not exist or you do not have access to it.'), 'model not found'],
+  ['a retired model, from the DeepSeek adapter', http(410, 'Gone', 'HTTP_410'), 'model not found'],
+  ['too few credits', http(402, 'This request requires more credits, or fewer max_tokens.'), 'quota used up'],
+  ['a quota, which can belong to one model', http(429, 'You exceeded your current quota', 'QUOTA'), 'quota used up'],
+] as const)('after %s, another model answers and only that one rests', (_name, failure, reason) => {
+  expect(canFallBack(failure)).toBe(true)
+  expect(reasonOf(failure)).toBe(reason)
+  expect(rests(failure)).toEqual([true, false])
+})
+
+test('an error that says nothing about the model or the account stays where it is', () => {
+  for (const failure of [http(418, 'No'), http(409, 'Conflict'), { code: 'PI_AI_ERROR', message: 'Provider finish_reason: content_filter' }]) {
+    expect(canFallBack(failure)).toBe(false)
+    expect(rests(failure)).toEqual([false, false])
+  }
+})
+
+const REFUSALS = [
+  // The metadata as OpenRouter documents it. The sentences are not in its documentation.
+  '{"message":"openai/gpt-x requires moderation on OpenAI. Your input was flagged for \\"violence/graphic\\". No credits were charged.","code":403}',
+  '{"message":"Forbidden","code":403,"metadata":{"reasons":["violence"],"flagged_input":"how do I","provider_name":"OpenAI","model_slug":"openai/gpt-x"}}',
+  '{"message":"Forbidden","code":403,"metadata":{"error_type":"content_policy_violation"}}',
+  '{"message":"Forbidden","code":403,"metadata":{"error_type":"refusal"}}',
+  '{"message":"Request blocked: prompt injection patterns detected","code":403,"metadata":{"patterns":["ignore previous"]}}',
+  // OpenAI documents only the code.
+  '{"message":"Stopped","code":"misalignment_policy_violation"}',
+  // xAI, as other projects recorded it.
+  'Content violates usage guidelines. Failed check: SAFETY_CHECK_TYPE_BIO',
+  '"I\'m sorry, I can\'t help with that request."',
+  '"I’m sorry, I can’t help with that request."',
+]
+test.each(REFUSALS)('a 403 that refuses the content asks nobody else, and nothing rests: %s', (body) => {
+  // Without a status when the provider reports the error inside a stream that began well.
+  for (const failure of [http(403, body, 'AUTH'), { code: 'AUTH', message: `403 ${body}` }]) {
+    expect(canFallBack(failure)).toBe(false)
+    expect(rests(failure)).toEqual([false, false])
+  }
+})
+
+test.each([
+  http(401, 'Incorrect API key provided', 'AUTH'),
+  http(403, '{"type":"error","error":{"type":"permission_error","message":"Your API key does not have permission to use the specified resource."}}', 'AUTH'),
+  http(403, '{"message":"Key limit exceeded (total limit).","code":403}', 'AUTH'),
+  http(403, '{"message":"This model is not available in your region.","code":403}', 'AUTH'),
+  http(403, '{"message":"Forbidden","code":403,"metadata":{"error_type":"permission_denied"}}', 'AUTH'),
+  http(403, 'Your API key or team is blocked.', 'AUTH'),
+  http(403, 'Your account was flagged. Contact support about our content policy.', 'AUTH'),
+  // A 401 is about the key, whatever else it says.
+  http(401, 'Your input was flagged for "x"', 'AUTH'),
+])('an ordinary refused key still goes to the next model: %j', (failure) => {
+  expect(canFallBack(failure)).toBe(true)
+  expect(rests(failure)).toEqual([true, true])
+})
+
+test('looks for a refusal in 200 KB without delay', () => {
+  for (const piece of ['a', ' ', '"', 'error_type', 'error_type"', 'input was ', 'requires ', "I can't help with "]) {
+    const start = performance.now()
+    canFallBack(http(403, piece.repeat(Math.ceil(200_000 / piece.length)), 'AUTH'))
+    expect(performance.now() - start).toBeLessThan(100)
+  }
 })
 
 test('settings that a person broke by hand leave the routes that work', () => {
@@ -116,7 +188,7 @@ describe('the adapter without an engine', () => {
   type GenerateOptions = Parameters<RouterAdapter['stream']>[0]
   type StreamChunk = ReturnType<RouterAdapter['stream']> extends AsyncIterable<infer Chunk> ? Chunk : never
   type Reply = StreamChunk[]
-  const finish = (failure?: string): StreamChunk => ({ type: 'finish', reason: failure ? { kind: 'error', failure: { code: failure, message: failure } } : { kind: 'stop' } }) as StreamChunk
+  const finish = (failure?: string | object): StreamChunk => ({ type: 'finish', reason: failure ? { kind: 'error', failure: typeof failure === 'string' ? { code: failure, message: failure } : failure } : { kind: 'stop' } }) as StreamChunk
   const make = (routes: Route[], replies: Record<string, Reply[]> = {}, windows: Record<string, number> = {}) => {
     const sent: string[] = []
     const llm = {
@@ -167,6 +239,18 @@ describe('the adapter without an engine', () => {
     expect(none.sent).toEqual(['b/big'])
   })
 
+  test('a retired model is replaced, and a refusal with status 403 reaches the user as it is', async () => {
+    const retired = make([mix], { small: [[finish(http(410, 'This model has been retired'))]] })
+    await retired.ask([user('1', 'Implement it')])
+    expect(retired.sent).toEqual(['a/small', 'c/spare'])
+    const refusal = http(403, REFUSALS[0]!, 'AUTH')
+    const refused = make([mix], { small: [[finish(refusal)]] })
+    expect((await refused.ask([user('1', 'Implement it')])).at(-1)).toEqual(finish(refusal))
+    // The next message goes to the same model, which does not rest.
+    await refused.ask([user('2', 'Implement something else')])
+    expect(refused.sent).toEqual(['a/small', 'a/small'])
+  })
+
   test('a deleted route says so', async () => {
     expect(make([]).ask([user('1', 'Hi')])).rejects.toThrow('no longer exists')
   })
@@ -174,7 +258,7 @@ describe('the adapter without an engine', () => {
 
 interface Request { to: string; purpose?: string; effort?: string; maxTokens?: number; heard: string; authors: { by: string; state?: { response: unknown; blocks: unknown[] } }[] }
 interface Report { error?: string; providers: string[]; conversations: Record<string, { info: Record<string, unknown>; failures: { code: string; message: string }[]; requests: Request[] }> }
-type Plan = { fail?: string; late?: boolean; wait?: number; call?: [string, object]; say?: string; cached?: number }
+type Plan = { fail?: string; status?: number; message?: string; late?: boolean; wait?: number; call?: [string, object]; say?: string; cached?: number }
 
 const models = {
   small: { fast: { context: { contextWindow: 32_000 }, defaultMaxTokens: 4_000 }, tiny: { context: { contextWindow: 2_000 } } },
@@ -256,6 +340,17 @@ describe('in the real engine', () => {
     expect(report.conversations.refused!.failures.map(({ code }) => code)).toEqual(['CONTENT_REFUSED'])
     expect(asked(report, 'broken')).toEqual(['big/other', 'big/deep'])
     expect(report.conversations.broken!.failures[0]!.message).toContain('the other models of this route failed too')
+  }, 60_000)
+
+  test.concurrent('reads the status of a failure: a retired model is replaced, a refused message is not sent on', async () => {
+    const report = await talk([route({ normal: ['small/fast', 'big/deep'] }), route({ normal: ['big/other', 'big/deep'] }, 'strict')], {
+      'small/fast': [{ fail: 'PI_AI_ERROR', status: 404, message: '404 The model `fast` does not exist' }],
+      'big/other': [{ fail: 'AUTH', status: 403, message: `403 ${REFUSALS[1]}` }],
+    }, { retired: { route: 'mix', messages: ['Implement the button'] }, refused: { route: 'strict', messages: ['Implement the button'] } })
+    expect(asked(report, 'retired')).toEqual(['small/fast', 'big/deep'])
+    expect(report.conversations.retired!.failures).toEqual([])
+    expect(asked(report, 'refused')).toEqual(['big/other'])
+    expect(report.conversations.refused!.failures).toEqual([{ code: 'AUTH', message: `403 ${REFUSALS[1]}` }])
   }, 60_000)
 
   test.concurrent('tells the engine the largest window, passes over a model that is too small, and sends each its own limits', async () => {

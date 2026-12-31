@@ -4,9 +4,6 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 	var exports = module.exports;
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 	//#region src/client/locales/de.ts
-	/**
-	* German dictionary for better-sidebar.
-	*/
 	const de = {
 		selectionSettings: "Auswahlaktionen",
 		selectionEnabled: "Auswahl-Pop-up aktivieren",
@@ -56,6 +53,8 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		changesRunning: "läuft",
 		changesError: "Fehler",
 		changesFold: "{count} Zeilen… zum Aufklappen klicken",
+		changesFoldHide: "{count} Zeilen einklappen",
+		diffLineWhole: "Ganze Zeile",
 		changesFoldLoading: "Wird aufgeklappt…",
 		changesFoldUnavailable: "Kontext nicht verfügbar",
 		changesContext: "Kontext",
@@ -188,6 +187,7 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		refreshUnsavedConfirm: "Die Datei wurde geändert. Beim Aktualisieren gehen ungespeicherte Änderungen verloren. Fortfahren?",
 		closeUnsavedConfirm: "Diese Datei hat ungespeicherte Änderungen. Beim Schließen des Tabs gehen sie verloren. Fortfahren?",
 		draftRestoreConfirm: "Es wurde ein ungespeicherter Entwurf gefunden. Wiederherstellen? (Abbrechen verwirft den Entwurf.)",
+		draftNotBackedUp: "Ihre ungespeicherten Änderungen konnten nicht gesichert werden. Sie gehen verloren, wenn Sie die Seite neu laden oder die App beenden. Speichern Sie die Datei.",
 		switchUnsavedConfirm: "Diese Datei hat ungespeicherte Änderungen. Beim Wechseln der Datei gehen sie verloren. Fortfahren?",
 		save: "Speichern",
 		saved: "Gespeichert",
@@ -888,9 +888,6 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 	};
 	//#endregion
 	//#region src/client/locales/es.ts
-	/**
-	* Spanish dictionary for better-sidebar.
-	*/
 	const es = {
 		selectionSettings: "Acciones de selección",
 		selectionEnabled: "Activar el menú emergente de selección",
@@ -945,6 +942,8 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		changesRedactOffLabel: "Redacción desactivada",
 		changesRedactBanner: "Redactado",
 		changesFold: "{count} líneas… haz clic para expandir",
+		changesFoldHide: "Contraer {count} líneas",
+		diffLineWhole: "Línea completa",
 		changesFoldLoading: "Expandiendo…",
 		changesFoldUnavailable: "Contexto no disponible",
 		changesContext: "contexto",
@@ -1077,6 +1076,7 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		refreshUnsavedConfirm: "El archivo cambió en el disco. Actualizar descartará los cambios sin guardar. ¿Continuar?",
 		closeUnsavedConfirm: "Este archivo tiene cambios sin guardar. Cerrar la pestaña los descartará. ¿Continuar?",
 		draftRestoreConfirm: "Se encontró un borrador sin guardar. ¿Restaurarlo? (Cancelar descarta el borrador).",
+		draftNotBackedUp: "No se pudo hacer una copia de tus cambios sin guardar. Se perderán si recargas la página o cierras la aplicación. Guarda el archivo.",
 		switchUnsavedConfirm: "Este archivo tiene cambios sin guardar. Cambiar de archivo los descartará. ¿Continuar?",
 		save: "Guardar",
 		saved: "Guardado",
@@ -1772,14 +1772,6 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 	};
 	//#endregion
 	//#region src/client/locales/fr.ts
-	/**
-	* French translation of the better-sidebar copy.
-	*
-	* Mirrors the key set of the zh dictionary in `locales.ts` (enforced by
-	* the `Record<keyof typeof zh, string>` type annotation). Delivered by the
-	* lazy `locale` chunk and read by `t()` when the host locale is `fr`.
-	*/
-	/** fr dictionary for the `betterSidebar` namespace. */
 	const fr = {
 		selectionSettings: "Actions sur la sélection",
 		selectionEnabled: "Activer le pop-up de sélection",
@@ -1829,6 +1821,8 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		changesRunning: "en cours",
 		changesError: "erreur",
 		changesFold: "{count} lignes… cliquer pour déplier",
+		changesFoldHide: "Replier {count} lignes",
+		diffLineWhole: "Ligne entière",
 		changesFoldLoading: "Dépliage…",
 		changesFoldUnavailable: "Contexte indisponible",
 		changesContext: "contexte",
@@ -1961,6 +1955,7 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		refreshUnsavedConfirm: "Le fichier a changé sur le disque. Actualiser supprimera les modifications non enregistrées. Continuer ?",
 		closeUnsavedConfirm: "Ce fichier contient des modifications non enregistrées. Fermer l'onglet les perdra. Continuer ?",
 		draftRestoreConfirm: "Un brouillon non enregistré a été trouvé. Le restaurer ? (Annuler le supprime.)",
+		draftNotBackedUp: "Vos modifications non enregistrées n’ont pas pu être sauvegardées. Elles seront perdues si vous rechargez la page ou quittez l’application. Enregistrez le fichier.",
 		switchUnsavedConfirm: "Ce fichier contient des modifications non enregistrées. Changer de fichier les perdra. Continuer ?",
 		save: "Enregistrer",
 		saved: "Enregistré",
@@ -2661,21 +2656,6 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 	};
 	//#endregion
 	//#region src/client/locales/ja.ts
-	/**
-	* The ja (Japanese) dictionary for the betterSidebar namespace.
-	*
-	* Mirrors the key set of `zh` in `locales.ts`. The sidebar's `t()` reads
-	* it when the host's active locale is `ja` (delivered by the lazy `locale`
-	* chunk); missing keys fall back to `en`.
-	*
-	* Translation conventions:
-	* - Common dev-tool loanwords stay in katakana (ターミナル, ブラウザー, サンドボックス).
-	* - Git vocabulary follows the GitHub Japan style guide (ステージ, コミット, ブランチ).
-	* - Settings labels end in する/名/方法 to mirror the zh 「…行为/方式」 cadence.
-	* - Placeholders keep `{name}` verbatim (interpolation runs after lookup).
-	* - English brand names (VS Code, Cursor, Zed, SSH) stay as-is.
-	*/
-	/** The ja dictionary (key-set-equal to zh, enforced by the type annotation in locales.ts). */
 	const ja = {
 		selectionSettings: "選択範囲の操作",
 		selectionEnabled: "選択ポップアップを有効にする",
@@ -2725,6 +2705,8 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		changesRunning: "実行中",
 		changesError: "エラー",
 		changesFold: "{count} 行…クリックで展開",
+		changesFoldHide: "{count} 行を折りたたむ",
+		diffLineWhole: "行全体",
 		changesFoldLoading: "展開中…",
 		changesFoldUnavailable: "コンテキスト未読み込み",
 		changesContext: "コンテキスト",
@@ -2857,6 +2839,7 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		refreshUnsavedConfirm: "ディスク上のファイルが変更されました。更新すると未保存の編集が失われます。続行しますか？",
 		closeUnsavedConfirm: "このファイルには未保存の編集があります。タブを閉じると破棄されます。続行しますか？",
 		draftRestoreConfirm: "未保存の下書きが見つかりました。復元しますか？（キャンセルすると破棄されます）",
+		draftNotBackedUp: "未保存の編集をバックアップできませんでした。ページを再読み込みするかアプリを終了すると失われます。ファイルを保存してください。",
 		switchUnsavedConfirm: "このファイルには未保存の編集があります。ファイルを切り替えると破棄されます。続行しますか？",
 		save: "保存",
 		saved: "保存済み",
@@ -3606,6 +3589,8 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		changesRunning: "em execução",
 		changesError: "erro",
 		changesFold: "{count} linhas… clique para expandir",
+		changesFoldHide: "Recolher {count} linhas",
+		diffLineWhole: "Linha completa",
 		changesFoldLoading: "Expandindo…",
 		changesFoldUnavailable: "Contexto indisponível",
 		changesContext: "contexto",
@@ -3738,6 +3723,7 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		refreshUnsavedConfirm: "O arquivo mudou no disco. Atualizar descartará edições não salvas. Continuar?",
 		closeUnsavedConfirm: "Este arquivo tem edições não salvas. Fechar a aba irá descartá-las. Continuar?",
 		draftRestoreConfirm: "Foi encontrado um rascunho não salvo. Restaurar? (Cancelar descarta o rascunho.)",
+		draftNotBackedUp: "Não foi possível fazer backup das suas edições não salvas. Elas serão perdidas se você recarregar a página ou fechar o aplicativo. Salve o arquivo.",
 		switchUnsavedConfirm: "Este arquivo tem edições não salvas. Trocar de arquivo irá descartá-las. Continuar?",
 		save: "Salvar",
 		saved: "Salvo",
@@ -4438,18 +4424,6 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 	};
 	//#endregion
 	//#region src/client/locales/ru.ts
-	/**
-	* Russian (ru) dictionary for the better-sidebar plugin.
-	*
-	* Translated from the Simplified-Chinese (zh) source-of-truth dictionary in
-	* `./locales.ts`. Placeholders like `{name}` / `{path}` / `{dir}` are
-	* preserved verbatim; technical terms (Git, SSH, HTTP, URL, Markdown, PDF,
-	* VS Code, Tab, cherry-pick, etc.) are kept in English where idiomatic in
-	* Russian product UI.
-	*
-	* Tone: formal «Вы». Key set is type-checked against `zh` via the import in
-	* `locales.ts` (`Record<keyof typeof zh, string>`).
-	*/
 	const ru = {
 		selectionSettings: "Действия с выделенным",
 		selectionEnabled: "Включить всплывающее меню выделения",
@@ -4499,6 +4473,8 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		changesRunning: "выполняется",
 		changesError: "ошибка",
 		changesFold: "{count} строк… нажмите, чтобы развернуть",
+		changesFoldHide: "Свернуть строки: {count}",
+		diffLineWhole: "Строка целиком",
 		changesFoldLoading: "Разворачивание…",
 		changesFoldUnavailable: "Контекст недоступен",
 		changesContext: "контекст",
@@ -4631,6 +4607,7 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 		refreshUnsavedConfirm: "Файл изменился на диске. Обновление отбросит несохранённые изменения. Продолжить?",
 		closeUnsavedConfirm: "В файле есть несохранённые изменения. Закрытие вкладки их отменит. Продолжить?",
 		draftRestoreConfirm: "Найден несохранённый черновик. Восстановить? (Отмена отбросит черновик.)",
+		draftNotBackedUp: "Не удалось создать резервную копию несохранённых правок. Они пропадут при перезагрузке страницы или выходе из приложения. Сохраните файл.",
 		switchUnsavedConfirm: "В файле есть несохранённые изменения. При переключении на другой файл они будут отброшены. Продолжить?",
 		save: "Сохранить",
 		saved: "Сохранено",
@@ -5331,12 +5308,6 @@ globalThis.__dshChunks__["locale"] = (require, collectStyle) => {
 	};
 	//#endregion
 	//#region src/client/chunks/locale.tsx
-	/**
-	* Lazy chunk entry: the official host languages beyond zh/en. Built as
-	* `lib/client-locale.js` and fetched from /sidebar/bundle only when the host
-	* is on one of them — never import this module from the core bundle.
-	*/
-	/** Key-set check against zh (type-only, erased before bundling). */
 	const checked = (dict) => dict;
 	//#endregion
 	exports.localeDicts = {
