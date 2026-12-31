@@ -31,6 +31,9 @@ export interface AutoPageInjected {
   readonly onChanged: (listener: () => void) => () => void
 }
 
+/** How often the page asks again while auto mode is on but does not protect yet. */
+const ASK_AGAIN = 2_000
+
 interface Offer { readonly provider: string; readonly providerName: string; readonly model: string; readonly name: string; readonly efforts: readonly { readonly id: string; readonly name: string }[] }
 
 const KINDS: readonly [Kind, string, string][] = [
@@ -227,6 +230,14 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const failures = useRef(0)
   const changes = useRef(0)
+  const reads = useRef(0)
+
+  /** An older answer that comes late must not replace a newer one. */
+  const readStatus = useCallback(async (): Promise<void> => {
+    const read = ++reads.current
+    const next = await request<Status>('status', 'GET')
+    if (read === reads.current) setStatus(next)
+  }, [])
 
   const load = useCallback(async (): Promise<void> => {
     if (remote === undefined) return
@@ -241,11 +252,11 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
       setChoice(next)
       const key = keyOf(next)
       setKeyState(key === undefined ? undefined : valueOf(await remote.credentials.describe([key]))[key])
-      setStatus(await request<Status>('status', 'GET'))
+      await readStatus()
     } catch (cause) {
       setError(messageOf(cause))
     }
-  }, [remote])
+  }, [remote, readStatus])
 
   useEffect(() => {
     if (remote === undefined || onChanged === undefined) return
@@ -258,6 +269,25 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
     }).catch((cause: unknown) => { setError(messageOf(cause)) })
     return onChanged(() => { void load() })
   }, [remote, onChanged, load])
+
+  // The engine does not say when the local model has loaded or a hosted one answers again.
+  const waiting = status !== null && status.on && !status.ready
+  useEffect(() => {
+    if (!waiting) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let closed = false
+    const later = (): void => {
+      timer = setTimeout(() => {
+        // One that fails says nothing about auto mode, and the next one may work.
+        void readStatus().catch(() => {}).then(() => { if (!closed) later() })
+      }, ASK_AGAIN)
+    }
+    later()
+    return () => {
+      closed = true
+      clearTimeout(timer)
+    }
+  }, [waiting, readStatus])
 
   if (remote === undefined) return null
 
@@ -315,6 +345,8 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
     } finally {
       setTesting(false)
     }
+    // The test was a call like any other, so it can change whether auto mode protects. Its own result is on the page.
+    await readStatus().catch(() => {})
   }
 
   if (choice === null) return <div className={css.section}><h2 className={css.title}>Auto mode</h2>{error !== null && <p className={css.error} role="alert">{error}</p>}</div>

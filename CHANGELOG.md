@@ -62,6 +62,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Network: a key that starts with another one in the same request is masked whole
 - Skills: when you switch off one of the engine's own folders, a marketplace plugin's skill of the same name stays hidden, as the README says. It was used without its paths, so its scripts were not found
 - Auto mode: a smart route can no longer be the model that checks tool calls. When its first provider failed, the call and your messages went to another one, which you had not chosen for that. If you had chosen a route, `/auto` says that you are not protected until you choose one model
+- Auto mode: its settings page no longer keeps saying "NOT protecting you" after the model has loaded or answers again
 
 ## [0.0.7] - 2026-12-29
 

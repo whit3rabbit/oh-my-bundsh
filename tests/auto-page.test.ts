@@ -25,6 +25,10 @@ let settings: Record<string, unknown>
 let revision: number
 let refuse: boolean
 let on: boolean
+/** Whether calls are judged while it is on. */
+let ready: boolean
+/** How often the page asked for the status. */
+let reads: number
 /** Holds back every save. */
 let slow: boolean
 let keys: Record<string, string>
@@ -44,10 +48,15 @@ beforeAll(() => {
         expect((init.headers as Record<string, string>)['x-bundsh-auto']).toBe('1')
         requests.push(path)
       }
-      if (path === 'test') return Response.json(result)
+      if (path === 'test') {
+        // As in the engine, an answer shows that the model works.
+        ready = result.ok
+        return Response.json(result)
+      }
       if (path === 'on' && refuse) return Response.json({ on, ready: false, text: 'Auto mode cannot be switched on: there is no key' })
-      if (path !== 'status') on = path === 'on'
-      return Response.json({ on, ready: on, text: on ? 'Auto mode is on.' : 'Auto mode is off.' })
+      if (path === 'status') reads++
+      else on = path === 'on'
+      return Response.json({ on, ready: on && ready, text: !on ? 'Auto mode is off.' : ready ? 'Auto mode is on.' : 'Auto mode is on but NOT protecting you' })
     },
   })
   const React = requireReact('react')
@@ -110,6 +119,8 @@ beforeEach(() => {
   revision = 1
   refuse = false
   on = false
+  ready = true
+  reads = 0
   slow = false
   keys = {}
   environment = {}
@@ -337,6 +348,46 @@ test('tries the model, and warns when it judges wrongly', async () => {
   await until(() => text().includes('refused the key'))
   expect(requests).toEqual(['test', 'test', 'test'])
 })
+
+test('says at once after a test whether auto mode protects', async () => {
+  on = true
+  ready = false
+  open()
+  await until(() => text().includes('NOT protecting you'))
+  await press('Test')
+  await until(() => text().includes('240 ms each') && !text().includes('NOT protecting you'))
+  // Not from the regular question, which comes later.
+  expect(reads).toBe(2)
+  result = { ok: false, error: 'No answer: it refused the key (HTTP 401).' }
+  await press('Test')
+  await until(() => text().includes('refused the key') && text().includes('NOT protecting you'))
+})
+
+test('notices when protection begins, and asks only until then and while it is open', async () => {
+  on = true
+  ready = false
+  open()
+  await until(() => text().includes('NOT protecting you'))
+  expect(reads).toBe(1)
+  await Bun.sleep(2_500)
+  expect(reads).toBe(2)
+  expect(text()).toContain('NOT protecting you')
+  ready = true
+  await until(() => !text().includes('NOT protecting you') && text().includes('Auto mode is on.'))
+  expect(reads).toBe(3)
+  await Bun.sleep(2_500)
+  expect(reads).toBe(3)
+
+  ready = false
+  await press('Turn off')
+  await press('Turn on')
+  await until(() => text().includes('NOT protecting you'))
+  const before = reads
+  root!.unmount()
+  root = undefined
+  await Bun.sleep(2_500)
+  expect(reads).toBe(before)
+}, 20_000)
 
 test('warns about a model that does not read the calls, such as the mock of OpenKind', async () => {
   settings = { approver: 'jev', jev: { service: 'custom', url: 'http://127.0.0.1:18080/v1/systemone', model: 'jev-latest' } }
