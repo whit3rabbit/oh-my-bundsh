@@ -7,7 +7,7 @@ The code of this package and the pet **whale** are ours, under the MIT license i
 The pictures of the pets below were made by [devkancheti4-design](https://github.com/devkancheti4-design) and are licensed under the Apache License 2.0, which is in `pets/LICENSE-APACHE-2.0`.
 
 - **Where the license is stated:** in the `pet.json` that the author uploaded to Petdex with each pet (`"author": "devkancheti4-design"`, `"license": "Apache-2.0"`). Petdex also lists them among the pets whose author allows commercial use. Read on 2026-12-27. No repository of the author with these pets was found.
-- **Changes:** `biscuit`, `chomp`, and `ember` were re-illustrated as high-resolution multi-view WebP sheets based on devkancheti4-design's Apache-2.0 designs. For the remaining six (`otto`, `pinch`, `rex`, `squish`, `waddle`, `zoom`), the PNG files were converted to lossless WebP, with the same pixels. Each `pet.json` was shortened.
+- **Changes:** `biscuit`, `chomp`, and `ember` were re-illustrated as high-resolution multi-view WebP sheets based on devkancheti4-design's Apache-2.0 designs, and their descriptions were changed to fit. For the remaining six (`otto`, `pinch`, `rex`, `squish`, `waddle`, `zoom`), the PNG files were converted to lossless WebP, with the same pixels. Each `pet.json` was shortened.
 
 | Pet | Source | SHA-256 of the original PNG | SHA-256 of our file |
 | --- | --- | --- | --- |

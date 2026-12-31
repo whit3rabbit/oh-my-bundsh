@@ -4,8 +4,6 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
-- **Pet:** high-resolution HD sprite sheets are now rendered smoothly (`image-rendering: auto`), while pixel-art sheets keep crisp edges (`image-rendering: pixelated`). Upgraded `whale`, `biscuit`, `chomp`, and `ember` to multi-view HD WebP sheets (front view for `idle`, `waving`, `waiting`, and `review`; side view for movement and actions).
-
 ## [0.0.8] - 2026-12-31
 
 Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, sign-ins with a subscription instead of an API key, more themes and backgrounds, and a proxy that shows what other programs send. The engine is new, and sessions start in its Agent Mode.
@@ -53,6 +51,7 @@ Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your 
 - **Settings > Providers**: the form of a local server says how much context the agent needs, and for Ollama how to raise it
 - Files that the agent creates get the usual permissions of your system, so other users of the computer may read them. Until now only you could. To keep the old behavior, run `umask 077` in the terminal before you start `bundsh`
 - Compaction keeps your own messages word for word beside the summary, up to a limit, however often a session is compacted. Until now the model copied them, and could leave out a rule. The summary also tells the agent how to look up what was left out. [What stays](packages/compact/README.md#what-stays)
+- **Pet**: Whale, Biscuit, Chomp and Ember have new, detailed pictures, and look at you while they wait. Detailed pets are drawn smoothly, also those of your own and from Petdex, and pixel art keeps its sharp edges
 - `/undo` and `/redo` now belong to the plugin `commands`, together with `/init`. They work as before. If you had turned off `rewind`, they are on again: to turn off all three, use `bundsh plugin disable commands`
 - **Network** masks more keys: private keys in PEM and of PGP, secret fields in the arguments of a tool, what follows `Bearer` or `Basic`, lines such as `DB_PASSWORD=…` in a `.env` file that the agent read, lists such as `api_keys`, and keys that start like those of Anthropic, OpenAI, GitHub, GitLab, AWS, Google, Groq, xAI, Hugging Face, Slack or Stripe
 

@@ -150,7 +150,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 ### Pets
 
-Ten animated pets come with the optional [pet](packages/pet/README.md) plugin (off by default — turn it on with `bundsh plugin enable pet`, or [make your own](docs/PETS.md)).
+Ten animated pets come with the optional [pet](packages/pet/README.md) plugin. It is off by default: turn it on with `bundsh plugin enable pet`. You can also [make your own pet](docs/PETS.md). The last six shown here are still pixel art in the app.
 
 <p align="center">
   <img src="assets/pets/whale.png" alt="Whale" title="Whale" width="64">
