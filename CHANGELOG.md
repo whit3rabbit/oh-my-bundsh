@@ -4,6 +4,8 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+- **Pet:** high-resolution HD sprite sheets are now rendered smoothly (`image-rendering: auto`), while pixel-art sheets keep crisp edges (`image-rendering: pixelated`). Upgraded `whale`, `biscuit`, `chomp`, and `ember` to multi-view HD WebP sheets (front view for `idle`, `waving`, `waiting`, and `review`; side view for movement and actions).
+
 ## [0.0.8] - 2026-12-31
 
 Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, sign-ins with a subscription instead of an API key, more themes and backgrounds, and a proxy that shows what other programs send. The engine is new, and sessions start in its Agent Mode.
