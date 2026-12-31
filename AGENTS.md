@@ -86,7 +86,7 @@ bun run typecheck
 bun test                # some minutes, needs the built engine. In parallel parts, add --max-concurrency 4
 ```
 
-`.github/workflows/test.yml` runs the last two on Linux for every pull request. On Linux, have Chrome or Chromium installed.
+`.github/workflows/test.yml` runs the last two on Linux for every pull request, the tests in two jobs with `--shard`. On Linux, have Chrome or Chromium installed.
 
 Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from your own `dsh-bun` checkout. `bundsh desktop` in a clone needs `BUNDSH_DESKTOP_BIN`: the path of `dsh-desktop`, on a Mac inside the app that `scripts/pack-npm.ts` lays out if you want to use `--install`.
 

@@ -412,6 +412,8 @@ async function runEngine(options: MockRun): Promise<CompactRunResult> {
     async fetch(request) {
       const text = await request.text()
       const body = JSON.parse(text) as { messages: { role: string; content: unknown }[]; tools?: unknown[] }
+      // The engine asks for a title at the same time. If that came first, it would take the answer meant for the agent.
+      if (text.includes('Create a concise title for an AI coding-assistant session')) return sseText('Title')
       return options.onRequest(body, text)
     },
   })
