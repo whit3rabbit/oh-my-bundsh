@@ -106,6 +106,28 @@ function hasRow(text: string, row: string): boolean {
   return new RegExp(`^- id:[ \\t]*${escaped}(?:[ \\t#]|$)`, 'mu').test(text)
 }
 
+const isFlowList = (text: string): boolean => /^(?:[ \t]*(?:#.*|---[ \t]*)?\r?\n)*[ \t]*\[/u.test(text)
+
+/**
+ * Add an entry inside the brackets of a list, where it leaves comments and the user's other settings as they are.
+ * @returns nothing when that gives no list that can be read.
+ */
+function insertInFlowList(text: string, entry: string): string | undefined {
+  let rows: unknown
+  try { rows = Bun.YAML.parse(text) } catch { return undefined }
+  if (!Array.isArray(rows)) return undefined
+  const wanted: unknown[] = [...rows as unknown[], Bun.YAML.parse(entry)]
+  // Usually the last bracket closes the list, but it can also stand in a comment. Reading the result tells which one it is.
+  for (let at = text.length; (at = text.slice(0, at).lastIndexOf(']')) >= 0;) {
+    // The list may already end with a comma.
+    for (const comma of rows.length > 0 ? [', ', ' '] : [' ']) {
+      const result = `${text.slice(0, at)}${comma}${entry} ${text.slice(at)}`
+      try { if (Bun.deepEquals(Bun.YAML.parse(result), wanted)) return result } catch { /* Not this one. */ }
+    }
+  }
+  return undefined
+}
+
 /** Write one setting of an engine row into the user's settings, unless they already have some for that row. */
 export function presetSetting(home: string, row: string, setting: string): void {
   const patch = join(profileDir(home), 'cordis.patch.yml')
@@ -113,6 +135,12 @@ export function presetSetting(home: string, row: string, setting: string): void 
   if (hasRow(mine, row)) return
   // An empty list and an entry cannot stand in the same file, and a flow list cannot precede a block entry.
   const kept = separateFlowList(mine).replace(/^\[\][ \t]*(?:\r?\n|$)/mu, '')
+  if (isFlowList(kept)) {
+    const result = insertInFlowList(kept, `{ id: ${row}, config: { ${setting} } }`)
+    // Without our default bundsh still works. With a file that the engine cannot read, it does not start.
+    if (result !== undefined) save(patch, result)
+    return
+  }
   save(patch, `${kept}${kept && !kept.endsWith('\n') ? '\n' : ''}- id: ${row}\n  config:\n    ${setting}\n`)
 }
 
