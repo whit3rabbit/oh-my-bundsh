@@ -32,7 +32,13 @@ jobs:
           bun-version: 1.5.0
       - run: bun test ./tests/network-readers.test.ts
 
+  # In two halves, because all of it took up to the 20 minutes that a job has. Bun gives each every second file.
   test:
+    strategy:
+      # The other half may fail too, and says so in the same run.
+      fail-fast: false
+      matrix:
+        half: [1, 2]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -62,6 +68,6 @@ jobs:
 
       # The sandbox hides /tmp from the programs in it, so the projects of the tests must be elsewhere.
       - name: Test
-        run: bun test
+        run: bun test --shard=${{ matrix.half }}/2
         env:
           TMPDIR: ${{ runner.temp }}
