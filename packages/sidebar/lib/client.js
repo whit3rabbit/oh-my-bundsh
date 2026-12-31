@@ -541,6 +541,7 @@ window.__ModuleLoader__.load({
 			refreshUnsavedConfirm: "文件已在磁盘更新，刷新将丢弃未保存编辑。继续吗？",
 			closeUnsavedConfirm: "该文件有未保存的编辑，关闭后将丢弃。继续吗？",
 			draftRestoreConfirm: "检测到未保存的草稿，恢复吗？（选择取消将丢弃该草稿）",
+			draftNotBackedUp: "未保存的修改无法备份。重新加载页面或退出应用后将丢失，请保存文件。",
 			switchUnsavedConfirm: "该文件有未保存的编辑，切换文件将丢弃这些内容。继续吗？",
 			save: "保存",
 			saved: "已保存",
@@ -1423,6 +1424,7 @@ window.__ModuleLoader__.load({
 			refreshUnsavedConfirm: "The file changed on disk. Refreshing will discard unsaved edits. Continue?",
 			closeUnsavedConfirm: "This file has unsaved edits. Closing the tab will discard them. Continue?",
 			draftRestoreConfirm: "An unsaved draft was found. Restore it? (Cancel discards the draft.)",
+			draftNotBackedUp: "Your unsaved edits could not be backed up. They are lost if you reload the page or quit the app, so save the file.",
 			switchUnsavedConfirm: "This file has unsaved edits. Switching files will discard them. Continue?",
 			save: "Save",
 			saved: "Saved",
@@ -3876,7 +3878,7 @@ window.__ModuleLoader__.load({
 			slots$1.set(key, slot);
 			return slot;
 		}
-		function notify$4(slot) {
+		function notify$5(slot) {
 			slot.version += 1;
 			for (const listener of slot.listeners) listener();
 		}
@@ -3902,7 +3904,7 @@ window.__ModuleLoader__.load({
 			const generation = ++slot.generation;
 			const wasLoading = slot.loading;
 			slot.loading = slot.snapshot === null;
-			if (slot.loading !== wasLoading) notify$4(slot);
+			if (slot.loading !== wasLoading) notify$5(slot);
 			let changed = false;
 			const startedAt = Date.now();
 			const scope = {
@@ -3934,7 +3936,7 @@ window.__ModuleLoader__.load({
 				slot.running = false;
 				const stillLoading = slot.loading;
 				slot.loading = false;
-				if (changed || stillLoading) notify$4(slot);
+				if (changed || stillLoading) notify$5(slot);
 				noteFetchDuration(slot, Date.now() - startedAt);
 				if (slot.pending) {
 					slot.pending = false;
@@ -3985,7 +3987,7 @@ window.__ModuleLoader__.load({
 				slot.snapshot = null;
 				slot.index = null;
 				slot.indexSource = null;
-				notify$4(slot);
+				notify$5(slot);
 				if (!slot.running) forget(slot);
 			}
 		}
@@ -5424,9 +5426,9 @@ window.__ModuleLoader__.load({
 		}
 		let source;
 		let snapshot = 0;
-		const listeners$5 = /* @__PURE__ */ new Set();
+		const listeners$6 = /* @__PURE__ */ new Set();
 		function emit() {
-			for (const listener of listeners$5) listener();
+			for (const listener of listeners$6) listener();
 		}
 		function reread() {
 			const next = computeInset(source);
@@ -5448,9 +5450,9 @@ window.__ModuleLoader__.load({
 		}
 		/** Subscribe to geometry changes; returns the disposer. */
 		function subscribeViewportInset(listener) {
-			listeners$5.add(listener);
+			listeners$6.add(listener);
 			return () => {
-				listeners$5.delete(listener);
+				listeners$6.delete(listener);
 			};
 		}
 		/** React consumer: the inset, re-rendering only when the shell band changes. */
@@ -8012,20 +8014,20 @@ window.__ModuleLoader__.load({
 		const MAX_QUOTED_CHARS = 500;
 		const EMPTY$2 = [];
 		const bySession = /* @__PURE__ */ new Map();
-		const listeners$4 = /* @__PURE__ */ new Set();
+		const listeners$5 = /* @__PURE__ */ new Set();
 		let nextId = 1;
 		function write(sessionId, comments) {
 			if (comments.length === 0) bySession.delete(sessionId);
 			else bySession.set(sessionId, comments);
-			for (const listener of listeners$4) listener();
+			for (const listener of listeners$5) listener();
 		}
 		function commentsOf(sessionId) {
 			return bySession.get(sessionId) ?? EMPTY$2;
 		}
 		function subscribe$2(listener) {
-			listeners$4.add(listener);
+			listeners$5.add(listener);
 			return () => {
-				listeners$4.delete(listener);
+				listeners$5.delete(listener);
 			};
 		}
 		function useDiffComments(sessionId) {
@@ -9971,7 +9973,7 @@ window.__ModuleLoader__.load({
 		const KEY = "dsh-sidebar:v1:diff-split";
 		/** Two columns of about 30 characters each. */
 		const MIN_WIDTH = 520;
-		const listeners$3 = /* @__PURE__ */ new Set();
+		const listeners$4 = /* @__PURE__ */ new Set();
 		let chosen;
 		function read() {
 			if (chosen === void 0) try {
@@ -9982,9 +9984,9 @@ window.__ModuleLoader__.load({
 			return chosen;
 		}
 		function subscribe$1(listener) {
-			listeners$3.add(listener);
+			listeners$4.add(listener);
 			return () => {
-				listeners$3.delete(listener);
+				listeners$4.delete(listener);
 			};
 		}
 		function toggle() {
@@ -9992,7 +9994,7 @@ window.__ModuleLoader__.load({
 			try {
 				localStorage.setItem(KEY, chosen ? "1" : "0");
 			} catch {}
-			for (const listener of listeners$3) listener();
+			for (const listener of listeners$4) listener();
 		}
 		function useDiffLayout() {
 			const wanted = (0, react.useSyncExternalStore)(subscribe$1, read, () => false);
@@ -23170,31 +23172,52 @@ window.__ModuleLoader__.load({
 		*   and the page receives no cancellable quit event), so Cmd+Q cannot show a
 		*   page-level prompt either.
 		*
-		* The remaining protection is to keep the draft somewhere that survives both:
-		* a small localStorage entry keyed by `sessionId::path`, offered back when the
-		* same file is opened again (TextEditor shows the restore prompt).
+		* The remaining protection is to keep the draft somewhere that survives both,
+		* keyed by `sessionId::path`, and to offer it back when the same file is
+		* opened again (TextEditor shows the restore prompt).
 		*
-		* Cost rules (steady-state):
+		* Where a draft is:
+		* - localStorage, if it is small and there is room. A write there is done when
+		*   the call returns, so it also survives a quit in the same moment. But the
+		*   quota is about 5 million characters for the whole page, the engine's own
+		*   settings included, so our share has limits, and a file that can be edited
+		*   may not fit at all.
+		* - IndexedDB otherwise. Its writes end later, so until then the draft is also
+		*   in {@link Shared.kept}, where a file opened again finds it.
+		* - Only in `kept`, if both refuse. The editor then says that there is no
+		*   backup, and the page asks before it unloads.
+		*
+		* Rules:
+		* - No draft is ever dropped for another one, or for its size.
+		* - Each copy has the time it was written and the newest one counts, so a copy
+		*   that is about to be replaced can stay until the new one is safe.
 		* - Writing is a single trailing throttle armed only by an edit and disarmed
 		*   by the flush; idle tabs hold no timer and no polling is added.
-		* - At most {@link DRAFT_BACKUP_LIMIT} drafts and {@link DRAFT_BACKUP_TOTAL_CHARS}
-		*   characters live in storage; the oldest entry is evicted first (FIFO).
-		* - A draft larger than {@link DRAFT_BACKUP_CHARS} is not stored at all (a
-		*   single entry would evict the whole budget).
-		* - An entry is deleted the moment its draft stops being unsaved (save, or a
-		*   confirmed discard) and when the throttle is cleared.
+		* - A draft is deleted the moment it stops being unsaved (save, or a confirmed
+		*   discard).
 		*/
 		/** localStorage prefix; every key under it is one of our drafts. */
 		const STORAGE_PREFIX = "bundsh-sidebar:draft:";
+		/** How long opening a file waits for a browser that does not answer. */
+		const LOAD_TIMEOUT_MS = 3e3;
+		/** The database and its only object store. */
+		const DATABASE = "bundsh-sidebar";
+		const DRAFTS = "drafts";
 		/**
-		* One mounted editor's live text reader, keyed by `sessionId::path`.
-		* Reading at flush time (rather than per keystroke) keeps the backup free of
-		* the O(document) stringification the editor deliberately avoids on every key.
+		* The editor is a file of its own (chunks/editor.tsx), with its own copy of
+		* this module. The close handler and the unload guard are in the main one and
+		* must reach the same drafts, so the state belongs to the page.
 		*/
-		const sources = /* @__PURE__ */ new Map();
-		/** Keys whose draft changed since the last write. */
-		const pending$1 = /* @__PURE__ */ new Set();
-		let timer$2 = null;
+		const SHARED_KEY = Symbol.for("@bundsh/sidebar.draft-backups");
+		const shared = globalThis[SHARED_KEY] ??= {
+			sources: /* @__PURE__ */ new Map(),
+			pending: /* @__PURE__ */ new Set(),
+			timer: null,
+			kept: /* @__PURE__ */ new Map(),
+			listeners: /* @__PURE__ */ new Set(),
+			database: null
+		};
+		const { sources, pending: pending$1, kept, listeners: listeners$3 } = shared;
 		/** The map/storage key of one draft: ids and paths only mean something in a session. */
 		function keyOf$1(sessionId, path) {
 			return `${sessionId}::${path}`;
@@ -23207,82 +23230,161 @@ window.__ModuleLoader__.load({
 				return;
 			}
 		}
-		/** One stored entry; malformed values are treated as absent. */
+		/** One stored value, or undefined when it is malformed. */
+		function parseDraft(value) {
+			if (typeof value !== "object" || value === null) return void 0;
+			const { text, savedAt, baseMtimeMs } = value;
+			if (typeof text !== "string" || typeof savedAt !== "number") return void 0;
+			return typeof baseMtimeMs === "number" ? {
+				text,
+				savedAt,
+				baseMtimeMs
+			} : {
+				text,
+				savedAt
+			};
+		}
+		/** One entry of localStorage; malformed values are treated as absent. */
 		function readStored(key) {
-			const raw = storage()?.getItem(STORAGE_PREFIX + key);
-			if (raw === void 0 || raw === null) return void 0;
 			try {
-				const parsed = JSON.parse(raw);
-				if (typeof parsed !== "object" || parsed === null) return void 0;
-				const { text, savedAt, baseMtimeMs } = parsed;
-				if (typeof text !== "string" || typeof savedAt !== "number") return void 0;
-				return typeof baseMtimeMs === "number" ? {
-					text,
-					savedAt,
-					baseMtimeMs
-				} : {
-					text,
-					savedAt
-				};
+				const raw = storage()?.getItem(STORAGE_PREFIX + key);
+				return typeof raw === "string" ? parseDraft(JSON.parse(raw)) : void 0;
 			} catch {
 				return;
 			}
 		}
-		/** Every stored key with its timestamp, oldest first. */
-		function storedDrafts(store) {
-			const entries = [];
-			for (let index = 0; index < store.length; index += 1) {
-				const key = store.key(index);
-				if (key === null || !key.startsWith(STORAGE_PREFIX)) continue;
-				const entry = readStored(key.slice(21));
-				entries.push({
-					key,
-					savedAt: entry?.savedAt ?? 0,
-					chars: entry?.text.length ?? 0
-				});
-			}
-			return entries.sort((left, right) => left.savedAt - right.savedAt);
+		/** The newest copy of one draft that can be read at once. */
+		function newest(key) {
+			const stored = readStored(key);
+			const other = kept.get(key)?.draft;
+			return stored === void 0 || other !== void 0 && other.savedAt >= stored.savedAt ? other : stored;
 		}
-		/** Evict the oldest entries until both budgets hold. */
-		function evict(store) {
-			const entries = storedDrafts(store);
-			let chars = entries.reduce((sum, entry) => sum + entry.chars, 0);
-			while (entries.length > 0 && (entries.length > 8 || chars > 6e5)) {
-				const oldest = entries.shift();
-				if (oldest === void 0) break;
-				store.removeItem(oldest.key);
-				chars -= oldest.chars;
-			}
-		}
-		/** Persist one draft, dropping older ones when storage is full. */
-		function writeDraft(key, text, baseMtimeMs) {
+		/** Put one draft into localStorage, if our share of it has room. */
+		function writeStored(key, draft) {
 			const store = storage();
-			if (store === void 0) return;
-			if (text.length === 0 || text.length > 2e5) return;
-			if (readStored(key)?.text === text) return;
-			const payload = JSON.stringify({
-				text,
-				savedAt: Date.now(),
-				baseMtimeMs
-			});
-			try {
-				store.setItem(STORAGE_PREFIX + key, payload);
-			} catch {
-				const older = storedDrafts(store).filter((entry) => entry.key !== STORAGE_PREFIX + key);
-				for (const entry of older) store.removeItem(entry.key);
-				try {
-					store.setItem(STORAGE_PREFIX + key, payload);
-				} catch {
-					return;
-				}
+			if (store === void 0 || draft.text.length > 2e5) return false;
+			let [count, chars] = [1, draft.text.length];
+			for (let index = 0; index < store.length; index += 1) {
+				const other = store.key(index);
+				if (other === null || !other.startsWith(STORAGE_PREFIX) || other === STORAGE_PREFIX + key) continue;
+				count += 1;
+				chars += readStored(other.slice(21))?.text.length ?? 0;
 			}
-			evict(store);
+			if (count > 8 || chars > 6e5) return false;
+			try {
+				store.setItem(STORAGE_PREFIX + key, JSON.stringify(draft));
+				return true;
+			} catch {
+				return false;
+			}
+		}
+		function openDatabase() {
+			if (shared.database !== null) return shared.database;
+			const opening = new Promise((resolve, reject) => {
+				const request = indexedDB.open(DATABASE, 1);
+				request.onupgradeneeded = () => {
+					request.result.createObjectStore(DRAFTS);
+				};
+				request.onerror = () => {
+					reject(request.error);
+				};
+				request.onsuccess = () => {
+					const forget = () => {
+						shared.database = null;
+					};
+					request.result.onclose = forget;
+					request.result.onversionchange = () => {
+						request.result.close();
+						forget();
+					};
+					resolve(request.result);
+				};
+			});
+			shared.database = opening;
+			opening.catch(() => {
+				shared.database = null;
+			});
+			return opening;
+		}
+		/**
+		* Run one transaction. They take effect in the order of the calls, so a read
+		* sees every write that was asked for before it.
+		*/
+		async function transact(run) {
+			const database = await openDatabase();
+			await new Promise((resolve, reject) => {
+				const transaction = database.transaction(DRAFTS, "readwrite");
+				transaction.oncomplete = () => {
+					resolve();
+				};
+				transaction.onabort = () => {
+					reject(transaction.error);
+				};
+				run(transaction.objectStore(DRAFTS));
+			});
+		}
+		/** Delete one draft from IndexedDB. If that fails, there is nothing left to try. */
+		function removeKept(key) {
+			transact((drafts) => {
+				drafts.delete(key);
+			}).catch(() => {});
+		}
+		/** Notify every subscriber (the editors' notice). */
+		function notify$4() {
+			for (const listener of [...listeners$3]) listener();
+		}
+		/** Put one draft into IndexedDB, and keep it here until it is there. */
+		function keep(key, draft) {
+			const entry = {
+				draft,
+				state: "writing"
+			};
+			if (kept.get(key)?.state === "failed") entry.state = "failed";
+			kept.set(key, entry);
+			transact((drafts) => {
+				drafts.put(draft, key);
+			}).then(() => {
+				entry.state = "stored";
+				const old = readStored(key);
+				if (old !== void 0 && old.savedAt <= draft.savedAt) storage()?.removeItem(STORAGE_PREFIX + key);
+				for (const [name, other] of kept) if (other === entry && !sources.has(name)) kept.delete(name);
+				notify$4();
+			}, (error) => {
+				console.error("[bundsh-sidebar] an unsaved draft has no backup:", error);
+				entry.state = "failed";
+				const name = [...kept].find(([, other]) => other === entry)?.[0];
+				if (name !== void 0) {
+					storage()?.removeItem(STORAGE_PREFIX + name);
+					removeKept(name);
+				}
+				notify$4();
+			});
+		}
+		/** Persist one draft. */
+		function writeDraft(key, text, baseMtimeMs) {
+			const previous = newest(key);
+			const entry = kept.get(key);
+			if (previous?.text === text && entry?.state !== "failed") return;
+			const draft = {
+				text,
+				savedAt: Math.max(Date.now(), (previous?.savedAt ?? 0) + 1),
+				...baseMtimeMs === void 0 ? {} : { baseMtimeMs }
+			};
+			if (!writeStored(key, draft)) {
+				keep(key, draft);
+				return;
+			}
+			if (entry !== void 0) {
+				kept.delete(key);
+				removeKept(key);
+				notify$4();
+			}
 		}
 		/** Write every pending draft now (the close / unload flush). */
 		function flushDraftBackups() {
-			if (timer$2 !== null) {
-				clearTimeout(timer$2);
-				timer$2 = null;
+			if (shared.timer !== null) {
+				clearTimeout(shared.timer);
+				shared.timer = null;
 			}
 			const keys = [...pending$1];
 			pending$1.clear();
@@ -23292,11 +23394,50 @@ window.__ModuleLoader__.load({
 				if (text !== null && text !== void 0) writeDraft(key, text, source?.readBase?.() ?? void 0);
 			}
 		}
+		/**
+		* Fetch what IndexedDB has of one file, so that {@link readDraftBackup} finds
+		* it. Call it before the editor opens. It never fails: without the database,
+		* the file must still open.
+		* @param sessionId - the session owning the tab.
+		* @param path - the file the draft belongs to.
+		*/
+		async function loadDraftBackup(sessionId, path) {
+			const key = keyOf$1(sessionId, path);
+			let timeout;
+			let request;
+			try {
+				await Promise.race([transact((drafts) => {
+					request = drafts.get(key);
+				}), new Promise((_, reject) => {
+					timeout = setTimeout(() => {
+						reject(/* @__PURE__ */ new Error("IndexedDB does not answer"));
+					}, LOAD_TIMEOUT_MS);
+				})]);
+			} catch {
+				return;
+			} finally {
+				clearTimeout(timeout);
+			}
+			const state = kept.get(key)?.state;
+			if (state === "writing" || state === "failed") return;
+			const draft = parseDraft(request?.result);
+			if (draft === void 0) kept.delete(key);
+			else kept.set(key, {
+				draft,
+				state: "loaded"
+			});
+		}
+		/** Whether a draft is only in memory, also of a closed tab (the unload guard). */
+		function hasUnstoredDrafts() {
+			return [...kept.values()].some(({ state }) => state === "writing" || state === "failed");
+		}
 		/** Drop one file's backup (saved, discarded, or restored). Idempotent. */
 		function clearDraftBackup(sessionId, path) {
 			const key = keyOf$1(sessionId, path);
 			pending$1.delete(key);
 			storage()?.removeItem(STORAGE_PREFIX + key);
+			removeKept(key);
+			if (kept.delete(key)) notify$4();
 		}
 		/**
 		* Move the backup of a renamed file whose editor is not mounted, so that the next open under the new name offers it.
@@ -23308,17 +23449,29 @@ window.__ModuleLoader__.load({
 		*/
 		function moveDraftBackup(sessionId, from, to) {
 			const [old, next] = [keyOf$1(sessionId, from), keyOf$1(sessionId, to)];
-			const store = storage();
-			const entry = readStored(old);
-			if (store === void 0 || entry === void 0 || old === next || sources.has(old) || sources.has(next)) return;
-			if ((readStored(next)?.savedAt ?? -Infinity) >= entry.savedAt) return;
-			const raw = store.getItem(STORAGE_PREFIX + old);
-			store.removeItem(STORAGE_PREFIX + old);
-			try {
-				store.setItem(STORAGE_PREFIX + next, raw);
-			} catch {
-				store.setItem(STORAGE_PREFIX + old, raw);
+			if (old === next || sources.has(old) || sources.has(next)) return;
+			const entry = newest(old);
+			if (entry !== void 0 && (newest(next)?.savedAt ?? -Infinity) < entry.savedAt) {
+				const held = kept.get(old);
+				storage()?.removeItem(STORAGE_PREFIX + old);
+				if (held?.draft === entry) {
+					kept.delete(old);
+					kept.set(next, held);
+				} else if (!writeStored(next, entry)) keep(next, entry);
 			}
+			transact((drafts) => {
+				const from = drafts.get(old);
+				from.onsuccess = () => {
+					const draft = parseDraft(from.result);
+					if (draft === void 0) return;
+					const to = drafts.get(next);
+					to.onsuccess = () => {
+						if (Math.max(parseDraft(to.result)?.savedAt ?? -Infinity, readStored(next)?.savedAt ?? -Infinity) >= draft.savedAt) return;
+						drafts.put(draft, next);
+						drafts.delete(old);
+					};
+				};
+			}).catch(() => {});
 		}
 		//#endregion
 		//#region src/client/editor/editor-dirty.ts
@@ -25372,7 +25525,7 @@ window.__ModuleLoader__.load({
 								});
 							});
 							return;
-						case "fetchFsRead": api.fsRead(scope, path).then((result) => {
+						case "fetchFsRead": Promise.all([api.fsRead(scope, path), loadDraftBackup(scope.sessionId, path)]).then(([result]) => {
 							if (cancelled) return;
 							const outcome = planFsReadOutcome(action.viewer, result, (head) => ctx.get("betterSidebar")?.matchFileViewer(path, head), mediaUrlOf);
 							apply(outcome, result.mtimeMs);
@@ -41635,7 +41788,7 @@ window.__ModuleLoader__.load({
 			const dirtyRevision = (0, react.useSyncExternalStore)(subscribeEditorDirty, () => editorDirtyRevision());
 			(0, react.useEffect)(() => {
 				const onBeforeUnload = (event) => {
-					if (dirtyCount() === 0) return;
+					if (dirtyCount() === 0 && !hasUnstoredDrafts()) return;
 					flushDraftBackups();
 					event.preventDefault();
 					event.returnValue = "";

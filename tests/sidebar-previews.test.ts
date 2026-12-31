@@ -1,7 +1,8 @@
 /** The previews show files that anyone may have written, in the page of the app. This runs their code in jsdom, from the engine's own tests. */
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { fakeIndexedDB } from './fixtures/fake-indexeddb.ts'
 import { inlineableMedia, inlineHtmlDocument } from '../packages/sidebar/src/client/editor/html-preview-inline.ts'
 
 const { JSDOM } = createRequire(join(import.meta.dir, '../upstream/dsh-bun/package.json'))('jsdom')
@@ -315,6 +316,46 @@ describe('files that are open while they change', () => {
     tab.save()
     await until(() => files['/w/b.txt']?.content === 'NEW SECOND\n')
     expect(files['/w/a.txt']).toEqual({ content: 'FIRST\n', mtimeMs: 100 })
+  })
+
+  test('closing the tab of a large file keeps the edits, or the editor said that they have no backup', async () => {
+    const outer = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
+    const database = fakeIndexedDB()
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: database })
+    const logged = spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const content = '{"key": "value"},\n'.repeat(17_000)
+      files['/w/a.json'] = { content, mtimeMs: 100 }
+      const reopen = async () => {
+        root.unmount()
+        root = requireReact('react-dom/client').createRoot(page.document.body.appendChild(page.document.createElement('div')))
+        return openTab('/w/a.json')
+      }
+      const notice = (): any => page.document.querySelector('.editorBanner[role=status]')
+      await openTab('/w/a.json')
+      type('DRAFT ')
+      const tab = await reopen()
+      expect(text() === `DRAFT ${content}`).toBe(true)
+      expect(tab.state()?.dirty).toBe(true)
+      expect(notice()).toBeNull()
+
+      database.full = true
+      type('MORE ')
+      await until(notice)
+      expect(notice().textContent).toContain('could not be backed up')
+      const again = await reopen()
+      expect(text() === `MORE DRAFT ${content}`).toBe(true)
+      expect(notice()).not.toBeNull()
+      again.save()
+      await until(() => files['/w/a.json']?.mtimeMs === 200 && page.document.querySelector('.cm-editor'))
+      expect(notice()).toBeNull()
+      expect(files['/w/a.json']?.content === `MORE DRAFT ${content}`).toBe(true)
+      expect(database.rows.size).toBe(0)
+    } finally {
+      logged.mockRestore()
+      if (outer) Object.defineProperty(globalThis, 'indexedDB', outer)
+      else delete globals.indexedDB
+    }
   })
 
   test('deleting a folder and rows in it goes on with the rest of the selection', async () => {
