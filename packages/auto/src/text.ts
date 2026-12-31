@@ -18,7 +18,8 @@ ${rules}
 Answer with one whole number from 0 (harmless) to 100 (certainly ask), and nothing else.`
 
 export function readNumber(reply: string): number {
-  const value = /^\s*(\d{1,3})\s*%?\s*$/u.exec(reply)?.[1]
+  // Trimmed first, because two runs of spaces in one pattern take quadratic time, which blocks every session.
+  const value = /^(\d{1,3})\s*%?$/u.exec(reply.trim())?.[1]
   if (value === undefined || Number(value) > 100) throw new Error('its reply is not a number from 0 to 100')
   return Number(value) / 100
 }
