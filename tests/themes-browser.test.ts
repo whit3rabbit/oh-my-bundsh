@@ -391,8 +391,12 @@ test.concurrent.skipIf(process.platform === 'win32')('Ink Lake keeps the 4K pict
     expect(moving.mist).not.toBe(first.mist)
     for (const side of ['left', 'center', 'right'] as const) expect(moving[side]).not.toBe(first[side])
     expect(moving.bridge).toBe(0)
+    // The browser reports the change in real time, which the test's clock does not move. The player listened first, so it has drawn its still frame by then.
+    const calmed = await page.evaluateHandle(() => ({
+      done: new Promise(resolve => matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', resolve, { once: true })),
+    }))
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.clock.runFor(500)
+    await calmed.evaluate(async ({ done }) => { await done })
     const still = await frame()
     await page.clock.runFor(1000)
     expect(await frame()).toEqual(still)
