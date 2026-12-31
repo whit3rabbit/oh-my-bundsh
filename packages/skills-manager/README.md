@@ -12,7 +12,7 @@ Open **Skills** in the sidebar or in Settings. The control at the top (**Both**,
 | --- | --- |
 | **Global** | See and switch the skills in your home folder, and those of installed marketplace plugins |
 | **Project** | The same for the skills of a workspace that you pick |
-| **Marketplace** | Add catalogs, install, upgrade and switch plugins, and add skills from Git. Needs [marketplace](../marketplace) |
+| **Marketplace** | Add catalogs, install, upgrade and switch plugins, and add skills from Git. It names the plugins of a new catalog that are not supported, and what a plugin has that `bundsh` does not load. Needs [marketplace](../marketplace) |
 | **Trash** | Restore a deleted skill, or delete it for good |
 
 - **Switch off a skill:** it is hidden from every agent, in every project, and so is every other skill with that name. No file changes.
