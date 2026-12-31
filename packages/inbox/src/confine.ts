@@ -18,12 +18,18 @@ export const isRunSession = (id: string): boolean => id.startsWith(PREFIX)
 const TOOLS: Readonly<Record<string, string | null>> = { read: 'file_path', read_image: 'file_path', write: 'file_path', edit: 'file_path', glob: 'path', grep: 'path', todo_write: null }
 const MODE = 'workspace-write'
 
+const fold = (path: string): string => path.normalize('NFKC').toUpperCase().toLowerCase().normalize('NFKC')
+
 /**
  * Git's own files. The worktree plugin lets the session write to the whole Git directory of the repository, so that it can
  * commit. Hooks and settings there run programs the next time the user uses Git. Also in the spellings that Windows and
- * macOS take for the same name.
+ * macOS take for the same name, including alternate data streams.
  */
-const isGits = (path: string): boolean => path.split(/[/\\]/u).some(part => /^(?:\.git|git~\d+)[ .]*$/iu.test(part.replace(/\p{Default_Ignorable_Code_Point}/gu, '')))
+const isGits = (path: string): boolean => path.split(/[/\\]/u).some(part => /^(?:\.git|git~\d+)(?:[ .]*|:.*)$/iu.test(fold(part.replace(/\p{Default_Ignorable_Code_Point}/gu, ''))))
+
+const badGlob = (pattern: string): boolean =>
+  pattern.includes('\0') || /^[/\\~]/u.test(pattern) || /^[a-z]:/iu.test(pattern)
+  || pattern.split(/[/\\]/u).some(part => part === '..' || isGits(part))
 
 /** Where a path leads after all links, also if its last parts do not exist yet. */
 function real(path: string): string {
@@ -77,17 +83,23 @@ export function denial({ name, arguments: input }: Execution, hold: Hold): strin
   else if (key !== null) {
     const path = args[key] ?? (name === 'glob' || name === 'grep' ? '.' : undefined)
     if (typeof path !== 'string' || !isInside(hold.root, path)) reason = `This session may only use files in its worktree, ${hold.root}, and not those of Git.`
+    else if (name === 'glob' && typeof args.pattern === 'string' && badGlob(args.pattern)) reason = `This session may only use files in its worktree, ${hold.root}, and not those of Git.`
+    else if (name === 'grep' && typeof args.include === 'string' && badGlob(args.include)) reason = `This session may only use files in its worktree, ${hold.root}, and not those of Git.`
   }
   if (reason !== undefined) hold.refused()
-  else if (hold.root !== undefined && (name === 'write' || name === 'edit')) hold.writes(real(resolve(hold.root, args.file_path as string)))
+  else if (hold.root !== undefined && (name === 'write' || name === 'edit')) {
+    const target = real(resolve(hold.root, args.file_path as string))
+    if (target !== hold.root && !lstatSync(target, { throwIfNoEntry: false })?.isDirectory()) hold.writes(target)
+  }
   return reason
 }
 
 /** Called before the session gets its first message, and each time it is opened again. */
 export function confine(agent: AgentLike, overrideOf: (session: AgentLike['session']) => string | undefined, hold: Hold): void {
   const { ctx, session } = agent
-  // The user's default may be full access.
-  if (overrideOf(session) !== MODE) session.append('sandbox/mode', { mode: MODE, source: 'delegation' })
+  // The user's default may be full access. Never widen a read-only run back to workspace-write.
+  const current = overrideOf(session)
+  if (current !== MODE && current !== 'read-only') session.append('sandbox/mode', { mode: MODE, source: 'delegation' })
   // An error here keeps the event out of the session, so the mode stays.
   ctx.on('internal/dispatch', (_mode, name, args) => {
     if (name !== 'session/event') return

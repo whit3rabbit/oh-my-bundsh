@@ -91,43 +91,54 @@ export class Bot {
     const odd = wanted.find(({ path }) => !isPath(path))
     if (odd) throw new BotError(`${JSON.stringify(odd.path)} is not a name that every system takes.`, 'none')
     const { api, token } = await this.#signedIn(repository, account, signal)
-    const from = await api.base(base, signal)
-    if (!from) throw new BotError('The host does not have the commit that the run started from. Push that commit first, or check that the run worked in the right repository.', 'none')
+    let from: Awaited<ReturnType<Api['base']>>
     const files: (ChangedFile & { old: Base | undefined })[] = []
-    for (let at = 0; at < wanted.length; at += PARALLEL) {
-      files.push(...await Promise.all(wanted.slice(at, at + PARALLEL).map(async ({ path, text }) => {
-        const old = await from.file(path, signal)
-        if (old?.text.startsWith(LFS)) throw new BotError(`${path} is stored with Git LFS, which this cannot send.`, 'none')
-        // Git on Windows writes other line ends than it stores.
-        const after = old && !old.text.includes('\r') ? text.replaceAll('\r\n', '\n') : text
-        return { path, before: old?.text ?? null, after, old }
-      })))
+    let changed: (ChangedFile & { old: Base | undefined })[]
+    let ahead: number
+    try {
+      from = await api.base(base, signal)
+      if (!from) throw new BotError('The host does not have the commit that the run started from. Push that commit first, or check that the run worked in the right repository.', 'none')
+      for (let at = 0; at < wanted.length; at += PARALLEL) {
+        files.push(...await Promise.all(wanted.slice(at, at + PARALLEL).map(async ({ path, text }) => {
+          const old = await from!.file(path, signal)
+          if (old?.text.startsWith(LFS)) throw new BotError(`${path} is stored with Git LFS, which this cannot send.`, 'none')
+          // Git on Windows writes other line ends than it stores.
+          const after = old && !old.text.includes('\r') ? text.replaceAll('\r\n', '\n') : text
+          return { path, before: old?.text ?? null, after, old }
+        })))
+      }
+      changed = files.filter(({ before, after }) => before !== after)
+      if (changed.length === 0) throw new BotError('The files are the same as on the host.', 'none')
+      const kept = changed.filter(({ path }) => isProtected(path)).map(({ path }) => path)
+      if (kept.length > 0) throw new BotError(`These files can start programs in CI or on the computer of others, or tell agents what to do, so a run may not send them: ${kept.join(', ')}. Look at the changes, and push them yourself if you want them.`, 'none')
+      const leaking = changed.find(({ before, after }) => hasKey(after, token, before ?? ''))
+      if (leaking) throw new BotError(`${leaking.path} has something new in it that looks like a key or a password.`, 'none')
+      ahead = await api.ahead(from.target, base, signal)
+    } catch (error) {
+      throw error instanceof BotError ? error : new BotError(messageOf(error), 'none')
     }
-    const changed = files.filter(({ before, after }) => before !== after)
-    if (changed.length === 0) throw new BotError('The files are the same as on the host.', 'none')
-    const kept = changed.filter(({ path }) => isProtected(path)).map(({ path }) => path)
-    if (kept.length > 0) throw new BotError(`These files can start programs in CI or on the computer of others, or tell agents what to do, so a run may not send them: ${kept.join(', ')}. Look at the changes, and push them yourself if you want them.`, 'none')
-    const leaking = changed.find(({ before, after }) => hasKey(after, token, before ?? ''))
-    if (leaking) throw new BotError(`${leaking.path} has something new in it that looks like a key or a password.`, 'none')
-    const ahead = await api.ahead(from.target, base, signal)
+    const baseFrom = from
     let open = false
     return {
-      target: from.target, ahead, files: changed.map(({ path, before, after }) => ({ path, before, after })),
+      target: baseFrom.target, ahead, files: changed.map(({ path, before, after }) => ({ path, before, after })),
       open: async (branch, title, body, sending) => {
         if (open) throw new BotError('This was sent already.', 'none')
         if (!/^bundsh\/[a-z0-9-]{1,80}$/u.test(branch)) throw new BotError('That is not a branch for the bot.', 'none')
         // The token may have been replaced or removed meanwhile.
         const now = await this.#signedIn(repository, account, sending)
         this.#allowed(now.token, body, title)
+        if (changed.some(({ after }) => after.includes(now.token))) {
+          throw new BotError('A changed file contains something that looks like the current token.', 'none')
+        }
         open = true
         try {
-          await this.#once(() => now.api.push(from, branch, title, changed, sending))
+          await this.#once(() => now.api.push(baseFrom, branch, title, changed, sending))
         } catch (error) {
           if (error instanceof BotError && error.outcome === 'none') open = false
           throw error
         }
         try {
-          return await now.api.draft(branch, from.target, title, body, sending)
+          return await now.api.draft(branch, baseFrom.target, title, body, sending)
         } catch (error) {
           throw new BotError(`The branch ${branch} is on the host, but the draft was not opened, or no answer came: ${messageOf(error)}`, 'branch')
         }
@@ -144,6 +155,7 @@ export class Bot {
     try {
       return await send()
     } catch (error) {
+      if (error instanceof BotError) throw error
       if (error instanceof HostError && error.certain) throw new BotError(error.message, 'none')
       throw new BotError(`It is not clear whether this arrived: ${messageOf(error)} Look at the host before you try again.`, 'unknown')
     }

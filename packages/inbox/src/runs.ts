@@ -102,7 +102,7 @@ export class Runs {
     void this.#work(active, workspace, text).catch((error: unknown) => {
       this.#finish(active, active.ending?.status ?? 'failed', active.ending?.reason ?? messageOf(error))
     })
-    this.store.mark(key, entry.entry, true)
+    try { this.store.mark(key, entry.entry, true) } catch { /* The run has already started and holds the lock. */ }
   }
 
   async #work(active: Active, workspaceId: string, text: string): Promise<void> {
@@ -122,7 +122,10 @@ export class Runs {
     const hold: Hold = {
       root: undefined,
       // Also later, when the user goes on with the session.
-      writes: (path) => { this.log.wrote(agent.id, relative(hold.root!, path).split(sep).join('/')) },
+      writes: (path) => {
+        const rel = relative(hold.root!, path).split(sep).join('/')
+        if (rel !== '') this.log.wrote(agent.id, rel)
+      },
       refused: () => { if (this.#active?.session === agent.id) this.log.count(this.#active.id, { refused: 1 }) },
       asked: () => { if (this.#active?.session === agent.id) this.#stop('needs-you', 'It asked for wider permissions, which a run never gets.') },
     }
@@ -146,7 +149,10 @@ export class Runs {
     on('session/event', ({ id }: { id: string }, { type, data }: SessionEvent) => {
       if (type === 'assistant/message' && isRunSession(id)) {
         const said = data.message?.content?.flatMap(block => block.type === 'text' && block.text ? [block.text] : []).join('\n\n')
-        if (said) this.answers.set(id, said)
+        if (said) {
+          this.answers.delete(id)
+          this.answers.set(id, said)
+        }
         for (const old of [...this.answers.keys()].slice(0, -MAX_PREPARED)) this.answers.delete(old)
       }
       const active = this.#active
@@ -170,7 +176,9 @@ export class Runs {
     on('agent/disposed', ({ agent }: { agent: AgentLike }) => {
       const active = this.#active
       // While it is made, the error says more.
-      if (active?.session === agent.id && this.log.worktreeOf(agent.id) !== undefined) this.#finish(active, 'interrupted', 'Its session was closed while it worked.')
+      if (active?.session === agent.id && this.log.worktreeOf(agent.id) !== undefined) {
+        this.#finish(active, active.ending?.status ?? 'interrupted', active.ending?.reason ?? 'Its session was closed while it worked.')
+      }
     }, { global: true })
     ctx.effect(() => {
       const timer = setInterval(() => { if (this.#active) this.#check(this.#active) }, TICK_MS)

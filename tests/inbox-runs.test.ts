@@ -4,7 +4,7 @@ import https from 'node:https'
 import type { AddressInfo } from 'node:net'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
-import { denial, isInside, isRunSession, newSessionId, type Hold } from '../packages/inbox/src/confine.ts'
+import { confine, denial, isInside, isRunSession, newSessionId, type Hold } from '../packages/inbox/src/confine.ts'
 import type { Engine, ForgeEvent, Worktrees } from '../packages/inbox/src/engine.ts'
 import { Inbox } from '../packages/inbox/src/inbox.ts'
 import { RunLog, type NewRun } from '../packages/inbox/src/log.ts'
@@ -24,7 +24,7 @@ describe('a path', () => {
     writeFileSync(join(root, '.git'), 'gitdir: elsewhere')
     writeFileSync(join(outside, 'key'), 'secret')
     for (const path of ['.', 'src', 'src/new/deep.ts', join(root, 'a.txt'), '.github/workflows/ci.yml', '.gitignore', 'a..b']) expect([path, isInside(root, path)]).toEqual([path, true])
-    const no = ['', '..', '../x', 'src/../../x', outside, `${root}-other/x`, '~', '~/x', join(homedir(), '.ssh/id'), '.git', '.git/hooks/x', '.GIT/config', 'src/.git', '.g\u200cit/config', 'git~1/config', '.git /config', 'a\0b']
+    const no = ['', '..', '../x', 'src/../../x', outside, `${root}-other/x`, '~', '~/x', join(homedir(), '.ssh/id'), '.git', '.git/hooks/x', '.GIT/config', 'src/.git', '.g\u200cit/config', 'git~1/config', '.git /config', '.git::$DATA', '.git:foo', 'a\0b']
     for (const path of no) expect([path, isInside(root, path)]).toEqual([path, false])
   })
 
@@ -41,16 +41,28 @@ test('only the file tools pass, and a wish for wider permissions is told', () =>
   let [refused, asked] = [0, 0]
   const written: string[] = []
   const hold: Hold = { root: realpathSync.native(temp()), writes: (path) => { written.push(path) }, refused: () => { refused++ }, asked: () => { asked++ } }
+  mkdirSync(join(hold.root!, 'dir'))
   const why = (name: string, input: unknown, held = hold) => denial({ name, arguments: input }, held)
   expect([why('read', { file_path: 'a' }), why('glob', { pattern: '*' }), why('todo_write', {}), why('edit', { file_path: 'a', sandbox_permissions: 'workspace-write' })]).toEqual([undefined, undefined, undefined, undefined])
-  for (const [name, input] of [['bash', { command: 'ls' }], ['run_code', {}], ['web_fetch', {}], ['mcp__x__y', {}], ['toString', {}], ['constructor', {}], ['read', {}], ['read', null], ['write', { file_path: ['a'] }], ['grep', { path: '/' }]] as const) expect([name, typeof why(name, input)]).toEqual([name, 'string'])
-  expect([refused, asked]).toEqual([10, 0])
+  for (const [name, input] of [['bash', { command: 'ls' }], ['run_code', {}], ['web_fetch', {}], ['mcp__x__y', {}], ['toString', {}], ['constructor', {}], ['read', {}], ['read', null], ['write', { file_path: ['a'] }], ['grep', { path: '/' }], ['glob', { pattern: '../x' }], ['glob', { pattern: '.git/config' }], ['grep', { include: '.git/**' }]] as const) expect([name, typeof why(name, input)]).toEqual([name, 'string'])
+  expect([refused, asked]).toEqual([13, 0])
+  expect(why('grep', { path: '.', include: '*.{ts,js}' })).toBeUndefined()
   expect(why('write', { file_path: 'a', sandbox_permissions: 'danger-full-access' })).toContain('wider permissions')
   expect(asked).toBe(1)
   expect(why('read', { file_path: 'a' }, { ...hold, root: undefined })).toContain('no worktree')
+  // Failed attempts on the worktree root or a directory are not recorded as written files.
+  expect([why('write', { file_path: '.' }), why('write', { file_path: 'dir' })]).toEqual([undefined, undefined])
   // Only what it may write counts as written.
   expect(written).toEqual([join(hold.root!, 'a')])
   expect([isRunSession(newSessionId()), isRunSession('other')]).toEqual([true, false])
+  // Reopening a read-only run session must not widen it back to workspace-write.
+  const appended: unknown[] = []
+  confine({
+    id: newSessionId(), status: 'idle', cancel: () => {},
+    session: { id: newSessionId(), append: (type, data) => { appended.push([type, data]) } },
+    ctx: { on: () => () => {}, tools: { restrict: () => {}, guard: () => {}, getRegistration: () => undefined } },
+  }, () => 'read-only', hold)
+  expect(appended).toEqual([])
 })
 
 describe('the log', () => {
@@ -155,6 +167,23 @@ test('a run ends at its time limit, when another process asks, and also if its s
   time += 11_000
   for (let tries = 0; other.list()[0]!.endedAt === null && tries < 100; tries++) await Bun.sleep(50)
   expect(other.list()[0]).toMatchObject({ id: second.id, status: 'stopped' })
+
+  const third = start()
+  // agent/disposed preserves an already-initiated stop/limit status.
+  log.place(third.id, '/w', 'b', 'a'.repeat(40))
+  other.askToStop(third.id)
+  await cancels(third.session)
+  listeners.get('agent/disposed')!({ agent: agentOf(third.session) })
+  expect(other.list()[0]).toMatchObject({ id: third.id, status: 'stopped', reason: 'You stopped it.' })
+
+  // LRU eviction for answers keeps the most recently active session.
+  for (let i = 1; i <= 20; i++) {
+    listeners.get('session/event')!({ id: `bundsh-inbox-run-${i}` }, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: `msg-${i}` }] } } })
+  }
+  listeners.get('session/event')!({ id: 'bundsh-inbox-run-1' }, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'msg-1-new' }] } } })
+  listeners.get('session/event')!({ id: 'bundsh-inbox-run-21' }, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'msg-21' }] } } })
+  expect(runs.answers.has('bundsh-inbox-run-1')).toBe(true)
+  expect(runs.answers.has('bundsh-inbox-run-2')).toBe(false)
 
   start()
   close()

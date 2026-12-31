@@ -77,6 +77,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - MCP: changing a server no longer rewrites arguments that are empty, have several lines or have spaces around them. The form shows them, and you change them in `cordis.patch.yml`
 - Marketplaces: a plugin at the top of a local marketplace can be installed when you added the marketplace through a symbolic link
 - Python code navigation no longer loses a large file that was still being sent when Pyright finished listing the project
+- Worktrees: the log warns when the engine's own Git worktrees plugin is on as well, because that one deletes copies when you archive a session
 - Themes: the command and the description in an approval can be read with every theme
 - Network: a key that starts with another one in the same request is masked whole
 - Skills: when you switch off one of the engine's own folders, a marketplace plugin's skill of the same name stays hidden, as the README says. It was used without its paths, so its scripts were not found

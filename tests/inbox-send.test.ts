@@ -21,7 +21,7 @@ const KEY = `ghp_${'a1B2c3D4e5'.repeat(4)}`
 
 describe('the rules', () => {
   test('keep back what starts programs in CI or on a computer, or steers an agent, in any spelling', () => {
-    const yes = ['.github/workflows/ci.yml', '.GitHub/CODEOWNERS', '.gitlab-ci.yml', 'sub/.gitlab-ci.test.yml', '.gitea/workflows/x.yaml', '.forgejo/x', 'Jenkinsfile', 'azure-pipelines.yml', '.husky/pre-commit', 'lefthook.yml', '.pre-commit-config.yaml', '.gitattributes', 'docs/AGENTS.md', 'Claude.md', '.claude/settings.json', '.mcp.json', '.vscode/tasks.json', 'a/.git/hooks/x', '.agents/skills/x/SKILL.md']
+    const yes = ['.github/workflows/ci.yml', '.GitHub/CODEOWNERS', '.gitlab-ci.yml', 'sub/.gitlab-ci.test.yml', '.gitea/workflows/x.yaml', '.forgejo/x', 'Jenkinsfile', 'azure-pipelines.yml', '.husky/pre-commit', 'lefthook.yml', '.pre-commit-config.yaml', '.gitattributes', 'docs/AGENTS.md', 'Claude.md', '.claude/settings.json', '.mcp.json', '.vscode/tasks.json', '.git', 'sub/.git', 'a/.git/hooks/x', '.agents/skills/x/SKILL.md']
     for (const path of yes) expect([path, isProtected(path)]).toEqual([path, true])
     for (const path of ['src/a.ts', 'README.md', 'github/a', 'agents.ts', '.gitignore', 'docs/claude.html']) expect([path, isProtected(path)]).toEqual([path, false])
     for (const path of ['', '/a', 'a//b', '../a', 'a/./b', 'a\\b', 'a\nb', 'a\u202eb']) expect([path, isPath(path)]).toEqual([path, false])
@@ -55,7 +55,7 @@ describe('the rules', () => {
     const letters = 'aB3dE5gH7jK9mN1pQ2sT4vW6yZ8bC0eF2hJ4kL6n'
     const keys = [`sk-${letters}`, `AIza${letters}`, `gho_${letters}`, `github_pat_${letters}`, `glpat-${letters}`, `npm_${letters}`, `AKIA${'ABCD2345'.repeat(2)}`, `xoxb-${letters}`, `sk_live_${letters}`, `eyJ${letters}.eyJ${letters}.${letters}`, `-----BEGIN RSA ${'PRIVATE'} KEY-----`, `postgres://me:${letters}@db`]
     for (const key of keys) expect([key, hasKey(`KEY="${key}"`, TOKEN)]).toEqual([key, true])
-    for (const text of ['risk-assessment-of-the-year-2024', 'sk-only-letters-and-hyphens-in-here', 'https://a.example/b:c@d', BASE, 'glow-in-the-dark-and-more-words']) expect([text, hasKey(text, TOKEN)]).toEqual([text, false])
+    for (const text of ['risk-assessment-of-the-year-2024', 'sk-only-letters-and-hyphens-in-here', 'asiaPacificRegion123', 'asianMarketBenchmark', 'eyjaaaaaaaa.eyjbbbbbbbb.cccccccc', 'https://a.example/b:c@d', BASE, 'glow-in-the-dark-and-more-words']) expect([text, hasKey(text, TOKEN)]).toEqual([text, false])
     const started = performance.now()
     for (const part of ['eyJ', 'sk-', 'sk-1', '://a:', 'gl', 'ghp_', '-----BEGIN ', 'a', 'eyJaaaaaaaa.']) hasKey(part.repeat(200_000 / part.length), TOKEN)
     expect(performance.now() - started).toBeLessThan(2_000)
@@ -134,6 +134,12 @@ function host(forge: 'github' | 'gitlab' | 'gitea', { login = 'helper', own = 'm
       if (at === `git/commits/${BASE}` || at === `repository/commits/${BASE}`) return json({ sha: BASE, tree: { sha: 'root' } })
       if (at === 'git/trees/root') return json({ truncated: false, tree: [{ path: 'src', mode: '040000', sha: 'src' }, { path: 'link', mode: '120000', sha: 'l' }, ...Object.entries(FILES).filter(([name]) => !name.includes('/')).map(([name, { mode }]) => ({ path: name, mode: mode ?? '100644', sha: name }))] })
       if (at === 'git/trees/src') return json({ tree: [{ path: 'a.ts', mode: '100644', sha: 'src/a.ts' }] })
+      if (forge === 'gitlab' && at === 'repository/tree') {
+        const dir = new URLSearchParams(query).get('path') ?? ''
+        if (dir === 'src') return json([{ name: 'a.ts', mode: '100644' }])
+        if (dir === '') return json([{ name: 'src', mode: '040000' }, { name: 'link', mode: '120000' }, ...Object.entries(FILES).filter(([name]) => !name.includes('/')).map(([name, { mode }]) => ({ name, mode: mode ?? '100644' }))])
+        return json([])
+      }
       if (at.startsWith('compare/') || at.startsWith('repository/compare')) return json({ ahead_by: ahead, total_commits: ahead, commits: Array.from({ length: ahead }, () => ({})) })
       if (file) {
         if (!at.startsWith('git/')) expect(query).toBe(`ref=${BASE}`)
@@ -163,6 +169,15 @@ describe.each(['github', 'gitlab', 'gitea'] as const)('on %s', (forge) => {
     const url = await bot.comment(repository, 'Helper', thread, 'Done', signal)
     expect(url).toBe(forge === 'gitlab' ? 'https://gitlab.example/team/demo/-/issues/12#note_5' : `https://${forge}.example/team/demo/issues/12#c5`)
     expect(writes()).toEqual([[forge === 'gitlab' ? 'POST issues/12/notes' : 'POST issues/12/comments', { body: 'Done' }]])
+    if (forge === 'gitlab') {
+      const { seen } = host(forge)
+      const again = host(forge)
+      await again.bot.comment(again.repository, 'Helper', thread, 'Done', signal)
+      expect(again.seen.filter(({ url: u }) => u === 'user')).toHaveLength(1)
+      expect(seen).toEqual([])
+      const odd = host(forge, { answer: ({ method, url: u }) => method === 'POST' && u.endsWith('/notes') ? Response.json({ id: 'bad' }, { status: 201 }) : undefined })
+      expect(await odd.bot.comment(odd.repository, 'Helper', thread, 'Done', signal)).toBe('https://gitlab.example/team/demo/-/issues/12')
+    }
   })
 
   test('nothing is sent as the user, as somebody else, or by an account that manages the repository', async () => {
@@ -235,10 +250,41 @@ describe.each(['github', 'gitlab', 'gitea'] as const)('on %s', (forge) => {
     expect(await compare('b.ts', 'x', 'b'.repeat(40))).toEqual(['none', expect.stringContaining('does not have the commit')])
     expect(await compare('b.ts', 'x', 'main')).toEqual(['none', expect.stringContaining('not known which commit')])
     expect(await failure(bot.compare(repository, 'helper', BASE, [{ path: 'run.sh', text: 'echo\n' }], signal))).toEqual(['none', expect.stringContaining('the same')])
+    if (forge !== 'gitea') {
+      const symlink = await failure(bot.compare(repository, 'helper', BASE, [{ path: 'link', text: 'x' }], signal))
+      expect(symlink).toEqual(['none', expect.stringContaining('no usual file')])
+    }
     const proposal = await bot.compare(repository, 'helper', BASE, [{ path: 'src/a.ts', text: 'x' }], signal)
     for (const branch of ['main', 'bundsh/../main', 'refs/heads/main', 'bundsh/']) expect(await failure(proposal.open(branch, 'T', '', signal))).toEqual(['none', expect.stringContaining('not a branch')])
     expect(await failure(proposal.open('bundsh/x', 'T', '/merge', signal))).toEqual(['none', expect.stringContaining('command')])
     expect(writes()).toEqual([])
+  })
+
+  test('avoids double draft prefixes, preserves slashes in default branch, and rejects rotated tokens in files', async () => {
+    const slash = host(forge, {
+      answer: ({ url: u }) => u === (forge === 'gitlab' ? 'projects/team%2Fdemo' : 'repos/team/demo')
+        ? Response.json({ default_branch: 'release/v1', permissions: { github: { admin: false, maintain: false, push: true }, gitea: { admin: false, push: true }, gitlab: { project_access: null, group_access: null } }[forge] })
+        : undefined,
+    })
+    const proposal = await slash.bot.compare(slash.repository, 'helper', BASE, [{ path: 'src/a.ts', text: 'rotated-secret-9999\n' }], signal)
+    if (forge !== 'gitlab') {
+      expect(slash.seen.some(({ url: u }) => u.includes('/compare/release/v1...'))).toBe(true)
+    }
+    // Rotate token to one that is inside the compared file contents.
+    slash.stored.set(keyOf(slash.repository, 'helper'), 'rotated-secret-9999')
+    expect(await failure(proposal.open('bundsh/inbox-1-r', 'WIP: Fix', '', signal))).toEqual(['none', expect.stringContaining('current token')])
+    expect(slash.writes()).toEqual([])
+    // Restore token and verify no double WIP: / Draft: prefix.
+    slash.stored.set(keyOf(slash.repository, 'helper'), TOKEN)
+    const draftTitle = forge === 'gitea' ? 'WIP: Fix' : forge === 'gitlab' ? 'Draft: Fix' : 'Fix'
+    await proposal.open('bundsh/inbox-1-r', draftTitle, '', signal)
+    const pr = slash.writes().find(([line]) => line === 'POST pulls' || line === 'POST merge_requests')
+    expect(pr?.[1]?.title).toBe(draftTitle)
+    if (forge === 'gitea') {
+      const broken = host('gitea', { answer: ({ method, url: u }) => method === 'POST' && u.endsWith('/contents') ? Response.json({ message: 'boom' }, { status: 500 }) : undefined })
+      const p = await broken.bot.compare(broken.repository, 'helper', BASE, [{ path: 'src/a.ts', text: 'x' }], signal)
+      expect(await failure(p.open('bundsh/inbox-2-x', 'Fix', '', signal))).toEqual(['branch', expect.stringContaining('may be without the changes')])
+    }
   })
 
   test('a failure says what is known, and nothing is sent twice', async () => {
