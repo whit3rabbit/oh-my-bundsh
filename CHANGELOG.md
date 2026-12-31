@@ -61,6 +61,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Themes: the command and the description in an approval can be read with every theme
 - Network: a key that starts with another one in the same request is masked whole
 - Skills: when you switch off one of the engine's own folders, a marketplace plugin's skill of the same name stays hidden, as the README says. It was used without its paths, so its scripts were not found
+- `/review` no longer runs a `git` that a repository brings when your `PATH` leads there through a link, in another letter case, or to a folder above the session's, such as `bin` with direnv
 
 ## [0.0.7] - 2026-12-29
 
