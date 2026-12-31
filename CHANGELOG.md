@@ -47,6 +47,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Ghostty no longer takes control from an agent when the shell asks for a terminal report. Sidebar terminals now handle legacy mouse clicks, keep shortcut releases out of terminal programs and let Ctrl+Shift+C copy over HTTP. [Legacy mouse limits](packages/ghostty/README.md#different-from-xtermjs)
 - `bundsh uninstall` deletes only the engines that bundsh downloaded. Until now it deleted all of a folder named `engine` in `BUNDSH_HOME`, also when it was yours. A link or a file of that name is left alone
 - A planning model that no longer exists is not used any more: the session keeps its own model, as the settings say
+- Smart routes: another model takes over when one was retired or does not exist, or when your credits do not suffice. Until now the error ended the turn. A message that the moderation of OpenRouter, OpenAI or xAI refuses no longer goes to the next provider, and the provider that refused it does not rest
 - Smart routes: after another model stood in for one that failed, a short message such as "go on" goes to the first model again once it had its rest
 - Tools with unusual descriptions of their input work with more OpenAI and local models: a few such descriptions became stricter than the original, or pointed to a part that was gone
 - Session info: a fork counts only its own runs, tokens, cost and subagents, not those of the session it came from. **Load earlier entries** no longer adds the same entries twice, and no duration reads "1 min 60 s"

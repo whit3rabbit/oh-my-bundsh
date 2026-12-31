@@ -34,7 +34,11 @@ class Models extends LlmAdapter {
       authors: messages.filter(message => message.role === 'assistant').map(({ source }) => ({ by: `${source.provider}/${source.model}`, state: source.replayState })),
     })
     const step = purpose === undefined ? this.plans[to]?.shift() ?? {} : {}
-    if (step.fail && !step.late) throw new LlmError(`${to} failed`, step.fail, step.wait ? { providerRetryAfterMs: step.wait } : {})
+    if (step.fail && !step.late) {
+      throw new LlmError(step.message ?? `${to} failed`, step.fail, {
+        ...(step.status ? { status: step.status } : {}), ...(step.wait ? { providerRetryAfterMs: step.wait } : {}),
+      })
+    }
     const block = step.call
       ? { type: 'tool-call', id: `call-${++this.calls}`, name: step.call[0], arguments: JSON.stringify(step.call[1]) }
       : { type: 'text', text: step.say ?? 'Done' }
