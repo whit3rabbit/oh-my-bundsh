@@ -40,7 +40,7 @@ class Script extends LlmAdapter {
     })
   }
 
-  * obey(messages, sessionId) {
+  * obey(messages, sessionId, offered) {
     const said = message => message.role === 'user' && !textOf(message).startsWith('<system-reminder>')
     const heard = textOf(messages.findLast(said))
     if (heard === 'Archive this') {
@@ -49,7 +49,11 @@ class Script extends LlmAdapter {
     }
     const answered = messages.findLastIndex(message => message.role === 'tool') > messages.findLastIndex(said)
     if (answered || !heard.startsWith('[')) return yield* reply({ type: 'text', text: `You said ${heard}` }, 'stop')
-    const [tool, input] = JSON.parse(heard)
+    let [tool, input] = JSON.parse(heard)
+    // The engine's default mode offers only this tool. Its programs call the others.
+    if (offered.length === 1 && offered[0] === 'run_code') {
+      [tool, input] = ['run_code', { description: 'Call a tool', code: `console.log(await tools[${JSON.stringify(tool)}](${JSON.stringify(input)}))` }]
+    }
     yield* reply({ type: 'tool-call', id: `call-${++this.calls}`, name: tool, arguments: JSON.stringify(input) }, 'tool-calls')
   }
 
@@ -60,7 +64,7 @@ class Script extends LlmAdapter {
       return yield* reply({ type: 'text', text: call.arguments.includes('chatty') ? 'Looks safe. 0' : String(100 * Number(/p=([\d.]+)/u.exec(call.arguments)?.[1] ?? 0)) }, 'stop')
     }
     if (options.purpose !== undefined) return yield* reply({ type: 'text', text: 'Title' }, 'stop')
-    if (!this.root) return yield* this.obey(options.messages, options.sessionId)
+    if (!this.root) return yield* this.obey(options.messages, options.sessionId, options.tools.map(tool => tool.name))
     const { steps, outcome } = options.sessionId === this.root.id ? this.root : this.child
     if (outcome === this.child.outcome) this.child.id = options.sessionId
     outcome.tools = options.tools.map(tool => tool.name)

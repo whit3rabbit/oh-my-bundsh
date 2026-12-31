@@ -104,7 +104,7 @@ bundsh does not ask OpenRouter to use only providers that keep no data, because 
 - **You can overrule it.** The exceptions are sessions that cannot ask: child agents, and sessions with full access. There such a call is refused, and the agent is told why.
 - **It never approves.** An earlier version let calls below 0.05 leave the sandbox. In a test the real model scored `make` and `./gradlew test` that low without having seen what they run, and `git push` because a file contained text that looked like your request.
 - **A destructive request to leave the sandbox** with a score of 0.5 or more asks twice: once about the damage, and once about the sandbox.
-- **A program run by `run_code`** is not judged as a whole. Each call that it makes is.
+- **A program run by `run_code`** is not judged as a whole. Each tool call that it makes is. What its own code does is not, such as deleting a file with Node: only the sandbox limits that. Agent Mode, the engine's default, works through such programs.
 
 The limit of 0.5 is **Ask from a risk of (percent)** in the settings. A higher one asks less often and misses more.
 

@@ -11,5 +11,6 @@ export async function apply(ctx: Context): Promise<void> {
   const own = ctx.isolate('sessionSearch')
   own.provide('sessionSearch', patientSearch(ctx.sessionSearch, 60_000))
   // Longer than the wait, or the tool would fail instead of answering with what was found.
-  await own.plugin(tools, { searchTimeoutMs: 120_000 })
+  // `use()` was called `plugin()` before engine 0.4.1. The old name still works, but is deprecated.
+  await own.use(tools, { searchTimeoutMs: 120_000 })
 }
