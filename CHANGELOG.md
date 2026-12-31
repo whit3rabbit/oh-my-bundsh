@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+## [0.0.8] - 2026-12-31
+
+Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, more themes and backgrounds, and a proxy that shows what other programs send. The engine is new, and sessions start in its Agent Mode.
+
 ### Added
 
 - **GitHub & GitLab**, off by default: pull requests and merge requests of GitHub, GitLab and Gitea beside the chat, with their checks, diff, review comments and merge button, and a **Code review** page with those that wait for you. A label by the message box shows the checks, and **Fix** writes a message about failed ones for you to send. On Gitea, the lists on the **Code review** page are still missing. It uses your sign-in of `gh`, `glab` and `gt`, and for Gitea also a token of **Settings > Git**. If a sign-in is missing, the label opens these settings, or hides itself for the session. Turn it on with `bundsh plugin enable forge`. [How it works](packages/forge/README.md)
@@ -248,6 +252,7 @@ The first release, with engine `v0.4.0-rc.1-bun1.5.0-privacy`.
 - 22 plugins, of which `auto` and `worktree` are off at first. The [README](https://github.com/whit3rabbit/oh-my-bundsh/tree/v0.0.1#included-plugins) says what each one does
 - The engine's browser, on by default, and its Computer Use on macOS, off by default
 
+[0.0.8]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/whit3rabbit/oh-my-bundsh/compare/v0.0.4...v0.0.5
