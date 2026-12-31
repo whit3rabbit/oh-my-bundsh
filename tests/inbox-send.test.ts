@@ -153,7 +153,7 @@ function host(forge: 'github' | 'gitlab' | 'gitea', { login = 'helper', own = 'm
     if (at === 'pulls' || at === 'merge_requests') return json({ html_url: `${page}/pull/9`, web_url: `${page}/pull/9` }, 201)
     return json({ sha: `new-${at}` }, 201)
   }) as unknown as typeof fetch
-  const bot = new Bot({ repositoryFromRemote: url => url === `https://${forge}.example/team/demo` ? repository : undefined }, credentials, async () => own, fetcher)
+  const bot = new Bot({ repositoryFromRemote: url => url === `https://${forge}.example/team/demo` ? repository : undefined }, credentials, async () => [own], fetcher)
   return { bot, repository, seen, stored, writes: () => seen.filter(({ method }) => method !== 'GET').map(({ method, url, body }) => [`${method} ${url.replace(`${repo}/`, '')}`, body]) }
 }
 const failure = async (work: Promise<unknown>): Promise<[string, string]> => {
@@ -327,7 +327,7 @@ test('GitHub itself has its interface at another address, and each account and h
   const urls: string[] = []
   const ask = async (name: string): Promise<void> => {
     const repository = { forge: 'github', host: name, owner: 'team', name: 'demo' }
-    const bot = new Bot({ repositoryFromRemote: () => repository }, { resolve: async () => ({ value: TOKEN }), set: async () => {}, unset: async () => {} }, async () => 'me', (async (url: string) => { urls.push(url); return new Response('', { status: 401 }) }) as unknown as typeof fetch)
+    const bot = new Bot({ repositoryFromRemote: () => repository }, { resolve: async () => ({ value: TOKEN }), set: async () => {}, unset: async () => {} }, async () => ['me'], (async (url: string) => { urls.push(url); return new Response('', { status: 401 }) }) as unknown as typeof fetch)
     expect(await failure(bot.comment(repository, 'helper', { number: 1, request: false }, 'x', signal))).toEqual(['none', expect.stringContaining('does not accept the token')])
   }
   await ask('github.com')

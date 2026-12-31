@@ -88,7 +88,7 @@ docker exec bundsh bundsh plugin enable forge
 Restart the container after that, as for every change to the plugins. For Git itself to use the sign-in over HTTPS, also run `docker exec bundsh gh auth setup-git`.
 
 - **The sign-in is a file in the volume `bundsh-home`**, not encrypted, because a container has no keychain. The agent can read it. A token that can reach only the repositories you need limits what it can do.
-- **A token in `GH_TOKEN`, `GITLAB_TOKEN` or `GITEA_TOKEN` does not reach the plugin.** The engine keeps variables with such names from the programs that it starts. Sign in as above instead.
+- **A token in `GH_TOKEN`, `GITLAB_TOKEN` or `GITEA_TOKEN` does not reach the plugin.** The engine keeps variables with such names from the programs that it starts. Sign in as above instead, or import the token under **Settings > Git**.
 
 ## Settings
 

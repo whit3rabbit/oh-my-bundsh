@@ -1,28 +1,34 @@
 /** Settings > Git. Nothing is written before the user has seen the change and pressed a button. */
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { CONFIG_ROUTE, STATE_ROUTE, pullChanges, wrongValue, type Changes, type Key, type State, type Values } from '../shared.ts'
+import {
+  CONFIG_ROUTE, STATE_ROUTE, pruneOf, pullChanges, pullOf, signingChanges, signingOf, wrongValue,
+  type Changes, type Key, type State, type Values,
+} from '../shared.ts'
 import { ask, messageOf } from './api.ts'
+import { ProfilesSection } from './ProfilesSection.tsx'
 import { SshSection } from './SshSection.tsx'
 import { TokenSection } from './TokenSection.tsx'
 import css from './GitPage.module.css'
 
 type Choice = readonly [value: string, label: string]
 
-/** What a menu shows for the settings behind it. */
-const pullOf = (values: Values): string => values['pull.ff'] === 'only' ? 'only' : { true: 'rebase', false: 'merge' }[values['pull.rebase'] ?? ''] ?? (values['pull.rebase'] === undefined ? '' : 'other')
-/** Git also takes `yes`, `on` or `1`. */
-const pruneOf = (values: Values): string => ({ true: 'true', false: 'false' }[values['fetch.prune'] ?? ''] ?? (values['fetch.prune'] === undefined ? '' : 'other'))
-const PULL_CHOICES: readonly Choice[] = [['merge', 'Merge'], ['rebase', 'Rebase my commits'], ['only', 'Stop if both sides have new commits']]
-
-const keyFile = (name: string): string => `~/.ssh/${name}.pub`
-const signingWith = (key: string): Changes => ({ 'gpg.format': 'ssh', 'user.signingkey': keyFile(key), 'commit.gpgsign': 'true' })
-const signingOf = (values: Values, keys: State['keys']): string => {
-  if (values['commit.gpgsign'] === undefined) return ''
-  if (values['commit.gpgsign'] === 'false') return 'off'
-  const key = keys.find(({ name }) => values['gpg.format'] === 'ssh' && values['user.signingkey'] === keyFile(name))
-  return key === undefined ? 'other' : `key:${key.name}`
+const PULL_LABELS: Record<string, string> = {
+  merge: 'Merge',
+  rebase: 'Rebase my commits',
+  only: 'Stop if both sides have new commits',
+  other: 'Set up elsewhere',
 }
+const PRUNE_LABELS: Record<string, string> = {
+  true: 'Forget them on fetch',
+  false: 'Keep them in the list',
+  other: 'Set up elsewhere',
+}
+const PULL_CHOICES: readonly Choice[] = [
+  ['merge', 'Merge'],
+  ['rebase', 'Rebase my commits'],
+  ['only', 'Stop if both sides have new commits'],
+]
 
 export function GitPage() {
   const [folder, setFolder] = useState<string | undefined>(undefined)
@@ -47,7 +53,7 @@ export function GitPage() {
   }, [])
   useEffect(() => { void load(undefined) }, [load])
 
-  const page = ({ git, own, effective, file, keys, repositories }: State) => {
+  const page = ({ git, own, effective, file, keys, repositories, home }: State) => {
     const now = { ...own, ...draft }
     const value = (key: Key): string => now[key] ?? ''
     const changes = (Object.entries(draft) as [Key, string | null][]).filter(([key, wanted]) => wanted !== (own[key] ?? null))
@@ -72,6 +78,11 @@ export function GitPage() {
       } finally {
         setBusy(false)
       }
+    }
+
+    const inheritedLabel = (derived: string, labels: Record<string, string>): string => {
+      if (derived === '' || !labels[derived]) return 'Not set here'
+      return `Not set here (currently: ${labels[derived]})`
     }
 
     const text = (key: Key, label: string, example: string) => (
@@ -103,6 +114,17 @@ export function GitPage() {
 
     if (!git) return <p className={css.error}>Git was not found. Install it, then restart bundsh.</p>
     const nobody = effective['user.name'] === undefined || effective['user.email'] === undefined
+    const signChoices: Choice[] = [
+      ['off', 'No'],
+      ...keys.map((entry): Choice => {
+        if (entry.source === 'agent') return [`agent:${entry.fingerprint}`, `With ssh-agent key ${entry.name}`]
+        if (entry.source === 'pub-only') return [`key:${entry.name.replace(/\.pub$/u, '')}`, `With public key ${entry.name} (agent/hardware)`]
+        return [`key:${entry.name}`, `With the SSH key ${entry.name}`]
+      }),
+    ]
+    const inheritedPull = folder !== undefined ? inheritedLabel(pullOf(effective), PULL_LABELS) : 'Not set here'
+    const inheritedPrune = folder !== undefined ? inheritedLabel(pruneOf(effective), PRUNE_LABELS) : 'Not set here'
+
     return (
       <>
         <div className={css.field}>
@@ -121,6 +143,7 @@ export function GitPage() {
             {folder === undefined ? 'Git in your terminal and the agent use these too.' : 'These win over those for all repositories.'}
             {' File: '}
             <code>{file}</code>
+            {changes.length > 0 && '. Save or undo changes before you switch.'}
           </p>
         </div>
 
@@ -130,13 +153,11 @@ export function GitPage() {
           {text('user.email', 'Email', 'ada@example.com')}
         </div>
         <div className={css.pair}>
-          {menu('pull', 'When you pull', pullOf(current), PULL_CHOICES, (choice) => { set(pullChanges(choice, folder !== undefined)) })}
-          {menu('prune', 'Branches deleted on the server', pruneOf(current), [['true', 'Forget them on fetch'], ['false', 'Keep them in the list']], (choice) => { set({ 'fetch.prune': choice || null }) })}
+          {menu('pull', 'When you pull', pullOf(current), PULL_CHOICES, (choice) => { set(pullChanges(choice, folder !== undefined)) }, inheritedPull)}
+          {menu('prune', 'Branches deleted on the server', pruneOf(current), [['true', 'Forget them on fetch'], ['false', 'Keep them in the list']], (choice) => { set({ 'fetch.prune': choice || null }) }, inheritedPrune)}
         </div>
         <div className={css.pair}>
-          {menu('signing', 'Sign commits', signingOf(current, keys), [['off', 'No'], ...keys.map(({ name }): Choice => [`key:${name}`, `With the SSH key ${name}`])], (choice) => {
-            set(choice === '' ? { 'commit.gpgsign': null } : choice === 'off' ? { 'commit.gpgsign': 'false' } : signingWith(choice.slice(4)))
-          })}
+          {menu('signing', 'Sign commits', signingOf(current, keys, home), signChoices, (choice) => { set(signingChanges(choice, own, keys)) })}
           {folder === undefined && text('init.defaultbranch', 'First branch of a new repository', 'main')}
         </div>
         <p className={css.hint}>The sidebar&apos;s Pull button always stops if both sides have new commits, whatever you choose here. To show signed commits as verified, add the key to your account as a signing key.</p>
@@ -167,8 +188,9 @@ export function GitPage() {
       {state !== null && page(state)}
       {state !== null && state.git && (
         <>
+          <ProfilesSection state={state} onChange={(more) => { setState(now => now && { ...now, ...more }) }} />
           <SshSection state={state} onChange={(more) => { setState(now => now && { ...now, ...more }) }} />
-          <TokenSection state={state} />
+          <TokenSection state={state} onChange={(more) => { setState(now => now && { ...now, ...more }) }} />
         </>
       )}
     </div>

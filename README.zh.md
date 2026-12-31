@@ -142,7 +142,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [skills-manager](packages/skills-manager/README.md) | 创建、导入、停用和共用 skill。 |
 | [mcp](packages/mcp/README.md) | 添加、测试、开关和移除 MCP 服务器。 |
 | [themes](packages/themes/README.md) | 选择主题，导入主题，或用三种颜色制作主题。可以为页面和侧边栏设置图片或动画背景。 |
-| [git-settings](packages/git-settings/README.md) | 设置 Git 的姓名和邮箱、SSH 密钥、令牌和提交签名。 |
+| [git-settings](packages/git-settings/README.md) | 设置 Git 的姓名和邮箱（也可只用于某个文件夹）、SSH 密钥、令牌和提交签名。 |
 | [gallery](packages/gallery/README.md) | 在插件页面预览和开关插件。 |
 | [banner](packages/banner/README.md) | 启动时显示插件版本。可作为你自己插件的模板。 |
 
@@ -217,7 +217,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 - 你的模型提供商，以及刷新它的模型列表。对托管提供商点击 **Refresh** 时，还会从 models.dev 获取价格，每天最多一次
 - 网页搜索、网页抓取和 agent 的浏览器。一旦你允许了一个公开网站，它的页面就可以从任何公网地址加载内容，也可以向任何公网地址发送内容
-- Git 网络操作，以及文件预览中的网页内容
+- Git 网络操作、你在 **Settings > Git** 中进行的登录或登录检查，以及文件预览中的网页内容
 - `bundsh setup`、`bundsh plugin`、`/marketplace`、`/skills add` 和 `update`，以及 Skills 页面的 Marketplace 标签页
 - `/auto setup`、使用托管模型的 Auto mode，以及连接 Petdex 后的**设置 > Pet**
 - 更新价格时的**设置 > Prices**，以及在那里开启自动更新后的 Session info

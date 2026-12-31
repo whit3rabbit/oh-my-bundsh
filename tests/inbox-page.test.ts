@@ -89,6 +89,7 @@ beforeEach(() => {
   view = { available: false, workspaces: [], limits: { runs: 10, minutes: 30, tokens: 5_000_000 }, used: { runs: 0, tokens: 0 }, runs: [] }
   looks = []
   refusal = undefined
+  Object.assign(window, { isSecureContext: true })
   refusalRetryable = undefined
   root = requireReact('react-dom/client').createRoot(window.document.body.appendChild(window.document.createElement('div')))
 })
@@ -271,6 +272,9 @@ test('a token is typed hidden, checked, and can be replaced or removed', async (
   refusal = 'That token belongs to @other, not to @helper.'
   await press('Check and save')
   await until(() => text().includes('belongs to @other'))
+  // Secret input is cleared after a failed submit, so re-enter before retrying.
+  expect(all<HTMLInputElement>('input').find(input => input.getAttribute('aria-label') === 'Token of @helper')!.value).toBe('')
+  await type('Token of @helper', 'secret-1')
   refusal = undefined
   refusalRetryable = undefined
   snapshot = { ...snapshot, sources: [source({ bot: true })] }
@@ -344,4 +348,23 @@ test('nothing can be sent while a run works, without a token, or without changed
   await until(() => text().includes('Draft not opened, but its branch bundsh/x is on the host'))
   await until(() => buttons().length > 0)
   expect(buttons()).toEqual(['Answer: no files'])
+})
+
+test('bot token form refuses insecure contexts and clears the secret after a failed submit', async () => {
+  snapshot = { ...snapshot, sources: [source({ bot: false })] }
+  Object.assign(window, { isSecureContext: false })
+  show()
+  await press('Add token: team/demo')
+  await until(() => text().includes('without encryption'))
+  expect(all<HTMLInputElement>('input[type="password"]')).toEqual([])
+  await press('Close')
+
+  Object.assign(window, { isSecureContext: true })
+  await press('Add token: team/demo')
+  await type('Token of @helper', 'secret-bot-token-12345')
+  refusal = 'bad token'
+  await press('Check and save')
+  await until(() => text().includes('bad token'))
+  const field = all<HTMLInputElement>('input[aria-label="Token of @helper"]')[0]!
+  expect(field.value).toBe('')
 })

@@ -527,4 +527,52 @@ describe.skipIf(process.platform === 'win32')('gt', () => {
     expect(why('panic: x')).toEqual({ code: 'unavailable', message: 'panic: x' })
     expect(why('')).toEqual({ code: 'unavailable', message: 'gt ended with status 1' })
   })
+
+  test('uses bundshGitAuth token directly over HTTPS without calling gt', async () => {
+    let gtCalled = false
+    const requests: { url: string; method: string; auth: string | null; redirect: string | undefined; body: string | undefined }[] = []
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      const headers = new Headers(init?.headers)
+      requests.push({ url, method: init?.method ?? 'GET', auth: headers.get('authorization'), redirect: init?.redirect, body: typeof init?.body === 'string' ? init.body : undefined })
+      if (url.endsWith('/user')) return Response.json({ login: 'ada' })
+      if (init?.method === 'POST') return new Response(JSON.stringify({ id: 99 }), { status: 201 })
+      if (url.includes('page=1')) return Response.json([{ id: 1 }])
+      return Response.json([])
+    }) as unknown as typeof fetch
+    try {
+      const { GiteaApi } = await import('../packages/forge/src/gitea/gt.ts')
+      const api = new GiteaApi(async () => { gtCalled = true; return { code: 1, stdout: '', stderr: 'should not run' } }, () => ({
+        tokenFor: async (kind, host) => kind === 'gitea' && host === 'gitea.example.com' ? { token: 'gt-pat-12345', source: 'pat' } : undefined,
+        describe: async () => ({ hasPat: true, envAllowed: false }),
+      }))
+      expect(await api.json('gitea.example.com', 'user', signal)).toEqual({ body: { login: 'ada' } })
+      expect(await api.write('gitea.example.com', 'POST', 'repos/a/b/issues/1/comments', { body: 'hi' }, signal)).toEqual({ body: { id: 99 } })
+      expect(await api.pages('gitea.example.com', 'repos/a/b/pulls?limit=1', 3, signal)).toEqual([[{ id: 1 }], []])
+      expect(gtCalled).toBe(false)
+      expect(requests[0]).toMatchObject({ url: 'https://gitea.example.com/api/v1/user', method: 'GET', auth: 'token gt-pat-12345', redirect: 'manual' })
+      expect(requests[1]).toMatchObject({ url: 'https://gitea.example.com/api/v1/repos/a/b/issues/1/comments', method: 'POST', body: '{"body":"hi"}' })
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
+
+  test('with a token, a change without a clear answer is not safe to send again, and a short page is not the last', async () => {
+    const { GiteaApi } = await import('../packages/forge/src/gitea/gt.ts')
+    const answers: (() => Response)[] = []
+    const api = new GiteaApi(async () => { throw new Error('gt must not run') }, () => ({ tokenFor: async () => ({ token: 'x'.repeat(8), source: 'pat' }), describe: async () => ({ hasPat: true, envAllowed: false }) }), (async () => answers.shift()!()) as unknown as typeof fetch)
+    const write = async (answer: () => Response): Promise<unknown> => {
+      answers.push(answer)
+      return api.write('gitea.example.com', 'POST', 'x', {}, signal)
+    }
+    expect(await write(() => new Response('', { status: 408 }))).toMatchObject({ code: 'unknown', status: 408 })
+    expect(await write(() => new Response('', { status: 502 }))).toMatchObject({ code: 'unknown' })
+    expect(await write(() => new Response('', { status: 422 }))).toMatchObject({ code: 'failed' })
+    expect(await write(() => new Response(new ReadableStream({ start: (stream) => { stream.error(new Error('connection lost')) } })))).toMatchObject({ code: 'unknown' })
+    const [next, last] = ['<https://x>; rel="next"', '<https://x>; rel="first"']
+    answers.push(() => Response.json([1, 2], { headers: { link: next } }), () => Response.json([3], { headers: { link: last } }))
+    expect(await api.pages('gitea.example.com', 'x?limit=50', 5, signal)).toEqual([[1, 2], [3]])
+    answers.push(() => Response.json([1, 2], { headers: { 'x-total-count': '3' } }), () => Response.json([3], { headers: { 'x-total-count': '3' } }))
+    expect(await api.pages('gitea.example.com', 'x?limit=50', 5, signal)).toEqual([[1, 2], [3]])
+  })
 })

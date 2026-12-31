@@ -90,7 +90,7 @@ docker exec bundsh bundsh plugin enable forge
 之后请重启容器，每次更改插件后都需要这样做。如果要让 Git 本身也通过 HTTPS 使用该登录信息，还要运行 `docker exec bundsh gh auth setup-git`。
 
 - **登录信息是卷 `bundsh-home` 中的一个文件**，没有加密，因为容器中没有钥匙串。agent 可以读取它。请使用只能访问所需仓库的令牌，以限制 agent 能做的事。
-- **`GH_TOKEN`、`GITLAB_TOKEN` 或 `GITEA_TOKEN` 中的令牌不会传给该插件。** 引擎不会把这类名称的变量传给它启动的程序。请改用上面的方式登录。
+- **`GH_TOKEN`、`GITLAB_TOKEN` 或 `GITEA_TOKEN` 中的令牌不会传给该插件。** 引擎不会把这类名称的变量传给它启动的程序。请改用上面的方式登录，或在 **Settings > Git** 中导入该令牌。
 
 ## 设置
 

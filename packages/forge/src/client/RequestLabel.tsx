@@ -13,6 +13,7 @@ export interface RequestLabelInjected {
   readonly onReset: (listener: () => void) => () => void
   /** Adds to the message box and never sends. False when the box takes no text now. */
   readonly draft: (prompt: string) => boolean
+  readonly openGitSettings?: () => void
 }
 
 /** The host is asked while someone follows, so a page that nobody looks at stops. A short switch to another window does not. */
@@ -77,6 +78,7 @@ export function RequestLabel({ sessionId, useSession, useDocumentPortal, ...inje
   const state = usePanel(String(sessionId), injected, ready)
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
+  const [dismissedSession, setDismissedSession] = useState<string | null>(null)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
@@ -87,6 +89,7 @@ export function RequestLabel({ sessionId, useSession, useDocumentPortal, ...inje
   // The keyboard goes on in the popup, which stands at the end of the page.
   useEffect(() => { if (shown) menuRef.current?.focus() }, [shown])
   if (label === null) return null
+  if (label.kind === 'help' && dismissedSession === String(sessionId)) return null
 
   const anchor = { '--bundsh-forge-anchor': `--bundsh-forge-${id.replace(/[^\w-]/g, '')}` } as CSSProperties
   const summary = label.kind === 'help' ? label.text : `${label.noun} ${label.text}, ${label.state}. ${label.checks}`
@@ -143,7 +146,11 @@ export function RequestLabel({ sessionId, useSession, useDocumentPortal, ...inje
                   <p className={css.title}>{label.text}</p>
                   <p>{label.explanation}</p>
                   {label.command !== null && <pre className={css.command}>{label.command}</pre>}
-                  {label.command !== null && <div className={css.actions}><Button variant="outline" size="sm" onClick={() => { copy(label.command!) }}>Copy</Button></div>}
+                  <div className={css.actions}>
+                    {label.command !== null && <Button variant="outline" size="sm" onClick={() => { copy(label.command!) }}>Copy</Button>}
+                    {injected.openGitSettings && <Button variant="primary" size="sm" onClick={() => { setOpen(false); injected.openGitSettings!() }}>Open Git settings</Button>}
+                    <Button variant="ghost" size="sm" onClick={() => { setOpen(false); setDismissedSession(String(sessionId)) }}>Hide</Button>
+                  </div>
                 </>
               )
               : (
