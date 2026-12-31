@@ -56,7 +56,7 @@ export class FreshLsp extends Lsp {
   /** Processes started so far, by server and directory. */
   private readonly starts = new Map<string, number>()
 
-  /** @returns a view of `subprocess` for the server `id` alone, which counts what it starts. The engine does not say when it replaces one. */
+  /** @returns a view of `subprocess` for the server `id` alone, which counts what it starts. `patient` compares the counts, also to see that another process answered. */
   countStarts(id: string, subprocess: Context['subprocess']): Context['subprocess'] {
     const spawn: Context['subprocess']['spawn'] = (spec) => {
       const key = `${id}\0${spec.cwd}`
