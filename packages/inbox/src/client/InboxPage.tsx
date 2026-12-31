@@ -4,6 +4,7 @@ import { Button, Input, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client
 import { CHANGE_ROUTE, DAYS, LIST_ROUTE, type Change, type Item, type Snapshot, type Source } from '../shared.ts'
 import { messageOf, post } from './api.ts'
 import { RunDialog, Runs, useRuns } from './Runs.tsx'
+import { Token } from './Send.tsx'
 import css from './InboxPage.module.css'
 
 /** While the page is visible. */
@@ -151,7 +152,7 @@ export function InboxPage({ openSession }: PageInjected): ReactNode {
         ))}
       </ul>
 
-      {runs.view && (sources.length > 0 || runs.view.runs.length > 0) && <Runs view={runs.view} error={runs.error} change={runs.change} openSession={openSession} />}
+      {runs.view && (sources.length > 0 || runs.view.runs.length > 0) && <Runs view={runs.view} bots={new Set(sources.filter(({ bot }) => bot).map(({ key }) => key))} error={runs.error} change={runs.change} openSession={openSession} />}
       {wanted && runs.view && (
         <RunDialog
           entry={wanted} view={runs.view} onClose={() => { setWanted(undefined) }}
@@ -164,7 +165,7 @@ export function InboxPage({ openSession }: PageInjected): ReactNode {
           <h2>Repositories</h2>
           <p className={css.note}>
             The inbox shows comments and new issues that name the account with @, and open issues and requests that are assigned to it.
-            It reads with your own sign-in of gh, glab or gt, only while this page is open, and never writes anything there.
+            It reads with your own sign-in of gh, glab or gt, only while this page is open. It writes only with a token of the separate account, and only what you send with a click.
             {snapshot.boards?.length === 0 && ' To turn an entry into a card, first create a board under Kanban.'}
           </p>
           <ul className={css.list}>
@@ -181,6 +182,7 @@ export function InboxPage({ openSession }: PageInjected): ReactNode {
                     : <Button className={css.last} variant="outline" size="sm" disabled={busy} onClick={() => { setAsked(source.key) }} aria-label={`Remove ${nameOf(source)}`}>Remove</Button>}
                 </div>
                 {source.error && <p role="alert" className={css.error}>{source.error}{source.checkedAt !== null && ` Shown is what was read at ${new Date(source.checkedAt).toLocaleTimeString()}.`}</p>}
+                {snapshot.available && <Token source={source} busy={busy} onChanged={() => { void look(false) }} />}
                 {source.truncated && <p className={css.note}>So much happened here that some of it was not read.</p>}
               </li>
             ))}

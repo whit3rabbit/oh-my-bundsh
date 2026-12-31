@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import type { Context } from '@deepseek-ai/cordis'
 import { cardOf, nameOf } from './card.ts'
+import { relative, sep } from 'node:path'
 import { confine, isRunSession, newSessionId, type Hold } from './confine.ts'
 import type { AgentLike, Engine, Worktrees } from './engine.ts'
 import type { Inbox } from './inbox.ts'
@@ -26,7 +27,7 @@ interface Active {
   ending?: { readonly status: RunStatus; readonly reason: string; readonly at: number }
   end?: { readonly kind: string; readonly error?: { readonly message?: string } }
 }
-interface SessionEvent { type: string; data: { reason?: Active['end']; usage?: Record<string, number | undefined> } }
+interface SessionEvent { type: string; data: { reason?: Active['end']; usage?: Record<string, number | undefined>; message?: { content?: readonly { type: string; text?: string }[] } } }
 
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
@@ -42,6 +43,8 @@ function outcomeOf(end: NonNullable<Active['end']>): [RunStatus, string?] {
 export class Runs {
   readonly #prepared = new Map<string, Omit<NewRun, 'session' | 'workspace'> & { text: string; key: string }>()
   #active: Active | undefined
+  /** What each run said last. Only in memory, because it can quote others. */
+  readonly answers = new Map<string, string>()
 
   /** @param worktrees - asked for each time: the plugin can be turned on and off. */
   constructor(
@@ -79,7 +82,7 @@ export class Runs {
     const prepared = randomUUID()
     const text = `${title}\n\n${body}`
     const name = `${writer.login} on ${writer.host}`
-    this.#prepared.set(prepared, { key, repository: key, entry: id, what: nameOf(repository, event.request, event.number), writer: name, writerId: event.author?.id ?? null, text })
+    this.#prepared.set(prepared, { key, repository: key, entry: id, what: nameOf(repository, event.request, event.number), writer: name, writerId: event.author?.id ?? null, number: event.number, request: event.request, text })
     for (const old of [...this.#prepared.keys()].slice(0, -MAX_PREPARED)) this.#prepared.delete(old)
     return { prepared, text, writer: name }
   }
@@ -118,6 +121,8 @@ export class Runs {
     const active = this.#active?.session === agent.id ? this.#active : undefined
     const hold: Hold = {
       root: undefined,
+      // Also later, when the user goes on with the session.
+      writes: (path) => { this.log.wrote(agent.id, relative(hold.root!, path).split(sep).join('/')) },
       refused: () => { if (this.#active?.session === agent.id) this.log.count(this.#active.id, { refused: 1 }) },
       asked: () => { if (this.#active?.session === agent.id) this.#stop('needs-you', 'It asked for wider permissions, which a run never gets.') },
     }
@@ -128,9 +133,9 @@ export class Runs {
     }
     const worktrees = this.worktrees()
     if (!worktrees) throw new InboxError('Turn on the plugin Worktrees first.')
-    const { path, branch } = await worktrees.create(agent, {}, active.making.signal)
+    const { path, branch, baseCommit } = await worktrees.create(agent, {}, active.making.signal)
     const root = realpathSync.native(path)
-    this.log.place(active.id, root, branch)
+    this.log.place(active.id, root, branch, baseCommit)
     hold.root = root
   }
 
@@ -139,6 +144,11 @@ export class Runs {
     const on = ctx.on.bind(ctx) as unknown as (name: string, listener: (...args: never[]) => unknown, options: { global: true }) => void
     on('agent/created', async ({ agent }: { agent: AgentLike }) => { if (isRunSession(agent.id)) await this.#opened(agent) }, { global: true })
     on('session/event', ({ id }: { id: string }, { type, data }: SessionEvent) => {
+      if (type === 'assistant/message' && isRunSession(id)) {
+        const said = data.message?.content?.flatMap(block => block.type === 'text' && block.text ? [block.text] : []).join('\n\n')
+        if (said) this.answers.set(id, said)
+        for (const old of [...this.answers.keys()].slice(0, -MAX_PREPARED)) this.answers.delete(old)
+      }
       const active = this.#active
       if (active?.session !== id) return
       if (type === 'turn/end' && data.reason) active.end = data.reason

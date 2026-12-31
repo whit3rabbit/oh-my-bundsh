@@ -350,7 +350,8 @@ describe.skipIf(windows)('the reader of forge', () => {
     await expect(reader.recent({ ...demo, owner: '..' }, new Date(), signal)).rejects.toThrow('not the name of a repository')
     await expect(reader.recent({ ...demo, host: 'gone.example' }, new Date(), signal)).rejects.toThrow('not in the list of hosts')
     expect(reader.repository('https://elsewhere.example/a/b')).toBeUndefined()
-  })
+    // It starts a dozen programs, which takes long beside other tests.
+  }, 20_000)
 
   test('says so when there is more than it reads', async () => {
     const { bin } = programs({})

@@ -1,6 +1,6 @@
 /** Reads the repositories of the user, and keeps what it read in memory only. */
 import { cardOf } from './card.ts'
-import type { Cards, EventReader, ForgeEvent } from './engine.ts'
+import type { Bot, Cards, EventReader, ForgeEvent } from './engine.ts'
 import { itemOf } from './mention.ts'
 import { DAYS, type Change, type Item, type Snapshot, type Source } from './shared.ts'
 import { InboxError, keyOf, type Store, type Watched } from './store.ts'
@@ -18,7 +18,7 @@ export class Inbox {
   readonly #running = new Map<string, Promise<void>>()
 
   /** @param reader - asked for each time, as `cards` is: the plugins behind them can be turned on and off. */
-  constructor(private readonly store: Store, private readonly reader: () => EventReader | undefined, private readonly cards: () => Cards | undefined, private readonly stopped: AbortSignal, private readonly now: () => number = Date.now) {}
+  constructor(private readonly store: Store, private readonly reader: () => EventReader | undefined, private readonly cards: () => Cards | undefined, private readonly stopped: AbortSignal, private readonly now: () => number = Date.now, private readonly bot: () => Bot | undefined = () => undefined) {}
 
   /** @param again - whether to ask the hosts even if the last answer is fresh. */
   async read(again: boolean): Promise<Snapshot> {
@@ -30,7 +30,10 @@ export class Inbox {
       }
       await Promise.all(Array.from({ length: PARALLEL }, work))
     }
-    return this.#snapshot(reader !== undefined)
+    const bot = this.bot()
+    const tokens = new Set<string>()
+    if (bot) await Promise.all(this.store.list().map(async ({ key, repository, account }) => { if (await bot.has(repository, account)) tokens.add(key) }))
+    return this.#snapshot(reader !== undefined, tokens)
   }
 
   /** @returns the number of the card, if one was made. */
@@ -106,12 +109,12 @@ export class Inbox {
     return run
   }
 
-  #snapshot(available: boolean): Snapshot {
+  #snapshot(available: boolean, tokens: ReadonlySet<string>): Snapshot {
     const cards = this.cards()
     const sources = this.store.list().map(({ key, repository, account, done, cards: made }): Source => {
       const { events = [], truncated = false, since = 0, checkedAt = null, error = null } = this.#checked.get(key) ?? {}
       const ids = new Set(done)
-      return { key, repository, account, truncated, checkedAt, error, items: events.flatMap(event => itemOf(event, account, since, ids, made[event.id] !== undefined && cards?.has(made[event.id]!) ? made[event.id] : null) ?? []) }
+      return { key, repository, account, bot: tokens.has(key), truncated, checkedAt, error, items: events.flatMap(event => itemOf(event, account, since, ids, made[event.id] !== undefined && cards?.has(made[event.id]!) ? made[event.id] : null) ?? []) }
     })
     return { available, boards: cards?.boards() ?? null, sources }
   }

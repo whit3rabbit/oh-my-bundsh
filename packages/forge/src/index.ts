@@ -6,6 +6,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ForgeProvider, ForgeRegistrationHandle } from '@deepseek-ai/dsh-experimental-forge/types'
 import z from '@deepseek-ai/schemastery'
+import { Bot, type Credentials } from './bot.ts'
 import { eventReader, type EventSource } from './events.ts'
 import { gtRunner } from './gitea/gt.ts'
 import { giteaProvider } from './gitea/provider.ts'
@@ -87,7 +88,13 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
     gitea = own
     scope.effect(() => () => { if (gitea === own) gitea = undefined }, 'bundsh-forge: Gitea')
     // For @bundsh/inbox, which asks for it by name and does without it when this plugin is off.
-    scope.provide('bundshForgeEvents' as never, eventReader(forge, path) as never)
+    const reader = eventReader(forge, path)
+    scope.provide('bundshForgeEvents' as never, reader as never)
+    // What the inbox may send as the separate account. The token stays on this side.
+    scope.inject(['credentials'] as never, (inner) => {
+      const { credentials } = inner as unknown as { credentials: Credentials }
+      inner.provide('bundshForgeBot' as never, new Bot(forge, credentials, (repository, signal) => reader.own(repository, signal)) as never)
+    })
   })
 
   // For the settings page. It only looks for them, so that opening the page starts nothing and does not go online.
