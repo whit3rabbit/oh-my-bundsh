@@ -151,7 +151,7 @@ USER dsh
 使用 npm 上的版本构建。`ENGINE` 是该版本 `upstream.json` 中的标签，去掉开头的 `v`：
 
 ```sh
-docker build --build-arg VERSION=0.0.8 --build-arg ENGINE=0.4.1-alpha.1-bun1.5.0-privacy -t bundsh:test docker
+docker build --build-arg VERSION=0.0.8 --build-arg ENGINE=0.4.1-alpha.1-bun1.5.0-r2-privacy -t bundsh:test docker
 ```
 
 在 ARM 上用克隆的仓库构建。在 x64 上请使用 `linux-x64`。如需浏览器，请加上 `--build-arg VARIANT=-browser`，并把 `slim` 换成 `browser`：

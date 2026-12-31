@@ -169,7 +169,7 @@ export function Runs({ view, bots, error, change, openSession }: { view: RunsVie
     <section className={css.sources}>
       <h2>Runs</h2>
       {error && <p role="alert" className={css.error}>{error}</p>}
-      {!view.available && <p className={css.note}>To let an agent work on an entry, turn on Git worktrees under Settings &gt; Git.</p>}
+      {!view.available && <p className={css.note}>To let an agent work on an entry, install Git and turn on the plugin Project picker: bundsh plugin enable project-picker</p>}
       {view.available && view.workspaces.length === 0 && <p className={css.note}>To let an agent work on an entry, first open the folder of its repository as a workspace.</p>}
       {editing
         ? <LimitsForm limits={limits} change={change} close={() => { setEditing(false) }} />

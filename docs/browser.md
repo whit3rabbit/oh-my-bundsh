@@ -4,8 +4,6 @@ The agent browser lets each live Agent session open, inspect, and operate web pa
 
 For a shorter user overview, see the upstream [`browser-cdp` README](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) and [`client-ui-browser-cdp` README](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/client-ui-browser-cdp/README.md).
 
-> **This describes the engine after [dsh-bun PR 146](https://github.com/whit3rabbit/dsh-bun/pull/146), which no release has yet.** With the engine that is pinned here (`v0.4.1-alpha.1-bun1.5.0-privacy`), some of it is missing, such as **Re-detect**, **Test connection**, and finding Arc, Vivaldi, Chrome Beta or Flatpak browsers. Remove this note, and extend the lists in `packages/launcher/src/programs.ts`, when a release with it is pinned.
-
 ---
 
 ## 1. Architecture & Package Graph

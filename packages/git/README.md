@@ -109,14 +109,14 @@ You can follow a pull request in its session or paste its URL in **Code review**
 
 ## Worktrees
 
-On by default (`retainOnArchive: true`). Toggle it live in **Settings > Git > Worktrees**.
+On by default. Toggle it live in **Settings > Git > Worktrees**. The [project-picker](../project-picker) plugin provides the underlying safe `worktrees` service (`retainOnArchive: true`) and the **New worktree** checkbox above the message box; this toggle adds or removes the agent's own tools:
 
 | Tool | What it does |
 | --- | --- |
 | `enter_worktree` | Moves the session into `.agents/worktrees/<name>`, creating it with a new branch from `HEAD` (or a local ref) if missing. Never fetches |
 | `exit_worktree` | Moves the session back to the source checkout. The worktree and branch remain |
 
-With worktrees on, `dispatch_code_task` and `/fork --worktree` of [dispatch](../dispatch), and **Run…** in [inbox](../inbox), can run inside isolated worktrees.
+With these tools on, `dispatch_code_task` of [dispatch](../dispatch) gives a background task a worktree of its own without being asked to. Explicit `worktree: true` / `/fork --worktree` and **Run…** in [inbox](../inbox) need only `project-picker`.
 
 ### Worktrees are never removed automatically
 
@@ -126,7 +126,7 @@ bundsh keeps `retainOnArchive: true`. The engine's archive cleanup deletes clean
 git worktree remove .agents/worktrees/<name>
 ```
 
-**Do not enable the engine's built-in "Git worktrees" or "Change requests & worktrees" plugins.** They turn archive cleanup back on and clash with the `worktrees` service.
+**Do not enable the engine's built-in "Git worktrees" or "Change requests & worktrees" plugins.** They turn archive cleanup back on and clash with the `worktrees` service provided by `project-picker`.
 
 ## When it goes online
 

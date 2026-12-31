@@ -82,6 +82,7 @@
         "@bundsh/network": "workspace:*",
         "@bundsh/notify": "workspace:*",
         "@bundsh/pet": "workspace:*",
+        "@bundsh/project-picker": "workspace:*",
         "@bundsh/providers": "workspace:*",
         "@bundsh/read-guard": "workspace:*",
         "@bundsh/router": "workspace:*",
@@ -407,7 +408,6 @@
         "@deepseek-ai/cordis": "4.3.1-alpha.1",
         "@deepseek-ai/dsh-agent": "0.4.1-alpha.1",
         "@deepseek-ai/dsh-experimental-tool-worktree": "0.4.1-alpha.1",
-        "@deepseek-ai/dsh-experimental-worktree": "0.4.1-alpha.1",
         "@deepseek-ai/dsh-sandbox-policy": "0.4.1-alpha.1",
         "@deepseek-ai/dsh-tools": "0.4.1-alpha.1",
         "@deepseek-ai/schemastery": "3.21.1-alpha.1",
@@ -416,7 +416,6 @@
         "@deepseek-ai/cordis": "~4.3.1-alpha.1",
         "@deepseek-ai/dsh-agent": "^0.4.1-alpha.1",
         "@deepseek-ai/dsh-experimental-tool-worktree": "^0.4.1-alpha.1",
-        "@deepseek-ai/dsh-experimental-worktree": "^0.4.1-alpha.1",
         "@deepseek-ai/dsh-sandbox-policy": "^0.4.1-alpha.1",
         "@deepseek-ai/dsh-tools": "^0.4.1-alpha.1",
         "@deepseek-ai/schemastery": "~3.21.1-alpha.1",
@@ -425,7 +424,6 @@
         "@deepseek-ai/cordis",
         "@deepseek-ai/dsh-agent",
         "@deepseek-ai/dsh-experimental-tool-worktree",
-        "@deepseek-ai/dsh-experimental-worktree",
         "@deepseek-ai/dsh-sandbox-policy",
         "@deepseek-ai/dsh-tools",
         "@deepseek-ai/schemastery",
@@ -751,6 +749,22 @@
       },
       "optionalPeers": [
         "@deepseek-ai/cordis",
+      ],
+    },
+    "packages/project-picker": {
+      "name": "@bundsh/project-picker",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.3.1-alpha.1",
+        "@deepseek-ai/dsh-experimental-worktree": "0.4.1-alpha.1",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.3.1-alpha.1",
+        "@deepseek-ai/dsh-experimental-worktree": "^0.4.1-alpha.1",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+        "@deepseek-ai/dsh-experimental-worktree",
       ],
     },
     "packages/providers": {
@@ -1210,6 +1224,8 @@
     "@bundsh/notify": ["@bundsh/notify@workspace:packages/notify"],
 
     "@bundsh/pet": ["@bundsh/pet@workspace:packages/pet"],
+
+    "@bundsh/project-picker": ["@bundsh/project-picker@workspace:packages/project-picker"],
 
     "@bundsh/providers": ["@bundsh/providers@workspace:packages/providers"],
 

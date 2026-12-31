@@ -57,7 +57,7 @@ Keep the URL that it prints private. Anyone who has it can run commands in the c
 
 ### Git, GitHub, GitLab, and Gitea
 
-bundsh works without Git, but the Git tab, worktrees, and `/review` need version 2.34 or newer. It uses the Git that you installed, with your settings, and does not bring its own. The [Git](packages/git/README.md) plugin also needs the program of your host for GitHub, GitLab, and Gitea. The Docker images have all of them.
+bundsh works without Git, but the Git tab, worktrees, and `/review` need version 2.34 or newer. It uses the Git that you installed, with your settings, and does not bring its own. The unified [Git](packages/git/README.md) plugin puts Git identity, folder profiles, SSH keys, tokens, agent worktree tools, and GitHub, GitLab, and Gitea pull/merge requests under **Settings > Git**. GitHub, GitLab, and Gitea need the program of your host; the Docker images have all of them.
 
 | | macOS | Windows | Linux |
 | --- | --- | --- | --- |
@@ -78,7 +78,7 @@ Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them
 
 ## Features
 
-![35 bundled plugins grouped by task. 30 start enabled. Inbox, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
+![36 bundled plugins grouped by task. 31 start enabled. Inbox, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
 
 Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [changelog](CHANGELOG.md) says which version brought what, and what is not released yet.
 
@@ -115,6 +115,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 | Plugin | What it does |
 | --- | --- |
+| [project-picker](packages/project-picker/README.md) | Choose a project, branch or worktree for a new session, or work without a project. |
 | [dispatch](packages/dispatch/README.md) | Delegate tasks, fork conversations and message other sessions. |
 | [inbox](packages/inbox/README.md) | List the comments and issues that name an account, from repositories you chose, let an agent work on one, and send its answer or draft. |
 | [kanban](packages/kanban/README.md) | Keep a board for each workspace, and start sessions from its cards. |
@@ -132,7 +133,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [skills-manager](packages/skills-manager/README.md) | Create, import, disable and share skills. |
 | [mcp](packages/mcp/README.md) | Add, test, switch and remove MCP servers. |
 | [themes](packages/themes/README.md) | Choose a theme, import one or build one from three colors. Put a picture or an animation behind the page and the sidebar. |
-| [git](packages/git/README.md) | Set Git identity, folder profiles, SSH keys, tokens and signed commits, use safe Git worktrees, and turn on GitHub, GitLab and Gitea pull and merge requests. |
+| [git](packages/git/README.md) | Unified **Settings > Git**: identity, folder profiles, SSH keys, tokens and signed commits, toggleable agent worktree tools, and GitHub, GitLab and Gitea pull and merge requests. |
 | [gallery](packages/gallery/README.md) | Preview and switch plugins on the Plugins page. |
 | [banner](packages/banner/README.md) | Show the plugin version at startup. A template for your own plugin. |
 

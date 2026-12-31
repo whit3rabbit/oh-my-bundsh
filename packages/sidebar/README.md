@@ -41,7 +41,7 @@ The **⋯** menu of the changes has the rest:
   - Choose one to see and commit its changes here. **New session in this worktree** opens a session there.
   - **New worktree** asks for a branch. If there is none of that name on your computer or on a remote, it is created from the last commit of the checkout shown. The folder is `.agents/worktrees/<branch>` in the main checkout, which Git ignores and where the tools of the [git](../git) plugin look too. What you have not committed, dependencies such as `node_modules`, and submodules are not in it.
   - **Remove this worktree** deletes the folder, also files that Git ignores, such as `.env`. It asks first, and the branch stays. It is refused while the worktree has changes that are not committed, commits that no other branch has (a remote one counts, as far as your last fetch shows), another worktree inside, or a session at work. Use a terminal for a worktree outside the folder of the repository.
-  - While Git worktrees are off in **Settings > Git**, and always on Windows, the agent of a session in a worktree needs your approval to commit, because the repository's `.git` is outside its folder. On Windows, create worktrees in a terminal.
+  - While the [project-picker](../project-picker) plugin is off, and always on Windows, the agent of a session in a worktree needs your approval to commit, because the repository's `.git` is outside its folder. On Windows, create worktrees in a terminal.
 
 While a merge, cherry-pick or revert is not finished, a line above the changes says so and offers to abort it. A rebase has to be finished or aborted in a terminal.
 

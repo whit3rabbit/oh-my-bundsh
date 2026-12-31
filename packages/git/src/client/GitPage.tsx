@@ -478,10 +478,10 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
         </div>
       </div>
       <div className={css.notice}>
-        <p><strong>Worktrees are never removed automatically.</strong> bundsh keeps <code>retainOnArchive: true</code> because the engine&apos;s cleanup deletes ignored files such as <code>.env</code> and runs repository Git filters. Remove finished worktrees from the sidebar&apos;s Git tab (<strong>⋯ &gt; Worktree &gt; Remove this worktree</strong>) or with <code>git worktree remove .agents/worktrees/&lt;name&gt;</code>.</p>
+        <p><strong>Worktrees are never removed automatically.</strong> The <code>project-picker</code> plugin provides the safe <code>worktrees</code> service (with <code>retainOnArchive: true</code>) and the <strong>New worktree</strong> checkbox. This toggle controls whether the agent gets <code>enter_worktree</code> and <code>exit_worktree</code> (and whether <code>dispatch_code_task</code> creates a worktree unasked). Remove finished worktrees from the sidebar&apos;s Git tab (<strong>⋯ &gt; Worktree &gt; Remove this worktree</strong>) or with <code>git worktree remove .agents/worktrees/&lt;name&gt;</code>.</p>
       </div>
       <p className={css.hint}>
-        Do not enable the engine&apos;s built-in &ldquo;Git worktrees&rdquo; or &ldquo;Change requests &amp; worktrees&rdquo; plugins alongside this one: they turn archive cleanup back on and clash with the <code>worktrees</code> service.
+        Do not enable the engine&apos;s built-in &ldquo;Git worktrees&rdquo; or &ldquo;Change requests &amp; worktrees&rdquo; plugins alongside <code>project-picker</code> and <code>git</code>: they turn archive cleanup back on and clash with the <code>worktrees</code> service.
       </p>
     </section>
   )

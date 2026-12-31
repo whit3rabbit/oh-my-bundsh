@@ -101,7 +101,7 @@ export interface Run {
 }
 
 export interface RunsView {
-  /** Whether a run can start: only with the worktree plugin. */
+  /** Whether a run can start: only with the worktrees of the project picker. */
   readonly available: boolean
   readonly workspaces: readonly { readonly id: string; readonly title: string; readonly folder: string }[]
   readonly limits: Limits

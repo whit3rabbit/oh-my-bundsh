@@ -1,0 +1,42 @@
+/** Client entry for `@bundsh/project-picker`: the button "No project" in the row above the message box of a new session. */
+import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-api-session-controller/client'
+import type {} from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
+import { NO_PROJECT_ROUTE, noProjectOf, type NoProject } from '../shared.ts'
+import { NoProjectButton, type NoProjectInjected } from './NoProjectButton.tsx'
+
+export const inject = ['slots', 'sessions', 'workspaces', 'uiWorkspace', 'conversation']
+
+export function apply(ctx: Context): void {
+  const project = async () => {
+    const known = noProjectOf(ctx.workspaces.list.getSnapshot().items)
+    if (known !== undefined) return known
+    const response = await fetch(NO_PROJECT_ROUTE, { method: 'POST' })
+    if (!response.ok) throw new Error(await response.text())
+    return await ctx.workspaces.create({ path: ((await response.json()) as NoProject).path })
+  }
+  ctx.slots.inject('conversation.hero.options', () => ctx.slots.register({
+    name: 'conversation.hero.options',
+    id: 'bundsh-project-picker',
+    // First, beside the project's name. The branch (-5) and the engine's worktree control (0) follow.
+    order: -10,
+    inject: (sessionId): NoProjectInjected => ({
+      open: async () => {
+        const { workspaceId } = await project()
+        await ctx.uiWorkspace.openWorkspace(workspaceId, (next) => {
+          const [from, to] = [ctx.sessions.scope(sessionId), ctx.sessions.scope(next)]
+          if (from === undefined || to === undefined || next === sessionId) return
+          // What was typed comes along, as it does when the engine's own menu changes the project.
+          const { draft } = ctx.conversation.input.for(from).state.getSnapshot()
+          if (draft === '') return
+          ctx.conversation.input.for(to).setDraft(draft)
+          ctx.conversation.input.for(from).setDraft('')
+        })
+      },
+    }),
+  }, NoProjectButton))
+}

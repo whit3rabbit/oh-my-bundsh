@@ -8,7 +8,6 @@ import { join, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ForgeProvider, ForgeRegistrationHandle } from '@deepseek-ai/dsh-experimental-forge/types'
 import * as worktreeTools from '@deepseek-ai/dsh-experimental-tool-worktree'
-import Worktrees from '@deepseek-ai/dsh-experimental-worktree'
 import z from '@deepseek-ai/schemastery'
 import { Bot, type Credentials } from './bot.ts'
 import { GitAuthManager, localCliHosts, type GitAuthService } from './auth.ts'
@@ -148,21 +147,18 @@ export async function apply(ctx: Context, config: Settings): Promise<void> {
   ctx.provide('bundshGitAuth' as never, authService as never)
   ctx.provide('bundshForgeHosts' as never, { list: hosts } as never)
 
-  // Dynamic Worktrees mount (on by default, retainOnArchive: true).
+  // Dynamic Worktrees tools mount (on by default). @bundsh/project-picker owns the safe `worktrees` service
+  // (`retainOnArchive: true`); these tools wait for it instead of starting a second conflicting service.
   let worktreeFork: Disposable | undefined
   const syncWorktrees = async (): Promise<void> => {
     const wanted = config.worktrees.get()
     if (wanted && worktreeFork === undefined) {
-      if ((ctx.get as (key: string) => unknown)('worktrees') !== undefined) {
-        ctx.logger.warn("bundsh-git: another worktrees service (such as the engine's built-in Git worktrees plugin) is already active; disable it so archive cleanup stays off.")
-      }
       const handle = ctx.use({
         name: 'bundsh-git-worktrees',
-        apply: async (scope: Context) => {
-          // The engine would remove a clean worktree when its session is archived, with files that Git ignores, such as .env.
-          // That Git also runs filters from the repository's configuration, though in a sandbox.
-          await scope.use(Worktrees, { retainOnArchive: true })
-          await scope.use(worktreeTools)
+        apply: (scope: Context) => {
+          scope.inject(['worktrees'], async (inner) => {
+            await inner.use(worktreeTools)
+          })
         },
       })
       worktreeFork = handle

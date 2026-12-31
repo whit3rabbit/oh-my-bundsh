@@ -474,7 +474,7 @@ Use this workflow when the user \`@\`-mentions another conversation, asks you to
 - **Existing subagent in this tree**: Use \`list_agents\` to see names and capacity, \`send_message\` to follow up, \`read_transcript\` to check progress, and \`interrupt_agent\` to cancel a descendant's current turn.
 - **Another conversation (\`@\`-mentioned or same workspace)**: Use \`list_sessions\` to discover unarchived sessions in this workspace (and any \`@\`-referenced sessions), then \`talk_to_session\` to send a message or \`read_transcript\` to read its recent turns.
 - **New read-only task (research, planning, review)**: Use \`dispatch_task\`. It runs strictly read-only even if this session has full access.
-- **New coding task (editing, running tests, fixing bugs)**: Use \`dispatch_code_task\`. When the worktree plugin is enabled, it runs in an isolated Git worktree so this checkout stays untouched. The worktree starts from a commit and lacks uncommitted changes.
+- **New coding task (editing, running tests, fixing bugs)**: Use \`dispatch_code_task\`. With \`worktree: true\`, or by default when the worktree plugin is enabled, it runs in an isolated Git worktree so this checkout stays untouched. The worktree starts from a commit and lacks uncommitted changes.
 - **Fork from this conversation**: Pass \`fork: true\` to \`dispatch_task\` or \`dispatch_code_task\` (or run \`/fork [--ro | --worktree] [--name <name>] <prompt>\`). The child inherits completed turns through the last \`turn/end\` and reports back automatically when finished.
 
 ## Safety rules

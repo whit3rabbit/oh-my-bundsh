@@ -1,5 +1,5 @@
 /** Shared by the scripts that build browser code with the engine's settings. */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /**
@@ -9,9 +9,10 @@ import { join } from 'node:path'
  */
 export async function fixClassNames(outDir: string, upstream: string, dirs: string[], prefix: string): Promise<void> {
   const { transform } = await import(Bun.resolveSync('lightningcss', join(upstream, 'packages/client')))
+  const projectRoot = realpathSync(upstream)
   const prefixes = dirs.flatMap(dir => readdirSync(dir).filter(name => name.endsWith('.module.css')).flatMap((name) => {
     const filename = join(dir, name)
-    const { exports } = transform({ filename, projectRoot: upstream, code: readFileSync(filename), cssModules: { pattern: '[hash]_[local]' } })
+    const { exports } = transform({ filename, projectRoot, code: readFileSync(filename), cssModules: { pattern: '[hash]_[local]' } })
     const first = Object.entries(exports as Record<string, { name: string }>)[0]
     if (!first) return []
     const [local, { name: full }] = first

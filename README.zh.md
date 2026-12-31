@@ -65,7 +65,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ### Git、GitHub、GitLab 和 Gitea
 
-没有 Git 也能使用 bundsh，但 Git 标签页、工作树和 `/review` 需要 2.34 或更高版本。它使用你自己安装的 Git 和你的设置，不自带 Git。[Git](packages/git/README.md) 插件还需要对应平台的程序来使用 GitHub、GitLab 和 Gitea。Docker 镜像中已包含全部程序。
+没有 Git 也能使用 bundsh，但 Git 标签页、工作树和 `/review` 需要 2.34 或更高版本。它使用你自己安装的 Git 和你的设置，不自带 Git。统一的 [Git](packages/git/README.md) 插件将 Git 身份、文件夹配置、SSH 密钥、令牌、agent 工作树工具以及 GitHub、GitLab 和 Gitea 的拉取和合并请求集中到 **Settings > Git** 下。GitHub、GitLab 和 Gitea 还需要对应平台的程序；Docker 镜像中已包含全部程序。
 
 | | macOS | Windows | Linux |
 | --- | --- | --- | --- |
@@ -88,7 +88,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ## 功能
 
-![35 个自带插件，按任务分组。其中 30 个默认开启，inbox、pet、genui、auto 和 ssl-inspection 默认关闭。](assets/features.svg)
+![36 个自带插件，按任务分组。其中 31 个默认开启，inbox、pet、genui、auto 和 ssl-inspection 默认关闭。](assets/features.svg)
 
 在**插件 > Oh My BunDSH** 下开关插件，或使用 `bundsh plugin`。[更新日志](CHANGELOG.md)说明各版本带来了什么，以及哪些内容尚未发布。
 
@@ -125,6 +125,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 | 插件 | 作用 |
 | --- | --- |
+| [project-picker](packages/project-picker/README.md) | 为新会话选择项目、分支或 worktree，也可以不使用项目。 |
 | [dispatch](packages/dispatch/README.md) | 委派任务、fork 对话，以及向其他会话发送消息。 |
 | [inbox](packages/inbox/README.md) | 列出你选定的仓库中提及某个账号的评论和 issue，可让 agent 处理其中一条，并发送其回复或草稿。 |
 | [kanban](packages/kanban/README.md) | 为每个工作区维护一个看板，并从卡片启动会话。 |
@@ -142,7 +143,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [skills-manager](packages/skills-manager/README.md) | 创建、导入、停用和共用 skill。 |
 | [mcp](packages/mcp/README.md) | 添加、测试、开关和移除 MCP 服务器。 |
 | [themes](packages/themes/README.md) | 选择主题，导入主题，或用三种颜色制作主题。可以为页面和侧边栏设置图片或动画背景。 |
-| [git](packages/git/README.md) | 设置 Git 身份、文件夹配置、SSH 密钥、令牌和提交签名，使用安全的 Git 工作树，并可开启 GitHub、GitLab 和 Gitea 的拉取和合并请求。 |
+| [git](packages/git/README.md) | 统一的 **Settings > Git**：设置身份、文件夹配置、SSH 密钥、令牌和提交签名，开关 agent 工作树工具，以及 GitHub、GitLab 和 Gitea 的拉取和合并请求。 |
 | [gallery](packages/gallery/README.md) | 在插件页面预览和开关插件。 |
 | [banner](packages/banner/README.md) | 启动时显示插件版本。可作为你自己插件的模板。 |
 

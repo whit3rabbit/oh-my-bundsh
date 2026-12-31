@@ -31,6 +31,8 @@
       name: '@bundsh/schema-compat'
     - id: bundsh-session-search
       name: '@bundsh/session-search'
+    - id: bundsh-project-picker
+      name: '@bundsh/project-picker'
     - id: bundsh-marketplace
       name: '@bundsh/marketplace'
     - id: bundsh-skills-manager
