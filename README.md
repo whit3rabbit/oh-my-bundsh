@@ -14,6 +14,8 @@ A tour of the plugins in 34 seconds, with music:
 
 https://github.com/user-attachments/assets/69e36aea-6bf6-47e4-b047-23a6046643c6
 
+![36 bundled plugins grouped by task. 31 start enabled. Inbox, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
+
 ## Install
 
 Runs on macOS (Apple silicon and Intel), Windows x64, and Linux with glibc (x64 and ARM64). Windows on ARM and Alpine are not supported.
@@ -77,8 +79,6 @@ Load a local model with a context of at least 32K tokens. Ollama often starts wi
 Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them. A project's `.env` is not read, because a repository could use it to redirect your requests. Put keys in **Settings > Providers** or `~/.bundsh/.env`, or start with `DSH_PROJECT_ENV=1` to read the project's file anyway.
 
 ## Features
-
-![36 bundled plugins grouped by task. 31 start enabled. Inbox, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
 
 Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [changelog](CHANGELOG.md) says which version brought what, and what is not released yet.
 

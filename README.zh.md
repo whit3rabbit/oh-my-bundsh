@@ -14,6 +14,8 @@ Oh My BunDSH 是一个 coding agent（编程智能体），可以在浏览器或
 
 https://github.com/user-attachments/assets/ab4d735b-622c-4a65-8b3f-2a1f491a9dcb
 
+![36 个自带插件，按任务分组。其中 31 个默认开启，inbox、pet、genui、auto 和 ssl-inspection 默认关闭。](assets/features.svg)
+
 界面会跟随浏览器的语言，也可以在设置中切换为中文。引擎和侧边栏已有中文，其他插件的页面目前大多只有英文，所以下文保留它们的英文名称。链接的文档大多也是英文。
 
 <a id="install"></a>
@@ -87,8 +89,6 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 会话、设置和密钥保存在 `~/.bundsh` 中。设置 `BUNDSH_HOME` 可以更改位置。项目中的 `.env` 不会被读取，因为仓库可能借它改变你的请求去向。请把密钥填入**设置 > Providers**，或写入 `~/.bundsh/.env`。如果仍要读取项目中的文件，请在启动时设置 `DSH_PROJECT_ENV=1`。
 
 ## 功能
-
-![36 个自带插件，按任务分组。其中 31 个默认开启，inbox、pet、genui、auto 和 ssl-inspection 默认关闭。](assets/features.svg)
 
 在**插件 > Oh My BunDSH** 下开关插件，或使用 `bundsh plugin`。[更新日志](CHANGELOG.md)说明各版本带来了什么，以及哪些内容尚未发布。
 
