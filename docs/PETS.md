@@ -152,4 +152,4 @@ What this shows:
 
 - State a `license` in `pet.json`, and draw your own character. Many pets on Petdex show characters of companies, which you may not pass on.
 - Send the ZIP file, or publish the pet at [Petdex](https://petdex.dev). Everyone with bundsh can then find it in **Settings > Pet**.
-- To propose one for bundsh itself, open a pull request that adds its folder to [`packages/pet/pets`](../packages/pet/pets). It needs a license from its author, a row in [`THIRD-PARTY-NOTICES.md`](../packages/pet/THIRD-PARTY-NOTICES.md), and a compact WebP sheet (HD `q85` WebP is about 300 to 400 KB per pet, keeping the full bundled set under 4.5 MB).
+- To propose one for bundsh itself, open a pull request that adds its folder to [`packages/pet/pets`](../packages/pet/pets). It needs a license from its author, a row in [`THIRD-PARTY-NOTICES.md`](../packages/pet/THIRD-PARTY-NOTICES.md), and a compact WebP sheet (HD `q85` WebP is about 300 to 400 KB per pet, keeping the full bundled set under 5 MB).

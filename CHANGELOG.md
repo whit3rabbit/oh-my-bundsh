@@ -5,6 +5,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 ## Unreleased
 
 - **Pet:** high-resolution HD sprite sheets are now rendered smoothly (`image-rendering: auto`), while pixel-art sheets keep crisp edges (`image-rendering: pixelated`). Upgraded `whale`, `biscuit`, `chomp`, and `ember` to multi-view HD WebP sheets (front view for `idle`, `waving`, `waiting`, and `review`; side view for movement and actions).
+- **Pet:** added **Fire Goat** (`fire-goat`) for the 2027 Year of the Fire Goat.
 
 ## [0.0.8] - 2026-12-31
 

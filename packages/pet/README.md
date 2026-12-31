@@ -39,7 +39,7 @@ Questions and plans can only be opened. The consent for a Claude Code plugin's p
 
 ## Pets
 
-Ten come with it. The whale is ours (MIT). Biscuit, Chomp, Ember, Otto, Pinch, Rex, Squish, Waddle and Zoom are by devkancheti4-design (Apache-2.0). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Eleven come with it. Whale and Fire Goat are ours (MIT). Biscuit, Chomp, Ember, Otto, Pinch, Rex, Squish, Waddle and Zoom are by devkancheti4-design (Apache-2.0). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ### More from Petdex
 

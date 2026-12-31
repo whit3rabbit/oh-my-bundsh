@@ -160,10 +160,11 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ### 宠物
 
-可选的 [pet](packages/pet/README.md) 插件自带十只动画宠物（默认关闭——运行 `bundsh plugin enable pet` 开启，或[制作你自己的宠物](docs/PETS.md)）。
+可选的 [pet](packages/pet/README.md) 插件自带十一只动画宠物（默认关闭——运行 `bundsh plugin enable pet` 开启，或[制作你自己的宠物](docs/PETS.md)）。
 
 <p align="center">
   <img src="assets/pets/whale.png" alt="Whale" title="Whale" width="64">
+  <img src="assets/pets/fire-goat.png" alt="Fire Goat" title="Fire Goat" width="64">
   <img src="assets/pets/biscuit.png" alt="Biscuit" title="Biscuit" width="64">
   <img src="assets/pets/chomp.png" alt="Chomp" title="Chomp" width="64">
   <img src="assets/pets/ember.png" alt="Ember" title="Ember" width="64">

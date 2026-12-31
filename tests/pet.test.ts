@@ -301,7 +301,7 @@ describe('the pets that come with it', () => {
     for (const id of bundled) {
       const pet = JSON.parse(readFileSync(join(root, 'pets', id, 'pet.json'), 'utf8')) as Record<string, string>
       expect(pet.id).toBe(id)
-      if (id === 'whale') {
+      if (id === 'whale' || id === 'fire-goat') {
         expect(pet.license).toBe('MIT')
         continue
       }
@@ -317,7 +317,7 @@ describe('the pets that come with it', () => {
 
   test('it stays small', () => {
     expect(statSync(join(root, 'client.js')).size).toBeLessThan(43_000)
-    expect(bundled.reduce((sum, id) => sum + statSync(sheetOf(id)).size, 0)).toBeLessThan(4_500_000)
+    expect(bundled.reduce((sum, id) => sum + statSync(sheetOf(id)).size, 0)).toBeLessThan(5_000_000)
   })
 })
 

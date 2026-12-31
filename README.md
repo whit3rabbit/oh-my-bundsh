@@ -150,10 +150,11 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 ### Pets
 
-Ten animated pets come with the optional [pet](packages/pet/README.md) plugin (off by default — turn it on with `bundsh plugin enable pet`, or [make your own](docs/PETS.md)).
+Eleven animated pets come with the optional [pet](packages/pet/README.md) plugin (off by default — turn it on with `bundsh plugin enable pet`, or [make your own](docs/PETS.md)).
 
 <p align="center">
   <img src="assets/pets/whale.png" alt="Whale" title="Whale" width="64">
+  <img src="assets/pets/fire-goat.png" alt="Fire Goat" title="Fire Goat" width="64">
   <img src="assets/pets/biscuit.png" alt="Biscuit" title="Biscuit" width="64">
   <img src="assets/pets/chomp.png" alt="Chomp" title="Chomp" width="64">
   <img src="assets/pets/ember.png" alt="Ember" title="Ember" width="64">
