@@ -407,6 +407,8 @@ window.__ModuleLoader__.load({
 			changesRedactOffLabel: "脱敏关",
 			changesRedactBanner: "已脱敏",
 			changesFold: "{count} 行…点击展开",
+			changesFoldHide: "折叠 {count} 行",
+			diffLineWhole: "整行",
 			changesFoldLoading: "展开中…",
 			changesFoldUnavailable: "上下文未加载",
 			changesContext: "上下文",
@@ -1287,6 +1289,8 @@ window.__ModuleLoader__.load({
 			changesRedactOffLabel: "Redaction off",
 			changesRedactBanner: "Redacted",
 			changesFold: "{count} lines…click to expand",
+			changesFoldHide: "Collapse {count} lines",
+			diffLineWhole: "Whole line",
 			changesFoldLoading: "Expanding…",
 			changesFoldUnavailable: "Context unavailable",
 			changesContext: "context",
@@ -8089,7 +8093,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0bundsh-css:src/client/diff/diff.module.css.mjs
-		collectStyle("@bundsh/sidebar/diff.module.css", ".oEvX-a_rows{font-family:var(--ds-font-family-code,monospace);padding:4px 0 8px;font-size:11px}.oEvX-a_row{cursor:default;align-items:flex-start;gap:5px;padding:0 10px;line-height:18px;display:flex}.oEvX-a_row[data-folded=true]{cursor:pointer}.oEvX-a_lineNo{width:2.5em;color:var(--dsw-alias-label-tertiary);text-align:right;user-select:none;flex:none;font-size:10px}.oEvX-a_sign{text-align:center;user-select:none;flex:none;width:1em;font-weight:700}.oEvX-a_row[data-kind=del] .oEvX-a_sign,.oEvX-a_row[data-kind=del] .oEvX-a_text{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row[data-kind=add] .oEvX-a_sign,.oEvX-a_row[data-kind=add] .oEvX-a_text{color:var(--dsw-alias-state-success-primary)}.oEvX-a_row[data-kind=mod] .oEvX-a_sign,.oEvX-a_row[data-kind=mod] .oEvX-a_text{color:var(--dsw-alias-state-business-primary)}.oEvX-a_row[data-kind=context] .oEvX-a_sign,.oEvX-a_row[data-kind=context] .oEvX-a_text{color:var(--dsw-alias-label-secondary)}.oEvX-a_row[data-kind=read] .oEvX-a_text{color:var(--dsw-alias-label-primary)}.oEvX-a_row[data-kind=del]{background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent)}.oEvX-a_row[data-kind=add]{background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, transparent)}.oEvX-a_row[data-kind=mod]{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 8%, transparent)}.oEvX-a_row .oEvX-a_text{white-space:pre-wrap;word-break:break-word;flex:1;min-width:0}.oEvX-a_row[data-folded=true] .oEvX-a_text{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.oEvX-a_row[data-kind=meta] .oEvX-a_metaText{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_inlineChange{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 26%, transparent);border-radius:3px;padding:0 1px}.oEvX-a_tokComment{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_tokKeyword{color:color-mix(in oklab, var(--dsw-alias-state-business-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokString{color:color-mix(in oklab, var(--dsw-alias-state-success-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_tokType{color:color-mix(in oklab, var(--dsw-alias-brand-primary) 60%, var(--dsw-alias-state-success-primary))}.oEvX-a_tokNumber{color:var(--dsw-alias-state-warn-primary)}.oEvX-a_tokFunction{color:color-mix(in oklab, var(--dsw-alias-state-warn-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokMacro{color:color-mix(in oklab, var(--dsw-alias-state-error-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_foldRow{padding:0 10px}.oEvX-a_foldRow[data-expandable=true]{cursor:pointer}.oEvX-a_foldRow[data-expandable=true]:hover{background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_foldRow[data-expanded=true]{cursor:default;padding:0}.oEvX-a_foldRow[data-expanded=true] .oEvX-a_foldMarker{display:none}.oEvX-a_foldMarker{color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-interactive-bg-hover);border-radius:4px;align-items:center;gap:5px;margin:2px 0;padding:2px 7px;display:inline-flex}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker{color:var(--dsw-alias-label-secondary)}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker:before{content:\"›\";color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out)}.oEvX-a_expand{width:calc(100% - 20px);margin:4px 10px;display:flex}.oEvX-a_files{flex-direction:column;display:flex}.oEvX-a_fileBlock{border-bottom:1px solid var(--dsw-alias-border-l1);flex-direction:column;display:flex}.oEvX-a_file{width:100%;font:inherit;text-align:left;cursor:pointer;background:0 0;border:0;align-items:center;gap:6px;padding:6px 10px;font-size:11px;display:flex}.oEvX-a_file:disabled{cursor:default}.oEvX-a_file:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_fileChevron{width:12px;color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out);flex:none}.oEvX-a_fileChevronExpanded{transform:rotate(90deg)}.oEvX-a_filePath{font-family:var(--ds-font-family-code,monospace);color:var(--dsw-alias-label-primary);word-break:break-all;min-width:0}.oEvX-a_fileOld{text-overflow:ellipsis;white-space:nowrap;max-width:40%;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,monospace);flex:none;overflow:hidden}.oEvX-a_fileTag{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);border-radius:4px;flex:none;padding:0 5px;font-size:10px;line-height:16px}.oEvX-a_fileStats{font:var(--dsw-font-xxxs-11);flex:none;gap:5px;margin-left:auto;display:inline-flex}.oEvX-a_statAdd{color:var(--dsw-alias-state-success-primary)}.oEvX-a_statDel{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row:focus-visible,.oEvX-a_foldRow:focus-visible,.oEvX-a_file:focus-visible,.oEvX-a_expand:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){.oEvX-a_fileChevron{transition:none}}.oEvX-a_tab{min-width:0;height:100%;min-height:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);background:var(--dsw-alias-bg-base);flex-direction:column;display:flex}.oEvX-a_tabHeader{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:8px;min-height:36px;padding:0 8px 0 12px;display:flex}.oEvX-a_tabTitle{text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;overflow:hidden}.oEvX-a_tabBody{flex:1;min-height:0;overflow-y:auto}.oEvX-a_lineNo,.oEvX-a_fileStats{font-variant-numeric:tabular-nums}@media (pointer:coarse){.oEvX-a_file{min-height:44px}}.oEvX-a_row{position:relative}.oEvX-a_commentButton{width:16px;height:16px;font:700 12px/16px var(--ds-font-family-code,monospace);color:var(--dsw-alias-bg-base);background:var(--dsw-alias-state-business-primary);cursor:pointer;opacity:0;user-select:none;border:0;border-radius:4px;padding:0;position:absolute;top:1px;left:2px}.oEvX-a_row:hover .oEvX-a_commentButton,.oEvX-a_commentButton:focus-visible{opacity:1}.oEvX-a_commentButton:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:1px}@media (hover:none){.oEvX-a_commentButton{opacity:.6}}.oEvX-a_comments{border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);flex-direction:column;flex:none;align-items:flex-end;gap:6px;min-height:0;max-height:50%;padding:8px 10px;display:flex}.oEvX-a_commentList{flex-direction:column;align-self:stretch;gap:8px;min-height:0;padding:2px;display:flex;overflow-y:auto}.oEvX-a_comment{flex-direction:column;flex:none;gap:3px;display:flex}.oEvX-a_commentHead{align-items:center;gap:6px;display:flex}.oEvX-a_commentPlace{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-primary);font:11px var(--ds-font-family-code,monospace);flex:1;overflow:hidden}.oEvX-a_commentQuote{border-left:2px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font:11px/16px var(--ds-font-family-code,monospace);white-space:pre;text-overflow:ellipsis;padding-left:6px;overflow:hidden}.oEvX-a_comment .oEvX-a_commentText{height:38px;min-height:0}.oEvX-a_pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr);display:grid}.oEvX-a_pair .oEvX-a_row{min-width:0}.oEvX-a_pair .oEvX-a_row[data-side=left]{border-right:1px solid var(--dsw-alias-border-l1)}.oEvX-a_row[data-kind=none]{background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_hunkBar{font-family:var(--dsw-font-family);z-index:1;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);justify-content:flex-end;gap:6px;padding:3px 10px;display:flex;position:sticky;top:0}");
+		collectStyle("@bundsh/sidebar/diff.module.css", ".oEvX-a_rows{font-family:var(--ds-font-family-code,monospace);padding:4px 0 8px;font-size:11px}.oEvX-a_row{cursor:default;align-items:flex-start;gap:5px;padding:0 10px;line-height:18px;display:flex}.oEvX-a_row[data-folded=true]{cursor:pointer}.oEvX-a_lineNo{width:2.5em;color:var(--dsw-alias-label-tertiary);text-align:right;user-select:none;flex:none;font-size:10px}.oEvX-a_sign{text-align:center;user-select:none;flex:none;width:1em;font-weight:700}.oEvX-a_row[data-kind=del] .oEvX-a_sign,.oEvX-a_row[data-kind=del] .oEvX-a_text{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row[data-kind=add] .oEvX-a_sign,.oEvX-a_row[data-kind=add] .oEvX-a_text{color:var(--dsw-alias-state-success-primary)}.oEvX-a_row[data-kind=mod] .oEvX-a_sign,.oEvX-a_row[data-kind=mod] .oEvX-a_text{color:var(--dsw-alias-state-business-primary)}.oEvX-a_row[data-kind=context] .oEvX-a_sign,.oEvX-a_row[data-kind=context] .oEvX-a_text{color:var(--dsw-alias-label-secondary)}.oEvX-a_row[data-kind=read] .oEvX-a_text{color:var(--dsw-alias-label-primary)}.oEvX-a_row[data-kind=del]{background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent)}.oEvX-a_row[data-kind=add]{background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 8%, transparent)}.oEvX-a_row[data-kind=mod]{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 8%, transparent)}.oEvX-a_row .oEvX-a_text{white-space:pre-wrap;word-break:break-word;flex:1;min-width:0}.oEvX-a_row[data-folded=true] .oEvX-a_text{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.oEvX-a_row[data-kind=meta] .oEvX-a_metaText{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_inlineChange{background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 26%, transparent);border-radius:3px;padding:0 1px}.oEvX-a_tokComment{color:var(--dsw-alias-label-tertiary);font-style:italic}.oEvX-a_tokKeyword{color:color-mix(in oklab, var(--dsw-alias-state-business-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokString{color:color-mix(in oklab, var(--dsw-alias-state-success-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_tokType{color:color-mix(in oklab, var(--dsw-alias-brand-primary) 60%, var(--dsw-alias-state-success-primary))}.oEvX-a_tokNumber{color:var(--dsw-alias-state-warn-primary)}.oEvX-a_tokFunction{color:color-mix(in oklab, var(--dsw-alias-state-warn-primary) 55%, var(--dsw-alias-state-error-primary))}.oEvX-a_tokMacro{color:color-mix(in oklab, var(--dsw-alias-state-error-primary) 45%, var(--dsw-alias-state-business-primary))}.oEvX-a_foldRow{padding:0 10px;position:relative}.oEvX-a_foldRow[data-expandable=true]{cursor:pointer}.oEvX-a_foldRow[data-expandable=true]:hover{background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_foldRow[data-expanded=true]{cursor:default;padding:0}.oEvX-a_foldRow[data-expanded=true] .oEvX-a_foldMarker{z-index:1;background:var(--dsw-alias-bg-layer-1);margin:0;position:absolute;top:0;left:10px}.oEvX-a_foldRow[data-expanded=true] .oEvX-a_foldMarker:not(:focus-visible){opacity:0;pointer-events:none}.oEvX-a_foldMarker{font:inherit;text-align:inherit;cursor:inherit;color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-interactive-bg-hover);border:0;border-radius:4px;align-items:center;gap:5px;margin:2px 0;padding:2px 7px;display:inline-flex}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker{color:var(--dsw-alias-label-secondary)}.oEvX-a_foldRow[data-expandable=true] .oEvX-a_foldMarker:before{content:\"›\";color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out)}.oEvX-a_expand{width:calc(100% - 20px);margin:4px 10px;display:flex}.oEvX-a_files{flex-direction:column;display:flex}.oEvX-a_fileBlock{border-bottom:1px solid var(--dsw-alias-border-l1);flex-direction:column;display:flex}.oEvX-a_file{width:100%;font:inherit;text-align:left;cursor:pointer;background:0 0;border:0;align-items:center;gap:6px;padding:6px 10px;font-size:11px;display:flex}.oEvX-a_file:disabled{cursor:default}.oEvX-a_file:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_fileChevron{width:12px;color:var(--dsw-alias-label-tertiary);transition:transform var(--ds-transition-duration-slow) var(--ds-ease-in-out);flex:none}.oEvX-a_fileChevronExpanded{transform:rotate(90deg)}.oEvX-a_filePath{font-family:var(--ds-font-family-code,monospace);color:var(--dsw-alias-label-primary);word-break:break-all;min-width:0}.oEvX-a_fileOld{text-overflow:ellipsis;white-space:nowrap;max-width:40%;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,monospace);flex:none;overflow:hidden}.oEvX-a_fileTag{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);border-radius:4px;flex:none;padding:0 5px;font-size:10px;line-height:16px}.oEvX-a_fileStats{font:var(--dsw-font-xxxs-11);flex:none;gap:5px;margin-left:auto;display:inline-flex}.oEvX-a_statAdd{color:var(--dsw-alias-state-success-primary)}.oEvX-a_statDel{color:var(--dsw-alias-state-error-primary)}.oEvX-a_row:focus-visible,.oEvX-a_foldRow:focus-visible,.oEvX-a_file:focus-visible,.oEvX-a_expand:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){.oEvX-a_fileChevron{transition:none}}.oEvX-a_tab{min-width:0;height:100%;min-height:0;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);background:var(--dsw-alias-bg-base);flex-direction:column;display:flex}.oEvX-a_tabHeader{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:8px;min-height:36px;padding:0 8px 0 12px;display:flex}.oEvX-a_tabTitle{text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;overflow:hidden}.oEvX-a_tabBody{flex:1;min-height:0;overflow-y:auto}.oEvX-a_lineNo,.oEvX-a_fileStats{font-variant-numeric:tabular-nums}@media (pointer:coarse){.oEvX-a_file{min-height:44px}}.oEvX-a_row{position:relative}.oEvX-a_commentButton{width:16px;height:16px;font:700 12px/16px var(--ds-font-family-code,monospace);color:var(--dsw-alias-bg-base);background:var(--dsw-alias-state-business-primary);cursor:pointer;opacity:0;user-select:none;border:0;border-radius:4px;padding:0;position:absolute;top:1px;left:2px}.oEvX-a_row:hover .oEvX-a_commentButton,.oEvX-a_commentButton:focus-visible{opacity:1}.oEvX-a_commentButton:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:1px}@media (hover:none){.oEvX-a_commentButton{opacity:.6}}.oEvX-a_lineButton{width:16px;height:16px;font:700 12px/16px var(--ds-font-family-code,monospace);color:var(--dsw-alias-bg-base);background:var(--dsw-alias-state-business-primary);user-select:none;border:0;border-radius:4px;padding:0;position:absolute;top:1px;right:2px}.oEvX-a_lineButton:not(:focus-visible){opacity:0;pointer-events:none}.oEvX-a_foldMarker:focus-visible,.oEvX-a_lineButton:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}.oEvX-a_comments{border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);flex-direction:column;flex:none;align-items:flex-end;gap:6px;min-height:0;max-height:50%;padding:8px 10px;display:flex}.oEvX-a_commentList{flex-direction:column;align-self:stretch;gap:8px;min-height:0;padding:2px;display:flex;overflow-y:auto}.oEvX-a_comment{flex-direction:column;flex:none;gap:3px;display:flex}.oEvX-a_commentHead{align-items:center;gap:6px;display:flex}.oEvX-a_commentPlace{text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-primary);font:11px var(--ds-font-family-code,monospace);flex:1;overflow:hidden}.oEvX-a_commentQuote{border-left:2px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);font:11px/16px var(--ds-font-family-code,monospace);white-space:pre;text-overflow:ellipsis;padding-left:6px;overflow:hidden}.oEvX-a_comment .oEvX-a_commentText{height:38px;min-height:0}.oEvX-a_pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr);display:grid}.oEvX-a_pair .oEvX-a_row{min-width:0}.oEvX-a_pair .oEvX-a_row[data-side=left]{border-right:1px solid var(--dsw-alias-border-l1)}.oEvX-a_row[data-kind=none]{background:var(--dsw-alias-interactive-bg-hover)}.oEvX-a_hunkBar{font-family:var(--dsw-font-family);z-index:1;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);justify-content:flex-end;gap:6px;padding:3px 10px;display:flex;position:sticky;top:0}");
 		var diff_module_css_default = {
 			"comment": ["oEvX-a_comment"].join(" "),
 			"commentButton": ["oEvX-a_commentButton"].join(" "),
@@ -8113,6 +8117,7 @@ window.__ModuleLoader__.load({
 			"foldRow": ["oEvX-a_foldRow"].join(" "),
 			"hunkBar": ["oEvX-a_hunkBar"].join(" "),
 			"inlineChange": ["oEvX-a_inlineChange"].join(" "),
+			"lineButton": ["oEvX-a_lineButton"].join(" "),
 			"lineNo": ["oEvX-a_lineNo"].join(" "),
 			"metaText": ["oEvX-a_metaText"].join(" "),
 			"pair": ["oEvX-a_pair"].join(" "),
@@ -9537,6 +9542,16 @@ window.__ModuleLoader__.load({
 				}, rowKey);
 				const isLong = row.text.length > FOLD_THRESHOLD;
 				const isFolded = isLong && !expandedLines.has(rowKey);
+				const toggleLine = () => {
+					setExpandedLines((prev) => {
+						const next = new Set(prev);
+						if (next.has(rowKey)) next.delete(rowKey);
+						else next.add(rowKey);
+						return next;
+					});
+				};
+				const lineTabStop = isLong && !lineStops.has(side);
+				if (lineTabStop) lineStops.add(side);
 				const blockEntry = blockEntries.get(row) ?? false;
 				const preview = row.text.length > MAX_RENDERED_LINE_CHARS ? `${row.text.slice(0, isFolded ? FOLDED_PREVIEW_CHARS : MAX_RENDERED_LINE_CHARS)}…` : null;
 				return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
@@ -9544,14 +9559,7 @@ window.__ModuleLoader__.load({
 					"data-kind": row.kind,
 					"data-side": side,
 					"data-folded": isFolded ? "true" : void 0,
-					onClick: isLong ? () => {
-						setExpandedLines((prev) => {
-							const next = new Set(prev);
-							if (next.has(rowKey)) next.delete(rowKey);
-							else next.add(rowKey);
-							return next;
-						});
-					} : void 0,
+					onClick: isLong ? toggleLine : void 0,
 					title: isFolded ? preview ?? row.text : void 0,
 					children: [
 						comment !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
@@ -9566,6 +9574,19 @@ window.__ModuleLoader__.load({
 								pick(rows, index, event.shiftKey, side);
 							},
 							children: "+"
+						}),
+						isLong && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: diff_module_css_default.lineButton,
+							tabIndex: lineTabStop ? 0 : -1,
+							"data-side": side,
+							"aria-expanded": !isFolded,
+							"aria-label": `${t("diffLineWhole")} ${String((side === "left" ? row.oldLine : row.newLine) ?? row.oldLine ?? "")}`,
+							onClick: (event) => {
+								event.stopPropagation();
+								toggleLine();
+							},
+							children: isFolded ? "+" : "-"
 						}),
 						side !== "right" && number(row.oldLine),
 						side !== "left" && number(row.newLine),
@@ -9626,6 +9647,8 @@ window.__ModuleLoader__.load({
 			const firstHunk = segments.findIndex((segment) => segment.kind === "hunk");
 			let renderedRows = 0;
 			let hunkIndex = -1;
+			/** The columns whose first long line is rendered: its button is the Tab stop of the column. */
+			const lineStops = /* @__PURE__ */ new Set();
 			const renderSegment = (segment, segIndex) => {
 				if (segment.kind === "hunk") {
 					hunkIndex += 1;
@@ -9634,14 +9657,7 @@ window.__ModuleLoader__.load({
 					renderedRows += shown;
 					return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", { children: [!capped && hunkBar?.(hunkIndex), nodes] }, `hunk-${String(segIndex)}`);
 				}
-				if (foldFailed.has(segIndex)) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
-					className: diff_module_css_default.foldRow,
-					children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
-						className: diff_module_css_default.foldMarker,
-						title: t("changesContext"),
-						children: t("changesFoldUnavailable")
-					})
-				}, `fold-${String(segIndex)}`);
+				const failed = foldFailed.has(segIndex);
 				const resolvedRows = foldData.get(segIndex);
 				if (!((segment.rows !== void 0 || resolvedRows !== void 0 || resolveFold !== void 0) && segment.count >= 3)) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 					className: diff_module_css_default.foldRow,
@@ -9654,11 +9670,11 @@ window.__ModuleLoader__.load({
 				const loading = foldLoading.has(segIndex);
 				const isExpanded = expandedFolds.has(segIndex);
 				const revealed = segment.rows ?? resolvedRows;
-				return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					className: diff_module_css_default.foldRow,
-					"data-expandable": loading ? void 0 : "true",
+					"data-expandable": loading || failed ? void 0 : "true",
 					"data-expanded": isExpanded ? "true" : void 0,
-					onClick: loading ? void 0 : () => {
+					onClick: loading || failed ? void 0 : () => {
 						if (revealed !== void 0) {
 							setExpandedFolds((prev) => {
 								const next = new Set(prev);
@@ -9690,23 +9706,28 @@ window.__ModuleLoader__.load({
 							setFoldFailed((prev) => new Set(prev).add(segIndex));
 						});
 					},
-					children: isExpanded && revealed !== void 0 ? renderRows(revealed, segIndex).nodes : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+					children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+						type: "button",
 						className: diff_module_css_default.foldMarker,
 						title: t("changesContext"),
-						children: loading ? t("changesFoldLoading") : t("changesFold", { count: segment.count })
-					})
+						"aria-expanded": isExpanded,
+						"aria-disabled": loading || failed ? true : void 0,
+						children: failed ? t("changesFoldUnavailable") : loading ? t("changesFoldLoading") : t(isExpanded ? "changesFoldHide" : "changesFold", { count: segment.count })
+					}), isExpanded && revealed !== void 0 && renderRows(revealed, segIndex).nodes]
 				}, `fold-${String(segIndex)}`);
 			};
 			const moveFocus = (event) => {
 				const from = event.target;
+				const kind = [diff_module_css_default.commentButton, diff_module_css_default.lineButton].find((name) => name !== void 0 && from.classList.contains(name));
+				if (kind === void 0) return;
 				const { side } = from.dataset;
 				if (side !== void 0 && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
 					event.preventDefault();
-					from.closest(`.${diff_module_css_default.pair}`)?.querySelector(`button[data-side="${event.key === "ArrowLeft" ? "left" : "right"}"]`)?.focus();
+					from.closest(`.${diff_module_css_default.pair}`)?.querySelector(`.${kind}[data-side="${event.key === "ArrowLeft" ? "left" : "right"}"]`)?.focus();
 					return;
 				}
 				if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-				const buttons = [...event.currentTarget.querySelectorAll(`.${diff_module_css_default.commentButton}`)].filter((button) => button.dataset.side === side);
+				const buttons = [...event.currentTarget.querySelectorAll(`.${kind}`)].filter((button) => button.dataset.side === side);
 				const at = buttons.indexOf(from);
 				if (at === -1) return;
 				event.preventDefault();
@@ -9716,7 +9737,7 @@ window.__ModuleLoader__.load({
 			const hiddenRows = segments.reduce((sum, s) => sum + (s.kind === "hunk" ? s.rows.length : 0), 0) - renderedRows;
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: diff_module_css_default.rows,
-				onKeyDown: comment === void 0 ? void 0 : moveFocus,
+				onKeyDown: moveFocus,
 				children: [parts, hiddenRows > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ActionButton, {
 					size: "sm",
 					className: diff_module_css_default.expand,
@@ -19708,7 +19729,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region \0bundsh-css:src/client/explorer/explorer.module.css.mjs
-		collectStyle("@bundsh/sidebar/explorer.module.css", "._25kxVG_explorer{flex-direction:column;flex:1;min-height:0;display:flex}._25kxVG_explorerBody{flex:1;min-height:0;padding:4px 8px 8px;overflow:hidden auto}._25kxVG_explorerRow{box-sizing:border-box;width:100%;max-width:100%;height:28px;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);text-align:left;cursor:pointer;white-space:nowrap;animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);background:0 0;border:none;border-radius:4px;align-items:center;gap:6px;padding:0 8px;display:flex;position:relative}._25kxVG_explorerRow:hover{background:var(--dsw-alias-interactive-bg-hover)}._25kxVG_explorerRowSelected{background:var(--dsw-alias-interactive-bg-active)}._25kxVG_explorerRowSelected:before{content:\"\";background:var(--dsw-alias-state-business-primary);border-radius:1px;width:2px;position:absolute;top:4px;bottom:4px;left:0}._25kxVG_explorerGitName[data-git-tone=modified]{color:var(--dsw-alias-state-warn-primary)}._25kxVG_explorerGitName[data-git-tone=added],._25kxVG_explorerGitName[data-git-tone=untracked]{color:var(--dsw-alias-state-success-primary)}._25kxVG_explorerGitName[data-git-tone=deleted]{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerGitName[data-git-tone=renamed]{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerGitName[data-git-tone=copied]{color:var(--dsw-alias-state-success-primary)}._25kxVG_explorerGitName[data-git-tone=conflict]{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerDirChanged{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerRowRevealed{background:var(--dsw-alias-state-business-tertiary)}._25kxVG_explorerRowRevealed+._25kxVG_explorerRowRevealed{border-top-left-radius:0;border-top-right-radius:0}._25kxVG_explorerRowRevealedNext{border-bottom-right-radius:0;border-bottom-left-radius:0}._25kxVG_explorerDir{font:var(--dsw-font-xxs-strong-12)}._25kxVG_explorerHidden{opacity:.45}._25kxVG_explorerSymlink{color:var(--dsw-alias-label-tertiary);flex:none}._25kxVG_explorerBroken ._25kxVG_explorerName{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerName{text-overflow:ellipsis;white-space:nowrap;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;min-width:0;overflow:hidden}._25kxVG_explorerRenaming{cursor:text}._25kxVG_explorerRenameInput{box-sizing:border-box;border:1px solid var(--dsw-alias-state-business-primary);background:var(--dsw-alias-bg-layer-1);min-width:0;height:22px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:3px;flex:auto;padding:0 6px}._25kxVG_explorerRenameInput:focus{border-color:var(--dsw-alias-state-business-primary);outline:none}._25kxVG_explorerActionError{box-sizing:border-box;border:1px solid var(--dsw-alias-state-error-primary);background:var(--dsw-alias-bg-layer-1);border-radius:8px;align-items:flex-start;gap:6px;width:100%;margin-bottom:4px;padding:6px 8px;display:flex}._25kxVG_explorerActionErrorText{overflow-wrap:anywhere;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-state-error-primary);flex:auto}._25kxVG_explorerSelectionBar{z-index:1;box-sizing:border-box;background:var(--dsw-alias-bg-layer-2);border-radius:4px;align-items:center;gap:6px;width:100%;min-height:28px;margin-top:4px;padding:2px 8px;display:flex;position:sticky;bottom:0}._25kxVG_explorerSelectionText{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-secondary);flex:auto;overflow:hidden}._25kxVG_explorerSelectionActions{flex-wrap:wrap;flex:none;justify-content:flex-end;gap:4px;max-width:72%;display:flex}._25kxVG_explorerAppIcon{object-fit:contain;width:14px;height:14px;display:block}._25kxVG_explorerHiddenPane{display:none}._25kxVG_explorerRef,._25kxVG_explorerCopied{margin-left:auto}._25kxVG_explorerRef{border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);height:20px;color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxxs-strong-11);cursor:pointer;border-radius:999px;flex:none;align-items:center;padding:0 8px;display:none}._25kxVG_explorerRef:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}._25kxVG_explorerRow:hover ._25kxVG_explorerRef,._25kxVG_explorerRow:focus-within ._25kxVG_explorerRef{display:inline-flex}._25kxVG_explorerCopied{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);flex:none}._25kxVG_explorerAction{color:var(--dsw-alias-label-tertiary);display:none}._25kxVG_explorerRow:hover ._25kxVG_explorerAction,._25kxVG_explorerRow:focus-within ._25kxVG_explorerAction{display:inline-flex}._25kxVG_explorerError{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-state-error-primary);cursor:default}@keyframes _25kxVG_dsh-row-in{0%{opacity:0}}._25kxVG_explorerEmpty{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);text-align:center;padding:16px}._25kxVG_explorerRowDropTarget{background:var(--dsw-alias-interactive-bg-hover-accent);outline:1px dashed var(--dsw-alias-state-business-primary);outline-offset:-1px}._25kxVG_editorTreePanel{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;position:relative}._25kxVG_editorTreePanelFull{flex:1}._25kxVG_editorTreeSearch{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:6px;padding:6px 8px;display:flex}[data-dsh-native-tab-host] ._25kxVG_editorTreeSearch{box-sizing:border-box;border-bottom:.5px solid var(--dsw-alias-border-l3);height:38px;padding:0 8px}._25kxVG_editorSearchInput{border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);min-width:0;height:26px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:6px;flex:1;padding:0 10px}._25kxVG_editorSearchInput:focus{border-color:var(--dsw-alias-border-l2);outline:none}._25kxVG_editorSearchHint{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);padding:8px 12px}._25kxVG_editorSearchResult{box-sizing:border-box;width:100%;height:28px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);text-align:left;cursor:pointer;background:0 0;border:none;border-radius:4px;align-items:center;gap:6px;padding:0 8px;line-height:28px;display:flex;overflow:hidden}._25kxVG_editorSearchResultDir{color:var(--dsw-alias-label-secondary)}._25kxVG_editorSearchResultLabel{text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow:hidden}._25kxVG_editorSearchResult:hover{background:var(--dsw-alias-interactive-bg-hover)}._25kxVG_uploadDropMask{z-index:1001;pointer-events:none;background:color-mix(in srgb, var(--dsw-alias-bg-base) 62%, transparent);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);position:fixed;inset:0}._25kxVG_uploadDropZone{z-index:1002;pointer-events:none;border:2px dashed var(--dsw-alias-border-l2);background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 4%, transparent);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);border-radius:8px;justify-content:center;align-items:flex-start;padding:12px;display:flex;position:fixed}._25kxVG_uploadDropHero{flex-direction:column;align-items:center;gap:8px;max-width:100%;padding-top:8px;display:flex}._25kxVG_uploadDropZonePill{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);max-width:100%;height:28px;box-shadow:var(--dsw-shadow-lv2);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxxs-11);border-radius:999px;align-items:center;gap:6px;padding:0 12px;display:flex}._25kxVG_uploadDropZoneText{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}._25kxVG_uploadDropChatHint{z-index:1003;pointer-events:none;animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);justify-content:center;align-items:center;padding:24px;display:flex;position:fixed;top:0;bottom:0;left:0}._25kxVG_uploadDropChatCard{text-align:center;max-width:100%;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);flex-direction:column;align-items:center;gap:10px;display:flex}._25kxVG_uploadOverlay{z-index:30;background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);justify-content:center;align-items:center;display:flex;position:absolute;inset:0}._25kxVG_uploadOverlayCard{border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);min-width:240px;max-width:min(420px,100% - 48px);box-shadow:var(--dsw-shadow-lv3);border-radius:8px;flex-direction:column;gap:10px;padding:16px;display:flex}._25kxVG_uploadOverlayTitle{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);align-items:center;gap:6px;display:flex}._25kxVG_uploadOverlayTitle>svg{flex:none}._25kxVG_uploadOverlayTitle>span{white-space:nowrap;text-overflow:ellipsis;min-width:0;overflow:hidden}._25kxVG_uploadOverlayProgress{background:var(--dsw-alias-border-l2);border-radius:3px;height:6px;overflow:hidden}._25kxVG_uploadOverlayProgressFill{background:var(--dsw-alias-interactive-bg-hover-accent);height:100%;transition:width .15s var(--ds-ease-in-out);border-radius:3px}._25kxVG_uploadOverlayStatus{min-height:1em;font:var(--dsw-font-xxxs-11);font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}._25kxVG_uploadOverlayCancel{border:1px solid var(--dsw-alias-border-l2);height:28px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);cursor:pointer;background:0 0;border-radius:4px;align-self:flex-end;padding:0 12px}._25kxVG_uploadOverlayCancel:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l2)}._25kxVG_uploadOverlayCancel:disabled{opacity:.4;cursor:default}._25kxVG_openWithLabel{align-items:center;gap:8px;width:100%;min-width:0;display:flex}._25kxVG_openWithName{text-overflow:ellipsis;white-space:nowrap;flex:auto;min-width:0;overflow:hidden}._25kxVG_openWithPin{width:16px;height:16px;color:var(--dsw-alias-label-tertiary);cursor:pointer;border-radius:5px;flex:none;justify-content:center;align-items:center;display:inline-flex}._25kxVG_openWithPin:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}._25kxVG_openWithPinActive{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerRow:focus-visible,._25kxVG_explorerRef:focus-visible{outline:2px solid var(--dsw-alias-interactive-bg-hover-accent);outline-offset:-1px}@media (prefers-reduced-motion:reduce){._25kxVG_explorerRow{transition:none;animation:none}}");
+		collectStyle("@bundsh/sidebar/explorer.module.css", "._25kxVG_explorer{flex-direction:column;flex:1;min-height:0;display:flex}._25kxVG_explorerBody{flex:1;min-height:0;padding:4px 8px 8px;scroll-padding-bottom:36px;overflow:hidden auto}._25kxVG_explorerRow{box-sizing:border-box;width:100%;max-width:100%;height:28px;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-primary);text-align:left;cursor:pointer;white-space:nowrap;animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);background:0 0;border:none;border-radius:4px;align-items:center;gap:6px;padding:0 8px;display:flex;position:relative}._25kxVG_explorerRow:hover{background:var(--dsw-alias-interactive-bg-hover)}._25kxVG_explorerRowSelected{background:var(--dsw-alias-interactive-bg-active)}._25kxVG_explorerRowSelected:before{content:\"\";background:var(--dsw-alias-state-business-primary);border-radius:1px;width:2px;position:absolute;top:4px;bottom:4px;left:0}._25kxVG_explorerGitName[data-git-tone=modified]{color:var(--dsw-alias-state-warn-primary)}._25kxVG_explorerGitName[data-git-tone=added],._25kxVG_explorerGitName[data-git-tone=untracked]{color:var(--dsw-alias-state-success-primary)}._25kxVG_explorerGitName[data-git-tone=deleted]{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerGitName[data-git-tone=renamed]{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerGitName[data-git-tone=copied]{color:var(--dsw-alias-state-success-primary)}._25kxVG_explorerGitName[data-git-tone=conflict]{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerDirChanged{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerRowRevealed{background:var(--dsw-alias-state-business-tertiary)}._25kxVG_explorerRowRevealed+._25kxVG_explorerRowRevealed{border-top-left-radius:0;border-top-right-radius:0}._25kxVG_explorerRowRevealedNext{border-bottom-right-radius:0;border-bottom-left-radius:0}._25kxVG_explorerDir{font:var(--dsw-font-xxs-strong-12)}._25kxVG_explorerHidden{opacity:.45}._25kxVG_explorerSymlink{color:var(--dsw-alias-label-tertiary);flex:none}._25kxVG_explorerBroken ._25kxVG_explorerName{color:var(--dsw-alias-state-error-primary)}._25kxVG_explorerName{text-overflow:ellipsis;white-space:nowrap;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;min-width:0;overflow:hidden}._25kxVG_explorerRenaming{cursor:text}._25kxVG_explorerRenameInput{box-sizing:border-box;border:1px solid var(--dsw-alias-state-business-primary);background:var(--dsw-alias-bg-layer-1);min-width:0;height:22px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:3px;flex:auto;padding:0 6px}._25kxVG_explorerRenameInput:focus{border-color:var(--dsw-alias-state-business-primary);outline:none}._25kxVG_explorerActionError{box-sizing:border-box;border:1px solid var(--dsw-alias-state-error-primary);background:var(--dsw-alias-bg-layer-1);border-radius:8px;align-items:flex-start;gap:6px;width:100%;margin-bottom:4px;padding:6px 8px;display:flex}._25kxVG_explorerActionErrorText{overflow-wrap:anywhere;min-width:0;font:var(--dsw-font-xxs-12);color:var(--dsw-alias-state-error-primary);flex:auto}._25kxVG_explorerSelectionBar{z-index:1;box-sizing:border-box;background:var(--dsw-alias-bg-layer-2);border-radius:4px;align-items:center;gap:6px;width:100%;min-height:28px;margin-top:4px;padding:2px 8px;display:flex;position:sticky;bottom:0}._25kxVG_explorerSelectionText{text-overflow:ellipsis;white-space:nowrap;min-width:0;font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-secondary);flex:auto;overflow:hidden}._25kxVG_explorerSelectionActions{flex-wrap:wrap;flex:none;justify-content:flex-end;gap:4px;max-width:72%;display:flex}._25kxVG_explorerAppIcon{object-fit:contain;width:14px;height:14px;display:block}._25kxVG_explorerHiddenPane{display:none}._25kxVG_explorerRef,._25kxVG_explorerCopied{margin-left:auto}._25kxVG_explorerRef{border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);height:20px;color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxxs-strong-11);cursor:pointer;border-radius:999px;flex:none;align-items:center;padding:0 8px;display:none}._25kxVG_explorerRef:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}._25kxVG_explorerRow:hover ._25kxVG_explorerRef,._25kxVG_explorerRow:focus-within ._25kxVG_explorerRef{display:inline-flex}._25kxVG_explorerCopied{font:var(--dsw-font-xxxs-11);color:var(--dsw-alias-label-tertiary);flex:none}._25kxVG_explorerAction{color:var(--dsw-alias-label-tertiary);display:none}._25kxVG_explorerRow:hover ._25kxVG_explorerAction,._25kxVG_explorerRow:focus-within ._25kxVG_explorerAction{display:inline-flex}._25kxVG_explorerMenuButton{color:var(--dsw-alias-label-tertiary);display:none}._25kxVG_explorerRow:focus-visible ._25kxVG_explorerMenuButton{display:inline-flex}@media (hover:hover){._25kxVG_explorerRow:hover ._25kxVG_explorerMenuButton{display:inline-flex}}._25kxVG_explorerError{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-state-error-primary);cursor:default}@keyframes _25kxVG_dsh-row-in{0%{opacity:0}}._25kxVG_explorerEmpty{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);text-align:center;padding:16px}._25kxVG_explorerRowDropTarget{background:var(--dsw-alias-interactive-bg-hover-accent);outline:1px dashed var(--dsw-alias-state-business-primary);outline-offset:-1px}._25kxVG_editorTreePanel{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;position:relative}._25kxVG_editorTreePanelFull{flex:1}._25kxVG_editorTreeSearch{border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;align-items:center;gap:6px;padding:6px 8px;display:flex}[data-dsh-native-tab-host] ._25kxVG_editorTreeSearch{box-sizing:border-box;border-bottom:.5px solid var(--dsw-alias-border-l3);height:38px;padding:0 8px}._25kxVG_editorSearchInput{border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);min-width:0;height:26px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);border-radius:6px;flex:1;padding:0 10px}._25kxVG_editorSearchInput:focus{border-color:var(--dsw-alias-border-l2);outline:none}._25kxVG_editorSearchHint{font:var(--dsw-font-xxs-12);color:var(--dsw-alias-label-tertiary);padding:8px 12px}._25kxVG_editorSearchResult{box-sizing:border-box;width:100%;height:28px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);text-align:left;cursor:pointer;background:0 0;border:none;border-radius:4px;align-items:center;gap:6px;padding:0 8px;line-height:28px;display:flex;overflow:hidden}._25kxVG_editorSearchResultDir{color:var(--dsw-alias-label-secondary)}._25kxVG_editorSearchResultLabel{text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow:hidden}._25kxVG_editorSearchResult:hover{background:var(--dsw-alias-interactive-bg-hover)}._25kxVG_uploadDropMask{z-index:1001;pointer-events:none;background:color-mix(in srgb, var(--dsw-alias-bg-base) 62%, transparent);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);position:fixed;inset:0}._25kxVG_uploadDropZone{z-index:1002;pointer-events:none;border:2px dashed var(--dsw-alias-border-l2);background:color-mix(in srgb, var(--dsw-alias-state-business-primary) 4%, transparent);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);border-radius:8px;justify-content:center;align-items:flex-start;padding:12px;display:flex;position:fixed}._25kxVG_uploadDropHero{flex-direction:column;align-items:center;gap:8px;max-width:100%;padding-top:8px;display:flex}._25kxVG_uploadDropZonePill{box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);max-width:100%;height:28px;box-shadow:var(--dsw-shadow-lv2);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxxs-11);border-radius:999px;align-items:center;gap:6px;padding:0 12px;display:flex}._25kxVG_uploadDropZoneText{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}._25kxVG_uploadDropChatHint{z-index:1003;pointer-events:none;animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);justify-content:center;align-items:center;padding:24px;display:flex;position:fixed;top:0;bottom:0;left:0}._25kxVG_uploadDropChatCard{text-align:center;max-width:100%;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);flex-direction:column;align-items:center;gap:10px;display:flex}._25kxVG_uploadOverlay{z-index:30;background:var(--dsw-alias-bg-mask-1);backdrop-filter:var(--dsw-mask-blur);animation:_25kxVG_dsh-row-in .15s var(--ds-ease-in-out);justify-content:center;align-items:center;display:flex;position:absolute;inset:0}._25kxVG_uploadOverlayCard{border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);min-width:240px;max-width:min(420px,100% - 48px);box-shadow:var(--dsw-shadow-lv3);border-radius:8px;flex-direction:column;gap:10px;padding:16px;display:flex}._25kxVG_uploadOverlayTitle{font:var(--dsw-font-xxs-strong-12);color:var(--dsw-alias-label-primary);align-items:center;gap:6px;display:flex}._25kxVG_uploadOverlayTitle>svg{flex:none}._25kxVG_uploadOverlayTitle>span{white-space:nowrap;text-overflow:ellipsis;min-width:0;overflow:hidden}._25kxVG_uploadOverlayProgress{background:var(--dsw-alias-border-l2);border-radius:3px;height:6px;overflow:hidden}._25kxVG_uploadOverlayProgressFill{background:var(--dsw-alias-interactive-bg-hover-accent);height:100%;transition:width .15s var(--ds-ease-in-out);border-radius:3px}._25kxVG_uploadOverlayStatus{min-height:1em;font:var(--dsw-font-xxxs-11);font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}._25kxVG_uploadOverlayCancel{border:1px solid var(--dsw-alias-border-l2);height:28px;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-strong-12);cursor:pointer;background:0 0;border-radius:4px;align-self:flex-end;padding:0 12px}._25kxVG_uploadOverlayCancel:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l2)}._25kxVG_uploadOverlayCancel:disabled{opacity:.4;cursor:default}._25kxVG_openWithLabel{align-items:center;gap:8px;width:100%;min-width:0;display:flex}._25kxVG_openWithName{text-overflow:ellipsis;white-space:nowrap;flex:auto;min-width:0;overflow:hidden}._25kxVG_openWithPin{width:16px;height:16px;color:var(--dsw-alias-label-tertiary);cursor:pointer;border-radius:5px;flex:none;justify-content:center;align-items:center;display:inline-flex}._25kxVG_openWithPin:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}._25kxVG_openWithPinActive{color:var(--dsw-alias-state-business-primary)}._25kxVG_explorerRow:focus-visible,._25kxVG_explorerRef:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-1px}@media (prefers-reduced-motion:reduce){._25kxVG_explorerRow{transition:none;animation:none}}");
 		var explorer_module_css_default = {
 			"dsh-row-in": ["_25kxVG_dsh-row-in"].join(" "),
 			"editorSearchHint": ["_25kxVG_editorSearchHint"].join(" "),
@@ -19734,6 +19755,7 @@ window.__ModuleLoader__.load({
 			"explorerGitName": ["_25kxVG_explorerGitName"].join(" "),
 			"explorerHidden": ["_25kxVG_explorerHidden"].join(" "),
 			"explorerHiddenPane": ["_25kxVG_explorerHiddenPane"].join(" "),
+			"explorerMenuButton": ["_25kxVG_explorerMenuButton"].join(" "),
 			"explorerName": ["_25kxVG_explorerName"].join(" "),
 			"explorerRef": ["_25kxVG_explorerRef"].join(" "),
 			"explorerRenameInput": ["_25kxVG_explorerRenameInput"].join(" "),
@@ -20277,6 +20299,11 @@ window.__ModuleLoader__.load({
 		* per-row booleans, so a copy flash, a drag target or a selection change only
 		* re-renders the rows it touches — not the whole tree.
 		*
+		* Keyboard (the WAI-ARIA tree pattern): one row is the Tab stop, the arrows,
+		* Home and End move between rows, Right and Left open and close a folder or go
+		* into and out of it, Enter activates, Shift+F10 opens the row menu. The
+		* buttons in a row are for the pointer, so everything they do is in that menu.
+		*
 		* Uploads start here (drag-drop or the context menu picker) but run in the
 		* caller: every request is reported through `onUploadRequest(dir, items)`
 		* (VSCode semantics — a drop on a file row targets its parent directory),
@@ -20285,6 +20312,24 @@ window.__ModuleLoader__.load({
 		const LONG_PRESS_MS = 480;
 		const LONG_PRESS_SLOP_PX = 10;
 		const LONG_PRESS_CLICK_MS = 800;
+		/** The row that shows `path`, or else the nearest folder above it that has one. */
+		function nearestRow({ rows, rowOf }, path) {
+			for (let at = path;;) {
+				const row = rowOf.get(at);
+				if (row !== void 0) return row;
+				const up = parentOf(at);
+				if (up === at) return rows[0]?.path;
+				at = up;
+			}
+		}
+		/** Where the focus goes when `removed` and all below it are gone: to the next row of that folder, or the one above. */
+		function rowAfterRemoval({ rows }, removed) {
+			const gone = (path) => removed.some((prefix) => path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}\\`));
+			const first = rows.findIndex((row) => gone(row.path));
+			if (first === -1) return removed[0] === void 0 ? void 0 : parentOf(removed[0]);
+			const parent = rows[first].parent;
+			return (rows.slice(first + 1).find((row) => row.parent === parent && !gone(row.path)) ?? rows[first - 1])?.path;
+		}
 		/** Root label: the last path segment (mirror of the host rootLabel). */
 		function baseName(path) {
 			const trimmed = path.replace(/[\\/]+$/, "");
@@ -20302,6 +20347,10 @@ window.__ModuleLoader__.load({
 		*/
 		function joinChild(dir, name) {
 			return `${dir.replace(/[\\/]+$/, "")}/${name}`;
+		}
+		/** The same path as the host lists it, with the separator of its own system. */
+		function childOf(dir, name) {
+			return `${dir.replace(/[\\/]+$/, "")}${dir.includes("\\") ? "\\" : "/"}${name}`;
 		}
 		/**
 		* Client-side collision guard for the inline new-file editor: the typed name
@@ -20415,8 +20464,23 @@ window.__ModuleLoader__.load({
 				}
 			});
 		}
+		/** The visible way to a row's menu. Not a Tab stop: the row itself has Shift+F10. */
+		function RowMenuButton(props) {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconButton, {
+				size: "xs",
+				className: explorer_module_css_default.explorerMenuButton,
+				tabIndex: -1,
+				"aria-haspopup": "menu",
+				label: t("gitMoreActions"),
+				icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconEllipsisOutlineRegular, { size: 14 }),
+				onClick: (event) => {
+					event.stopPropagation();
+					props.actions.menuButton(event, props.path, props.isDir);
+				}
+			});
+		}
 		const FileRow = (0, react.memo)((props) => {
-			const { entry, depth, iconsVersion, service, selected, revealed, revealedNext, dropTarget, copied, gitTone, gitLetter, fileActions, root, sessionId, actions } = props;
+			const { entry, depth, tabStop, iconsVersion, service, selected, revealed, revealedNext, dropTarget, copied, gitTone, gitLetter, fileActions, root, sessionId, actions } = props;
 			const icon = service !== void 0 ? service.fileIcon(entry.path, 14) : builtinFileIcon(entry.path, 14);
 			const rowButtons = applicableFileActions(fileActions, {
 				path: entry.path,
@@ -20425,13 +20489,16 @@ window.__ModuleLoader__.load({
 				isDir: false
 			}, { hoverOnly: true }).filter((action) => action.icon !== void 0);
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-				role: "button",
-				tabIndex: 0,
+				role: "treeitem",
+				tabIndex: tabStop ? 0 : -1,
+				"aria-level": depth + 1,
+				"aria-label": gitTone === void 0 ? entry.name : `${entry.name}, ${gitToneLabel(gitTone)}`,
+				"data-dsh-tree-path": entry.path,
 				className: clsx(explorer_module_css_default.explorerRow, entry.hidden && explorer_module_css_default.explorerHidden, entry.broken && explorer_module_css_default.explorerBroken, selected && explorer_module_css_default.explorerRowSelected, dropTarget && explorer_module_css_default.explorerRowDropTarget, revealed && explorer_module_css_default.explorerRowRevealed, revealed && revealedNext && explorer_module_css_default.explorerRowRevealedNext),
 				"data-dsh-revealed": revealed ? "true" : void 0,
 				"data-dsh-revealed-next": revealed && revealedNext ? "true" : void 0,
 				"data-dsh-selected": selected ? "true" : void 0,
-				"aria-pressed": selected,
+				"aria-selected": selected,
 				style: { paddingLeft: depth * 22 + 6 },
 				title: entry.broken ? `${entry.path} — ${t("brokenSymlink")}` : entry.path,
 				onClick: (event) => {
@@ -20439,10 +20506,7 @@ window.__ModuleLoader__.load({
 					actions.activate(event, entry.path, false);
 				},
 				onKeyDown: (event) => {
-					if (event.key === "Enter" || event.key === " ") {
-						event.preventDefault();
-						actions.activate(event, entry.path, false);
-					}
+					actions.keyDown(event, entry.path, false, entry.path);
 				},
 				onDragOver: (event) => {
 					actions.dragOver(event, parentOf(entry.path));
@@ -20487,6 +20551,7 @@ window.__ModuleLoader__.load({
 					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 						type: "button",
 						className: explorer_module_css_default.explorerRef,
+						tabIndex: -1,
 						"aria-label": t("referenceFile"),
 						title: t("referenceFile"),
 						onClick: (event) => {
@@ -20498,6 +20563,7 @@ window.__ModuleLoader__.load({
 					rowButtons.map((action) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(IconButton, {
 						size: "xs",
 						className: explorer_module_css_default.explorerAction,
+						tabIndex: -1,
 						label: actionLabelOf(action),
 						title: actionLabelOf(action),
 						icon: actionIconOf(action, 14),
@@ -20505,22 +20571,32 @@ window.__ModuleLoader__.load({
 							event.stopPropagation();
 							actions.fileAction(action.id, entry.path, false);
 						}
-					}, action.id))
+					}, action.id)),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowMenuButton, {
+						path: entry.path,
+						isDir: false,
+						actions
+					})
 				]
 			});
 		});
 		const DirRow = (0, react.memo)((props) => {
-			const { entry, chain, depth, expanded, iconsVersion, service, selected, revealed, revealedNext, dropTarget, gitChanged, copied, actions } = props;
+			const { entry, chain, depth, tabStop, expanded, iconsVersion, service, selected, revealed, revealedNext, dropTarget, gitChanged, copied, actions } = props;
 			const target = chain[chain.length - 1];
+			const label = chain.map((link) => link.name).join("/");
 			const icon = service !== void 0 ? service.folderIcon(target.path, expanded, 14) : builtinFolderIcon(14);
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-				role: "button",
-				tabIndex: 0,
+				role: "treeitem",
+				tabIndex: tabStop ? 0 : -1,
+				"aria-level": depth + 1,
+				"aria-expanded": expanded,
+				"aria-label": label,
+				"data-dsh-tree-path": entry.path,
 				className: clsx(explorer_module_css_default.explorerRow, explorer_module_css_default.explorerDir, entry.hidden && explorer_module_css_default.explorerHidden, selected && explorer_module_css_default.explorerRowSelected, dropTarget && explorer_module_css_default.explorerRowDropTarget, revealed && explorer_module_css_default.explorerRowRevealed, revealed && revealedNext && explorer_module_css_default.explorerRowRevealedNext),
 				"data-dsh-revealed": revealed ? "true" : void 0,
 				"data-dsh-revealed-next": revealed && revealedNext ? "true" : void 0,
 				"data-dsh-selected": selected ? "true" : void 0,
-				"aria-pressed": selected,
+				"aria-selected": selected,
 				style: { paddingLeft: depth * 22 + 6 },
 				title: target.path,
 				onClick: (event) => {
@@ -20528,10 +20604,7 @@ window.__ModuleLoader__.load({
 					actions.activate(event, entry.path, true, chain);
 				},
 				onKeyDown: (event) => {
-					if (event.key === "Enter" || event.key === " ") {
-						event.preventDefault();
-						actions.activate(event, entry.path, true, chain);
-					}
+					actions.keyDown(event, entry.path, true, target.path, chain);
 				},
 				onDragOver: (event) => {
 					actions.dragOver(event, target.path);
@@ -20558,7 +20631,7 @@ window.__ModuleLoader__.load({
 					icon,
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 						className: clsx(explorer_module_css_default.explorerName, gitChanged && explorer_module_css_default.explorerDirChanged),
-						children: chain.length > 1 ? chain.map((link) => link.name).join("/") : entry.name
+						children: label
 					}),
 					entry.isSymlink && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconLinkOutlineRegular, {
 						size: 12,
@@ -20570,6 +20643,7 @@ window.__ModuleLoader__.load({
 					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 						type: "button",
 						className: explorer_module_css_default.explorerRef,
+						tabIndex: -1,
 						"aria-label": t("referenceFile"),
 						title: t("referenceFile"),
 						onClick: (event) => {
@@ -20577,14 +20651,28 @@ window.__ModuleLoader__.load({
 							actions.reference(target.path, true);
 						},
 						children: t("referenceFile")
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowMenuButton, {
+						path: target.path,
+						isDir: true,
+						actions
 					})
 				]
 			});
 		});
 		const RootRow = (0, react.memo)((props) => {
-			const { path, iconsVersion, service, dropTarget, gitChanged, copied, actions } = props;
+			const { path, tabStop, iconsVersion, service, dropTarget, gitChanged, copied, actions } = props;
 			const icon = service !== void 0 ? service.folderIcon(path, true, 14) : builtinFolderIcon(14);
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				role: "treeitem",
+				tabIndex: tabStop ? 0 : -1,
+				"aria-level": 1,
+				"aria-expanded": true,
+				"aria-label": baseName(path),
+				"data-dsh-tree-path": path,
+				onKeyDown: (event) => {
+					actions.keyDown(event, path, true, path);
+				},
 				className: clsx(explorer_module_css_default.explorerRow, dropTarget && explorer_module_css_default.explorerRowDropTarget),
 				style: { paddingLeft: 6 },
 				title: path,
@@ -20621,6 +20709,7 @@ window.__ModuleLoader__.load({
 					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 						type: "button",
 						className: explorer_module_css_default.explorerRef,
+						tabIndex: -1,
 						"aria-label": t("referenceFile"),
 						title: t("referenceFile"),
 						onClick: (event) => {
@@ -20628,6 +20717,11 @@ window.__ModuleLoader__.load({
 							actions.reference(path, true);
 						},
 						children: t("referenceFile")
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)(RowMenuButton, {
+						path,
+						isDir: true,
+						actions
 					})
 				]
 			});
@@ -20699,7 +20793,11 @@ window.__ModuleLoader__.load({
 			const generationRef = (0, react.useRef)(0);
 			/** The row whose path was just copied ("copied" label replaces its button). */
 			const [copiedPath, setCopiedPath] = (0, react.useState)(null);
-			/** Open context menu: the row path (and whether it is a directory) plus the cursor position. */
+			/**
+			* Open context menu: the row path (and whether it is a directory) plus the
+			* cursor position. `fromRow`: opened by a key or the row's button, so the
+			* menu takes the focus and gives it back to the row.
+			*/
 			const [rowMenu, setRowMenu] = (0, react.useState)(null);
 			const rowMenuRef = (0, react.useRef)(rowMenu);
 			rowMenuRef.current = rowMenu;
@@ -21014,8 +21112,9 @@ window.__ModuleLoader__.load({
 			/** Client-side twin of the server's name rule (the server re-validates). */
 			const validName = (name) => name !== "" && name !== "." && name !== ".." && !name.includes("/") && !name.includes("\\");
 			/** Commit the inline rename: trim, no-op guard, then fs.rename + settle. */
-			const commitRename = (path, raw) => {
+			const commitRename = (path, raw, byKey = false) => {
 				setRenaming(null);
+				if (byKey) wantedRowRef.current = path;
 				const name = raw.trim();
 				if (cwd === void 0 || name === baseName(path) || !validName(name)) {
 					if (name !== baseName(path) && !validName(name)) setActionError(t("renameInvalid"));
@@ -21026,6 +21125,7 @@ window.__ModuleLoader__.load({
 					cwd
 				}, path, name).then((result) => {
 					setActionError(null);
+					if (byKey) wantRow(path.slice(0, path.length - baseName(path).length) + name, path);
 					pruneTree(path);
 					onPathRenamed?.(path, result.path);
 				}).catch((error) => {
@@ -21104,6 +21204,40 @@ window.__ModuleLoader__.load({
 					}, COPIED_MS);
 				});
 			}, []);
+			const treeRef = (0, react.useRef)(null);
+			/** The row that last had the focus: it, or what is left of its folder, is the Tab stop. */
+			const [focusedPath, setFocusedPath] = (0, react.useState)(null);
+			/** The rows on screen for the stable callbacks (see the memo that builds it). */
+			const treeRowsRef = (0, react.useRef)({
+				rows: [],
+				rowOf: /* @__PURE__ */ new Map()
+			});
+			/** A row to focus once it is there: a new or renamed one has to be listed first. */
+			const wantedRowRef = (0, react.useRef)(null);
+			const rowElement = (0, react.useCallback)((path) => {
+				const row = nearestRow(treeRowsRef.current, path);
+				return [...treeRef.current?.querySelectorAll("[data-dsh-tree-path]") ?? []].find((element) => element.dataset.dshTreePath === row);
+			}, []);
+			/** Ask for a row, unless the user has gone elsewhere since the change of `from` began. */
+			const wantRow = (0, react.useCallback)((path, from) => {
+				const active = document.activeElement;
+				if (active === null || active === document.body || active === rowElement(from) || bodyRef.current?.contains(active) === true && active.closest("[role=\"toolbar\"]") !== null) wantedRowRef.current = path;
+			}, [rowElement]);
+			(0, react.useLayoutEffect)(() => {
+				const wanted = wantedRowRef.current;
+				if (wanted === null) return;
+				const active = document.activeElement;
+				const lost = active === null || active === document.body;
+				if (!lost && (bodyRef.current?.contains(active) !== true || active.matches("input"))) {
+					wantedRowRef.current = null;
+					return;
+				}
+				const level = dataRef.current[parentOf(wanted)];
+				const settled = level?.entries !== void 0 || level?.error !== void 0;
+				if (!treeRowsRef.current.rowOf.has(wanted) && !(lost && settled)) return;
+				wantedRowRef.current = null;
+				rowElement(wanted)?.focus();
+			});
 			/** The selection's mirror for the stable callbacks (state itself re-renders). */
 			const selectedRef = (0, react.useRef)(selected);
 			/** Path → whether the row is a directory (the delete callback needs it). */
@@ -21177,6 +21311,8 @@ window.__ModuleLoader__.load({
 				clearSelection();
 				anchorRef.current = null;
 				kindRef.current.clear();
+				setFocusedPath(null);
+				wantedRowRef.current = null;
 				setRowMenu(null);
 				setApps(null);
 				setCopiedPath(null);
@@ -21217,6 +21353,8 @@ window.__ModuleLoader__.load({
 				api.fsRemove(target.scope, target.path).then(() => {
 					if (generation !== scopeGenRef.current) return;
 					setActionError(null);
+					const next = rowAfterRemoval(treeRowsRef.current, [target.path]);
+					if (next !== void 0) wantRow(next, target.path);
 					pruneTree(target.path);
 					onPathDeleted?.(target.path, target.isDir);
 					anchorRef.current = null;
@@ -21226,6 +21364,11 @@ window.__ModuleLoader__.load({
 					setActionError(error instanceof Error ? error.message : String(error));
 				});
 			};
+			const toggleDir = (0, react.useCallback)((path, chain) => {
+				const links = chain !== void 0 && chain.length > 0 ? chain.map((link) => link.path) : [path];
+				const open = links.some((link) => expandedSetRef.current.has(link));
+				for (const link of links) if (expandedSetRef.current.has(link) === open) propsRef.current.onToggle(link);
+			}, []);
 			const handleActivate = (0, react.useCallback)((event, path, isDir, chain) => {
 				if (event.ctrlKey || event.metaKey) {
 					toggleSelect(path, isDir);
@@ -21240,12 +21383,11 @@ window.__ModuleLoader__.load({
 					propsRef.current.onOpenFile(path);
 					return;
 				}
-				const links = chain !== void 0 && chain.length > 0 ? chain.map((link) => link.path) : [path];
-				const open = links.some((link) => expandedSetRef.current.has(link));
-				for (const link of links) if (expandedSetRef.current.has(link) === open) propsRef.current.onToggle(link);
+				toggleDir(path, chain);
 			}, [
 				clearSelection,
 				selectRange,
+				toggleDir,
 				toggleSelect
 			]);
 			/**
@@ -21253,7 +21395,7 @@ window.__ModuleLoader__.load({
 			* kind and a point. Right-click and long-press both come through here, so
 			* the two entry points can never drift apart.
 			*/
-			const openRowMenuAt = (0, react.useCallback)((path, isDir, x, y) => {
+			const openRowMenuAt = (0, react.useCallback)((path, isDir, x, y, fromRow = false) => {
 				if (!selectedRef.current.has(path)) {
 					anchorRef.current = path;
 					kindRef.current.set(path, isDir);
@@ -21263,14 +21405,90 @@ window.__ModuleLoader__.load({
 					path,
 					isDir,
 					x,
-					y
+					y,
+					fromRow
 				});
 			}, [setSelection]);
+			/** The row that gets the focus back when the menu closes. The pointer keeps the engine's own way. */
+			const menuRowRef = (0, react.useRef)(null);
+			const menuRow = (0, react.useCallback)(() => menuRowRef.current, []);
+			/** The menu key was pressed: the browser sends `contextmenu` for it, on Windows only when it is released. */
+			const menuKeyRef = (0, react.useRef)(false);
+			/** Open the menu below `anchor`, a row or the button in it. */
+			const openMenuFromRow = (0, react.useCallback)((anchor, path, isDir) => {
+				const row = anchor.closest("[data-dsh-tree-path]");
+				const rect = anchor.getBoundingClientRect();
+				row?.focus({ preventScroll: true });
+				menuRowRef.current = row;
+				openRowMenuAt(path, isDir, rect.left + (anchor === row ? Number.parseFloat(row.style.paddingLeft) || 0 : 0), rect.bottom, true);
+			}, [openRowMenuAt]);
+			const handleMenuButton = (0, react.useCallback)((event, path, isDir) => {
+				openMenuFromRow(event.currentTarget, path, isDir);
+			}, [openMenuFromRow]);
 			const handleContextMenu = (0, react.useCallback)((event, path, isDir) => {
 				event.preventDefault();
 				event.stopPropagation();
+				const byKey = menuKeyRef.current && event.button !== 2;
+				menuKeyRef.current = false;
+				if (byKey) {
+					openMenuFromRow(event.currentTarget, path, isDir);
+					return;
+				}
+				menuRowRef.current = null;
 				openRowMenuAt(path, isDir, event.clientX, event.clientY);
-			}, [openRowMenuAt]);
+			}, [openMenuFromRow, openRowMenuAt]);
+			const handleRowKeyDown = (0, react.useCallback)((event, path, isDir, menuPath, chain) => {
+				if (event.target !== event.currentTarget) return;
+				const isRoot = path === propsRef.current.cwd;
+				menuKeyRef.current = event.key === "ContextMenu";
+				if (event.key === "Enter" || event.key === " ") {
+					event.preventDefault();
+					if (!isRoot) handleActivate(event, path, isDir, chain);
+					return;
+				}
+				if (rowMenuRef.current !== null || event.ctrlKey || event.metaKey || event.altKey) return;
+				if (event.key === "F10" && event.shiftKey) {
+					event.preventDefault();
+					openMenuFromRow(event.currentTarget, menuPath, isDir);
+					return;
+				}
+				if (event.shiftKey) return;
+				const { rows } = treeRowsRef.current;
+				const at = rows.findIndex((row) => row.path === path);
+				if (at === -1) return;
+				const isOpen = isDir && (isRoot || (chain ?? []).some((link) => expandedSetRef.current.has(link.path)));
+				let next;
+				switch (event.key) {
+					case "ArrowDown":
+						next = rows[at + 1]?.path;
+						break;
+					case "ArrowUp":
+						next = rows[at - 1]?.path;
+						break;
+					case "Home":
+						next = rows[0]?.path;
+						break;
+					case "End":
+						next = rows[rows.length - 1]?.path;
+						break;
+					case "ArrowRight":
+						if (isDir && !isOpen) toggleDir(path, chain);
+						else if (rows[at + 1]?.parent === path) next = rows[at + 1]?.path;
+						break;
+					case "ArrowLeft":
+						if (isOpen && !isRoot) toggleDir(path, chain);
+						else if (!isRoot) next = rows[at].parent;
+						break;
+					default: return;
+				}
+				event.preventDefault();
+				if (next !== void 0) rowElement(next)?.focus();
+			}, [
+				handleActivate,
+				openMenuFromRow,
+				rowElement,
+				toggleDir
+			]);
 			const longPressTimerRef = (0, react.useRef)(void 0);
 			const longPressClickTimerRef = (0, react.useRef)(void 0);
 			/** The point the watched press began at (undefined = no press watched). */
@@ -21317,6 +21535,7 @@ window.__ModuleLoader__.load({
 						longPressClickTimerRef.current = void 0;
 						longPressClickRef.current = false;
 					}, LONG_PRESS_CLICK_MS);
+					menuRowRef.current = null;
 					openRowMenuAt(path, isDir, point.x, point.y);
 				}, LONG_PRESS_MS);
 			}, [clearLongPress, openRowMenuAt]);
@@ -21383,6 +21602,8 @@ window.__ModuleLoader__.load({
 			const actions = (0, react.useMemo)(() => ({
 				activate: handleActivate,
 				contextMenu: handleContextMenu,
+				keyDown: handleRowKeyDown,
+				menuButton: handleMenuButton,
 				touchStart: handleRowTouchStart,
 				touchMove: handleRowTouchMove,
 				touchEnd: handleRowTouchEnd,
@@ -21394,6 +21615,8 @@ window.__ModuleLoader__.load({
 			}), [
 				handleActivate,
 				handleContextMenu,
+				handleRowKeyDown,
+				handleMenuButton,
 				handleRowTouchStart,
 				handleRowTouchMove,
 				handleRowTouchEnd,
@@ -21420,8 +21643,9 @@ window.__ModuleLoader__.load({
 			* cancel path. The ref guard makes the commit idempotent — a blur that
 			* lands after Enter must not fire a second mkdir.
 			*/
-			const commitNewFolder = (dir, raw) => {
+			const commitNewFolder = (dir, raw, byKey = false) => {
 				if (newFolderRef.current === null) return;
+				if (byKey) wantedRowRef.current = dir;
 				newFolderRef.current = null;
 				setNewFolder(null);
 				const name = raw.trim();
@@ -21436,6 +21660,7 @@ window.__ModuleLoader__.load({
 					cwd: live.cwd
 				}, dir, name).then(() => {
 					setActionError(null);
+					if (byKey) wantRow(childOf(dir, name), dir);
 					if (dir !== live.cwd && !expandedSetRef.current.has(dir)) live.onToggle(dir);
 					retryDir(dir);
 				}).catch((error) => {
@@ -21466,8 +21691,9 @@ window.__ModuleLoader__.load({
 			* it); a name the level already lists is refused here first, so the two
 			* obvious mistakes never cost a round trip.
 			*/
-			const commitNewFile = (dir, raw) => {
+			const commitNewFile = (dir, raw, byKey = false) => {
 				if (newFileRef.current === null) return;
+				if (byKey) wantedRowRef.current = dir;
 				newFileRef.current = null;
 				setNewFile(null);
 				const name = raw.trim();
@@ -21486,6 +21712,7 @@ window.__ModuleLoader__.load({
 					cwd: live.cwd
 				}, dir, name).then(() => {
 					setActionError(null);
+					if (byKey) wantRow(childOf(dir, name), dir);
 					if (dir !== live.cwd && !expandedSetRef.current.has(dir)) live.onToggle(dir);
 					retryDir(dir);
 				}).catch((error) => {
@@ -21512,6 +21739,7 @@ window.__ModuleLoader__.load({
 				setConfirmDeleteSelected(null);
 				if (paths.length === 0) return;
 				const generation = scopeGenRef.current;
+				const next = rowAfterRemoval(treeRowsRef.current, paths);
 				setDeletingSelected(true);
 				(async () => {
 					const removed = [];
@@ -21535,6 +21763,7 @@ window.__ModuleLoader__.load({
 					}
 					if (generation !== scopeGenRef.current) return;
 					setDeletingSelected(false);
+					if (next !== void 0) wantRow(next, paths[0]);
 					clearSelection();
 				})();
 			};
@@ -22041,27 +22270,45 @@ window.__ModuleLoader__.load({
 					return sorted;
 				};
 			}, [data, sort]);
-			const { rows: visibleRows, parentChains } = (0, react.useMemo)(() => {
+			const { rows: visibleRows, parentChains, treeRows } = (0, react.useMemo)(() => {
 				const parentChains = /* @__PURE__ */ new Map();
 				const rows = [];
-				const walk = (dir, parentChain) => {
+				const treeRows = {
+					rows: [],
+					rowOf: /* @__PURE__ */ new Map()
+				};
+				const walk = (dir, parent, parentChain) => {
 					if (data[dir]?.entries === void 0) return;
 					for (const entry of entriesFor(dir)) {
 						rows.push({
 							path: entry.path,
 							isDir: entry.isDir
 						});
+						treeRows.rows.push({
+							path: entry.path,
+							parent
+						});
+						treeRows.rowOf.set(entry.path, entry.path);
 						if (!entry.isDir) continue;
 						const chain = chainFor(entry);
+						for (const link of chain) treeRows.rowOf.set(link.path, entry.path);
 						const tail = chain[chain.length - 1].path;
 						if (parentChain !== void 0) parentChains.set(tail, parentChain);
-						if (chain.some((link) => expandedSet.has(link.path))) walk(tail, chain);
+						if (chain.some((link) => expandedSet.has(link.path))) walk(tail, entry.path, chain);
 					}
 				};
-				if (root !== void 0) walk(root);
+				if (root !== void 0) {
+					treeRows.rows.push({
+						path: root,
+						parent: root
+					});
+					treeRows.rowOf.set(root, root);
+					walk(root, root);
+				}
 				return {
 					rows,
-					parentChains
+					parentChains,
+					treeRows
 				};
 			}, [
 				chainFor,
@@ -22071,6 +22318,8 @@ window.__ModuleLoader__.load({
 				root
 			]);
 			visibleRowsRef.current = visibleRows;
+			treeRowsRef.current = treeRows;
+			const tabStop = nearestRow(treeRows, focusedPath ?? root ?? "");
 			const menuParentChain = rowMenu?.isDir === true ? parentChains.get(rowMenu.path) : void 0;
 			/**
 			* Focus + select an inline editor once, on mount. The callback identity
@@ -22114,9 +22363,10 @@ window.__ModuleLoader__.load({
 						if (isLikelyImeKey(event)) return;
 						if (event.key === "Enter") {
 							event.preventDefault();
-							commitRename(renaming?.path ?? entry.path, renaming?.value ?? "");
+							commitRename(renaming?.path ?? entry.path, renaming?.value ?? "", true);
 						} else if (event.key === "Escape") {
 							event.preventDefault();
+							wantedRowRef.current = entry.path;
 							setRenaming(null);
 						}
 					},
@@ -22150,9 +22400,10 @@ window.__ModuleLoader__.load({
 						if (isLikelyImeKey(event)) return;
 						if (event.key === "Enter") {
 							event.preventDefault();
-							commitNewFolder(dir, newFolder?.value ?? "");
+							commitNewFolder(dir, newFolder?.value ?? "", true);
 						} else if (event.key === "Escape") {
 							event.preventDefault();
+							wantedRowRef.current = dir;
 							cancelNewFolder();
 						}
 					},
@@ -22191,9 +22442,10 @@ window.__ModuleLoader__.load({
 							if (isLikelyImeKey(event)) return;
 							if (event.key === "Enter") {
 								event.preventDefault();
-								commitNewFile(dir, newFile?.value ?? "");
+								commitNewFile(dir, newFile?.value ?? "", true);
 							} else if (event.key === "Escape") {
 								event.preventDefault();
+								wantedRowRef.current = dir;
 								cancelNewFile();
 							}
 						},
@@ -22259,6 +22511,7 @@ window.__ModuleLoader__.load({
 								entry,
 								chain,
 								depth,
+								tabStop: tabStop === entry.path,
 								expanded: isOpen,
 								iconsVersion,
 								service,
@@ -22275,6 +22528,7 @@ window.__ModuleLoader__.load({
 						return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FileRow, {
 							entry,
 							depth,
+							tabStop: tabStop === entry.path,
 							iconsVersion,
 							service,
 							selected: selected.has(entry.path),
@@ -22341,16 +22595,28 @@ window.__ModuleLoader__.load({
 							role: "status",
 							children: t("loading")
 						}),
-						/* @__PURE__ */ (0, react_jsx_runtime.jsx)(RootRow, {
-							path: root,
-							iconsVersion,
-							service,
-							dropTarget: dropTarget === root,
-							gitChanged: gitStatus.dirHasChanges(root),
-							copied: copiedPath === root,
-							actions
+						/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+							ref: treeRef,
+							role: "tree",
+							"aria-label": t("explorer"),
+							"aria-multiselectable": true,
+							onFocus: (event) => {
+								const path = event.target.dataset.dshTreePath;
+								if (path === void 0) return;
+								wantedRowRef.current = null;
+								setFocusedPath(path);
+							},
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(RootRow, {
+								path: root,
+								tabStop: tabStop === root,
+								iconsVersion,
+								service,
+								dropTarget: dropTarget === root,
+								gitChanged: gitStatus.dirHasChanges(root),
+								copied: copiedPath === root,
+								actions
+							}), renderLevel(root, 1)]
 						}),
-						renderLevel(root, 1),
 						selected.size > 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 							className: explorer_module_css_default.explorerSelectionBar,
 							role: "toolbar",
@@ -22472,6 +22738,11 @@ window.__ModuleLoader__.load({
 							}] : [],
 							...rowMenu === null ? [] : fileActionEntries(rowMenu),
 							...rowMenu === null ? [] : zipEntries(rowMenu),
+							...rowMenu?.fromRow === true ? [{
+								id: "reference",
+								label: t("referenceFile"),
+								icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconLinkOutlineRegular, { size: 14 })
+							}] : [],
 							...rowMenu === null || props.onAddToConversation === void 0 ? [] : [{
 								id: "add-to-conversation",
 								label: t("addToConversation"),
@@ -22546,6 +22817,10 @@ window.__ModuleLoader__.load({
 								downloadArchive([...selected]);
 								return;
 							}
+							if (id === "reference") {
+								handleReference(target.path, target.isDir);
+								return;
+							}
 							if (id === "add-to-conversation") {
 								propsRef.current.onAddToConversation?.(target.path, target.isDir);
 								return;
@@ -22562,6 +22837,7 @@ window.__ModuleLoader__.load({
 							if (id === "collapse-to-parent") {
 								if (menuParentChain === void 0) return;
 								clearSelection();
+								wantedRowRef.current = menuParentChain[0].path;
 								for (const link of menuParentChain) if (expandedSetRef.current.has(link.path)) propsRef.current.onToggle(link.path);
 								return;
 							}
@@ -22583,6 +22859,7 @@ window.__ModuleLoader__.load({
 							if (id === "delete") {
 								const armed = scopeOf(propsRef.current);
 								if (armed === void 0) return;
+								rowElement(target.path)?.focus({ preventScroll: true });
 								setConfirmDelete({
 									path: target.path,
 									isDir: target.isDir,
@@ -22596,6 +22873,8 @@ window.__ModuleLoader__.load({
 						portal: true,
 						compact: true,
 						contextual: true,
+						autoFocus: rowMenu?.fromRow === true,
+						returnFocus: menuRow,
 						align: "start",
 						anchorPoint: rowMenu === null ? void 0 : {
 							x: rowMenu.x,
