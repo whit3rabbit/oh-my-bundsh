@@ -427,6 +427,7 @@ export function buildStateView(
   bridge: MarketplaceBridge | undefined,
 ): ManagerStateView {
   const state = store.read()
+  const stateProblem = store.problem
   const disabledSources = offSources(state)
   const mpSnap = bridge?.snapshot()
   const mpDisabled = new Set(mpSnap?.disabledSkills ?? [])
@@ -620,6 +621,7 @@ export function buildStateView(
     entryLocation: state.entryLocation,
     marketplaceAvailable: Boolean(bridge),
     marketplaceDisabledSkills: [...(mpSnap?.disabledSkills ?? [])],
+    ...stateProblem && { stateProblem },
   }
 }
 

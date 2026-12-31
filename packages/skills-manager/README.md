@@ -100,6 +100,14 @@ Everything is in `~/.bundsh/skills-manager`, or in `skills-manager` in your `BUN
 - `state.json`: switched-off sources, those of the last five that you switched on, skills switched off while marketplace was off, and where the page appears.
 - `trash`: deleted skills, with what is needed to restore them.
 - `tmp`: imports and additions in progress.
+- `state.damaged-….json`: copies of a damaged `state.json`. Delete them when you no longer need them.
+
+### A damaged settings file
+
+When `state.json` is there but cannot be read, for example because of a stray comma, the page names the file and says why.
+
+- **While `bundsh` still knows your settings from before**, it goes on with them. Your next change on the page writes them to a new `state.json`, and keeps a copy of the damaged one.
+- **Otherwise**, as after a restart, every source in [the table](#where-skills-come-from) is off, because `bundsh` cannot tell which ones you switched off. It refuses to change the file. Repair or delete it, then choose **Refresh**. Deleting it brings back the defaults, so check your sources afterwards. Skills of marketplace plugins and of the engine stay on, and with marketplace off that includes those that you switched off one by one.
 
 ## Development
 

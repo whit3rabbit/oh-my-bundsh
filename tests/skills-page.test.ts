@@ -25,6 +25,7 @@ let installed: { approved: boolean; upToDate?: boolean }
 let roots: unknown[]
 let skills: unknown[]
 let workspaces: unknown[]
+let stateProblem: unknown
 /** What the engine answers about `npx skills`. Text is an error. */
 let npx: Record<string, unknown>
 let asked: [path: string, body: Record<string, unknown>][]
@@ -43,7 +44,7 @@ async function engine(url: string, init?: RequestInit): Promise<Response> {
   }
   if (path === '/entry-location') return ok({ location: 'both' })
   if (path === '/trash') return ok({ items: [{ id: 't', name: 'old', description: '', rootKey: 'dsh', rootLabel: 'Bundsh skills', originalPath: '/x', deletedAt: evening }] })
-  if (path === '/state') return ok({ scope: 'global', roots, skills, workspaces, ...workspaces.length > 0 && { workspace: '/work/demo' }, trashCount: 1 })
+  if (path === '/state') return ok({ scope: 'global', roots, skills, workspaces, ...workspaces.length > 0 && { workspace: '/work/demo' }, trashCount: 1, stateProblem })
   if (path.startsWith('/npx/')) {
     asked.push([path, JSON.parse(String(init?.body))])
     const reply = npx[path]
@@ -96,6 +97,7 @@ beforeEach(() => {
   roots = []
   skills = []
   workspaces = []
+  stateProblem = undefined
   npx = { '/npx/list': { skills: [] } }
   asked = []
   needsApproval = true
@@ -209,6 +211,21 @@ test('dates are those of the user, not of UTC', async () => {
   await until(() => all('.bsm-group-path').some(element => element.textContent === '/catalog · updated 2026-12-26'))
   await click('Trash (1)')
   await until(() => all('.tag').some(element => element.textContent === '2026-12-26'))
+})
+
+test('a damaged settings file is named on the page, with what it means and what to do, until it is repaired', async () => {
+  const file = '/home/.bundsh/skills-manager/state.json'
+  stateProblem = { file, reason: 'Unexpected token', lastKnown: false }
+  await click('Trash (1)')
+  const unknown = await notice(`${file} cannot be read`)
+  for (const part of ['Unexpected token', 'every source is off', 'Repair the file, or delete it']) expect(unknown.textContent).toContain(part)
+  expect(unknown.querySelector('button')).toBeNull()
+  stateProblem = { file, reason: 'Unexpected token', lastKnown: true }
+  await click('Refresh')
+  await until(() => unknown.textContent?.includes('still in use'))
+  stateProblem = undefined
+  await click('Refresh')
+  await until(() => all('.bsm-banner').length === 0)
 })
 
 /** The shared folder with a skill from `npx skills` and one written by hand, and Claude Code, which links to the first. */
