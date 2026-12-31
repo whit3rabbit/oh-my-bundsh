@@ -118,12 +118,14 @@ function fromOmd(value: Json, left: string[]): Theme {
   return theme
 }
 
-const base = (path: string): string => path.slice(path.lastIndexOf('/') + 1).toLowerCase()
+/** Names that a Mac or Windows takes for the same file: they ignore case, and a Mac can write an accent in two ways. */
+export const sameName = (name: string): string => name.normalize('NFC').toLowerCase()
+const base = (path: string): string => sameName(path.slice(path.lastIndexOf('/') + 1))
 
 /** A picture that was selected too, by the path that a theme gives, or else by its name. */
 function pictureAt(pictures: ThemeFile[], src: string): string | undefined {
-  const path = src.replace(/^\.\//u, '').toLowerCase()
-  return (pictures.find(({ name }) => name.toLowerCase() === path) ?? pictures.find(({ name }) => base(name) === base(path)))?.text
+  const path = sameName(src.replace(/^\.\//u, ''))
+  return (pictures.find(({ name }) => sameName(name) === path) ?? pictures.find(({ name }) => base(name) === base(path)))?.text
 }
 
 /** A theme of ours with the pictures themselves where it names files that were selected too. An address stays, and is refused later. */

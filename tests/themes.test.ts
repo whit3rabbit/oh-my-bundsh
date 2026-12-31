@@ -382,6 +382,12 @@ describe('a theme in a ZIP file', () => {
     expect(read(entry('skin.css', css)).source).toBe('stylesheet')
   })
 
+  test('finds a picture whose name has an accent that is written as an escape', () => {
+    const text = JSON.stringify(theme({ background: { dark: { picture: 'n\u00e4chte.png' } } })).replace('\u00e4', '\\u00e4')
+    expect(text).toContain('n\\u00e4chte')
+    expect(read(entry('theme.json', text), entry('n\u00e4chte.png', png(8, 8))).theme.background?.dark?.picture).toStartWith('data:image/png;base64,')
+  })
+
   test('says which picture is missing or not one, and never looks for it elsewhere', () => {
     const notes = (picture: string, ...more: ZipEntry[]): string => {
       const { theme: kept, notes } = read(entry('theme.json', theme({ colors: { dark }, background: { dark: { picture } } })), ...more)
@@ -392,6 +398,17 @@ describe('a theme in a ZIP file', () => {
     for (const address of ['https://example.com/a.png', '//example.com/a.png', 'file:///a.png']) expect(notes(address, entry('a.png', png(8, 8)))).toContain('must be in the theme itself')
     expect(notes('a.png', entry('a.png', '<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>'))).toContain('not a still PNG')
     expect(notes('a.png', entry('a.png', Buffer.concat([png(8, 8), Buffer.alloc(LARGEST_PICTURE)])))).toContain('at most 4 MB')
+  })
+
+  test('finds a picture whose name differs only in case, or in how the system writes an accent', () => {
+    const named = (picture: string, inZip: string) => read(
+      { name: 'theme.json', data: JSON.stringify(theme({ background: { dark: { picture } } })) }, { name: inZip, data: png(20, 10) },
+    )
+    for (const [picture, inZip] of [['backgrounds/dark.png', 'backgrounds/Dark.PNG'], ['Dark.png', 'dark.png'], ['n\u00e4chte.png', 'na\u0308chte.png']] as const) {
+      const { theme: kept, notes } = named(picture, inZip)
+      expect(kept.background?.dark?.picture, `${picture} as ${inZip}`).toStartWith('data:image/png;base64,')
+      expect(notes.join(' ')).not.toContain('not found')
+    }
   })
 
   test('is refused if it holds no theme or several, or could do harm', () => {

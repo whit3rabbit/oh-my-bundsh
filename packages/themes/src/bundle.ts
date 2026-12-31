@@ -1,5 +1,5 @@
 /** Reads a theme from a ZIP file: the theme file, its stylesheets, and the pictures that it names. Everything else in there is ignored. */
-import type { ThemeFile } from './import.ts'
+import { sameName, type ThemeFile } from './import.ts'
 import { pictureOf } from './pictures.ts'
 import { readZip, type ZipLimits } from './zip.ts'
 
@@ -46,12 +46,14 @@ export function unpack(selected: ThemeFile[]): ThemeFile[] {
   const main = themeFile(paths)
   const root = folder(main)
   const text = bytes(main).toString('utf8')
+  // Some programs write every accent in JSON as an escape.
+  const named = sameName(text.replace(/\\u([\da-f]{4})/giu, (_, code: string) => String.fromCharCode(Number.parseInt(code, 16))))
   const skin = paths.find(path => path === `${root}skin.css`)
   return [
     { name: base(main), text },
     ...paths.filter(path => path !== main && path.startsWith(root) && path.endsWith('.css') && (!skin || path === skin)).map(path => ({ name: path.slice(root.length), text: bytes(path).toString('utf8') })),
     // Only those that the theme names, because previews would count against the limit. What is no picture is refused where it is used.
-    ...paths.filter(path => path.startsWith(root) && !/\.(?:json|css)$/u.test(path) && text.includes(base(path))).map((path) => {
+    ...paths.filter(path => path.startsWith(root) && !/\.(?:json|css)$/u.test(path) && named.includes(sameName(base(path)))).map((path) => {
       const picture = bytes(path)
       return { name: path.slice(root.length), text: `data:${pictureOf(picture)?.type ?? 'image/png'};base64,${picture.toString('base64')}` }
     }),
