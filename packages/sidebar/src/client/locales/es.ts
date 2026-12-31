@@ -55,6 +55,8 @@ export const es: Record<string, string> = {
   changesRedactOffLabel: 'Redacción desactivada',
   changesRedactBanner: 'Redactado',
   changesFold: '{count} líneas… haz clic para expandir',
+  changesFoldHide: 'Contraer {count} líneas',
+  diffLineWhole: 'Línea completa',
   changesFoldLoading: 'Expandiendo…',
   changesFoldUnavailable: 'Contexto no disponible',
   changesContext: 'contexto',

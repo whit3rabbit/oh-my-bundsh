@@ -56,6 +56,8 @@ export const fr: Record<string, string> = {
   changesRunning: 'en cours',
   changesError: 'erreur',
   changesFold: '{count} lignes… cliquer pour déplier',
+  changesFoldHide: 'Replier {count} lignes',
+  diffLineWhole: 'Ligne entière',
   changesFoldLoading: 'Dépliage…',
   changesFoldUnavailable: 'Contexte indisponible',
   changesContext: 'contexte',

@@ -50,6 +50,8 @@ export const de: Record<string, string> = {
   changesRunning: 'läuft',
   changesError: 'Fehler',
   changesFold: '{count} Zeilen… zum Aufklappen klicken',
+  changesFoldHide: '{count} Zeilen einklappen',
+  diffLineWhole: 'Ganze Zeile',
   changesFoldLoading: 'Wird aufgeklappt…',
   changesFoldUnavailable: 'Kontext nicht verfügbar',
   changesContext: 'Kontext',

@@ -20,6 +20,8 @@
   overflow-y: auto;
   overflow-x: hidden;
   padding: 4px 8px 8px;
+  /* The selection bar sticks to the bottom: the arrow keys must not leave a row below it. */
+  scroll-padding-bottom: 36px;
 }
 
 .explorerRow {
@@ -257,6 +259,22 @@
 .explorerRow:hover .explorerAction,
 .explorerRow:focus-within .explorerAction {
   display: inline-flex;
+}
+
+/* Opens the row menu. Without a pointer that hovers, a long press does. */
+.explorerMenuButton {
+  display: none;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.explorerRow:focus-visible .explorerMenuButton {
+  display: inline-flex;
+}
+
+@media (hover: hover) {
+  .explorerRow:hover .explorerMenuButton {
+    display: inline-flex;
+  }
 }
 
 .explorerError {
@@ -586,7 +604,7 @@
 
 .explorerRow:focus-visible,
 .explorerRef:focus-visible {
-  outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent);
+  outline: 2px solid var(--dsw-alias-state-business-primary);
   outline-offset: -1px;
 }
 
