@@ -13046,20 +13046,6 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 	//#region src/client/locales/index.ts
 	var import_addon_fit = require_addon_fit();
 	var import_xterm = require_xterm();
-	/**
-	* Sidebar copy, following the DSH i18n system: the client apply attaches the
-	* locale service (`ctx.locale`) through {@link attachLocale}, and
-	* `t()`/`isZh()` resolve the host's active locale from it. Without an
-	* attached service (standalone/test compositions) the browser language is
-	* used.
-	*
-	* zh and en ship in the core bundle. The other official host languages ride
-	* the lazy `locale` chunk: the client apply loads it only when the host is
-	* on one of them, registers the dictionaries into `ctx.locale` and hands
-	* them to {@link attachLocaleDicts}. Any key a language lacks falls back to
-	* English, exactly like the host's own chain.
-	*/
-	/** The zh dictionary (also registered into the DSH locale registry under {@link LOCALE_NS}). */
 	const zh = {
 		selectionSettings: "划选操作",
 		selectionEnabled: "启用划选浮层",
@@ -13939,7 +13925,6 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		timelineFoldLevelLeafShort: "叶子折叠",
 		timelineFoldLevelNoneShort: "全部展开"
 	};
-	/** The en dictionary (key-set-equal to zh, enforced by the type annotation). */
 	const en = {
 		selectionSettings: "Selection actions",
 		selectionEnabled: "Enable selection popup",
@@ -14819,22 +14804,15 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		timelineFoldLevelLeafShort: "Fold leaves",
 		timelineFoldLevelNoneShort: "Expand all"
 	};
-	/** Lazily loaded non-zh/en dictionaries, keyed by host locale id. */
 	let localeDicts = {};
-	/**
-	* The active locale id: the DSH locale service's snapshot when attached, else
-	* the browser language.
-	*/
 	function activeLocale() {
 		return (typeof navigator !== "undefined" ? navigator.language : "") ?? "en";
 	}
-	/** Translate a copy key; `{name}` placeholders interpolate from `params`. */
 	function t(key, params) {
 		let text = dictFor(activeLocale())[key] ?? en[key] ?? key;
 		if (params !== void 0) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, String(value));
 		return text;
 	}
-	/** The dictionary of one locale id: exact id, then its base language, else en. */
 	function dictFor(locale) {
 		const id = locale.toLowerCase();
 		if (id.startsWith("zh")) return zh;
@@ -14842,36 +14820,11 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/shell/theme.ts
-	/**
-	* Live theme access for surfaces that cannot consume the token colors
-	* directly — xterm's palette and CodeMirror's theme extensions need concrete
-	* values, but the app's scheme flips at runtime (ui-layout's ThemePresenter
-	* projects prefers-color-scheme and the user's choice onto
-	* body[data-ds-dark-theme] and html { color-scheme }). This module reads the
-	* resolved scheme and token values, and notifies subscribers on flips, so
-	* the terminal and the editor re-theme in place instead of freezing in the
-	* scheme they happened to be created under.
-	*/
-	/**
-	* Whether the app shell resolved to the dark scheme.
-	*
-	* The presenter sets `html { color-scheme }` together with the body palette
-	* attribute, so a set color-scheme means the decision is authoritative (an
-	* absent attribute is then LIGHT even when the OS prefers dark — the user
-	* chose light). Before the presenter has run, fall back to the OS media
-	* query as the best guess.
-	*/
 	function isDarkScheme() {
 		if (typeof document === "undefined") return true;
 		if (document.documentElement.style.colorScheme !== "") return document.body.hasAttribute("data-ds-dark-theme");
 		return typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches;
 	}
-	/**
-	* Subscribe to color-scheme flips (the presenter toggles the body
-	* attribute). The callback fires after the attribute changed; re-read the
-	* scheme inside it.
-	* @returns the disposer.
-	*/
 	function subscribeColorScheme(callback) {
 		if (typeof document === "undefined") return () => {};
 		const observer = new MutationObserver(() => {
@@ -15057,70 +15010,6 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		});
 	});
 	//#endregion
-	//#region src/client/ui/git-status.ts
-	/**
-	* The plugin's ONE git-status store.
-	*
-	* Before this module the git status was fetched by the changes tab alone
-	* (a 2 s poll inside `changes/git-lens.tsx`) while the file tree had no git
-	* data at all — so a VS Code-style "color the changed rows" feature would
-	* have added a SECOND poller of the same `git status --porcelain` call. The
-	* store keeps one snapshot per `sessionId + cwd + repoRoot + worktree`, one poller per
-	* key while at least one VISIBLE consumer is subscribed, and one path index
-	* built lazily per snapshot, so the tree (coloring) and the changes page
-	* (list) read the same answer.
-	*
-	* The path index is keyed case-insensitively with '/' separators: git reports
-	* repo-root-relative POSIX paths while the tree rows carry host paths (a
-	* Windows host mixes separators), and a color lookup must not depend on that
-	* difference. The cost is that two paths differing only in case share an
-	* entry — invisible in the tree, which lists one of them anyway.
-	*
-	* Coalescing: a `refresh()` that lands while a fetch is in flight is queued
-	* once and re-run when it settles — never dropped (the old `GitLens.refresh`
-	* returned early, so a click during the poll silently did nothing).
-	*
-	* Cadence: the fetch behind this store is `git status --untracked-files=all`
-	* plus two `--numstat` diffs, and on a repository holding a large UNIGNORED
-	* tree (a nested `node_modules`, a pnpm store) that is megabytes of output and
-	* a fifth of a second of CPU. It therefore runs on a SLOW baseline (30 s) and
-	* drops a tier whenever the last round trip came back slow — 2x, then 6x (the
-	* user's "60 s / 180 s"), and finally no automatic timer at all — so a
-	* pathological repository cannot keep a git process running forever. Every
-	* consumer keeps the event-driven refreshes (`refresh()`,
-	* `invalidateGitStatus`) at full speed, and any fast answer climbs back to the
-	* baseline, so the ladder is self-correcting rather than sticky.
-	*
-	* Two kinds of consumer exist, and the store separates them: one that WANTS
-	* the timer (`poll`, the default — the file tree's ink and the changes page)
-	* and one that only wants the answer (`poll: false` — the editor's gutter,
-	* which refreshes on mount and after a save). A non-polling consumer can never
-	* be the reason a timer runs, and it can never delay one either.
-	*
-	* Idle polls are silent: a fetch that returns the same status notifies nobody.
-	* Bumping the version on every tick re-rendered every consumer — the file
-	* tree's rows included — once per cadence for no reason, which is what the
-	* snapshot identity check above exists to prevent.
-	*
-	* Retention: remembering a key is not a lease on memory. The last consumer of
-	* a slot going away (unmount, a parked tab, a scope change) DROPS the slot —
-	* snapshot, index and listeners and all — so a long session that walks through
-	* files, worktrees and cwds cannot grow the map for the page's lifetime. Since
-	* v0.25 every visited native tab body stays mounted, so there is no host-side
-	* teardown that would have bounded this for us.
-	*
-	* Dropping is invisible to a consumer that still carries the slot object: its
-	* next render re-mints the key (`slotOf`) and `retain` re-registers that same
-	* object, so the next retain performs a FRESH fetch rather than serving a
-	* stale answer (and never mints a second slot for one key — two slots would
-	* mean two pollers). A slot with a fetch in flight is never dropped mid-flight
-	* (the answer has to land somewhere); it goes when that fetch settles. As a
-	* second bound the registry is capped at {@link SLOT_CAP} keys, because a
-	* consumer that mounts while invisible mints a slot it never retains and never
-	* releases — eviction only ever takes a slot with no retained consumer and no
-	* fetch in flight.
-	*/
-	//#endregion
 	//#region \0bundsh-css:src/client/ui/design.module.css.mjs
 	collectStyle("@bundsh/sidebar/design.module.css", ":root{--ds-sidebar-accent:var(--dsw-alias-state-business-primary);--ds-sidebar-success-ink:color-mix(in srgb, var(--dsw-alias-state-success-primary) 62%, var(--dsw-alias-label-secondary));--ds-sidebar-success-fill:color-mix(in srgb, var(--dsw-alias-state-success-primary) 68%, var(--dsw-alias-label-secondary));--ds-sidebar-space-1:4px;--ds-sidebar-space-2:8px;--ds-sidebar-space-3:12px;--ds-sidebar-space-4:16px;--ds-sidebar-space-6:24px;--ds-sidebar-gutter:12px;--ds-sidebar-control-height:32px;--ds-sidebar-control-sm:26px;--ds-workbench-bar:28px;--ds-sidebar-icon-size:32px;--ds-sidebar-radius:6px;--ds-sidebar-window-radius:12px;--ds-sidebar-content-width:800px;--ds-sidebar-shadow-floating:var(--dsw-shadow-lv2);--ds-sidebar-shadow-popover:var(--dsw-shadow-lv3)}.mxaUjW_surface{--ds-sidebar-accent:var(--dsw-alias-state-business-primary);--ds-sidebar-success-ink:color-mix(in srgb, var(--dsw-alias-state-success-primary) 62%, var(--dsw-alias-label-secondary));--ds-sidebar-success-fill:color-mix(in srgb, var(--dsw-alias-state-success-primary) 68%, var(--dsw-alias-label-secondary));--ds-sidebar-shadow-floating:var(--dsw-shadow-lv2);--ds-sidebar-shadow-popover:var(--dsw-shadow-lv3);--dsw-radius-sm:var(--ds-sidebar-radius);--dsw-radius-md:var(--ds-sidebar-radius);--dsw-radius-panel:var(--ds-sidebar-window-radius);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);accent-color:var(--ds-sidebar-accent);font-size:13px;line-height:20px}");
 	var design_module_css_default = { "surface": ["mxaUjW_surface"].join(" ") };
@@ -15179,28 +15068,6 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/ui/kit.tsx
-	/**
-	* The plugin's GLOBAL UI atoms — the one place the files page, the changes
-	* page, the tasks page and every future page take their row chrome, badges,
-	* state lines and confirmations from.
-	*
-	* Why they exist: the repo carried 14 duplicated empty/error/hint classes
-	* across four stylesheets (two of them byte-identical), two copies of the
-	* Cancel/Confirm modal, five icon-button recipes (including a class-NAME
-	* collision: `.iconButton` was a 28px circle in one sheet and a 24px square
-	* in another) and five chip/toggle recipes. These components own those
-	* pictures ONCE, cut to the plugin's native scale (see
-	* `docs/plans/2026-09-27-files-changes-uiux.md` §1): 12px body, 11px meta,
-	* 28px controls/rows, 2/3/4/8px radii, one accent.
-	*
-	* Skin contract: every paint comes from `kit.module.css` and resolves to a
-	* `--dsw-*` / `--ds-*` token (`tests/theme.spec.ts` scans the sheet).
-	*/
-	/**
-	* A 32px (`md`), 26px (`sm`), or 20px (`xs`) square glyph button — the ONE
-	* icon button of the plugin. Callers that need a pressed state pass `active`;
-	* the danger tone only recolors the glyph/hover, never the geometry.
-	*/
 	const IconButton = (0, react.forwardRef)((props, ref) => {
 		const { icon, label, title, onClick, size = "md", active, disabled, danger, className, ...nativeProps } = props;
 		return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
@@ -15219,7 +15086,6 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 			children: icon
 		});
 	});
-	/** A shared text action. Busy actions keep their label and width while waiting. */
 	const ActionButton = (0, react.forwardRef)(({ variant = "outline", busy, disabled, className, children, type = "button", size = "md", danger, ...props }, ref) => {
 		return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("button", {
 			...props,
@@ -15325,7 +15191,6 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 	};
 	//#endregion
 	//#region src/client/ui/patterns.tsx
-	/** The one empty state: glyph, one-line title, optional description, actions. */
 	function EmptyState({ icon, title, description, actions, tone = "well", className, ...dataProps }) {
 		return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 			...dataProps,
@@ -15350,14 +15215,6 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 			]
 		});
 	}
-	/**
-	* The pane-filling "nothing to render here, here is the way out" shape: a
-	* centred {@link EmptyState} that fills the tab or window body.
-	*
-	* The binary and media fallbacks cut this same recipe by hand before (a flex
-	* column filling the pane, centred tertiary text, a download pill under it,
-	* 24/16 padding), so the layout lives here and the sentence stays the caller's.
-	*/
 	function FallbackPane({ icon, title, description, actions, role, className, ...dataProps }) {
 		return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 			...dataProps,
@@ -15372,13 +15229,6 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 			})
 		});
 	}
-	/**
-	* Error + its retry, as ONE block.
-	*
-	* The retry belongs to the message: separated, a reader can miss which line it
-	* belongs to, and the four hand-written spellings this replaces had already
-	* drifted in exactly that way (two put the button above, two below).
-	*/
 	function ErrorBlock({ message, detail, retryLabel, onRetry, busy, className, ...dataProps }) {
 		return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 			...dataProps,
@@ -15407,7 +15257,6 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 			})]
 		});
 	}
-	/** The one footer/status line: text, optional meta, one trailing action. */
 	function StatusLine({ text, tone, icon, meta, action, role, plain, className }) {
 		return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 			className: clsx(patterns_module_css_default.statusLine, plain === true && patterns_module_css_default.statusLinePlain, className),
@@ -15480,9 +15329,6 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 	collectStyle("@bundsh/sidebar/select-menu.module.css", ".EUAEpa_root{width:100%;min-width:0;max-width:100%;display:flex}.EUAEpa_trigger{justify-content:space-between;align-items:center;gap:var(--ds-sidebar-space-2);text-align:start;cursor:pointer;width:100%;display:inline-flex;}.EUAEpa_triggerSm{min-height:var(--ds-sidebar-control-sm);padding:2px 8px;font-size:12px}.EUAEpa_trigger:hover,.EUAEpa_trigger[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-label-tertiary)}.EUAEpa_trigger:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}.EUAEpa_trigger:disabled{opacity:.4;cursor:default}.EUAEpa_trigger>svg{flex:none}.EUAEpa_label{text-overflow:ellipsis;white-space:nowrap;text-align:start;flex:1;min-width:0;overflow:hidden}.EUAEpa_list{overscroll-behavior:contain;max-width:calc(100vw - 24px);max-height:min(320px,100dvh - 24px);overflow-y:auto}.EUAEpa_optionCopy{flex-direction:column;gap:2px;min-width:0;display:flex}.EUAEpa_optionDescription{color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxs-12);white-space:normal;overflow-wrap:anywhere}@media (pointer:coarse){.EUAEpa_trigger{min-height:44px}}");
 	["EUAEpa_label"].join(" "), ["EUAEpa_list"].join(" "), ["EUAEpa_optionCopy"].join(" "), ["EUAEpa_optionDescription"].join(" "), ["EUAEpa_root"].join(" "), ["EUAEpa_trigger", kit_module_css_default["input"]].join(" "), ["EUAEpa_triggerSm"].join(" ");
 	//#endregion
-	//#region src/client/ui/select-menu.tsx
-	/** Shared single and multiple choice control with host placement and keyboard behavior. */
-	//#endregion
 	//#region \0bundsh-css:src/client/ui/sidebar-toolbar.module.css.mjs
 	collectStyle("@bundsh/sidebar/sidebar-toolbar.module.css", ".-QydeG_toolbar{box-sizing:border-box;flex:none;align-items:center;gap:4px;min-width:0;min-height:32px;padding:0 8px;display:flex}.-QydeG_start{flex:1;align-items:center;gap:4px;min-width:0;display:flex}.-QydeG_end{flex:none;align-items:center;gap:2px;display:flex}@media (pointer:coarse){.-QydeG_toolbar{min-height:44px}}");
 	["-QydeG_end"].join(" "), ["-QydeG_start"].join(" "), ["-QydeG_toolbar"].join(" ");
@@ -15491,74 +15337,15 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 	collectStyle("@bundsh/sidebar/source-switcher.module.css", "._3Y0Zxq_root{width:100%;min-width:0;display:block;container-type:inline-size}._3Y0Zxq_wide{min-width:0;display:block}._3Y0Zxq_narrow{min-width:0;display:none}._3Y0Zxq_tabs{box-sizing:border-box;width:100%}._3Y0Zxq_tabs>[role=tab]{flex-basis:auto;font-size:12px}._3Y0Zxq_tabLabel{justify-content:center;align-items:center;gap:6px;min-width:0;max-width:100%;display:inline-flex}._3Y0Zxq_tabIcon{flex:none;align-items:center;display:inline-flex}._3Y0Zxq_tabIcon svg{display:block}._3Y0Zxq_tabText{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}._3Y0Zxq_select{border-color:var(--dsw-alias-border-l1);background:0 0;justify-content:flex-start;gap:4px;width:100%;min-height:26px;padding:2px 6px;font-size:12px;font-weight:500;line-height:16px;display:flex}._3Y0Zxq_select>svg:last-child{margin-inline-start:auto}@media (hover:none),(pointer:coarse){._3Y0Zxq_select{min-height:44px}}@container (width<=519px){._3Y0Zxq_wide{display:none}._3Y0Zxq_narrow{display:block}}");
 	["_3Y0Zxq_narrow"].join(" "), ["_3Y0Zxq_root"].join(" "), ["_3Y0Zxq_select"].join(" "), ["_3Y0Zxq_tabIcon"].join(" "), ["_3Y0Zxq_tabLabel"].join(" "), ["_3Y0Zxq_tabText"].join(" "), ["_3Y0Zxq_tabs"].join(" "), ["_3Y0Zxq_wide"].join(" ");
 	//#endregion
-	//#region src/client/ui/source-switcher.tsx
-	/**
-	* The shared single-source switcher: a full-width segmented track when the
-	* surface is wide enough, and the same values as a select on narrow surfaces
-	* (the Linear/VSCode rule: never a row of clipped buttons).
-	*
-	* Both forms render from ONE item list; CSS container queries pick the visible
-	* one, so no measurement observer is involved. The hidden form is
-	* `display: none` and therefore out of the tab order.
-	*/
-	//#endregion
-	//#region src/client/ui/use-scroll-load.ts
-	/**
-	* `useScrollLoad`: fetch the next page when the end sentinel approaches.
-	*
-	* The hook is deliberately caller-driven: it never owns a cursor, a page
-	* store or an in-flight latch. It only answers "the reader is near the end
-	* and the owner says another page exists" by invoking `onLoad`; the owner's
-	* synchronous in-flight guard is the single authority on duplicate requests.
-	*
-	* Three independent paths keep a list filled:
-	* - an IntersectionObserver on the sentinel, rooted at the scroll box;
-	* - a scroll listener on that box as the fallback (and the only path where
-	*   IntersectionObserver is unavailable);
-	* - one short-list fill at effect time, skipped while the box has no layout
-	*   (a hidden native-tab body reports `clientHeight === 0`).
-	*
-	* The effect is torn down when `enabled`/`hasMore` goes false, `loading`
-	* changes, or the component unmounts. `version` is the owner's re-arm key: a
-	* new page (or a filter reset) bumps it so the observer is recreated and the
-	* sentinel is evaluated again.
-	*/
-	//#endregion
 	//#region \0bundsh-css:src/client/ui/workbench-section.module.css.mjs
 	collectStyle("@bundsh/sidebar/workbench-section.module.css", ".KPJdxW_root{box-sizing:border-box;flex-direction:column;width:100%;min-width:0;min-height:0;display:flex}.KPJdxW_root[data-open=true]{flex:auto}.KPJdxW_root[data-open=false]{flex:none}.KPJdxW_root[data-size=compact][data-open=true]{flex:0 auto;max-height:40%}.KPJdxW_header{box-sizing:border-box;min-height:var(--ds-workbench-bar,28px);height:var(--ds-workbench-bar,28px);border-top:1px solid var(--dsw-alias-border-l2);background:0 0;flex:none;align-items:center;display:flex}.KPJdxW_heading{min-width:0;font:inherit;flex:auto;margin:0}.KPJdxW_toggle{box-sizing:border-box;width:100%;min-width:0;min-height:var(--ds-workbench-bar,28px);color:var(--dsw-alias-label-secondary);text-align:left;cursor:pointer;background:0 0;border:0;border-radius:0;align-items:center;gap:6px;padding:0 8px;font-size:13px;font-weight:500;line-height:20px;display:flex}.KPJdxW_toggle:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}.KPJdxW_toggle:active{background:var(--dsw-alias-interactive-bg-active);color:var(--dsw-alias-label-primary)}.KPJdxW_toggle:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,var(--dsw-alias-label-primary));outline-offset:-2px}.KPJdxW_root[data-level=\"1\"]>.KPJdxW_header .KPJdxW_toggle{padding-inline-start:20px}.KPJdxW_chevron{width:12px;height:20px;color:var(--dsw-alias-label-tertiary);flex:none;justify-content:center;align-items:center;display:inline-flex}.KPJdxW_chevron svg{flex:none;display:block}.KPJdxW_icon{color:var(--dsw-alias-label-secondary);flex:none;justify-content:center;align-items:center;display:inline-flex}.KPJdxW_icon svg{flex:none;width:14px;height:14px;display:block}.KPJdxW_title{text-overflow:ellipsis;white-space:nowrap;flex:auto;min-width:0;overflow:hidden}.KPJdxW_count{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;flex:none;padding:0 2px;font-size:11px;line-height:16px}.KPJdxW_actions{flex:none;align-items:center;gap:2px;padding-inline-end:6px;display:flex}.KPJdxW_body{box-sizing:border-box;flex-direction:column;flex:auto;min-width:0;min-height:0;display:flex}.KPJdxW_body[hidden]{display:none}@media (hover:none),(pointer:coarse){.KPJdxW_header,.KPJdxW_toggle{min-height:44px}}@media (prefers-reduced-motion:reduce){.KPJdxW_toggle{transition:none}}");
 	["KPJdxW_actions"].join(" "), ["KPJdxW_body"].join(" "), ["KPJdxW_chevron"].join(" "), ["KPJdxW_count"].join(" "), ["KPJdxW_header"].join(" "), ["KPJdxW_heading"].join(" "), ["KPJdxW_icon"].join(" "), ["KPJdxW_root"].join(" "), ["KPJdxW_title"].join(" "), ["KPJdxW_toggle"].join(" ");
-	//#endregion
-	//#region src/client/ui/workbench-section.tsx
-	/**
-	* One collapsible workbench section: the VSCode-style `>` bar.
-	*
-	* The header is a native button inside its heading, so Enter/Space activation,
-	* focus order and the pressed/expanded announcement come from the platform.
-	* `actions` sit BESIDE that button (never inside it): a toolbar control must
-	* stay clickable without collapsing or expanding the section.
-	*
-	* The body stays mounted while collapsed (`hidden`), which is what lets a
-	* caller's draft — a range form, a search box, an uncommitted selection — come
-	* back exactly as it was left. The owning page controls `open`; this component
-	* only requests the next value through `onOpenChange`.
-	*/
 	//#endregion
 	//#region \0bundsh-css:src/client/ui/workbench-stack.module.css.mjs
 	collectStyle("@bundsh/sidebar/workbench-stack.module.css", ".K66Joa_stack{flex-direction:column;flex:1;min-width:0;min-height:0;display:flex;overflow-y:auto}.K66Joa_stackPane{flex:none;min-width:0;display:flex}.K66Joa_stackPane>*{width:100%;min-width:0}.K66Joa_stackPane[data-expanded=true]{flex:1 0 112px;min-height:112px}.K66Joa_stackPane[data-sizing=content][data-expanded=true]{flex:none;min-height:0}.K66Joa_sash{cursor:row-resize;touch-action:none;box-sizing:border-box;background:var(--dsw-alias-border-l2) content-box;outline:none;flex:0 0 7px;padding-block:3px;position:relative}.K66Joa_sash+.K66Joa_stackPane>div>div:first-child{border-top:0}.K66Joa_sash:hover,.K66Joa_sash:focus-visible,.K66Joa_sash:active{background-color:var(--ds-sidebar-accent)}@media (pointer:coarse){.K66Joa_stackPane[data-expanded=true]{flex-basis:156px;min-height:156px}.K66Joa_sash{flex-basis:14px;padding-block:6px 7px}}");
 	["K66Joa_sash"].join(" "), ["K66Joa_stack"].join(" "), ["K66Joa_stackPane"].join(" ");
 	//#endregion
-	//#region src/client/ui/workbench-stack.tsx
-	/** A vertical workbench stack. A sash redistributes only the two nearest open sections. */
-	//#endregion
 	//#region src/client/terminal/terminal-client.ts
-	/**
-	* The host terminal service, when this deployment mounts it.
-	*
-	* Structural detection (`view` + `close` + `recover` are the members this
-	* plugin calls); a service that does not look like the pinned contract reads
-	* as absent rather than throwing at the first keystroke.
-	* @param ctx - the client context.
-	*/
 	function webTerminals(ctx) {
 		const service = ctx.get("webTerminals");
 		if (service === void 0 || service === null) return void 0;
@@ -15566,58 +15353,21 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		if (typeof service.recover !== "function") return void 0;
 		return service;
 	}
-	/** Namespace for the plugin's own occurrence key and content identity. */
 	const TERMINAL_NS = "bundsh-sidebar:terminal-bottom";
-	/** The persisted `tab.meta` field identifying ONE terminal tab instance. */
 	const INSTANCE_FIELD = "terminalInstance";
-	/** The persisted `tab.meta` field holding the content-identity generation. */
 	const RUN_FIELD = "terminalRun";
-	/**
-	* The content identity of the bottom terminal at `run`.
-	*
-	* The host keys its recovery binding on `(sessionId, contentId)`, so a stable
-	* value is what makes a page reload adopt the SAME host terminal instead of
-	* allocating a new one. A "new terminal" (the run bump) deliberately changes
-	* it: the old binding points at a process that is gone — a host restart, or a
-	* terminal closed elsewhere — and reusing it would wedge the tab on
-	* `missingTerminal` forever.
-	*
-	* The SAME value is the occurrence key the host memoizes one view by
-	* (`view(sessionId, key, contentId)`), so a run bump has to move both: the
-	* namespace is what keeps it from colliding with a host layout tab id (`tab1`).
-	*
-	* The bottom workbench hosts SEVERAL terminals (#774 follow-up), so each tab
-	* carries its own `instance`, spliced in before the run suffix: two tabs never
-	* share an id and therefore never share a shell. A tab WITHOUT an instance —
-	* one persisted before the follow-up — keeps the byte-identical legacy
-	* identity, so its host binding still reattaches.
-	* @param run - the content-identity generation (0 for a tab's first terminal).
-	* @param instance - the tab's own instance id (`undefined` on legacy tabs).
-	*/
 	function bottomTerminalContentId(run, instance) {
 		const base = instance === void 0 || instance === "" ? TERMINAL_NS : `${TERMINAL_NS}:${instance}`;
 		return run === 0 ? base : `${base}#${run}`;
 	}
-	/** The per-tab instance id a tab carries (absent/legacy tabs read as `undefined`). */
 	function terminalInstanceOf(tab) {
 		const instance = (tab.meta !== null && typeof tab.meta === "object" && !Array.isArray(tab.meta) ? tab.meta : {})[INSTANCE_FIELD];
 		return typeof instance === "string" && instance !== "" ? instance : void 0;
 	}
-	/** The content-identity generation a tab carries (absent/corrupt reads as 0). */
 	function terminalRunOf(tab) {
 		const run = (tab.meta !== null && typeof tab.meta === "object" && !Array.isArray(tab.meta) ? tab.meta : {})[RUN_FIELD];
 		return typeof run === "number" && Number.isSafeInteger(run) && run >= 0 ? run : 0;
 	}
-	/**
-	* The `tab.meta` patch that mints the tab's next terminal.
-	*
-	* The instance has to survive the bump: `patchTab` REPLACES `meta` wholesale,
-	* so returning only the run field would drop `terminalInstance` and collapse
-	* the tab onto the legacy identity — where every tab that bumped its run lands
-	* on the same key (`…terminal-bottom#1`) and the host, which memoizes one view
-	* per `(sessionId, key)`, would hand two tabs the SAME shell. Legacy tabs carry
-	* no instance and get none here, so their identity stays byte-identical.
-	*/
 	function nextTerminalMeta(tab) {
 		const instance = terminalInstanceOf(tab);
 		const run = { [RUN_FIELD]: terminalRunOf(tab) + 1 };
@@ -15628,12 +15378,6 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 	}
 	//#endregion
 	//#region src/client/terminal/terminal-clipboard.ts
-	/**
-	* Handle one xterm key event.
-	*
-	* @returns `false` when the key belongs to the clipboard and xterm must NOT
-	*  also process it; `true` to let xterm handle the key unchanged.
-	*/
 	function terminalClipboardKey(event, terminal, clipboard) {
 		if (event.type !== "keydown") return true;
 		if (!(event.ctrlKey || event.metaKey) || event.altKey) return true;
@@ -15673,53 +15417,6 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 	collectStyle("@bundsh/sidebar/xterm.css", "/**\n * Copyright (c) 2014 The xterm.js authors. All rights reserved.\n * Copyright (c) 2012-2013, Christopher Jeffrey (MIT License)\n * https://github.com/chjj/term.js\n * @license MIT\n *\n * Permission is hereby granted, free of charge, to any person obtaining a copy\n * of this software and associated documentation files (the \"Software\"), to deal\n * in the Software without restriction, including without limitation the rights\n * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n * copies of the Software, and to permit persons to whom the Software is\n * furnished to do so, subject to the following conditions:\n *\n * The above copyright notice and this permission notice shall be included in\n * all copies or substantial portions of the Software.\n *\n * THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\n * THE SOFTWARE.\n *\n * Originally forked from (with the author's permission):\n *   Fabrice Bellard's javascript vt100 for jslinux:\n *   http://bellard.org/jslinux/\n *   Copyright (c) 2011 Fabrice Bellard\n *   The original design remains. The terminal itself\n *   has been extended to include xterm CSI codes, among\n *   other features.\n */\n\n/**\n *  Default styles for xterm.js\n */\n\n.xterm {\n    cursor: text;\n    position: relative;\n    user-select: none;\n    -ms-user-select: none;\n    -webkit-user-select: none;\n}\n\n.xterm.focus,\n.xterm:focus {\n    outline: none;\n}\n\n.xterm .xterm-helpers {\n    position: absolute;\n    top: 0;\n    /**\n     * The z-index of the helpers must be higher than the canvases in order for\n     * IMEs to appear on top.\n     */\n    z-index: 5;\n}\n\n.xterm .xterm-helper-textarea {\n    padding: 0;\n    border: 0;\n    margin: 0;\n    /* Move textarea out of the screen to the far left, so that the cursor is not visible */\n    position: absolute;\n    opacity: 0;\n    left: -9999em;\n    top: 0;\n    width: 0;\n    height: 0;\n    z-index: -5;\n    /** Prevent wrapping so the IME appears against the textarea at the correct position */\n    white-space: nowrap;\n    overflow: hidden;\n    resize: none;\n}\n\n.xterm .composition-view {\n    /* TODO: Composition position got messed up somewhere */\n    background: #000;\n    color: #FFF;\n    display: none;\n    position: absolute;\n    white-space: nowrap;\n    z-index: 1;\n}\n\n.xterm .composition-view.active {\n    display: block;\n}\n\n.xterm .xterm-viewport {\n    /* On OS X this is required in order for the scroll bar to appear fully opaque */\n    background-color: #000;\n    overflow-y: scroll;\n    cursor: default;\n    position: absolute;\n    right: 0;\n    left: 0;\n    top: 0;\n    bottom: 0;\n}\n\n.xterm .xterm-screen {\n    position: relative;\n}\n\n.xterm .xterm-screen canvas {\n    position: absolute;\n    left: 0;\n    top: 0;\n}\n\n.xterm-char-measure-element {\n    display: inline-block;\n    visibility: hidden;\n    position: absolute;\n    top: 0;\n    left: -9999em;\n    line-height: normal;\n}\n\n.xterm.enable-mouse-events {\n    /* When mouse events are enabled (eg. tmux), revert to the standard pointer cursor */\n    cursor: default;\n}\n\n.xterm.xterm-cursor-pointer,\n.xterm .xterm-cursor-pointer {\n    cursor: pointer;\n}\n\n.xterm.column-select.focus {\n    /* Column selection mode */\n    cursor: crosshair;\n}\n\n.xterm .xterm-accessibility:not(.debug),\n.xterm .xterm-message {\n    position: absolute;\n    left: 0;\n    top: 0;\n    bottom: 0;\n    right: 0;\n    z-index: 10;\n    color: transparent;\n    pointer-events: none;\n}\n\n.xterm .xterm-accessibility-tree:not(.debug) *::selection {\n  color: transparent;\n}\n\n.xterm .xterm-accessibility-tree {\n  font-family: monospace;\n  user-select: text;\n  white-space: pre;\n}\n\n.xterm .xterm-accessibility-tree > div {\n  transform-origin: left;\n  width: fit-content;\n}\n\n.xterm .live-region {\n    position: absolute;\n    left: -9999px;\n    width: 1px;\n    height: 1px;\n    overflow: hidden;\n}\n\n.xterm-dim {\n    /* Dim should not apply to background, so the opacity of the foreground color is applied\n     * explicitly in the generated class and reset to 1 here */\n    opacity: 1 !important;\n}\n\n.xterm-underline-1 { text-decoration: underline; }\n.xterm-underline-2 { text-decoration: double underline; }\n.xterm-underline-3 { text-decoration: wavy underline; }\n.xterm-underline-4 { text-decoration: dotted underline; }\n.xterm-underline-5 { text-decoration: dashed underline; }\n\n.xterm-overline {\n    text-decoration: overline;\n}\n\n.xterm-overline.xterm-underline-1 { text-decoration: overline underline; }\n.xterm-overline.xterm-underline-2 { text-decoration: overline double underline; }\n.xterm-overline.xterm-underline-3 { text-decoration: overline wavy underline; }\n.xterm-overline.xterm-underline-4 { text-decoration: overline dotted underline; }\n.xterm-overline.xterm-underline-5 { text-decoration: overline dashed underline; }\n\n.xterm-strikethrough {\n    text-decoration: line-through;\n}\n\n.xterm-screen .xterm-decoration-container .xterm-decoration {\n	z-index: 6;\n	position: absolute;\n}\n\n.xterm-screen .xterm-decoration-container .xterm-decoration.xterm-decoration-top-layer {\n	z-index: 7;\n}\n\n.xterm-decoration-overview-ruler {\n    z-index: 8;\n    position: absolute;\n    top: 0;\n    right: 0;\n    pointer-events: none;\n}\n\n.xterm-decoration-top {\n    z-index: 2;\n    position: relative;\n}\n\n\n\n/* Derived from vs/base/browser/ui/scrollbar/media/scrollbar.css */\n\n/* xterm.js customization: Override xterm's cursor style */\n.xterm .xterm-scrollable-element > .scrollbar {\n    cursor: default;\n}\n\n/* Arrows */\n.xterm .xterm-scrollable-element > .scrollbar > .scra {\n	cursor: pointer;\n	font-size: 11px !important;\n}\n\n.xterm .xterm-scrollable-element > .visible {\n	opacity: 1;\n\n	/* Background rule added for IE9 - to allow clicks on dom node */\n	background:rgba(0,0,0,0);\n\n	transition: opacity 100ms linear;\n	/* In front of peek view */\n	z-index: 11;\n}\n.xterm .xterm-scrollable-element > .invisible {\n	opacity: 0;\n	pointer-events: none;\n}\n.xterm .xterm-scrollable-element > .invisible.fade {\n	transition: opacity 800ms linear;\n}\n\n/* Scrollable Content Inset Shadow */\n.xterm .xterm-scrollable-element > .shadow {\n	position: absolute;\n	display: none;\n}\n.xterm .xterm-scrollable-element > .shadow.top {\n	display: block;\n	top: 0;\n	left: 3px;\n	height: 3px;\n	width: 100%;\n	box-shadow: var(--vscode-scrollbar-shadow, #000) 0 6px 6px -6px inset;\n}\n.xterm .xterm-scrollable-element > .shadow.left {\n	display: block;\n	top: 3px;\n	left: 0;\n	height: 100%;\n	width: 3px;\n	box-shadow: var(--vscode-scrollbar-shadow, #000) 6px 0 6px -6px inset;\n}\n.xterm .xterm-scrollable-element > .shadow.top-left-corner {\n	display: block;\n	top: 0;\n	left: 0;\n	height: 3px;\n	width: 3px;\n}\n.xterm .xterm-scrollable-element > .shadow.top.left {\n	box-shadow: var(--vscode-scrollbar-shadow, #000) 6px 0 6px -6px inset;\n}\n");
 	//#endregion
 	//#region src/client/terminal/terminal-view.tsx
-	/**
-	* The bottom workbench's terminal: an xterm.js emulator driven by the HOST's
-	* session-scoped terminal service (`ctx.webTerminals`, see
-	* ./terminal-client.ts). The plugin owns no PTY — the host keeps process
-	* lifetime, screen recovery and reconnection, and this view is only the
-	* emulator plus the command plumbing.
-	*
-	* This module is the LAZY CHUNK's payload (`src/client/chunks/terminal.tsx`):
-	* xterm is hundreds of KB, so it must never be reachable from the core
-	* bundle. `tsdown.config.ts` builds `lib/client-terminal.js`, and
-	* `tests/chunk-artifact.spec.ts` pins that xterm is inside the chunk and NOT
-	* inside `lib/client.js`. Never import this file from a core-bundle module —
-	* reach it through `lazyChunkComponent('terminal', …)` instead.
-	*
-	* The host's terminal model is frame-based, not a stream:
-	*
-	* - `view.state.render` holds the NEXT frame awaiting
-	*   {@link HostTerminalView.acknowledge}; a `snapshot` frame carries the whole
-	*   serialized screen and must be REPLAYED (reset + resize + write), an
-	*   `output` frame is appended. The emulator's write callback is what releases
-	*   the following frame, so an unacknowledged frame stops output for good.
-	* - `mount()` attaches the DOM lifetime and returns a DETACH callback: a
-	*   remount (tab switch, panel collapse, session switch) re-attaches to the
-	*   same live process. Unmounting must NOT close the terminal — the host's
-	*   contract is "a view survives DOM unmount; its process only ends on
-	*   explicit close", and it is what makes a reload restore the same shell. The
-	*   descriptor's `onClose` is the one place that does close it.
-	* - The process identity is restored through the host's persisted
-	*   `(sessionId, contentId) -> terminalId` binding, so the content identity
-	*   must be STABLE across mounts ({@link bottomTerminalContentId}). "New
-	*   terminal" deliberately mints a new one, because the old binding points at
-	*   a process that is gone (host restart, terminal closed elsewhere) and
-	*   reusing it would wedge the tab on `missingTerminal` forever.
-	* - `write` / `resize` go through the model (which serializes them and refuses
-	*   them while the view is not writable), never straight to the remote —
-	*   otherwise two windows' keystrokes would interleave.
-	*
-	* Colors come from theme tokens: the stylesheet paints the screen from
-	* `--dsw-*` / `--ds-*` and the concrete values are read back through
-	* `getComputedStyle`, the same token bridge `theme.ts` documents for xterm's
-	* palette. This module carries no color literal (`tests/theme.spec.ts`).
-	*/
-	/**
-	* Render the bottom workbench's terminal tab.
-	* @param props - the client context, the tab's session scope and visibility.
-	* @returns the terminal screen plus its status/degradation panels.
-	*/
 	function TerminalBottomView({ ctx, scope, tab, visible }) {
 		const sessionId = scope.sessionId;
 		const service = (0, react.useMemo)(() => webTerminals(ctx), [ctx]);
@@ -15800,7 +15497,6 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 			]
 		});
 	}
-	/** The one-line status for a view whose screen is not worth showing yet. */
 	function statusOf(state) {
 		switch (state.phase) {
 			case "idle":
@@ -15812,19 +15508,9 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 			default: return;
 		}
 	}
-	/**
-	* Whether the retry affordance applies: the two phases that describe a
-	* terminal that exists but is not currently attached (an ended or missing
-	* terminal gets the "new terminal" action instead).
-	*/
 	function reconnectable(state) {
 		return state.phase === "failed" || state.phase === "disconnected";
 	}
-	/**
-	* The emulator cell, mounted once the host reported a terminal and bound to
-	* the MODEL: a status change re-renders around it, only a new terminal
-	* (a "new terminal" mint, or the tab remounting) opens a new emulator.
-	*/
 	function TerminalScreen({ model, state, visible, scheme, label }) {
 		const element = (0, react.useRef)(null);
 		const emulator = (0, react.useRef)(void 0);
@@ -15932,11 +15618,6 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 			ref: element
 		});
 	}
-	/**
-	* Fit the emulator to its box and publish the size, clamped to the host's
-	* per-terminal limits (a size the host refuses would leave the shell's own
-	* idea of the window wrong).
-	*/
 	function fitScreen(xterm, addon, environment, model) {
 		const dimensions = addon?.proposeDimensions();
 		if (dimensions === void 0 || environment === void 0) return;
