@@ -100,6 +100,7 @@ const remote = {
   models: {
     catalog: async () => ({ ok: true, value: { groups: [
       { id: 'a', name: 'Alpha', models: [{ id: 'small', name: 'Small One' }, { id: 'think', name: 'Thinker', reasoning: { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }] } }] },
+      { id: 'bundsh-router', name: 'Smart routes', models: [{ id: 'mix', name: 'Mixed' }] },
     ] } }),
   },
 }
@@ -260,6 +261,9 @@ test('sets up a text model with an effort, a scope and a limit', async () => {
   await choose('Text model')
   await until(() => text().includes('No model chosen'))
   await press('Choose model')
+  // A smart route could pass the calls to other providers.
+  await until(() => all('ul button').length === 2)
+  expect(text()).not.toContain('Smart routes')
   type(await field('Find a model'), 'alpha think')
   await until(() => all('ul button').length === 1)
   await press('ThinkerAlpha')

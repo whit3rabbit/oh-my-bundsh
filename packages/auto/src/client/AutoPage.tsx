@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { API, AUTO_NS, BERT_KEY, INSTRUCTIONS, MAX_CHARS, SERVICES, WAIT_SECONDS, addressProblem, destinationOf, isLocal, keyOf, limitOf, readChoice, type Choice, type Kind, type Scope, type ServiceId, type Status, type TestResult, type Tuning } from '../shared.ts'
+import { API, AUTO_NS, BERT_KEY, INSTRUCTIONS, MAX_CHARS, ROUTER_PROVIDER, SERVICES, WAIT_SECONDS, addressProblem, destinationOf, isLocal, keyOf, limitOf, readChoice, type Choice, type Kind, type Scope, type ServiceId, type Status, type TestResult, type Tuning } from '../shared.ts'
 import css from './AutoPage.module.css'
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: { code: string; message: string } }
@@ -251,7 +251,8 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
     if (remote === undefined || onChanged === undefined) return
     void load()
     void remote.models.catalog().then((result) => {
-      setOffers(valueOf(result).groups.flatMap(group => group.models.map(model => ({
+      // The host refuses a smart route, because it can pass calls to other providers.
+      setOffers(valueOf(result).groups.filter(({ id }) => id !== ROUTER_PROVIDER).flatMap(group => group.models.map(model => ({
         provider: group.id, providerName: group.name, model: model.id, name: model.name, efforts: model.reasoning?.efforts ?? [],
       }))))
     }).catch((cause: unknown) => { setError(messageOf(cause)) })

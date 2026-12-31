@@ -9,8 +9,9 @@ import { bertBody, jevBody, readBert, readJev } from '../packages/auto/src/hoste
 import { argumentText, buildInput, shorten, type Input } from '../packages/auto/src/input.ts'
 import { FILES, Model, SOURCE } from '../packages/auto/src/model.ts'
 import { destructive, judge } from '../packages/auto/src/policy.ts'
-import { addressProblem, BERT_KEY, keyOf, limitOf, readChoice, SERVICES } from '../packages/auto/src/shared.ts'
+import { addressProblem, BERT_KEY, keyOf, limitOf, readChoice, ROUTER_PROVIDER, SERVICES } from '../packages/auto/src/shared.ts'
 import { readNumber } from '../packages/auto/src/text.ts'
+import { ROUTER_PROVIDER as ROUTES } from '../packages/router/src/shared.ts'
 // @ts-expect-error The browser loads this file as it is, so it has no types.
 import { fit, render } from '../packages/auto/web/fit.js'
 import { bundsh, freshEnv, launch, scripted, temp, type App, type Outcome, type Scenario, type Step } from './helpers.ts'
@@ -309,6 +310,23 @@ describe('approvers', () => {
     expect(await problem({ approver: 'text' })).toContain('no text model')
     expect(await problem({ approver: 'bert', bert: { url: 'https://a.example' } })).toBeUndefined()
   })
+
+  test('are never a smart route, which could pass the call to another provider', async () => {
+    expect(ROUTER_PROVIDER).toBe(ROUTES)
+    let calls = 0
+    const llm = { prepareCall: async () => { calls++; throw new Error('called') } }
+    const hosted = new Hosted({ get: () => undefined, llm } as never)
+    const built = { input: { tool: 'bash', args: 'rm -rf src', request: 'x', steps: [] }, shortened: false, cut: false }
+    const { signal } = new AbortController()
+    const route = readChoice({ approver: 'text', text: { provider: ` ${ROUTES} `, model: 'mix' } })
+    expect(await hosted.problem(route)).toContain('choose one model')
+    expect(await hosted.score(route, built, signal)).toBeUndefined()
+    await expect(hosted.ask(route, built, signal)).rejects.toThrow('choose one model')
+    expect(calls).toBe(0)
+    // One model does get asked through this stand-in.
+    await hosted.score(readChoice({ approver: 'text', text: { provider: 'a', model: 'm' } }), built, signal)
+    expect(calls).toBe(1)
+  })
 })
 
 describe('model files', () => {
@@ -598,12 +616,12 @@ describe('audit regressions', () => {
 })
 
 /** Runs one session with an approver other than the local model. No page is open and nothing is downloaded. */
-async function withApprover(config: object, scenarios: Record<string, Scenario>, use?: (app: App) => Promise<void>, on = true) {
+async function withApprover(config: object, scenarios: Record<string, Scenario>, use?: (app: App) => Promise<void>, on = true, rows: object[] = []) {
   const env = freshEnv({ BUNDSH_AUTO_JEV_API_KEY: 'jev-secret', BUNDSH_AUTO_BERT_API_KEY: 'bert-secret' })
   const home = env.BUNDSH_HOME as string
   mkdirSync(join(home, 'auto'), { recursive: true })
   writeFileSync(join(home, 'auto/state.json'), JSON.stringify({ on }))
-  const { args, output } = scripted(env, scenarios, enabled(config))
+  const { args, output } = scripted(env, scenarios, [...enabled(config), ...rows])
   const app = launch({ env, args })
   try {
     await app.until('scripted agents finished')
@@ -705,6 +723,20 @@ describe.skipIf(process.platform === 'win32')('another approver in the engine', 
     expect(outcomes.chatty?.approvals).toMatchObject([{ reason: 'Auto mode: this call deletes files, and the model judge gave no answer' }])
     expect(outcomes.status?.replies[0]?.text).toContain('its reply is not a number')
     expect(log).toContain('"by":"text"')
+  }, 60_000)
+
+  test.concurrent('a smart route in the settings is refused, and does not count as an answer', async () => {
+    const judge = { provider: 'scripted', model: 'judge' }
+    const routes = [{ id: 'mix', name: 'Mixed', simple: [], normal: [judge], hard: [] }]
+    const { outcomes } = await withApprover({ approver: 'text', text: { provider: ROUTES, model: 'mix' } }, {
+      // The route's model would let this one run.
+      destructive: run(bash('rm -rf p=0.2; echo ran')),
+      other: run(bash('echo ran')),
+      status: { cwd: temp(), commands: ['/auto', '/auto on'] },
+    }, undefined, true, [{ id: 'bundsh-router', config: { routes } }])
+    expect(outcomes.destructive?.approvals).toMatchObject([{ reason: 'Auto mode: this call deletes files, and the model mix gave no answer', result: 'rejected' }])
+    expect(outcomes.other).toMatchObject({ approvals: [], results: [expect.stringContaining('ran')] })
+    expect(outcomes.status?.replies).toMatchObject([{ text: expect.stringContaining('NOT protecting you') }, { kind: 'error', text: expect.stringContaining('choose one model') }])
   }, 60_000)
 
   test.concurrent('a BERT model at an address gets the text it was trained on', async () => {

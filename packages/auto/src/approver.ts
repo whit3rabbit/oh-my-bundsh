@@ -3,7 +3,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { bertBody, jevBody, post, readBert, readJev, Refused } from './hosted.ts'
 import { shorten, type Built } from './input.ts'
 import type { Score } from './policy.ts'
-import { addressProblem, keyOf, MAX_CHARS, SERVICES, WAIT_SECONDS, type Choice, type Tuning } from './shared.ts'
+import { addressProblem, keyOf, MAX_CHARS, ROUTER_PROVIDER, SERVICES, WAIT_SECONDS, type Choice, type Tuning } from './shared.ts'
 import { askText } from './text.ts'
 
 /** After this many failures in a row, calls no longer wait for it for a while. */
@@ -51,7 +51,11 @@ export class Hosted {
   /** What the user still has to do before this approver can be asked. */
   async problem(choice: Choice): Promise<string | undefined> {
     const { approver, bert, jev, text } = choice
-    if (approver === 'text') return text.provider && text.model ? undefined : 'no text model is chosen'
+    if (approver === 'text') {
+      // After a failure, a route would send the call to a provider that the user did not choose as the approver.
+      if (text.provider === ROUTER_PROVIDER) return 'a smart route can pass calls to other providers, so choose one model instead'
+      return text.provider && text.model ? undefined : 'no text model is chosen'
+    }
     const address = approver === 'bert' ? bert.url : jev.service === 'custom' ? jev.url : undefined
     if (address !== undefined) {
       const problem = addressProblem(address)
