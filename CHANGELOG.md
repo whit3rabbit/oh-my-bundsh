@@ -39,6 +39,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Fixed
 
+- When you lower the permissions of a session, for example to read-only, its helpers follow. Until now an older code task could be woken and change files. If you raise the permissions again, only new helpers get them
 - Rust, Ruby and other servers that load slowly: when the language server restarts, for example after you stop a long search, `lsp` and `lsp_rename` wait until it has loaded the project again. Until now the agent could read that nobody uses a function, or rename only some of its uses
 - The file tree and the diffs in the sidebar work with the keyboard and tell a screen reader more: arrow keys go through the files, Shift+F10 or the new **⋯** button opens the menu of a row, and hidden or cut off lines of a diff open with Enter. Until now, rename, new file and new folder needed a mouse or a touch screen. [The keys](packages/sidebar/README.md)
 - Git: a discard, commit, push or other change in the Git tab goes only to the worktree on screen. Until now, when the agent had just read a file in another worktree, the change could land there and undo its work. If the session moved meanwhile, you see a message and nothing is changed

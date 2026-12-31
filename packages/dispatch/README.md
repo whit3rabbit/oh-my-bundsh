@@ -47,6 +47,8 @@ A task from `dispatch_task` or `/fork --ro` cannot change files, start helpers o
 
 A code task has the permissions of your session, but cannot ask you for more.
 
+**If you lower the permissions of your session, its helpers follow**, also those that work at that moment and those that wake later. A command that already runs keeps what it started with. If you raise the permissions again, only new helpers get them. To let an older helper write again, open its session and use `/permission` there. This works only while this plugin is on.
+
 With [worktree](../worktree) turned on (`bundsh plugin enable worktree`, then restart), `dispatch_code_task` uses a worktree by default, so your checkout and the directory of your session stay as they are.
 
 - **Uncommitted changes are not in the worktree**, because it starts from a commit. The agent and the task are both told so.

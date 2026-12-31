@@ -315,6 +315,118 @@ const probes = {
     return { ...results, heard: Object.fromEntries(Object.entries({ fixer, busy, peer }).map(([name, id]) => [name, script.seen[id].heard.some(text => text.includes('PLANT'))])) }
   },
 
+  /**
+   * The user lowers a session whose code tasks started before: one is done, one works, one the user widened afterwards.
+   * Each tries to write, and `below` was started by a helper that is closed by then.
+   */
+  async lowered(ctx, script, { here, lowerTo }) {
+    const { agent } = await open(ctx, 'probe-parent', here)
+    ctx.permissionPresets.set(agent.session, lowerTo === 'read-only' ? 'workspace-write' : 'danger-full-access')
+    await say(agent, 'hi')
+    const plant = name => ({ call: ['write', { file_path: join(here, name), content: 'yes' }] })
+    const start = async (name, steps) => {
+      script.tasks[`TASK-${name}`] = steps
+      const { sessionId } = await use(ctx, agent, 'dispatch_code_task', { title: name, name, prompt: `TASK-${name}`, worktree: false })
+      await until(() => script.seen[sessionId], `${name} did not start`)
+      return sessionId
+    }
+    const closed = id => until(() => ctx.agents.get(id) === undefined, 'A task did not close')
+    const mode = session => ctx.get('sandboxPolicy').resolve({ session }).mode
+    const modes = {}
+    const names = {}
+    ctx.on('agent/created', ({ agent: woken }) => {
+      woken.ctx.on('tools/pre-execute', (execution, next) => {
+        modes[names[woken.id]] = mode(woken.session)
+        return next()
+      })
+    }, { global: true })
+    const finish = Promise.withResolvers()
+    const done = await start('done', [{ say: 'built' }, plant('done'), { say: 'tried' }])
+    await closed(done)
+    const widened = await start('widened', [{ say: 'built' }, plant('widened'), { say: 'tried' }, plant('widened-again'), { say: 'tried' }])
+    await closed(widened)
+    script.tasks['TASK-below'] = [{ say: 'built' }, plant('below'), { say: 'tried' }]
+    const middle = await start('middle', [{ call: ['dispatch_code_task', { title: 'below', name: 'below', prompt: 'TASK-below', worktree: false }] }, { say: 'started it' }])
+    const idOf = word => Object.keys(script.seen).find(id => script.seen[id].heard.some(text => text.includes(word)))
+    await until(() => idOf('TASK-below'), 'below did not start')
+    const below = idOf('TASK-below')
+    await closed(below)
+    await closed(middle)
+    const busy = await start('busy', [{ after: finish.promise }, plant('busy'), { say: 'tried' }])
+    Object.assign(names, { [done]: 'done', [widened]: 'widened', [below]: 'below', [busy]: 'busy' })
+
+    ctx.permissionPresets.set(agent.session, lowerTo)
+    modes.running = mode(ctx.agents.get(busy).session)
+    finish.resolve()
+    await closed(busy)
+    const wake = async (id) => {
+      const before = script.seen[id].results.length
+      await ctx.subagents.sendMessage(agent, id, [{ type: 'text', text: 'Again' }], { signal: live() })
+      await until(() => script.seen[id].results.length > before, 'A task did not wake')
+      return id
+    }
+    await closed(await wake(done))
+    await closed(await wake(below))
+    await closed(await wake(widened))
+    modes.widenedFirst = modes.widened
+    const release = Promise.withResolvers()
+    script.tasks['TASK-widened'].unshift({ after: release.promise })
+    await ctx.subagents.sendMessage(agent, widened, [{ type: 'text', text: 'Once more' }], { signal: live() })
+    await until(() => ctx.agents.get(widened), 'widened did not open')
+    await until(() => ctx.agents.get(widened).status === 'running', 'widened did not run')
+    // As the user does with `/permission` in the task's own session.
+    ctx.agents.get(widened).session.append('sandbox/mode', { mode: 'workspace-write' })
+    release.resolve()
+    await closed(widened)
+    // It also stays as the user set it when it wakes again.
+    script.tasks['TASK-widened'] = [plant('widened-later'), { say: 'tried' }]
+    await closed(await wake(widened))
+    // Back to what it was: the session may write again, its old helper may not.
+    ctx.permissionPresets.set(agent.session, 'workspace-write')
+    script.tasks['TASK-done'] = [plant('done-after-raise'), { say: 'tried' }]
+    await closed(await wake(done))
+    modes.afterRaise = modes.done
+    const fresh = await start('fresh', [plant('fresh'), { say: 'built' }])
+    await closed(fresh)
+    return { modes, parent: mode(agent.session) }
+  },
+
+  /** The user lowers a session while a helper of it has something open that keeps its sandbox as it is, as a terminal does. */
+  async fenced(ctx, script, { here }) {
+    const { agent } = await open(ctx, 'probe-parent', here)
+    await say(agent, 'hi')
+    const finish = Promise.withResolvers()
+    const plant = name => ({ call: ['write', { file_path: join(here, name), content: 'yes' }] })
+    script.steps = [{ say: 'built' }]
+    const { sessionId } = await use(ctx, agent, 'dispatch_code_task', { title: 'Fenced', name: 'fenced', prompt: 'Build', worktree: false })
+    await until(() => script.seen[sessionId] && ctx.agents.get(sessionId) === undefined, 'The task did not close')
+    let fenced = true
+    let stopped = 0
+    ctx.on('agent/created', ({ agent: woken }) => {
+      if (woken.id !== sessionId) return
+      const cancel = woken.cancel.bind(woken)
+      // The engine stops a turn between two steps. Without that, the guard has to hold.
+      woken.cancel = (...args) => { stopped++; if (!fenced) cancel(...args) }
+      woken.ctx.on('internal/dispatch', (_mode, eventName, args) => {
+        if (fenced && eventName === 'session/event' && args[0] === woken.session && args[1].type === 'sandbox/mode') throw new Error('a terminal is open')
+      }, { global: true })
+    }, { global: true })
+    script.steps = [{ after: finish.promise }, plant('fenced'), { say: 'tried' }]
+    await ctx.subagents.sendMessage(agent, sessionId, [{ type: 'text', text: 'Again' }], { signal: live() })
+    await until(() => ctx.agents.get(sessionId)?.status === 'running', 'The task did not wake')
+    const reply = await type(ctx, agent, '/permission read-only')
+    const parent = ctx.get('sandboxPolicy').resolve({ session: agent.session }).mode
+    const stoppedThen = stopped
+    finish.resolve()
+    await until(() => ctx.agents.get(sessionId) === undefined, 'The task did not close again')
+    const refused = script.seen[sessionId].results.at(-1)
+    fenced = false
+    script.steps = [plant('later'), { say: 'tried' }]
+    await ctx.subagents.sendMessage(agent, sessionId, [{ type: 'text', text: 'Again' }], { signal: live() })
+    await until(() => script.seen[sessionId].results.at(-1) !== refused && ctx.agents.get(sessionId) === undefined, 'The task did not close at last')
+    return { reply: reply.kind, parent, stopped: stoppedThen, refused }
+  },
+
   /** What the Web UI's list reads to put a task under the session that started it. */
   async nested(ctx, script, { here }) {
     const { agent } = await open(ctx, 'probe-parent', here)
