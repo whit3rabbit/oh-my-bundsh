@@ -16,6 +16,8 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - The model picker of **Model switch** lost the keyboard after a change from one list to another
 - The thinking effort control went on moving at the highest level, and some parts of the sidebar did too, although the system asks for reduced motion
 - Forms of **Skills** and **Providers** had fields without a name for screen readers
+- **Settings > Providers**: the icons of Ollama, OpenAI, Anthropic, OpenRouter, Qwen and Kimi were white on white in light mode, and those of xAI, Cline and eight others black on dark gray in dark mode
+- Thinking effort: "Provider default" no longer covers the next step below the slider
 
 ## [0.0.8] - 2027-01-01
 

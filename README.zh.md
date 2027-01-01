@@ -10,9 +10,9 @@ Oh My BunDSH 是一个 coding agent（编程智能体），可以在浏览器或
 
 > **早期版本。** 后续会有变动，见[已知限制](#known-limits)。agent 可以运行命令和读取你的文件，请先阅读[安全说明](https://github.com/whit3rabbit/dsh-bun/blob/privacy/SAFETY.zh.md)。
 
-34 秒看完各个插件，有配乐：
+64 秒看完各个插件，有配乐：
 
-https://github.com/user-attachments/assets/ab4d735b-622c-4a65-8b3f-2a1f491a9dcb
+https://github.com/user-attachments/assets/940b898a-05f2-4a52-a201-3e295903ca30
 
 ![36 个自带插件，按任务分组。其中 31 个默认开启，inbox、pet、genui、auto 和 ssl-inspection 默认关闭。](assets/features.svg)
 

@@ -1,5 +1,6 @@
 /** Renders a provider's vendored local SVG icon with a high-contrast monogram badge fallback. */
 import { useEffect, useState } from 'react'
+import { toneOfImage, type IconTone } from './icon-tone.ts'
 
 export interface ProviderIconProps {
   readonly icon?: string
@@ -57,15 +58,17 @@ function badgeColors(hex: string): { background: string; foreground: string; bor
 
 export function ProviderIcon({ icon, textIcon, color, alt = '', size = 30 }: ProviderIconProps) {
   const [failed, setFailed] = useState(false)
+  const [tone, setTone] = useState<IconTone>()
 
   useEffect(() => {
     setFailed(false)
+    setTone(undefined)
   }, [icon])
 
   if (icon && !failed) {
     const imgSize = Math.round(size * 0.66)
     return (
-      <span className="bpv-icon" style={{ width: size, height: size }}>
+      <span className="bpv-icon" data-tone={tone} style={{ width: size, height: size }}>
         <img
           src={`/api/bundsh-providers/icons/${icon}.svg`}
           alt={alt}
@@ -73,6 +76,7 @@ export function ProviderIcon({ icon, textIcon, color, alt = '', size = 30 }: Pro
           height={imgSize}
           className="bpv-icon-img"
           loading="lazy"
+          onLoad={event => setTone(toneOfImage(event.currentTarget))}
           onError={() => setFailed(true)}
         />
       </span>
