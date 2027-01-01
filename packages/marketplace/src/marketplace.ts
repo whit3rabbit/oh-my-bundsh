@@ -10,6 +10,8 @@ import { describePrograms, plain, readPlugin, type Plugin } from './plugin.ts'
 import type { Projects } from './project.ts'
 import { ask, fenced, register, snapshot, withScratch, type Shared } from './shared.ts'
 import type { Skills } from './skills.ts'
+import { allowedIn } from './state.ts'
+import { inVm, offersVm } from './vm.ts'
 
 const USAGE = [
   '/marketplace add <source>: owner/repo, a Git URL, the https URL of a marketplace.json, or a folder',
@@ -136,20 +138,22 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
       const programs = describePrograms(plugin)
       if (plugin.skills.length === 0 && programs.length === 0) throw new Error(`${id} has nothing that bundsh can use.${left}`)
 
-      let approved = before?.approved === hash
-      if (programs.length > 0 && (!approved || !upgrade)) {
+      let allowed = allowedIn(before, hash)
+      if (programs.length > 0 && (allowed === undefined || !upgrade)) {
         const say = sayFor(ctx)
+        const vm = offersVm(ctx, plugin)
         const [answer] = await ask(ctx, agent, signal, {
           question: say(upgrade ? 'installNewQuestion' : 'installQuestion', { id }),
-          detail: `${say('installNote', { commit: tree.commit })}\n\n${fenced(describePrograms(plugin, say))}`,
+          detail: `${say('installNote', { commit: tree.commit })}${vm ? `\n\n${say('vmAbout')}` : ''}\n\n${fenced(describePrograms(plugin, say))}`,
           options: [
             { label: say('installAll'), description: say('installAllNote') },
+            ...vm ? [{ label: say('vmServers'), description: say('vmServersNote') }] : [],
             ...plugin.skills.length > 0 ? [{ label: say('installText'), description: say('installTextNote') }] : [],
             { label: say('installCancel') },
           ],
         })
-        if (answer !== say('installAll') && answer !== say('installText')) return upgrade ? `${id} stays at the version you have.` : `${id} was not installed.`
-        approved = answer === say('installAll')
+        if (answer !== say('installAll') && answer !== say('installText') && !(vm && answer === say('vmServers'))) return upgrade ? `${id} stays at the version you have.` : `${id} was not installed.`
+        allowed = answer === say('installAll') ? 'here' : answer === say('installText') ? undefined : 'vm'
       }
 
       const folder = store.folder(id, hash)
@@ -162,7 +166,7 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
           renameSync(staged, folder)
           state.plugins[id] = {
             commit: tree.commit, digest: hash, ...entry.version !== undefined && { version: entry.version }, enabled: state.plugins[id]?.enabled ?? true,
-            ...approved && { approved: hash }, extras, installed: state.plugins[id]?.installed ?? new Date().toISOString(),
+            ...allowed === 'here' && { approved: hash }, ...allowed === 'vm' && { approvedVm: hash }, extras, installed: state.plugins[id]?.installed ?? new Date().toISOString(),
           }
         })
       } catch (error) {
@@ -175,7 +179,7 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
       return [
         `${upgrade ? 'Upgraded' : 'Installed'} ${id} at ${tree.commit.slice(0, 12)}.`,
         ...names.length > 0 ? [`Skills and commands: ${names.join(', ')}`] : [],
-        ...programs.length > 0 ? [before?.enabled === false ? `It is switched off. /marketplace enable ${id} turns it on.` : approved ? `Running:\n${programs.map(program => `- ${program}`).join('\n')}` : 'Its programs do not run.'] : [],
+        ...programs.length > 0 ? [before?.enabled === false ? `It is switched off. /marketplace enable ${id} turns it on.` : allowed ? `Running:\n${(allowed === 'vm' ? describePrograms(inVm(plugin)) : programs).map(program => `- ${program}`).join('\n')}` : 'Its programs do not run.'] : [],
       ].join('\n') + left
     })
   }
@@ -183,16 +187,18 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
   function describeInstalled(): string {
     const { plugins } = store.read()
     const states = new Map(ctx.get('mcpManager')?.list().map(({ name, status }) => [name, status]))
-    const lines = Object.entries(plugins).map(([id, { commit, digest: hash, version, enabled, approved, extras }]) => {
+    const lines = Object.entries(plugins).map(([id, record]) => {
+      const { commit, digest: hash, version, enabled, extras } = record
+      const allowed = allowedIn(record, hash)
       const plugin: Plugin = readPlugin(id, store.folder(id, hash), store.data(id), extras)
       const programs = describePrograms(plugin).length
       const own = Object.keys(plugin.servers).flatMap((name) => {
         const key = serverName(id, name)
         const status = states.get(key)
         const problem = servers.problems.get(key) ?? (status && 'lastError' in status ? status.lastError : undefined)
-        return enabled && approved === hash ? [`\n  MCP server ${plain(name)}: ${problem ? plain(problem) : status?.state ?? 'not started'}`] : []
+        return enabled && allowed !== undefined ? [`\n  MCP server ${plain(name)}: ${problem ? plain(problem) : status?.state ?? 'not started'}`] : []
       })
-      return `- ${id} ${version ?? ''} ${commit.slice(0, 12)}${enabled ? '' : ' (off)'}: ${plugin.skills.length} skills and commands${programs === 0 ? '' : `, ${programs} programs ${approved === hash ? 'allowed' : 'not allowed'}`}${own.join('')}`.replace('  ', ' ')
+      return `- ${id} ${version ?? ''} ${commit.slice(0, 12)}${enabled ? '' : ' (off)'}: ${plugin.skills.length} skills and commands${programs === 0 ? '' : `, ${programs} programs ${allowed === 'vm' ? 'allowed in the Linux VM only, without hooks' : allowed ? 'allowed' : 'not allowed'}`}${own.join('')}`.replace('  ', ' ')
     })
     return lines.join('\n') || `Nothing is installed.\n${USAGE}`
   }

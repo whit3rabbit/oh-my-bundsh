@@ -431,9 +431,9 @@ export function registerRoutes(
         const rejected = validateMutation(req)
         if (rejected) return rejected
         return handle(async () => {
-          const body = await readJson<{ id?: string; mode?: 'all' | 'text-only'; expectedDigest?: string; upgrade?: boolean }>(req)
+          const body = await readJson<{ id?: string; mode?: 'all' | 'vm' | 'text-only'; expectedDigest?: string; upgrade?: boolean }>(req)
           if (!body.id?.trim()) throw new Error('id is required.')
-          const mode = body.mode === 'all' ? 'all' : 'text-only'
+          const mode = body.mode === 'all' || body.mode === 'vm' ? body.mode : 'text-only'
           const result = await requireBridge().installPlugin(body.id.trim(), {
             mode,
             ...body.expectedDigest ? { expectedDigest: body.expectedDigest } : {},

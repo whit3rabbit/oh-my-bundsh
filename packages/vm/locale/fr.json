@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "VM Linux",
+    "description": "Exécute les serveurs MCP des plugins et projets dans une petite VM Linux, loin de vos fichiers et de votre réseau local. Tapez /vm setup pour voir ce qui est téléchargé (171 Mo). Une protection supplémentaire, pas une garantie."
+  }
+}
