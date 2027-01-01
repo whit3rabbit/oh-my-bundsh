@@ -536,7 +536,8 @@ test.concurrent('a long conversation with a local server is summarized before it
   const profile = { apiKeyEnv: 'OLLAMA_API_KEY', api: 'openai-completions', baseURL: `http://127.0.0.1:${server.port}/v1`, displayName: 'Ollama', compat: offer.compat, models: [{ id: 'm', contextWindow }] }
   // About 2,000 tokens each, which together exceed the context.
   const messages = Array.from({ length: 12 }, (_, turn) => `${turn} ${'some words '.repeat(730)}`)
-  await directory(freshEnv({ OLLAMA_API_KEY: 'none' }), { provider: 'ollama', model: 'm', cwd: temp(), messages }, [{ id: 'llm-pi-ai', config: { providers: { ollama: profile } } }])
+  // A home folder of its own: the list of the tester's skills can fill a third of this context.
+  await directory(freshEnv({ OLLAMA_API_KEY: 'none', HOME: temp() }), { provider: 'ollama', model: 'm', cwd: temp(), messages }, [{ id: 'llm-pi-ai', config: { providers: { ollama: profile } } }])
   expect(requests.length).toBeGreaterThan(messages.length)
   expect(requests.filter(request => request.cut)).toEqual([])
   expect(requests.at(-1)!.summarized).toBe(true)

@@ -146,6 +146,9 @@ export function breakDown(messages: readonly PricedMessage[], tools: readonly To
     } else if (message !== null && source.kind === 'agent-instructions') {
       rows.memory += tokens
       addMemoryFiles(memoryFiles, message, tokens, source)
+    } else if (source.kind === 'bundsh-memory') {
+      // The list of notes, which is no file.
+      rows.memory += tokens
     } else if (source.kind === 'skill-catalog') {
       rows.skills += tokens
       // Each catalog replaces the one before it.
