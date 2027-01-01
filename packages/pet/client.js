@@ -21,116 +21,39 @@ window.__ModuleLoader__.load({
   const DEFAULT = 'bundled/whale'
   const SOURCES = { bundled: 'Comes with bundsh', downloaded: 'Downloaded from Petdex', zip: 'From a ZIP file', petdex: 'From ~/.petdex/pets', codex: 'From ~/.codex/pets' }
 
-  /** UI copy: zh first, one `key|zh` row per string, so that this file stays small. The English of each string
-  * stands beside its call, and `t` takes it along: `t('open', 'Open')`. The apply registers the table into the
-  * host's locale service, so the Language setting switches the page live; without it, `t` reads the browser
-  * language, English by default. The `state.` and `source.` keys are made from the English words, and
-  * `petCancel`/`petLoading` carry a prefix, so that a key of ours can never land in the host's shared `common`
-  * words. Pet names and everything a server or a tool sent are data, and stay as they arrived. Only zh is
-  * here on purpose: tests/pet.test.ts pins this file under 43 000 bytes and it sits just below, so a ja or es
-  * table would not fit. Japanese and Spanish users read the English beside each call, like every language the
-  * client does not ship; the page's own name and description have `locale/ja.json` and `locale/es.json`. */
+  /** The English of each string stands beside its call, `t('open', 'Open')`. The other languages are in `words`, and the
+  * page loads only the one that the Language setting names, so that this file stays small. The `state.` and `source.` keys
+  * are made from the English words, and `petCancel`/`petLoading` carry a prefix, so that a key of ours can never land in
+  * the host's shared `common` words. Pet names and everything a server or a tool sent are data, and stay as they arrived. */
   const NS = 'bundsh-pet'
-  const zh = {}
-  for (const row of `title|宠物
-description|选择、显示或隐藏宠物
-choosePet|选择一个宠物
-noPetsFound|没有找到宠物
-noPetName|没有叫这个名字的宠物
-showPet|显示宠物
-hidePet|隐藏宠物
-getMore|获取更多宠物
-opensSettings|打开「设置 > 宠物」
-listFailed|无法列出宠物。
-noAnswer|bundsh 没有回应。
-zipTooBig|宠物的 ZIP 文件最大为 9 MB。
-working|进行中
-aSession|一个会话
-idleTitle|没有正在运行的内容
-noneRunning|没有正在运行的内容。
-petAria|宠物。{text}
-state.Needs you|需要你
-state.Failed|失败
-state.Working|进行中
-state.Done|完成
-needsYou|有会话需要你
-activeSessions|活动会话
-sessions|会话
-shownOf|{shown}/{total}
-waitingMore|还有 {count} 个等待中
-notNow|暂不
-asksFor|它请求的内容
-allowTool|允许 {name}？
-toolLabel|工具
-question|它有一个问题要问你。
-hintScroll|滚动到底部后才能允许。
-hintPartial|宠物无法展示此操作的全部内容。请打开会话以允许。
-petLoading|加载中…
-open|打开
-reject|拒绝
-allowOnce|允许一次
-intro|它显示你的会话正在做什么。点击它可以打开对应的会话，把指针停在它上面可以查看所有活动中的会话。
-answers|允许从宠物回答审批
-answersHint|当一个未打开的会话请求批准时，宠物会展示它想做的事，你可以在那里允许一次或拒绝。
-onComputer|此电脑上的宠物
-importZip|导入 ZIP 文件
-importing|导入中…
-zipAria|包含宠物的 ZIP 文件
-zipHint|需要一个 spritesheet.webp 或 spritesheet.png，以及一个 pet.json。
-replaceIt|替换它
-petCancel|取消
-source.bundled|随 bundsh 附带
-source.downloaded|从 Petdex 下载
-source.zip|来自 ZIP 文件
-source.petdex|来自 ~/.petdex/pets
-source.codex|来自 ~/.codex/pets
-byLine|作者：{name}
-inUse|使用中
-use|使用
-useAria|使用 {name}
-remove|移除
-removing|移除中…
-removeAria|移除 {name}
-morePets|更多来自 Petdex 的宠物
-about|Petdex（petdex.dev）是一个收录了数千个用户自制宠物的图库。它不是 bundsh 的一部分，在你连接之前不会从它加载任何内容。
-privacy|连接后，此页面会加载它的列表和预览，因此 Petdex 会看到你的 IP 地址和你查看的宠物。你在搜索中输入的内容只保留在这台电脑上。
-connectTo|连接 Petdex
-connecting|连接中…
-rights|Petdex 不核实角色的归属，也很少注明许可证。很多宠物展示的是公司的角色。公开使用前请自行核实。
-searchPetdex|搜索 Petdex
-disconnect|断开连接
-countPets|{count} 只宠物
-getting|获取中…
-get|获取
-getAria|获取 {name}
-showMore|显示更多`.split('\n')) {
-   const [key, zhText] = row.split('|')
-   zh[key] = zhText
-  }
+  const LANGUAGES = ['zh', 'ja', 'es', 'fr', 'de', 'ru', 'pt']
 
-  function fill(text, params) {
-   if (params === undefined) return text
-   let out = text
-   for (const [name, value] of Object.entries(params)) out = out.replaceAll(`{${name}}`, () => String(value))
-   return out
-  }
+  /** In one pass, so that a name that looks like a placeholder stays as it is. */
+  const fill = (text, params) => params === undefined ? text : text.replace(/\{(\w+)\}/g, (whole, name) => Object.hasOwn(params, name) ? String(params[name]) : whole)
 
-  /** Registered once, then `t` follows the Language setting live. A key the host's service does not have, and a
-  * page without the service, read the browser language — English by default — through the English at the call. */
-  let registered = false
   function makeT(ctx) {
    const service = ctx.locale
-   if (service === undefined || typeof service.register !== 'function') {
-    const zhPage = ((typeof navigator === 'undefined' ? undefined : navigator.language) ?? 'en').toLowerCase().startsWith('zh')
-    return (key, en, params) => fill(zhPage ? zh[key] ?? en : en, params)
+   // Without the host's service, as in the tests, it speaks English.
+   if (service === undefined) return (key, en, params) => fill(en, params)
+   const asked = new Set()
+   let ended = false
+   const load = async () => {
+    const language = service.getLocale().active.toLowerCase().split('-')[0]
+    if (!LANGUAGES.includes(language) || asked.has(language)) return
+    asked.add(language)
+    try {
+     const answer = await fetch(`/bundsh-pet/words/${language}`)
+     const words = answer.ok ? await answer.json() : undefined
+     if (words && !ended) ctx.effect(() => service.register(NS, language, words), 'bundsh-pet: words')
+     else asked.delete(language)
+    } catch { asked.delete(language) }
    }
-   if (!registered) {
-    service.register(NS, { zh })
-    registered = true
-   }
+   ctx.effect(() => () => { ended = true }, 'bundsh-pet: end of the words')
+   ctx.on('locale/change', () => { void load() })
+   void load()
    const host = service.bind(NS)
    return (key, en, params) => {
-    const text = host(key, params)
+    const text = host(key)
     return fill(text === key ? en : text, params)
    }
   }

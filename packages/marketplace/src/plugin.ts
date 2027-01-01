@@ -6,6 +6,7 @@ import { below, type Extras } from './catalog.ts'
 import { contains } from './download.ts'
 import { matcherDiagnostic } from './engine/hook-protocol/matcher.ts'
 import type { CommandHook } from './engine/hook-protocol/types.ts'
+import { inEnglish, type Say } from './language.ts'
 
 export interface SkillPart {
   name: string
@@ -280,13 +281,13 @@ export function renderSkill(part: SkillPart, name: string, plugin: Plugin): stri
 }
 
 /** Everything of a plugin that runs on this computer or connects to a server, in full, for the user to judge. */
-export function describePrograms({ servers, hooks }: Plugin): string[] {
-  const table = (label: string, values: Record<string, string>): string => Object.keys(values).length === 0 ? '' : `\n    ${label}: ${Object.entries(values).map(([key, value]) => `${plain(key)}=${plain(value)}`).join(', ')}`
+export function describePrograms({ servers, hooks }: Plugin, say: Say = inEnglish): string[] {
+  const table = (key: 'programSends' | 'programWith', values: Record<string, string>): string => Object.keys(values).length === 0 ? '' : `\n    ${say(key, { values: Object.entries(values).map(([name, value]) => `${plain(name)}=${plain(value)}`).join(', ') })}`
   return [
     ...Object.entries(servers).map(([name, { command, args, env, url, headers }]) => command === undefined
-      ? `MCP server ${plain(name)} connects to ${plain(url ?? '')}${table('sends', headers)}`
-      : `MCP server ${plain(name)} runs: ${[command, ...args].map(word => /^[\w@%+=:,./${}-]+$/u.test(word) ? word : JSON.stringify(plain(word))).join(' ')}${table('with', env)}`),
-    ...hooks.map(({ event, matcher, command }) => `Hook on ${event}${matcher ? ` (${plain(matcher)})` : ''} runs: ${plain(command)}`),
+      ? say('programConnects', { name: plain(name), address: plain(url ?? '') }) + table('programSends', headers)
+      : say('programRuns', { name: plain(name), command: [command, ...args].map(word => /^[\w@%+=:,./${}-]+$/u.test(word) ? word : JSON.stringify(plain(word))).join(' ') }) + table('programWith', env)),
+    ...hooks.map(({ event, matcher, command }) => say('programHook', { event: `${event}${matcher ? ` (${plain(matcher)})` : ''}`, command: plain(command) })),
   ]
 }
 
