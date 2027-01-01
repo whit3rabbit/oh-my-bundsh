@@ -4,15 +4,9 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
-- **Ink Lake** in **Settings > Themes** pairs light and dark palettes with a 4K lake landscape, drifting mist and rippling reflections.
-- **MCP > From other apps** lists the MCP servers that you have in Claude Code, Codex, Cursor, Gemini, Antigravity, OpenCode, Copilot, Windsurf, Crush, Qwen Code, OpenClaw and Hermes Agent. **Add** copies one, with its keys, after you have seen it. [How it works](packages/mcp/README.md#from-other-apps)
-- **MCP > Add a server > Paste JSON** fills in the form from the block in a server's README.
-- The **MCP** and **Skills** pages say that `bundsh` is not running, and what to do, instead of "Failed to fetch". The MCP page keeps showing your servers meanwhile.
-- **MCP servers and hooks of a project**, in `.mcp.json`, `.claude/settings.json` and `.claude/settings.local.json`, now work. With your first message, bundsh shows what they run and asks. It remembers your answer until they change, and `/marketplace project` changes it. [How it works](packages/marketplace/README.md#mcp-servers-and-hooks-of-a-project)
+## [0.0.8] - 2027-01-01
 
-## [0.0.8] - 2026-12-31
-
-Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, sign-ins with a subscription instead of an API key, more themes and backgrounds, and a proxy that shows what other programs send. The engine is new, and sessions start in its Agent Mode.
+Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, sign-ins with a subscription instead of an API key, more themes and backgrounds, a proxy that shows what other programs send, and the MCP servers of your other apps and projects. The engine is new, and sessions start in its Agent Mode.
 
 ### Added
 
@@ -42,8 +36,12 @@ Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your 
 - `bundsh version` shows the version of bundsh and of its engine. `bundsh --version` does the same: until now it showed only the engine's, which many releases of bundsh share
 - Twelve more themes under **Settings > Themes**, each with a light and a dark mode: Dracula, Tokyo Night, One and Everforest, and our own Sakura, Matcha, Lagoon, Cinnabar, Paper, Neon, Phosphor and Midnight, which is black for OLED screens
 - A background for the page and the left sidebar, under **Settings > Themes > Background**: one of three effects in the colors of the theme, four built-in animated backgrounds (Tide, Orbit, Rain and Pulse), or your own picture or GIF, with optional animated overlays (Rain, Snow, Lens flares, Lightning, Fireflies and Light rays) over any wallpaper. It stays when you change the theme, plays once unless you choose **Keep moving**, and text stays readable on it. It is off until you choose one. Themes can bring one too, and importing a DSH Theme or Skin Center skin now keeps its wallpaper if that is a picture. [What it costs, and the limits](packages/themes/README.md#background)
+- **Ink Lake**, a theme under **Settings > Themes**, pairs light and dark palettes with a 4K lake landscape, drifting mist and rippling reflections
 - Import a theme from a ZIP file under **Settings > Themes**. Its pictures can be ordinary files in there, instead of text inside `theme.json`. [How to make one](docs/THEMES.md#a-theme-in-a-zip-file)
 - Import a pet from a ZIP file under **Settings > Pet**: one that you drew, or one from Petdex. It needs no connection to Petdex. [How to make your own pet](docs/PETS.md)
+- **MCP > From other apps** lists the MCP servers that you have in Claude Code, Codex, Cursor, Gemini, Antigravity, OpenCode, Copilot, Windsurf, Crush, Qwen Code, OpenClaw and Hermes Agent. **Add** copies one, with its keys, after you have seen it. [How it works](packages/mcp/README.md#from-other-apps)
+- **MCP > Add a server > Paste JSON** fills in the form from the block in a server's README
+- **MCP servers and hooks of a project**, in `.mcp.json`, `.claude/settings.json` and `.claude/settings.local.json`, now work. With your first message, bundsh shows what they run and asks. It remembers your answer until they change, and `/marketplace project` changes it. [How it works](packages/marketplace/README.md#mcp-servers-and-hooks-of-a-project)
 
 ### Changed
 
@@ -100,6 +98,8 @@ Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your 
 - `/undo` and **Undo changes**: after a part of a turn was undone, the rest can be undone too, for example once a later turn that changed the same file is undone
 - Kanban: after a crash, a card no longer stays in **Running** when another program got the process number of the old bundsh
 - Skills: when a skill on another disk cannot be removed completely, the trash keeps the full copy. Updating puts back an installed skill whose folder is gone, instead of saying that it is up to date
+- The **MCP** and **Skills** pages say when `bundsh` is not running, and what to do. Until now they said only "Failed to fetch". The MCP page keeps showing your servers meanwhile
+- Marketplaces: an MCP server of a plugin is refused if its settings put together the name of one of your keys from harmless looking parts. Until now it got that key, and the text that you approved did not show it plainly
 - MCP: changing a server no longer rewrites arguments that are empty, have several lines or have spaces around them. The form leaves them alone, and you change them in `cordis.patch.yml`
 - Marketplaces: a plugin at the top of a local marketplace can be installed when you added the marketplace through a symbolic link
 - Python code navigation no longer loses a large file that was still being sent when Pyright finished listing the project
