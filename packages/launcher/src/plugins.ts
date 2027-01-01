@@ -2,7 +2,7 @@
 import { existsSync, lstatSync, readFileSync, rmSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { t, zhUser } from './locale.ts'
+import { t, language } from './locale.ts'
 import { browserProgramLines, programLines, type Program } from './programs.ts'
 import { BROWSER_ROW, BUNDLE, PROFILE, profileDir, save as write, separateFlowList, setBrowser } from './profile.ts'
 
@@ -15,7 +15,11 @@ async function composed(engine: string, home: string): Promise<string> {
     env: { ...process.env, DSH_HOME: home }, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe',
   })
   const [out, error, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
-  if (code !== 0) throw new Error(/^error: (.+)$/mu.exec(error)?.[1] ?? t(`the engine could not read the profile (exit ${code})`, `引擎无法读取配置（退出码 ${code}）`))
+  if (code !== 0) throw new Error(/^error: (.+)$/mu.exec(error)?.[1] ?? t(`the engine could not read the profile (exit ${code})`, {
+    zh: `引擎无法读取配置（退出码 ${code}）`,
+    ja: `エンジンがプロファイルを読み込めませんでした（終了コード ${code}）`,
+    es: `el motor no pudo leer el perfil (código ${code})`,
+  }))
   return out
 }
 
@@ -77,13 +81,14 @@ export function forgetMerged(home: string): void {
 const manifestOf = (name: string): { description: string; bundsh?: { programs?: Program[] } } => {
   const dir = fileURLToPath(new URL('.', bundle))
   const manifest = JSON.parse(readFileSync(Bun.resolveSync(`${name}/package.json`, dir), 'utf8')) as ReturnType<typeof manifestOf>
-  // In Chinese, the Plugins page text of the package replaces the npm description. Without one, the English stays.
-  if (!zhUser()) return manifest
+  // In another language, the Plugins page text of the package replaces the npm description. Without one, the English stays.
+  const lang = language()
+  if (lang === undefined) return manifest
   try {
-    const zh = JSON.parse(readFileSync(Bun.resolveSync(`${name}/locale/zh.json`, dir), 'utf8')) as { meta?: { title?: string; description?: string } }
-    if (zh.meta?.description !== undefined) manifest.description = zh.meta.title === undefined ? zh.meta.description : `${zh.meta.title}：${zh.meta.description}`
+    const page = JSON.parse(readFileSync(Bun.resolveSync(`${name}/locale/${lang}.json`, dir), 'utf8')) as { meta?: { title?: string; description?: string } }
+    if (page.meta?.description !== undefined) manifest.description = page.meta.title === undefined ? page.meta.description : lang === 'es' ? `${page.meta.title}: ${page.meta.description}` : `${page.meta.title}：${page.meta.description}`
   } catch {
-    // A plugin without Chinese page text keeps its npm description.
+    // A plugin without a page in this language keeps its npm description.
   }
   return manifest
 }
@@ -98,11 +103,24 @@ export function programsOf(wanted: string): string[] {
 /** Shown at the first start, because setup asks nothing. */
 export function pluginHint(): string {
   const off = shipped().filter(({ disabled }) => disabled).map(({ id }) => shortName(id))
-  const names = [new Intl.ListFormat('en').format(off), new Intl.ListFormat('zh').format(off)]
+  const lang = language()
+  const names = [new Intl.ListFormat('en').format(off), new Intl.ListFormat(lang ?? 'en').format(off)]
   const which = off.length > 0
-    ? t(`All plugins except ${names[0]} are on.`, `除 ${names[1]} 以外的插件都已开启。`)
-    : t('All plugins are on.', '所有插件都已开启。')
-  return `${which} ${t('To change that, open Plugins in the Web UI, or run: bundsh plugin list', '要改动，请在 Web UI 中打开插件页面，或运行：bundsh plugin list')}`
+    ? t(`All plugins except ${names[0]} are on.`, {
+      zh: `除 ${names[1]} 以外的插件都已开启。`,
+      ja: `${names[1]} 以外のプラグインはすべてオンです。`,
+      es: `Todos los plugins salvo ${names[1]} están activados.`,
+    })
+    : t('All plugins are on.', {
+      zh: '所有插件都已开启。',
+      ja: 'すべてのプラグインがオンです。',
+      es: 'Todos los plugins están activados.',
+    })
+  return `${which} ${t('To change that, open Plugins in the Web UI, or run: bundsh plugin list', {
+    zh: '要改动，请在 Web UI 中打开插件页面，或运行：bundsh plugin list',
+    ja: '変更するには、Web UI でプラグインページを開くか、次を実行します：bundsh plugin list',
+    es: 'Para cambiarlo, abre Plugins en la interfaz web, o ejecuta: bundsh plugin list',
+  })}`
 }
 
 export async function listPlugins(engine: string, home: string): Promise<Plugin[]> {
@@ -111,7 +129,11 @@ export async function listPlugins(engine: string, home: string): Promise<Plugin[
     const { description } = manifestOf(name)
     return { id, short: shortName(id), description, onByDefault: disabled !== true, on: isOn(config, id) }
   })
-  const browser = { id: BROWSER_ROW, short: 'browser', description: t('The agent opens and uses web pages in your installed Chrome, Edge, Brave or Chromium', '智能体打开并使用你已安装的 Chrome、Edge、Brave 或 Chromium 来浏览网页'), onByDefault: true, on: isOn(config, BROWSER_ROW) }
+  const browser = { id: BROWSER_ROW, short: 'browser', description: t('The agent opens and uses web pages in your installed Chrome, Edge, Brave or Chromium', {
+    zh: '智能体打开并使用你已安装的 Chrome、Edge、Brave 或 Chromium 来浏览网页',
+    ja: 'エージェントが、インストール済みの Chrome、Edge、Brave、Chromium でウェブページを開いて使います',
+    es: 'El agente abre y usa páginas web en tu Chrome, Edge, Brave o Chromium instalados',
+  }), onByDefault: true, on: isOn(config, BROWSER_ROW) }
   return [...plugins, browser].sort((a, b) => a.short < b.short ? -1 : 1)
 }
 
@@ -140,17 +162,26 @@ export async function setPlugin(engine: string, home: string, wanted: string, on
   const plugin = plugins.find(({ id, short }) => [short, id, `@bundsh/${short}`].includes(wanted))
   const short = shortName(wanted.replace(/^@bundsh\//u, ''))
   const into = Object.hasOwn(MERGED, short) ? MERGED[short] : undefined
-  if (!plugin && into) throw new Error(t(`${short} is part of ${into} now. To turn both on or off, use: bundsh plugin enable ${into}, or disable ${into}`,
-    `${short} 现在是 ${into} 的一部分。要一并开启或关闭，请使用：bundsh plugin enable ${into}，或 bundsh plugin disable ${into}`))
-  if (!plugin) throw new Error(t(`no plugin named "${wanted}" ships with bundsh. Choose from: ${plugins.map(({ short }) => short).join(', ')}`,
-    `bundsh 没有名为“${wanted}”的插件。可选：${plugins.map(({ short }) => short).join('、')}`))
+  if (!plugin && into) throw new Error(t(`${short} is part of ${into} now. To turn both on or off, use: bundsh plugin enable ${into}, or disable ${into}`, {
+    zh: `${short} 现在是 ${into} 的一部分。要一并开启或关闭，请使用：bundsh plugin enable ${into}，或 bundsh plugin disable ${into}`,
+    ja: `${short} は現在 ${into} の一部です。両方をまとめてオン/オフするには：bundsh plugin enable ${into}、または bundsh plugin disable ${into}`,
+    es: `${short} ahora es parte de ${into}. Para activar o desactivar ambos: bundsh plugin enable ${into}, o bundsh plugin disable ${into}`,
+  }))
+  if (!plugin) throw new Error(t(`no plugin named "${wanted}" ships with bundsh. Choose from: ${plugins.map(({ short }) => short).join(', ')}`, {
+    zh: `bundsh 没有名为“${wanted}”的插件。可选：${plugins.map(({ short }) => short).join('、')}`,
+    ja: `bundsh に「${wanted}」というプラグインはありません。選べるもの：${plugins.map(({ short }) => short).join('、')}`,
+    es: `ningún plugin llamado "${wanted}" viene con bundsh. Elige entre: ${plugins.map(({ short }) => short).join(', ')}`,
+  }))
   if (plugin.on === on) return false
   if (plugin.id === BROWSER_ROW) {
     setBrowser(home, on)
     if (await composed(engine, home).then(config => isOn(config, plugin.id)) === on) return true
     setBrowser(home, !on)
-    throw new Error(t(`your own settings decide this for browser. Nothing was changed. Edit ${join(profileDir(home), 'cordis.patch.yml')}`,
-      `browser 由你自己的设置决定。没有改动任何内容。请编辑 ${join(profileDir(home), 'cordis.patch.yml')}`))
+    throw new Error(t(`your own settings decide this for browser. Nothing was changed. Edit ${join(profileDir(home), 'cordis.patch.yml')}`, {
+      zh: `browser 由你自己的设置决定。没有改动任何内容。请编辑 ${join(profileDir(home), 'cordis.patch.yml')}`,
+      ja: `browser はあなた自身の設定が決めます。何も変更していません。${join(profileDir(home), 'cordis.patch.yml')} を編集してください`,
+      es: `tus propios ajustes deciden esto para browser. No se ha cambiado nada. Edita ${join(profileDir(home), 'cordis.patch.yml')}`,
+    }))
   }
   const file = join(profileDir(home), 'cordis.patch.yml')
   const before = existsSync(file) ? readFileSync(file, 'utf8') : ''
@@ -159,8 +190,11 @@ export async function setPlugin(engine: string, home: string, wanted: string, on
   const worked = await composed(engine, home).then(config => isOn(config, plugin.id) === on, () => false)
   if (!worked) {
     save(file, before)
-    throw new Error(t(`your own settings decide this for ${plugin.short}. Nothing was changed. Edit ${file}`,
-      `${plugin.short} 由你自己的设置决定。没有改动任何内容。请编辑 ${file}`))
+    throw new Error(t(`your own settings decide this for ${plugin.short}. Nothing was changed. Edit ${file}`, {
+      zh: `${plugin.short} 由你自己的设置决定。没有改动任何内容。请编辑 ${file}`,
+      ja: `${plugin.short} はあなた自身の設定が決めます。何も変更していません。${file} を編集してください`,
+      es: `tus propios ajustes deciden esto para ${plugin.short}. No se ha cambiado nada. Edita ${file}`,
+    }))
   }
   return true
 }

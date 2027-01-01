@@ -21,7 +21,7 @@ const COLUMN_KEYS: Record<Status, Key> = { todo: 'colTodo', running: 'colRunning
 const BLOCK_KEYS: Record<string, Key> = {
   'needs-input': 'blocksNeedsInput', 'missing-access': 'blocksMissingAccess', failed: 'blocksFailed', error: 'blocksError', stopped: 'blocksStopped', interrupted: 'blocksInterrupted',
 }
-/** The names the store logs, shown as they are in English and said in Chinese. */
+/** The names the store logs, shown as they are in English and said in the shipped languages. */
 const RAW_KEYS: Record<string, Key> = {
   todo: 'rawTodo', running: 'rawRunning', blocked: 'rawBlocked', review: 'rawReview', done: 'rawDone',
   'needs-input': 'rawNeedsInput', 'missing-access': 'rawMissingAccess', failed: 'rawFailed', error: 'rawError', stopped: 'rawStopped', interrupted: 'rawInterrupted',

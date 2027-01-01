@@ -30,6 +30,34 @@ describe('launcher locale', () => {
     expect(stdout).toContain('更改应用的颜色')
   }, 60_000)
 
+  test('LANG in Japanese turns help Japanese', async () => {
+    const { code, stdout } = await bundsh(freshEnv({ LANG: 'ja_JP.UTF-8' }), 'help')
+    expect(code).toBe(0)
+    expect(stdout).toContain('使い方')
+    expect(stdout).toContain('bundsh plugin list')
+  }, 30_000)
+
+  test('LANG in Spanish turns help Spanish', async () => {
+    const { code, stdout } = await bundsh(freshEnv({ LANG: 'es_ES.UTF-8' }), 'help')
+    expect(code).toBe(0)
+    expect(stdout).toContain('Uso:')
+    expect(stdout).toContain('bundsh plugin list')
+  }, 30_000)
+
+  test('a Japanese plugin list shows the Japanese page text', async () => {
+    const { code, stdout } = await bundsh(freshEnv({ LANG: 'ja_JP.UTF-8' }), 'plugin', 'list')
+    expect(code).toBe(0)
+    expect(stdout).toMatch(/^on +themes +テーマ：/mu)
+    expect(stdout).toContain('アプリの色を変更')
+  }, 60_000)
+
+  test('a Spanish plugin list shows the Spanish page text', async () => {
+    const { code, stdout } = await bundsh(freshEnv({ LANG: 'es_ES.UTF-8' }), 'plugin', 'list')
+    expect(code).toBe(0)
+    expect(stdout).toMatch(/^on +themes +Temas: /mu)
+    expect(stdout).toContain('Cambia los colores')
+  }, 60_000)
+
   test('an English plugin list still shows the npm description', async () => {
     const { stdout } = await bundsh(freshEnv(), 'plugin', 'list')
     expect(stdout).toMatch(/^on +themes +Color themes and backgrounds/mu)

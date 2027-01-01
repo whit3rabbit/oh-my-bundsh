@@ -1,12 +1,12 @@
 /**
- * UI copy for `@bundsh/genui`: zh first, en typed to its keys. The client
- * apply registers both into the host's locale service (`ctx.locale`), so the
- * Language setting switches the card chrome live. Without the service — the
- * page tests, standalone compositions — `t()` reads the browser language,
- * English by default. A key a language lacks falls back to English, like the
- * host's own chain. What a card shows inside its views — titles, labels,
- * series names, cell values — was written by the model, so it is data here,
- * not copy.
+ * UI copy for `@bundsh/genui`: zh first, en typed to its keys, then ja and es
+ * with the same keys. The client apply registers all four into the host's
+ * locale service (`ctx.locale`), so the Language setting switches the card
+ * chrome live. Without the service — the page tests, standalone compositions
+ * — `t()` reads the browser language, English by default. A key a language
+ * lacks falls back to English, like the host's own chain. What a card shows
+ * inside its views — titles, labels, series names, cell values — was written
+ * by the model, so it is data here, not copy.
  */
 
 export const NS = 'bundsh-genui'
@@ -63,6 +63,56 @@ export const en: Record<Key, string> = {
   otherSlices: 'Other ({count})',
 }
 
+export const ja: Record<Key, string> = {
+  cardLabel: 'モデルが作成したカード',
+  source: 'ソース',
+  hideSource: 'ソースを非表示',
+  drawing: 'カードを描画中…',
+  notDrawn: 'このカードは描画できませんでした。',
+  partsMissing: 'このカードの一部が欠けています。',
+  askRepair: '修復を依頼',
+  busyMessageBox: 'メッセージボックスが使用中です。空いてからもう一度お試しください。',
+  valueLabel: '値',
+  choose: '選択してください…',
+  moreRows: '他 {count} 行が表示されていません。',
+  chartEmpty: 'このグラフにはデータがありません。',
+  cutRows: '他 {count} 行が表示されていません。',
+  cutSeries: '他 {count} 個の系列が表示されていません。',
+  cutBoth: '他 {rows} 行、{series} 個の系列が表示されていません。',
+  barChartAria: '{x} ごとの {series} の棒グラフ',
+  scatterChartAria: '{x} ごとの {series} の散布図',
+  areaChartAria: '{x} ごとの {series} の面グラフ',
+  lineChartAria: '{x} ごとの {series} の折れ線グラフ',
+  donutChartAria: '{x} ごとの {series} のドーナツグラフ',
+  pieChartAria: '{x} ごとの {series} の円グラフ',
+  otherSlices: 'その他（{count}）',
+}
+
+export const es: Record<Key, string> = {
+  cardLabel: 'Tarjeta creada por el modelo',
+  source: 'Fuente',
+  hideSource: 'Ocultar la fuente',
+  drawing: 'Dibujando una tarjeta…',
+  notDrawn: 'No se pudo dibujar esta tarjeta.',
+  partsMissing: 'Faltan partes de esta tarjeta.',
+  askRepair: 'Pedir una reparación',
+  busyMessageBox: 'El cuadro de mensajes está ocupado. Inténtalo de nuevo cuando esté libre.',
+  valueLabel: 'Valor',
+  choose: 'Elegir…',
+  moreRows: '{count} filas más no se muestran.',
+  chartEmpty: 'Este gráfico no tiene datos.',
+  cutRows: '{count} filas más no se muestran.',
+  cutSeries: '{count} series más no se muestran.',
+  cutBoth: '{rows} filas más y {series} series más no se muestran.',
+  barChartAria: 'Gráfico de barras de {series} por {x}',
+  scatterChartAria: 'Gráfico de dispersión de {series} por {x}',
+  areaChartAria: 'Gráfico de área de {series} por {x}',
+  lineChartAria: 'Gráfico de líneas de {series} por {x}',
+  donutChartAria: 'Gráfico de dona de {series} por {x}',
+  pieChartAria: 'Gráfico circular de {series} por {x}',
+  otherSlices: 'Otros ({count})',
+}
+
 interface LocaleService {
   register(ns: string, dicts: Record<string, Record<string, string>>): () => void
   bind(ns: string): (key: string, params?: Record<string, string | number>) => string
@@ -76,14 +126,16 @@ function fill(text: string, params?: Record<string, string | number>): string {
   return out
 }
 
-/** English by default, or Chinese when the browser speaks it. */
+/** English by default, or the browser's language when we ship it. */
 function activeLanguage(): string {
   const language = typeof navigator !== 'undefined' ? navigator.language : undefined
   return (language ?? 'en').toLowerCase()
 }
 
 function fallback(key: Key, params?: Record<string, string | number>): string {
-  return fill((activeLanguage().startsWith('zh') ? zh : en)[key] ?? key, params)
+  const id = activeLanguage()
+  const dict = id.startsWith('zh') ? zh : id.startsWith('ja') ? ja : id.startsWith('es') ? es : en
+  return fill(dict[key] ?? key, params)
 }
 
 /**
@@ -98,7 +150,7 @@ export function localeOf(ctx: {
 }): (key: Key, params?: Record<string, string | number>) => string {
   const service = ctx.locale
   if (service === undefined) return fallback
-  ctx.effect?.(() => service.register(NS, { zh, en }), `${NS}: locale`)
+  ctx.effect?.(() => service.register(NS, { zh, en, ja, es }), `${NS}: locale`)
   const host = service.bind(NS)
   return (key, params) => fill(host(key, params), params)
 }

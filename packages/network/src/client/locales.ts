@@ -1,6 +1,7 @@
 /**
- * UI copy for `@bundsh/network`: zh first, en typed to its keys. The client
- * apply registers both into the host's locale service (`ctx.locale`), so the
+ * UI copy for `@bundsh/network`: zh first, then ja and es typed to its keys,
+ * then en typed to its keys, all with the same key set. The client apply
+ * registers all four into the host's locale service (`ctx.locale`), so the
  * Language setting switches the page live. Without the service — the page
  * tests, standalone compositions — `t()` reads the browser language, English
  * by default. A key a language lacks falls back to English, like the host's
@@ -93,6 +94,176 @@ export const zh = {
   limitsNewHost: '「新主机」指自 bundsh 启动以来；若日志开启，则指自日志开始以来。',
   limitsWebsockets: 'WebSocket 的内容，以及少数以其他方式发出的请求的内容，不会显示。',
 } as const
+
+export const ja: Record<Key, string> = {
+  nav: 'ネットワーク',
+  title: 'ネットワーク',
+  intro: 'bundsh 自身が送受信する内容です。リクエストをクリックすると中を見られます。',
+  tabLive: 'ライブ',
+  tabDns: 'DNS',
+  tabAudit: '監査',
+  filterPlaceholder: 'ホストまたはアドレスで絞り込み',
+  filterLabel: '絞り込み',
+  thisComputer: 'このコンピューター',
+  notConnected: 'bundsh に接続されていません。再試行しています。',
+  socketsError: 'システムの接続リストを読み取れません：{error}。',
+  outcomeOpen: '接続中',
+  outcomeClosed: '切断',
+  outcomeFailed: '失敗',
+  outcomeStatusOpen: '{status}、接続中',
+  ownerNone: 'セッションなし',
+  ownerSubagent: '{name} のサブエージェント',
+  toPort: 'ポート {port} へ',
+  sentReceived: '送信 {sent}、受信 {received}',
+  tagNewHost: '新しいホスト',
+  tagIncoming: '着信',
+  tagUnreported: '未報告',
+  maxRowsNote: '最新 {max} 件、全部で {total} 件です。残りは絞り込みで探してください。',
+  loading: '読み込み中',
+  copied: 'コピーしました',
+  copyCurl: 'cURL としてコピー',
+  noReportContent: 'Bun はこの種類のリクエストの内容を報告しません。',
+  sentTitle: '送信済み',
+  receivedTitle: '受信済み',
+  sentHeaders: '送信ヘッダー',
+  receivedHeaders: '受信ヘッダー',
+  tlsAlpn: 'ALPN',
+  tlsVersion: 'バージョン',
+  tlsCipher: '暗号スイート',
+  tlsSni: 'サーバー名',
+  tlsIssuer: '発行者',
+  tlsValidTo: '有効期限',
+  contentNothing: 'なし',
+  bytesNotText: 'テキストでない {bytes} バイト',
+  cutNote: '先頭だけを表示しています。全体は {bytes} バイトです。',
+  countOpen: '{open} 件が接続中、全体で {shown} 件',
+  countHidden: '、このコンピューター上の {hidden} 件は非表示',
+  showAll: 'すべて表示',
+  onlyFailed: '失敗のみ',
+  onlyUnusual: '例外的なもののみ',
+  resume: '再開',
+  pause: '一時停止',
+  emptyFailed: '失敗したものはありません。',
+  emptyUnusual: '例外的なものはありません。新しいホストもなく、bundsh への接続もなく、Bun が報告していないものもありません。',
+  emptyFilter: '絞り込みに一致するものがありません。',
+  emptyLocal: '今のところこのコンピューター上の接続だけです。「このコンピューター」にチェックを入れると表示されます。',
+  emptyYet: 'まだ何もありません。リクエストは発生するとここに表示されます。',
+  dnsNone: 'DNS 照会はまだありません',
+  dnsNoneLocal: '、このコンピューター用のものを除く',
+  dnsNoneHint: '。再利用される接続や、プロキシを経由する接続には照会が不要です。',
+  dnsFailed: '{count} 件のうち {failed} 件が失敗',
+  engineAnswered: 'エンジンが {status} と答えました。',
+  logReadError: 'ログを読み取れません。{reason}',
+  saveLog: 'ログを保存する',
+  saveLogHint: 'bundsh がどのホストに、いつ接続していたかを、このコンピューター上のファイルに 14 日間保存します。',
+  saveInside: '内容も保存する',
+  saveInsideHint: 'あなたのメッセージ、コード、回答がこれらのファイルに入ります。既知のキーとトークンは覆い隠されますが、テキストの途中に隠れた秘密は隠されません。',
+  saveInsideSwitch: '内容を保存',
+  auditWriteError: 'ログに書き込めません：{error}。bundsh は次の接続のときに再試行します。',
+  countSaved: '{count} 件保存済み',
+  withoutLocal: '、このコンピューター上のものを除く',
+  refresh: '更新',
+  export: 'エクスポート',
+  clear: '消去',
+  emptyAuditOn: '一致する保存済みのものはまだありません。',
+  emptyAuditOff: 'ログはオフで、一致するものもありません。',
+  modalTitle: 'ログを削除しますか？',
+  close: '閉じる',
+  modalDescription: 'すべてのセッションの保存された接続記録と、その内容を削除します。この操作は取り消せません。',
+  cancel: 'キャンセル',
+  delete: '削除',
+  limitsSummary: 'これが見えないもの',
+  limitsBundsh: '監視するのは bundsh 自身だけです。シェルコマンド、MCP サーバー、エージェントのブラウザーなど、bundsh が起動するプログラムは自分自身の接続を張り、それらは表示されません。',
+  limitsNoSockets: 'このシステムでは、bundsh は Bun が報告していない接続を調べたり、誰が自分に接続したかを見たりできません。',
+  limitsSockets: 'システム自身のリストを 1 秒に 1 回比べます。Bun が報告しなかった短い接続は見逃されることがあります。',
+  limitsNewHost: '「新しいホスト」とは、bundsh の起動以降、ログが有効ならその開始以降を指します。',
+  limitsWebsockets: 'WebSocket の内容や、他の方法で行われる一部のリクエストの内容は表示されません。',
+}
+
+export const es: Record<Key, string> = {
+  nav: 'Red',
+  title: 'Red',
+  intro: 'Lo que bundsh mismo envía y recibe. Haz clic en una solicitud para ver su interior.',
+  tabLive: 'En vivo',
+  tabDns: 'DNS',
+  tabAudit: 'Auditoría',
+  filterPlaceholder: 'Filtrar por host o dirección',
+  filterLabel: 'Filtro',
+  thisComputer: 'Este equipo',
+  notConnected: 'Sin conexión con bundsh. Reintentando.',
+  socketsError: 'No se puede leer la lista de conexiones del sistema: {error}.',
+  outcomeOpen: 'abierta',
+  outcomeClosed: 'cerrada',
+  outcomeFailed: 'fallida',
+  outcomeStatusOpen: '{status}, abierta',
+  ownerNone: 'Sin sesión',
+  ownerSubagent: 'Subagente de {name}',
+  toPort: 'al puerto {port}',
+  sentReceived: '{sent} enviados, {received} recibidos',
+  tagNewHost: 'host nuevo',
+  tagIncoming: 'entrante',
+  tagUnreported: 'sin informar',
+  maxRowsNote: 'Las últimas {max} de {total}. Usa el filtro para buscar las demás.',
+  loading: 'Cargando',
+  copied: 'Copiado',
+  copyCurl: 'Copiar como cURL',
+  noReportContent: 'Bun no informa del contenido de este tipo de solicitud.',
+  sentTitle: 'Enviado',
+  receivedTitle: 'Recibido',
+  sentHeaders: 'Cabeceras enviadas',
+  receivedHeaders: 'Cabeceras recibidas',
+  tlsAlpn: 'ALPN',
+  tlsVersion: 'Versión',
+  tlsCipher: 'Cifrado',
+  tlsSni: 'Nombre del servidor',
+  tlsIssuer: 'Emisor',
+  tlsValidTo: 'Válido hasta',
+  contentNothing: 'Nada',
+  bytesNotText: '{bytes} bytes que no son texto',
+  cutNote: 'Solo se muestra el principio. Todo eran {bytes} bytes.',
+  countOpen: '{open} abiertas, {shown} en total',
+  countHidden: ', {hidden} en este equipo ocultas',
+  showAll: 'Mostrar todo',
+  onlyFailed: 'Solo fallidas',
+  onlyUnusual: 'Solo inusuales',
+  resume: 'Reanudar',
+  pause: 'Pausar',
+  emptyFailed: 'Nada que haya fallado.',
+  emptyUnusual: 'Nada inusual: ningún host nuevo, nadie que se conectara a bundsh, y nada que Bun no informara.',
+  emptyFilter: 'Nada coincide con el filtro.',
+  emptyLocal: 'De momento solo conexiones en este equipo. Marca Este equipo para verlas.',
+  emptyYet: 'Aún nada. Las solicitudes aparecen aquí en cuanto ocurren.',
+  dnsNone: 'Aún sin consultas DNS',
+  dnsNoneLocal: ', aparte de las de este equipo',
+  dnsNoneHint: '. Una conexión que se reutiliza, o que pasa por un proxy, no necesita ninguna.',
+  dnsFailed: '{failed} de {count} fallaron',
+  engineAnswered: 'El motor respondió {status}.',
+  logReadError: 'No se puede leer el registro. {reason}',
+  saveLog: 'Guardar un registro',
+  saveLogHint: 'Escribe a un archivo de este equipo, durante 14 días, con quién estuvo conectado bundsh y cuándo.',
+  saveInside: 'Guardar también lo que hay dentro',
+  saveInsideHint: 'Tus mensajes, el código y las respuestas quedan entonces en estos archivos. Las claves y tokens conocidos se enmascaran, pero un secreto en mitad de un texto no.',
+  saveInsideSwitch: 'Guardar lo que hay dentro',
+  auditWriteError: 'No se puede escribir el registro: {error}. bundsh lo intenta otra vez con la siguiente conexión.',
+  countSaved: '{count} guardadas',
+  withoutLocal: ', sin las de este equipo',
+  refresh: 'Actualizar',
+  export: 'Exportar',
+  clear: 'Vaciar',
+  emptyAuditOn: 'Aún no hay nada guardado que coincida.',
+  emptyAuditOff: 'El registro está desactivado y no tiene nada que coincida.',
+  modalTitle: '¿Borrar el registro?',
+  close: 'Cerrar',
+  modalDescription: 'Esto borra las conexiones guardadas de todas las sesiones, con lo que había dentro de ellas. No se puede deshacer.',
+  cancel: 'Cancelar',
+  delete: 'Borrar',
+  limitsSummary: 'Lo que esto no puede ver',
+  limitsBundsh: 'Solo se vigila el propio bundsh. Los programas que él arranca, como comandos de shell, servidores MCP y el navegador del agente, hacen conexiones propias que no se muestran.',
+  limitsNoSockets: 'En este sistema, bundsh no puede comprobar las conexiones que Bun no informó, ni ver quién se conectó a él.',
+  limitsSockets: 'La propia lista del sistema se compara una vez por segundo. Una conexión breve que Bun no informó puede perderse.',
+  limitsNewHost: '«Host nuevo» significa desde que bundsh arrancó, o desde que empezó el registro si está activo.',
+  limitsWebsockets: 'El contenido de los WebSockets y de algunas solicitudes hechas de otra manera no se muestra.',
+}
 
 export type Key = keyof typeof zh
 
@@ -194,14 +365,16 @@ function fill(text: string, params?: Record<string, string | number>): string {
   return out
 }
 
-/** English by default, or Chinese when the browser speaks it. */
+/** English by default, or the browser's language when we ship it. */
 function activeLanguage(): string {
   const language = typeof navigator !== 'undefined' ? navigator.language : undefined
   return (language ?? 'en').toLowerCase()
 }
 
 function fallback(key: Key, params?: Record<string, string | number>): string {
-  return fill((activeLanguage().startsWith('zh') ? zh : en)[key] ?? key, params)
+  const id = activeLanguage()
+  const dict = id.startsWith('zh') ? zh : id.startsWith('ja') ? ja : id.startsWith('es') ? es : en
+  return fill(dict[key] ?? key, params)
 }
 
 /**
@@ -215,7 +388,7 @@ export function localeOf(ctx: {
 }): (key: Key, params?: Record<string, string | number>) => string {
   const service = ctx.locale
   if (service === undefined) return fallback
-  ctx.effect?.(() => service.register(NS, { zh, en }), `${NS}: locale`)
+  ctx.effect?.(() => service.register(NS, { zh, en, ja, es }), `${NS}: locale`)
   const host = service.bind(NS)
   return (key, params) => fill(host(key, params), params)
 }

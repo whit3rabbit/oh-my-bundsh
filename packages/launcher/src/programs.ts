@@ -68,11 +68,22 @@ export function findInstalledBrowser(
 /** Lines to print after the built-in browser was turned on. */
 export function browserProgramLines(found: string | null = findInstalledBrowser() ?? null): string[] {
   return [
-    t('It uses a Chromium-based browser that you install yourself:', '它使用的 Chromium 内核浏览器需要你自己安装：'),
+    t('It uses a Chromium-based browser that you install yourself:', {
+      zh: '它使用的 Chromium 内核浏览器需要你自己安装：',
+      ja: '自分でインストールする Chromium 系ブラウザを使います：',
+      es: 'Usa un navegador basado en Chromium que tú mismo instalas:',
+    }),
     found !== null
-      ? t(`  browser  found (${found})`, `  browser  已找到（${found}）`)
-      : t('  browser  not found. Install Chrome, Edge, Brave or Chromium, or set the path of one in Plugins > Browser > Settings',
-        '  browser  未找到。请安装 Chrome、Edge、Brave 或 Chromium，或在插件 > Browser > 设置中填入它的路径'),
+      ? t(`  browser  found (${found})`, {
+        zh: `  browser  已找到（${found}）`,
+        ja: `  browser  見つかりました（${found}）`,
+        es: `  browser  encontrado (${found})`,
+      })
+      : t('  browser  not found. Install Chrome, Edge, Brave or Chromium, or set the path of one in Plugins > Browser > Settings', {
+        zh: '  browser  未找到。请安装 Chrome、Edge、Brave 或 Chromium，或在插件 > Browser > 设置中填入它的路径',
+        ja: '  browser  見つかりません。Chrome、Edge、Brave、Chromium のいずれかをインストールするか、プラグイン > Browser > 設定でパスを指定してください',
+        es: '  browser  no encontrado. Instala Chrome, Edge, Brave o Chromium, o pon la ruta de uno en Plugins > Browser > Ajustes',
+      }),
   ]
 }
 
@@ -81,9 +92,21 @@ export function programLines(programs: readonly Program[], has = installed): str
   if (programs.length === 0) return []
   const width = Math.max(...programs.map(({ command }) => command.length))
   const [head, found, missing] = [
-    t('It uses programs that you install yourself:', '它使用的程序需要你自己安装：'),
-    t('found', '已找到'),
-    t('not found, see', '未找到，见'),
+    t('It uses programs that you install yourself:', {
+      zh: '它使用的程序需要你自己安装：',
+      ja: '自分でインストールするプログラムを使います：',
+      es: 'Usa programas que tú mismo instalas:',
+    }),
+    t('found', {
+      zh: '已找到',
+      ja: '見つかりました',
+      es: 'encontrado',
+    }),
+    t('not found, see', {
+      zh: '未找到，见',
+      ja: '見つかりません。次を参照：',
+      es: 'no encontrado, ver',
+    }),
   ]
   return [head, ...programs.map(({ command, purpose, page }) =>
     `  ${command.padEnd(width)}  ${purpose}: ${has(command) ? found : `${missing} ${page}`}`)]

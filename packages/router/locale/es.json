@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Rutas inteligentes",
+    "description": "Combina modelos de varios proveedores en una ruta. Elige uno según lo exigente de cada mensaje y pasa al siguiente cuando un modelo falla. Nada cambia hasta que crees una ruta."
+  }
+}

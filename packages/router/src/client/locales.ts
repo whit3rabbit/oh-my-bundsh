@@ -1,10 +1,10 @@
 /**
- * UI copy for `@bundsh/router`: zh first, en typed to its keys. The client
- * apply registers both into the host's locale service (`ctx.locale`), so the
- * Language setting switches the page live. Without the service — the page
- * tests, standalone compositions — `t()` reads the browser language, English
- * by default. A key a language lacks falls back to English, like the host's
- * own chain.
+ * UI copy for `@bundsh/router`: zh first, then en typed to its keys, then ja
+ * and es with the same keys. The client apply registers all four into the
+ * host's locale service (`ctx.locale`), so the Language setting switches the
+ * page live. Without the service — the page tests, standalone compositions —
+ * `t()` reads the browser language, English by default. A key a language lacks
+ * falls back to English, like the host's own chain.
  */
 
 export const NS = 'bundsh-router'
@@ -47,6 +47,86 @@ export const zh = {
   newRoutePlaceholder: '名称，例如 Everyday',
   addRoute: '添加路由',
   answeredBy: '由 {name} 回答。{why}',
+}
+
+export const ja: Record<Key, string> = {
+  nav: 'スマートルート',
+  title: 'スマートルート',
+  intro1: 'ルートは、複数のモデルを 1 つのモデルのように選べるグループです。送信するメッセージごとにレベルを 1 つ選び、そのレベルの最初のモデルを使います。あるモデルが失敗すると、次のモデルが引き継ぎます。モデルのないレベルは、より難しいレベルを先に使い、それから簡単なレベルを使います。',
+  intro2: 'ルートに入れたプロバイダーはどれも会話全体を受け取れます。安心して預けられないプロバイダーは入れないでください。',
+  readOnly: 'これらの設定はここでは読み取り専用です。',
+  noSettings: 'エンジンにこのプラグインの設定がありません',
+  notSaved: '保存できませんでした：{reason}',
+  hintSimple: '短い質問と小さな変更。',
+  hintNormal: 'それ以外のすべて、および判断が難しいすべてのメッセージ。',
+  hintHard: 'リファクタリング、移行、スタックトレースのデバッグ。',
+  levelSimple: '簡単',
+  levelNormal: '普通',
+  levelHard: '難しい',
+  addModelTo: '「{level}」レベルにモデルを追加',
+  close: '閉じる',
+  addModel: 'モデルを追加',
+  findModelAria: 'モデルを検索',
+  findModelPlaceholder: 'モデルまたはプロバイダーを検索',
+  noProvidersYet: 'モデルを持つプロバイダーがまだありません。「設定 > プロバイダー」から追加してください。',
+  noOtherMatch: '一致する他のモデルはありません。',
+  notAvailable: '利用できません',
+  effortOf: '{name} の推論の強さ',
+  defaultEffort: 'デフォルトの推論の強さ',
+  moveUp: '{name} を上へ移動',
+  moveDown: '{name} を下へ移動',
+  removeNamed: '{name} を削除',
+  routeNameAria: 'ルートの名前',
+  removeForGood: '完全に削除',
+  keep: '保持する',
+  remove: '削除',
+  removeWarn: 'このルートを使っているセッションは、別のモデルが必要になります。',
+  emptyRouteHint: 'まずどれかのレベルにモデルを追加すると、ルートがモデルのメニューに現れます。',
+  cacheHint: 'プロバイダーは会話をキャッシュします。ルートが別のモデルに切り替わると、新しいモデルは会話全体を全額で読み直します。',
+  newRouteNameAria: '新しいルートの名前',
+  newRoutePlaceholder: '名前（例：Everyday）',
+  addRoute: 'ルートを追加',
+  answeredBy: '{name} が回答しました。{why}',
+}
+
+export const es: Record<Key, string> = {
+  nav: 'Rutas inteligentes',
+  title: 'Rutas inteligentes',
+  intro1: 'Una ruta es un grupo de modelos que eliges como si fuera un solo modelo. Escoge un nivel para cada mensaje que envías y usa el primer modelo de ese nivel. Cuando un modelo falla, el siguiente toma el relevo. Un nivel sin modelos usa primero uno más difícil y luego uno más fácil.',
+  intro2: 'Cualquier proveedor de una ruta puede recibir la conversación entera. Deja fuera a los que no se la confiarías.',
+  readOnly: 'Estos ajustes son de solo lectura aquí.',
+  noSettings: 'El motor no tiene ajustes para este plugin',
+  notSaved: 'No se guardó: {reason}',
+  hintSimple: 'Preguntas cortas y cambios pequeños.',
+  hintNormal: 'Todo lo demás, y cada mensaje difícil de evaluar.',
+  hintHard: 'Refactorizaciones, migraciones o depurar una traza de la pila.',
+  levelSimple: 'Simple',
+  levelNormal: 'Normal',
+  levelHard: 'Difícil',
+  addModelTo: 'Añadir un modelo a {level}',
+  close: 'Cerrar',
+  addModel: 'Añadir modelo',
+  findModelAria: 'Buscar un modelo',
+  findModelPlaceholder: 'Buscar un modelo o proveedor',
+  noProvidersYet: 'Ningún proveedor tiene modelos todavía. Añade uno en Ajustes > Proveedores.',
+  noOtherMatch: 'Ningún otro modelo coincide.',
+  notAvailable: 'No disponible',
+  effortOf: 'Esfuerzo de razonamiento de {name}',
+  defaultEffort: 'Esfuerzo predeterminado',
+  moveUp: 'Subir {name}',
+  moveDown: 'Bajar {name}',
+  removeNamed: 'Quitar {name}',
+  routeNameAria: 'Nombre de la ruta',
+  removeForGood: 'Quitar para siempre',
+  keep: 'Conservar',
+  remove: 'Quitar',
+  removeWarn: 'Las sesiones que usen esta ruta necesitarán otro modelo.',
+  emptyRouteHint: 'Añade un modelo a cualquier nivel. La ruta aparece entonces en el menú de modelos.',
+  cacheHint: 'Los proveedores guardan una caché de la conversación. Cuando una ruta cambia a otro modelo, ese modelo la lee entera de nuevo a precio completo.',
+  newRouteNameAria: 'Nombre de la nueva ruta',
+  newRoutePlaceholder: 'Nombre, por ejemplo Everyday',
+  addRoute: 'Añadir ruta',
+  answeredBy: 'Respondió {name}. {why}',
 }
 
 export type Key = keyof typeof zh
@@ -104,14 +184,16 @@ function fill(text: string, params?: Record<string, string | number>): string {
   return out
 }
 
-/** English by default, or Chinese when the browser speaks it. */
+/** English by default, or the browser's language when we ship it. */
 function activeLanguage(): string {
   const language = typeof navigator !== 'undefined' ? navigator.language : undefined
   return (language ?? 'en').toLowerCase()
 }
 
 function fallback(key: Key, params?: Record<string, string | number>): string {
-  return fill((activeLanguage().startsWith('zh') ? zh : en)[key] ?? key, params)
+  const id = activeLanguage()
+  const dict = id.startsWith('zh') ? zh : id.startsWith('ja') ? ja : id.startsWith('es') ? es : en
+  return fill(dict[key] ?? key, params)
 }
 
 /**
@@ -125,7 +207,7 @@ export function localeOf(ctx: {
 }): (key: Key, params?: Record<string, string | number>) => string {
   const service = ctx.locale
   if (service === undefined) return fallback
-  ctx.effect?.(() => service.register(NS, { zh, en }), `${NS}: locale`)
+  ctx.effect?.(() => service.register(NS, { zh, en, ja, es }), `${NS}: locale`)
   const host = service.bind(NS)
   return (key, params) => fill(host(key, params), params)
 }

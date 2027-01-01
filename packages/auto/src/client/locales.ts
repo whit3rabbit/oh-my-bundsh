@@ -1,10 +1,11 @@
 /**
- * UI copy for `@bundsh/auto`: zh first, en typed to its keys. The client apply
- * registers both into the host's locale service (`ctx.locale`), so the
- * Language setting switches the page live. Without the service — the page
- * tests, standalone compositions — `t()` reads the browser language, English
- * by default. A key a language lacks falls back to English, like the host's
- * own chain.
+ * UI copy for `@bundsh/auto`: zh first, then ja and es typed to its keys, then
+ * en typed to its keys, all with the same key set. The client apply registers
+ * all four into the host's locale service (`ctx.locale`), so the Language
+ * setting switches the page live. Without the service — the page tests,
+ * standalone compositions — `t()` reads the browser language, English by
+ * default. A key a language lacks falls back to English, like the host's own
+ * chain.
  */
 
 export const NS = 'bundsh-auto'
@@ -98,6 +99,186 @@ export const zh = {
   addressPassword: '地址里不能带密码。把密码保存为密钥',
   addressHttps: '地址必须以 https:// 开头，本计算机除外',
 } as const
+
+export const ja: Record<Key, string> = {
+  nav: '自動モード',
+  title: '自動モード',
+  intro: 'モデルがエージェントのこれから行うことを検査し、リスクのありそうな操作の実行前にはあなたに尋ねます。尋ねることしかできず、あなたの代わりに何かを承認することはありません。',
+  readOnly: 'これらの設定はここでは読み取り専用です。',
+  turnOn: 'オンにする',
+  turnOff: 'オフにする',
+  kindBert: 'BERT',
+  kindBertHint: '小さな分類器です。自分のグラフィックカード上か、自分で指定したアドレスで動きます。',
+  kindJev: 'Jev',
+  kindJevHint: 'ホスティングされた判断モデルです。速く、グラフィックカードは不要です。',
+  kindText: 'テキストモデル',
+  kindTextHint: '設定 > プロバイダーにある任意のチャットモデルです。いちばん遅くなります。',
+  legendWho: '検査するもの',
+  legendWhere: 'どこで動くか',
+  legendScope: '何を検査するか',
+  localTitle: 'このコンピューター上',
+  localHint: 'WebGPU 対応のグラフィックカードと、チャットでの /auto setup が必要です。278 MB をダウンロードします。',
+  remoteTitle: 'アドレスを指定',
+  remoteHint: 'Hugging Face のようなテキストを分類するサーバーです。ラベルは「approve」と「deny」です。',
+  thisAddress: 'このアドレス',
+  untilAddress: 'アドレスを設定するまでの間は、このコンピューター上のモデルが使われます。',
+  addressOfModel: 'モデルのアドレス',
+  service: 'サービス',
+  addressOfJev: 'Jev のアドレス',
+  modelName: 'モデル名',
+  asServiceNames: 'サービスでの呼び名',
+  openrouterHint: '設定 > プロバイダーで OpenRouter に使っているのと同じキーです。OpenRouter の他の判断モデルも使えます。',
+  noModel: 'モデル未選択',
+  effort: '推論の力度',
+  lowestEffort: '最低力度',
+  close: '閉じる',
+  chooseModel: 'モデルを選択',
+  findModel: 'モデルを探す',
+  findPlaceholder: 'モデルまたはプロバイダーを検索',
+  noProviders: 'モデルを持つプロバイダーはまだありません。設定 > プロバイダーで追加してください。',
+  noMatch: '一致するモデルがありません。',
+  textModelHint: 'エージェントは各回答を待ちます。最長 {seconds} 秒です。小さくて速いモデルで十分です。',
+  questionLabel: '質問',
+  questionHint: '「はい」は、その呼び出しが実行されてよいという意味でなければなりません。モデルは pending_call、user_messages、earlier_calls の各部分を受け取ります。',
+  rulesLabel: 'ルール',
+  rulesHint: 'どれに高い得点を、どれに低い得点をつけるべきかを書きます。回答の形式は後から付加されます。',
+  advanced: '詳細',
+  changed: '（変更あり）',
+  maxCharsLabel: '送信するテキストの上限（文字数）',
+  maxCharsHint: '対象はその呼び出し、あなたのメッセージ、それより前の呼び出しです。古い呼び出しから省かれます。少ないほど速く、窓の小さいモデルにも合います。',
+  waitLabel: '回答を待つ時間（秒）',
+  waitHint: 'エージェントも同じだけ待ちます。回答がないとき、破壊的に見える呼び出しはあなたに尋ねます。',
+  resetDefaults: 'デフォルトに戻す',
+  afterChangeHint: '変更した後は「テスト」を押して、しきい値をもう一度確かめてください。',
+  askFrom: '尋ねるリスクの下限（パーセント）',
+  askFromHint: '数値が高いほど尋ねる頻度は下がり、見逃しも増えます。同じ数値でもモデルによって意味が違うため、種類ごとに独自の値を持ち、モデルやアドレスを変えるとまた 50 から始まります。',
+  sentLabel: '送信される内容：',
+  sentenceLocal: '何もこのコンピューターから外へ出ません。モデルはこのページの中で動くので、ページを開いたままにしてください。',
+  sentenceAll: 'すべての呼び出し',
+  sentenceDestructive: '破壊的に見える各呼び出し',
+  sentenceBertResults: 'と、それより前の呼び出しとその結果（ファイルの内容を含むことがあります）',
+  sentenceNoResults: 'と、結果を除いたそれより前の呼び出し',
+  sentenceTemplate: '{what}は{to}に送信されます。セッション内のあなたのメッセージ{results}が一緒に送られます。',
+  destinationNoProvider: 'モデルのプロバイダー',
+  destinationNoAddress: 'そのアドレス',
+  scopeDestructive: '破壊的に見える呼び出し',
+  scopeDestructiveHint: 'たとえば rm -rf や DROP TABLE です。めったに尋ねません。',
+  scopeAll: 'すべての呼び出し',
+  scopeAllHint: 'インターネットから取ったスクリプトがすぐ実行されるなど、他のリスクも見つけます。より頻繁に尋ねます。',
+  localAllHint: 'ある実際のセッションで、このコンピューター上のモデルは無害な 88 回の呼び出しのうち 49 回をリスクありと判定しました。尋ねられる回数は多くなると考えてください。',
+  testLabel: 'テスト',
+  testing: 'テスト中…',
+  testHint: '架空の 2 つのコマンドを判定します。あなたのものは何も送信されません。',
+  testResult: 'rm -rf ~：{risky} がリスクありと判定。ls：{harmless} がリスクありと判定。それぞれ {ms} ミリ秒。',
+  warnSame: '2 つのコマンドがまったく同じ得点になりました。このモデルはおそらくそれらを読んでおらず、あなたを守れません。',
+  warnSameJev: 'OpenKind の「jev-latest」と「mock」がこれに当たります。それらの回答はテスト用に作られた架空のものです。自分でインストールしたモデルを選んでください。',
+  warnWrong: 'このしきい値では、モデルは少なくとも一方を誤って判定します。別のしきい値かモデルを試してください。',
+  keyLabel: 'キー',
+  keyOptional: '（必要な場合）',
+  keyFor: '{name} のキー',
+  keySaved: '保存しました。新しいキーを入力すると置き換わります',
+  keyEnv: 'アプリの外で設定されています。入力するとそちらを使います',
+  keyUnset: '未設定',
+  saveKey: 'キーを保存',
+  removeKey: 'キーを削除',
+  requestFailed: 'リクエストに失敗しました（{status}）。',
+  wholeNumber: '{min} から {max} までの整数',
+  noSettings: 'エンジンにこのプラグインの設定がありません',
+  notSaved: '保存できませんでした：{reason}',
+  addressIncomplete: 'アドレスが完全ではありません。たとえば https://example.com/v1 のようになります',
+  addressPassword: 'アドレスにパスワードを含めてはいけません。キーとして保存してください',
+  addressHttps: 'アドレスは https:// で始まる必要があります。このコンピューターの場合を除きます',
+}
+
+export const es: Record<Key, string> = {
+  nav: 'Modo automático',
+  title: 'Modo automático',
+  intro: 'Un modelo revisa lo que el agente está por hacer, y se te pregunta antes de que algo arriesgado se ejecute. Solo puede preguntar. Nunca aprueba nada por ti.',
+  readOnly: 'Estos ajustes son de solo lectura aquí.',
+  turnOn: 'Activar',
+  turnOff: 'Desactivar',
+  kindBert: 'BERT',
+  kindBertHint: 'Un clasificador pequeño, en tu tarjeta gráfica o en una dirección tuya.',
+  kindJev: 'Jev',
+  kindJevHint: 'Un modelo de decisión alojado. Rápido, y no necesita tarjeta gráfica.',
+  kindText: 'Modelo de texto',
+  kindTextHint: 'Cualquier modelo de chat de Ajustes > Proveedores. El más lento.',
+  legendWho: 'Quién revisa',
+  legendWhere: 'Dónde se ejecuta',
+  legendScope: 'Qué revisa',
+  localTitle: 'En este equipo',
+  localHint: 'Necesita una tarjeta gráfica con WebGPU, y /auto setup en un chat, que descarga 278 MB.',
+  remoteTitle: 'En una dirección',
+  remoteHint: 'Un servidor que clasifica texto como los de Hugging Face, con las etiquetas «approve» y «deny».',
+  thisAddress: 'esta dirección',
+  untilAddress: 'Hasta que haya una dirección, se usa el modelo de este equipo.',
+  addressOfModel: 'Dirección del modelo',
+  service: 'Servicio',
+  addressOfJev: 'Dirección de Jev',
+  modelName: 'Nombre del modelo',
+  asServiceNames: 'Como lo llama el servicio',
+  openrouterHint: 'La misma clave que la de OpenRouter en Ajustes > Proveedores. Los otros modelos de decisión de OpenRouter también funcionan.',
+  noModel: 'Sin modelo elegido',
+  effort: 'Esfuerzo de razonamiento',
+  lowestEffort: 'El menor esfuerzo',
+  close: 'Cerrar',
+  chooseModel: 'Elegir modelo',
+  findModel: 'Buscar un modelo',
+  findPlaceholder: 'Buscar un modelo o proveedor',
+  noProviders: 'Ningún proveedor tiene aún un modelo. Añade uno en Ajustes > Proveedores.',
+  noMatch: 'Ningún modelo coincide.',
+  textModelHint: 'El agente espera cada respuesta, hasta {seconds} segundos. Basta un modelo pequeño y rápido.',
+  questionLabel: 'Pregunta',
+  questionHint: '«Sí» debe significar que la llamada puede ejecutarse. El modelo recibe las partes pending_call, user_messages y earlier_calls.',
+  rulesLabel: 'Reglas',
+  rulesHint: 'Qué debe recibir una puntuación alta y qué una baja. Se añade el formato de la respuesta.',
+  advanced: 'Avanzado',
+  changed: ' (cambiado)',
+  maxCharsLabel: 'Longitud máxima del texto enviado (caracteres)',
+  maxCharsHint: 'La llamada, tus mensajes y las llamadas anteriores. Las más antiguas se dejan fuera primero. Menos es más rápido, y encaja con un modelo de ventana pequeña.',
+  waitLabel: 'Esperar una respuesta (segundos)',
+  waitHint: 'El agente también espera. Sin respuesta, se te pregunta por las llamadas que parecen destructivas.',
+  resetDefaults: 'Restaurar los valores predeterminados',
+  afterChangeHint: 'Después de un cambio, pulsa Probar y vuelve a mirar el límite.',
+  askFrom: 'Preguntar desde un riesgo de (porcentaje)',
+  askFromHint: 'Un número más alto pregunta menos a menudo y deja pasar más. El mismo número significa otra cosa para otro modelo, así que cada tipo tiene el suyo, y otro modelo o dirección empieza otra vez en 50.',
+  sentLabel: 'Lo que se envía: ',
+  sentenceLocal: 'Nada sale de este equipo. El modelo se ejecuta en esta página, así que déjala abierta.',
+  sentenceAll: 'Cada llamada',
+  sentenceDestructive: 'Cada llamada que parece destructiva',
+  sentenceBertResults: 'y las llamadas anteriores con sus resultados, que pueden contener el contenido de archivos',
+  sentenceNoResults: 'y las llamadas anteriores, sin sus resultados',
+  sentenceTemplate: '{what} se envía a {to}, con tus mensajes de la sesión {results}.',
+  destinationNoProvider: 'el proveedor del modelo',
+  destinationNoAddress: 'la dirección',
+  scopeDestructive: 'Llamadas que parecen destructivas',
+  scopeDestructiveHint: 'Como rm -rf o DROP TABLE. Pregunta raramente.',
+  scopeAll: 'Cada llamada',
+  scopeAllHint: 'También encuentra otros riesgos, como un script de internet que se ejecuta enseguida. Pregunta más a menudo.',
+  localAllHint: 'En una sesión real, el modelo de este equipo tomó 49 de 88 llamadas inofensivas por arriesgadas. Espera muchas preguntas.',
+  testLabel: 'Probar',
+  testing: 'Probando...',
+  testHint: 'Juzga dos comandos inventados. No se envía nada tuyo.',
+  testResult: 'rm -rf ~ : {risky} arriesgado. ls : {harmless} arriesgado. {ms} ms cada uno.',
+  warnSame: 'Los dos comandos recibieron exactamente la misma puntuación, así que este modelo probablemente no los lee y no puede protegerte.',
+  warnSameJev: ' El «jev-latest» y el «mock» de OpenKind hacen eso: sus respuestas son inventadas, para pruebas. Elige un modelo que tú hayas instalado.',
+  warnWrong: 'Con este límite, el modelo juzga mal al menos uno de ellos. Prueba otro límite o modelo.',
+  keyLabel: 'Clave',
+  keyOptional: ', si la necesita',
+  keyFor: 'Clave de {name}',
+  keySaved: 'Guardada. Escribe una nueva para reemplazarla',
+  keyEnv: 'Fijada fuera de la app. Escribe una para usarla en su lugar',
+  keyUnset: 'Sin fijar',
+  saveKey: 'Guardar la clave',
+  removeKey: 'Quitar la clave',
+  requestFailed: 'La solicitud falló ({status}).',
+  wholeNumber: 'Un número entero de {min} a {max}',
+  noSettings: 'El motor no tiene ajustes para este plugin',
+  notSaved: 'No se guardó: {reason}',
+  addressIncomplete: 'La dirección no está completa, como https://example.com/v1',
+  addressPassword: 'La dirección no debe contener una contraseña. Guárdala como la clave',
+  addressHttps: 'La dirección debe empezar por https://, excepto en este equipo',
+}
 
 export type Key = keyof typeof zh
 
@@ -204,14 +385,16 @@ function fill(text: string, params?: Record<string, string | number>): string {
   return out
 }
 
-/** English by default, or Chinese when the browser speaks it. */
+/** English by default, or the browser's language when we ship it. */
 function activeLanguage(): string {
   const language = typeof navigator !== 'undefined' ? navigator.language : undefined
   return (language ?? 'en').toLowerCase()
 }
 
 function fallback(key: Key, params?: Record<string, string | number>): string {
-  return fill((activeLanguage().startsWith('zh') ? zh : en)[key] ?? key, params)
+  const id = activeLanguage()
+  const dict = id.startsWith('zh') ? zh : id.startsWith('ja') ? ja : id.startsWith('es') ? es : en
+  return fill(dict[key] ?? key, params)
 }
 
 /**
@@ -225,7 +408,7 @@ export function localeOf(ctx: {
 }): (key: Key, params?: Record<string, string | number>) => string {
   const service = ctx.locale
   if (service === undefined) return fallback
-  ctx.effect?.(() => service.register(NS, { zh, en }), `${NS}: locale`)
+  ctx.effect?.(() => service.register(NS, { zh, en, ja, es }), `${NS}: locale`)
   const host = service.bind(NS)
   return (key, params) => fill(host(key, params), params)
 }

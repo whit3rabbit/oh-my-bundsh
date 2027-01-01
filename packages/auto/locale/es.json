@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Modo automático",
+    "description": "Un modelo de IA revisa las acciones antes de ejecutarlas y te pregunta antes de que una borre o sobrescriba algo. Experimental. Elige el modelo en Ajustes > Modo automático: uno pequeño en tu tarjeta gráfica (278 MB) o uno alojado."
+  }
+}

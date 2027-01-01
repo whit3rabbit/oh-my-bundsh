@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import type { EntryLocation } from '../types.ts'
 import { apiGet, apiPost } from './api.ts'
 import type { ClientContext, DshPrimitives, LayoutService } from './dsh-types.ts'
-import { NS, zh, en, type Translate } from './locales.ts'
+import { NS, zh, en, ja, es, type Translate } from './locales.ts'
 import { SkillsManagerApp } from './SkillsManagerApp.tsx'
 import { ensureStyles } from './styles.ts'
 
@@ -35,7 +35,7 @@ export const inject = ['slots', 'locale']
 export function apply(ctx: ClientContext): void {
   ensureStyles()
   const ui = primitives as unknown as DshPrimitives
-  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'bundsh-skills-manager: locale')
+  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es }), 'bundsh-skills-manager: locale')
   const t = ctx.locale.bind(NS)
 
   let entryLocation: EntryLocation = 'both'

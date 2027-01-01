@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const SCOPE = '@bundsh/'
     const PRODUCT = 'Oh My BunDSH'
 
-    /** UI copy: zh first, en typed to its keys. Titles and descriptions of the plugins themselves are the engine's. */
+    /** UI copy: zh first, then en, ja and es with the same keys. Titles and descriptions of the plugins themselves are the engine's. */
     const NS = 'bundsh-gallery'
     const zh = {
       toggleSwitchLabel: '打开或关闭 {name}',
@@ -50,6 +50,46 @@ window.__ModuleLoader__.load({
       overridden: 'Your own settings decide this for {name}. Look for its entry in cordis.patch.yml.',
       restartRequired: 'Saved. Restart bundsh to turn {name} {state}.',
     }
+    const ja = {
+      toggleSwitchLabel: '{name} をオンまたはオフにする',
+      didNotStart: '{name} が起動しませんでした：{diagnostic}',
+      statusOn: 'オン',
+      statusOff: 'オフ',
+      switching: '切り替え中…',
+      turnOn: 'オンにする',
+      turnOff: 'オフにする',
+      turnAria: '{name} を{state}にする',
+      stateOn: 'オン',
+      stateOff: 'オフ',
+      previewAlt: '{name} ができること',
+      details: '詳細',
+      packageLabel: 'パッケージ',
+      inTerminal: 'ターミナルで',
+      refused: '{name} を{state}にできませんでした。',
+      refusedDiagnostic: '{name} を{state}にできませんでした。{diagnostic}',
+      overridden: '{name} はあなた自身の設定で決まります。cordis.patch.yml の該当する項目を確認してください。',
+      restartRequired: '保存しました。bundsh を再起動すると {name} を{state}にできます。',
+    }
+    const es = {
+      toggleSwitchLabel: 'Activar o desactivar {name}',
+      didNotStart: '{name} no se inició: {diagnostic}',
+      statusOn: 'Activo',
+      statusOff: 'Inactivo',
+      switching: 'Cambiando…',
+      turnOn: 'Activar',
+      turnOff: 'Desactivar',
+      turnAria: '{state} {name}',
+      stateOn: 'activar',
+      stateOff: 'desactivar',
+      previewAlt: 'Qué hace {name}',
+      details: 'Detalles',
+      packageLabel: 'Paquete',
+      inTerminal: 'En una terminal',
+      refused: 'No se pudo {state} {name}.',
+      refusedDiagnostic: 'No se pudo {state} {name}.{diagnostic}',
+      overridden: 'Tu propia configuración decide esto para {name}. Busca su entrada en cordis.patch.yml.',
+      restartRequired: 'Guardado. Reinicia bundsh para {state} {name}.',
+    }
 
     /** `{name}` placeholders, without expanding `$&` and friends in a value. */
     function fill(text, params) {
@@ -59,10 +99,11 @@ window.__ModuleLoader__.load({
       return out
     }
 
-    /** English by default, or Chinese when the browser speaks it. Without the host's locale service. */
+    /** English by default, or the browser's language when we ship it. Without the host's locale service. */
     function browserT(key, params) {
       const language = typeof navigator === 'undefined' ? undefined : navigator.language
-      const dicts = (language ?? 'en').toLowerCase().startsWith('zh') ? zh : en
+      const id = (language ?? 'en').toLowerCase()
+      const dicts = id.startsWith('zh') ? zh : id.startsWith('ja') ? ja : id.startsWith('es') ? es : en
       return fill(dicts[key] ?? key, params)
     }
 
@@ -72,7 +113,7 @@ window.__ModuleLoader__.load({
       const service = ctx.locale
       if (service === undefined || typeof service.register !== 'function') return browserT
       if (!registered) {
-        service.register(NS, { zh, en })
+        service.register(NS, { zh, en, ja, es })
         registered = true
       }
       const host = service.bind(NS)

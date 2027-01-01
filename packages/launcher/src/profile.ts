@@ -67,11 +67,20 @@ function readManifest(home: string): Manifest {
   throw new Error(t(`${file} is damaged, so bundsh cannot start. Repair it, or:
   1. Delete that one file. Keep the rest of the folder: cordis.patch.yml has your settings.
   2. Start bundsh, which writes the file again. Your sessions, settings and API keys are in other files and stay.
-  3. Add your own plugins again, if you had any: bundsh plugin add <package>. Browser and Computer Use may be back at their defaults.`,
-  `${file} 已损坏，bundsh 无法启动。请修复它，或者：
+  3. Add your own plugins again, if you had any: bundsh plugin add <package>. Browser and Computer Use may be back at their defaults.`, {
+    zh: `${file} 已损坏，bundsh 无法启动。请修复它，或者：
   1. 只删除这一个文件。文件夹的其余部分保留：你的设置在 cordis.patch.yml 里。
   2. 重新启动 bundsh，它会把这个文件再写出来。你的会话、设置和 API 密钥都在其他文件里，不受影响。
-  3. 如果之前添加过自己的插件，请重新添加：bundsh plugin add <包名>。Browser 和 Computer Use 可能会恢复默认。`))
+  3. 如果之前添加过自己的插件，请重新添加：bundsh plugin add <包名>。Browser 和 Computer Use 可能会恢复默认。`,
+    ja: `${file} が壊れているため、bundsh を起動できません。修復するか、次のいずれかを行ってください：
+  1. このファイルだけを削除します。フォルダーの残りは残してください。設定は cordis.patch.yml にあります。
+  2. bundsh を起動し直すと、このファイルを書き直します。セッション、設定、API キーは他のファイルにあるので、そのまま残ります。
+  3. 自分のプラグインがあれば、再度追加します：bundsh plugin add <パッケージ>。Browser と Computer Use は既定に戻る場合があります。`,
+    es: `${file} está dañado, así que bundsh no puede arrancar. Repáralo, o:
+  1. Borra solo ese archivo. Conserva el resto de la carpeta: tus ajustes están en cordis.patch.yml.
+  2. Arranca bundsh, que vuelve a escribir el archivo. Tus sesiones, ajustes y claves de API están en otros archivos y se quedan.
+  3. Vuelve a añadir tus propios plugins, si tenías: bundsh plugin add <paquete>. Browser y Computer Use pueden volver a su valor predeterminado.`,
+  }))
 }
 
 function saveManifest(home: string, manifest: Manifest): void {

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MCP",
+    "description": "Conecta el agente a servidores MCP: remotos o programas de este equipo. Añádelos, pruébalos, cámbialos y quítalos en una página bajo Skills. Un programa local solo arranca después de que hayas visto su comando completo."
+  }
+}

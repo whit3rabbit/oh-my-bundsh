@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Contexto y velocidad",
+    "description": "Añade dos indicadores pequeños junto al nombre del modelo. Uno muestra cuán lleno está el contexto: púlsalo para ver qué lo llena y elegir cuándo se resumen los mensajes antiguos. El otro muestra cuántos tokens por segundo escribe el modelo."
+  }
+}

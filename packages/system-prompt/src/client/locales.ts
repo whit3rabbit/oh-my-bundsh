@@ -1,10 +1,10 @@
 /**
- * UI copy for `@bundsh/system-prompt`: zh first, en typed to its keys. The
- * client apply registers both into the host's locale service (`ctx.locale`),
- * so the Language setting switches the page live. Without the service — the
- * page tests, standalone compositions — `t()` reads the browser language,
- * English by default. A key a language lacks falls back to English, like the
- * host's own chain.
+ * UI copy for `@bundsh/system-prompt`: zh first, then en typed to its keys, then
+ * ja and es with the same keys. The client apply registers all four into the
+ * host's locale service (`ctx.locale`), so the Language setting switches the
+ * page live. Without the service — the page tests, standalone compositions —
+ * `t()` reads the browser language, English by default. A key a language lacks
+ * falls back to English, like the host's own chain.
  */
 
 export const NS = 'bundsh-system-prompt'
@@ -27,11 +27,61 @@ export const zh = {
   deleteMyText: '删除我的文本',
   resetToDefault: '恢复默认',
   hintDate1: ' 会替换为今天的日期，',
-  hintDate2: '会替换为当前使用的模型。除 Minimal 外的每个模式都会随你的消息把日期告诉模型。',
+  hintDate2: ' 会替换为当前使用的模型。除 Minimal 外的每个模式都会随你的消息把日期告诉模型。',
   showDefault: '显示默认文本',
   loadError: '默认文本加载失败（{status}）',
   noSettings: '引擎没有此插件的设置',
   notSaved: '保存失败：{reason}',
+}
+
+export const ja: Record<Key, string> = {
+  nav: 'システムプロンプト',
+  title: 'システムプロンプト',
+  introModes: 'システムプロンプトはこのテキストで始まります。すべてのプロジェクトに適用され、サブエージェントにも同じです。ツール、計画モード、MCP サーバー、選択したモードが、その後にそれぞれの説明を追加します。Chat モードと Minimal モードは、それぞれ完全なプロンプトを持っているため、これを使いません。',
+  introNext: '変更は次のメッセージから有効になります。開いているセッションは古いテキストを保持したままなので、全体に反映させたい場合は新しいセッションを始めてください。',
+  readOnly: 'これらの設定はここでは読み取り専用です。',
+  openingLabel: '冒頭のテキスト',
+  stateUnsaved: '未保存',
+  stateDefault: 'デフォルト',
+  stateCustomized: 'カスタム',
+  hintEmpty: 'テキストが空のとき、システムプロンプトはツールの説明から始まります。',
+  save: '保存',
+  insertDate: '日付を挿入',
+  undoChanges: '変更を元に戻す',
+  keepIt: '保持する',
+  deleteMyText: '自分のテキストを削除',
+  resetToDefault: 'デフォルトに戻す',
+  hintDate1: ' は今日の日付に、',
+  hintDate2: ' は使用中のモデルに置き換わります。Minimal 以外のすべてのモードは、すでにメッセージとともに日付をモデルに伝えています。',
+  showDefault: 'デフォルトを表示',
+  loadError: 'デフォルトのテキストを読み込めませんでした（{status}）',
+  noSettings: 'エンジンにこのプラグインの設定がありません',
+  notSaved: '保存できませんでした：{reason}',
+}
+
+export const es: Record<Key, string> = {
+  nav: 'Prompt del sistema',
+  title: 'Prompt del sistema',
+  introModes: 'El prompt del sistema comienza con este texto, en todos los proyectos y también para los subagentes. Las herramientas, el modo de planificación, los servidores MCP y el modo elegido añaden sus propias instrucciones después. Los modos Chat y Minimal no lo usan, porque cada uno tiene un prompt completo propio.',
+  introNext: 'Un cambio vale a partir del siguiente mensaje. Una sesión abierta sigue teniendo el texto antiguo, así que empieza una nueva para el efecto completo.',
+  readOnly: 'Estos ajustes son de solo lectura aquí.',
+  openingLabel: 'Texto inicial',
+  stateUnsaved: 'Sin guardar',
+  stateDefault: 'Predeterminado',
+  stateCustomized: 'Personalizado',
+  hintEmpty: 'Sin texto, el prompt del sistema empieza con las instrucciones de las herramientas.',
+  save: 'Guardar',
+  insertDate: 'Insertar fecha',
+  undoChanges: 'Deshacer cambios',
+  keepIt: 'Conservarlo',
+  deleteMyText: 'Borrar mi texto',
+  resetToDefault: 'Restaurar el predeterminado',
+  hintDate1: ' se convierte en la fecha de hoy, y ',
+  hintDate2: ' en el modelo en uso. Todos los modos salvo Minimal ya le dicen la fecha al modelo con tus mensajes.',
+  showDefault: 'Mostrar el predeterminado',
+  loadError: 'No se pudo cargar el texto predeterminado ({status})',
+  noSettings: 'El motor no tiene ajustes para este plugin',
+  notSaved: 'No se guardó: {reason}',
 }
 
 export type Key = keyof typeof zh
@@ -74,14 +124,16 @@ function fill(text: string, params?: Record<string, string | number>): string {
   return out
 }
 
-/** English by default, or Chinese when the browser speaks it. */
+/** English by default, or the browser's language when we ship it. */
 function activeLanguage(): string {
   const language = typeof navigator !== 'undefined' ? navigator.language : undefined
   return (language ?? 'en').toLowerCase()
 }
 
 function fallback(key: Key, params?: Record<string, string | number>): string {
-  return fill((activeLanguage().startsWith('zh') ? zh : en)[key] ?? key, params)
+  const id = activeLanguage()
+  const dict = id.startsWith('zh') ? zh : id.startsWith('ja') ? ja : id.startsWith('es') ? es : en
+  return fill(dict[key] ?? key, params)
 }
 
 /**
@@ -95,7 +147,7 @@ export function localeOf(ctx: {
 }): (key: Key, params?: Record<string, string | number>) => string {
   const service = ctx.locale
   if (service === undefined) return fallback
-  ctx.effect?.(() => service.register(NS, { zh, en }), `${NS}: locale`)
+  ctx.effect?.(() => service.register(NS, { zh, en, ja, es }), `${NS}: locale`)
   const host = service.bind(NS)
   return (key, params) => fill(host(key, params), params)
 }

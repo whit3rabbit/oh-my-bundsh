@@ -4,7 +4,7 @@
  */
 import * as primitives from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ClientContext, DshPrimitives } from './dsh-types.ts'
-import { NS, zh, en, type Translate } from './locales.ts'
+import { NS, zh, en, ja, es, type Translate } from './locales.ts'
 import { ProvidersCatalogApp } from './ProvidersCatalogApp.tsx'
 import { ensureStyles } from './styles.ts'
 
@@ -44,7 +44,7 @@ export const inject = [
 export function apply(ctx: ClientContext): void {
   ensureStyles()
   const ui = primitives as unknown as DshPrimitives
-  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'bundsh-providers: locale')
+  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es }), 'bundsh-providers: locale')
   const t = ctx.locale.bind(NS)
   const configForms = ctx.configForms.describe()
 

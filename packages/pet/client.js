@@ -26,7 +26,10 @@ window.__ModuleLoader__.load({
   * host's locale service, so the Language setting switches the page live; without it, `t` reads the browser
   * language, English by default. The `state.` and `source.` keys are made from the English words, and
   * `petCancel`/`petLoading` carry a prefix, so that a key of ours can never land in the host's shared `common`
-  * words. Pet names and everything a server or a tool sent are data, and stay as they arrived. */
+  * words. Pet names and everything a server or a tool sent are data, and stay as they arrived. Only zh is
+  * here on purpose: tests/pet.test.ts pins this file under 43 000 bytes and it sits just below, so a ja or es
+  * table would not fit. Japanese and Spanish users read the English beside each call, like every language the
+  * client does not ship; the page's own name and description have `locale/ja.json` and `locale/es.json`. */
   const NS = 'bundsh-pet'
   const zh = {}
   for (const row of `title|宠物

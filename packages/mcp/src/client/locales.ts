@@ -1,6 +1,7 @@
 /**
- * UI copy for `@bundsh/mcp`: zh first, en typed to its keys. The client apply
- * registers both into the host's locale service (`ctx.locale`), so the
+ * UI copy for `@bundsh/mcp`: zh first, then ja and es typed to its keys, then
+ * en typed to them as well, all with the same key set. The client apply
+ * registers all four into the host's locale service (`ctx.locale`), so the
  * Language setting switches the page live. Without the service — the page
  * tests, standalone compositions — `t()` reads the browser language, English
  * by default. A key a language lacks falls back to English, like the host's
@@ -100,6 +101,192 @@ export const zh = {
   problemRowKeyReserved: '名称“__jsExpr”是保留的。',
   problemRowSecretMissing: '请为每个新机密输入一个值。',
   problemAuthorizationHeader: 'Authorization 请求头由登录设置。请从请求头中移除它，或选择不登录。',
+}
+
+export const ja: Record<Key, string> = {
+  nav: 'MCP',
+  title: 'MCP',
+  intro: 'エージェントを他のプログラムやサービスのツールに接続します。',
+  noSupport: 'この設定は MCP サーバーに対応していません。',
+  yourServers: 'あなたのサーバー',
+  addServer: 'サーバーを追加',
+  noServers: 'まだサーバーがありません。サーバーは、イシュートラッカーやデータベースのツールなど、エージェントにさらに多くのツールを与えます。',
+  oneMoment: 'お待ちください…',
+  otherServers: '他のサーバー',
+  othersNote: 'Claude Code プラグイン（スキルの下で管理します）から、またはエンジンの設定から。',
+  useServer: '{name} を使用',
+  test: 'テスト',
+  reconnect: '再接続',
+  edit: '編集',
+  remove: '削除',
+  removeConfirm: '{name} を削除しますか？',
+  removeNote: 'bundsh が保存したこのサーバーのシークレットとサインインも削除されます。',
+  confirmStart: '起動',
+  confirmSaveStart: '保存して起動',
+  confirmTitle: '{name} を起動しますか？',
+  confirmBody: 'このプログラムはあなたの権限で、サンドボックスの外で動きます。今も、その後 bundsh が起動するたびにでもです。',
+  confirmHidden: 'ページは、このプログラムが実行する内容を表示できません。先に cordis.patch.yml でこのサーバーを確認してください。',
+  labelCommand: 'コマンド',
+  labelProgram: 'プログラム',
+  labelFolder: 'フォルダー',
+  startFolderNote: 'bundsh を起動したフォルダーです。そのファイルがこのコマンドの動きを変えられます。サーバーを編集して保存し、固定のフォルダーを使うようにしてください。',
+  testFailed: 'テストが失敗しました：{message}',
+  worksNoTools: '接続できましたが、ツールがありません。',
+  worksTools: '接続できました。ツール：{tools}',
+  worksMore: ' など',
+  toolOne: '1 個のツール',
+  toolsCount: '{count} 個のツール',
+  secretMissing: 'シークレットがありません',
+  signInNeeded: 'サインインが必要',
+  reconnecting: '再接続中',
+  statusFailed: '失敗',
+  statusClosed: '切断済み',
+  statusOff: 'オフ',
+  connecting: '接続中',
+  targetPatched: 'このサーバーの設定は cordis.patch.yml でのみ変更できます。',
+  editServer: '{name} を編集',
+  save: '保存',
+  cancel: 'キャンセル',
+  close: '閉じる',
+  name: '名前',
+  nameHint: '各ツールの名前の一部になります。後から変更はできません。',
+  kindOfServer: 'サーバーの種類',
+  transportRemote: 'リモート',
+  transportLocal: 'ローカルプログラム',
+  command: 'コマンド',
+  commandHint: 'プログラムの名前、または完全なパス。',
+  argsLabel: '引数',
+  argsFixedHint: 'いずれかが空、複数行、または前後に空白があり、この欄では表示できません。cordis.patch.yml で変更してください。',
+  argsHint: '1 行に 1 つ。',
+  envLabel: '環境変数',
+  envOne: '変数',
+  headersLabel: 'ヘッダー',
+  headerOne: 'ヘッダー',
+  rowNameAria: '{index} 番目の{one}の名前',
+  rowValueAria: '{index} 番目の{one}の値',
+  rowRemoveAria: '{index} 番目の{one}を削除',
+  namePlaceholder: '名前',
+  valuePlaceholder: '値',
+  savedPlaceholder: '保存済み',
+  secret: 'シークレット',
+  addOne: '{one}を追加',
+  folder: 'フォルダー',
+  folderPlaceholder: 'あなたのホームフォルダー',
+  folderHint: 'プログラムが動く場所です。完全なパスを使ってください。',
+  address: 'アドレス',
+  signIn: 'サインイン',
+  authNone: 'サインインしない',
+  authToken: 'トークン',
+  authOauth: 'OAuth',
+  tokenLabel: 'トークン',
+  oauthNote: 'まずサーバーを保存し、それからこのページでサインインしてください。ここで何かが必要なサーバーはほとんどありません。',
+  clientId: 'Client ID',
+  optional: '任意',
+  scope: 'Scope',
+  problemNameInvalid: '名前は 1〜32 文字の英数字、「-」または「_」である必要があります。',
+  problemNameTaken: '別のサーバーが同じ名前、または大文字小文字、「-」、「_」だけが違う名前をすでに使っています。',
+  problemNameOauth: 'OAuth の場合、名前は小文字のアルファベットで始まり、小文字のアルファベット、数字、「-」だけを含む必要があります。',
+  problemUrlInvalid: 'アドレスは http:// または https:// で始まる必要があります。',
+  problemCommandMissing: 'コマンドを入力してください。',
+  problemTokenMissing: 'トークンを入力してください。',
+  problemRowKeyMissing: '各ヘッダーまたは変数には名前が必要です。',
+  problemRowKeyDuplicate: '2 つのヘッダーまたは変数が同じ名前、または大文字小文字、「-」、「_」だけが違う名前です。',
+  problemRowKeyReserved: '名前「__jsExpr」は予約されています。',
+  problemRowSecretMissing: '新しいシークレットごとに値を入力してください。',
+  problemAuthorizationHeader: 'Authorization ヘッダーはサインインが設定します。ヘッダーから削除するか、「サインインしない」を選んでください。',
+}
+
+export const es: Record<Key, string> = {
+  nav: 'MCP',
+  title: 'MCP',
+  intro: 'Conecta el agente a las herramientas de otros programas y servicios.',
+  noSupport: 'Este perfil no admite servidores MCP.',
+  yourServers: 'Tus servidores',
+  addServer: 'Añadir un servidor',
+  noServers: 'Aún no hay servidores. Un servidor le da al agente más herramientas, como las de un seguidor de incidencias o una base de datos.',
+  oneMoment: 'Un momento…',
+  otherServers: 'Otros servidores',
+  othersNote: 'De plugins de Claude Code, que gestionas bajo Skills, o de los ajustes del motor.',
+  useServer: 'Usar {name}',
+  test: 'Probar',
+  reconnect: 'Reconectar',
+  edit: 'Editar',
+  remove: 'Quitar',
+  removeConfirm: '¿Quitar {name}?',
+  removeNote: 'Esto también borra los secretos y el inicio de sesión que bundsh guardó para él.',
+  confirmStart: 'Iniciar',
+  confirmSaveStart: 'Guardar e iniciar',
+  confirmTitle: '¿Iniciar {name}?',
+  confirmBody: 'Este programa funciona con tus permisos y fuera del sandbox: ahora, y cada vez que bundsh arranque.',
+  confirmHidden: 'La página no puede mostrar lo que ejecuta. Mira antes el servidor en cordis.patch.yml.',
+  labelCommand: 'Comando',
+  labelProgram: 'Programa',
+  labelFolder: 'Carpeta',
+  startFolderNote: 'La carpeta desde la que se arranca bundsh, cuyos archivos podrían cambiar lo que hace el comando. Edita y guarda el servidor para usar una carpeta fija.',
+  testFailed: 'La prueba falló: {message}',
+  worksNoTools: 'Funciona, pero no tiene herramientas.',
+  worksTools: 'Funciona. Herramientas: {tools}',
+  worksMore: ' y más',
+  toolOne: '1 herramienta',
+  toolsCount: '{count} herramientas',
+  secretMissing: 'Falta un secreto',
+  signInNeeded: 'Inicio de sesión necesario',
+  reconnecting: 'Reconectando',
+  statusFailed: 'Falló',
+  statusClosed: 'Cerrado',
+  statusOff: 'Apagado',
+  connecting: 'Conectando',
+  targetPatched: 'Sus ajustes solo se pueden cambiar en cordis.patch.yml.',
+  editServer: 'Editar {name}',
+  save: 'Guardar',
+  cancel: 'Cancelar',
+  close: 'Cerrar',
+  name: 'Nombre',
+  nameHint: 'Parte del nombre de cada herramienta. No puede cambiar después.',
+  kindOfServer: 'Tipo de servidor',
+  transportRemote: 'Remoto',
+  transportLocal: 'Programa local',
+  command: 'Comando',
+  commandHint: 'El nombre de un programa, o su ruta completa.',
+  argsLabel: 'Argumentos',
+  argsFixedHint: 'Uno de ellos está vacío, tiene varias líneas o tiene espacios alrededor, lo que este campo no puede mostrar. Cámbialos en cordis.patch.yml.',
+  argsHint: 'Uno en cada línea.',
+  envLabel: 'Variables de entorno',
+  envOne: 'variable',
+  headersLabel: 'Encabezados',
+  headerOne: 'encabezado',
+  rowNameAria: 'Nombre de {one} {index}',
+  rowValueAria: 'Valor de {one} {index}',
+  rowRemoveAria: 'Quitar {one} {index}',
+  namePlaceholder: 'Nombre',
+  valuePlaceholder: 'Valor',
+  savedPlaceholder: 'Guardado',
+  secret: 'Secreto',
+  addOne: 'Añadir {one}',
+  folder: 'Carpeta',
+  folderPlaceholder: 'Tu carpeta personal',
+  folderHint: 'Dónde funciona el programa. Usa la ruta completa.',
+  address: 'Dirección',
+  signIn: 'Inicio de sesión',
+  authNone: 'Sin inicio de sesión',
+  authToken: 'Token',
+  authOauth: 'OAuth',
+  tokenLabel: 'Token',
+  oauthNote: 'Guarda el servidor y luego inicia sesión en esta página. La mayoría de los servidores no necesitan nada aquí.',
+  clientId: 'Client ID',
+  optional: 'Opcional',
+  scope: 'Scope',
+  problemNameInvalid: 'El nombre necesita de 1 a 32 letras, dígitos, "-" o "_".',
+  problemNameTaken: 'Otro servidor tiene este nombre, o uno que solo se diferencia en mayúsculas, "-" o "_".',
+  problemNameOauth: 'Con OAuth, el nombre tiene que empezar por una letra minúscula y contener solo minúsculas, dígitos y "-".',
+  problemUrlInvalid: 'La dirección tiene que empezar por http:// o https://.',
+  problemCommandMissing: 'Introduce un comando.',
+  problemTokenMissing: 'Introduce el token.',
+  problemRowKeyMissing: 'Cada encabezado o variable necesita un nombre.',
+  problemRowKeyDuplicate: 'Dos encabezados o variables tienen el mismo nombre, o nombres que solo se diferencian en mayúsculas, "-" o "_".',
+  problemRowKeyReserved: 'El nombre "__jsExpr" está reservado.',
+  problemRowSecretMissing: 'Introduce un valor para cada secreto nuevo.',
+  problemAuthorizationHeader: 'El encabezado Authorization lo establece el inicio de sesión. Quítalo de los encabezados, o elige sin inicio de sesión.',
 }
 
 export type Key = keyof typeof zh
@@ -213,14 +400,16 @@ function fill(text: string, params?: Record<string, string | number>): string {
   return out
 }
 
-/** English by default, or Chinese when the browser speaks it. */
+/** English by default, or the browser's language when we ship it. */
 function activeLanguage(): string {
   const language = typeof navigator !== 'undefined' ? navigator.language : undefined
   return (language ?? 'en').toLowerCase()
 }
 
 function fallback(key: Key, params?: Record<string, string | number>): string {
-  return fill((activeLanguage().startsWith('zh') ? zh : en)[key] ?? key, params)
+  const id = activeLanguage()
+  const dict = id.startsWith('zh') ? zh : id.startsWith('ja') ? ja : id.startsWith('es') ? es : en
+  return fill(dict[key] ?? key, params)
 }
 
 /**
@@ -234,7 +423,7 @@ export function localeOf(ctx: {
 }): (key: Key, params?: Record<string, string | number>) => string {
   const service = ctx.locale
   if (service === undefined) return fallback
-  ctx.effect?.(() => service.register(NS, { zh, en }), `${NS}: locale`)
+  ctx.effect?.(() => service.register(NS, { zh, en, ja, es }), `${NS}: locale`)
   const host = service.bind(NS)
   return (key, params) => fill(host(key, params), params)
 }
