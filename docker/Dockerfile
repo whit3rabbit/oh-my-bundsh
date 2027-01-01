@@ -49,7 +49,7 @@ RUN --mount=type=bind,from=packages,target=/packages set -eu; \
   if [ -e /packages/packages.json ]; then set -- /packages/*.tgz; else set -- "bundsh@${VERSION:?pass --build-arg VERSION=<version on npm>}"; fi; \
   npm install --ignore-scripts --no-save --no-package-lock --no-audit --no-fund "$@"; \
   mv node_modules/@bundsh/engine-linux-*/engine /engine; \
-  rm -rf node_modules/@bundsh node_modules/.bin node_modules/.package-lock.json; \
+  rm -rf node_modules/@bundsh/engine-* node_modules/@bundsh/desktop-* node_modules/.bin node_modules/.package-lock.json; \
   test -e node_modules/bundsh/node_modules/@bundsh/bundle/package.json
 
 FROM followthewhit3rabbit/dsh-bun:${ENGINE}${VARIANT}

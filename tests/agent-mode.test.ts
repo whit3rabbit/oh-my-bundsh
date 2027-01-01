@@ -88,6 +88,7 @@ describe.skipIf(process.platform === 'win32')('in Agent Mode', () => {
         use('change_request_create', { title: 'Count further', body: 'The whole text', base: 'main' }),
       ] }),
       debug: agentMode({ cwd: debugged, steps: [use('debug', { action: 'launch', program: 'program' }), use('debug', { action: 'stop' })] }),
+      speech: agentMode({ cwd: temp(), steps: [use('transcribe', { file_path: 'a.mp3', language: 'ja' }), use('transcribe', { file_path: 'a.mp3' })] }),
       sessions: agentMode({ cwd: temp(), steps: [use('list_sessions'), use('session_search', { query: 'nothing' })] }),
     }, { BUNDSH_HOME: home, PATH: [bin, process.env.PATH].join(delimiter) }, [
       { id: 'bundsh-auto', disabled: false },
@@ -101,7 +102,7 @@ describe.skipIf(process.platform === 'win32')('in Agent Mode', () => {
     expect(offered).toEqual(['run_code'])
     const { tools } = get('legacy')
     // One of each plugin that adds tools, so that the comparison cannot pass because none of them loaded.
-    for (const tool of ['ast_grep', 'change_request_read', 'debug', 'dispatch_task', 'enter_worktree', 'lsp', 'session_search']) expect(tools).toContain(tool)
+    for (const tool of ['ast_grep', 'change_request_read', 'debug', 'dispatch_task', 'enter_worktree', 'lsp', 'session_search', 'transcribe']) expect(tools).toContain(tool)
     const reachable = JSON.parse(results[0] ?? '') as string[]
     expect(tools.filter(tool => !reachable.includes(tool))).toEqual([])
   })
@@ -122,6 +123,12 @@ describe.skipIf(process.platform === 'win32')('in Agent Mode', () => {
     expect(stopped).toContain('Stopped (entry)')
     expect(ended).toContain('The program was stopped.')
     expect(get('sessions').results.map(result => JSON.parse(result) as unknown)).toEqual([{ sessions: [] }, 'No prior session matches found.'])
+  })
+
+  test('says what the user has to do before a recording can be read', () => {
+    const [language, page] = get('speech').results
+    expect(language).toContain('The language "ja" is not installed. Only the user can download it')
+    expect(page).toContain('Ask the user to open one')
   })
 
   test('refuses to change a file that was not read', () => {
@@ -150,7 +157,7 @@ describe.skipIf(process.platform === 'win32')('in Agent Mode', () => {
     const { child, replies } = get('review')
     expect(replies.map(({ kind }) => kind)).toEqual(['success'])
     expect(child.tools).toContain('read')
-    for (const tool of ['run_code', 'write', 'edit']) expect(child.tools).not.toContain(tool)
+    for (const tool of ['run_code', 'write', 'edit', 'transcribe']) expect(child.tools).not.toContain(tool)
     expect(child.results).toHaveLength(1)
     expect(text(reviewed, 'a.ts')).toBe('two\n')
   })

@@ -49,6 +49,14 @@ jobs:
       - name: Type check
         run: bun run typecheck
 
+      # 71 MB, which change only with this file. The tests of speech use the real ones.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/speech-models
+          key: speech-models-${{ hashFiles('packages/speech/src/models.generated.ts') }}
+      - name: Get the speech models
+        run: bun scripts/speech-models.ts
+
       # The sandbox hides /tmp from the programs in it, so the projects of the tests must be elsewhere.
       - name: Test
         run: bun test --shard=${{ matrix.half }}/2
