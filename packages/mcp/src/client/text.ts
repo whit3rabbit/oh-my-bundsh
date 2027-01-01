@@ -1,7 +1,7 @@
 /** What the page says about a server. */
 import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ConnectionStatus, Server } from '../shared.ts'
-import type { Tr } from './locales.ts'
+import { en, type Key, type Tr } from './locales.ts'
 
 export interface Status { readonly dot: StateDotState; readonly text: string }
 
@@ -31,6 +31,22 @@ export function errorOf(server: Pick<Server, 'connection'> & { readonly state?: 
   // Every server with OAuth starts so, and its status and account already say what to do.
   if (connection?.state === 'waiting-authorization' && connection.reason === 'missing') return undefined
   return connection !== undefined && 'lastError' in connection && connection.lastError !== undefined ? String(connection.lastError) : undefined
+}
+
+/** `{file}` in the two problems of a file stands for its path. */
+const HOST_TEXTS = (Object.entries(en) as [Key, string][]).filter(([key]) => key.startsWith('host')).map(([key, text]) => {
+  const [before = '', after] = text.split('{file}')
+  return { key, before, after }
+})
+
+/** The plugin's half in the engine writes English, and does not know the language of the page. Other text stays as it came. */
+export function hostText(text: string, tr: Tr): string {
+  for (const { key, before, after } of HOST_TEXTS) {
+    if (after === undefined ? text === before : text.startsWith(before) && text.endsWith(after) && text.length > before.length + after.length) {
+      return tr(key, after === undefined ? undefined : { file: text.slice(before.length, text.length - after.length) })
+    }
+  }
+  return text
 }
 
 /** One line as someone would type it in a shell, so that the borders between arguments stay visible. */

@@ -13,13 +13,14 @@ import { runHooks } from './hooks.ts'
 import { registerMarketplaceCommand } from './marketplace.ts'
 import { Servers } from './mcp.ts'
 import { readPlugin, type Plugin } from './plugin.ts'
+import { Projects } from './project.ts'
 import type { Shared } from './shared.ts'
 import { registerSkillsCommand, Skills } from './skills.ts'
 import { Store } from './state.ts'
 
 export const name = 'bundsh-marketplace'
 
-export const inject = ['agents', 'commands', 'sandboxPolicy', 'shell', 'skills', 'subprocess', 'userQuestions', 'workingDirectory']
+export const inject = ['agents', 'commands', 'sandboxPolicy', 'shell', 'skills', 'subprocess', 'tools', 'userQuestions', 'workingDirectory']
 
 export interface Config {
   /** Where GitHub's archives come from. */
@@ -34,6 +35,7 @@ export async function apply(ctx: Context, { archives }: Config): Promise<void> {
   try { await store.moveOldData(message => { ctx.logger.warn(`marketplace: ${message}`) }) } catch (error) { ctx.logger.warn(`marketplace: ${String(error)}`) }
   const skills = new Skills(ctx)
   const servers = new Servers(ctx)
+  const projects = new Projects(ctx, store)
   const listeners = new Set<() => void>()
   /** Those whose hooks and MCP servers the user allowed. */
   let allowed: Plugin[] = []
@@ -70,9 +72,9 @@ export async function apply(ctx: Context, { archives }: Config): Promise<void> {
   }
   const bridge = createMarketplaceBridge(shared, skills, servers, onChange)
   ctx.provide('bundshMarketplace' as never, bridge as never)
-  registerMarketplaceCommand(shared, skills, servers)
+  registerMarketplaceCommand(shared, skills, servers, projects)
   registerSkillsCommand(shared, skills, process.env.DSH_AGENTS_HOME ?? join(homedir(), '.agents'))
-  runHooks(ctx, () => allowed)
+  runHooks(ctx, () => allowed, projects)
   // Without waiting for the servers, which would hold up the start of bundsh.
   try { await load() } catch (error) { ctx.logger.warn(`marketplace: ${String(error)}`) }
 }

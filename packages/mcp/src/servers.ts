@@ -20,10 +20,11 @@ import type { ChangeResult, PluginEntryId, PluginManager } from '@deepseek-ai/ds
 import type {} from '@deepseek-ai/dsh-subprocess'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import z from '@deepseek-ai/schemastery'
+import { fill, findServers } from './apps.ts'
 import { serverCopy } from './engine/server-copy.ts'
 import { entryFromDraft, entryRefs, holdsExpression, ownedRefs, validateDraft } from './engine/server-form.ts'
 import type { CustomServerStatus, CustomServerView, ServerDraft } from './engine/types.ts'
-import { PROBLEMS, type Program, type State, type TestResult } from './shared.ts'
+import { PROBLEMS, type AppServers, type Origin, type Program, type State, type TestResult } from './shared.ts'
 
 /** The engine's plugin that runs one server for as long as its row is on. */
 const SERVER_ROW = '@deepseek-ai/dsh-mcp-manager/server'
@@ -89,6 +90,11 @@ async function readRow({ entry, inserted }: Row): Promise<ServerRow> {
 const readRows = (editor: ConfigEditor): Promise<ServerRow[]> =>
   Promise.all(editor.configuration().filter(row => row.entry.options.name === SERVER_ROW).map(readRow))
 
+/** What a server starts or contacts, whatever its name and secrets are. */
+function targetOf(server: { readonly transport?: unknown; readonly command?: unknown; readonly args?: unknown; readonly url?: unknown }): string {
+  return JSON.stringify(server.transport === 'stdio' ? [server.command, server.args ?? []] : [server.url])
+}
+
 function revisionOf(rows: readonly ServerRow[]): string {
   return createHash('sha256').update(JSON.stringify(rows.map(({ view, config }) => [view.id, config, view.state === 'off', view.inherited]))).digest('hex')
 }
@@ -129,9 +135,23 @@ export class Servers {
     return { path: found, folder }
   }
 
-  /** Save a new server, or the one that `id` names. */
-  save(input: ServerDraft, revision: string, id?: string): Promise<void> {
+  /** The servers of the user's other apps, and which of them are here already. */
+  async found(): Promise<AppServers[]> {
+    const [apps, rows] = await Promise.all([findServers(), readRows(this.need().editor)])
+    const here = new Map(rows.flatMap(({ view }) => view.raw === undefined ? [] : [[targetOf(view.raw), view.name]]))
+    return apps.map(app => ({
+      ...app, servers: app.servers.map((server) => {
+        const added = server.draft === undefined ? undefined : here.get(targetOf(server.draft))
+        return added === undefined ? server : { ...server, added }
+      }),
+    }))
+  }
+
+  /** Save a new server, or the one that `id` names. With an `origin`, take the values that the page never had from that app. */
+  save(given: ServerDraft, revision: string, id?: string, origin?: Origin): Promise<void> {
     return this.serial(async () => {
+      const input = origin === undefined ? given : await fill(given, origin)
+      if (input === undefined) throw new ServersError('The settings of the other app changed since you opened this. Close it, look at them again, then add the server.')
       const change = await this.begin(revision)
       const row = id === undefined ? undefined : change.rows.find(other => other.view.id === id)
       if (id !== undefined && (row?.view.raw === undefined || row.view.name !== input.name)) throw new ServersError('This server cannot be edited. It is gone, or its settings are of a kind that the page cannot show.')

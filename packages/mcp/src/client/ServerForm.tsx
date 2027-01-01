@@ -2,10 +2,11 @@
 import { useId, useRef, useState } from 'react'
 import { Button, Checkbox, IconPlusOutlineRegular, Input, Modal, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { draftFromEntry, emptyDraft, validateDraft } from '../engine/server-form.ts'
-import { SAVE_ROUTE, type AuthKind, type DraftProblem, type DraftRow, type Server, type ServerDraft, type State, type Transport } from '../shared.ts'
+import { HELD, SAVE_ROUTE, type AuthKind, type DraftProblem, type DraftRow, type Origin, type Server, type ServerDraft, type State, type Transport } from '../shared.ts'
 import { messageOf, post, RequestError } from './api.ts'
 import { Confirm } from './Confirm.tsx'
 import type { Key, Tr } from './locales.ts'
+import { Paste } from './Paste.tsx'
 import css from './McpPage.module.css'
 
 type Ready = Extract<State, { available: true }>
@@ -24,6 +25,11 @@ const PROBLEM_KEYS: Record<DraftProblem, Key> = {
   'row-secret-missing': 'problemRowSecretMissing',
   'authorization-header': 'problemAuthorizationHeader',
 }
+
+/** A copy of a server of another app, whose secrets the page does not have. */
+export interface Copy { readonly draft: ServerDraft; readonly origin: Origin; readonly label: string }
+
+const savedText = (ref: string | undefined, tr: Tr): string | undefined => ref === undefined ? undefined : tr(ref.startsWith(HELD) ? 'copiedPlaceholder' : 'savedPlaceholder')
 
 function Field({ label, hint, value, onChange, first, ...rest }: { label: string; hint?: string | undefined; value: string; onChange: (value: string) => void; first?: boolean; type?: string; placeholder?: string; disabled?: boolean }) {
   const id = useId()
@@ -44,7 +50,7 @@ function Rows({ label, one, rows, onChange, tr }: { label: string; one: string; 
       {rows.map((row, index) => (
         <div key={index} className={css.pair}>
           <Input aria-label={tr('rowNameAria', { one, index: index + 1 })} placeholder={tr('namePlaceholder')} autoComplete="off" spellCheck={false} value={row.key} onChange={(event) => { change(index, { key: event.target.value }) }} />
-          <Input aria-label={tr('rowValueAria', { one, index: index + 1 })} type={row.secret ? 'password' : 'text'} placeholder={row.ref === undefined ? tr('valuePlaceholder') : tr('savedPlaceholder')} autoComplete="off" spellCheck={false}
+          <Input aria-label={tr('rowValueAria', { one, index: index + 1 })} type={row.secret ? 'password' : 'text'} placeholder={savedText(row.ref, tr) ?? tr('valuePlaceholder')} autoComplete="off" spellCheck={false}
             value={row.value} onChange={(event) => { change(index, { value: event.target.value }) }} />
           {/* The page does not have the text of a saved secret, so a change of its kind starts empty. */}
           <Checkbox label={tr('secret')} checked={row.secret} onChange={(secret) => { change(index, { secret, ...row.ref !== undefined && { value: '' }, ref: undefined }) }} />
@@ -59,10 +65,11 @@ function Rows({ label, one, rows, onChange, tr }: { label: string; one: string; 
 /** Whether an argument is the same after it was a line of the field. */
 const fitsLine = (arg: string): boolean => arg !== '' && arg === arg.trim() && !/[\r\n]/u.test(arg)
 
-export function ServerForm({ state, server, refresh, onClose, tr }: { state: Ready; server: Server | undefined; refresh: () => Promise<State | undefined>; onClose: () => void; tr: Tr }) {
+export function ServerForm({ state, server, copy, refresh, onClose, tr }: { state: Ready; server?: Server | undefined; copy?: Copy | undefined; refresh: () => Promise<State | undefined>; onClose: () => void; tr: Tr }) {
   const id = useId()
-  const [draft, setDraft] = useState<ServerDraft>(() => server?.raw === undefined ? emptyDraft() : draftFromEntry(server.name, server.raw))
+  const [draft, setDraft] = useState<ServerDraft>(() => server?.raw === undefined ? copy?.draft ?? emptyDraft() : draftFromEntry(server.name, server.raw))
   const [args, setArgs] = useState(() => draft.args.join('\n'))
+  const [pasting, setPasting] = useState(false)
   const fixed = !draft.args.every(fitsLine)
   const [shown, setShown] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -74,13 +81,19 @@ export function ServerForm({ state, server, refresh, onClose, tr }: { state: Rea
   const complete: ServerDraft = { ...draft, name: draft.name.trim(), args: fixed ? draft.args : args.split('\n').map(arg => arg.trim()).filter(arg => arg !== '') }
   const problems = validateDraft(complete, state.servers.filter(other => other.id !== server?.id).map(other => other.name), server?.raw)
   const local = draft.transport === 'stdio'
+  const take = (pasted: ServerDraft): void => {
+    setDraft(pasted)
+    setArgs(pasted.args.join('\n'))
+    setPasting(false)
+    setShown(false)
+  }
 
   const save = async (): Promise<void> => {
     setConfirming(false)
     setBusy(true)
     setError(undefined)
     try {
-      await post(SAVE_ROUTE, { server: complete, revision: revision.current, ...server !== undefined && { id: server.id } })
+      await post(SAVE_ROUTE, { server: complete, revision: revision.current, ...server !== undefined && { id: server.id }, ...copy !== undefined && { origin: copy.origin } })
       await refresh()
       onClose()
     } catch (failure) {
@@ -101,7 +114,7 @@ export function ServerForm({ state, server, refresh, onClose, tr }: { state: Rea
     return <Confirm local={{ name: complete.name, command: complete.command.trim(), args: complete.args, folder: complete.cwd }} action={tr('confirmSaveStart')} onCancel={() => { setConfirming(false) }} onConfirm={() => { void save() }} tr={tr} />
   }
   return (
-    <Modal open title={server === undefined ? tr('addServer') : tr('editServer', { name: server.name })} closeLabel={tr('close')} onClose={onClose} className={css.dialog as string}
+    <Modal open title={server !== undefined ? tr('editServer', { name: server.name }) : copy !== undefined ? tr('addServerFrom', { app: copy.label }) : tr('addServer')} closeLabel={tr('close')} onClose={onClose} className={css.dialog as string}
       footer={(
         <>
           <Button variant="outline" onClick={onClose}>{tr('cancel')}</Button>
@@ -109,6 +122,10 @@ export function ServerForm({ state, server, refresh, onClose, tr }: { state: Rea
         </>
       )}>
       <div className={`${css.form} ${css.scroll}`}>
+        {copy !== undefined && <p className={css.note}>{tr('copyNote', { app: copy.label })}</p>}
+        {server === undefined && copy === undefined && (pasting
+          ? <Paste onTake={take} onCancel={() => { setPasting(false) }} tr={tr} />
+          : <Button size="sm" variant="outline" className={css.add} onClick={() => { setPasting(true) }}>{tr('pasteJson')}</Button>)}
         <Field first label={tr('name')} value={draft.name} disabled={server !== undefined} hint={server === undefined ? tr('nameHint') : undefined} onChange={(name) => { set({ name }) }} />
         <SegmentedControl<Transport> id={`${id}-transport`} label={tr('kindOfServer')} value={draft.transport} onChange={(transport) => { set({ transport }) }}
           options={[{ value: 'streamable-http', label: tr('transportRemote') }, { value: 'stdio', label: tr('transportLocal') }]} />
@@ -132,7 +149,7 @@ export function ServerForm({ state, server, refresh, onClose, tr }: { state: Rea
                   <SegmentedControl<AuthKind> id={`${id}-auth`} label={tr('signIn')} value={draft.auth} onChange={(auth) => { set({ auth }) }}
                     options={[{ value: 'none', label: tr('authNone') }, { value: 'token', label: tr('authToken') }, { value: 'oauth', label: tr('authOauth') }]} />
                   <div role="tabpanel" id={`${id}-auth-${draft.auth}-panel`} aria-labelledby={`${id}-auth-${draft.auth}`} className={css.form}>
-                    {draft.auth === 'token' && <Field label={tr('tokenLabel')} type="password" value={draft.token} placeholder={draft.tokenRef === undefined ? '' : tr('savedPlaceholder')} onChange={(token) => { set({ token }) }} />}
+                    {draft.auth === 'token' && <Field label={tr('tokenLabel')} type="password" value={draft.token} placeholder={savedText(draft.tokenRef, tr) ?? ''} onChange={(token) => { set({ token }) }} />}
                     {draft.auth === 'oauth' && (
                       <>
                         <p className={css.note}>{tr('oauthNote')}</p>

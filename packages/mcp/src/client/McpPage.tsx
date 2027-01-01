@@ -1,9 +1,10 @@
 /** The MCP servers of the profile, and what each is doing. */
 import { useMemo, useState, type ReactNode } from 'react'
 import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { Button, IconPlusOutlineRegular, Modal, StateDot, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, IconPlusOutlineRegular, Modal, SegmentedTabs, StateDot, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RECONNECT_ROUTE, REMOVE_ROUTE, SWITCH_ROUTE, TEST_ROUTE, type OtherServer, type Server, type State, type TestResult } from '../shared.ts'
 import { messageOf, post, useServers } from './api.ts'
+import { AppsTab } from './AppsTab.tsx'
 import { Confirm, type Local } from './Confirm.tsx'
 import { en, type Key, type Tr } from './locales.ts'
 import { ServerForm } from './ServerForm.tsx'
@@ -83,7 +84,7 @@ function Row({ server, busy, note, account, tr, onSwitch, onTest, onReconnect, o
   )
 }
 
-function Servers({ state, refresh, renderFactorySlot, tr }: { state: Extract<State, { available: true }>; refresh: () => Promise<State | undefined>; tr: Tr } & PropsRenderFactories) {
+function Servers({ state, offline, refresh, renderFactorySlot, tr }: { state: Extract<State, { available: true }>; offline: boolean; refresh: () => Promise<State | undefined>; tr: Tr } & PropsRenderFactories) {
   const [dialog, setDialog] = useState<Dialog>()
   const [busy, setBusy] = useState<string>()
   const [notes, setNotes] = useState<Readonly<Record<string, Note | undefined>>>({})
@@ -112,14 +113,14 @@ function Servers({ state, refresh, renderFactorySlot, tr }: { state: Extract<Sta
       <section className={css.group} aria-labelledby="bundsh-mcp-yours">
         <div className={css.heading}>
           <h2 id="bundsh-mcp-yours">{tr('yourServers')}</h2>
-          <Button size="sm" variant="outline" icon={<IconPlusOutlineRegular size={13} />} onClick={() => { setDialog({ kind: 'add' }) }}>{tr('addServer')}</Button>
+          <Button size="sm" variant="outline" icon={<IconPlusOutlineRegular size={13} />} disabled={offline} onClick={() => { setDialog({ kind: 'add' }) }}>{tr('addServer')}</Button>
         </div>
         {servers.length === 0
           ? <p className={css.empty}>{tr('noServers')}</p>
           : (
               <ul className={css.rows}>
                 {servers.map(server => (
-                  <Row key={server.id} server={server} busy={busy !== undefined} note={busy === server.id ? { failed: false, text: tr('oneMoment') } : notes[server.id]} tr={tr}
+                  <Row key={server.id} server={server} busy={offline || busy !== undefined} note={busy === server.id ? { failed: false, text: tr('oneMoment') } : notes[server.id]} tr={tr}
                     account={server.state === 'on' && server.raw?.oauth !== undefined
                       ? <div className={css.account}>{renderFactorySlot('connector.account', { account: `mcp:${server.name}`, presentation: 'section' })}</div>
                       : null}
@@ -138,7 +139,7 @@ function Servers({ state, refresh, renderFactorySlot, tr }: { state: Extract<Sta
           <ul className={css.rows}>{others.map(other => <Other key={other.name} {...other} tr={tr} />)}</ul>
         </section>
       )}
-      {dialog?.kind === 'add' && <ServerForm state={state} server={undefined} refresh={refresh} onClose={close} tr={tr} />}
+      {dialog?.kind === 'add' && <ServerForm state={state} refresh={refresh} onClose={close} tr={tr} />}
       {dialog?.kind === 'edit' && <ServerForm state={state} server={dialog.server} refresh={refresh} onClose={close} tr={tr} />}
       {dialog?.kind === 'start' && <Confirm local={localOf(dialog.server)} action={tr('confirmStart')} onCancel={close} onConfirm={() => { change(dialog.server, SWITCH_ROUTE, { enabled: true }) }} tr={tr} />}
       {dialog?.kind === 'remove' && (
@@ -156,18 +157,33 @@ function Servers({ state, refresh, renderFactorySlot, tr }: { state: Extract<Sta
   )
 }
 
+type Tab = 'yours' | 'apps'
+const tabOf = (value: Tab, label: string) => ({ value, label, id: `bundsh-mcp-tab-${value}`, panelId: `bundsh-mcp-panel-${value}` })
+
 export function McpPage({ renderFactorySlot, t }: PropsRuntime<'main'> & PropsRenderFactories & PageInjected) {
   // A composition without an injected `t` (the tests) reads English.
   const tr = useMemo(() => t ?? enOf, [t])
   const { state, error, refresh } = useServers()
+  const [tab, setTab] = useState<Tab>('yours')
+  const offline = error !== undefined
   return (
     <main className={css.main}>
       <div className={css.column}>
         <h1>{tr('title')}</h1>
         <p className={css.intro}>{tr('intro')}</p>
-        {error !== undefined && <p className={css.error} role="alert">{error}</p>}
-        {state?.available === false && <p className={css.empty}>{tr('noSupport')}</p>}
-        {state?.available && <Servers state={state} refresh={refresh} renderFactorySlot={renderFactorySlot} tr={tr} />}
+        {error !== undefined && <p className={css.problem} role="alert">{error}</p>}
+        {state?.available === false
+          ? <p className={css.empty}>{tr('noSupport')}</p>
+          : (
+              <>
+                <SegmentedTabs<Tab> label={tr('tabsLabel')} size="sm" className={css.tabs} value={tab} onChange={setTab} items={[tabOf('yours', tr('yourServers')), tabOf('apps', tr('otherApps'))]} />
+                <div role="tabpanel" id={`bundsh-mcp-panel-${tab}`} aria-labelledby={`bundsh-mcp-tab-${tab}`}>
+                  {state !== undefined && (tab === 'yours'
+                    ? <Servers state={state} offline={offline} refresh={refresh} renderFactorySlot={renderFactorySlot} tr={tr} />
+                    : <AppsTab state={state} offline={offline} refresh={refresh} tr={tr} />)}
+                </div>
+              </>
+            )}
       </div>
     </main>
   )

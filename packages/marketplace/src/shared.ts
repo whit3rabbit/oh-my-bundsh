@@ -30,8 +30,8 @@ export function snapshot({ ctx, archives }: Shared, source: Source, scratch: str
 }
 
 /** The labels that the user picked. None when they typed something else. */
-export async function ask(ctx: Context, agent: Agent, signal: AbortSignal, question: Omit<AskUserQuestionItem, 'id' | 'header'>): Promise<string[]> {
-  const { answers } = await ctx.userQuestions.ask({ agent, signal, questions: [{ id: 'marketplace', header: 'Marketplace', ...question }] })
+export async function ask(ctx: Context, agent: Agent, signal: AbortSignal, question: Omit<AskUserQuestionItem, 'id' | 'header'>, header = 'Marketplace'): Promise<string[]> {
+  const { answers } = await ctx.userQuestions.ask({ agent, signal, questions: [{ id: 'marketplace', header, ...question }] })
   return answers[0]?.selected ?? []
 }
 
