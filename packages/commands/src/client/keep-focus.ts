@@ -103,9 +103,10 @@ export function keepFocus(document: Document): () => void {
     if (before[0] !== page?.root || before[1] !== dialog?.root) watch()
   }
   const focusout = ({ target }: FocusEvent): void => {
-    // The user left it, such as with a click beside it. Only then is it still there and enabled.
+    // The user left it, such as with a click beside it. Only then is it still enabled now, and still there in a moment.
+    if (!(target instanceof HTMLElement) || target.matches(':disabled')) return
     setTimeout(() => {
-      if (!lost() || !(target instanceof HTMLElement) || !target.isConnected || target.matches(':disabled') || !document.hasFocus()) return
+      if (!lost() || !target.isConnected || !document.hasFocus()) return
       if (target === (dialog ?? page)?.element) {
         page = dialog = undefined
         watch()
