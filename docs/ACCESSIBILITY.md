@@ -20,6 +20,7 @@ Tab goes to the next control, and each one shows an outline while it has the key
 | A tab of the bottom panel | Shift+F10 | Open its menu: close, **Move Left**, **Move Right**, **Split Right**, **Split Down**, and **Move to the Next Pane** when there are several |
 | The title of a floating window | Arrow keys | Move the window |
 | The title of a floating window | Shift with the arrow keys | Make it larger or smaller |
+| A row under **Environment**, in the panel beside the chat | Enter | Open the Git tab, the list of worktrees, or the session of a worktree |
 | A window or menu | Escape | Close it. The keyboard goes back to where it was |
 
 ### The start page of the right sidebar

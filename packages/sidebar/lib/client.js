@@ -578,6 +578,18 @@ window.__ModuleLoader__.load({
 			changesTurnEmpty: "bundsh 启动后还没有任何一轮改动过文件",
 			changesChip: "{root} 中尚未提交的更改。点击打开。",
 			branchSwitch: "分支 {branch}。点击切换。",
+			panelOpenGit: "点击打开 Git 标签页。",
+			panelFiles: "已更改的文件：{count}",
+			panelNoChanges: "没有更改",
+			panelSync: "待推送：{ahead}。待拉取：{behind}。",
+			panelWorktrees: "工作树",
+			panelWorktreesHint: "此仓库的各个文件夹，各有自己的分支",
+			panelChanges: "更改：{count}",
+			panelHere: "此会话",
+			panelOpenSession: "点击打开该会话。",
+			panelMore: "再显示 {count} 个",
+			panelLess: "收起",
+			panelWorktreesError: "无法读取工作树",
 			diffSplit: "并排",
 			diffSplitHint: "并排显示旧行和新行",
 			diffSplitNarrow: "面板太窄，无法显示两列",
@@ -1490,6 +1502,18 @@ window.__ModuleLoader__.load({
 			changesTurnEmpty: "No turn has changed files since bundsh started",
 			changesChip: "Changes in {root} that are not committed. Click to open them.",
 			branchSwitch: "Branch {branch}. Click to switch.",
+			panelOpenGit: "Click to open the Git tab.",
+			panelFiles: "Changed files: {count}",
+			panelNoChanges: "No changes",
+			panelSync: "To push: {ahead}. To pull: {behind}.",
+			panelWorktrees: "Worktrees",
+			panelWorktreesHint: "The folders of this repository, each with its own branch",
+			panelChanges: "Changes: {count}",
+			panelHere: "This session",
+			panelOpenSession: "Click to open the session.",
+			panelMore: "Show {count} more",
+			panelLess: "Show less",
+			panelWorktreesError: "Could not read the worktrees",
 			diffSplit: "Split",
 			diffSplitHint: "Show the old and the new lines side by side",
 			diffSplitNarrow: "The panel is too narrow for two columns",
@@ -3212,7 +3236,7 @@ window.__ModuleLoader__.load({
 		}
 		function sameStatus(a, b) {
 			if (a === b) return true;
-			if (a.isRepo !== b.isRepo || a.problem?.platform !== b.problem?.platform || a.problem?.version !== b.problem?.version || a.branch !== b.branch || a.root !== b.root || a.upstream !== b.upstream || a.ahead !== b.ahead || a.behind !== b.behind || a.detached !== b.detached || a.operation !== b.operation || a.truncated !== b.truncated || a.entries.length !== b.entries.length) return false;
+			if (a.isRepo !== b.isRepo || a.problem?.platform !== b.problem?.platform || a.problem?.version !== b.problem?.version || a.branch !== b.branch || a.root !== b.root || a.upstream !== b.upstream || a.ahead !== b.ahead || a.behind !== b.behind || a.detached !== b.detached || a.operation !== b.operation || a.checkout !== b.checkout || a.truncated !== b.truncated || a.entries.length !== b.entries.length) return false;
 			if (a.repositories?.length !== b.repositories?.length) return false;
 			if (a.repositories !== void 0 && b.repositories !== void 0 && a.repositories.some((root, index) => root !== b.repositories[index])) return false;
 			return a.entries.every((entry, index) => {
@@ -29972,6 +29996,20 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			}, BranchSwitch));
 		}
 		//#endregion
+		//#region src/client/changes/line-counts.ts
+		function lineCounts(entries) {
+			let added = 0;
+			let deleted = 0;
+			for (const { staged, unstaged } of entries) for (const side of [staged, unstaged]) if (side !== void 0 && "additions" in side) {
+				added += side.additions;
+				deleted += side.deletions;
+			}
+			return {
+				added,
+				deleted
+			};
+		}
+		//#endregion
 		//#region src/client/changes/changes-chip.tsx
 		function registerChangesChip(ctx, store) {
 			function ChangesChip({ sessionId, useSession }) {
@@ -30001,12 +30039,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 					};
 				}, [enabled, refresh]);
 				if (!enabled || snapshot === null || !snapshot.isRepo) return null;
-				let added = 0;
-				let deleted = 0;
-				for (const { staged, unstaged } of snapshot.entries) for (const side of [staged, unstaged]) if (side !== void 0 && "additions" in side) {
-					added += side.additions;
-					deleted += side.deletions;
-				}
+				const { added, deleted } = lineCounts(snapshot.entries);
 				const hint = t("changesChip", { root: snapshot.root ?? cwd ?? "" });
 				const branch = snapshot.branch ?? t("gitDetached");
 				return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Tip, {
@@ -30047,6 +30080,368 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 				order: 0,
 				registrant: "bundsh-sidebar"
 			}, ChangesChip));
+		}
+		//#endregion
+		//#region src/client/shell/session-scope.ts
+		function useSessionScope(sessionId, cwd) {
+			return (0, react.useMemo)(() => sessionId === void 0 ? void 0 : {
+				sessionId,
+				cwd
+			}, [sessionId, cwd]);
+		}
+		//#endregion
+		//#region \0bundsh-css:src/client/changes/panel-rows.module.css.mjs
+		collectStyle("@bundsh/sidebar/panel-rows.module.css", ".JlFLDq_still:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-2px;border-radius:var(--dsw-radius-sm)}.JlFLDq_trailing[data-row-part]{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);font-variant-numeric:tabular-nums;pointer-events:none;gap:6px}.JlFLDq_trailing [data-sign=add]{color:color-mix(in srgb, var(--dsw-alias-state-success-primary) 75%, var(--dsw-alias-label-primary))}.JlFLDq_trailing [data-sign=del]{color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 75%, var(--dsw-alias-label-primary))}.JlFLDq_arrows{letter-spacing:-2px;font-size:12px}.JlFLDq_child[data-session-panel-row]{margin-inline-start:20px}.JlFLDq_detail[data-row-part],.JlFLDq_quiet{color:var(--dsw-alias-label-secondary)}.JlFLDq_status{color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);padding-inline-start:50px}");
+		var panel_rows_module_css_default = {
+			"arrows": ["JlFLDq_arrows"].join(" "),
+			"child": ["JlFLDq_child"].join(" "),
+			"detail": ["JlFLDq_detail"].join(" "),
+			"quiet": ["JlFLDq_quiet"].join(" "),
+			"status": ["JlFLDq_status"].join(" "),
+			"still": ["JlFLDq_still"].join(" "),
+			"trailing": ["JlFLDq_trailing"].join(" ")
+		};
+		//#endregion
+		//#region src/client/changes/worktree-sessions.ts
+		function sessionsByWorktree(sessions, paths, hidden) {
+			const roots = paths.map((path) => ({
+				path,
+				key: rootKey(path)
+			})).sort((a, b) => b.key.length - a.key.length);
+			const found = /* @__PURE__ */ new Map();
+			for (const session of sessions) {
+				const folder = session.projectionValues?.workingDirectory ?? session.cwd;
+				if (folder === void 0 || session.blank === true || session.origin === "side" || hidden.has(session.id)) continue;
+				const key = rootKey(folder);
+				const root = roots.find((entry) => key === entry.key || key.startsWith(`${entry.key}/`));
+				if (root !== void 0) found.set(root.path, [...found.get(root.path) ?? [], session]);
+			}
+			const rank = (session) => (session.origin === "subagent" ? 0 : 2) + (session.running === true ? 1 : 0);
+			for (const list of found.values()) list.sort((a, b) => rank(b) - rank(a) || (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+			return found;
+		}
+		//#endregion
+		//#region src/client/changes/panel-rows.tsx
+		const SLOT = "conversation.session.panel.environment.row";
+		const SHOWN = 5;
+		function Row({ icon, label, hint, trailing, child, onClick, expanded, children }) {
+			const body = /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+				"data-row-part": "icon",
+				"aria-hidden": "true",
+				children: icon
+			}), children] });
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				"data-session-panel-row": "",
+				className: child ? panel_rows_module_css_default.child : void 0,
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Tip, {
+					label: hint,
+					row: true,
+					children: onClick === void 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						"data-row-part": "body",
+						className: panel_rows_module_css_default.still,
+						tabIndex: 0,
+						children: body
+					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+						type: "button",
+						"data-row-part": "body",
+						"aria-label": label,
+						"aria-expanded": expanded,
+						onClick,
+						children: body
+					})
+				}), trailing !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+					"data-row-part": "trailing",
+					className: panel_rows_module_css_default.trailing,
+					"aria-hidden": "true",
+					children: trailing
+				})]
+			});
+		}
+		function registerPanelRows(ctx, store) {
+			function useRow({ sessionId, dismissOverlay }) {
+				const session = String(sessionId);
+				const enabled = (0, react.useSyncExternalStore)((listener) => store.subscribe(listener), () => ctx.get("betterSidebar")?.isTabEnabled("git") === true);
+				const cwd = useSessionRoot(ctx, session, { visible: false });
+				const scope = useSessionScope(session, cwd);
+				const { snapshot, refresh } = useGitStatus(scope, {
+					visible: enabled,
+					poll: false
+				});
+				if (!enabled || snapshot === null || !snapshot.isRepo) return void 0;
+				return {
+					scope,
+					snapshot,
+					refresh,
+					openGit: () => {
+						ctx.get("betterSidebar")?.openTab({ type: "git" }, {
+							sessionId: session,
+							cwd
+						});
+						dismissOverlay();
+					}
+				};
+			}
+			function BranchRow(props) {
+				const view = useRow(props);
+				if (view === void 0) return null;
+				const { snapshot, openGit } = view;
+				const branch = snapshot.branch ?? t("gitDetached");
+				const kind = snapshot.checkout === "linked" ? t("worktree") : void 0;
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Row, {
+					icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconGitBranchOutlineRegular, { size: 16 }),
+					label: [
+						branch,
+						...kind === void 0 ? [] : [kind],
+						t("panelOpenGit")
+					].join(". "),
+					hint: `${branch}\n${snapshot.root ?? ""}`,
+					trailing: kind,
+					onClick: openGit,
+					children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						"data-row-part": "content",
+						children: branch
+					})
+				});
+			}
+			function ChangesRow(props) {
+				const view = useRow(props);
+				if (view === void 0) return null;
+				const { snapshot, openGit } = view;
+				const { added, deleted } = lineCounts(snapshot.entries);
+				const count = snapshot.entries.length;
+				const text = count === 0 ? t("panelNoChanges") : t("panelFiles", { count: `${count.toLocaleString()}${snapshot.truncated ? "+" : ""}` });
+				const lines = added + deleted > 0;
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Row, {
+					icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconFilesDiffOutlineRegular, { size: 16 }),
+					label: [
+						text,
+						...lines ? [`+${added} -${deleted}`] : [],
+						t("panelOpenGit")
+					].join(". "),
+					hint: t("panelOpenGit"),
+					trailing: lines ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						"data-sign": "add",
+						children: `+${added.toLocaleString()}`
+					}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						"data-sign": "del",
+						children: `\u2212${deleted.toLocaleString()}`
+					})] }) : void 0,
+					onClick: openGit,
+					children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						"data-row-part": "content",
+						children: text
+					})
+				});
+			}
+			function SyncRow(props) {
+				const view = useRow(props);
+				if (view === void 0) return null;
+				const { snapshot: { operation, ahead = 0, behind = 0, upstream = "" }, openGit } = view;
+				if (operation === void 0 && ahead + behind === 0) return null;
+				const meaning = operation === void 0 ? t("panelSync", {
+					ahead,
+					behind
+				}) : t("gitUnfinished", { operation });
+				const text = operation === void 0 ? [
+					ahead > 0 && `\u2191${ahead}`,
+					behind > 0 && `\u2193${behind}`,
+					upstream
+				].filter(Boolean).join(" ") : meaning;
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Row, {
+					icon: operation === void 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						className: panel_rows_module_css_default.arrows,
+						children: "↑↓"
+					}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconWarningTriangleOutlineRegular, { size: 16 }),
+					label: `${text === meaning ? text : `${text}. ${meaning}`} ${t("panelOpenGit")}`,
+					hint: text === meaning ? text : `${meaning}\n${upstream}`,
+					onClick: openGit,
+					children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						"data-row-part": "content",
+						children: text
+					})
+				});
+			}
+			function WorktreesRow(props) {
+				const view = useRow(props);
+				const [open, setOpen] = (0, react.useState)(false);
+				const [listed, setListed] = (0, react.useState)(null);
+				const scope = view?.scope;
+				const refresh = view?.refresh;
+				const running = props.useSession((state) => state.running);
+				(0, react.useEffect)(() => {
+					if (!running) refresh?.();
+				}, [refresh, running]);
+				if (view === void 0 || scope === void 0 || view.snapshot.checkout === void 0) return null;
+				const worktrees = listed?.scope === scope ? listed.worktrees : void 0;
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(Row, {
+					icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconFolderOpenOutlineRegular, { size: 16 }),
+					label: open && worktrees !== void 0 ? `${t("panelWorktrees")}: ${worktrees.length}` : t("panelWorktrees"),
+					hint: t("panelWorktreesHint"),
+					trailing: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [open && worktrees?.length.toLocaleString(), open ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconChevronDownOutlineRegular, { size: 14 }) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconChevronRightOutlineRegular, { size: 14 })] }),
+					expanded: open,
+					onClick: () => {
+						setOpen(!open);
+					},
+					children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+						"data-row-part": "content",
+						children: t("panelWorktrees")
+					})
+				}), open && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Worktrees, {
+					...props,
+					view,
+					worktrees,
+					onList: (found) => {
+						setListed({
+							scope,
+							worktrees: found
+						});
+					}
+				})] });
+			}
+			function Worktrees({ sessionId, useSession, dismissOverlay, view: { scope, snapshot }, worktrees, onList }) {
+				const running = useSession((state) => state.running);
+				const [focused, setFocused] = (0, react.useState)(0);
+				const [failed, setFailed] = (0, react.useState)(false);
+				const [all, setAll] = (0, react.useState)(false);
+				(0, react.useEffect)(() => {
+					const again = () => {
+						setFocused((count) => count + 1);
+					};
+					window.addEventListener("focus", again);
+					return () => {
+						window.removeEventListener("focus", again);
+					};
+				}, []);
+				(0, react.useEffect)(() => {
+					const abort = new AbortController();
+					api.gitWorktrees(scope, abort.signal).then((found) => {
+						if (abort.signal.aborted) return;
+						setFailed(false);
+						onList(found);
+					}, () => {
+						if (!abort.signal.aborted) setFailed(true);
+					});
+					return () => {
+						abort.abort();
+					};
+				}, [
+					scope,
+					snapshot,
+					running,
+					focused
+				]);
+				const list = (0, react.useSyncExternalStore)((listener) => ctx.sessions.list.subscribe(listener), () => ctx.sessions.list.getSnapshot());
+				const archive = ctx.get("workspaces")?.list;
+				const archived = (0, react.useSyncExternalStore)((listener) => archive?.subscribe(listener) ?? (() => {}), () => archive?.getSnapshot().archivedSessionIds);
+				const rows = (0, react.useMemo)(() => {
+					const found = sessionsByWorktree(Object.values(list.byId), (worktrees ?? []).map((entry) => entry.path), /* @__PURE__ */ new Set([...archived ?? [], String(sessionId)]));
+					return (worktrees ?? []).map((worktree) => ({
+						worktree,
+						sessions: found.get(worktree.path) ?? []
+					})).sort((a, b) => Number(b.worktree.current) - Number(a.worktree.current) || Number(b.sessions.length > 0) - Number(a.sessions.length > 0));
+				}, [
+					list,
+					worktrees,
+					archived,
+					sessionId
+				]);
+				const workspace = ctx.get("uiWorkspace");
+				const openSession = (session) => {
+					workspace?.openSession?.(session.origin === "subagent" && session.parentId !== void 0 ? {
+						parentSessionId: session.parentId,
+						childSessionId: session.id,
+						mode: "unknown"
+					} : session.id);
+					dismissOverlay();
+				};
+				const foldable = rows.length > 6;
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
+					(all || !foldable ? rows : rows.slice(0, SHOWN)).map(({ worktree, sessions }) => {
+						const branch = worktree.branch || t("gitDetached");
+						const [session] = sessions;
+						const detail = [worktree.current ? t("panelHere") : session?.displayTitle, worktree.current ? void 0 : worktree.changes === 0 ? t("panelNoChanges") : t("panelChanges", { count: worktree.changes.toLocaleString() })].filter((part) => part !== void 0).join(" · ");
+						return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Row, {
+							child: true,
+							icon: /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconGitBranchOutlineRegular, { size: 16 }),
+							label: session === void 0 ? void 0 : `${branch} ${detail}. ${t("panelOpenSession")}`,
+							hint: [
+								branch,
+								worktree.path,
+								...sessions.map((entry) => entry.displayTitle)
+							].join("\n"),
+							onClick: session === void 0 || worktree.current || workspace?.openSession === void 0 ? void 0 : () => {
+								openSession(session);
+							},
+							children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+								"data-row-part": "lines",
+								children: [
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+										"data-row-part": "content",
+										children: branch
+									}),
+									" ",
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+										"data-row-part": "detail",
+										className: panel_rows_module_css_default.detail,
+										children: detail
+									})
+								]
+							})
+						}, worktree.path);
+					}),
+					foldable && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(Row, {
+						child: true,
+						icon: all ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconChevronDownOutlineRegular, { size: 14 }) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)(_deepseek_ai_dsh_client_ui_primitives_client.IconChevronRightOutlineRegular, { size: 14 }),
+						expanded: all,
+						onClick: () => {
+							setAll(!all);
+						},
+						children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+							"data-row-part": "content",
+							className: panel_rows_module_css_default.quiet,
+							children: all ? t("panelLess") : t("panelMore", { count: rows.length - SHOWN })
+						})
+					}),
+					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+						role: "status",
+						className: panel_rows_module_css_default.status,
+						children: failed ? t("panelWorktreesError") : worktrees === void 0 ? t("loading") : ""
+					})
+				] });
+			}
+			return ctx.slots.inject(SLOT, () => {
+				const rows = [
+					ctx.slots.register({
+						name: SLOT,
+						id: "forge.checkout",
+						priority: 1,
+						order: 20,
+						registrant: "bundsh-sidebar"
+					}, BranchRow),
+					ctx.slots.register({
+						name: SLOT,
+						id: "forge.local",
+						priority: 1,
+						order: 30,
+						registrant: "bundsh-sidebar"
+					}, ChangesRow),
+					ctx.slots.register({
+						name: SLOT,
+						id: "bundsh-sidebar:sync",
+						order: 32,
+						registrant: "bundsh-sidebar"
+					}, SyncRow),
+					ctx.slots.register({
+						name: SLOT,
+						id: "bundsh-sidebar:worktrees",
+						order: 34,
+						registrant: "bundsh-sidebar"
+					}, WorktreesRow)
+				];
+				return () => {
+					for (const dispose of rows) dispose();
+				};
+			});
 		}
 		//#endregion
 		//#region src/client/service.ts
@@ -31229,14 +31624,6 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 				return this.props.children;
 			}
 		};
-		//#endregion
-		//#region src/client/shell/session-scope.ts
-		function useSessionScope(sessionId, cwd) {
-			return (0, react.useMemo)(() => sessionId === void 0 ? void 0 : {
-				sessionId,
-				cwd
-			}, [sessionId, cwd]);
-		}
 		//#endregion
 		//#region src/client/sidechat/path-in-chat.ts
 		function appendPathToConversation(ctx, sessionId, path) {
@@ -41238,6 +41625,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			}, "bundsh-sidebar: selection menu");
 			ctx.effect(() => registerBottomToggle(ctx, sidebarStore), "bundsh-sidebar: bottom-workbench toggle");
 			ctx.effect(() => registerChangesChip(ctx, sidebarStore), "bundsh-sidebar: changes chip");
+			ctx.effect(() => registerPanelRows(ctx, sidebarStore), "bundsh-sidebar: rows of the session panel");
 			ctx.effect(() => registerBranchSwitch(ctx), "bundsh-sidebar: branch of a new session");
 			ctx.inject(["shortcuts"], (scope) => {
 				scope.effect(() => registerTerminalAccess(scope.get("shortcuts")), "bundsh-sidebar: terminal access");

@@ -98,6 +98,8 @@ export interface GitStatusResult {
   behind?: number
   detached?: boolean
   operation?: 'merge' | 'rebase' | 'cherry-pick' | 'revert'
+  /** `linked`: a worktree beside the main checkout. `main`: the main checkout of a repository with such worktrees. */
+  checkout?: 'linked' | 'main'
   entries: GitStatusEntry[]
   /**
    * True when the host capped `entries` (huge untracked set); the panel

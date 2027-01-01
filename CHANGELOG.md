@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Added
+
+- The panel beside the chat shows Git under **Environment**: the branch, the changed files, and what is not pushed or pulled yet. **Worktrees** lists all worktrees of the repository with their changes and the session that works in each. Click one to open its session. [What it shows](packages/sidebar/README.md)
+
 ## [0.0.8] - 2027-01-01
 
 Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, sign-ins with a subscription instead of an API key, more themes and backgrounds, a proxy that shows what other programs send, and the MCP servers of your other apps and projects. Everything speaks seven more languages, the plugins can be used with the keyboard alone, apart from drawing on a picture, and the pets have new pictures. The engine is new, and sessions start in its Agent Mode.

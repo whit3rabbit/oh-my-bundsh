@@ -72,6 +72,8 @@ export interface GitStatusResult {
   behind?: number
   detached?: boolean
   operation?: 'merge' | 'rebase' | 'cherry-pick' | 'revert'
+  /** `linked`: a worktree beside the main checkout. `main`: the main checkout of a repository with such worktrees. */
+  checkout?: 'linked' | 'main'
   entries: GitStatusEntry[]
   /**
    * True when the working tree had more rows than `GIT_STATUS_LIMIT`; the
@@ -1106,14 +1108,22 @@ export async function currentBranch(cwd: string): Promise<string> {
   return out.trim()
 }
 
+/** This checkout's own Git directory and the names in it. Linked worktrees share another one, the common directory. */
+async function gitDirOf(cwd: string): Promise<{ gitDir: string, names: string[] }> {
+  const gitDir = gitPathToHost((await runGit(cwd, ['rev-parse', '--absolute-git-dir'])).trim(), cwd)
+  return { gitDir, names: await readdir(gitDir) }
+}
+
 /**
  * Operation markers live in THIS checkout's Git directory (not the common
  * directory shared by linked worktrees). `git am` also uses rebase-apply, but
  * only a rebase creates its `rebasing` marker.
  */
 export async function currentOperation(cwd: string): Promise<GitStatusResult['operation']> {
-  const gitDir = gitPathToHost((await runGit(cwd, ['rev-parse', '--absolute-git-dir'])).trim(), cwd)
-  const names = await readdir(gitDir)
+  return operationIn(await gitDirOf(cwd))
+}
+
+async function operationIn({ gitDir, names }: { gitDir: string, names: string[] }): Promise<GitStatusResult['operation']> {
   if (names.includes('rebase-merge')
     || (names.includes('rebase-apply') && (await readdir(join(gitDir, 'rebase-apply')).catch((): string[] => [])).includes('rebasing'))) {
     return 'rebase'
@@ -1227,8 +1237,12 @@ export async function status(cwd: string, selected?: string): Promise<GitStatusR
   if (repositories.length === 0)
     return { isRepo: false, entries: [], repositories: [] }
   const root = await repoRoot(cwd, selected)
-  const [operation, raw] = await Promise.all([
-    currentOperation(root).catch(() => undefined),
+  const gitDir = gitDirOf(root)
+  const [operation, checkout, raw] = await Promise.all([
+    gitDir.then(operationIn).catch(() => undefined),
+    // Git keeps `commondir` only in a linked worktree, and removes `worktrees` with the last of them.
+    gitDir.then(({ names }): GitStatusResult['checkout'] => names.includes('commondir') ? 'linked' : names.includes('worktrees') ? 'main' : undefined)
+      .catch(() => undefined),
     runGit(
       root,
       [
@@ -1287,6 +1301,7 @@ export async function status(cwd: string, selected?: string): Promise<GitStatusR
   return {
     ...snapshot,
     operation,
+    checkout,
     // Paths git has no numstat row for on either side (untracked files) keep
     // their entry untouched: the absence IS the information.
     entries: bounded.map((entry): GitStatusEntry => {

@@ -555,6 +555,15 @@ describe('everyday actions', () => {
 })
 
 describe('worktrees', () => {
+  test('the status says whether a checkout is one, or has some', async () => {
+    const of = async (cwd: string): Promise<unknown> => (await git.status(cwd)).checkout
+    expect(await of(work)).toBeUndefined()
+    raw(work, 'worktree', 'add', '-q', '-b', 'linked', `${work}-linked`)
+    expect([await of(work), await of(`${work}-linked`)]).toEqual(['main', 'linked'])
+    raw(work, 'worktree', 'remove', `${work}-linked`)
+    expect(await of(work)).toBeUndefined()
+  })
+
   const at = (name: string): string => join(work, '.agents/worktrees', name)
   const branches = (): string[] => raw(work, 'branch', '--format=%(refname:short)').split('\n')
   const add = async (name: string, cwd = work): Promise<string> => (await addWorktree(cwd, name)).path
