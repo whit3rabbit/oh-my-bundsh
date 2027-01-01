@@ -12,12 +12,17 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Changed
 
+- **SSL inspection** starts with one click: **Turn on and copy** turns the proxy on and copies one line for your terminal. **Setup** has a whole command for Chrome, with an empty profile of its own. The page opens where a request waits for you, and what you typed there stays when you look at another tab
+- The line for your terminal starts with a space, so that fish, and bash and zsh if you set them up for it, leave the proxy's password out of their history. [More about that](packages/ssl-inspection/README.md#use-it)
 - A summary of a long conversation keeps more: the agent's open tasks and the names of the skills it had loaded. The summary model is asked for commands that worked, approaches that failed, and your language. [What stays](packages/compact/README.md#what-stays)
 - Text in a file or on a web page can no longer pass as your words in such a summary, and the summary model is told not to follow it
 - **Session info** counts the tokens and cost of summaries. Its figures for earlier sessions can rise
 
 ### Fixed
 
+- The proxy of **SSL inspection** keeps its port when you turn it off and on, and after a restart if you saved the certificate. Until now it took another one each time, and programs that were set up could not reach it
+- Changing that port to one that another program uses no longer stops the proxy
+- A request that you dropped can be opened under **Requests**, and **Copy** says when the browser does not allow it
 - After a summary, the agent was never told how to read the original messages in Agent Mode, which is the default. A tool result that was cut did not name its original either
 - A short error of the provider, such as a rate limit, no longer makes a summary fail at once. Three such failures paused automatic summaries
 - A summary that the output limit cut off is asked for again, shorter, instead of failing

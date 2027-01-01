@@ -1,32 +1,15 @@
 /** How programs and browsers use the proxy, and the certificate that they have to trust. */
 import { useState } from 'react'
-import { Button, Input, Modal, SegmentedControl, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Input, Modal, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { CA_ROUTE, CERTIFICATE_ROUTE, SETTINGS_ROUTE, type State } from '../shared.ts'
-import { parseHosts, setVariables, trustCommands, type Shell } from '../view.ts'
+import { browserCommand, parseHosts, setVariables, trustCommands } from '../view.ts'
+import { Command } from './Command.tsx'
 import css from './InspectionPage.module.css'
 import type { Key } from './locales.ts'
+import { ShellControl, type ShellChoice } from './StartView.tsx'
 import type { Inspection } from './useInspection.ts'
 
 type Translate = (key: Key, params?: Record<string, string | number>) => string
-
-function Command({ title, text, tr }: { title: string; text: string; tr: Translate }) {
-  const [copied, setCopied] = useState(false)
-  const copy = (): void => {
-    navigator.clipboard?.writeText(text).then(() => {
-      setCopied(true)
-      setTimeout(() => { setCopied(false) }, 1_500)
-    }, () => {})
-  }
-  return (
-    <section>
-      <div className={css.bar}>
-        <h3 className={css.grow}>{title}</h3>
-        <Button size="sm" variant="outline" aria-label={tr('copyOf', { title })} onClick={copy}>{copied ? tr('copied') : tr('copy')}</Button>
-      </div>
-      <pre tabIndex={0}>{text}</pre>
-    </section>
-  )
-}
 
 type Question = 'replace' | 'delete' | 'memory'
 
@@ -36,8 +19,7 @@ const QUESTIONS: Record<Question, { title: Key; text: Key; yes: Key }> = {
   memory: { title: 'qMemoryTitle', text: 'qMemoryText', yes: 'qMemoryYes' },
 }
 
-export function SetupView({ state, busy, send, tr }: { state: State } & Pick<Inspection, 'busy' | 'send'> & { tr: Translate }) {
-  const [shell, setShell] = useState<Shell>('posix')
+export function SetupView({ state, busy, send, shell, setShell, tr }: { state: State } & Pick<Inspection, 'busy' | 'send'> & ShellChoice & { tr: Translate }) {
   const [port, setPort] = useState(String(state.wantedPort || ''))
   const passed = state.passthrough.join('\n')
   // Requests can add to the list, too, but this view does not exist then, so it starts right each time.
@@ -58,9 +40,9 @@ export function SetupView({ state, busy, send, tr }: { state: State } & Pick<Ins
         ? (
             <div className={css.inside}>
               <p>{tr('setupIntro')}</p>
-              <SegmentedControl id="bundsh-ssl-shell" value={shell} onChange={setShell} label={tr('shellLabel')} options={[{ value: 'posix', label: tr('shellPosix') }, { value: 'fish', label: tr('shellFish') }, { value: 'powershell', label: tr('shellPowershell') }]} />
+              <ShellControl name="bundsh-ssl-shell" shell={shell} setShell={setShell} tr={tr} />
               <div id={`bundsh-ssl-shell-${shell}-panel`} role="tabpanel" aria-labelledby={`bundsh-ssl-shell-${shell}`}><Command title={tr('forProgram')} text={setVariables(env, shell)} tr={tr} /></div>
-              {browserFlags !== undefined && <Command title={tr('forBrowser')} text={browserFlags} tr={tr} />}
+              {browserFlags !== undefined && <Command title={tr('forBrowser')} text={browserCommand(browserFlags, state.platform, shell)} tr={tr} />}
               {login && <p>{tr('loginNote')}<code>{login.user}</code>{tr('loginAnd')}<code>{login.password}</code></p>}
             </div>
           )
@@ -76,7 +58,7 @@ export function SetupView({ state, busy, send, tr }: { state: State } & Pick<Ins
       <div className={css.setting}>
         <div>
           <strong>{tr('autoStart')}</strong>
-          <p>{tr('autoStartHint')}</p>
+          <p>{tr(state.mode === 'saved' ? 'autoStartHint' : 'autoStartMemory')}</p>
         </div>
         <Switch checked={state.autoStart} disabled={busy} label={tr('autoStart')} onChange={(autoStart) => { void send(SETTINGS_ROUTE, { autoStart }) }} />
       </div>

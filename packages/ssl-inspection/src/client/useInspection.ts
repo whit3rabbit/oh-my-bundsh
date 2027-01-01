@@ -55,8 +55,8 @@ export interface Inspection {
   /** The engine did not answer the last time. */
   lost: string | undefined
   busy: boolean
-  /** False when it was refused. Then `error` says why. */
-  send(route: string, body: object): Promise<boolean>
+  /** What is true then. Undefined when it was refused, and `error` says why. */
+  send(route: string, body: object): Promise<State | undefined>
   error: string | undefined
 }
 
@@ -85,16 +85,17 @@ export function useInspection(): Inspection {
       if (!signal.aborted) setLost(wordsOf(reason))
     }
   }, []), 1_000)
-  const send = useCallback(async (route: string, body: object): Promise<boolean> => {
+  const send = useCallback(async (route: string, body: object): Promise<State | undefined> => {
     sent.current++
     setBusy(true)
     setError(undefined)
     try {
-      take(await read<State>(await fetch(route, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })))
-      return true
+      const next = await read<State>(await fetch(route, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }))
+      take(next)
+      return next
     } catch (reason) {
       setError(wordsOf(reason))
-      return false
+      return undefined
     } finally {
       sent.current++
       setBusy(false)

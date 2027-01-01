@@ -14,6 +14,7 @@ import {
   CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
   type Brief, type Edit, type SettingsChange, type State,
 } from './shared.ts'
+import { shellOf } from './view.ts'
 
 export const name = 'bundsh-ssl-inspection'
 
@@ -75,7 +76,7 @@ export function apply(ctx: Context): void {
     const paused = intercept.next()
     const { autoStart, port, mode, passthrough, interceptHosts } = settings.saved
     return {
-      ...brief(), revision: log.revision + changes, ...proxy.port !== undefined && { port: proxy.port }, wantedPort: port, autoStart, mode, passthrough,
+      ...brief(), revision: log.revision + changes, ...proxy.port !== undefined && { port: proxy.port }, platform: process.platform, shell: shellOf(process.platform, process.env.SHELL), wantedPort: port, autoStart, mode, passthrough,
       intercepting: intercept.on, interceptHosts, ...info && { ca: info }, ...env && { env }, ...browserFlags && { browserFlags, login: { user: USER, password: settings.password } }, ...error !== undefined && { error },
       exchanges: log.latest(MAX_SHOWN), ...paused && { paused },
     }
@@ -87,7 +88,10 @@ export function apply(ctx: Context): void {
     ca.open(settings.saved.mode)
     // Keeps the password beside a saved key that has none yet.
     settings.set({})
-    await proxy.start(settings.saved.port)
+    const { port, lastPort } = settings.saved
+    await proxy.start(port, lastPort)
+    // The first one stays: a second bundsh at the same time has to take another.
+    if (port === 0 && lastPort === undefined) settings.set({ lastPort: proxy.port! })
   }
   const stop = async (): Promise<void> => {
     // Not forwarded: the user may stop the proxy just to keep a request from going out.
@@ -128,7 +132,13 @@ export function apply(ctx: Context): void {
       if (!intercepting) intercept.forwardAll()
     }
     if (running === false) await stop()
-    else if (running === true || (proxy.port !== undefined && (settings.saved.mode !== before.mode || settings.saved.port !== before.port))) await start()
+    else if (running === true || (proxy.port !== undefined && (settings.saved.mode !== before.mode || settings.saved.port !== before.port))) {
+      try { await start() } catch (reason) {
+        // Then it still runs on the old one.
+        if (proxy.port !== undefined && settings.saved.port !== before.port) settings.set({ port: before.port })
+        throw reason
+      }
+    }
   }
 
   ctx.effect(() => {

@@ -22,7 +22,7 @@ import {
   CA_ROUTE, CERTIFICATE_ROUTE, CLEAR_ROUTE, DECIDE_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STATE_ROUTE,
   type Detail, type Exchange, type Paused, type State,
 } from '../packages/ssl-inspection/src/shared.ts'
-import { draftOf, editOf, matchesHost, outcomeOf, parseHosts, setVariables, targetOf, trustCommands } from '../packages/ssl-inspection/src/view.ts'
+import { browserCommand, draftOf, editOf, matchesHost, outcomeOf, parseHosts, setVariables, shellOf, targetOf, trustCommands, type Shell } from '../packages/ssl-inspection/src/view.ts'
 import { buildClient } from '../scripts/build-ssl-inspection.ts'
 import { bundsh, freshEnv, launch, packages, temp } from './helpers.ts'
 
@@ -643,6 +643,28 @@ describe('the proxy', () => {
     })
   })
 
+  test('takes the same port again, and keeps running when it cannot move', async () => {
+    await running(async ({ proxy, port }) => {
+      await proxy.stop()
+      await proxy.start(0)
+      expect(proxy.port).toBe(port)
+      // A failed move stops nothing, not even a connection that is open.
+      const open = net.connect(port, '127.0.0.1').on('error', () => {})
+      await once(open, 'connect')
+      await expect(proxy.start(plainPort)).rejects.toThrow()
+      await Bun.sleep(50)
+      expect([proxy.port, open.destroyed, (await ask(port, '/still')).status]).toEqual([port, false, 200])
+      await proxy.stop()
+      const other = net.createServer().listen(port, '127.0.0.1')
+      await once(other, 'listening')
+      try {
+        // Nobody asked for that port, so another one will do.
+        await proxy.start(0)
+        expect([proxy.port === port, (await ask(proxy.port!, '/other')).status]).toEqual([false, 200])
+      } finally { other.close() }
+    })
+  })
+
   test('is itself watched by the network plugin, which nothing can hide from', async () => {
     const store = new Store()
     const stop = observe(store, new NetworkCaptures(), () => ({}), () => {}, () => {})
@@ -765,6 +787,19 @@ describe('a paused request', () => {
     })
   })
 
+  test('can still be read after it was dropped, without keys, and counts as not sent', async () => {
+    await running(async ({ port, intercept, log }) => {
+      intercept.on = true
+      const answered = ask(port, '/drop?api_key=SECRET-QUERY', { method: 'POST', headers: { authorization: 'Bearer SECRET-HEADER' }, body: '{"password":"SECRET-BODY"}' })
+      intercept.drop((await paused(intercept)).id)
+      expect((await answered).status).toBe(403)
+      const [{ id, at, sent }] = log.latest(1) as [Exchange]
+      const detail = log.captures.detail(id, at)!
+      expect([sent, detail]).toMatchObject([0, { method: 'POST', url: `http://127.0.0.1:${plainPort}/drop?api_key=${MASK}`, sent: { text: `{"password":"${MASK}"}`, bytes: 26 } }])
+      expect(JSON.stringify(detail)).not.toContain('SECRET')
+    })
+  })
+
   test('leaves the list when its program gives up, and reaches no server when the proxy stops', async () => {
     await running(async ({ port, intercept, proxy, log }) => {
       intercept.on = true
@@ -789,12 +824,23 @@ describe('the page', () => {
   test('sets variables that no path can break out of', () => {
     const env = { A: "it's $HOME \\ \"x\"" }
     expect([setVariables(env, 'posix'), setVariables(env, 'fish'), setVariables(env, 'powershell')]).toEqual([
-      `export A='it'\\''s $HOME \\ "x"'`, `set -gx A 'it\\'s $HOME \\\\ "x"'`, `$env:A = 'it''s $HOME \\ "x"'`,
+      ` export A='it'\\''s $HOME \\ "x"'`, ` set -gx A 'it\\'s $HOME \\\\ "x"'`, `$env:A = 'it''s $HOME \\ "x"'`,
     ])
+    const two = { A: "it's", B: '$HOME' }
+    expect([setVariables(two, 'fish'), setVariables(two, 'powershell')]).toEqual([` set -gx A 'it\\'s'; set -gx B '$HOME'`, `$env:A = 'it''s'; $env:B = '$HOME'`])
+    if (unix) expect(Bun.spawnSync(['sh', '-c', `${setVariables(two, 'posix')}\nprintf '%s|%s' "$A" "$B"`]).stdout.toString()).toBe("it's|$HOME")
     const { mac, macUndo, linux } = trustCommands({ mode: 'saved', subject: '', fingerprint: 'AB:CD', notAfter: '', certificatePath: "/it's/ca.pem", bundlePath: '' })
     expect(mac).toEndWith(`'/it'\\''s/ca.pem'`)
     expect(macUndo).toContain('-Z ABCD ')
     expect(linux).toStartWith(`sudo install -m 644 '/it'\\''s/ca.pem' /usr/local/share/`)
+  })
+
+  test('knows the shell, and starts Chrome with a profile of its own', () => {
+    expect([shellOf('darwin', '/bin/zsh'), shellOf('linux', '/usr/bin/fish'), shellOf('win32', undefined), shellOf('linux', undefined)]).toEqual(['posix', 'fish', 'powershell', 'posix'])
+    const command = (platform: string, shell: Shell): string => browserCommand('--proxy-server=x', platform, shell)
+    expect(command('darwin', 'posix')).toBe(`open -na 'Google Chrome' --args --no-first-run --user-data-dir="$(mktemp -d)" --proxy-server=x`)
+    expect(command('linux', 'fish')).toBe('google-chrome --no-first-run --user-data-dir=(mktemp -d) --proxy-server=x')
+    expect(command('win32', 'posix')).toStartWith('Start-Process chrome ')
   })
 
   test('knows hosts and how it went', () => {
@@ -856,6 +902,17 @@ describe('the page', () => {
     }
     one.set({ mode: 'memory' })
     expect(readFileSync(file, 'utf8')).not.toContain('password')
+  })
+
+  test('keeps the port that the system chose only beside a saved key', () => {
+    const directory = join(temp(), 'ssl-inspection')
+    const one = new Settings(directory)
+    one.set({ lastPort: 50_000 })
+    expect(existsSync(directory)).toBe(false)
+    one.set({ mode: 'saved' })
+    expect(new Settings(directory).saved.lastPort).toBe(50_000)
+    one.set({ mode: 'memory' })
+    expect(new Settings(directory).saved.lastPort).toBeUndefined()
   })
 
   test('takes over the password that another bundsh made with a new certificate', () => {
@@ -920,6 +977,21 @@ describe('the page', () => {
         }
         expect(seen[0]!.login!.password).not.toBe(seen[1]!.login!.password)
         expect(seen[1]!.revision).toBeGreaterThan(seen[0]!.revision)
+      })
+    })
+
+    test('a saved certificate also keeps the port, and a port that is taken is not saved', async () => {
+      await atHome(async () => {
+        const first = boot()
+        const begun = await (await first.call(SETTINGS_ROUTE, { mode: 'saved', running: true })).json() as State
+        const refused = await first.call(SETTINGS_ROUTE, { port: plainPort })
+        expect([refused.status, await refused.json()]).toEqual([500, { error: 'Another program uses this port.' }])
+        expect(await stateOf(first.call)).toMatchObject({ running: true, port: begun.port, wantedPort: 0 })
+        await first.end()
+        const second = boot()
+        const again = await (await second.call(SETTINGS_ROUTE, { running: true })).json() as State
+        expect([again.port, again.env]).toEqual([begun.port, begun.env])
+        await second.end()
       })
     })
 

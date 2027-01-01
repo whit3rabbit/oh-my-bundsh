@@ -11,6 +11,8 @@ export const CLEAR_ROUTE = '/api/bundsh-ssl-inspection/clear'
 /** `memory`: the key is gone when bundsh stops. `saved`: it is in a file, so that a trusted certificate keeps working. */
 export type KeyMode = 'memory' | 'saved'
 
+export type Shell = 'posix' | 'fish' | 'powershell'
+
 /** What the connection to the server agreed on, and who issued its certificate. */
 export interface TlsInfo { version?: string; cipher?: string; sni?: string; alpn?: string; issuer?: string; validTo?: string }
 
@@ -97,6 +99,10 @@ export interface State extends Brief {
   /** Moves with every change. */
   revision: number
   port?: number
+  /** Of the computer that bundsh runs on, as Node names it. */
+  platform: string
+  /** The one that the user most likely has. */
+  shell: Shell
   wantedPort: number
   autoStart: boolean
   mode: KeyMode
