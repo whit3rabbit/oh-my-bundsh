@@ -97,7 +97,7 @@ export function MarketplaceTab({
       announce(doingOf(upgrade), id, info.alreadyApproved && info.programs.length > 0)
       const res = await apiPost<{ upToDate?: boolean; leftOut: string[] }>('/marketplace/plugin-install', {
         id,
-        mode: info.alreadyApproved ? 'all' : 'text-only',
+        mode: info.inVm ? 'vm' : info.alreadyApproved ? 'all' : 'text-only',
         expectedDigest: info.digest,
         upgrade,
       })
@@ -107,12 +107,12 @@ export function MarketplaceTab({
     })
   }
 
-  const confirmInstall = (mode: 'all' | 'text-only'): void => {
+  const confirmInstall = (mode: 'all' | 'vm' | 'text-only'): void => {
     if (!preview) return
     const { data: info, upgrade } = preview
     setPreview(null)
     void run(info.id, async () => {
-      announce(doingOf(upgrade), info.id, mode === 'all')
+      announce(doingOf(upgrade), info.id, mode !== 'text-only')
       const res = await apiPost<{ upToDate?: boolean; approved: boolean; leftOut: string[] }>('/marketplace/plugin-install', {
         id: info.id,
         mode,
@@ -121,11 +121,11 @@ export function MarketplaceTab({
       })
       // From the answer, not from `mode`: the user must not believe that programs run, or do not, when it is not so.
       onNotice(res.upToDate
-        ? tr('upToDatePrograms', { id: info.id, state: res.approved ? tr('nowAllowed') : tr('blocked') })
+        ? tr('upToDatePrograms', { id: info.id, state: res.approved && mode === 'vm' ? tr('nowInVm') : res.approved ? tr('nowAllowed') : tr('blocked') })
         : tr('installedNotice', {
             done: doneOf(upgrade),
             id: info.id,
-            suffix: res.approved ? '' : tr('textOnlySuffix'),
+            suffix: res.approved && mode === 'vm' ? tr('vmSuffix') : res.approved ? '' : tr('textOnlySuffix'),
             left: res.leftOut.length > 0 ? ` ${tr('notLoaded', { list: res.leftOut.join('; ') })}` : '',
           }), true)
     })
@@ -257,7 +257,7 @@ export function MarketplaceTab({
                     <ui.Tag tone="neutral">{tr('skillsCount', { count: plugin.skills.length })}</ui.Tag>
                     {plugin.programs.length > 0 && (
                       <ui.Tag tone={plugin.approved ? 'success' : 'warning'}>
-                        {plugin.approved ? tr('programsAllowed', { count: plugin.programs.length }) : tr('programsBlocked', { count: plugin.programs.length })}
+                        {plugin.vm ? tr('programsInVm') : plugin.approved ? tr('programsAllowed', { count: plugin.programs.length }) : tr('programsBlocked', { count: plugin.programs.length })}
                       </ui.Tag>
                     )}
                   </div>

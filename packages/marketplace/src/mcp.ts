@@ -5,9 +5,13 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { McpServerRegistration } from '@deepseek-ai/dsh-mcp-manager'
 import { trustedPath } from './download.ts'
 import { insidePlugin, type Plugin, type ServerPart } from './plugin.ts'
+import { checkProgram, real, vmOf } from './vm.ts'
 
 /** A command answers after this long, even when a server is still downloading itself. */
 export const CONNECT_WAIT = 10_000
+
+/** What `${PATH}` stands for in the Linux VM. */
+const VM_PATH = '/home/user/.local/bin:/usr/local/bin:/usr/bin:/bin'
 
 export class Servers {
   private readonly running = new Map<string, { id: string; settings: string; stop(): void }>()
@@ -134,6 +138,7 @@ export async function settingsOf(ctx: Context, plugin: Plugin, { command, args, 
   const started = trustedPath(process.env.PATH ?? '', process.cwd())
   const PATH = plugin.project ? trustedPath(started, plugin.root) : started
   const hasCredential = (name: string): Promise<boolean> => hasKey(ctx, name)
+  if (plugin.vm && command !== undefined) return inLinuxVm(ctx, plugin, { command, args, env }, hasCredential)
   const fill = (value: string): Promise<string> => expand(value, plugin, PATH, hasCredential)
   const table = async (values: Record<string, string>): Promise<Record<string, string>> =>
     Object.fromEntries(await Promise.all(Object.entries(values).map(async ([key, value]) => [key, await fill(value)] as const)))
@@ -146,6 +151,25 @@ export async function settingsOf(ctx: Context, plugin: Plugin, { command, args, 
     transport: 'stdio', command: path, args: await Promise.all(args.map(fill)), cwd: plugin.root,
     env: { PATH, ...plugin.project ? { CLAUDE_PROJECT_DIR: plugin.root } : { CLAUDE_PLUGIN_ROOT: plugin.root, CLAUDE_PLUGIN_DATA: plugin.data }, ...await table(env) },
   }
+}
+
+/** Never falls back to a start without the VM: that is not what the user allowed. */
+async function inLinuxVm(ctx: Context, plugin: Plugin, { command, args, env }: Pick<ServerPart, 'args' | 'env'> & { command: string }, hasCredential: (name: string) => Promise<boolean>): Promise<McpServerRegistration> {
+  const vm = vmOf(ctx)
+  if (vm === undefined) throw new Error('it may run only in the Linux VM, which is not there. Turn on the plugin vm and type /vm')
+  const root = real(plugin.root)
+  const write = plugin.project ? [] : [real(plugin.data)]
+  const guest: Plugin = { ...plugin, root: vm.path(root), data: plugin.project ? '' : vm.path(real(plugin.data)) }
+  const fill = (value: string): Promise<string> => expand(value, guest, VM_PATH, hasCredential)
+  const program = await fill(command)
+  checkProgram(program, guest.root)
+  const declared = Object.fromEntries(await Promise.all(Object.entries(env).map(async ([key, value]) => [key, await fill(value)] as const)))
+  return vm.wrap({
+    command: !isAbsolute(program) && /[\\/]/u.test(program) ? vm.path(insidePlugin(program, root)) : program,
+    args: await Promise.all(args.map(fill)),
+    env: { ...plugin.project ? { CLAUDE_PROJECT_DIR: guest.root } : { CLAUDE_PLUGIN_ROOT: guest.root, CLAUDE_PLUGIN_DATA: guest.data }, ...declared },
+    cwd: root, read: [root], write,
+  })
 }
 
 /** Has the plugin in it, so that a plugin cannot take the name of a server that the user set up. The engine allows 32 characters. */

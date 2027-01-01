@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Linux VM",
+    "description": "Runs the MCP servers of plugins and projects in a small Linux VM, away from your files and your local network. Type /vm setup to see what it downloads (171 MB). An extra layer of protection, not a guarantee."
+  }
+}

@@ -15,8 +15,9 @@ import { CONNECT_WAIT, hasKey, serverName, settingsOf } from './mcp.ts'
 import { describePrograms, plain, readProject, secretsOf, type Plugin } from './plugin.ts'
 import { ask, fenced } from './shared.ts'
 import type { ProjectChoice, Store } from './state.ts'
+import { inVm, offersVm, vmOf } from './vm.ts'
 
-const CHOICES = { all: 'projectAll', servers: 'projectOnlyServers', hooks: 'projectOnlyHooks', none: 'projectNone' } as const
+const CHOICES = { all: 'projectAll', vm: 'vmServers', servers: 'projectOnlyServers', hooks: 'projectOnlyHooks', none: 'projectNone' } as const
 
 interface Loaded {
   digest: string
@@ -25,6 +26,8 @@ interface Loaded {
   plugin: Plugin
   servers: { name: string; prefix: string; dispose(): unknown; status?: McpConnectionStatusHandle }[]
   problems: string[]
+  /** Whether the Linux VM was there. */
+  vm: boolean
 }
 
 /** Of what would run. Other settings in the same files can change without a new question. */
@@ -78,15 +81,16 @@ export class Projects {
       await this.unload(agent)
       choice = await this.question(agent, signal, plugin, digest)
     } else {
-      if (same === choice) return false
+      // Those that wait for the Linux VM start once it is set up.
+      if (same === choice && !(choice === 'vm' && before?.vm === false && vmOf(this.ctx) !== undefined)) return false
       await this.unload(agent)
     }
-    const allowed: Plugin = {
+    const allowed: Plugin = choice === 'vm' ? inVm(plugin) : {
       ...plugin,
       servers: choice === 'all' || choice === 'servers' ? plugin.servers : {},
       hooks: choice === 'all' || choice === 'hooks' ? plugin.hooks : [],
     }
-    const loaded: Loaded = { digest, choice, plugin: allowed, servers: [], problems: [] }
+    const loaded: Loaded = { digest, choice, plugin: allowed, servers: [], problems: [], vm: vmOf(this.ctx) !== undefined }
     this.loaded.set(agent, loaded)
     await this.start(agent, loaded, signal)
     return true
@@ -131,6 +135,7 @@ export class Projects {
     const servers = Object.keys(plugin.servers).length > 0
     const hooks = plugin.hooks.length > 0
     const keys = await this.keys(plugin)
+    const vm = offersVm(this.ctx, plugin)
     const say = sayFor(this.ctx)
     const [answer] = await ask(this.ctx, agent, signal, {
       question: say('projectQuestion'),
@@ -139,12 +144,14 @@ export class Projects {
         fenced(describePrograms(plugin, say)),
         ...servers ? [say('projectServers')] : [],
         ...hooks ? [say('projectHooks')] : [],
+        ...vm ? [say('vmAbout')] : [],
         ...keys.length > 0 ? [`${say('projectKeys')}\n\n${fenced(keys.map(({ name, set }) => set ? name : say('projectKeyUnset', { name })))}`] : [],
         say('projectFiles'),
         ...plugin.leftOut.length > 0 ? [`${say('projectLeftOut')}\n\n${fenced(plugin.leftOut.map(plain))}`] : [],
       ].join('\n\n'),
       options: [
         { label: say('projectAll'), description: say('projectAllNote') },
+        ...vm ? [{ label: say('vmServers'), description: say('vmServersNote') }] : [],
         ...servers && hooks ? [{ label: say('projectOnlyServers') }, { label: say('projectOnlyHooks') }] : [],
         { label: say('projectNone'), description: say('projectNoneNote') },
         { label: say('projectLater'), description: say('projectLaterNote') },
