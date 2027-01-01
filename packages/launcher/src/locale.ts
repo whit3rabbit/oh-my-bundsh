@@ -12,7 +12,8 @@ const OTHERS = ['zh', 'ja', 'es', 'fr', 'de', 'ru', 'pt'] as const
 
 type Other = (typeof OTHERS)[number]
 
-const TAG = /^([a-z]{2,3})(?:[_-]|$)/iu.exec(process.env.BUNDSH_LANG ?? process.env.LC_ALL ?? process.env.LANG ?? '')?.[1]?.toLowerCase()
+// An empty variable counts as unset, as it does for other programs.
+const TAG = /^([a-z]{2,3})(?:[_-]|$)/iu.exec(process.env.BUNDSH_LANG || process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || '')?.[1]?.toLowerCase()
 const CURRENT: Other | undefined = OTHERS.find(other => other === TAG)
 
 /** The English wording and the others of one message. The English is what it always said. */

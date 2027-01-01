@@ -34,6 +34,7 @@ Environment:
   BUNDSH_HOME         state directory (default ~/.bundsh)
   BUNDSH_DSH_BIN      use this dsh-bun executable instead of the pinned one
   BUNDSH_DESKTOP_BIN  use this window for bundsh desktop
+  BUNDSH_LANG         language of these messages: zh, ja, es, fr, de, ru, pt or en
 `, {
   zh: `用法：
   bundsh setup                    下载引擎。只在 Git 克隆里才需要：npm 安装 bundsh 时会自带引擎
@@ -53,6 +54,7 @@ Environment:
   BUNDSH_HOME         状态目录（默认 ~/.bundsh）
   BUNDSH_DSH_BIN      用这个 dsh-bun 可执行文件代替固定的版本
   BUNDSH_DESKTOP_BIN  bundsh desktop 使用这个窗口
+  BUNDSH_LANG         这些消息的语言：zh、ja、es、fr、de、ru、pt 或 en
 `,
   ja: `使い方：
   bundsh setup                    エンジンをダウンロードします。Git クローンで実行するときだけ必要です。npm で bundsh を
@@ -73,6 +75,7 @@ Environment:
   BUNDSH_HOME         状態ディレクトリ（既定値 ~/.bundsh）
   BUNDSH_DSH_BIN      固定版の代わりに、この dsh-bun 実行ファイルを使います
   BUNDSH_DESKTOP_BIN  bundsh desktop がこのウィンドウを使います
+  BUNDSH_LANG         これらのメッセージの言語：zh、ja、es、fr、de、ru、pt、en のいずれか
 `,
   es: `Uso:
   bundsh setup                    descarga el motor; solo hace falta en un clon: npm lo instala junto con bundsh
@@ -92,6 +95,7 @@ Entorno:
   BUNDSH_HOME         directorio de estado (por omisión ~/.bundsh)
   BUNDSH_DSH_BIN      usa este ejecutable dsh-bun en vez del fijado
   BUNDSH_DESKTOP_BIN  bundsh desktop usa esta ventana
+  BUNDSH_LANG         idioma de estos mensajes: zh, ja, es, fr, de, ru, pt o en
 `,
   fr: `Utilisation :
   bundsh setup                    téléchargez le moteur, nécessaire seulement dans un clone : npm l’installe avec bundsh
@@ -111,6 +115,7 @@ Environnement :
   BUNDSH_HOME         répertoire d’état (par défaut ~/.bundsh)
   BUNDSH_DSH_BIN      utilisez cet exécutable dsh-bun au lieu de celui qui est épinglé
   BUNDSH_DESKTOP_BIN  bundsh desktop utilise cette fenêtre
+  BUNDSH_LANG         langue de ces messages : zh, ja, es, fr, de, ru, pt ou en
 `,
   de: `Verwendung:
   bundsh setup                    lade die Engine herunter, nur in einem Klon nötig: npm installiert sie mit bundsh
@@ -130,6 +135,7 @@ Umgebung:
   BUNDSH_HOME         Zustandsverzeichnis (Vorgabe ~/.bundsh)
   BUNDSH_DSH_BIN      benutze diese dsh-bun-Datei statt der festgelegten
   BUNDSH_DESKTOP_BIN  bundsh desktop benutzt dieses Fenster
+  BUNDSH_LANG         Sprache dieser Meldungen: zh, ja, es, fr, de, ru, pt oder en
 `,
   ru: `Использование:
   bundsh setup                    загрузите движок, нужен только в клоне: npm устанавливает его вместе с bundsh
@@ -149,6 +155,7 @@ Umgebung:
   BUNDSH_HOME         каталог состояния (по умолчанию ~/.bundsh)
   BUNDSH_DSH_BIN      используйте этот исполняемый файл dsh-bun вместо закреплённого
   BUNDSH_DESKTOP_BIN  bundsh desktop использует это окно
+  BUNDSH_LANG         язык этих сообщений: zh, ja, es, fr, de, ru, pt или en
 `,
   pt: `Uso:
   bundsh setup                    baixa o motor; só é necessário em um clone: o npm o instala junto com o bundsh
@@ -168,6 +175,7 @@ Ambiente:
   BUNDSH_HOME         diretório de estado (padrão ~/.bundsh)
   BUNDSH_DSH_BIN      usa este executável dsh-bun em vez do fixado
   BUNDSH_DESKTOP_BIN  o bundsh desktop usa esta janela
+  BUNDSH_LANG         idioma destas mensagens: zh, ja, es, fr, de, ru, pt ou en
 `,
 })
 
@@ -197,13 +205,21 @@ async function setup(home: string): Promise<void> {
   }))
   // Ctrl+C, also when pressed twice, would otherwise end this process before it deletes the partial download.
   const stop = new AbortController()
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { stop.abort(new Error('setup was stopped')) })
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { stop.abort(new Error(t('setup was stopped', {
+    zh: '安装已停止',
+    ja: 'セットアップを中止しました',
+    es: 'se detuvo la instalación',
+    fr: 'l’installation a été arrêtée',
+    de: 'die Einrichtung wurde abgebrochen',
+    ru: 'установка остановлена',
+    pt: 'a instalação foi interrompida',
+  }))) })
   let shown = ''
   const engine = await installEngine(home, {
     signal: stop.signal,
     onProgress: (received, total) => {
       if (!process.stderr.isTTY) return
-      const text = `${Math.floor(received / 1e6)}${total ? ` of ${Math.ceil(total / 1e6)}` : ''} MB`
+      const text = `${Math.floor(received / 1e6)}${total ? ` / ${Math.ceil(total / 1e6)}` : ''} MB`
       if (text !== shown) process.stderr.write(`\r${shown = text}`)
     },
   }).finally(() => { if (shown) process.stderr.write('\n') })

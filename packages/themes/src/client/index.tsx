@@ -7,10 +7,10 @@ import { api } from './api.ts'
 import { createBackdrop } from './backdrop.ts'
 import type { ClientContext, DshPrimitives } from './dsh-types.ts'
 import { createLayer } from './layer.ts'
+import { localeOf, NS } from './locales.ts'
 import { addStyles } from './styles.ts'
 import { ThemesPage, type Stage } from './ThemesPage.tsx'
 
-const NS = 'bundsh-themes'
 /** The engine half puts this style into the page for the first paint. */
 const BOOT_STYLE_ID = 'bundsh-themes-boot'
 
@@ -33,8 +33,7 @@ export function apply(ctx: ClientContext): void {
   const removeBootStyle = (): void => { document.getElementById(BOOT_STYLE_ID)?.remove() }
   ctx.effect(() => addStyles(), 'bundsh-themes: styles')
   ctx.effect(() => removeBootStyle, 'bundsh-themes: first paint')
-  ctx.effect(() => ctx.locale.register(NS, { zh: { nav: '主题' }, en: { nav: 'Themes' } }), 'bundsh-themes: locale')
-  const t = ctx.locale.bind(NS)
+  const t = localeOf(ctx)
 
   const layer = createLayer(ctx)
   const backdrop = createBackdrop(ctx)
@@ -90,7 +89,7 @@ export function apply(ctx: ClientContext): void {
 
   ctx.slots.inject('settings.section', () => ctx.slots.register(
     { name: 'settings.section', id: NS, order: 5, label: () => t('nav'), locale: NS },
-    () => <ThemesPage ui={ui} stage={stage} />,
+    () => <ThemesPage ui={ui} stage={stage} t={t} />,
   ))
   ctx.slots.inject('settings.section.icon', () => ctx.slots.register({ name: 'settings.section.icon', id: NS }, ThemesIcon))
 }

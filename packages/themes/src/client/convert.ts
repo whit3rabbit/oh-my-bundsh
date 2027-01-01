@@ -1,5 +1,6 @@
 /** Makes a file of the user small enough to store and to show. Drawing it again also leaves out what else is in it, such as where a photo was taken. */
 import { HIGHEST_FPS, LARGEST_FRAME, LONGEST_SIDE, MOST_DECODED, MOST_FRAMES, type Atlas } from '../background.ts'
+import { say } from './locales.ts'
 
 const LARGEST_SIDE = 2560
 const LARGEST_FILE = 4 * 1024 * 1024
@@ -21,7 +22,7 @@ function sheet(width: number, height: number): [HTMLCanvasElement, CanvasRenderi
   canvas.width = width
   canvas.height = height
   const context = canvas.getContext('2d')
-  if (!context) throw new Error('This browser cannot draw the picture.')
+  if (!context) throw new Error(say('cannotDraw'))
   return [canvas, context]
 }
 
@@ -33,7 +34,7 @@ async function encode(canvas: HTMLCanvasElement): Promise<Blob> {
     if (blob?.type !== 'image/webp') blob = await as('image/jpeg', quality)
     if (blob && blob.size <= LARGEST_FILE) return blob
   }
-  throw new Error('The picture is too detailed to fit into 4 MB. Try a smaller one.')
+  throw new Error(say('pictureTooDetailed'))
 }
 
 export interface Plan { width: number; height: number; fps: number; frames: number; columns: number }
@@ -85,7 +86,7 @@ async function animated(file: File, decoder: Decoder, count: number): Promise<Co
       if (shown) context.drawImage(shown, frame % columns * width, Math.floor(frame / columns) * height, width, height)
     }
     const cut = frames / fps < total - 0.5
-    return { bytes: await encode(canvas), atlas: { width, height, columns, frames, fps }, ...cut && { note: `${file.name} was cut to its first ${Math.round(frames / fps)} seconds.` } }
+    return { bytes: await encode(canvas), atlas: { width, height, columns, frames, fps }, ...cut && { note: say('animationCut', { file: file.name, seconds: Math.round(frames / fps) }) } }
   } finally {
     shown?.close()
     canvas.width = canvas.height = 0
@@ -94,8 +95,8 @@ async function animated(file: File, decoder: Decoder, count: number): Promise<Co
 
 /** `moving` keeps an animation. Without it, only the first frame is used. */
 export async function convert(file: File, moving: boolean): Promise<Converted> {
-  if (file.type.startsWith('video/')) throw new Error('A video cannot be a background. An animated GIF or WebP can.')
-  if (file.type.includes('svg')) throw new Error('An SVG cannot be a background. Save it as a PNG first.')
+  if (file.type.startsWith('video/')) throw new Error(say('noVideo'))
+  if (file.type.includes('svg')) throw new Error(say('noSvg'))
   let note: string | undefined
   if (moving && /^image\/(?:gif|webp|avif|png|apng)$/u.test(file.type)) {
     const { ImageDecoder } = globalThis as { ImageDecoder?: DecoderType }
@@ -107,9 +108,9 @@ export async function convert(file: File, moving: boolean): Promise<Converted> {
         const count = decoder.tracks.selectedTrack?.frameCount ?? 1
         if (count > 1) return await animated(file, decoder, Math.min(count, MOST_FRAMES))
       } finally { decoder.close() }
-    } else if (file.type === 'image/gif') note = 'This browser cannot read the frames of an animation, so only the first one is used. Add it in Chrome or Edge to have it move.'
+    } else if (file.type === 'image/gif') note = say('noAnimationFrames')
   }
-  const image = await createImageBitmap(file).catch(() => { throw new Error('The browser cannot read this picture.') })
+  const image = await createImageBitmap(file).catch(() => { throw new Error(say('pictureUnreadable')) })
   try {
     const scale = Math.min(1, LARGEST_SIDE / Math.max(image.width, image.height))
     const [canvas, context] = sheet(Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale)))
