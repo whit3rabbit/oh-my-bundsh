@@ -66,8 +66,7 @@ async function inChrome({ installed, source, locale = 'en-US', language, microph
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale })
     await context.addInitScript(fakeMicrophone, microphone === undefined ? undefined : readFileSync(microphone).toString('base64'))
     const page = await context.newPage()
-    // These tests run at once, each with a Chrome and a model. On GitHub's computers, a sentence then takes over 10 seconds.
-    page.setDefaultTimeout(30_000)
+    page.setDefaultTimeout(10_000)
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     await page.goto(url)
@@ -78,6 +77,12 @@ async function inChrome({ installed, source, locale = 'en-US', language, microph
     await Promise.all([browser.close(), app.stop()])
   }
 }
+
+/**
+ * For what comes only after speech was recognized. These tests run side by side, each with a model of its own, and on the
+ * small computers of GitHub that took longer than the 10 seconds that everything else gets.
+ */
+const HEARD = { timeout: 60_000 }
 
 const row = (page: Page, phase: string) => page.locator(`[data-speech=${phase}]`)
 const box = (page: Page) => page.locator('[contenteditable=true], textarea').last()
@@ -108,11 +113,11 @@ test.concurrent.skipIf(!ready)('dictates into the message, after the model was d
       await row(page, 'recording').waitFor()
       await Bun.sleep(9000)
       await page.getByRole('button', { name: 'Stop and insert the text' }).click()
-      await record.waitFor()
+      await record.waitFor(HEARD)
       expect(await text(page)).toMatch(/^Quote: .*your country can do for you/su)
     })
   } finally { await server.stop(true) }
-}, 90_000)
+}, 150_000)
 
 /** Whether a track of the microphone is still on. */
 const listening = (page: Page): Promise<boolean> => page.evaluate(() => (window as unknown as { tracks: MediaStreamTrack[] }).tracks.some(track => track.readyState === 'live'))
@@ -146,9 +151,9 @@ const named = (name: string, buffer: Buffer) => ({ name, mimeType: 'audio/wav', 
 
 test.concurrent.skipIf(!ready)('turns files into text, and says why it cannot', async () => {
   await inChrome({ installed: ['en-ru-uk'] }, async (page) => {
-    const says = (words: string) => row(page, 'message').getByText(words).waitFor()
+    const says = (words: string) => row(page, 'message').getByText(words).waitFor(HEARD)
     await transcribe(page, join(clips, 'en.mp4'))
-    await page.getByRole('button', { name: 'Record speech' }).waitFor()
+    await page.getByRole('button', { name: 'Record speech' }).waitFor(HEARD)
     expect(await text(page)).toContain('your country can do for you')
 
     await transcribe(page, named('broken.wav', Buffer.from('not a recording')))
@@ -173,18 +178,18 @@ test.concurrent.skipIf(!ready)('turns files into text, and says why it cannot', 
     await page.getByText('A speech.txt').waitFor({ timeout: 150_000 })
     expect(await text(page)).toBe(before)
   })
-}, 240_000)
+}, 300_000)
 
 test.concurrent.skipIf(!ready)('understands Chinese on a Chinese page', async () => {
   await inChrome({ installed: INCLUDED, locale: 'zh-CN' }, async (page) => {
     await transcribe(page, join(clips, 'zh.webm'), '转写文件')
-    await page.getByRole('button', { name: '录制语音' }).waitFor()
+    await page.getByRole('button', { name: '录制语音' }).waitFor(HEARD)
     expect(await text(page)).toMatch(/大多数单词的发音与拼写完全相同/u)
     // The browser knows every language by name, in each language of the page. Only `ba` has its name from names.ts.
     expect(await page.evaluate(([tags, locales]) => locales!.flatMap(locale => tags!.filter(tag => new Intl.DisplayNames([locale], { type: 'language' }).of(tag) === tag && tag !== 'ba')),
       [Object.values(MODELS).flatMap(model => Object.keys(model.languages)), ['en', 'zh', 'ja', 'es', 'fr', 'de', 'ru', 'pt']])).toEqual([])
   })
-}, 90_000)
+}, 120_000)
 
 test.concurrent.skipIf(!ready)('lets go of the microphone, and never overwrites what the user typed meanwhile', async () => {
   await inChrome({ installed: ['en-ru-uk'], microphone: join(clips, 'en.wav') }, async (page) => {
@@ -207,7 +212,7 @@ test.concurrent.skipIf(!ready)('lets go of the microphone, and never overwrites 
     await page.keyboard.type('Typed meanwhile. ')
     await Bun.sleep(8000)
     await page.getByRole('button', { name: 'Stop and insert the text' }).click()
-    await row(page, 'message').getByText('The message changed meanwhile.').waitFor()
+    await row(page, 'message').getByText('The message changed meanwhile.').waitFor(HEARD)
     expect(await listening(page)).toBe(false)
     expect((await text(page)).trim()).toBe('Typed meanwhile.')
     await page.getByRole('button', { name: 'Insert', exact: true }).click()
@@ -220,7 +225,7 @@ test.concurrent.skipIf(!ready)('lets go of the microphone, and never overwrites 
     await page.getByRole('button', { name: 'Skills', exact: true }).first().click()
     await page.waitForFunction(() => (window as unknown as { tracks: MediaStreamTrack[] }).tracks.every(track => track.readyState === 'ended'))
   })
-}, 90_000)
+}, 120_000)
 
 test.concurrent.skipIf(!ready)('gives the agent the text of a file, and the next tab takes over when one is closed', async () => {
   const cwd = temp()
@@ -239,7 +244,7 @@ test.concurrent.skipIf(!ready)('gives the agent the text of a file, and the next
     })
     const until = async (done: () => boolean | Promise<boolean>): Promise<void> => {
       for (let tries = 0; !await done(); tries++) {
-        if (tries > 300) throw new Error('It never happened.')
+        if (tries > 600) throw new Error('It never happened.')
         await Bun.sleep(100)
       }
     }
@@ -265,7 +270,7 @@ test.concurrent.skipIf(!ready)('gives the agent the text of a file, and the next
     expect(results[2]).toMatch(/大多数单词的发音与拼写完全相同/u)
     expect(results[4]).toBe(results[1]!)
   })
-}, 90_000)
+}, 180_000)
 
 test.concurrent.skipIf(!ready)('each control without a text explains itself to the mouse and the keyboard, in the language of the page', async () => {
   const microphone = join(clips, 'en.wav')
