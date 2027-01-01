@@ -128,7 +128,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 | Plugin | What it does |
 | --- | --- |
-| [marketplace](packages/marketplace/README.md) | Install Claude Code plugins and skills from Git. You approve programs before they run. |
+| [marketplace](packages/marketplace/README.md) | Install Claude Code plugins and skills from Git. You approve programs before they run, also the MCP servers and hooks that a project brings. |
 | [skills-manager](packages/skills-manager/README.md) | Create, import, disable and share skills. |
 | [mcp](packages/mcp/README.md) | Add, test, switch and remove MCP servers, and copy those of your other coding apps. |
 | [themes](packages/themes/README.md) | Choose a theme, import one or build one from three colors. Put a picture or an animation behind the page and the sidebar. |
@@ -222,6 +222,7 @@ These go online when you use them:
 - Git network operations, sign-ins that you start or check under **Settings > Git**, and web content in file previews
 - GitHub, GitLab & Gitea, once you turn it on under **Settings > Git**, also at the start to check your sign-ins of `glab`. The Inbox, once you turn it on, while its page is visible
 - `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, and the Marketplace tab of the Skills page
+- The MCP servers and hooks of a project, once you allow them, when you open a session in it
 - `/auto setup`, Auto mode with a hosted model, and **Settings > Pet** after you connect to Petdex
 - **Settings > Prices** when you update the prices, and Session info once you turned on automatic updates there
 - The proxy of SSL inspection, once you turn it on, for the programs that you send through it

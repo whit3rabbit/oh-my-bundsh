@@ -8,6 +8,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - **MCP > From other apps** lists the MCP servers that you have in Claude Code, Codex, Cursor, Gemini, Antigravity, OpenCode, Copilot, Windsurf, Crush, Qwen Code, OpenClaw and Hermes Agent. **Add** copies one, with its keys, after you have seen it. [How it works](packages/mcp/README.md#from-other-apps)
 - **MCP > Add a server > Paste JSON** fills in the form from the block in a server's README.
 - The **MCP** and **Skills** pages say that `bundsh` is not running, and what to do, instead of "Failed to fetch". The MCP page keeps showing your servers meanwhile.
+- **MCP servers and hooks of a project**, in `.mcp.json`, `.claude/settings.json` and `.claude/settings.local.json`, now work. With your first message, bundsh shows what they run and asks. It remembers your answer until they change, and `/marketplace project` changes it. [How it works](packages/marketplace/README.md#mcp-servers-and-hooks-of-a-project)
 
 ## [0.0.8] - 2026-12-31
 

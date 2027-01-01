@@ -6,6 +6,7 @@ import { CATALOG_FILES, describeSource, isName, parseCatalog, parseSource, type 
 import { digest, fetchText, localChild, readFolder, subtree, write, type Snapshot } from './download.ts'
 import { serverName, type Servers } from './mcp.ts'
 import { describePrograms, plain, readPlugin, type Plugin } from './plugin.ts'
+import type { Projects } from './project.ts'
 import { ask, fenced, register, snapshot, withScratch, type Shared } from './shared.ts'
 import type { Skills } from './skills.ts'
 
@@ -15,6 +16,7 @@ const USAGE = [
   '/marketplace discover [marketplace] [words]: search the plugins',
   '/marketplace install <plugin>, /marketplace uninstall <plugin>, /marketplace upgrade [plugin]',
   '/marketplace enable <plugin>, /marketplace disable <plugin>, /marketplace installed',
+  '/marketplace project: see and change which MCP servers and hooks of this project may run',
   'Where two marketplaces have the same plugin, write plugin@marketplace. To start: /marketplace add anthropics/claude-plugins-official',
 ].join('\n')
 
@@ -23,7 +25,7 @@ const TEXT = 'Only skills and commands'
 const CANCEL = 'Cancel'
 const MAX_LISTED = 40
 
-export function registerMarketplaceCommand(shared: Shared, skills: Skills, servers: Servers): void {
+export function registerMarketplaceCommand(shared: Shared, skills: Skills, servers: Servers, projects: Projects): void {
   const { ctx, store } = shared
 
   async function fetchCatalog(source: Source, cwd: string, signal: AbortSignal): Promise<{ json: string; catalog: Catalog; commit?: string }> {
@@ -278,5 +280,6 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
     enable: ([text]) => toggle(text, true),
     disable: ([text]) => toggle(text, false),
     installed: async () => describeInstalled(),
+    project: async (_words, { agent, signal }) => projects.describe(agent, signal),
   }, async () => describeInstalled())
 }
