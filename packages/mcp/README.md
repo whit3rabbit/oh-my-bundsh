@@ -46,7 +46,7 @@ This tab lists the MCP servers in your own settings of other apps. **Add** opens
 - **The files are only read**, and only while you open the tab or choose **Look again**. Nothing in them starts by itself.
 - **Keys**: the page gets the names of headers and variables, never their values. bundsh copies the values into its own store when you save. If the file changed since you looked, it refuses and asks you to look again. A key in an address or an argument is not hidden, and is saved in the profile with it.
 - **Placeholders** such as `${API_KEY}` are filled in by the other app, in its own way. bundsh asks you for the value. A server with one in its command or address cannot be added.
-- **Files in a project**, such as `.mcp.json`, are left out. They come with the repository, which could name any program in them.
+- **Files in a project**, such as `.mcp.json`, are left out of this list. bundsh asks about them in the chat, when you work in that project. [How it works](../marketplace/README.md#mcp-servers-and-hooks-of-a-project)
 - **An app with a mistake in its file** says so. The page does not show the text around it, which could hold a key.
 
 ## Local programs
