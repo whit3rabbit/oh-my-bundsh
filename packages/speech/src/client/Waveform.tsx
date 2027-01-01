@@ -7,16 +7,19 @@ import css from './SpeechInput.module.css'
 
 const BARS = 80
 const EVERY_MS = 50
+/** For a user who asked for less motion: it still shows that the microphone hears something. */
+const CALM_MS = 1000
 
 export function Waveform({ level, label }: { readonly level: () => number; readonly label: string }) {
   const svg = useRef<SVGSVGElement>(null)
   useEffect(() => {
     const bars = Array.from(svg.current!.querySelectorAll('line'))
     const levels = bars.map(() => 0)
+    const every = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? CALM_MS : EVERY_MS
     let frame: number
     let last = -Infinity
     const draw = (now: number): void => {
-      if (now - last >= EVERY_MS) {
+      if (now - last >= every) {
         last = now
         levels.shift()
         levels.push(level())

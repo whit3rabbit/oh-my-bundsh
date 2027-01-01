@@ -93,7 +93,7 @@ test.concurrent.skipIf(!ready)('dictates into the message, after the model was d
       await page.keyboard.type('Quote: ')
       await record.click()
       // It names the size and the host, and waits.
-      await page.getByText(`English needs a download: 33 MB from 127.0.0.1:${server.port}.`).waitFor()
+      await row(page, 'model').getByText(`English needs a download: 33 MB from 127.0.0.1:${server.port}.`).waitFor()
       expect(requests).toEqual([])
       await row(page, 'model').getByRole('button', { name: 'Download' }).click()
       await record.waitFor()
@@ -186,6 +186,7 @@ test.concurrent.skipIf(!ready)('lets go of the microphone, and never overwrites 
   await inChrome({ installed: ['en-ru-uk'], microphone: join(clips, 'en.wav') }, async (page) => {
     const record = page.getByRole('button', { name: 'Record speech' })
     expect(await listening(page)).toBe(false)
+    await page.addScriptTag({ path: join(import.meta.dir, '../node_modules/axe-core/axe.min.js') })
     await record.click()
     await row(page, 'recording').waitFor()
     expect(await listening(page)).toBe(true)
@@ -195,6 +196,9 @@ test.concurrent.skipIf(!ready)('lets go of the microphone, and never overwrites 
 
     await record.click()
     await row(page, 'recording').waitFor()
+    // For screen readers, and it was there before the recording.
+    expect(await page.locator('[role=status]').allInnerTexts()).toContain('Recording')
+    expect(await page.evaluate(async () => (await (window as unknown as { axe: { run(context: string, rules: string[]): Promise<{ violations: { id: string }[] }> } }).axe.run('[data-speech]', ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])).violations.map(({ id }) => id))).toEqual([])
     await box(page).click()
     await page.keyboard.type('Typed meanwhile. ')
     await Bun.sleep(8000)

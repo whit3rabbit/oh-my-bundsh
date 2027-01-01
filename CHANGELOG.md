@@ -4,6 +4,10 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Added
+
+- **Speech**: press the microphone beside **Send** and speak instead of typing. **Transcribe a file** in the **+** menu turns audio and video into text, and the agent can read such files in your workspace with its new tool `transcribe`. All of it runs on your computer. English, Russian, Ukrainian and Chinese are included, and others are a download under **Settings > Speech**. The download of bundsh grows by 71 MB for this, once: later versions bring the same files only when they change. [How it works, and its limits](packages/speech/README.md)
+
 ## [0.0.8] - 2027-01-01
 
 Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, sign-ins with a subscription instead of an API key, more themes and backgrounds, a proxy that shows what other programs send, and the MCP servers of your other apps and projects. Everything speaks seven more languages, the plugins can be used with the keyboard alone, apart from drawing on a picture, and the pets have new pictures. The engine is new, and sessions start in its Agent Mode.

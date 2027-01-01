@@ -6,8 +6,8 @@ The Web UI of [Oh My BunDSH](https://github.com/whit3rabbit/oh-my-bundsh#readme)
 
 | Tag | What is in it | Download |
 | --- | --- | --- |
-| `latest` | bundsh, bash, git, curl, an SSH client, ripgrep, Git LFS, `gh`, `glab`, `gt`, `bun` and `bunx` | About 240 MB |
-| `latest-browser` | The same, and Chromium for the [agent's browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) | About 380 MB |
+| `latest` | bundsh, bash, git, curl, an SSH client, ripgrep, Git LFS, `gh`, `glab`, `gt`, `bun` and `bunx` | About 310 MB |
+| `latest-browser` | The same, and Chromium for the [agent's browser](https://github.com/whit3rabbit/dsh-bun/blob/privacy/packages/experimental/browser-cdp/README.md) | About 450 MB |
 
 Each version of bundsh has its own tags too, such as `0.0.8` and `0.0.8-browser`.
 

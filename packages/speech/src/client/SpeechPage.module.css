@@ -38,8 +38,13 @@
 }
 
 .error {
-  color: var(--dsw-alias-state-error-primary);
+  color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 70%, var(--dsw-alias-label-primary));
   overflow-wrap: anywhere;
+}
+
+/* There before its text, or screen readers would not read it. */
+.status {
+  display: contents;
 }
 
 .label {

@@ -1,6 +1,6 @@
 /** The microphone beside Send, and the row it turns into while it records, waits or has something to say. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
+import type { MouseEvent as ReactMouseEvent, ReactElement, ReactNode } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { TokenSpan } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { Button, IconCloseOutlineRegular, IconMicrophoneOutlineRegular, IconStopFillRegular, StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -208,13 +208,19 @@ export function SpeechInput({ sessionId, inputActions, locked, onActiveChange, s
   if (snapshot.refused) return null
   // The message box keeps the caret, where the text will go.
   const keepFocus = (event: ReactMouseEvent): void => { event.preventDefault() }
+  const named = (label: string, button: ReactElement<object>): ReactNode => <Tooltip label={label} side="top" portal>{button}</Tooltip>
+  /** For screen readers, which only read what changes in an element that was there before. So it is also there while nothing happens. */
+  const status = (text: string): ReactNode => <span key="status" className={css.status} role="status">{text}</span>
   if (!open) {
     return (
-      <Tooltip label={t('record')} side="top" portal>
-        <span className={css.anchor}>
-          <Button className={css.trigger} size="sm" disabled={locked} aria-label={t('record')} onMouseDown={keepFocus} onClick={record}><IconMicrophoneOutlineRegular size={18} /></Button>
-        </span>
-      </Tooltip>
+      <>
+        {named(t('record'), (
+          <span className={css.anchor}>
+            <Button className={css.trigger} size="sm" disabled={locked} aria-label={t('record')} onMouseDown={keepFocus} onClick={record}><IconMicrophoneOutlineRegular size={18} /></Button>
+          </span>
+        ))}
+        {status('')}
+      </>
     )
   }
 
@@ -227,41 +233,53 @@ export function SpeechInput({ sessionId, inputActions, locked, onActiveChange, s
       {languages(nameOf, active).filter(tag => tag === language || isInstalled(snapshot, tag)).map(tag => <option key={tag} value={tag}>{nameOf(tag)}</option>)}
     </select>
   )
+  /** What the row says, in words. */
+  const said = (): string => {
+    switch (view.phase) {
+      case 'working': return view.file === undefined ? t('working') : t('workingFile', { name: view.file })
+      case 'model': {
+        const { received, error } = store.modelFor(language) ?? {}
+        if (received !== undefined) return t('downloading', { language: nameOf(language) })
+        return error === undefined ? t('needed', { language: nameOf(language), size: megabytes(MODELS[modelOf(language)!]!.bytes), host: snapshot.state?.host ?? '' }) : t('downloadFailed', { reason: error })
+      }
+      case 'message': return view.text
+      default: return t(view.phase)
+    }
+  }
   const message = (text: string, ongoing = false): ReactNode => (
-    <span className={css.message} role="status" title={text}>{ongoing && <StateDot state="ongoing" />}<span className={css.text}>{text}</span></span>
+    <span className={css.message} title={text}>{ongoing && <StateDot state="ongoing" />}<span className={css.text}>{text}</span></span>
   )
 
   const body = (): ReactNode => {
     switch (view.phase) {
-      case 'asking': return message(t('asking'), true)
+      case 'asking': return message(said(), true)
       case 'recording': return (
         <>
           <Waveform level={levelOf(view.recording)} label={t('recording')} />
           {languageMenu}
-          <span data-next className={css.anchor}><Button type="button" className={css.round} size="sm" aria-label={t('stop')} title={t('stop')} onClick={finish}><IconStopFillRegular size={14} /></Button></span>
+          {named(t('stop'), <span data-next className={css.anchor}><Button type="button" className={css.round} size="sm" aria-label={t('stop')} onClick={finish}><IconStopFillRegular size={14} /></Button></span>)}
         </>
       )
       case 'working': return (
         <>
-          {message(view.file === undefined ? t('working') : t('workingFile', { name: view.file }), true)}
+          {message(said(), true)}
           {view.done !== undefined && <progress className={css.progress} value={view.done} aria-label={t('working')} />}
         </>
       )
       case 'model': {
         const id = modelOf(language)!
-        const size = megabytes(MODELS[id]!.bytes)
-        const { received, error } = store.modelFor(language) ?? {}
+        const { received } = store.modelFor(language) ?? {}
         if (received !== undefined) {
           return (
             <>
-              {message(t('downloading', { language: nameOf(language) }), true)}
+              {message(said(), true)}
               <progress className={css.progress} value={received} max={MODELS[id]!.bytes} aria-label={t('downloading', { language: nameOf(language) })} />
             </>
           )
         }
         return (
           <>
-            {message(error === undefined ? t('needed', { language: nameOf(language), size, host: snapshot.state?.host ?? '' }) : t('downloadFailed', { reason: error }))}
+            {message(said())}
             {languageMenu}
             <span data-next className={css.anchor}><Button type="button" size="sm" onClick={() => { void store.download(id) }}>{t('download')}</Button></span>
           </>
@@ -269,12 +287,10 @@ export function SpeechInput({ sessionId, inputActions, locked, onActiveChange, s
       }
       case 'message': return (
         <>
-          {message(view.text)}
-          <span data-next className={css.anchor}>
-            {view.pending === undefined
-              ? <Button type="button" className={css.round} size="sm" disabled={locked} aria-label={t('record')} title={t('record')} onMouseDown={keepFocus} onClick={record}><IconMicrophoneOutlineRegular size={18} /></Button>
-              : <Button type="button" size="sm" onClick={() => { insert(view.pending!) }}>{t('insert')}</Button>}
-          </span>
+          {message(said())}
+          {view.pending === undefined
+            ? named(t('record'), <span data-next className={css.anchor}><Button type="button" className={css.round} size="sm" disabled={locked} aria-label={t('record')} onMouseDown={keepFocus} onClick={record}><IconMicrophoneOutlineRegular size={18} /></Button></span>)
+            : <span data-next className={css.anchor}><Button type="button" size="sm" onClick={() => { insert(view.pending!) }}>{t('insert')}</Button></span>}
         </>
       )
       default: return null
@@ -292,10 +308,13 @@ export function SpeechInput({ sessionId, inputActions, locked, onActiveChange, s
   }
   const closeLabel = t(view.phase === 'message' && view.pending !== undefined ? 'discard' : 'cancel')
   return (
-    <div ref={row} className={css.row} data-speech={view.phase}>
-      <Button type="button" className={css.round} size="sm" aria-label={closeLabel} title={closeLabel} onClick={cancel}><IconCloseOutlineRegular size={14} /></Button>
-      {body()}
-    </div>
+    <>
+      <div ref={row} className={css.row} data-speech={view.phase}>
+        {named(closeLabel, <span className={css.anchor}><Button type="button" className={css.round} size="sm" aria-label={closeLabel} onClick={cancel}><IconCloseOutlineRegular size={14} /></Button></span>)}
+        {body()}
+      </div>
+      {status(said())}
+    </>
   )
 }
 

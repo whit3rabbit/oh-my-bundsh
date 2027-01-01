@@ -79,7 +79,7 @@ export function SpeechPage({ store, locale, t }: PropsRuntime<'settings.section'
               <optgroup label={t('groupMissing')}>{options(all.filter(tag => !isInstalled(snapshot, tag)))}</optgroup>
             </select>
           </div>
-          {!isInstalled(snapshot, snapshot.language) && <p className={css.hint} role="status">{t('chosenMissing', { language: nameOf(snapshot.language) })}</p>}
+          <div className={css.status} role="status">{!isInstalled(snapshot, snapshot.language) && <p className={css.hint}>{t('chosenMissing', { language: nameOf(snapshot.language) })}</p>}</div>
           <h3 className={css.label}>{t('models')}</h3>
           <p className={css.hint}>{t('modelsHint', { host: state.host })}</p>
           {/* Two lists, so that the installed ones are found at once. */}
