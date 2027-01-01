@@ -30,6 +30,8 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - Badges in **Providers** and **Git** and the small text of **Side card** have enough contrast. No text of the plugins is smaller than 11 px, and the small buttons of the sidebar are easier to hit
 - **Settings > Git**: the arrow keys go through the tabs
 - **Themes**: **Get template** and others look like buttons, not like plain text
+- **Settings > Providers**: the icons of Ollama, OpenAI, Anthropic, OpenRouter, Qwen and Kimi were white on white in light mode, and those of xAI, Cline and eight others black on dark gray in dark mode
+- Thinking effort: "Provider default" no longer covers the next step below the slider
 
 ## [0.0.8] - 2027-01-01
 
