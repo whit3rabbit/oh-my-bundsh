@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Estado en Herdr",
+    "description": "Si arrancas bundsh dentro de Herdr, Herdr muestra si el agente está inactivo, trabajando o esperándote, y puedes escribirle mensajes allí. En cualquier otro sitio esto no hace nada."
+  }
+}

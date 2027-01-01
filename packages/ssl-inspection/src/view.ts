@@ -63,11 +63,16 @@ export function outcomeOf({ state, status, error, intercept, passthrough }: Exch
   return { text: passthrough ? 'not opened up' : 'closed', tone: 'done' }
 }
 
+type Words = (key: 'sizeBytes' | 'sizeKb' | 'sizeMb' | 'durMs' | 'durS', params: Record<string, string | number>) => string
+
 /** A size: 840 bytes, 12.5 KB, 1.2 MB. */
-export function size(bytes: number): string {
-  if (bytes < 1_024) return `${bytes} bytes`
-  return bytes < 1_048_576 ? `${(bytes / 1_024).toFixed(1)} KB` : `${(bytes / 1_048_576).toFixed(1)} MB`
+export function size(bytes: number, tr: Words): string {
+  if (bytes < 1_024) return tr('sizeBytes', { size: bytes })
+  return bytes < 1_048_576 ? tr('sizeKb', { size: (bytes / 1_024).toFixed(1) }) : tr('sizeMb', { size: (bytes / 1_048_576).toFixed(1) })
 }
+
+/** 840 ms, 2.4 s. */
+export const duration = (ms: number, tr: Words): string => ms < 1_000 ? tr('durMs', { count: ms }) : tr('durS', { count: (ms / 1_000).toFixed(1) })
 
 export interface Draft { method: string; path: string; headers: { key: number; name: string; value: string; from?: number }[]; body: string }
 

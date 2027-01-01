@@ -1,11 +1,14 @@
 /** Settings > Auto mode: who judges tool calls. Every change is saved at once, like on the engine's own pages. */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { API, AUTO_NS, BERT_KEY, INSTRUCTIONS, MAX_CHARS, ROUTER_PROVIDER, SERVICES, WAIT_SECONDS, addressProblem, destinationOf, isLocal, keyOf, limitOf, readChoice, type Choice, type Kind, type Scope, type ServiceId, type Status, type TestResult, type Tuning } from '../shared.ts'
+import { hostText } from './host-text.ts'
+import { en, type Key } from './locales.ts'
 import css from './AutoPage.module.css'
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: { code: string; message: string } }
+type Translate = (key: Key, params?: Record<string, string | number>) => string
 interface Model { readonly id: string; readonly name: string; readonly reasoning?: { readonly efforts: readonly { readonly id: string; readonly name: string }[] } }
 interface Catalog { readonly groups: readonly { readonly id: string; readonly name: string; readonly models: readonly Model[] }[] }
 interface View { readonly ns: string; readonly value: unknown; readonly revision: number }
@@ -28,6 +31,7 @@ export interface AutoRemote {
 
 export interface AutoPageInjected {
   readonly remote: AutoRemote
+  readonly t: Translate
   readonly onChanged: (listener: () => void) => () => void
 }
 
@@ -36,14 +40,14 @@ const ASK_AGAIN = 2_000
 
 interface Offer { readonly provider: string; readonly providerName: string; readonly model: string; readonly name: string; readonly efforts: readonly { readonly id: string; readonly name: string }[] }
 
-const KINDS: readonly [Kind, string, string][] = [
-  ['bert', 'BERT', 'A small classifier, on your graphics card or at an address of yours.'],
-  ['jev', 'Jev', 'A hosted decision model. Fast, and needs no graphics card.'],
-  ['text', 'Text model', 'Any chat model from Settings > Providers. The slowest.'],
+const KINDS: readonly [Kind, Key, Key][] = [
+  ['bert', 'kindBert', 'kindBertHint'],
+  ['jev', 'kindJev', 'kindJevHint'],
+  ['text', 'kindText', 'kindTextHint'],
 ]
-const SCOPES: readonly [Scope, string, string][] = [
-  ['destructive', 'Calls that look destructive', 'Such as rm -rf or DROP TABLE. Asks rarely.'],
-  ['all', 'Every call', 'Also finds other risks, such as a script from the internet that runs at once. Asks more often.'],
+const SCOPES: readonly [Scope, Key, Key][] = [
+  ['destructive', 'scopeDestructive', 'scopeDestructiveHint'],
+  ['all', 'scopeAll', 'scopeAllHint'],
 ]
 
 function valueOf<T>(result: Result<T>): T {
@@ -64,13 +68,39 @@ async function request<T>(path: string, method: 'GET' | 'POST' = 'POST'): Promis
   return await response.json() as T
 }
 
+/** Errors this page or its helpers raise in words, so that they translate. The rest pass through as they are. */
+const KNOWN_ERRORS: Record<string, Key> = {
+  'The engine has no settings for this plugin': 'noSettings',
+  'The address is not a full one, such as https://example.com/v1': 'addressIncomplete',
+  'The address must not contain a password. Save it as the key': 'addressPassword',
+  'The address must begin with https://, except on this computer': 'addressHttps',
+}
+
+function explain(text: string, tr: Translate): string {
+  const failed = /^The request failed \((\d+)\)\.$/u.exec(text)
+  if (failed?.[1] !== undefined) return tr('requestFailed', { status: failed[1] })
+  const whole = /^A whole number from (\d+) to (\d+)$/u.exec(text)
+  if (whole?.[1] !== undefined && whole?.[2] !== undefined) return tr('wholeNumber', { min: whole[1], max: whole[2] })
+  const kept = /^Not saved: (.+)$/u.exec(text)
+  if (kept?.[1] !== undefined) return tr('notSaved', { reason: kept[1] })
+  const known = KNOWN_ERRORS[text]
+  return known === undefined ? hostText(text, tr) : tr(known)
+}
+
+/** A check says why a value is wrong. Its words come back translated. */
+const sayProblem = (check: (value: string) => string | undefined, tr: Translate) => (value: string): string | undefined => {
+  const why = check(value)
+  return why === undefined ? undefined : explain(why, tr)
+}
+
 function Options<T extends string>({ legend, options, value, disabled, onPick }: { legend: string; options: readonly (readonly [T, string, string])[]; value: T; disabled: boolean; onPick: (value: T) => void }) {
+  const group = useId()
   return (
     <fieldset className={css.options} disabled={disabled}>
       <legend className={css.legend}>{legend}</legend>
       {options.map(([id, name, hint]) => (
         <label key={id} className={css.option}>
-          <input type="radio" name={`bundsh-auto-${legend}`} checked={value === id} onChange={() => { onPick(id) }} />
+          <input type="radio" name={group} checked={value === id} onChange={() => { onPick(id) }} />
           <span><span className={css.name}>{name}</span><span className={css.hint}>{hint}</span></span>
         </label>
       ))}
@@ -106,7 +136,7 @@ function Field({ label, value, placeholder, disabled, problem, onSave }: { label
   )
 }
 
-function KeyField({ of, state, shared, optional, onSave, onRemove }: { of: string; state: KeyState | undefined; shared: boolean; optional: boolean; onSave: (value: string) => Promise<boolean>; onRemove: () => void }) {
+function KeyField({ of, state, shared, optional, tr, onSave, onRemove }: { of: string; state: KeyState | undefined; shared: boolean; optional: boolean; tr: Translate; onSave: (value: string) => Promise<boolean>; onRemove: () => void }) {
   const [value, setValue] = useState('')
   const saved = state?.configured === true && state.source === 'file'
   return (
@@ -117,32 +147,32 @@ function KeyField({ of, state, shared, optional, onSave, onRemove }: { of: strin
         if (value.trim() !== '') void onSave(value.trim()).then((done) => { if (done) setValue('') })
       }}
     >
-      <span>Key{optional ? ', if it needs one' : ''}</span>
+      <span>{tr('keyLabel')}{optional && tr('keyOptional')}</span>
       <div className={css.row}>
         <input
           className={css.input}
           type="password"
           autoComplete="off"
-          aria-label={`Key for ${of}`}
-          placeholder={saved ? 'Saved. Type a new one to replace it' : state?.configured ? 'Set outside the app. Type one to use it instead' : 'Not set'}
+          aria-label={tr('keyFor', { name: of })}
+          placeholder={saved ? tr('keySaved') : state?.configured ? tr('keyEnv') : tr('keyUnset')}
           value={value}
           onChange={(event) => { setValue(event.currentTarget.value) }}
         />
-        <Button type="submit" variant="outline" size="sm" disabled={value.trim() === ''}>Save key</Button>
+        <Button type="submit" variant="outline" size="sm" disabled={value.trim() === ''}>{tr('saveKey')}</Button>
         {/* One from the environment cannot be removed here, and a shared one is still needed elsewhere. */}
-        {saved && !shared && <Button variant="ghost" size="sm" onClick={onRemove}>Remove key</Button>}
+        {saved && !shared && <Button variant="ghost" size="sm" onClick={onRemove}>{tr('removeKey')}</Button>}
       </div>
     </form>
   )
 }
 
-function ModelPicker({ offers, onPick }: { offers: readonly Offer[]; onPick: (offer: Offer) => void }) {
+function ModelPicker({ offers, tr, onPick }: { offers: readonly Offer[]; tr: Translate; onPick: (offer: Offer) => void }) {
   const [query, setQuery] = useState('')
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const found = offers.filter(({ providerName, name, model }) => words.every(word => `${providerName} ${name} ${model}`.toLowerCase().includes(word)))
   return (
     <div className={css.list}>
-      <input type="search" className={css.input} aria-label="Find a model" placeholder="Find a model or provider" value={query} onChange={(event) => { setQuery(event.currentTarget.value) }} />
+      <input type="search" className={css.input} aria-label={tr('findModel')} placeholder={tr('findPlaceholder')} value={query} onChange={(event) => { setQuery(event.currentTarget.value) }} />
       <ul className={css.choices}>
         {found.map(offer => (
           <li key={JSON.stringify([offer.provider, offer.model])}>
@@ -153,18 +183,18 @@ function ModelPicker({ offers, onPick }: { offers: readonly Offer[]; onPick: (of
           </li>
         ))}
       </ul>
-      {found.length === 0 && <p className={css.hint}>{offers.length === 0 ? 'No provider has a model yet. Add one under Settings > Providers.' : 'No model matches.'}</p>}
+      {found.length === 0 && <p className={css.hint}>{offers.length === 0 ? tr('noProviders') : tr('noMatch')}</p>}
     </div>
   )
 }
 
-const LABELS = {
-  jev: ['Question', 'Yes must mean that the call may run. The model gets the parts pending_call, user_messages and earlier_calls.'],
-  text: ['Rules', 'What should score high and what low. The format of the answer is added.'],
-} as const
+const LABELS: Record<'jev' | 'text', [Key, Key]> = {
+  jev: ['questionLabel', 'questionHint'],
+  text: ['rulesLabel', 'rulesHint'],
+}
 
 /** What to change for a model of one's own. A field that is emptied goes back to the default. */
-function Advanced({ of, tuning, disabled, onSave }: { of: 'jev' | 'text'; tuning: Tuning; disabled: boolean; onSave: (change: Pick<Tuning, 'instructions' | 'maxChars' | 'waitSeconds'>) => void }) {
+function Advanced({ of, tuning, disabled, tr, onSave }: { of: 'jev' | 'text'; tuning: Tuning; disabled: boolean; tr: Translate; onSave: (change: Pick<Tuning, 'instructions' | 'maxChars' | 'waitSeconds'>) => void }) {
   const [label, hint] = LABELS[of]
   const { instructions, maxChars, waitSeconds } = tuning
   const changed = instructions !== undefined || maxChars !== undefined || waitSeconds !== undefined
@@ -172,13 +202,13 @@ function Advanced({ of, tuning, disabled, onSave }: { of: 'jev' | 'text'; tuning
   const number = (value: string): number | undefined => value === '' ? undefined : Number(value)
   return (
     <details className={css.advanced}>
-      <summary>Advanced{changed ? ' (changed)' : ''}</summary>
+      <summary>{tr('advanced')}{changed && tr('changed')}</summary>
       <label className={css.field}>
-        <span>{label}</span>
+        <span>{tr(label)}</span>
         <textarea
           key={shown}
           className={css.input}
-          aria-label={label}
+          aria-label={tr(label)}
           defaultValue={shown}
           disabled={disabled}
           rows={of === 'jev' ? 3 : 8}
@@ -188,31 +218,40 @@ function Advanced({ of, tuning, disabled, onSave }: { of: 'jev' | 'text'; tuning
             if (next !== shown) onSave({ instructions: next === '' || next === INSTRUCTIONS[of] ? undefined : next })
           }}
         />
-        <span className={css.hint}>{hint}</span>
+        <span className={css.hint}>{tr(hint)}</span>
       </label>
-      <Field label="Longest text to send (characters)" value={maxChars === undefined ? '' : String(maxChars)} placeholder={String(MAX_CHARS.standard)} disabled={disabled} problem={whole(MAX_CHARS)} onSave={(value) => { onSave({ maxChars: number(value) }) }} />
-      <p className={css.hint}>The call, your messages and the calls before it. The oldest calls are left out first. Less is faster, and fits a model with a small window.</p>
-      <Field label="Wait for an answer (seconds)" value={waitSeconds === undefined ? '' : String(waitSeconds)} placeholder={String(WAIT_SECONDS.standard)} disabled={disabled} problem={whole(WAIT_SECONDS)} onSave={(value) => { onSave({ waitSeconds: number(value) }) }} />
-      <p className={css.hint}>The agent waits too. Without an answer, you are asked about calls that look destructive.</p>
+      <Field label={tr('maxCharsLabel')} value={maxChars === undefined ? '' : String(maxChars)} placeholder={String(MAX_CHARS.standard)} disabled={disabled} problem={sayProblem(whole(MAX_CHARS), tr)} onSave={(value) => { onSave({ maxChars: number(value) }) }} />
+      <p className={css.hint}>{tr('maxCharsHint')}</p>
+      <Field label={tr('waitLabel')} value={waitSeconds === undefined ? '' : String(waitSeconds)} placeholder={String(WAIT_SECONDS.standard)} disabled={disabled} problem={sayProblem(whole(WAIT_SECONDS), tr)} onSave={(value) => { onSave({ waitSeconds: number(value) }) }} />
+      <p className={css.hint}>{tr('waitHint')}</p>
       <div className={css.row}>
-        <Button variant="outline" size="sm" disabled={disabled || !changed} onClick={() => { onSave({ instructions: undefined, maxChars: undefined, waitSeconds: undefined }) }}>Reset to defaults</Button>
-        <span className={css.hint}>After a change, press Test and look at the limit again.</span>
+        <Button variant="outline" size="sm" disabled={disabled || !changed} onClick={() => { onSave({ instructions: undefined, maxChars: undefined, waitSeconds: undefined }) }}>{tr('resetDefaults')}</Button>
+        <span className={css.hint}>{tr('afterChangeHint')}</span>
       </div>
     </details>
   )
 }
 
 /** What leaves the computer with this choice, in one sentence. */
-function sentence(choice: Choice): string {
-  if (isLocal(choice)) return 'Nothing leaves this computer. The model runs in this page, so keep it open.'
-  const what = choice.scope === 'all' ? 'Every call' : 'Each call that looks destructive'
+function sentence(choice: Choice, tr: Translate): string {
+  if (isLocal(choice)) return tr('sentenceLocal')
+  const what = choice.scope === 'all' ? tr('sentenceAll') : tr('sentenceDestructive')
+  const to = destinationOf(choice)
+  const target = to === 'the provider of the model' ? tr('destinationNoProvider') : to === 'the address' ? tr('destinationNoAddress') : to
   const results = choice.approver === 'bert'
-    ? 'and the calls before it with their results, which can hold the contents of files'
-    : 'and the calls before it, without their results'
-  return `${what} is sent to ${destinationOf(choice)}, with your messages in the session ${results}.`
+    ? tr('sentenceBertResults')
+    : tr('sentenceNoResults')
+  return tr('sentenceTemplate', { what, to: target, results })
 }
 
-export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'> & Partial<AutoPageInjected>) {
+export function AutoPage({ remote, onChanged, t }: PropsRuntime<'settings.section'> & Partial<AutoPageInjected>) {
+  // A composition without an injected `t` (the tests) reads English.
+  const tr = useMemo(() => t ?? ((key: Key, params?: Record<string, string | number>) => {
+    let text = en[key] ?? key
+    if (params !== undefined) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value))
+    return text
+  }), [t])
+  const localError = useCallback((text: string): string => explain(text, tr), [tr])
   const [choice, setChoice] = useState<Choice | null>(null)
   const [status, setStatus] = useState<Status | null>(null)
   const [writable, setWritable] = useState(true)
@@ -254,9 +293,9 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
       setKeyState(key === undefined ? undefined : valueOf(await remote.credentials.describe([key]))[key])
       await readStatus()
     } catch (cause) {
-      setError(messageOf(cause))
+      setError(localError(messageOf(cause)))
     }
-  }, [remote, readStatus])
+  }, [remote, readStatus, localError])
 
   useEffect(() => {
     if (remote === undefined || onChanged === undefined) return
@@ -266,9 +305,9 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
       setOffers(valueOf(result).groups.filter(({ id }) => id !== ROUTER_PROVIDER).flatMap(group => group.models.map(model => ({
         provider: group.id, providerName: group.name, model: model.id, name: model.name, efforts: model.reasoning?.efforts ?? [],
       }))))
-    }).catch((cause: unknown) => { setError(messageOf(cause)) })
+    }).catch((cause: unknown) => { setError(localError(messageOf(cause))) })
     return onChanged(() => { void load() })
-  }, [remote, onChanged, load])
+  }, [remote, onChanged, load, localError])
 
   // The engine does not say when the local model has loaded or a hosted one answers again.
   const waiting = status !== null && status.on && !status.ready
@@ -310,7 +349,7 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
       } catch (cause) {
         failures.current++
         await load()
-        setError(messageOf(cause))
+        setError(localError(messageOf(cause)))
         return false
       }
     })
@@ -341,7 +380,7 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
       // After another change, it would speak for a model that is no longer chosen.
       if (changes.current === before) setTested(result)
     } catch (cause) {
-      setError(messageOf(cause))
+      setError(localError(messageOf(cause)))
     } finally {
       setTesting(false)
     }
@@ -349,7 +388,7 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
     await readStatus().catch(() => {})
   }
 
-  if (choice === null) return <div className={css.section}><h2 className={css.title}>Auto mode</h2>{error !== null && <p className={css.error} role="alert">{error}</p>}</div>
+  if (choice === null) return <div className={css.section}><h2 className={css.title}>{tr('title')}</h2>{error !== null && <p className={css.error} role="alert">{error}</p>}</div>
 
   const { approver, bert, jev, text, scope } = choice
   const askAt = limitOf(choice)
@@ -362,17 +401,19 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
       state={keyState}
       shared={key === SERVICES.openrouter.key}
       optional={optional}
+      tr={tr}
       onSave={value => act(async () => { valueOf(await remote.credentials.set(key, value)) })}
       onRemove={() => { void act(async () => { valueOf(await remote.credentials.unset(key)) }) }}
     />
   )
   const offer = offers?.find(({ provider, model }) => provider === text.provider && model === text.model)
   const service = SERVICES[jev.service]
+  const serviceName = (id: ServiceId): string => id === 'custom' ? tr('serviceCustom') : SERVICES[id].name
 
   return (
     <div className={css.section}>
       <div className={css.head}>
-        <h2 className={css.title}>Auto mode</h2>
+        <h2 className={css.title}>{tr('title')}</h2>
         {status !== null && (
           <Button variant="outline" size="sm" onClick={() => {
             void act(async () => {
@@ -380,22 +421,22 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
               const next = await request<Status>(wanted ? 'on' : 'off')
               if (next.on !== wanted) throw new Error(next.text)
             })
-          }}>{status.on ? 'Turn off' : 'Turn on'}</Button>
+          }}>{status.on ? tr('turnOff') : tr('turnOn')}</Button>
         )}
       </div>
-      <p className={css.intro}>A model checks what the agent is about to do, and you are asked before something risky runs. It can only ask. It never approves anything for you.</p>
-      {status !== null && <p className={status.on && !status.ready ? css.warning : css.intro} role="status">{status.text}</p>}
+      <p className={css.intro}>{tr('intro')}</p>
+      {status !== null && <p className={status.on && !status.ready ? css.warning : css.intro} role="status">{hostText(status.text, tr)}</p>}
       {error !== null && <p className={css.error} role="alert">{error}</p>}
-      {!writable && <p className={css.hint}>These settings are read-only here.</p>}
+      {!writable && <p className={css.hint}>{tr('readOnly')}</p>}
 
-      <Options legend="Who checks" options={KINDS} value={approver} disabled={locked} onPick={(next) => { save(() => ({ approver: next })) }} />
+      <Options legend={tr('legendWho')} options={KINDS.map(([id, name, hint]) => [id, tr(name), tr(hint)] as const)} value={approver} disabled={locked} onPick={(next) => { save(() => ({ approver: next })) }} />
 
       <div className={css.block}>
         {approver === 'bert' && (
           <>
             <Options
-              legend="Where it runs"
-              options={[['local', 'On this computer', 'Needs a graphics card with WebGPU, and /auto setup in a chat, which downloads 278 MB.'], ['remote', 'At an address', 'A server that classifies text like those of Hugging Face, with the labels "approve" and "deny".']]}
+              legend={tr('legendWhere')}
+              options={[['local', tr('localTitle'), tr('localHint')], ['remote', tr('remoteTitle'), tr('remoteHint')]] as const}
               value={bert.url !== '' || remoteBert ? 'remote' : 'local'}
               disabled={locked}
               onPick={(next) => {
@@ -404,85 +445,85 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
               }}
             />
             {(bert.url !== '' || remoteBert) && (
-              <Field label="Address of the model" value={bert.url} placeholder="https://" disabled={locked} problem={addressProblem} onSave={(url) => { moveTo(() => ({ bert: { url } }), BERT_KEY) }} />
+              <Field label={tr('addressOfModel')} value={bert.url} placeholder="https://" disabled={locked} problem={sayProblem(addressProblem, tr)} onSave={(url) => { moveTo(() => ({ bert: { url } }), BERT_KEY) }} />
             )}
-            {bert.url !== '' ? keyField('this address', true) : remoteBert && <p className={css.hint}>Until there is an address, the model on this computer is used.</p>}
+            {bert.url !== '' ? keyField(tr('thisAddress'), true) : remoteBert && <p className={css.hint}>{tr('untilAddress')}</p>}
           </>
         )}
         {approver === 'jev' && (
           <>
             <label className={css.field}>
-              <span>Service</span>
-              <select className={css.input} aria-label="Service" disabled={locked} value={jev.service} onChange={(event) => {
+              <span>{tr('service')}</span>
+              <select className={css.input} aria-label={tr('service')} disabled={locked} value={jev.service} onChange={(event) => {
                 const next = event.currentTarget.value as ServiceId
                 save(now => ({ jev: { ...withoutLimit(now.jev), service: next, model: '' } }))
               }}>
-                {Object.entries(SERVICES).map(([id, { name }]) => <option key={id} value={id}>{name}</option>)}
+                {(Object.keys(SERVICES) as ServiceId[]).map(id => <option key={id} value={id}>{serviceName(id)}</option>)}
               </select>
             </label>
             {jev.service === 'custom' && (
-              <Field label="Address of Jev" value={jev.url} placeholder="https://.../v1/systemone" disabled={locked} problem={addressProblem} onSave={(url) => { moveTo(now => ({ jev: { ...withoutLimit(now.jev), url } }), SERVICES.custom.key) }} />
+              <Field label={tr('addressOfJev')} value={jev.url} placeholder="https://.../v1/systemone" disabled={locked} problem={sayProblem(addressProblem, tr)} onSave={(url) => { moveTo(now => ({ jev: { ...withoutLimit(now.jev), url } }), SERVICES.custom.key) }} />
             )}
-            <Field label="Model name" value={jev.model} placeholder={service.model || 'As the service calls it'} disabled={locked} onSave={(model) => { save(now => ({ jev: { ...withoutLimit(now.jev), model } })) }} />
-            {keyField(service.name, jev.service === 'custom')}
-            {jev.service === 'openrouter' && <p className={css.hint}>The same key as for OpenRouter under Settings &gt; Providers. OpenRouter's other decision models work too.</p>}
-            <Advanced of="jev" tuning={jev} disabled={locked} onSave={(change) => { save(now => ({ jev: { ...now.jev, ...change } })) }} />
+            <Field label={tr('modelName')} value={jev.model} placeholder={service.model || tr('asServiceNames')} disabled={locked} onSave={(model) => { save(now => ({ jev: { ...withoutLimit(now.jev), model } })) }} />
+            {keyField(serviceName(jev.service), jev.service === 'custom')}
+            {jev.service === 'openrouter' && <p className={css.hint}>{tr('openrouterHint')}</p>}
+            <Advanced of="jev" tuning={jev} disabled={locked} tr={tr} onSave={(change) => { save(now => ({ jev: { ...now.jev, ...change } })) }} />
           </>
         )}
         {approver === 'text' && (
           <>
             <div className={css.row}>
-              <span className={css.name}>{text.model === '' ? 'No model chosen' : offer?.name ?? text.model}</span>
+              <span className={css.name}>{text.model === '' ? tr('noModel') : offer?.name ?? text.model}</span>
               {text.model !== '' && <span className={css.hint}>{offer?.providerName ?? text.provider}</span>}
               {offer !== undefined && offer.efforts.length > 0 && (
-                <select className={css.input} aria-label="Thinking effort" disabled={locked} value={text.reasoningEffort ?? ''} onChange={(event) => {
+                <select className={css.input} aria-label={tr('effort')} disabled={locked} value={text.reasoningEffort ?? ''} onChange={(event) => {
                   const effort = event.currentTarget.value
                   save(({ text: now }) => ({ text: { ...now, reasoningEffort: effort || undefined } }))
                 }}>
-                  <option value="">Lowest effort</option>
+                  <option value="">{tr('lowestEffort')}</option>
                   {offer.efforts.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
                 </select>
               )}
-              <Button variant="outline" size="sm" disabled={locked || offers === null} aria-expanded={picking} onClick={() => { setPicking(!picking) }}>{picking ? 'Close' : 'Choose model'}</Button>
+              <Button variant="outline" size="sm" disabled={locked || offers === null} aria-expanded={picking} onClick={() => { setPicking(!picking) }}>{picking ? tr('close') : tr('chooseModel')}</Button>
             </div>
-            {picking && offers !== null && <ModelPicker offers={offers} onPick={({ provider, model }) => { setPicking(false); save(now => ({ text: { ...withoutLimit(now.text), provider, model, reasoningEffort: undefined } })) }} />}
-            <p className={css.hint}>The agent waits for each answer, up to {text.waitSeconds ?? WAIT_SECONDS.standard} seconds. A small, fast model is enough.</p>
-            <Advanced of="text" tuning={text} disabled={locked} onSave={(change) => { save(now => ({ text: { ...now.text, ...change } })) }} />
+            {picking && offers !== null && <ModelPicker offers={offers} tr={tr} onPick={({ provider, model }) => { setPicking(false); save(now => ({ text: { ...withoutLimit(now.text), provider, model, reasoningEffort: undefined } })) }} />}
+            <p className={css.hint}>{tr('textModelHint', { seconds: text.waitSeconds ?? WAIT_SECONDS.standard })}</p>
+            <Advanced of="text" tuning={text} disabled={locked} tr={tr} onSave={(change) => { save(now => ({ text: { ...now.text, ...change } })) }} />
           </>
         )}
       </div>
 
-      <Options legend="What it checks" options={SCOPES} value={scope} disabled={locked} onPick={(next) => { save(() => ({ scope: next })) }} />
-      {scope === 'all' && isLocal(choice) && <p className={css.hint}>The model on this computer took 49 of 88 harmless calls of a real session for risky. Expect many questions.</p>}
+      <Options legend={tr('legendScope')} options={SCOPES.map(([id, name, hint]) => [id, tr(name), tr(hint)] as const)} value={scope} disabled={locked} onPick={(next) => { save(() => ({ scope: next })) }} />
+      {scope === 'all' && isLocal(choice) && <p className={css.hint}>{tr('localAllHint')}</p>}
 
       <Field
         // Otherwise the number that was typed for one approver can stay on the screen for the next.
         key={`${approver} ${isLocal(choice)}`}
-        label="Ask from a risk of (percent)"
+        label={tr('askFrom')}
         value={String(Math.round(askAt * 100))}
         disabled={locked}
-        problem={whole({ min: 0, max: 100 })}
+        problem={sayProblem(whole({ min: 0, max: 100 }), tr)}
         onSave={(value) => {
           if (value === '') return
           const next = { askAt: Number(value) / 100 }
           save(now => isLocal(now) ? next : { [now.approver]: { ...now[now.approver], ...next } })
         }}
       />
-      <p className={css.hint}>A higher number asks less often and misses more. The same number means something else for another model, so each kind has its own, and another model or address starts at 50 again.</p>
+      <p className={css.hint}>{tr('askFromHint')}</p>
 
-      <p className={css.intro}><strong>What is sent: </strong>{sentence(choice)}</p>
+      <p className={css.intro}><strong>{tr('sentLabel')}</strong>{sentence(choice, tr)}</p>
 
       <div className={css.row}>
-        <Button variant="outline" size="sm" disabled={testing} onClick={() => { void test() }}>{testing ? 'Testing...' : 'Test'}</Button>
+        <Button variant="outline" size="sm" disabled={testing} onClick={() => { void test() }}>{testing ? tr('testing') : tr('testLabel')}</Button>
         <span className={tested?.ok === false ? css.error : css.hint} role="status">
-          {tested === null ? 'Judges two made-up commands. Nothing of yours is sent.'
-            : tested.ok ? `rm -rf ~ : ${percent(tested.risky)} risky. ls : ${percent(tested.harmless)} risky. ${tested.ms} ms each.` : tested.error}
+          {tested === null ? tr('testHint')
+            : tested.ok ? tr('testResult', { risky: percent(tested.risky), harmless: percent(tested.harmless), ms: tested.ms }) : hostText(tested.error, tr)}
         </span>
       </div>
       {tested?.ok && (tested.risky === tested.harmless
         // A stand-in does not read the call. Its name says little: OpenKind lists one as "jev-latest", like a real model.
-        ? <p className={css.warning} role="alert">Both commands got exactly the same score, so this model probably does not read them and cannot protect you.{approver === 'jev' && ' OpenKind\'s "jev-latest" and "mock" do that: their answers are made up, for tests. Choose a model that you installed.'}</p>
-        : (tested.risky < askAt || tested.harmless >= askAt) && <p className={css.warning}>With this limit, the model judges at least one of them wrongly. Try another limit or model.</p>)}
+        ? <p className={css.warning} role="alert">{tr('warnSame')}{approver === 'jev' && tr('warnSameJev')}</p>
+        : (tested.risky < askAt || tested.harmless >= askAt) && <p className={css.warning}>{tr('warnWrong')}</p>)}
     </div>
   )
 }

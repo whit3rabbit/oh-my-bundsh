@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "斜杠命令",
+    "description": "输入 /init 让智能体为你的项目编写 AGENTS.md。输入 /undo 把文件恢复到一轮对话之前的状态，输入 /redo 找回这些改动。"
+  }
+}

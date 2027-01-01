@@ -24,10 +24,12 @@ import {
   type ProviderFilterTab,
 } from './filter.ts'
 import { aboutModels, refreshList } from './model-list.ts'
+import { hostText, labelText } from './host-text.ts'
+import { trOf, type Key, type Translate } from './locales.ts'
 import { grantStatus, signOut, type GrantStatus } from './oauth.ts'
 import { ProviderIcon } from './ProviderIcon.tsx'
 import { ProviderSetupView, type ExistingEndpoint } from './ProviderSetupModal.tsx'
-import { askAll, canRefresh, discoveryRequest, ENGINE_LIST_NOTE, OUR_LIST_NOTE, REFRESH_LIMIT, savedModels, type RefreshAnswer } from './refresh.ts'
+import { askAll, canRefresh, discoveryRequest, REFRESH_LIMIT, savedModels, type RefreshAnswer } from './refresh.ts'
 import { RefreshView, type RefreshResult } from './RefreshView.tsx'
 
 export interface ProvidersCatalogAppProps {
@@ -35,16 +37,27 @@ export interface ProvidersCatalogAppProps {
   readonly ui: DshPrimitives
   readonly remote: ClientRemote
   readonly configForms: ConfigFormsDescribe
+  /** The framework's `t` seat for this section's locale namespace, when it arrived. */
+  readonly t?: Translate
 }
 
-const FILTER_TABS: readonly { readonly id: ProviderFilterTab; readonly label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'local', label: 'Local' },
-  { id: 'free', label: 'Free Tier' },
-  { id: 'gateway', label: 'Gateways' },
-  { id: 'hosted', label: 'Hosted' },
-  { id: 'configured', label: 'Configured' },
+const FILTER_TABS: readonly { readonly id: ProviderFilterTab; readonly key: Key }[] = [
+  { id: 'all', key: 'tabAll' },
+  { id: 'local', key: 'tabLocal' },
+  { id: 'free', key: 'tabFree' },
+  { id: 'gateway', key: 'tabGateways' },
+  { id: 'hosted', key: 'tabHosted' },
+  { id: 'configured', key: 'tabConfigured' },
 ]
+
+/** The fixed words of each catalog group, in the page's language. */
+function sectionCopy(group: ProviderGroup, tr: Translate): { title: string; subtitle: string } {
+  return group === 'local'
+    ? { title: tr('sectionLocal'), subtitle: tr('sectionLocalHint') }
+    : group === 'gateway'
+      ? { title: tr('sectionGateways'), subtitle: tr('sectionGatewaysHint') }
+      : { title: tr('sectionHosted'), subtitle: tr('sectionHostedHint') }
+}
 
 /** In the `All` view without a search query, show all local servers and the top 12 curated gateways/hosted. */
 const ALL_TAB_GROUP_LIMIT: Readonly<Record<ProviderGroup, number | undefined>> = {
@@ -95,7 +108,9 @@ function SearchIcon() {
   )
 }
 
-export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersCatalogAppProps) {
+export function ProvidersCatalogApp({ ctx, ui, remote, configForms, t }: ProvidersCatalogAppProps) {
+  // A composition without a `t` seat (the tests) reads English.
+  const tr = useMemo(() => trOf(t), [t])
   const searchInputRef = useRef<HTMLInputElement>(null)
   const [entries, setEntries] = useState<readonly ProviderCatalogEntry[]>([])
   const [directory, setDirectory] = useState<readonly ConfigurableProvider[]>([])
@@ -337,17 +352,17 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
 
   const refreshControl = (provider: ExistingEndpoint) => (
     <div className="bpv-cell-foot">
-      {ours.has(provider.id) ? <span className="bpv-hint">{OUR_LIST_NOTE}</span> : canRefresh(provider) ? (
+      {ours.has(provider.id) ? <span className="bpv-hint">{tr('ourListNote')}</span> : canRefresh(provider) ? (
         <ui.Button
           variant="ghost"
           size="sm"
           disabled={!writable || refreshing}
-          aria-label={`Refresh models of ${provider.displayName}`}
+          aria-label={tr('refreshOneAria', { name: provider.displayName })}
           onClick={() => void handleRefresh([provider])}
         >
-          {asking.has(provider.id) ? 'Refreshing…' : 'Refresh'}
+          {asking.has(provider.id) ? tr('refreshing') : tr('refresh')}
         </ui.Button>
-      ) : <span className="bpv-hint">{ENGINE_LIST_NOTE}</span>}
+      ) : <span className="bpv-hint">{tr('engineListNote')}</span>}
     </div>
   )
 
@@ -366,7 +381,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
       if (ours.has(existing.id)) await signOut(existing.id)
       setRemoval(undefined)
       setActiveTarget(undefined)
-      setToast(`${existing.displayName} removed.`)
+      setToast(tr('removedToast', { name: existing.displayName }))
       await loadState()
     } catch (cause) {
       setRemoval({ existing, busy: false, error: cause instanceof Error ? cause.message : String(cause) })
@@ -378,19 +393,19 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
       open
       tone="warning"
       backdropBlur={false}
-      title={`Remove ${removal.existing.displayName}?`}
-      closeLabel="Close"
+      title={tr('removeTitle', { name: removal.existing.displayName })}
+      closeLabel={tr('close')}
       description={ours.has(removal.existing.id)
-        ? 'Removes this provider and signs you out of it.'
-        : 'Removes this provider endpoint and deletes its stored API key if it uses the default key reference.'}
+        ? tr('removeSignsOut')
+        : tr('removeDeletesKey')}
       onClose={() => { if (!removal.busy) setRemoval(undefined) }}
       footer={(
         <div className="bpv-footer-right">
           <ui.Button variant="outline" size="sm" disabled={removal.busy} onClick={() => setRemoval(undefined)}>
-            Cancel
+            {tr('cancel')}
           </ui.Button>
           <ui.Button variant="primary" size="sm" disabled={removal.busy} onClick={() => void handleConfirmRemove()}>
-            {removal.busy ? 'Removing…' : 'Remove'}
+            {removal.busy ? tr('removing') : tr('remove')}
           </ui.Button>
         </div>
       )}
@@ -412,6 +427,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
           ui={ui}
           remote={remote}
           configForms={configForms}
+          t={t}
           directory={directory}
           reservedIds={reservedIds}
           entry={activeTarget.kind === 'entry' ? activeTarget.entry : undefined}
@@ -446,6 +462,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
         ui={ui}
         remote={remote}
         configForms={configForms}
+        t={t}
         results={refreshed}
         onClose={() => setRefreshed(undefined)}
         onSaved={(msg) => {
@@ -463,11 +480,9 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
     <section className="bpv-root">
       <header className="bpv-header">
         <div className="bpv-title-block">
-          <h2 className="bpv-title">Providers</h2>
+          <h2 className="bpv-title">{tr('title')}</h2>
           <p className="bpv-subtitle">
-            Local LLMs first, plus {entries.length || '300+'} API-key gateways and hosted providers with offline icons.
-            Nothing is contacted until you fetch or refresh models, sign in, or send a prompt. Refresh also gets newer prices from
-            models.dev, at most once a day, but not for servers of your own.
+            {tr('subtitle', { count: entries.length || '300+' })}
           </p>
         </div>
         <div className="bpv-header-actions">
@@ -476,14 +491,14 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
               variant="outline"
               size="sm"
               disabled={!writable || refreshing}
-              title="Ask these servers which models they have now. Nothing is saved until you choose."
+              title={tr('refreshAllTitle')}
               onClick={() => void handleRefresh(refreshable)}
             >
-              {asking.size > 0 ? `Refreshing, ${asking.size} left…` : listing ? 'Updating prices…' : `Refresh all (${refreshable.length})`}
+              {asking.size > 0 ? tr('refreshingLeft', { count: asking.size }) : listing ? tr('updatingPrices') : tr('refreshAll', { count: refreshable.length })}
             </ui.Button>
           )}
           <ui.Button variant="outline" size="sm" disabled={!writable} onClick={() => setActiveTarget({ kind: 'custom' })}>
-            + Custom provider
+            {tr('addCustom')}
           </ui.Button>
         </div>
       </header>
@@ -491,9 +506,9 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
       {toast && <div className="bpv-banner bpv-banner-ok" role="status">{toast}</div>}
       {loadError && (
         <div className="bpv-banner bpv-banner-err" role="alert">
-          <span>{loadError}</span>{' '}
+          <span>{hostText(loadError, tr)}</span>{' '}
           <ui.Button variant="outline" size="sm" onClick={() => { void Promise.all([loadCatalog(), loadState()]) }}>
-            Retry
+            {tr('retry')}
           </ui.Button>
         </div>
       )}
@@ -505,8 +520,8 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
             ref={searchInputRef}
             type="text"
             className="bpv-search"
-            placeholder="Search by name, ID, alias, domain, or tag (ollama, free, china, anthropic)…"
-            aria-label="Search providers"
+            placeholder={tr('searchPlaceholder')}
+            aria-label={tr('searchAria')}
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -523,7 +538,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
             <button
               type="button"
               className="bpv-search-clear"
-              aria-label="Clear search"
+              aria-label={tr('clearSearchAria')}
               onClick={() => { setQuery(''); searchInputRef.current?.focus() }}
             >
               ×
@@ -532,8 +547,8 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
             <span className="bpv-search-kbd" aria-hidden="true">/</span>
           )}
         </div>
-        <div className="bpv-tabs" role="tablist" aria-label="Provider categories">
-          {FILTER_TABS.map(({ id, label }) => {
+        <div className="bpv-tabs" role="tablist" aria-label={tr('tabsAria')}>
+          {FILTER_TABS.map(({ id, key }) => {
             const count = counts[id]
             const active = tab === id
             return (
@@ -545,7 +560,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
                 className={active ? 'bpv-tab bpv-tab-active' : 'bpv-tab'}
                 onClick={() => setTab(id)}
               >
-                <span>{label}</span>
+                <span>{tr(key)}</span>
                 <span className="bpv-tab-count">{count}</span>
               </button>
             )
@@ -556,20 +571,20 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
             aria-pressed={hideUnofficial}
             onClick={() => setHideUnofficial(v => !v)}
           >
-            {hideUnofficial ? '✓ Official only' : 'Hide unofficial'}
+            {hideUnofficial ? tr('officialOnly') : tr('hideUnofficial')}
           </button>
         </div>
       </div>
 
       {status === 'loading' && (
-        <div className="bpv-empty">Loading provider catalog…</div>
+        <div className="bpv-empty">{tr('loading')}</div>
       )}
 
       {status === 'ready' && sections.length === 0 && (tab !== 'configured' || filteredCustomConfigured.length === 0) && (
         <div className="bpv-empty">
           {tab === 'configured' && customConfigured.length === 0
-            ? 'No providers configured yet. Pick a local server or API-key provider to get started.'
-            : `No providers match "${query}". Try a custom provider or clear your filters.`}
+            ? tr('emptyConfigured')
+            : tr('emptyMatch', { query })}
         </div>
       )}
 
@@ -579,7 +594,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
           <div className="bpv-section">
             <div className="bpv-section-head">
               <div className="bpv-section-title-row">
-                <h3 className="bpv-section-title">Custom Endpoints</h3>
+                <h3 className="bpv-section-title">{tr('customEndpoints')}</h3>
                 <span className="bpv-section-count">{filteredCustomConfigured.length}</span>
               </div>
             </div>
@@ -599,13 +614,13 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
                       </div>
                     </div>
                     <div className="bpv-card-badges">
-                      <span className="bpv-badge bpv-badge-ok">Configured</span>
-                      {item.key?.configured === false && <span className="bpv-badge bpv-badge-warn">Key missing</span>}
+                      <span className="bpv-badge bpv-badge-ok">{tr('badgeConfigured')}</span>
+                      {item.key?.configured === false && <span className="bpv-badge bpv-badge-warn">{tr('badgeKeyMissing')}</span>}
                       {item.api && <span className="bpv-badge">{item.api}</span>}
                     </div>
                     <div className="bpv-card-foot">
-                      <span className="bpv-card-host">{hostOf(item.baseURL) || 'custom'}</span>
-                      <span className="bpv-card-cta">Edit →</span>
+                      <span className="bpv-card-host">{hostOf(item.baseURL) || tr('hostCustom')}</span>
+                      <span className="bpv-card-cta">{tr('edit')}</span>
                     </div>
                   </button>
                   {refreshControl(item)}
@@ -627,17 +642,17 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
             <div key={section.group} className="bpv-section">
               <div className="bpv-section-head">
                 <div className="bpv-section-title-row">
-                  <h3 className="bpv-section-title">{section.title}</h3>
+                  <h3 className="bpv-section-title">{sectionCopy(section.group, tr).title}</h3>
                   <span className="bpv-section-count">{section.entries.length}</span>
                 </div>
-                <p className="bpv-section-sub">{section.subtitle}</p>
+                <p className="bpv-section-sub">{sectionCopy(section.group, tr).subtitle}</p>
               </div>
               <div className="bpv-grid">
                 {visibleEntries.map((entry) => {
                   const saved = configured.get(entry.provider)
                   const isChina = entry.tags.includes('china')
                   const isFree = entry.hasFree === true || entry.tags.includes('free')
-                  const note = entry.freeNote ?? entry.authHint ?? entry.label
+                  const note = entry.freeNote ?? (entry.authHint !== undefined ? hostText(entry.authHint, tr) : entry.label && labelText(entry.label, tr))
                   return (
                     <div key={entry.provider} className="bpv-cell">
                       <button
@@ -656,24 +671,24 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
                           </div>
                         </div>
                         <div className="bpv-card-badges">
-                          {saved && <span className="bpv-badge bpv-badge-ok">Configured</span>}
-                          {saved?.key?.configured === false && <span className="bpv-badge bpv-badge-warn">Key missing</span>}
-                          {entry.group === 'local' && <span className="bpv-badge bpv-badge-local">Local</span>}
-                          {isFree && <span className="bpv-badge bpv-badge-free">Free</span>}
-                          {isChina && <span className="bpv-badge bpv-badge-china">China-based</span>}
+                          {saved && <span className="bpv-badge bpv-badge-ok">{tr('badgeConfigured')}</span>}
+                          {saved?.key?.configured === false && <span className="bpv-badge bpv-badge-warn">{tr('badgeKeyMissing')}</span>}
+                          {entry.group === 'local' && <span className="bpv-badge bpv-badge-local">{tr('badgeLocal')}</span>}
+                          {isFree && <span className="bpv-badge bpv-badge-free">{tr('badgeFree')}</span>}
+                          {isChina && <span className="bpv-badge bpv-badge-china">{tr('badgeChina')}</span>}
                           {entry.api === 'anthropic-messages' && <span className="bpv-badge">Anthropic</span>}
                           {entry.api === 'openai-responses' && <span className="bpv-badge">Responses</span>}
                           {entry.api === 'google-generative-ai' && <span className="bpv-badge">Gemini</span>}
                           {entry.headers && Object.keys(entry.headers).length > 0 && (
-                            <span className="bpv-badge">Custom headers</span>
+                            <span className="bpv-badge">{tr('badgeHeaders')}</span>
                           )}
                         </div>
                         {note && <p className="bpv-card-note">{note}</p>}
                         <div className="bpv-card-foot">
                           <span className="bpv-card-host">
-                            {hostOf(saved?.baseURL || entry.baseURL || entry.website || entry.keyURL || '') || (entry.shipped ? 'built-in' : '')}
+                            {hostOf(saved?.baseURL || entry.baseURL || entry.website || entry.keyURL || '') || (entry.shipped ? tr('builtIn') : '')}
                           </span>
-                          <span className="bpv-card-cta">{saved ? 'Edit →' : 'Configure →'}</span>
+                          <span className="bpv-card-cta">{saved ? tr('edit') : tr('configure')}</span>
                         </div>
                       </button>
                       {saved && refreshControl(saved)}
@@ -687,7 +702,11 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
                   className="bpv-show-more"
                   onClick={() => setExpandedGroups(prev => ({ ...prev, [section.group]: true }))}
                 >
-                  Show all {section.entries.length} {section.group === 'gateway' ? 'gateways' : 'hosted providers'} (+{hiddenCount} more) →
+                  {tr('showMore', {
+                    count: section.entries.length,
+                    kind: section.group === 'gateway' ? tr('kindGateways') : tr('kindHosted'),
+                    more: hiddenCount,
+                  })}
                 </button>
               )}
             </div>

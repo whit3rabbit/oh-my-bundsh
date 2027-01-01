@@ -49,6 +49,16 @@ describe.each(plugins)('%s', (name) => {
     // The list cuts off a longer title.
     expect(meta.title).toMatch(/^[A-Z].{2,19}$/u)
     expect(meta.description).toMatch(/^[A-Z][^\n]{40,240}\.$/u)
+    // Each language we ship says the same with the same keys, so no page ever falls back.
+    // A zero-width space or a byte order mark would hide in the words and break searches.
+    for (const [language, end] of [['zh', '。'], ['ja', '。'], ['es', '.'], ['fr', '.'], ['de', '.'], ['ru', '.'], ['pt', '.']] as const) {
+      const other = JSON.parse(readFileSync(join(packages, name, `locale/${language}.json`), 'utf8')) as { meta: Record<string, string> }
+      expect(Object.keys(other.meta).sort()).toEqual(['description', 'title'])
+      const { title, description } = other.meta as { title: string; description: string }
+      expect(title.length).toBeLessThanOrEqual(20)
+      expect(description).toMatch(new RegExp(`^[^\\n]{20,240}${end.replace('.', '\\.')}$`, 'u'))
+      expect(title + description).not.toMatch(/[\u200b\ufeff]/u)
+    }
     for (const file of ['icon.svg', 'preview.svg']) {
       const svg = readFileSync(join(packages, name, file), 'utf8')
       expect(svg).toMatch(/^<svg [^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/u)

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Red",
+    "description": "Audita lo que bundsh mismo envía y recibe. Mira dentro de cada solicitud, y los hosts nuevos y las consultas DNS, para todas las sesiones. La información de sesión muestra las de una sola. También puedes guardar un registro en este equipo."
+  }
+}

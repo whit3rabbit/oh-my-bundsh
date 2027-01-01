@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "上下文压缩",
+    "description": "把冗长的对话压缩成摘要，避免智能体的空间耗尽。输入 /compact 立即压缩，或输入 /autocompact 选择自动压缩的时机。"
+  }
+}

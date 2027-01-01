@@ -1,11 +1,12 @@
 /** Multi-source authentication: CLI (`gh`/`glab`/`gt`), saved PATs in bundsh, opt-in env vars, and Git credential store. */
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
   AUTH_ENV_ROUTE, AUTH_LOGOUT_ROUTE, AUTH_PAT_ROUTE, AUTH_STATUS_ROUTE, gitHelperPreview, hostOf, TOKEN_ROUTE,
   type EnvTokenStatus, type ForgeKind, type HostAuthStatus, type SavedAccount, type State, type TokenKind, type TokenMode,
 } from '../shared.ts'
 import { ask, messageOf } from './api.ts'
+import { en, type Key as LocaleKey, type Translate } from './locales.ts'
 import css from './GitPage.module.css'
 
 const KINDS: Record<TokenKind, { label: string; host: string; scopes: string }> = {
@@ -17,7 +18,14 @@ const KINDS: Record<TokenKind, { label: string; host: string; scopes: string }> 
 
 const programFor = (kind: ForgeKind): 'gh' | 'glab' | 'gt' => kind === 'github' ? 'gh' : kind === 'gitlab' ? 'glab' : 'gt'
 
-export function TokenSection({ state, onChange }: { state: State; onChange?: (more: Partial<State>) => void }) {
+export function TokenSection({ state, onChange, t }: { state: State; onChange?: (more: Partial<State>) => void; t?: Translate }) {
+  // A composition without an injected `t` (the tests) reads English.
+  const tr = useMemo(() => t ?? ((key: LocaleKey, params?: Record<string, string | number>) => {
+    let text = en[key] ?? key
+    if (params !== undefined) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value))
+    return text
+  }), [t])
+  const kindLabel = (kind: TokenKind): string => kind === 'other' ? tr('kindOther') : KINDS[kind].label
   const [kind, setKind] = useState<TokenKind>('github')
   const [host, setHost] = useState(KINDS.github.host)
   const [username, setUsername] = useState('')
@@ -35,17 +43,17 @@ export function TokenSection({ state, onChange }: { state: State; onChange?: (mo
   const cliAvailable = program === 'gh' ? state.gh : program === 'glab' ? state.glab : program === 'gt' ? (state.gt ?? false) : false
   const effectiveMode: TokenMode = isForge ? mode : 'cli'
   const missing = kind === 'other'
-    ? state.store === null ? 'Git has no credential store here, so it would forget the token at once. Set up a credential helper, or use an SSH key.' : null
+    ? state.store === null ? tr('noStore') : null
     : effectiveMode === 'cli' && !cliAvailable
-      ? `${program} is not installed. Install it and open this page again, choose "Saved PAT in bundsh", or choose "Other" to give the token only to Git.`
+      ? tr('cliMissing', { program: program ?? '' })
       : null
 
   const hostError = host.trim() !== '' && wanted === undefined
-    ? (/^http:\/\//iu.test(host.trim()) ? 'Use https:// or a bare hostname (plain HTTP is not accepted for tokens).' : `"${host.trim()}" is not a valid host name.`)
+    ? (/^http:\/\//iu.test(host.trim()) ? tr('httpRejected') : tr('badHost', { host: host.trim() }))
     : undefined
   const tokenTrimmed = token.trim()
   const tokenError = tokenTrimmed !== '' && !/^[\x21-\x7E]{8,4096}$/u.test(tokenTrimmed)
-    ? 'Token must be 8 to 4096 printable characters with no spaces.'
+    ? tr('tokenError')
     : undefined
 
   const send = async (): Promise<void> => {
@@ -73,7 +81,7 @@ export function TokenSection({ state, onChange }: { state: State; onChange?: (mo
     try {
       const result = await ask<{ envTokens: EnvTokenStatus[] }>(AUTH_ENV_ROUTE, { action: 'allow', kind: envKind, allowed })
       onChange?.({ envTokens: result.envTokens })
-      setNote({ text: allowed ? `bundsh may now use trusted ${envKind} environment tokens.` : `bundsh will no longer use ${envKind} environment tokens.`, bad: false })
+      setNote({ text: allowed ? tr('envAllowedNote', { kind: envKind }) : tr('envDisallowedNote', { kind: envKind }), bad: false })
     } catch (cause) {
       setNote({ text: messageOf(cause), bad: true })
     } finally {
@@ -148,16 +156,23 @@ export function TokenSection({ state, onChange }: { state: State; onChange?: (mo
 
   return (
     <section className={css.part}>
-      <h3 className={css.subtitle}>Accounts &amp; tokens</h3>
+      <h3 className={css.subtitle}>{tr('tabTokens')}</h3>
       <p className={css.hint}>
-        Sign in with a personal access token (stored in <code>gh</code>, <code>glab</code>, <code>gt</code>, bundsh&apos;s credential store, or Git&apos;s credential helper).
-        The agent has a shell, so it can use every sign-in that you can: make a token for only the repositories you need.
+        {tr('tokenIntro1')}
+        <code>gh</code>
+        {tr('sep')}
+        <code>glab</code>
+        {tr('sep')}
+        <code>gt</code>
+        {tr('tokenIntro2')}
       </p>
 
       {presentEnv.length > 0 && (
         <div className={css.card}>
-          <span className={css.label}>Environment tokens detected (values are never shown)</span>
-          <p className={css.hint}>Only variables from bundsh&apos;s launch environment or <code>~/.bundsh/.env</code> are read, never from a repository&apos;s <code>.env</code>.</p>
+          <span className={css.label}>{tr('envDetected')}</span>
+          <p className={css.hint}>
+            {tr('envSource1')}<code>~/.bundsh/.env</code>{tr('envSource2')}<code>.env</code>{tr('envSource3')}
+          </p>
           <ul className={css.list}>
             {presentEnv.map((entry) => {
               const showToggle = !envKindsSeen.has(entry.kind)
@@ -167,21 +182,21 @@ export function TokenSection({ state, onChange }: { state: State; onChange?: (mo
                   <div className={css.hostMeta}>
                     <div className={css.badges}>
                       <code>{entry.envVar}</code>
-                      <span className={css.badge}>{KINDS[entry.kind].label}</span>
-                      {entry.allowed && entry.host !== undefined && <span className={`${css.badge} ${css.badgeOk}`}>Allowed</span>}
+                      <span className={css.badge}>{kindLabel(entry.kind)}</span>
+                      {entry.allowed && entry.host !== undefined && <span className={`${css.badge} ${css.badgeOk}`}>{tr('allowed')}</span>}
                     </div>
                     <div className={css.hint}>
-                      {entry.host !== undefined ? `Goes only to ${entry.host}.` : `Not used, because nothing says which host it belongs to. Set ${{ github: 'GH_HOST', gitlab: 'GITLAB_HOST', gitea: 'GITEA_CLI_HOST' }[entry.kind]} to that host and restart bundsh.`}
+                      {entry.host !== undefined ? tr('goesOnlyTo', { host: entry.host }) : `${tr('notUsed1')}${{ github: 'GH_HOST', gitlab: 'GITLAB_HOST', gitea: 'GITEA_CLI_HOST' }[entry.kind]}${tr('notUsed2')}`}
                     </div>
                   </div>
                   {showToggle && (
                     <Button variant="outline" size="sm" disabled={busy} onClick={() => { void toggleEnv(entry.kind, !entry.allowed) }}>
-                      {entry.allowed ? 'Stop using env' : 'Allow env token'}
+                      {entry.allowed ? tr('stopEnv') : tr('allowEnv')}
                     </Button>
                   )}
                   {entry.host !== undefined && (
                     <Button variant="ghost" size="sm" disabled={busy} onClick={() => { void importEnv(entry.kind, entry.host!) }}>
-                      {`Import for ${entry.host}`}
+                      {tr('importFor', { host: entry.host })}
                     </Button>
                   )}
                 </li>
@@ -196,13 +211,13 @@ export function TokenSection({ state, onChange }: { state: State; onChange?: (mo
           <>
             <div className={css.pair}>
               <div className={css.field}>
-                <label className={css.label} htmlFor="bundsh-git-kind">Kind</label>
+                <label className={css.label} htmlFor="bundsh-git-kind">{tr('kindLabel')}</label>
                 <select id="bundsh-git-kind" className={css.input} value={kind} disabled={busy} onChange={(event) => { const next = event.currentTarget.value as TokenKind; setKind(next); setHost(KINDS[next].host); setNote(null) }}>
-                  {(Object.keys(KINDS) as TokenKind[]).map(name => <option key={name} value={name}>{KINDS[name].label}</option>)}
+                  {(Object.keys(KINDS) as TokenKind[]).map(name => <option key={name} value={name}>{kindLabel(name)}</option>)}
                 </select>
               </div>
               <div className={css.field}>
-                <label className={css.label} htmlFor="bundsh-git-host">Host</label>
+                <label className={css.label} htmlFor="bundsh-git-host">{tr('hostLabel')}</label>
                 <input id="bundsh-git-host" className={css.input} list="bundsh-git-host-list" value={host} placeholder="git.example.com" spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { setHost(event.currentTarget.value) }} />
                 {knownHosts.length > 0 && (
                   <datalist id="bundsh-git-host-list">
@@ -214,24 +229,24 @@ export function TokenSection({ state, onChange }: { state: State; onChange?: (mo
             </div>
             {isForge && (
               <div className={css.field}>
-                <label className={css.label} htmlFor="bundsh-git-token-mode">Store token in</label>
+                <label className={css.label} htmlFor="bundsh-git-token-mode">{tr('storeIn')}</label>
                 <select id="bundsh-git-token-mode" className={css.input} value={mode} disabled={busy} onChange={(event) => { setMode(event.currentTarget.value as TokenMode) }}>
-                  <option value="cli">{`${program} CLI keychain`}</option>
-                  <option value="pat">Saved PAT in bundsh (works without CLI / in Docker)</option>
-                  <option value="both">{`Both ${program} CLI and bundsh PAT`}</option>
+                  <option value="cli">{tr('cliKeychain', { program: program ?? '' })}</option>
+                  <option value="pat">{tr('patOption')}</option>
+                  <option value="both">{tr('bothOption', { program: program ?? '' })}</option>
                 </select>
-                <p className={css.hint}>{`Recommended scopes: ${KINDS[kind].scopes}.`}</p>
+                <p className={css.hint}>{tr('scopesHint', { scopes: KINDS[kind].scopes })}</p>
               </div>
             )}
             <div className={css.pair}>
               {kind === 'other' && (
                 <div className={css.field}>
-                  <label className={css.label} htmlFor="bundsh-git-username">User name</label>
+                  <label className={css.label} htmlFor="bundsh-git-username">{tr('usernameLabel')}</label>
                   <input id="bundsh-git-username" className={css.input} value={username} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { setUsername(event.currentTarget.value) }} />
                 </div>
               )}
               <div className={css.field}>
-                <label className={css.label} htmlFor="bundsh-git-token">Token</label>
+                <label className={css.label} htmlFor="bundsh-git-token">{tr('tokenLabel')}</label>
                 <input id="bundsh-git-token" className={css.input} type="password" value={token} spellCheck={false} autoComplete="off" disabled={busy || missing !== null} onChange={(event) => { setToken(event.currentTarget.value) }} />
                 {tokenError && <p className={css.error}>{tokenError}</p>}
               </div>
@@ -241,29 +256,29 @@ export function TokenSection({ state, onChange }: { state: State; onChange?: (mo
                 <label className={css.check}>
                   <input type="checkbox" checked={git} disabled={busy} onChange={(event) => { setGit(event.currentTarget.checked) }} />
                   <span>
-                    Git may use it too, to push and pull. This writes <code>{`credential.https://${wanted ?? '...'}.helper`}</code> to your Git settings for all repositories.
+                    {tr('gitMayUse1')}<code>{`credential.https://${wanted ?? '...'}.helper`}</code>{tr('gitMayUse2')}
                   </span>
                 </label>
                 {git && wanted && (
                   <div className={css.changes}>
-                    <p>Git config lines that will be written to <code>{state.userConfigFile || '~/.gitconfig'}</code>:</p>
+                    <p>{tr('configLines1')}<code>{state.userConfigFile || '~/.gitconfig'}</code>{tr('configLines2')}</p>
                     <pre>{gitHelperPreview(wanted, program)}</pre>
                   </div>
                 )}
               </>
             )}
             {missing !== null && <p className={css.notice}>{missing}</p>}
-            {kind === 'other' && state.store !== null && <p className={css.hint}>Git keeps it with <code>{state.store}</code>.{/^store\b/u.test(state.store) && ' That is a file without encryption.'}</p>}
+            {kind === 'other' && state.store !== null && <p className={css.hint}>{tr('keepsWith1')}<code>{state.store}</code>{tr('keepsWith2')}{/^store\b/u.test(state.store) && tr('plainFile')}</p>}
             <div className={css.actions}>
-              <Button variant="primary" size="sm" disabled={busy || missing !== null || wanted === undefined || tokenTrimmed === '' || tokenError !== undefined || (kind === 'other' && username.trim() === '')} onClick={() => { void send() }}>{busy ? 'Signing in' : 'Sign in'}</Button>
+              <Button variant="primary" size="sm" disabled={busy || missing !== null || wanted === undefined || tokenTrimmed === '' || tokenError !== undefined || (kind === 'other' && username.trim() === '')} onClick={() => { void send() }}>{busy ? tr('signingIn') : tr('signIn')}</Button>
             </div>
           </>
         )
-        : <p className={css.notice}>This page came over a connection without encryption, where others could read a token. Open bundsh over HTTPS or on the computer it runs on.</p>}
+        : <p className={css.notice}>{tr('insecure')}</p>}
 
       {knownHosts.length > 0 && (
         <div className={css.card}>
-          <span className={css.label}>Configured hosts</span>
+          <span className={css.label}>{tr('configuredHosts')}</span>
           <ul className={css.list}>
             {knownHosts.map((entry) => {
               const id = `${entry.kind}:${entry.host}`
@@ -275,30 +290,30 @@ export function TokenSection({ state, onChange }: { state: State; onChange?: (mo
                   <div className={css.hostMeta}>
                     <div className={css.badges}>
                       <code>{entry.host}</code>
-                      <span className={css.badge}>{KINDS[entry.kind].label}</span>
-                      {entry.source === 'pat' && <span className={`${css.badge} ${css.badgeOk}`}>Saved PAT</span>}
+                      <span className={css.badge}>{kindLabel(entry.kind)}</span>
+                      {entry.source === 'pat' && <span className={`${css.badge} ${css.badgeOk}`}>{tr('savedPat')}</span>}
                       {entry.login && <span className={css.hint}>{`@${entry.login}`}</span>}
                     </div>
                     {status && (
                       <div className={css.hint}>
                         {status.cliInstalled
-                          ? (status.cliSignedIn ? `CLI: signed in${status.cliUser ? ` as @${status.cliUser}` : ''}` : `CLI: signed out${status.cliError ? ` (${status.cliError})` : ''}`)
-                          : 'CLI: not installed'}
-                        {status.patSaved && (status.patValid ? ` · PAT: valid${status.patUser ? ` (@${status.patUser})` : ''}` : ` · PAT: invalid (${status.patError ?? 'rejected'})`)}
-                        {status.envVar && status.envAllowed && (status.envValid ? ` · ${status.envVar}: valid${status.envUser ? ` (@${status.envUser})` : ''}` : ` · ${status.envVar}: invalid`)}
-                        {status.gitHelper && ` · Git helper: ${status.gitHelper}`}
+                          ? (status.cliSignedIn ? (status.cliUser ? tr('cliSignedInAs', { user: status.cliUser }) : tr('cliSignedIn')) : (status.cliError ? tr('cliSignedOutErr', { error: status.cliError }) : tr('cliSignedOut')))
+                          : tr('cliNotInstalled')}
+                        {status.patSaved && (status.patValid ? (status.patUser ? tr('patValidAs', { user: status.patUser }) : tr('patValid')) : tr('patInvalid', { reason: status.patError ?? tr('rejected') }))}
+                        {status.envVar && status.envAllowed && (status.envValid ? (status.envUser ? tr('envValidAs', { name: status.envVar, user: status.envUser }) : tr('envValid', { name: status.envVar })) : tr('envInvalid', { name: status.envVar }))}
+                        {status.gitHelper && tr('gitHelperStatus', { helper: status.gitHelper })}
                       </div>
                     )}
-                    {status?.cliSignedIn && <div className={css.hint}>{`Sign out ends the sign-in of ${programFor(entry.kind)}${hasPat ? ', forgets the saved PAT' : ''}, and Git stops asking ${programFor(entry.kind)} for this host.`}</div>}
+                    {status?.cliSignedIn && <div className={css.hint}>{`${tr('signOutHint1')}${programFor(entry.kind)}${hasPat ? tr('signOutPat') : ''}${tr('signOutHint2')}${programFor(entry.kind)}${tr('signOutHint3')}`}</div>}
                   </div>
                   <Button variant="outline" size="sm" disabled={busy || isChecking} onClick={() => { void checkHost(entry.kind, entry.host) }}>
-                    {isChecking ? 'Checking…' : 'Check status'}
+                    {isChecking ? tr('checking') : tr('checkStatus')}
                   </Button>
                   {hasPat && (
-                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => { void forgetPat(entry.kind, entry.host) }}>Forget PAT</Button>
+                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => { void forgetPat(entry.kind, entry.host) }}>{tr('forgetPat')}</Button>
                   )}
                   {status?.cliSignedIn && (
-                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => { void logout(entry.kind, entry.host, hasPat) }}>Sign out</Button>
+                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => { void logout(entry.kind, entry.host, hasPat) }}>{tr('signOut')}</Button>
                   )}
                 </li>
               )

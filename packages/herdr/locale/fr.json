@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "État dans Herdr",
+    "description": "Si vous démarrez bundsh dans Herdr, Herdr montre si l’agent est inactif, au travail ou en attente de vous, et vous pouvez lui écrire des messages depuis là. Partout ailleurs, ce plugin ne fait rien."
+  }
+}

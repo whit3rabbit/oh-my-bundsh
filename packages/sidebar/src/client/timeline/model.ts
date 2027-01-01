@@ -7,6 +7,7 @@
  * percentage cap (`0.9999`), control status, and checkpoint validation agrees
  * byte-for-byte with the host plugin without importing it.
  */
+import { t } from '../locales/index.ts'
 
 export type TimelineStatus = 'pending' | 'active' | 'paused' | 'blocked' | 'done' | 'retired'
 export type TimelinePriority = 'P0' | 'P1' | 'P2' | 'P3'
@@ -1349,21 +1350,21 @@ export interface CheckpointPreview {
 /** Validate a `.timeline.json` file client-side before sending to `/timeline` import RPC. */
 export function validateCheckpointPreview(content: string): CheckpointPreview {
   if (new TextEncoder().encode(content).byteLength > CHECKPOINT_BYTES) {
-    throw new Error('Timeline checkpoint exceeds 2 MiB')
+    throw new Error(t('timelineTooLarge'))
   }
   const parsed: unknown = JSON.parse(content)
   if (!isRecord(parsed) || parsed.format !== 'dsh-timeline-tree' || parsed.version !== 1) {
-    throw new Error('Invalid Timeline checkpoint format')
+    throw new Error(t('timelineBadFormat'))
   }
   if (typeof parsed.title !== 'string' || parsed.title.trim().length === 0) {
-    throw new Error('Invalid Timeline checkpoint title')
+    throw new Error(t('timelineBadTitle'))
   }
   if (!Array.isArray(parsed.tasks) || parsed.tasks.length > 1000) {
-    throw new Error('Invalid Timeline checkpoint tasks')
+    throw new Error(t('timelineBadTasks'))
   }
   const tasks = parsed.tasks.map((raw, index) => {
     if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.title !== 'string') {
-      throw new Error(`Invalid task at index ${index}`)
+      throw new Error(t('timelineBadTask', { index }))
     }
     return asTask({ ...raw, timeShare: raw.weight ?? 1 })!
   })

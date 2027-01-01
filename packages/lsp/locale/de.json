@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Code-Navigation",
+    "description": "Lässt den Agenten zur Definition springen, alle Verwendungen finden, Fehler erkennen und sicher umbenennen; TypeScript, JavaScript und Python funktionieren sofort, Go, C, C++ und Rust benötigen einen installierten Sprachserver."
+  }
+}

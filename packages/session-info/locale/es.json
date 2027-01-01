@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Info de sesión",
+    "description": "Muestra lo que hizo y envió una sesión: llamadas a modelos y herramientas con tokens y errores, solicitudes de bundsh, prompt del sistema, herramientas en uso y datos almacenados. La pestaña Estadísticas da tokens y tiempo por respuesta."
+  }
+}

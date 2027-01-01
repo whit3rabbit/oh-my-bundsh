@@ -1,26 +1,40 @@
 /** Modals for skill details, creation, import, plugin approval, and Git skill selection. */
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import type { NpxAddResult, NpxPreview, PluginPreview, SkillDetail, SkillItem, UploadFilePayload, WorkspaceInfo } from '../types.ts'
 import { apiPost, fileToBase64 } from './api.ts'
 import type { DshPrimitives } from './dsh-types.ts'
+import { trOf, type Key, type Translate } from './locales.ts'
 import { SourceIcon } from './SourceIcon.tsx'
+import { sourceName } from './text.ts'
 
 const KEBAB_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 /** The host refuses the rest: a single file has no folder to move, and the marketplace removes what it installed. */
 export const canTrash = (item: SkillItem): boolean => item.writable && item.kind === 'bundle' && !item.provenance
 
+/** The status word of a skill, in the page's language. */
+function statusCopy(status: string, tr: Translate): string {
+  const keys: Readonly<Record<string, Key>> = { enabled: 'statusEnabled', disabled: 'statusDisabled', invalid: 'statusInvalid', shadowed: 'statusShadowed' }
+  const key = keys[status]
+  return key !== undefined ? tr(key) : status
+}
+
 export function SkillDetailModal({
   ui,
+  t,
   detail,
   onClose,
   onTrash,
 }: {
   ui: DshPrimitives
+  /** The framework's `t` seat, handed down from the panel. */
+  t?: Translate
   detail: SkillDetail | null
   onClose: () => void
   onTrash: (detail: SkillDetail) => void
 }) {
+  // A composition without a `t` seat (the tests) reads English.
+  const tr = useMemo(() => trOf(t), [t])
   const [copied, setCopied] = useState(false)
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
@@ -54,28 +68,28 @@ export function SkillDetailModal({
       open
       onClose={onClose}
       title={detail.name}
-      closeLabel="Close"
+      closeLabel={tr('close')}
       description={detail.description}
       className="bsm-modal-wide"
       footer={(
         <div className="bsm-modal-footer">
           {canTrash(detail) && (
-            <ui.Button variant="outline" className="bsm-btn-danger" onClick={() => onTrash(detail)}>Move to Trash</ui.Button>
+            <ui.Button variant="outline" className="bsm-btn-danger" onClick={() => onTrash(detail)}>{tr('moveToTrash')}</ui.Button>
           )}
-          <ui.Button variant="outline" onClick={copyBody}>{copied ? 'Copied' : 'Copy body'}</ui.Button>
-          <ui.Button variant="primary" onClick={onClose}>Close</ui.Button>
+          <ui.Button variant="outline" onClick={copyBody}>{copied ? tr('copied') : tr('copyBody')}</ui.Button>
+          <ui.Button variant="primary" onClick={onClose}>{tr('close')}</ui.Button>
         </div>
       )}
     >
       <div className="bsm-detail-grid">
-        <ui.Tag tone="neutral">{detail.rootLabel}</ui.Tag>
+        <ui.Tag tone="neutral">{sourceName(tr, detail.rootLabel)}</ui.Tag>
         <ui.Tag tone={detail.status === 'enabled' ? 'success' : detail.status === 'invalid' ? 'danger' : 'warning'}>
-          {detail.status}
+          {statusCopy(detail.status, tr)}
         </ui.Tag>
-        {!detail.invocation.modelInvocable && <ui.Tag tone="info">Manual only</ui.Tag>}
-        {!detail.invocation.userInvocable && <ui.Tag tone="info">Model only</ui.Tag>}
-        <span className="bsm-tok">prompt ~{detail.descriptionTokens} tok</span>
-        <span className="bsm-tok">body ~{detail.bodyTokens} tok</span>
+        {!detail.invocation.modelInvocable && <ui.Tag tone="info">{tr('manualOnly')}</ui.Tag>}
+        {!detail.invocation.userInvocable && <ui.Tag tone="info">{tr('modelOnly')}</ui.Tag>}
+        <span className="bsm-tok">{tr('promptTok', { count: detail.descriptionTokens })}</span>
+        <span className="bsm-tok">{tr('bodyTok', { count: detail.bodyTokens })}</span>
         {detail.provenance && (
           <ui.Tag tone="outline">{detail.provenance.source}</ui.Tag>
         )}
@@ -84,13 +98,13 @@ export function SkillDetailModal({
       {detail.error && <div className="bsm-banner bsm-banner-err" style={{ marginBottom: 10 }}>{detail.error}</div>}
       {detail.files.length > 1 && (
         <div className="bsm-field">
-          <span className="bsm-label">Files ({detail.files.length})</span>
+          <span className="bsm-label">{tr('filesCount', { count: detail.files.length })}</span>
           <div className="bsm-detail-meta" style={{ marginBottom: 0 }}>{detail.files.join(', ')}</div>
         </div>
       )}
       <div className="bsm-field" style={{ marginBottom: 0 }}>
-        <span className="bsm-label">Instructions</span>
-        <pre className="bsm-pre">{detail.body || '(empty body)'}</pre>
+        <span className="bsm-label">{tr('instructions')}</span>
+        <pre className="bsm-pre">{detail.body || tr('emptyBody')}</pre>
       </div>
     </ui.Modal>
   )
@@ -98,6 +112,7 @@ export function SkillDetailModal({
 
 export function CreateSkillModal({
   ui,
+  t,
   workspaces,
   defaultRootKey,
   defaultWorkspace,
@@ -105,12 +120,16 @@ export function CreateSkillModal({
   onCreated,
 }: {
   ui: DshPrimitives
+  /** The framework's `t` seat, handed down from the panel. */
+  t?: Translate
   workspaces: WorkspaceInfo[]
   defaultRootKey: 'dsh' | 'project-dsh'
   defaultWorkspace?: string
   onClose: () => void
   onCreated: (name: string) => void
 }) {
+  // A composition without a `t` seat (the tests) reads English.
+  const tr = useMemo(() => trOf(t), [t])
   const [rootKey, setRootKey] = useState<'dsh' | 'project-dsh'>(defaultRootKey)
   const [workspace, setWorkspace] = useState(defaultWorkspace ?? workspaces[0]?.path ?? '')
   const [name, setName] = useState('')
@@ -126,11 +145,11 @@ export function CreateSkillModal({
   const submit = async (): Promise<void> => {
     setError(null)
     if (!KEBAB_RE.test(name.trim())) {
-      setError('Skill name must be kebab-case (lowercase letters, digits, single dashes).')
+      setError(tr('errKebab'))
       return
     }
     if (!description.trim()) {
-      setError('Description is required.')
+      setError(tr('errDescription'))
       return
     }
     setBusy(true)
@@ -158,41 +177,41 @@ export function CreateSkillModal({
     <ui.Modal
       open
       onClose={onClose}
-      title="Create skill"
-      closeLabel="Close"
+      title={tr('createSkill')}
+      closeLabel={tr('close')}
       className="bsm-modal-wide"
       footer={(
         <div className="bsm-modal-footer">
-          <ui.Button variant="outline" onClick={onClose} disabled={busy}>Cancel</ui.Button>
+          <ui.Button variant="outline" onClick={onClose} disabled={busy}>{tr('cancel')}</ui.Button>
           <ui.Button variant="primary" onClick={() => void submit()} disabled={busy}>
-            {busy ? 'Creating…' : 'Create skill'}
+            {busy ? tr('creating') : tr('createSkill')}
           </ui.Button>
         </div>
       )}
     >
       {error && <div className="bsm-banner bsm-banner-err" style={{ marginBottom: 12 }}>{error}</div>}
       <div className="bsm-field">
-        <label className="bsm-label" htmlFor="bsm-create-root">Destination</label>
+        <label className="bsm-label" htmlFor="bsm-create-root">{tr('destination')}</label>
         <select
           id="bsm-create-root"
           className="bsm-select"
           value={rootKey}
           onChange={e => setRootKey(e.target.value as 'dsh' | 'project-dsh')}
         >
-          <option value="dsh">Global — ~/.bundsh/skills</option>
-          {workspaces.length > 0 && <option value="project-dsh">Project — .dsh/skills</option>}
+          <option value="dsh">{tr('destGlobal')}</option>
+          {workspaces.length > 0 && <option value="project-dsh">{tr('destProject')}</option>}
         </select>
       </div>
       {rootKey === 'project-dsh' && (
         <div className="bsm-field">
-          <label className="bsm-label" htmlFor="bsm-create-workspace">Workspace</label>
+          <label className="bsm-label" htmlFor="bsm-create-workspace">{tr('workspace')}</label>
           <select id="bsm-create-workspace" className="bsm-select" value={workspace || workspaces[0]?.path || ''} onChange={e => setWorkspace(e.target.value)}>
             {workspaces.map(w => <option key={w.path} value={w.path}>{w.label} ({w.path})</option>)}
           </select>
         </div>
       )}
       <div className="bsm-field">
-        <label className="bsm-label" htmlFor="bsm-create-name">Name (kebab-case)</label>
+        <label className="bsm-label" htmlFor="bsm-create-name">{tr('nameKebab')}</label>
         <input
           id="bsm-create-name"
           className="bsm-input"
@@ -200,14 +219,14 @@ export function CreateSkillModal({
           value={name}
           onChange={e => setName(e.target.value)}
         />
-        {!validName && <span className="bsm-skill-err">Use lowercase letters, digits, and single dashes.</span>}
+        {!validName && <span className="bsm-skill-err">{tr('kebabHint')}</span>}
       </div>
       <div className="bsm-field">
-        <label className="bsm-label" htmlFor="bsm-create-description">Description</label>
+        <label className="bsm-label" htmlFor="bsm-create-description">{tr('description')}</label>
         <input
           id="bsm-create-description"
           className="bsm-input"
-          placeholder="Short description telling the agent when to use this skill"
+          placeholder={tr('descPlaceholder')}
           value={description}
           onChange={e => setDescription(e.target.value)}
         />
@@ -215,19 +234,19 @@ export function CreateSkillModal({
       <div className="bsm-checkbox-row">
         <label className="bsm-check-label">
           <input type="checkbox" checked={modelInvocable} onChange={e => setModelInvocable(e.target.checked)} />
-          Model invocable
+          {tr('modelInvocable')}
         </label>
         <label className="bsm-check-label">
           <input type="checkbox" checked={userInvocable} onChange={e => setUserInvocable(e.target.checked)} />
-          User invocable (/name)
+          {tr('userInvocable')}
         </label>
       </div>
       <div className="bsm-field" style={{ marginBottom: 0 }}>
-        <label className="bsm-label" htmlFor="bsm-create-body">Instructions (Markdown)</label>
+        <label className="bsm-label" htmlFor="bsm-create-body">{tr('instructionsMd')}</label>
         <textarea
           id="bsm-create-body"
           className="bsm-textarea"
-          placeholder="# Instructions&#10;&#10;Explain what steps the agent should follow…"
+          placeholder={tr('bodyPlaceholder')}
           value={body}
           onChange={e => setBody(e.target.value)}
         />
@@ -238,6 +257,7 @@ export function CreateSkillModal({
 
 export function ImportSkillModal({
   ui,
+  t,
   workspaces,
   defaultRootKey,
   defaultWorkspace,
@@ -245,12 +265,16 @@ export function ImportSkillModal({
   onImported,
 }: {
   ui: DshPrimitives
+  /** The framework's `t` seat, handed down from the panel. */
+  t?: Translate
   workspaces: WorkspaceInfo[]
   defaultRootKey: 'dsh' | 'project-dsh'
   defaultWorkspace?: string
   onClose: () => void
   onImported: (name: string) => void
 }) {
+  // A composition without a `t` seat (the tests) reads English.
+  const tr = useMemo(() => trOf(t), [t])
   const [rootKey, setRootKey] = useState<'dsh' | 'project-dsh'>(defaultRootKey)
   const [workspace, setWorkspace] = useState(defaultWorkspace ?? workspaces[0]?.path ?? '')
   const [mode, setMode] = useState<'file' | 'folder' | 'zip'>('file')
@@ -281,7 +305,7 @@ export function ImportSkillModal({
 
   const submit = async (): Promise<void> => {
     if (files.length === 0) {
-      setError('Select a file, folder, or ZIP archive first.')
+      setError(tr('errSelectFile'))
       return
     }
     setBusy(true)
@@ -333,28 +357,28 @@ export function ImportSkillModal({
     <ui.Modal
       open
       onClose={onClose}
-      title="Import skill"
-      closeLabel="Close"
+      title={tr('importTitle')}
+      closeLabel={tr('close')}
       footer={(
         <div className="bsm-modal-footer">
-          <ui.Button variant="outline" onClick={onClose} disabled={busy}>Cancel</ui.Button>
+          <ui.Button variant="outline" onClick={onClose} disabled={busy}>{tr('cancel')}</ui.Button>
           <ui.Button variant="primary" onClick={() => void submit()} disabled={busy || files.length === 0}>
-            {busy ? 'Importing…' : 'Import'}
+            {busy ? tr('importing') : tr('importButton')}
           </ui.Button>
         </div>
       )}
     >
       {error && <div className="bsm-banner bsm-banner-err" style={{ marginBottom: 12 }}>{error}</div>}
       <div className="bsm-field">
-        <label className="bsm-label" htmlFor="bsm-import-root">Destination</label>
+        <label className="bsm-label" htmlFor="bsm-import-root">{tr('destination')}</label>
         <select id="bsm-import-root" className="bsm-select" value={rootKey} onChange={e => setRootKey(e.target.value as 'dsh' | 'project-dsh')}>
-          <option value="dsh">Global — ~/.bundsh/skills</option>
-          {workspaces.length > 0 && <option value="project-dsh">Project — .dsh/skills</option>}
+          <option value="dsh">{tr('destGlobal')}</option>
+          {workspaces.length > 0 && <option value="project-dsh">{tr('destProject')}</option>}
         </select>
       </div>
       {rootKey === 'project-dsh' && (
         <div className="bsm-field">
-          <label className="bsm-label" htmlFor="bsm-import-workspace">Workspace</label>
+          <label className="bsm-label" htmlFor="bsm-import-workspace">{tr('workspace')}</label>
           <select id="bsm-import-workspace" className="bsm-select" value={workspace || workspaces[0]?.path || ''} onChange={e => setWorkspace(e.target.value)}>
             {workspaces.map(w => <option key={w.path} value={w.path}>{w.label}</option>)}
           </select>
@@ -364,11 +388,11 @@ export function ImportSkillModal({
         <ui.SegmentedControl
           id="bsm-import-mode"
           value={mode}
-          label="Import format"
+          label={tr('importFormat')}
           options={[
             { value: 'file', label: 'SKILL.md' },
-            { value: 'folder', label: 'Folder' },
-            { value: 'zip', label: 'ZIP archive' },
+            { value: 'folder', label: tr('fmtFolder') },
+            { value: 'zip', label: tr('fmtZip') },
           ]}
           onChange={next => { setMode(next); setFiles([]); setError(null) }}
         />
@@ -376,15 +400,15 @@ export function ImportSkillModal({
       <div className="bsm-dropzone" onDragOver={e => e.preventDefault()} onDrop={onDrop}>
         <div>
           {files.length === 0
-            ? (mode === 'zip' ? 'Drop a .zip archive here or choose one below'
-              : mode === 'folder' ? 'Choose a skill folder containing SKILL.md'
-                : 'Drop a SKILL.md file here or choose one below')
-            : `${files.length} file(s) selected${files[0] ? ` — ${files[0].name}` : ''}`}
+            ? (mode === 'zip' ? tr('dropZip')
+              : mode === 'folder' ? tr('dropFolder')
+                : tr('dropFile'))
+            : tr('filesSelected', { count: files.length, first: files[0] ? ` (${files[0].name})` : '' })}
         </div>
         <input
           key={mode}
           type="file"
-          aria-label={mode === 'zip' ? 'ZIP archive' : mode === 'folder' ? 'Skill folder' : 'SKILL.md file'}
+          aria-label={mode === 'zip' ? tr('fmtZip') : mode === 'folder' ? tr('fmtFolder') : 'SKILL.md'}
           accept={mode === 'zip' ? '.zip,application/zip' : mode === 'file' ? '.md,text/markdown' : undefined}
           {...(mode === 'folder' ? { webkitdirectory: '', directory: '', multiple: true } as any : {})}
           onChange={onFileChange}
@@ -396,44 +420,49 @@ export function ImportSkillModal({
 
 export function PluginApprovalModal({
   ui,
+  t,
   preview,
   upgrade,
   onClose,
   onDecide,
 }: {
   ui: DshPrimitives
+  /** The framework's `t` seat, handed down from the panel. */
+  t?: Translate
   preview: PluginPreview | null
   upgrade?: boolean
   onClose: () => void
   onDecide: (mode: 'all' | 'text-only') => void
 }) {
+  // A composition without a `t` seat (the tests) reads English.
+  const tr = useMemo(() => trOf(t), [t])
   if (!preview) return null
   return (
     <ui.Modal
       open
       onClose={onClose}
-      title={upgrade ? `Approve update for ${preview.id}` : `Approve programs in ${preview.id}`}
-      closeLabel="Cancel"
+      title={upgrade ? tr('approveUpdate', { id: preview.id }) : tr('approvePrograms', { id: preview.id })}
+      closeLabel={tr('cancel')}
       tone="warning"
       className="bsm-modal-wide"
-      description={`Commit ${preview.commit.slice(0, 12)}. Hooks run with the session's shell permissions. MCP servers run without a sandbox and start with bundsh.`}
+      description={tr('approvalDesc', { hash: preview.commit.slice(0, 12) })}
       footer={(
         <div className="bsm-modal-footer">
-          <ui.Button variant="outline" onClick={onClose}>Cancel</ui.Button>
+          <ui.Button variant="outline" onClick={onClose}>{tr('cancel')}</ui.Button>
           {preview.skills.length > 0 && (
-            <ui.Button variant="outline" onClick={() => onDecide('text-only')}>Skills & commands only</ui.Button>
+            <ui.Button variant="outline" onClick={() => onDecide('text-only')}>{tr('skillsOnly')}</ui.Button>
           )}
-          <ui.Button variant="primary" onClick={() => onDecide('all')}>Allow everything</ui.Button>
+          <ui.Button variant="primary" onClick={() => onDecide('all')}>{tr('allowEverything')}</ui.Button>
         </div>
       )}
     >
       <div className="bsm-field" style={{ marginBottom: 0 }}>
-        <span className="bsm-label">Programs to approve</span>
+        <span className="bsm-label">{tr('programsToApprove')}</span>
         <pre className="bsm-pre">{preview.programs.join('\n')}</pre>
       </div>
       {preview.leftOut.length > 0 && (
         <div className="bsm-detail-meta" style={{ marginTop: 10 }}>
-          Not loaded: {preview.leftOut.join('; ')}
+          {tr('notLoaded', { list: preview.leftOut.join('; ') })}
         </div>
       )}
     </ui.Modal>
@@ -441,12 +470,14 @@ export function PluginApprovalModal({
 }
 
 /** The skills that a source has, with a checkbox each. */
-function SkillPicker({ ui, available, selected, onChange }: {
+function SkillPicker({ ui, t, available, selected, onChange }: {
   ui: DshPrimitives
+  t?: Translate
   available: { name: string; description: string }[]
   selected: Set<string>
   onChange: (next: Set<string>) => void
 }) {
+  const tr = trOf(t)
   const toggle = (name: string): void => {
     const next = new Set(selected)
     if (!next.delete(name)) next.add(name)
@@ -455,13 +486,13 @@ function SkillPicker({ ui, available, selected, onChange }: {
   return (
     <div className="bsm-field" style={{ marginBottom: 0 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span className="bsm-label">Select skills to install ({available.length} found)</span>
+        <span className="bsm-label">{tr('selectSkills', { count: available.length })}</span>
         <ui.Button
           variant="ghost"
           size="sm"
           onClick={() => onChange(selected.size === available.length ? new Set() : new Set(available.map(a => a.name)))}
         >
-          {selected.size === available.length ? 'Clear all' : 'Select all'}
+          {selected.size === available.length ? tr('clearAll') : tr('selectAll')}
         </ui.Button>
       </div>
       <div className="bsm-group" style={{ maxHeight: 260, overflowY: 'auto' }}>
@@ -487,13 +518,17 @@ const APP_ICONS: Record<string, string> = {
 }
 
 /** Add skills with `npx skills`: a source, then its skills and the apps that get a link. */
-export function AddNpxSkillsModal({ ui, workspace, onClose, onDone }: {
+export function AddNpxSkillsModal({ ui, t, workspace, onClose, onDone }: {
   ui: DshPrimitives
+  /** The framework's `t` seat, handed down from the panel. */
+  t?: Translate
   /** Install into this project. Without it, for all projects. */
   workspace?: WorkspaceInfo
   onClose: () => void
   onDone: (message: string, ok: boolean) => void
 }) {
+  // A composition without a `t` seat (the tests) reads English.
+  const tr = useMemo(() => trOf(t), [t])
   const [source, setSource] = useState('')
   const [found, setFound] = useState<NpxPreview | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -506,7 +541,7 @@ export function AddNpxSkillsModal({ ui, workspace, onClose, onDone }: {
   const submit = async (): Promise<void> => {
     const from = source.trim()
     if (!from) {
-      setError('Enter owner/repo, a Git URL, or a local folder path.')
+      setError(tr('errSource'))
       return
     }
     setBusy(true)
@@ -515,7 +550,7 @@ export function AddNpxSkillsModal({ ui, workspace, onClose, onDone }: {
       if (!found) {
         const next = await apiPost<NpxPreview>('/npx/preview', { ...place, source: from })
         if (next.available.length === 0) {
-          setError(`${from} has no skill that bundsh can read.${next.unusable.length > 0 ? ` Their names cannot be used: ${next.unusable.join(', ')}.` : ''}`)
+          setError(tr('errNoSkills', { source: from }) + (next.unusable.length > 0 ? tr('unusableNames', { list: next.unusable.join(', ') }) : ''))
           return
         }
         setFound(next)
@@ -525,10 +560,10 @@ export function AddNpxSkillsModal({ ui, workspace, onClose, onDone }: {
       const { installed, failed } = await apiPost<NpxAddResult>('/npx/add', { ...place, source: from, skills: [...selected], apps: [...apps] })
       const problems = failed.map(({ name, error: reason }) => `${name}: ${reason}`).join(' ')
       if (installed.length === 0) {
-        setError(problems || 'Nothing was installed.')
+        setError(problems || tr('nothingInstalled'))
         return
       }
-      onDone(`Installed ${installed.join(', ')} from ${from}.${problems ? ` Not everything worked. ${problems}` : ''}`, failed.length === 0)
+      onDone(tr('installedFrom', { list: installed.join(', '), source: from, left: problems.length > 0 ? ` ${tr('notAllWorked')} ${problems}` : '' }), failed.length === 0)
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -543,42 +578,42 @@ export function AddNpxSkillsModal({ ui, workspace, onClose, onDone }: {
     <ui.Modal
       open
       onClose={onClose}
-      title={workspace ? `Add skills to ${workspace.label}` : 'Add skills for all projects'}
-      closeLabel="Cancel"
+      title={workspace ? tr('addSkillsTo', { name: workspace.label }) : tr('addSkillsAll')}
+      closeLabel={tr('cancel')}
       footer={(
         <div className="bsm-modal-footer">
-          <ui.Button variant="outline" onClick={onClose} disabled={busy}>Cancel</ui.Button>
-          {found && <ui.Button variant="outline" onClick={() => { setFound(null); setError(null) }} disabled={busy}>Back</ui.Button>}
+          <ui.Button variant="outline" onClick={onClose} disabled={busy}>{tr('cancel')}</ui.Button>
+          {found && <ui.Button variant="outline" onClick={() => { setFound(null); setError(null) }} disabled={busy}>{tr('back')}</ui.Button>}
           <ui.Button variant="primary" onClick={() => void submit()} disabled={busy || (found !== null && selected.size === 0)}>
-            {busy ? (found ? 'Installing…' : 'Loading…') : found ? `Install (${selected.size})` : 'Fetch skills'}
+            {busy ? (found ? tr('installing') : tr('loading')) : found ? tr('installCount', { count: selected.size }) : tr('fetchSkills')}
           </ui.Button>
         </div>
       )}
     >
       {error && <div className="bsm-banner bsm-banner-err" style={{ marginBottom: 12 }}>{error}</div>}
       <div className="bsm-field">
-        <label className="bsm-label" htmlFor="bsm-npx-source">Source (owner/repo, Git URL, or local folder)</label>
+        <label className="bsm-label" htmlFor="bsm-npx-source">{tr('sourceLabel')}</label>
         <input
           id="bsm-npx-source"
           className="bsm-input"
-          placeholder="owner/repo or ~/path/to/skills"
+          placeholder={tr('npxSourcePlaceholder')}
           value={source}
           disabled={busy || found !== null}
           onChange={e => setSource(e.target.value)}
         />
         <span className="bsm-settings-desc">
-          The same as npx skills add. A skill is instructions that your agents follow, so add only from authors that you trust.
+          {tr('npxTrustNote')}
         </span>
       </div>
       {found && (
         <>
-          <SkillPicker ui={ui} available={found.available} selected={selected} onChange={setSelected} />
-          {found.unusable.length > 0 && <div className="bsm-settings-desc">Left out, as bundsh cannot read their names: {found.unusable.join(', ')}</div>}
+          <SkillPicker ui={ui} t={t} available={found.available} selected={selected} onChange={setSelected} />
+          {found.unusable.length > 0 && <div className="bsm-settings-desc">{tr('leftOutNames', { list: found.unusable.join(', ') })}</div>}
           <div className="bsm-field" style={{ margin: '12px 0 0' }}>
-            <span className="bsm-label">Apps</span>
+            <span className="bsm-label">{tr('apps')}</span>
             <span className="bsm-settings-desc">
-              Skills go into {folder}, which bundsh reads{sharing.length > 0 ? `, and so do ${sharing.map(app => app.name).join(', ')}` : ''}.
-              {linked.length > 0 ? ' These need a link. Choose those that should have the skills too:' : ''}
+              {tr('skillsInto', { folder, sharing: sharing.length > 0 ? tr('sharingToo', { list: sharing.map(app => app.name).join(', ') }) : '' })}
+              {linked.length > 0 ? ` ${tr('needLinks')}` : ''}
             </span>
             <div className="bsm-checkbox-row" style={{ margin: 0 }}>
               {linked.map(app => (
@@ -607,13 +642,18 @@ export function AddNpxSkillsModal({ ui, workspace, onClose, onDone }: {
 
 export function AddRepoSkillsModal({
   ui,
+  t,
   onClose,
   onDone,
 }: {
   ui: DshPrimitives
+  /** The framework's `t` seat, handed down from the panel. */
+  t?: Translate
   onClose: () => void
   onDone: (message: string) => void
 }) {
+  // A composition without a `t` seat (the tests) reads English.
+  const tr = useMemo(() => trOf(t), [t])
   const [source, setSource] = useState('')
   const [available, setAvailable] = useState<{ name: string; description: string }[] | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -622,7 +662,7 @@ export function AddRepoSkillsModal({
 
   const submit = async (): Promise<void> => {
     if (!source.trim()) {
-      setError('Enter owner/repo, a Git URL, or a local folder path.')
+      setError(tr('errSource'))
       return
     }
     setBusy(true)
@@ -647,8 +687,8 @@ export function AddRepoSkillsModal({
         setError(failed.map(f => `${f.name}: ${f.error ?? f.status}`).join('; '))
         return
       }
-      const suffix = failed.length > 0 ? ` Failed: ${failed.map(f => `${f.name} (${f.error ?? f.status})`).join('; ')}.` : ''
-      onDone(`Installed ${ok} skill(s) from ${source.trim()} (${res.commit.slice(0, 12)}).${suffix}`)
+      const suffix = failed.length > 0 ? ` ${tr('failedList', { list: failed.map(f => `${f.name} (${f.error ?? f.status})`).join('; ') })}.` : ''
+      onDone(tr('repoInstalled', { ok, source: source.trim(), commit: res.commit.slice(0, 12), left: suffix }))
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -661,31 +701,31 @@ export function AddRepoSkillsModal({
     <ui.Modal
       open
       onClose={onClose}
-      title="Add skills from Git or folder"
-      closeLabel="Cancel"
+      title={tr('addRepoTitle')}
+      closeLabel={tr('cancel')}
       footer={(
         <div className="bsm-modal-footer">
-          <ui.Button variant="outline" onClick={onClose} disabled={busy}>Cancel</ui.Button>
+          <ui.Button variant="outline" onClick={onClose} disabled={busy}>{tr('cancel')}</ui.Button>
           <ui.Button variant="primary" onClick={() => void submit()} disabled={busy || (available !== null && selected.size === 0)}>
-            {busy ? 'Loading…' : available ? `Install (${selected.size})` : 'Fetch skills'}
+            {busy ? tr('loading') : available ? tr('installCount', { count: selected.size }) : tr('fetchSkills')}
           </ui.Button>
         </div>
       )}
     >
       {error && <div className="bsm-banner bsm-banner-err" style={{ marginBottom: 12 }}>{error}</div>}
       <div className="bsm-field">
-        <label className="bsm-label" htmlFor="bsm-repo-source">Source (owner/repo, Git URL, or local folder)</label>
+        <label className="bsm-label" htmlFor="bsm-repo-source">{tr('sourceLabel')}</label>
         <input
           id="bsm-repo-source"
           className="bsm-input"
-          placeholder="owner/repo or /path/to/skills"
+          placeholder={tr('repoSourcePlaceholder')}
           value={source}
           disabled={available !== null}
           onChange={e => setSource(e.target.value)}
         />
       </div>
       {available && (
-        <SkillPicker ui={ui} available={available} selected={selected} onChange={setSelected} />
+        <SkillPicker ui={ui} t={t} available={available} selected={selected} onChange={setSelected} />
       )}
     </ui.Modal>
   )

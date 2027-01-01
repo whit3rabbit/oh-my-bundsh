@@ -1,8 +1,10 @@
 /** The sign-in panel for a provider that signs in with a subscription. */
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ProviderCatalogEntry } from '../types.ts'
 import type { DshPrimitives } from './dsh-types.ts'
+import { hostText, termsText } from './host-text.ts'
+import { trOf, type Translate } from './locales.ts'
 import {
   answerAttempt,
   cancelAttempt,
@@ -16,6 +18,8 @@ import {
 
 export interface OAuthSignInProps {
   readonly ui: DshPrimitives
+  /** The framework's `t` seat, handed down from the page. */
+  readonly t?: Translate
   readonly entry: ProviderCatalogEntry
   /** Which grants exist right now, to show this provider's state. */
   readonly status: GrantStatus
@@ -30,8 +34,9 @@ export interface OAuthSignInProps {
 const messageOf = (cause: unknown): string => cause instanceof Error ? cause.message : String(cause)
 
 /** Nothing starts, and nothing is stored, before the terms note is accepted. */
-export function OAuthSignIn({ ui, entry, status, saved, onChanged, onActive }: OAuthSignInProps) {
-  const promptId = useId()
+export function OAuthSignIn({ ui, t, entry, status, saved, onChanged, onActive }: OAuthSignInProps) {
+  // A composition without a `t` seat (the tests) reads English.
+  const tr = useMemo(() => trOf(t), [t])
   const oauth = entry.oauth
   const [accepted, setAccepted] = useState(false)
   const [attempt, setAttempt] = useState<AttemptState | undefined>()
@@ -49,6 +54,8 @@ export function OAuthSignIn({ ui, entry, status, saved, onChanged, onActive }: O
     gone.current = controller
     return () => controller.abort()
   }, [])
+
+  const promptId = useId()
   const active = starting || attempt?.outcome === 'running'
   useEffect(() => { onActive?.(active) }, [active, onActive])
 
@@ -77,7 +84,7 @@ export function OAuthSignIn({ ui, entry, status, saved, onChanged, onActive }: O
         if (signal.aborted) return
         if (last === undefined) {
           setAttempt(undefined)
-          setError('bundsh no longer knows this sign-in. Start it again.')
+          setError(tr('signInLost'))
         }
       } finally {
         signal.removeEventListener('abort', leave)
@@ -135,12 +142,12 @@ export function OAuthSignIn({ ui, entry, status, saved, onChanged, onActive }: O
   return (
     <div className="bpv-field bpv-oauth">
       <div className="bpv-field-head">
-        <span className="bpv-label">Subscription sign-in</span>
-        {signedIn && <span className="bpv-badge bpv-badge-ok">Signed in</span>}
+        <span className="bpv-label">{tr('subscriptionLabel')}</span>
+        {signedIn && <span className="bpv-badge bpv-badge-ok">{tr('badgeSignedIn')}</span>}
       </div>
 
       <div className="bpv-banner bpv-banner-warn bpv-tos">
-        <p>{oauth.tosNote}</p>
+        <p>{termsText(entry.provider, oauth.tosNote, tr)}</p>
         <label className="bpv-tos-accept">
           <input
             type="checkbox"
@@ -148,19 +155,22 @@ export function OAuthSignIn({ ui, entry, status, saved, onChanged, onActive }: O
             disabled={running}
             onChange={(e) => { setAccepted(e.target.checked) }}
           />
-          {' '}I understand, and I accept that risk.
+          {' '}{tr('tosAccept')}
         </label>
       </div>
 
       {signedIn && (grant.account || grant.plan) && (
         <p className="bpv-hint">
-          Signed in{grant.account ? ` as ${grant.account}` : ''}{grant.plan ? ` (${grant.plan})` : ''}.
+          {tr('signedInStatus', {
+            account: grant.account ? tr('asAccount', { account: grant.account }) : '',
+            plan: grant.plan ? tr('planSuffix', { plan: grant.plan }) : '',
+          })}
         </p>
       )}
 
       {!running && (
         <ui.Button variant="outline" size="sm" type="button" disabled={!accepted || starting} onClick={() => void begin()}>
-          {starting ? 'Starting…' : signedIn ? 'Sign in again' : 'Start sign-in'}
+          {starting ? tr('starting') : signedIn ? tr('signInAgain') : tr('startSignIn')}
         </ui.Button>
       )}
 
@@ -172,19 +182,19 @@ export function OAuthSignIn({ ui, entry, status, saved, onChanged, onActive }: O
             aria-expanded={pasting}
             onClick={() => setPasting(open => !open)}
           >
-            <span>{pasting ? '▾' : '▸'} Use a saved credential</span>
+            <span>{pasting ? '▾' : '▸'} {tr('useSaved')}</span>
           </button>
           {pasting && (
             <>
               <p className="bpv-hint">
-                {oauth.importHint} bundsh reads no other program's keychain, so a keychain entry is something you copy and paste here.
+                {hostText(oauth.importHint, tr)} {tr('importNote')}
               </p>
               <div className="bpv-model-add">
                 <input
                   className="bpv-input bpv-input-sm"
                   type="password"
-                  aria-label="Token or credential"
-                  placeholder="Paste token or credential"
+                  aria-label={tr('tokenAria')}
+                  placeholder={tr('pastePlaceholder')}
                   value={pasted}
                   autoComplete="off"
                   spellCheck={false}
@@ -194,7 +204,7 @@ export function OAuthSignIn({ ui, entry, status, saved, onChanged, onActive }: O
                   }}
                 />
                 <ui.Button variant="outline" size="sm" type="button" disabled={!accepted || pasted.trim() === '' || importing} onClick={() => void bring()}>
-                  {importing ? 'Checking…' : 'Use it'}
+                  {importing ? tr('checking') : tr('useIt')}
                 </ui.Button>
               </div>
             </>
@@ -206,17 +216,17 @@ export function OAuthSignIn({ ui, entry, status, saved, onChanged, onActive }: O
         <div className="bpv-oauth-run">
           {attempt.notices.map((notice, index) => (
             <p key={index} className="bpv-hint">
-              {notice.message}
+              {hostText(notice.message, tr)}
               {notice.url !== undefined && (
-                <> <a className="bpv-link" href={notice.url} target="_blank" rel="noreferrer">Open the page ↗</a>
-                  {notice.code !== undefined && <span> and enter <code className="bpv-oauth-code">{notice.code}</code></span>}
+                <> <a className="bpv-link" href={notice.url} target="_blank" rel="noreferrer">{tr('openPage')}</a>
+                  {notice.code !== undefined && <span>{tr('andEnter')}<code className="bpv-oauth-code">{notice.code}</code></span>}
                 </>
               )}
             </p>
           ))}
           {attempt.prompt !== undefined && (
             <div className="bpv-oauth-prompt">
-              <p className="bpv-hint" id={promptId}>{attempt.prompt.message}</p>
+              <p className="bpv-hint" id={promptId}>{hostText(attempt.prompt.message, tr)}</p>
               {attempt.prompt.kind === 'select' && attempt.prompt.options !== undefined ? (
                 attempt.prompt.options.map(option => (
                   <ui.Button key={option.id} variant="outline" size="sm" type="button" onClick={() => void reply(attempt.id, option.id)}>
@@ -238,7 +248,7 @@ export function OAuthSignIn({ ui, entry, status, saved, onChanged, onActive }: O
                       if (e.key === 'Enter') { e.preventDefault(); void reply(attempt.id, answer) }
                     }}
                   />
-                  <ui.Button variant="outline" size="sm" type="button" disabled={answer.trim() === ''} onClick={() => void reply(attempt.id, answer)}>Send</ui.Button>
+                  <ui.Button variant="outline" size="sm" type="button" disabled={answer.trim() === ''} onClick={() => void reply(attempt.id, answer)}>{tr('send')}</ui.Button>
                 </div>
               )}
             </div>
@@ -246,22 +256,22 @@ export function OAuthSignIn({ ui, entry, status, saved, onChanged, onActive }: O
           {done && (
             <div className={`bpv-banner ${attempt.outcome === 'authorized' ? 'bpv-banner-ok' : 'bpv-banner-err'}`}>
               {attempt.outcome === 'authorized'
-                ? saved ? 'Signed in.' : 'Signed in. Click Save below to use its models.'
+                ? saved ? tr('signedInDone') : tr('signedInSave')
                 : attempt.outcome === 'cancelled'
-                  ? 'The sign-in was cancelled.'
-                  : attempt.error ?? 'The sign-in failed.'}
+                  ? tr('signInCancelled')
+                  : attempt.error === undefined ? tr('signInFailed') : hostText(attempt.error, tr)}
             </div>
           )}
           {!done && (
-            <ui.Button variant="ghost" size="sm" type="button" onClick={() => void stop(attempt.id)}>Cancel sign-in</ui.Button>
+            <ui.Button variant="ghost" size="sm" type="button" onClick={() => void stop(attempt.id)}>{tr('cancelSignIn')}</ui.Button>
           )}
         </div>
       )}
 
-      {error !== undefined && <div className="bpv-banner bpv-banner-err">{error}</div>}
+      {error !== undefined && <div className="bpv-banner bpv-banner-err">{hostText(error, tr)}</div>}
 
       {signedIn && !running && (
-        <ui.Button variant="ghost" size="sm" type="button" onClick={() => void forget()}>Sign out</ui.Button>
+        <ui.Button variant="ghost" size="sm" type="button" onClick={() => void forget()}>{tr('signOut')}</ui.Button>
       )}
     </div>
   )

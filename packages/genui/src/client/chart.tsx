@@ -2,10 +2,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Json } from '../vendor/types.ts'
 import css from './Card.module.css'
+import { type Key } from './locales.ts'
 import { compact, list, MAX_ROWS, num, shown, str } from './values.ts'
 
 type Row = Record<string, Json>
-interface Data { rows: Row[]; x: string; series: string[]; cut: string[] }
+interface Data { rows: Row[]; x: string; series: string[]; cut: { rows?: number; series?: number } }
+type Translate = (key: Key, params?: Record<string, string | number>) => string
 
 /** As many colors as can be told apart, in an order that was checked for color blindness. */
 const MAX_SERIES = 8
@@ -31,7 +33,10 @@ function read(props: Record<string, Json>): Data {
   const series = [...new Set(named.length > 0 ? named : keys.filter(key => key !== x && rows.some(row => num(row[key]) !== undefined)))]
   return {
     rows, x, series: series.slice(0, MAX_SERIES),
-    cut: [...all.length > rows.length ? [`${all.length - rows.length} more rows`] : [], ...series.length > MAX_SERIES ? [`${series.length - MAX_SERIES} more series`] : []],
+    cut: {
+      ...(all.length > rows.length ? { rows: all.length - rows.length } : {}),
+      ...(series.length > MAX_SERIES ? { series: series.length - MAX_SERIES } : {}),
+    },
   }
 }
 
@@ -49,7 +54,7 @@ export function ticks(low: number, high: number): number[] {
 
 interface Tip { x: number; y: number; title: string; lines: { color: string; text: string }[] }
 
-export function Chart({ props }: { props: Record<string, Json> }): ReactNode {
+export function Chart({ props, t }: { props: Record<string, Json>; t: Translate }): ReactNode {
   const data = read(props)
   const [tip, setTip] = useState<Tip | null>(null)
   // Drawn as wide as it is shown. A scaled picture would have text that is too small to read in a narrow column.
@@ -65,16 +70,16 @@ export function Chart({ props }: { props: Record<string, Json> }): ReactNode {
   const format = str(props.format)
   const round = type === 'pie' || type === 'donut'
   const height = Math.min(Math.max(num(props.height) ?? 220, 120), 400)
-  if (data.rows.length === 0 || data.series.length === 0) return <div ref={frame} className={css.caption}>This chart has no data.</div>
+  if (data.rows.length === 0 || data.series.length === 0) return <div ref={frame} className={css.caption}>{t('chartEmpty')}</div>
   return (
     <div ref={frame} className={css.chart} onPointerLeave={() => { setTip(null) }}>
       {round
-        ? <Pie data={data} donut={type === 'donut'} format={format} />
+        ? <Pie data={data} donut={type === 'donut'} format={format} t={t} />
         : (
             <>
               {data.series.length > 1 && <Legend names={data.series} />}
               <div className={css.plot}>
-                <Plot type={type} data={data} format={format} stacked={props.stacked === true} width={width} height={height} onTip={setTip} />
+                <Plot type={type} data={data} format={format} stacked={props.stacked === true} width={width} height={height} onTip={setTip} t={t} />
                 {tip !== null && (
                   <div className={css.tip} style={{ left: `${tip.x / width * 100}%`, top: `${tip.y / height * 100}%`, transform: `translate(${tip.x > width / 2 ? '-100%' : '0'}, -50%)` }}>
                     <strong>{tip.title}</strong>
@@ -84,7 +89,13 @@ export function Chart({ props }: { props: Record<string, Json> }): ReactNode {
               </div>
             </>
           )}
-      {data.cut.length > 0 && <div className={css.caption}>{data.cut.join(' and ')} are not shown.</div>}
+      {(data.cut.rows !== undefined || data.cut.series !== undefined) && (
+        <div className={css.caption}>
+          {data.cut.rows !== undefined && data.cut.series !== undefined
+            ? t('cutBoth', { rows: data.cut.rows, series: data.cut.series })
+            : data.cut.rows !== undefined ? t('cutRows', { count: data.cut.rows }) : t('cutSeries', { count: data.cut.series ?? 0 })}
+        </div>
+      )}
       <table className={css.hidden}>
         <thead><tr>{[data.x, ...data.series].map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
         <tbody>{data.rows.map((row, index) => <tr key={index}>{[data.x, ...data.series].map(name => <td key={name}>{shown(row[name])}</td>)}</tr>)}</tbody>
@@ -97,7 +108,7 @@ function Legend({ names }: { names: string[] }): ReactNode {
   return <div className={css.legend}>{names.map((name, index) => <span key={name}><i className={css.key} style={{ background: color(index) }} />{clip(name, 40)}</span>)}</div>
 }
 
-function Plot({ type, data: { rows, x, series }, format, stacked: wanted, width: total, height, onTip }: { type: string; data: Data; format: string; stacked: boolean; width: number; height: number; onTip: (tip: Tip | null) => void }): ReactNode {
+function Plot({ type, data: { rows, x, series }, format, stacked: wanted, width: total, height, onTip, t }: { type: string; data: Data; format: string; stacked: boolean; width: number; height: number; onTip: (tip: Tip | null) => void; t: Translate }): ReactNode {
   const inner = total - LEFT - RIGHT
   const scatter = type === 'scatter'
   const bars = type !== 'line' && type !== 'area' && !scatter
@@ -141,7 +152,8 @@ function Plot({ type, data: { rows, x, series }, format, stacked: wanted, width:
   const slot = Math.min(24, (band * 0.7 - (stacked ? 0 : 2 * (series.length - 1))) / (stacked ? 1 : series.length))
 
   return (
-    <svg viewBox={`0 0 ${total} ${height}`} role="img" aria-label={`${bars ? 'Bar' : scatter ? 'Scatter' : type === 'area' ? 'Area' : 'Line'} chart of ${clip(series.join(', '), 120)} by ${clip(x, 60)}`}>
+    <svg viewBox={`0 0 ${total} ${height}`} role="img"
+      aria-label={t(bars ? 'barChartAria' : scatter ? 'scatterChartAria' : type === 'area' ? 'areaChartAria' : 'lineChartAria', { series: clip(series.join(', '), 120), x: clip(x, 60) })}>
       {scale.map(at => (
         <g key={at}>
           <line x1={LEFT} x2={total - RIGHT} y1={y(at)} y2={y(at)} className={at === 0 ? css.axis : css.gridline} />
@@ -198,15 +210,15 @@ function shape(series: number, x: number, y: number): string {
   return `M${x - 5},${y}a5,5 0 1,0 10,0a5,5 0 1,0 -10,0Z`
 }
 
-function Pie({ data: { rows, x, series }, donut, format }: { data: Data; donut: boolean; format: string }): ReactNode {
+function Pie({ data: { rows, x, series }, donut, format, t }: { data: Data; donut: boolean; format: string; t: Translate }): ReactNode {
   const all = rows.flatMap((row) => {
     const size = num(row[series[0]!])
     return size !== undefined && size > 0 ? [{ name: shown(row[x]), size }] : []
   })
   // More parts than colors: the last ones become one.
-  const parts = all.length <= MAX_SERIES ? all : [...all.slice(0, MAX_SERIES - 1), { name: `Other (${all.length - MAX_SERIES + 1})`, size: all.slice(MAX_SERIES - 1).reduce((sum, part) => sum + part.size, 0) }]
+  const parts = all.length <= MAX_SERIES ? all : [...all.slice(0, MAX_SERIES - 1), { name: t('otherSlices', { count: all.length - MAX_SERIES + 1 }), size: all.slice(MAX_SERIES - 1).reduce((sum, part) => sum + part.size, 0) }]
   const total = parts.reduce((sum, part) => sum + part.size, 0)
-  if (total === 0) return <div className={css.caption}>This chart has no data.</div>
+  if (total === 0) return <div className={css.caption}>{t('chartEmpty')}</div>
   const share = (size: number): string => `${(size / total * 100).toFixed(size / total < 0.1 ? 1 : 0)}%`
   // A circle whose outline is as long as 100, and as wide as the ring.
   const [radius, width] = donut ? [38, 20] : [25, 50]
@@ -214,7 +226,7 @@ function Pie({ data: { rows, x, series }, donut, format }: { data: Data; donut: 
   let start = 0
   return (
     <div className={css.pie}>
-      <svg viewBox="0 0 100 100" role="img" aria-label={`${donut ? 'Donut' : 'Pie'} chart of ${clip(series[0]!, 60)} by ${clip(x, 60)}`}>
+      <svg viewBox="0 0 100 100" role="img" aria-label={t(donut ? 'donutChartAria' : 'pieChartAria', { series: clip(series[0]!, 60), x: clip(x, 60) })}>
         {parts.map((part, index) => {
           const length = part.size / total * around
           const gap = parts.length > 1 ? Math.min(1, length / 2) : 0

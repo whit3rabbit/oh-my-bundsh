@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Routes intelligentes",
+    "description": "Regroupe des modèles de plusieurs fournisseurs dans une route. Elle en choisit un selon l’exigence de chaque message et passe au suivant quand un modèle échoue. Rien ne change tant que vous n’avez pas créé de route."
+  }
+}

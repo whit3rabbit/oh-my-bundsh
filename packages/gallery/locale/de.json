@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Plugin-Galerie",
+    "description": "Zeigt diese Liste, mit einem Bild und einem Schalter für jedes Plugin. Das Ausschalten verbirgt nur die Liste, nicht die Plugins. Um sie zurückzuholen, führe bundsh plugin enable gallery in einem Terminal aus."
+  }
+}

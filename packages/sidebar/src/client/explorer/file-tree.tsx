@@ -80,7 +80,7 @@ import { createPortal } from 'react-dom'
 import { SiCursor, SiZedindustries } from 'react-icons/si'
 import { VscFolderOpened, VscLinkExternal, VscPin, VscPinned } from 'react-icons/vsc'
 import { FS_TREES_MAX_PATHS } from '../../shared/fs-batch.ts'
-import { t } from '../locales/index.ts'
+import { localeSignature, t } from '../locales/index.ts'
 import { api, archiveBuild, archiveDownloadUrl, archiveStatus, downloadUrl, SidebarApiError } from '../shell/api.ts'
 import { IconUploadOutline16, IconVscode16 } from '../shell/icons.tsx'
 import { isLikelyImeKey } from '../shell/ime-guard.ts'
@@ -395,6 +395,8 @@ function RowMenuButton(props: { path: string, isDir: boolean, actions: RowAction
  *  memo() actually bails out.
  */
 interface FileRowProps {
+  /** The language of the page: a memoized row draws its words again only for a prop that changed. */
+  localeRevision: string
   entry: FsEntry
   depth: number
   /** This row is the tree's one Tab stop. */
@@ -541,6 +543,8 @@ const FileRow = memo((props: FileRowProps): ReactNode => {
 
 /** One directory row's props (same stability rules as {@link FileRowProps}). */
 interface DirRowProps {
+  /** Same as {@link FileRowProps.localeRevision}. */
+  localeRevision: string
   entry: FsEntry
   /**
    * The fold chain this row renders: `[entry]` for an ordinary directory, or
@@ -657,6 +661,8 @@ const DirRow = memo((props: DirRowProps): ReactNode => {
  * flash, apps) must not re-resolve its glyph either.
  */
 interface RootRowProps {
+  /** Same as {@link FileRowProps.localeRevision}. */
+  localeRevision: string
   path: string
   /** Same contract as {@link FileRowProps.tabStop}. */
   tabStop: boolean
@@ -3136,6 +3142,7 @@ export function FileTree(props: {
             return (
               <div key={entry.path}>
                 <DirRow
+                  localeRevision={localeSignature()}
                   entry={entry}
                   chain={chain}
                   depth={depth}
@@ -3160,6 +3167,7 @@ export function FileTree(props: {
           const git = gitStatus.statusOf(entry.path)
           return (
             <FileRow
+              localeRevision={localeSignature()}
               key={entry.path}
               entry={entry}
               depth={depth}
@@ -3253,6 +3261,7 @@ export function FileTree(props: {
                 }}
               >
                 <RootRow
+                  localeRevision={localeSignature()}
                   path={root}
                   tabStop={tabStop === root}
                   iconsVersion={iconsVersion}

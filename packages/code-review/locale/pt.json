@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Revisão de código",
+    "description": "Digite /review para que um segundo agente leia suas alterações e informe os problemas: ele não pode editar seus arquivos, e nada é corrigido até você pedir."
+  }
+}

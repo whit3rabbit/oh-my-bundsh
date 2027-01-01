@@ -17,10 +17,10 @@ export function temp(): string {
 }
 afterAll(() => { for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) })
 
-/** A user who has never run bundsh, without the tester's own harness settings. Also without their Herdr terminal, which bundsh would report to. */
+/** A user who has never run bundsh, without the tester's own harness settings. Also without their Herdr terminal, which bundsh would report to. The language is pinned, so the launcher's words stay the same on every computer. */
 export function freshEnv(extra: Record<string, string> = {}): Record<string, string | undefined> {
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:DSH_|BUNDSH_|DEEPSEEK_|HERDR_|HC_|no_proxy$)/iu.test(key)))
-  return { ...inherited, BUNDSH_HOME: temp(), BUNDSH_DSH_BIN: engine, ...extra }
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:DSH_|BUNDSH_|DEEPSEEK_|HERDR_|HC_|no_proxy$|LANG$|LC_ALL$|LC_MESSAGES$)/iu.test(key)))
+  return { ...inherited, LANG: 'en', BUNDSH_HOME: temp(), BUNDSH_DSH_BIN: engine, ...extra }
 }
 
 export interface App {

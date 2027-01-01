@@ -43,6 +43,21 @@
   min-width: 0;
 }
 
+/* The host gives every tab the same width, which breaks longer words, such as the German ones, in a narrow column. */
+.toolbar [role='tablist'] {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.toolbar [role='tab'] {
+  flex: 1 0 auto;
+  justify-content: center;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
 .refresh {
   flex: none;
   display: inline-flex;
