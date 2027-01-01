@@ -59,6 +59,7 @@ import {
   webTerminals,
 
 } from './terminal-client.ts'
+import { screenReaderMode, type ShortcutRow, type ShortcutsFace, TERMINAL, terminalLabel } from './terminal-access.ts'
 import { terminalClipboardKey } from './terminal-clipboard.ts'
 import css from './terminal.module.css'
 import '@xterm/xterm/css/xterm.css'
@@ -99,6 +100,12 @@ export function TerminalBottomView({ ctx, scope, tab, visible }: TerminalBottomP
     useCallback(() => model?.state.getSnapshot(), [model]),
   )
   const scheme = useSyncExternalStore(subscribeColorScheme, isDarkScheme)
+
+  const shortcuts = useMemo(() => ctx.get('shortcuts', false) as unknown as ShortcutsFace | undefined, [ctx])
+  const rows = useSyncExternalStore(
+    useMemo(() => (callback: () => void) => shortcuts?.catalog.subscribe(callback) ?? (() => {}), [shortcuts]),
+    useCallback(() => shortcuts?.catalog.getSnapshot() ?? NO_ROWS, [shortcuts]),
+  )
 
   // The DOM lifetime only — the detach leaves the shell running. The app's
   // own teardown for the process is the descriptor's `onClose`.
@@ -176,7 +183,7 @@ export function TerminalBottomView({ ctx, scope, tab, visible }: TerminalBottomP
         />
       )}
       {state.info !== undefined && !missing && (
-        <TerminalScreen model={model} state={state} visible={visible} scheme={scheme} label={t('terminal')} />
+        <TerminalScreen model={model} state={state} visible={visible} scheme={scheme} label={terminalLabel(t('terminal'), rows)} />
       )}
       {state.error !== undefined && state.issue === undefined && (
         <ErrorBlock message={`${t('terminalError')}: ${state.error}`} />
@@ -184,6 +191,9 @@ export function TerminalBottomView({ ctx, scope, tab, visible }: TerminalBottomP
     </section>
   )
 }
+
+/** One value, because React compares snapshots by identity. */
+const NO_ROWS: readonly ShortcutRow[] = []
 
 /** The one-line status for a view whose screen is not worth showing yet. */
 function statusOf(state: HostTerminalViewState): string | undefined {
@@ -229,11 +239,12 @@ function TerminalScreen({ model, state, visible, scheme, label }: TerminalScreen
   const emulator = useRef<Terminal | undefined>(undefined)
   const fit = useRef<FitAddon | undefined>(undefined)
   const lastRevision = useRef(0)
+  const spoken = useSyncExternalStore(screenReaderMode.subscribe, screenReaderMode.getSnapshot)
   // Read inside the xterm effects without re-creating the emulator on every
   // snapshot: the emulator is bound to the MODEL, the live flags are read
   // through this ref (the host's own terminal body does exactly this).
-  const current = useRef({ state, visible })
-  current.current = { state, visible }
+  const current = useRef({ state, visible, spoken })
+  current.current = { state, visible, spoken }
 
   useLayoutEffect(() => {
     const node = element.current
@@ -247,6 +258,7 @@ function TerminalScreen({ model, state, visible, scheme, label }: TerminalScreen
       minimumContrastRatio: 4.5,
       cursorBlink: true,
       scrollback: current.current.state.environment?.scrollback ?? 0,
+      screenReaderMode: current.current.spoken,
     })
     const addon = new FitAddon()
     xterm.loadAddon(addon)
@@ -284,6 +296,11 @@ function TerminalScreen({ model, state, visible, scheme, label }: TerminalScreen
   useEffect(() => {
     emulator.current?.textarea?.setAttribute('aria-label', label)
   }, [label])
+
+  useEffect(() => {
+    if (emulator.current !== undefined)
+      emulator.current.options.screenReaderMode = spoken
+  }, [spoken, model])
 
   // xterm takes concrete colors, so they are read off the screen element the
   // stylesheet paints from tokens (the bridge theme.ts documents). A scheme
@@ -352,7 +369,7 @@ function TerminalScreen({ model, state, visible, scheme, label }: TerminalScreen
       emulator.current?.focus()
   }, [visible, writable])
 
-  return <div className={css.screen} ref={element} />
+  return <div className={css.screen} {...{ [TERMINAL]: '' }} ref={element} />
 }
 
 /**

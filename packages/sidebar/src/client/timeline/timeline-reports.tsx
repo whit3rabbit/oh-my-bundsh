@@ -25,7 +25,7 @@ import clsx from 'clsx'
  */
 import { Fragment, useMemo, useState } from 'react'
 import { isZh, t } from '../locales/index.ts'
-import { ActionButton, Chip, EmptyState, Notice, StatusBadge } from '../ui/index.ts'
+import { ActionButton, Chip, EmptyState, Notice, StatusBadge, Tip } from '../ui/index.ts'
 import {
   buildChronicleModel,
 
@@ -364,27 +364,28 @@ export function TimelineReports({
                   {correlatedTasks.slice(0, 2).map((ev, idx) => (
                     <Fragment key={`${ev.treeId}:${ev.taskId}`}>
                       {idx > 0 && <span className={css.flatDotSep} aria-hidden="true">·</span>}
-                      <button
-                        type="button"
-                        className={css.flatTaskLink}
-                        title={ev.note
+                      <Tip label={ev.note
                           ? `${ev.taskTitle}: ${ev.note}`
-                          : ev.taskTitle}
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          onSelectTask(ev.treeId, ev.taskId)
-                        }}
-                      >
-                        <span className={css.flatTaskLinkName}>{ev.taskTitle}</span>
-                        {ev.fromProgress !== null && ev.toProgress !== ev.fromProgress && (
-                          <span className={css.flatTaskLinkDelta}>
-                            {Math.round(ev.fromProgress * 100)}
-                            →
-                            {Math.round(ev.toProgress * 100)}
-                            %
-                          </span>
-                        )}
-                      </button>
+                          : ev.taskTitle}>
+                        <button
+                          type="button"
+                          className={css.flatTaskLink}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            onSelectTask(ev.treeId, ev.taskId)
+                          }}
+                        >
+                          <span className={css.flatTaskLinkName}>{ev.taskTitle}</span>
+                          {ev.fromProgress !== null && ev.toProgress !== ev.fromProgress && (
+                            <span className={css.flatTaskLinkDelta}>
+                              {Math.round(ev.fromProgress * 100)}
+                              →
+                              {Math.round(ev.toProgress * 100)}
+                              %
+                            </span>
+                          )}
+                        </button>
+                      </Tip>
                     </Fragment>
                   ))}
                   {correlatedTasks.length > 2 && (

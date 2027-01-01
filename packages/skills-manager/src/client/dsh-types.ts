@@ -52,7 +52,7 @@ export interface DshPrimitives {
     size?: 'sm' | 'md' | string
     disabled?: boolean
     className?: string
-    title?: string
+    'aria-label'?: string
     onClick?: (event: any) => void
     children?: ReactNode
   }>

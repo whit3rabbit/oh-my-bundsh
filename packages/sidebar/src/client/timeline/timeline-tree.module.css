@@ -194,7 +194,7 @@
   border-bottom: 1px solid var(--dsw-alias-border-l1);
   background: var(--dsw-alias-bg-layer-1);
   font: var(--dsw-font-xxxs-11);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--dsw-alias-label-secondary);
@@ -273,9 +273,9 @@
 
 .treeCaretBtn {
   flex: none;
-  width: 18px;
-  height: 18px;
-  margin-top: 1px;
+  width: 24px;
+  height: 24px;
+  margin: -2px -3px;
 }
 
 .treeLeadIcon {
@@ -383,6 +383,6 @@
 }
 
 .rowQuickBtn {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }

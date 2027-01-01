@@ -17,12 +17,13 @@ import clsx from 'clsx'
 /**
  * The plugin's start page: the native guide slot's chain replacement.
  *
- * It draws the host's registered guide cards itself so the page can use a
- * two-column grid, a configurable row budget, and a "More" card. A card is
- * opened through the guide tab's own actions, exactly like the shipped guide
- * does, so the guide tab is replaced rather than left behind.
+ * It draws the host's registered guide entries itself, as one list with every
+ * link and its key. Only the user can hide one. "More" holds no links, only
+ * what changes this page or adds plugins. A link is opened through the guide
+ * tab's own actions, exactly like the shipped guide does, so the guide tab is
+ * replaced rather than left behind.
  */
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { t } from '../locales/index.ts'
 import {
   forkOfficialSidechat,
@@ -35,10 +36,20 @@ import {
 import { IconButton } from '../ui/index.ts'
 import { mergeGuideEntries } from './guide-catalog.ts'
 import { GuideEntryIcon } from './guide-icon.tsx'
-import { columnsForWidth, computeGuideLayout, moveGuideEntry, orderGuideEntries } from './guide-layout.ts'
+import { moveGuideEntry, orderGuideEntries } from './guide-layout.ts'
 import { GuideOrderDialog } from './guide-order.tsx'
-import { saveGuideOrder, saveGuideRows, setGuideEntryEnabled, setGuideEntryHidden } from './guide-prefs.ts'
+import { GuideRow, type GuideShortcut, shortcutOf } from './guide-rows.tsx'
+import { saveGuideOrder, setGuideEntryEnabled, setGuideEntryHidden } from './guide-prefs.ts'
 import css from './guide.module.css'
+
+/** The engine's list of shortcuts, with the keys that the user chose. */
+interface ShortcutCatalog {
+  getSnapshot: () => readonly GuideShortcut[]
+  subscribe: (listener: () => void) => () => void
+}
+const NO_SHORTCUTS: readonly GuideShortcut[] = []
+const noSubscription = (): (() => void) => () => {}
+const noShortcuts = (): readonly GuideShortcut[] => NO_SHORTCUTS
 
 /** The terminal service slice the card's native menu needs. */
 export interface GuideShellMenu {
@@ -73,12 +84,11 @@ export interface NativeGuideProps {
   onCreatePlugin?: () => void
 }
 
-/** The grid's inputs, extracted for direct rendering in tests. */
-export interface GuideGridProps {
+/** The list's inputs, extracted for direct rendering in tests. */
+export interface GuideListProps {
   entries: readonly NativeGuideEntry[]
-  prefs: Pick<SidebarPrefs, 'guideOrder' | 'guideHidden' | 'guideRows' | 'guideAlign' | 'tabsEnabled'>
-  /** Pane width in CSS pixels. */
-  width: number
+  shortcuts: readonly GuideShortcut[]
+  prefs: Pick<SidebarPrefs, 'guideOrder' | 'guideHidden' | 'guideAlign' | 'tabsEnabled'>
   onOpen: (entry: NativeGuideEntry, params?: Record<string, unknown>) => void
   /**
    * Move one card one place. The CALLER owns the order computation so it can
@@ -87,7 +97,6 @@ export interface GuideGridProps {
    */
   onMove?: (key: string, delta: -1 | 1) => void
   onToggleHidden?: (entry: NativeGuideEntry, hidden: boolean) => void
-  onSaveRows?: (rows: number) => void
   /** The editable inventory (live cards plus disabled plugin descriptors). */
   inventory?: readonly NativeGuideEntry[]
   /** Host "Browse other plugins" action, when the navigation service exists. */
@@ -210,7 +219,7 @@ function TerminalMenu(props: {
       anchor={(
         <IconButton
           size="sm"
-          className={css.cardMenuButton}
+          className={css.rowMenu}
           data-guide-shell-menu="true"
           icon={<IconEllipsisOutlineRegular size={14} />}
           label={t('terminal')}
@@ -223,50 +232,15 @@ function TerminalMenu(props: {
   )
 }
 
-/** One card in the start-page grid. */
-function GuideCard(props: {
-  entry: NativeGuideEntry
-  onOpen: (entry: NativeGuideEntry, params?: Record<string, unknown>) => void
-  shellMenu?: GuideShellMenu | undefined
-}) {
-  const { entry, onOpen, shellMenu } = props
-  const description = entry.description?.()
-  const terminal = entry.kind === 'terminal' && shellMenu !== undefined
-  return (
-    <div className={css.card} data-sidebar-right-guide-entry={entry.kind}>
-      <button
-        type="button"
-        className={css.cardMain}
-        aria-label={description === undefined
-          ? entry.title()
-          : `${entry.title()} ${description}`}
-        onClick={() => { onOpen(entry) }}
-      >
-        <span className={css.cardIcon} aria-hidden="true"><GuideEntryIcon icon={entry.icon} /></span>
-        <span className={css.cardText}>
-          <span className={css.cardTitle}>{entry.title()}</span>
-          {description === undefined
-            ? null
-            : <span className={css.cardDesc}>{description}</span>}
-        </span>
-      </button>
-      {terminal
-        ? <TerminalMenu entry={entry} shellMenu={shellMenu} onOpen={onOpen} />
-        : null}
-    </div>
-  )
-}
-
-/** The whole start-page grid, including the More card and the order dialog. */
-export function GuideGrid(props: GuideGridProps) {
+/** The links, "More" and the order dialog. */
+export function GuideList(props: GuideListProps) {
   const {
     entries,
     prefs,
-    width,
+    shortcuts,
     onOpen,
     onMove,
     onToggleHidden,
-    onSaveRows,
     onBrowsePlugins,
     onCreatePlugin,
     shellMenu,
@@ -277,20 +251,8 @@ export function GuideGrid(props: GuideGridProps) {
   // A Better Sidebar type's switch is the FEATURE switch (tabsEnabled), not
   // the start-page visibility map; older guideHidden keys for those types are
   // ignored so the two surfaces cannot disagree.
-  const hiddenForLayout: Record<string, boolean> = { ...prefs.guideHidden }
-  for (const entry of entries) {
-    if (entry.descriptorId !== undefined)
-      delete hiddenForLayout[entry.key]
-  }
-  const layout = computeGuideLayout(entries, {
-    order: prefs.guideOrder,
-    hidden: hiddenForLayout,
-    rows: prefs.guideRows,
-    width,
-    // The More card is also the home of the host's plugin discovery/creation
-    // actions, so it stays available even when every tab fits.
-    reserveMore: true,
-  })
+  const links = orderGuideEntries(entries, prefs.guideOrder)
+    .filter(entry => entry.descriptorId !== undefined || prefs.guideHidden[entry.key] !== true)
   const orderedAll = orderGuideEntries(inventory, prefs.guideOrder)
   const switchHidden: Record<string, boolean> = {}
   for (const entry of orderedAll) {
@@ -320,16 +282,6 @@ export function GuideGrid(props: GuideGridProps) {
         ]),
   ]
   const moreItems = [
-    ...layout.overflow.map(entry => ({
-      id: `open:${entry.key}`,
-      label: entry.title(),
-      icon: menuIcon(<GuideEntryIcon icon={entry.icon} />),
-    })),
-    ...(layout.overflow.length === 0
-      ? []
-      : [
-          { type: 'separator' as const, id: 'overflow-separator' },
-        ]),
     ...hostActions,
     ...(hostActions.length === 0
       ? []
@@ -343,15 +295,14 @@ export function GuideGrid(props: GuideGridProps) {
     },
   ]
 
-  /** The grid body; the More anchor is a card-sized Menu trigger. */
-  const moreCard = (
-    <div className={css.moreSlot}>
+  const more = (
+    <div className={clsx(css.row, css.moreSlot)}>
       <Menu
         open={moreOpen}
         onClose={() => { setMoreOpen(false) }}
         portal
         autoFocus
-        align="end"
+        align="start"
         items={moreItems}
         onSelect={(id) => {
           setMoreOpen(false)
@@ -363,33 +314,20 @@ export function GuideGrid(props: GuideGridProps) {
             onCreatePlugin?.()
             return
           }
-          if (id === 'order') {
+          if (id === 'order')
             setOrderOpen(true)
-            return
-          }
-          if (!id.startsWith('open:'))
-            return
-          const key = id.slice('open:'.length)
-          const entry = layout.overflow.find(candidate => candidate.key === key)
-          if (entry !== undefined)
-            onOpen(entry)
         }}
         anchor={(
           <button
             type="button"
-            className={clsx(css.card, css.moreCard)}
+            className={css.rowMain}
             data-guide-more="true"
-            aria-label={t('guideMore')}
             aria-haspopup="menu"
             aria-expanded={moreOpen}
             onClick={() => { setMoreOpen(value => !value) }}
           >
-            <span className={css.cardIcon} aria-hidden="true">
-              <IconEllipsisOutlineRegular size={18} />
-            </span>
-            <span className={css.cardText}>
-              <span className={css.cardTitle}>{t('guideMore')}</span>
-            </span>
+            <span className={css.rowIcon} aria-hidden="true"><IconEllipsisOutlineRegular size={16} /></span>
+            <span className={css.rowTitle}>{t('guideMore')}</span>
           </button>
         )}
       />
@@ -397,27 +335,20 @@ export function GuideGrid(props: GuideGridProps) {
   )
 
   return (
-    <div
-      className={css.guide}
-      data-guide-columns={layout.columns}
-      data-guide-rows={layout.rows}
-      data-guide-align={prefs.guideAlign}
-    >
-      {layout.visible.length === 0 && !layout.showMore
-        ? (
-            <p className={css.empty}>{t('guideEmpty')}</p>
-          )
-        : (
-            <div className={clsx(css.grid, layout.columns === 2
-              ? css.gridTwo
-              : css.gridOne)}
-            >
-              {layout.visible.map(entry => (
-                <GuideCard key={entry.key} entry={entry} onOpen={onOpen} shellMenu={shellMenu} />
-              ))}
-              {layout.showMore ? moreCard : null}
-            </div>
-          )}
+    <div className={css.guide} data-guide-align={prefs.guideAlign}>
+      {links.length === 0 && <p className={css.empty}>{t('guideEmpty')}</p>}
+      {links.map(entry => (
+        <GuideRow
+          key={entry.key}
+          entry={entry}
+          shortcut={shortcutOf(entry, shortcuts)}
+          onOpen={onOpen}
+          menu={entry.kind === 'terminal' && shellMenu !== undefined
+            ? <TerminalMenu entry={entry} shellMenu={shellMenu} onOpen={onOpen} />
+            : undefined}
+        />
+      ))}
+      {more}
       <GuideOrderDialog
         open={orderOpen}
         onClose={() => { setOrderOpen(false) }}
@@ -425,29 +356,9 @@ export function GuideGrid(props: GuideGridProps) {
         hidden={switchHidden}
         onMove={(key, delta) => { onMove?.(key, delta) }}
         onToggle={(entry, hidden) => { onToggleHidden?.(entry, hidden) }}
-        rows={prefs.guideRows}
-        onRows={(next) => { onSaveRows?.(next) }}
       />
     </div>
   )
-}
-
-/** Measure the pane width so the grid can choose one or two columns. */
-function useGuideWidth(ref: { current: HTMLDivElement | null }): number {
-  const [width, setWidth] = useState(0)
-  useLayoutEffect(() => {
-    const node = ref.current
-    if (node === null)
-      return
-    const measure = (): void => { setWidth(node.clientWidth) }
-    measure()
-    if (typeof ResizeObserver === 'undefined')
-      return
-    const observer = new ResizeObserver(measure)
-    observer.observe(node)
-    return () => { observer.disconnect() }
-  }, [ref])
-  return width
 }
 
 /** The chain component registered into the host's guide slot. */
@@ -476,8 +387,8 @@ export function NativeGuide(props: NativeGuideProps) {
   const liveEntries = cardEntries.filter(entry => entry.descriptorId === undefined
     || prefs.tabsEnabled[entry.descriptorId] !== false)
   const inventory = mergeGuideEntries(cardEntries, descriptors, prefs.tabsEnabled)
-  const rootRef = useRef<HTMLDivElement | null>(null)
-  const width = useGuideWidth(rootRef)
+  const catalogOfKeys = (ctx?.get('shortcuts') as { catalog: ShortcutCatalog } | undefined)?.catalog
+  const shortcuts = useSyncExternalStore(catalogOfKeys?.subscribe ?? noSubscription, catalogOfKeys?.getSnapshot ?? noShortcuts)
   const actions = useTabInfo?.()?.tab.actions
   // The last failed fork's cause: only `session/fork-unavailable` means the
   // source lacks a started turn, and the other errors get their own message.
@@ -542,21 +453,18 @@ export function NativeGuide(props: NativeGuideProps) {
 
   return (
     <div
-      ref={rootRef}
       className={clsx(css.root, prefs.guideAlign === 'top'
         ? css.rootTop
         : css.rootCenter)}
       data-sidebar-right-guide=""
       data-dsh-guide-grid="true"
-      data-guide-columns={columnsForWidth(width)}
-      data-guide-rows={prefs.guideRows}
       data-guide-align={prefs.guideAlign}
     >
-      <GuideGrid
+      <GuideList
         entries={liveEntries}
         inventory={inventory}
         prefs={prefs}
-        width={width}
+        shortcuts={shortcuts}
         onOpen={open}
         onMove={moveOrder}
         onToggleHidden={(entry, hidden) => {
@@ -564,7 +472,6 @@ export function NativeGuide(props: NativeGuideProps) {
             setGuideEntryHidden(store, entry.key, hidden)
           else setGuideEntryEnabled(store, entry.descriptorId, !hidden)
         }}
-        onSaveRows={(next) => { saveGuideRows(store, next) }}
         onBrowsePlugins={onBrowsePlugins}
         onCreatePlugin={onCreatePlugin}
         shellMenu={shellMenu}

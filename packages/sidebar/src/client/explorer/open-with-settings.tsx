@@ -14,7 +14,7 @@ import { IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/c
 import { useState } from 'react'
 import { t } from '../locales/index.ts'
 import css from '../shell/side-card-section.module.css'
-import { ActionButton, Checkbox, IconButton, SettingRow, TextInput } from '../ui/index.ts'
+import { ActionButton, Checkbox, IconButton, SettingRow, TextInput, Tip } from '../ui/index.ts'
 import {
 
   isValidCustomEditor,
@@ -112,16 +112,20 @@ export function OpenWithSettings(props: {
             spellCheck={false}
             onChange={(event) => { patchCustom(editor.id, { urlTemplate: event.target.value }) }}
           />
-          <label className={css.openWithFamily} title={t('openWithSettingsFamilyDesc')}>
-            <Checkbox
-              checked={editor.isVscodeFamily}
-              onChange={(event) => { patchCustom(editor.id, { isVscodeFamily: event.currentTarget.checked }) }}
-            />
-            <span>{t('openWithSettingsFamily')}</span>
-          </label>
+          <Tip label={t('openWithSettingsFamilyDesc')}>
+            <label className={css.openWithFamily}>
+              <Checkbox
+                aria-description={t('openWithSettingsFamilyDesc')}
+                checked={editor.isVscodeFamily}
+                onChange={(event) => { patchCustom(editor.id, { isVscodeFamily: event.currentTarget.checked }) }}
+              />
+              <span>{t('openWithSettingsFamily')}</span>
+            </label>
+          </Tip>
           <IconButton
             icon={<IconCloseOutlineRegular size={14} />}
-            label={t('openWithSettingsRemove')}
+            label={`${t('openWithSettingsRemove')} ${editor.name}`}
+            title={t('openWithSettingsRemove')}
             danger
             onClick={() => { removeCustom(editor.id) }}
           />

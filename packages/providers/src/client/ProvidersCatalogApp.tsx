@@ -268,6 +268,22 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms, t }: Provide
     return () => clearTimeout(timer)
   }, [toast])
 
+  const setupKey = activeTarget === undefined ? undefined : activeTarget.kind === 'entry'
+    ? `entry:${activeTarget.entry.provider}`
+    : activeTarget.kind === 'existing'
+      ? `existing:${activeTarget.existing.id}`
+      : 'custom'
+  // Back from a provider, the keyboard goes on from its card.
+  const cameFrom = useRef<string | undefined>(undefined)
+  const pageRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const card = cameFrom.current
+    cameFrom.current = setupKey
+    if (setupKey !== undefined || card === undefined) return
+    const { activeElement } = document
+    if (activeElement === null || activeElement === document.body) [...pageRef.current?.querySelectorAll<HTMLElement>('[data-card]') ?? []].find(({ dataset }) => dataset['card'] === card)?.focus()
+  }, [setupKey])
+
   // Press `/` on the catalog view to jump directly to the search box.
   useEffect(() => {
     if (activeTarget || refreshed) return
@@ -410,16 +426,11 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms, t }: Provide
         </div>
       )}
     >
-      {removal.error && <div className="bpv-banner bpv-banner-err">{removal.error}</div>}
+      {removal.error && <div className="bpv-banner bpv-banner-err" role="alert">{removal.error}</div>}
     </ui.Modal>
   ) : null
 
-  if (activeTarget) {
-    const setupKey = activeTarget.kind === 'entry'
-      ? `entry:${activeTarget.entry.provider}`
-      : activeTarget.kind === 'existing'
-        ? `existing:${activeTarget.existing.id}`
-        : 'custom'
+  if (activeTarget && setupKey) {
     return (
       <>
         <ProviderSetupView
@@ -477,7 +488,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms, t }: Provide
   const progressive = tab === 'all' && query.trim() === ''
 
   return (
-    <section className="bpv-root">
+    <section ref={pageRef} className="bpv-root">
       <header className="bpv-header">
         <div className="bpv-title-block">
           <h2 className="bpv-title">{tr('title')}</h2>
@@ -491,19 +502,20 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms, t }: Provide
               variant="outline"
               size="sm"
               disabled={!writable || refreshing}
-              title={tr('refreshAllTitle')}
+              aria-describedby="bundsh-providers-refresh"
               onClick={() => void handleRefresh(refreshable)}
             >
               {asking.size > 0 ? tr('refreshingLeft', { count: asking.size }) : listing ? tr('updatingPrices') : tr('refreshAll', { count: refreshable.length })}
             </ui.Button>
           )}
-          <ui.Button variant="outline" size="sm" disabled={!writable} onClick={() => setActiveTarget({ kind: 'custom' })}>
+          <ui.Button variant="outline" size="sm" data-card="custom" disabled={!writable} onClick={() => setActiveTarget({ kind: 'custom' })}>
             {tr('addCustom')}
           </ui.Button>
         </div>
       </header>
+      {tab === 'configured' && refreshable.length > 0 && <p id="bundsh-providers-refresh" className="bpv-hint">{tr('refreshAllTitle')}</p>}
 
-      {toast && <div className="bpv-banner bpv-banner-ok" role="status">{toast}</div>}
+      <div role="status" style={{ display: 'contents' }}>{toast && <div className="bpv-banner bpv-banner-ok">{toast}</div>}</div>
       {loadError && (
         <div className="bpv-banner bpv-banner-err" role="alert">
           <span>{hostText(loadError, tr)}</span>{' '}
@@ -547,7 +559,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms, t }: Provide
             <span className="bpv-search-kbd" aria-hidden="true">/</span>
           )}
         </div>
-        <div className="bpv-tabs" role="tablist" aria-label={tr('tabsAria')}>
+        <div className="bpv-tabs" role="group" aria-label={tr('tabsAria')}>
           {FILTER_TABS.map(({ id, key }) => {
             const count = counts[id]
             const active = tab === id
@@ -555,8 +567,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms, t }: Provide
               <button
                 key={id}
                 type="button"
-                role="tab"
-                aria-selected={active}
+                aria-pressed={active}
                 className={active ? 'bpv-tab bpv-tab-active' : 'bpv-tab'}
                 onClick={() => setTab(id)}
               >
@@ -604,6 +615,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms, t }: Provide
                   <button
                     type="button"
                     className="bpv-card bpv-card-configured"
+                    data-card={`existing:${item.id}`}
                     onClick={() => setActiveTarget({ kind: 'existing', existing: item })}
                   >
                     <div className="bpv-card-top">
@@ -658,6 +670,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms, t }: Provide
                       <button
                         type="button"
                         className={saved ? 'bpv-card bpv-card-configured' : 'bpv-card'}
+                        data-card={`entry:${entry.provider}`}
                         onClick={() => setActiveTarget({ kind: 'entry', entry })}
                       >
                         <div className="bpv-card-top">

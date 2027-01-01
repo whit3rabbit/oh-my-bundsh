@@ -12,7 +12,7 @@ bundsh itself does not use the proxy. What bundsh sends is on the page of the [n
 2. Under **Setup**, copy the variables for your shell and run them in a terminal.
 3. Start the program in that terminal. Its requests appear under **Requests**.
 
-A dot on the shield means that the proxy is on, and a red one that a request waits for you.
+A dot on the shield means that the proxy is on, and a number how many requests wait for you. Screen readers announce the number when it changes.
 
 The variables set the proxy with its password, and tell the program to trust our certificate. That works for programs that follow `HTTPS_PROXY` together with `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO` or `DENO_CERT`, such as curl, Git, Bun, Deno, Node and Python. **A program that ignores them goes online directly, and does not appear on the page.** Older versions of Node do that: `NODE_USE_ENV_PROXY`, which is among the variables, came with Node 24 and later versions of 22. Tried on a Mac with curl, Git, Python, Bun, Deno, Node 22 and Chrome, and not yet on Linux or Windows. For Chrome and Chromium, the page has flags that accept our certificate in that window only, and the name and password that the browser asks for.
 

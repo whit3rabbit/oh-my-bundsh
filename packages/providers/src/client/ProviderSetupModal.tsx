@@ -34,7 +34,7 @@ import {
   type EndpointSignIn,
   type HeaderRow,
 } from './filter.ts'
-import { aboutModels, NOTHING_KNOWN, type AboutModels } from './model-list.ts'
+import { aboutModels, aboutOf, NOTHING_KNOWN, type AboutModels } from './model-list.ts'
 import { hostText } from './host-text.ts'
 import { trOf, type Key, type Translate } from './locales.ts'
 import { ModelPrice } from './ModelPrice.tsx'
@@ -197,6 +197,9 @@ export function ProviderSetupView({
     configForms.getSnapshot().view?.namespaces.find(n => n.ns === ENDPOINTS_NS)?.revision)
   const fetchSeqRef = useRef(0)
   const mountedRef = useRef(true)
+  /** Something would be lost: what the user typed or chose, or a sign-in that is under way. */
+  const changedRef = useRef(false)
+  const signingInRef = useRef(false)
 
   useEffect(() => {
     mountedRef.current = true
@@ -228,13 +231,15 @@ export function ProviderSetupView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Escape returns to the catalog list (unless a confirmation modal is currently open above us).
+  // Escape returns to the catalog list (unless a confirmation modal is currently open above us). It is also pressed by
+  // accident and to leave a field, so it never throws work away: that takes the Back or Cancel button.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !modalOpen && !saving) {
-        event.stopPropagation()
-        onClose()
-      }
+      if (event.key !== 'Escape' || modalOpen) return
+      // Without this, the engine's Settings dialog would close, and the form with it.
+      if (saving || changedRef.current || signingInRef.current) return event.preventDefault()
+      event.stopPropagation()
+      onClose()
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
@@ -466,7 +471,7 @@ export function ProviderSetupView({
   const prefilledNames = headerRows.map(r => r.name.trim()).filter(Boolean)
 
   return (
-    <section className="bpv-detail">
+    <section className="bpv-detail" onInputCapture={() => { changedRef.current = true }}>
       <div className="bpv-back-bar">
         <button type="button" className="bpv-back-btn" disabled={saving} onClick={onClose}>
           <span aria-hidden="true">←</span>
@@ -522,7 +527,7 @@ export function ProviderSetupView({
       )}
 
       {entry?.oauth !== undefined && (
-        <OAuthSignIn ui={ui} t={t} entry={entry} status={oauthStatus ?? {}} saved={existing !== undefined} onChanged={() => onOauthChanged?.()} />
+        <OAuthSignIn ui={ui} t={t} entry={entry} status={oauthStatus ?? {}} saved={existing !== undefined} onChanged={() => onOauthChanged?.()} onActive={(active) => { signingInRef.current = active }} />
       )}
 
       <form
@@ -652,6 +657,7 @@ export function ProviderSetupView({
             <div className="bpv-model-add">
               <input
                 className="bpv-input bpv-input-sm"
+                aria-label={tr('modelIdAria')}
                 placeholder={tr('modelIdPlaceholder')}
                 value={manualModel}
                 disabled={saving}
@@ -667,15 +673,17 @@ export function ProviderSetupView({
             {(listedModels.length > 5 || selectedModels.length > 5) && (
               <input
                 className="bpv-input bpv-input-sm"
+                aria-label={tr('filterModelsAria')}
                 placeholder={tr('filterModels')}
                 value={modelFilter}
                 onChange={e => setModelFilter(e.target.value)}
               />
             )}
-            {listingError && <p className="bpv-error">{localError(listingError, tr)}</p>}
+            {listingError && <p className="bpv-error" role="alert">{localError(listingError, tr)}</p>}
             {listing === 'loaded' && listedModels.length === 0 && (
               <p className="bpv-hint">{tr('noModelsReturned')}</p>
             )}
+            {allModelChoices.some(model => aboutOf(about, model.id)?.price !== undefined) && <p className="bpv-hint">{tr('priceTitle')}</p>}
             <div className="bpv-model-list">
               {allModelChoices.map((model) => {
                 const checked = selectedIds.has(model.id)
@@ -689,7 +697,7 @@ export function ProviderSetupView({
                         disabled={saving}
                         onChange={() => toggleModel(selectedItem)}
                       />
-                      <span className="bpv-model-id" title={model.id}>
+                      <span className="bpv-model-id">
                         {model.name ? `${model.name} (${model.id})` : model.id}
                       </span>
                       <ModelPrice about={about} model={model.id} t={t} />
@@ -700,6 +708,7 @@ export function ProviderSetupView({
                           {tr('contextLabel')}{' '}
                           <input
                             className="bpv-input bpv-model-num"
+                            aria-label={`${tr('contextLabel')}, ${model.id}`}
                             placeholder="128K"
                             defaultValue={formatTokensShort(selectedItem.contextWindow)}
                             onChange={(e) => {
@@ -712,6 +721,7 @@ export function ProviderSetupView({
                           {tr('maxOutLabel')}{' '}
                           <input
                             className="bpv-input bpv-model-num"
+                            aria-label={`${tr('maxOutLabel')}, ${model.id}`}
                             placeholder={tr('maxOutPlaceholder')}
                             defaultValue={formatTokensShort(selectedItem.maxTokens)}
                             onChange={(e) => {
@@ -723,6 +733,7 @@ export function ProviderSetupView({
                         <label>
                           <input
                             type="checkbox"
+                            aria-label={`${tr('vision')}, ${model.id}`}
                             checked={acceptsImages(selectedItem)}
                             onChange={e => updateModel(model.id, { input: e.target.checked ? ['text', 'image'] : ['text'] })}
                           />{' '}
@@ -731,6 +742,7 @@ export function ProviderSetupView({
                         <label>
                           <input
                             type="checkbox"
+                            aria-label={`${tr('reasoning')}, ${model.id}`}
                             checked={hasReasoning(selectedItem)}
                             onChange={e => updateModel(model.id, {
                               reasoningEfforts: e.target.checked ? REASONING_EFFORTS : false,
@@ -775,10 +787,11 @@ export function ProviderSetupView({
               <p className="bpv-hint">
                 {tr('headersHint')}
               </p>
-              {headerRows.map(row => (
+              {headerRows.map((row, index) => (
                 <div key={row.id} className="bpv-header-row">
                   <input
                     className="bpv-input bpv-input-sm"
+                    aria-label={tr('headerNameAria', { number: index + 1 })}
                     placeholder="Header-Name"
                     value={row.name}
                     disabled={saving}
@@ -786,6 +799,7 @@ export function ProviderSetupView({
                   />
                   <input
                     className="bpv-input bpv-input-sm"
+                    aria-label={tr('headerValueAria', { name: row.name.trim() || index + 1 })}
                     placeholder={tr('headerValuePlaceholder')}
                     value={row.value}
                     disabled={saving}
@@ -796,7 +810,11 @@ export function ProviderSetupView({
                     size="sm"
                     type="button"
                     disabled={saving}
-                    onClick={() => setHeaderRows(prev => prev.filter(r => r.id !== row.id))}
+                    aria-label={tr('removeHeaderAria', { name: row.name.trim() || index + 1 })}
+                    onClick={() => {
+                      changedRef.current = true
+                      setHeaderRows(prev => prev.filter(r => r.id !== row.id))
+                    }}
                   >
                     ✕
                   </ui.Button>
@@ -835,7 +853,7 @@ export function ProviderSetupView({
           </div>
         )}
 
-        {error && <div className="bpv-banner bpv-banner-err">{error}</div>}
+        {error && <div className="bpv-banner bpv-banner-err" role="alert">{error}</div>}
 
         <div className="bpv-action-bar">
           <div>

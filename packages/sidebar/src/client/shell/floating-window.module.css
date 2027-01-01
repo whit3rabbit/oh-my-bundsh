@@ -85,6 +85,11 @@
   color: var(--dsw-alias-label-primary);
 }
 
+.title:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
 /* The dirty marker is a dot, not a growing label: the title keeps its room. */
 .dirty {
   flex: none;

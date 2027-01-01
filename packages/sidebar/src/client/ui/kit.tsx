@@ -1,5 +1,5 @@
-import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react'
-import { FileTypeIcon, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { ButtonHTMLAttributes, MouseEvent, ReactElement, ReactNode } from 'react'
+import { FileTypeIcon, Modal, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import clsx from 'clsx'
 /**
  * The plugin's GLOBAL UI atoms — the one place the files page, the changes
@@ -25,10 +25,43 @@ import { LoadingIndicator } from './loading-indicator.tsx'
 
 interface DataAttributes { readonly [key: `data-${string}`]: string | number | boolean | undefined }
 
+/** Props of {@link Tip}. */
+export interface TipProps {
+  readonly label: string | undefined
+  /** Beside a row of a list, where it covers none of the others. */
+  readonly row?: boolean
+  /** Only when an ellipsis cuts the text off. */
+  readonly clipped?: boolean
+  readonly children: ReactElement
+}
+
+/** The engine's tooltip. A native `title` never shows for the keyboard. */
+export function Tip({ label, row, clipped, children }: TipProps): ReactNode {
+  return (
+    <Tooltip
+      label={label ?? ''}
+      disabled={label === undefined || label === ''}
+      side={row ? 'left' : 'bottom'}
+      delayMs={500}
+      focusDelayMs={row ? 500 : 0}
+      maxWidth={420}
+      onlyWhenClipped={clipped === true}
+      portal
+    >
+      {children}
+    </Tooltip>
+  )
+}
+
+/** Words for screen readers, where the eye has a letter, a dot or a color. */
+export function Spoken({ children }: { children: ReactNode }): ReactNode {
+  return <span className={css.spoken}>{children}</span>
+}
+
 /** Props of {@link IconButton}. */
 export type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'size'> & DataAttributes & {
   icon: ReactNode
-  /** Accessible name; also the default hover title. */
+  /** Accessible name; also the default tooltip. */
   label: string
   title?: string
   onClick: (event: MouseEvent<HTMLButtonElement>) => void
@@ -47,30 +80,33 @@ export type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'chi
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>((props, ref): ReactNode => {
   const { icon, label, title, onClick, size = 'md', active, disabled, danger, className, ...nativeProps } = props
   return (
-    <button
-      {...nativeProps}
-      ref={ref}
-      type="button"
-      data-size={size}
-      className={clsx(
-        css.iconButton,
-        size === 'xs'
-          ? css.iconButtonXs
-          : size === 'sm'
-            ? css.iconButtonSm
-            : css.iconButtonMd,
-        active === true && css.iconButtonActive,
-        danger === true && css.iconButtonDanger,
-        className,
-      )}
-      aria-label={label}
-      title={title ?? label}
-      disabled={disabled}
-      aria-pressed={active ?? nativeProps['aria-pressed']}
-      onClick={(event) => { onClick(event) }}
-    >
-      {icon}
-    </button>
+    <Tip label={title ?? label}>
+      <button
+        {...nativeProps}
+        ref={ref}
+        type="button"
+        data-size={size}
+        className={clsx(
+          css.iconButton,
+          size === 'xs'
+            ? css.iconButtonXs
+            : size === 'sm'
+              ? css.iconButtonSm
+              : css.iconButtonMd,
+          active === true && css.iconButtonActive,
+          danger === true && css.iconButtonDanger,
+          className,
+        )}
+        aria-label={label}
+        // What the tooltip adds to the name, such as the keys
+        aria-description={title === undefined || label.includes(title) ? undefined : title}
+        disabled={disabled}
+        aria-pressed={active ?? nativeProps['aria-pressed']}
+        onClick={(event) => { onClick(event) }}
+      >
+        {icon}
+      </button>
+    </Tip>
   )
 })
 
@@ -80,6 +116,8 @@ export type ActionButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & DataAt
   busy?: boolean
   size?: 'xs' | 'sm' | 'md'
   danger?: boolean
+  /** Why it does nothing now. It keeps the focus then, so that the reason can be read. */
+  unavailable?: string | undefined
 }
 
 /** A shared text action. Busy actions keep their label and width while waiting. */
@@ -92,31 +130,40 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(({
   type = 'button',
   size = 'md',
   danger,
+  title,
+  unavailable,
+  onClick,
   ...props
 }, ref): ReactNode => {
+  const tip = unavailable ?? title
   return (
-    <button
-      {...props}
-      ref={ref}
-      type={type}
-      disabled={disabled || busy}
-      aria-busy={busy || undefined}
-      data-variant={variant}
-      data-size={size}
-      className={clsx(
-        css.button,
-        variant === 'primary' && css.buttonPrimary,
-        variant === 'ghost' && css.buttonGhost,
-        variant === 'link' && css.buttonLink,
-        size === 'xs' && css.buttonXs,
-        size === 'sm' && css.buttonSm,
-        danger && css.confirmDanger,
-        className,
-      )}
-    >
-      {busy && <span className={css.buttonSpinner} aria-hidden={true}><LoadingIndicator inline size={14} label="" role="presentation" /></span>}
-      <span className={css.buttonLabel}>{children}</span>
-    </button>
+    <Tip label={tip}>
+      <button
+        {...props}
+        aria-disabled={unavailable === undefined ? props['aria-disabled'] : true}
+        aria-description={tip === undefined || props['aria-label']?.includes(tip) ? props['aria-description'] : tip}
+        onClick={unavailable === undefined ? onClick : undefined}
+        ref={ref}
+        type={type}
+        disabled={disabled || busy}
+        aria-busy={busy || undefined}
+        data-variant={variant}
+        data-size={size}
+        className={clsx(
+          css.button,
+          variant === 'primary' && css.buttonPrimary,
+          variant === 'ghost' && css.buttonGhost,
+          variant === 'link' && css.buttonLink,
+          size === 'xs' && css.buttonXs,
+          size === 'sm' && css.buttonSm,
+          danger && css.confirmDanger,
+          className,
+        )}
+      >
+        {busy && <span className={css.buttonSpinner} aria-hidden={true}><LoadingIndicator inline size={14} label="" role="presentation" /></span>}
+        <span className={css.buttonLabel}>{children}</span>
+      </button>
+    </Tip>
   )
 })
 
@@ -136,21 +183,24 @@ export function Chip(props: {
 } & DataAttributes): ReactNode {
   const { children, active, count, title, disabled, onClick, className, ...data } = props
   return (
-    <button
-      {...data}
-      type="button"
-      className={clsx(css.chip, active === true && css.chipActive, className)}
-      data-active={active === true
-        ? 'true'
-        : undefined}
-      aria-pressed={active === true}
-      title={title}
-      disabled={disabled}
-      onClick={() => { onClick() }}
-    >
-      <span className={css.chipLabel}>{children}</span>
-      {count !== undefined && <span className={css.chipCount}>{count}</span>}
-    </button>
+    // A title that only repeats the text is there for a cut-off one.
+    <Tip label={title} clipped={title === children}>
+      <button
+        {...data}
+        type="button"
+        className={clsx(css.chip, active === true && css.chipActive, className)}
+        data-active={active === true
+          ? 'true'
+          : undefined}
+        aria-pressed={active === true}
+        aria-description={title === children ? undefined : title}
+        disabled={disabled}
+        onClick={() => { onClick() }}
+      >
+        <span className={css.chipLabel}>{children}</span>
+        {count !== undefined && <span className={css.chipCount}>{count}</span>}
+      </button>
+    </Tip>
   )
 }
 
@@ -410,6 +460,8 @@ export function StatusBadge(props: {
   surface?: 'plain' | 'soft'
   leading?: ReactNode
   title?: string
+  /** What a letter stands for. Screen readers say it in place of the letter. */
+  word?: string
   className?: string | undefined
   children: ReactNode
 }): ReactNode {
@@ -420,7 +472,14 @@ export function StatusBadge(props: {
       title={props.title}
     >
       {props.leading !== undefined && <span className={css.statusBadgeLeading} aria-hidden="true">{props.leading}</span>}
-      {props.children}
+      {props.word === undefined
+        ? props.children
+        : (
+            <>
+              <span aria-hidden="true">{props.children}</span>
+              <Spoken>{props.word}</Spoken>
+            </>
+          )}
     </span>
   )
 }

@@ -9,7 +9,7 @@
 .rows { padding: 4px 0 8px; font-family: var(--ds-font-family-code, monospace); font-size: 11px; }
 .row { display: flex; align-items: flex-start; gap: 5px; padding: 0 10px; line-height: 18px; cursor: default; }
 .row[data-folded='true'] { cursor: pointer; }
-.lineNo { flex: none; width: 2.5em; color: var(--dsw-alias-label-tertiary); text-align: right; user-select: none; font-size: 10px; }
+.lineNo { flex: none; width: 2.5em; color: var(--dsw-alias-label-tertiary); text-align: right; user-select: none; font-size: 11px; }
 .sign { flex: none; width: 1em; text-align: center; user-select: none; font-weight: 700; }
 
 .row[data-kind='del'] .sign, .row[data-kind='del'] .text { color: var(--dsw-alias-state-error-primary); }
@@ -71,14 +71,14 @@
 .fileChevronExpanded { transform: rotate(90deg); }
 .filePath { font-family: var(--ds-font-family-code, monospace); color: var(--dsw-alias-label-primary); word-break: break-all; min-width: 0; }
 .fileOld { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-tertiary); font-family: var(--ds-font-family-code, monospace); }
-.fileTag { flex: none; border-radius: 4px; font-size: 10px; line-height: 16px; padding: 0 5px; background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); }
+.fileTag { flex: none; border-radius: 4px; font-size: 11px; line-height: 16px; padding: 0 5px; background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); }
 .fileStats { margin-left: auto; flex: none; display: inline-flex; gap: 5px; font: var(--dsw-font-xxxs-11); }
 .statAdd { color: var(--dsw-alias-state-success-primary); }
 .statDel { color: var(--dsw-alias-state-error-primary); }
 
 /* Keyboard focus rings match the shared sidebar convention. */
 .row:focus-visible, .foldRow:focus-visible, .file:focus-visible, .expand:focus-visible {
-  outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent);
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: -1px;
 }
 
@@ -98,7 +98,7 @@
 .row { position: relative; }
 .commentButton { position: absolute; left: 2px; top: 1px; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 4px; font: 700 12px/16px var(--ds-font-family-code, monospace); color: var(--dsw-alias-bg-base); background: var(--dsw-alias-state-business-primary); cursor: pointer; opacity: 0; user-select: none; }
 .row:hover .commentButton, .commentButton:focus-visible { opacity: 1; }
-.commentButton:focus-visible { outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent); outline-offset: 1px; }
+.commentButton:focus-visible { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: 1px; }
 @media (hover: none) { .commentButton { opacity: 0.6; } }
 /* For the keyboard only: a pointer clicks the line. At the right end, because the comment button is at the left. */
 .lineButton { position: absolute; right: 2px; top: 1px; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 4px; font: 700 12px/16px var(--ds-font-family-code, monospace); color: var(--dsw-alias-bg-base); background: var(--dsw-alias-state-business-primary); user-select: none; }

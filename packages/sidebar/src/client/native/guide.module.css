@@ -1,4 +1,4 @@
-/* The start page: a centered, scrollable two-column card grid over the host
+/* The start page: one centered, scrollable list of links over the host
    guide body. Every visual value is a host token (no hardcoded colors). */
 .root {
   display: flex;
@@ -10,9 +10,9 @@
   overflow-y: auto;
 }
 
-/* Vertical placement: auto block margins center the grid while it fits and
+/* Vertical placement: auto block margins center the list while it fits and
    collapse to zero once it is taller than the pane, so scrolling still starts
-   at the first card. */
+   at the first link. */
 .rootCenter .guide {
   margin-block: auto;
 }
@@ -21,115 +21,81 @@
   margin-block: 0;
 }
 
+/* Inside the pane also at 200% zoom, and not wider than the eye can follow from a name to its key. */
 .guide {
   width: 100%;
-  max-width: 760px;
+  max-width: 320px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 4px;
 }
 
-.grid {
-  display: grid;
-  gap: 12px;
-  align-items: stretch;
-}
-
-.gridOne {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.gridTwo {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.card {
+.row {
   position: relative;
   display: flex;
-  align-items: center;
-  min-height: 56px;
-  box-sizing: border-box;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 12px;
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-primary);
-  transition: background 0.12s ease, border-color 0.12s ease;
+  flex: none;
 }
 
-.card:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  border-color: var(--dsw-alias-label-dimmed);
-}
-
-.cardMain {
+/* The space at the end is for the menu of a terminal, so that all keys end at the same line. */
+.rowMain {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
-  padding: 12px 16px;
+  min-height: 36px;
+  padding: 6px 38px 6px 10px;
   border: 0;
-  border-radius: inherit;
+  border-radius: 8px;
   background: transparent;
-  color: inherit;
+  color: var(--dsw-alias-label-primary);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.card:has(.cardMenuButton) .cardMain {
-  padding-right: 44px;
+.rowMain:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
 }
 
-.cardMain:focus-visible,
-.cardMenuButton:focus-visible,
-.moreCard:focus-visible,
+.rowMain:focus-visible,
+.rowMenu:focus-visible,
 .orderButton:focus-visible,
 .dialogDone:focus-visible {
-  outline: 2px solid var(--dsw-alias-border-l4);
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: 2px;
 }
 
-.cardIcon {
+.rowIcon {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   color: var(--dsw-alias-label-secondary);
 }
 
-.cardText {
-  display: flex;
+.rowTitle {
   flex: 1;
-  flex-direction: column;
-  gap: 2px;
   min-width: 0;
-}
-
-.cardTitle {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: 14px;
   line-height: 20px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.cardDesc {
-  overflow: hidden;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 18px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* Darker than the engine's, which is too light for text in the light theme. */
+.rowKeys.rowKeys,
+.rowKeys.rowKeys kbd {
+  flex: none;
+  color: var(--dsw-alias-label-secondary);
 }
 
-.cardMenuButton {
+.rowMenu {
   position: absolute;
   top: 50%;
-  right: 8px;
+  right: 5px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -144,7 +110,7 @@
   cursor: pointer;
 }
 
-.cardMenuButton:hover {
+.rowMenu:hover {
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
 }
@@ -171,32 +137,10 @@
   height: 14px;
 }
 
-.moreSlot {
-  display: flex;
-  min-width: 0;
-}
-
 .moreSlot > * {
+  display: flex;
   flex: 1;
   min-width: 0;
-}
-
-.moreCard {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 16px;
-  border-style: dashed;
-  background: transparent;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.moreCard:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  border-color: var(--dsw-alias-label-dimmed);
 }
 
 .empty {
@@ -295,39 +239,6 @@
   cursor: default;
 }
 
-.rowsInput {
-  width: 76px;
-}
-
-.dialogRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 0 2px 12px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
-}
-
-.dialogRowText {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.dialogRowTitle {
-  color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  line-height: 18px;
-}
-
-.dialogRowDesc {
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
-  line-height: 16px;
-}
-
 .dialogDone {
   min-width: 72px;
   padding: 6px 14px;
@@ -345,9 +256,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card,
-  .cardMenuButton,
-  .moreCard,
   .orderButton,
   .dialogDone {
     transition: none;

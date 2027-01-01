@@ -26,6 +26,7 @@ import {
 import { createPortal } from 'react-dom'
 import design from '../ui/design.module.css'
 import { createFrameBatcher } from './frame-batcher.ts'
+import { useOwnFocus } from './own-focus.ts'
 import { useViewportInsetTop } from './viewport-inset.ts'
 
 /** The popover's default visual width (viewport-clamped). */
@@ -42,6 +43,8 @@ export interface AnchoredPopoverProps {
   draggable?: boolean
   /** Card width in px before viewport clamping (default 264). */
   width?: number
+  /** Name of the card, which then takes the keyboard. Without one it is only shown, as on hover. */
+  label?: string | undefined
   children: ReactNode
 }
 
@@ -51,7 +54,7 @@ export interface AnchoredPopoverProps {
  * re-measures and resets any drag offset.
  */
 export function AnchoredPopover(props: AnchoredPopoverProps): ReactNode {
-  const { anchor, onClose, draggable = false, width = POP_WIDTH, children } = props
+  const { anchor, onClose, draggable = false, width = POP_WIDTH, label, children } = props
   const cardRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
@@ -196,12 +199,17 @@ export function AnchoredPopover(props: AnchoredPopoverProps): ReactNode {
     }
   }, [anchor])
 
+  // It cannot take the focus before it is placed, because it is hidden until then.
+  useOwnFocus(cardRef, anchor !== null && pos !== null && label !== undefined, 'input')
+
   if (anchor === null)
     return null
   return createPortal(
     <div
       ref={cardRef}
-      role="dialog"
+      role={label === undefined ? undefined : 'dialog'}
+      aria-label={label}
+      tabIndex={label === undefined ? undefined : -1}
       className={design.surface}
       // Presentation only: geometry stays inline (the drag math owns
       // `left`/`top`/`width`). The wrapper is a bare positioning box — the

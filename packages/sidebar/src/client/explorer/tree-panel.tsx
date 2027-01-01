@@ -38,7 +38,7 @@ import { t } from '../locales/index.ts'
 import { api } from '../shell/api.ts'
 import { IconUploadOutline16 } from '../shell/icons.tsx'
 import { ancestorDirs } from '../shell/state.ts'
-import { IconButton, LoadingIndicator, Menu, Notice, TextInput } from '../ui/index.ts'
+import { IconButton, LoadingIndicator, Menu, Notice, TextInput, Tip } from '../ui/index.ts'
 import css from './explorer.module.css'
 import { DEFAULT_FILE_TREE_SORT } from './file-tree-sort.ts'
 import { FileTree } from './file-tree.tsx'
@@ -646,21 +646,21 @@ export function TreePanel(props: {
             {error === null && results !== null && results.matches.map((rel) => {
               const isDirHit = dirHits.has(rel)
               return (
-                <button
-                  key={rel}
-                  type="button"
-                  className={clsx(css.editorSearchResult, isDirHit && css.editorSearchResultDir)}
-                  title={rel}
-                  data-dsh-search-dir={isDirHit ? 'true' : undefined}
-                  onClick={() => {
-                    if (isDirHit)
-                      openSearchDir(rel)
-                    else onOpenFile(resolveSidebarPath(cwd, rel))
-                  }}
-                >
-                  {isDirHit && <IconFolderOpenRegular size={14} />}
-                  <span className={css.editorSearchResultLabel}>{rel}</span>
-                </button>
+                <Tip key={rel} row clipped label={rel}>
+                  <button
+                    type="button"
+                    className={clsx(css.editorSearchResult, isDirHit && css.editorSearchResultDir)}
+                    data-dsh-search-dir={isDirHit ? 'true' : undefined}
+                    onClick={() => {
+                      if (isDirHit)
+                        openSearchDir(rel)
+                      else onOpenFile(resolveSidebarPath(cwd, rel))
+                    }}
+                  >
+                    {isDirHit && <IconFolderOpenRegular size={14} />}
+                    <span className={css.editorSearchResultLabel}>{rel}</span>
+                  </button>
+                </Tip>
               )
             })}
             {error === null && results?.truncated === true && (

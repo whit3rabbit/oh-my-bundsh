@@ -190,12 +190,12 @@ export function TokenSection({ state, onChange, t }: { state: State; onChange?: 
                     </div>
                   </div>
                   {showToggle && (
-                    <Button variant="outline" size="sm" disabled={busy} onClick={() => { void toggleEnv(entry.kind, !entry.allowed) }}>
+                    <Button variant="outline" size="sm" disabled={busy} aria-label={`${entry.allowed ? tr('stopEnv') : tr('allowEnv')}: ${entry.envVar}`} onClick={() => { void toggleEnv(entry.kind, !entry.allowed) }}>
                       {entry.allowed ? tr('stopEnv') : tr('allowEnv')}
                     </Button>
                   )}
                   {entry.host !== undefined && (
-                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => { void importEnv(entry.kind, entry.host!) }}>
+                    <Button variant="ghost" size="sm" disabled={busy} aria-label={`${tr('importFor', { host: entry.host })}: ${entry.envVar}`} onClick={() => { void importEnv(entry.kind, entry.host!) }}>
                       {tr('importFor', { host: entry.host })}
                     </Button>
                   )}
@@ -218,13 +218,13 @@ export function TokenSection({ state, onChange, t }: { state: State; onChange?: 
               </div>
               <div className={css.field}>
                 <label className={css.label} htmlFor="bundsh-git-host">{tr('hostLabel')}</label>
-                <input id="bundsh-git-host" className={css.input} list="bundsh-git-host-list" value={host} placeholder="git.example.com" spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { setHost(event.currentTarget.value) }} />
+                <input id="bundsh-git-host" className={css.input} aria-invalid={Boolean(hostError) || undefined} aria-describedby={hostError ? 'bundsh-git-host-error' : undefined} list="bundsh-git-host-list" value={host} placeholder="git.example.com" spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { setHost(event.currentTarget.value) }} />
                 {knownHosts.length > 0 && (
                   <datalist id="bundsh-git-host-list">
                     {[...new Set(knownHosts.map(item => item.host))].map(item => <option key={item} value={item} />)}
                   </datalist>
                 )}
-                {hostError && <p className={css.error}>{hostError}</p>}
+                {hostError && <p id="bundsh-git-host-error" className={css.error}>{hostError}</p>}
               </div>
             </div>
             {isForge && (
@@ -247,8 +247,8 @@ export function TokenSection({ state, onChange, t }: { state: State; onChange?: 
               )}
               <div className={css.field}>
                 <label className={css.label} htmlFor="bundsh-git-token">{tr('tokenLabel')}</label>
-                <input id="bundsh-git-token" className={css.input} type="password" value={token} spellCheck={false} autoComplete="off" disabled={busy || missing !== null} onChange={(event) => { setToken(event.currentTarget.value) }} />
-                {tokenError && <p className={css.error}>{tokenError}</p>}
+                <input id="bundsh-git-token" className={css.input} aria-invalid={Boolean(tokenError) || undefined} aria-describedby={tokenError ? 'bundsh-git-token-error' : undefined} type="password" value={token} spellCheck={false} autoComplete="off" disabled={busy || missing !== null} onChange={(event) => { setToken(event.currentTarget.value) }} />
+                {tokenError && <p id="bundsh-git-token-error" className={css.error}>{tokenError}</p>}
               </div>
             </div>
             {isForge && missing === null && (effectiveMode === 'cli' || (effectiveMode === 'both' && cliAvailable)) && program && (
@@ -306,14 +306,14 @@ export function TokenSection({ state, onChange, t }: { state: State; onChange?: 
                     )}
                     {status?.cliSignedIn && <div className={css.hint}>{`${tr('signOutHint1')}${programFor(entry.kind)}${hasPat ? tr('signOutPat') : ''}${tr('signOutHint2')}${programFor(entry.kind)}${tr('signOutHint3')}`}</div>}
                   </div>
-                  <Button variant="outline" size="sm" disabled={busy || isChecking} onClick={() => { void checkHost(entry.kind, entry.host) }}>
+                  <Button variant="outline" size="sm" disabled={busy || isChecking} aria-label={`${isChecking ? tr('checking') : tr('checkStatus')}: ${entry.host}`} onClick={() => { void checkHost(entry.kind, entry.host) }}>
                     {isChecking ? tr('checking') : tr('checkStatus')}
                   </Button>
                   {hasPat && (
-                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => { void forgetPat(entry.kind, entry.host) }}>{tr('forgetPat')}</Button>
+                    <Button variant="ghost" size="sm" disabled={busy} aria-label={`${tr('forgetPat')}: ${entry.host}`} onClick={() => { void forgetPat(entry.kind, entry.host) }}>{tr('forgetPat')}</Button>
                   )}
                   {status?.cliSignedIn && (
-                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => { void logout(entry.kind, entry.host, hasPat) }}>{tr('signOut')}</Button>
+                    <Button variant="ghost" size="sm" disabled={busy} aria-label={`${tr('signOut')}: ${entry.host}`} onClick={() => { void logout(entry.kind, entry.host, hasPat) }}>{tr('signOut')}</Button>
                   )}
                 </li>
               )
@@ -322,7 +322,7 @@ export function TokenSection({ state, onChange, t }: { state: State; onChange?: 
         </div>
       )}
 
-      {note !== null && <p className={note.bad ? css.error : css.hint} role="status">{note.text}</p>}
+      <div role="status" style={{ display: 'contents' }}>{note !== null && <p className={note.bad ? css.error : css.hint}>{note.text}</p>}</div>
     </section>
   )
 }

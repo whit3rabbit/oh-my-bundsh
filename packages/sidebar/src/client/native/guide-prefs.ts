@@ -64,7 +64,6 @@ function adoptReply(value: unknown, local: SidebarPrefs): SidebarPrefs {
   return parsePrefs(mergeWirePatch(parsePrefs(value) as unknown as Record<string, unknown>, {
     guideOrder: local.guideOrder,
     guideHidden: local.guideHidden,
-    guideRows: local.guideRows,
     tabsEnabled: local.tabsEnabled,
   }))
 }
@@ -130,9 +129,4 @@ export function setGuideEntryEnabled(store: SidebarStore, descriptorId: string, 
   writeGuidePrefs(store, {
     tabsEnabled: { ...current, [descriptorId]: enabled },
   })
-}
-
-/** Persist the maximum row count. */
-export function saveGuideRows(store: SidebarStore, rows: number): void {
-  writeGuidePrefs(store, { guideRows: rows })
 }

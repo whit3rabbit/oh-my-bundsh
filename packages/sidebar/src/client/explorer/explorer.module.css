@@ -72,6 +72,7 @@
 .explorerGitName[data-git-tone='copied'] { color: var(--dsw-alias-state-success-primary); }
 .explorerGitName[data-git-tone='conflict'] { color: var(--dsw-alias-state-error-primary); }
 
+.explorerDirDot { flex: none; color: var(--dsw-alias-state-business-primary); }
 .explorerDirChanged {
   color: var(--dsw-alias-state-business-primary);
 }
@@ -143,8 +144,8 @@
 }
 
 .explorerRenameInput:focus {
-  outline: none;
-  border-color: var(--dsw-alias-state-business-primary);
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -1px;
 }
 
 .explorerActionError {
@@ -223,7 +224,7 @@
   flex: none;
   display: none;
   align-items: center;
-  height: 20px;
+  height: 24px;
   padding: 0 8px;
   border: 1px solid var(--dsw-alias-border-l1);
   border-radius: 999px;
@@ -346,8 +347,8 @@
 }
 
 .editorSearchInput:focus {
-  outline: none;
-  border-color: var(--dsw-alias-border-l2);
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -1px;
 }
 
 .editorSearchHint {
@@ -611,6 +612,12 @@
 @media (prefers-reduced-motion: reduce) {
   .explorerRow {
     transition: none;
+    animation: none;
+  }
+  .uploadDropMask,
+  .uploadDropZone,
+  .uploadDropChatHint,
+  .uploadOverlay {
     animation: none;
   }
 }

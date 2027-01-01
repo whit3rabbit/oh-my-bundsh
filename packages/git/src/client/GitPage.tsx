@@ -1,5 +1,5 @@
 /** Unified Settings > Git page: General & Profiles, SSH, Accounts & tokens, GitHub/GitLab/Gitea, and Worktrees. */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
@@ -276,6 +276,8 @@ export function GitPage({ remote, onChanged, subscribeTab, t }: Partial<PropsRun
         <input
           id={`bundsh-git-${key}`}
           className={css.input}
+          aria-invalid={wrong[key] !== undefined || undefined}
+          aria-describedby={wrong[key] === undefined ? undefined : `bundsh-git-${key}-error`}
           value={value(key)}
           placeholder={own[key] === undefined && effective[key] !== undefined ? tr('fromOtherFile', { value: String(effective[key] ?? '') }) : example}
           autoComplete="off"
@@ -283,7 +285,7 @@ export function GitPage({ remote, onChanged, subscribeTab, t }: Partial<PropsRun
           disabled={busy}
           onChange={(event) => { set({ [key]: event.currentTarget.value === '' ? null : event.currentTarget.value }) }}
         />
-        {wrong[key] !== undefined && <p className={css.error}>{hostText(wrong[key], tr)}</p>}
+        {wrong[key] !== undefined && <p id={`bundsh-git-${key}-error`} className={css.error}>{hostText(wrong[key], tr)}</p>}
       </div>
     )
     const menu = (id: string, label: LocaleKey, chosen: string, choices: readonly Choice[], choose: (value: string) => void, unset?: string) => (
@@ -353,7 +355,7 @@ export function GitPage({ remote, onChanged, subscribeTab, t }: Partial<PropsRun
 
         {beaten.length > 0 && <p className={css.notice}>{tr('beatenNotice', { keys: beaten.join(', ') })}</p>}
         {changes.length > 0 && (
-          <div className={css.changes} role="status">
+          <div className={css.changes}>
             <p>{tr('saveWrites')}<code>{file}</code>{tr('saveWritesEnd')}</p>
             <ul>
               {changes.map(([key, wanted]) => (
@@ -401,7 +403,7 @@ export function GitPage({ remote, onChanged, subscribeTab, t }: Partial<PropsRun
             <span>{pluginSettings?.forge ? tr('on') : tr('off')}</span>
           </label>
         </div>
-        {forgeNotice !== null && <p className={css.ok} role="status">{forgeNotice}</p>}
+        <div role="status" style={{ display: 'contents' }}>{forgeNotice !== null && <p className={css.ok}>{forgeNotice}</p>}</div>
       </div>
 
       <p className={css.hint}>{tr('hostsHint')}</p>
@@ -510,6 +512,17 @@ export function GitPage({ remote, onChanged, subscribeTab, t }: Partial<PropsRun
     </section>
   )
 
+  /** The arrow keys, Home and End open another tab, as everywhere else. */
+  const moveTab = (event: KeyboardEvent<HTMLElement>): void => {
+    const at = TABS.findIndex(({ id }) => id === tab)
+    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: TABS.length - 1 }[event.key]
+    if (to === undefined) return
+    event.preventDefault()
+    const { id } = TABS.at(to % TABS.length)!
+    setTab(id)
+    event.currentTarget.querySelector<HTMLElement>(`#bundsh-git-tab-${id}`)?.focus()
+  }
+
   const panel = (id: GitTab, content: ReactNode) => (
     <div id={`bundsh-git-panel-${id}`} role="tabpanel" aria-labelledby={`bundsh-git-tab-${id}`} className={css.panel} hidden={tab !== id}>
       {content}
@@ -539,7 +552,8 @@ export function GitPage({ remote, onChanged, subscribeTab, t }: Partial<PropsRun
         </div>
       </div>
 
-      <div className={css.tabs} role="tablist" aria-label={tr('tabsAria')}>
+      {/* Not the engine's tabs, which all have the same width: the longer names do not fit. */}
+      <div className={css.tabs} role="tablist" aria-label={tr('tabsAria')} onKeyDown={moveTab}>
         {TABS.map(({ id, key }) => (
           <button
             key={id}
@@ -548,7 +562,9 @@ export function GitPage({ remote, onChanged, subscribeTab, t }: Partial<PropsRun
             role="tab"
             className={`${css.tab} ${tab === id ? css.tabActive : ''}`}
             aria-selected={tab === id}
-            aria-controls={`bundsh-git-panel-${id}`}
+            // The panel may not be there: see below.
+            aria-controls={(id === 'forge' || id === 'worktrees' ? tab === id : state !== null) ? `bundsh-git-panel-${id}` : undefined}
+            tabIndex={tab === id ? 0 : -1}
             onClick={() => { setTab(id) }}
           >
             {tr(key)}

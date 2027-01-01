@@ -22,9 +22,11 @@ export interface ClientContext {
 
 export interface DshPrimitives {
   Button: ComponentType<{
-    variant?: 'primary' | 'secondary' | 'ghost' | 'danger'
+    variant?: 'primary' | 'outline' | 'ghost'
     size?: 'sm' | 'md'
     disabled?: boolean
+    className?: string
+    'aria-label'?: string
     onClick?: () => void
     children?: ReactNode
   }>

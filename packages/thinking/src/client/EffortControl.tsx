@@ -430,6 +430,7 @@ export function EffortControl({
                 step={1}
                 value={valueIndex}
                 aria-valuetext={displayLabel}
+                aria-description={choices[valueIndex]?.description}
                 disabled={choices.length <= 1}
                 onChange={(event) => {
                   if (dragPos !== null) return
@@ -464,11 +465,11 @@ export function EffortControl({
               {scaleItems.map(({ choice, index, edge }) => {
                 const tickT = choices.length > 1 ? index / (choices.length - 1) : 0
                 return (
+                  <Tooltip key={choice.key} label={choice.description ?? ''} disabled={!choice.description} side="top" delayMs={500} maxWidth={320} portal>
                   <button
-                    key={choice.key}
                     type="button"
                     className={css.scaleLabel}
-                    title={choice.description}
+                    aria-description={choice.description}
                     data-current={index === valueIndex ? '' : undefined}
                     data-edge={edge}
                     data-below={choice.effort === undefined && choices.length > 4 ? '' : undefined}
@@ -478,6 +479,7 @@ export function EffortControl({
                   >
                     {choice.label}
                   </button>
+                  </Tooltip>
                 )
               })}
             </div>

@@ -5,6 +5,7 @@ import clsx from 'clsx'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Menu } from './menu.tsx'
 import css from './select-menu.module.css'
+import { Tip } from './kit.tsx'
 
 export interface SelectOption {
   readonly value: string
@@ -57,7 +58,8 @@ export function SelectMenu(props: SelectMenuProps): ReactNode {
           y: rect.bottom,
         })
   }
-  const valueId = useId()
+  const id = useId()
+  const valueId = `${id}-value`
   const multiple = props.values !== undefined
   const selectedValues = props.values ?? [props.value]
   const selected = options.filter(option => selectedValues.includes(option.value))
@@ -78,32 +80,35 @@ export function SelectMenu(props: SelectMenuProps): ReactNode {
   // settings surfaces that render this control.
   return (
     <div className={css.root}>
-      <button
-        ref={trigger}
-        type="button"
-        data-size={size}
-        className={clsx(css.trigger, size === 'sm' && css.triggerSm, className)}
-        aria-label={ariaLabel}
-        aria-describedby={valueId}
-        aria-haspopup="menu"
-        aria-expanded={open && !locked}
-        title={title ?? selected[0]?.title ?? (typeof selectedLabel === 'string'
+      <Tip clipped={title === undefined} label={title ?? selected[0]?.title ?? (typeof selectedLabel === 'string'
           ? selectedLabel
-          : ariaLabel)}
-        disabled={locked}
-        onClick={() => { anchorAtTrigger(); setOpen(current => !current) }}
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            event.preventDefault()
-            anchorAtTrigger()
-            setOpen(true)
-          }
-        }}
-      >
-        {!multiple && selected[0]?.icon}
-        <span id={valueId} className={css.label}>{selectedLabel}</span>
-        <IconChevronDownOutlineRegular size={14} />
-      </button>
+          : ariaLabel)}>
+        <button
+          ref={trigger}
+          id={id}
+          type="button"
+          data-size={size}
+          className={clsx(css.trigger, size === 'sm' && css.triggerSm, className)}
+          aria-label={ariaLabel}
+          // What it is, then what is chosen: the name must hold the text on the button.
+          aria-labelledby={`${id} ${valueId}`}
+          aria-haspopup="menu"
+          aria-expanded={open && !locked}
+          disabled={locked}
+          onClick={() => { anchorAtTrigger(); setOpen(current => !current) }}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              event.preventDefault()
+              anchorAtTrigger()
+              setOpen(true)
+            }
+          }}
+        >
+          {!multiple && selected[0]?.icon}
+          <span id={valueId} className={css.label}>{selectedLabel}</span>
+          <IconChevronDownOutlineRegular size={14} />
+        </button>
+      </Tip>
       {open && !locked && (
         <Menu
           open

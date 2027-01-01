@@ -16,7 +16,7 @@ import type { DiffRow, DiffSegment, FoldSegment, InlineDiff } from './rows.ts'
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../locales/index.ts'
-import { ActionButton } from '../ui/index.ts'
+import { ActionButton, Tip } from '../ui/index.ts'
 import { addComment, updateComment } from './diff-comments.ts'
 import css from './diff.module.css'
 import { hasBlockComment, isColored, scanLine } from './highlight.ts'
@@ -434,19 +434,20 @@ export function DiffRows({ segments, lang, resolveFold, comment, split: wanted =
             }}
       >
         {/* No handler of its own: its click reaches the row, like one beside it. */}
-        <button
-          type="button"
-          className={css.foldMarker}
-          title={t('changesContext')}
-          aria-expanded={isExpanded}
-          aria-disabled={loading || failed ? true : undefined}
-        >
-          {failed
-            ? t('changesFoldUnavailable')
-            : loading
-              ? t('changesFoldLoading')
-              : t(isExpanded ? 'changesFoldHide' : 'changesFold', { count: segment.count })}
-        </button>
+        <Tip label={t('changesContext')}>
+          <button
+            type="button"
+            className={css.foldMarker}
+            aria-expanded={isExpanded}
+            aria-disabled={loading || failed ? true : undefined}
+          >
+            {failed
+              ? t('changesFoldUnavailable')
+              : loading
+                ? t('changesFoldLoading')
+                : t(isExpanded ? 'changesFoldHide' : 'changesFold', { count: segment.count })}
+          </button>
+        </Tip>
         {isExpanded && revealed !== undefined && renderRows(revealed, segIndex).nodes}
       </div>
     )

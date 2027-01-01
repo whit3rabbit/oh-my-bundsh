@@ -10,6 +10,19 @@ Shells in the panel at the bottom come from [sidebar](../sidebar), which draws t
 
 It is on by default. To go back to xterm.js yourself, run `bundsh plugin disable ghostty` and restart `bundsh`.
 
+## With the keyboard or a screen reader
+
+A terminal gives every key to its program, also Tab. Two shortcuts belong to bundsh instead:
+
+| Keys | What they do |
+| --- | --- |
+| Cmd+Shift+Period, or Ctrl+Shift+Period on Windows and Linux | Leaves the terminal and goes to the next control |
+| Cmd+Shift+Comma, or Ctrl+Shift+Comma | Turns the screen reader mode on or off |
+
+In the screen reader mode, the text on the screen is there for screen readers, which otherwise find only a picture. It is off at first, because a screen reader may then read all that a program writes. The choice counts for every terminal of this plugin and of [sidebar](../sidebar), until you change it in the same browser. It does nothing in the engine's own terminal, which you get without this plugin.
+
+Change the keys under **Settings > General > Keyboard shortcuts**. A screen reader says the keys in effect when it reaches the terminal. The mode was tested for the text that it offers, not yet with VoiceOver, NVDA or Orca.
+
 ## Different from xterm.js
 
 - Shift+Enter sends its own code (`ESC [27;2;13~`), as the Ghostty app does. Programs that know it start a new line. A plain `zsh` or `bash` prompt may show part of the code instead of running the command.
@@ -37,6 +50,7 @@ The build needs the engine's dependencies, which `bun run engine:build` installs
 | Path | What it is |
 | --- | --- |
 | `src/client/terminal.tsx`, `LazyTerminalBody.tsx`, `index.ts` | Follow the engine's files of the same name. A test fails when those change, so that you can carry the change over |
+| `src/client/terminal-access.ts` | The two commands above. `sidebar` has the same file for its own terminals, because each plugin works without the other |
 | `src/client/emulator.ts`, `keys.ts` | Correct where gespenst differs from xterm.js: sizes, shortcuts, copying, input methods |
 | `src/engine` | Copied from the engine. Never edit it |
 | `lib` | Built. Never edit it |

@@ -259,17 +259,14 @@ export function SkillsManagerApp({
           </p>
         </div>
         <div className="bsm-actions">
-          <ui.SegmentedControl
-            id="bsm-entry-location"
-            value={entryLocation}
-            label={tr('entryPlacement')}
-            options={[
-              { value: 'both', label: tr('placeBoth') },
-              { value: 'sidebar', label: tr('placeSidebar') },
-              { value: 'settings', label: tr('placeSettings') },
-            ]}
-            onChange={onLocationChange}
-          />
+          <label className="bsm-placement">
+            {tr('entryPlacement')}
+            <select className="bsm-select" value={entryLocation} onChange={e => onLocationChange(e.target.value as typeof entryLocation)}>
+              <option value="both">{tr('placeBoth')}</option>
+              <option value="sidebar">{tr('placeSidebar')}</option>
+              <option value="settings">{tr('placeSettings')}</option>
+            </select>
+          </label>
           <ui.Button variant="outline" size="sm" onClick={refresh} disabled={loading && tab !== 'marketplace'}>{tr('refresh')}</ui.Button>
           <ui.Button variant="outline" size="sm" onClick={() => setShowImport(true)}>{tr('importButton')}</ui.Button>
           {(tab === 'global' || project !== undefined) && (
@@ -317,13 +314,16 @@ export function SkillsManagerApp({
         </div>
       )}
 
+      {/* Always there, because screen readers ignore a status that comes with its text. */}
+      <span className="bsm-spoken" role="status">{notice?.ok === false ? '' : notice?.text}</span>
       {notice && (
         <div className={`bsm-banner ${notice.ok === undefined ? '' : notice.ok ? 'bsm-banner-ok' : 'bsm-banner-err'}`}>
-          <span>{notice.text}</span>
+          <span role={notice.ok === false ? 'alert' : undefined}>{notice.text}</span>
           <ui.Button variant="ghost" size="sm" onClick={() => setNotice(null)}>{tr('dismiss')}</ui.Button>
         </div>
       )}
 
+      <div className="bsm-panel" role="tabpanel" id={`bsm-panel-${tab}`} aria-labelledby={`bsm-tab-${tab}`}>
       {tab === 'marketplace' && (
         <MarketplaceTab ui={ui} t={t} refreshNonce={refreshNonce} onMutated={() => void loadState('global')} onNotice={notify} />
       )}
@@ -349,6 +349,7 @@ export function SkillsManagerApp({
                   <ui.Button
                     variant="outline"
                     size="sm"
+                    aria-label={`${tr('restore')}: ${item.name}`}
                     disabled={busyKey !== null}
                     onClick={() => void restoreTrash(item)}
                   >
@@ -358,6 +359,7 @@ export function SkillsManagerApp({
                     variant="outline"
                     size="sm"
                     className="bsm-btn-danger"
+                    aria-label={`${tr('deleteForever')}: ${item.name}`}
                     disabled={busyKey !== null}
                     onClick={() => void deleteTrash(item)}
                   >
@@ -416,16 +418,16 @@ export function SkillsManagerApp({
               {loading && !state ? (
                 <div className="bsm-empty">{tr('loadingSkills')}</div>
               ) : groups.length === 0 ? (
-                <div className="bsm-empty">{tr('noMatch')}</div>
+                <div className="bsm-empty" role="tabpanel" id={`bsm-status-filter-${statusFilter}-panel`} aria-labelledby={`bsm-status-filter-${statusFilter}`}>{tr('noMatch')}</div>
               ) : (
-                <div className="bsm-groups">
+                <div className="bsm-groups" role="tabpanel" id={`bsm-status-filter-${statusFilter}-panel`} aria-labelledby={`bsm-status-filter-${statusFilter}`}>
                   {groups.map(({ root, skills }) => {
                     const isCollapsed = collapsed.has(root.key)
                     return (
                       <div key={root.key} className="bsm-group">
                         <div className={`bsm-group-head${isCollapsed ? ' bsm-group-head-collapsed' : ''}`}>
-                          <button type="button" className="bsm-group-toggle" onClick={() => toggleGroup(root.key)}>
-                            <span className={`bsm-chev${isCollapsed ? '' : ' bsm-chev-open'}`}>▸</span>
+                          <button type="button" className="bsm-group-toggle" aria-expanded={!isCollapsed} onClick={() => toggleGroup(root.key)}>
+                            <span className={`bsm-chev${isCollapsed ? '' : ' bsm-chev-open'}`} aria-hidden="true">▸</span>
                             <SourceIcon source={root.key} label={root.label} />
                             <span className="bsm-group-title">{sourceName(tr, root.label)}</span>
                             <ui.Tag tone="neutral">{skills.length}</ui.Tag>
@@ -447,6 +449,8 @@ export function SkillsManagerApp({
                         </div>
                         {!isCollapsed && (
                           <div className="bsm-list">
+                            {/* Why the switches below are off */}
+                            {skills.some(item => !item.sourceEnabled) && <div className="bsm-row bsm-skill-desc">{tr('sourceDisabledTitle', { name: sourceName(tr, root.label) })}</div>}
                             {skills.length === 0 ? (
                               <div className="bsm-row" style={{ color: 'var(--dsw-alias-label-tertiary)', fontSize: 12 }}>
                                 {tr('noSkillsInFolder')}
@@ -477,7 +481,7 @@ export function SkillsManagerApp({
                                   {item.error && <div className="bsm-skill-err">{item.error}</div>}
                                 </div>
                                 <div className="bsm-row-actions">
-                                  <ui.Button variant="ghost" size="sm" onClick={() => void openDetail(item)}>
+                                  <ui.Button variant="ghost" size="sm" aria-label={`${tr('details')}: ${item.name}`} onClick={() => void openDetail(item)}>
                                     {tr('details')}
                                   </ui.Button>
                                   {added && (
@@ -485,6 +489,7 @@ export function SkillsManagerApp({
                                       variant="ghost"
                                       size="sm"
                                       disabled={busyKey !== null}
+                                      aria-label={`${busyKey === `npx:${added.name}` ? tr('removing') : tr('remove')}: ${item.name}`}
                                       onClick={() => void removeNpx(added)}
                                     >
                                       {busyKey === `npx:${added.name}` ? tr('removing') : tr('remove')}
@@ -495,6 +500,7 @@ export function SkillsManagerApp({
                                       variant="ghost"
                                       size="sm"
                                       disabled={busyKey !== null}
+                                      aria-label={`${tr('trashButton')}: ${item.name}`}
                                       onClick={() => void moveToTrash(item)}
                                     >
                                       {tr('trashButton')}
@@ -504,7 +510,6 @@ export function SkillsManagerApp({
                                     <ui.Switch
                                       checked={item.enabled}
                                       disabled={busyKey !== null || !item.sourceEnabled}
-                                      title={!item.sourceEnabled ? tr('sourceDisabledTitle', { name: sourceName(tr, item.rootLabel) }) : undefined}
                                       label={tr('toggleLabel', { name: item.name })}
                                       onChange={next => void toggleSkill(item, next)}
                                     />
@@ -524,6 +529,7 @@ export function SkillsManagerApp({
           )}
         </>
       )}
+      </div>
 
       <SkillDetailModal
         ui={ui}

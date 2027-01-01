@@ -17,7 +17,8 @@ import clsx from 'clsx'
  */
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../locales/index.ts'
-import { IconButton, Menu } from '../ui/index.ts'
+import { IconButton, Menu, Tip } from '../ui/index.ts'
+import { menuByKey } from './own-focus.ts'
 import css from './workbench.module.css'
 
 /** One + menu option. */
@@ -60,6 +61,14 @@ function setTabDragging(active: boolean): void {
   else document.body.removeAttribute('data-dsh-tab-dragging')
 }
 
+/** A moved tab is a new element, which would leave the keyboard at the top of the page. */
+function focusTab(tabId: string): void {
+  // After the menu gave the focus back.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    [...document.querySelectorAll<HTMLElement>('[id^="dsh-workbench-tab-"]')].find(({ id }) => id.endsWith(`-${tabId}`))?.focus()
+  }))
+}
+
 export function TabBar(props: {
   paneId: string
   tabs: SidebarTab[]
@@ -70,6 +79,10 @@ export function TabBar(props: {
   newTabOptions: NewTabOption[]
   /** Drop of a tab from any pane: (payload, insertBeforeTabId | null). */
   onDropTab: (payload: TabDragPayload, before: string | null) => void
+  /** What dragging a tab to an edge does, for the tab's menu. */
+  onSplitTab: (tabId: string, zone: 'right' | 'down') => void
+  /** Absent while there is only one pane. */
+  onTabToNextPane?: (tabId: string) => void
   /** Icon resolver for tab labels (reads from the tab descriptor registry). */
   getTabIcon?: (tab: SidebarTab) => ReactNode
   /**
@@ -114,6 +127,8 @@ export function TabBar(props: {
     onNewTab,
     newTabOptions,
     onDropTab,
+    onSplitTab,
+    onTabToNextPane,
     getTabIcon,
     getTabBadge,
     getTabRightActions,
@@ -273,116 +288,117 @@ export function TabBar(props: {
     >
       <div ref={listRef} className={css.tabList} role="tablist" aria-label={t('settingsGroupTabs')}>
         {tabs.map(tab => (
-          <div
-            key={tab.id}
-            className={clsx(css.tab, activeRightTab?.id === tab.id && css.tabActive, dragTabId === tab.id && css.tabDragging)}
-            role="presentation"
-            title={tab.path !== undefined && tab.path !== ''
+          <Tip key={tab.id} label={tab.path !== undefined && tab.path !== ''
               ? tab.path
-              : tab.title}
-            draggable
-            onDragStart={(event) => {
-              setDragTabId(tab.id)
-              setTabDragging(true)
-              event.dataTransfer.setData(TAB_DRAG_TYPE, serializeDrag({ tabId: tab.id, paneId }))
-              event.dataTransfer.effectAllowed = 'move'
-            }}
-            onDragEnd={() => { setDragTabId(null); setTabDragging(false); setDragOver(false) }}
-            onDragOver={(event) => { event.preventDefault(); event.stopPropagation() }}
-            onDrop={(event) => {
-              event.preventDefault()
-              event.stopPropagation()
-              setTabDragging(false)
-              const raw = event.dataTransfer.getData(TAB_DRAG_TYPE)
-              const payload = parseDrag(raw)
-              if (payload !== null)
-                onDropTab(payload, tab.id)
-            }}
-            onClick={() => { onActivate(tab.id) }}
-            onMouseDown={(event) => {
-              // Middle-click close: record the press target and disarm
-              // Chrome's middle-click autoscroll (its indicator is inert
-              // here — the strip scrolls via the wheel handler only). The
-              // close itself settles on the first middle mouseup over this
-              // same tab (window-level), keeping release semantics.
-              if (event.button === 1) {
+              : tab.title}>
+            <div
+              className={clsx(css.tab, activeRightTab?.id === tab.id && css.tabActive, dragTabId === tab.id && css.tabDragging)}
+              role="presentation"
+              draggable
+              onDragStart={(event) => {
+                setDragTabId(tab.id)
+                setTabDragging(true)
+                event.dataTransfer.setData(TAB_DRAG_TYPE, serializeDrag({ tabId: tab.id, paneId }))
+                event.dataTransfer.effectAllowed = 'move'
+              }}
+              onDragEnd={() => { setDragTabId(null); setTabDragging(false); setDragOver(false) }}
+              onDragOver={(event) => { event.preventDefault(); event.stopPropagation() }}
+              onDrop={(event) => {
                 event.preventDefault()
-                middlePressed.current = { id: tab.id, node: event.currentTarget }
-              }
-            }}
-            onContextMenu={(event) => {
-              // Take over the browser menu: the tab context menu offers the
-              // close operations for this pane. Opening it also dismisses
-              // the + menu (only one menu at a time).
-              event.preventDefault()
-              setMenuOpen(false)
-              setTabMenu({ tabId: tab.id, x: event.clientX, y: event.clientY })
-            }}
-          >
-            <button
-              type="button"
-              className={css.tabTrigger}
-              role="tab"
-              id={`dsh-workbench-tab-${paneId}-${tab.id}`}
-              aria-controls={`dsh-workbench-panel-${paneId}-${tab.id}`}
-              aria-selected={activeRightTab?.id === tab.id}
-              tabIndex={activeRightTab?.id === tab.id
-                ? 0
-                : -1}
-              onKeyDown={(event) => {
-                if (![
-                  'ArrowLeft',
-                  'ArrowRight',
-                  'Home',
-                  'End',
-                ].includes(event.key)) {
-                  return
+                event.stopPropagation()
+                setTabDragging(false)
+                const raw = event.dataTransfer.getData(TAB_DRAG_TYPE)
+                const payload = parseDrag(raw)
+                if (payload !== null)
+                  onDropTab(payload, tab.id)
+              }}
+              onClick={() => { onActivate(tab.id) }}
+              onMouseDown={(event) => {
+                // Middle-click close: record the press target and disarm
+                // Chrome's middle-click autoscroll (its indicator is inert
+                // here — the strip scrolls via the wheel handler only). The
+                // close itself settles on the first middle mouseup over this
+                // same tab (window-level), keeping release semantics.
+                if (event.button === 1) {
+                  event.preventDefault()
+                  middlePressed.current = { id: tab.id, node: event.currentTarget }
                 }
+              }}
+              onContextMenu={(event) => {
+                // Take over the browser menu: the tab context menu offers the
+                // close operations for this pane. Opening it also dismisses
+                // the + menu (only one menu at a time).
                 event.preventDefault()
-                const index = tabs.indexOf(tab)
-                const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
-                const step = (event.key === 'ArrowRight') !== rtl
-                  ? 1
-                  : -1
-                const nextIndex = event.key === 'Home'
-                  ? 0
-                  : event.key === 'End'
-                    ? tabs.length - 1
-                    : (index + step + tabs.length) % tabs.length
-                const target = tabs[nextIndex]
-                if (target === undefined)
-                  return
-                onActivate(target.id)
-                listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]?.focus()
+                setMenuOpen(false)
+                setTabMenu({ tabId: tab.id, x: event.clientX, y: event.clientY })
               }}
             >
-              <span className={css.tabContent}>
-                {getTabIcon?.(tab) ?? null}
-                {getTabBadge?.(tab) ?? null}
-                <span className={css.tabTitle}>{tab.title}</span>
-                {isTabUnread?.(tab) === true
-                  ? (
-                      <span
-                        className={css.tabUnreadDot}
-                        role="img"
-                        aria-label={t('tabUnread')}
-                        title={t('tabUnread')}
-                      />
-                    )
-                  : null}
-              </span>
-            </button>
-            <IconButton
-              size="xs"
-              className={css.tabClose}
-              label={t('close')}
-              icon={<IconCloseFillRegular size={14} />}
-              onClick={(event) => {
-                event.stopPropagation()
-                onClose(tab.id)
-              }}
-            />
-          </div>
+              <button
+                type="button"
+                className={css.tabTrigger}
+                role="tab"
+                id={`dsh-workbench-tab-${paneId}-${tab.id}`}
+                aria-controls={`dsh-workbench-panel-${paneId}-${tab.id}`}
+                aria-selected={activeRightTab?.id === tab.id}
+                tabIndex={activeRightTab?.id === tab.id
+                  ? 0
+                  : -1}
+                onKeyDown={(event) => {
+                  menuByKey(event)
+                  if (![
+                    'ArrowLeft',
+                    'ArrowRight',
+                    'Home',
+                    'End',
+                  ].includes(event.key)) {
+                    return
+                  }
+                  event.preventDefault()
+                  const index = tabs.indexOf(tab)
+                  const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
+                  const step = (event.key === 'ArrowRight') !== rtl
+                    ? 1
+                    : -1
+                  const nextIndex = event.key === 'Home'
+                    ? 0
+                    : event.key === 'End'
+                      ? tabs.length - 1
+                      : (index + step + tabs.length) % tabs.length
+                  const target = tabs[nextIndex]
+                  if (target === undefined)
+                    return
+                  onActivate(target.id)
+                  listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]?.focus()
+                }}
+              >
+                <span className={css.tabContent}>
+                  {getTabIcon?.(tab) ?? null}
+                  {getTabBadge?.(tab) ?? null}
+                  <span className={css.tabTitle}>{tab.title}</span>
+                  {isTabUnread?.(tab) === true
+                    ? (
+                        <span
+                          className={css.tabUnreadDot}
+                          role="img"
+                          aria-label={t('tabUnread')}
+                          title={t('tabUnread')}
+                        />
+                      )
+                    : null}
+                </span>
+              </button>
+              <IconButton
+                size="xs"
+                className={css.tabClose}
+                label={t('close')}
+                icon={<IconCloseFillRegular size={14} />}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onClose(tab.id)
+                }}
+              />
+            </div>
+          </Tip>
         ))}
         {/*
           The + sits immediately after the rightmost tab (sticky at the
@@ -465,6 +481,38 @@ export function TabBar(props: {
               label: t('closeAllTabs'),
             },
             {
+              id: 'moveLeft',
+              label: t('moveTabLeft'),
+              ...(tabMenuIndex <= 0
+                ? { disabled: true }
+                : {}),
+            },
+            {
+              id: 'moveRight',
+              label: t('moveTabRight'),
+              ...(tabMenuIndex >= tabs.length - 1
+                ? { disabled: true }
+                : {}),
+            },
+            // The only tab of a pane would end up in a pane of its own again.
+            {
+              id: 'splitRight',
+              label: t('splitTabRight'),
+              ...(tabs.length <= 1
+                ? { disabled: true }
+                : {}),
+            },
+            {
+              id: 'splitDown',
+              label: t('splitTabDown'),
+              ...(tabs.length <= 1
+                ? { disabled: true }
+                : {}),
+            },
+            ...(onTabToNextPane === undefined
+              ? []
+              : [{ id: 'nextPane', label: t('moveTabNextPane') }]),
+            {
               id: 'revealInFileManager',
               label: t('revealTabInFileManager'),
               ...(canReveal
@@ -501,6 +549,22 @@ export function TabBar(props: {
               // scrolled out of the strip's viewport included.
               for (const tab of tabs) onClose(tab.id)
             }
+            else if (id === 'moveLeft') {
+              onDropTab({ tabId: target.tabId, paneId }, tabs[index - 1]!.id)
+              focusTab(target.tabId)
+            }
+            else if (id === 'moveRight') {
+              onDropTab({ tabId: target.tabId, paneId }, tabs[index + 2]?.id ?? null)
+              focusTab(target.tabId)
+            }
+            else if (id === 'splitRight' || id === 'splitDown') {
+              onSplitTab(target.tabId, id === 'splitRight' ? 'right' : 'down')
+              focusTab(target.tabId)
+            }
+            else if (id === 'nextPane') {
+              onTabToNextPane?.(target.tabId)
+              focusTab(target.tabId)
+            }
             else if (id === 'revealInFileManager') {
               const path = tabs[index]?.path
               if (path !== undefined && path !== '')
@@ -509,6 +573,7 @@ export function TabBar(props: {
           }}
           portal
           compact
+          autoFocus
           align="start"
           anchorPoint={tabMenu === null
             ? undefined

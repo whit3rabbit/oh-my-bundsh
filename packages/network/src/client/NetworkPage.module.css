@@ -277,3 +277,10 @@ button.name:focus-visible,
   margin: 8px 0 0;
   padding-left: 18px;
 }
+
+/* These say something by their background only, which the system would replace. */
+@media (forced-colors: active) {
+  .dot {
+    forced-color-adjust: none;
+  }
+}

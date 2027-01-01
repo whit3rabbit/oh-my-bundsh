@@ -242,6 +242,7 @@ export const zh = {
   mcpDisabled: '已停用',
   mcpWaitingCredentials: '等待凭据',
   mcpWaitingAuthorization: '等待授权',
+  catalogAria: '要添加的目录',
 }
 
 export type Key = keyof typeof zh
@@ -478,6 +479,7 @@ export const ja: Record<Key, string> = {
   mcpDisabled: '無効',
   mcpWaitingCredentials: '認証情報待ち',
   mcpWaitingAuthorization: '認可待ち',
+  catalogAria: '追加するカタログ',
 }
 
 export const es: Record<Key, string> = {
@@ -712,6 +714,7 @@ export const es: Record<Key, string> = {
   mcpDisabled: 'desactivado',
   mcpWaitingCredentials: 'esperando credenciales',
   mcpWaitingAuthorization: 'esperando autorización',
+  catalogAria: 'Catálogo que se añade',
 }
 
 export const fr: Record<Key, string> = {
@@ -946,6 +949,7 @@ export const fr: Record<Key, string> = {
   mcpDisabled: 'désactivé',
   mcpWaitingCredentials: 'en attente d’identifiants',
   mcpWaitingAuthorization: 'en attente d’autorisation',
+  catalogAria: 'Catalogue à ajouter',
 }
 
 export const de: Record<Key, string> = {
@@ -1180,6 +1184,7 @@ export const de: Record<Key, string> = {
   mcpDisabled: 'deaktiviert',
   mcpWaitingCredentials: 'wartet auf Zugangsdaten',
   mcpWaitingAuthorization: 'wartet auf Autorisierung',
+  catalogAria: 'Hinzuzufügender Katalog',
 }
 
 export const ru: Record<Key, string> = {
@@ -1414,6 +1419,7 @@ export const ru: Record<Key, string> = {
   mcpDisabled: 'выключен',
   mcpWaitingCredentials: 'ждёт учётных данных',
   mcpWaitingAuthorization: 'ждёт авторизации',
+  catalogAria: 'Добавляемый каталог',
 }
 
 export const pt: Record<Key, string> = {
@@ -1648,6 +1654,7 @@ export const pt: Record<Key, string> = {
   mcpDisabled: 'desativado',
   mcpWaitingCredentials: 'aguardando credenciais',
   mcpWaitingAuthorization: 'aguardando autorização',
+  catalogAria: 'Catálogo a adicionar',
 }
 
 export const en: Record<Key, string> = {
@@ -1882,6 +1889,7 @@ export const en: Record<Key, string> = {
   mcpDisabled: 'disabled',
   mcpWaitingCredentials: 'waiting-credentials',
   mcpWaitingAuthorization: 'waiting-authorization',
+  catalogAria: 'Catalog to add',
 }
 
 export type Translate = (key: Key, params?: Record<string, string | number>) => string

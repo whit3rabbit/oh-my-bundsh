@@ -30,7 +30,7 @@
   cursor: pointer;
 }
 .buttonSm { min-height: var(--ds-sidebar-control-sm); padding: 2px 8px; font-size: 12px; }
-.buttonXs { min-height: 22px; padding: 1px 6px; font-size: 11px; line-height: 16px; gap: var(--ds-sidebar-space-1); }
+.buttonXs { min-height: 24px; padding: 1px 6px; font-size: 11px; line-height: 16px; gap: var(--ds-sidebar-space-1); }
 .buttonLabel { display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-sidebar-space-2); }
 .button:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--dsw-alias-interactive-bg-hover);
@@ -89,6 +89,9 @@
   .button, .input { min-height: 44px; }
 }
 
+/* Only for screen readers */
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 /* ── IconButton ─────────────────────────────────────────────────────────── */
 
 .iconButton {
@@ -118,8 +121,8 @@
 }
 
 .iconButtonXs {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: 4px;
 }
 
@@ -156,7 +159,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 22px;
+  height: 24px;
   padding: 0 8px;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: var(--ds-sidebar-radius);
@@ -269,7 +272,7 @@
 }
 
 .noticeWarn {
-  color: var(--dsw-alias-state-warn-primary);
+  color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 50%, var(--dsw-alias-label-primary));
 }
 
 .noticeHint {
@@ -429,7 +432,7 @@
 }
 
 .downloadLink:focus-visible {
-  outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent);
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: -1px;
 }
 

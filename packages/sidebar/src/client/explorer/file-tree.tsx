@@ -86,6 +86,7 @@ import { IconUploadOutline16, IconVscode16 } from '../shell/icons.tsx'
 import { isLikelyImeKey } from '../shell/ime-guard.ts'
 import { usePolling } from '../shell/use-polling.ts'
 import {
+  gitToneLabel,
   ActionButton,
   ConfirmDialog,
   IconButton,
@@ -93,6 +94,7 @@ import {
   Notice,
   StatusBadge,
   TextInput,
+  Tip,
   useGitStatus,
 
 } from '../ui/index.ts'
@@ -223,21 +225,6 @@ const COPIED_MS = 1200
  * page (the host keeps every visited tab body mounted).
  */
 const APPS_CACHE_MAX = 32
-
-/** One changed row's tooltip word (the badge's status vocabulary). */
-function gitToneLabel(tone: GitTone): string {
-  switch (tone) {
-    case 'added': return t('gitStatusAdded')
-    case 'deleted': return t('gitStatusDeleted')
-    case 'untracked': return t('gitStatusUntracked')
-    case 'renamed': return t('gitStatusRenamed')
-    case 'conflict': return t('gitStatusConflict')
-    // A copy is an added path from the tree's point of view, and the
-    // `gitStatus*` vocabulary has no separate word for it.
-    case 'copied': return t('gitStatusAdded')
-    case 'modified': return t('gitStatusModified')
-  }
-}
 
 /** The badge tone for one git tone (the kit has no separate 'copied' ink). */
 function badgeToneOf(tone: GitTone): StatusTone {
@@ -372,6 +359,9 @@ function AppGlyph(props: { entry: OpenInAppEntry }): ReactNode {
   )
 }
 
+/** Beside the color of a folder with changes. The row's name says it in words. */
+const CHANGED_DOT = <span className={css.explorerDirDot} aria-hidden="true">•</span>
+
 /** The visible way to a row's menu. Not a Tab stop: the row itself has Shift+F10. */
 function RowMenuButton(props: { path: string, isDir: boolean, actions: RowActions }): ReactNode {
   return (
@@ -453,91 +443,91 @@ const FileRow = memo((props: FileRowProps): ReactNode => {
     { hoverOnly: true },
   ).filter(action => action.icon !== undefined)
   return (
-    <div
-      role="treeitem"
-      tabIndex={tabStop ? 0 : -1}
-      aria-level={depth + 1}
-      // Without it, the buttons in the row would become part of its name.
-      aria-label={gitTone === undefined ? entry.name : `${entry.name}, ${gitToneLabel(gitTone)}`}
-      data-dsh-tree-path={entry.path}
-      className={clsx(
-        css.explorerRow,
-        entry.hidden && css.explorerHidden,
-        entry.broken && css.explorerBroken,
-        selected && css.explorerRowSelected,
-        dropTarget && css.explorerRowDropTarget,
-        revealed && css.explorerRowRevealed,
-        revealed && revealedNext && css.explorerRowRevealedNext,
-      )}
-      data-dsh-revealed={revealed ? 'true' : undefined}
-      data-dsh-revealed-next={revealed && revealedNext
-        ? 'true'
-        : undefined}
-      data-dsh-selected={selected ? 'true' : undefined}
-      aria-selected={selected}
-      style={{ paddingLeft: depth * 22 + 6 }}
-      title={entry.broken
+    <Tip row label={entry.broken
         ? `${entry.path} — ${t('brokenSymlink')}`
-        : entry.path}
-      // A long press that fired opens the menu and eats the click iOS still
-      // delivers, so it never ALSO opens the file. A plain tap never sets
-      // that flag, so a click behaves exactly as before.
-      onClick={(event) => {
-        if (actions.takeLongPressClick())
-          return
-        actions.activate(event, entry.path, false)
-      }}
-      onKeyDown={(event) => { actions.keyDown(event, entry.path, false, entry.path) }}
-      onDragOver={(event) => { actions.dragOver(event, parentOf(entry.path)) }}
-      onDrop={(event) => { actions.drop(event, entry.path, false) }}
-      onContextMenu={(event) => { actions.contextMenu(event, entry.path, false) }}
-      onTouchStart={(event) => { actions.touchStart(event, entry.path, false) }}
-      onTouchMove={(event) => { actions.touchMove(event) }}
-      onTouchEnd={() => { actions.touchEnd() }}
-      onTouchCancel={() => { actions.touchEnd() }}
-    >
-      {icon}
-      <span className={clsx(css.explorerName, gitTone !== undefined && css.explorerGitName)} data-git-tone={gitTone}>
-        {entry.name}
-      </span>
-      {entry.isSymlink && <IconLinkOutlineRegular size={12} className={css.explorerSymlink} />}
-      {gitTone !== undefined && gitLetter !== undefined && (
-        <StatusBadge tone={badgeToneOf(gitTone)} title={gitToneLabel(gitTone)}>{gitLetter}</StatusBadge>
-      )}
-      {copied
-        ? <span className={css.explorerCopied}>{t('copied')}</span>
-        : (
-            <button
-              type="button"
-              className={css.explorerRef}
-              tabIndex={-1}
-              aria-label={t('referenceFile')}
-              title={t('referenceFile')}
-              onClick={(event) => {
-                event.stopPropagation()
-                actions.reference(entry.path, false)
-              }}
-            >
-              {t('referenceFile')}
-            </button>
-          )}
-      {rowButtons.map(action => (
-        <IconButton
-          key={action.id}
-          size="xs"
-          className={css.explorerAction}
-          tabIndex={-1}
-          label={actionLabelOf(action)}
-          title={actionLabelOf(action)}
-          icon={actionIconOf(action, 14)}
-          onClick={(event) => {
-            event.stopPropagation()
-            actions.fileAction(action.id, entry.path, false)
-          }}
-        />
-      ))}
-      <RowMenuButton path={entry.path} isDir={false} actions={actions} />
-    </div>
+        : entry.path}>
+      <div
+        role="treeitem"
+        tabIndex={tabStop ? 0 : -1}
+        aria-level={depth + 1}
+        // Without it, the buttons in the row would become part of its name.
+        aria-label={[entry.name, ...(gitTone === undefined ? [] : [gitToneLabel(gitTone)]), ...(entry.broken ? [t('brokenSymlink')] : [])].join(', ')}
+        data-dsh-tree-path={entry.path}
+        className={clsx(
+          css.explorerRow,
+          entry.hidden && css.explorerHidden,
+          entry.broken && css.explorerBroken,
+          selected && css.explorerRowSelected,
+          dropTarget && css.explorerRowDropTarget,
+          revealed && css.explorerRowRevealed,
+          revealed && revealedNext && css.explorerRowRevealedNext,
+        )}
+        data-dsh-revealed={revealed ? 'true' : undefined}
+        data-dsh-revealed-next={revealed && revealedNext
+          ? 'true'
+          : undefined}
+        data-dsh-selected={selected ? 'true' : undefined}
+        aria-selected={selected}
+        style={{ paddingLeft: depth * 22 + 6 }}
+        // A long press that fired opens the menu and eats the click iOS still
+        // delivers, so it never ALSO opens the file. A plain tap never sets
+        // that flag, so a click behaves exactly as before.
+        onClick={(event) => {
+          if (actions.takeLongPressClick())
+            return
+          actions.activate(event, entry.path, false)
+        }}
+        onKeyDown={(event) => { actions.keyDown(event, entry.path, false, entry.path) }}
+        onDragOver={(event) => { actions.dragOver(event, parentOf(entry.path)) }}
+        onDrop={(event) => { actions.drop(event, entry.path, false) }}
+        onContextMenu={(event) => { actions.contextMenu(event, entry.path, false) }}
+        onTouchStart={(event) => { actions.touchStart(event, entry.path, false) }}
+        onTouchMove={(event) => { actions.touchMove(event) }}
+        onTouchEnd={() => { actions.touchEnd() }}
+        onTouchCancel={() => { actions.touchEnd() }}
+      >
+        {icon}
+        <span className={clsx(css.explorerName, gitTone !== undefined && css.explorerGitName)} data-git-tone={gitTone}>
+          {entry.name}
+        </span>
+        {entry.isSymlink && <IconLinkOutlineRegular size={12} className={css.explorerSymlink} />}
+        {gitTone !== undefined && gitLetter !== undefined && (
+          <StatusBadge tone={badgeToneOf(gitTone)} title={gitToneLabel(gitTone)}>{gitLetter}</StatusBadge>
+        )}
+        {copied
+          ? <span className={css.explorerCopied}>{t('copied')}</span>
+          : (
+              <button
+                type="button"
+                className={css.explorerRef}
+                tabIndex={-1}
+                aria-label={t('referenceFile')}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  actions.reference(entry.path, false)
+                }}
+              >
+                {t('referenceFile')}
+              </button>
+            )}
+        {rowButtons.map(action => (
+          <IconButton
+            key={action.id}
+            size="xs"
+            className={css.explorerAction}
+            tabIndex={-1}
+            label={actionLabelOf(action)}
+            title={actionLabelOf(action)}
+            icon={actionIconOf(action, 14)}
+            onClick={(event) => {
+              event.stopPropagation()
+              actions.fileAction(action.id, entry.path, false)
+            }}
+          />
+        ))}
+        <RowMenuButton path={entry.path} isDir={false} actions={actions} />
+      </div>
+    </Tip>
   )
 })
 
@@ -582,76 +572,77 @@ const DirRow = memo((props: DirRowProps): ReactNode => {
     ? service.folderIcon(target.path, expanded, 14)
     : builtinFolderIcon(14)
   return (
-    <div
-      role="treeitem"
-      tabIndex={tabStop ? 0 : -1}
-      aria-level={depth + 1}
-      aria-expanded={expanded}
-      aria-label={label}
-      data-dsh-tree-path={entry.path}
-      className={clsx(
-        css.explorerRow,
-        css.explorerDir,
-        entry.hidden && css.explorerHidden,
-        selected && css.explorerRowSelected,
-        dropTarget && css.explorerRowDropTarget,
-        revealed && css.explorerRowRevealed,
-        revealed && revealedNext && css.explorerRowRevealedNext,
-      )}
-      data-dsh-revealed={revealed ? 'true' : undefined}
-      data-dsh-revealed-next={revealed && revealedNext
-        ? 'true'
-        : undefined}
-      data-dsh-selected={selected ? 'true' : undefined}
-      aria-selected={selected}
-      style={{ paddingLeft: depth * 22 + 6 }}
-      // A folded row renders the whole chain (`a/b/c`) and a plain click
-      // toggles every link at once, so the breadcrumb opens and closes as one.
-      // EVERY directory row carries its full path here — a single-segment row
-      // is truncated by the label's ellipsis exactly like the breadcrumb, and
-      // the body never scrolls horizontally, so the tooltip is the only way to
-      // read a deep path (the same affordance `FileRow` gives a file).
-      title={target.path}
-      // Same touch fallback as FileRow (the menu addresses the chain's
-      // deepest link, exactly like this row's own contextMenu does).
-      onClick={(event) => {
-        if (actions.takeLongPressClick())
-          return
-        actions.activate(event, entry.path, true, chain)
-      }}
-      onKeyDown={(event) => { actions.keyDown(event, entry.path, true, target.path, chain) }}
-      onDragOver={(event) => { actions.dragOver(event, target.path) }}
-      onDrop={(event) => { actions.drop(event, target.path, true) }}
-      onContextMenu={(event) => { actions.contextMenu(event, target.path, true) }}
-      onTouchStart={(event) => { actions.touchStart(event, target.path, true) }}
-      onTouchMove={(event) => { actions.touchMove(event) }}
-      onTouchEnd={() => { actions.touchEnd() }}
-      onTouchCancel={() => { actions.touchEnd() }}
-    >
-      {icon}
-      <span className={clsx(css.explorerName, gitChanged && css.explorerDirChanged)}>
-        {label}
-      </span>
-      {entry.isSymlink && <IconLinkOutlineRegular size={12} className={css.explorerSymlink} />}
-      {copied
-        ? <span className={css.explorerCopied}>{t('copied')}</span>
-        : (
-            <button
-              type="button"
-              className={css.explorerRef}
-              tabIndex={-1}
-              aria-label={t('referenceFile')}
-              title={t('referenceFile')}
-              onClick={(event) => {
-                event.stopPropagation()
-                actions.reference(target.path, true)
-              }}
-            >
-              {t('referenceFile')}
-            </button>
-          )}
-      <RowMenuButton path={target.path} isDir actions={actions} />
-    </div>
+    <Tip row label={target.path}>
+      <div
+        role="treeitem"
+        tabIndex={tabStop ? 0 : -1}
+        aria-level={depth + 1}
+        aria-expanded={expanded}
+        aria-label={gitChanged ? `${label}, ${t('gitStatusModified')}` : label}
+        data-dsh-tree-path={entry.path}
+        className={clsx(
+          css.explorerRow,
+          css.explorerDir,
+          entry.hidden && css.explorerHidden,
+          selected && css.explorerRowSelected,
+          dropTarget && css.explorerRowDropTarget,
+          revealed && css.explorerRowRevealed,
+          revealed && revealedNext && css.explorerRowRevealedNext,
+        )}
+        data-dsh-revealed={revealed ? 'true' : undefined}
+        data-dsh-revealed-next={revealed && revealedNext
+          ? 'true'
+          : undefined}
+        data-dsh-selected={selected ? 'true' : undefined}
+        aria-selected={selected}
+        style={{ paddingLeft: depth * 22 + 6 }}
+        // A folded row renders the whole chain (`a/b/c`) and a plain click
+        // toggles every link at once, so the breadcrumb opens and closes as one.
+        // EVERY directory row carries its full path here — a single-segment row
+        // is truncated by the label's ellipsis exactly like the breadcrumb, and
+        // the body never scrolls horizontally, so the tooltip is the only way to
+        // read a deep path (the same affordance `FileRow` gives a file).
+        // Same touch fallback as FileRow (the menu addresses the chain's
+        // deepest link, exactly like this row's own contextMenu does).
+        onClick={(event) => {
+          if (actions.takeLongPressClick())
+            return
+          actions.activate(event, entry.path, true, chain)
+        }}
+        onKeyDown={(event) => { actions.keyDown(event, entry.path, true, target.path, chain) }}
+        onDragOver={(event) => { actions.dragOver(event, target.path) }}
+        onDrop={(event) => { actions.drop(event, target.path, true) }}
+        onContextMenu={(event) => { actions.contextMenu(event, target.path, true) }}
+        onTouchStart={(event) => { actions.touchStart(event, target.path, true) }}
+        onTouchMove={(event) => { actions.touchMove(event) }}
+        onTouchEnd={() => { actions.touchEnd() }}
+        onTouchCancel={() => { actions.touchEnd() }}
+      >
+        {icon}
+        <span className={clsx(css.explorerName, gitChanged && css.explorerDirChanged)}>
+          {label}
+        </span>
+        {gitChanged && CHANGED_DOT}
+        {entry.isSymlink && <IconLinkOutlineRegular size={12} className={css.explorerSymlink} />}
+        {copied
+          ? <span className={css.explorerCopied}>{t('copied')}</span>
+          : (
+              <button
+                type="button"
+                className={css.explorerRef}
+                tabIndex={-1}
+                aria-label={t('referenceFile')}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  actions.reference(target.path, true)
+                }}
+              >
+                {t('referenceFile')}
+              </button>
+            )}
+        <RowMenuButton path={target.path} isDir actions={actions} />
+      </div>
+    </Tip>
   )
 })
 
@@ -683,53 +674,54 @@ const RootRow = memo((props: RootRowProps): ReactNode => {
     ? service.folderIcon(path, true, 14)
     : builtinFolderIcon(14)
   return (
-    <div
-      role="treeitem"
-      tabIndex={tabStop ? 0 : -1}
-      aria-level={1}
-      aria-expanded
-      aria-label={baseName(path)}
-      data-dsh-tree-path={path}
-      onKeyDown={(event) => { actions.keyDown(event, path, true, path) }}
-      className={clsx(css.explorerRow, dropTarget && css.explorerRowDropTarget)}
-      style={{ paddingLeft: 6 }}
-      // The root row prints only the workspace folder's BASENAME, so it needs
-      // the full path on hover like every other row.
-      title={path}
-      onDragOver={(event) => { actions.dragOver(event, path) }}
-      onDrop={(event) => { actions.drop(event, path, true) }}
-      onContextMenu={(event) => { actions.contextMenu(event, path, true) }}
-      /* The workspace ROOT row otherwise has no press listener at all, so on
-         a phone its menu is reachable only by the (rare) long-press iOS fakes
-         into a `contextmenu`. Same timer, same setter, same menu. The root
-         row has no click activation to eat, so takeLongPressClick is not
-         wired here. */
-      onTouchStart={(event) => { actions.touchStart(event, path, true) }}
-      onTouchMove={(event) => { actions.touchMove(event) }}
-      onTouchEnd={() => { actions.touchEnd() }}
-      onTouchCancel={() => { actions.touchEnd() }}
-    >
-      {icon}
-      <span className={clsx(css.explorerName, gitChanged && css.explorerDirChanged)}>{baseName(path)}</span>
-      {copied
-        ? <span className={css.explorerCopied}>{t('copied')}</span>
-        : (
-            <button
-              type="button"
-              className={css.explorerRef}
-              tabIndex={-1}
-              aria-label={t('referenceFile')}
-              title={t('referenceFile')}
-              onClick={(event) => {
-                event.stopPropagation()
-                actions.reference(path, true)
-              }}
-            >
-              {t('referenceFile')}
-            </button>
-          )}
-      <RowMenuButton path={path} isDir actions={actions} />
-    </div>
+    <Tip row label={path}>
+      <div
+        role="treeitem"
+        tabIndex={tabStop ? 0 : -1}
+        aria-level={1}
+        aria-expanded
+        aria-label={gitChanged ? `${baseName(path)}, ${t('gitStatusModified')}` : baseName(path)}
+        data-dsh-tree-path={path}
+        onKeyDown={(event) => { actions.keyDown(event, path, true, path) }}
+        className={clsx(css.explorerRow, dropTarget && css.explorerRowDropTarget)}
+        style={{ paddingLeft: 6 }}
+        // The root row prints only the workspace folder's BASENAME, so it needs
+        // the full path on hover like every other row.
+        onDragOver={(event) => { actions.dragOver(event, path) }}
+        onDrop={(event) => { actions.drop(event, path, true) }}
+        onContextMenu={(event) => { actions.contextMenu(event, path, true) }}
+        /* The workspace ROOT row otherwise has no press listener at all, so on
+           a phone its menu is reachable only by the (rare) long-press iOS fakes
+           into a `contextmenu`. Same timer, same setter, same menu. The root
+           row has no click activation to eat, so takeLongPressClick is not
+           wired here. */
+        onTouchStart={(event) => { actions.touchStart(event, path, true) }}
+        onTouchMove={(event) => { actions.touchMove(event) }}
+        onTouchEnd={() => { actions.touchEnd() }}
+        onTouchCancel={() => { actions.touchEnd() }}
+      >
+        {icon}
+        <span className={clsx(css.explorerName, gitChanged && css.explorerDirChanged)}>{baseName(path)}</span>
+        {gitChanged && CHANGED_DOT}
+        {copied
+          ? <span className={css.explorerCopied}>{t('copied')}</span>
+          : (
+              <button
+                type="button"
+                className={css.explorerRef}
+                tabIndex={-1}
+                aria-label={t('referenceFile')}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  actions.reference(path, true)
+                }}
+              >
+                {t('referenceFile')}
+              </button>
+            )}
+        <RowMenuButton path={path} isDir actions={actions} />
+      </div>
+    </Tip>
   )
 })
 

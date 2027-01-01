@@ -27,7 +27,7 @@ import { useCallback, useMemo, useRef } from 'react'
 import { agentCardSessionId } from '../agent-card-badges.tsx'
 import { t } from '../locales/index.ts'
 import { useAutoAnimateRef } from '../shell/use-auto-animate.ts'
-import { ActionButton, IconButton, Notice } from '../ui/index.ts'
+import { ActionButton, IconButton, Notice, useOneTabStop } from '../ui/index.ts'
 import canvasCss from './graph-canvas.module.css'
 import cardCss from './task-card.module.css'
 import { FoldToggleButton, ViewModeToggle } from './tasks-graph.tsx'
@@ -123,6 +123,7 @@ export function TasksTree(props: TasksTreeProps): ReactNode {
   // The scroll container's own host covers the top level; every nested level
   // brings its own (see TreeLevel).
   useAutoAnimateRef(bodyRef, visible)
+  useOneTabStop(bodyRef, '[data-tasks-row]')
 
   /** children by parent id (model order preserved). */
   const childrenOf = useMemo(() => {
@@ -149,7 +150,8 @@ export function TasksTree(props: TasksTreeProps): ReactNode {
   }, [])
   const onTreeKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>): void => {
     const items = bodyRef.current?.querySelectorAll<HTMLElement>('[data-tasks-row]') ?? []
-    const index = Array.prototype.indexOf.call(items, document.activeElement)
+    // The focus can also be on a button in the row.
+    const index = Array.prototype.findIndex.call(items, (item: HTMLElement) => item.contains(document.activeElement))
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       // The standard disclosure bindings: Right opens a folded row (and then
       // walks into it with the next press), Left closes an open one (and then
@@ -193,6 +195,9 @@ export function TasksTree(props: TasksTreeProps): ReactNode {
   }, [focusAt, onToggleCollapse])
 
   const activateOnKey = (event: KeyboardEvent, action: () => void): void => {
+    // A button in the row keeps its own Enter and Space.
+    if (event.target !== event.currentTarget)
+      return
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       event.stopPropagation()
