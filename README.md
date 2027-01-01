@@ -130,7 +130,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | --- | --- |
 | [marketplace](packages/marketplace/README.md) | Install Claude Code plugins and skills from Git. You approve programs before they run. |
 | [skills-manager](packages/skills-manager/README.md) | Create, import, disable and share skills. |
-| [mcp](packages/mcp/README.md) | Add, test, switch and remove MCP servers. |
+| [mcp](packages/mcp/README.md) | Add, test, switch and remove MCP servers, and copy those of your other coding apps. |
 | [themes](packages/themes/README.md) | Choose a theme, import one or build one from three colors. Put a picture or an animation behind the page and the sidebar. |
 | [git](packages/git/README.md) | Unified **Settings > Git**: identity, folder profiles, SSH keys, tokens and signed commits, toggleable agent worktree tools, and GitHub, GitLab and Gitea pull and merge requests. |
 | [gallery](packages/gallery/README.md) | Preview and switch plugins on the Plugins page. |
