@@ -1,6 +1,6 @@
 /** Asks the routes of the plugin. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { MARKER_HEADER, STATE_ROUTE, type State } from '../shared.ts'
+import { FOUND_ROUTE, MARKER_HEADER, STATE_ROUTE, type AppServers, type State } from '../shared.ts'
 
 const POLL_MS = 2_000
 
@@ -9,15 +9,24 @@ export class RequestError extends Error {
   constructor(message: string, readonly conflict: boolean) { super(message) }
 }
 
+/** The browser says only "Failed to fetch" or "Load failed", which tells nobody that bundsh ended. */
+async function ask(route: string, init: RequestInit): Promise<Response> {
+  try { return await fetch(route, { credentials: 'same-origin', ...init }) } catch {
+    throw new RequestError('bundsh is not running, or this page cannot reach it. Start it again. If the page then does not go on by itself, open the address that bundsh prints.', false)
+  }
+}
+
 async function answer<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => ({})) as T & { error?: string }
+  // Also the answer while bundsh starts, before its sign-in is ready.
+  if (response.status === 401) throw new RequestError('bundsh does not accept the sign-in of this page. If it has just started, wait a moment. Otherwise open the address that it prints.', false)
   if (!response.ok) throw new RequestError(body.error ?? `The engine answered ${response.status}.`, response.status === 409)
   return body
 }
 
 export async function post<T = object>(route: string, body: object): Promise<T> {
-  return answer<T>(await fetch(route, {
-    method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', [MARKER_HEADER]: '1' }, body: JSON.stringify(body),
+  return answer<T>(await ask(route, {
+    method: 'POST', headers: { 'content-type': 'application/json', [MARKER_HEADER]: '1' }, body: JSON.stringify(body),
   }))
 }
 
@@ -34,7 +43,7 @@ export function useServers(): Live {
   const refresh = useCallback(async (): Promise<State | undefined> => {
     const turn = latest.current += 1
     try {
-      const next = await answer<State>(await fetch(STATE_ROUTE, { credentials: 'same-origin' }))
+      const next = await answer<State>(await ask(STATE_ROUTE, {}))
       if (turn === latest.current) {
         setState(next)
         setError(undefined)
@@ -64,4 +73,20 @@ export function useServers(): Live {
     }
   }, [refresh])
   return { state, error, refresh }
+}
+
+export interface Found { apps: readonly AppServers[] | undefined; error: string | undefined; look(): Promise<void> }
+
+/** The servers of other apps. Read once, and again when the person asks, because the files belong to those apps. */
+export function useFound(): Found {
+  const [apps, setApps] = useState<readonly AppServers[]>()
+  const [error, setError] = useState<string>()
+  const look = useCallback(async (): Promise<void> => {
+    try {
+      setApps((await post<{ apps: AppServers[] }>(FOUND_ROUTE, {})).apps)
+      setError(undefined)
+    } catch (failure) { setError(messageOf(failure)) }
+  }, [])
+  useEffect(() => { void look() }, [look])
+  return { apps, error, look }
 }

@@ -140,7 +140,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | --- | --- |
 | [marketplace](packages/marketplace/README.md) | 从 Git 安装 Claude Code 插件和 skill（技能）。程序须经你批准才会运行。 |
 | [skills-manager](packages/skills-manager/README.md) | 创建、导入、停用和共用 skill。 |
-| [mcp](packages/mcp/README.md) | 添加、测试、开关和移除 MCP 服务器。 |
+| [mcp](packages/mcp/README.md) | 添加、测试、开关和移除 MCP 服务器，也可复制其他编程应用中的服务器。 |
 | [themes](packages/themes/README.md) | 选择主题，导入主题，或用三种颜色制作主题。可以为页面和侧边栏设置图片或动画背景。 |
 | [git](packages/git/README.md) | 统一的 **设置 > Git**：设置身份、文件夹配置、SSH 密钥、令牌和提交签名，开关 agent worktree 工具，以及 GitHub、GitLab 和 Gitea 的拉取和合并请求。 |
 | [gallery](packages/gallery/README.md) | 在插件页面预览和开关插件。 |
