@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Contexto e ritmo",
+    "description": "Adiciona dois pequenos indicadores ao lado do nome do modelo. Um mostra o nível do contexto: clique para ver o que o preenche e escolher quando resumir as mensagens antigas. O outro mostra os tokens por segundo que o modelo escreve."
+  }
+}

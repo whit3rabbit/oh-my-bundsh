@@ -24,12 +24,12 @@ const CSS = `
 .bsm-group{border:0.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-1);overflow:hidden}
 .bsm-group-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:var(--dsw-alias-bg-layer-2,transparent);border-bottom:0.5px solid var(--dsw-alias-border-l2)}
 .bsm-group-head-collapsed{border-bottom:none}
-.bsm-group-toggle{display:flex;align-items:center;gap:8px;min-width:0;flex:1;background:none;border:none;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.bsm-group-toggle{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;flex:1;background:none;border:none;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .bsm-group-title{font-weight:600;font-size:13px;color:var(--dsw-alias-label-primary);white-space:nowrap}
 .bsm-icon{flex:none;color:var(--dsw-alias-label-secondary)}
 .bsm-icon-letter{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;border-radius:4px;border:1px solid currentColor;font-weight:700;line-height:1}
 .bsm-linked{display:inline-flex;align-items:center;gap:5px}
-.bsm-group-path{font-size:11px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.bsm-group-path{flex:1 1 120px;min-width:0;font-size:11px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .bsm-group-meta{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .bsm-list{display:flex;flex-direction:column}
 .bsm-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:0.5px solid var(--dsw-alias-border-l1,var(--dsw-alias-border-l2))}

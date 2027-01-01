@@ -1,7 +1,8 @@
 /** Shows what the servers list now beside what is saved. Only what the user ticks here is written. */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { ClientRemote, ConfigFormsDescribe, DshPrimitives, SettingsNamespaceView } from './dsh-types.ts'
 import { ENDPOINTS_NS, formatTokensShort, type EditableModel } from './filter.ts'
+import { trOf, type Translate } from './locales.ts'
 import { ModelPrice } from './ModelPrice.tsx'
 import {
   addedKey,
@@ -11,7 +12,6 @@ import {
   missingKey,
   savedModels,
   saveModelsOp,
-  type LimitField,
   type ModelDiff,
   type NewModelRules,
   type RefreshAnswer,
@@ -28,6 +28,8 @@ export interface RefreshViewProps {
   readonly ui: DshPrimitives
   readonly remote: ClientRemote
   readonly configForms: ConfigFormsDescribe
+  /** The framework's `t` seat, handed down from the page. */
+  readonly t?: Translate
   readonly results: readonly RefreshResult[]
   readonly onClose: () => void
   readonly onSaved: (message: string) => void
@@ -38,7 +40,12 @@ interface Review extends RefreshResult {
   readonly diff: ModelDiff
 }
 
-const LIMIT_NAMES: Readonly<Record<LimitField, string>> = { contextWindow: 'context', maxTokens: 'max output' }
+/** The page's own words that its ask carried, translated here; a server's error passes as it is. */
+function localError(text: string, tr: Translate): string {
+  const seconds = /^No answer after (\d+) seconds\.$/u.exec(text)
+  if (seconds !== null) return tr('noAnswer', { seconds: seconds[1]! })
+  return text
+}
 
 const NOTHING: ReadonlySet<string> = new Set()
 
@@ -56,7 +63,9 @@ function modelLabel({ id, name }: EditableModel): string {
   return name ? `${name} (${id})` : id
 }
 
-export function RefreshView({ ui, remote, configForms, results, onClose, onSaved }: RefreshViewProps) {
+export function RefreshView({ ui, remote, configForms, t, results, onClose, onSaved }: RefreshViewProps) {
+  // A composition without a `t` seat (the tests) reads English.
+  const tr = useMemo(() => trOf(t), [t])
   // The lists and the revision come from one snapshot, so a change made elsewhere since then is refused, not overwritten.
   const [{ reviews, revision }] = useState(() => {
     const row = configForms.getSnapshot().view?.namespaces.find(n => n.ns === ENDPOINTS_NS)
@@ -93,7 +102,7 @@ export function RefreshView({ ui, remote, configForms, results, onClose, onSaved
     const lists = chosen.map(review => ({ review, models: applyDiff(review.saved, review.diff, tickedFor(review.id)) }))
     const emptied = lists.find(({ models }) => models.length === 0)
     if (emptied) {
-      setError(`Keep at least one model of ${emptied.review.displayName}, or remove the provider instead.`)
+      setError(tr('keepOneModel', { name: emptied.review.displayName }))
       return
     }
     setSaving(true)
@@ -102,11 +111,11 @@ export function RefreshView({ ui, remote, configForms, results, onClose, onSaved
       if (!written.ok) {
         // The revision stays the old one: saving again must not overwrite what was not compared.
         throw new Error(written.error.code === 'settings/conflict'
-          ? 'Settings changed elsewhere. Go back and refresh again to retry.'
+          ? tr('errConflictRefresh')
           : written.error.message)
       }
       configForms.acceptView(written.value)
-      onSaved(`Models of ${chosen.map(review => review.displayName).join(', ')} saved.`)
+      onSaved(tr('modelsSavedToast', { names: chosen.map(review => review.displayName).join(', ') }))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
       setSaving(false)
@@ -114,7 +123,7 @@ export function RefreshView({ ui, remote, configForms, results, onClose, onSaved
   }
 
   const group = (review: Review, title: string, hint: string, rows: readonly { key: string; text: ReactNode; title: string; model?: string }[]) => rows.length > 0 && (
-    <div className="bpv-field" role="group" aria-label={`${title}: ${review.displayName}`}>
+    <div className="bpv-field" role="group" aria-label={tr('groupAria', { title, name: review.displayName })}>
       <span className="bpv-label">{title} ({rows.length})</span>
       <p className="bpv-hint">{hint}</p>
       <div className="bpv-model-list">
@@ -128,7 +137,7 @@ export function RefreshView({ ui, remote, configForms, results, onClose, onSaved
                 onChange={() => toggle(review.id, row.key)}
               />
               <span className="bpv-model-id" title={row.title}>{row.text}</span>
-              {row.model !== undefined && <ModelPrice about={review.newModels.about} model={row.model} />}
+              {row.model !== undefined && <ModelPrice about={review.newModels.about} model={row.model} t={t} />}
             </label>
           </div>
         ))}
@@ -138,23 +147,23 @@ export function RefreshView({ ui, remote, configForms, results, onClose, onSaved
 
   const body = (review: Review): ReactNode => {
     const { answer, saved, diff } = review
-    if ('error' in answer) return <div className="bpv-banner bpv-banner-err">{answer.error}</div>
-    if (answer.served.length === 0) return <p className="bpv-hint">The server listed no models. Nothing changes.</p>
-    if (diff.added.length + diff.changed.length + diff.missing.length === 0) return <p className="bpv-hint">Up to date.</p>
+    if ('error' in answer) return <div className="bpv-banner bpv-banner-err">{localError(answer.error, tr)}</div>
+    if (answer.served.length === 0) return <p className="bpv-hint">{tr('servedEmpty')}</p>
+    if (diff.added.length + diff.changed.length + diff.missing.length === 0) return <p className="bpv-hint">{tr('upToDate')}</p>
     return (
       <>
         {saved.length === 0 && (
-          <p className="bpv-hint">No list is saved, so every model of the engine's own list is offered. If you add models here, only those are offered.</p>
+          <p className="bpv-hint">{tr('noListSaved')}</p>
         )}
-        {group(review, 'New', 'Tick a model to add it.', diff.added.map(model => ({
+        {group(review, tr('groupNew'), tr('groupNewHint'), diff.added.map(model => ({
           key: addedKey(model.id), title: model.id, text: modelLabel(model), model: model.id,
         })))}
-        {group(review, 'Changed limits', 'Saved, then what the server states now. Tick to use the new one. The saved one may be one you typed.', diff.changed.map(change => ({
+        {group(review, tr('groupChanged'), tr('groupChangedHint'), diff.changed.map(change => ({
           key: changedKey(change),
           title: change.id,
-          text: `${change.id}: ${LIMIT_NAMES[change.field]} ${formatTokensShort(change.saved) || 'not set'} → ${formatTokensShort(change.served)}`,
+          text: `${change.id}: ${change.field === 'contextWindow' ? tr('limitContext') : tr('limitMaxOutput')} ${formatTokensShort(change.saved) || tr('notSet')} → ${formatTokensShort(change.served)}`,
         })))}
-        {group(review, 'Missing', 'The server does not list these, but may still accept them. Tick a model to remove it.', diff.missing.map(model => ({
+        {group(review, tr('groupMissing'), tr('groupMissingHint'), diff.missing.map(model => ({
           key: missingKey(model.id), title: model.id, text: modelLabel(model),
         })))}
       </>
@@ -166,10 +175,10 @@ export function RefreshView({ ui, remote, configForms, results, onClose, onSaved
       <div className="bpv-back-bar">
         <button type="button" className="bpv-back-btn" disabled={saving} onClick={onClose}>
           <span aria-hidden="true">←</span>
-          <span>Back to Providers</span>
+          <span>{tr('back')}</span>
         </button>
       </div>
-      <h2 className="bpv-detail-title">Refresh models</h2>
+      <h2 className="bpv-detail-title">{tr('refreshModelsTitle')}</h2>
       {reviews.map(review => (
         <div key={review.id} className="bpv-section bpv-refresh">
           <div className="bpv-section-head">
@@ -178,16 +187,16 @@ export function RefreshView({ ui, remote, configForms, results, onClose, onSaved
           {body(review)}
         </div>
       ))}
-      {reviews.length === 0 && <p className="bpv-hint">The provider is no longer configured.</p>}
+      {reviews.length === 0 && <p className="bpv-hint">{tr('providerGone')}</p>}
       {error && <div className="bpv-banner bpv-banner-err" role="alert">{error}</div>}
       <div className="bpv-action-bar">
-        <span className="bpv-hint">Only what you tick is saved.</span>
+        <span className="bpv-hint">{tr('onlyTickedHint')}</span>
         <div className="bpv-footer-right">
           <ui.Button variant="outline" size="sm" disabled={saving} onClick={onClose}>
-            Cancel
+            {tr('cancel')}
           </ui.Button>
           <ui.Button variant="primary" size="sm" disabled={saving || chosen.length === 0} onClick={() => void handleSave()}>
-            {saving ? 'Saving…' : 'Save'}
+            {saving ? tr('saving') : tr('save')}
           </ui.Button>
         </div>
       </div>

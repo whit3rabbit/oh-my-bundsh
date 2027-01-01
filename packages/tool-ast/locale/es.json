@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Búsqueda estructural",
+    "description": "Permite que el agente encuentre y cambie código por su estructura en vez de por texto plano, así una sola edición actualiza cada llamada coincidente. Puede previsualizar los cambios antes de escribirlos."
+  }
+}

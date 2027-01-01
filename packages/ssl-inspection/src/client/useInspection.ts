@@ -1,12 +1,13 @@
 /** Asks the engine again and again, but only while somebody can see the answer. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { STATE_ROUTE, type Brief, type State } from '../shared.ts'
+import { say } from './locales.ts'
 
 const wordsOf = (reason: unknown): string => reason instanceof Error ? reason.message : String(reason)
 
 async function read<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => ({})) as T & { error?: string }
-  if (!response.ok) throw new Error(body.error ?? `The engine answered ${response.status}.`)
+  if (!response.ok) throw new Error(body.error ?? say('engineAnswered', { status: response.status }))
   return body
 }
 

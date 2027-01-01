@@ -13046,7 +13046,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 	//#region src/client/locales/index.ts
 	var import_addon_fit = require_addon_fit();
 	var import_xterm = require_xterm();
-	const zh = {
+	const zh$1 = {
 		selectionSettings: "划选操作",
 		selectionEnabled: "启用划选浮层",
 		selectionSettingsDesc: "配置划选菜单、编辑提示词与翻译。编辑会更新当前选区；引用只填写草稿。",
@@ -13080,7 +13080,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		windowFloat: "转为浮窗",
 		files: "文件",
 		guideDescFiles: "浏览工作区文件树，点开即预览或编辑",
-		guideDescGit: "Git 变更与本轮文件改动，双视角合一",
+		guideDescGit: "Git 变更与本会话的文件改动，合在一个标签页",
 		guideDescSubagent: "工作流图 · 团队任务板 · 后台任务，实时状态",
 		guideDescSidechat: "继承当前会话上下文的独立追问线程",
 		guideDescTerminal: "真实 shell 终端（xterm + pty），断线重连",
@@ -13128,18 +13128,18 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		editorPathRepairChoices: "找到多个可能的路径，请选择正确路径：",
 		editorPathRepairFailed: "检查修复路径失败：{message}",
 		editorCopyPath: "复制路径",
-		editorOpenInFileManager: "在资源管理器中打开",
+		editorOpenInFileManager: "在文件管理器中打开",
 		editorCopyPathFailed: "复制路径失败",
-		editorRevealPathFailed: "无法在资源管理器中打开该路径",
+		editorRevealPathFailed: "无法在文件管理器中打开该路径",
 		editorPathPlaceholder: "输入文件路径（相对会话目录或绝对路径），Enter 打开",
 		editorSearchPlaceholder: "按文件名搜索…",
 		editorSearchNoResults: "无匹配文件",
 		editorSearchTruncated: "结果过多，仅显示部分匹配",
 		editorEmptyHint: "从右侧文件树或上方路径输入框选择文件开始预览",
-		openFileNewTab: "在新 Tab 中打开",
+		openFileNewTab: "在新标签页中打开",
 		openFileSide: "在侧边打开",
 		settingsOpenWithPluginTitle: "始终显示插件自研的打开方式",
-		settingsOpenWithPluginDesc: "默认只在宿主探测不到本机关联应用时显示插件自研的打开方式（资源管理器 / VS Code / Cursor / Zed / 自定义编辑器、SSH 远端）；打开后宿主应用与插件目标并存",
+		settingsOpenWithPluginDesc: "默认只在宿主探测不到本机关联应用时显示插件自研的打开方式（文件管理器 / VS Code / Cursor / Zed / 自定义编辑器、SSH 远端）；打开后宿主应用与插件目标并存",
 		zipDownload: "压缩并下载",
 		zipDownloadCount: "压缩并下载（{count} 项）",
 		zipFailed: "打包失败：{message}",
@@ -13148,12 +13148,12 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		openWithSshSuffix: " (SSH)",
 		pinOpenWith: "固定到菜单",
 		unpinOpenWith: "取消固定",
-		openWithExplorer: "资源管理器",
+		openWithExplorer: "文件管理器",
 		openWithVscode: "VS Code",
 		openWithCursor: "Cursor",
 		openWithZed: "Zed",
 		openWithSettingsSshTitle: "SSH 远端主机",
-		openWithSettingsSshDesc: "留空为本地工作区；填入 user@host 或 SSH 别名后，VSCode 系打开方式将改用 vscode-remote/ssh-remote 协议，资源管理器 / Zed / 非 VSCode 系自定义编辑器将从菜单隐藏",
+		openWithSettingsSshDesc: "留空为本地工作区；填入 user@host 或 SSH 别名后，VSCode 系打开方式将改用 vscode-remote/ssh-remote 协议，文件管理器 / Zed / 非 VSCode 系自定义编辑器将从菜单隐藏",
 		openWithSettingsSshPlaceholder: "user@host 或 SSH 别名",
 		openWithSettingsCustomTitle: "自定义编辑器",
 		openWithSettingsAdd: "添加",
@@ -13203,12 +13203,12 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		windowRestore: "还原",
 		windowBack: "返回",
 		windowSaving: "保存中…",
-		closeOtherTabs: "关闭其他页签",
+		closeOtherTabs: "关闭其他标签页",
 		tabUnread: "有未查看的新页面",
-		closeLeftTabs: "关闭左侧页签",
-		closeRightTabs: "关闭右侧页签",
-		closeAllTabs: "关闭全部页签",
-		revealTabInFileManager: "在资源管理器中定位",
+		closeLeftTabs: "关闭左侧标签页",
+		closeRightTabs: "关闭右侧标签页",
+		closeAllTabs: "关闭全部标签页",
+		revealTabInFileManager: "在文件管理器中显示",
 		collapseBottomPanel: "折叠底部面板",
 		expandBottomPanel: "展开底部面板",
 		terminalError: "终端连接失败",
@@ -13279,7 +13279,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		retry: "重试",
 		notRepo: "当前目录不是 git 仓库",
 		initRepo: "初始化 Git 仓库",
-		gitMissing: "运行 bundsh 的计算机上没有安装 Git。",
+		gitMissing: "运行 bundsh 的电脑上没有安装 Git。",
 		gitTooOld: "Git {version} 版本过旧。bundsh 需要 2.34 或更高版本。",
 		gitUpdate: "请用安装时的方式更新它。",
 		gitInstall: "请在终端中运行以下命令进行安装：",
@@ -13295,7 +13295,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		gitMergeChanges: "合并更改",
 		gitStagedChanges: "暂存的更改",
 		gitMoreActions: "更多操作",
-		gitRepositories: "储存库",
+		gitRepositories: "仓库",
 		gitExpandRepository: "展开仓库",
 		gitCollapseRepository: "折叠仓库",
 		gitPublishBranch: "发布分支",
@@ -13304,7 +13304,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		gitNoUpstream: "未设置上游",
 		gitSyncUnavailable: "同步不可用",
 		gitSync: "同步更改",
-		commitPlaceholder: "Message ({shortcut} to commit on \"{branch}\")",
+		commitPlaceholder: "提交信息（按 {shortcut} 提交到“{branch}”）",
 		commit: "提交",
 		generateCommitMessage: "生成提交信息",
 		generateCommitMessageWith: "生成提交信息（使用 {model}）",
@@ -13419,10 +13419,10 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		graphDetails: "提交详情",
 		graphParents: "父提交",
 		graphLoadMore: "加载更多",
-		changesSessionLens: "本轮文件",
+		changesSessionLens: "本会话",
 		changesFilterAll: "全部",
 		changesFilterEmpty: "没有此类操作",
-		changesOpenDiffTab: "在独立页签中打开",
+		changesOpenDiffTab: "在独立标签页中打开",
 		changesDiffTab: "差异",
 		changesContentTab: "内容",
 		changesNoCommit: "未选择提交",
@@ -13445,7 +13445,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		diffCommentPlaceholder: "需要改什么？",
 		diffCommentInsert: "添加到消息",
 		diffCommentRemove: "移除评论",
-		diffCommentFailed: "无法写入消息框。",
+		diffCommentFailed: "无法写入输入框。",
 		diffBinary: "二进制",
 		diffAdded: "新增",
 		diffDeleted: "删除",
@@ -13508,7 +13508,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		uploadTooLarge: "文件过大，超出上传上限",
 		uploadCancelled: "上传已取消",
 		uploadReplaceConfirm: "此处已有 {count} 个同名文件：\n\n{names}\n\n要替换吗？选择“取消”将保留现有文件。",
-		settingsNav: "侧边卡片",
+		settingsNav: "侧边栏",
 		settingsDone: "完成",
 		settingsOpenToolsTitle: "为模型注入侧边栏打开工具",
 		settingsOpenToolsDesc: "开启后，模型可通过 sidebar_open 工具在侧边栏主动打开文件、文件夹和 HTTP(S) 网页（默认关闭）",
@@ -13518,20 +13518,20 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		settingsConflict: "设置已被其他窗口修改，请重试",
 		binaryNoPreview: "此文件类型不支持预览",
 		downloadToView: "下载查看",
-		settingsSubagentTitle: "检测到子代理时自动激活任务管理页",
-		settingsSubagentDesc: "当前会话产生新的子代理时，在侧边栏创建任务管理页并标记未读红点；若侧边栏正展开在其他页面则不抢焦点，点红点即可前往；宽屏同时展开侧边栏，窄屏不强制展开全屏抽屉；关闭后不再自动创建",
+		settingsSubagentTitle: "检测到子智能体时自动激活任务管理页",
+		settingsSubagentDesc: "当前会话产生新的子智能体时，在侧边栏创建任务管理页并标记未读红点；若侧边栏正展开在其他页面则不抢焦点，点红点即可前往；宽屏同时展开侧边栏，窄屏不强制展开全屏抽屉；关闭后不再自动创建",
 		settingsJobsTitle: "有新后台任务时自动激活任务管理页",
 		settingsJobsDesc: "当前会话出现新的后台任务时，在侧边栏创建任务管理页并标记未读红点（每个新任务都会触发）；若侧边栏正展开在其他页面则不抢焦点，点红点即可前往；宽屏同时展开侧边栏，窄屏不强制展开全屏抽屉；关闭后不再自动创建",
 		settingsAutoCollapseTitle: "任务结束后自动收起侧边栏",
 		settingsAutoCollapseDesc: "只收起任务自动打开的侧边栏。当前会话的任务全部结束 3 秒后收起，保留标签页。",
 		settingsTasksAutoFoldSettledTitle: "自动折叠已结束叶子任务",
-		settingsTasksAutoFoldSettledDesc: "自动折叠已完成、失败或停止且没有子代理的叶子任务；默认开启",
+		settingsTasksAutoFoldSettledDesc: "自动折叠已完成、失败或停止且没有子智能体的叶子任务；默认开启",
 		settingsTasksAutoFoldBranchesTitle: "仅自动折叠完全结束的分支",
 		settingsTasksAutoFoldBranchesDesc: "仅当整条分支全部结束才自动折叠；含有运行中后代的分支绝不折叠；默认开启",
 		settingsTasksAutoFoldIdleTitle: "自动折叠空闲成员",
 		settingsTasksAutoFoldIdleDesc: "空闲成员达到 3 个或以上时自动折叠；默认开启",
 		settingsJobsAutoCollapseTitle: "自动收起后台任务抽屉",
-		settingsJobsAutoCollapseDesc: "代理总数达到 8 个或以上时自动收起后台任务抽屉；手动开关仍然可用；默认开启",
+		settingsJobsAutoCollapseDesc: "智能体总数达到 8 个或以上时自动收起后台任务抽屉；手动开关仍然可用；默认开启",
 		settingsHostTabsTitle: "由 DSH 或其他插件注册",
 		settingsHostTabsDesc: "这些页面由 DSH 或第三方插件提供，本插件无法在这里关闭",
 		settingsEditorFilesNote: "关闭后，文件页由 DSH 自带实现接管",
@@ -13559,7 +13559,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		settingsViewersTitle: "文件预览",
 		settingsMobileTitle: "手机",
 		settingsMobileNoAutoOpenTitle: "窄屏时不自动弹出",
-		settingsMobileNoAutoOpenDesc: "在手机 / 平板 / 窄屏下，新的子代理或后台任务都不再自动切到任务页（页内仍可手动打开）",
+		settingsMobileNoAutoOpenDesc: "在手机 / 平板 / 窄屏下，新的子智能体或后台任务都不再自动切到任务页（页内仍可手动打开）",
 		settingsMobileTreeTitle: "窄屏时任务页默认树状图",
 		settingsMobileTreeDesc: "手机 / 窄屏下任务页默认用经典树，而不是工作流图；页内切换仍可临时改成图",
 		settingsGeneralTitle: "常规",
@@ -13587,22 +13587,22 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		settingsImageMeasureToolsTitle: "图片像素测距工具",
 		settingsImageMeasureToolsDesc: "在图片底部常驻显示拖动、单轴/双轴测距、橡皮擦、清空按钮以及图片尺寸和悬停像素坐标（默认关闭）",
 		subagent: "任务管理",
-		subagentMainAgent: "主代理",
-		subagentEmpty: "暂无子代理",
+		subagentMainAgent: "主智能体",
+		subagentEmpty: "暂无子智能体",
 		subagentInactive: "空闲",
 		subagentModeOneShot: "一次性",
 		subagentModeContinuable: "可续接",
-		subagentCount: "{count} 个子代理",
-		subagentCountRunning: "{count} 个子代理 · {running} 运行中",
+		subagentCount: "{count} 个子智能体",
+		subagentCountRunning: "{count} 个子智能体 · {running} 运行中",
 		subagentThinking: "思考中…",
 		sideChat: "侧边对话",
 		sideChatNew: "新建对话",
 		sideChatActions: "侧边对话操作",
 		sideChatNeedsTurn: "先在主会话发一条消息，再开启侧边对话",
 		sideChatEmpty: "暂无侧边对话",
-		sideChatEmptyDesc: "每个侧边对话是标签栏里的独立 Tab，继承当前会话的上下文运行，不会进入主会话",
+		sideChatEmptyDesc: "每个侧边对话都是标签栏里的独立标签页，继承当前会话的上下文运行，不会进入主会话",
 		sideChatOfficialTitle: "需要官方侧边对话插件",
-		sideChatOfficialDesc: "侧边对话由官方插件提供：分叉、转录和输入框都由宿主渲染。安装并启用后即可使用。",
+		sideChatOfficialDesc: "侧边对话由官方插件提供：分叉、会话记录和输入框都由宿主渲染。安装并启用后即可使用。",
 		sideChatOfficialInstall: "安装并启用",
 		sideChatOfficialInstalling: "正在安装并启用…",
 		sideChatOfficialReady: "已安装并启用，刷新页面后即可使用",
@@ -13672,7 +13672,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		tasksZoomOut: "缩小",
 		tasksZoomFit: "适应画布",
 		tasksCanvasHint: "平移：滚动滚轮或拖动空白处 · 围绕指针缩放：Ctrl + 滚轮或双指捏合 · + / − 每次调整 10 个百分点",
-		tasksNodeJump: "查看转录",
+		tasksNodeJump: "查看会话记录",
 		tasksNodeDetail: "节点详情",
 		workflowRun: "工作流",
 		tasksNodeState: "状态",
@@ -13691,7 +13691,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		tasksStateIdle: "待命",
 		tasksStateDone: "已完成",
 		tasksStateError: "出错",
-		tasksKindSubagent: "子代理",
+		tasksKindSubagent: "子智能体",
 		tasksKindTeammate: "成员",
 		tasksKindWorkflow: "工作流",
 		taskWindowCreate: "新建任务",
@@ -13722,7 +13722,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		teamTaskActions: "任务操作",
 		teamTaskDetail: "任务详情",
 		teamTaskNoDescription: "暂无描述，点击「编辑」补充",
-		teamTaskBlockedBy: "被阻塞",
+		teamTaskBlockedBy: "受阻于",
 		teamTaskSubjectPlaceholder: "一句话说明要做什么",
 		teamTaskDescriptionPlaceholder: "补充说明（可选）",
 		teamFilterAll: "全部",
@@ -13927,9 +13927,28 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		settingsTimelineFoldNone: "不自动折叠（全部展开）",
 		timelineFoldLevelStageShort: "主任务折叠",
 		timelineFoldLevelLeafShort: "叶子折叠",
-		timelineFoldLevelNoneShort: "全部展开"
+		timelineFoldLevelNoneShort: "全部展开",
+		timelineTooLarge: "时间线检查点超过 2 MiB",
+		timelineBadFormat: "时间线检查点格式无效",
+		timelineBadTitle: "时间线检查点标题无效",
+		timelineBadTasks: "时间线检查点任务无效",
+		timelineBadTask: "索引 {index} 处的任务无效",
+		timelineBadImportAnswer: "时间线导入的响应无效",
+		timelineBadRemovalAnswer: "时间线移除的响应无效",
+		timelineNotConnected: "未连接",
+		timelineEditFailed: "编辑失败",
+		settingsNoRevision: "无法取得设置文档的修订版本",
+		mermaidTooLarge: "图表源码过大（{count} 个字符）",
+		mermaidFrameReset: "Mermaid 框架已重置",
+		mermaidFrameNotReady: "Mermaid 框架未能就绪",
+		mermaidFrameGone: "Mermaid 框架已消失",
+		mermaidTimedOut: "Mermaid 框架渲染超时",
+		mermaidUnavailable: "Mermaid 渲染框架不可用",
+		mermaidUnavailableWhy: "Mermaid 框架不可用：{reason}",
+		jsonItems: "[{count} 项]",
+		timelineLabel: "{label}："
 	};
-	const en = {
+	const en$1 = {
 		selectionSettings: "Selection actions",
 		selectionEnabled: "Enable selection popup",
 		selectionSettingsDesc: "Configure selection actions, edit prompts and translation. Edits change the current selection; quotes only fill drafts.",
@@ -14810,21 +14829,39 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		settingsTimelineFoldNone: "Off (expand all)",
 		timelineFoldLevelStageShort: "Fold stages",
 		timelineFoldLevelLeafShort: "Fold leaves",
-		timelineFoldLevelNoneShort: "Expand all"
+		timelineFoldLevelNoneShort: "Expand all",
+		timelineTooLarge: "Timeline checkpoint exceeds 2 MiB",
+		timelineBadFormat: "Invalid Timeline checkpoint format",
+		timelineBadTitle: "Invalid Timeline checkpoint title",
+		timelineBadTasks: "Invalid Timeline checkpoint tasks",
+		timelineBadTask: "Invalid task at index {index}",
+		timelineBadImportAnswer: "Invalid Timeline import response",
+		timelineBadRemovalAnswer: "Invalid Timeline removal response",
+		timelineNotConnected: "not connected",
+		timelineEditFailed: "edit failed",
+		settingsNoRevision: "the settings document revision is unavailable",
+		mermaidTooLarge: "diagram source is too large ({count} chars)",
+		mermaidFrameReset: "mermaid frame was reset",
+		mermaidFrameNotReady: "mermaid frame did not become ready",
+		mermaidFrameGone: "mermaid frame disappeared",
+		mermaidTimedOut: "mermaid frame render timed out",
+		mermaidUnavailable: "mermaid rendering frame is unavailable",
+		mermaidUnavailableWhy: "mermaid frame unavailable: {reason}",
+		jsonItems: "[{count} items]",
+		timelineLabel: "{label}:"
 	};
-	let localeDicts = {};
+	const holder = globalThis.__bundshSidebarLocale__ ??= { dicts: {} };
 	function activeLocale() {
-		return (typeof navigator !== "undefined" ? navigator.language : "") ?? "en";
+		return holder.service?.getSnapshot().active ?? (typeof navigator !== "undefined" ? navigator.language : "") ?? "en";
 	}
 	function t(key, params) {
-		let text = dictFor(activeLocale())[key] ?? en[key] ?? key;
-		if (params !== void 0) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value));
-		return text;
+		const text = dictFor(activeLocale())[key] ?? en$1[key] ?? key;
+		return params === void 0 ? text : text.replace(/\{(\w+)\}/gu, (whole, name) => Object.hasOwn(params, name) ? String(params[name]) : whole);
 	}
 	function dictFor(locale) {
 		const id = locale.toLowerCase();
-		if (id.startsWith("zh")) return zh;
-		return localeDicts[id] ?? localeDicts[id.split("-")[0]] ?? en;
+		if (id.startsWith("zh")) return zh$1;
+		return holder.dicts[id] ?? holder.dicts[id.split("-")[0]] ?? en$1;
 	}
 	//#endregion
 	//#region src/client/shell/theme.ts
@@ -15385,6 +15422,92 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		};
 	}
 	//#endregion
+	//#region src/client/terminal/locales.ts
+	const en = {
+		leave: "Leave the terminal",
+		reader: "Terminal: screen reader mode",
+		leaveWith: "Leave with {keys}",
+		readerWith: "Screen reader mode: {keys}",
+		readerOn: "Screen reader mode on",
+		readerOff: "Screen reader mode off",
+		period: "Period",
+		comma: "Comma"
+	};
+	const all = {
+		en,
+		zh: {
+			leave: "离开终端",
+			reader: "终端：屏幕阅读器模式",
+			leaveWith: "按 {keys} 离开",
+			readerWith: "屏幕阅读器模式：{keys}",
+			readerOn: "屏幕阅读器模式已开启",
+			readerOff: "屏幕阅读器模式已关闭",
+			period: "句号",
+			comma: "逗号"
+		},
+		ja: {
+			leave: "ターミナルから出る",
+			reader: "ターミナル：スクリーンリーダーモード",
+			leaveWith: "{keys} で出る",
+			readerWith: "スクリーンリーダーモード：{keys}",
+			readerOn: "スクリーンリーダーモードはオンです",
+			readerOff: "スクリーンリーダーモードはオフです",
+			period: "ピリオド",
+			comma: "カンマ"
+		},
+		es: {
+			leave: "Salir del terminal",
+			reader: "Terminal: modo para lector de pantalla",
+			leaveWith: "Sal con {keys}",
+			readerWith: "Modo para lector de pantalla: {keys}",
+			readerOn: "Modo para lector de pantalla activado",
+			readerOff: "Modo para lector de pantalla desactivado",
+			period: "Punto",
+			comma: "Coma"
+		},
+		fr: {
+			leave: "Quitter le terminal",
+			reader: "Terminal : mode lecteur d’écran",
+			leaveWith: "Quitter avec {keys}",
+			readerWith: "Mode lecteur d’écran : {keys}",
+			readerOn: "Mode lecteur d’écran activé",
+			readerOff: "Mode lecteur d’écran désactivé",
+			period: "Point",
+			comma: "Virgule"
+		},
+		de: {
+			leave: "Terminal verlassen",
+			reader: "Terminal: Screenreader-Modus",
+			leaveWith: "Verlassen mit {keys}",
+			readerWith: "Screenreader-Modus: {keys}",
+			readerOn: "Screenreader-Modus ein",
+			readerOff: "Screenreader-Modus aus",
+			period: "Punkt",
+			comma: "Komma"
+		},
+		ru: {
+			leave: "Выйти из терминала",
+			reader: "Терминал: режим программы чтения с экрана",
+			leaveWith: "Выход: {keys}",
+			readerWith: "Режим программы чтения с экрана: {keys}",
+			readerOn: "Режим программы чтения с экрана включён",
+			readerOff: "Режим программы чтения с экрана выключен",
+			period: "Точка",
+			comma: "Запятая"
+		},
+		pt: {
+			leave: "Sair do terminal",
+			reader: "Terminal: modo para leitor de tela",
+			leaveWith: "Saia com {keys}",
+			readerWith: "Modo para leitor de tela: {keys}",
+			readerOn: "Modo para leitor de tela ativado",
+			readerOff: "Modo para leitor de tela desativado",
+			period: "Ponto",
+			comma: "Vírgula"
+		}
+	};
+	const word = (key) => (all[document.documentElement.lang.toLowerCase().split("-")[0]] ?? en)[key];
+	//#endregion
 	//#region src/client/terminal/terminal-access.ts
 	const LEAVE = "bundsh.terminal.leave";
 	const SPOKEN = "bundsh.terminal.screen-reader";
@@ -15416,13 +15539,13 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		}
 	};
 	function terminalLabel(title, rows) {
-		const spoken = (id) => rows.find((row) => row.id === id)?.aria?.replace(/\.$/u, "Period").replace(/,$/u, "Comma").replace("Meta", /mac/iu.test(navigator.platform) ? "Command" : "Meta");
+		const spoken = (id) => rows.find((row) => row.id === id)?.aria?.replace(/\.$/u, word("period")).replace(/,$/u, word("comma")).replace("Meta", /mac/iu.test(navigator.platform) ? "Command" : "Meta");
 		const leave = spoken(LEAVE);
 		const read = spoken(SPOKEN);
 		return [
 			title,
-			leave && `Leave with ${leave}`,
-			read && `Screen reader mode: ${read}`
+			leave && word("leaveWith").replace("{keys}", leave),
+			read && word("readerWith").replace("{keys}", read)
 		].filter(Boolean).join(". ");
 	}
 	//#endregion

@@ -6,7 +6,7 @@ import { freshEnv, launch, packages, temp } from './helpers.ts'
 
 test('both plugins that draw terminals have the same commands for them', () => {
   const read = (path: string): string => readFileSync(join(packages, path), 'utf8')
-  expect(read('sidebar/src/client/terminal/terminal-access.ts')).toBe(read('ghostty/src/client/terminal-access.ts'))
+  for (const file of ['terminal-access.ts', 'locales.ts']) expect(read(`sidebar/src/client/terminal/${file}`)).toBe(read(`ghostty/src/client/${file}`))
 })
 
 const primary = process.platform === 'darwin' ? 'Meta' : 'Control'
@@ -51,8 +51,12 @@ test.concurrent.skipIf(process.platform === 'win32')('a terminal says how to lea
       expect(await page.evaluate(() => document.activeElement !== document.body && document.activeElement?.closest('[data-bundsh-terminal]') === null)).toBe(true)
     }
 
-    await page.keyboard.press('Control+Backquote')
     const ghostty = page.locator('.gespenst textarea[data-terminal-input]')
+    // Once may be too early: a slow computer takes a moment before the page listens.
+    for (let tries = 0; tries < 5 && !await ghostty.count(); tries++) {
+      await page.keyboard.press('Control+Backquote')
+      await ghostty.waitFor({ state: 'attached', timeout: 5_000 }).catch(() => {})
+    }
     await ghostty.waitFor({ state: 'attached' })
     await use(ghostty, page, '.gespenst [role]')
 

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Rede",
+    "description": "Audita o que o próprio bundsh envia e recebe. Veja o conteúdo de cada solicitação, os hosts novos e as consultas DNS de todas as sessões. Info da sessão mostra as de uma só. Você também pode manter um registro neste computador."
+  }
+}

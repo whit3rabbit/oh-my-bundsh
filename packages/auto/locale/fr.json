@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Mode auto",
+    "description": "Un modèle d’IA vérifie les actions avant leur exécution et vous demande avant que l’une d’elles ne supprime ou n’écrase quelque chose. Expérimental. Choix sous Paramètres > Mode auto : un petit, sur votre GPU (278 Mo), ou un hébergé."
+  }
+}

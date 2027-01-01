@@ -1,6 +1,7 @@
 /** Requests to the plugin's half in the engine. */
 import type { Choice } from '../background.ts'
 import type { Active, Preview, State, ThemeCard } from '../library.ts'
+import { say } from './locales.ts'
 
 export interface ThemeFile { name: string; text: string }
 
@@ -18,7 +19,7 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
     ...body !== undefined && { method: 'POST', headers: { 'content-type': bytes ? 'application/octet-stream' : 'application/json', 'x-bundsh-themes': '1' }, body: bytes ? body : JSON.stringify(body) },
   })
   const answer = await response.json().catch(() => undefined) as { ok: boolean; data: T; error?: string } | undefined
-  if (!response.ok || !answer?.ok) throw new Error(answer?.error ?? `The request failed (${response.status}).`)
+  if (!response.ok || !answer?.ok) throw new Error(answer?.error ?? say('requestFailed', { status: response.status }))
   return answer.data
 }
 

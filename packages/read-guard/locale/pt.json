@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Ler antes de editar",
+    "description": "Impede que o agente sobrescreva um arquivo que ele não leu, ou que você mudou depois que ele leu. O agente lê o arquivo e tenta de novo, então você não precisa fazer nada."
+  }
+}

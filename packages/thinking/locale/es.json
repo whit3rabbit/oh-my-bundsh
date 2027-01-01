@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Razonamiento",
+    "description": "Añade un control deslizante junto al nombre del modelo que ajusta cuánto piensa el modelo antes de responder. Menos es más rápido, más ayuda con los problemas difíciles. O escribe /effort. Se oculta en los modelos que no lo tienen."
+  }
+}

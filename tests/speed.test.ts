@@ -1,5 +1,6 @@
 /** The speed beside the message box, which `context` shows. tests/context.test.ts covers its browser build. */
 import { describe as group, expect, test } from 'bun:test'
+import { fallback } from '../packages/context/src/client/locales.ts'
 import { describe, estimateTokens, formatSeconds, formatSpeed, Meter, speedOf, type Entry, type Reading } from '../packages/context/src/meter.ts'
 
 /** Eight characters, so that it counts as two tokens. */
@@ -147,14 +148,14 @@ group('a reply that arrives', () => {
 group('the text', () => {
   test('is short', () => {
     expect([0, 0.44, 9.94, 9.96, 41.6, 1_234].map(formatSpeed)).toEqual(['0', '0.4', '9.9', '10', '42', '1234'])
-    expect([90, 1_240, 9_960, 59_400, 59_900, 125_000].map(formatSeconds)).toEqual(['0.1 s', '1.2 s', '10 s', '59 s', '1 min 0 s', '2 min 5 s'])
+    expect([90, 1_240, 9_960, 59_400, 59_900, 125_000].map(ms => formatSeconds(ms, fallback))).toEqual(['0.1 s', '1.2 s', '10 s', '59 s', '1 min 0 s', '2 min 5 s'])
   })
 
   test('says what was counted and what was estimated', () => {
     const last: Reading['last'] = { tokens: 512, ms: 12_800, waitMs: 800, model: 'qwen', estimated: false }
-    expect(describe({ live: undefined, last })).toBe('Last reply (qwen): 512 tokens in 13 s, 40 per second. First token after 0.8 s')
-    expect(describe({ live: 38.2, last: undefined })).toBe('Now: about 38 tokens per second')
-    expect(describe({ live: undefined, last: { ...last, estimated: true, model: undefined, waitMs: undefined } })).toBe('Last reply: about 512 tokens in 13 s, about 40 per second')
+    expect(describe({ live: undefined, last }, fallback)).toBe('Last reply (qwen): 512 tokens in 13 s, 40 per second. First token after 0.8 s')
+    expect(describe({ live: 38.2, last: undefined }, fallback)).toBe('Now: about 38 tokens per second')
+    expect(describe({ live: undefined, last: { ...last, estimated: true, model: undefined, waitMs: undefined } }, fallback)).toBe('Last reply: about 512 tokens in 13 s, about 40 per second')
   })
 
   test('estimates Chinese by the character, and a line of 200 KB at once', () => {

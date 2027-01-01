@@ -3,8 +3,10 @@
  * program, so without the first one the keyboard could not leave it.
  *
  * `ghostty` and `sidebar` each draw terminals, each works without the other, and the engine takes a command only once. So both
- * have this same file (tests/accessibility.test.ts compares them), and whichever comes first registers for both.
+ * have this same file and the same `locales.ts` (tests/terminal-access.test.ts compares them), and whichever comes first
+ * registers for both.
  */
+import { word } from './locales.ts'
 
 /** The part of the engine's shortcuts service that is used here. */
 export interface ShortcutsFace {
@@ -75,10 +77,10 @@ export const screenReaderMode = {
 export function terminalLabel(title: string, rows: readonly ShortcutRow[]): string {
   const spoken = (id: string): string | undefined => rows.find(row => row.id === id)?.aria
     // Screen readers skip punctuation, and no Mac user knows a Meta key.
-    ?.replace(/\.$/u, 'Period').replace(/,$/u, 'Comma').replace('Meta', /mac/iu.test(navigator.platform) ? 'Command' : 'Meta')
+    ?.replace(/\.$/u, word('period')).replace(/,$/u, word('comma')).replace('Meta', /mac/iu.test(navigator.platform) ? 'Command' : 'Meta')
   const leave = spoken(LEAVE)
   const read = spoken(SPOKEN)
-  return [title, leave && `Leave with ${leave}`, read && `Screen reader mode: ${read}`].filter(Boolean).join('. ')
+  return [title, leave && word('leaveWith').replace('{keys}', leave), read && word('readerWith').replace('{keys}', read)].filter(Boolean).join('. ')
 }
 
 const FOCUSABLE = 'a[href], button, input, select, textarea, [contenteditable="true"], [tabindex]'
@@ -101,7 +103,7 @@ export function registerTerminalAccess(shortcuts: ShortcutsFace): () => void {
   document.body.append(status)
   const commands: readonly Command[] = [{
     id: LEAVE,
-    label: () => 'Leave the terminal',
+    label: () => word('leave'),
     aliases: ['terminal focus', 'exit terminal'],
     defaults: keys('Period'),
     regions: ['terminal'],
@@ -110,7 +112,7 @@ export function registerTerminalAccess(shortcuts: ShortcutsFace): () => void {
       : { status: 'handled', run: () => { leaveTerminal(target) } },
   }, {
     id: SPOKEN,
-    label: () => 'Terminal: screen reader mode',
+    label: () => word('reader'),
     aliases: ['accessibility', 'voiceover', 'nvda', 'orca'],
     defaults: keys('Comma'),
     regions: ['terminal'],
@@ -118,7 +120,7 @@ export function registerTerminalAccess(shortcuts: ShortcutsFace): () => void {
     resolve: ({ target }) => target?.closest(`[${TERMINAL}]`) == null ? { status: 'pass' }
       : { status: 'handled', run: () => {
         screenReaderMode.set(!screenReaderMode.getSnapshot())
-        status.textContent = `Screen reader mode ${screenReaderMode.getSnapshot() ? 'on' : 'off'}`
+        status.textContent = word(screenReaderMode.getSnapshot() ? 'readerOn' : 'readerOff')
       } },
   }]
   const own = new Map<string, () => void>()

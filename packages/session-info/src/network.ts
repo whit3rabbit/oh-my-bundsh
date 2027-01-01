@@ -3,6 +3,7 @@
  * request belongs to the calls that were open when it started. With tools that run at the same time that can be several,
  * and then all of them are named. Pure, so that both halves and the tests can use it.
  */
+import type { Words } from './format.ts'
 import { REQUESTS_MAX, type HostUse, type Network, type NetworkEvent, type Run, type Span } from './shared.ts'
 
 /** A row of the trace that ran for some time. */
@@ -21,15 +22,15 @@ export interface Placed {
 export const keyOf = ({ id, at }: Pick<NetworkEvent, 'id' | 'at'>): string => `${id}-${at}`
 
 /** What to call the other end. */
-export const hostOf = ({ host, address }: NetworkEvent): string => host ?? address ?? 'unknown'
+export const hostOf = ({ host, address }: NetworkEvent, tr?: Words): string => host ?? address ?? tr?.('unknownHost') ?? 'unknown'
 
 export const isFailed = ({ state, status }: NetworkEvent): boolean => state === 'failed' || (status !== undefined && status >= 400)
 
 /** How it went, in a word. */
-export function outcomeOf({ state, status, error }: NetworkEvent): string {
-  if (state === 'failed') return error ?? 'failed'
-  if (status !== undefined) return state === 'open' ? `${status}, open` : String(status)
-  return state === 'open' ? 'open' : 'closed'
+export function outcomeOf({ state, status, error }: NetworkEvent, tr?: Words): string {
+  if (state === 'failed') return error ?? tr?.('outcomeFailed') ?? 'failed'
+  if (status !== undefined) return state === 'open' ? tr?.('outcomeStatusOpen', { status }) ?? `${status}, open` : String(status)
+  return state === 'open' ? tr?.('outcomeOpen') ?? 'open' : tr?.('outcomeClosed') ?? 'closed'
 }
 
 const plus = (sum: number | null, more: number | undefined): number | null => more === undefined ? sum : (sum ?? 0) + more
@@ -102,8 +103,8 @@ export function marksOf(width: number): number[] {
 }
 
 /** Which subagent made it, or null for the session itself. `names` are those it started, by id. */
-export function subagentOf(event: NetworkEvent, session: string, names: ReadonlyMap<string, string>): string | null {
+export function subagentOf(event: NetworkEvent, session: string, names: ReadonlyMap<string, string>, tr?: Words): string | null {
   if (event.session === undefined || event.session === session) return null
   for (const id of [event.session, ...event.parents ?? []]) if (names.get(id)) return names.get(id)!
-  return 'a subagent'
+  return tr?.('aSubagent') ?? 'a subagent'
 }

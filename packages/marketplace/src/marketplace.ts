@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import type { CommandInvocation } from '@deepseek-ai/dsh-commands'
 import { CATALOG_FILES, describeSource, isName, parseCatalog, parseSource, type Catalog, type Entry, type Extras, type Source } from './catalog.ts'
 import { digest, fetchText, localChild, readFolder, subtree, write, type Snapshot } from './download.ts'
+import { sayFor } from './language.ts'
 import { serverName, type Servers } from './mcp.ts'
 import { describePrograms, plain, readPlugin, type Plugin } from './plugin.ts'
 import type { Projects } from './project.ts'
@@ -20,9 +21,6 @@ const USAGE = [
   'Where two marketplaces have the same plugin, write plugin@marketplace. To start: /marketplace add anthropics/claude-plugins-official',
 ].join('\n')
 
-const ALL = 'Everything'
-const TEXT = 'Only skills and commands'
-const CANCEL = 'Cancel'
 const MAX_LISTED = 40
 
 export function registerMarketplaceCommand(shared: Shared, skills: Skills, servers: Servers, projects: Projects): void {
@@ -140,17 +138,18 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
 
       let approved = before?.approved === hash
       if (programs.length > 0 && (!approved || !upgrade)) {
+        const say = sayFor(ctx)
         const [answer] = await ask(ctx, agent, signal, {
-          question: `${upgrade ? 'The new version of' : ''} ${id} runs programs. Install it?`.trim(),
-          detail: `Commit ${tree.commit}. Hooks run with the permissions of the shell tool. MCP servers run without a sandbox and start with bundsh. Both can run other files of the plugin.\n\n${fenced(programs)}`,
+          question: say(upgrade ? 'installNewQuestion' : 'installQuestion', { id }),
+          detail: `${say('installNote', { commit: tree.commit })}\n\n${fenced(describePrograms(plugin, say))}`,
           options: [
-            { label: ALL, description: 'Also run what is listed, now and each time bundsh starts' },
-            ...plugin.skills.length > 0 ? [{ label: TEXT, description: 'Nothing that is listed runs' }] : [],
-            { label: CANCEL },
+            { label: say('installAll'), description: say('installAllNote') },
+            ...plugin.skills.length > 0 ? [{ label: say('installText'), description: say('installTextNote') }] : [],
+            { label: say('installCancel') },
           ],
         })
-        if (answer !== ALL && answer !== TEXT) return upgrade ? `${id} stays at the version you have.` : `${id} was not installed.`
-        approved = answer === ALL
+        if (answer !== say('installAll') && answer !== say('installText')) return upgrade ? `${id} stays at the version you have.` : `${id} was not installed.`
+        approved = answer === say('installAll')
       }
 
       const folder = store.folder(id, hash)

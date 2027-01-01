@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Buscar sesiones",
+    "description": "Permite que el agente busque lo que hiciste en chats anteriores de la misma carpeta. Pregúntale cómo arreglaste algo la semana pasada. Lo que encuentre se lo pasa al modelo que usas ahora."
+  }
+}

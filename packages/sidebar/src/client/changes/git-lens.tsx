@@ -33,7 +33,7 @@ import {
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { builtinFileIcon, builtinFolderIcon } from '../explorer/file-icons.tsx'
 import { baseName, relativeTo, resolveSidebarPath } from '../explorer/paths.ts'
-import { isZh, t } from '../locales/index.ts'
+import { isZh, localeSignature, t } from '../locales/index.ts'
 import { api, SidebarApiError } from '../shell/api.ts'
 import { menuByKey } from '../shell/own-focus.ts'
 import { usePolling } from '../shell/use-polling.ts'
@@ -316,6 +316,8 @@ function worktreeRefOf(
  *  specs use — an idle poll must not resolve a single icon.
  */
 const FileRow = memo((props: {
+  /** The language of the page: a memoized row draws its words again only for a prop that changed. */
+  localeRevision: string
   row: ChangeFile
   depth: number
   glyph: (path: string) => ReactNode
@@ -387,6 +389,8 @@ const FileRow = memo((props: {
  *  survives a future nesting change. Memoized like {@link FileRow}.
  */
 const DirRow = memo((props: {
+  /** As in {@link FileRow}. */
+  localeRevision: string
   row: ChangeDir
   depth: number
   folderGlyph: (path: string, open: boolean) => ReactNode
@@ -1643,6 +1647,7 @@ export function GitLens(props: GitLensProps) {
   /** Indent the content, not its container: hover and selection stay full-width. */
   const renderFile = (node: ChangeFile, staged: boolean, depth = 0): ReactNode => (
     <FileRow
+      localeRevision={localeSignature()}
       key={`file:${staged ? 's' : 'u'}:${node.path}`}
       row={node}
       depth={depth}
@@ -1666,6 +1671,7 @@ export function GitLens(props: GitLensProps) {
     return (
       <div key={`dir:${key}`}>
         <DirRow
+          localeRevision={localeSignature()}
           row={node}
           depth={depth}
           folderGlyph={folderGlyph}

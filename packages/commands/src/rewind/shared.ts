@@ -36,12 +36,26 @@ export interface Outcome {
   lostExecutable: string[]
 }
 
-export const files = (count: number): string => count === 1 ? '1 file' : `${count} files`
+/** The same words are in `client/locales.ts`, for the panel in the language of the user. The replies of the commands stay English. */
+const ENGLISH = {
+  changedNone: 'No file was changed.',
+  putBackOne: 'Put back 1 file.',
+  putBackMany: 'Put back {count} files.',
+  changedOne: 'Changed 1 file again.',
+  changedMany: 'Changed {count} files again.',
+  leftAlone: 'Left alone: {files}.',
+  notExecutable: 'Not executable any more: {files}.',
+}
+
+type Words = (key: keyof typeof ENGLISH, params?: Record<string, string | number>) => string
+
+const inEnglish: Words = (key, params = {}) => ENGLISH[key].replace(/\{(\w+)\}/gu, (_, name: string) => String(params[name]))
 
 /** What was done and what was not, for the user. */
-export function describe(verb: 'undo' | 'redo', { done, failed, lostExecutable }: Outcome): string {
-  const lines = [done.length === 0 ? 'No file was changed.' : verb === 'undo' ? `Put back ${files(done.length)}.` : `Changed ${files(done.length)} again.`]
-  if (failed.length > 0) lines.push(`Left alone: ${failed.map(({ path, reason }) => `${path} (${reason})`).join(', ')}.`)
-  if (lostExecutable.length > 0) lines.push(`Not executable any more: ${lostExecutable.join(', ')}.`)
+export function describe(verb: 'undo' | 'redo', { done, failed, lostExecutable }: Outcome, tr: Words = inEnglish): string {
+  const count = done.length
+  const lines = [count === 0 ? tr('changedNone') : tr(verb === 'undo' ? (count === 1 ? 'putBackOne' : 'putBackMany') : (count === 1 ? 'changedOne' : 'changedMany'), { count })]
+  if (failed.length > 0) lines.push(tr('leftAlone', { files: failed.map(({ path, reason }) => `${path} (${reason})`).join(', ') }))
+  if (lostExecutable.length > 0) lines.push(tr('notExecutable', { files: lostExecutable.join(', ') }))
   return lines.join('\n')
 }

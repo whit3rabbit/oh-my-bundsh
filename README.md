@@ -16,6 +16,8 @@ https://github.com/user-attachments/assets/69e36aea-6bf6-47e4-b047-23a6046643c6
 
 ![36 bundled plugins grouped by task. 31 start enabled. Inbox, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
 
+The interface follows your browser's language, or the one you choose in **Settings > General > Language**: English, Simplified Chinese, Japanese, Spanish, French, German, Russian or Portuguese. The launcher uses your system's language, or the one in `BUNDSH_LANG`, such as `BUNDSH_LANG=en`. A few messages are still in English, such as the replies of commands and some errors.
+
 ## Install
 
 Runs on macOS (Apple silicon and Intel), Windows x64, and Linux with glibc (x64 and ARM64). Windows on ARM and Alpine are not supported.

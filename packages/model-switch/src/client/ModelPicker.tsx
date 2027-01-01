@@ -41,7 +41,7 @@ export interface ModelPickerProps {
   access: ModelCatalogAccess
   value: ModelSelectionConfig | undefined
   onChange: (next: ModelSelectionConfig) => void
-  t: (key: LocaleKey) => string
+  t: (key: LocaleKey, params?: Record<string, string>) => string
   disabled?: boolean
   className?: string
   placement?: 'top' | 'bottom'
@@ -169,20 +169,18 @@ export function ModelPicker({
       ? t('effortDefault')
       : reasoning.efforts.find(level => level.id === effectiveEffort)?.name ?? effectiveEffort
 
-  const effortChoices = useMemo<readonly EffortChoice[]>(() => {
-    if (reasoning === undefined) return []
-    return [
-      ...(reasoning.defaultEffort === undefined
-        ? [{ key: 'provider-default', effort: undefined, label: t('effortDefault') }]
-        : []),
-      ...reasoning.efforts.map(effort => ({
-        key: `effort:${effort.id}`,
-        effort: effort.id,
-        label: effort.name,
-        ...(effort.description === undefined ? {} : { description: effort.description }),
-      })),
-    ]
-  }, [reasoning, t])
+  // Not memoized: `t` stays the same function when the language changes.
+  const effortChoices: readonly EffortChoice[] = reasoning === undefined ? [] : [
+    ...(reasoning.defaultEffort === undefined
+      ? [{ key: 'provider-default', effort: undefined, label: t('effortDefault') }]
+      : []),
+    ...reasoning.efforts.map(effort => ({
+      key: `effort:${effort.id}`,
+      effort: effort.id,
+      label: effort.name,
+      ...(effort.description === undefined ? {} : { description: effort.description }),
+    })),
+  ]
 
   const close = (restoreFocus = false): void => {
     setOpen(false)
@@ -367,7 +365,7 @@ export function ModelPicker({
               {loading && <div className={css.status}>{t('statusLoading')}</div>}
               {error !== null && (
                 <div className={css.error}>
-                  <span>{t('loadError')}: {error}</span>
+                  <span>{t('loadError', { reason: error })}</span>
                   <button type="button" className={css.retry} onClick={load}>{t('retry')}</button>
                 </div>
               )}

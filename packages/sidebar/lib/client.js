@@ -220,7 +220,7 @@ window.__ModuleLoader__.load({
 		}
 		//#endregion
 		//#region src/client/locales/index.ts
-		const zh = {
+		const zh$1 = {
 			selectionSettings: "划选操作",
 			selectionEnabled: "启用划选浮层",
 			selectionSettingsDesc: "配置划选菜单、编辑提示词与翻译。编辑会更新当前选区；引用只填写草稿。",
@@ -254,7 +254,7 @@ window.__ModuleLoader__.load({
 			windowFloat: "转为浮窗",
 			files: "文件",
 			guideDescFiles: "浏览工作区文件树，点开即预览或编辑",
-			guideDescGit: "Git 变更与本轮文件改动，双视角合一",
+			guideDescGit: "Git 变更与本会话的文件改动，合在一个标签页",
 			guideDescSubagent: "工作流图 · 团队任务板 · 后台任务，实时状态",
 			guideDescSidechat: "继承当前会话上下文的独立追问线程",
 			guideDescTerminal: "真实 shell 终端（xterm + pty），断线重连",
@@ -302,18 +302,18 @@ window.__ModuleLoader__.load({
 			editorPathRepairChoices: "找到多个可能的路径，请选择正确路径：",
 			editorPathRepairFailed: "检查修复路径失败：{message}",
 			editorCopyPath: "复制路径",
-			editorOpenInFileManager: "在资源管理器中打开",
+			editorOpenInFileManager: "在文件管理器中打开",
 			editorCopyPathFailed: "复制路径失败",
-			editorRevealPathFailed: "无法在资源管理器中打开该路径",
+			editorRevealPathFailed: "无法在文件管理器中打开该路径",
 			editorPathPlaceholder: "输入文件路径（相对会话目录或绝对路径），Enter 打开",
 			editorSearchPlaceholder: "按文件名搜索…",
 			editorSearchNoResults: "无匹配文件",
 			editorSearchTruncated: "结果过多，仅显示部分匹配",
 			editorEmptyHint: "从右侧文件树或上方路径输入框选择文件开始预览",
-			openFileNewTab: "在新 Tab 中打开",
+			openFileNewTab: "在新标签页中打开",
 			openFileSide: "在侧边打开",
 			settingsOpenWithPluginTitle: "始终显示插件自研的打开方式",
-			settingsOpenWithPluginDesc: "默认只在宿主探测不到本机关联应用时显示插件自研的打开方式（资源管理器 / VS Code / Cursor / Zed / 自定义编辑器、SSH 远端）；打开后宿主应用与插件目标并存",
+			settingsOpenWithPluginDesc: "默认只在宿主探测不到本机关联应用时显示插件自研的打开方式（文件管理器 / VS Code / Cursor / Zed / 自定义编辑器、SSH 远端）；打开后宿主应用与插件目标并存",
 			zipDownload: "压缩并下载",
 			zipDownloadCount: "压缩并下载（{count} 项）",
 			zipFailed: "打包失败：{message}",
@@ -322,12 +322,12 @@ window.__ModuleLoader__.load({
 			openWithSshSuffix: " (SSH)",
 			pinOpenWith: "固定到菜单",
 			unpinOpenWith: "取消固定",
-			openWithExplorer: "资源管理器",
+			openWithExplorer: "文件管理器",
 			openWithVscode: "VS Code",
 			openWithCursor: "Cursor",
 			openWithZed: "Zed",
 			openWithSettingsSshTitle: "SSH 远端主机",
-			openWithSettingsSshDesc: "留空为本地工作区；填入 user@host 或 SSH 别名后，VSCode 系打开方式将改用 vscode-remote/ssh-remote 协议，资源管理器 / Zed / 非 VSCode 系自定义编辑器将从菜单隐藏",
+			openWithSettingsSshDesc: "留空为本地工作区；填入 user@host 或 SSH 别名后，VSCode 系打开方式将改用 vscode-remote/ssh-remote 协议，文件管理器 / Zed / 非 VSCode 系自定义编辑器将从菜单隐藏",
 			openWithSettingsSshPlaceholder: "user@host 或 SSH 别名",
 			openWithSettingsCustomTitle: "自定义编辑器",
 			openWithSettingsAdd: "添加",
@@ -377,12 +377,12 @@ window.__ModuleLoader__.load({
 			windowRestore: "还原",
 			windowBack: "返回",
 			windowSaving: "保存中…",
-			closeOtherTabs: "关闭其他页签",
+			closeOtherTabs: "关闭其他标签页",
 			tabUnread: "有未查看的新页面",
-			closeLeftTabs: "关闭左侧页签",
-			closeRightTabs: "关闭右侧页签",
-			closeAllTabs: "关闭全部页签",
-			revealTabInFileManager: "在资源管理器中定位",
+			closeLeftTabs: "关闭左侧标签页",
+			closeRightTabs: "关闭右侧标签页",
+			closeAllTabs: "关闭全部标签页",
+			revealTabInFileManager: "在文件管理器中显示",
 			collapseBottomPanel: "折叠底部面板",
 			expandBottomPanel: "展开底部面板",
 			terminalError: "终端连接失败",
@@ -453,7 +453,7 @@ window.__ModuleLoader__.load({
 			retry: "重试",
 			notRepo: "当前目录不是 git 仓库",
 			initRepo: "初始化 Git 仓库",
-			gitMissing: "运行 bundsh 的计算机上没有安装 Git。",
+			gitMissing: "运行 bundsh 的电脑上没有安装 Git。",
 			gitTooOld: "Git {version} 版本过旧。bundsh 需要 2.34 或更高版本。",
 			gitUpdate: "请用安装时的方式更新它。",
 			gitInstall: "请在终端中运行以下命令进行安装：",
@@ -469,7 +469,7 @@ window.__ModuleLoader__.load({
 			gitMergeChanges: "合并更改",
 			gitStagedChanges: "暂存的更改",
 			gitMoreActions: "更多操作",
-			gitRepositories: "储存库",
+			gitRepositories: "仓库",
 			gitExpandRepository: "展开仓库",
 			gitCollapseRepository: "折叠仓库",
 			gitPublishBranch: "发布分支",
@@ -478,7 +478,7 @@ window.__ModuleLoader__.load({
 			gitNoUpstream: "未设置上游",
 			gitSyncUnavailable: "同步不可用",
 			gitSync: "同步更改",
-			commitPlaceholder: "Message ({shortcut} to commit on \"{branch}\")",
+			commitPlaceholder: "提交信息（按 {shortcut} 提交到“{branch}”）",
 			commit: "提交",
 			generateCommitMessage: "生成提交信息",
 			generateCommitMessageWith: "生成提交信息（使用 {model}）",
@@ -593,10 +593,10 @@ window.__ModuleLoader__.load({
 			graphDetails: "提交详情",
 			graphParents: "父提交",
 			graphLoadMore: "加载更多",
-			changesSessionLens: "本轮文件",
+			changesSessionLens: "本会话",
 			changesFilterAll: "全部",
 			changesFilterEmpty: "没有此类操作",
-			changesOpenDiffTab: "在独立页签中打开",
+			changesOpenDiffTab: "在独立标签页中打开",
 			changesDiffTab: "差异",
 			changesContentTab: "内容",
 			changesNoCommit: "未选择提交",
@@ -619,7 +619,7 @@ window.__ModuleLoader__.load({
 			diffCommentPlaceholder: "需要改什么？",
 			diffCommentInsert: "添加到消息",
 			diffCommentRemove: "移除评论",
-			diffCommentFailed: "无法写入消息框。",
+			diffCommentFailed: "无法写入输入框。",
 			diffBinary: "二进制",
 			diffAdded: "新增",
 			diffDeleted: "删除",
@@ -682,7 +682,7 @@ window.__ModuleLoader__.load({
 			uploadTooLarge: "文件过大，超出上传上限",
 			uploadCancelled: "上传已取消",
 			uploadReplaceConfirm: "此处已有 {count} 个同名文件：\n\n{names}\n\n要替换吗？选择“取消”将保留现有文件。",
-			settingsNav: "侧边卡片",
+			settingsNav: "侧边栏",
 			settingsDone: "完成",
 			settingsOpenToolsTitle: "为模型注入侧边栏打开工具",
 			settingsOpenToolsDesc: "开启后，模型可通过 sidebar_open 工具在侧边栏主动打开文件、文件夹和 HTTP(S) 网页（默认关闭）",
@@ -692,20 +692,20 @@ window.__ModuleLoader__.load({
 			settingsConflict: "设置已被其他窗口修改，请重试",
 			binaryNoPreview: "此文件类型不支持预览",
 			downloadToView: "下载查看",
-			settingsSubagentTitle: "检测到子代理时自动激活任务管理页",
-			settingsSubagentDesc: "当前会话产生新的子代理时，在侧边栏创建任务管理页并标记未读红点；若侧边栏正展开在其他页面则不抢焦点，点红点即可前往；宽屏同时展开侧边栏，窄屏不强制展开全屏抽屉；关闭后不再自动创建",
+			settingsSubagentTitle: "检测到子智能体时自动激活任务管理页",
+			settingsSubagentDesc: "当前会话产生新的子智能体时，在侧边栏创建任务管理页并标记未读红点；若侧边栏正展开在其他页面则不抢焦点，点红点即可前往；宽屏同时展开侧边栏，窄屏不强制展开全屏抽屉；关闭后不再自动创建",
 			settingsJobsTitle: "有新后台任务时自动激活任务管理页",
 			settingsJobsDesc: "当前会话出现新的后台任务时，在侧边栏创建任务管理页并标记未读红点（每个新任务都会触发）；若侧边栏正展开在其他页面则不抢焦点，点红点即可前往；宽屏同时展开侧边栏，窄屏不强制展开全屏抽屉；关闭后不再自动创建",
 			settingsAutoCollapseTitle: "任务结束后自动收起侧边栏",
 			settingsAutoCollapseDesc: "只收起任务自动打开的侧边栏。当前会话的任务全部结束 3 秒后收起，保留标签页。",
 			settingsTasksAutoFoldSettledTitle: "自动折叠已结束叶子任务",
-			settingsTasksAutoFoldSettledDesc: "自动折叠已完成、失败或停止且没有子代理的叶子任务；默认开启",
+			settingsTasksAutoFoldSettledDesc: "自动折叠已完成、失败或停止且没有子智能体的叶子任务；默认开启",
 			settingsTasksAutoFoldBranchesTitle: "仅自动折叠完全结束的分支",
 			settingsTasksAutoFoldBranchesDesc: "仅当整条分支全部结束才自动折叠；含有运行中后代的分支绝不折叠；默认开启",
 			settingsTasksAutoFoldIdleTitle: "自动折叠空闲成员",
 			settingsTasksAutoFoldIdleDesc: "空闲成员达到 3 个或以上时自动折叠；默认开启",
 			settingsJobsAutoCollapseTitle: "自动收起后台任务抽屉",
-			settingsJobsAutoCollapseDesc: "代理总数达到 8 个或以上时自动收起后台任务抽屉；手动开关仍然可用；默认开启",
+			settingsJobsAutoCollapseDesc: "智能体总数达到 8 个或以上时自动收起后台任务抽屉；手动开关仍然可用；默认开启",
 			settingsHostTabsTitle: "由 DSH 或其他插件注册",
 			settingsHostTabsDesc: "这些页面由 DSH 或第三方插件提供，本插件无法在这里关闭",
 			settingsEditorFilesNote: "关闭后，文件页由 DSH 自带实现接管",
@@ -733,7 +733,7 @@ window.__ModuleLoader__.load({
 			settingsViewersTitle: "文件预览",
 			settingsMobileTitle: "手机",
 			settingsMobileNoAutoOpenTitle: "窄屏时不自动弹出",
-			settingsMobileNoAutoOpenDesc: "在手机 / 平板 / 窄屏下，新的子代理或后台任务都不再自动切到任务页（页内仍可手动打开）",
+			settingsMobileNoAutoOpenDesc: "在手机 / 平板 / 窄屏下，新的子智能体或后台任务都不再自动切到任务页（页内仍可手动打开）",
 			settingsMobileTreeTitle: "窄屏时任务页默认树状图",
 			settingsMobileTreeDesc: "手机 / 窄屏下任务页默认用经典树，而不是工作流图；页内切换仍可临时改成图",
 			settingsGeneralTitle: "常规",
@@ -761,22 +761,22 @@ window.__ModuleLoader__.load({
 			settingsImageMeasureToolsTitle: "图片像素测距工具",
 			settingsImageMeasureToolsDesc: "在图片底部常驻显示拖动、单轴/双轴测距、橡皮擦、清空按钮以及图片尺寸和悬停像素坐标（默认关闭）",
 			subagent: "任务管理",
-			subagentMainAgent: "主代理",
-			subagentEmpty: "暂无子代理",
+			subagentMainAgent: "主智能体",
+			subagentEmpty: "暂无子智能体",
 			subagentInactive: "空闲",
 			subagentModeOneShot: "一次性",
 			subagentModeContinuable: "可续接",
-			subagentCount: "{count} 个子代理",
-			subagentCountRunning: "{count} 个子代理 · {running} 运行中",
+			subagentCount: "{count} 个子智能体",
+			subagentCountRunning: "{count} 个子智能体 · {running} 运行中",
 			subagentThinking: "思考中…",
 			sideChat: "侧边对话",
 			sideChatNew: "新建对话",
 			sideChatActions: "侧边对话操作",
 			sideChatNeedsTurn: "先在主会话发一条消息，再开启侧边对话",
 			sideChatEmpty: "暂无侧边对话",
-			sideChatEmptyDesc: "每个侧边对话是标签栏里的独立 Tab，继承当前会话的上下文运行，不会进入主会话",
+			sideChatEmptyDesc: "每个侧边对话都是标签栏里的独立标签页，继承当前会话的上下文运行，不会进入主会话",
 			sideChatOfficialTitle: "需要官方侧边对话插件",
-			sideChatOfficialDesc: "侧边对话由官方插件提供：分叉、转录和输入框都由宿主渲染。安装并启用后即可使用。",
+			sideChatOfficialDesc: "侧边对话由官方插件提供：分叉、会话记录和输入框都由宿主渲染。安装并启用后即可使用。",
 			sideChatOfficialInstall: "安装并启用",
 			sideChatOfficialInstalling: "正在安装并启用…",
 			sideChatOfficialReady: "已安装并启用，刷新页面后即可使用",
@@ -846,7 +846,7 @@ window.__ModuleLoader__.load({
 			tasksZoomOut: "缩小",
 			tasksZoomFit: "适应画布",
 			tasksCanvasHint: "平移：滚动滚轮或拖动空白处 · 围绕指针缩放：Ctrl + 滚轮或双指捏合 · + / − 每次调整 10 个百分点",
-			tasksNodeJump: "查看转录",
+			tasksNodeJump: "查看会话记录",
 			tasksNodeDetail: "节点详情",
 			workflowRun: "工作流",
 			tasksNodeState: "状态",
@@ -865,7 +865,7 @@ window.__ModuleLoader__.load({
 			tasksStateIdle: "待命",
 			tasksStateDone: "已完成",
 			tasksStateError: "出错",
-			tasksKindSubagent: "子代理",
+			tasksKindSubagent: "子智能体",
 			tasksKindTeammate: "成员",
 			tasksKindWorkflow: "工作流",
 			taskWindowCreate: "新建任务",
@@ -896,7 +896,7 @@ window.__ModuleLoader__.load({
 			teamTaskActions: "任务操作",
 			teamTaskDetail: "任务详情",
 			teamTaskNoDescription: "暂无描述，点击「编辑」补充",
-			teamTaskBlockedBy: "被阻塞",
+			teamTaskBlockedBy: "受阻于",
 			teamTaskSubjectPlaceholder: "一句话说明要做什么",
 			teamTaskDescriptionPlaceholder: "补充说明（可选）",
 			teamFilterAll: "全部",
@@ -1101,9 +1101,28 @@ window.__ModuleLoader__.load({
 			settingsTimelineFoldNone: "不自动折叠（全部展开）",
 			timelineFoldLevelStageShort: "主任务折叠",
 			timelineFoldLevelLeafShort: "叶子折叠",
-			timelineFoldLevelNoneShort: "全部展开"
+			timelineFoldLevelNoneShort: "全部展开",
+			timelineTooLarge: "时间线检查点超过 2 MiB",
+			timelineBadFormat: "时间线检查点格式无效",
+			timelineBadTitle: "时间线检查点标题无效",
+			timelineBadTasks: "时间线检查点任务无效",
+			timelineBadTask: "索引 {index} 处的任务无效",
+			timelineBadImportAnswer: "时间线导入的响应无效",
+			timelineBadRemovalAnswer: "时间线移除的响应无效",
+			timelineNotConnected: "未连接",
+			timelineEditFailed: "编辑失败",
+			settingsNoRevision: "无法取得设置文档的修订版本",
+			mermaidTooLarge: "图表源码过大（{count} 个字符）",
+			mermaidFrameReset: "Mermaid 框架已重置",
+			mermaidFrameNotReady: "Mermaid 框架未能就绪",
+			mermaidFrameGone: "Mermaid 框架已消失",
+			mermaidTimedOut: "Mermaid 框架渲染超时",
+			mermaidUnavailable: "Mermaid 渲染框架不可用",
+			mermaidUnavailableWhy: "Mermaid 框架不可用：{reason}",
+			jsonItems: "[{count} 项]",
+			timelineLabel: "{label}："
 		};
-		const en = {
+		const en$1 = {
 			selectionSettings: "Selection actions",
 			selectionEnabled: "Enable selection popup",
 			selectionSettingsDesc: "Configure selection actions, edit prompts and translation. Edits change the current selection; quotes only fill drafts.",
@@ -1984,19 +2003,37 @@ window.__ModuleLoader__.load({
 			settingsTimelineFoldNone: "Off (expand all)",
 			timelineFoldLevelStageShort: "Fold stages",
 			timelineFoldLevelLeafShort: "Fold leaves",
-			timelineFoldLevelNoneShort: "Expand all"
+			timelineFoldLevelNoneShort: "Expand all",
+			timelineTooLarge: "Timeline checkpoint exceeds 2 MiB",
+			timelineBadFormat: "Invalid Timeline checkpoint format",
+			timelineBadTitle: "Invalid Timeline checkpoint title",
+			timelineBadTasks: "Invalid Timeline checkpoint tasks",
+			timelineBadTask: "Invalid task at index {index}",
+			timelineBadImportAnswer: "Invalid Timeline import response",
+			timelineBadRemovalAnswer: "Invalid Timeline removal response",
+			timelineNotConnected: "not connected",
+			timelineEditFailed: "edit failed",
+			settingsNoRevision: "the settings document revision is unavailable",
+			mermaidTooLarge: "diagram source is too large ({count} chars)",
+			mermaidFrameReset: "mermaid frame was reset",
+			mermaidFrameNotReady: "mermaid frame did not become ready",
+			mermaidFrameGone: "mermaid frame disappeared",
+			mermaidTimedOut: "mermaid frame render timed out",
+			mermaidUnavailable: "mermaid rendering frame is unavailable",
+			mermaidUnavailableWhy: "mermaid frame unavailable: {reason}",
+			jsonItems: "[{count} items]",
+			timelineLabel: "{label}:"
 		};
 		const LOCALE_NS = "betterSidebar";
-		let localeService;
-		let localeDicts = {};
+		const holder = globalThis.__bundshSidebarLocale__ ??= { dicts: {} };
 		function attachLocale(service) {
-			localeService = service;
+			holder.service = service;
 		}
 		function chatT(key, params) {
 			return hostT("chat", key, params);
 		}
 		function hostT(ns, key, params) {
-			const service = localeService;
+			const service = holder.service;
 			if (service === void 0) return void 0;
 			try {
 				const translate = service.bind?.(ns);
@@ -2008,26 +2045,25 @@ window.__ModuleLoader__.load({
 			}
 		}
 		function attachLocaleDicts(dicts) {
-			localeDicts = dicts;
+			holder.dicts = dicts;
 		}
 		function activeLocale() {
-			return localeService?.getSnapshot().active ?? (typeof navigator !== "undefined" ? navigator.language : "") ?? "en";
+			return holder.service?.getSnapshot().active ?? (typeof navigator !== "undefined" ? navigator.language : "") ?? "en";
 		}
 		function t(key, params) {
-			let text = dictFor(activeLocale())[key] ?? en[key] ?? key;
-			if (params !== void 0) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value));
-			return text;
+			const text = dictFor(activeLocale())[key] ?? en$1[key] ?? key;
+			return params === void 0 ? text : text.replace(/\{(\w+)\}/gu, (whole, name) => Object.hasOwn(params, name) ? String(params[name]) : whole);
 		}
 		function dictFor(locale) {
 			const id = locale.toLowerCase();
-			if (id.startsWith("zh")) return zh;
-			return localeDicts[id] ?? localeDicts[id.split("-")[0]] ?? en;
+			if (id.startsWith("zh")) return zh$1;
+			return holder.dicts[id] ?? holder.dicts[id.split("-")[0]] ?? en$1;
 		}
 		function isZh() {
 			return activeLocale().toLowerCase().startsWith("zh");
 		}
 		function localeSignature() {
-			return `${activeLocale()}:${Object.keys(localeDicts).length}`;
+			return `${activeLocale()}:${Object.keys(holder.dicts).length}`;
 		}
 		function relativeTime(iso) {
 			const then = Date.parse(iso);
@@ -13851,6 +13887,7 @@ window.__ModuleLoader__.load({
 				});
 			}, []);
 			const renderFile = (node, staged, depth = 0) => /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FileRow$1, {
+				localeRevision: localeSignature(),
 				row: node,
 				depth,
 				glyph: fileGlyph,
@@ -13867,6 +13904,7 @@ window.__ModuleLoader__.load({
 				const open = !collapsed.has(key);
 				const discardable = !staged && !merge && discardablePaths(node.children, staged).length > 0;
 				return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DirRow$1, {
+					localeRevision: localeSignature(),
 					row: node,
 					depth,
 					folderGlyph,
@@ -17896,6 +17934,7 @@ window.__ModuleLoader__.load({
 							const tail = chain[chain.length - 1];
 							const isOpen = chain.some((link) => expandedSet.has(link.path));
 							return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(DirRow, {
+								localeRevision: localeSignature(),
 								entry,
 								chain,
 								depth,
@@ -17914,6 +17953,7 @@ window.__ModuleLoader__.load({
 						}
 						const git = gitStatus.statusOf(entry.path);
 						return /* @__PURE__ */ (0, react_jsx_runtime.jsx)(FileRow, {
+							localeRevision: localeSignature(),
 							entry,
 							depth,
 							tabStop: tabStop === entry.path,
@@ -17995,6 +18035,7 @@ window.__ModuleLoader__.load({
 								setFocusedPath(path);
 							},
 							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)(RootRow, {
+								localeRevision: localeSignature(),
 								path: root,
 								tabStop: tabStop === root,
 								iconsVersion,
@@ -23478,6 +23519,7 @@ window.__ModuleLoader__.load({
 									/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
 										className: tasks_panels_module_css_default.jobsMeta,
 										children: [meta === "" ? "" : `${meta} · `, /* @__PURE__ */ (0, react_jsx_runtime.jsx)(LiveElapsed, {
+											localeRevision: localeSignature(),
 											startedAt: job.startedAt,
 											finishedAt: job.finishedAt,
 											live,
@@ -31330,7 +31372,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			(0, react.useSyncExternalStore)((listener) => records.subscribe(listener), () => records.versionOf(sessionId, nativeTab.id));
 			const record = records.get(sessionId, nativeTab.id);
 			const descriptor = service.getTab(descriptorId) ?? service.getTab(record?.tab.type ?? nativeTab.kind);
-			const title = descriptor?.single === true ? typeof descriptor.title === "function" ? descriptor.title() : descriptor.title : record?.tab.title ?? nativeTab.title;
+			const title = descriptor?.single === true ? typeof descriptor.title === "function" ? descriptor.title() : descriptor.title : nativeTab.kind === "files" && record?.tab.path === void 0 ? t("files") : record?.tab.title ?? nativeTab.title;
 			const path = record?.tab.path ?? paramsOf?.(info)?.path;
 			const glyph = (path !== void 0 && descriptorId === EDITOR_KIND ? service.fileIcon(path, CHIP_ICON_SIZE) : void 0) ?? (typeof descriptor?.icon === "function" ? descriptor.icon(CHIP_ICON_SIZE) : descriptor?.icon);
 			const unread = (0, react.useSyncExternalStore)((listener) => service.subscribeState(listener), () => isUnread(service.getSnapshot().state, record?.tab.type ?? descriptorId));
@@ -33177,7 +33219,8 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			const newTabOptions = (0, react.useMemo)(() => state === void 0 || shellScope === void 0 ? [] : buildNewTabOptions(state, ctx, shellScope), [
 				state,
 				ctx,
-				shellScope
+				shellScope,
+				localeRevision
 			]);
 			const { subagentJumpRef } = useHostFeeds({
 				ctx,
@@ -34611,13 +34654,13 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			};
 		}
 		function validateCheckpointPreview(content) {
-			if (new TextEncoder().encode(content).byteLength > 2097152) throw new Error("Timeline checkpoint exceeds 2 MiB");
+			if (new TextEncoder().encode(content).byteLength > 2097152) throw new Error(t("timelineTooLarge"));
 			const parsed = JSON.parse(content);
-			if (!isRecord(parsed) || parsed.format !== "dsh-timeline-tree" || parsed.version !== 1) throw new Error("Invalid Timeline checkpoint format");
-			if (typeof parsed.title !== "string" || parsed.title.trim().length === 0) throw new Error("Invalid Timeline checkpoint title");
-			if (!Array.isArray(parsed.tasks) || parsed.tasks.length > 1e3) throw new Error("Invalid Timeline checkpoint tasks");
+			if (!isRecord(parsed) || parsed.format !== "dsh-timeline-tree" || parsed.version !== 1) throw new Error(t("timelineBadFormat"));
+			if (typeof parsed.title !== "string" || parsed.title.trim().length === 0) throw new Error(t("timelineBadTitle"));
+			if (!Array.isArray(parsed.tasks) || parsed.tasks.length > 1e3) throw new Error(t("timelineBadTasks"));
 			const tasks = parsed.tasks.map((raw, index) => {
-				if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.title !== "string") throw new Error(`Invalid task at index ${index}`);
+				if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.title !== "string") throw new Error(t("timelineBadTask", { index }));
 				return asTask({
 					...raw,
 					timeShare: raw.weight ?? 1
@@ -35222,7 +35265,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 					if (revisionRef.current !== void 0) return revisionRef.current;
 					const view = await settingsFace.settingsGet();
 					noteSettingsRevision(settingsFace, view.revision);
-					if (view.revision === void 0) throw new Error("the settings document revision is unavailable");
+					if (view.revision === void 0) throw new Error(t("settingsNoRevision"));
 					revisionRef.current = Math.max(revisionRef.current ?? view.revision, view.revision);
 					return revisionRef.current;
 				};
@@ -35240,7 +35283,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 						conflicted = true;
 						const refreshed = await settingsFace.settingsGet();
 						noteSettingsRevision(settingsFace, refreshed.revision);
-						if (refreshed.revision === void 0) throw new Error("the settings document revision is unavailable", { cause: caught });
+						if (refreshed.revision === void 0) throw new Error(t("settingsNoRevision"), { cause: caught });
 						revisionRef.current = Math.max(revisionRef.current ?? refreshed.revision, refreshed.revision);
 						view = await write();
 					}
@@ -36331,6 +36374,92 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			}
 		}
 		//#endregion
+		//#region src/client/terminal/locales.ts
+		const en = {
+			leave: "Leave the terminal",
+			reader: "Terminal: screen reader mode",
+			leaveWith: "Leave with {keys}",
+			readerWith: "Screen reader mode: {keys}",
+			readerOn: "Screen reader mode on",
+			readerOff: "Screen reader mode off",
+			period: "Period",
+			comma: "Comma"
+		};
+		const all = {
+			en,
+			zh: {
+				leave: "离开终端",
+				reader: "终端：屏幕阅读器模式",
+				leaveWith: "按 {keys} 离开",
+				readerWith: "屏幕阅读器模式：{keys}",
+				readerOn: "屏幕阅读器模式已开启",
+				readerOff: "屏幕阅读器模式已关闭",
+				period: "句号",
+				comma: "逗号"
+			},
+			ja: {
+				leave: "ターミナルから出る",
+				reader: "ターミナル：スクリーンリーダーモード",
+				leaveWith: "{keys} で出る",
+				readerWith: "スクリーンリーダーモード：{keys}",
+				readerOn: "スクリーンリーダーモードはオンです",
+				readerOff: "スクリーンリーダーモードはオフです",
+				period: "ピリオド",
+				comma: "カンマ"
+			},
+			es: {
+				leave: "Salir del terminal",
+				reader: "Terminal: modo para lector de pantalla",
+				leaveWith: "Sal con {keys}",
+				readerWith: "Modo para lector de pantalla: {keys}",
+				readerOn: "Modo para lector de pantalla activado",
+				readerOff: "Modo para lector de pantalla desactivado",
+				period: "Punto",
+				comma: "Coma"
+			},
+			fr: {
+				leave: "Quitter le terminal",
+				reader: "Terminal : mode lecteur d’écran",
+				leaveWith: "Quitter avec {keys}",
+				readerWith: "Mode lecteur d’écran : {keys}",
+				readerOn: "Mode lecteur d’écran activé",
+				readerOff: "Mode lecteur d’écran désactivé",
+				period: "Point",
+				comma: "Virgule"
+			},
+			de: {
+				leave: "Terminal verlassen",
+				reader: "Terminal: Screenreader-Modus",
+				leaveWith: "Verlassen mit {keys}",
+				readerWith: "Screenreader-Modus: {keys}",
+				readerOn: "Screenreader-Modus ein",
+				readerOff: "Screenreader-Modus aus",
+				period: "Punkt",
+				comma: "Komma"
+			},
+			ru: {
+				leave: "Выйти из терминала",
+				reader: "Терминал: режим программы чтения с экрана",
+				leaveWith: "Выход: {keys}",
+				readerWith: "Режим программы чтения с экрана: {keys}",
+				readerOn: "Режим программы чтения с экрана включён",
+				readerOff: "Режим программы чтения с экрана выключен",
+				period: "Точка",
+				comma: "Запятая"
+			},
+			pt: {
+				leave: "Sair do terminal",
+				reader: "Terminal: modo para leitor de tela",
+				leaveWith: "Saia com {keys}",
+				readerWith: "Modo para leitor de tela: {keys}",
+				readerOn: "Modo para leitor de tela ativado",
+				readerOff: "Modo para leitor de tela desativado",
+				period: "Ponto",
+				comma: "Vírgula"
+			}
+		};
+		const word = (key) => (all[document.documentElement.lang.toLowerCase().split("-")[0]] ?? en)[key];
+		//#endregion
 		//#region src/client/terminal/terminal-access.ts
 		const LEAVE = "bundsh.terminal.leave";
 		const SPOKEN = "bundsh.terminal.screen-reader";
@@ -36384,7 +36513,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			document.body.append(status);
 			const commands = [{
 				id: LEAVE,
-				label: () => "Leave the terminal",
+				label: () => word("leave"),
 				aliases: ["terminal focus", "exit terminal"],
 				defaults: keys("Period"),
 				regions: ["terminal"],
@@ -36397,7 +36526,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 				}
 			}, {
 				id: SPOKEN,
-				label: () => "Terminal: screen reader mode",
+				label: () => word("reader"),
 				aliases: [
 					"accessibility",
 					"voiceover",
@@ -36411,7 +36540,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 					status: "handled",
 					run: () => {
 						screenReaderMode.set(!screenReaderMode.getSnapshot());
-						status.textContent = `Screen reader mode ${screenReaderMode.getSnapshot() ? "on" : "off"}`;
+						status.textContent = word(screenReaderMode.getSnapshot() ? "readerOn" : "readerOff");
 					}
 				}
 			}];
@@ -36471,14 +36600,14 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 		}
 		async function edit(ctx, payload, signal) {
 			const connection = connectionOf(ctx);
-			if (connection === void 0) throw new TimelineEditError("not connected");
+			if (connection === void 0) throw new TimelineEditError(t("timelineNotConnected"));
 			let result;
 			try {
 				result = await connection.rpc.call(TIMELINE_CHANNEL, TIMELINE_EDIT, payload, signal);
 			} catch (error) {
 				throw new TimelineEditError(error instanceof Error ? error.message : String(error));
 			}
-			if (!result.ok) throw new TimelineEditError(result.error?.message ?? "edit failed");
+			if (!result.ok) throw new TimelineEditError(result.error?.message ?? t("timelineEditFailed"));
 			return result.value;
 		}
 		async function notify(ctx, sessionId, text, signal) {
@@ -36612,7 +36741,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 				sessionId,
 				tree
 			}, signal);
-			if (result.action !== "remove") throw new TimelineEditError("Invalid Timeline removal response");
+			if (result.action !== "remove") throw new TimelineEditError(t("timelineBadRemovalAnswer"));
 			return {
 				removed: result.removed,
 				notified: result.notified,
@@ -36620,7 +36749,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			};
 		}
 		async function importTree(ctx, sessionId, input, signal) {
-			if (new TextEncoder().encode(input.content).byteLength > 2097152) throw new TimelineEditError("Timeline checkpoint exceeds 2 MiB");
+			if (new TextEncoder().encode(input.content).byteLength > 2097152) throw new TimelineEditError(t("timelineTooLarge"));
 			const result = await edit(ctx, {
 				action: "import",
 				sessionId,
@@ -36629,7 +36758,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 				copy: input.copy === true,
 				continue: input.continue === true
 			}, signal);
-			if (result.action !== "import") throw new TimelineEditError("Invalid Timeline import response");
+			if (result.action !== "import") throw new TimelineEditError(t("timelineBadImportAnswer"));
 			return {
 				tree: result.tree,
 				reused: result.reused,
@@ -36682,7 +36811,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 		}
 		function exportTree(tree, annotations, sessionId) {
 			const text = `${JSON.stringify(buildCheckpointJson(tree, annotations, Date.now(), sessionId), null, 2)}\n`;
-			if (new TextEncoder().encode(text).byteLength > 2097152) throw new TimelineEditError("Timeline checkpoint exceeds 2 MiB");
+			if (new TextEncoder().encode(text).byteLength > 2097152) throw new TimelineEditError(t("timelineTooLarge"));
 			const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
 			try {
 				const anchor = document.createElement("a");
@@ -38958,9 +39087,9 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 										firstAction !== void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 											className: timeline_reports_module_css_default.flatAlertLine,
 											"data-tone": "warn",
-											children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+											children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 												className: timeline_reports_module_css_default.flatAlertLabel,
-												children: [t("timelineSpotlightAction"), "："]
+												children: t("timelineLabel", { label: t("timelineSpotlightAction") })
 											}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 												className: timeline_reports_module_css_default.flatAlertText,
 												children: firstAction
@@ -38969,9 +39098,9 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 										firstUncertainty !== void 0 && firstAction === void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 											className: timeline_reports_module_css_default.flatAlertLine,
 											"data-tone": "info",
-											children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+											children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 												className: timeline_reports_module_css_default.flatAlertLabel,
-												children: [t("timelineUncertainties"), "："]
+												children: t("timelineLabel", { label: t("timelineUncertainties") })
 											}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 												className: timeline_reports_module_css_default.flatAlertText,
 												children: firstUncertainty
@@ -39164,8 +39293,8 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 								}), annotation.reply !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 									className: timeline_reports_module_css_default.flatDiscussionReply,
 									children: [
-										t("timelineAnnotationAgent"),
-										"：",
+										t("timelineLabel", { label: t("timelineAnnotationAgent") }),
+										" ",
 										stripMarkdownPreview(annotation.reply.text)
 									]
 								})]
@@ -39318,7 +39447,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 				setSelectedFile(null);
 				setError(null);
 				try {
-					if (file.size > 2097152) throw new Error("Timeline checkpoint exceeds 2 MiB");
+					if (file.size > 2097152) throw new Error(t("timelineTooLarge"));
 					const content = await file.text();
 					if (versionRef.current !== current) return;
 					const preview = validateCheckpointPreview(content);
@@ -40736,8 +40865,8 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 			ctx.effect(mountStyles, "bundsh-sidebar: styles");
 			attachLocale(ctx.locale);
 			ctx.effect(() => {
-				const offZh = ctx.locale.register(LOCALE_NS, "zh", zh);
-				const offEn = ctx.locale.register(LOCALE_NS, "en", en);
+				const offZh = ctx.locale.register(LOCALE_NS, "zh", zh$1);
+				const offEn = ctx.locale.register(LOCALE_NS, "en", en$1);
 				return () => {
 					offZh();
 					offEn();
@@ -41045,6 +41174,7 @@ div:has(> * [data-forge-base-branch]) > * > [${OPTION}] { display: none; }`;
 					id: "bundsh-sidebar",
 					order: 100,
 					label: () => t("settingsNav"),
+					locale: LOCALE_NS,
 					inject: () => ({
 						store: sidebarStore,
 						service,

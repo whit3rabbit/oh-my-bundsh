@@ -31,6 +31,8 @@ let applied: number
 let scheme: 'light' | 'dark'
 let listeners: (() => void)[]
 let effects: (() => void)[]
+/** The plugin's English dictionary, which the engine's locale service would read. */
+let texts: Record<string, string>
 /** While this is set, the answers to `inspect` wait for it. */
 let hold: Promise<void> | undefined
 
@@ -84,7 +86,7 @@ function openPage(): void {
   factory(name => name.startsWith('@deepseek-ai/') ? primitives : requireReact(name)).apply({
     effect: (run: () => (() => void) | undefined) => { const end = run(); if (end) effects.push(end) },
     on: (_event: string, listener: () => void) => { listeners.push(listener) },
-    locale: { register: () => {}, bind: () => (key: string) => key },
+    locale: { register: (_ns: string, dicts: Record<string, Record<string, string>>) => { texts = dicts.en! }, bind: () => (key: string, params: Record<string, string | number> = {}) => (texts[key] ?? key).replace(/\{(\w+)\}/gu, (whole, name: string) => String(params[name] ?? whole)) },
     slots: { inject: (_name: string, add: () => void) => { add() }, register: ({ name }: { name: string }, component: Component) => { if (name === 'settings.section') page = component } },
     theme: {
       getTheme: () => ({ active: { colorScheme: scheme } }),

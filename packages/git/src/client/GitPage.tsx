@@ -1,5 +1,5 @@
 /** Unified Settings > Git page: General & Profiles, SSH, Accounts & tokens, GitHub/GitLab/Gitea, and Worktrees. */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
@@ -9,6 +9,8 @@ import {
 } from '../shared.ts'
 import { INSTALL } from '../view.ts'
 import { ask, messageOf } from './api.ts'
+import { hostText } from './host-text.ts'
+import { en, type Key as LocaleKey, type Translate } from './locales.ts'
 import { ProfilesSection } from './ProfilesSection.tsx'
 import { SshSection } from './SshSection.tsx'
 import { TokenSection } from './TokenSection.tsx'
@@ -31,39 +33,35 @@ export interface GitPageInjected {
   readonly remote?: GitRemote
   readonly onChanged?: (listener: () => void) => () => void
   readonly subscribeTab?: (listener: (tab: GitTab) => void) => () => void
+  readonly t?: Translate
 }
 
 type Choice = readonly [value: string, label: string]
 
-const TABS: readonly { readonly id: GitTab; readonly label: string }[] = [
-  { id: 'general', label: 'General' },
-  { id: 'ssh', label: 'SSH' },
-  { id: 'tokens', label: 'Accounts & tokens' },
-  { id: 'forge', label: 'GitHub, GitLab & Gitea' },
-  { id: 'worktrees', label: 'Worktrees' },
+const TABS: readonly { readonly id: GitTab; readonly key: LocaleKey }[] = [
+  { id: 'general', key: 'tabGeneral' },
+  { id: 'ssh', key: 'tabSsh' },
+  { id: 'tokens', key: 'tabTokens' },
+  { id: 'forge', key: 'tabForge' },
+  { id: 'worktrees', key: 'tabWorktrees' },
 ]
 
-const PULL_LABELS: Record<string, string> = {
-  merge: 'Merge',
-  rebase: 'Rebase my commits',
-  only: 'Stop if both sides have new commits',
-  other: 'Set up elsewhere',
+const PULL_KEYS: Record<string, LocaleKey> = {
+  merge: 'pullMerge',
+  rebase: 'pullRebase',
+  only: 'pullOnly',
+  other: 'setUpElsewhere',
 }
-const PRUNE_LABELS: Record<string, string> = {
-  true: 'Forget them on fetch',
-  false: 'Keep them in the list',
-  other: 'Set up elsewhere',
+const PRUNE_KEYS: Record<string, LocaleKey> = {
+  true: 'pruneTrue',
+  false: 'pruneFalse',
+  other: 'setUpElsewhere',
 }
-const PULL_CHOICES: readonly Choice[] = [
-  ['merge', 'Merge'],
-  ['rebase', 'Rebase my commits'],
-  ['only', 'Stop if both sides have new commits'],
-]
 
 const HOST_FIELDS = [
-  { key: 'githubHosts', label: 'GitHub Enterprise hosts', example: 'github.example.com', program: 'gh', signIn: 'gh auth login --hostname', product: 'GitHub', standard: PUBLIC.github },
-  { key: 'gitlabHosts', label: 'Self-managed GitLab hosts', example: 'gitlab.example.com', program: 'glab', signIn: 'glab auth login --hostname', product: 'GitLab', standard: PUBLIC.gitlab },
-  { key: 'giteaHosts', label: 'Gitea hosts', example: 'gitea.example.com', program: 'gt', signIn: 'gt auth login --host', product: 'Gitea', standard: PUBLIC.gitea },
+  { key: 'githubHosts', label: 'hostsGithub' as const, example: 'github.example.com', program: 'gh', signIn: 'gh auth login --hostname', product: 'GitHub', standard: PUBLIC.github },
+  { key: 'gitlabHosts', label: 'hostsGitlab' as const, example: 'gitlab.example.com', program: 'glab', signIn: 'glab auth login --hostname', product: 'GitLab', standard: PUBLIC.gitlab },
+  { key: 'giteaHosts', label: 'hostsGitea' as const, example: 'gitea.example.com', program: 'gt', signIn: 'gt auth login --host', product: 'Gitea', standard: PUBLIC.gitea },
 ] as const
 type HostKeyField = (typeof HOST_FIELDS)[number]['key']
 type HostTexts = Record<HostKeyField, string>
@@ -93,16 +91,16 @@ function pluginSettingsIn(value: unknown): PluginSettings {
 }
 
 /** Says what is wrong, or gives the lists to save. */
-function checkHosts(texts: HostTexts): string | Record<HostKeyField, string[]> {
+function checkHosts(texts: HostTexts, tr: Translate): string | Record<HostKeyField, string[]> {
   const lists = { githubHosts: parseHosts(texts.githubHosts), gitlabHosts: parseHosts(texts.gitlabHosts), giteaHosts: parseHosts(texts.giteaHosts) }
   const result: Record<HostKeyField, string[]> = { githubHosts: [], gitlabHosts: [], giteaHosts: [] }
   const owner = new Map<string, string>(HOST_FIELDS.map(({ product, standard }) => [standard, product]))
   for (const { key, label, product, standard } of HOST_FIELDS) {
     const { hosts, wrong: [wrong] } = lists[key]
-    if (wrong !== undefined) return `${label}: "${wrong}" is not a host name.`
+    if (wrong !== undefined) return tr('notHostName', { label: tr(label), wrong })
     for (const host of hosts) {
       const other = owner.get(host)
-      if (other !== undefined && other !== product) return `${host} cannot be a ${other} and a ${product} host.`
+      if (other !== undefined && other !== product) return tr('hostClash', { host, other, product })
       owner.set(host, product)
     }
     result[key] = hosts.filter(host => host !== standard)
@@ -110,7 +108,13 @@ function checkHosts(texts: HostTexts): string | Record<HostKeyField, string[]> {
   return result
 }
 
-export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntime<'settings.section'>> & GitPageInjected = {}) {
+export function GitPage({ remote, onChanged, subscribeTab, t }: Partial<PropsRuntime<'settings.section'>> & Partial<GitPageInjected> = {}) {
+  // A composition without an injected `t` (the tests) reads English.
+  const tr = useMemo(() => t ?? ((key: LocaleKey, params?: Record<string, string | number>) => {
+    let text = en[key] ?? key
+    if (params !== undefined) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value))
+    return text
+  }), [t])
   const [tab, setTab] = useState<GitTab>('general')
   const [folder, setFolder] = useState<string | undefined>(undefined)
   const [state, setState] = useState<State | null>(null)
@@ -152,7 +156,7 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
     try {
       const settings = valueOf(await remote.settings.describe())
       const view = settings.namespaces.find(({ ns }) => ns === GIT_NS)
-      if (view === undefined) throw new Error('The engine has no settings for this plugin')
+      if (view === undefined) throw new Error(tr('noSettings'))
       revision.current = view.revision
       setWritable(settings.writable)
       setPluginSettings(pluginSettingsIn(view.value))
@@ -160,7 +164,7 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
     } catch (cause) {
       setSettingsError(messageOf(cause))
     }
-  }, [remote])
+  }, [remote, tr])
 
   const loadPrograms = useCallback(async (): Promise<void> => {
     try {
@@ -203,7 +207,7 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
       onSuccess?.(next)
     } catch (cause) {
       await loadSettings()
-      setSettingsError(`Not saved: ${messageOf(cause)}`)
+      setSettingsError(tr('notSaved', { reason: messageOf(cause) }))
     } finally {
       setSettingsBusy(false)
     }
@@ -215,14 +219,12 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
 
   const toggleForge = (next: boolean): void => {
     void mutate([{ op: 'set', path: ['forge'], value: next }], () => {
-      setForgeNotice(next
-        ? 'GitHub, GitLab & Gitea is enabled. Reload the page if the Code review tab or session panel does not appear yet.'
-        : 'GitHub, GitLab & Gitea is disabled. Reload the page to remove its panels.')
+      setForgeNotice(next ? tr('forgeOn') : tr('forgeOff'))
     })
   }
 
   const saveHosts = (texts: HostTexts): void => {
-    const lists = checkHosts(texts)
+    const lists = checkHosts(texts, tr)
     if (typeof lists === 'string') {
       setSettingsError(lists)
       return
@@ -237,7 +239,7 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
 
   const general = (loaded: State) => {
     const { git, own, effective, file, keys, repositories, home } = loaded
-    if (!git) return <p className={css.error}>Git was not found. Install it, then restart bundsh.</p>
+    if (!git) return <p className={css.error}>{tr('gitNotFound')}</p>
     const now = { ...own, ...draft }
     const value = (key: Key): string => now[key] ?? ''
     const changes = (Object.entries(draft) as [Key, string | null][]).filter(([key, wanted]) => wanted !== (own[key] ?? null))
@@ -263,56 +265,61 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
       }
     }
 
-    const inheritedLabel = (derived: string, labels: Record<string, string>): string => {
-      if (derived === '' || !labels[derived]) return 'Not set here'
-      return `Not set here (currently: ${labels[derived]})`
+    const inheritedLabel = (derived: string, labels: Record<string, LocaleKey>): string => {
+      if (derived === '' || !labels[derived]) return tr('notSetHere')
+      return tr('notSetHereCurrent', { current: tr(labels[derived]) })
     }
 
-    const text = (key: Key, label: string, example: string) => (
+    const text = (key: Key, label: LocaleKey, example: string) => (
       <div className={css.field}>
-        <label className={css.label} htmlFor={`bundsh-git-${key}`}>{label}</label>
+        <label className={css.label} htmlFor={`bundsh-git-${key}`}>{tr(label)}</label>
         <input
           id={`bundsh-git-${key}`}
           className={css.input}
           aria-invalid={wrong[key] !== undefined || undefined}
           aria-describedby={wrong[key] === undefined ? undefined : `bundsh-git-${key}-error`}
           value={value(key)}
-          placeholder={own[key] === undefined && effective[key] !== undefined ? `${effective[key]} (from another file)` : example}
+          placeholder={own[key] === undefined && effective[key] !== undefined ? tr('fromOtherFile', { value: String(effective[key] ?? '') }) : example}
           autoComplete="off"
           spellCheck={false}
           disabled={busy}
           onChange={(event) => { set({ [key]: event.currentTarget.value === '' ? null : event.currentTarget.value }) }}
         />
-        {wrong[key] !== undefined && <p id={`bundsh-git-${key}-error`} className={css.error}>{wrong[key]}</p>}
+        {wrong[key] !== undefined && <p id={`bundsh-git-${key}-error`} className={css.error}>{hostText(wrong[key], tr)}</p>}
       </div>
     )
-    const menu = (id: string, label: string, chosen: string, choices: readonly Choice[], choose: (value: string) => void, unset = 'Not set here') => (
+    const menu = (id: string, label: LocaleKey, chosen: string, choices: readonly Choice[], choose: (value: string) => void, unset?: string) => (
       <div className={css.field}>
-        <label className={css.label} htmlFor={`bundsh-git-${id}`}>{label}</label>
+        <label className={css.label} htmlFor={`bundsh-git-${id}`}>{tr(label)}</label>
         <select id={`bundsh-git-${id}`} className={css.input} value={chosen} disabled={busy} onChange={(event) => { choose(event.currentTarget.value) }}>
-          <option value="">{unset}</option>
+          <option value="">{unset ?? tr('notSetHere')}</option>
           {choices.map(([choice, name]) => <option key={choice} value={choice}>{name}</option>)}
-          {chosen === 'other' && <option value="other" disabled>Set up elsewhere</option>}
+          {chosen === 'other' && <option value="other" disabled>{tr('setUpElsewhere')}</option>}
         </select>
       </div>
     )
 
     const nobody = effective['user.name'] === undefined || effective['user.email'] === undefined
     const signChoices: Choice[] = [
-      ['off', 'No'],
+      ['off', tr('signOff')],
       ...keys.map((entry): Choice => {
-        if (entry.source === 'agent') return [`agent:${entry.fingerprint}`, `With ssh-agent key ${entry.name}`]
-        if (entry.source === 'pub-only') return [`key:${keyBaseName(entry.name)}`, `With public key ${entry.name} (agent/hardware)`]
-        return [`key:${entry.name}`, `With the SSH key ${entry.name}`]
+        if (entry.source === 'agent') return [`agent:${entry.fingerprint}`, tr('signAgent', { name: entry.name })]
+        if (entry.source === 'pub-only') return [`key:${keyBaseName(entry.name)}`, tr('signPubOnly', { name: entry.name })]
+        return [`key:${entry.name}`, tr('signKey', { name: entry.name })]
       }),
     ]
-    const inheritedPull = folder !== undefined ? inheritedLabel(pullOf(effective), PULL_LABELS) : 'Not set here'
-    const inheritedPrune = folder !== undefined ? inheritedLabel(pruneOf(effective), PRUNE_LABELS) : 'Not set here'
+    const inheritedPull = folder !== undefined ? inheritedLabel(pullOf(effective), PULL_KEYS) : tr('notSetHere')
+    const inheritedPrune = folder !== undefined ? inheritedLabel(pruneOf(effective), PRUNE_KEYS) : tr('notSetHere')
+    const pullChoices: Choice[] = [
+      ['merge', tr('pullMerge')],
+      ['rebase', tr('pullRebase')],
+      ['only', tr('pullOnly')],
+    ]
 
     return (
       <>
         <div className={css.field}>
-          <label className={css.label} htmlFor="bundsh-git-where">Applies to</label>
+          <label className={css.label} htmlFor="bundsh-git-where">{tr('appliesTo')}</label>
           <select
             id="bundsh-git-where"
             className={css.input}
@@ -320,48 +327,48 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
             disabled={busy || changes.length > 0}
             onChange={(event) => { void loadGit(event.currentTarget.value || undefined) }}
           >
-            <option value="">All repositories</option>
-            {repositories.map(({ path, label }) => <option key={path} value={path}>{`Only ${label} (${path})`}</option>)}
+            <option value="">{tr('allRepos')}</option>
+            {repositories.map(({ path, label }) => <option key={path} value={path}>{tr('onlyRepo', { label, path })}</option>)}
           </select>
           <p className={css.hint}>
-            {folder === undefined ? 'Git in your terminal and the agent use these too.' : 'These win over those for all repositories.'}
-            {' File: '}
+            {folder === undefined ? tr('hintGlobal') : tr('hintRepo')}
+            {tr('filePrefix')}
             <code>{file}</code>
-            {changes.length > 0 && '. Save or undo changes before you switch.'}
+            {changes.length > 0 && tr('saveBeforeSwitch')}
           </p>
         </div>
 
-        {nobody && <p className={css.notice}>Git does not know who you are. Without a name and an email, it can make them up from your login and the name of this computer, and everyone who gets your commits sees that.</p>}
+        {nobody && <p className={css.notice}>{tr('gitUnknown')}</p>}
         <div className={css.pair}>
-          {text('user.name', 'Name', 'Ada Lovelace')}
-          {text('user.email', 'Email', 'ada@example.com')}
+          {text('user.name', 'fieldName', 'Ada Lovelace')}
+          {text('user.email', 'fieldEmail', 'ada@example.com')}
         </div>
         <div className={css.pair}>
-          {menu('pull', 'When you pull', pullOf(current), PULL_CHOICES, (choice) => { set(pullChanges(choice, folder !== undefined)) }, inheritedPull)}
-          {menu('prune', 'Branches deleted on the server', pruneOf(current), [['true', 'Forget them on fetch'], ['false', 'Keep them in the list']], (choice) => { set({ 'fetch.prune': choice || null }) }, inheritedPrune)}
+          {menu('pull', 'pullLabel', pullOf(current), pullChoices, (choice) => { set(pullChanges(choice, folder !== undefined)) }, inheritedPull)}
+          {menu('prune', 'pruneLabel', pruneOf(current), [['true', tr('pruneTrue')], ['false', tr('pruneFalse')]], (choice) => { set({ 'fetch.prune': choice || null }) }, inheritedPrune)}
         </div>
         <div className={css.pair}>
-          {menu('signing', 'Sign commits', signingOf(current, keys, home), signChoices, (choice) => { set(signingChanges(choice, own, keys)) })}
-          {folder === undefined && text('init.defaultbranch', 'First branch of a new repository', 'main')}
+          {menu('signing', 'signLabel', signingOf(current, keys, home), signChoices, (choice) => { set(signingChanges(choice, own, keys)) })}
+          {folder === undefined && text('init.defaultbranch', 'defaultBranchLabel', 'main')}
         </div>
-        <p className={css.hint}>The sidebar&apos;s Pull button always stops if both sides have new commits, whatever you choose here. To show signed commits as verified, add the key to your account as a signing key.</p>
+        <p className={css.hint}>{tr('sidebarPullHint')}</p>
 
-        {beaten.length > 0 && <p className={css.notice}>{`Another file has other values for ${beaten.join(', ')}, and Git uses those.`}</p>}
+        {beaten.length > 0 && <p className={css.notice}>{tr('beatenNotice', { keys: beaten.join(', ') })}</p>}
         {changes.length > 0 && (
           <div className={css.changes}>
-            <p>Save writes this to <code>{file}</code>:</p>
+            <p>{tr('saveWrites')}<code>{file}</code>{tr('saveWritesEnd')}</p>
             <ul>
               {changes.map(([key, wanted]) => (
-                <li key={key}><code>{wanted === null ? `${key}: ${own[key]} → removed` : own[key] === undefined ? `${key}: ${wanted}` : `${key}: ${own[key]} → ${wanted}`}</code></li>
+                <li key={key}><code>{wanted === null ? tr('changeRemoved', { key, old: String(own[key] ?? '') }) : own[key] === undefined ? tr('changeSet', { key, value: wanted }) : tr('changeFromTo', { key, old: String(own[key]), value: wanted })}</code></li>
               ))}
             </ul>
           </div>
         )}
         <div className={css.actions}>
-          <Button variant="primary" size="sm" disabled={busy || changes.length === 0 || Object.values(wrong).some(Boolean)} onClick={() => { void save() }}>Save</Button>
-          {changes.length > 0 && <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setDraft({}); setError(null) }}>Undo changes</Button>}
+          <Button variant="primary" size="sm" disabled={busy || changes.length === 0 || Object.values(wrong).some(Boolean)} onClick={() => { void save() }}>{tr('save')}</Button>
+          {changes.length > 0 && <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setDraft({}); setError(null) }}>{tr('undoChanges')}</Button>}
         </div>
-        <ProfilesSection state={loaded} onChange={(more) => { setState(now => now && { ...now, ...more }) }} />
+        <ProfilesSection state={loaded} t={tr} onChange={(more) => { setState(now => now && { ...now, ...more }) }} />
       </>
     )
   }
@@ -374,51 +381,54 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
       <div className={css.card}>
         <div className={css.toggleRow}>
           <div className={css.grow}>
-            <h3 className={css.subtitle}>GitHub, GitLab &amp; Gitea</h3>
+            <h3 className={css.subtitle}>{tr('forgeTitle')}</h3>
             <p className={css.hint}>
-              Follow, review and merge pull requests on GitHub and Gitea and merge requests on GitLab beside the chat, with checks, the composer label, Fix button, and agent tools (<code>change_request_read</code>, <code>change_request_create</code>, <code>change_request_comment</code>).
-              Off by default so launching bundsh makes no outbound network requests.
+              {tr('forgeIntro1')}
+              <code>change_request_read</code>
+              {tr('sep')}
+              <code>change_request_create</code>
+              {tr('sep')}
+              <code>change_request_comment</code>
+              {tr('forgeIntro2')}
             </p>
           </div>
           <label className={css.check}>
             <input
               type="checkbox"
-              aria-label="Enable GitHub, GitLab & Gitea"
+              aria-label={tr('enableForge')}
               checked={pluginSettings?.forge ?? false}
               disabled={remote === undefined || settingsBusy || !writable || pluginSettings === null}
               onChange={(event) => { toggleForge(event.currentTarget.checked) }}
             />
-            <span>{pluginSettings?.forge ? 'On' : 'Off'}</span>
+            <span>{pluginSettings?.forge ? tr('on') : tr('off')}</span>
           </label>
         </div>
         <div role="status" style={{ display: 'contents' }}>{forgeNotice !== null && <p className={css.ok}>{forgeNotice}</p>}</div>
       </div>
 
-      <p className={css.hint}>
-        github.com, gitlab.com and gitea.com work without extra host settings. Add self-managed or enterprise hosts below, one per line.
-      </p>
+      <p className={css.hint}>{tr('hostsHint')}</p>
       <div className={css.actions}>
-        <Button variant="outline" size="sm" onClick={() => { setTab('tokens') }}>Manage tokens, SSH keys &amp; Git profiles</Button>
+        <Button variant="outline" size="sm" onClick={() => { setTab('tokens') }}>{tr('manageTokens')}</Button>
       </div>
       {configuredAuth.length > 0 && (
         <div className={css.card}>
-          <strong>Configured bundsh auth</strong>
+          <strong>{tr('configuredAuth')}</strong>
           {configuredAuth.map(entry => (
             <div key={`${entry.kind}:${entry.host}`} className={css.row}>
               <code>{entry.host}</code>
-              {entry.hasPat && <span className={css.badge}>{`Saved PAT${entry.login ? ` (@${entry.login})` : ''}`}</span>}
-              {entry.envAllowed && <span className={css.badge}>{`Environment${entry.envVar ? ` (${entry.envVar})` : ''}`}</span>}
+              {entry.hasPat && <span className={css.badge}>{entry.login ? tr('savedPatLogin', { login: entry.login }) : tr('savedPat')}</span>}
+              {entry.envAllowed && <span className={css.badge}>{entry.envVar ? tr('envBadgeVar', { name: entry.envVar }) : tr('envBadge')}</span>}
             </div>
           ))}
         </div>
       )}
       {settingsError !== null && <p className={css.error} role="alert">{settingsError}</p>}
-      {!writable && <p className={css.hint}>These settings are read-only here.</p>}
+      {!writable && <p className={css.hint}>{tr('readOnly')}</p>}
       {pluginSettings !== null && (
         <>
           {HOST_FIELDS.map(({ key, label, example, program, signIn, standard }) => (
             <div key={key} className={css.field}>
-              <label className={css.label} htmlFor={`${GIT_NS}-${key}`}>{label}</label>
+              <label className={css.label} htmlFor={`${GIT_NS}-${key}`}>{tr(label)}</label>
               <textarea
                 id={`${GIT_NS}-${key}`}
                 className={css.textarea}
@@ -431,15 +441,19 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
               />
               {installed[program] === false && (
                 <p className={css.warnBox}>
-                  <code>{program}</code> is not installed on the computer that runs bundsh. Get it from <a href={INSTALL[program].page} target="_blank" rel="noreferrer">{INSTALL[program].page}</a>, then restart bundsh.{program === 'gt' && ' Or save a token for it under Accounts & tokens.'}
+                  <code>{program}</code>
+                  {tr('notInstalled1')}
+                  <a href={INSTALL[program].page} target="_blank" rel="noreferrer">{INSTALL[program].page}</a>
+                  {tr('notInstalled2')}
+                  {program === 'gt' && tr('gtExtra')}
                 </p>
               )}
-              <p className={css.hint}>Sign in with <code>{`${signIn} ${example}`}</code>. {standard} is always included.</p>
+              <p className={css.hint}>{tr('signInWith')}<code>{`${signIn} ${example}`}</code>{tr('signInAfter')}{standard}{tr('alwaysIncluded')}</p>
             </div>
           ))}
           <div className={css.actions}>
-            <Button variant="primary" size="sm" disabled={settingsBusy || !writable || !hostsChanged} onClick={() => { saveHosts({ ...pluginSettings.hosts, ...hostDraft }) }}>Save hosts</Button>
-            {hostsChanged && <Button variant="ghost" size="sm" disabled={settingsBusy} onClick={() => { setHostDraft({}); setSettingsError(null) }}>Undo changes</Button>}
+            <Button variant="primary" size="sm" disabled={settingsBusy || !writable || !hostsChanged} onClick={() => { saveHosts({ ...pluginSettings.hosts, ...hostDraft }) }}>{tr('saveHosts')}</Button>
+            {hostsChanged && <Button variant="ghost" size="sm" disabled={settingsBusy} onClick={() => { setHostDraft({}); setSettingsError(null) }}>{tr('undoChanges')}</Button>}
           </div>
         </>
       )}
@@ -451,46 +465,49 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
       <div className={css.card}>
         <div className={css.toggleRow}>
           <div className={css.grow}>
-            <h3 className={css.subtitle}>Git worktrees</h3>
+            <h3 className={css.subtitle}>{tr('worktreesTitle')}</h3>
             <p className={css.hint}>
-              Lets the agent work in an isolated checkout under <code>.agents/worktrees</code> on its own branch, using <code>enter_worktree</code> and <code>exit_worktree</code>. <code>dispatch_code_task</code> then uses one without being asked. <code>/fork --worktree</code> and Inbox runs work without this switch.
+              {tr('wtIntro1')}<code>.agents/worktrees</code>{tr('wtIntro2')}<code>enter_worktree</code>{tr('wtIntro3')}<code>exit_worktree</code>{tr('wtIntro4')}<code>dispatch_code_task</code>{tr('wtIntro5')}<code>/fork --worktree</code>{tr('wtIntro6')}
             </p>
           </div>
           <label className={css.check}>
             <input
               type="checkbox"
-              aria-label="Enable Git worktrees"
+              aria-label={tr('enableWorktrees')}
               checked={pluginSettings?.worktrees ?? true}
               disabled={remote === undefined || settingsBusy || !writable || pluginSettings === null}
               onChange={(event) => { toggleWorktrees(event.currentTarget.checked) }}
             />
-            <span>{pluginSettings?.worktrees !== false ? 'On' : 'Off'}</span>
+            <span>{pluginSettings?.worktrees !== false ? tr('on') : tr('off')}</span>
           </label>
         </div>
       </div>
       {settingsError !== null && <p className={css.error} role="alert">{settingsError}</p>}
       <div className={css.card}>
-        <span className={css.label}>Required programs</span>
+        <span className={css.label}>{tr('requiredPrograms')}</span>
         <div className={css.row}>
           <code>git</code>
           <span className={`${css.badge} ${installed.git === false ? css.badgeBad : installed.git === true ? css.badgeOk : ''}`}>
-            {installed.git === true ? 'Found' : installed.git === false ? 'Not found' : 'Checking…'}
+            {installed.git === true ? tr('found') : installed.git === false ? tr('notFound') : tr('checking')}
           </span>
-          {installed.git === false && <a href="https://git-scm.com/downloads" target="_blank" rel="noreferrer" className={css.hint}>Install Git 2.34+</a>}
+          {installed.git === false && <a href="https://git-scm.com/downloads" target="_blank" rel="noreferrer" className={css.hint}>{tr('installGit')}</a>}
         </div>
         <div className={css.row}>
           <code>node</code>
           <span className={`${css.badge} ${installed.node === false ? css.badgeBad : installed.node === true ? css.badgeOk : ''}`}>
-            {installed.node === true ? 'Found' : installed.node === false ? 'Not found' : 'Checking…'}
+            {installed.node === true ? tr('found') : installed.node === false ? tr('notFound') : tr('checking')}
           </span>
-          {installed.node === false && <a href="https://nodejs.org" target="_blank" rel="noreferrer" className={css.hint}>Install Node.js</a>}
+          {installed.node === false && <a href="https://nodejs.org" target="_blank" rel="noreferrer" className={css.hint}>{tr('installNode')}</a>}
         </div>
       </div>
       <div className={css.notice}>
-        <p><strong>Worktrees are never removed automatically.</strong> The <code>project-picker</code> plugin provides the safe <code>worktrees</code> service (with <code>retainOnArchive: true</code>) and the <strong>New worktree</strong> checkbox. This toggle controls whether the agent gets <code>enter_worktree</code> and <code>exit_worktree</code> (and whether <code>dispatch_code_task</code> creates a worktree unasked). Remove finished worktrees from the sidebar&apos;s Git tab (<strong>⋯ &gt; Worktree &gt; Remove this worktree</strong>) or with <code>git worktree remove .agents/worktrees/&lt;name&gt;</code>.</p>
+        <p>
+          <strong>{tr('wtNeverRemoved')}</strong>
+          {tr('wtNotice1')}<code>project-picker</code>{tr('wtNotice2')}<code>worktrees</code>{tr('wtNotice3')}<code>retainOnArchive: true</code>{tr('wtNotice4')}<strong>{tr('wtNewWorktree')}</strong>{tr('wtNotice5')}<code>enter_worktree</code>{tr('wtNotice6')}<code>exit_worktree</code>{tr('wtNotice7')}<code>dispatch_code_task</code>{tr('wtNotice8')}<strong>{tr('wtMenuPath')}</strong>{tr('wtNotice9')}<code>{'git worktree remove .agents/worktrees/<name>'}</code>{tr('wtNotice10')}
+        </p>
       </div>
       <p className={css.hint}>
-        Do not enable the engine&apos;s built-in &ldquo;Git worktrees&rdquo; or &ldquo;Change requests &amp; worktrees&rdquo; plugins alongside <code>project-picker</code> and <code>git</code>: they turn archive cleanup back on and clash with the <code>worktrees</code> service.
+        {tr('wtHint1')}<code>project-picker</code>{tr('wtHint2')}<code>git</code>{tr('wtHint3')}<code>worktrees</code>{tr('wtHint4')}
       </p>
     </section>
   )
@@ -506,26 +523,26 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
   return (
     <div className={css.section}>
       <div className={css.header}>
-        <h2 className={css.title}>Git</h2>
-        <div className={css.badges} aria-label="Git feature status">
+        <h2 className={css.title}>{tr('title')}</h2>
+        <div className={css.badges} aria-label={tr('statusAria')}>
           <span className={`${css.badge} ${gitBadge === 'ok' ? css.badgeOk : gitBadge === 'bad' ? css.badgeBad : ''}`}>
-            {gitBadge === 'ok' ? 'Git ready' : gitBadge === 'bad' ? 'Git missing' : 'Git…'}
+            {gitBadge === 'ok' ? tr('gitReady') : gitBadge === 'bad' ? tr('gitMissingBadge') : tr('gitWait')}
           </span>
           {pluginSettings !== null && (
             <>
               <span className={`${css.badge} ${pluginSettings.worktrees ? css.badgeOk : ''}`}>
-                {`Worktrees: ${pluginSettings.worktrees ? 'On' : 'Off'}`}
+                {tr('worktreesBadge', { state: pluginSettings.worktrees ? tr('on') : tr('off') })}
               </span>
               <span className={`${css.badge} ${pluginSettings.forge ? css.badgeOk : ''}`}>
-                {`Forges: ${pluginSettings.forge ? 'On' : 'Off'}`}
+                {tr('forgesBadge', { state: pluginSettings.forge ? tr('on') : tr('off') })}
               </span>
             </>
           )}
         </div>
       </div>
 
-      <div className={css.tabs} role="tablist" aria-label="Git settings sections">
-        {TABS.map(({ id, label }) => (
+      <div className={css.tabs} role="tablist" aria-label={tr('tabsAria')}>
+        {TABS.map(({ id, key }) => (
           <button
             key={id}
             id={`bundsh-git-tab-${id}`}
@@ -536,7 +553,7 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
             aria-controls={`bundsh-git-panel-${id}`}
             onClick={() => { setTab(id) }}
           >
-            {label}
+            {tr(key)}
           </button>
         ))}
       </div>
@@ -549,10 +566,11 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
         <>
           {panel('general', general(state))}
           {panel('ssh', state.git
-            ? <SshSection state={state} onChange={(more) => { setState(now => now && { ...now, ...more }) }} />
-            : <p className={css.error}>Git was not found. Install it, then restart bundsh.</p>)}
+            ? <SshSection state={state} t={tr} onChange={(more) => { setState(now => now && { ...now, ...more }) }} />
+            : <p className={css.error}>{tr('gitNotFound')}</p>)}
           {panel('tokens', <TokenSection
             state={state}
+            t={tr}
             onChange={(more) => {
               setState(now => now && { ...now, ...more })
               void loadPrograms()

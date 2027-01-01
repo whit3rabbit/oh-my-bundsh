@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tâches de fond",
+    "description": "Laisse l’agent confier du travail à des sous-agents en arrière-plan et envoyer des messages entre vos sessions. Tapez /fork pour démarrer un sous-agent depuis cette session, ou /agents pour voir qui travaille."
+  }
+}

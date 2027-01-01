@@ -76,6 +76,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `tests/<name>.test.ts` | What one plugin does. Every plugin must have one |
 | `tests/agent-mode.test.ts` | That our tools work from programs, and keep their limits, in the engine's default mode |
 | `tests/accessibility.test.ts` | Keyboard, motion and contrast: rules for every plugin's sources, and axe-core on our pages in Chrome. Its lists of what is still wrong may only get shorter |
+| `tests/locales.test.ts` | That every text of every plugin is there in all languages, with the same placeholders, commands and links |
 | `tests/translations.test.ts` | That the Chinese README and Docker guide have the same structure, commands and links as the English ones |
 | `tests/helpers.ts` | `launch()` starts the Web UI. `runAgents()` runs an agent in it with a scripted model. Use it to test any tool, slash command or child agent |
 
@@ -160,18 +161,29 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 | `src/engine` in `marketplace` | `bun scripts/copy-hooks.ts` |
 | `src/engine` in `mcp` | `bun scripts/copy-mcp.ts` |
 | `src/capture.ts` in `ssl-inspection` | Copy the one of `network` |
-| `src/client/terminal/terminal-access.ts` in `sidebar` | Copy the one of `ghostty` |
+| `terminal-access.ts` and `locales.ts` in `src/client/terminal` of `sidebar` | Copy the ones of `ghostty` |
 | `src/zip.ts` in `themes` and `pet` | Copy the one of `skills-manager` |
 | `prices.json` in `session-info` | `bun scripts/sync-prices.ts` (goes online) |
 | `src/model-facts.generated.ts` in `providers` | `bun scripts/sync-model-facts.ts` |
 | `src/omniroute.generated.ts` and `assets/icons` in `providers` | `bun --no-install scripts/sync-omniroute-providers.ts` (runs OmniRoute's code) |
 | `backgrounds/*.webp` in `themes` | `bun scripts/draw-backgrounds.ts` |
 
+## Languages
+
+We ship English and `zh`, `ja`, `es`, `fr`, `de`, `ru` and `pt`. Every text that a user sees needs all eight, in the same commit. `tests/locales.test.ts` fails when one is missing, empty or still English, or when a placeholder, command or link differs. It cannot tell whether a translation is right.
+
+- **Terms:** for Chinese, `upstream/dsh-bun/docs/i18n/terminology.md`. For the others, the dictionaries of the engine (`upstream/dsh-bun/packages/client/*/src/client/locales.ts`) and of our other plugins. A button that a text names must have the name that is on the button.
+- **Text about permissions, keys, the sandbox, the network or deleting** must not be weaker than the English.
+- **The browser half** uses `t(key, { name })`. Never build a sentence from parts, and never compare or store a translated text. The service fills the placeholders, so do not fill them again: a value may hold `{name}` itself.
+- **The engine half** does not know the language of the page. Its errors, command replies, and everything that the model reads stay in English. The page may replace a fixed sentence, as `host-text.ts` in `git` does. The exceptions are the questions of `marketplace` and of `/undo`, which decide whether something runs or changes: `language.ts` asks them in the language saved in the settings, otherwise in that of the system. Their answers come back as labels, so these must differ in every language.
+- **`pet`** has its words in `words/<language>.json`, and its page loads only the one in use, because `client.js` has a size limit.
+- **The launcher** has all wordings beside each other, in `t(english, { zh, ja, ... })`. A missing one is a type error.
+
 ## Add a plugin
 
 1. Copy `packages/banner`, rename it, and keep `engines.dsh`, the optional peer, and the `./package.json` export (the launcher resolves it).
 2. Add it to `dependencies` in `packages/bundle/package.json` and insert a row in `cordis.patch.yml`. Both are needed: the launcher links direct dependencies into the profile, which is the only place the compiled engine looks.
-3. Write its page: a title of at most 20 characters and a plain explanation in `locale/en.json`, `icon.svg`, and a 640x360 `preview.svg`. Name them in `package.json` as banner does. An SVG may not load anything. `description` in `package.json` is what `bundsh plugin list` shows.
+3. Write its page: a title of at most 20 characters and a plain explanation in `locale/en.json` and in the `locale/zh.json`, `ja.json`, `es.json`, `fr.json`, `de.json`, `ru.json` and `pt.json` of every language we ship, all with the same keys, plus `icon.svg` and a 640x360 `preview.svg`. Name them in `package.json` as banner does. An SVG may not load anything. `description` in `package.json` is what `bundsh plugin list` shows, and its list in another language shows that language's file instead. Every text of the page goes through `ctx.locale`, with one dictionary per language in `src/client/locales.ts`, as in `system-prompt`. See [Languages](#languages).
 4. Check what it contacts and when. If the user has to install a program for it, name it in `bundsh.programs` in `package.json`, as `git` does. `bundsh plugin enable` then says whether it is there.
 5. Write `README.md` in the package: what it gives the user, its commands, tools and settings, whether it is on by default, limits, what it contacts, and its origin. Add one row that links to it to the table under "Features" in the main README and in `README.zh.md`, and keep details out of there.
 6. Add `tests/<name>.test.ts`, which must use the plugin in the real engine. `bun test` fails without it, and also checks steps 1 to 3 and 5.

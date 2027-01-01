@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Depurador",
+    "description": "Permite que o agente execute seu programa passo a passo, pare em qualquer linha e examine as variáveis para encontrar um erro: você precisa de um depurador para a sua linguagem, como debugpy para Python."
+  }
+}

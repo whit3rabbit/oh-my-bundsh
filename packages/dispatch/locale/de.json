@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Hintergrundaufgaben",
+    "description": "Lässt den Agenten Arbeit an Helfer übergeben, die im Hintergrund laufen, und Nachrichten zwischen deinen Chats senden. Gib /fork ein, um aus diesem Chat einen Helfer zu starten, oder /agents, um zu sehen, wer arbeitet."
+  }
+}

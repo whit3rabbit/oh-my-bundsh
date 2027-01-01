@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Galería de bundsh",
+    "description": "Muestra esta lista, con una imagen y un interruptor para cada complemento. Al desactivarla se oculta la lista, no los complementos. Para recuperarla, ejecuta bundsh plugin enable gallery en un terminal."
+  }
+}

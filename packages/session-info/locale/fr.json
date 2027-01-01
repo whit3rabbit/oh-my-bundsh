@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Infos de session",
+    "description": "Montre ce qu’une session a fait et envoyé : appels au modèle et aux outils avec jetons et erreurs, requêtes de bundsh, invite système, outils et données stockées. L’onglet Statistiques donne les jetons et la durée de chaque réponse."
+  }
+}

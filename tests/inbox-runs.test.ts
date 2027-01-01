@@ -4,6 +4,8 @@ import https from 'node:https'
 import type { AddressInfo } from 'node:net'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
+import { en, type Key } from '../packages/inbox/src/client/locales.ts'
+import { hostText } from '../packages/inbox/src/client/text.ts'
 import { confine, denial, isInside, isRunSession, newSessionId, type Hold } from '../packages/inbox/src/confine.ts'
 import type { Engine, ForgeEvent, Worktrees } from '../packages/inbox/src/engine.ts'
 import { Inbox } from '../packages/inbox/src/inbox.ts'
@@ -12,10 +14,21 @@ import { Runs } from '../packages/inbox/src/runs.ts'
 import { CHANGE_ROUTE, CLIENT_MARKER_HEADER, LIST_ROUTE, RUNS_ROUTE, SEND_ROUTE, type Letter, type Prepared, type Run, type RunChange, type RunsView } from '../packages/inbox/src/shared.ts'
 import { Store } from '../packages/inbox/src/store.ts'
 import { CertificateAuthority } from '../packages/ssl-inspection/src/ca.ts'
-import { freshEnv, launch, open, temp } from './helpers.ts'
+import { freshEnv, launch, open, packages, temp } from './helpers.ts'
 
 const windows = process.platform === 'win32'
 const DAY = 86_400_000
+
+test('the page knows every reason that the engine\'s half saves, so that it can show it in the language of the user', () => {
+  const source = ['runs', 'log'].map(name => readFileSync(join(packages, `inbox/src/${name}.ts`), 'utf8')).join('\n')
+  const reasons = [...source.matchAll(/(?:#stop\('[\w-]+', |reason \?\? |reason = )['`]([A-Zb][^'`]+\.)['`]/gu)].map(([, text]) => text!.replace('${minutes}', '30'))
+  expect(new Set(reasons).size).toBe(7)
+  for (const reason of reasons) {
+    expect(hostText(key => key, reason)).toStartWith('why')
+    expect(hostText((key: Key, params = {}) => en[key].replace('{minutes}', String(params.minutes)), reason)).toBe(reason)
+  }
+  expect(hostText(key => key, 'Another reason.')).toBe('Another reason.')
+})
 
 describe('a path', () => {
   test('is inside only if it leads into the worktree after all links, and is not one of Git', () => {

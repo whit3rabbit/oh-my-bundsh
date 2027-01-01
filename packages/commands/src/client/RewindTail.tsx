@@ -1,21 +1,23 @@
 /** The button below an answer, and the list of files that it opens. Nothing is written before the click below that list. */
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { describe, files, REWIND_ROUTE, type FilesView, type FileView, type Outcome, type TurnView } from '../rewind/shared.ts'
+import { describe, REWIND_ROUTE, type FilesView, type FileView, type Outcome, type TurnView } from '../rewind/shared.ts'
+import { en, type Key } from './locales.ts'
 import css from './RewindTail.module.css'
 
 export interface RewindInjected {
   session: string
   /** Open a new session from before the turn, with its message in the box. */
   again: (from: NonNullable<FilesView['again']>) => Promise<void>
+  readonly t?: ((key: Key, params?: Record<string, string | number>) => string) | undefined
 }
 
 type Props = Pick<PropsRuntime<'conversation.chat.turnTail'>, 'turn'> & RewindInjected
 
-const UNDO: Record<FileView['action'], string> = { restore: 'put back', create: 'bring back', delete: 'delete', rename: 'rename back' }
-const REDO: Record<FileView['action'], string> = { restore: 'change again', create: 'create again', delete: 'delete again', rename: 'rename again' }
+const UNDO: Record<FileView['action'], Key> = { restore: 'undoRestore', create: 'undoCreate', delete: 'undoDelete', rename: 'undoRename' }
+const REDO: Record<FileView['action'], Key> = { restore: 'redoRestore', create: 'redoCreate', delete: 'redoDelete', rename: 'redoRename' }
 
 async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${REWIND_ROUTE}/${path}`, { credentials: 'same-origin', ...init })
@@ -30,12 +32,18 @@ function changesOf(turn: Props['turn']): number | undefined {
   return turn.end === undefined ? undefined : data?.changes?.seq
 }
 
-export function RewindTail({ turn, session, again }: Props) {
+export function RewindTail({ turn, session, again, t }: Props) {
   const seq = changesOf(turn)
-  return seq === undefined ? null : <Rewind key={`${session} ${seq}`} session={session} seq={seq} again={again} />
+  return seq === undefined ? null : <Rewind key={`${session} ${seq}`} session={session} seq={seq} again={again} t={t} />
 }
 
-function Rewind({ session, seq, again }: RewindInjected & { seq: number }) {
+function Rewind({ session, seq, again, t }: RewindInjected & { seq: number }) {
+  // A composition without an injected `t` (the tests) reads English.
+  const tr = useMemo(() => t ?? ((key: Key, params?: Record<string, string | number>) => {
+    let text = en[key] ?? key
+    if (params !== undefined) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value))
+    return text
+  }), [t])
   const id = useId()
   const query = `session=${encodeURIComponent(session)}&seq=${seq}`
   /** Null until the engine said that it still has the files of this turn. After a restart it has not. */
@@ -78,7 +86,7 @@ function Rewind({ session, seq, again }: RewindInjected & { seq: number }) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ session, seq, files: chosen.map(({ index }) => index) }),
     })
-    setSaid({ text: describe(verb, outcome), error: outcome.done.length === 0 })
+    setSaid({ text: describe(verb, outcome, tr), error: outcome.done.length === 0 })
     await load()
     return outcome
   }
@@ -91,25 +99,27 @@ function Rewind({ session, seq, again }: RewindInjected & { seq: number }) {
   return (
     <div className={css.root}>
       <Button variant="ghost" size="sm" aria-expanded={open} aria-controls={id} onClick={toggle}>
-        {turn.undone ? 'Changes undone' : 'Undo changes'}
+        {turn.undone ? tr('buttonUndone') : tr('buttonUndo')}
       </Button>
-      {open && <section id={id} className={css.panel} aria-label={turn.undone ? 'Redo the changes of this turn' : 'Undo the changes of this turn'}>
-        {view === null && working && <p className={css.note}>Comparing the files…</p>}
+      {open && <section id={id} className={css.panel} aria-label={turn.undone ? tr('panelRedoAria') : tr('panelUndoAria')}>
+        {view === null && working && <p className={css.note}>{tr('comparing')}</p>}
         {view !== null && <>
           <ul className={css.files}>
             {view.files.map(({ index, path, action, blocked }) => (
               <li key={index} data-blocked={blocked !== undefined || undefined}>
                 <span className={css.path}>{path}</span>
-                <span className={css.what}>{blocked === undefined ? words[action] : `stays: ${blocked}`}</span>
+                <span className={css.what}>{blocked === undefined ? tr(words[action]) : tr('staysWith', { reason: blocked })}</span>
               </li>
             ))}
           </ul>
-          {view.omitted > 0 && <p className={css.note}>{files(view.omitted)} more changed than the engine lists. They stay as they are.</p>}
+          {view.omitted > 0 && <p className={css.note}>{view.omitted === 1 ? tr('omittedOne') : tr('omittedMany', { count: view.omitted })}</p>}
           {refused !== undefined && <p className={css.note}>{refused}</p>}
           <div className={css.actions}>
             {ready.length > 0 && <Button variant="primary" size="sm" disabled={working || refused !== undefined}
               onClick={() => { void attempt(async () => { await run(verb, ready) }) }}>
-              {turn.undone ? `Redo ${files(ready.length)}` : `Undo ${files(ready.length)}`}
+              {turn.undone
+                ? ready.length === 1 ? tr('redoOne') : tr('redoMany', { count: ready.length })
+                : ready.length === 1 ? tr('undoOne') : tr('undoMany', { count: ready.length })}
             </Button>}
             {view.again !== undefined && <Button variant="outline" size="sm" disabled={working || (!turn.undone && ready.length > 0 && refused !== undefined)}
               onClick={() => {
@@ -120,10 +130,10 @@ function Rewind({ session, seq, again }: RewindInjected & { seq: number }) {
                   await again(from)
                 })
               }}>
-              {turn.undone || ready.length === 0 ? 'Edit message in a new session' : 'Undo and edit message in a new session'}
+              {turn.undone || ready.length === 0 ? tr('againPlain') : tr('againUndo')}
             </Button>}
           </div>
-          {view.again?.attachments === true && <p className={css.note}>Attachments of the message are not copied.</p>}
+          {view.again?.attachments === true && <p className={css.note}>{tr('attachmentsNote')}</p>}
         </>}
         <p className={css.said} role="status" data-error={said?.error || undefined}>{said?.text}</p>
       </section>}

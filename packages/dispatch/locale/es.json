@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tareas de fondo",
+    "description": "Permite que el agente encargue trabajo a subagentes que corren en segundo plano, y mande mensajes entre tus sesiones. Escribe /fork para iniciar un subagente desde esta sesión, o /agents para ver quién está trabajando."
+  }
+}

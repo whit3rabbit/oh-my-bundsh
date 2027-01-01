@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Compactação",
+    "description": "Encurta uma conversa longa transformando-a em um resumo, para que o agente não fique sem espaço: digite /compact para fazer isso agora, ou /autocompact para escolher quando acontece sozinho."
+  }
+}

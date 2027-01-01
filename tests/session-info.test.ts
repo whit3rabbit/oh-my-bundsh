@@ -38,7 +38,7 @@ const entries = {
 }
 
 test('a duration is rounded before its unit is chosen', () => {
-  expect([999.6, 59_940, 59_980, 119_400, 119_600].map(duration)).toEqual(['1 s', '59.9 s', '1 min 0 s', '1 min 59 s', '2 min 0 s'])
+  expect([999.6, 59_940, 59_980, 119_400, 119_600].map((each) => duration(each))).toEqual(['1 s', '59.9 s', '1 min 0 s', '1 min 59 s', '2 min 0 s'])
 })
 
 test('a fork counts its own work, and not what it copied from its parent', () => {
@@ -150,7 +150,7 @@ describe('the trace', () => {
 describe('the figures', () => {
   test('are short, as the trace writes them', () => {
     expect([900, 999_950, 20_200, 1_000_000].map(compact)).toEqual(['900', '1M', '20.2K', '1M'])
-    expect([840, 2400, 192_000].map(duration)).toEqual(['840 ms', '2.4 s', '3 min 12 s'])
+    expect([840, 2400, 192_000].map((each) => duration(each))).toEqual(['840 ms', '2.4 s', '3 min 12 s'])
     expect(estimate(8000)).toBe('~2K tokens')
     expect([percent(6200, 10_000), percent(0, 0)]).toEqual(['62%', '—'])
   })
@@ -371,7 +371,7 @@ describe('the requests of a session', () => {
         { host: '10.0.0.1', requests: 1, failed: 0, sent: null, received: null, first: false },
       ],
     })
-    expect(events.map(outcomeOf)).toEqual(['200', '500', 'closed', 'ENOTFOUND'])
+    expect(events.map((event) => outcomeOf(event))).toEqual(['200', '500', 'closed', 'ENOTFOUND'])
     expect(events.map(isFailed)).toEqual([false, true, false, true])
     // The figures count all of them, the list has the newest.
     const many = networkOf(Array.from({ length: 1_500 }, (_, index) => request(index)))

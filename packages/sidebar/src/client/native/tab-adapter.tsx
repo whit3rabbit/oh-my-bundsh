@@ -30,6 +30,7 @@ import type { SidebarStore, SidebarTab, TabType } from '../shell/state.ts'
  */
 import { createElement, useEffect, useSyncExternalStore } from 'react'
 import { t } from '../locales/index.ts'
+import { FILES_KIND } from './guide-ids.ts'
 import { ContextDiagnosticsHost } from '../shell/context-diagnostics.tsx'
 import { OrphanedTab } from '../shell/orphaned-tab.tsx'
 import { RenderBoundary } from '../shell/render-boundary.tsx'
@@ -741,7 +742,10 @@ export function NativeTabTitle(props: NativeTitleInjected & NativeBodyFrameworkP
     ? (typeof descriptor.title === 'function'
         ? descriptor.title()
         : descriptor.title)
-    : record?.tab.title ?? nativeTab.title
+    // The Files page is not single, so it would keep the title of the language it was opened in.
+    : nativeTab.kind === FILES_KIND && record?.tab.path === undefined
+      ? t('files')
+      : record?.tab.title ?? nativeTab.title
   // The record's own path wins (an in-place switch stores it there, and the
   // native address of a page kind cannot carry it); the address-derived path
   // is what keeps the glyph correct when the record is not there YET (the tab

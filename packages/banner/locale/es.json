@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Banner de inicio",
+    "description": "Muestra la versión del complemento en el terminal cuando bundsh arranca. No hace nada más, así que desactivarlo es seguro."
+  }
+}
