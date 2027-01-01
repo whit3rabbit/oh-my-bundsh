@@ -88,6 +88,10 @@ describe.skipIf(process.platform === 'win32')('in Agent Mode', () => {
         use('change_request_create', { title: 'Count further', body: 'The whole text', base: 'main' }),
       ] }),
       debug: agentMode({ cwd: debugged, steps: [use('debug', { action: 'launch', program: 'program' }), use('debug', { action: 'stop' })] }),
+      memory: agentMode({ cwd: temp(), steps: [
+        use('memory', { action: 'save', description: 'For all', text: '', type: 'feedback', scope: 'global', quote: 'Remember this for all projects' }),
+        use('memory', { action: 'save', description: 'For one', text: '', type: 'feedback' }),
+      ] }),
       speech: agentMode({ cwd: temp(), steps: [use('transcribe', { file_path: 'a.mp3', language: 'ja' }), use('transcribe', { file_path: 'a.mp3' })] }),
       sessions: agentMode({ cwd: temp(), steps: [use('list_sessions'), use('session_search', { query: 'nothing' })] }),
     }, { BUNDSH_HOME: home, PATH: [bin, process.env.PATH].join(delimiter) }, [
@@ -143,6 +147,12 @@ describe.skipIf(process.platform === 'win32')('in Agent Mode', () => {
     expect(get('undo').replies).toEqual([{ kind: 'success', text: 'Put back 2 files.' }])
     expect(text(undone, 'a.txt')).toBe('before\n')
     expect(existsSync(join(undone, 'new.txt'))).toBe(false)
+  })
+
+  test('a note for all projects needs words of the user also from a program', () => {
+    const [all, one] = get('memory').results as [string, string]
+    expect(all).toContain('own words from this session')
+    expect(one).toContain('for this project')
   })
 
   test('auto mode asks about a destructive call, not about the whole program', () => {

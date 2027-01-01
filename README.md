@@ -14,7 +14,7 @@ A tour of the plugins in 64 seconds, with music:
 
 https://github.com/user-attachments/assets/f5ca0a08-00b0-41ba-94e9-71a73b1aebde
 
-![38 bundled plugins grouped by task. 32 start enabled. Inbox, pet, genui, auto, ssl-inspection, and vm are off by default.](assets/features.svg)
+![39 bundled plugins grouped by task. 33 start enabled. Inbox, pet, genui, auto, ssl-inspection, and vm are off by default.](assets/features.svg)
 
 The interface follows your browser's language, or the one you choose in **Settings > General > Language**: English, Simplified Chinese, Japanese, Spanish, French, German, Russian or Portuguese. The launcher uses your system's language, or the one in `BUNDSH_LANG`, such as `BUNDSH_LANG=en`. A few messages are still in English, such as the replies of commands and some errors.
 
@@ -95,6 +95,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [model-switch](packages/model-switch/README.md) | Use different models for planning, coding, subagents and background tasks. |
 | [router](packages/router/README.md) | Let a smart route pick a model by difficulty, and another when one fails. |
 | [system-prompt](packages/system-prompt/README.md) | Read, change and reset the start of the system prompt. |
+| [memory](packages/memory/README.md) | Let the agent keep notes between sessions, for a project or for all, and see and delete each one in the chat. |
 | [thinking](packages/thinking/README.md) | Set the reasoning effort with a slider, a shortcut or `/effort`. |
 | [speech](packages/speech/README.md) | Speak instead of typing, and turn audio and video files into text, on your computer. English and Chinese are included. [Why and how well](docs/SPEECH.md) |
 | [context](packages/context/README.md) | See what fills the context window, when it is summarized, and how many tokens per second the model writes. |

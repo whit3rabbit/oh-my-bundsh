@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Memória",
+    "description": "Permite que o agente guarde notas curtas entre sessões, para um projeto ou para todos. Cada uma aparece abaixo da resposta que a salvou, e você pode alterá-la ou excluí-la. São arquivos na sua própria pasta, nunca no repositório."
+  }
+}
