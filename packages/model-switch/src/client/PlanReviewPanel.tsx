@@ -20,7 +20,7 @@ export interface PlanReviewPanelProps {
   store: ConfigStore
   labels: SessionLabelStore
   access: ModelCatalogAccess
-  t: (key: LocaleKey) => string
+  t: (key: LocaleKey, params?: Record<string, string>) => string
 }
 
 function tooltip(description: string | undefined): { title?: string } {

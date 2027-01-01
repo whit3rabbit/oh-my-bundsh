@@ -1,6 +1,7 @@
 /** Requests to the plugin's half in the engine. */
 import type { Choice } from '../background.ts'
 import type { Active, Preview, State, ThemeCard } from '../library.ts'
+import { say } from './locales.ts'
 
 export interface ThemeFile { name: string; text: string }
 
@@ -18,15 +19,23 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
     ...body !== undefined && { method: 'POST', headers: { 'content-type': bytes ? 'application/octet-stream' : 'application/json', 'x-bundsh-themes': '1' }, body: bytes ? body : JSON.stringify(body) },
   })
   const answer = await response.json().catch(() => undefined) as { ok: boolean; data: T; error?: string } | undefined
-  if (!response.ok || !answer?.ok) throw new Error(answer?.error ?? `The request failed (${response.status}).`)
+  if (!response.ok || !answer?.ok) throw new Error(answer?.error ?? say('requestFailed', { status: response.status }))
   return answer.data
+}
+
+/** Saves one choice after the other. The engine does not promise to write two requests in the order they came, and then the older one could stay. */
+let choosing: Promise<unknown> = Promise.resolve()
+function choose(choice: Choice | null): Promise<Choice> {
+  const saved = choosing.then(() => request<Choice>('choose', { choice }))
+  choosing = saved.catch(() => {})
+  return saved
 }
 
 export const api = {
   state: () => request<State>('state'),
   select: (id: string | null) => request<Active>('select', { id }),
   /** `null` is the default. */
-  choose: (choice: Choice | null) => request<Choice>('choose', { choice }),
+  choose,
   addPicture: (bytes: Blob) => request<{ id: string }>('picture', bytes),
   inspect: (files: ThemeFile[]) => request<Preview>('inspect', { files }),
   save: (files: ThemeFile[]) => request<ThemeCard>('import', { files }),

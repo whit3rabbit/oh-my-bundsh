@@ -41,10 +41,12 @@ export interface ModelPickerProps {
   access: ModelCatalogAccess
   value: ModelSelectionConfig | undefined
   onChange: (next: ModelSelectionConfig) => void
-  t: (key: LocaleKey) => string
+  t: (key: LocaleKey, params?: Record<string, string>) => string
   disabled?: boolean
   className?: string
   placement?: 'top' | 'bottom'
+  /** What the model is for, when several pickers are on a page. */
+  purpose?: string
 }
 
 type Pane = 'root' | 'model' | 'effort'
@@ -58,7 +60,7 @@ interface EffortChoice {
 
 export function ModelPicker({
   sessionId, access, value, onChange, t, disabled, className,
-  placement = 'bottom',
+  placement = 'bottom', purpose,
 }: ModelPickerProps) {
   const [catalog, setCatalog] = useState<ModelCatalogLike | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -169,20 +171,18 @@ export function ModelPicker({
       ? t('effortDefault')
       : reasoning.efforts.find(level => level.id === effectiveEffort)?.name ?? effectiveEffort
 
-  const effortChoices = useMemo<readonly EffortChoice[]>(() => {
-    if (reasoning === undefined) return []
-    return [
-      ...(reasoning.defaultEffort === undefined
-        ? [{ key: 'provider-default', effort: undefined, label: t('effortDefault') }]
-        : []),
-      ...reasoning.efforts.map(effort => ({
-        key: `effort:${effort.id}`,
-        effort: effort.id,
-        label: effort.name,
-        ...(effort.description === undefined ? {} : { description: effort.description }),
-      })),
-    ]
-  }, [reasoning, t])
+  // Not memoized: `t` stays the same function when the language changes.
+  const effortChoices: readonly EffortChoice[] = reasoning === undefined ? [] : [
+    ...(reasoning.defaultEffort === undefined
+      ? [{ key: 'provider-default', effort: undefined, label: t('effortDefault') }]
+      : []),
+    ...reasoning.efforts.map(effort => ({
+      key: `effort:${effort.id}`,
+      effort: effort.id,
+      label: effort.name,
+      ...(effort.description === undefined ? {} : { description: effort.description }),
+    })),
+  ]
 
   const close = (restoreFocus = false): void => {
     setOpen(false)
@@ -195,6 +195,18 @@ export function ModelPicker({
     setOpen(true)
     load()
   }
+
+  /** The row that had the focus is gone with its pane, and without the focus in here no key reaches the menu. */
+  const shownPane = useRef<Pane>('root')
+  useEffect(() => {
+    const before = shownPane.current
+    shownPane.current = pane
+    // The list of models puts the focus in its search box.
+    if (!open || pane === before || pane === 'model') return
+    const items = itemRefs.current.filter((item): item is HTMLButtonElement => item !== null)
+    const wanted = pane === 'effort' ? items.find(item => item.getAttribute('aria-checked') === 'true') : items[before === 'effort' ? 1 : 0]
+    ;(wanted ?? items[0])?.focus()
+  }, [open, pane])
 
   const moveFocus = (offset: number): void => {
     const items = itemRefs.current.filter((item): item is HTMLButtonElement => item !== null)
@@ -215,7 +227,8 @@ export function ModelPicker({
       return
     }
     if (!open) return
-    if (event.target instanceof HTMLInputElement) return
+    // Down leaves the search box for the list. Its other keys belong to the text.
+    if (event.target instanceof HTMLInputElement && event.key !== 'ArrowDown') return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       moveFocus(event.key === 'ArrowDown' ? 1 : -1)
@@ -286,7 +299,7 @@ export function ModelPicker({
         ref={triggerRef}
         type="button"
         className={css.trigger}
-        aria-label={triggerAria}
+        aria-label={purpose === undefined ? triggerAria : `${purpose}: ${triggerAria}`}
         aria-haspopup={pane === 'model' ? 'dialog' : 'menu'}
         aria-expanded={open}
         aria-controls={open ? `${id}-menu` : undefined}
@@ -354,7 +367,7 @@ export function ModelPicker({
               {loading && <div className={css.status}>{t('statusLoading')}</div>}
               {error !== null && (
                 <div className={css.error}>
-                  <span>{t('loadError')}: {error}</span>
+                  <span>{t('loadError', { reason: error })}</span>
                   <button type="button" className={css.retry} onClick={load}>{t('retry')}</button>
                 </div>
               )}
@@ -374,7 +387,6 @@ export function ModelPicker({
                             aria-checked={isSelected}
                             className={css.option}
                             key={model.id}
-                            title={model.name}
                             disabled={disabled}
                             onClick={() => { chooseModel(group.id, model.id) }}
                           >

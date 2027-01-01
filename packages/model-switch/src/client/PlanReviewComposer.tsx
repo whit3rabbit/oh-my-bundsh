@@ -17,7 +17,7 @@ export interface PlanReviewComposerInjected {
   store: ConfigStore
   labels: SessionLabelStore
   access: ModelCatalogAccess
-  t: (key: LocaleKey) => string
+  t: (key: LocaleKey, params?: Record<string, string>) => string
 }
 
 export type PlanReviewComposerProps =

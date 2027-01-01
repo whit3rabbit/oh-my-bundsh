@@ -81,6 +81,11 @@
   z-index: 3;
 }
 
+.editorTreeResize:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -1px;
+}
+
 .editorTreeResize:hover {
   background: var(--dsw-alias-border-l2);
 }
@@ -92,6 +97,16 @@
 
 .editorStatusError {
   color: var(--dsw-alias-state-error-primary);
+}
+
+/* Only for screen readers */
+.editorSpoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .dirtyDot {

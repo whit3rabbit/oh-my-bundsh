@@ -5,7 +5,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ServerDraft } from './engine/types.ts'
 import { Servers, ServersError } from './servers.ts'
-import { MARKER_HEADER, PROGRAM_ROUTE, RECONNECT_ROUTE, REMOVE_ROUTE, SAVE_ROUTE, STATE_ROUTE, SWITCH_ROUTE, TEST_ROUTE } from './shared.ts'
+import { FOUND_ROUTE, MARKER_HEADER, PROGRAM_ROUTE, RECONNECT_ROUTE, REMOVE_ROUTE, SAVE_ROUTE, STATE_ROUTE, SWITCH_ROUTE, TEST_ROUTE, type Origin } from './shared.ts'
 
 export const name = 'bundsh-mcp'
 
@@ -56,6 +56,12 @@ function draftOf(value: unknown): ServerDraft {
   }
 }
 
+function originOf(value: unknown): Origin | undefined {
+  if (value === undefined) return undefined
+  const body = (value ?? {}) as Body
+  return { app: text(body, 'app'), id: text(body, 'id'), digest: text(body, 'digest') }
+}
+
 /** Why a request did not come from the page. Another site can send neither the header nor JSON without the browser asking first. */
 function foreign(request: Request): Response | undefined {
   if (request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') return reply(415, { error: 'Expected JSON.' })
@@ -87,7 +93,9 @@ export function apply(ctx: Context): void {
       path: STATE_ROUTE, methods: ['GET'], requestBody: 'buffered', fetch: async () => answer(() => servers.state()),
     }), `bundsh-mcp: ${STATE_ROUTE}`)
     post(PROGRAM_ROUTE, body => servers.program(text(body, 'command'), text(body, 'cwd')))
-    post(SAVE_ROUTE, body => servers.save(draftOf(body.server), text(body, 'revision'), body.id === undefined ? undefined : text(body, 'id')))
+    // Not a GET, although it changes nothing: it reads files of other apps, so only the page may ask for it.
+    post(FOUND_ROUTE, async () => ({ apps: await servers.found() }))
+    post(SAVE_ROUTE, body => servers.save(draftOf(body.server), text(body, 'revision'), body.id === undefined ? undefined : text(body, 'id'), originOf(body.origin)))
     post(REMOVE_ROUTE, body => servers.remove(text(body, 'id'), text(body, 'revision')))
     post(SWITCH_ROUTE, body => servers.setEnabled(text(body, 'id'), body.enabled === true, text(body, 'revision')))
     post(TEST_ROUTE, (body, signal) => servers.test(text(body, 'name'), signal))

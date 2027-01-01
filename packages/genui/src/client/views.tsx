@@ -3,11 +3,12 @@
  * text as text, take colors and sizes only from the lists below, and treat a value of the wrong type as missing.
  */
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
-import { Button, Checkbox, Input } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Checkbox, Input, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { isAction, isBinding, isComponent, type Json } from '../vendor/types.ts'
 import css from './Card.module.css'
 import { Chart } from './chart.tsx'
 import type { State } from './evaluate.ts'
+import { type Key } from './locales.ts'
 import { list, MAX_ROWS, num, shown, str } from './values.ts'
 
 export interface CardContext {
@@ -18,6 +19,8 @@ export interface CardContext {
   /** `pointer` names the action in the tree. Null: the button has none, and says its label. */
   click: (pointer: string | null, label: string) => void
   open: (address: string) => void
+  /** The card chrome's copy. `CardFence` always sets it, English without the host's locale service. */
+  t: (key: Key, params?: Record<string, string | number>) => string
 }
 
 interface ViewProps { props: Record<string, Json>; path: string; card: CardContext }
@@ -83,7 +86,7 @@ function Slider({ props, card }: ViewProps): ReactNode {
     <div className={css.field}>
       <label className={css.fieldLabel} htmlFor={id}><span>{str(props.label)}</span><output className={css.number}>{text}</output></label>
       <input id={id} className={css.slider} type="range" min={min} max={max} step={step !== undefined && step > 0 ? step : 'any'} value={now}
-        disabled={change === undefined} aria-label={str(props.label) || 'Value'} aria-valuetext={text}
+        disabled={change === undefined} aria-label={str(props.label) || card.t('valueLabel')} aria-valuetext={text}
         onChange={(event) => { change?.(Number(event.target.value)) }} />
     </div>
   )
@@ -124,7 +127,7 @@ function Select({ props, card }: ViewProps): ReactNode {
     <div className={css.field}>
       {str(props.label) !== '' && <label className={css.fieldLabel} htmlFor={id}>{str(props.label)}</label>}
       <select id={id} className={css.select} value={now} disabled={change === undefined} onChange={(event) => { change?.(event.target.value) }}>
-        {!options.some(option => option.value === now) && <option value={now} disabled>{str(props.placeholder) || 'Choose…'}</option>}
+        {!options.some(option => option.value === now) && <option value={now} disabled>{str(props.placeholder) || card.t('choose')}</option>}
         {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
     </div>
@@ -162,14 +165,17 @@ function ButtonView({ props, path, card }: ViewProps): ReactNode {
   const label = str(props.label)
   const action = props.action !== undefined && isAction(props.action) ? props.action : undefined
   const opens = action?.actions.flatMap(step => step !== null && typeof step === 'object' && !Array.isArray(step) && step.action === 'OpenUrl' ? webAddress(list(step.args)[0]) ?? [] : [])
+  const leads = opens?.join('\n') ?? ''
   return (
+    // Where it leads, before the click.
+    <Tooltip label={leads} disabled={leads === ''} side="top" portal>
     <Button size="sm" variant={one(props.variant, ['solid', 'outline', 'soft', 'ghost'], 'outline') === 'solid' ? 'primary' : 'outline'}
       disabled={card.waiting || props.disabled === true || label === ''}
-      // Where it leads, before the click.
-      title={opens?.join('\n') || undefined}
+      aria-description={leads || undefined}
       onClick={() => { card.click(action === undefined ? null : `${path}/action`, label) }}>
       {label}
     </Button>
+    </Tooltip>
   )
 }
 
@@ -190,7 +196,7 @@ function Table({ props, path, card }: ViewProps): ReactNode {
           ))}
         </tbody>
       </table>
-      {rows.length > drawn.length && <p className={css.caption}>{rows.length - drawn.length} more rows are not shown.</p>}
+      {rows.length > drawn.length && <p className={css.caption}>{card.t('moreRows', { count: rows.length - drawn.length })}</p>}
     </div>
   )
 }
@@ -199,7 +205,7 @@ function Link({ props, card }: ViewProps): ReactNode {
   const url = webAddress(props.url)
   const text = str(props.text)
   if (url === undefined) return <span>{text}</span>
-  return <a className={css.link} href={url} title={url} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.preventDefault(); card.open(url) }}>{text || url}</a>
+  return <Tooltip label={url} side="top" portal><a className={css.link} href={url} aria-description={url} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.preventDefault(); card.open(url) }}>{text || url}</a></Tooltip>
 }
 
 const VIEWS: Record<string, (view: ViewProps) => ReactNode> = {
@@ -231,7 +237,7 @@ const VIEWS: Record<string, (view: ViewProps) => ReactNode> = {
   },
   Link,
   Table,
-  Chart: ({ props }) => <Chart props={props} />,
+  Chart: view => <Chart props={view.props} t={view.card.t} />,
   Slider,
   SegmentedControl,
   Select,

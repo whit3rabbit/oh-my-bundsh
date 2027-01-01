@@ -10,9 +10,13 @@ Oh My BunDSH is a coding agent you can use in a browser or a desktop window. It 
 
 > **Early.** Expect changes. See [Known limits](#known-limits). The agent can run commands and read your files. Read the [safety notes](https://github.com/whit3rabbit/dsh-bun/blob/privacy/SAFETY.md) first.
 
-A tour of the plugins in 34 seconds, with music:
+A tour of the plugins in 64 seconds, with music:
 
-https://github.com/user-attachments/assets/69e36aea-6bf6-47e4-b047-23a6046643c6
+https://github.com/user-attachments/assets/f5ca0a08-00b0-41ba-94e9-71a73b1aebde
+
+![39 bundled plugins grouped by task. 33 start enabled. Inbox, pet, genui, auto, ssl-inspection, and vm are off by default.](assets/features.svg)
+
+The interface follows your browser's language, or the one you choose in **Settings > General > Language**: English, Simplified Chinese, Japanese, Spanish, French, German, Russian or Portuguese. The launcher uses your system's language, or the one in `BUNDSH_LANG`, such as `BUNDSH_LANG=en`. A few messages are still in English, such as the replies of commands and some errors.
 
 ## Install
 
@@ -20,7 +24,7 @@ Runs on macOS (Apple silicon and Intel), Windows x64, and Linux with glibc (x64 
 
 ### npm, on macOS, Linux, and Windows
 
-You need [Node.js](https://nodejs.org) 18 or newer. The download is 160 to 180 MB and takes about 450 MB on disk.
+You need [Node.js](https://nodejs.org) 18 or newer. The download is 230 to 250 MB and takes about 520 MB on disk.
 
 ```sh
 npm install -g bundsh
@@ -33,7 +37,7 @@ To try it without installing, run `npx bundsh` in a directory you trust, because
 
 ### Homebrew, on a Mac
 
-For macOS 13 or newer, without Node.js. The download is about 160 MB and takes 480 MB on disk. It adds the app **Oh My BunDSH** and the `bundsh` command.
+For macOS 13 or newer, without Node.js. The download is about 250 MB and takes 550 MB on disk. It adds the app **Oh My BunDSH** and the `bundsh` command.
 
 ```sh
 brew install --cask whit3rabbit/tap/bundsh
@@ -78,8 +82,6 @@ Sessions, settings, and keys stay in `~/.bundsh`. Set `BUNDSH_HOME` to move them
 
 ## Features
 
-![36 bundled plugins grouped by task. 31 start enabled. Inbox, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
-
 Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [changelog](CHANGELOG.md) says which version brought what, and what is not released yet.
 
 <details>
@@ -93,7 +95,9 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [model-switch](packages/model-switch/README.md) | Use different models for planning, coding, subagents and background tasks. |
 | [router](packages/router/README.md) | Let a smart route pick a model by difficulty, and another when one fails. |
 | [system-prompt](packages/system-prompt/README.md) | Read, change and reset the start of the system prompt. |
+| [memory](packages/memory/README.md) | Let the agent keep notes between sessions, for a project or for all, and see and delete each one in the chat. |
 | [thinking](packages/thinking/README.md) | Set the reasoning effort with a slider, a shortcut or `/effort`. |
+| [speech](packages/speech/README.md) | Speak instead of typing, and turn audio and video files into text, on your computer. English and Chinese are included. [Why and how well](docs/SPEECH.md) |
 | [context](packages/context/README.md) | See what fills the context window, when it is summarized, and how many tokens per second the model writes. |
 | [compact](packages/compact/README.md) | Summarize long conversations with `/compact` or `/autocompact`. |
 | [schema-compat](packages/schema-compat/README.md) | Adapt MCP tool schemas for Kimi, Gemini, OpenAI and others. |
@@ -128,9 +132,9 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 | Plugin | What it does |
 | --- | --- |
-| [marketplace](packages/marketplace/README.md) | Install Claude Code plugins and skills from Git. You approve programs before they run. |
+| [marketplace](packages/marketplace/README.md) | Install Claude Code plugins and skills from Git. You approve programs before they run, also the MCP servers and hooks that a project brings. |
 | [skills-manager](packages/skills-manager/README.md) | Create, import, disable and share skills. |
-| [mcp](packages/mcp/README.md) | Add, test, switch and remove MCP servers. |
+| [mcp](packages/mcp/README.md) | Add, test, switch and remove MCP servers, and copy those of your other coding apps. |
 | [themes](packages/themes/README.md) | Choose a theme, import one or build one from three colors. Put a picture or an animation behind the page and the sidebar. |
 | [git](packages/git/README.md) | Unified **Settings > Git**: identity, folder profiles, SSH keys, tokens and signed commits, toggleable agent worktree tools, and GitHub, GitLab and Gitea pull and merge requests. |
 | [gallery](packages/gallery/README.md) | Preview and switch plugins on the Plugins page. |
@@ -144,16 +148,19 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [pet](packages/pet/README.md) | Keep a pet that shows your sessions and lets you answer their requests. |
 | [genui](packages/genui/README.md) | Get answers as charts, tables and calculators. |
 | [ssl-inspection](packages/ssl-inspection/README.md) | See, pause and change what other programs send over HTTPS, through a proxy on your computer. |
+| [vm](packages/vm/README.md) | Run the MCP servers of plugins and projects in a small Linux VM, away from your files. |
 | [auto](packages/auto/README.md) | **Experimental.** Have a model flag destructive tool calls for your review. It can miss risks. A hosted model [gets the call and your messages](packages/auto/README.md#choose-who-checks). |
 
 </details>
 
 ### Pets
 
-Ten animated pets come with the optional [pet](packages/pet/README.md) plugin. It is off by default: turn it on with `bundsh plugin enable pet`. You can also [make your own pet](docs/PETS.md). The last six shown here are still pixel art in the app.
+Twelve animated pets come with the optional [pet](packages/pet/README.md) plugin. It is off by default: turn it on with `bundsh plugin enable pet`. You can also [make your own pet](docs/PETS.md).
 
 <p align="center">
   <img src="assets/pets/whale.png" alt="Whale" title="Whale" width="64">
+  <img src="assets/pets/fire-goat.png" alt="Fire Goat" title="Fire Goat" width="64">
+  <img src="assets/pets/neko-princess.png" alt="Neko Princess" title="Neko Princess" width="64">
   <img src="assets/pets/biscuit.png" alt="Biscuit" title="Biscuit" width="64">
   <img src="assets/pets/chomp.png" alt="Chomp" title="Chomp" width="64">
   <img src="assets/pets/ember.png" alt="Ember" title="Ember" width="64">
@@ -164,6 +171,10 @@ Ten animated pets come with the optional [pet](packages/pet/README.md) plugin. I
   <img src="assets/pets/waddle.png" alt="Waddle" title="Waddle" width="64">
   <img src="assets/pets/zoom.png" alt="Zoom" title="Zoom" width="64">
 </p>
+
+### Accessibility
+
+The plugins work with the keyboard alone, apart from drawing on a picture. [This guide](docs/ACCESSIBILITY.md) has the keys, the screen reader mode of the terminals, and what does not work yet.
 
 ### Built into the engine
 
@@ -222,8 +233,11 @@ These go online when you use them:
 - Git network operations, sign-ins that you start or check under **Settings > Git**, and web content in file previews
 - GitHub, GitLab & Gitea, once you turn it on under **Settings > Git**, also at the start to check your sign-ins of `glab`. The Inbox, once you turn it on, while its page is visible
 - `bundsh setup`, `bundsh plugin`, `/marketplace`, `/skills add` and `update`, and the Marketplace tab of the Skills page
+- The MCP servers and hooks of a project, once you allow them, when you open a session in it
 - `/auto setup`, Auto mode with a hosted model, and **Settings > Pet** after you connect to Petdex
 - **Settings > Prices** when you update the prices, and Session info once you turned on automatic updates there
+- **Settings > Speech**, when you download another language. Speech itself is recognized on your computer
+- `/vm setup yes`. After that, each MCP server in the Linux VM when it starts, to install itself and for its work
 - The proxy of SSL inspection, once you turn it on, for the programs that you send through it
 
 The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.

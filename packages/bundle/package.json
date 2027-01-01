@@ -29,6 +29,7 @@
     "@bundsh/lsp": "workspace:*",
     "@bundsh/marketplace": "workspace:*",
     "@bundsh/mcp": "workspace:*",
+    "@bundsh/memory": "workspace:*",
     "@bundsh/model-switch": "workspace:*",
     "@bundsh/network": "workspace:*",
     "@bundsh/notify": "workspace:*",
@@ -42,10 +43,12 @@
     "@bundsh/session-search": "workspace:*",
     "@bundsh/sidebar": "workspace:*",
     "@bundsh/skills-manager": "workspace:*",
+    "@bundsh/speech": "workspace:*",
     "@bundsh/ssl-inspection": "workspace:*",
     "@bundsh/system-prompt": "workspace:*",
     "@bundsh/themes": "workspace:*",
     "@bundsh/thinking": "workspace:*",
-    "@bundsh/tool-ast": "workspace:*"
+    "@bundsh/tool-ast": "workspace:*",
+    "@bundsh/vm": "workspace:*"
   }
 }

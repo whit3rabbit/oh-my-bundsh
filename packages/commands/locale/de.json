@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Slash-Befehle",
+    "description": "Gib /init ein, damit der Agent eine AGENTS.md für dein Projekt schreibt. Mit /undo setzt du die Dateien auf den Stand vor einer Runde zurück, mit /redo holst du die Änderungen wieder."
+  }
+}

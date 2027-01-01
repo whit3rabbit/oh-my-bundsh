@@ -1,0 +1,19 @@
+Create a clean 2D game sprite animation sheet in landscape 3:2 aspect ratio containing exactly 6 poses arranged in 2 rows x 3 columns, read left to right, top row first.
+
+Image 1 is the exact character identity and art reference: a cute chubby violet-purple octopus mascot facing STRAIGHT FORWARD looking cheerfully at the viewer, with plump glossy violet-purple rounded dome head, clean deep dark-purple outline and back ridge, calm horizontal dark eyes, small rosy-pink smile with two tiny white corner tooth accents, and a symmetrical skirt of short rounded purple tentacles curled neatly underneath with dark-purple tips. Keep the exact same character design, proportions, colours, outline weight, and smooth HD 2D illustrated game-art style in every single frame (no pixel art, no 3D render look).
+
+Image 2 is a scale-and-root template made from the same accepted character. Keep Image 2's 2 rows x 3 columns cell locations, camera distance, anatomical scale, root position, and generous empty green margins around every character. Change only the pose inside each cell. Never zoom or resize any pose to fill its cell.
+
+Action — 6-frame looping FRONT-FACING REVIEW / DONE & PROUD animation, looking directly AT THE VIEWER in every frame:
+- Cell 1 (top-left): Poised upright rest — warm satisfied smile, bright attentive eyes looking right at the user.
+- Cell 2 (top-middle): Gentle proud nod — chin tips slightly down in a pleased affirmative nod toward the user.
+- Cell 3 (top-right): Satisfied upward poise — body rises gently with a content happy closed-arc smiling blink, curled tentacles poised nicely.
+- Cell 4 (bottom-left): Calm watchful rest — eyes open warmly at the user, curled tentacles swaying softly.
+- Cell 5 (bottom-middle): Second gentle appreciative nod — soft pleased lean forward with warm smile.
+- Cell 6 (bottom-right): Smooth calm return toward Cell 1.
+
+Strict constraints:
+- Solid flat pure green #00FF00 background everywhere outside the 6 characters.
+- Nothing touching or crossing any cell edge; generous empty green space between every character.
+- NO grid lines, NO borders, NO dividing lines, NO frames, NO shadows, NO ground lines, NO laptop, NO computer, NO keyboard, NO desk, NO props, NO signs, NO paper, NO exclamation marks, NO question marks, NO red X icons, NO stars, NO sparkles, NO bubbles, NO fire, NO flames, NO speed lines, NO motion trails, NO sweat drops, NO tears, NO speech bubbles, NO particles, NO text, NO numbers, NO labels, NO watermark.
+- Fully opaque solid pixels for the entire character in every frame.

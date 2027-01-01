@@ -169,8 +169,6 @@ function newest(key: string): StoredDraft | undefined {
     : stored
 }
 
-const lastWritten = new Map<string, StoredDraft>()
-
 /** Put one draft into localStorage, if our share of it has room. */
 function writeStored(key: string, draft: StoredDraft): boolean {
   const store = storage()
@@ -182,14 +180,12 @@ function writeStored(key: string, draft: StoredDraft): boolean {
     if (other === null || !other.startsWith(STORAGE_PREFIX) || other === STORAGE_PREFIX + key)
       continue
     count += 1
-    // Raw serialized length avoids JSON.parsing every other draft on each 1s flush.
-    chars += store.getItem(other)?.length ?? 0
+    chars += readStored(other.slice(STORAGE_PREFIX.length))?.text.length ?? 0
   }
   if (count > DRAFT_BACKUP_LIMIT || chars > DRAFT_BACKUP_TOTAL_CHARS)
     return false
   try {
     store.setItem(STORAGE_PREFIX + key, JSON.stringify(draft))
-    lastWritten.set(key, draft)
     return true
   }
   catch {
@@ -272,7 +268,6 @@ function keep(key: string, draft: StoredDraft): void {
     if (name !== undefined) {
       // What is stored is older than this draft, and would be offered in its place.
       storage()?.removeItem(STORAGE_PREFIX + name)
-      lastWritten.delete(name)
       removeKept(name)
     }
     notify()
@@ -281,7 +276,7 @@ function keep(key: string, draft: StoredDraft): void {
 
 /** Persist one draft. */
 function writeDraft(key: string, text: string, baseMtimeMs: number | undefined): void {
-  const previous = lastWritten.get(key) ?? newest(key)
+  const previous = newest(key)
   const entry = kept.get(key)
   // An unchanged draft keeps its time, so that a restored one does not look new.
   if (previous?.text === text && entry?.state !== 'failed')
@@ -473,7 +468,6 @@ export function clearDraftBackup(sessionId: string, path: string): void {
   const key = keyOf(sessionId, path)
   pending.delete(key)
   storage()?.removeItem(STORAGE_PREFIX + key)
-  lastWritten.delete(key)
   removeKept(key)
   if (kept.delete(key))
     notify()
@@ -497,7 +491,6 @@ export function moveDraftBackup(sessionId: string, from: string, to: string): vo
     const held = kept.get(old)
     // Removed first, because there may be no room for both.
     storage()?.removeItem(STORAGE_PREFIX + old)
-    lastWritten.delete(old)
     if (held?.draft === entry) {
       kept.delete(old)
       kept.set(next, held)

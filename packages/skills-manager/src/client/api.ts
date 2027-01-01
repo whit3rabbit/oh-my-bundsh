@@ -1,4 +1,5 @@
 /** Typed HTTP client for /api/bundsh-skills-manager/* endpoints. */
+import { say } from './locales.ts'
 
 const API_PREFIX = '/api/bundsh-skills-manager'
 const MARKER_HEADER = 'x-bundsh-skills-manager'
@@ -18,13 +19,15 @@ interface Envelope<T> {
 }
 
 async function request<T>(path: string, init: RequestInit): Promise<T> {
-  const response = await fetch(resolveUrl(path), {
-    credentials: 'same-origin',
-    ...init,
+  // The browser says only "Failed to fetch" or "Load failed", which tells nobody that bundsh ended.
+  const response = await fetch(resolveUrl(path), { credentials: 'same-origin', ...init }).catch(() => {
+    throw new Error(say('notRunning'))
   })
+  // Also the answer while bundsh starts, before its sign-in is ready.
+  if (response.status === 401) throw new Error(say('signInRefused'))
   const payload = (await response.json().catch(() => undefined)) as Envelope<T> | undefined
   if (!response.ok || !payload?.ok) {
-    throw new Error(payload?.error ?? `Request failed (${response.status}).`)
+    throw new Error(payload?.error ?? say('requestFailed', { status: response.status }))
   }
   return payload.data as T
 }
@@ -52,7 +55,7 @@ export function fileToBase64(file: File): Promise<string> {
       const comma = result.indexOf(',')
       resolve(comma >= 0 ? result.slice(comma + 1) : result)
     }
-    reader.onerror = () => reject(reader.error ?? new Error('Failed to read file.'))
+    reader.onerror = () => reject(reader.error ?? new Error(say('readFileFailed')))
     reader.readAsDataURL(file)
   })
 }

@@ -1,11 +1,12 @@
 /** One card: asks the worker what to draw, keeps what the user changed, and shows the source when there is nothing to draw. */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { HocShare, PropsRuntime, SlotMap } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { useMarkdownDelegate } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import css from './Card.module.css'
 import { MAX_SOURCE, type Reply, type Request, type State } from './evaluate.ts'
 import type { Evaluator } from './evaluator.ts'
+import { en, type Key } from './locales.ts'
 import { Draw, webAddress } from './views.tsx'
 
 export interface CardInjected {
@@ -13,6 +14,8 @@ export interface CardInjected {
   readonly evaluator: Evaluator
   /** Puts what the user can see of the messages into the message box. False when that is not possible now. */
   readonly draft: (messages: readonly string[]) => boolean
+  /** Set by the client apply. A composition without one (the tests) reads English. */
+  readonly t?: (key: Key, params?: Record<string, string | number>) => string
 }
 
 type FenceSlot = 'conversation.chat.markdown.fence'
@@ -28,8 +31,14 @@ function remember(key: string, state: State): void {
   if (remembered.size > MAX_REMEMBERED) remembered.delete(remembered.keys().next().value!)
 }
 
-export function CardFence({ code, streaming, children, sessionId, evaluator, draft }: CardFenceProps): ReactNode {
+export function CardFence({ code, streaming, children, sessionId, evaluator, draft, t }: CardFenceProps): ReactNode {
   const { openExternalLink } = useMarkdownDelegate()
+  // A composition without an injected `t` (the tests) reads English.
+  const tr = useMemo(() => t ?? ((key: Key, params?: Record<string, string | number>) => {
+    let text = en[key] ?? key
+    if (params !== undefined) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value))
+    return text
+  }), [t])
   const key = `${sessionId}\n${code}`
   const [reply, setReply] = useState<Reply | null>(null)
   const [failed, setFailed] = useState(false)
@@ -65,7 +74,7 @@ export function CardFence({ code, streaming, children, sessionId, evaluator, dra
         setState(next.state)
         remember(`${sessionId}\n${source}`, next.state)
         for (const address of next.opens ?? []) open(address)
-        if (next.says !== undefined) setNotice(draft(next.says) ? '' : 'The message box is busy. Try again when it is free.')
+        if (next.says !== undefined) setNotice(draft(next.says) ? '' : tr('busyMessageBox'))
       }
     } catch (error) {
       if (!mounted.current) return
@@ -112,35 +121,35 @@ export function CardFence({ code, streaming, children, sessionId, evaluator, dra
     return (
       <>
         {children}
-        <Problem text="This card could not be drawn." repair={reply?.repair} draft={draft} />
+        <Problem text={tr('notDrawn')} repair={reply?.repair} draft={draft} t={tr} />
       </>
     )
   }
   return (
-    <figure className={css.card} aria-label="Card made by the model">
+    <figure className={css.card} aria-label={tr('cardLabel')}>
       <figcaption className={css.bar}>
-        <span>Card made by the model</span>
+        <span>{tr('cardLabel')}</span>
         <button type="button" className={css.source} aria-expanded={showSource} onClick={() => { setShowSource(!showSource) }}>
-          {showSource ? 'Hide source' : 'Source'}
+          {showSource ? tr('hideSource') : tr('source')}
         </button>
       </figcaption>
       <div className={css.body}>
         {root === null
-          ? <span className={css.caption}>Drawing a card…</span>
-          : <Draw root={root} card={{ state: { ...reply!.state, ...state }, waiting: streaming, set, open, click: (pointer, label) => { setNotice(''); void ask({ pointer, label }) } }} />}
+          ? <span className={css.caption}>{tr('drawing')}</span>
+          : <Draw root={root} card={{ state: { ...reply!.state, ...state }, waiting: streaming, set, open, click: (pointer, label) => { setNotice(''); void ask({ pointer, label }) }, t: tr }} />}
       </div>
       {notice !== '' && <p role="status" className={css.problem}>{notice}</p>}
-      {!streaming && reply?.repair !== undefined && <Problem text="Parts of this card are missing." repair={reply.repair} draft={draft} />}
+      {!streaming && reply?.repair !== undefined && <Problem text={tr('partsMissing')} repair={reply.repair} draft={draft} t={tr} />}
       {showSource && children}
     </figure>
   )
 }
 
-function Problem({ text, repair, draft }: { text: string; repair: string | undefined; draft: CardInjected['draft'] }): ReactNode {
+function Problem({ text, repair, draft, t }: { text: string; repair: string | undefined; draft: CardInjected['draft']; t: (key: Key, params?: Record<string, string | number>) => string }): ReactNode {
   return (
     <p className={css.problem}>
       {text}
-      {repair !== undefined && <button type="button" className={css.source} onClick={() => { draft([repair]) }}>Ask for a repair</button>}
+      {repair !== undefined && <button type="button" className={css.source} onClick={() => { draft([repair]) }}>{t('askRepair')}</button>}
     </p>
   )
 }

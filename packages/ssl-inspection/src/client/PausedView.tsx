@@ -1,90 +1,72 @@
-/** Requests that wait. The oldest is shown, and goes only when the user says so. */
+/** Requests and answers that wait. One is shown, at first the oldest, and each goes only when the user says so. */
 import { useState } from 'react'
 import { Button, Input, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { DECIDE_ROUTE, SETTINGS_ROUTE, type Paused, type State } from '../shared.ts'
-import { draftOf, editOf, parseHosts, targetOf } from '../view.ts'
+import { DECIDE_ROUTE, PAUSED_ROUTE, SETTINGS_ROUTE, type Edit, type State, type Waiting } from '../shared.ts'
+import { parseHosts, targetOf } from '../view.ts'
+import { Editor, type Drafts } from './Editor.tsx'
 import css from './InspectionPage.module.css'
+import type { Key } from './locales.ts'
 import type { Inspection } from './useInspection.ts'
 
 type Send = Pick<Inspection, 'busy' | 'send' | 'error'>
+type Translate = (key: Key, params?: Record<string, string | number>) => string
 
-function Editor({ paused, busy, send, error }: { paused: Paused } & Send) {
-  // The parent gives each request its own editor, so a later answer of the engine does not undo what the user typed.
-  const [draft, setDraft] = useState(() => draftOf(paused))
-  const { headers } = draft
-  const change = (key: number, next: { name?: string; value?: string }): void => {
-    setDraft({ ...draft, headers: headers.map(header => header.key === key ? { ...header, ...next } : header) })
-  }
-  const decide = (action: 'forward' | 'drop'): void => {
-    void send(DECIDE_ROUTE, { action, id: paused.id, ...action === 'forward' && { edit: editOf(draft, paused) } })
-  }
-  return (
-    <div className={css.inside}>
-      <p className={css.url}><strong>{paused.protocol}://{targetOf(paused)}</strong></p>
-      <div className={css.bar}>
-        <Input className={css.method!} value={draft.method} aria-label="Method" spellCheck={false} onChange={(event) => { setDraft({ ...draft, method: event.target.value }) }} />
-        <Input className={css.grow!} value={draft.path} aria-label="Path" spellCheck={false} onChange={(event) => { setDraft({ ...draft, path: event.target.value }) }} />
-      </div>
-      <section>
-        <h3>Headers</h3>
-        <div className={css.headers}>
-          {headers.map(({ key, name, value }) => (
-            <div key={key}>
-              <Input value={name} aria-label="Name of the header" spellCheck={false} onChange={(event) => { change(key, { name: event.target.value }) }} />
-              <Input value={value} aria-label={`Value of ${name || 'the header'}`} spellCheck={false} onChange={(event) => { change(key, { value: event.target.value }) }} />
-              <Button size="sm" aria-label={`Remove ${name || 'the header'}`} onClick={() => { setDraft({ ...draft, headers: headers.filter(header => header.key !== key) }) }}>Remove</Button>
-            </div>
-          ))}
-        </div>
-        <Button size="sm" variant="outline" onClick={() => { setDraft({ ...draft, headers: [...headers, { key: Math.max(-1, ...headers.map(({ key }) => key)) + 1_000, name: '', value: '' }] }) }}>Add a header</Button>
-      </section>
-      <section>
-        <h3>Body</h3>
-        {paused.body.text === undefined && paused.body.bytes > 0
-          ? <p>{paused.body.bytes.toLocaleString()} bytes that are not text</p>
-          : <textarea className={css.text} rows={8} value={draft.body} readOnly={!paused.editable} aria-label="Body" spellCheck={false} onChange={(event) => { setDraft({ ...draft, body: event.target.value }) }} />}
-        {!paused.editable && <p>This body cannot be changed, because it is long, compressed or not plain text. It goes out as it is.</p>}
-      </section>
-      <p>What is shown as [masked] is a key, and goes out as the program sent it. To change a field that has one, write the real value.</p>
-      {/* Here, because the top of the page can be out of sight. */}
-      {error !== undefined && <p className={css.error} role="alert">{error}</p>}
-      <div className={css.bar}>
-        <Button size="sm" variant="primary" disabled={busy} onClick={() => { decide('forward') }}>Forward</Button>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => { decide('drop') }}>Drop</Button>
-      </div>
-    </div>
-  )
-}
+/** With the time, because the numbers start again with bundsh. A request and its answer have the same one. */
+const keyOf = ({ kind, id, at }: Waiting): string => `${kind}-${at}-${id}`
 
-export function PausedView({ state, busy, send, error }: { state: State } & Send) {
+export function PausedView({ state, chosen, choose, drafts, busy, send, error, tr }: { state: State; chosen: number | undefined; choose: (id: number) => void; drafts: Drafts } & Send & { tr: Translate }) {
   const saved = state.interceptHosts.join(', ')
   const [hosts, setHosts] = useState(saved)
-  const { paused, waiting, intercepting } = state
+  const { queue, waiting, intercepting, interceptingAnswers } = state
+  const shown = queue.find(({ id }) => id === chosen) ?? queue[0]
+  const decide = (action: 'forward' | 'drop', edit?: Edit): void => {
+    void send(DECIDE_ROUTE, { action, kind: shown!.kind, id: shown!.id, ...edit && { edit } }).then((done) => { if (done) drafts.delete(keyOf(shown!)) })
+  }
   return (
     <>
       <div className={css.setting}>
         <div>
-          <strong>Pause requests</strong>
-          <p>Each request waits here until you forward or drop it. This is always off after a restart.</p>
+          <strong>{tr('pauseTitle')}</strong>
+          <p>{tr('pauseHint')}</p>
         </div>
-        <Switch checked={intercepting} disabled={busy} label="Pause requests" onChange={(on) => { void send(SETTINGS_ROUTE, { intercepting: on }) }} />
+        <Switch checked={intercepting} disabled={busy} label={tr('pauseTitle')} onChange={(on) => { void send(SETTINGS_ROUTE, { intercepting: on }) }} />
+      </div>
+      <div className={css.setting}>
+        <div>
+          <strong>{tr('answersTitle')}</strong>
+          <p>{tr('answersHint')}</p>
+        </div>
+        <Switch checked={interceptingAnswers} disabled={busy} label={tr('answersTitle')} onChange={(on) => { void send(SETTINGS_ROUTE, { interceptingAnswers: on }) }} />
       </div>
       <form className={css.bar} onSubmit={(event) => { event.preventDefault(); void send(SETTINGS_ROUTE, { interceptHosts: parseHosts(hosts) }) }}>
-        <Input className={css.grow!} value={hosts} placeholder="All hosts, or some: api.example.com, *.example.org" aria-label="Hosts to pause" spellCheck={false} onChange={(event) => { setHosts(event.target.value) }} />
-        <Button size="sm" variant="outline" type="submit" disabled={busy || parseHosts(hosts).join(', ') === saved}>Save</Button>
+        <Input className={css.grow!} value={hosts} placeholder={tr('hostsPlaceholder')} aria-label={tr('hostsLabel')} spellCheck={false} onChange={(event) => { setHosts(event.target.value) }} />
+        <Button size="sm" variant="outline" type="submit" disabled={busy || parseHosts(hosts).join(', ') === saved}>{tr('save')}</Button>
       </form>
-      {paused
+      {shown
         ? (
             <>
               <div className={css.bar}>
-                <span className={css.count}>{waiting === 1 ? '1 request waits' : `${waiting} requests wait. This is the oldest.`}</span>
-                {waiting > 1 && <Button size="sm" variant="outline" disabled={busy} onClick={() => { void send(DECIDE_ROUTE, { action: 'forward-all' }) }}>Forward all</Button>}
-                {waiting > 1 && <Button size="sm" variant="outline" disabled={busy} onClick={() => { void send(DECIDE_ROUTE, { action: 'drop-all' }) }}>Drop all</Button>}
+                <span className={css.count}>{waiting === 1 ? tr('waitingOne') : tr('waitingMany', { waiting })}</span>
+                {waiting > 1 && <Button size="sm" variant="outline" disabled={busy} onClick={() => { void send(DECIDE_ROUTE, { action: 'forward-all' }) }}>{tr('forwardAll')}</Button>}
+                {waiting > 1 && <Button size="sm" variant="outline" disabled={busy} onClick={() => { void send(DECIDE_ROUTE, { action: 'drop-all' }) }}>{tr('dropAll')}</Button>}
               </div>
-              <Editor key={paused.id} paused={paused} busy={busy} send={send} error={error} />
+              {queue.length > 1 && (
+                <ul className={css.queue} aria-label={tr('queueAria')}>
+                  {queue.map(one => <li key={keyOf(one)}><button type="button" aria-pressed={one === shown} onClick={() => { choose(one.id) }}>{one.kind === 'answer' && `${tr('queueAnswer', { status: one.status ?? '' })}: `}<strong>{one.method}</strong> {targetOf(one)}{one.path}</button></li>)}
+                </ul>
+              )}
+              <Editor
+                key={keyOf(shown)} name={keyOf(shown)} url={`${PAUSED_ROUTE}?id=${shown.id}&kind=${shown.kind}`} drafts={drafts} error={error} tr={tr}
+                buttons={edit => (
+                  <>
+                    <Button size="sm" variant="primary" disabled={busy} onClick={() => { decide('forward', edit()) }}>{tr('forward')}</Button>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => { decide('drop') }}>{tr('drop')}</Button>
+                  </>
+                )}
+              />
             </>
           )
-        : <p className={css.empty}>{!intercepting ? 'Nothing waits.' : state.running ? 'Nothing waits yet.' : 'The proxy is off, so nothing can wait.'}</p>}
+        : <p className={css.empty}>{!intercepting && !interceptingAnswers ? tr('emptyNone') : state.running ? tr('emptyPauseYet') : tr('emptyProxyOff')}</p>}
     </>
   )
 }

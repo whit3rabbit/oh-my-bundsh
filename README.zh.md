@@ -10,11 +10,13 @@ Oh My BunDSH 是一个 coding agent（编程智能体），可以在浏览器或
 
 > **早期版本。** 后续会有变动，见[已知限制](#known-limits)。agent 可以运行命令和读取你的文件，请先阅读[安全说明](https://github.com/whit3rabbit/dsh-bun/blob/privacy/SAFETY.zh.md)。
 
-34 秒看完各个插件，有配乐：
+64 秒看完各个插件，有配乐：
 
-https://github.com/user-attachments/assets/ab4d735b-622c-4a65-8b3f-2a1f491a9dcb
+https://github.com/user-attachments/assets/940b898a-05f2-4a52-a201-3e295903ca30
 
-界面会跟随浏览器的语言，也可以在设置中切换为中文。引擎和侧边栏已有中文，其他插件的页面目前大多只有英文，所以下文保留它们的英文名称。链接的文档大多也是英文。
+![39 个自带插件，按任务分组。其中 33 个默认开启，inbox、pet、genui、auto、ssl-inspection 和 vm 默认关闭。](assets/features.svg)
+
+界面会跟随浏览器的语言，也可以在 **设置 > 通用设置 > 语言** 中切换。有中文、英文、日文、西班牙文、法文、德文、俄文和葡萄牙文。启动器使用系统的语言，也可以用 `BUNDSH_LANG` 指定，例如 `BUNDSH_LANG=en`。少数消息仍是英文，例如命令的回复和部分错误信息。链接的文档大多也是英文。
 
 <a id="install"></a>
 
@@ -24,7 +26,7 @@ https://github.com/user-attachments/assets/ab4d735b-622c-4a65-8b3f-2a1f491a9dcb
 
 ### 在 macOS、Linux 和 Windows 上使用 npm
 
-需要 [Node.js](https://nodejs.org) 18 或更高版本。下载量为 160 到 180 MB，安装后约占 450 MB 磁盘空间。
+需要 [Node.js](https://nodejs.org) 18 或更高版本。下载量为 230 到 250 MB，安装后约占 520 MB 磁盘空间。
 
 ```sh
 npm install -g bundsh
@@ -39,7 +41,7 @@ bundsh
 
 ### 在 Mac 上使用 Homebrew
 
-适用于 macOS 13 或更高版本，不需要 Node.js。下载量约 160 MB，安装后占 480 MB 磁盘空间。它会添加应用 **Oh My BunDSH** 和 `bundsh` 命令。
+适用于 macOS 13 或更高版本，不需要 Node.js。下载量约 250 MB，安装后占 550 MB 磁盘空间。它会添加应用 **Oh My BunDSH** 和 `bundsh` 命令。
 
 ```sh
 brew install --cask whit3rabbit/tap/bundsh
@@ -65,7 +67,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ### Git、GitHub、GitLab 和 Gitea
 
-没有 Git 也能使用 bundsh，但 Git 标签页、worktree 和 `/review` 需要 2.34 或更高版本。worktree 还需要 [Node.js](https://nodejs.org)，Homebrew 应用和 Docker 镜像都不自带它。bundsh 使用你自己安装的 Git 和你的设置，不自带 Git。统一的 [Git](packages/git/README.md) 插件将 Git 身份、文件夹配置、SSH 密钥、令牌、agent worktree 工具以及 GitHub、GitLab 和 Gitea 的拉取和合并请求集中到 **设置 > Git** 下。GitHub 和 GitLab 还需要对应平台的程序。对于 Gitea，在**设置 > Git** 中保存一个令牌就够了。Docker 镜像中已包含这三个程序。
+没有 Git 也能使用 bundsh，但 Git 标签页、worktree 和 `/review` 需要 2.34 或更高版本。worktree 还需要 [Node.js](https://nodejs.org)，Homebrew 应用和 Docker 镜像都不自带它。bundsh 使用你自己安装的 Git 和你的设置，不自带 Git。统一的 [Git](packages/git/README.md) 插件将 Git 身份、文件夹配置档、SSH 密钥、令牌、agent worktree 工具以及 GitHub、GitLab 和 Gitea 的拉取和合并请求集中到 **设置 > Git** 下。GitHub 和 GitLab 还需要对应平台的程序。对于 Gitea，在**设置 > Git** 中保存一个令牌就够了。Docker 镜像中已包含这三个程序。
 
 | | macOS | Windows | Linux |
 | --- | --- | --- | --- |
@@ -80,15 +82,13 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 ### 首次启动
 
-在**设置 > Providers** 中添加模型：Ollama 或 LM Studio 等本地服务器、OpenRouter 等网关，或者托管提供商。你可以[免费开始使用](packages/providers/README.md#start-for-free)。**设置 > 模型**是引擎自带的简化页面，显示同一份列表。
+在**设置 > 提供商**中添加模型：Ollama 或 LM Studio 等本地服务器、OpenRouter 等网关，或者托管提供商。你可以[免费开始使用](packages/providers/README.md#start-for-free)。**设置 > 模型**是引擎自带的简化页面，显示同一份列表。
 
 加载本地模型时，上下文至少要有 32K token。Ollama 常常默认只用 4K，对 agent 来说太小：[如何调大](packages/providers/README.md#behavior)。
 
-会话、设置和密钥保存在 `~/.bundsh` 中。设置 `BUNDSH_HOME` 可以更改位置。项目中的 `.env` 不会被读取，因为仓库可能借它改变你的请求去向。请把密钥填入**设置 > Providers**，或写入 `~/.bundsh/.env`。如果仍要读取项目中的文件，请在启动时设置 `DSH_PROJECT_ENV=1`。
+会话、设置和密钥保存在 `~/.bundsh` 中。设置 `BUNDSH_HOME` 可以更改位置。项目中的 `.env` 不会被读取，因为仓库可能借它改变你的请求去向。请把密钥填入**设置 > 提供商**，或写入 `~/.bundsh/.env`。如果仍要读取项目中的文件，请在启动时设置 `DSH_PROJECT_ENV=1`。
 
 ## 功能
-
-![36 个自带插件，按任务分组。其中 31 个默认开启，inbox、pet、genui、auto 和 ssl-inspection 默认关闭。](assets/features.svg)
 
 在**插件 > Oh My BunDSH** 下开关插件，或使用 `bundsh plugin`。[更新日志](CHANGELOG.md)说明各版本带来了什么，以及哪些内容尚未发布。
 
@@ -103,7 +103,9 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [model-switch](packages/model-switch/README.md) | 为制定计划、编写代码、subagent 和后台任务使用不同的模型。 |
 | [router](packages/router/README.md) | 让智能路由按难度选择模型，并在模型失败时换用另一个。 |
 | [system-prompt](packages/system-prompt/README.md) | 查看、修改和重置系统提示词的开头。 |
+| [memory](packages/memory/README.md) | 让智能体在会话之间为一个或所有项目保留笔记，并可在对话中查看和删除每一条。 |
 | [thinking](packages/thinking/README.md) | 用滑块、快捷键或 `/effort` 设置推理强度。 |
+| [speech](packages/speech/README.md) | 用说话代替打字，并把音频和视频文件转成文字，全部在你的电脑上完成。自带英语和中文。[设计原因与实测结果](docs/SPEECH.md) |
 | [context](packages/context/README.md) | 查看上下文窗口被什么占用、何时生成摘要，以及模型每秒输出多少 token。 |
 | [compact](packages/compact/README.md) | 用 `/compact` 或 `/autocompact` 为长对话生成摘要。 |
 | [schema-compat](packages/schema-compat/README.md) | 为 Kimi、Gemini、OpenAI 等调整 MCP 工具的 schema。 |
@@ -138,11 +140,11 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 | 插件 | 作用 |
 | --- | --- |
-| [marketplace](packages/marketplace/README.md) | 从 Git 安装 Claude Code 插件和 skill（技能）。程序须经你批准才会运行。 |
+| [marketplace](packages/marketplace/README.md) | 从 Git 安装 Claude Code 插件和 skill（技能）。程序须经你批准才会运行，项目自带的 MCP 服务器和钩子也是如此。 |
 | [skills-manager](packages/skills-manager/README.md) | 创建、导入、停用和共用 skill。 |
-| [mcp](packages/mcp/README.md) | 添加、测试、开关和移除 MCP 服务器。 |
+| [mcp](packages/mcp/README.md) | 添加、测试、开关和移除 MCP 服务器，也可复制其他编程应用中的服务器。 |
 | [themes](packages/themes/README.md) | 选择主题，导入主题，或用三种颜色制作主题。可以为页面和侧边栏设置图片或动画背景。 |
-| [git](packages/git/README.md) | 统一的 **设置 > Git**：设置身份、文件夹配置、SSH 密钥、令牌和提交签名，开关 agent worktree 工具，以及 GitHub、GitLab 和 Gitea 的拉取和合并请求。 |
+| [git](packages/git/README.md) | 统一的 **设置 > Git**：设置身份、文件夹配置档、SSH 密钥、令牌和提交签名，开关 agent worktree 工具，以及 GitHub、GitLab 和 Gitea 的拉取和合并请求。 |
 | [gallery](packages/gallery/README.md) | 在插件页面预览和开关插件。 |
 | [banner](packages/banner/README.md) | 启动时显示插件版本。可作为你自己插件的模板。 |
 
@@ -154,16 +156,19 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [pet](packages/pet/README.md) | 养一只宠物，它显示你的会话状态，并让你回应会话的请求。 |
 | [genui](packages/genui/README.md) | 让模型用图表、表格和计算器回答。 |
 | [ssl-inspection](packages/ssl-inspection/README.md) | 通过你电脑上的代理，查看、暂停和修改其他程序通过 HTTPS 发送的内容。 |
+| [vm](packages/vm/README.md) | 在小型 Linux 虚拟机中运行插件和项目的 MCP 服务器，与你的文件隔开。 |
 | [auto](packages/auto/README.md) | **实验性功能。** 由一个模型标出有破坏性的工具调用，供你审查。它可能漏掉风险。托管模型会[收到该调用和你的消息](packages/auto/README.md#choose-who-checks)。 |
 
 </details>
 
 ### 宠物
 
-可选的 [pet](packages/pet/README.md) 插件自带十只动画宠物。它默认关闭：运行 `bundsh plugin enable pet` 即可开启。你也可以[制作自己的宠物](docs/PETS.md)。下图中的后六只目前在应用中仍是像素画。
+可选的 [pet](packages/pet/README.md) 插件自带十二只动画宠物。它默认关闭：运行 `bundsh plugin enable pet` 即可开启。你也可以[制作自己的宠物](docs/PETS.md)。
 
 <p align="center">
   <img src="assets/pets/whale.png" alt="Whale" title="Whale" width="64">
+  <img src="assets/pets/fire-goat.png" alt="Fire Goat" title="Fire Goat" width="64">
+  <img src="assets/pets/neko-princess.png" alt="Neko Princess" title="Neko Princess" width="64">
   <img src="assets/pets/biscuit.png" alt="Biscuit" title="Biscuit" width="64">
   <img src="assets/pets/chomp.png" alt="Chomp" title="Chomp" width="64">
   <img src="assets/pets/ember.png" alt="Ember" title="Ember" width="64">
@@ -174,6 +179,10 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
   <img src="assets/pets/waddle.png" alt="Waddle" title="Waddle" width="64">
   <img src="assets/pets/zoom.png" alt="Zoom" title="Zoom" width="64">
 </p>
+
+### 无障碍
+
+除了在图片上绘画，插件的所有功能都可以只用键盘操作。[这份指南](docs/ACCESSIBILITY.md)列出了按键、终端的屏幕阅读器模式，以及目前还不支持的内容。
 
 <a id="built-into-the-engine"></a>
 
@@ -231,14 +240,17 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 
 以下功能在你使用时会联网：
 
-- 你的模型提供商，以及刷新它的模型列表。对托管提供商点击 **Refresh** 时，还会从 models.dev 获取价格，每天最多一次
+- 你的模型提供商，以及刷新它的模型列表。对托管提供商点击**刷新**时，还会从 models.dev 获取价格，每天最多一次
 - 网页搜索、网页抓取和 agent 的浏览器。一旦你允许了一个公开网站，它的页面就可以从任何公网地址加载内容，也可以向任何公网地址发送内容
 - Git 网络操作、你在 **设置 > Git** 中进行的登录或登录检查，以及文件预览中的网页内容
-- GitHub, GitLab & Gitea：在**设置 > Git** 中开启之后，启动时也会联网检查你的 `glab` 登录状态。Inbox：开启之后，在其页面可见时
-- `bundsh setup`、`bundsh plugin`、`/marketplace`、`/skills add` 和 `update`，以及 Skills 页面的 Marketplace 标签页
-- `/auto setup`、使用托管模型的 Auto mode，以及连接 Petdex 后的**设置 > Pet**
-- 更新价格时的**设置 > Prices**，以及在那里开启自动更新后的 Session info
-- SSL inspection 的代理：在你开启它之后，为你让其经过代理的程序联网
+- GitHub、GitLab 与 Gitea：在**设置 > Git** 中开启之后，启动时也会联网检查你的 `glab` 登录状态。收件箱：开启之后，在其页面可见时
+- `bundsh setup`、`bundsh plugin`、`/marketplace`、`/skills add` 和 `update`，以及技能页面的“市场”标签页
+- 项目自带的 MCP 服务器和钩子：在你允许之后，每当你在该项目中打开会话时
+- `/auto setup`、使用托管模型的自动模式，以及连接 Petdex 后的**设置 > 宠物**
+- 更新价格时的**设置 > 价格**，以及在那里开启自动更新后的会话信息
+- 在**设置 > 语音输入**中下载其他语言时。语音识别本身在你的电脑上完成
+- `/vm setup yes`。之后，Linux 虚拟机中的每个 MCP 服务器在启动时也会联网，用于安装自身和完成它的工作
+- SSL 检查的代理：在你开启它之后，为你让其经过代理的程序联网
 
 详情见引擎的[隐私记录](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md)。
 

@@ -176,9 +176,10 @@ body[data-dsh-sidebar-fullscreen] .bottomPanel {
   transition: none;
 }
 
-/* Layout isolation: panel-internal reflows never leak into the app shell. */
+/* Never `layout` here: it makes the panel the origin of `position: fixed`, and the
+   engine's point for a context menu then lies off screen, which hides the menu. */
 .bottomPanel {
-  contain: layout style;
+  contain: style;
 }
 
 body[data-dsh-sidebar-dragging] .panel,
@@ -196,6 +197,11 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   cursor: row-resize;
   z-index: 2;
   touch-action: none;
+}
+
+.bottomResize:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
 }
 
 .bottomResizeActive {
@@ -265,7 +271,7 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
 
 .toggleButton:focus-visible,
 .bottomClose:focus-visible {
-  outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent);
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: -1px;
 }
 

@@ -4,11 +4,13 @@ import { ANIMATIONS, DEFAULT, EFFECTS, FITS, MOST_BLUR, OVERLAYS, sceneOf, type 
 import { api } from './api.ts'
 import { convert } from './convert.ts'
 import type { DshPrimitives } from './dsh-types.ts'
+import type { Key, Tr } from './locales.ts'
 
-const EFFECT_NAMES: Record<Effect, string> = { aurora: 'Aurora', waves: 'Waves', dots: 'Dots' }
-const ANIMATION_NAMES: Record<BuiltinAnimation, string> = { tide: 'Tide', orbit: 'Orbit', rain: 'Rain', pulse: 'Pulse' }
-const OVERLAY_NAMES: Record<Overlay, string> = { rain: 'Rain', snow: 'Snow', flares: 'Lens flares', lightning: 'Lightning', fireflies: 'Fireflies', sunbeams: 'Light rays', lake: 'Lake mist' }
-const FIT_NAMES: Record<Fit, string> = { cover: 'Fill', contain: 'Whole picture', tile: 'Tile' }
+// Keys, not texts: the language can change while the page is open.
+const EFFECT_NAMES: Record<Effect, Key> = { aurora: 'effectAurora', waves: 'effectWaves', dots: 'effectDots' }
+const ANIMATION_NAMES: Record<BuiltinAnimation, Key> = { tide: 'animationTide', orbit: 'animationOrbit', rain: 'animationRain', pulse: 'animationPulse' }
+const OVERLAY_NAMES: Record<Overlay, Key> = { rain: 'overlayRain', snow: 'overlaySnow', flares: 'overlayFlares', lightning: 'overlayLightning', fireflies: 'overlayFireflies', sunbeams: 'overlaySunbeams', lake: 'overlayLake' }
+const FIT_NAMES: Record<Fit, Key> = { cover: 'fitCover', contain: 'fitContain', tile: 'fitTile' }
 const PICTURES = 'image/png,image/jpeg,image/webp,image/gif,image/avif'
 
 function Options<T extends string>({ name, value, options, disabled, onPick }: { name: string; value: T; options: readonly (readonly [T, string])[]; disabled: boolean; onPick: (value: T) => void }) {
@@ -24,18 +26,19 @@ function Options<T extends string>({ name, value, options, disabled, onPick }: {
   )
 }
 
-function Slider({ name, value, most, unit, disabled, onChange }: { name: string; value: number; most: number; unit: string; disabled: boolean; onChange: (value: number) => void }) {
+function Slider({ name, value, most, shown, disabled, onChange }: { name: string; value: number; most: number; /** The value with its unit. */ shown: string; disabled: boolean; onChange: (value: number) => void }) {
   return (
     <label className="bth-row">
       <span className="bth-key">{name}</span>
-      <input type="range" min={0} max={most} step={1} value={value} disabled={disabled} aria-valuetext={`${value}${unit}`} onChange={(event) => { onChange(Number(event.currentTarget.value)) }} />
-      <span className="bth-value">{value}{unit}</span>
+      <input type="range" min={0} max={most} step={1} value={value} disabled={disabled} aria-valuetext={shown} onChange={(event) => { onChange(Number(event.currentTarget.value)) }} />
+      <span className="bth-value">{shown}</span>
     </label>
   )
 }
 
 export interface BackgroundProps {
   ui: DshPrimitives
+  t: Tr
   choice: Choice
   /** What the theme in use has for the mode in use. */
   theme: ThemeBackground | undefined
@@ -45,7 +48,7 @@ export interface BackgroundProps {
   onShow: (choice: Choice) => void
 }
 
-export function BackgroundSection({ ui, choice, theme, animations, onShow }: BackgroundProps): ReactNode {
+export function BackgroundSection({ ui, t, choice, theme, animations, onShow }: BackgroundProps): ReactNode {
   const [problem, setProblem] = useState('')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -128,7 +131,7 @@ export function BackgroundSection({ ui, choice, theme, animations, onShow }: Bac
   }
   const file = (where: 'page' | 'sidebar', input: typeof page): ReactNode => (
     <input
-      ref={input} type="file" hidden accept={PICTURES} aria-label={where === 'page' ? 'Picture for the page' : 'Picture for the sidebar'}
+      ref={input} type="file" hidden accept={PICTURES} aria-label={t(where === 'page' ? 'pictureForPage' : 'pictureForSidebar')}
       onChange={(event) => {
         const [chosen] = event.currentTarget.files ?? []
         event.currentTarget.value = ''
@@ -138,19 +141,19 @@ export function BackgroundSection({ ui, choice, theme, animations, onShow }: Bac
   )
 
   return (
-    <section className="bth-background" aria-label="Background">
+    <section className="bth-background" aria-label={t('background')}>
       <header className="bth-header">
         <div>
-          <h3 className="bth-heading">Background</h3>
-          <p className="bth-subtitle">Stays when you change the theme. Pictures stay on your computer.</p>
+          <h3 className="bth-heading">{t('background')}</h3>
+          <p className="bth-subtitle">{t('backgroundNote')}</p>
         </div>
-        <ui.Button variant="ghost" size="sm" disabled={busy} onClick={() => { setNote(''); change({ ...EMPTY, ...DEFAULT }) }}>Reset</ui.Button>
+        <ui.Button variant="ghost" size="sm" disabled={busy} onClick={() => { setNote(''); change({ ...EMPTY, ...DEFAULT }) }}>{t('reset')}</ui.Button>
       </header>
       {problem && <div className="bth-error" role="alert">{problem}</div>}
-      {note && <p className="bth-subtitle" role="status">{note}</p>}
+      <div role="status" style={{ display: 'contents' }}>{note && <p className="bth-subtitle">{note}</p>}</div>
       <Options
-        name="Page" value={choice.page} disabled={busy}
-        options={[['theme', 'From the theme'], ['none', 'None'], ['effect', 'Effect'], ['animation', 'Animation'], ['picture', 'My picture']]}
+        name={t('page')} value={choice.page} disabled={busy}
+        options={[['theme', t('fromTheme')], ['none', t('pageNone')], ['effect', t('effect')], ['animation', t('animation')], ['picture', t('myPicture')]]}
         onPick={(value) => {
           if (value === 'picture' && !choice.picture) page.current?.click()
           else change({
@@ -160,27 +163,27 @@ export function BackgroundSection({ ui, choice, theme, animations, onShow }: Bac
           })
         }}
       />
-      {choice.page === 'theme' && !theme?.page && <p className="bth-hint">This theme has no background.</p>}
-      {choice.page === 'effect' && <Options name="Effect" value={choice.effect ?? 'aurora'} disabled={busy} options={EFFECTS.map(id => [id, EFFECT_NAMES[id]] as const)} onPick={(effect) => { change({ effect }) }} />}
-      {choice.page === 'animation' && <Options name="Animation" value={choice.animation ?? 'tide'} disabled={busy} options={ANIMATIONS.map(id => [id, ANIMATION_NAMES[id]] as const)} onPick={(animation) => { change({ animation }) }} />}
-      {choice.page === 'picture' && <div className="bth-row"><span className="bth-key" /><ui.Button variant="secondary" size="sm" disabled={busy} onClick={() => { page.current?.click() }}>{busy ? 'Working…' : 'Choose another picture'}</ui.Button></div>}
+      {choice.page === 'theme' && !theme?.page && <p className="bth-hint">{t('themeNoBackground')}</p>}
+      {choice.page === 'effect' && <Options name={t('effect')} value={choice.effect ?? 'aurora'} disabled={busy} options={EFFECTS.map(id => [id, t(EFFECT_NAMES[id])] as const)} onPick={(effect) => { change({ effect }) }} />}
+      {choice.page === 'animation' && <Options name={t('animation')} value={choice.animation ?? 'tide'} disabled={busy} options={ANIMATIONS.map(id => [id, t(ANIMATION_NAMES[id])] as const)} onPick={(animation) => { change({ animation }) }} />}
+      {choice.page === 'picture' && <div className="bth-row"><span className="bth-key" /><ui.Button variant="outline" size="sm" disabled={busy} onClick={() => { page.current?.click() }}>{t(busy ? 'working' : 'chooseAnother')}</ui.Button></div>}
       <Options
-        name="Sidebar" value={choice.sidebar} disabled={busy}
-        options={[['theme', 'From the theme'], ['plain', 'Plain'], ['page', "Continue the page's"], ['picture', 'My picture']]}
+        name={t('sidebar')} value={choice.sidebar} disabled={busy}
+        options={[['theme', t('fromTheme')], ['plain', t('sidebarPlain')], ['page', t('sidebarPage')], ['picture', t('myPicture')]]}
         onPick={(value) => {
           if (value === 'picture' && !choice.sidebarPicture) side.current?.click()
           else change({ sidebar: value })
         }}
       />
-      {choice.sidebar === 'page' && !scene.page && <p className="bth-hint">The page has no background to continue.</p>}
-      {choice.sidebar === 'picture' && <div className="bth-row"><span className="bth-key" /><ui.Button variant="secondary" size="sm" disabled={busy} onClick={() => { side.current?.click() }}>{busy ? 'Working…' : 'Choose another picture'}</ui.Button></div>}
-      {scene.page && <Options<'none' | Overlay> name="Overlay" value={scene.overlay ?? 'none'} disabled={busy} options={[['none', 'None'], ...OVERLAYS.map(id => [id, OVERLAY_NAMES[id]] as const)]} onPick={(overlay) => { change({ overlay }) }} />}
-      {moves && <Options<Motion> name="Motion" value={choice.motion} disabled={busy} options={[['once', 'Play once'], ['loop', 'Keep moving'], ['still', 'Still']]} onPick={(motion) => { change({ motion }) }} />}
-      {moves && choice.motion === 'loop' && <p className="bth-hint">Uses about as much power as the animation while the agent works. It stops when the window is hidden, and after a minute without input.</p>}
-      {(scene.page || scene.sidebar !== 'plain') && <Slider name="Strength" value={Math.round(scene.strength * 100)} most={100} unit="%" disabled={busy} onChange={(value) => { change({ strength: value / 100 }, 300) }} />}
-      {(scene.page || scene.sidebar !== 'plain') && <p className="bth-hint">At 100%, text is still easy to read.</p>}
-      {stillPage && <Slider name="Blur" value={scene.blur} most={MOST_BLUR} unit=" px" disabled={busy} onChange={(blur) => { change({ blur }, 300) }} />}
-      {scene.page && 'picture' in scene.page && !scene.page.picture.atlas?.ink && <Options<Fit> name="Size" value={scene.fit} disabled={busy} options={FITS.filter(fit => stillPage || fit !== 'tile').map(fit => [fit, FIT_NAMES[fit]] as const)} onPick={(fit) => { change({ fit }) }} />}
+      {choice.sidebar === 'page' && !scene.page && <p className="bth-hint">{t('pageNoBackground')}</p>}
+      {choice.sidebar === 'picture' && <div className="bth-row"><span className="bth-key" /><ui.Button variant="outline" size="sm" disabled={busy} onClick={() => { side.current?.click() }}>{t(busy ? 'working' : 'chooseAnother')}</ui.Button></div>}
+      {scene.page && <Options<'none' | Overlay> name={t('overlay')} value={scene.overlay ?? 'none'} disabled={busy} options={[['none', t('overlayNone')], ...OVERLAYS.map(id => [id, t(OVERLAY_NAMES[id])] as const)]} onPick={(overlay) => { change({ overlay }) }} />}
+      {moves && <Options<Motion> name={t('motion')} value={choice.motion} disabled={busy} options={[['once', t('motionOnce')], ['loop', t('motionLoop')], ['still', t('motionStill')]]} onPick={(motion) => { change({ motion }) }} />}
+      {moves && choice.motion === 'loop' && <p className="bth-hint">{t('motionLoopNote')}</p>}
+      {(scene.page || scene.sidebar !== 'plain') && <Slider name={t('strength')} value={Math.round(scene.strength * 100)} most={100} shown={t('percent', { value: Math.round(scene.strength * 100) })} disabled={busy} onChange={(value) => { change({ strength: value / 100 }, 300) }} />}
+      {(scene.page || scene.sidebar !== 'plain') && <p className="bth-hint">{t('strengthNote')}</p>}
+      {stillPage && <Slider name={t('blur')} value={scene.blur} most={MOST_BLUR} shown={t('pixels', { value: scene.blur })} disabled={busy} onChange={(blur) => { change({ blur }, 300) }} />}
+      {scene.page && 'picture' in scene.page && !scene.page.picture.atlas?.ink && <Options<Fit> name={t('size')} value={scene.fit} disabled={busy} options={FITS.filter(fit => stillPage || fit !== 'tile').map(fit => [fit, t(FIT_NAMES[fit])] as const)} onPick={(fit) => { change({ fit }) }} />}
       {file('page', page)}
       {file('sidebar', side)}
     </section>

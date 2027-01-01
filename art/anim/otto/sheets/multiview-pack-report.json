@@ -1,0 +1,28 @@
+{
+  "pet": "otto",
+  "webp": "art/anim/otto/sheets/otto-hd-multiview-q85.webp",
+  "zip": "art/anim/otto/sheets/otto-hd-multiview.zip",
+  "bytes": 370912,
+  "kb": 362.2,
+  "zip_kb": 361.3,
+  "size": [
+    1536,
+    1872
+  ],
+  "min_sampled_filled": 652,
+  "empty_above": 0.1923,
+  "side_scale": 1.1967,
+  "front_scale": 1.1774,
+  "matched_height_px": 146.0,
+  "proc_qa": {
+    "front-idle": "ok",
+    "front-waving": "ok",
+    "front-waiting": "ok",
+    "front-review": "ok",
+    "running-right": "ok",
+    "jumping": "ok",
+    "failed": "ok",
+    "running": "ok"
+  },
+  "spill_warnings": {}
+}

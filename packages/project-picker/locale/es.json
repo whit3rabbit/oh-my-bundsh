@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Selector de proyecto",
+    "description": "Elige en la fila sobre el cuadro de mensaje dónde trabaja una sesión nueva: un proyecto, una de sus ramas, un worktree de Git propio o ningún proyecto."
+  }
+}

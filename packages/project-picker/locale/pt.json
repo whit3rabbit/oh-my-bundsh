@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Seletor de projeto",
+    "description": "Escolha, na linha acima da caixa de mensagem, onde uma nova sessão trabalha: um projeto, um dos branches dele, uma árvore de trabalho do Git própria ou nenhum projeto."
+  }
+}

@@ -9,8 +9,9 @@ import type { CommandDefinitionId, CommandInvocation, CommandResult } from '@dee
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-session-store'
 import type {} from '@deepseek-ai/dsh-user-questions'
+import { sayFor, type Say } from './language.ts'
 import { Rewind, RewindError, type WorkspaceChanges } from './rewind.ts'
-import { describe, files, REWIND_ROUTE, type FilesView } from './shared.ts'
+import { describe, REWIND_ROUTE, type FilesView } from './shared.ts'
 
 export const rewindServices = ['agents', 'commands', 'fs', 'sessions', 'userQuestions', 'workspaceChanges']
 
@@ -25,8 +26,8 @@ interface ApiRouteHost {
 
 const reply = (status: number, body: object): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
 
-const ACTIONS = { restore: 'put back', create: 'bring back', delete: 'delete', rename: 'rename back' }
-const AGAIN = { restore: 'change again', create: 'create again', delete: 'delete again', rename: 'rename again' }
+const ACTIONS = { restore: 'undoRestore', create: 'undoCreate', delete: 'undoDelete', rename: 'undoRename' } as const
+const AGAIN = { restore: 'redoRestore', create: 'redoCreate', delete: 'redoDelete', rename: 'redoRename' } as const
 
 export function registerRewind(ctx: Context): void {
   const changes = (ctx as Context & { workspaceChanges: WorkspaceChanges }).workspaceChanges
@@ -50,12 +51,13 @@ export function registerRewind(ctx: Context): void {
     }
     const ready = view.files.filter(({ blocked }) => blocked === undefined)
     if (ready.length === 0) return { kind: 'error', text: describe(direction, { done: [], failed: failedOf(view), lostExecutable: [] }) }
-    const yes = `${direction === 'undo' ? 'Undo' : 'Redo'} ${files(ready.length)}`
+    const say = sayFor(ctx)
+    const yes = say(`${direction}${ready.length === 1 ? 'One' : 'Many'}`, { count: ready.length })
     let answer: string | undefined
     try {
       const { answers } = await ctx.userQuestions.ask({
         agent, signal,
-        questions: [{ id: 'rewind', header: direction === 'undo' ? 'Undo' : 'Redo', question: question(view, direction), options: [{ label: yes }, { label: 'Cancel' }] }],
+        questions: [{ id: 'rewind', header: say(`${direction}Header`), question: question(view, direction, say), options: [{ label: yes }, { label: say('cancel') }] }],
       })
       answer = answers[0]?.selected[0]
     } catch (error) {
@@ -138,13 +140,13 @@ export function registerRewind(ctx: Context): void {
 const failedOf = ({ files: all }: FilesView): { path: string; reason: string }[] =>
   all.flatMap(({ path, blocked }) => blocked === undefined ? [] : [{ path, reason: blocked }])
 
-function question(view: FilesView, direction: 'undo' | 'redo'): string {
+function question(view: FilesView, direction: 'undo' | 'redo', say: Say): string {
   const words = direction === 'undo' ? ACTIONS : AGAIN
   const ready = view.files.filter(({ blocked }) => blocked === undefined)
-  const list = (lines: string[]): string => [...lines.slice(0, SHOWN), ...lines.length > SHOWN ? [`- and ${lines.length - SHOWN} more`] : []].join('\n')
-  const parts = [`${direction === 'undo' ? 'Put these files back as they were before the turn?' : 'Change these files again?'}\n${list(ready.map(({ path, action }) => `- ${path}: ${words[action]}`))}`]
+  const list = (lines: string[]): string => [...lines.slice(0, SHOWN), ...lines.length > SHOWN ? [`- ${say('more', { count: lines.length - SHOWN })}`] : []].join('\n')
+  const parts = [`${say(`${direction}Question`)}\n${list(ready.map(({ path, action }) => `- ${path}: ${say(words[action])}`))}`]
   const left = failedOf(view)
-  if (left.length > 0) parts.push(`These stay as they are:\n${list(left.map(({ path, reason }) => `- ${path}: ${reason}`))}`)
-  if (view.omitted > 0) parts.push(`${files(view.omitted)} more changed than the engine lists. They also stay as they are.`)
+  if (left.length > 0) parts.push(`${say('left')}\n${list(left.map(({ path, reason }) => `- ${path}: ${reason}`))}`)
+  if (view.omitted > 0) parts.push(say(view.omitted === 1 ? 'omittedOne' : 'omittedMany', { count: view.omitted }))
   return parts.join('\n\n')
 }

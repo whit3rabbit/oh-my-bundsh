@@ -5,8 +5,9 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SegmentedTab } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { IconRefreshOutlineRegular, SegmentedTabs } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconRefreshOutlineRegular, SegmentedTabs, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { INFO_ROUTE, type Detail, type Entry, type Inside, type Network, type Overview, type Page, type State } from '../shared.ts'
+import { engineAnswered, useTranslate, type Key, type Translate } from './locales.ts'
 import { NetworkSection, type Target } from './NetworkSection.tsx'
 import { ContextSection, DataSection, OverviewSection, PromptSection } from './sections.tsx'
 import { TraceSection } from './TraceSection.tsx'
@@ -15,14 +16,19 @@ import css from './SessionInfo.module.css'
 type Section = 'overview' | 'trace' | 'network' | 'prompt' | 'context' | 'data'
 
 /** The sections in the order of the tabs. */
-const SECTIONS: readonly { readonly value: Section; readonly label: string }[] = [
-  { value: 'overview', label: 'Overview' },
-  { value: 'trace', label: 'Trace' },
-  { value: 'network', label: 'Network' },
-  { value: 'prompt', label: 'Prompt' },
-  { value: 'context', label: 'Context' },
-  { value: 'data', label: 'Data' },
+const SECTIONS: readonly { readonly value: Section; readonly key: Key }[] = [
+  { value: 'overview', key: 'sectionOverview' },
+  { value: 'trace', key: 'sectionTrace' },
+  { value: 'network', key: 'sectionNetwork' },
+  { value: 'prompt', key: 'sectionPrompt' },
+  { value: 'context', key: 'sectionContext' },
+  { value: 'data', key: 'sectionData' },
 ]
+
+/** What the pane's components receive from the slot registration. */
+export interface SessionInfoInjected {
+  readonly t: Translate
+}
 
 /** How often the tab asks whether the session moved: each second while it runs, more slowly at rest. */
 const RUNNING_MS = 1000
@@ -176,24 +182,28 @@ function useEntries(session: string, active: boolean, tick: number): Entries {
 }
 
 /** What a section shows while its answer is not there: a note, its failure's words, or the section. */
-function Show<T>({ loaded, children }: { loaded: Loaded<T>; children: (value: T) => ReactNode }) {
-  if (loaded.value === undefined) return <p className={loaded.error === undefined ? css.note : css.error}>{loaded.error ?? 'Loading…'}</p>
+function Show<T>({ loaded, t, children }: { loaded: Loaded<T>; t: Translate | undefined; children: (value: T) => ReactNode }) {
+  const tr = useTranslate(t)
+  if (loaded.value === undefined) return <p className={loaded.error === undefined ? css.note : css.error}>{loaded.error === undefined ? tr('loading') : engineAnswered(tr, loaded.error)}</p>
   return <>{children(loaded.value)}</>
 }
 
 /** In the sidebar on the right: this session. Keyed by the session, so nothing of one shows in another's tab. */
-export function SessionInfoTab({ sessionId, useTabInfo }: PropsRuntime<'sidebar.right.pane.tab'>) {
+export function SessionInfoTab({ sessionId, useTabInfo, t }: PropsRuntime<'sidebar.right.pane.tab'> & Partial<SessionInfoInjected>) {
+  const tr = useTranslate(t)
   const { tab } = useTabInfo()
-  return <div className={css.tab}><SessionInfo key={String(sessionId)} session={String(sessionId)} visible={tab.visible} /></div>
+  return <div className={css.tab}><SessionInfo key={String(sessionId)} session={String(sessionId)} t={tr} visible={tab.visible} /></div>
 }
 
 /** Beside Trajectory, in place of the chat. The engine mounts only the view that is open, so it is always on screen. */
-export function SessionInfoView({ sessionId }: PropsRuntime<'conversation.view'>) {
-  return <div className={`${css.tab} ${css.view}`}><SessionInfo key={String(sessionId)} session={String(sessionId)} visible /></div>
+export function SessionInfoView({ sessionId, t }: PropsRuntime<'conversation.view'> & Partial<SessionInfoInjected>) {
+  const tr = useTranslate(t)
+  return <div className={`${css.tab} ${css.view}`}><SessionInfo key={String(sessionId)} session={String(sessionId)} t={tr} visible /></div>
 }
 
 /** The pane of one session: its tabs and Refresh over the section shown. */
-function SessionInfo({ session, visible }: { session: string; visible: boolean }) {
+function SessionInfo({ session, visible, t }: { session: string; visible: boolean; t: Translate }) {
+  const tr = useTranslate(t)
   const id = useId()
   const [section, setSection] = useState<Section>('overview')
   const [refresh, setRefresh] = useState(0)
@@ -210,31 +220,33 @@ function SessionInfo({ session, visible }: { session: string; visible: boolean }
   const network = useLoad<Network>(session, 'network', visible && watched && (section === 'overview' || section === 'trace' || section === 'network'), (revision ?? 0) + refresh)
   const { entries, more, busy, error, earlier } = useEntries(session, visible && (section === 'trace' || section === 'network' || section === 'data'), tick)
   // The tabs are a list with at least one item, as the tabs want: SECTIONS is never empty.
-  const [first, ...rest] = SECTIONS.filter(({ value }) => value !== 'network' || watched).map(({ value, label }) => ({ value, label, id: `${id}-${value}`, panelId: `${id}-${value}-panel` }))
+  const [first, ...rest] = SECTIONS.filter(({ value }) => value !== 'network' || watched).map(({ value, key }) => ({ value, label: tr(key), id: `${id}-${value}`, panelId: `${id}-${value}-panel` }))
   const items = [first!, ...rest] as [SegmentedTab<Section>, ...SegmentedTab<Section>[]]
   return (
     <div className={css.pane}>
       <div className={css.toolbar}>
         <SegmentedTabs
           items={items}
-          label="Session info sections"
+          label={tr('sectionsAria')}
           onChange={(value) => { setTarget(undefined); setSection(value) }}
           size="sm"
           value={section}
         />
-        <button aria-label="Refresh" className={css.refresh} onClick={() => { setRefresh((n) => n + 1) }} title="Refresh" type="button">
-          <IconRefreshOutlineRegular size={16} />
-        </button>
+        <Tooltip delayMs={500} label={tr('refresh')} portal side="bottom">
+          <button aria-label={tr('refresh')} className={css.refresh} onClick={() => { setRefresh((n) => n + 1) }} type="button">
+            <IconRefreshOutlineRegular size={16} />
+          </button>
+        </Tooltip>
       </div>
       {/* Its key makes each section start at its top. */}
       <div className={css.body} id={`${id}-${section}-panel`} key={section}>
-        {section === 'overview' ? <Show loaded={overview}>{(value) => <OverviewSection go={go} network={network.value} overview={value} />}</Show> : null}
+        {section === 'overview' ? <Show loaded={overview} t={t}>{(value) => <OverviewSection go={go} network={network.value} overview={value} t={t} />}</Show> : null}
         {section === 'trace' ? (
-          <TraceSection busy={busy} earlier={() => { void earlier() }} entries={entries} error={error} go={go} live={state === 'running'} more={more} network={network.value} session={session} span={target?.section === 'trace' ? target.span : undefined} />
+          <TraceSection busy={busy} earlier={() => { void earlier() }} entries={entries} error={error} go={go} live={state === 'running'} more={more} network={network.value} session={session} span={target?.section === 'trace' ? target.span : undefined} t={t} />
         ) : null}
         {section === 'network' ? (
           watched ? (
-            <Show loaded={network}>
+            <Show loaded={network} t={t}>
               {(value) => (
                 <NetworkSection
                   busy={busy}
@@ -248,15 +260,16 @@ function SessionInfo({ session, visible }: { session: string; visible: boolean }
                   request={target?.section === 'network' ? target.request : undefined}
                   session={session}
                   subagents={overview.value?.children ?? []}
+                  t={t}
                 />
               )}
             </Show>
-          ) : <p className={css.note}>The network plugin is off.</p>
+          ) : <p className={css.note}>{tr('networkOff')}</p>
         ) : null}
-        {section === 'prompt' ? <Show loaded={detail}>{(value) => <PromptSection detail={value} />}</Show> : null}
-        {section === 'context' ? <Show loaded={detail}>{(value) => <ContextSection detail={value} />}</Show> : null}
+        {section === 'prompt' ? <Show loaded={detail} t={t}>{(value) => <PromptSection detail={value} t={t} />}</Show> : null}
+        {section === 'context' ? <Show loaded={detail} t={t}>{(value) => <ContextSection detail={value} t={t} />}</Show> : null}
         {section === 'data' ? (
-          <DataSection busy={busy} earlier={() => { void earlier() }} entries={entries} error={error} more={more} overview={overview.value} session={session} />
+          <DataSection busy={busy} earlier={() => { void earlier() }} entries={entries} error={error} more={more} overview={overview.value} session={session} t={t} />
         ) : null}
       </div>
     </div>

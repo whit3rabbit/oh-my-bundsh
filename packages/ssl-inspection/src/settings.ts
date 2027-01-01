@@ -6,7 +6,7 @@ import { isPrivate, privateFolder, writePrivate } from './files.ts'
 import type { KeyMode } from './shared.ts'
 import { cleanHosts } from './view.ts'
 
-export interface Saved { autoStart: boolean; port: number; mode: KeyMode; passthrough: string[]; interceptHosts: string[] }
+export interface Saved { autoStart: boolean; port: number; mode: KeyMode; passthrough: string[]; interceptHosts: string[]; /** What the system chose the first time. Kept only beside a saved key, whose programs stay set up. */ lastPort?: number }
 
 /** 0 lets the system choose. Lower ones need more rights. */
 export const isPort = (port: unknown): port is number => Number.isInteger(port) && (port === 0 || (Number(port) >= 1_024 && Number(port) <= 65_535))
@@ -15,7 +15,7 @@ export const isPort = (port: unknown): port is number => Number.isInteger(port) 
 const newPassword = (): string => randomBytes(24).toString('base64url')
 
 /** The password is in the file only beside a saved key. With a key in memory, nothing that knew it works after a restart. */
-const textOf = (saved: Saved, password: string): string => `${JSON.stringify({ ...saved, ...saved.mode === 'saved' && { password } })}\n`
+const textOf = ({ lastPort, ...saved }: Saved, password: string): string => `${JSON.stringify({ ...saved, ...saved.mode === 'saved' && { lastPort, password } })}\n`
 
 const hosts = (value: unknown): string[] => Array.isArray(value) ? cleanHosts(value.filter(host => typeof host === 'string')) : []
 
@@ -30,10 +30,10 @@ export class Settings {
   constructor(private readonly directory: string) {
     this.file = join(directory, 'state.json')
     try {
-      const { autoStart, port, mode, passthrough, interceptHosts } = JSON.parse(readFileSync(this.file, 'utf8')) as Record<string, unknown>
+      const { autoStart, port, mode, passthrough, interceptHosts, lastPort } = JSON.parse(readFileSync(this.file, 'utf8')) as Record<string, unknown>
       this.saved = {
         autoStart: autoStart === true, port: isPort(port) ? port : 0, mode: mode === 'saved' ? 'saved' : 'memory',
-        passthrough: hosts(passthrough), interceptHosts: hosts(interceptHosts),
+        passthrough: hosts(passthrough), interceptHosts: hosts(interceptHosts), ...mode === 'saved' && isPort(lastPort) && lastPort > 0 && { lastPort },
       }
     } catch { /* Off is the default, and also what a damaged file means. */ }
     const stored = this.stored()
@@ -51,33 +51,15 @@ export class Settings {
     } catch { return undefined }
   }
 
-  private readDisk(): { saved: Saved; password: string | undefined } | undefined {
-    try {
-      const raw = JSON.parse(readFileSync(this.file, 'utf8')) as Record<string, unknown>
-      const saved: Saved = {
-        autoStart: raw.autoStart === true,
-        port: isPort(raw.port) ? raw.port : 0,
-        mode: raw.mode === 'saved' ? 'saved' : 'memory',
-        passthrough: hosts(raw.passthrough),
-        interceptHosts: hosts(raw.interceptHosts),
-      }
-      const password = raw.mode === 'saved' && typeof raw.password === 'string' && /^[\w-]{32}$/u.test(raw.password) && isPrivate(this.file) ? raw.password : undefined
-      return { saved, password }
-    } catch {
-      return undefined
-    }
-  }
-
   /** A new certificate gets a new password, because its programs have to be set up again anyway. */
   set(change: Partial<Saved>, renew = false): void {
-    const onDisk = this.readDisk()
-    const base = onDisk ? onDisk.saved : this.saved
-    if (onDisk?.password && onDisk.password !== this.password && base.mode === 'saved') {
+    const stored = this.saved.mode === 'saved' ? this.stored() : undefined
+    if (stored && stored !== this.password) {
       // Another bundsh replaced the certificate that both use. Ours would bring back the password that the user replaced.
-      this.password = onDisk.password
-      this.written = textOf(base, onDisk.password)
+      this.password = stored
+      this.written = textOf(this.saved, stored)
     }
-    const next = { ...base, ...change }
+    const next = { ...this.saved, ...change }
     next.passthrough = cleanHosts(next.passthrough)
     next.interceptHosts = cleanHosts(next.interceptHosts)
     const password = renew || next.mode !== this.saved.mode ? newPassword() : this.password

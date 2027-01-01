@@ -8,7 +8,8 @@ import { serverName, type Servers } from './mcp.ts'
 import { checkSkill, describePrograms, plain, readPlugin, type Plugin } from './plugin.ts'
 import { snapshot, withScratch, type Shared } from './shared.ts'
 import type { Skills } from './skills.ts'
-import type { SkillRecord } from './state.ts'
+import { allowedIn, type SkillRecord } from './state.ts'
+import { inVm, offersVm, vmOf } from './vm.ts'
 
 export interface BridgeCatalogPlugin {
   id: string
@@ -42,6 +43,8 @@ export interface BridgeInstalledPlugin {
   digest: string
   enabled: boolean
   approved: boolean
+  /** Its MCP servers may run, but only in the Linux VM, and no hooks. */
+  vm: boolean
   skills: { name: string; description: string; modelInvocable: boolean; userInvocable: boolean; path: string }[]
   programs: string[]
   servers: BridgeMcpServer[]
@@ -73,6 +76,10 @@ export interface PluginPreview {
   leftOut: string[]
   needsApproval: boolean
   alreadyApproved: boolean
+  /** What was approved already counts only in the Linux VM. */
+  inVm: boolean
+  /** The user can choose the Linux VM for it. */
+  vmOffered: boolean
 }
 
 export interface MarketplaceBridge {
@@ -83,7 +90,7 @@ export interface MarketplaceBridge {
   updateCatalog(name: string | undefined, cwd: string, signal: AbortSignal): Promise<{ results: { name: string; ok: boolean; message: string }[] }>
   removeCatalog(name: string): Promise<void>
   previewPlugin(id: string, signal: AbortSignal, options?: { refreshCatalog?: boolean }): Promise<PluginPreview>
-  installPlugin(id: string, options: { mode: 'all' | 'text-only'; expectedDigest?: string; upgrade?: boolean }, signal: AbortSignal): Promise<{
+  installPlugin(id: string, options: { mode: 'all' | 'vm' | 'text-only'; expectedDigest?: string; upgrade?: boolean }, signal: AbortSignal): Promise<{
     id: string
     commit: string
     digest: string
@@ -265,7 +272,7 @@ export function createMarketplaceBridge(
             const error = servers.problems.get(key) ?? (status && 'lastError' in status ? status.lastError : undefined)
             return {
               name: srvName,
-              state: record.enabled && record.approved === record.digest ? (status?.state ?? 'not started') : 'stopped',
+              state: record.enabled && allowedIn(record, record.digest) ? (status?.state ?? 'not started') : 'stopped',
               ...error ? { error: plain(error) } : {},
             }
           }) : []
@@ -277,7 +284,8 @@ export function createMarketplaceBridge(
             commit: record.commit,
             digest: record.digest,
             enabled: record.enabled,
-            approved: record.approved === record.digest,
+            approved: allowedIn(record, record.digest) !== undefined,
+            vm: allowedIn(record, record.digest) === 'vm',
             skills: resolvedSkills.length > 0 ? resolvedSkills : (plugin?.skills.map(s => ({
               name: s.name, description: s.description, modelInvocable: s.model, userInvocable: s.user, path: s.file,
             })) ?? []),
@@ -379,7 +387,8 @@ export function createMarketplaceBridge(
         const plugin = readPlugin(id, staged, store.data(id), extras)
         const programs = describePrograms(plugin)
         const before = store.read().plugins[id]
-        const alreadyApproved = before?.approved === hash
+        const allowed = allowedIn(before, hash)
+        const alreadyApproved = allowed !== undefined
         return {
           id,
           commit: tree.commit,
@@ -389,6 +398,8 @@ export function createMarketplaceBridge(
           leftOut: [...plugin.leftOut, ...tree.links.length > 0 ? [`${tree.links.length} links left out`] : []],
           needsApproval: programs.length > 0 && !alreadyApproved,
           alreadyApproved,
+          inVm: allowed === 'vm',
+          vmOffered: offersVm(ctx, plugin),
         }
       })
     },
@@ -405,14 +416,15 @@ export function createMarketplaceBridge(
         const upToDate = options.upgrade === true && before?.digest === hash
         // The same files can still get another answer about their programs. That goes through the checks below, and
         // writes the files again, so that what runs is what the user saw.
-        if (upToDate && (before.approved === hash) === (options.mode === 'all')) {
+        const wanted = options.mode === 'all' ? 'here' : options.mode === 'vm' ? 'vm' : undefined
+        if (upToDate && allowedIn(before, hash) === wanted) {
           await store.update((state) => { if (state.plugins[id]) state.plugins[id].commit = tree.commit })
           await shared.refresh()
           return {
             id,
             commit: tree.commit,
             digest: hash,
-            approved: before.approved === hash,
+            approved: wanted !== undefined,
             skills: [],
             programs: [],
             leftOut: [],
@@ -428,16 +440,13 @@ export function createMarketplaceBridge(
         const programs = describePrograms(plugin)
         if (plugin.skills.length === 0 && programs.length === 0) throw new Error(`${id} has nothing that bundsh can use.`)
 
-        let approved = before?.approved === hash
+        let allowed = allowedIn(before, hash)
         if (programs.length > 0) {
-          if (options.mode === 'all') {
-            if (!approved && options.expectedDigest !== hash) {
-              throw new Error('Plugin contents changed since preview. Please preview and approve again.')
-            }
-            approved = true
-          } else {
-            approved = false
+          if (wanted !== undefined && allowed !== wanted && options.expectedDigest !== hash) {
+            throw new Error('Plugin contents changed since preview. Please preview and approve again.')
           }
+          if (wanted === 'vm' && vmOf(ctx) === undefined) throw new Error('The Linux VM is not there. Turn on the plugin vm and type /vm.')
+          allowed = wanted
         }
 
         const folder = store.folder(id, hash)
@@ -453,7 +462,8 @@ export function createMarketplaceBridge(
               digest: hash,
               ...entry.version !== undefined && { version: entry.version },
               enabled: state.plugins[id]?.enabled ?? true,
-              ...approved && { approved: hash },
+              ...allowed === 'here' && { approved: hash },
+              ...allowed === 'vm' && { approvedVm: hash },
               extras,
               installed: state.plugins[id]?.installed ?? new Date().toISOString(),
             }
@@ -471,7 +481,7 @@ export function createMarketplaceBridge(
           })
         }
         const skillNames = [...skills.names()].filter(([, found]) => found.plugin.id === id).map(([name]) => name)
-        return { id, commit: tree.commit, digest: hash, approved, skills: skillNames, programs, leftOut, ...upToDate && { upToDate } }
+        return { id, commit: tree.commit, digest: hash, approved: allowed !== undefined, skills: skillNames, programs: allowed === 'vm' ? describePrograms(inVm(plugin)) : programs, leftOut, ...upToDate && { upToDate } }
       })
     },
 

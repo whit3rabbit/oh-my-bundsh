@@ -17,10 +17,10 @@ export function temp(): string {
 }
 afterAll(() => { for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) })
 
-/** A user who has never run bundsh, without the tester's own harness settings. Also without their Herdr terminal, which bundsh would report to. */
+/** A user who has never run bundsh, without the tester's own harness settings. Also without their Herdr terminal, which bundsh would report to. The language is pinned, so the launcher's words stay the same on every computer. */
 export function freshEnv(extra: Record<string, string> = {}): Record<string, string | undefined> {
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:DSH_|BUNDSH_|DEEPSEEK_|HERDR_|HC_|no_proxy$)/iu.test(key)))
-  return { ...inherited, BUNDSH_HOME: temp(), BUNDSH_DSH_BIN: engine, ...extra }
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:DSH_|BUNDSH_|DEEPSEEK_|HERDR_|HC_|no_proxy$|LANG$|LC_ALL$|LC_MESSAGES$)/iu.test(key)))
+  return { ...inherited, LANG: 'en', BUNDSH_HOME: temp(), BUNDSH_DSH_BIN: engine, ...extra }
 }
 
 export interface App {
@@ -114,8 +114,8 @@ export async function bundsh(env: Record<string, string | undefined>, ...args: s
   return { code, stdout, stderr }
 }
 
-/** What one agent's model was offered and given. `heard` holds the user messages that started a turn. */
-export interface Seen { tools: string[]; results: string[]; cards: unknown[]; heard: string[]; system: string; efforts?: (string | undefined)[] }
+/** What one agent's model was offered and given. `heard` holds the user messages that started a turn, and `reminders` what the engine and plugins added, as the last request had it. */
+export interface Seen { tools: string[]; results: string[]; cards: unknown[]; heard: string[]; system: string; efforts?: (string | undefined)[]; reminders?: string[]; /** What the background pass of @bundsh/memory was given. */ learned?: string[] }
 export interface Outcome extends Seen {
   child: Seen
   /** Results of the slash commands. */
@@ -145,9 +145,12 @@ export interface Scenario {
   /**
    * Slash commands to type instead of a message. `until` waits for a message to reach the agent, or for its child to
    * start, or for the MCP servers, which connect in the background. `reopen` wakes the finished child again and gives it more steps, which must end with `say`.
-   * `send` sends a user message and waits for the agent to become idle.
+   * `send` sends a user message and waits for the agent to become idle. `learned` waits for the background pass of
+   * @bundsh/memory, and `nothing` for as long as that would take in a test.
    */
-  commands?: (string | { until: 'agent' | 'child' | 'servers' } | { reopen: Step[] } | { send: string })[]
+  commands?: (string | { until: 'agent' | 'child' | 'servers' | 'learned' | 'nothing' } | { reopen: Step[] } | { send: string })[]
+  /** What the model answers to the background pass of @bundsh/memory. */
+  learns?: string[]
   /** Answers to the questions the user is asked, in order: an option's label, or text to type. */
   answers?: string[]
   /** Allow (once) or reject every request to the user for approval. Without it, a request waits for an answer in the Web UI. */

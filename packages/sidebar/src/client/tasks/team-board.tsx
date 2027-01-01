@@ -137,7 +137,7 @@ function TeamTaskRow(props: {
         variant="ghost"
         size="sm"
         className={css.teamTask}
-        aria-label={`${t('teamTaskDetail')} ${task.subject}`}
+        aria-label={[`${t('teamTaskDetail')} ${task.subject}`, taskStatusLabel(task), ...(task.ownerName === undefined ? [] : [task.ownerName])].join(', ')}
         title={t('teamTaskDetail')}
         onClick={(event) => { onOpenTask(task, event.currentTarget) }}
       >
@@ -233,7 +233,7 @@ export function TeamBoard(props: TeamBoardProps): ReactNode {
               <Chip
                 key={member.id}
                 active={ownerFilter === member.name}
-                title={`${member.name} · ${member.role}`}
+                title={`${member.name} · ${member.role} · ${t(member.status === 'running' ? 'tasksStateRunning' : 'tasksStateIdle')}`}
                 onClick={() => {
                   setOwnerFilter(current => (current === member.name
                     ? undefined

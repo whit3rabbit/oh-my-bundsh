@@ -6,6 +6,7 @@ import { below, type Extras } from './catalog.ts'
 import { contains } from './download.ts'
 import { matcherDiagnostic } from './engine/hook-protocol/matcher.ts'
 import type { CommandHook } from './engine/hook-protocol/types.ts'
+import { inEnglish, type Say } from './language.ts'
 
 export interface SkillPart {
   name: string
@@ -38,6 +39,10 @@ export interface Plugin {
   skills: SkillPart[]
   servers: Record<string, ServerPart>
   hooks: HookPart[]
+  /** These are the files of a project that the user opened, not of an installed plugin. */
+  project?: true
+  /** Its local servers may run only in the Linux VM. */
+  vm?: true
   /** What bundsh does not run, for the user to know. */
   leftOut: string[]
 }
@@ -101,6 +106,41 @@ export function readPlugin(id: string, root: string, data: string, extras: Extra
   ] as const) if (found) plugin.leftOut.push(`${name}: not supported`)
   plugin.leftOut = [...new Set(plugin.leftOut)]
   return plugin
+}
+
+/** More than this is no settings file, and nobody reads it before allowing it. */
+const MAX_PROJECT_FILE = 256 * 1024
+
+/** Only what runs programs or connects to servers. Files that are not there, or cannot be used, count as empty. */
+export function readProject(root: string): Plugin {
+  const plugin: Plugin = { id: 'project', root, data: '', project: true, skills: [], servers: {}, hooks: [], leftOut: [] }
+  const read = (path: string, use: (value: Json) => void): void => {
+    const file = join(root, path)
+    try {
+      if (!isFile(file)) return
+      if (statSync(file).size > MAX_PROJECT_FILE) throw new Error('it is too large')
+      const value = json(file)
+      if (!isRecord(value)) throw new Error('it is not an object')
+      use(value)
+    } catch (error) { plugin.leftOut.push(`${path}: ${(error as Error).message}`) }
+  }
+  read('.mcp.json', (value) => { if (value.mcpServers !== undefined) readServers(value, plugin) })
+  let off = false
+  for (const path of ['.claude/settings.json', '.claude/settings.local.json']) {
+    read(path, (value) => {
+      off ||= value.disableAllHooks === true
+      if (value.hooks !== undefined) readHooks({ hooks: value.hooks }, plugin)
+    })
+  }
+  if (off) plugin.hooks = []
+  return plugin
+}
+
+/** The keys of the user that the MCP servers ask for by name. */
+export function secretsOf({ servers }: Plugin): string[] {
+  const texts = Object.values(servers).flatMap(({ command = '', args, env, url = '', headers }) => [command, ...args, url, ...Object.values(env), ...Object.values(headers)])
+  const names = texts.flatMap(text => [...text.matchAll(/\$\{([a-z_]\w*)(?::-[^}]*)?\}/giu)].map(([, name = '']) => name))
+  return [...new Set(names)].filter(name => name !== 'PATH' && !name.startsWith('CLAUDE_')).sort()
 }
 
 const json = (file: string): unknown => {
@@ -243,13 +283,13 @@ export function renderSkill(part: SkillPart, name: string, plugin: Plugin): stri
 }
 
 /** Everything of a plugin that runs on this computer or connects to a server, in full, for the user to judge. */
-export function describePrograms({ servers, hooks }: Plugin): string[] {
-  const table = (label: string, values: Record<string, string>): string => Object.keys(values).length === 0 ? '' : `\n    ${label}: ${Object.entries(values).map(([key, value]) => `${plain(key)}=${plain(value)}`).join(', ')}`
+export function describePrograms({ servers, hooks, vm }: Plugin, say: Say = inEnglish): string[] {
+  const table = (key: 'programSends' | 'programWith', values: Record<string, string>): string => Object.keys(values).length === 0 ? '' : `\n    ${say(key, { values: Object.entries(values).map(([name, value]) => `${plain(name)}=${plain(value)}`).join(', ') })}`
   return [
     ...Object.entries(servers).map(([name, { command, args, env, url, headers }]) => command === undefined
-      ? `MCP server ${plain(name)} connects to ${plain(url ?? '')}${table('sends', headers)}`
-      : `MCP server ${plain(name)} runs: ${[command, ...args].map(word => /^[\w@%+=:,./${}-]+$/u.test(word) ? word : JSON.stringify(plain(word))).join(' ')}${table('with', env)}`),
-    ...hooks.map(({ event, matcher, command }) => `Hook on ${event}${matcher ? ` (${plain(matcher)})` : ''} runs: ${plain(command)}`),
+      ? say('programConnects', { name: plain(name), address: plain(url ?? '') }) + table('programSends', headers)
+      : say('programRuns', { name: plain(name), command: [command, ...args].map(word => /^[\w@%+=:,./${}-]+$/u.test(word) ? word : JSON.stringify(plain(word))).join(' ') }) + (vm ? ' (in the Linux VM)' : '') + table('programWith', env)),
+    ...hooks.map(({ event, matcher, command }) => say('programHook', { event: `${event}${matcher ? ` (${plain(matcher)})` : ''}`, command: plain(command) })),
   ]
 }
 

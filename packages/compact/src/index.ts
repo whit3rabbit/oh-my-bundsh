@@ -12,6 +12,7 @@ import type {} from '@deepseek-ai/dsh-commands'
 import type {} from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-token-meter'
+import type {} from '@deepseek-ai/dsh-tools'
 import z from '@deepseek-ai/schemastery'
 import { registerAutoCompactCommand, registerCompactCommandForAgent } from './commands.ts'
 import { SmartCompactionEngine } from './engine.ts'
@@ -25,6 +26,7 @@ export {
   extractSummary,
   frameCheckpoint,
   hasToolCalls,
+  holdsWholeSummary,
   RETRY_SUMMARY_PROMPT,
   STRIPPED_SYSTEM_PROMPT,
 } from './prompt.ts'
@@ -46,12 +48,12 @@ export {
   SettingsStore,
 } from './settings.ts'
 export { describeAutoCompact, offeredWindows, type AutoCompactStatus, type CompactService } from './service.ts'
-export { serializeForStrippedFallback, SummaryTooLargeError } from './summarizer.ts'
+export { serializeForStrippedFallback, SummarySpend, SummaryTooLargeError } from './summarizer.ts'
 export type { HookTrigger, PostCompactPayload, PreCompactOutcome, PreCompactPayload } from './hooks.ts'
 
 export const name = 'bundsh-compact'
 
-export const inject = ['agents', 'agentPresets', 'commands', 'llm', 'sessions', 'tokenMeter']
+export const inject = ['agents', 'agentPresets', 'commands', 'llm', 'sessions', 'tokenMeter', 'tools']
 
 export interface Config {
   autoCompactEnabled?: boolean

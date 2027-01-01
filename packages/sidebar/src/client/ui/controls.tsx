@@ -4,6 +4,7 @@ import { forwardRef, useId, useRef } from 'react'
 import { isLikelyImeKey } from '../shell/ime-guard.ts'
 import css from './controls.module.css'
 import kit from './kit.module.css'
+import { Tip } from './kit.tsx'
 
 interface DataAttributes { readonly [key: `data-${string}`]: string | number | boolean | undefined }
 type BaseInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & DataAttributes
@@ -130,57 +131,57 @@ export function Tabs({ value, options, onChange, ariaLabel, className, variant =
       className={clsx(css.tabs, segmented && css.tabsSegmented, underline && css.tabsUnderline, className)}
     >
       {options.map(option => (
-        <button
-          {...Object.fromEntries(Object.entries(option).filter(([key]) => key.startsWith('data-')))}
-          key={option.value}
-          type="button"
-          role="tab"
-          id={option.id ?? id + option.value}
-          aria-controls={option.controls}
-          aria-selected={value === option.value}
-          disabled={option.disabled}
-          title={option.title}
-          tabIndex={value === option.value || !enabled.some(item => item.value === value) && option === enabled[0]
-            ? 0
-            : -1}
-          className={clsx(css.tab, segmented && css.tabSegmented, underline && css.tabUnderline)}
-          onClick={() => { onChange(option.value) }}
-          onKeyDown={(event) => {
-            if (event.altKey || event.ctrlKey || event.metaKey || isLikelyImeKey(event.nativeEvent))
-              return
-            if (![
-              'ArrowLeft',
-              'ArrowRight',
-              'Home',
-              'End',
-            ].includes(event.key) || enabled.length === 0) {
-              return
-            }
-            event.preventDefault()
-            const current = enabled.findIndex(item => item.value === option.value)
-            const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
-            const step = event.key === 'ArrowRight' !== rtl
-              ? 1
-              : -1
-            const index = event.key === 'Home'
+        <Tip key={option.value} clipped={option.title === option.label} label={option.title}>
+          <button
+            {...Object.fromEntries(Object.entries(option).filter(([key]) => key.startsWith('data-')))}
+            type="button"
+            role="tab"
+            id={option.id ?? id + option.value}
+            aria-controls={option.controls}
+            aria-selected={value === option.value}
+            disabled={option.disabled}
+            tabIndex={value === option.value || !enabled.some(item => item.value === value) && option === enabled[0]
               ? 0
-              : event.key === 'End'
-                ? enabled.length - 1
-                : (current + step + enabled.length) % enabled.length
-            const next = enabled[index]!
-            onChange(next.value)
-            const focusNext = (): void => {
-              const button = list.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[options.indexOf(next)]
-              button?.focus()
-            }
-            focusNext()
-            // A settings write may render the parent before this handler returns;
-            // focus the tab again on the committed DOM, not the detached one.
-            queueMicrotask(focusNext)
-          }}
-        >
-          {option.label}
-        </button>
+              : -1}
+            className={clsx(css.tab, segmented && css.tabSegmented, underline && css.tabUnderline)}
+            onClick={() => { onChange(option.value) }}
+            onKeyDown={(event) => {
+              if (event.altKey || event.ctrlKey || event.metaKey || isLikelyImeKey(event.nativeEvent))
+                return
+              if (![
+                'ArrowLeft',
+                'ArrowRight',
+                'Home',
+                'End',
+              ].includes(event.key) || enabled.length === 0) {
+                return
+              }
+              event.preventDefault()
+              const current = enabled.findIndex(item => item.value === option.value)
+              const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
+              const step = event.key === 'ArrowRight' !== rtl
+                ? 1
+                : -1
+              const index = event.key === 'Home'
+                ? 0
+                : event.key === 'End'
+                  ? enabled.length - 1
+                  : (current + step + enabled.length) % enabled.length
+              const next = enabled[index]!
+              onChange(next.value)
+              const focusNext = (): void => {
+                const button = list.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[options.indexOf(next)]
+                button?.focus()
+              }
+              focusNext()
+              // A settings write may render the parent before this handler returns;
+              // focus the tab again on the committed DOM, not the detached one.
+              queueMicrotask(focusNext)
+            }}
+          >
+            {option.label}
+          </button>
+        </Tip>
       ))}
     </div>
   )

@@ -1,8 +1,9 @@
 /** Settings > System prompt. A half-written prompt must not reach a session, so only Save and Reset write. */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { DEFAULT_ROUTE, SYSTEM_PROMPT_NS } from '../shared.ts'
+import { en, type Key } from './locales.ts'
 import css from './PromptPage.module.css'
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: { code: string; message: string } }
@@ -18,6 +19,7 @@ export interface PromptRemote {
 
 export interface PromptPageInjected {
   readonly remote: PromptRemote
+  readonly t: (key: Key, params?: Record<string, string | number>) => string
   readonly onChanged: (listener: () => void) => () => void
 }
 
@@ -38,11 +40,24 @@ function textIn(value: unknown): string | undefined {
 
 async function loadDefault(): Promise<string> {
   const response = await fetch(DEFAULT_ROUTE, { credentials: 'same-origin' })
-  if (!response.ok) throw new Error(`The default text could not be loaded (${response.status})`)
+  if (!response.ok) throw new Error(`default ${response.status}`)
   return (await response.json() as { text: string }).text
 }
 
-export function PromptPage({ remote, onChanged }: PropsRuntime<'settings.section'> & Partial<PromptPageInjected>) {
+export function PromptPage({ remote, onChanged, t }: PropsRuntime<'settings.section'> & Partial<PromptPageInjected>) {
+  // A composition without an injected `t` (the tests) reads English.
+  const tr = useMemo(() => t ?? ((key: Key, params?: Record<string, string | number>) => {
+    let text = en[key] ?? key
+    if (params !== undefined) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value))
+    return text
+  }), [t])
+  // The two errors this page raises itself come back as short sentinels, so that they translate.
+  const localError = useCallback((text: string): string => {
+    const loaded = /^default (\d+)$/u.exec(text)
+    if (loaded?.[1] !== undefined) return tr('loadError', { status: loaded[1] })
+    if (text === 'no settings') return tr('noSettings')
+    return text
+  }, [tr])
   /** What the engine uses. `custom` is not set while that is the default. */
   const [saved, setSaved] = useState<{ readonly standard: string; readonly custom: string | undefined } | null>(null)
   /** What the user has typed since. Not set without a change, so that the field follows what is saved elsewhere. */
@@ -63,14 +78,14 @@ export function PromptPage({ remote, onChanged }: PropsRuntime<'settings.section
       if (seq !== loadSeq.current) return
       const settings = valueOf(described)
       const view = settings.namespaces.find(({ ns }) => ns === SYSTEM_PROMPT_NS)
-      if (view === undefined) throw new Error('The engine has no settings for this plugin')
+      if (view === undefined) throw new Error('no settings')
       revision.current = view.revision
       setWritable(settings.writable)
       setSaved({ standard, custom: textIn(view.value) })
     } catch (cause) {
-      if (seq === loadSeq.current) setError(messageOf(cause))
+      if (seq === loadSeq.current) setError(localError(messageOf(cause)))
     }
-  }, [remote])
+  }, [remote, localError])
 
   useEffect(() => {
     if (onChanged === undefined) return
@@ -81,20 +96,22 @@ export function PromptPage({ remote, onChanged }: PropsRuntime<'settings.section
   if (remote === undefined) return null
 
   const write = async (standard: string, text: string | undefined): Promise<void> => {
-    const seq = ++loadSeq.current
+    loadSeq.current++
     setBusy(true)
     setError(null)
     try {
       const op: Op = text === undefined ? { op: 'unset', path: ['text'] } : { op: 'set', path: ['text'], value: text }
       const view = valueOf(await remote.settings.mutate(SYSTEM_PROMPT_NS, [op], revision.current))
-      if (seq !== loadSeq.current) return
-      revision.current = view.revision
-      setSaved({ standard, custom: textIn(view.value) })
+      // The change event of this write may have loaded the page already, or even something newer.
+      if (revision.current === undefined || view.revision >= revision.current) {
+        revision.current = view.revision
+        setSaved({ standard, custom: textIn(view.value) })
+      }
       setDraft(undefined)
     } catch (cause) {
       // Someone else may have changed the settings. The draft stays, so that Save can be pressed again.
       await load()
-      setError(`Not saved: ${messageOf(cause)}`)
+      setError(tr('notSaved', { reason: messageOf(cause) }))
     } finally {
       setBusy(false)
     }
@@ -118,8 +135,8 @@ export function PromptPage({ remote, onChanged }: PropsRuntime<'settings.section
     return (
       <>
         <div className={css.head}>
-          <label className={css.label} htmlFor="bundsh-system-prompt-text">Opening text</label>
-          <span className={css.state} role="status">{changed ? 'Not saved' : custom === undefined ? 'Default' : 'Customized'}</span>
+          <label className={css.label} htmlFor="bundsh-system-prompt-text">{tr('openingLabel')}</label>
+          <span className={css.state} role="status">{changed ? tr('stateUnsaved') : custom === undefined ? tr('stateDefault') : tr('stateCustomized')}</span>
         </div>
         <textarea
           ref={field}
@@ -131,28 +148,31 @@ export function PromptPage({ remote, onChanged }: PropsRuntime<'settings.section
           value={text}
           onChange={(event) => { setDraft(event.currentTarget.value) }}
         />
-        {text.trim() === '' && <p className={css.hint}>Without a text, the system prompt starts with the instructions of the tools.</p>}
+        {text.trim() === '' && <p className={css.hint}>{tr('hintEmpty')}</p>}
         <div className={css.actions}>
           {/* The default is not stored, so that a newer engine can bring a better one. */}
-          <Button variant="primary" size="sm" disabled={locked || !changed} onClick={() => { void write(standard, text.trim() === standard.trim() ? undefined : text) }}>Save</Button>
-          <Button variant="outline" size="sm" disabled={locked} onClick={insertDate}>Insert date</Button>
-          {changed && <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setDraft(undefined) }}>Undo changes</Button>}
+          <Button variant="primary" size="sm" disabled={locked || !changed} onClick={() => { void write(standard, text.trim() === standard.trim() ? undefined : text) }}>{tr('save')}</Button>
+          <Button variant="outline" size="sm" disabled={locked} onClick={insertDate}>{tr('insertDate')}</Button>
+          {changed && <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setDraft(undefined) }}>{tr('undoChanges')}</Button>}
           {resetting
             ? (
               <>
                 {/* First, so that a double click on Reset deletes nothing. */}
-                <Button variant="ghost" size="sm" onClick={() => { setResetting(false) }}>Keep it</Button>
-                <Button variant="outline" size="sm" disabled={locked} onClick={() => { setResetting(false); void write(standard, undefined) }}>Delete my text</Button>
+                <Button variant="ghost" size="sm" onClick={() => { setResetting(false) }}>{tr('keepIt')}</Button>
+                <Button variant="outline" size="sm" disabled={locked} onClick={() => { setResetting(false); void write(standard, undefined) }}>{tr('deleteMyText')}</Button>
               </>
             )
-            : <Button variant="ghost" size="sm" disabled={locked || custom === undefined} onClick={() => { setResetting(true) }}>Reset to default</Button>}
+            : <Button variant="ghost" size="sm" disabled={locked || custom === undefined} onClick={() => { setResetting(true) }}>{tr('resetToDefault')}</Button>}
         </div>
         <p className={css.hint}>
-          <code>{'{{date}}'}</code> becomes today&apos;s date, and <code>{'{{model}}'}</code> the model in use. Every mode except Minimal already tells the model the date with your messages.
+          <code>{'{{date}}'}</code>
+          {tr('hintDate1')}
+          <code>{'{{model}}'}</code>
+          {tr('hintDate2')}
         </p>
         {custom !== undefined && (
           <details className={css.standard}>
-            <summary>Show the default</summary>
+            <summary>{tr('showDefault')}</summary>
             <pre>{standard}</pre>
           </details>
         )}
@@ -162,14 +182,11 @@ export function PromptPage({ remote, onChanged }: PropsRuntime<'settings.section
 
   return (
     <div className={css.section}>
-      <h2 className={css.title}>System prompt</h2>
-      <p className={css.intro}>
-        The system prompt starts with this text, in all projects and for child agents too. Tools, plan mode, MCP servers and the chosen mode add their own instructions after it.
-        Chat and Minimal mode do not use it, because each has a complete prompt of its own.
-      </p>
-      <p className={css.intro}>A change counts from the next message. An open session still holds the old text as well, so start a new one for the full effect.</p>
+      <h2 className={css.title}>{tr('title')}</h2>
+      <p className={css.intro}>{tr('introModes')}</p>
+      <p className={css.intro}>{tr('introNext')}</p>
       {error !== null && <p className={css.error} role="alert">{error}</p>}
-      {!writable && <p className={css.hint}>These settings are read-only here.</p>}
+      {!writable && <p className={css.hint}>{tr('readOnly')}</p>}
       {saved !== null && editor(saved)}
     </div>
   )

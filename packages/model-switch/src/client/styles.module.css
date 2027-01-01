@@ -86,7 +86,7 @@
 }
 
 .mode:focus-visible {
-  box-shadow: 0 0 0 2px var(--dsw-alias-border-l2);
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
 }
 
 .mode:disabled {

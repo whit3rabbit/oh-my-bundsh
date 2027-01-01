@@ -1,0 +1,178 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "created": "2026-12-31T17:21:43.775Z",
+  "name": "ember",
+  "subject": "a cute chubby crimson pocket dragon pet, full body",
+  "identity_recap": "cute chubby crimson pocket dragon pet, full body (drawn as a cute compact 2D desktop pet mascot (about two heads tall, big head and plump little body): deep crimson-maroon dragon scales with a clean dark maroon outline, two tiny golden-yellow curved horns on top of its head, a warm golden-cream wide snout and matching pale golden-cream belly patch, expressive dark eyes, small stubby arms and legs, tiny crimson wings and a cute stubby dragon tail curving behind it on the left)",
+  "facing": "right",
+  "view": "side view (profile to three-quarter)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      175,
+      138,
+      849,
+      926
+    ],
+    "anchor": [
+      520.5,
+      926.0
+    ],
+    "opaque_area_px": 376810,
+    "width_limited": false
+  },
+  "key": "#00FF00",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "de92e038dcb6a8a9041cd323b38b163c0707ac03a2960d3bbfe3a509a3d6d6da",
+      "bytes": 437847,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "311f151bec37eb189a755f031eb25d0a7f12205818c54d7641a1709dd358a697",
+      "bytes": 504881,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "f047a31ff53783483892a3388a91d8d701dea96543508735b60f3735afdba298",
+      "bytes": 1267642,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "5c083b77554389006703fe9acdd41029fea029a401279208f25e0bc5f424eecb",
+      "bytes": 2786
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "4f2206aa865b83376afa62d7cbd9aa6f71b0432b447427aed40061e3891920ff",
+      "bytes": 3010
+    }
+  },
+  "references": [
+    {
+      "role": "identity",
+      "path": "../../refs/ember.png",
+      "sha256": "bc39f17472e2bc352bd3d76c726802b3a298da405dae09f8fee826fb25d0e0c5",
+      "bytes": 2328,
+      "what": "the original tiny pixel-art sprite of this exact cute 2D pet character (used strictly as a colour, species and character-design reference)"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      209,
+      143,
+      1027,
+      1100
+    ],
+    "crop_box": [
+      203,
+      137,
+      1033,
+      1106
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.8234064785788924,
+    "offset": [
+      3.134796238244519,
+      20.252873563218387
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 2525,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      0,
+      255,
+      0
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "generate",
+    "run": "../ember-gen",
+    "take": 1,
+    "source_name": "generated.png",
+    "source_sha256": "f047a31ff53783483892a3388a91d8d701dea96543508735b60f3735afdba298",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "f047a31ff53783483892a3388a91d8d701dea96543508735b60f3735afdba298",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": true
+    },
+    "media_cli_source": "sibling",
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        3.0,
+        247.0,
+        2.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.6455031300158472,
+      "distance_from_declared": 8.77
+    },
+    "quality": "soft",
+    "interior_despill": true,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.008178087820247136,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 557343
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}

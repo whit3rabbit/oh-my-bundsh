@@ -6,7 +6,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { SidebarRightTabParamsMap, TabId } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-api-terminal-controller/client'
-import type {} from '@deepseek-ai/dsh-client-shortcuts/client'
+import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
+import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
@@ -16,12 +17,15 @@ import { TerminalGuide, type TerminalGuideInjected } from '../engine/TerminalGui
 import { TerminalTitle } from '../engine/TerminalTitle.tsx'
 import type { TerminalInjected } from '../engine/face.ts'
 import { LazyTerminalBody } from './LazyTerminalBody.tsx'
+import { registerTerminalAccess, type ShortcutsFace } from './terminal-access.ts'
 
 export const inject = ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'webTerminals', 'theme', 'shortcuts']
 
 export interface GhosttyInjected extends TerminalInjected {
   /** Hand every terminal tab back to the built-in terminal. The shells keep running, because the engine owns them. */
   readonly failed: (error: unknown) => void
+  /** For the keys that the terminal's name tells. */
+  readonly hooks: { readonly shortcuts: HostObservable<readonly ShortcutCatalogEntry[]> }
 }
 
 export function apply(ctx: Context): void {
@@ -42,6 +46,7 @@ export function apply(ctx: Context): void {
     id, kind: 'terminal', multiple: true, title: () => t('title'),
     guide: [{ id: 'new', order: 20, title: () => t('new'), description: () => t('description'), icon: PluginArtworkTerminal }],
   }), 'bundsh-ghostty.type'))
+  ctx.effect(() => registerTerminalAccess(ctx.shortcuts as unknown as ShortcutsFace), 'bundsh-ghostty.access')
   let running = true
   const failed = (error: unknown): void => {
     if (!running) return
@@ -53,6 +58,7 @@ export function apply(ctx: Context): void {
     view: key => view(sessionId, key),
     keyedHooks: { terminal: key => view(sessionId, key).state },
     failed,
+    hooks: { shortcuts: ctx.shortcuts.catalog },
   })
   disposers.push(ctx.effect(() => ctx.slots.inject('sidebar.right.tab.guide.entry', () => ctx.slots.register({
     name: 'sidebar.right.tab.guide.entry', key: id, locale,

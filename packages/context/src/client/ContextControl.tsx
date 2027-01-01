@@ -1,12 +1,28 @@
 /** The ring beside the model picker, and the popup that says what fills the context. */
-import { useEffect, useId, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from 'react'
 import type {} from '@deepseek-ai/dsh-token-meter/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { MenuSurface, Tooltip, useDismissOnOutsidePointer } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { formatPercent, formatTokens, type Item, type RowId } from '../breakdown.ts'
 import { AUTO_COMPACT_ROUTE, USAGE_ROUTE, type AutoCompactStatus, type Usage } from '../shared.ts'
 import { explainAutoCompact, viewOf } from '../view.ts'
+import { en, type Key, type Translate } from './locales.ts'
 import css from './ContextControl.module.css'
+
+export interface ContextControlInjected {
+  readonly t: Translate
+}
+
+/** The row labels of the popup, by the id that also picks the color. A session that is not open shows plain `Tools`. */
+const ROW_KEYS: Record<RowId, Key> = {
+  messages: 'rowMessages',
+  mcpTools: 'rowMcpTools',
+  systemTools: 'rowSystemTools',
+  systemPrompt: 'rowSystemPrompt',
+  mcpInstructions: 'rowMcpInstructions',
+  skills: 'rowSkills',
+  memory: 'rowMemory',
+}
 
 const COLORS: Record<RowId, string | undefined> = {
   messages: css.messages,
@@ -68,7 +84,7 @@ function useUsage(session: string, tokens: number | undefined, key: string): Loa
   return loaded?.session === session ? loaded : null
 }
 
-function AutoCompact({ session, status, onSaved }: { session: string; status: AutoCompactStatus; onSaved: () => void }) {
+function AutoCompact({ session, status, onSaved, tr }: { session: string; status: AutoCompactStatus; onSaved: () => void; tr: Translate }) {
   const id = useId()
   /** Shown until the engine reports it. Disabling the field meanwhile would take the focus out of the popup, and Escape with it. */
   const [picked, setPicked] = useState<string | null>(null)
@@ -111,7 +127,7 @@ function AutoCompact({ session, status, onSaved }: { session: string; status: Au
   return (
     <div className={css.autoCompact}>
       <div className={css.line}>
-        <label htmlFor={id}>Auto-compact at</label>
+        <label htmlFor={id}>{tr('autoCompactLabel')}</label>
         <select
           id={id}
           className={css.select}
@@ -120,20 +136,20 @@ function AutoCompact({ session, status, onSaved }: { session: string; status: Au
           aria-describedby={`${id}-note`}
           onChange={(event) => { void choose(event.currentTarget.value) }}
         >
-          <option value="auto">Auto</option>
+          <option value="auto">{tr('autoOption')}</option>
           {windows.map(size => <option key={size} value={size} disabled={!choices.includes(size)}>{formatTokens(size)}</option>)}
-          {mode === 'overflow' && <option value="overflow" disabled>On overflow only</option>}
-          {mode === 'off' && <option value="off" disabled>Off</option>}
+          {mode === 'overflow' && <option value="overflow" disabled>{tr('overflowOption')}</option>}
+          {mode === 'off' && <option value="off" disabled>{tr('offOption')}</option>}
         </select>
       </div>
       <p id={`${id}-note`} className={css.note} role={error === null ? undefined : 'alert'}>
-        {error ?? explainAutoCompact(status, formatTokens)}
+        {error ?? explainAutoCompact(status, formatTokens, tr)}
       </p>
     </div>
   )
 }
 
-function List({ label, items, scale }: { label: string; items: readonly Item[]; scale: number }) {
+function List({ label, items, scale, tr }: { label: string; items: readonly Item[]; scale: number; tr: Translate }) {
   if (items.length === 0) return null
   return (
     <details className={css.list}>
@@ -144,8 +160,8 @@ function List({ label, items, scale }: { label: string; items: readonly Item[]; 
       <ul>
         {items.map(({ name, tokens, deferred }) => (
           <li key={name}>
-            <span className={css.name} title={name}>{name}</span>
-            <span className={css.tokens}>{deferred ? 'deferred' : tokens === undefined ? '' : `~${formatTokens(tokens * scale)}`}</span>
+            <span className={css.name}>{name}</span>
+            <span className={css.tokens}>{deferred ? tr('itemDeferred') : tokens === undefined ? '' : `~${formatTokens(tokens * scale)}`}</span>
           </li>
         ))}
       </ul>
@@ -153,7 +169,13 @@ function List({ label, items, scale }: { label: string; items: readonly Item[]; 
   )
 }
 
-export function ContextControl({ sessionId, useProjection, useDocumentPortal }: PropsRuntime<'conversation.input.right'>) {
+export function ContextControl({ sessionId, useProjection, useDocumentPortal, t }: PropsRuntime<'conversation.input.right'> & Partial<ContextControlInjected>) {
+  // A composition without an injected `t` (the tests) reads English.
+  const tr = useMemo(() => t ?? ((key: Key, params?: Record<string, string | number>) => {
+    let text = en[key] ?? key
+    if (params !== undefined) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value))
+    return text
+  }), [t])
   const session = String(sessionId)
   const pressure = useProjection('contextPressure')
   const breakdown = useProjection('contextBreakdown')
@@ -192,15 +214,18 @@ export function ContextControl({ sessionId, useProjection, useDocumentPortal }: 
     setOpen(false)
   }
 
+  // `Tools` is the plain row of a session that the engine does not have open.
+  const rowLabel = (id: RowId): string => usage === undefined && id === 'systemTools' ? tr('rowTools') : tr(ROW_KEYS[id])
+
   return (
     <div ref={rootRef} className={css.root} onKeyDown={onKeyDown} onBlur={onBlur}>
-      <Tooltip label={`${used} of context used`} side="top" delayMs={200} disabled={open} portal>
+      <Tooltip label={tr('tooltipUsed', { used })} side="top" delayMs={200} disabled={open} portal>
         <button
           ref={triggerRef}
           type="button"
           className={css.trigger}
           style={anchor}
-          aria-label={`${used} of context used`}
+          aria-label={tr('tooltipUsed', { used })}
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => {
@@ -219,10 +244,10 @@ export function ContextControl({ sessionId, useProjection, useDocumentPortal }: 
       </Tooltip>
       {open && (
         <Portal>
-          <MenuSurface ref={menuRef} className={css.menu} style={anchor} role="dialog" aria-label="Context" tabIndex={-1}>
+          <MenuSurface ref={menuRef} className={css.menu} style={anchor} role="dialog" aria-label={tr('contextAria')} tabIndex={-1}>
             <div className={css.head}>
-              <span className={css.title}>Context</span>
-              <span>{`${used} used`}</span>
+              <span className={css.title}>{tr('contextTitle')}</span>
+              <span>{tr('usedAmount', { used })}</span>
               <span className={css.figures}>{`~${formatTokens(view.used)} / ${formatTokens(view.limit)}`}</span>
             </div>
             <div className={css.bar} aria-hidden="true">
@@ -231,42 +256,42 @@ export function ContextControl({ sessionId, useProjection, useDocumentPortal }: 
               {view.buffer > 0 && <span className={css.buffer} style={{ flexGrow: view.buffer }} />}
             </div>
             {usage?.autoCompact !== undefined && (
-              <AutoCompact session={session} status={usage.autoCompact} onSaved={() => { setRefresh(count => count + 1) }} />
+              <AutoCompact session={session} status={usage.autoCompact} onSaved={() => { setRefresh(count => count + 1) }} tr={tr} />
             )}
             <dl className={css.rows}>
               {view.rows.map(row => (
                 <div key={row.id}>
-                  <dt><span className={`${css.swatch} ${COLORS[row.id]}`} aria-hidden="true" />{row.label}</dt>
+                  <dt><span className={`${css.swatch} ${COLORS[row.id]}`} aria-hidden="true" />{rowLabel(row.id)}</dt>
                   <dd className={css.tokens}>{`~${formatTokens(row.tokens)}`}</dd>
                   <dd className={css.share}>{share(row.tokens)}</dd>
                 </div>
               ))}
               {view.buffer > 0 && (
                 <div>
-                  <dt><span className={`${css.swatch} ${css.buffer}`} aria-hidden="true" />Autocompact buffer</dt>
+                  <dt><span className={`${css.swatch} ${css.buffer}`} aria-hidden="true" />{tr('bufferLabel')}</dt>
                   <dd className={css.tokens}>{`~${formatTokens(view.buffer)}`}</dd>
                   <dd className={css.share}>{share(view.buffer)}</dd>
                 </div>
               )}
               <div>
-                <dt><span className={`${css.swatch} ${css.free}`} aria-hidden="true" />Free space</dt>
+                <dt><span className={`${css.swatch} ${css.free}`} aria-hidden="true" />{tr('freeLabel')}</dt>
                 <dd className={css.tokens}>{`~${formatTokens(view.free)}`}</dd>
                 <dd className={css.share}>{share(view.free)}</dd>
               </div>
-              {([['MCP tools (deferred)', usage?.deferred.mcpTools], ['System tools (deferred)', usage?.deferred.systemTools]] as const)
-                .map(([label, tokens]) => tokens !== undefined && tokens > 0 && (
-                  <div key={label} className={css.deferred}>
-                    <dt><span className={css.swatch} aria-hidden="true" />{label}</dt>
+              {([['mcpToolsDeferred', usage?.deferred.mcpTools], ['systemToolsDeferred', usage?.deferred.systemTools]] as const)
+                .map(([key, tokens]) => tokens !== undefined && tokens > 0 && (
+                  <div key={key} className={css.deferred}>
+                    <dt><span className={css.swatch} aria-hidden="true" />{tr(key)}</dt>
                     <dd className={css.tokens}>{`~${formatTokens(tokens * view.scale)}`}</dd>
-                    <dd className={css.share}><span aria-label="not in the context">-</span></dd>
+                    <dd className={css.share}><span aria-label={tr('notInContext')}>-</span></dd>
                   </div>
                 ))}
             </dl>
             {usage !== undefined && (
               <div className={css.lists}>
-                <List label="MCP tools" items={usage.mcpTools} scale={view.scale} />
-                <List label="Memory files" items={usage.memoryFiles} scale={view.scale} />
-                <List label="Skills" items={usage.skills} scale={view.scale} />
+                <List label={tr('listMcpTools')} items={usage.mcpTools} scale={view.scale} tr={tr} />
+                <List label={tr('listMemoryFiles')} items={usage.memoryFiles} scale={view.scale} tr={tr} />
+                <List label={tr('listSkills')} items={usage.skills} scale={view.scale} tr={tr} />
               </div>
             )}
           </MenuSurface>

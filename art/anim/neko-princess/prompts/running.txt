@@ -1,0 +1,19 @@
+Create a clean 2D game sprite animation sheet in landscape 3:2 aspect ratio containing exactly 6 poses arranged in 2 rows x 3 columns, read left to right, top row first.
+
+Image 1 is the exact character identity and art reference: a cute chibi kawaii anime princess with cat ears facing RIGHT, about two heads tall, with soft pastel sakura-pink anime hair, tidy front bangs and bouncy shoulder-length curls, clean dark plum-brown outline, smooth cel shading, two fluffy pastel-pink cat ears with cream tufts and coral-pink inner lining, tiny golden princess tiara with a sky-blue heart gem nestled between the ears, huge glossy sparkling rosy-violet anime eyes, soft rosy blush cheeks, sweet cheerful smile, puffy layered pastel-pink and pearl-cream royal princess dress with tiny puffed sleeves, bold gold-trimmed bodice, crimson-rose ribbon bow at the collar, small cute hands, tiny pastel-pink Mary-Jane slippers, and a fluffy pastel-pink cat tail curving behind her on the left. Keep the exact same character design, proportions, colours, outline weight, and smooth HD 2D illustrated game-art style in every single frame (no pixel art, no 3D render look).
+
+Image 2 is a scale-and-root template made from the same accepted character. Keep Image 2's 2 rows x 3 columns cell locations, camera distance, anatomical scale, root position, and generous empty green margins around every character. Change only the pose inside each cell. Never zoom or resize any pose to fill its cell.
+
+Action — 6-frame looping WORKING / BUSY IN PLACE animation, clearly FACING RIGHT in every frame:
+- Cell 1 (top-left): Focused forward lean — determined happy eyes, ready to tap busily in place.
+- Cell 2 (top-middle): Active beat A — nearer hand taps briskly down-forward, far hand lifts slightly, energetic little downward bob.
+- Cell 3 (top-right): Active beat B — nearer hand lifts while far hand taps forward-down, body bobs slightly up, fluffy pink cat ears, golden tiara, bouncy curls and pink cat tail perked.
+- Cell 4 (bottom-left): Focused mid-rhythm — gentle forward nod of concentration, nearer hand tapping down again.
+- Cell 5 (bottom-middle): Quick double-beat — lively small upward bob, bright focused smile, fluffy pink cat ears, golden tiara, bouncy curls and pink cat tail lively.
+- Cell 6 (bottom-right): Smooth rhythmic return toward Cell 1.
+
+Strict constraints:
+- Solid flat pure green #00FF00 background everywhere outside the 6 characters.
+- Nothing touching or crossing any cell edge; generous empty green space between every character.
+- NO grid lines, NO borders, NO dividing lines, NO frames, NO shadows, NO ground lines, NO laptop, NO computer, NO keyboard, NO desk, NO props, NO signs, NO paper, NO exclamation marks, NO question marks, NO red X icons, NO stars, NO sparkles, NO bubbles, NO fire, NO flames, NO speed lines, NO motion trails, NO sweat drops, NO tears, NO speech bubbles, NO particles, NO text, NO numbers, NO labels, NO watermark.
+- Fully opaque solid pixels for the entire character in every frame.

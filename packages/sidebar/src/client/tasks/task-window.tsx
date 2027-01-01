@@ -519,8 +519,8 @@ export function TaskWindow(props: TaskWindowProps): ReactNode {
                               // Claiming is refused while a blocker is open
                               // (`TEAM_TASK_BLOCKED`); the Tag beside the subject
                               // already says why, so the button just says "not yet".
-                              disabled={busy || taskBlocked(task)}
-                              title={taskBlocked(task)
+                              disabled={busy}
+                              unavailable={taskBlocked(task)
                                 ? t('teamTaskBlocked')
                                 : undefined}
                               onClick={() => void mutate(() => api.teamsTaskUpdate(rootId, {

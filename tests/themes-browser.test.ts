@@ -58,7 +58,9 @@ async function inChrome(app: App, work: (page: Page, visit: () => Promise<void>)
     const visit = async (): Promise<void> => {
       await page.reload()
       await page.getByText('New Session', { exact: true }).waitFor()
-      await later.waitFor({ timeout: 3_000 }).then(() => later.click(), () => {})
+      // The engine shows its question only after up to 4 seconds on a busy computer, and not at all where a model is set.
+      // Going on too early leaves it over the page, and the next click never lands.
+      await later.waitFor({ timeout: 10_000 }).then(() => later.click(), () => {})
     }
     await page.goto(/dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())?.[1] as string)
     await page.getByText('New Session', { exact: true }).waitFor()
@@ -267,7 +269,12 @@ test.concurrent.skipIf(process.platform === 'win32')('a built-in animation loops
     await page.getByText('Settings', { exact: true }).last().click()
     await page.getByText('Themes', { exact: true }).first().click()
     await page.locator('[role=group][aria-label="Motion"] button', { hasText: 'Still' }).click()
-    await run(1)
+    await page.locator('[role=group][aria-label="Motion"] button[aria-pressed=true]:enabled', { hasText: 'Still' }).waitFor()
+    // The one still frame comes when the animation is loaded again, which takes real time and not that of the page's clock.
+    for (let i = 0, quiet = 0; i < 30 && quiet < 3; i++) {
+      quiet = await run(1) === 0 ? quiet + 1 : 0
+      await Bun.sleep(100)
+    }
     expect(await run(2)).toBe(0)
     await page.locator('[role=group][aria-label="Motion"] button', { hasText: 'Play once' }).click()
     const beforeOnce = await drawn(page)
@@ -391,8 +398,12 @@ test.concurrent.skipIf(process.platform === 'win32')('Ink Lake keeps the 4K pict
     expect(moving.mist).not.toBe(first.mist)
     for (const side of ['left', 'center', 'right'] as const) expect(moving[side]).not.toBe(first[side])
     expect(moving.bridge).toBe(0)
+    // The browser reports the change in real time, which the test's clock does not move. The player listened first, so it has drawn its still frame by then.
+    const calmed = await page.evaluateHandle(() => ({
+      done: new Promise(resolve => matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', resolve, { once: true })),
+    }))
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.clock.runFor(500)
+    await calmed.evaluate(async ({ done }) => { await done })
     const still = await frame()
     await page.clock.runFor(1000)
     expect(await frame()).toEqual(still)

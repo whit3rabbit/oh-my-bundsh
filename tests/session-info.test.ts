@@ -2,12 +2,12 @@ import { describe, expect, test } from 'bun:test'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { compact, costText, dollars, duration, estimate, indented, percent } from '../packages/session-info/src/format.ts'
-import { contextOf, INFO_ROUTE, type Detail, type Entry, type Inside, type Network, type NetworkEvent, type Overview, type Page, type PriceStatus, type State, type Usage } from '../packages/session-info/src/shared.ts'
+import { contextOf, INFO_ROUTE, type Detail, type Entry, type Inside, type Network, type NetworkEvent, type Overview, type Page, type Price, type PriceStatus, type State, type Usage } from '../packages/session-info/src/shared.ts'
 import { endOf, isFailed, keyOf, lanesOf, marksOf, networkOf, outcomeOf, placeAll, subagentOf } from '../packages/session-info/src/network.ts'
 import { addressesOf } from '../packages/session-info/src/index.ts'
 import { PriceStore } from '../packages/session-info/src/price-store.ts'
 import { costOf, factsIn, priceIn, providerIn, readList } from '../packages/session-info/src/prices.ts'
-import { indexOf, type Seen } from '../packages/session-info/src/host.ts'
+import { entryOf, indexOf, type Seen } from '../packages/session-info/src/host.ts'
 import { traceOf } from '../packages/session-info/src/trace.ts'
 import { buildClient } from '../scripts/build-session-info.ts'
 import { bundsh, freshEnv, launch, open, packages, scripted, temp, type Step } from './helpers.ts'
@@ -32,13 +32,13 @@ const entries = {
   }),
   subCall: (seq: number, time: number, callId: string): Entry => ({ kind: 'sub-call', seq, time, type: 'tool/ptc-dispatch-start', callId, parent: 'c1', name: 'grep' }),
   subResult: (seq: number, time: number, callId: string): Entry => ({ kind: 'sub-result', seq, time, type: 'tool/ptc-dispatch', callId, name: 'grep', durationMs: 40, isError: false, error: null }),
-  compaction: (seq: number, time: number): Entry => ({ kind: 'compaction', seq, time, type: 'compaction/summary', shadowedTokens: 1200 }),
+  compaction: (seq: number, time: number, cost: number | null = null): Entry => ({ kind: 'compaction', seq, time, type: 'compaction/summary', shadowedTokens: 1200, usage: usage(), cost }),
   other: (seq: number, time: number, type: string): Entry => ({ kind: 'other', seq, time, type }),
   prompt: (seq: number, time: number): Entry => ({ kind: 'prompt', seq, time, type: 'system/message', set: ['harness:identity'], retired: [], contentChars: 40 }),
 }
 
 test('a duration is rounded before its unit is chosen', () => {
-  expect([999.6, 59_940, 59_980, 119_400, 119_600].map(duration)).toEqual(['1 s', '59.9 s', '1 min 0 s', '1 min 59 s', '2 min 0 s'])
+  expect([999.6, 59_940, 59_980, 119_400, 119_600].map((each) => duration(each))).toEqual(['1 s', '59.9 s', '1 min 0 s', '1 min 59 s', '2 min 0 s'])
 })
 
 test('a fork counts its own work, and not what it copied from its parent', () => {
@@ -60,6 +60,32 @@ test('a fork counts its own work, and not what it copied from its parent', () =>
   expect(later).toMatchObject({ turns: 1, totals: { modelCalls: 1, toolCalls: 1, errors: 1 } })
   expect([...later.children.keys()]).toEqual(['own'])
   expect(indexOf([...turn(0, 'a'), ...turn(4, 'b')], none)).toMatchObject({ turns: 2, totals: { modelCalls: 2, toolCalls: 2 } })
+})
+
+test('the summary of a compaction is a model call with tokens and a cost', () => {
+  const price: Price = { input: 1, output: 2, cacheRead: null, cacheWrite: null, larger: [], from: 'own' }
+  const priceOf = (_: string, model: string) => model === 'known' ? price : undefined
+  const reply = (seq: number): Seen => ({ seq, time: seq, type: 'assistant/message', data: { usage: { inputTokens: 1_000_000, outputTokens: 0 }, message: { role: 'assistant', content: [], source: { provider: 'p', model: 'known' } } } })
+  const summary = (seq: number, model: string, usage?: object): Seen => ({ seq, time: seq, type: 'compaction/summary', data: { provider: 'p', model, usage, shadowedTokenCount: 9 } })
+  const spent = { inputTokens: 1_000_000, outputTokens: 500_000 }
+  const both = [reply(0), summary(1, 'known', spent)]
+  const index = indexOf(both, priceOf)
+  expect(index.totals).toMatchObject({ modelCalls: 2, usage: { input: 2_000_000, output: 500_000 }, cost: { usd: 3, unknown: 0 } })
+  expect(index.models.get('p/known')).toMatchObject({ calls: 2, cost: { usd: 3, unknown: 0 } })
+  // The context in use is that of the last reply, not of the summary.
+  expect(index.last).toMatchObject({ at: 0 })
+  // Without a price or tokens it is unknown, and the rest of the cost is still shown.
+  for (const unknown of [summary(1, 'other', spent), summary(1, 'known')]) {
+    const { totals } = indexOf([reply(0), unknown], priceOf)
+    expect(totals).toMatchObject({ modelCalls: 2, cost: { usd: 1, unknown: 1 } })
+    expect(costText(totals.cost, totals.modelCalls)).toStartWith('over ~$1')
+  }
+  // A fork did not write its parent's summary, but may write one before its first turn.
+  expect(indexOf(both, priceOf, 2).totals.modelCalls).toBe(0)
+  expect(indexOf([...both, summary(2, 'known', spent)], priceOf, 2).totals).toMatchObject({ modelCalls: 1, cost: { usd: 2 } })
+  const trace = traceOf([entries.start(0, 0), ...both.map(event => entryOf(event, index, priceOf))])
+  expect(trace.totals).toMatchObject({ modelCalls: 2, cost: { usd: 3, unknown: 0 } })
+  expect(trace.requests).toHaveLength(1)
 })
 
 describe('the trace', () => {
@@ -150,7 +176,7 @@ describe('the trace', () => {
 describe('the figures', () => {
   test('are short, as the trace writes them', () => {
     expect([900, 999_950, 20_200, 1_000_000].map(compact)).toEqual(['900', '1M', '20.2K', '1M'])
-    expect([840, 2400, 192_000].map(duration)).toEqual(['840 ms', '2.4 s', '3 min 12 s'])
+    expect([840, 2400, 192_000].map((each) => duration(each))).toEqual(['840 ms', '2.4 s', '3 min 12 s'])
     expect(estimate(8000)).toBe('~2K tokens')
     expect([percent(6200, 10_000), percent(0, 0)]).toEqual(['62%', '—'])
   })
@@ -371,7 +397,7 @@ describe('the requests of a session', () => {
         { host: '10.0.0.1', requests: 1, failed: 0, sent: null, received: null, first: false },
       ],
     })
-    expect(events.map(outcomeOf)).toEqual(['200', '500', 'closed', 'ENOTFOUND'])
+    expect(events.map((event) => outcomeOf(event))).toEqual(['200', '500', 'closed', 'ENOTFOUND'])
     expect(events.map(isFailed)).toEqual([false, true, false, true])
     // The figures count all of them, the list has the newest.
     const many = networkOf(Array.from({ length: 1_500 }, (_, index) => request(index)))

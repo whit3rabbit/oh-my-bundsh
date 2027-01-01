@@ -1,13 +1,19 @@
 /** Live requests and what is inside them, name lookups and the saved log. */
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { Button, Input, Modal, SegmentedControl, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { AUDIT_ROUTE, CLEAR_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STREAM_ROUTE, type Body, type Detail, type NetworkEvent, type Status, type StreamMessage } from '../shared.ts'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { Button, Input, Modal, SegmentedControl, Switch, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { AUDIT_ROUTE, CLEAR_ROUTE, DETAIL_ROUTE, SETTINGS_ROUTE, STREAM_ROUTE, type Body, type Detail, type NetworkEvent, type Status, type StreamMessage, type TlsInfo } from '../shared.ts'
 import { curlOf, duration, hiddenIn, isUnusual, lookups, matches, outcomeOf, ownerOf, receive, size, targetOf, type Filter } from '../view.ts'
+import { en, type Key } from './locales.ts'
 import css from './NetworkPage.module.css'
 
 type View = 'live' | 'dns' | 'audit'
 type Title = (session: string) => string | undefined
+type Translate = (key: Key, params?: Record<string, string | number>) => string
+
+export interface NetworkPageInjected {
+  readonly t: Translate
+}
 
 /** More rows than anyone reads, and few enough to draw again with each change. */
 const MAX_ROWS = 300
@@ -82,10 +88,46 @@ function useLive(): Live {
   return live
 }
 
-const TLS_ROWS = [['version', 'Version'], ['cipher', 'Cipher'], ['sni', 'Server name'], ['alpn', 'ALPN'], ['issuer', 'Issuer'], ['validTo', 'Valid until']] as const
+const TLS_ROWS: readonly [keyof TlsInfo, Key][] = [['version', 'tlsVersion'], ['cipher', 'tlsCipher'], ['sni', 'tlsSni'], ['alpn', 'tlsAlpn'], ['issuer', 'tlsIssuer'], ['validTo', 'tlsValidTo']]
 
 const clock = (at: number): string => new Date(at).toLocaleTimeString()
 const dateAndClock = (at: number): string => new Date(at).toLocaleString()
+
+/** What the outcome column says, in the page's language. The words of `outcomeOf` in `view.ts`, which the engine tests pin. */
+function outcomeText(event: NetworkEvent, tr: Translate): string {
+  const { text } = outcomeOf(event)
+  if (text === 'open') return tr('outcomeOpen')
+  if (text === 'closed') return tr('outcomeClosed')
+  if (text === 'failed') return tr('outcomeFailed')
+  const open = /^(\d+), open$/u.exec(text)
+  if (open?.[1] !== undefined) return tr('outcomeStatusOpen', { status: open[1] })
+  return text
+}
+
+/** Who made the connection, in the page's language. The words of `ownerOf` in `view.ts`. */
+function ownerText(event: NetworkEvent, tr: Translate, title: Title): string {
+  const owner = ownerOf(event, title)
+  if (owner === 'No session') return tr('ownerNone')
+  const subagent = /^Subagent of (.+)$/us.exec(owner)
+  if (subagent?.[1] !== undefined) return tr('ownerSubagent', { name: subagent[1] })
+  return owner
+}
+
+/** Errors this page raises itself, so that they translate. The rest pass through as they are. */
+function explainError(text: string, tr: Translate): string {
+  const answered = /^The engine answered (\d+)\.$/u.exec(text)
+  if (answered?.[1] !== undefined) return tr('engineAnswered', { status: answered[1] })
+  return text
+}
+
+/** A composition without an injected `t` (the tests) reads English. */
+function trOf(t: Translate | undefined): Translate {
+  return t ?? ((key: Key, params?: Record<string, string | number>) => {
+    let text = en[key] ?? key
+    if (params !== undefined) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value))
+    return text
+  })
+}
 
 function Headers({ title, rows }: { title: string; rows: readonly [string, string][] }) {
   return (
@@ -102,18 +144,18 @@ function readable({ text = '', cut }: Body): string {
   try { return JSON.stringify(JSON.parse(text), undefined, 2) } catch { return text }
 }
 
-function Content({ title, body }: { title: string; body: Body }) {
+function Content({ title, body, tr }: { title: string; body: Body; tr: Translate }) {
   const text = useMemo(() => readable(body), [body])
   return (
     <section>
       <h3>{title}</h3>
-      {body.bytes === 0 ? <p>Nothing</p> : body.text === undefined ? <p>{body.bytes.toLocaleString()} bytes that are not text</p> : <pre tabIndex={0}>{text}</pre>}
-      {body.cut && <p>Only the start is shown. All of it was {body.bytes.toLocaleString()} bytes.</p>}
+      {body.bytes === 0 ? <p>{tr('contentNothing')}</p> : body.text === undefined ? <p>{tr('bytesNotText', { bytes: body.bytes.toLocaleString() })}</p> : <pre tabIndex={0}>{text}</pre>}
+      {body.cut && <p>{tr('cutNote', { bytes: body.bytes.toLocaleString() })}</p>}
     </section>
   )
 }
 
-function Inside({ event }: { event: NetworkEvent }) {
+function Inside({ event, tr }: { event: NetworkEvent; tr: Translate }) {
   const [detail, setDetail] = useState<Detail | undefined>(undefined)
   const [error, setError] = useState<string | undefined>(undefined)
   const { id, at, state, status, tls = {} } = event
@@ -132,7 +174,7 @@ function Inside({ event }: { event: NetworkEvent }) {
     return () => { stop.abort() }
   }, [id, at, state, status])
   if (error && !detail) return <p className={css.inside}>{error}</p>
-  if (!detail) return <p className={css.inside}>Loading</p>
+  if (!detail) return <p className={css.inside}>{tr('loading')}</p>
   const curl = curlOf(detail)
   const copy = (): void => {
     navigator.clipboard?.writeText(curl!).then(() => {
@@ -140,61 +182,61 @@ function Inside({ event }: { event: NetworkEvent }) {
       setTimeout(() => { setCopied(false) }, 1_500)
     }, () => {})
   }
-  const agreed = TLS_ROWS.flatMap(([key, name]): [string, string][] => tls[key] ? [[name, tls[key]]] : [])
+  const agreed = TLS_ROWS.flatMap(([key, name]): [string, string][] => tls[key] ? [[tr(name), tls[key]]] : [])
   return (
     <div className={css.inside}>
       <p className={css.url}><strong>{detail.method}</strong> {detail.url}</p>
-      {curl !== undefined && <div><Button size="sm" variant="outline" onClick={copy}>{copied ? 'Copied' : 'Copy as cURL'}</Button></div>}
-      {detail.sent ? <Content title="Sent" body={detail.sent} /> : <p>Bun does not report the content of this kind of request.</p>}
-      {detail.received && <Content title="Received" body={detail.received} />}
-      <Headers title="Sent headers" rows={detail.requestHeaders} />
-      {detail.responseHeaders && <Headers title="Received headers" rows={detail.responseHeaders} />}
+      {curl !== undefined && <div><Button size="sm" variant="outline" onClick={copy}>{copied ? tr('copied') : tr('copyCurl')}</Button></div>}
+      {detail.sent ? <Content title={tr('sentTitle')} body={detail.sent} tr={tr} /> : <p>{tr('noReportContent')}</p>}
+      {detail.received && <Content title={tr('receivedTitle')} body={detail.received} tr={tr} />}
+      <Headers title={tr('sentHeaders')} rows={detail.requestHeaders} />
+      {detail.responseHeaders && <Headers title={tr('receivedHeaders')} rows={detail.responseHeaders} />}
       {agreed.length > 0 && <Headers title="TLS" rows={agreed} />}
     </div>
   )
 }
 
-function Row({ event, title, time }: { event: NetworkEvent; title: Title; time: (at: number) => string }) {
+function Row({ event, title, tr, time }: { event: NetworkEvent; title: Title; tr: Translate; time: (at: number) => string }) {
   const [open, setOpen] = useState(false)
-  const { text, tone } = outcomeOf(event)
-  const target = targetOf(event)
+  const { tone } = outcomeOf(event)
+  const target = targetOf(event, tr)
   return (
     <li className={css.row}>
       <span className={css.dot} data-tone={tone} aria-hidden="true" />
       {event.method === undefined
         ? <span className={css.name} title={target}>{target}</span>
-        : <button type="button" className={css.name} title={target} aria-expanded={open} onClick={() => { setOpen(!open) }}>{target}</button>}
-      <span className={css.outcome} data-tone={tone}>{text}</span>
+        : <Tooltip label={target} side="top" delayMs={500} onlyWhenClipped portal><button type="button" className={css.name} aria-expanded={open} onClick={() => { setOpen(!open) }}>{target}</button></Tooltip>}
+      <span className={css.outcome} data-tone={tone}>{outcomeText(event, tr)}</span>
       <span className={css.details}>
         <span>{time(event.at)}</span>
-        {!event.incoming && !event.unreported && <span className={css.owner}>{ownerOf(event, title)}</span>}
+        {!event.incoming && !event.unreported && <span className={css.owner}>{ownerText(event, tr, title)}</span>}
         <span>{event.protocol.toUpperCase()}{event.method && ` ${event.method}`}</span>
-        {event.incoming && <span>to port {event.port}</span>}
+        {event.incoming && <span>{tr('toPort', { port: event.port ?? '' })}</span>}
         {event.address !== undefined && event.address !== event.host && event.host !== undefined && <span>{event.address}</span>}
-        {event.ms !== undefined && <span>{duration(event.ms)}</span>}
-        {event.ms !== undefined && (event.sent || event.received) ? <span>{size(event.sent ?? 0)} sent, {size(event.received ?? 0)} received</span> : null}
-        {event.first && <Tag tone="neutral">new host</Tag>}
-        {event.incoming && <Tag tone="neutral">coming in</Tag>}
-        {event.unreported && <Tag tone="solid">not reported</Tag>}
+        {event.ms !== undefined && <span>{duration(event.ms, tr)}</span>}
+        {event.ms !== undefined && (event.sent || event.received) ? <span>{tr('sentReceived', { sent: size(event.sent ?? 0, tr), received: size(event.received ?? 0, tr) })}</span> : null}
+        {event.first && <Tag tone="neutral">{tr('tagNewHost')}</Tag>}
+        {event.incoming && <Tag tone="neutral">{tr('tagIncoming')}</Tag>}
+        {event.unreported && <Tag tone="solid">{tr('tagUnreported')}</Tag>}
       </span>
-      {open && <Inside event={event} />}
+      {open && <Inside event={event} tr={tr} />}
     </li>
   )
 }
 
-function Rows({ events, title, time, empty }: { events: readonly NetworkEvent[]; title: Title; time: (at: number) => string; empty: ReactNode }) {
+function Rows({ events, title, tr, time, empty }: { events: readonly NetworkEvent[]; title: Title; tr: Translate; time: (at: number) => string; empty: ReactNode }) {
   if (events.length === 0) return <p className={css.empty}>{empty}</p>
   return (
     <>
       <ul className={css.rows}>
-        {events.slice(0, MAX_ROWS).map(event => <Row key={`${event.id} ${event.at}`} event={event} title={title} time={time} />)}
+        {events.slice(0, MAX_ROWS).map(event => <Row key={`${event.id} ${event.at}`} event={event} title={title} tr={tr} time={time} />)}
       </ul>
-      {events.length > MAX_ROWS && <p className={css.note}>The latest {MAX_ROWS} of {events.length}. Use the filter to find others.</p>}
+      {events.length > MAX_ROWS && <p className={css.note}>{tr('maxRowsNote', { max: MAX_ROWS, total: events.length })}</p>}
     </>
   )
 }
 
-function LiveView({ live, filter, title }: { live: Live; filter: Filter; title: Title }) {
+function LiveView({ live, filter, title, tr }: { live: Live; filter: Filter; title: Title; tr: Translate }) {
   const [paused, setPaused] = useState<ReadonlyMap<number, NetworkEvent> | undefined>(undefined)
   const [unusualOnly, setUnusualOnly] = useState(false)
   const [failedOnly, setFailedOnly] = useState(false)
@@ -206,20 +248,20 @@ function LiveView({ live, filter, title }: { live: Live; filter: Filter; title: 
   return (
     <>
       <div className={css.bar}>
-        <span className={css.count} aria-live="off">{open.length} open, {shown.length} in all{hidden > 0 && `, ${hidden} on this computer hidden`}</span>
-        <Button size="sm" variant="outline" onClick={() => { setFailedOnly(!failedOnly) }}>{failedOnly ? 'Show all' : 'Only failed'}</Button>
-        <Button size="sm" variant="outline" onClick={() => { setUnusualOnly(!unusualOnly) }}>{unusualOnly ? 'Show all' : 'Only unusual'}</Button>
-        <Button size="sm" variant="outline" onClick={() => { setPaused(paused ? undefined : live.events) }}>{paused ? 'Resume' : 'Pause'}</Button>
+        <span className={css.count} aria-live="off">{tr('countOpen', { open: open.length, shown: shown.length })}{hidden > 0 && tr('countHidden', { hidden })}</span>
+        <Button size="sm" variant="outline" onClick={() => { setFailedOnly(!failedOnly) }}>{failedOnly ? tr('showAll') : tr('onlyFailed')}</Button>
+        <Button size="sm" variant="outline" onClick={() => { setUnusualOnly(!unusualOnly) }}>{unusualOnly ? tr('showAll') : tr('onlyUnusual')}</Button>
+        <Button size="sm" variant="outline" onClick={() => { setPaused(paused ? undefined : live.events) }}>{paused ? tr('resume') : tr('pause')}</Button>
       </div>
-      <Rows events={rows} title={title} time={clock} empty={failedOnly ? 'Nothing that failed.' : unusualOnly ? 'Nothing unusual: no new host, nobody who connected to bundsh, and nothing that Bun did not report.' : filter.text.trim() ? 'Nothing matches the filter.' : hidden > 0 ? 'Only connections on this computer so far. Tick This computer to see them.' : 'Nothing yet. Requests appear here as they happen.'} />
+      <Rows events={rows} title={title} tr={tr} time={clock} empty={failedOnly ? tr('emptyFailed') : unusualOnly ? tr('emptyUnusual') : filter.text.trim() ? tr('emptyFilter') : hidden > 0 ? tr('emptyLocal') : tr('emptyYet')} />
     </>
   )
 }
 
-function DnsView({ live, filter }: { live: Live; filter: Filter }) {
+function DnsView({ live, filter, tr }: { live: Live; filter: Filter; tr: Translate }) {
   const rows = useMemo(() => lookups([...live.events.values()].filter(event => matches(event, filter))), [live.events, filter])
-  if (rows.length === 0 && filter.text.trim()) return <p className={css.empty}>Nothing matches the filter.</p>
-  if (rows.length === 0) return <p className={css.empty}>No lookups yet{!filter.local && ', apart from those for this computer'}. A connection that is used again, or that goes through a proxy, needs none.</p>
+  if (rows.length === 0 && filter.text.trim()) return <p className={css.empty}>{tr('emptyFilter')}</p>
+  if (rows.length === 0) return <p className={css.empty}>{tr('dnsNone')}{!filter.local && tr('dnsNoneLocal')}{tr('dnsNoneHint')}</p>
   return (
     <ul className={css.rows}>
       {rows.slice(0, MAX_ROWS).map(({ name, addresses, count, failed, last, error }) => (
@@ -230,7 +272,7 @@ function DnsView({ live, filter }: { live: Live; filter: Filter }) {
           <span className={css.details}>
             <span>{clock(last)}</span>
             {addresses.map(address => <span key={address}>{address}</span>)}
-            {failed > 0 && <span>{failed} of {count} failed</span>}
+            {failed > 0 && <span>{tr('dnsFailed', { failed, count })}</span>}
           </span>
         </li>
       ))}
@@ -238,7 +280,7 @@ function DnsView({ live, filter }: { live: Live; filter: Filter }) {
   )
 }
 
-function AuditView({ status, filter, title }: { status: Status | undefined; filter: Filter; title: Title }) {
+function AuditView({ status, filter, title, tr }: { status: Status | undefined; filter: Filter; title: Title; tr: Translate }) {
   const [entries, setEntries] = useState<NetworkEvent[] | undefined>(undefined)
   const [error, setError] = useState<string | undefined>(undefined)
   const [busy, setBusy] = useState(false)
@@ -257,19 +299,21 @@ function AuditView({ status, filter, title }: { status: Status | undefined; filt
           setEntries((await response.json() as { entries: NetworkEvent[] }).entries)
           setError(undefined)
         })
-        .catch((reason: unknown) => { if (!stop.signal.aborted) setError(`Cannot read the log. ${reason instanceof Error ? reason.message : ''}`) })
+        .catch((reason: unknown) => {
+          if (!stop.signal.aborted) setError(tr('logReadError', { reason: explainError(reason instanceof Error ? reason.message : String(reason), tr) }))
+        })
     }, TYPING_MS)
     return () => {
       clearTimeout(timer)
       stop.abort()
     }
-  }, [text, local, on, asked])
+  }, [text, local, on, asked, tr])
 
   const change = (route: string, body: object): void => {
     setBusy(true)
     setError(undefined)
     send(route, body)
-      .then(() => { setAsked(count => count + 1) }, (reason: unknown) => { setError(reason instanceof Error ? reason.message : String(reason)) })
+      .then(() => { setAsked(count => count + 1) }, (reason: unknown) => { setError(explainError(reason instanceof Error ? reason.message : String(reason), tr)) })
       .finally(() => { setBusy(false) })
   }
   const shown = entries ?? []
@@ -277,36 +321,36 @@ function AuditView({ status, filter, title }: { status: Status | undefined; filt
     <>
       <div className={css.setting}>
         <div>
-          <strong>Save a log</strong>
-          <p>Writes who bundsh was connected to, and when, to a file on this computer, for 14 days.</p>
+          <strong>{tr('saveLog')}</strong>
+          <p>{tr('saveLogHint')}</p>
         </div>
-        <Switch checked={on} disabled={busy || !status} label="Save a log" onChange={(audit) => { change(SETTINGS_ROUTE, { audit }) }} />
+        <Switch checked={on} disabled={busy || !status} label={tr('saveLog')} onChange={(audit) => { change(SETTINGS_ROUTE, { audit }) }} />
       </div>
       {on && (
         <div className={css.setting}>
           <div>
-            <strong>Save what is inside, too</strong>
-            <p>Your messages, code and the answers are then in these files. Known keys and tokens are masked, but a secret in the middle of a text is not.</p>
+            <strong>{tr('saveInside')}</strong>
+            <p>{tr('saveInsideHint')}</p>
           </div>
-          <Switch checked={status?.content ?? false} disabled={busy} label="Save what is inside" onChange={(content) => { change(SETTINGS_ROUTE, { content }) }} />
+          <Switch checked={status?.content ?? false} disabled={busy} label={tr('saveInsideSwitch')} onChange={(content) => { change(SETTINGS_ROUTE, { content }) }} />
         </div>
       )}
-      {status?.auditError && <p className={css.error} role="alert">The log cannot be written: {status.auditError}. bundsh tries again with the next connection.</p>}
+      {status?.auditError && <p className={css.error} role="alert">{tr('auditWriteError', { error: status.auditError })}</p>}
       {error && <p className={css.error} role="alert">{error}</p>}
       <div className={css.bar}>
-        <span className={css.count}>{entries ? `${shown.length} saved` : 'Loading'}{!filter.local && ', without those on this computer'}</span>
-        <Button size="sm" variant="outline" onClick={() => { setAsked(asked + 1) }}>Refresh</Button>
-        <a className={css.link} href={`${AUDIT_ROUTE}?${query({ text, local, export: '1' })}`} download>Export</a>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => { setAsking(true) }}>Clear</Button>
+        <span className={css.count}>{entries ? tr('countSaved', { count: shown.length }) : tr('loading')}{!filter.local && tr('withoutLocal')}</span>
+        <Button size="sm" variant="outline" onClick={() => { setAsked(asked + 1) }}>{tr('refresh')}</Button>
+        <a className={css.link} href={`${AUDIT_ROUTE}?${query({ text, local, export: '1' })}`} download>{tr('export')}</a>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => { setAsking(true) }}>{tr('clear')}</Button>
       </div>
-      {entries && <Rows events={shown} title={title} time={dateAndClock} empty={on ? 'Nothing saved that matches yet.' : 'The log is off and has nothing that matches.'} />}
+      {entries && <Rows events={shown} title={title} tr={tr} time={dateAndClock} empty={on ? tr('emptyAuditOn') : tr('emptyAuditOff')} />}
       <Modal
-        open={asking} onClose={() => { setAsking(false) }} title="Delete the log?" closeLabel="Close" tone="warning"
-        description="This deletes the saved connections of all sessions, with what was inside them. It cannot be undone."
+        open={asking} onClose={() => { setAsking(false) }} title={tr('modalTitle')} closeLabel={tr('close')} tone="warning"
+        description={tr('modalDescription')}
         footer={(
           <>
-            <Button variant="outline" onClick={() => { setAsking(false) }}>Cancel</Button>
-            <Button variant="primary" onClick={() => { setAsking(false); change(CLEAR_ROUTE, {}) }}>Delete</Button>
+            <Button variant="outline" onClick={() => { setAsking(false) }}>{tr('cancel')}</Button>
+            <Button variant="primary" onClick={() => { setAsking(false); change(CLEAR_ROUTE, {}) }}>{tr('delete')}</Button>
           </>
         )}
       />
@@ -314,23 +358,23 @@ function AuditView({ status, filter, title }: { status: Status | undefined; filt
   )
 }
 
-function Limits({ status }: { status: Status | undefined }) {
+function Limits({ status, tr }: { status: Status | undefined; tr: Translate }) {
   return (
     <details className={css.limits}>
-      <summary>What this cannot see</summary>
+      <summary>{tr('limitsSummary')}</summary>
       <ul>
-        <li>Only bundsh itself is watched. Programs that it starts, such as shell commands, MCP servers and the agent's browser, make connections of their own that are not shown.</li>
+        <li>{tr('limitsBundsh')}</li>
         {status?.sockets === false
-          ? <li>On this system, bundsh cannot check for connections that Bun did not report, or see who connected to it.</li>
-          : <li>The system's own list is compared once a second. A shorter connection that Bun did not report can be missed.</li>}
-        <li>"New host" means since bundsh started, or since the log began if it is on.</li>
-        <li>The content of WebSockets and of a few requests made in another way is not shown.</li>
+          ? <li>{tr('limitsNoSockets')}</li>
+          : <li>{tr('limitsSockets')}</li>}
+        <li>{tr('limitsNewHost')}</li>
+        <li>{tr('limitsWebsockets')}</li>
       </ul>
     </details>
   )
 }
 
-function NetworkPage({ title }: { title: Title }) {
+function NetworkPage({ title, tr }: { title: Title; tr: Translate }) {
   const id = useId()
   const live = useLive()
   const [view, setView] = useState<View>('live')
@@ -341,34 +385,35 @@ function NetworkPage({ title }: { title: Title }) {
   return (
     <div className={css.page}>
       <SegmentedControl
-        id={id} value={view} onChange={setView} label="Network"
-        options={[{ value: 'live', label: 'Live' }, { value: 'dns', label: 'DNS' }, { value: 'audit', label: 'Audit' }]}
+        id={id} value={view} onChange={setView} label={tr('nav')}
+        options={[{ value: 'live', label: tr('tabLive') }, { value: 'dns', label: tr('tabDns') }, { value: 'audit', label: tr('tabAudit') }]}
       />
       <div className={css.filter}>
-        <Input value={text} onChange={(event) => { setText(event.target.value) }} placeholder="Filter by host or address" aria-label="Filter" />
-        <label><input type="checkbox" checked={local} onChange={(event) => { setLocal(event.target.checked) }} /> This computer</label>
+        <Input value={text} onChange={(event) => { setText(event.target.value) }} placeholder={tr('filterPlaceholder')} aria-label={tr('filterLabel')} />
+        <label><input type="checkbox" checked={local} onChange={(event) => { setLocal(event.target.checked) }} /> {tr('thisComputer')}</label>
       </div>
-      {status && !live.connected && <p className={css.error} role="status">Not connected to bundsh. Trying again.</p>}
-      {status?.socketsError && <p className={css.error} role="alert">The system's list of connections cannot be read: {status.socketsError}.</p>}
+      <div role="status" style={{ display: 'contents' }}>{status && !live.connected && <p className={css.error}>{tr('notConnected')}</p>}</div>
+      {status?.socketsError && <p className={css.error} role="alert">{tr('socketsError', { error: status.socketsError })}</p>}
       <div id={`${id}-${view}-panel`} role="tabpanel" aria-labelledby={`${id}-${view}`} className={css.panel}>
-        {view === 'live' && <LiveView live={live} filter={filter} title={title} />}
-        {view === 'dns' && <DnsView live={live} filter={filter} />}
-        {view === 'audit' && <AuditView status={status} filter={filter} title={title} />}
+        {view === 'live' && <LiveView live={live} filter={filter} title={title} tr={tr} />}
+        {view === 'dns' && <DnsView live={live} filter={filter} tr={tr} />}
+        {view === 'audit' && <AuditView status={status} filter={filter} title={title} tr={tr} />}
       </div>
-      <Limits status={status} />
+      <Limits status={status} tr={tr} />
     </div>
   )
 }
 
 /** In the place of the chat: everything. */
-export function AllNetwork({ useSessions }: PropsRuntime<'main'>) {
+export function AllNetwork({ useSessions, t }: PropsRuntime<'main'> & PropsLocale<'bundsh-network'> & Partial<NetworkPageInjected>) {
   const byId = useSessions(state => state.byId) as Readonly<Record<string, { displayTitle: string } | undefined>>
+  const tr = useMemo(() => trOf(t), [t])
   return (
     <div className={css.main}>
       <div className={css.column}>
-        <h1>Network</h1>
-        <p className={css.intro}>What bundsh itself sends and receives. Click a request to look inside.</p>
-        <NetworkPage title={id => byId[id]?.displayTitle} />
+        <h1>{tr('title')}</h1>
+        <p className={css.intro}>{tr('intro')}</p>
+        <NetworkPage title={id => byId[id]?.displayTitle} tr={tr} />
       </div>
     </div>
   )

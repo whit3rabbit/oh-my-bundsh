@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync }
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import upstream from '../upstream.json' with { type: 'json' }
+import { t } from './locale.ts'
 
 export interface Asset { asset: string; sha256: string }
 export interface InstallOptions {
@@ -40,7 +41,15 @@ export function packagedEngine(from = import.meta.dir): string | undefined {
 export function findEngine(home: string): string | undefined {
   const override = process.env.BUNDSH_DSH_BIN?.trim()
   if (override) {
-    if (!existsSync(override)) throw new Error(`BUNDSH_DSH_BIN names a missing file: ${resolve(override)}`)
+    if (!existsSync(override)) throw new Error(t(`BUNDSH_DSH_BIN names a missing file: ${resolve(override)}`, {
+      zh: `BUNDSH_DSH_BIN 指向的文件不存在：${resolve(override)}`,
+      ja: `BUNDSH_DSH_BIN が指すファイルがありません：${resolve(override)}`,
+      es: `BUNDSH_DSH_BIN apunta a un archivo que no existe: ${resolve(override)}`,
+      fr: `BUNDSH_DSH_BIN désigne un fichier qui n’existe pas : ${resolve(override)}`,
+      de: `BUNDSH_DSH_BIN nennt eine Datei, die es nicht gibt: ${resolve(override)}`,
+      ru: `BUNDSH_DSH_BIN указывает на файл, которого нет: ${resolve(override)}`,
+      pt: `BUNDSH_DSH_BIN aponta para um arquivo que não existe: ${resolve(override)}`,
+    }))
     return resolve(override)
   }
   return packagedEngine() ?? installedEngine(home)
@@ -61,14 +70,30 @@ export function hasOtherEngine(home: string): boolean {
 function pinnedAsset(): Asset {
   const key = `${process.platform}-${process.arch}`
   const asset = (upstream.platforms as Record<string, Asset | undefined>)[key]
-  if (!asset) throw new Error(`dsh-bun ${upstream.tag} has no download for ${key}`)
+  if (!asset) throw new Error(t(`dsh-bun ${upstream.tag} has no download for ${key}`, {
+    zh: `dsh-bun ${upstream.tag} 没有适用于 ${key} 的下载`,
+    ja: `dsh-bun ${upstream.tag} には ${key} 用のダウンロードがありません`,
+    es: `dsh-bun ${upstream.tag} no tiene descarga para ${key}`,
+    fr: `dsh-bun ${upstream.tag} n’a pas de téléchargement pour ${key}`,
+    de: `dsh-bun ${upstream.tag} hat keinen Download für ${key}`,
+    ru: `у dsh-bun ${upstream.tag} нет загрузки для ${key}`,
+    pt: `o dsh-bun ${upstream.tag} não tem download para ${key}`,
+  }))
   return asset
 }
 
 /** Download one file. Throws, and leaves the deletion to the caller, unless its hash matches. */
 export async function download(url: string, sha256: string, target: string, { signal, onProgress }: InstallOptions): Promise<void> {
   const response = await fetch(url, { signal })
-  if (!response.ok || !response.body) throw new Error(`${url} answered HTTP ${response.status}`)
+  if (!response.ok || !response.body) throw new Error(t(`${url} answered HTTP ${response.status}`, {
+    zh: `${url} 返回了 HTTP ${response.status}`,
+    ja: `${url} が HTTP ${response.status} を返しました`,
+    es: `${url} respondió HTTP ${response.status}`,
+    fr: `${url} a répondu HTTP ${response.status}`,
+    de: `${url} antwortete mit HTTP ${response.status}`,
+    ru: `${url} ответил HTTP ${response.status}`,
+    pt: `${url} respondeu HTTP ${response.status}`,
+  }))
   const total = Number(response.headers.get('content-length')) || undefined
   const hash = createHash('sha256')
   const writer = Bun.file(target).writer()
@@ -86,7 +111,15 @@ export async function download(url: string, sha256: string, target: string, { si
     await writer.end()
   }
   const actual = hash.digest('hex')
-  if (actual !== sha256) throw new Error(`${url} has SHA-256 ${actual}, expected ${sha256}`)
+  if (actual !== sha256) throw new Error(t(`${url} has SHA-256 ${actual}, expected ${sha256}`, {
+    zh: `${url} 的 SHA-256 是 ${actual}，应为 ${sha256}`,
+    ja: `${url} の SHA-256 は ${actual} ですが、${sha256} のはずです`,
+    es: `${url} tiene el SHA-256 ${actual}, se esperaba ${sha256}`,
+    fr: `${url} a pour SHA-256 ${actual}, attendu : ${sha256}`,
+    de: `${url} hat den SHA-256 ${actual}, erwartet wurde ${sha256}`,
+    ru: `у ${url} SHA-256 ${actual}, ожидался ${sha256}`,
+    pt: `${url} tem o SHA-256 ${actual}, esperado: ${sha256}`,
+  }))
 }
 
 /**
@@ -114,7 +147,15 @@ export async function installEngine(home: string, options: InstallOptions = {}):
     await download(`${options.baseUrl ?? releaseUrl}/${asset}`, sha256, archive, options)
     await new Bun.Archive(Bun.file(archive)).extract(partial)
     for (const name of [`dsh${exe}`, `rg${exe}`]) {
-      if (!existsSync(join(partial, name))) throw new Error(`${asset} lacks ${name}`)
+      if (!existsSync(join(partial, name))) throw new Error(t(`${asset} lacks ${name}`, {
+        zh: `${asset} 中缺少 ${name}`,
+        ja: `${asset} に ${name} がありません`,
+        es: `en ${asset} falta ${name}`,
+        fr: `il manque ${name} dans ${asset}`,
+        de: `in ${asset} fehlt ${name}`,
+        ru: `в ${asset} нет ${name}`,
+        pt: `falta ${name} em ${asset}`,
+      }))
     }
     writeAnchor(partial)
     // Another setup may have finished meanwhile. Otherwise only an incomplete engine of this release can be here.

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Git & Forges",
+    "description": "Fügt „Einstellungen > Git“ hinzu: für Identität, Ordnerprofile, SSH-Schlüssel, Token und Git-Arbeitsbäume sowie für Pull Requests und Merge Requests auf GitHub, GitLab und Gitea."
+  }
+}

@@ -1,7 +1,7 @@
 {
   "id": "otto",
   "displayName": "Otto",
-  "description": "A brown owl with enormous eyes and two ear tufts, built for the hours you are actually working. Flaps and hoots, then goes back to staring.",
+  "description": "A brown owl with enormous eyes and two ear tufts, built for the hours you are actually working. Flaps when you move it, then goes back to staring.",
   "spriteVersionNumber": 1,
   "spritesheetPath": "spritesheet.webp",
   "author": "devkancheti4-design",

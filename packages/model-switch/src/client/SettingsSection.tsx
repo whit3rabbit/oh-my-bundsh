@@ -16,7 +16,20 @@ import css from './styles.module.css'
 export interface SettingsInjected {
   store: ConfigStore
   access: ModelCatalogAccess
-  t: (key: LocaleKey) => string
+  t: (key: LocaleKey, params?: Record<string, string>) => string
+}
+
+const REASONS: Readonly<Record<string, LocaleKey>> = {
+  'settings are not loaded': 'errNotLoaded',
+  'host settings are read-only': 'errReadOnly',
+  'invalid main model selection': 'errSelection',
+}
+const NO_NAMESPACE = 'settings namespace not found: '
+
+/** `ConfigStore` throws English, which also goes to the log. What the engine said stays as it came. */
+function reasonText(reason: string, t: SettingsInjected['t']): string {
+  if (reason.startsWith(NO_NAMESPACE)) return t('errNamespace', { ns: reason.slice(NO_NAMESPACE.length) })
+  return Object.hasOwn(REASONS, reason) ? t(REASONS[reason]!) : reason
 }
 
 export type SettingsSectionProps = PropsRuntime<'settings.section'> & Partial<SettingsInjected>
@@ -29,7 +42,7 @@ function RouteBlock(props: {
   onChange: (next: RouteSwitchConfig) => void
   sessionId: SessionId | undefined
   access: ModelCatalogAccess
-  t: (key: LocaleKey) => string
+  t: (key: LocaleKey, params?: Record<string, string>) => string
   busy: boolean
 }) {
   const { title, hint, defaultLabel, route, onChange, sessionId, access, t, busy } = props
@@ -69,6 +82,7 @@ function RouteBlock(props: {
             disabled={busy}
             t={t}
             placement="bottom"
+            purpose={title}
             onChange={(selection: ModelSelectionConfig) => {
               onChange({ mode: 'custom', selection })
             }}
@@ -145,7 +159,7 @@ export function SettingsSection(props: SettingsSectionProps) {
       <p className={css.intro}>{t('intro')}</p>
       {error !== null || snap.error !== null ? (
         <p className={css.error} role="alert">
-          {t('saveError')}: {snap.error === 'unavailable' ? t('unavailable') : (error ?? snap.error)}
+          {t('saveError', { reason: snap.error === 'unavailable' ? t('unavailable') : reasonText(error ?? snap.error ?? '', t) })}
         </p>
       ) : null}
 
@@ -161,6 +175,7 @@ export function SettingsSection(props: SettingsSectionProps) {
               disabled={disabled}
               t={t}
               placement="bottom"
+              purpose={t('mainTitle')}
               onChange={(selection) => { runWrite(store.saveMainDefault(selection)) }}
             />
           </div>

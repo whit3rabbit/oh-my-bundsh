@@ -77,9 +77,9 @@ test('the engine lists and serves the pets on this computer, and no other file',
 
 test('Petdex is asked only while it is connected, and what it sends is not trusted', async () => {
   const good = readFileSync(sheetOf('otto'))
-  const preview = Buffer.from(good)
-  // The size in the header of a lossless WebP: 1152x208.
-  preview.writeUInt32LE((1152 - 1 | 208 - 1 << 14 | preview.readUInt32LE(21) & 0xF0000000) >>> 0, 21)
+  // The header of a lossless WebP of 1152x208. The bundled sheets are lossy, so they do not cover this format.
+  const preview = Buffer.concat([Buffer.from('RIFF0000WEBPVP8L0000/', 'latin1'), Buffer.alloc(64)])
+  preview.writeUInt32LE(1152 - 1 | 208 - 1 << 14, 21)
   const asked: string[] = []
   const other = Bun.serve({ port: 0, fetch: ({ url }) => { asked.push(`other ${url}`); return new Response(good) } })
   const petdex = Bun.serve({
@@ -301,7 +301,7 @@ describe('the pets that come with it', () => {
     for (const id of bundled) {
       const pet = JSON.parse(readFileSync(join(root, 'pets', id, 'pet.json'), 'utf8')) as Record<string, string>
       expect(pet.id).toBe(id)
-      if (id === 'whale') {
+      if (id === 'whale' || id === 'fire-goat' || id === 'neko-princess') {
         expect(pet.license).toBe('MIT')
         continue
       }
@@ -317,7 +317,7 @@ describe('the pets that come with it', () => {
 
   test('it stays small', () => {
     expect(statSync(join(root, 'client.js')).size).toBeLessThan(43_000)
-    expect(bundled.reduce((sum, id) => sum + statSync(sheetOf(id)).size, 0)).toBeLessThan(4_500_000)
+    expect(bundled.reduce((sum, id) => sum + statSync(sheetOf(id)).size, 0)).toBeLessThan(5_000_000)
   })
 })
 
@@ -579,6 +579,20 @@ describe('in the page', () => {
     expect(opened).toEqual(['a'])
   })
 
+  test('the arrow keys move it too, and not past the edge', async () => {
+    await settled({ right: 30, bottom: 200 })
+    const press = (key: string, more = {}): boolean => pet().dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more }))
+    expect(press('ArrowLeft')).toBe(false)
+    press('ArrowUp')
+    expect([pet().style.right, pet().style.bottom]).toEqual(['54px', '224px'])
+    for (let times = 0; times < 5; times++) press('ArrowRight')
+    press('ArrowDown')
+    expect(JSON.parse(window.localStorage.getItem('bundsh-pet')!)).toMatchObject({ right: 0, bottom: 200 })
+    // These belong to the browser.
+    expect(press('ArrowLeft', { altKey: true })).toBe(true)
+    expect(pet().style.right).toBe('0px')
+  })
+
   test('it starts beside the message box, or above it when there is no room', async () => {
     await settled()
     // The window of jsdom is 1024 pixels wide.
@@ -668,7 +682,7 @@ describe('the settings page', () => {
 
   const text = (): string => window.document.body.textContent!
   const button = (label: string): HTMLButtonElement | undefined => [...window.document.querySelectorAll('button')].find(item => (item.getAttribute('aria-label') ?? item.textContent) === label)
-  const stored = (): { pet: string } => JSON.parse(window.localStorage.getItem('bundsh-pet') ?? '{}')
+  const stored = (): { pet: string; right?: number; bottom?: number } => JSON.parse(window.localStorage.getItem('bundsh-pet') ?? '{}')
   async function until(find: () => unknown): Promise<void> {
     for (let tries = 0; tries < 200 && !find(); tries++) await Bun.sleep(5)
     expect(find()).toBeTruthy()
@@ -830,6 +844,19 @@ describe('the settings page', () => {
     expect(window.document.querySelector('[role=alert]')).toBeNull()
   })
 
+  test('its corner can be chosen', async () => {
+    const place = (): HTMLSelectElement => window.document.querySelector('#bundsh-pet-place')!
+    await until(() => place() !== null)
+    expect([place().value, place().labels![0]!.textContent]).toEqual(['bottomRight', 'Place'])
+    expect([...place().options].map(({ text }) => text)).toEqual(['Bottom right', 'Bottom left', 'Top right', 'Top left'])
+    for (const name of ['topLeft', 'bottomRight']) {
+      place().value = name
+      place().dispatchEvent(new window.Event('change', { bubbles: true }))
+      await until(() => place().value === name && (name === 'topLeft') === (stored().bottom !== undefined))
+    }
+    expect(stored().right).toBeUndefined()
+  })
+
   test('answering approvals can be switched off', async () => {
     const label = 'Answer approvals from the pet'
     expect(button(label)!.getAttribute('aria-checked')).toBe('true')
@@ -969,8 +996,13 @@ describe('beside the pet', () => {
   test.each([['Allow once', 'allowed-once'], ['Reject', 'rejected']])('%s answers the request, once', async (label, expected) => {
     await start()
     expect(panel()).toBeNull()
+    // There before it has something to say, or a screen reader would miss the first request.
+    const status = window.document.querySelector('.bundsh-pet-status[role=status]')!
+    expect(status.textContent).toBe('')
     const { pending, outcome } = request('a')
     await become({ a: { pendingInteraction: pending } })
+    expect(window.document.querySelector('.bundsh-pet-status')).toBe(status as HTMLElement)
+    expect(status.textContent).toBe('Fix the cart needs you')
     expect(panel()!.textContent).toContain('Fix the cart')
     expect(panel()!.textContent).toContain('It wants out')
     expect(panel()!.textContent).toContain('npm test')

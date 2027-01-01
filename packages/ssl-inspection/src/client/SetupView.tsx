@@ -1,40 +1,25 @@
 /** How programs and browsers use the proxy, and the certificate that they have to trust. */
 import { useState } from 'react'
-import { Button, Input, Modal, SegmentedControl, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Input, Modal, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { CA_ROUTE, CERTIFICATE_ROUTE, SETTINGS_ROUTE, type State } from '../shared.ts'
-import { parseHosts, setVariables, trustCommands, type Shell } from '../view.ts'
+import { browserCommand, parseHosts, setVariables, trustCommands } from '../view.ts'
+import { Command } from './Command.tsx'
 import css from './InspectionPage.module.css'
+import type { Key } from './locales.ts'
+import { ShellControl, type ShellChoice } from './StartView.tsx'
 import type { Inspection } from './useInspection.ts'
 
-function Command({ title, text }: { title: string; text: string }) {
-  const [copied, setCopied] = useState(false)
-  const copy = (): void => {
-    navigator.clipboard?.writeText(text).then(() => {
-      setCopied(true)
-      setTimeout(() => { setCopied(false) }, 1_500)
-    }, () => {})
-  }
-  return (
-    <section>
-      <div className={css.bar}>
-        <h3 className={css.grow}>{title}</h3>
-        <Button size="sm" variant="outline" aria-label={`Copy: ${title}`} onClick={copy}>{copied ? 'Copied' : 'Copy'}</Button>
-      </div>
-      <pre tabIndex={0}>{text}</pre>
-    </section>
-  )
-}
+type Translate = (key: Key, params?: Record<string, string | number>) => string
 
 type Question = 'replace' | 'delete' | 'memory'
 
-const QUESTIONS: Record<Question, { title: string; text: string; yes: string }> = {
-  replace: { title: 'Replace the certificate?', text: 'Programs and browsers that trust the present one refuse the new one until you set them up again. The password changes, too.', yes: 'Replace' },
-  delete: { title: 'Delete the certificate?', text: 'This stops the proxy and deletes the key. The next start makes a new one.', yes: 'Delete' },
-  memory: { title: 'Keep the key only in memory?', text: 'This deletes the saved key and password and makes new ones, which are gone when bundsh stops.', yes: 'Delete the saved key' },
+const QUESTIONS: Record<Question, { title: Key; text: Key; yes: Key }> = {
+  replace: { title: 'qReplaceTitle', text: 'qReplaceText', yes: 'qReplaceYes' },
+  delete: { title: 'qDeleteTitle', text: 'qDeleteText', yes: 'qDeleteYes' },
+  memory: { title: 'qMemoryTitle', text: 'qMemoryText', yes: 'qMemoryYes' },
 }
 
-export function SetupView({ state, busy, send }: { state: State } & Pick<Inspection, 'busy' | 'send'>) {
-  const [shell, setShell] = useState<Shell>('posix')
+export function SetupView({ state, busy, send, shell, setShell, tr }: { state: State } & Pick<Inspection, 'busy' | 'send'> & ShellChoice & { tr: Translate }) {
   const [port, setPort] = useState(String(state.wantedPort || ''))
   const passed = state.passthrough.join('\n')
   // Requests can add to the list, too, but this view does not exist then, so it starts right each time.
@@ -54,90 +39,90 @@ export function SetupView({ state, busy, send }: { state: State } & Pick<Inspect
       {env
         ? (
             <div className={css.inside}>
-              <p>Run these in a terminal, then start the program there. They are valid only in that terminal. They hold the password of the proxy, so do not share them.</p>
-              <SegmentedControl id="bundsh-ssl-shell" value={shell} onChange={setShell} label="Shell" options={[{ value: 'posix', label: 'bash and zsh' }, { value: 'fish', label: 'fish' }, { value: 'powershell', label: 'PowerShell' }]} />
-              <div id={`bundsh-ssl-shell-${shell}-panel`} role="tabpanel" aria-labelledby={`bundsh-ssl-shell-${shell}`}><Command title="For a program" text={setVariables(env, shell)} /></div>
-              {browserFlags !== undefined && <Command title="For Chrome or Chromium, with a profile of its own (add --user-data-dir)" text={browserFlags} />}
-              {login && <p>The browser then asks for a name and a password: <code>{login.user}</code> and <code>{login.password}</code></p>}
+              <p>{tr('setupIntro')}</p>
+              <ShellControl name="bundsh-ssl-shell" shell={shell} setShell={setShell} tr={tr} />
+              <div id={`bundsh-ssl-shell-${shell}-panel`} role="tabpanel" aria-labelledby={`bundsh-ssl-shell-${shell}`}><Command title={tr('forProgram')} text={setVariables(env, shell)} tr={tr} /></div>
+              {browserFlags !== undefined && <Command title={tr('forBrowser')} text={browserCommand(browserFlags, state.platform, shell)} tr={tr} />}
+              {login && <p>{tr('loginNote')}<code>{login.user}</code>{tr('loginAnd')}<code>{login.password}</code></p>}
             </div>
           )
-        : <p className={css.empty}>Turn the proxy on to see how a program uses it.</p>}
+        : <p className={css.empty}>{tr('emptySetup')}</p>}
 
       <div className={css.setting}>
         <div>
-          <strong>Save the certificate</strong>
-          <p>So that programs that trust it still do after a restart. Its key and the password of the proxy are then in files, which every program of yours can read, and also an agent with only reading rights. If your system trusts the certificate, whoever has the key can pretend to be any website to you.</p>
+          <strong>{tr('saveCert')}</strong>
+          <p>{tr('saveCertHint')}</p>
         </div>
-        <Switch checked={state.mode === 'saved'} disabled={busy} label="Save the certificate" onChange={(on) => { if (on) void send(SETTINGS_ROUTE, { mode: 'saved' }); else setQuestion('memory') }} />
+        <Switch checked={state.mode === 'saved'} disabled={busy} label={tr('saveCert')} onChange={(on) => { if (on) void send(SETTINGS_ROUTE, { mode: 'saved' }); else setQuestion('memory') }} />
       </div>
       <div className={css.setting}>
         <div>
-          <strong>Start with bundsh</strong>
-          <p>Turns the proxy on each time bundsh starts.</p>
+          <strong>{tr('autoStart')}</strong>
+          <p>{tr(state.mode === 'saved' ? 'autoStartHint' : 'autoStartMemory')}</p>
         </div>
-        <Switch checked={state.autoStart} disabled={busy} label="Start with bundsh" onChange={(autoStart) => { void send(SETTINGS_ROUTE, { autoStart }) }} />
+        <Switch checked={state.autoStart} disabled={busy} label={tr('autoStart')} onChange={(autoStart) => { void send(SETTINGS_ROUTE, { autoStart }) }} />
       </div>
       <form className={css.setting} onSubmit={(event) => { event.preventDefault(); void send(SETTINGS_ROUTE, { port: wantedPort }) }}>
         <div>
-          <strong>Port</strong>
-          <p>Empty for any free one.</p>
+          <strong>{tr('portTitle')}</strong>
+          <p>{tr('portHint')}</p>
         </div>
         <div className={css.bar}>
-          <Input className={css.method!} value={port} inputMode="numeric" placeholder="Any" aria-label="Port" onChange={(event) => { setPort(event.target.value) }} />
-          <Button size="sm" variant="outline" type="submit" disabled={busy || wantedPort === state.wantedPort}>Save</Button>
+          <Input className={css.method!} value={port} inputMode="numeric" placeholder={tr('portPlaceholder')} aria-label={tr('portAria')} onChange={(event) => { setPort(event.target.value) }} />
+          <Button size="sm" variant="outline" type="submit" disabled={busy || wantedPort === state.wantedPort}>{tr('save')}</Button>
         </div>
       </form>
       <form className={css.inside} onSubmit={(event) => { event.preventDefault(); void send(SETTINGS_ROUTE, { passthrough: parseHosts(hosts) }) }}>
         <section>
-          <h3>Hosts that are not opened up</h3>
-          <p>One on each line, such as bank.example or *.bank.example. Their connections pass as they are, and you see only the host and how much was sent.</p>
+          <h3>{tr('hostsTitle')}</h3>
+          <p>{tr('hostsHint')}</p>
         </section>
-        <textarea className={css.text} rows={3} value={hosts} aria-label="Hosts that are not opened up" spellCheck={false} onChange={(event) => { setHosts(event.target.value) }} />
-        <div className={css.bar}><Button size="sm" variant="outline" type="submit" disabled={busy || parseHosts(hosts).join('\n') === passed}>Save</Button></div>
+        <textarea className={css.text} rows={3} value={hosts} aria-label={tr('hostsTitle')} spellCheck={false} onChange={(event) => { setHosts(event.target.value) }} />
+        <div className={css.bar}><Button size="sm" variant="outline" type="submit" disabled={busy || parseHosts(hosts).join('\n') === passed}>{tr('save')}</Button></div>
       </form>
 
       {ca && (
         <div className={css.inside}>
           <section>
-            <h3>Certificate</h3>
+            <h3>{tr('certTitle')}</h3>
             <dl className={css.pairs}>
-              <div><dt>Name</dt><dd>{ca.subject.split('\n').join(', ')}</dd></div>
+              <div><dt>{tr('certName')}</dt><dd>{ca.subject.split('\n').join(', ')}</dd></div>
               <div><dt>SHA-256</dt><dd>{ca.fingerprint}</dd></div>
-              <div><dt>Valid until</dt><dd>{new Date(ca.notAfter).toLocaleDateString()}</dd></div>
-              <div><dt>File</dt><dd>{ca.certificatePath}</dd></div>
+              <div><dt>{tr('certValidUntil')}</dt><dd>{new Date(ca.notAfter).toLocaleDateString()}</dd></div>
+              <div><dt>{tr('certFile')}</dt><dd>{ca.certificatePath}</dd></div>
             </dl>
           </section>
           <div className={css.bar}>
-            <a className={css.link} href={CERTIFICATE_ROUTE} download>Download</a>
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => { setQuestion('replace') }}>Replace</Button>
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => { setQuestion('delete') }}>Delete</Button>
+            <a className={css.link} href={CERTIFICATE_ROUTE} download>{tr('download')}</a>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => { setQuestion('replace') }}>{tr('replace')}</Button>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => { setQuestion('delete') }}>{tr('delete')}</Button>
           </div>
           {commands && (
             <details className={css.limits}>
-              <summary>Trust it in the whole system</summary>
-              <p>Only for programs that ignore the variables. bundsh never does this by itself. Undo it when you are done.</p>
-              <Command title="macOS" text={commands.mac} />
-              <Command title="macOS, undo" text={commands.macUndo} />
-              <Command title="Debian and Ubuntu" text={commands.linux} />
-              <Command title="Debian and Ubuntu, undo" text={commands.linuxUndo} />
+              <summary>{tr('trustSummary')}</summary>
+              <p>{tr('trustHint')}</p>
+              <Command title={tr('mac')} text={commands.mac} tr={tr} />
+              <Command title={tr('macUndo')} text={commands.macUndo} tr={tr} />
+              <Command title={tr('linux')} text={commands.linux} tr={tr} />
+              <Command title={tr('linuxUndo')} text={commands.linuxUndo} tr={tr} />
             </details>
           )}
         </div>
       )}
       <Modal
-        open={asked !== undefined} onClose={() => { setQuestion(undefined) }} title={asked?.title ?? ''} closeLabel="Close" tone="warning" description={asked?.text ?? ''}
+        open={asked !== undefined} onClose={() => { setQuestion(undefined) }} title={asked === undefined ? '' : tr(asked.title)} closeLabel={tr('close')} tone="warning" description={asked === undefined ? '' : tr(asked.text)}
         footer={(
           <>
-            <Button variant="outline" onClick={() => { setQuestion(undefined) }}>Cancel</Button>
-            <Button variant="primary" onClick={confirm}>{asked?.yes}</Button>
+            <Button variant="outline" onClick={() => { setQuestion(undefined) }}>{tr('cancel')}</Button>
+            <Button variant="primary" onClick={confirm}>{asked === undefined ? '' : tr(asked.yes)}</Button>
           </>
         )}
       >
         {commands && (
           <div className={css.dialog}>
-            <p>If your system trusts the present certificate, take that back first. bundsh cannot do it for you.</p>
-            <Command title="macOS" text={commands.macUndo} />
-            <Command title="Debian and Ubuntu" text={commands.linuxUndo} />
+            <p>{tr('trustWarning')}</p>
+            <Command title={tr('mac')} text={commands.macUndo} tr={tr} />
+            <Command title={tr('linux')} text={commands.linuxUndo} tr={tr} />
           </div>
         )}
       </Modal>

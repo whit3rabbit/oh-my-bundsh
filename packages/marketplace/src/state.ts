@@ -14,6 +14,8 @@ export interface PluginRecord {
   enabled: boolean
   /** The digest whose MCP servers and hooks the user allowed. */
   approved?: string
+  /** The digest whose MCP servers the user allowed only in the Linux VM. Apart from `approved`, which an older bundsh would take as leave to run them here. */
+  approvedVm?: string
   extras: Extras
   installed: string
 }
@@ -27,6 +29,13 @@ export interface SkillRecord {
   digest: string
 }
 
+/** Where the programs of a plugin with this digest may run, if at all. */
+export const allowedIn = (record: Pick<PluginRecord, 'approved' | 'approvedVm'> | undefined, digest: string): 'here' | 'vm' | undefined =>
+  record?.approved === digest ? 'here' : record?.approvedVm === digest ? 'vm' : undefined
+
+/** What of a project's own MCP servers and hooks may run. `vm`: the servers, and only in the Linux VM. */
+export type ProjectChoice = 'all' | 'servers' | 'hooks' | 'vm' | 'none'
+
 export interface State {
   version: 1
   marketplaces: Record<string, MarketplaceRecord>
@@ -34,6 +43,8 @@ export interface State {
   plugins: Record<string, PluginRecord>
   /** By name, those that /skills add put into <home>/skills. */
   skills: Record<string, SkillRecord>
+  /** By folder. Counts only for the servers and hooks with this digest. */
+  projects: Record<string, { digest: string; choice: ProjectChoice }>
   /** Names that no agent may see. */
   disabledSkills: string[]
 }
@@ -54,10 +65,10 @@ export class Store {
   read(): State {
     // Without a prototype, a plugin named "constructor" is not there until it is installed.
     const table = <T>(value?: Record<string, T>): Record<string, T> => Object.assign(Object.create(null) as Record<string, T>, value)
-    if (!existsSync(this.file)) return { version: 1, marketplaces: table(), plugins: table(), skills: table(), disabledSkills: [] }
+    if (!existsSync(this.file)) return { version: 1, marketplaces: table(), plugins: table(), skills: table(), projects: table(), disabledSkills: [] }
     const state = JSON.parse(readFileSync(this.file, 'utf8')) as State
     if (state.version !== 1) throw new Error(`${this.file} is from another version of bundsh.`)
-    return { version: 1, marketplaces: table(state.marketplaces), plugins: table(state.plugins), skills: table(state.skills), disabledSkills: [...state.disabledSkills] }
+    return { version: 1, marketplaces: table(state.marketplaces), plugins: table(state.plugins), skills: table(state.skills), projects: table(state.projects), disabledSkills: [...state.disabledSkills] }
   }
 
   /** Change the state as it is now on disk. `change` must be quick: it holds the lock that other bundsh processes wait for. */

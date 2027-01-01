@@ -3,6 +3,7 @@
  * they are estimated from its text. Once it is complete, the provider's own count is used. Pure, so that it can be tested
  * without a page.
  */
+import type { Translate } from './client/locales.ts'
 
 export interface Block { type: string; text?: string; arguments?: string }
 export interface Chunk { type: string; text?: string; argumentsDelta?: string; name?: string }
@@ -63,23 +64,25 @@ export function formatSpeed(speed: number): string {
   return speed >= 9.95 ? String(Math.round(speed)) : String(Math.round(speed * 10) / 10)
 }
 
-export function formatSeconds(ms: number): string {
-  if (ms < 9_950) return `${Math.round(ms / 100) / 10} s`
+export function formatSeconds(ms: number, tr: Translate): string {
+  if (ms < 9_950) return tr('seconds', { seconds: Math.round(ms / 100) / 10 })
   const seconds = Math.round(ms / 1_000)
-  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`
+  return seconds < 60 ? tr('seconds', { seconds }) : tr('minutes', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 })
 }
 
 export const speedOf = ({ tokens, ms }: Reply): number => tokens / ms * 1_000
 
 /** What the reading means, in one line. */
-export function describe({ live, last }: Reading): string {
-  const lines = live === undefined ? [] : [`Now: about ${formatSpeed(live)} tokens per second`]
+export function describe({ live, last }: Reading, tr: Translate): string {
+  const lines = live === undefined ? [] : [tr('speedNow', { speed: formatSpeed(live) })]
   if (last !== undefined) {
-    const about = last.estimated ? 'about ' : ''
-    lines.push(`Last reply${last.model === undefined ? '' : ` (${last.model})`}: ${about}${Math.round(last.tokens)} tokens in ${formatSeconds(last.ms)}, ${about}${formatSpeed(speedOf(last))} per second`)
-    if (last.waitMs !== undefined) lines.push(`First token after ${formatSeconds(last.waitMs)}`)
+    const params = { tokens: Math.round(last.tokens), time: formatSeconds(last.ms, tr), speed: formatSpeed(speedOf(last)) }
+    lines.push(last.model === undefined
+      ? tr(last.estimated ? 'lastReplyAbout' : 'lastReply', params)
+      : tr(last.estimated ? 'lastReplyOfAbout' : 'lastReplyOf', { ...params, model: last.model }))
+    if (last.waitMs !== undefined) lines.push(tr('firstToken', { time: formatSeconds(last.waitMs, tr) }))
   }
-  return lines.join('. ')
+  return lines.length === 0 ? '' : lines.reduce((first, second) => tr('facts', { first, second }))
 }
 
 /** When the first token of a saved stream came. */

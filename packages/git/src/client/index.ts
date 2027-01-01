@@ -2,6 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
+import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
@@ -10,12 +11,20 @@ import type {} from '@deepseek-ai/dsh-client-ui-settings-general/client'
 import type {} from '@deepseek-ai/dsh-client-ui-slots'
 import { GIT_NS } from '../shared.ts'
 import { GitPage, type GitPageInjected, type GitRemote, type GitTab } from './GitPage.tsx'
+import { NS, localeOf, type Key } from './locales.ts'
 import { RequestLabel, type PanelRemote, type RequestLabelInjected } from './RequestLabel.tsx'
 
-export const inject = ['slots', 'remote', 'remote:settings']
+declare module '@deepseek-ai/dsh-client-ui-slots' {
+  interface LocaleNamespaceMap {
+    'bundsh-git': Key
+  }
+}
+
+export const inject = ['slots', 'locale', 'remote', 'remote:settings']
 
 export function apply(ctx: Context): void {
   const remote = ctx.remote as unknown as GitRemote & { $on(event: string, listener: () => void): () => void }
+  const t = localeOf(ctx)
 
   // Small pub-sub bridge so external callers (forgeHostSettings, RequestLabel) can open a specific tab.
   let pendingTab: GitTab | undefined
@@ -40,10 +49,12 @@ export function apply(ctx: Context): void {
     name: 'settings.section',
     id: GIT_NS,
     order: 22.5,
-    label: () => 'Git',
+    label: () => t('nav'),
+    locale: NS,
     inject: (): GitPageInjected => ({
       remote,
       subscribeTab,
+      t,
       onChanged: (listener) => {
         const stop = [remote.$on('settings/document-updated', listener), ctx.on('connection/reset', listener)]
         return () => { for (const off of stop) off() }
@@ -66,10 +77,12 @@ export function apply(ctx: Context): void {
       name: 'conversation.input.right',
       id: GIT_NS,
       order: -5,
+      locale: NS,
       inject: (sessionId): RequestLabelInjected => ({
         follow: signal => forgePanel.follow(sessionId, signal),
         onReset: listener => ctx.on('connection/reset', listener),
         openGitSettings: () => { openGitSettings('tokens') },
+        t,
         draft: (prompt) => {
           const binding = scope.sessions.binding(sessionId)
           const input = scope.sessions.scope(sessionId)?.get('conversation')?.input

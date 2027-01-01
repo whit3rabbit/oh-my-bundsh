@@ -84,6 +84,9 @@ try {
     check(path && await status(`/${path}`, { cookie }) === 200, `serves the browser part of ${plugin}`)
   }
 
+  const { models } = await (await fetch(`${origin}/bundsh-speech/state`, { headers: { cookie } })).json()
+  check(['en-ru-uk', 'zh'].every(id => models[id].state === 'included'), 'has the speech models for English and Chinese')
+
   await until(() => docker('inspect', '-f', '{{.State.Health.Status}}', name).trim() === 'healthy', 'healthy')
   check(docker('exec', name, 'id', '-u').trim() === '1000', 'is healthy, and runs without root')
   check(spawnSync('docker', ['exec', name, 'touch', '/opt/bundsh/x']).status !== 0, 'cannot change its own program')

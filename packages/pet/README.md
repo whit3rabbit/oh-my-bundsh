@@ -20,7 +20,7 @@ If several are true, the first in this table wins. When a turn ends, the pet als
 
 - **Click it** to open the session that the bubble is about.
 - **Point at it** to see up to six active sessions, the most urgent first. Click one to open it.
-- **Drag it** to where you want it.
+- **Drag it** to where you want it, or go to it with Tab and press the arrow keys. **Settings > Pet > Place** puts it into a corner.
 - **Type `/pet`** to choose another one, or to hide it and show it again. **Settings > Pet** does the same with pictures.
 
 The choice, the place and whether it is hidden are kept in the page's own storage. The browser and the desktop window therefore each remember their own.
@@ -33,13 +33,14 @@ When a session that is not open asks for approval, the pet shows what it wants t
 - **If the pet cannot show all of it,** you can only reject or open it. This happens for calls inside `run_code` and those over 20,000 characters.
 - **Only once.** There is no "always allow". The engine records the answer as if you gave it in the session.
 - **No accidents.** The buttons are locked for the first 0.6 seconds, and the card never takes the keyboard from what you type.
+- **Screen readers** hear the title of a session that needs you, and nothing of its request.
 - **× or Escape** puts it aside without an answer. Point at the pet to see it again.
 
 Questions and plans can only be opened. The consent for a Claude Code plugin's programs stays in [marketplace](../marketplace).
 
 ## Pets
 
-Ten come with it. The whale is ours (MIT). Biscuit, Chomp, Ember, Otto, Pinch, Rex, Squish, Waddle and Zoom are by devkancheti4-design (Apache-2.0). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Twelve come with it. Whale, Fire Goat and Neko Princess are ours (MIT). Biscuit, Chomp, Ember, Otto, Pinch, Rex, Squish, Waddle and Zoom are by devkancheti4-design (Apache-2.0). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ### More from Petdex
 

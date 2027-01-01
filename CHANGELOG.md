@@ -4,14 +4,39 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
-- **Ink Lake** in **Settings > Themes** pairs light and dark palettes with a 4K lake landscape, drifting mist and rippling reflections.
+### Added
 
-## [0.0.8] - 2026-12-31
+- **Memory**: the agent saves short notes by itself, and later sessions start with a list of them, for one project or for all. Each one shows below the answer that saved it, where you can change or delete it. After a session has been quiet for two minutes, a model looks once more for what was missed, which costs tokens. Notes are files in `~/.bundsh/memory`, never in your repository. See them under **Settings > Memory** or with `/memory`. It is on by default, and `/memory off` turns it off for a project. [How it works](packages/memory/README.md)
+- **Speech**: press the microphone beside **Send** and speak instead of typing. **Transcribe a file** in the **+** menu turns audio and video into text, and the agent can read such files in your workspace with its new tool `transcribe`. All of it runs on your computer. English, Russian, Ukrainian and Chinese are included, and others are a download under **Settings > Speech**. The download of bundsh grows by 71 MB for this, once: later versions bring the same files only when they change. [How it works, and its limits](packages/speech/README.md)
+- **Edit and send again** in **SSL inspection**: change a request that a program sent and send it yourself, as often as you like. Keys stay masked on the page and go out as the program sent them. [How it works](packages/ssl-inspection/README.md#send-a-request-again)
+- **Pause answers** in **SSL inspection**: change the status, headers or body of what a server answers before the program gets it, for example to try out an error. [How it works](packages/ssl-inspection/README.md#answers)
+- **Linux VM**, off by default: run the local MCP servers of plugins and projects in a small Linux VM, where they can read only the folder of the plugin or project, and cannot reach your other files or your local network. Turn on the plugin `vm` and type `/vm setup`, which first shows what it downloads (180 MB). Git is in it, and uses a token that a server declares only for the host it belongs to. Your SSH keys stay out. Then bundsh offers **MCP servers in a Linux VM** wherever it asks about such servers, also on the Skills page. It is an extra layer, not a guarantee. [What works in it](packages/vm/README.md)
 
-Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, sign-ins with a subscription instead of an API key, more themes and backgrounds, and a proxy that shows what other programs send. The engine is new, and sessions start in its Agent Mode.
+### Changed
+
+- **SSL inspection** starts with one click: **Turn on and copy** turns the proxy on and copies one line for your terminal. **Setup** has a whole command for Chrome, with an empty profile of its own. The page opens where a request waits for you, and what you typed there stays when you look at another tab
+- **Requests** in **SSL inspection** is a table with the path, type and size of each request, and the details beside it. Filter it by words, method and result, over all 1,000 requests instead of the latest 300, and copy a request as a curl command. **Pause** lists everything that waits, not only the oldest
+- The line for your terminal starts with a space, so that fish, and bash and zsh if you set them up for it, leave the proxy's password out of their history. [More about that](packages/ssl-inspection/README.md#use-it)
+- A summary of a long conversation keeps more: the agent's open tasks and the names of the skills it had loaded. The summary model is asked for commands that worked, approaches that failed, and your language. [What stays](packages/compact/README.md#what-stays)
+- Text in a file or on a web page can no longer pass as your words in such a summary, and the summary model is told not to follow it
+- **Session info** counts the tokens and cost of summaries. Its figures for earlier sessions can rise
+
+### Fixed
+
+- The proxy of **SSL inspection** keeps its port when you turn it off and on, and after a restart if you saved the certificate. Until now it took another one each time, and programs that were set up could not reach it
+- Changing that port to one that another program uses no longer stops the proxy
+- A request that you dropped can be opened under **Requests**, and **Copy** says when the browser does not allow it
+- After a summary, the agent was never told how to read the original messages in Agent Mode, which is the default. A tool result that was cut did not name its original either
+- A short error of the provider, such as a rate limit, no longer makes a summary fail at once. Three such failures paused automatic summaries
+- A summary that the output limit cut off is asked for again, shorter, instead of failing
+
+## [0.0.8] - 2027-01-01
+
+Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, sign-ins with a subscription instead of an API key, more themes and backgrounds, a proxy that shows what other programs send, and the MCP servers of your other apps and projects. Everything speaks seven more languages, the plugins can be used with the keyboard alone, apart from drawing on a picture, and the pets have new pictures. The engine is new, and sessions start in its Agent Mode.
 
 ### Added
 
+- **Seven more languages** for the Plugins page, every page and control of our plugins, and the launcher: Simplified Chinese, Japanese, Spanish, French, German, Russian and Portuguese. The app follows **Settings > General > Language**. The launcher uses your system's language, or the one in `BUNDSH_LANG`. bundsh also asks in your language before it runs the programs of a plugin or project, and before `/undo` changes files. The replies of commands, some errors and everything for the model stay in English
 - **Project picker**: above the message box of a new session, choose the project, switch its branch, tick **New worktree** to give the session a copy and a branch of its own, or press **No project** to work in an empty folder. It is on by default. [How it works](packages/project-picker/README.md)
 - **Subscription sign-ins** in **Settings > Providers**: use a plan instead of an API key. The engine signs in to OpenAI Codex (ChatGPT), GitHub Copilot, xAI and Kimi Code, and bundsh to MiniMax Coding Plan, Kilo Code, Cline, Mistral Vibe, Openference and InfCode. Each one first says what the provider may do about use outside its own tool, and starts only after you accept that. The sign-ins of bundsh were not tested with real accounts yet. [How it works](packages/providers/README.md#subscription-sign-ins)
 - **GitHub, GitLab & Gitea**, off by default: pull requests and merge requests of GitHub, GitLab and Gitea beside the chat, with their checks, diff, review comments and merge button, and a **Code review** page with those that wait for you. A label by the message box shows the checks, and **Fix** writes a message about failed ones for you to send. On Gitea, the lists on the **Code review** page are still missing. It uses your sign-in of `gh`, `glab` and `gt`, and for Gitea also a token of **Settings > Git**. If a sign-in is missing, the label opens these settings, or hides itself for the session. Turn it on under **Settings > Git**, without a restart. [How it works](packages/git/README.md#github-gitlab--gitea)
@@ -38,8 +63,21 @@ Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your 
 - `bundsh version` shows the version of bundsh and of its engine. `bundsh --version` does the same: until now it showed only the engine's, which many releases of bundsh share
 - Twelve more themes under **Settings > Themes**, each with a light and a dark mode: Dracula, Tokyo Night, One and Everforest, and our own Sakura, Matcha, Lagoon, Cinnabar, Paper, Neon, Phosphor and Midnight, which is black for OLED screens
 - A background for the page and the left sidebar, under **Settings > Themes > Background**: one of three effects in the colors of the theme, four built-in animated backgrounds (Tide, Orbit, Rain and Pulse), or your own picture or GIF, with optional animated overlays (Rain, Snow, Lens flares, Lightning, Fireflies and Light rays) over any wallpaper. It stays when you change the theme, plays once unless you choose **Keep moving**, and text stays readable on it. It is off until you choose one. Themes can bring one too, and importing a DSH Theme or Skin Center skin now keeps its wallpaper if that is a picture. [What it costs, and the limits](packages/themes/README.md#background)
+- **Ink Lake**, a theme under **Settings > Themes**, pairs light and dark palettes with a 4K lake landscape, drifting mist and rippling reflections
 - Import a theme from a ZIP file under **Settings > Themes**. Its pictures can be ordinary files in there, instead of text inside `theme.json`. [How to make one](docs/THEMES.md#a-theme-in-a-zip-file)
+- Two new pets: **Fire Goat**, for the Year of the Fire Goat 2027, and **Neko Princess**
 - Import a pet from a ZIP file under **Settings > Pet**: one that you drew, or one from Petdex. It needs no connection to Petdex. [How to make your own pet](docs/PETS.md)
+- **MCP > From other apps** lists the MCP servers that you have in Claude Code, Codex, Cursor, Gemini, Antigravity, OpenCode, Copilot, Windsurf, Crush, Qwen Code, OpenClaw and Hermes Agent. **Add** copies one, with its keys, after you have seen it. [How it works](packages/mcp/README.md#from-other-apps)
+- **MCP > Add a server > Paste JSON** fills in the form from the block in a server's README
+- **MCP servers and hooks of a project**, in `.mcp.json`, `.claude/settings.json` and `.claude/settings.local.json`, now work. With your first message, bundsh shows what they run and asks. It remembers your answer until they change, and `/marketplace project` changes it. [How it works](packages/marketplace/README.md#mcp-servers-and-hooks-of-a-project)
+- Terminals: **Cmd+Shift+Period** (Ctrl+Shift+Period on Windows and Linux) leaves the terminal, which gives every Tab to its program. **Cmd+Shift+Comma** (Ctrl+Shift+Comma) turns on a screen reader mode, in which a screen reader can read the output. [How they work](packages/ghostty/README.md#with-the-keyboard-or-a-screen-reader). Change the keys under **Settings > General > Keyboard shortcuts**
+- Screen readers hear when a request is paused in **SSL inspection**, and, with the pet on, when a session needs you. The icon of SSL inspection shows how many requests wait
+- Charts in cards: **Show data** opens the numbers as a table. Lines also differ in their dashes and points, not only in color
+- What needed dragging has a way with the keyboard, except drawing on a picture and moving small cards: the arrow keys move the lines between the sidebar's panes, a floating window and the pet, the menu of a tab moves and splits it, and a **Kanban** card has **Move up** and **Move down**. **Settings > Pet** has a choice of corner
+- The start page of the right sidebar is a list with every link and the key that opens it, as the engine's own page shows it. New keys: **Cmd+Shift+D** for **Git**, **Cmd+Shift+M** for **Tasks** and **Cmd+Shift+S** for **Session info** (Ctrl on Windows and Linux, but not in a browser on Linux). The setting **Maximum rows** is gone, because no link goes under **More** any more
+- Alt+F10 goes into the menu for selected text, and a Mermaid diagram has a button **Enlarge**
+- [A guide](docs/ACCESSIBILITY.md) to the keys, screen readers, colors and what does not work yet
+- **Session info**: a failed call says so and has a cross, the chart of the context has a table, and the prices used are on the page
 
 ### Changed
 
@@ -53,7 +91,7 @@ Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your 
 - **Settings > Providers**: the form of a local server says how much context the agent needs, and for Ollama how to raise it
 - Files that the agent creates get the usual permissions of your system, so other users of the computer may read them. Until now only you could. To keep the old behavior, run `umask 077` in the terminal before you start `bundsh`
 - Compaction keeps your own messages word for word beside the summary, up to a limit, however often a session is compacted. Until now the model copied them, and could leave out a rule. The summary also tells the agent how to look up what was left out. [What stays](packages/compact/README.md#what-stays)
-- **Pet**: Whale, Biscuit, Chomp and Ember have new, detailed pictures, and look at you while they wait. Detailed pets are drawn smoothly, also those of your own and from Petdex, and pixel art keeps its sharp edges
+- **Pet**: all ten pets have new, detailed pictures, and look at you while they wait. Detailed pets are drawn smoothly, also those of your own and from Petdex, and pixel art keeps its sharp edges
 - `/undo` and `/redo` now belong to the plugin `commands`, together with `/init`. They work as before. If you had turned off `rewind`, they are on again: to turn off all three, use `bundsh plugin disable commands`
 - **Network** masks more keys: private keys in PEM and of PGP, secret fields in the arguments of a tool, what follows `Bearer` or `Basic`, lines such as `DB_PASSWORD=…` in a `.env` file that the agent read, lists such as `api_keys`, and keys that start like those of Anthropic, OpenAI, GitHub, GitLab, AWS, Google, Groq, xAI, Hugging Face, Slack or Stripe
 
@@ -96,6 +134,8 @@ Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your 
 - `/undo` and **Undo changes**: after a part of a turn was undone, the rest can be undone too, for example once a later turn that changed the same file is undone
 - Kanban: after a crash, a card no longer stays in **Running** when another program got the process number of the old bundsh
 - Skills: when a skill on another disk cannot be removed completely, the trash keeps the full copy. Updating puts back an installed skill whose folder is gone, instead of saying that it is up to date
+- The **MCP** and **Skills** pages say when `bundsh` is not running, and what to do. Until now they said only "Failed to fetch". The MCP page keeps showing your servers meanwhile
+- Marketplaces: an MCP server of a plugin is refused if its settings put together the name of one of your keys from harmless looking parts. Until now it got that key, and the text that you approved did not show it plainly
 - MCP: changing a server no longer rewrites arguments that are empty, have several lines or have spaces around them. The form leaves them alone, and you change them in `cordis.patch.yml`
 - Marketplaces: a plugin at the top of a local marketplace can be installed when you added the marketplace through a symbolic link
 - Python code navigation no longer loses a large file that was still being sent when Pyright finished listing the project
@@ -111,6 +151,28 @@ Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your 
 - A mistyped command, such as `bundsh plugins`, is named as unknown. Until now the answer was "too many arguments". `bundsh update` says how to update, for npm, Homebrew, Docker or a clone
 - When the file that lists your profile's plugins is damaged, bundsh names it and says how to start again without losing sessions, settings or keys. Until now it said only `JSON Parse error`
 - `/review` no longer runs a `git` that a repository brings when your `PATH` leads there through a link, in another letter case, or to a folder above the session's, such as `bin` with direnv
+- A right click on a tab or a file in the bottom panel showed no menu
+- Tasks and Timeline are one stop for the Tab key each. Before, every row was one
+- The form of **MCP** and the board of **Kanban** can be used at 200% zoom, and bars, dots and lines stay visible with the contrast themes of Windows
+- Tasks and Timeline: Enter or the space bar on a button in a row, such as **Pause**, opened the row instead
+- **Settings > Providers**: Escape closed the form of a provider and threw away what you had typed, or a sign-in that was running
+- The model picker of **Model switch** lost the keyboard after a change from one list to another
+- The thinking effort control went on moving at the highest level, and some parts of the sidebar did too, although the system asks for reduced motion
+- Forms of **Skills** and **Providers** had fields without a name for screen readers
+- On the pages of the plugins, each control that has the keyboard shows a clear outline. Many showed a faint one or none
+- The keyboard stays where it was when a button is busy, and goes to the next row when one is deleted. Before, it went back to the top of the page. This needs the plugin **Commands**, which is on by default
+- Sidebar: windows and cards take the keyboard when they open and give it back when they close. Shift+F10 opens the menu of a tab, a changed file and a commit, also on a Mac. Escape in the message box no longer cancels an upload
+- Files: saving a file without a preview, such as code, keeps the cursor and the undo history. Before, the editor was loaded again after each save
+- Screen readers hear that a file was saved, could not be saved or changed on disk, more results on the pages of the plugins, and which field an error belongs to
+- Tooltips of the sidebar's buttons, files and changes also show when the keyboard reaches them. Before, they needed a mouse
+- Facts that only a mouse could find are on the page: the limits of runs in **Inbox**, why a skill cannot be switched on, and the unit of the prices in **Providers**
+- Buttons in lists say what they belong to, such as "Remove: notes", in **Skills**, **MCP**, **Git** and **Themes**. Each model menu of **Model switch** says what it is for
+- Files: a folder with changes has a dot, and screen readers hear the state of a file in words
+- Badges in **Providers** and **Git** and the small text of **Side card** have enough contrast. No text of the plugins is smaller than 11 px, and the small buttons of the sidebar are easier to hit
+- **Settings > Git**: the arrow keys go through the tabs
+- **Themes**: **Get template** and others look like buttons, not like plain text
+- **Settings > Providers**: the icons of Ollama, OpenAI, Anthropic, OpenRouter, Qwen and Kimi were white on white in light mode, and those of xAI, Cline and eight others black on dark gray in dark mode
+- Thinking effort: "Provider default" no longer covers the next step below the slider
 
 ## [0.0.7] - 2026-12-29
 

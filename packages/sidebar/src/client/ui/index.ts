@@ -1,3 +1,4 @@
+export { arrowStep } from './arrow-step.ts'
 export {
   Checkbox,
   NumberInput,
@@ -15,6 +16,7 @@ export {
   type GitFileStatus,
   type GitStatusView,
   type GitTone,
+  gitToneLabel,
   invalidateGitStatus,
   statusOfXY,
   useGitStatus,
@@ -38,8 +40,11 @@ export {
   type IconButtonProps,
   Notice,
   SectionHeader,
+  Spoken,
   StatusBadge,
   type StatusTone,
+  Tip,
+  type TipProps,
 } from './kit.tsx'
 export { LoadingIndicator, type LoadingIndicatorProps } from './loading-indicator.tsx'
 export { Menu, MenuSurface } from './menu.tsx'
@@ -76,6 +81,7 @@ export { SearchField, type SearchFieldProps } from './search-field.tsx'
 export { SelectMenu, type SelectMenuProps, type SelectOption } from './select-menu.tsx'
 export { SidebarToolbar, type SidebarToolbarProps } from './sidebar-toolbar.tsx'
 export { SourceSwitcher, type SourceSwitcherItem, type SourceSwitcherProps } from './source-switcher.tsx'
+export { useOneTabStop } from './one-tab-stop.ts'
 export { type ScrollLoadOptions, useScrollLoad } from './use-scroll-load.ts'
 export { WorkbenchSection, type WorkbenchSectionProps } from './workbench-section.tsx'
 export { WorkbenchStack, type WorkbenchStackSection } from './workbench-stack.tsx'

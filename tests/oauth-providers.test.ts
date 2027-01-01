@@ -5,7 +5,11 @@
 
 import { describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { catalog } from '../packages/providers/src/catalog.ts'
+import { hostText, labelText, termsText } from '../packages/providers/src/client/host-text.ts'
+import { en, fallback } from '../packages/providers/src/client/locales.ts'
 import { AttemptBook } from '../packages/providers/src/oauth/attempt.ts'
 import { flowJson, listenOnce, oauthErrorMessage, pkcePair, pollUntil, randomState, SignInRefused } from '../packages/providers/src/oauth/flow-kit.ts'
 import { boundFlows } from '../packages/providers/src/oauth/flows/index.ts'
@@ -100,6 +104,38 @@ describe('subscription entries in the catalog', () => {
     const names = catalog.map(entry => entry.displayName)
     expect(new Set(ids).size).toBe(ids.length)
     expect(new Set(names).size).toBe(names.length)
+  })
+})
+
+describe('the words of the catalog in the dictionary of the page', () => {
+  const key = (name: string): string => `<${name}>`
+
+  test('English stays as the catalog wrote it', () => {
+    for (const { provider, authHint, label, oauth } of catalog) {
+      for (const text of [authHint, oauth?.importHint]) if (text !== undefined) expect(hostText(text, fallback)).toBe(text)
+      if (label !== undefined) expect(labelText(label, fallback)).toBe(label)
+      if (oauth !== undefined) expect(termsText(provider, oauth.tosNote, fallback)).toBe(oauth.tosNote)
+    }
+  })
+
+  // Only for our own entries: a catalog sync may change the hint of any other, which then shows in English.
+  test('has what our sign-ins say', async () => {
+    for (const { provider, authHint, oauth } of subscriptionEntries) {
+      expect(termsText(provider, oauth!.tosNote, key)).toBe(`<tos.${provider}>`)
+      if (oauth!.importHint !== undefined) expect(hostText(oauth!.importHint, key)).toBe(`<import.${provider}>`)
+      if (authHint !== undefined) expect(hostText(authHint, key)).toStartWith('<hint.')
+    }
+    const flows = join(import.meta.dir, '../packages/providers/src/oauth/flows')
+    // A long sentence is written in parts there.
+    const sources = readdirSync(flows).map(name => readFileSync(join(flows, name), 'utf8')).join('\n').replaceAll(/'\s*\+ '/gu, '').replaceAll("\\'", "'")
+    for (const [name, text] of Object.entries(en)) {
+      if (name.startsWith('notice.')) for (const part of text.split('{code}')) expect(sources).toContain(part)
+    }
+  })
+
+  test('never shows a translation of other terms', () => {
+    expect(termsText('xai', 'Other terms.', key)).toBe('Other terms.')
+    expect(termsText('unknown', 'Terms.', key)).toBe('Terms.')
   })
 })
 

@@ -41,7 +41,7 @@ import clsx from 'clsx'
 import { useRef, useState } from 'react'
 import { chatT, t } from '../locales/index.ts'
 import { ContextDiagnosticsButton, diagnosticAddressOf } from '../shell/context-diagnostics.tsx'
-import { MenuSurface } from '../ui/index.ts'
+import { MenuSurface, Tip } from '../ui/index.ts'
 import { elapsedMs, formatTokens, totalTokens } from './session-metrics.ts'
 import { formatJobDuration } from './subagent-jobs.ts'
 import css from './tasks-popovers.module.css'
@@ -164,23 +164,24 @@ function JumpActions(props: {
       </Button>
       {split && (
         <span className={css.jumpMore} ref={rootRef}>
-          <Button
-            variant="primary"
-            size="sm"
-            className={css.jumpMoreButton}
-            aria-label={t('tasksNodeOpenMain')}
-            aria-haspopup="menu"
-            aria-expanded={open}
-            title={t('tasksNodeOpenMain')}
-            onClick={() => { setOpen(current => !current) }}
-          >
-            {/*
-              The split's caret, the same split the host's own jump control
-              shows: the glyph names the MENU it opens, never the primary
-              action beside it.
-            */}
-            <IconChevronDownOutlineRegular size={12} />
-          </Button>
+          <Tip label={t('tasksNodeOpenMain')}>
+            <Button
+              variant="primary"
+              size="sm"
+              className={css.jumpMoreButton}
+              aria-label={t('tasksNodeOpenMain')}
+              aria-haspopup="menu"
+              aria-expanded={open}
+              onClick={() => { setOpen(current => !current) }}
+            >
+              {/*
+                The split's caret, the same split the host's own jump control
+                shows: the glyph names the MENU it opens, never the primary
+                action beside it.
+              */}
+              <IconChevronDownOutlineRegular size={12} />
+            </Button>
+          </Tip>
           {open && (
             <MenuSurface compact className={css.jumpMenu}>
               <Button
@@ -348,18 +349,18 @@ export function AgentNodePopover(props: {
           <div className={css.popList}>
             {(node.tasks ?? []).map(task => (
               // The whole row opens the shared task window.
-              <Button
-                key={task.id}
-                variant="ghost"
-                size="sm"
-                className={css.popListRow}
-                title={task.subject}
-                onClick={(event) => { onOpenTask(task.id, event.currentTarget) }}
-              >
-                <StateDot state={taskDotState(task)} size={6} />
-                <span className={css.popListLabel}>{task.subject}</span>
-                <Tag tone={taskTone(task)}>{taskStatusLabel(task)}</Tag>
-              </Button>
+              <Tip key={task.id} row clipped label={task.subject}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={css.popListRow}
+                  onClick={(event) => { onOpenTask(task.id, event.currentTarget) }}
+                >
+                  <StateDot state={taskDotState(task)} size={6} />
+                  <span className={css.popListLabel}>{task.subject}</span>
+                  <Tag tone={taskTone(task)}>{taskStatusLabel(task)}</Tag>
+                </Button>
+              </Tip>
             ))}
           </div>
         </div>
@@ -419,6 +420,7 @@ export function WorkflowNodePopover(props: {
                     <>
                       <StateDot size={6} state={memberDot(member.outcome)} />
                       <span className={css.popListLabel}>{member.label}</span>
+                      <Tag tone={member.outcome === 'failed' ? 'danger' : 'quiet'}>{t(workflowStatusKey(member.outcome ?? 'running'))}</Tag>
                     </>
                   )
                   // A member row IS a jump affordance when it has a child
@@ -429,22 +431,22 @@ export function WorkflowNodePopover(props: {
                         <div key={member.seq} className={css.popListRow} title={member.label}>{body}</div>
                       )
                     : (
-                        <Button
-                          key={member.seq}
-                          variant="ghost"
-                          size="sm"
-                          className={css.popListRow}
-                          title={member.label}
-                          onClick={() => {
-                            onJumpMember({
-                              parentSessionId: run.originSessionId,
-                              childSessionId: member.childId,
-                              mode: 'one-shot',
-                            })
-                          }}
-                        >
-                          {body}
-                        </Button>
+                        <Tip key={member.seq} row clipped label={member.label}>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className={css.popListRow}
+                            onClick={() => {
+                              onJumpMember({
+                                parentSessionId: run.originSessionId,
+                                childSessionId: member.childId,
+                                mode: 'one-shot',
+                              })
+                            }}
+                          >
+                            {body}
+                          </Button>
+                        </Tip>
                       )
                 })}
               </div>

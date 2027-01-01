@@ -1,0 +1,19 @@
+Create a clean 2D game sprite animation sheet in landscape 3:2 aspect ratio containing exactly 6 poses arranged in 2 rows x 3 columns, read left to right, top row first.
+
+Image 1 is the exact character identity and art reference: a cute chubby black-and-white penguin mascot facing RIGHT, with sleek rounded charcoal-black head, clean dark outline, smooth cel shading, big expressive dark eye with crisp white shine dot, small bright tangerine-orange triangular beak pointing right, bright snowy-white round belly, small charcoal-black flippers, tiny tail tuft on the left, and two flat tangerine-orange webbed feet. Keep the exact same character design, proportions, colours, outline weight, and smooth HD 2D illustrated game-art style in every single frame (no pixel art, no 3D render look).
+
+Image 2 is a scale-and-root template made from the same accepted character. Keep Image 2's 2 rows x 3 columns cell locations, camera distance, anatomical scale, root position, and generous empty magenta margins around every character. Change only the pose inside each cell. Never zoom or resize any pose to fill its cell.
+
+Action — 6-frame looping WORKING / BUSY IN PLACE animation, clearly FACING RIGHT in every frame:
+- Cell 1 (top-left): Focused forward lean — determined happy eyes, ready to tap busily in place.
+- Cell 2 (top-middle): Active beat A — nearer flipper taps briskly down-forward, far flipper lifts slightly, energetic little downward bob.
+- Cell 3 (top-right): Active beat B — nearer flipper lifts while far flipper taps forward-down, body bobs slightly up, flippers and webbed feet perked.
+- Cell 4 (bottom-left): Focused mid-rhythm — gentle forward nod of concentration, nearer flipper tapping down again.
+- Cell 5 (bottom-middle): Quick double-beat — lively small upward bob, bright focused smile, flippers and webbed feet lively.
+- Cell 6 (bottom-right): Smooth rhythmic return toward Cell 1.
+
+Strict constraints:
+- Solid flat pure magenta #FF00FF background everywhere outside the 6 characters.
+- Nothing touching or crossing any cell edge; generous empty magenta space between every character.
+- NO grid lines, NO borders, NO dividing lines, NO frames, NO shadows, NO ground lines, NO laptop, NO computer, NO keyboard, NO desk, NO props, NO signs, NO paper, NO exclamation marks, NO question marks, NO red X icons, NO stars, NO sparkles, NO bubbles, NO fire, NO flames, NO speed lines, NO motion trails, NO sweat drops, NO tears, NO speech bubbles, NO particles, NO text, NO numbers, NO labels, NO watermark.
+- Fully opaque solid pixels for the entire character in every frame.

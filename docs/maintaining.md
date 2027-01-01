@@ -22,6 +22,7 @@ How to move to a new engine and how to publish a release. What users get, and wh
    bun scripts/build-inbox.ts
    bun scripts/build-kanban.ts
    bun scripts/build-mcp.ts
+   bun scripts/build-memory.ts
    bun scripts/build-model-switch.ts
    bun scripts/build-network.ts
    bun scripts/build-notify.ts
@@ -83,6 +84,7 @@ The release that npm and `bundsh setup` use is separate from the submodule. It i
 | `bundsh`: launcher, bundle, every plugin and pyright | `packages/launcher/package.json` | Each release |
 | `@bundsh/engine-<platform>`, five of them | The engine's tag without `v` and `-privacy` | Only with a new engine |
 | `@bundsh/desktop-<platform>`, four of them | The same as `bundsh` | Each release |
+| `@bundsh/speech-models` | Made from its files by `scripts/pack-npm.ts` | Only with new speech models |
 
 The versions in the plugins' own `package.json` do not count: `scripts/pack-npm.ts` gives them the launcher's. The plugins are inside `bundsh` and are not on npm by themselves. The engines and windows are optional dependencies, so npm picks one of each by system, and says nothing when it gets none.
 

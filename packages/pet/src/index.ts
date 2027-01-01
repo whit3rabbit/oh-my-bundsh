@@ -3,7 +3,7 @@
  * Petdex or Codex installed in the user's home folder. client.js does the rest. petdex.ts goes online, and only after
  * the user connected it.
  */
-import { open, readdir, realpath } from 'node:fs/promises'
+import { open, readdir, readFile, realpath } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
@@ -18,6 +18,9 @@ export const name = 'bundsh-pet'
 export const inject = ['webServer']
 
 const ROUTE = '/bundsh-pet'
+
+/** The name of a file in `words`. */
+const LANGUAGE = /^[a-z]{2}$/u
 
 /** The part of the engine that is used here. Its package is not among our dependencies. */
 interface Engine {
@@ -156,6 +159,9 @@ async function answer(petdex: Petdex, req: IncomingMessage, res: ServerResponse)
   } else if (req.method === 'GET' && source === 'list' && id === undefined) {
     send('application/json; charset=utf-8', JSON.stringify(await listPets()), 'no-store')
     return
+  } else if (req.method === 'GET' && source === 'words' && id !== undefined && LANGUAGE.test(id) && rest.length === 0) {
+    const words = await readFile(new URL(`../words/${id}.json`, import.meta.url)).catch(() => undefined)
+    if (words && send('application/json; charset=utf-8', words, 'no-cache')) return
   } else {
     const known = req.method === 'GET' && source !== undefined && Object.hasOwn(folders, source) && id !== undefined && ID.test(id) && rest.length === 0
     if (known && await sheet(source as Source, id, async (type, read) => send(type, await read(), 'private, max-age=3600'))) return

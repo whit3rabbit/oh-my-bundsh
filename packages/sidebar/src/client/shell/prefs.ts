@@ -98,7 +98,6 @@ export function parsePrefs(value: unknown): SidebarPrefs {
     tabsEnabled: booleanMapOf(record.tabsEnabled),
     viewersEnabled: booleanMapOf(record.viewersEnabled),
     pluginSettings: pluginSettingsMapOf(record.pluginSettings),
-    guideRows: positiveIntegerOf(record.guideRows, SIDEBAR_PREFS_DEFAULTS.guideRows),
     guideOrder: uniqueStringListOf(record.guideOrder),
     guideHidden: booleanMapOf(record.guideHidden),
     guideAlign: record.guideAlign === 'top' || record.guideAlign === 'center'
@@ -108,13 +107,6 @@ export function parsePrefs(value: unknown): SidebarPrefs {
       ? record.guideTakeover
       : SIDEBAR_PREFS_DEFAULTS.guideTakeover,
   }
-}
-
-/** One positive safe integer, or the fallback (row counts are 1-based). */
-function positiveIntegerOf(value: unknown, fallback: number): number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
-    ? value
-    : fallback
 }
 
 /** A trimmed, de-duplicated string list preserving first-seen order. */

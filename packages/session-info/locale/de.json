@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Sitzungsinfos",
+    "description": "Zeigt, was eine Sitzung tat und sendete: Modell- und Werkzeugaufrufe mit Token und Fehlern, Anfragen von bundsh, geltender Systemprompt und Werkzeuge und die gespeicherten Daten. Der Tab „Statistik“ zeigt Token und Dauer jeder Antwort."
+  }
+}

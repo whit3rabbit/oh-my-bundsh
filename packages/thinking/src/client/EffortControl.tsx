@@ -4,7 +4,7 @@
  * Slider visuals and detent math adapted from `dsh-model-switcher-pro` (MIT).
  */
 import {
-  useCallback, useEffect, useId, useRef, useState, useSyncExternalStore,
+  useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore,
   type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent,
 } from 'react'
 import type { ModelSelection } from '@deepseek-ai/dsh-api-remotes/client'
@@ -28,6 +28,7 @@ import {
   effectiveEffortOf,
   effortLabelOf,
 } from '../effort.ts'
+import { en, type Key } from './locales.ts'
 import {
   indexFromPos,
   magneticDetent,
@@ -48,6 +49,8 @@ export interface EffortControlInjected {
   readonly shortcutKeys: () => string
   readonly load: () => void
   readonly select: (selection: ModelSelection) => Promise<RemoteResult<void> | undefined>
+  /** Set by the client apply. A composition without one (the tests) reads English. */
+  readonly t?: (key: Key, params?: Record<string, string | number>) => string
 }
 
 export type EffortControlProps =
@@ -88,8 +91,15 @@ export function EffortControl({
   shortcutKeys,
   load,
   select,
+  t,
   useDocumentPortal,
 }: EffortControlProps) {
+  // A composition without an injected `t` (the tests) reads English.
+  const tr = useMemo(() => t ?? ((key: Key, params?: Record<string, string | number>) => {
+    let text = en[key] ?? key
+    if (params !== undefined) for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, () => String(value))
+    return text
+  }), [t])
   const state = useSyncExternalStore(
     fn => directory.subscribe(fn),
     () => directory.getSnapshot(),
@@ -118,7 +128,7 @@ export function EffortControl({
 
   const current = state.current
   const model = findCurrentModel(state)
-  const choices = buildEffortChoices(model?.reasoning, current?.provider)
+  const choices = buildEffortChoices(model?.reasoning, current?.provider, tr('providerDefault'))
   const effective = effectiveEffortOf(current?.reasoningEffort, model?.reasoning)
   const currentKey = current === null ? undefined : `${current.provider}/${current.model}`
 
@@ -169,8 +179,8 @@ export function EffortControl({
   const activeChoice = choices[valueIndex]
   // An effort that is not on the scale (hidden, or gone from the catalog) must not read as the first one.
   const displayLabel = previewIndex === null && matchIndex < 0
-    ? effortLabelOf(choices, effective)
-    : activeChoice?.label ?? effortLabelOf(choices, effective)
+    ? effortLabelOf(choices, effective, tr('providerDefault'))
+    : activeChoice?.label ?? effortLabelOf(choices, effective, tr('providerDefault'))
   const tierVars = tierVarsFor(valueT)
   const busy = state.pending !== null || state.status === 'selecting' || submitting
   const isMax = dragPos === null && choices.length > 1 && valueIndex === choices.length - 1
@@ -338,13 +348,13 @@ export function EffortControl({
       onBlur={onBlur}
       onMouseDown={onMouseDown}
     >
-      <Tooltip label={`Thinking effort (Shift+click${keys === '' ? '' : ` or ${keys}`} to cycle)`} side="top" delayMs={500} portal>
+      <Tooltip label={keys === '' ? tr('tooltip') : tr('tooltipKeys', { keys })} side="top" delayMs={500} portal>
         <button
           ref={triggerRef}
           type="button"
           className={css.trigger}
           style={{ ...anchorStyle, ...tierVars }}
-          aria-label={`Thinking effort: ${displayLabel}`}
+          aria-label={tr('ariaLabel', { label: displayLabel })}
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls={open ? `${id}-menu` : undefined}
@@ -370,13 +380,13 @@ export function EffortControl({
             className={css.menu}
             style={{ ...anchorStyle, ...tierVars }}
             role="dialog"
-            aria-label="Thinking effort"
+            aria-label={tr('title')}
             aria-busy={state.status === 'loading' || busy}
           >
             <div className={css.head}>
               <span className={css.headMain}>
                 <IconThinkOutlineRegular size={15} className={css.headIcon} />
-                <span className={css.title}>Thinking effort</span>
+                <span className={css.title}>{tr('title')}</span>
               </span>
               <span key={displayLabel} className={css.valuePill}>{displayLabel}</span>
             </div>
@@ -414,12 +424,13 @@ export function EffortControl({
                 ref={rangeRef}
                 type="range"
                 className={css.range}
-                aria-label="Thinking effort"
+                aria-label={tr('title')}
                 min={0}
                 max={Math.max(0, choices.length - 1)}
                 step={1}
                 value={valueIndex}
                 aria-valuetext={displayLabel}
+                aria-description={choices[valueIndex]?.description}
                 disabled={choices.length <= 1}
                 onChange={(event) => {
                   if (dragPos !== null) return
@@ -454,19 +465,21 @@ export function EffortControl({
               {scaleItems.map(({ choice, index, edge }) => {
                 const tickT = choices.length > 1 ? index / (choices.length - 1) : 0
                 return (
+                  <Tooltip key={choice.key} label={choice.description ?? ''} disabled={!choice.description} side="top" delayMs={500} maxWidth={320} portal>
                   <button
-                    key={choice.key}
                     type="button"
                     className={css.scaleLabel}
-                    title={choice.description}
+                    aria-description={choice.description}
                     data-current={index === valueIndex ? '' : undefined}
                     data-edge={edge}
+                    data-below={choice.effort === undefined && choices.length > 4 ? '' : undefined}
                     style={{ '--bundsh-tick': tickT } as CSSProperties}
                     disabled={choices.length <= 1}
                     onClick={() => { commitIndex(index) }}
                   >
                     {choice.label}
                   </button>
+                  </Tooltip>
                 )
               })}
             </div>

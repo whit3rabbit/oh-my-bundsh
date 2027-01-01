@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Navigation de code",
+    "description": "Permet à l’agent d’aller à une définition, de trouver chaque usage, de repérer les erreurs et de renommer sans risque. TypeScript, JavaScript et Python marchent d’emblée. Go, C, C++ et Rust exigent leur serveur de langage."
+  }
+}

@@ -1,6 +1,7 @@
 /** The parts of the engine's browser half that are used here, so that this builds without the submodule. */
 import type { ComponentType, ReactNode } from 'react'
 import type { Mode } from '../format.ts'
+import type { LocaleService } from './locales.ts'
 
 export interface ThemeRuntime {
   getTheme(): { active: { colorScheme: Mode } }
@@ -13,10 +14,7 @@ export interface ClientContext {
     inject(name: string, factory: () => (() => void) | void): (() => void) | void
     register(options: { name: string; id?: string; order?: number; label?: () => string; locale?: string }, component: ComponentType<any>): (() => void) | void
   }
-  locale: {
-    register(namespace: string, dict: Record<string, Record<string, string>>): (() => void) | void
-    bind(namespace: string): (key: string) => string
-  }
+  locale: LocaleService
   theme: ThemeRuntime
   on(event: 'theme/change', listener: () => void): (() => void) | void
   effect(factory: () => (() => void) | void, label?: string): (() => void) | void
@@ -24,9 +22,11 @@ export interface ClientContext {
 
 export interface DshPrimitives {
   Button: ComponentType<{
-    variant?: 'primary' | 'secondary' | 'ghost' | 'danger'
+    variant?: 'primary' | 'outline' | 'ghost'
     size?: 'sm' | 'md'
     disabled?: boolean
+    className?: string
+    'aria-label'?: string
     onClick?: () => void
     children?: ReactNode
   }>

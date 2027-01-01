@@ -1,0 +1,178 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "created": "2027-01-01T03:20:22.544Z",
+  "name": "neko-princess",
+  "subject": "a cute chibi kawaii anime princess with cat ears, full body",
+  "identity_recap": "cute chibi kawaii anime princess with cat ears, full body (drawn as a cute compact 2D desktop pet mascot standing upright (about two heads tall, big expressive chibi anime head and petite puffy princess dress body): soft pastel sakura-pink anime hair with tidy front bangs and bouncy shoulder-length curls, clean dark plum-brown outlines and smooth cel shading, two fluffy pastel-pink cat ears perched on top of her head with soft cream tufts and warm coral-pink inner ears, a tiny golden princess tiara with a small sky-blue heart gem nestled neatly between the cat ears, huge glossy sparkling anime eyes with bright white catchlights, soft rosy blush cheeks, tiny cute nose, cheerful happy smile, a puffy layered pastel-pink and pearl-cream royal princess dress with tiny puffed sleeves, a golden-trimmed bodice, and a cute crimson-rose ribbon bow at the collar, small cute hands, tiny pastel-pink Mary-Jane princess slippers, and a fluffy pastel-pink cat tail curving playfully behind her on the left)",
+  "facing": "right",
+  "view": "side view (profile to three-quarter)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      261,
+      138,
+      764,
+      926
+    ],
+    "anchor": [
+      549.5,
+      926.0
+    ],
+    "opaque_area_px": 285395,
+    "width_limited": false
+  },
+  "key": "#00FF00",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "16cefc5ab9d9df334526fc914a42b9468e50da746e3ab125c3f677a25fcf8475",
+      "bytes": 532563,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "8a5cc7ebf974b89ea10b08dcc2f04944945ce8a426911673fda42d995955d4cc",
+      "bytes": 616660,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "8b96bbfd3fea5abd2807adec470fdd8d2a2aa42d0d80cc677f9b62da41096cfc",
+      "bytes": 1619027,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "121b8631a39a9e80e8127c3d1d013891964afcff58a7ae45a88ed1f77ed0acc8",
+      "bytes": 4116
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "99d18049cd37d7ed1064493af46a808dbda840d1093c9ccaf2f327a8399e5887",
+      "bytes": 3920
+    }
+  },
+  "references": [
+    {
+      "role": "style",
+      "path": "../biscuit/master.png",
+      "sha256": "a7bbbb77f567050d9f1ba73319d8092307ddbf6ad0a53337cd58d3609b209cbc",
+      "bytes": 307056,
+      "what": "an approved peer upright 2D chibi desktop pet mascot in side view facing right, showing the exact two-heads-tall compact proportions, thick dark outlines, smooth cel shading, and scale to match"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      266,
+      143,
+      906,
+      1147
+    ],
+    "crop_box": [
+      260,
+      137,
+      912,
+      1153
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.7848605577689243,
+    "offset": [
+      52.07171314741038,
+      25.764940239043824
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 2663,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      0,
+      255,
+      0
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "generate",
+    "run": "../neko-princess-gen",
+    "take": 2,
+    "source_name": "generated.png",
+    "source_sha256": "8b96bbfd3fea5abd2807adec470fdd8d2a2aa42d0d80cc677f9b62da41096cfc",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "8b96bbfd3fea5abd2807adec470fdd8d2a2aa42d0d80cc677f9b62da41096cfc",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": true
+    },
+    "media_cli_source": "sibling",
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        3.0,
+        247.0,
+        4.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.7041378275324385,
+      "distance_from_declared": 9.43
+    },
+    "quality": "soft",
+    "interior_despill": true,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.01077418924817187,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 465093
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}

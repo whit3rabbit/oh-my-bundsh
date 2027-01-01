@@ -41,7 +41,7 @@ import { mountedSessions } from '../native/surface.ts'
 import { appendPathToConversation } from '../sidechat/path-in-chat.ts'
 import { referenceInChat as referenceInChatShared } from '../sidechat/reference-in-chat.ts'
 import design from '../ui/design.module.css'
-import { IconButton } from '../ui/index.ts'
+import { arrowStep, IconButton } from '../ui/index.ts'
 import { useViewportSize } from './breakpoints.ts'
 import { DockFallback } from './dock-fallback.tsx'
 import { IconPanelBottomOutline16 } from './icons.tsx'
@@ -288,8 +288,8 @@ export function Sidebar(props: { ctx: Context, store: SidebarStore }) {
     // state is the whole session state — every field it wraps is fair game
     // for the descriptors' available() callbacks. (The render's own guard
     // sits below every hook; this memo must handle the no-session case
-    // itself.)
-    [state, ctx, shellScope],
+    // itself.) The options hold their titles, so a new language needs new ones.
+    [state, ctx, shellScope, localeRevision],
   )
 
   // Host feeds (sidebar/use-host-feeds.ts): the agent-opens WebSocket push
@@ -790,6 +790,18 @@ export function Sidebar(props: { ctx: Context, store: SidebarStore }) {
       >
         <div
           className={clsx(css.bottomResize, draggingBottom && css.bottomResizeActive)}
+          role="separator"
+          tabIndex={0}
+          aria-orientation="horizontal"
+          aria-label={t('resizeBottomPanel')}
+          aria-valuemin={BOTTOM_MIN}
+          aria-valuemax={clampHeight(Number.MAX_SAFE_INTEGER)}
+          aria-valuenow={clampHeight(state.bottomHeight)}
+          onKeyDown={(event) => {
+            const step = arrowStep(event, 'y')
+            if (step !== undefined)
+              commitDrag(clampHeight(state.bottomHeight - step * 24))
+          }}
           onPointerDown={(event) => {
             event.preventDefault()
             event.currentTarget.setPointerCapture(event.pointerId)

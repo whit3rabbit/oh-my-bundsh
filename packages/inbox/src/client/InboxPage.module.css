@@ -172,6 +172,10 @@
   color: var(--dsw-alias-label-secondary);
 }
 
+.range {
+  font-size: 12px;
+}
+
 .write {
   box-sizing: border-box;
   width: 100%;

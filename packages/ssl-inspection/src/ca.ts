@@ -260,14 +260,6 @@ export class CertificateAuthority {
   private readonly runFolder: string
   private readonly savedFolder: string
   private readonly keyPath: string
-  private leafHash: string | undefined
-  private lastFollowAt = 0
-  private readonly FOLLOW_MS = 2_000
-  private onExternalChange: (() => void) | undefined
-
-  setChangeListener(listener: (() => void) | undefined): void {
-    this.onExternalChange = listener
-  }
 
   constructor(private readonly directory: string) {
     this.runFolder = join(directory, `run-${process.pid}-${randomBytes(4).toString('hex')}`)
@@ -278,7 +270,7 @@ export class CertificateAuthority {
   private get folder(): string { return this.mode === 'saved' ? this.savedFolder : this.runFolder }
 
   info(): CaInfo | undefined {
-    this.follow(true)
+    this.follow()
     if (!this.own) return undefined
     const { x509 } = this.own
     return {
@@ -289,20 +281,18 @@ export class CertificateAuthority {
 
   /** Only the public half. */
   certificate(): string | undefined {
-    this.follow(true)
+    this.follow()
     return this.own?.pem
   }
 
   /** The hash by which a Chromium browser accepts our certificates. The certificates of all hosts have the same key. */
   leafKeyHash(): string | undefined {
-    if (!this.own) return undefined
-    this.leafHash ??= createHash('sha256').update(this.own.leafSpki).digest('base64')
-    return this.leafHash
+    return this.own && createHash('sha256').update(this.own.leafSpki).digest('base64')
   }
 
   /** Takes the one that is there, or makes one. A key never changes from one mode to the other: one that was in a file is no secret of the memory any more. */
   open(mode: KeyMode): void {
-    this.follow(true)
+    this.follow()
     if (this.own && this.mode === mode) {
       // Somebody may have cleared away the files that programs need.
       this.use(this.own)
@@ -357,16 +347,14 @@ export class CertificateAuthority {
   /** Forgets the key. A saved one stays in its file. */
   close(): void {
     this.own = undefined
-    this.leafHash = undefined
     this.seen = ''
-    this.lastFollowAt = 0
     this.leaves.clear()
     rmSync(this.runFolder, { recursive: true, force: true })
   }
 
   /** A certificate for one host, which is made again before it expires. */
   issue(name: string): Leaf {
-    this.follow(false)
+    this.follow()
     if (!this.own) throw Object.assign(new Error('The certificate was deleted.'), { code: 'CA_DELETED' })
     const host = bare(name)
     const known = this.leaves.get(host)
@@ -403,14 +391,12 @@ export class CertificateAuthority {
 
   private use(own: Authority): void {
     this.leaves.clear()
-    this.leafHash = undefined
     this.own = own
     privateFolder(this.folder)
     writePrivate(join(this.folder, CERTIFICATE), own.pem)
     // Some programs take one file in the place of all others, so it also has those that everybody trusts.
     writePrivate(join(this.folder, BUNDLE), `${rootCertificates.join('\n')}\n${own.pem}`)
     this.seen = this.stamp()
-    this.lastFollowAt = Date.now()
   }
 
   /** The saved key, unless others could have read it, which makes it worthless. */
@@ -426,18 +412,13 @@ export class CertificateAuthority {
   }
 
   /** Another process may have replaced or deleted the saved key. Then this one must not go on with the old one. */
-  private follow(force = true): void {
+  private follow(): void {
     if (!this.own || this.mode !== 'saved') return
-    const nowTime = Date.now()
-    if (!force && nowTime - this.lastFollowAt < this.FOLLOW_MS) return
-    this.lastFollowAt = nowTime
     const now = this.stamp()
     if (now === this.seen) return
     this.seen = now
-    this.leafHash = undefined
     this.leaves.clear()
     this.own = now === 'gone' ? undefined : this.read()
-    this.onExternalChange?.()
   }
 
   /** What processes left that were killed. A container can share this folder and not our process numbers, so only old ones go. */
@@ -446,8 +427,7 @@ export class CertificateAuthority {
       const pid = /^run-(\d+)-[\da-f]{8}$/u.exec(name)?.[1]
       if (pid === undefined || runs(Number(pid))) continue
       const path = join(this.directory, name)
-      const info = lstatSync(path, { throwIfNoEntry: false })
-      if (info?.isDirectory() && info.mtimeMs < Date.now() - DAY_MS) rmSync(path, { recursive: true, force: true })
+      if (lstatSync(path, { throwIfNoEntry: false })?.isDirectory() && lstatSync(path).mtimeMs < Date.now() - DAY_MS) rmSync(path, { recursive: true, force: true })
     }
   }
 }

@@ -13,13 +13,15 @@ import { runHooks } from './hooks.ts'
 import { registerMarketplaceCommand } from './marketplace.ts'
 import { Servers } from './mcp.ts'
 import { readPlugin, type Plugin } from './plugin.ts'
+import { Projects } from './project.ts'
 import type { Shared } from './shared.ts'
 import { registerSkillsCommand, Skills } from './skills.ts'
-import { Store } from './state.ts'
+import { allowedIn, Store } from './state.ts'
+import { inVm } from './vm.ts'
 
 export const name = 'bundsh-marketplace'
 
-export const inject = ['agents', 'commands', 'sandboxPolicy', 'shell', 'skills', 'subprocess', 'userQuestions', 'workingDirectory']
+export const inject = ['agents', 'commands', 'sandboxPolicy', 'shell', 'skills', 'subprocess', 'tools', 'userQuestions', 'workingDirectory']
 
 export interface Config {
   /** Where GitHub's archives come from. */
@@ -34,6 +36,7 @@ export async function apply(ctx: Context, { archives }: Config): Promise<void> {
   try { await store.moveOldData(message => { ctx.logger.warn(`marketplace: ${message}`) }) } catch (error) { ctx.logger.warn(`marketplace: ${String(error)}`) }
   const skills = new Skills(ctx)
   const servers = new Servers(ctx)
+  const projects = new Projects(ctx, store)
   const listeners = new Set<() => void>()
   /** Those whose hooks and MCP servers the user allowed. */
   let allowed: Plugin[] = []
@@ -44,12 +47,14 @@ export async function apply(ctx: Context, { archives }: Config): Promise<void> {
     const plugins: Plugin[] = []
     allowed = []
     // The oldest first, so that a new plugin cannot rename the skills of another.
-    for (const [id, { digest, enabled, approved, extras }] of Object.entries(state.plugins).sort(([, a], [, b]) => a.installed < b.installed ? -1 : 1)) {
+    for (const [id, record] of Object.entries(state.plugins).sort(([, a], [, b]) => a.installed < b.installed ? -1 : 1)) {
+      const { digest, enabled, extras } = record
       if (!enabled) continue
       try {
         const plugin = readPlugin(id, store.folder(id, digest), store.data(id), extras)
         plugins.push(plugin)
-        if (approved === digest) allowed.push(plugin)
+        const where = allowedIn(record, digest)
+        if (where !== undefined) allowed.push(where === 'vm' ? inVm(plugin) : plugin)
       } catch (error) { ctx.logger.warn(`marketplace: ${id}: ${String(error)}`) }
     }
     skills.update(plugins, state.disabledSkills)
@@ -70,9 +75,11 @@ export async function apply(ctx: Context, { archives }: Config): Promise<void> {
   }
   const bridge = createMarketplaceBridge(shared, skills, servers, onChange)
   ctx.provide('bundshMarketplace' as never, bridge as never)
-  registerMarketplaceCommand(shared, skills, servers)
+  registerMarketplaceCommand(shared, skills, servers, projects)
   registerSkillsCommand(shared, skills, process.env.DSH_AGENTS_HOME ?? join(homedir(), '.agents'))
-  runHooks(ctx, () => allowed)
+  runHooks(ctx, () => allowed, projects)
+  // Those that may run only in the VM start once it is there: after this plugin, or after its setup.
+  ctx.inject(['bundshVm' as never], () => { void load().catch((error: unknown) => { ctx.logger.warn(`marketplace: ${String(error)}`) }) })
   // Without waiting for the servers, which would hold up the start of bundsh.
   try { await load() } catch (error) { ctx.logger.warn(`marketplace: ${String(error)}`) }
 }

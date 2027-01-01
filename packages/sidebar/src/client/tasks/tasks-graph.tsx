@@ -47,7 +47,7 @@ import {
 import { agentCardSessionId } from '../agent-card-badges.tsx'
 import { localeSignature, t } from '../locales/index.ts'
 import { createFrameBatcher } from '../shell/frame-batcher.ts'
-import { LoadingIndicator } from '../ui/index.ts'
+import { LoadingIndicator, Tip } from '../ui/index.ts'
 import css from './graph-canvas.module.css'
 import cardCss from './task-card.module.css'
 import canvasCss from './tasks-canvas.module.css'
@@ -209,19 +209,20 @@ export function ViewModeToggle(props: {
     ? t('tasksViewTree')
     : t('tasksViewGraph')
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className={cardCss.controlText}
-      icon={toTree
-        ? <IconTreeCornerRegular />
-        : <WorkflowGlyph size={13} />}
-      aria-label={t(toTree ? 'tasksViewSwitchToTree' : 'tasksViewSwitchToGraph')}
-      title={t(toTree ? 'tasksViewSwitchToTree' : 'tasksViewSwitchToGraph')}
-      onClick={() => { onModeChange(toTree ? 'tree' : 'graph') }}
-    >
-      {label}
-    </Button>
+    <Tip label={t(toTree ? 'tasksViewSwitchToTree' : 'tasksViewSwitchToGraph')}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className={cardCss.controlText}
+        icon={toTree
+          ? <IconTreeCornerRegular />
+          : <WorkflowGlyph size={13} />}
+        aria-label={t(toTree ? 'tasksViewSwitchToTree' : 'tasksViewSwitchToGraph')}
+        onClick={() => { onModeChange(toTree ? 'tree' : 'graph') }}
+      >
+        {label}
+      </Button>
+    </Tip>
   )
 }
 
@@ -237,18 +238,19 @@ export function ViewModeToggle(props: {
 export function FoldToggleButton(props: { folded: boolean, onToggleFold: () => void }): ReactNode {
   const { folded, onToggleFold } = props
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className={clsx(cardCss.controlBtn, folded && cardCss.controlBtnActive)}
-      icon={folded
-        ? <IconChevronDownOutlineRegular size={13} />
-        : <IconChevronUpOutlineRegular size={13} />}
-      aria-pressed={folded}
-      aria-label={t(folded ? 'tasksFoldExpand' : 'tasksFoldCollapse')}
-      title={t(folded ? 'tasksFoldExpand' : 'tasksFoldCollapse')}
-      onClick={onToggleFold}
-    />
+    <Tip label={t(folded ? 'tasksFoldExpand' : 'tasksFoldCollapse')}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className={clsx(cardCss.controlBtn, folded && cardCss.controlBtnActive)}
+        icon={folded
+          ? <IconChevronDownOutlineRegular size={13} />
+          : <IconChevronUpOutlineRegular size={13} />}
+        aria-pressed={folded}
+        aria-label={t(folded ? 'tasksFoldExpand' : 'tasksFoldCollapse')}
+        onClick={onToggleFold}
+      />
+    </Tip>
   )
 }
 
@@ -854,42 +856,45 @@ export function TasksGraph(props: TasksGraphProps): ReactNode {
             return renderAgentNode(node, style, onNodeInfo, onOpenTask, clickAllowed, onFoldNode, props.AgentCardBadges)
           })}
         </div>
-        <div className={cardCss.controls} data-graph-controls title={t('tasksCanvasHint')}>
+        <div className={cardCss.controls} data-graph-controls>
           <ViewModeToggle mode={mode} onModeChange={onModeChange} />
           <FoldToggleButton folded={folded} onToggleFold={onToggleFold} />
-          <Button
-            variant="ghost"
-            size="sm"
-            className={cardCss.controlBtn}
-            aria-label={t('tasksZoomOut')}
-            title={t('tasksZoomOut')}
-            onClick={() => { zoomBy(-0.1) }}
-          >
-            −
-          </Button>
+          <Tip label={t('tasksZoomOut')}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cardCss.controlBtn}
+              aria-label={t('tasksZoomOut')}
+              onClick={() => { zoomBy(-0.1) }}
+            >
+              −
+            </Button>
+          </Tip>
           <span className={cardCss.controlZoomLevel} aria-hidden="true">
             {Math.round(tf.k * 100)}
             %
           </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            className={cardCss.controlBtn}
-            aria-label={t('tasksZoomIn')}
-            title={t('tasksZoomIn')}
-            onClick={() => { zoomBy(0.1) }}
-          >
-            +
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className={cardCss.controlBtn}
-            icon={<IconFullscreenOutlineRegular size={13} />}
-            aria-label={t('tasksZoomFit')}
-            title={t('tasksZoomFit')}
-            onClick={refit}
-          />
+          <Tip label={t('tasksZoomIn')}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cardCss.controlBtn}
+              aria-label={t('tasksZoomIn')}
+              onClick={() => { zoomBy(0.1) }}
+            >
+              +
+            </Button>
+          </Tip>
+          <Tip label={t('tasksZoomFit')}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cardCss.controlBtn}
+              icon={<IconFullscreenOutlineRegular size={13} />}
+              aria-label={t('tasksZoomFit')}
+              onClick={refit}
+            />
+          </Tip>
         </div>
       </div>
     </div>

@@ -50,6 +50,30 @@ const repository = (path: string): void => {
   raw(path, 'add', '.')
   raw(path, 'commit', '-qm', 'first')
 }
+/** A port that nothing uses. One chosen at random can belong to a connection, even one just closed, and then no server can have it. */
+const freePort = (): number => {
+  const server = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data() {} } })
+  server.stop(true)
+  return server.port
+}
+/** Serve the repositories in a folder with `git daemon`, and give the address of one of them. */
+const serve = async (shared: string, name: string, ...options: string[]): Promise<{ daemon: ReturnType<typeof Bun.spawn>; url: string }> => {
+  let said = ''
+  // Something else can take the port before the daemon does. It then exits.
+  for (let starts = 0; starts < 5; starts++) {
+    const port = freePort()
+    const daemon = Bun.spawn(['git', 'daemon', '--reuseaddr', '--listen=127.0.0.1', `--port=${port}`, '--export-all', ...options, `--base-path=${shared}`, shared], { stdout: 'ignore', stderr: 'pipe' })
+    const url = `git://127.0.0.1:${port}/${name}`
+    for (let tries = 0; tries < 50; tries++) {
+      await Bun.sleep(50)
+      if (daemon.exitCode !== null) break
+      if (Bun.spawnSync(['git', 'ls-remote', url]).exitCode === 0) return { daemon, url }
+    }
+    daemon.kill()
+    said = await new Response(daemon.stderr).text()
+  }
+  throw new Error(`git daemon did not start: ${said}`)
+}
 
 beforeEach(() => {
   work = join(home, String(++count))
@@ -352,14 +376,8 @@ describe('writing', () => {
   test('pushes and pulls, but not with a program that the repository names', async () => {
     const shared = `${work}-shared`
     raw(home, 'init', '-q', '--bare', '-b', 'main', `${shared}/r.git`)
-    const port = 20_000 + Math.floor(Math.random() * 20_000)
-    const daemon = Bun.spawn(['git', 'daemon', '--reuseaddr', '--listen=127.0.0.1', `--port=${port}`, '--export-all', '--enable=receive-pack', `--base-path=${shared}`, shared], { stdout: 'ignore', stderr: 'ignore' })
+    const { daemon, url } = await serve(shared, 'r.git', '--enable=receive-pack')
     try {
-      const url = `git://127.0.0.1:${port}/r.git`
-      for (let tries = 0; Bun.spawnSync(['git', 'ls-remote', url]).exitCode !== 0; tries++) {
-        if (tries > 50) throw new Error('git daemon did not start')
-        await Bun.sleep(50)
-      }
       raw(work, 'remote', 'add', 'origin', url)
       await git.publish(work)
       const other = `${work}-clone`
@@ -1023,13 +1041,9 @@ describe('in a clone that left files out', () => {
     raw(origin, 'config', 'uploadpack.allowFilter', 'true')
     raw(home, 'clone', '-q', '--bare', origin, `${shared}/origin.git`)
     raw(`${shared}/origin.git`, 'config', 'uploadpack.allowFilter', 'true')
-    const port = 20_000 + Math.floor(Math.random() * 20_000)
-    daemon = Bun.spawn(['git', 'daemon', '--reuseaddr', '--listen=127.0.0.1', `--port=${port}`, '--export-all', `--base-path=${shared}`, shared], { stdout: 'ignore', stderr: 'ignore' })
-    const url = `git://127.0.0.1:${port}/origin.git`
-    for (let tries = 0; Bun.spawnSync(['git', 'ls-remote', url]).exitCode !== 0; tries++) {
-      if (tries > 50) throw new Error('git daemon did not start')
-      await Bun.sleep(50)
-    }
+    const served = await serve(shared, 'origin.git')
+    daemon = served.daemon
+    const { url } = served
     work = `${origin}-partial`
     raw(home, 'clone', '-q', '--filter=blob:none', url, work)
     raw(work, 'branch', '-q', 'other', 'origin/other')

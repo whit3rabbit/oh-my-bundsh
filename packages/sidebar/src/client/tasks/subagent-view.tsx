@@ -794,6 +794,10 @@ export function SubagentView(props: {
       setPopover(null)
   }, [popover, jobRows, model])
 
+  /** A card of a node is called as that node. */
+  const popoverNode = popover !== null && 'nodeId' in popover ? model.find(node => node.id === popover.nodeId) : undefined
+  const popoverName = popoverNode?.kind === 'workflow' ? popoverNode.run.name : popoverNode?.kind === 'agent' ? popoverNode.label : undefined
+
   /** The current popover's resolved content (subjects re-resolve live). */
   const popoverContent = ((): ReactNode => {
     if (popover === null)
@@ -1003,7 +1007,7 @@ export function SubagentView(props: {
         : popover?.kind === 'task'
           ? popoverContent
           : (
-              <AnchoredPopover anchor={popover?.anchor ?? null} onClose={closePopover} width={280}>
+              <AnchoredPopover anchor={popover?.anchor ?? null} onClose={closePopover} width={280} label={popoverName}>
                 {popoverContent}
               </AnchoredPopover>
             )}

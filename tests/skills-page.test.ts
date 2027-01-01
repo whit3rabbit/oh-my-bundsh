@@ -3,6 +3,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:te
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { fallback } from '../packages/skills-manager/src/client/locales.ts'
+import { serverState, sourceName } from '../packages/skills-manager/src/client/text.ts'
 import { packages } from './helpers.ts'
 
 type Component = () => unknown
@@ -37,7 +39,14 @@ let answer: (error?: string) => void
 const evening = '2026-12-27T01:23:45.000Z'
 const slow = ['/marketplace/plugin-install', '/marketplace/plugin-toggle']
 
+/** Whether bundsh ended while its page is still open. */
+let gone = false
+/** Whether bundsh has just started, and does not know any sign-in yet. */
+let starting = false
+
 async function engine(url: string, init?: RequestInit): Promise<Response> {
+  if (gone) throw new TypeError('Failed to fetch')
+  if (starting) return Response.json({}, { status: 401 })
   const path = new URL(url).pathname.replace('/api/bundsh-skills-manager', '')
   const ok = (data: unknown) => Response.json({ ok: true, data })
   if (slow.includes(path)) {
@@ -82,7 +91,7 @@ beforeAll(() => {
   Object.assign(window, { __ModuleLoader__: { load: (module: typeof load) => { load = module } } })
   new Function('window', readFileSync(join(packages, 'skills-manager/lib/client.js'), 'utf8'))(window)
   load!.factory(name => name.startsWith('@deepseek-ai/') ? primitives : requireReact(name)).apply({
-    effect: () => {}, locale: { register: () => {}, bind: () => (key: string) => key },
+    effect: () => {}, locale: { register: () => {}, bind: () => fallback },
     slots: { inject: (_name: string, add: () => void) => { add() }, register: ({ name }: { name: string }, component: Component) => { if (name === 'main') page = component } },
   })
 })
@@ -248,6 +257,31 @@ test('what bundsh does not load of a plugin is said after the install, and stays
   await click('Refresh')
   await until(() => !inList())
 })
+
+test('knows the English names and states that the engine\'s half sends', () => {
+  const discovery = readFileSync(join(packages, 'skills-manager/src/discovery.ts'), 'utf8')
+  for (const name of ['Bundsh skills', 'Shared Agent', 'Marketplace plugins', 'Project Agent', 'Project DSH']) {
+    expect(discovery).toContain(`label: '${name}'`)
+    expect(sourceName(fallback, name)).toBe(name)
+    expect(sourceName(key => key, name)).not.toBe(name)
+  }
+  expect(sourceName(key => key, 'Claude Code')).toBe('Claude Code')
+  for (const state of ['connected', 'not started', 'stopped', 'waiting-credentials', 'another']) expect(serverState(fallback, state)).toBe(state)
+})
+
+test('says that bundsh is not running, not that a fetch failed', async () => {
+  await until(() => document.body.textContent?.includes('Global'))
+  gone = true
+  try {
+    await click('Refresh')
+    await notice('bundsh is not running')
+    gone = false
+    starting = true
+    await click('Refresh')
+    await notice('bundsh does not accept the sign-in')
+  } finally { gone = starting = false }
+  expect(document.body.textContent).not.toContain('Failed to fetch')
+}, 10_000)
 
 test('dates are those of the user, not of UTC', async () => {
   await click('Marketplace')

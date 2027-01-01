@@ -4,10 +4,14 @@ import { dirname, join } from 'node:path'
 import type { CommandInvocation } from '@deepseek-ai/dsh-commands'
 import { CATALOG_FILES, describeSource, isName, parseCatalog, parseSource, type Catalog, type Entry, type Extras, type Source } from './catalog.ts'
 import { digest, fetchText, localChild, readFolder, subtree, write, type Snapshot } from './download.ts'
+import { sayFor } from './language.ts'
 import { serverName, type Servers } from './mcp.ts'
 import { describePrograms, plain, readPlugin, type Plugin } from './plugin.ts'
+import type { Projects } from './project.ts'
 import { ask, fenced, register, snapshot, withScratch, type Shared } from './shared.ts'
 import type { Skills } from './skills.ts'
+import { allowedIn } from './state.ts'
+import { inVm, offersVm } from './vm.ts'
 
 const USAGE = [
   '/marketplace add <source>: owner/repo, a Git URL, the https URL of a marketplace.json, or a folder',
@@ -15,15 +19,13 @@ const USAGE = [
   '/marketplace discover [marketplace] [words]: search the plugins',
   '/marketplace install <plugin>, /marketplace uninstall <plugin>, /marketplace upgrade [plugin]',
   '/marketplace enable <plugin>, /marketplace disable <plugin>, /marketplace installed',
+  '/marketplace project: see and change which MCP servers and hooks of this project may run',
   'Where two marketplaces have the same plugin, write plugin@marketplace. To start: /marketplace add anthropics/claude-plugins-official',
 ].join('\n')
 
-const ALL = 'Everything'
-const TEXT = 'Only skills and commands'
-const CANCEL = 'Cancel'
 const MAX_LISTED = 40
 
-export function registerMarketplaceCommand(shared: Shared, skills: Skills, servers: Servers): void {
+export function registerMarketplaceCommand(shared: Shared, skills: Skills, servers: Servers, projects: Projects): void {
   const { ctx, store } = shared
 
   async function fetchCatalog(source: Source, cwd: string, signal: AbortSignal): Promise<{ json: string; catalog: Catalog; commit?: string }> {
@@ -136,19 +138,22 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
       const programs = describePrograms(plugin)
       if (plugin.skills.length === 0 && programs.length === 0) throw new Error(`${id} has nothing that bundsh can use.${left}`)
 
-      let approved = before?.approved === hash
-      if (programs.length > 0 && (!approved || !upgrade)) {
+      let allowed = allowedIn(before, hash)
+      if (programs.length > 0 && (allowed === undefined || !upgrade)) {
+        const say = sayFor(ctx)
+        const vm = offersVm(ctx, plugin)
         const [answer] = await ask(ctx, agent, signal, {
-          question: `${upgrade ? 'The new version of' : ''} ${id} runs programs. Install it?`.trim(),
-          detail: `Commit ${tree.commit}. Hooks run with the permissions of the shell tool. MCP servers run without a sandbox and start with bundsh. Both can run other files of the plugin.\n\n${fenced(programs)}`,
+          question: say(upgrade ? 'installNewQuestion' : 'installQuestion', { id }),
+          detail: `${say('installNote', { commit: tree.commit })}${vm ? `\n\n${say('vmAbout')}` : ''}\n\n${fenced(describePrograms(plugin, say))}`,
           options: [
-            { label: ALL, description: 'Also run what is listed, now and each time bundsh starts' },
-            ...plugin.skills.length > 0 ? [{ label: TEXT, description: 'Nothing that is listed runs' }] : [],
-            { label: CANCEL },
+            { label: say('installAll'), description: say('installAllNote') },
+            ...vm ? [{ label: say('vmServers'), description: say('vmServersNote') }] : [],
+            ...plugin.skills.length > 0 ? [{ label: say('installText'), description: say('installTextNote') }] : [],
+            { label: say('installCancel') },
           ],
         })
-        if (answer !== ALL && answer !== TEXT) return upgrade ? `${id} stays at the version you have.` : `${id} was not installed.`
-        approved = answer === ALL
+        if (answer !== say('installAll') && answer !== say('installText') && !(vm && answer === say('vmServers'))) return upgrade ? `${id} stays at the version you have.` : `${id} was not installed.`
+        allowed = answer === say('installAll') ? 'here' : answer === say('installText') ? undefined : 'vm'
       }
 
       const folder = store.folder(id, hash)
@@ -161,7 +166,7 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
           renameSync(staged, folder)
           state.plugins[id] = {
             commit: tree.commit, digest: hash, ...entry.version !== undefined && { version: entry.version }, enabled: state.plugins[id]?.enabled ?? true,
-            ...approved && { approved: hash }, extras, installed: state.plugins[id]?.installed ?? new Date().toISOString(),
+            ...allowed === 'here' && { approved: hash }, ...allowed === 'vm' && { approvedVm: hash }, extras, installed: state.plugins[id]?.installed ?? new Date().toISOString(),
           }
         })
       } catch (error) {
@@ -174,7 +179,7 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
       return [
         `${upgrade ? 'Upgraded' : 'Installed'} ${id} at ${tree.commit.slice(0, 12)}.`,
         ...names.length > 0 ? [`Skills and commands: ${names.join(', ')}`] : [],
-        ...programs.length > 0 ? [before?.enabled === false ? `It is switched off. /marketplace enable ${id} turns it on.` : approved ? `Running:\n${programs.map(program => `- ${program}`).join('\n')}` : 'Its programs do not run.'] : [],
+        ...programs.length > 0 ? [before?.enabled === false ? `It is switched off. /marketplace enable ${id} turns it on.` : allowed ? `Running:\n${(allowed === 'vm' ? describePrograms(inVm(plugin)) : programs).map(program => `- ${program}`).join('\n')}` : 'Its programs do not run.'] : [],
       ].join('\n') + left
     })
   }
@@ -182,16 +187,18 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
   function describeInstalled(): string {
     const { plugins } = store.read()
     const states = new Map(ctx.get('mcpManager')?.list().map(({ name, status }) => [name, status]))
-    const lines = Object.entries(plugins).map(([id, { commit, digest: hash, version, enabled, approved, extras }]) => {
+    const lines = Object.entries(plugins).map(([id, record]) => {
+      const { commit, digest: hash, version, enabled, extras } = record
+      const allowed = allowedIn(record, hash)
       const plugin: Plugin = readPlugin(id, store.folder(id, hash), store.data(id), extras)
       const programs = describePrograms(plugin).length
       const own = Object.keys(plugin.servers).flatMap((name) => {
         const key = serverName(id, name)
         const status = states.get(key)
         const problem = servers.problems.get(key) ?? (status && 'lastError' in status ? status.lastError : undefined)
-        return enabled && approved === hash ? [`\n  MCP server ${plain(name)}: ${problem ? plain(problem) : status?.state ?? 'not started'}`] : []
+        return enabled && allowed !== undefined ? [`\n  MCP server ${plain(name)}: ${problem ? plain(problem) : status?.state ?? 'not started'}`] : []
       })
-      return `- ${id} ${version ?? ''} ${commit.slice(0, 12)}${enabled ? '' : ' (off)'}: ${plugin.skills.length} skills and commands${programs === 0 ? '' : `, ${programs} programs ${approved === hash ? 'allowed' : 'not allowed'}`}${own.join('')}`.replace('  ', ' ')
+      return `- ${id} ${version ?? ''} ${commit.slice(0, 12)}${enabled ? '' : ' (off)'}: ${plugin.skills.length} skills and commands${programs === 0 ? '' : `, ${programs} programs ${allowed === 'vm' ? 'allowed in the Linux VM only, without hooks' : allowed ? 'allowed' : 'not allowed'}`}${own.join('')}`.replace('  ', ' ')
     })
     return lines.join('\n') || `Nothing is installed.\n${USAGE}`
   }
@@ -282,5 +289,6 @@ export function registerMarketplaceCommand(shared: Shared, skills: Skills, serve
     enable: ([text]) => toggle(text, true),
     disable: ([text]) => toggle(text, false),
     installed: async () => describeInstalled(),
+    project: async (_words, { agent, signal }) => projects.describe(agent, signal),
   }, async () => describeInstalled())
 }

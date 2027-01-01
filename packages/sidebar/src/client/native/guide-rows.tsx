@@ -1,46 +1,52 @@
-/**
- * The maximum-row control shared by the settings section and the guide's
- * reorder dialog. One implementation keeps the clamping and the commit-on-
- * blur/Enter behavior identical in both places.
- */
-import { Input } from '@deepseek-ai/dsh-client-ui-primitives/client'
+/** The links of the start page, one below the other, each with the key that opens it. */
+import type { ReactNode } from 'react'
+import { ShortcutKeys } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Tip } from '../ui/index.ts'
+import type { NativeGuideEntry } from './guide-catalog.ts'
+import { GuideEntryIcon } from './guide-icon.tsx'
 import css from './guide.module.css'
 
-/** Props of the shared row-count input. */
-export interface GuideRowsInputProps {
-  /** The stored maximum row count. */
-  value: number
-  /** Called with a validated count (safe integer >= 1). */
-  onCommit: (rows: number) => void
-  /** Accessible name. */
-  label: string
+/** What a link needs of a command in the engine's list of shortcuts. */
+export interface GuideShortcut {
+  readonly id: string
+  readonly keys: readonly string[]
+  readonly aria: string | undefined
+  /** Other commands with the same key. The engine then runs none of them. */
+  readonly conflicts: readonly string[]
 }
 
-/** A compact number input that commits on blur or Enter. */
-export function GuideRowsInput({ value, onCommit, label }: GuideRowsInputProps) {
-  const commit = (raw: string, input: HTMLInputElement): void => {
-    const parsed = Number(raw)
-    const next = Number.isSafeInteger(parsed) && parsed >= 1
-      ? parsed
-      : value
-    if (next !== value)
-      onCommit(next)
-    input.value = String(next)
-  }
+/** The key that opens this entry now. The user can change or remove it, so it is never written down here. */
+export function shortcutOf(entry: NativeGuideEntry, shortcuts: readonly GuideShortcut[]): GuideShortcut | undefined {
+  const found = entry.commandId === undefined ? undefined : shortcuts.find(({ id }) => id === entry.commandId)
+  return found === undefined || found.keys.length === 0 || found.conflicts.length > 0 ? undefined : found
+}
+
+export function GuideRow({ entry, shortcut, menu, onOpen }: {
+  entry: NativeGuideEntry
+  shortcut: GuideShortcut | undefined
+  /** A menu of its own, such as the shells of a terminal. */
+  menu?: ReactNode
+  onOpen: (entry: NativeGuideEntry) => void
+}) {
+  const description = entry.description?.()
+  const row = (
+    <button
+      type="button"
+      className={css.rowMain}
+      aria-description={description}
+      aria-keyshortcuts={shortcut?.aria}
+      onClick={() => { onOpen(entry) }}
+    >
+      <span className={css.rowIcon} aria-hidden="true"><GuideEntryIcon icon={entry.icon} /></span>
+      <span className={css.rowTitle}>{entry.title()}</span>
+      {/* Hidden, because `aria-keyshortcuts` says it in words. */}
+      {shortcut !== undefined && <span aria-hidden="true"><ShortcutKeys keys={shortcut.keys} className={css.rowKeys} /></span>}
+    </button>
+  )
   return (
-    <Input
-      key={value}
-      type="number"
-      min={1}
-      step={1}
-      className={css.rowsInput}
-      defaultValue={String(value)}
-      aria-label={label}
-      onBlur={(event) => { commit(event.currentTarget.value, event.currentTarget) }}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter')
-          event.currentTarget.blur()
-      }}
-    />
+    <div className={css.row} data-sidebar-right-guide-entry={entry.kind}>
+      {description === undefined ? row : <Tip label={description} row>{row}</Tip>}
+      {menu}
+    </div>
   )
 }

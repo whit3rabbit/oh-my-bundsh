@@ -71,11 +71,10 @@ import { mergeGuideEntries } from '../native/guide-catalog.ts'
 import { EDITOR_KIND } from '../native/guide-ids.ts'
 import { orderGuideEntries } from '../native/guide-layout.ts'
 import { GuideOrderList } from '../native/guide-order.tsx'
-import { GuideRowsInput } from '../native/guide-rows.tsx'
 import { SelectionSettingsPanel } from '../sidechat/selection-settings.tsx'
 import { OFFICIAL_TIMELINE_PLUGIN_ID } from '../timeline/projection.ts'
 import design from '../ui/design.module.css'
-import { ActionButton, Dialog, IconButton, NumberInput, SelectMenu, SettingRow, Tabs, TextArea, TextInput, ToggleSwitch } from '../ui/index.ts'
+import { ActionButton, Dialog, IconButton, NumberInput, SelectMenu, SettingRow, Tabs, TextArea, TextInput, Tip, ToggleSwitch } from '../ui/index.ts'
 import { api } from './api.ts'
 import {
   parsePrefs,
@@ -995,7 +994,7 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
       if (view.revision === undefined) {
         // Never issue an unguarded write: without a revision the 409 contract
         // cannot be honored, so fail visibly instead.
-        throw new Error('the settings document revision is unavailable')
+        throw new Error(t('settingsNoRevision'))
       }
       revisionRef.current = Math.max(revisionRef.current ?? view.revision, view.revision)
       return revisionRef.current
@@ -1023,7 +1022,7 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
         const refreshed = await settingsFace.settingsGet()
         noteSettingsRevision(settingsFace, refreshed.revision)
         if (refreshed.revision === undefined) {
-          throw new Error('the settings document revision is unavailable', { cause: caught })
+          throw new Error(t('settingsNoRevision'), { cause: caught })
         }
         revisionRef.current = Math.max(revisionRef.current ?? refreshed.revision, refreshed.revision)
         view = await write()
@@ -1362,23 +1361,26 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
         className={clsx(css.card, props.enabled && css.cardOn)}
         data-settings-row={props.rowKey}
       >
-        <div className={css.cardMain} title={props.desc}>
-          {props.icon !== null && props.icon !== undefined && (
-            <span className={css.cardIconChip}>{props.icon}</span>
-          )}
-          <span className={css.cardText}>
-            <span className={css.cardTitle}>{props.title}</span>
-            {(props.note !== undefined || props.rowKey.startsWith('viewer:')) && (
-              <span className={css.cardDesc}>{props.note ?? props.desc}</span>
+        <Tip label={props.desc}>
+          <div className={css.cardMain}>
+            {props.icon !== null && props.icon !== undefined && (
+              <span className={css.cardIconChip}>{props.icon}</span>
             )}
-          </span>
-          <ToggleSwitch
-            aria-label={props.title}
-            checked={props.enabled}
-            data-settings-toggle={props.enabled ? 'on' : 'off'}
-            onChange={props.onToggle}
-          />
-        </div>
+            <span className={css.cardText}>
+              <span className={css.cardTitle}>{props.title}</span>
+              {(props.note !== undefined || props.rowKey.startsWith('viewer:')) && (
+                <span className={css.cardDesc}>{props.note ?? props.desc}</span>
+              )}
+            </span>
+            <ToggleSwitch
+              aria-label={props.title}
+              aria-description={props.desc}
+              checked={props.enabled}
+              data-settings-toggle={props.enabled ? 'on' : 'off'}
+              onChange={props.onToggle}
+            />
+          </div>
+        </Tip>
         <IconButton
           icon={<IconSettingsOutlineRegular size={14} />}
           label={`${props.title} ${t('settingsPopup')}`}
@@ -1688,14 +1690,6 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
                   onChange={(next) => { applyPref({ guideTakeover: next }, 'pref:guideTakeover') }}
                 />
                 {renderWriteError('pref:guideTakeover')}
-              </SettingRow>
-              <SettingRow label={t('settingsGuideRowsTitle')} description={t('settingsGuideRowsDesc')} className={css.row}>
-                <GuideRowsInput
-                  value={prefs.guideRows}
-                  label={t('settingsGuideRowsTitle')}
-                  onCommit={(next) => { applyPref({ guideRows: next }, 'pref:guideRows') }}
-                />
-                {renderWriteError('pref:guideRows')}
               </SettingRow>
               <SettingRow label={t('settingsGuideAlignTitle')} description={t('settingsGuideAlignDesc')} className={css.row}>
                 <span className={css.segmented} role="radiogroup" aria-label={t('settingsGuideAlignTitle')}>

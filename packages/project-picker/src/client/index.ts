@@ -2,17 +2,27 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
+import type {} from '@deepseek-ai/dsh-client-ui-slots'
 import { NO_PROJECT_ROUTE, noProjectOf, type NoProject } from '../shared.ts'
+import { localeOf, NS, type Key } from './locales.ts'
 import { NoProjectButton, type NoProjectInjected } from './NoProjectButton.tsx'
 
-export const inject = ['slots', 'sessions', 'workspaces', 'uiWorkspace', 'conversation']
+declare module '@deepseek-ai/dsh-client-ui-slots' {
+  interface LocaleNamespaceMap {
+    'bundsh-project-picker': Key
+  }
+}
+
+export const inject = ['slots', 'sessions', 'workspaces', 'uiWorkspace', 'conversation', 'locale']
 
 export function apply(ctx: Context): void {
   let pendingProject: ReturnType<typeof ctx.workspaces.create> | undefined
+  const t = localeOf(ctx)
   const project = async () => {
     const known = noProjectOf(ctx.workspaces.list.getSnapshot().items)
     if (known !== undefined) return known
@@ -28,6 +38,7 @@ export function apply(ctx: Context): void {
     id: 'bundsh-project-picker',
     // First, beside the project's name. The branch (-5) and the engine's worktree control (0) follow.
     order: -10,
+    locale: NS,
     inject: (sessionId): NoProjectInjected => ({
       open: async () => {
         const { workspaceId } = await project()
@@ -41,6 +52,7 @@ export function apply(ctx: Context): void {
           ctx.conversation.input.for(from).setDraft('')
         })
       },
+      t,
     }),
   }, NoProjectButton))
 }

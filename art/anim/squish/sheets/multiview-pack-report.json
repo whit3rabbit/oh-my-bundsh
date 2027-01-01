@@ -1,0 +1,28 @@
+{
+  "pet": "squish",
+  "webp": "art/anim/squish/sheets/squish-hd-multiview-q85.webp",
+  "zip": "art/anim/squish/sheets/squish-hd-multiview.zip",
+  "bytes": 270624,
+  "kb": 264.3,
+  "zip_kb": 262.8,
+  "size": [
+    1536,
+    1872
+  ],
+  "min_sampled_filled": 545,
+  "empty_above": 0.3077,
+  "side_scale": 1.0857,
+  "front_scale": 0.9641,
+  "matched_height_px": 120.5,
+  "proc_qa": {
+    "front-idle": "ok",
+    "front-waving": "ok",
+    "front-waiting": "ok",
+    "front-review": "ok",
+    "running-right": "ok",
+    "jumping": "ok",
+    "failed": "ok",
+    "running": "ok"
+  },
+  "spill_warnings": {}
+}

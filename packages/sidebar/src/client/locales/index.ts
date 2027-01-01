@@ -48,7 +48,7 @@ export const zh = {
   windowFloat: '转为浮窗',
   files: '文件',
   guideDescFiles: '浏览工作区文件树，点开即预览或编辑',
-  guideDescGit: 'Git 变更与本轮文件改动，双视角合一',
+  guideDescGit: 'Git 变更与本会话的文件改动，合在一个标签页',
   guideDescSubagent: '工作流图 · 团队任务板 · 后台任务，实时状态',
   guideDescSidechat: '继承当前会话上下文的独立追问线程',
   guideDescTerminal: '真实 shell 终端（xterm + pty），断线重连',
@@ -96,18 +96,18 @@ export const zh = {
   editorPathRepairChoices: '找到多个可能的路径，请选择正确路径：',
   editorPathRepairFailed: '检查修复路径失败：{message}',
   editorCopyPath: '复制路径',
-  editorOpenInFileManager: '在资源管理器中打开',
+  editorOpenInFileManager: '在文件管理器中打开',
   editorCopyPathFailed: '复制路径失败',
-  editorRevealPathFailed: '无法在资源管理器中打开该路径',
+  editorRevealPathFailed: '无法在文件管理器中打开该路径',
   editorPathPlaceholder: '输入文件路径（相对会话目录或绝对路径），Enter 打开',
   editorSearchPlaceholder: '按文件名搜索…',
   editorSearchNoResults: '无匹配文件',
   editorSearchTruncated: '结果过多，仅显示部分匹配',
   editorEmptyHint: '从右侧文件树或上方路径输入框选择文件开始预览',
-  openFileNewTab: '在新 Tab 中打开',
+  openFileNewTab: '在新标签页中打开',
   openFileSide: '在侧边打开',
   settingsOpenWithPluginTitle: '始终显示插件自研的打开方式',
-  settingsOpenWithPluginDesc: '默认只在宿主探测不到本机关联应用时显示插件自研的打开方式（资源管理器 / VS Code / Cursor / Zed / 自定义编辑器、SSH 远端）；打开后宿主应用与插件目标并存',
+  settingsOpenWithPluginDesc: '默认只在宿主探测不到本机关联应用时显示插件自研的打开方式（文件管理器 / VS Code / Cursor / Zed / 自定义编辑器、SSH 远端）；打开后宿主应用与插件目标并存',
   zipDownload: '压缩并下载',
   zipDownloadCount: '压缩并下载（{count} 项）',
   zipFailed: '打包失败：{message}',
@@ -116,12 +116,12 @@ export const zh = {
   openWithSshSuffix: ' (SSH)',
   pinOpenWith: '固定到菜单',
   unpinOpenWith: '取消固定',
-  openWithExplorer: '资源管理器',
+  openWithExplorer: '文件管理器',
   openWithVscode: 'VS Code',
   openWithCursor: 'Cursor',
   openWithZed: 'Zed',
   openWithSettingsSshTitle: 'SSH 远端主机',
-  openWithSettingsSshDesc: '留空为本地工作区；填入 user@host 或 SSH 别名后，VSCode 系打开方式将改用 vscode-remote/ssh-remote 协议，资源管理器 / Zed / 非 VSCode 系自定义编辑器将从菜单隐藏',
+  openWithSettingsSshDesc: '留空为本地工作区；填入 user@host 或 SSH 别名后，VSCode 系打开方式将改用 vscode-remote/ssh-remote 协议，文件管理器 / Zed / 非 VSCode 系自定义编辑器将从菜单隐藏',
   openWithSettingsSshPlaceholder: 'user@host 或 SSH 别名',
   openWithSettingsCustomTitle: '自定义编辑器',
   openWithSettingsAdd: '添加',
@@ -171,12 +171,23 @@ export const zh = {
   windowRestore: '还原',
   windowBack: '返回',
   windowSaving: '保存中…',
-  closeOtherTabs: '关闭其他页签',
+  closeOtherTabs: '关闭其他标签页',
   tabUnread: '有未查看的新页面',
-  closeLeftTabs: '关闭左侧页签',
-  closeRightTabs: '关闭右侧页签',
-  closeAllTabs: '关闭全部页签',
-  revealTabInFileManager: '在资源管理器中定位',
+  closeLeftTabs: '关闭左侧标签页',
+  closeRightTabs: '关闭右侧标签页',
+  resizePanes: '调整窗格大小',
+  resizeBottomPanel: '调整底部面板高度',
+  resizeFileTree: '调整文件树宽度',
+  moveTabLeft: '向左移动',
+  moveTabRight: '向右移动',
+  splitTabRight: '拆分到右侧',
+  splitTabDown: '拆分到下方',
+  moveTabNextPane: '移到下一个窗格',
+  windowKeys: '方向键移动窗口，按住 Shift 则调整大小。',
+  mermaidEnlarge: '放大查看',
+  imageArea: '图片。方向键可移动。',
+  closeAllTabs: '关闭全部标签页',
+  revealTabInFileManager: '在文件管理器中显示',
   collapseBottomPanel: '折叠底部面板',
   expandBottomPanel: '展开底部面板',
   terminalError: '终端连接失败',
@@ -197,7 +208,7 @@ export const zh = {
   mermaidZoomIn: '放大',
   mermaidZoomOut: '缩小',
   mermaidZoomReset: '重置',
-  mermaidZoomHint: '滚轮缩放 · 拖拽平移 · Esc 关闭',
+  mermaidZoomHint: '滚轮或 + 和 - 缩放 · 拖拽或方向键平移 · Esc 关闭',
   refresh: '刷新',
   refreshUnsavedConfirm: '文件已在磁盘更新，刷新将丢弃未保存编辑。继续吗？',
   closeUnsavedConfirm: '该文件有未保存的编辑，关闭后将丢弃。继续吗？',
@@ -247,7 +258,7 @@ export const zh = {
   retry: '重试',
   notRepo: '当前目录不是 git 仓库',
   initRepo: '初始化 Git 仓库',
-  gitMissing: '运行 bundsh 的计算机上没有安装 Git。',
+  gitMissing: '运行 bundsh 的电脑上没有安装 Git。',
   gitTooOld: 'Git {version} 版本过旧。bundsh 需要 2.34 或更高版本。',
   gitUpdate: '请用安装时的方式更新它。',
   gitInstall: '请在终端中运行以下命令进行安装：',
@@ -263,7 +274,7 @@ export const zh = {
   gitMergeChanges: '合并更改',
   gitStagedChanges: '暂存的更改',
   gitMoreActions: '更多操作',
-  gitRepositories: '储存库',
+  gitRepositories: '仓库',
   gitExpandRepository: '展开仓库',
   gitCollapseRepository: '折叠仓库',
   gitPublishBranch: '发布分支',
@@ -272,7 +283,7 @@ export const zh = {
   gitNoUpstream: '未设置上游',
   gitSyncUnavailable: '同步不可用',
   gitSync: '同步更改',
-  commitPlaceholder: 'Message ({shortcut} to commit on "{branch}")',
+  commitPlaceholder: '提交信息（按 {shortcut} 提交到“{branch}”）',
   commit: '提交',
   generateCommitMessage: '生成提交信息',
   generateCommitMessageWith: '生成提交信息（使用 {model}）',
@@ -387,10 +398,10 @@ export const zh = {
   graphDetails: '提交详情',
   graphParents: '父提交',
   graphLoadMore: '加载更多',
-  changesSessionLens: '本轮文件',
+  changesSessionLens: '本会话',
   changesFilterAll: '全部',
   changesFilterEmpty: '没有此类操作',
-  changesOpenDiffTab: '在独立页签中打开',
+  changesOpenDiffTab: '在独立标签页中打开',
   changesDiffTab: '差异',
   changesContentTab: '内容',
   changesNoCommit: '未选择提交',
@@ -413,7 +424,7 @@ export const zh = {
   diffCommentPlaceholder: '需要改什么？',
   diffCommentInsert: '添加到消息',
   diffCommentRemove: '移除评论',
-  diffCommentFailed: '无法写入消息框。',
+  diffCommentFailed: '无法写入输入框。',
   diffBinary: '二进制',
   diffAdded: '新增',
   diffDeleted: '删除',
@@ -476,7 +487,7 @@ export const zh = {
   uploadTooLarge: '文件过大，超出上传上限',
   uploadCancelled: '上传已取消',
   uploadReplaceConfirm: '此处已有 {count} 个同名文件：\n\n{names}\n\n要替换吗？选择“取消”将保留现有文件。',
-  settingsNav: '侧边卡片',
+  settingsNav: '侧边栏',
   settingsDone: '完成',
   settingsOpenToolsTitle: '为模型注入侧边栏打开工具',
   settingsOpenToolsDesc: '开启后，模型可通过 sidebar_open 工具在侧边栏主动打开文件、文件夹和 HTTP(S) 网页（默认关闭）',
@@ -486,31 +497,30 @@ export const zh = {
   settingsConflict: '设置已被其他窗口修改，请重试',
   binaryNoPreview: '此文件类型不支持预览',
   downloadToView: '下载查看',
-  settingsSubagentTitle: '检测到子代理时自动激活任务管理页',
-  settingsSubagentDesc: '当前会话产生新的子代理时，在侧边栏创建任务管理页并标记未读红点；若侧边栏正展开在其他页面则不抢焦点，点红点即可前往；宽屏同时展开侧边栏，窄屏不强制展开全屏抽屉；关闭后不再自动创建',
+  settingsSubagentTitle: '检测到子智能体时自动激活任务管理页',
+  settingsSubagentDesc: '当前会话产生新的子智能体时，在侧边栏创建任务管理页并标记未读红点；若侧边栏正展开在其他页面则不抢焦点，点红点即可前往；宽屏同时展开侧边栏，窄屏不强制展开全屏抽屉；关闭后不再自动创建',
   settingsJobsTitle: '有新后台任务时自动激活任务管理页',
   settingsJobsDesc: '当前会话出现新的后台任务时，在侧边栏创建任务管理页并标记未读红点（每个新任务都会触发）；若侧边栏正展开在其他页面则不抢焦点，点红点即可前往；宽屏同时展开侧边栏，窄屏不强制展开全屏抽屉；关闭后不再自动创建',
   settingsAutoCollapseTitle: '任务结束后自动收起侧边栏',
   settingsAutoCollapseDesc: '只收起任务自动打开的侧边栏。当前会话的任务全部结束 3 秒后收起，保留标签页。',
   settingsTasksAutoFoldSettledTitle: '自动折叠已结束叶子任务',
-  settingsTasksAutoFoldSettledDesc: '自动折叠已完成、失败或停止且没有子代理的叶子任务；默认开启',
+  settingsTasksAutoFoldSettledDesc: '自动折叠已完成、失败或停止且没有子智能体的叶子任务；默认开启',
   settingsTasksAutoFoldBranchesTitle: '仅自动折叠完全结束的分支',
   settingsTasksAutoFoldBranchesDesc: '仅当整条分支全部结束才自动折叠；含有运行中后代的分支绝不折叠；默认开启',
   settingsTasksAutoFoldIdleTitle: '自动折叠空闲成员',
   settingsTasksAutoFoldIdleDesc: '空闲成员达到 3 个或以上时自动折叠；默认开启',
   settingsJobsAutoCollapseTitle: '自动收起后台任务抽屉',
-  settingsJobsAutoCollapseDesc: '代理总数达到 8 个或以上时自动收起后台任务抽屉；手动开关仍然可用；默认开启',
+  settingsJobsAutoCollapseDesc: '智能体总数达到 8 个或以上时自动收起后台任务抽屉；手动开关仍然可用；默认开启',
   settingsHostTabsTitle: '由 DSH 或其他插件注册',
   settingsHostTabsDesc: '这些页面由 DSH 或第三方插件提供，本插件无法在这里关闭',
   settingsEditorFilesNote: '关闭后，文件页由 DSH 自带实现接管',
   settingsStartPageTitle: '开始页',
-  settingsStartPageDesc: '设置开始页的卡片行数、显示内容与顺序；这里的开关只影响开始页入口',
-  settingsGuideRowsTitle: '最大行数',
-  settingsGuideRowsDesc: '宽屏每行两张、窄屏一张；超出行数的卡片收进「更多」。默认 6 行，最小 1 行',
+  settingsStartPageDesc: '选择开始页显示哪些链接以及它们的顺序；这里的开关只影响开始页入口',
   settingsGuideTakeoverTitle: '接管开始页',
   settingsGuideTakeoverDesc: '关闭后恢复 DSH 自带的开始页；其他插件功能不受影响',
   settingsGuideAlignTitle: '垂直对齐',
-  settingsGuideAlignDesc: '卡片少于可视高度时的摆放位置；超出时始终从顶部滚动',
+  settingsGuideAlignDesc: '链接少于可视高度时的摆放位置；超出时始终从顶部滚动',
+  shortcutNoSession: '请先选择会话',
   settingsGuideAlignCenter: '居中',
   settingsGuideAlignTop: '靠上',
   settingsGuideShow: '在开始页显示',
@@ -527,7 +537,7 @@ export const zh = {
   settingsViewersTitle: '文件预览',
   settingsMobileTitle: '手机',
   settingsMobileNoAutoOpenTitle: '窄屏时不自动弹出',
-  settingsMobileNoAutoOpenDesc: '在手机 / 平板 / 窄屏下，新的子代理或后台任务都不再自动切到任务页（页内仍可手动打开）',
+  settingsMobileNoAutoOpenDesc: '在手机 / 平板 / 窄屏下，新的子智能体或后台任务都不再自动切到任务页（页内仍可手动打开）',
   settingsMobileTreeTitle: '窄屏时任务页默认树状图',
   settingsMobileTreeDesc: '手机 / 窄屏下任务页默认用经典树，而不是工作流图；页内切换仍可临时改成图',
   settingsGeneralTitle: '常规',
@@ -555,22 +565,22 @@ export const zh = {
   settingsImageMeasureToolsTitle: '图片像素测距工具',
   settingsImageMeasureToolsDesc: '在图片底部常驻显示拖动、单轴/双轴测距、橡皮擦、清空按钮以及图片尺寸和悬停像素坐标（默认关闭）',
   subagent: '任务管理',
-  subagentMainAgent: '主代理',
-  subagentEmpty: '暂无子代理',
+  subagentMainAgent: '主智能体',
+  subagentEmpty: '暂无子智能体',
   subagentInactive: '空闲',
   subagentModeOneShot: '一次性',
   subagentModeContinuable: '可续接',
-  subagentCount: '{count} 个子代理',
-  subagentCountRunning: '{count} 个子代理 · {running} 运行中',
+  subagentCount: '{count} 个子智能体',
+  subagentCountRunning: '{count} 个子智能体 · {running} 运行中',
   subagentThinking: '思考中…',
   sideChat: '侧边对话',
   sideChatNew: '新建对话',
   sideChatActions: '侧边对话操作',
   sideChatNeedsTurn: '先在主会话发一条消息，再开启侧边对话',
   sideChatEmpty: '暂无侧边对话',
-  sideChatEmptyDesc: '每个侧边对话是标签栏里的独立 Tab，继承当前会话的上下文运行，不会进入主会话',
+  sideChatEmptyDesc: '每个侧边对话都是标签栏里的独立标签页，继承当前会话的上下文运行，不会进入主会话',
   sideChatOfficialTitle: '需要官方侧边对话插件',
-  sideChatOfficialDesc: '侧边对话由官方插件提供：分叉、转录和输入框都由宿主渲染。安装并启用后即可使用。',
+  sideChatOfficialDesc: '侧边对话由官方插件提供：分叉、会话记录和输入框都由宿主渲染。安装并启用后即可使用。',
   sideChatOfficialInstall: '安装并启用',
   sideChatOfficialInstalling: '正在安装并启用…',
   sideChatOfficialReady: '已安装并启用，刷新页面后即可使用',
@@ -640,7 +650,7 @@ export const zh = {
   tasksZoomOut: '缩小',
   tasksZoomFit: '适应画布',
   tasksCanvasHint: '平移：滚动滚轮或拖动空白处 · 围绕指针缩放：Ctrl + 滚轮或双指捏合 · + / − 每次调整 10 个百分点',
-  tasksNodeJump: '查看转录',
+  tasksNodeJump: '查看会话记录',
   tasksNodeDetail: '节点详情',
   workflowRun: '工作流',
   tasksNodeState: '状态',
@@ -659,7 +669,7 @@ export const zh = {
   tasksStateIdle: '待命',
   tasksStateDone: '已完成',
   tasksStateError: '出错',
-  tasksKindSubagent: '子代理',
+  tasksKindSubagent: '子智能体',
   tasksKindTeammate: '成员',
   tasksKindWorkflow: '工作流',
   taskWindowCreate: '新建任务',
@@ -690,7 +700,7 @@ export const zh = {
   teamTaskActions: '任务操作',
   teamTaskDetail: '任务详情',
   teamTaskNoDescription: '暂无描述，点击「编辑」补充',
-  teamTaskBlockedBy: '被阻塞',
+  teamTaskBlockedBy: '受阻于',
   teamTaskSubjectPlaceholder: '一句话说明要做什么',
   teamTaskDescriptionPlaceholder: '补充说明（可选）',
   teamFilterAll: '全部',
@@ -900,6 +910,25 @@ export const zh = {
   timelineFoldLevelStageShort: '主任务折叠',
   timelineFoldLevelLeafShort: '叶子折叠',
   timelineFoldLevelNoneShort: '全部展开',
+  timelineTooLarge: '时间线检查点超过 2 MiB',
+  timelineBadFormat: '时间线检查点格式无效',
+  timelineBadTitle: '时间线检查点标题无效',
+  timelineBadTasks: '时间线检查点任务无效',
+  timelineBadTask: '索引 {index} 处的任务无效',
+  timelineBadImportAnswer: '时间线导入的响应无效',
+  timelineBadRemovalAnswer: '时间线移除的响应无效',
+  timelineNotConnected: '未连接',
+  timelineEditFailed: '编辑失败',
+  settingsNoRevision: '无法取得设置文档的修订版本',
+  mermaidTooLarge: '图表源码过大（{count} 个字符）',
+  mermaidFrameReset: 'Mermaid 框架已重置',
+  mermaidFrameNotReady: 'Mermaid 框架未能就绪',
+  mermaidFrameGone: 'Mermaid 框架已消失',
+  mermaidTimedOut: 'Mermaid 框架渲染超时',
+  mermaidUnavailable: 'Mermaid 渲染框架不可用',
+  mermaidUnavailableWhy: 'Mermaid 框架不可用：{reason}',
+  jsonItems: '[{count} 项]',
+  timelineLabel: '{label}：',
 }
 
 /** The en dictionary (key-set-equal to zh, enforced by the type annotation). */
@@ -1065,6 +1094,17 @@ export const en: Record<keyof typeof zh, string> = {
   tabUnread: 'There is a new page you have not viewed',
   closeLeftTabs: 'Close Tabs to the Left',
   closeRightTabs: 'Close Tabs to the Right',
+  resizePanes: 'Resize the panes',
+  resizeBottomPanel: 'Resize the bottom panel',
+  resizeFileTree: 'Resize the file tree',
+  moveTabLeft: 'Move Left',
+  moveTabRight: 'Move Right',
+  splitTabRight: 'Split Right',
+  splitTabDown: 'Split Down',
+  moveTabNextPane: 'Move to the Next Pane',
+  windowKeys: 'Arrow keys move the window, with Shift they resize it.',
+  mermaidEnlarge: 'Enlarge',
+  imageArea: 'Image. Arrow keys move it.',
   closeAllTabs: 'Close All Tabs',
   revealTabInFileManager: 'Reveal in File Manager',
   collapseBottomPanel: 'Collapse bottom panel',
@@ -1087,7 +1127,7 @@ export const en: Record<keyof typeof zh, string> = {
   mermaidZoomIn: 'Zoom in',
   mermaidZoomOut: 'Zoom out',
   mermaidZoomReset: 'Reset',
-  mermaidZoomHint: 'Scroll to zoom · drag to pan · Esc to close',
+  mermaidZoomHint: 'Scroll or + and - to zoom · drag or arrow keys to pan · Esc to close',
   refresh: 'Refresh',
   refreshUnsavedConfirm: 'The file changed on disk. Refreshing will discard unsaved edits. Continue?',
   closeUnsavedConfirm: 'This file has unsaved edits. Closing the tab will discard them. Continue?',
@@ -1394,13 +1434,12 @@ export const en: Record<keyof typeof zh, string> = {
   settingsHostTabsDesc: 'These pages come from DSH or another plugin; this plugin cannot turn them off here',
   settingsEditorFilesNote: 'When off, DSH\'s built-in Files page takes over',
   settingsStartPageTitle: 'Start page',
-  settingsStartPageDesc: 'Choose the start page card rows, visibility, and order; these switches only affect start page entries',
-  settingsGuideRowsTitle: 'Maximum rows',
-  settingsGuideRowsDesc: 'Two cards per row on a wide pane, one on a narrow one; cards beyond the row budget go under More. 6 rows by default, at least 1',
+  settingsStartPageDesc: 'Choose which links the start page shows, and in which order; these switches only affect start page entries',
   settingsGuideTakeoverTitle: 'Take over the start page',
   settingsGuideTakeoverDesc: 'When off, the DSH start page returns; other plugin features are unaffected',
   settingsGuideAlignTitle: 'Vertical alignment',
-  settingsGuideAlignDesc: 'Where the cards sit when they are shorter than the pane; taller content always scrolls from the top',
+  settingsGuideAlignDesc: 'Where the links sit when they are shorter than the pane; taller content always scrolls from the top',
+  shortcutNoSession: 'Select a session first',
   settingsGuideAlignCenter: 'Center',
   settingsGuideAlignTop: 'Top',
   settingsGuideShow: 'Show on the start page',
@@ -1788,6 +1827,25 @@ export const en: Record<keyof typeof zh, string> = {
   timelineFoldLevelStageShort: 'Fold stages',
   timelineFoldLevelLeafShort: 'Fold leaves',
   timelineFoldLevelNoneShort: 'Expand all',
+  timelineTooLarge: 'Timeline checkpoint exceeds 2 MiB',
+  timelineBadFormat: 'Invalid Timeline checkpoint format',
+  timelineBadTitle: 'Invalid Timeline checkpoint title',
+  timelineBadTasks: 'Invalid Timeline checkpoint tasks',
+  timelineBadTask: 'Invalid task at index {index}',
+  timelineBadImportAnswer: 'Invalid Timeline import response',
+  timelineBadRemovalAnswer: 'Invalid Timeline removal response',
+  timelineNotConnected: 'not connected',
+  timelineEditFailed: 'edit failed',
+  settingsNoRevision: 'the settings document revision is unavailable',
+  mermaidTooLarge: 'diagram source is too large ({count} chars)',
+  mermaidFrameReset: 'mermaid frame was reset',
+  mermaidFrameNotReady: 'mermaid frame did not become ready',
+  mermaidFrameGone: 'mermaid frame disappeared',
+  mermaidTimedOut: 'mermaid frame render timed out',
+  mermaidUnavailable: 'mermaid rendering frame is unavailable',
+  mermaidUnavailableWhy: 'mermaid frame unavailable: {reason}',
+  jsonItems: '[{count} items]',
+  timelineLabel: '{label}:',
 }
 
 /**
@@ -1796,26 +1854,33 @@ export const en: Record<keyof typeof zh, string> = {
  */
 export const LOCALE_NS = 'betterSidebar'
 
-/** The DSH locale service attached by the client apply (absent → browser detection). */
-let localeService: {
-  getSnapshot: () => { active: string }
-  /**
-   * Bind one registered namespace to a translate function (DSH's
-   * `LocaleRuntime.bind`). Optional because a consumer may attach only the
-   * snapshot face. The untyped overload is what makes cross-package key reads
-   * possible: an UNREGISTERED namespace yields a function that returns the key
-   * itself, which is exactly how {@link chatT} detects "not available".
-   */
-  bind?: (ns: string) => (key: string, params?: Record<string, string | number>) => string
-} | undefined
+interface LocaleHolder {
+  /** The DSH locale service attached by the client apply (absent → browser detection). */
+  service?: {
+    getSnapshot: () => { active: string }
+    /**
+     * Bind one registered namespace to a translate function (DSH's
+     * `LocaleRuntime.bind`). Optional because a consumer may attach only the
+     * snapshot face. The untyped overload is what makes cross-package key reads
+     * possible: an UNREGISTERED namespace yields a function that returns the key
+     * itself, which is exactly how {@link chatT} detects "not available".
+     */
+    bind?: (ns: string) => (key: string, params?: Record<string, string | number>) => string
+  } | undefined
+  /** Lazily loaded non-zh/en dictionaries, keyed by host locale id. */
+  dicts: Readonly<Record<string, Readonly<Record<string, string>>>>
+}
 
-/** Lazily loaded non-zh/en dictionaries, keyed by host locale id. */
-let localeDicts: Readonly<Record<string, Readonly<Record<string, string>>>> = {}
+/**
+ * On `globalThis`, because the editor, mermaid and terminal chunks are builds of
+ * their own, each with its own copy of this module. Only the core attaches.
+ */
+const holder: LocaleHolder = (globalThis as { __bundshSidebarLocale__?: LocaleHolder }).__bundshSidebarLocale__ ??= { dicts: {} }
 
 /**
  * Attach (or detach, with undefined) the DSH locale service. The sidebar
  * mounts its own React root outside the slot system's locale seat, so the
- * service rides this module-level holder: components keep calling the plain
+ * service rides the shared holder: components keep calling the plain
  * `t()` function, and the Sidebar root's locale subscription re-renders the
  * whole tree on switches.
  */
@@ -1824,7 +1889,7 @@ export function attachLocale(service: {
   /** Optional namespace binding ({@link chatT} needs it; a bare snapshot face is still valid). */
   bind?: (ns: string) => (key: string, params?: Record<string, string | number>) => string
 } | undefined): void {
-  localeService = service
+  holder.service = service
 }
 
 /**
@@ -1860,7 +1925,7 @@ export function chatT(key: string, params?: Record<string, string | number>): st
  * @returns the translated text, or undefined when unavailable.
  */
 export function hostT(ns: string, key: string, params?: Record<string, string | number>): string | undefined {
-  const service = localeService
+  const service = holder.service
   if (service === undefined)
     return undefined
   try {
@@ -1885,7 +1950,7 @@ export function hostT(ns: string, key: string, params?: Record<string, string | 
 
 /** Install (or clear, with `{}`) the lazily loaded non-zh/en dictionaries. */
 export function attachLocaleDicts(dicts: Readonly<Record<string, Readonly<Record<string, string>>>>): void {
-  localeDicts = dicts
+  holder.dicts = dicts
 }
 
 /**
@@ -1893,7 +1958,7 @@ export function attachLocaleDicts(dicts: Readonly<Record<string, Readonly<Record
  * the browser language.
  */
 function activeLocale(): string {
-  return localeService?.getSnapshot().active
+  return holder.service?.getSnapshot().active
     ?? (typeof navigator !== 'undefined'
       ? navigator.language
       : '')
@@ -1905,14 +1970,9 @@ export type CopyKey = keyof typeof zh
 
 /** Translate a copy key; `{name}` placeholders interpolate from `params`. */
 export function t(key: CopyKey, params?: Record<string, string | number>): string {
-  let text: string = dictFor(activeLocale())[key] ?? en[key] ?? key
-  if (params !== undefined) {
-    for (const [name, value] of Object.entries(params)) {
-      // A function, because `replaceAll` expands `$$`, `$&` and others in a text.
-      text = text.replaceAll(`{${name}}`, () => String(value))
-    }
-  }
-  return text
+  const text = dictFor(activeLocale())[key] ?? en[key] ?? key
+  // In one pass, so that a value which looks like a placeholder stays as it is.
+  return params === undefined ? text : text.replace(/\{(\w+)\}/gu, (whole, name: string) => Object.hasOwn(params, name) ? String(params[name]) : whole)
 }
 
 /** The dictionary of one locale id: exact id, then its base language, else en. */
@@ -1920,7 +1980,7 @@ function dictFor(locale: string): Readonly<Record<string, string>> {
   const id = locale.toLowerCase()
   if (id.startsWith('zh'))
     return zh
-  return localeDicts[id] ?? localeDicts[id.split('-')[0]!] ?? en
+  return holder.dicts[id] ?? holder.dicts[id.split('-')[0]!] ?? en
 }
 
 /** Whether the active locale is Chinese (used for selectors). */
@@ -1934,7 +1994,7 @@ export function isZh(): boolean {
  * React state (CodeMirror's `phrases` facet) use it as an effect dependency.
  */
 export function localeSignature(): string {
-  return `${activeLocale()}:${Object.keys(localeDicts).length}`
+  return `${activeLocale()}:${Object.keys(holder.dicts).length}`
 }
 
 /** Format an ISO 8601 author date relative to now (刚刚 / N 分钟前 / N 小时前 / 昨天 / date). */

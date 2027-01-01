@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Caixa de entrada",
+    "description": "Mostra comentários, issues e pull/merge requests que citam uma conta que você escolheu, dos repositórios escolhidos. Lê só com a página aberta, e um agente só começa quando você manda. Requer GitHub, GitLab e Gitea em Configurações > Git."
+  }
+}

@@ -34,11 +34,12 @@ import {
   type EndpointSignIn,
   type HeaderRow,
 } from './filter.ts'
-import { aboutModels, NOTHING_KNOWN, type AboutModels } from './model-list.ts'
+import { aboutModels, aboutOf, NOTHING_KNOWN, type AboutModels } from './model-list.ts'
+import { hostText } from './host-text.ts'
+import { trOf, type Key, type Translate } from './locales.ts'
 import { ModelPrice } from './ModelPrice.tsx'
 import { OAuthSignIn } from './OAuthSignIn.tsx'
 import { ProviderIcon } from './ProviderIcon.tsx'
-import { ENGINE_LIST_NOTE, OUR_LIST_NOTE } from './refresh.ts'
 import type { GrantStatus } from './oauth.ts'
 
 export interface ExistingEndpoint {
@@ -61,6 +62,8 @@ export interface ProviderSetupViewProps {
   readonly ui: DshPrimitives
   readonly remote: ClientRemote
   readonly configForms: ConfigFormsDescribe
+  /** The framework's `t` seat, handed down from the page. */
+  readonly t?: Translate
   /** Ids of the catalog. A provider of the user's own must not take one, or it would count as that provider. */
   readonly reservedIds: readonly string[]
   readonly directory: readonly ConfigurableProvider[]
@@ -95,10 +98,40 @@ function chipClass(chip: string): string {
   return 'bpv-badge'
 }
 
+/** The words of each protocol, in the page's language. */
+const API_KEYS: Readonly<Record<string, readonly [Key, Key]>> = {
+  'openai-completions': ['apiOpenaiCompletions', 'apiOpenaiCompletionsHint'],
+  'openai-responses': ['apiOpenaiResponses', 'apiOpenaiResponsesHint'],
+  'anthropic-messages': ['apiAnthropicMessages', 'apiAnthropicMessagesHint'],
+  'google-generative-ai': ['apiGoogleGemini', 'apiGoogleGeminiHint'],
+}
+
+function apiCopy(api: string, tr: Translate): { label: string; hint: string } {
+  const keys = API_KEYS[api]
+  return keys ? { label: tr(keys[0]), hint: tr(keys[1]) } : { label: api, hint: '' }
+}
+
+/**
+ * The page's own words that come back from the pure helpers, translated here.
+ * Everything else an error says — the engine's, the server's — passes as it is.
+ */
+function localError(text: string, tr: Translate): string {
+  if (text === 'Enter an API key.') return tr('errApiKeyRequired')
+  if (text === 'API key must be a single value with no spaces or quotes.') return tr('errApiKeyFormat')
+  if (text === 'Enter a valid Base URL before fetching models.') return tr('errFetchURL')
+  if (text === 'Every header needs a name.') return tr('errHeaderNameMissing')
+  const name = /^Invalid header name "(.+)"\.$/u.exec(text)
+  if (name !== null) return tr('errHeaderName', { name: name[1]! })
+  const value = /^Invalid value for header "(.+)"\.$/u.exec(text)
+  if (value !== null) return tr('errHeaderValue', { name: value[1]! })
+  return text
+}
+
 export function ProviderSetupView({
   ui,
   remote,
   configForms,
+  t,
   directory,
   reservedIds,
   entry,
@@ -112,6 +145,8 @@ export function ProviderSetupView({
   onSaved,
   onAskRemove,
 }: ProviderSetupViewProps) {
+  // A composition without a `t` seat (the tests) reads English.
+  const tr = useMemo(() => trOf(t), [t])
   const isCustom = !entry && !existing
   /** Signed in to instead of used with a key. */
   const isSubscription = entry?.oauth !== undefined && entry.oauth.besideKey !== true
@@ -162,6 +197,9 @@ export function ProviderSetupView({
     configForms.getSnapshot().view?.namespaces.find(n => n.ns === ENDPOINTS_NS)?.revision)
   const fetchSeqRef = useRef(0)
   const mountedRef = useRef(true)
+  /** Something would be lost: what the user typed or chose, or a sign-in that is under way. */
+  const changedRef = useRef(false)
+  const signingInRef = useRef(false)
 
   useEffect(() => {
     mountedRef.current = true
@@ -193,13 +231,15 @@ export function ProviderSetupView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Escape returns to the catalog list (unless a confirmation modal is currently open above us).
+  // Escape returns to the catalog list (unless a confirmation modal is currently open above us). It is also pressed by
+  // accident and to leave a field, so it never throws work away: that takes the Back or Cancel button.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !modalOpen && !saving) {
-        event.stopPropagation()
-        onClose()
-      }
+      if (event.key !== 'Escape' || modalOpen) return
+      // Without this, the engine's Settings dialog would close, and the form with it.
+      if (saving || changedRef.current || signingInRef.current) return event.preventDefault()
+      event.stopPropagation()
+      onClose()
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
@@ -209,7 +249,7 @@ export function ProviderSetupView({
     if (isOurs) return
     if (!isShipped) {
       if (!baseURL.trim() || !httpUrl(baseURL)) {
-        if (!silent) setListingError('Enter a valid Base URL before fetching models.')
+        if (!silent) setListingError(tr('errFetchURL'))
         return
       }
       const keyErr = validateApiKey(apiKey, !keyOptional)
@@ -318,24 +358,24 @@ export function ProviderSetupView({
     setError(undefined)
 
     if (!isShipped) {
-      if (!baseURL.trim()) { setError('Enter a Base URL.'); return }
-      if (!httpUrl(baseURL)) { setError('Base URL must start with http:// or https://.'); return }
+      if (!baseURL.trim()) { setError(tr('errEnterBaseURL')); return }
+      if (!httpUrl(baseURL)) { setError(tr('errBaseURLProtocol')); return }
     } else if (baseURL.trim() && !httpUrl(baseURL)) {
-      setError('Base URL must start with http:// or https://.'); return
+      setError(tr('errBaseURLProtocol')); return
     }
 
     const keyError = validateApiKey(apiKey, !keyOptional)
-    if (keyError) { setError(keyError); return }
+    if (keyError) { setError(localError(keyError, tr)); return }
 
     const parsedHeaders = recordFromHeaders(headerRows)
-    if (parsedHeaders.error) { setError(parsedHeaders.error); return }
+    if (parsedHeaders.error) { setError(localError(parsedHeaders.error, tr)); return }
 
     if (!isShipped && selectedModels.length === 0) {
-      setError('Select or add at least one model.'); return
+      setError(tr('errSelectModels')); return
     }
 
     if (selectedModels.some(m => Number.isNaN(m.contextWindow) || Number.isNaN(m.maxTokens))) {
-      setError('Model token limits must be positive integers (e.g. 32768, 128K, 1M).'); return
+      setError(tr('errTokenLimits')); return
     }
 
     setSaving(true)
@@ -398,7 +438,7 @@ export function ProviderSetupView({
           setRevision(configForms.getSnapshot().view?.namespaces.find(n => n.ns === ENDPOINTS_NS)?.revision)
         }
         throw new Error(written.error.code === 'settings/conflict'
-          ? 'Settings changed elsewhere. Go back and reopen this provider to retry.'
+          ? tr('errConflictSave')
           : written.error.message)
       }
       configForms.acceptView(written.value)
@@ -409,11 +449,11 @@ export function ProviderSetupView({
       const chosenDefault = offeredDefault || (needsDefault ? offeredDefaults[0]?.id ?? '' : '')
       if (chosenDefault) {
         const defRes = await remote.settings.mutate(DEFAULT_MODEL_NS, defaultModelOps(targetId, chosenDefault), undefined)
-        if (!defRes.ok) throw new Error(`${name} was saved, but the default model was not changed: ${defRes.error.message}`)
+        if (!defRes.ok) throw new Error(tr('savedDefaultFailed', { name, reason: defRes.error.message }))
         configForms.acceptView(defRes.value)
       }
 
-      onSaved(`${name} saved.`)
+      onSaved(tr('savedToast', { name: displayName.trim() || entry?.displayName || targetId }))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
       setSaving(false)
@@ -424,22 +464,22 @@ export function ProviderSetupView({
     ? existing.displayName
     : entry
       ? entry.displayName
-      : 'Add custom provider'
+      : tr('addCustomTitle')
 
   const apiInfo = COMPATIBLE_APIS.find(a => a.id === api)
   const labelChips = splitLabelChips(entry?.label)
   const prefilledNames = headerRows.map(r => r.name.trim()).filter(Boolean)
 
   return (
-    <section className="bpv-detail">
+    <section className="bpv-detail" onInputCapture={() => { changedRef.current = true }}>
       <div className="bpv-back-bar">
         <button type="button" className="bpv-back-btn" disabled={saving} onClick={onClose}>
           <span aria-hidden="true">←</span>
-          <span>Back to Providers</span>
+          <span>{tr('back')}</span>
         </button>
         {entry?.keyURL && (
           <a className="bpv-link" href={entry.keyURL} target="_blank" rel="noreferrer">
-            {isSubscription ? 'Website' : 'Get API key'} ({hostOf(entry.keyURL) || 'website'}) ↗
+            {isSubscription ? tr('website') : tr('getApiKey')} ({hostOf(entry.keyURL) || tr('websiteHost')}) ↗
           </a>
         )}
       </div>
@@ -452,42 +492,42 @@ export function ProviderSetupView({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
             <h2 className="bpv-detail-title">{title}</h2>
             <span className="bpv-detail-sub">
-              {entry ? entry.provider : existing?.id ?? 'custom endpoint'}
-              {entry?.alias ? ` (alias: ${entry.alias})` : ''}
-              {entry?.api ? ` · ${entry.api}` : isShipped ? ' · built-in catalog' : ` · ${api}`}
+              {entry ? entry.provider : existing?.id ?? tr('customEndpointId')}
+              {entry?.alias ? tr('aliasSuffix', { alias: entry.alias }) : ''}
+              {entry?.api ? ` · ${entry.api}` : isShipped ? ` · ${tr('builtInCatalog')}` : ` · ${api}`}
             </span>
           </div>
         </div>
         {existing && (
-          <span className="bpv-badge bpv-badge-ok">Configured</span>
+          <span className="bpv-badge bpv-badge-ok">{tr('badgeConfigured')}</span>
         )}
       </div>
 
       {labelChips.length > 0 && (
         <div className="bpv-chip-row">
           {labelChips.map(chip => (
-            <span key={chip} className={chipClass(chip)}>{chip}</span>
+            <span key={chip} className={chipClass(chip)}>{hostText(chip, tr)}</span>
           ))}
         </div>
       )}
 
       {entry?.freeNote && (
         <div className="bpv-banner">
-          <strong>Free tier:</strong> {entry.freeNote}
+          <strong>{tr('freeTierLabel')}</strong> {entry.freeNote}
         </div>
       )}
       {entry?.authHint && (
-        <p className="bpv-hint">{entry.authHint}</p>
+        <p className="bpv-hint">{hostText(entry.authHint, tr)}</p>
       )}
       {existing?.error && (
         <div className="bpv-banner bpv-banner-err">{existing.error}</div>
       )}
       {!writable && (
-        <div className="bpv-banner bpv-banner-warn">Settings are read-only in this profile.</div>
+        <div className="bpv-banner bpv-banner-warn">{tr('readOnlyBanner')}</div>
       )}
 
       {entry?.oauth !== undefined && (
-        <OAuthSignIn ui={ui} entry={entry} status={oauthStatus ?? {}} saved={existing !== undefined} onChanged={() => onOauthChanged?.()} />
+        <OAuthSignIn ui={ui} t={t} entry={entry} status={oauthStatus ?? {}} saved={existing !== undefined} onChanged={() => onOauthChanged?.()} onActive={(active) => { signingInRef.current = active }} />
       )}
 
       <form
@@ -496,7 +536,7 @@ export function ProviderSetupView({
       >
         {(isCustom || (existing && !isShipped)) && (
           <div className="bpv-field">
-            <label className="bpv-label" htmlFor="bpv-api">Protocol</label>
+            <label className="bpv-label" htmlFor="bpv-api">{tr('protocol')}</label>
             <select
               id="bpv-api"
               className="bpv-select"
@@ -505,15 +545,15 @@ export function ProviderSetupView({
               onChange={(e) => { setApi(e.target.value); setListedModels([]); setListing('idle') }}
             >
               {COMPATIBLE_APIS.map(item => (
-                <option key={item.id} value={item.id}>{item.label}</option>
+                <option key={item.id} value={item.id}>{apiCopy(item.id, tr).label}</option>
               ))}
             </select>
-            {apiInfo && <p className="bpv-hint">{apiInfo.hint}</p>}
+            {apiInfo && <p className="bpv-hint">{apiCopy(api, tr).hint}</p>}
           </div>
         )}
 
         <div className="bpv-field">
-          <label className="bpv-label" htmlFor="bpv-url">Base URL</label>
+          <label className="bpv-label" htmlFor="bpv-url">{tr('baseURLLabel')}</label>
           <input
             id="bpv-url"
             className="bpv-input"
@@ -521,26 +561,26 @@ export function ProviderSetupView({
             autoComplete="off"
             spellCheck={false}
             disabled={saving || isOurs}
-            placeholder={isShipped ? 'Uses built-in endpoint' : 'https://api.example.com/v1'}
+            placeholder={isShipped ? tr('baseURLShippedPlaceholder') : 'https://api.example.com/v1'}
             value={baseURL}
             onChange={e => setBaseURL(e.target.value)}
           />
           <p className="bpv-hint">
             {isOurs
-              ? 'Your sign-in is only sent to this address.'
+              ? tr('baseURLHintOurs')
               : isShipped
-              ? 'Leave blank to use the built-in endpoint, or enter a custom proxy URL.'
+              ? tr('baseURLHintShipped')
               : entry?.group === 'local'
-                ? 'Default local server address. Change it if your server runs on another host or port.'
+                ? tr('baseURLHintLocal')
                 : api === 'anthropic-messages'
-                  ? 'API root without trailing /v1.'
-                  : 'Include the API version path (usually /v1).'}
+                  ? tr('baseURLHintAnthropic')
+                  : tr('baseURLHintVersion')}
           </p>
         </div>
 
         {!isSubscription && (
         <div className="bpv-field">
-          <label className="bpv-label" htmlFor="bpv-key">API Key</label>
+          <label className="bpv-label" htmlFor="bpv-key">{tr('apiKeyLabel')}</label>
           <input
             id="bpv-key"
             className="bpv-input"
@@ -550,36 +590,36 @@ export function ProviderSetupView({
             disabled={saving}
             placeholder={
               existing?.key?.configured
-                ? 'Stored — leave blank to keep existing key'
+                ? tr('keyStoredPlaceholder')
                 : (entry?.keyless || (isCustom && keyOptional))
-                  ? 'Optional'
-                  : 'Paste API key'
+                  ? tr('keyOptionalPlaceholder')
+                  : tr('keyPastePlaceholder')
             }
             value={apiKey}
             onChange={e => setApiKey(e.target.value)}
           />
           <p className="bpv-hint">
             {existing?.keyless
-              ? 'This provider is used without a key. Enter one if it needs it.'
+              ? tr('keyHintKeyless')
               : existing?.keyRef === undefined && existing
-              ? 'This endpoint does not reference a stored key.'
+              ? tr('keyHintNoRef')
               : existing?.key?.configured
-                ? `Stored under ${existing.keyRef}. Enter a new value to replace it.`
+                ? tr('keyHintStored', { keyRef: existing.keyRef ?? '' })
                 : (entry?.keyless || (isCustom && keyOptional))
-                  ? 'Leave empty to use it without a key.'
-                  : 'Stored securely in the harness credential store.'}
+                  ? tr('keyHintEmpty')
+                  : tr('keyHintSecure')}
           </p>
         </div>
         )}
 
         <div className="bpv-field">
-          <label className="bpv-label" htmlFor="bpv-name">Display Name</label>
+          <label className="bpv-label" htmlFor="bpv-name">{tr('displayNameLabel')}</label>
           <input
             id="bpv-name"
             className="bpv-input"
             autoComplete="off"
             disabled={saving}
-            placeholder={entry?.displayName ?? 'My provider'}
+            placeholder={entry?.displayName ?? tr('namePlaceholder')}
             value={displayName}
             onChange={e => setDisplayName(e.target.value)}
           />
@@ -587,8 +627,8 @@ export function ProviderSetupView({
 
         <div className="bpv-field">
           <div className="bpv-field-head">
-            <span className="bpv-label">Models</span>
-            {!fetchesLive && existing && <span className="bpv-hint">{isOurs ? OUR_LIST_NOTE : ENGINE_LIST_NOTE}</span>}
+            <span className="bpv-label">{tr('modelsLabel')}</span>
+            {!fetchesLive && existing && <span className="bpv-hint">{isOurs ? tr('ourListNote') : tr('engineListNote')}</span>}
             {fetchesLive && (
               <ui.Button
                 variant="outline"
@@ -597,18 +637,18 @@ export function ProviderSetupView({
                 disabled={saving || listing === 'loading'}
                 onClick={() => void fetchModels(false)}
               >
-                {listing === 'loading' ? 'Fetching…' : 'Fetch models'}
+                {listing === 'loading' ? tr('fetching') : tr('fetchModels')}
               </ui.Button>
             )}
           </div>
           {entry?.group === 'local' && (
             <p className="bpv-hint">
-              Load the model with a context of at least 32K, because the agent's first message needs about 15,000 tokens.
-              The number under Context must match the server. It does not change it.
+              {tr('localContextHint')}
               {entry.provider === 'ollama' && (
                 <>
-                  {' '}Ollama often loads only 4K. Raise it with the context length slider in the settings of its app, or start it with{' '}
-                  <code>OLLAMA_CONTEXT_LENGTH=32768 ollama serve</code>.
+                  {' '}{tr('ollamaContextHint')}{' '}
+                  <code>OLLAMA_CONTEXT_LENGTH=32768 ollama serve</code>
+                  {tr('ollamaHintEnd')}
                 </>
               )}
             </p>
@@ -617,7 +657,8 @@ export function ProviderSetupView({
             <div className="bpv-model-add">
               <input
                 className="bpv-input bpv-input-sm"
-                placeholder="Add model ID manually (e.g. llama3.2, gpt-4o)"
+                aria-label={tr('modelIdAria')}
+                placeholder={tr('modelIdPlaceholder')}
                 value={manualModel}
                 disabled={saving}
                 onChange={e => setManualModel(e.target.value)}
@@ -626,21 +667,23 @@ export function ProviderSetupView({
                 }}
               />
               <ui.Button variant="outline" size="sm" type="button" disabled={saving || adding || !manualModel.trim()} onClick={() => void addManualModel()}>
-                Add
+                {tr('add')}
               </ui.Button>
             </div>
             {(listedModels.length > 5 || selectedModels.length > 5) && (
               <input
                 className="bpv-input bpv-input-sm"
-                placeholder="Filter models…"
+                aria-label={tr('filterModelsAria')}
+                placeholder={tr('filterModels')}
                 value={modelFilter}
                 onChange={e => setModelFilter(e.target.value)}
               />
             )}
-            {listingError && <p className="bpv-error">{listingError}</p>}
+            {listingError && <p className="bpv-error" role="alert">{localError(listingError, tr)}</p>}
             {listing === 'loaded' && listedModels.length === 0 && (
-              <p className="bpv-hint">No models returned by the endpoint. Add model IDs manually above.</p>
+              <p className="bpv-hint">{tr('noModelsReturned')}</p>
             )}
+            {allModelChoices.some(model => aboutOf(about, model.id)?.price !== undefined) && <p className="bpv-hint">{tr('priceTitle')}</p>}
             <div className="bpv-model-list">
               {allModelChoices.map((model) => {
                 const checked = selectedIds.has(model.id)
@@ -654,17 +697,18 @@ export function ProviderSetupView({
                         disabled={saving}
                         onChange={() => toggleModel(selectedItem)}
                       />
-                      <span className="bpv-model-id" title={model.id}>
+                      <span className="bpv-model-id">
                         {model.name ? `${model.name} (${model.id})` : model.id}
                       </span>
-                      <ModelPrice about={about} model={model.id} />
+                      <ModelPrice about={about} model={model.id} t={t} />
                     </label>
                     {checked && (
                       <div className="bpv-model-controls">
                         <label>
-                          Context{' '}
+                          {tr('contextLabel')}{' '}
                           <input
                             className="bpv-input bpv-model-num"
+                            aria-label={`${tr('contextLabel')}, ${model.id}`}
                             placeholder="128K"
                             defaultValue={formatTokensShort(selectedItem.contextWindow)}
                             onChange={(e) => {
@@ -674,10 +718,11 @@ export function ProviderSetupView({
                           />
                         </label>
                         <label>
-                          Max out{' '}
+                          {tr('maxOutLabel')}{' '}
                           <input
                             className="bpv-input bpv-model-num"
-                            placeholder="auto"
+                            aria-label={`${tr('maxOutLabel')}, ${model.id}`}
+                            placeholder={tr('maxOutPlaceholder')}
                             defaultValue={formatTokensShort(selectedItem.maxTokens)}
                             onChange={(e) => {
                               const parsed = parseTokens(e.target.value)
@@ -688,20 +733,22 @@ export function ProviderSetupView({
                         <label>
                           <input
                             type="checkbox"
+                            aria-label={`${tr('vision')}, ${model.id}`}
                             checked={acceptsImages(selectedItem)}
                             onChange={e => updateModel(model.id, { input: e.target.checked ? ['text', 'image'] : ['text'] })}
                           />{' '}
-                          Vision
+                          {tr('vision')}
                         </label>
                         <label>
                           <input
                             type="checkbox"
+                            aria-label={`${tr('reasoning')}, ${model.id}`}
                             checked={hasReasoning(selectedItem)}
                             onChange={e => updateModel(model.id, {
                               reasoningEfforts: e.target.checked ? REASONING_EFFORTS : false,
                             })}
                           />{' '}
-                          Reasoning
+                          {tr('reasoning')}
                         </label>
                       </div>
                     )}
@@ -711,10 +758,10 @@ export function ProviderSetupView({
               {allModelChoices.length === 0 && (
                 <p className="bpv-hint">
                   {isShipped && !isLiveShipped
-                    ? 'Leave empty to offer every model in the built-in catalog.'
+                    ? tr('emptyShipped')
                     : fetchesLive
-                      ? 'Click "Fetch models" or type a model ID above.'
-                      : 'Type a model ID above.'}
+                      ? tr('emptyFetch')
+                      : tr('emptyManual')}
                 </p>
               )}
             </div>
@@ -728,23 +775,23 @@ export function ProviderSetupView({
             aria-expanded={headersOpen}
             onClick={() => setHeadersOpen(open => !open)}
           >
-            <span>{headersOpen ? '▾' : '▸'} Custom Headers</span>
+            <span>{headersOpen ? '▾' : '▸'} {tr('customHeaders')}</span>
             {prefilledNames.length > 0 && (
               <span className="bpv-badge">
-                {prefilledNames.length} prefilled: {prefilledNames.join(', ')}
+                {tr('prefilled', { count: prefilledNames.length, names: prefilledNames.join(', ') })}
               </span>
             )}
           </button>
           {headersOpen && (
             <div className="bpv-headers-box">
               <p className="bpv-hint">
-                Optional HTTP headers sent on every inference request (for example provider routing flags).
-                Do not store API keys here — use the API Key field above.
+                {tr('headersHint')}
               </p>
-              {headerRows.map(row => (
+              {headerRows.map((row, index) => (
                 <div key={row.id} className="bpv-header-row">
                   <input
                     className="bpv-input bpv-input-sm"
+                    aria-label={tr('headerNameAria', { number: index + 1 })}
                     placeholder="Header-Name"
                     value={row.name}
                     disabled={saving}
@@ -752,7 +799,8 @@ export function ProviderSetupView({
                   />
                   <input
                     className="bpv-input bpv-input-sm"
-                    placeholder="value"
+                    aria-label={tr('headerValueAria', { name: row.name.trim() || index + 1 })}
+                    placeholder={tr('headerValuePlaceholder')}
                     value={row.value}
                     disabled={saving}
                     onChange={e => setHeaderRows(prev => prev.map(r => (r.id === row.id ? { ...r, value: e.target.value } : r)))}
@@ -762,7 +810,11 @@ export function ProviderSetupView({
                     size="sm"
                     type="button"
                     disabled={saving}
-                    onClick={() => setHeaderRows(prev => prev.filter(r => r.id !== row.id))}
+                    aria-label={tr('removeHeaderAria', { name: row.name.trim() || index + 1 })}
+                    onClick={() => {
+                      changedRef.current = true
+                      setHeaderRows(prev => prev.filter(r => r.id !== row.id))
+                    }}
                   >
                     ✕
                   </ui.Button>
@@ -776,7 +828,7 @@ export function ProviderSetupView({
                   disabled={saving}
                   onClick={() => setHeaderRows(prev => [...prev, { id: `h-${Date.now()}-${prev.length}`, name: '', value: '' }])}
                 >
-                  + Add header
+                  {tr('addHeader')}
                 </ui.Button>
               </div>
             </div>
@@ -785,7 +837,7 @@ export function ProviderSetupView({
 
         {offeredDefaults.length > 0 && (
           <div className="bpv-field">
-            <label className="bpv-label" htmlFor="bpv-default">Default Model</label>
+            <label className="bpv-label" htmlFor="bpv-default">{tr('defaultModelLabel')}</label>
             <select
               id="bpv-default"
               className="bpv-select"
@@ -793,7 +845,7 @@ export function ProviderSetupView({
               disabled={saving}
               onChange={e => setDefaultModel(e.target.value)}
             >
-              <option value="">{needsDefault ? 'Pick first model automatically' : 'Keep current default'}</option>
+              <option value="">{needsDefault ? tr('pickFirstDefault') : tr('keepCurrentDefault')}</option>
               {offeredDefaults.map(m => (
                 <option key={m.id} value={m.id}>{m.name ?? m.id}</option>
               ))}
@@ -801,22 +853,22 @@ export function ProviderSetupView({
           </div>
         )}
 
-        {error && <div className="bpv-banner bpv-banner-err">{error}</div>}
+        {error && <div className="bpv-banner bpv-banner-err" role="alert">{error}</div>}
 
         <div className="bpv-action-bar">
           <div>
             {existing?.removable && onAskRemove && (
               <ui.Button variant="ghost" size="sm" type="button" disabled={saving} onClick={() => onAskRemove(existing)}>
-                Remove
+                {tr('remove')}
               </ui.Button>
             )}
           </div>
           <div className="bpv-footer-right">
             <ui.Button variant="outline" size="sm" type="button" disabled={saving} onClick={onClose}>
-              Cancel
+              {tr('cancel')}
             </ui.Button>
             <ui.Button variant="primary" size="sm" type="submit" disabled={saving || adding || !writable}>
-              {saving ? 'Saving…' : 'Save'}
+              {saving ? tr('saving') : tr('save')}
             </ui.Button>
           </div>
         </div>

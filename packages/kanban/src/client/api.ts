@@ -1,6 +1,7 @@
 /** Talks to the plugin's routes. */
 import { useEffect, useState } from 'react'
 import { CARD_ROUTE, CHANGE_ROUTE, CLIENT_MARKER_HEADER, STREAM_ROUTE, type CardDetail, type Change, type Snapshot } from '../shared.ts'
+import { say } from './locales.ts'
 
 const RETRY_MS = 5_000
 
@@ -11,12 +12,12 @@ export class ApiError extends Error {
 async function answer<T>(response: Response): Promise<T> {
   if (response.ok) return await response.json() as T
   const { error } = await response.json().catch(() => ({})) as { error?: string }
-  throw new ApiError(error ?? `The engine answered ${response.status}.`, response.status)
+  throw new ApiError(error ?? say('engineAnswered', { status: response.status }), response.status)
 }
 
 export const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-/** What the page needs of an answer: the token of `mcp-on`, which is never shown again, and the revision that an `edit` made. */
+/** What the page needs of an answer: the token of `mcp-on`, which is never shown again, and the revision that an `edit` or a `move` made. */
 export interface Answer { token?: string; revision?: number }
 
 export async function send(change: Change): Promise<Answer> {

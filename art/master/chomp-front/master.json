@@ -1,0 +1,178 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "created": "2026-12-31T18:21:50.745Z",
+  "name": "chomp-front",
+  "subject": "a cute chubby slate-blue baby shark pet facing straight forward, full body",
+  "identity_recap": "cute chubby slate-blue baby shark pet facing straight forward, full body (the exact same cute compact slate steel-blue baby shark mascot from the reference, turned straight forward to look cheekily at the viewer: smooth slate-blue shark skin with clean dark slate outline and cel shading, a single pointed triangular dorsal fin centered on top of its head, two confident dark eyes with cheeky slight brows looking straight ahead, a crisp white lower jaw and white chest band with a cheerful grin showing tiny pointed white shark teeth, two stubby blue side pectoral fins out to its left and right, two little stubby feet, and its little shark tail fin peeking subtly behind one side)",
+  "facing": "front",
+  "view": "front view (facing straight toward the viewer)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      230,
+      138,
+      794,
+      926
+    ],
+    "anchor": [
+      521.5,
+      926.0
+    ],
+    "opaque_area_px": 300991,
+    "width_limited": false
+  },
+  "key": "#FF00FF",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "a4add8e8eb1996a975f3d3c4c4cddef6c91f195dc1fb477dbb5cccb66b39b6c6",
+      "bytes": 341560,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "ad5ae071b0e6fa3b6ef3d651f16a6782e9fb225bd57036f9c1e01bc974247c50",
+      "bytes": 390773,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "795ad97c9338442c452c495837bd88ed034ea1e1f7c27287faadb4bfaf61a5bb",
+      "bytes": 1378448,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "c109b7e37b5bb1d8f8c51524bf1142b365492df199889373edd1b3f6ee1fca88",
+      "bytes": 3091
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "b6d4a83e3ab39ffc0bcffb395471fd6f10d45d5922f438053bcd31e2d97425f5",
+      "bytes": 3111
+    }
+  },
+  "references": [
+    {
+      "role": "identity",
+      "path": "../chomp/master.png",
+      "sha256": "ef6048c51936198b291e84bc3374a4a8bad1d1c36477f4367fced499ab26b789",
+      "bytes": 370893,
+      "what": "the approved side-view HD master still of this exact cute 2D desktop pet character"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      269,
+      167,
+      961,
+      1135
+    ],
+    "crop_box": [
+      263,
+      161,
+      967,
+      1141
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.8140495867768595,
+    "offset": [
+      11.35950413223145,
+      2.0537190082644656
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 2068,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      255,
+      0,
+      255
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "generate",
+    "run": "../chomp-front-gen",
+    "take": 1,
+    "source_name": "generated.png",
+    "source_sha256": "795ad97c9338442c452c495837bd88ed034ea1e1f7c27287faadb4bfaf61a5bb",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "795ad97c9338442c452c495837bd88ed034ea1e1f7c27287faadb4bfaf61a5bb",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": true
+    },
+    "media_cli_source": "sibling",
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        252.0,
+        4.0,
+        250.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.7100442857179196,
+      "distance_from_declared": 7.07
+    },
+    "quality": "soft",
+    "interior_despill": true,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.0077267637178051515,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 455430
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}

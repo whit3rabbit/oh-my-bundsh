@@ -17,6 +17,7 @@ packages/ghostty/client.js
 packages/inbox/client.js
 packages/kanban/client.js
 packages/mcp/client.js
+packages/memory/client.js
 packages/model-switch/client.js
 packages/network/client.js
 packages/notify/client.js
@@ -26,6 +27,7 @@ packages/router/client.js
 packages/session-info/client.js
 packages/sidebar/client.js
 packages/skills-manager/client.js
+packages/speech/client.js
 packages/ssl-inspection/client.js
 packages/system-prompt/client.js
 packages/themes/client.js
@@ -53,3 +55,25 @@ CLAUDE.local.md
 .idea/
 .vscode/
 .DS_Store
+
+# Forge sprite generation scratch & large intermediates (approved masters, specs, prompts and final sheets stay tracked)
+.forge/
+__pycache__/
+art/doctor.json
+art/bench/
+art/master/*-gen/
+art/master/*-edit*/
+art/master/*/source.png
+art/master/_*.png
+art/anim/*/raw/
+art/anim/*/proc/
+art/anim/*/templates/
+art/anim/whale/pack_whale*.py
+art/anim/whale/sheets/pack-report.json
+art/anim/whale/sheets/whale-front-idle.gif
+art/anim/whale/sheets/whale-hd-1x-q85.webp
+art/anim/whale/sheets/whale-hd-lossless.webp
+art/anim/whale/sheets/whale-hd-master.png
+art/anim/whale/sheets/whale-hd-preview.png
+art/anim/whale/sheets/whale-hd-q85.webp
+art/anim/whale/sheets/whale-pixel32.webp

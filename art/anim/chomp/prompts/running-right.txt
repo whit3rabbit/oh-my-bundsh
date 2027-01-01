@@ -1,0 +1,14 @@
+Create a clean 2D game sprite animation sheet in wide 2:1 aspect ratio containing exactly 8 poses arranged in 2 rows x 4 columns, read left to right, top row first.
+
+Image 1 is the exact character identity and art reference: a cute chubby slate steel-blue baby shark mascot facing RIGHT, with clean dark slate outline, smooth cel shading, pointed triangular dorsal fin on top of its head, confident dark eye with cheeky brow, crisp white lower jaw and chest band, cheeky smile with tiny pointed white shark teeth, stubby blue pectoral fins, little stubby feet and shark tail fin behind it on the left. Keep the exact same character design, proportions, colours, outline weight, and smooth HD 2D illustrated game-art style in every single frame (no pixel art, no 3D render look).
+
+Image 2 is a scale-and-root template made from the same accepted character. Keep Image 2's 2 rows x 4 columns cell locations, camera distance, anatomical scale, root position, and generous empty magenta margins around every character. Change only the pose inside each cell. Never zoom or resize any pose to fill its cell.
+
+Action — 8-frame looping movement cycle in place, clearly FACING RIGHT in every frame: brisk chibi baby-shark jog cycle in place facing RIGHT — alternating little legs (NEAR forward / FAR back, then swapped), body leaning slightly forward, fins pumping opposite the legs, shark tail swishing rhythmically behind.
+Read phases left-to-right, top row (Cells 1-4) then bottom row (Cells 5-8), ensuring a smooth continuous loop back to Cell 1. Keep constant body size and feet/body on a shared baseline.
+
+Strict constraints:
+- Solid flat pure magenta #FF00FF background everywhere outside the 8 characters.
+- Nothing touching or crossing any cell edge; generous empty magenta space between every character.
+- NO grid lines, NO borders, NO dividing lines, NO frames, NO shadows, NO ground lines, NO laptop, NO computer, NO keyboard, NO desk, NO props, NO signs, NO paper, NO exclamation marks, NO question marks, NO red X icons, NO stars, NO sparkles, NO bubbles, NO fire, NO flames, NO speed lines, NO motion trails, NO sweat drops, NO tears, NO speech bubbles, NO particles, NO text, NO numbers, NO labels, NO watermark.
+- Fully opaque solid pixels for the entire character in every frame.

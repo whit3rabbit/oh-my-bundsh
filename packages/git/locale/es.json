@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Git y forjas",
+    "description": "Añade Configuración > Git para la identidad, los perfiles de carpeta, las claves SSH, los tokens, los worktrees de Git, y los pull requests y merge requests de GitHub, GitLab y Gitea."
+  }
+}
