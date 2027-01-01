@@ -95,6 +95,15 @@ describe.skipIf(process.platform === 'win32')('the focus', () => {
     await disable(page, 'save', true)
     await disable(page, 'save', false)
     expect(await at()).toBe('body')
+    // A page that starts to save when the user leaves disables the button in the same moment.
+    await page.focus('#save')
+    await page.evaluate(() => {
+      const button = document.getElementById('save') as HTMLButtonElement
+      button.blur()
+      button.disabled = true
+    })
+    await disable(page, 'save', false)
+    expect(await at()).toBe('body')
     for (const id of ['other', 'engine']) {
       await page.focus('#save')
       await page.focus(`#${id}`)
