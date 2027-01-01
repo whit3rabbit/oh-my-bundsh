@@ -196,6 +196,18 @@ export function ModelPicker({
     load()
   }
 
+  /** The row that had the focus is gone with its pane, and without the focus in here no key reaches the menu. */
+  const shownPane = useRef<Pane>('root')
+  useEffect(() => {
+    const before = shownPane.current
+    shownPane.current = pane
+    // The list of models puts the focus in its search box.
+    if (!open || pane === before || pane === 'model') return
+    const items = itemRefs.current.filter((item): item is HTMLButtonElement => item !== null)
+    const wanted = pane === 'effort' ? items.find(item => item.getAttribute('aria-checked') === 'true') : items[before === 'effort' ? 1 : 0]
+    ;(wanted ?? items[0])?.focus()
+  }, [open, pane])
+
   const moveFocus = (offset: number): void => {
     const items = itemRefs.current.filter((item): item is HTMLButtonElement => item !== null)
     if (items.length === 0) return
@@ -215,7 +227,8 @@ export function ModelPicker({
       return
     }
     if (!open) return
-    if (event.target instanceof HTMLInputElement) return
+    // Down leaves the search box for the list. Its other keys belong to the text.
+    if (event.target instanceof HTMLInputElement && event.key !== 'ArrowDown') return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       moveFocus(event.key === 'ArrowDown' ? 1 : -1)

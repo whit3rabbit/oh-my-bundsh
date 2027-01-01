@@ -55,6 +55,8 @@ beforeAll(async () => {
       build.onLoad({ filter: /.*/, namespace: 'entry' }, () => ({ loader: 'ts', contents: `
         export { FileTree } from './explorer/file-tree.tsx'
         export { DiffRows } from './diff/diff-rows.tsx'
+        export { TasksTree } from './tasks/tasks-tree.tsx'
+        export { TimelineTree } from './timeline/timeline-tree.tsx'
       ` }))
       build.onLoad({ filter: /\.css$/ }, () => ({ loader: 'js', contents: 'export default new Proxy({}, { get: (_, name) => String(name) })' }))
     } }],
@@ -354,5 +356,44 @@ describe('a diff', () => {
     await press('Enter')
     expect(all('.row').length).toBe(9)
     expect(all('.row')[0].dataset.folded).toBeUndefined()
+  })
+})
+
+describe('the trees of Tasks and Timeline', () => {
+  const nothing = (): void => {}
+  const noted = (what: string) => (id: unknown): void => { calls.push({ method: what, path: String((id as { id?: string }).id ?? id) }) }
+  const node = { weightShare: 0, hasEqualSiblingWeights: true, effectivePriority: null, estimatedRemainingMs: null, count: 0, previews: [] }
+  const task = (id: string, title: string): object => ({ id, title, note: '', mode: 'serial' })
+  const trees: [string, string, () => unknown][] = [
+    ['Tasks', '[data-tasks-row]', () => React.createElement(client.TasksTree, {
+      nodes: [
+        { kind: 'workflow', id: 'a', parentId: '', depth: 0, run: { name: 'First', status: 'running', phases: [], agents: [], logs: [] } },
+        { kind: 'fold', foldKind: 'done', id: 'below', parentId: 'a', depth: 1, count: 1, doneCount: 1, idleCount: 0, errorCount: 0, memberIds: ['x'], previews: ['x'] },
+      ],
+      folded: false, collapsedIds: new Set(), mode: 'tree', onToggleCollapse: noted('fold'), onWorkflowInfo: noted('open'), onExpandGroup: noted('expand'),
+      onCollapseAll: nothing, onExpandAll: nothing, onNodeInfo: nothing, onOpenTask: nothing, onToggleFold: nothing, onModeChange: nothing,
+    })],
+    ['Timeline', '[data-timeline-row]', () => React.createElement(client.TimelineTree, {
+      treeId: 't', decimals: 0, onSelectTarget: ({ task: id }: { task: string }) => { noted('open')(id) }, onToggleCollapse: noted('fold'), onExpandGroup: noted('expand'),
+      nodes: [
+        { ...node, kind: 'task', id: 'a', depth: 1, isGroup: true, collapsed: false, task: task('a', 'First'), measure: { status: 'active', progress: 0.5 } },
+        { ...node, kind: 'fold', id: 'below', parentId: 'a', depth: 2, count: 1, previews: ['x'] },
+      ],
+    })],
+  ]
+  test.each(trees)('%s: a button in a row keeps its own keys', async (_name, rows, tree) => {
+    root.render(tree())
+    await until(() => all(rows).length === 2)
+    const [first, second] = all(rows)
+    first.focus()
+    await press('Enter')
+    expect(calls).toEqual([{ method: 'open', path: 'a' }])
+    calls = []
+    first.querySelector('button').focus()
+    await press('Enter')
+    expect(calls).toEqual([{ method: 'fold', path: 'a' }])
+    // From the button, the arrow keys go on from its row.
+    await press('ArrowDown')
+    expect(active()).toBe(second)
   })
 })

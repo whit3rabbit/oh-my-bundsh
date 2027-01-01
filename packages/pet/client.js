@@ -57,6 +57,7 @@ window.__ModuleLoader__.load({
       .bundsh-pet-panel li strong { font-weight: 400 }
       .bundsh-pet-panel li button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px; border: 0; border-radius: 8px; font: inherit; text-align: left; color: inherit; background: none; cursor: pointer }
       .bundsh-pet-panel li button:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2) }
+      .bundsh-pet-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
       .bundsh-pets { display: flex; flex-direction: column; gap: 12px; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 20px }
       .bundsh-pets :is(h2, h3, p, ul) { margin: 0; padding: 0 }
       .bundsh-pets h2 { font-size: 18px; line-height: 26px }
@@ -537,7 +538,10 @@ window.__ModuleLoader__.load({
       const request = first && (open || folded !== first.pending.key) ? first : undefined
       const shown = !hidden && !moving && (request !== undefined || open)
       useEffect(() => { document.querySelector('.bundsh-pet')?.toggleAttribute('data-covered', shown) }, [shown])
-      if (!shown) return null
+      // For screen readers, which see nothing of the pet. Always there, because they announce a change, not a new element.
+      const status = h('div', { key: 'status', className: 'bundsh-pet-status', role: 'status' },
+        !hidden && requests[0] && `${visible(rows[requests[0].session]?.displayTitle ?? 'A session')} needs you`)
+      if (!shown) return status
 
       const go = (session) => {
         stage.show(false)
@@ -557,8 +561,8 @@ window.__ModuleLoader__.load({
         if (request) setFolded(request.pending.key)
         stage.show(false)
       }
-      return h('div', {
-        className: 'bundsh-pet-panel', role: 'group', 'aria-label': request ? 'A session needs you' : 'Active sessions', style,
+      return [status, h('div', {
+        key: 'panel', className: 'bundsh-pet-panel', role: 'group', 'aria-label': request ? 'A session needs you' : 'Active sessions', style,
         onPointerEnter: () => { stage.soon(open) }, onPointerLeave: () => { stage.soon(false) },
         onFocus: () => { stage.soon(open) }, onBlur: () => { stage.soon(false) },
         onKeyDown: (event) => { onEscape(event, close) },
@@ -571,7 +575,7 @@ window.__ModuleLoader__.load({
           h('li', { key: session }, h('button', { type: 'button', onClick: () => { go(session) } },
             h(StateDot, { state: STATES[state][0] }), h('strong', { title: visible(title) }, visible(title)),
             h('small', null, [project && visible(project), STATES[state][1]].filter(Boolean).join(' · ')))))),
-      ])
+      ])]
     }
 
     /** Ask our half in the engine. It goes online only for `online/...`, and only while Petdex is connected. */

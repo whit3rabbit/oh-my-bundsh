@@ -680,3 +680,21 @@ test('a provider of the user does not become a subscription by its name', async 
   await saved()
   expect(Object.keys(settings['llm-pi-ai']!.providers)).toEqual(['cline-2'])
 })
+
+test('Escape closes the form only while nothing would be lost, and every field has a name', async () => {
+  const escape = (): boolean => all('.bpv-detail')[0]!.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  card('Ollama')!.click()
+  await until(() => all('.bpv-detail').length > 0)
+  escape()
+  await until(() => card('Ollama'))
+
+  await openOllama()
+  await choose('model-a')
+  const unnamed = all<HTMLInputElement>('.bpv-detail :is(input, select, textarea)')
+    .filter(field => !field.labels?.length && !field.getAttribute('aria-label') && !field.getAttribute('aria-labelledby'))
+  expect(unnamed.map(field => field.outerHTML)).toEqual([])
+  type(await until(() => all<HTMLInputElement>('#bpv-key')[0]), 'typed-key')
+  escape()
+  await Bun.sleep(30)
+  expect(all<HTMLInputElement>('#bpv-key')[0]?.value).toBe('typed-key')
+})

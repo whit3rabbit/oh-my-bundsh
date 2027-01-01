@@ -15385,6 +15385,47 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		};
 	}
 	//#endregion
+	//#region src/client/terminal/terminal-access.ts
+	const LEAVE = "bundsh.terminal.leave";
+	const SPOKEN = "bundsh.terminal.screen-reader";
+	const STORED = "bundsh.terminal.screen-reader";
+	const CHANGED = "bundsh-terminal-screen-reader";
+	const TERMINAL = "data-bundsh-terminal";
+	const screenReaderMode = {
+		getSnapshot() {
+			try {
+				return localStorage.getItem(STORED) === "on";
+			} catch {
+				return false;
+			}
+		},
+		subscribe(listener) {
+			window.addEventListener(CHANGED, listener);
+			window.addEventListener("storage", listener);
+			return () => {
+				window.removeEventListener(CHANGED, listener);
+				window.removeEventListener("storage", listener);
+			};
+		},
+		set(on) {
+			try {
+				if (on) localStorage.setItem(STORED, "on");
+				else localStorage.removeItem(STORED);
+			} catch {}
+			window.dispatchEvent(new Event(CHANGED));
+		}
+	};
+	function terminalLabel(title, rows) {
+		const spoken = (id) => rows.find((row) => row.id === id)?.aria?.replace(/\.$/u, "Period").replace(/,$/u, "Comma").replace("Meta", /mac/iu.test(navigator.platform) ? "Command" : "Meta");
+		const leave = spoken(LEAVE);
+		const read = spoken(SPOKEN);
+		return [
+			title,
+			leave && `Leave with ${leave}`,
+			read && `Screen reader mode: ${read}`
+		].filter(Boolean).join(". ");
+	}
+	//#endregion
 	//#region src/client/terminal/terminal-clipboard.ts
 	function terminalClipboardKey(event, terminal, clipboard) {
 		if (event.type !== "keydown") return true;
@@ -15436,6 +15477,8 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		]);
 		const state = (0, react.useSyncExternalStore)((0, react.useMemo)(() => (callback) => model?.state.subscribe(callback) ?? (() => {}), [model]), (0, react.useCallback)(() => model?.state.getSnapshot(), [model]));
 		const scheme = (0, react.useSyncExternalStore)(subscribeColorScheme, isDarkScheme);
+		const shortcuts = (0, react.useMemo)(() => ctx.get("shortcuts", false), [ctx]);
+		const rows = (0, react.useSyncExternalStore)((0, react.useMemo)(() => (callback) => shortcuts?.catalog.subscribe(callback) ?? (() => {}), [shortcuts]), (0, react.useCallback)(() => shortcuts?.catalog.getSnapshot() ?? NO_ROWS, [shortcuts]));
 		(0, react.useEffect)(() => {
 			if (model === void 0) return;
 			return model.mount();
@@ -15499,12 +15542,13 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 					state,
 					visible,
 					scheme,
-					label: t("terminal")
+					label: terminalLabel(t("terminal"), rows)
 				}),
 				state.error !== void 0 && state.issue === void 0 && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(ErrorBlock, { message: `${t("terminalError")}: ${state.error}` })
 			]
 		});
 	}
+	const NO_ROWS = [];
 	function statusOf(state) {
 		switch (state.phase) {
 			case "idle":
@@ -15524,13 +15568,16 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		const emulator = (0, react.useRef)(void 0);
 		const fit = (0, react.useRef)(void 0);
 		const lastRevision = (0, react.useRef)(0);
+		const spoken = (0, react.useSyncExternalStore)(screenReaderMode.subscribe, screenReaderMode.getSnapshot);
 		const current = (0, react.useRef)({
 			state,
-			visible
+			visible,
+			spoken
 		});
 		current.current = {
 			state,
-			visible
+			visible,
+			spoken
 		};
 		(0, react.useLayoutEffect)(() => {
 			const node = element.current;
@@ -15540,7 +15587,8 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 				fontSize: 13,
 				minimumContrastRatio: 4.5,
 				cursorBlink: true,
-				scrollback: current.current.state.environment?.scrollback ?? 0
+				scrollback: current.current.state.environment?.scrollback ?? 0,
+				screenReaderMode: current.current.spoken
 			});
 			const addon = new import_addon_fit.FitAddon();
 			xterm.loadAddon(addon);
@@ -15571,6 +15619,9 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		(0, react.useEffect)(() => {
 			emulator.current?.textarea?.setAttribute("aria-label", label);
 		}, [label]);
+		(0, react.useEffect)(() => {
+			if (emulator.current !== void 0) emulator.current.options.screenReaderMode = spoken;
+		}, [spoken, model]);
 		(0, react.useLayoutEffect)(() => {
 			const node = element.current;
 			const xterm = emulator.current;
@@ -15623,6 +15674,7 @@ globalThis.__dshChunks__["terminal"] = (require, collectStyle) => {
 		}, [visible, writable]);
 		return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 			className: terminal_module_css_default.screen,
+			[TERMINAL]: "",
 			ref: element
 		});
 	}

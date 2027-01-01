@@ -613,4 +613,10 @@
     transition: none;
     animation: none;
   }
+  .uploadDropMask,
+  .uploadDropZone,
+  .uploadDropChatHint,
+  .uploadOverlay {
+    animation: none;
+  }
 }

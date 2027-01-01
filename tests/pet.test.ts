@@ -969,8 +969,13 @@ describe('beside the pet', () => {
   test.each([['Allow once', 'allowed-once'], ['Reject', 'rejected']])('%s answers the request, once', async (label, expected) => {
     await start()
     expect(panel()).toBeNull()
+    // There before it has something to say, or a screen reader would miss the first request.
+    const status = window.document.querySelector('.bundsh-pet-status[role=status]')!
+    expect(status.textContent).toBe('')
     const { pending, outcome } = request('a')
     await become({ a: { pendingInteraction: pending } })
+    expect(window.document.querySelector('.bundsh-pet-status')).toBe(status as HTMLElement)
+    expect(status.textContent).toBe('Fix the cart needs you')
     expect(panel()!.textContent).toContain('Fix the cart')
     expect(panel()!.textContent).toContain('It wants out')
     expect(panel()!.textContent).toContain('npm test')

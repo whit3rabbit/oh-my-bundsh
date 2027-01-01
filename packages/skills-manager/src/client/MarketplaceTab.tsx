@@ -168,6 +168,7 @@ export function MarketplaceTab({
         <div className="bsm-inline-form">
           <input
             className="bsm-input"
+            aria-label="Catalog to add"
             placeholder="owner/repo, Git URL, marketplace.json URL, or local folder"
             value={catalogInput}
             onChange={e => setCatalogInput(e.target.value)}

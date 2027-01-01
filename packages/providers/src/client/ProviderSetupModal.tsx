@@ -162,6 +162,9 @@ export function ProviderSetupView({
     configForms.getSnapshot().view?.namespaces.find(n => n.ns === ENDPOINTS_NS)?.revision)
   const fetchSeqRef = useRef(0)
   const mountedRef = useRef(true)
+  /** Something would be lost: what the user typed or chose, or a sign-in that is under way. */
+  const changedRef = useRef(false)
+  const signingInRef = useRef(false)
 
   useEffect(() => {
     mountedRef.current = true
@@ -193,10 +196,11 @@ export function ProviderSetupView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Escape returns to the catalog list (unless a confirmation modal is currently open above us).
+  // Escape returns to the catalog list (unless a confirmation modal is currently open above us). It is also pressed by
+  // accident and to leave a field, so it never throws work away: that takes the Back or Cancel button.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !modalOpen && !saving) {
+      if (event.key === 'Escape' && !modalOpen && !saving && !changedRef.current && !signingInRef.current) {
         event.stopPropagation()
         onClose()
       }
@@ -431,7 +435,7 @@ export function ProviderSetupView({
   const prefilledNames = headerRows.map(r => r.name.trim()).filter(Boolean)
 
   return (
-    <section className="bpv-detail">
+    <section className="bpv-detail" onInputCapture={() => { changedRef.current = true }}>
       <div className="bpv-back-bar">
         <button type="button" className="bpv-back-btn" disabled={saving} onClick={onClose}>
           <span aria-hidden="true">←</span>
@@ -487,7 +491,7 @@ export function ProviderSetupView({
       )}
 
       {entry?.oauth !== undefined && (
-        <OAuthSignIn ui={ui} entry={entry} status={oauthStatus ?? {}} saved={existing !== undefined} onChanged={() => onOauthChanged?.()} />
+        <OAuthSignIn ui={ui} entry={entry} status={oauthStatus ?? {}} saved={existing !== undefined} onChanged={() => onOauthChanged?.()} onActive={(active) => { signingInRef.current = active }} />
       )}
 
       <form
@@ -617,6 +621,7 @@ export function ProviderSetupView({
             <div className="bpv-model-add">
               <input
                 className="bpv-input bpv-input-sm"
+                aria-label="Model ID to add"
                 placeholder="Add model ID manually (e.g. llama3.2, gpt-4o)"
                 value={manualModel}
                 disabled={saving}
@@ -632,6 +637,7 @@ export function ProviderSetupView({
             {(listedModels.length > 5 || selectedModels.length > 5) && (
               <input
                 className="bpv-input bpv-input-sm"
+                aria-label="Filter models"
                 placeholder="Filter models…"
                 value={modelFilter}
                 onChange={e => setModelFilter(e.target.value)}
@@ -665,6 +671,7 @@ export function ProviderSetupView({
                           Context{' '}
                           <input
                             className="bpv-input bpv-model-num"
+                            aria-label={`Context, ${model.id}`}
                             placeholder="128K"
                             defaultValue={formatTokensShort(selectedItem.contextWindow)}
                             onChange={(e) => {
@@ -677,6 +684,7 @@ export function ProviderSetupView({
                           Max out{' '}
                           <input
                             className="bpv-input bpv-model-num"
+                            aria-label={`Max out, ${model.id}`}
                             placeholder="auto"
                             defaultValue={formatTokensShort(selectedItem.maxTokens)}
                             onChange={(e) => {
@@ -688,6 +696,7 @@ export function ProviderSetupView({
                         <label>
                           <input
                             type="checkbox"
+                            aria-label={`Vision, ${model.id}`}
                             checked={acceptsImages(selectedItem)}
                             onChange={e => updateModel(model.id, { input: e.target.checked ? ['text', 'image'] : ['text'] })}
                           />{' '}
@@ -696,6 +705,7 @@ export function ProviderSetupView({
                         <label>
                           <input
                             type="checkbox"
+                            aria-label={`Reasoning, ${model.id}`}
                             checked={hasReasoning(selectedItem)}
                             onChange={e => updateModel(model.id, {
                               reasoningEfforts: e.target.checked ? REASONING_EFFORTS : false,
@@ -741,10 +751,11 @@ export function ProviderSetupView({
                 Optional HTTP headers sent on every inference request (for example provider routing flags).
                 Do not store API keys here — use the API Key field above.
               </p>
-              {headerRows.map(row => (
+              {headerRows.map((row, index) => (
                 <div key={row.id} className="bpv-header-row">
                   <input
                     className="bpv-input bpv-input-sm"
+                    aria-label={`Name of header ${index + 1}`}
                     placeholder="Header-Name"
                     value={row.name}
                     disabled={saving}
@@ -752,6 +763,7 @@ export function ProviderSetupView({
                   />
                   <input
                     className="bpv-input bpv-input-sm"
+                    aria-label={`Value of header ${row.name.trim() || index + 1}`}
                     placeholder="value"
                     value={row.value}
                     disabled={saving}
@@ -761,8 +773,12 @@ export function ProviderSetupView({
                     variant="ghost"
                     size="sm"
                     type="button"
+                    aria-label={`Remove header ${row.name.trim() || index + 1}`}
                     disabled={saving}
-                    onClick={() => setHeaderRows(prev => prev.filter(r => r.id !== row.id))}
+                    onClick={() => {
+                      changedRef.current = true
+                      setHeaderRows(prev => prev.filter(r => r.id !== row.id))
+                    }}
                   >
                     ✕
                   </ui.Button>

@@ -689,14 +689,15 @@
   .slider[data-max] .thumb,
   .slider[data-max] .thumb::before,
   .slider[data-max] .thumb::after {
-    animation: none;
+    /* Rules for the highest level and the light theme are more specific than these. */
+    animation: none !important;
   }
   .track::before,
   .burst,
   .slider[data-max] .track::after,
   .slider[data-max] .thumb::before,
   .slider[data-max] .thumb::after {
-    opacity: 0;
+    opacity: 0 !important;
   }
   .slider:not([data-dragging]):hover .thumb {
     transform: translate(-50%, -50%);

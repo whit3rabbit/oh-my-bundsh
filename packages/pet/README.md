@@ -33,6 +33,7 @@ When a session that is not open asks for approval, the pet shows what it wants t
 - **If the pet cannot show all of it,** you can only reject or open it. This happens for calls inside `run_code` and those over 20,000 characters.
 - **Only once.** There is no "always allow". The engine records the answer as if you gave it in the session.
 - **No accidents.** The buttons are locked for the first 0.6 seconds, and the card never takes the keyboard from what you type.
+- **Screen readers** hear the title of a session that needs you, and nothing of its request.
 - **× or Escape** puts it aside without an answer. Point at the pet to see it again.
 
 Questions and plans can only be opened. The consent for a Claude Code plugin's programs stays in [marketplace](../marketplace).

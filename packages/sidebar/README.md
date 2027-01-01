@@ -9,6 +9,8 @@ Files, an editor, Git, tasks and terminals beside the chat, in the right sidebar
 | Tasks | The child agents, workflows and background jobs of the session |
 | Terminal | Shells in the bottom panel. Those in the right sidebar still come from the engine and [ghostty](../ghostty) |
 
+In a terminal, Cmd+Shift+Period leaves it and Cmd+Shift+Comma turns on a screen reader mode (Ctrl instead of Cmd on Windows and Linux). [How they work](../ghostty/README.md#with-the-keyboard-or-a-screen-reader)
+
 With the keyboard, the file tree is one stop for the Tab key:
 
 | Key | What it does |

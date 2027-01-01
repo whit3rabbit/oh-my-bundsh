@@ -172,8 +172,9 @@ export function CreateSkillModal({
     >
       {error && <div className="bsm-banner bsm-banner-err" style={{ marginBottom: 12 }}>{error}</div>}
       <div className="bsm-field">
-        <label className="bsm-label">Destination</label>
+        <label className="bsm-label" htmlFor="bsm-create-root">Destination</label>
         <select
+          id="bsm-create-root"
           className="bsm-select"
           value={rootKey}
           onChange={e => setRootKey(e.target.value as 'dsh' | 'project-dsh')}
@@ -184,15 +185,16 @@ export function CreateSkillModal({
       </div>
       {rootKey === 'project-dsh' && (
         <div className="bsm-field">
-          <label className="bsm-label">Workspace</label>
-          <select className="bsm-select" value={workspace || workspaces[0]?.path || ''} onChange={e => setWorkspace(e.target.value)}>
+          <label className="bsm-label" htmlFor="bsm-create-workspace">Workspace</label>
+          <select id="bsm-create-workspace" className="bsm-select" value={workspace || workspaces[0]?.path || ''} onChange={e => setWorkspace(e.target.value)}>
             {workspaces.map(w => <option key={w.path} value={w.path}>{w.label} ({w.path})</option>)}
           </select>
         </div>
       )}
       <div className="bsm-field">
-        <label className="bsm-label">Name (kebab-case)</label>
+        <label className="bsm-label" htmlFor="bsm-create-name">Name (kebab-case)</label>
         <input
+          id="bsm-create-name"
           className="bsm-input"
           placeholder="my-new-skill"
           value={name}
@@ -201,8 +203,9 @@ export function CreateSkillModal({
         {!validName && <span className="bsm-skill-err">Use lowercase letters, digits, and single dashes.</span>}
       </div>
       <div className="bsm-field">
-        <label className="bsm-label">Description</label>
+        <label className="bsm-label" htmlFor="bsm-create-description">Description</label>
         <input
+          id="bsm-create-description"
           className="bsm-input"
           placeholder="Short description telling the agent when to use this skill"
           value={description}
@@ -220,8 +223,9 @@ export function CreateSkillModal({
         </label>
       </div>
       <div className="bsm-field" style={{ marginBottom: 0 }}>
-        <label className="bsm-label">Instructions (Markdown)</label>
+        <label className="bsm-label" htmlFor="bsm-create-body">Instructions (Markdown)</label>
         <textarea
+          id="bsm-create-body"
           className="bsm-textarea"
           placeholder="# Instructions&#10;&#10;Explain what steps the agent should follow…"
           value={body}
@@ -342,16 +346,16 @@ export function ImportSkillModal({
     >
       {error && <div className="bsm-banner bsm-banner-err" style={{ marginBottom: 12 }}>{error}</div>}
       <div className="bsm-field">
-        <label className="bsm-label">Destination</label>
-        <select className="bsm-select" value={rootKey} onChange={e => setRootKey(e.target.value as 'dsh' | 'project-dsh')}>
+        <label className="bsm-label" htmlFor="bsm-import-root">Destination</label>
+        <select id="bsm-import-root" className="bsm-select" value={rootKey} onChange={e => setRootKey(e.target.value as 'dsh' | 'project-dsh')}>
           <option value="dsh">Global — ~/.bundsh/skills</option>
           {workspaces.length > 0 && <option value="project-dsh">Project — .dsh/skills</option>}
         </select>
       </div>
       {rootKey === 'project-dsh' && (
         <div className="bsm-field">
-          <label className="bsm-label">Workspace</label>
-          <select className="bsm-select" value={workspace || workspaces[0]?.path || ''} onChange={e => setWorkspace(e.target.value)}>
+          <label className="bsm-label" htmlFor="bsm-import-workspace">Workspace</label>
+          <select id="bsm-import-workspace" className="bsm-select" value={workspace || workspaces[0]?.path || ''} onChange={e => setWorkspace(e.target.value)}>
             {workspaces.map(w => <option key={w.path} value={w.path}>{w.label}</option>)}
           </select>
         </div>
@@ -380,6 +384,7 @@ export function ImportSkillModal({
         <input
           key={mode}
           type="file"
+          aria-label={mode === 'zip' ? 'ZIP archive' : mode === 'folder' ? 'Skill folder' : 'SKILL.md file'}
           accept={mode === 'zip' ? '.zip,application/zip' : mode === 'file' ? '.md,text/markdown' : undefined}
           {...(mode === 'folder' ? { webkitdirectory: '', directory: '', multiple: true } as any : {})}
           onChange={onFileChange}
@@ -669,8 +674,9 @@ export function AddRepoSkillsModal({
     >
       {error && <div className="bsm-banner bsm-banner-err" style={{ marginBottom: 12 }}>{error}</div>}
       <div className="bsm-field">
-        <label className="bsm-label">Source (owner/repo, Git URL, or local folder)</label>
+        <label className="bsm-label" htmlFor="bsm-repo-source">Source (owner/repo, Git URL, or local folder)</label>
         <input
+          id="bsm-repo-source"
           className="bsm-input"
           placeholder="owner/repo or /path/to/skills"
           value={source}

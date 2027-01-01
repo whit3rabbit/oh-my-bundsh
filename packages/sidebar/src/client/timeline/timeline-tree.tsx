@@ -122,7 +122,8 @@ export function TimelineTree(props: TimelineTreeProps): ReactNode {
 
   const onTreeKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>): void => {
     const items = bodyRef.current?.querySelectorAll<HTMLElement>('[data-timeline-row]') ?? []
-    const index = Array.prototype.indexOf.call(items, document.activeElement)
+    // The focus can also be on a button in the row.
+    const index = Array.prototype.findIndex.call(items, (item: HTMLElement) => item.contains(document.activeElement))
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       const row = items[index]
       const nodeId = row?.getAttribute('data-tree-node') ?? undefined
@@ -163,6 +164,9 @@ export function TimelineTree(props: TimelineTreeProps): ReactNode {
   }, [focusAt, onToggleCollapse])
 
   const activateOnKey = (event: KeyboardEvent, action: () => void): void => {
+    // A button in the row keeps its own Enter and Space.
+    if (event.target !== event.currentTarget)
+      return
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       event.stopPropagation()

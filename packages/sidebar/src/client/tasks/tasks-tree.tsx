@@ -149,7 +149,8 @@ export function TasksTree(props: TasksTreeProps): ReactNode {
   }, [])
   const onTreeKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>): void => {
     const items = bodyRef.current?.querySelectorAll<HTMLElement>('[data-tasks-row]') ?? []
-    const index = Array.prototype.indexOf.call(items, document.activeElement)
+    // The focus can also be on a button in the row.
+    const index = Array.prototype.findIndex.call(items, (item: HTMLElement) => item.contains(document.activeElement))
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       // The standard disclosure bindings: Right opens a folded row (and then
       // walks into it with the next press), Left closes an open one (and then
@@ -193,6 +194,9 @@ export function TasksTree(props: TasksTreeProps): ReactNode {
   }, [focusAt, onToggleCollapse])
 
   const activateOnKey = (event: KeyboardEvent, action: () => void): void => {
+    // A button in the row keeps its own Enter and Space.
+    if (event.target !== event.currentTarget)
+      return
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       event.stopPropagation()

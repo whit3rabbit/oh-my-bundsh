@@ -74,6 +74,7 @@ Every other package is a plugin, `@bundsh/<name>`. Its README says how it works.
 | `tests/plugins.test.ts` | The rules every plugin must meet. Covers a new package without a change |
 | `tests/<name>.test.ts` | What one plugin does. Every plugin must have one |
 | `tests/agent-mode.test.ts` | That our tools work from programs, and keep their limits, in the engine's default mode |
+| `tests/accessibility.test.ts` | Keyboard, motion and contrast: rules for every plugin's sources, and axe-core on our pages in Chrome. Its lists of what is still wrong may only get shorter |
 | `tests/translations.test.ts` | That the Chinese README and Docker guide have the same structure, commands and links as the English ones |
 | `tests/helpers.ts` | `launch()` starts the Web UI. `runAgents()` runs an agent in it with a scripted model. Use it to test any tool, slash command or child agent |
 
@@ -130,6 +131,12 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 - **A tool that reads and writes files itself** must emit `fs/observed` with the version it read, then ask `fs/edit-intent`. Otherwise `read-guard` refuses it on unread files.
 - **`ctx.fs.writeBytes()` takes `{ createMode, expected }`**, and refuses a bare guard. `createMode` counts only for a new file: `0o644` for one of the project, `0o600` for one that may hold a secret, such as a deleted file that `/undo` brings back.
 
+### Accessibility
+
+- **Everything works with the keyboard alone**, and each control shows an outline while it has the focus. When a control disappears, the focus goes to what is next, not to the page.
+- **Each control has a name for screen readers.** A native `title` never shows on keyboard focus or touch, so it may only repeat something. What happens by itself is announced in a `role="status"` that is always there.
+- **Color is never the only sign**, and nothing moves for a user who asked for reduced motion.
+
 ### Packaging
 
 - **Dependencies point one way:** launcher to bundle to plugins. Plugins never import each other. They share engine services through `inject`.
@@ -152,6 +159,7 @@ Set `BUNDSH_DSH_BIN` to run or test with another engine, such as a build from yo
 | `src/engine` in `marketplace` | `bun scripts/copy-hooks.ts` |
 | `src/engine` in `mcp` | `bun scripts/copy-mcp.ts` |
 | `src/capture.ts` in `ssl-inspection` | Copy the one of `network` |
+| `src/client/terminal/terminal-access.ts` in `sidebar` | Copy the one of `ghostty` |
 | `src/zip.ts` in `themes` and `pet` | Copy the one of `skills-manager` |
 | `prices.json` in `session-info` | `bun scripts/sync-prices.ts` (goes online) |
 | `src/model-facts.generated.ts` in `providers` | `bun scripts/sync-model-facts.ts` |

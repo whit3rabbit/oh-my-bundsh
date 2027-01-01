@@ -4,6 +4,19 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Added
+
+- Terminals: **Cmd+Shift+Period** (Ctrl+Shift+Period on Windows and Linux) leaves the terminal, which gives every Tab to its program. **Cmd+Shift+Comma** (Ctrl+Shift+Comma) turns on a screen reader mode, in which a screen reader can read the output. [How they work](packages/ghostty/README.md#with-the-keyboard-or-a-screen-reader). Change the keys under **Settings > General > Keyboard shortcuts**
+- Screen readers hear when a request is paused in **SSL inspection**, and, with the pet on, when a session needs you. The icon of SSL inspection shows how many requests wait
+
+### Fixed
+
+- Tasks and Timeline: Enter or the space bar on a button in a row, such as **Pause**, opened the row instead
+- **Settings > Providers**: Escape closed the form of a provider and threw away what you had typed, or a sign-in that was running
+- The model picker of **Model switch** lost the keyboard after a change from one list to another
+- The thinking effort control went on moving at the highest level, and some parts of the sidebar did too, although the system asks for reduced motion
+- Forms of **Skills** and **Providers** had fields without a name for screen readers
+
 ## [0.0.8] - 2027-01-01
 
 Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, sign-ins with a subscription instead of an API key, more themes and backgrounds, a proxy that shows what other programs send, and the MCP servers of your other apps and projects. The engine is new, and sessions start in its Agent Mode.
