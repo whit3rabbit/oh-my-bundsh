@@ -14,6 +14,8 @@ export interface PluginRecord {
   enabled: boolean
   /** The digest whose MCP servers and hooks the user allowed. */
   approved?: string
+  /** The digest whose MCP servers the user allowed only in the Linux VM. Apart from `approved`, which an older bundsh would take as leave to run them here. */
+  approvedVm?: string
   extras: Extras
   installed: string
 }
@@ -27,8 +29,12 @@ export interface SkillRecord {
   digest: string
 }
 
-/** What of a project's own MCP servers and hooks may run. */
-export type ProjectChoice = 'all' | 'servers' | 'hooks' | 'none'
+/** Where the programs of a plugin with this digest may run, if at all. */
+export const allowedIn = (record: Pick<PluginRecord, 'approved' | 'approvedVm'> | undefined, digest: string): 'here' | 'vm' | undefined =>
+  record?.approved === digest ? 'here' : record?.approvedVm === digest ? 'vm' : undefined
+
+/** What of a project's own MCP servers and hooks may run. `vm`: the servers, and only in the Linux VM. */
+export type ProjectChoice = 'all' | 'servers' | 'hooks' | 'vm' | 'none'
 
 export interface State {
   version: 1

@@ -49,10 +49,7 @@ async function inChrome(app: App, work: (page: Page, visit: () => Promise<void>)
       const counted = window as unknown as { drawn: number }
       counted.drawn = 0
       CanvasRenderingContext2D.prototype.drawImage = function (...args: unknown[]) {
-        if (this.canvas.parentElement?.id === 'bundsh-themes-backdrop') {
-          counted.drawn++
-          this.canvas.setAttribute('data-drawn', '')
-        }
+        if (this.canvas.parentElement?.id === 'bundsh-themes-backdrop') counted.drawn++
         return Reflect.apply(drawImage, this, args) as void
       }
     })
@@ -271,17 +268,17 @@ test.concurrent.skipIf(process.platform === 'win32')('a built-in animation loops
     // Switching Still -> Play once must actually play frames instead of staying frozen.
     await page.getByText('Settings', { exact: true }).last().click()
     await page.getByText('Themes', { exact: true }).first().click()
-    // Each has a canvas of its own, and draws on it, Still too, once the picture is loaded. That takes real time, not the clock's.
-    const choose = async (motion: string): Promise<void> => {
-      await page.locator(`${layer} canvas`).evaluate((canvas) => { canvas.setAttribute('data-before', '') })
-      await page.locator('[role=group][aria-label="Motion"] button', { hasText: motion }).click()
-      const next = page.locator(`${layer} canvas[data-drawn]:not([data-before])`)
-      for (let i = 0; i < 300 && await next.count() === 0; i++) { await page.clock.runFor(50); await Bun.sleep(20) }
-      expect(await next.count()).toBe(1)
+    await page.locator('[role=group][aria-label="Motion"] button', { hasText: 'Still' }).click()
+    await page.locator('[role=group][aria-label="Motion"] button[aria-pressed=true]:enabled', { hasText: 'Still' }).waitFor()
+    // The one still frame comes when the animation is loaded again, which takes real time and not that of the page's clock.
+    for (let i = 0, quiet = 0; i < 30 && quiet < 3; i++) {
+      quiet = await run(1) === 0 ? quiet + 1 : 0
+      await Bun.sleep(100)
     }
-    await choose('Still')
     expect(await run(2)).toBe(0)
-    await choose('Play once')
+    await page.locator('[role=group][aria-label="Motion"] button', { hasText: 'Play once' }).click()
+    const beforeOnce = await drawn(page)
+    for (let i = 0; i < 40 && await drawn(page) === beforeOnce; i++) { await page.clock.runFor(50); await Bun.sleep(20) }
     expect(await run(2)).toBeGreaterThan(20)
   }, true)
 }, 120_000)

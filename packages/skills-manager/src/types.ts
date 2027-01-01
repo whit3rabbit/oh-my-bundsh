@@ -221,6 +221,8 @@ export interface BridgeInstalledPlugin {
   digest: string
   enabled: boolean
   approved: boolean
+  /** Its MCP servers may run, but only in the Linux VM, and no hooks. */
+  vm?: boolean
   skills: { name: string; description: string; modelInvocable: boolean; userInvocable: boolean; path: string }[]
   programs: string[]
   servers: BridgeMcpServer[]
@@ -252,6 +254,10 @@ export interface PluginPreview {
   leftOut: string[]
   needsApproval: boolean
   alreadyApproved: boolean
+  /** What was approved already counts only in the Linux VM. */
+  inVm?: boolean
+  /** The user can choose the Linux VM for it. */
+  vmOffered?: boolean
 }
 
 export interface MarketplaceBridge {
@@ -262,7 +268,7 @@ export interface MarketplaceBridge {
   updateCatalog(name: string | undefined, cwd: string, signal: AbortSignal): Promise<{ results: { name: string; ok: boolean; message: string }[] }>
   removeCatalog(name: string): Promise<void>
   previewPlugin(id: string, signal: AbortSignal, options?: { refreshCatalog?: boolean }): Promise<PluginPreview>
-  installPlugin(id: string, options: { mode: 'all' | 'text-only'; expectedDigest?: string; upgrade?: boolean }, signal: AbortSignal): Promise<{
+  installPlugin(id: string, options: { mode: 'all' | 'vm' | 'text-only'; expectedDigest?: string; upgrade?: boolean }, signal: AbortSignal): Promise<{
     id: string
     commit: string
     digest: string
