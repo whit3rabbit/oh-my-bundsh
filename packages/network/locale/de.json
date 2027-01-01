@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Netzwerk",
+    "description": "Zeigt, was bundsh selbst sendet und empfängt, für alle Sitzungen: der Inhalt jeder Anfrage, neue Hosts und DNS-Abfragen. Die Sitzungsinfos zeigen dasselbe für eine Sitzung. Auf Wunsch mit Protokoll auf diesem Computer."
+  }
+}

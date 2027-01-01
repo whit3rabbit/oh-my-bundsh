@@ -1,0 +1,21 @@
+Create a clean 2D game sprite animation sheet in wide 2:1 aspect ratio containing exactly 8 poses arranged in 2 rows x 4 columns, read left to right, top row first.
+
+Image 1 is the exact character identity and art reference: a cute chubby black-and-white penguin mascot facing RIGHT, with sleek rounded charcoal-black head, clean dark outline, smooth cel shading, big expressive dark eye with crisp white shine dot, small bright tangerine-orange triangular beak pointing right, bright snowy-white round belly, small charcoal-black flippers, tiny tail tuft on the left, and two flat tangerine-orange webbed feet. Keep the exact same character design, proportions, colours, outline weight, and smooth HD 2D illustrated game-art style in every single frame (no pixel art, no 3D render look).
+
+Image 2 is a scale-and-root template made from the same accepted character. Keep Image 2's 2 rows x 4 columns cell locations, camera distance, anatomical scale, root position, and generous empty magenta margins around every character. Change only the pose inside each cell. Never zoom or resize any pose to fill its cell.
+
+Action — 8-frame cute FAILED / BONKED reaction animation, clearly FACING RIGHT in every frame:
+- Cell 1 (top-left): Startled recoil — body jolts slightly back to the left, wide surprised eyes, small open O-mouth.
+- Cell 2 (top-second): Scrunched wince — eyes squeezed shut tightly (> <), slightly flattened worried frown.
+- Cell 3 (top-third): Dizzy oops — cute X-shaped eyes, small wavy sad mouth, flippers and webbed feet drooping downward, body slumped low.
+- Cell 4 (top-right): Lowest sad slump — X-shaped eyes, small downturned frown, flippers and webbed feet drooped.
+- Cell 5 (bottom-left): Embarrassed gentle wobble — tilted slightly forward with cute dizzy X-eyes and soft frown.
+- Cell 6 (bottom-second): Tired sigh — eyes half-closed sleepy blink, body starting to lift gently back upright.
+- Cell 7 (bottom-third): Recovering — eyes blinking open softly, small sheepish smile returning, flippers and webbed feet perking up.
+- Cell 8 (bottom-right): Settled back toward the neutral rest pose of Image 1 with a calm gentle smile.
+
+Strict constraints:
+- Solid flat pure magenta #FF00FF background everywhere outside the 8 characters.
+- Nothing touching or crossing any cell edge; generous empty magenta space between every character.
+- NO grid lines, NO borders, NO dividing lines, NO frames, NO shadows, NO ground lines, NO laptop, NO computer, NO keyboard, NO desk, NO props, NO signs, NO paper, NO exclamation marks, NO question marks, NO red X icons, NO stars, NO sparkles, NO bubbles, NO fire, NO flames, NO speed lines, NO motion trails, NO sweat drops, NO tears, NO speech bubbles, NO particles, NO text, NO numbers, NO labels, NO watermark.
+- Fully opaque solid pixels for the entire character in every frame.

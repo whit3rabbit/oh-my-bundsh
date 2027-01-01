@@ -623,6 +623,7 @@ export function apply(ctx: Context): void {
       id: 'bundsh-sidebar',
       order: 100,
       label: () => t('settingsNav'),
+      locale: LOCALE_NS,
       inject: () => ({
         store: sidebarStore,
         service,

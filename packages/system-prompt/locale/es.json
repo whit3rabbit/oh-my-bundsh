@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Prompt del sistema",
+    "description": "Muestra el texto con el que empieza el prompt del sistema, y permite cambiarlo en Configuración. Puedes añadir la fecha de hoy, y volver al predeterminado en cualquier momento. Nada cambia hasta que guardes un texto."
+  }
+}

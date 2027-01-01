@@ -995,7 +995,7 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
       if (view.revision === undefined) {
         // Never issue an unguarded write: without a revision the 409 contract
         // cannot be honored, so fail visibly instead.
-        throw new Error('the settings document revision is unavailable')
+        throw new Error(t('settingsNoRevision'))
       }
       revisionRef.current = Math.max(revisionRef.current ?? view.revision, view.revision)
       return revisionRef.current
@@ -1023,7 +1023,7 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
         const refreshed = await settingsFace.settingsGet()
         noteSettingsRevision(settingsFace, refreshed.revision)
         if (refreshed.revision === undefined) {
-          throw new Error('the settings document revision is unavailable', { cause: caught })
+          throw new Error(t('settingsNoRevision'), { cause: caught })
         }
         revisionRef.current = Math.max(revisionRef.current ?? refreshed.revision, refreshed.revision)
         view = await write()

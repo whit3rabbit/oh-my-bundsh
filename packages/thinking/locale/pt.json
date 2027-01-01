@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Nível de raciocínio",
+    "description": "Adiciona um controle deslizante ao lado do nome do modelo que define por quanto tempo o modelo pensa antes de responder. Menos é mais rápido, mais ajuda em problemas difíceis. Ou digite /effort. Oculto para modelos sem o recurso."
+  }
+}

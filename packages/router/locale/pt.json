@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Rotas inteligentes",
+    "description": "Combina modelos de vários provedores em uma rota. Ela escolhe um conforme a exigência de cada mensagem e passa ao próximo quando um modelo falha. Nada muda até você criar uma rota."
+  }
+}

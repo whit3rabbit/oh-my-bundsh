@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Revue de code",
+    "description": "Tapez /review pour qu’un second agent lise vos modifications et signale les problèmes. Il ne peut pas modifier vos fichiers, et rien n’est corrigé tant que vous ne le demandez pas."
+  }
+}

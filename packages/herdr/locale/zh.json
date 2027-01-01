@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Herdr 状态",
+    "description": "在 Herdr 中启动 bundsh 时，Herdr 会显示智能体是空闲、工作中还是在等你，你还可以在那里向它输入消息。在其他环境中此插件不做任何事情。"
+  }
+}

@@ -1,7 +1,7 @@
 {
   "id": "waddle",
   "displayName": "Waddle",
-  "description": "A penguin in a permanent dinner jacket. Greets you with a belly slide, reviews your code standing very still, and naps upright like penguins do.",
+  "description": "A penguin in a permanent dinner jacket. It is never in a hurry, and waves a flipper when an agent needs you.",
   "spriteVersionNumber": 1,
   "spritesheetPath": "spritesheet.webp",
   "author": "devkancheti4-design",

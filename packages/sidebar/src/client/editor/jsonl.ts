@@ -12,6 +12,7 @@
  * without a DOM.
  */
 import { extOf } from '../explorer/paths.ts'
+import { t } from '../locales/index.ts'
 
 /** Whether a path is newline-delimited JSON (one record per line). */
 export function isJsonlPath(path: string): boolean {
@@ -78,7 +79,7 @@ export function summarizeRecord(value: unknown): string {
   if (value === null)
     return 'null'
   if (Array.isArray(value))
-    return `[${value.length} items]`
+    return t('jsonItems', { count: value.length })
   if (typeof value === 'object') {
     const entries = Object.entries(value as Record<string, unknown>)
     if (entries.length === 0)

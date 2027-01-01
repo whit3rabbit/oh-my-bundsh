@@ -32,7 +32,7 @@ import {
  * TerminalBlock).
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { t } from '../locales/index.ts'
+import { localeSignature, t } from '../locales/index.ts'
 import { ContextDiagnosticsButton } from '../shell/context-diagnostics.tsx'
 import { FloatingWindow } from '../shell/floating-window.tsx'
 import { useAutoAnimateRef } from '../shell/use-auto-animate.ts'
@@ -84,6 +84,8 @@ function usePageHidden(): boolean {
  * when the tab was parked.
  */
 const LiveElapsed = memo((props: {
+  /** The language of the page: a memoized row draws its words again only for a prop that changed. */
+  localeRevision: string
   /** Epoch ms the job started. */
   startedAt: number
   /** Settlement time; the duration is final once it is present. */
@@ -277,6 +279,7 @@ export function JobsDrawer(props: JobsDrawerProps): ReactNode {
                       ? ''
                       : `${meta} · `}
                     <LiveElapsed
+                      localeRevision={localeSignature()}
                       startedAt={job.startedAt}
                       finishedAt={job.finishedAt}
                       live={live}

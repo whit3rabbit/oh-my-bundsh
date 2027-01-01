@@ -1,0 +1,9 @@
+{
+  "id": "neko-princess",
+  "displayName": "Neko Princess",
+  "description": "A kawaii chibi anime princess with fluffy cat ears, a golden tiara, and a layered pastel-pink dress.",
+  "spriteVersionNumber": 1,
+  "spritesheetPath": "spritesheet.webp",
+  "author": "whit3rabbit",
+  "license": "MIT"
+}

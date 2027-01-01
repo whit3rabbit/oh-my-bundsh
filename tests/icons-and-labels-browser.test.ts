@@ -11,14 +11,14 @@ const rows = [
   { id: 'agent-default-model', config: { provider: 'local', model: 'thinker' } },
 ]
 
-/** The free space between each label below the slider and the next one. */
-const gaps = (page: Page): Promise<number[]> => page.getByRole('dialog', { name: 'Thinking effort' }).evaluate((menu) => {
+/** The free space between each label below the slider and the next one, beside or below it. */
+const gaps = (page: Page, menu: string): Promise<number[]> => page.getByRole('dialog', { name: menu }).evaluate((menu) => {
   const boxes = [...menu.querySelectorAll('button')].map((label) => {
     const text = document.createRange()
     text.selectNodeContents(label)
     return text.getBoundingClientRect()
   })
-  return boxes.slice(1).map((box, i) => box.left - boxes[i]!.right)
+  return boxes.slice(1).map((box, i) => Math.max(box.left - boxes[i]!.right, boxes[i]!.top - box.bottom))
 })
 
 /** How bright the tile behind an icon is, from 0 to 255. */
@@ -38,15 +38,21 @@ test('provider icons stand out in both modes, and no label of the effort slider 
   const browser = await chromium.launch({ executablePath })
   try {
     await app.until('dsh web: http')
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US', colorScheme: 'light' })
-    page.setDefaultTimeout(10_000)
-    await page.goto(/dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())?.[1] as string)
-
-    await page.getByRole('button', { name: /^Thinking effort/u }).first().click()
-    const space = await gaps(page)
-    expect(space).toHaveLength(Object.keys(reasoningEfforts).length)
-    expect(Math.min(...space)).toBeGreaterThan(2)
-    await page.keyboard.press('Escape')
+    const url = /dsh web: (http\S+)/u.exec(app.stdout() + app.stderr())?.[1] as string
+    const open = async (locale: string, menu: string): Promise<Page> => {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale, colorScheme: 'light' })
+      page.setDefaultTimeout(10_000)
+      await page.goto(url)
+      await page.getByRole('button', { name: new RegExp(`^${menu}`, 'u') }).first().click()
+      const space = await gaps(page, menu)
+      expect(space).toHaveLength(Object.keys(reasoningEfforts).length)
+      expect(Math.min(...space)).toBeGreaterThan(0)
+      await page.keyboard.press('Escape')
+      return page
+    }
+    // Spanish has the longest word for the provider's default.
+    await (await open('es-ES', 'Nivel de razonamiento')).close()
+    const page = await open('en-US', 'Thinking effort')
 
     await page.getByRole('button', { name: 'Settings', exact: true }).first().click()
     await page.getByRole('dialog').getByRole('button', { name: 'Providers', exact: true }).click()

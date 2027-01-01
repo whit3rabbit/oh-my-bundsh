@@ -11,7 +11,7 @@
   </style>
   <rect width="640" height="360" fill="#f5f7fc"/>
   <text x="32" y="84" class="h">It keeps an eye on your agents</text>
-  <text x="32" y="112" class="s">Ten pets to choose from, and thousands more on Petdex</text>
+  <text x="32" y="112" class="s">Twelve pets to choose from, and thousands more on Petdex</text>
   <rect x="32.5" y="140.5" width="184" height="188" rx="12" class="card"/>
   <g transform="translate(125 234) scale(.95)"><path class="w o" d="M46 26C60 22 74 32 76 42C70 50 52 42 46 26Z"/><path class="w o" d="M-52 12C-60 -8 -60 -20 -58 -34C-72 -32 -80 -42 -78 -52C-72 -60 -60 -58 -54 -50C-50 -60 -38 -64 -32 -56C-28 -46 -34 -36 -46 -33C-48 -24 -44 -18 -36 -22Z"/><path class="w o" d="M-52 10C-48 -26 -22 -46 8 -46C42 -46 58 -22 58 4C58 32 34 47 4 47C-26 47 -50 34 -52 10Z"/><path class="l" d="M-37 33C-18 8 18 -2 56 11C52 34 30 45.500 4 45.500C-13 45.500 -28 41 -37 33Z"/><path class="n" stroke="#7fbfe8" stroke-width="2" stroke-linecap="round" d="M-16 18C-18 26 -22 32 -26 37M2 10C1 24 -5 34 -11 42M20 7C20 22 14 34 7 43M38 8C37 22 32 33 25 40"/><path class="w o" d="M-54 26C-62 14 -48 8 -30 10C-26 20 -40 30 -54 26Z"/><path class="t o" d="M0 -46C-1 -54 -6 -60 -14 -58C-13 -51 -8 -47 0 -46C1 -54 6 -60 14 -58C13 -51 8 -47 0 -46Z"/><ellipse class="k" cx="16" cy="-14" rx="7" ry="9"/><circle cx="17.5" cy="-18" r="2.8" fill="#fff"/><ellipse class="k" cx="46" cy="-15" rx="4.5" ry="9"/><circle cx="47.5" cy="-19" r="2.8" fill="#fff"/><path class="o n" d="M27 -5C31 0 36 0 40 -5"/></g>
   <text x="124" y="312" class="b a" text-anchor="middle">Working</text>

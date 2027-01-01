@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Herdr-Status",
+    "description": "Wenn du bundsh in Herdr startest, zeigt Herdr, ob der Agent untätig ist, arbeitet oder auf dich wartet, und du kannst ihm dort Nachrichten schreiben. Überall sonst tut das nichts."
+  }
+}

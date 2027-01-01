@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Revisión de código",
+    "description": "Escribe /review para que otro agente lea tus cambios y te informe de los problemas. No puede editar tus archivos, y no arregla nada hasta que se lo pidas."
+  }
+}

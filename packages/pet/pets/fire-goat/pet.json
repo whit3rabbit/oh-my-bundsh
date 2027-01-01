@@ -1,0 +1,9 @@
+{
+  "id": "fire-goat",
+  "displayName": "Fire Goat",
+  "description": "A fiery Year of the Fire Goat (2027) companion with a blazing mane, golden bell, and flaming hooves.",
+  "spriteVersionNumber": 1,
+  "spritesheetPath": "spritesheet.webp",
+  "author": "whit3rabbit",
+  "license": "MIT"
+}

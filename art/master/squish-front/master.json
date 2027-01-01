@@ -1,0 +1,178 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "created": "2026-12-31T18:21:53.221Z",
+  "name": "squish-front",
+  "subject": "a cute chubby purple octopus pet facing straight forward, full body",
+  "identity_recap": "cute chubby purple octopus pet facing straight forward, full body (the exact same cute compact violet-purple octopus mascot from the reference, turned straight forward to look cheerfully at the viewer: plump glossy violet-purple rounded dome head with soft specular highlights and clean deep dark-purple outline and back ridge, two cute calm horizontal dark eyes looking straight ahead, a small rosy-pink smile with two tiny white corner tooth accents centered below the eyes, and a symmetrical skirt of short rounded purple tentacles curled neatly underneath with dark-purple tips)",
+  "facing": "front",
+  "view": "front view (facing straight toward the viewer)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      187,
+      138,
+      837,
+      926
+    ],
+    "anchor": [
+      512.5,
+      926.0
+    ],
+    "opaque_area_px": 412631,
+    "width_limited": false
+  },
+  "key": "#00FF00",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "e099ffefc3ae5b37ffef03a326ed47e4b1a3d8da7ce4457ff23bfe8bab784dad",
+      "bytes": 438841,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "883b0a9ca640ab94f124321e591934459825c8a4fc7fb1ba0a7c114c90d0aa89",
+      "bytes": 504047,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "3995b848fe6b2f76791bed7a867dfeca15ea81d2dc675bfe279567bbd4bf486b",
+      "bytes": 1144893,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "514023d052dddf03314d3d33b2590c8e2f8aafdc191bec54a6f72f8d8ec408a9",
+      "bytes": 2909
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "ff08c8b116af9960aefc0bb8a01f2142a847b78b37785007761a9522e75e71a6",
+      "bytes": 3024
+    }
+  },
+  "references": [
+    {
+      "role": "identity",
+      "path": "../squish/master.png",
+      "sha256": "90c2a262ff0791c40b28275f4d042cfc416775032b37585b8054c8fb0ceb0043",
+      "bytes": 445024,
+      "what": "the approved side-view HD master still of this exact cute 2D desktop pet character"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      235,
+      164,
+      1017,
+      1114
+    ],
+    "crop_box": [
+      229,
+      158,
+      1023,
+      1120
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.8294736842105264,
+    "offset": [
+      -7.250526315789557,
+      1.9663157894736685
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 2220,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      0,
+      255,
+      0
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "generate",
+    "run": "../squish-front-gen",
+    "take": 1,
+    "source_name": "generated.png",
+    "source_sha256": "3995b848fe6b2f76791bed7a867dfeca15ea81d2dc675bfe279567bbd4bf486b",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "3995b848fe6b2f76791bed7a867dfeca15ea81d2dc675bfe279567bbd4bf486b",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": true
+    },
+    "media_cli_source": "sibling",
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        3.0,
+        250.0,
+        1.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.6175689150380664,
+      "distance_from_declared": 5.92
+    },
+    "quality": "soft",
+    "interior_despill": true,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.0074078139630806795,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 601257
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}

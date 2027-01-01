@@ -1,0 +1,178 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "created": "2026-12-31T17:21:44.197Z",
+  "name": "otto",
+  "subject": "a cute chubby brown owl pet, full body",
+  "identity_recap": "cute chubby brown owl pet, full body (drawn as a cute compact 2D desktop pet mascot (about two heads tall, big round head and plump body): warm milk-chocolate brown plumage with a clean dark brown outline, two pointed brown ear tufts perched on top of its head, enormous round white eye discs framing attentive dark round eyes, a small bright golden-yellow triangular beak pointing right, a pale tan-cream chest patch, tucked brown wings and tiny brown feet)",
+  "facing": "right",
+  "view": "side view (profile to three-quarter)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      240,
+      138,
+      784,
+      926
+    ],
+    "anchor": [
+      510.0,
+      926.0
+    ],
+    "opaque_area_px": 340585,
+    "width_limited": false
+  },
+  "key": "#FF00FF",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "87f5985dcf0cb62bbf4576861331d38a21d6792985a3ba92241bbd317c7f0599",
+      "bytes": 428958,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "f250260569c8b71af4e1055ee5909aa827a30fdfc5f06713a2a6a60a34d4397a",
+      "bytes": 493761,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "0f4b678e20020303e50fa972f84172a4c0110af4fe4c7666a6ec45d76a0a0265",
+      "bytes": 1241761,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "47338e5bc68770e8f3ac45c25b7ab268b92b6199b84da9e771464f10765e891f",
+      "bytes": 2743
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "111f1d853de362d79c12f5ee227b73b37e01f004d05d7c0326f82b41024e5e43",
+      "bytes": 2995
+    }
+  },
+  "references": [
+    {
+      "role": "identity",
+      "path": "../../refs/otto.png",
+      "sha256": "64165d5088205a4001975a595a55bb52325053cfefaa5c4e2a79e699bd592ad5",
+      "bytes": 2261,
+      "what": "the original tiny pixel-art sprite of this exact cute 2D pet character (used strictly as a colour, species and character-design reference)"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      284,
+      139,
+      954,
+      1111
+    ],
+    "crop_box": [
+      278,
+      133,
+      960,
+      1117
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.8106995884773662,
+    "offset": [
+      10.176954732510296,
+      25.312757201646093
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 2013,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      255,
+      0,
+      255
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "generate",
+    "run": "../otto-gen",
+    "take": 3,
+    "source_name": "generated.png",
+    "source_sha256": "0f4b678e20020303e50fa972f84172a4c0110af4fe4c7666a6ec45d76a0a0265",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "0f4b678e20020303e50fa972f84172a4c0110af4fe4c7666a6ec45d76a0a0265",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": true
+    },
+    "media_cli_source": "sibling",
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        252.0,
+        3.0,
+        250.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.669368070022817,
+      "distance_from_declared": 6.56
+    },
+    "quality": "soft",
+    "interior_despill": true,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.006250216620261793,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 519342
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}

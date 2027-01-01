@@ -9,13 +9,16 @@ export interface Status {
 }
 export type Statuses<Id extends string> = ReadonlyMap<Id, Status>
 
+/** Why a session deserves one. They are compared with each other, so they stay English: the client shows each in the language of the user. */
+export type Reason = 'Needs your approval' | 'Has a question' | 'Has a plan to review' | 'Needs you' | 'Failed' | 'Finished'
+
 export interface Page<Id extends string> {
   /** Whether the user is looking at this session now, in this tab. */
   viewing(id: Id): boolean
   /** A child agent or a side chat. It reports its end to its parent, which has a state of its own. */
   isChild(id: Id): boolean
   /** Show it, and return what takes it back. */
-  show(id: Id, reason: string): (() => void) | undefined
+  show(id: Id, reason: Reason): (() => void) | undefined
   /** Tell the other tabs that the user knows about this session, so that they stay quiet. */
   tell(id: Id): void
 }
@@ -27,7 +30,7 @@ const SPREAD = 400
 /** How long the word of another tab counts. The same event reaches the tabs at slightly different times. */
 const TOLD = 2_000
 
-const REASONS: ReadonlyMap<string, string> = new Map([['approval', 'Needs your approval'], ['question', 'Has a question'], ['plan-review', 'Has a plan to review']])
+const REASONS: ReadonlyMap<string, Reason> = new Map([['approval', 'Needs your approval'], ['question', 'Has a question'], ['plan-review', 'Has a plan to review']])
 
 export class Watcher<Id extends string> {
   #statuses: Statuses<Id>
@@ -35,7 +38,7 @@ export class Watcher<Id extends string> {
   readonly #worked = new Set<Id>()
   readonly #ended = new Set<Id>()
   readonly #waiting = new Map<Id, ReturnType<typeof setTimeout>>()
-  readonly #shown = new Map<Id, { reason: string; close: () => void }>()
+  readonly #shown = new Map<Id, { reason: Reason; close: () => void }>()
   readonly #told = new Map<Id, number>()
 
   /** What `statuses` says already is old news. */
@@ -109,7 +112,7 @@ export class Watcher<Id extends string> {
   }
 
   /** Why the session deserves one now. */
-  #reason(id: Id): string | undefined {
+  #reason(id: Id): Reason | undefined {
     const status = this.#statuses.get(id)
     if (status?.pendingInteraction) return REASONS.get(status.pendingInteraction.kind) ?? 'Needs you'
     // It may have gone on with a queued message.

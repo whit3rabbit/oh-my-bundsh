@@ -1,0 +1,178 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "created": "2026-12-31T18:21:50.205Z",
+  "name": "biscuit-front",
+  "subject": "a cute chubby cream-and-brown bunny pet facing straight forward, full body",
+  "identity_recap": "cute chubby cream-and-brown bunny pet facing straight forward, full body (the exact same cute compact bunny mascot from the reference, turned straight forward to look directly at the viewer: warm chocolate-brown head cap, back and two upright long bunny ears with soft rosy-pink inner ear lining, warm cream-beige face and round belly with clean dark brown outline and smooth cel shading, two big sparkling dark round eyes looking straight ahead, a tiny rosy-pink nose and sweet gentle smile, two small stubby cream paws tucked neatly at its front sides, and two little cream feet)",
+  "facing": "front",
+  "view": "front view (facing straight toward the viewer)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      315,
+      138,
+      709,
+      926
+    ],
+    "anchor": [
+      512.5,
+      926.0
+    ],
+    "opaque_area_px": 243976,
+    "width_limited": false
+  },
+  "key": "#00FF00",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "0c44ba03462102684bcdd304273ebf4ab239a3778379733a7af443fd17e75274",
+      "bytes": 304807,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "dd2594c3923c1d02372d2eaee593378c5f3bd0804e7b2064c8de907440662ce5",
+      "bytes": 352112,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "f8dce2b5c17b58119eaec7b8185480d2e6e13f1089d48dfb54ec8e57809207d5",
+      "bytes": 1194558,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "c386105873ab44e7e7f3f84802b3e2a908fac0b585863736bd74ca5348fd363f",
+      "bytes": 2900
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "5803504d2840f9d85d01b7413caa67fd5a5273c6377dda4c2438917190112d83",
+      "bytes": 3014
+    }
+  },
+  "references": [
+    {
+      "role": "identity",
+      "path": "../biscuit/master.png",
+      "sha256": "a7bbbb77f567050d9f1ba73319d8092307ddbf6ad0a53337cd58d3609b209cbc",
+      "bytes": 307056,
+      "what": "the approved side-view HD master still of this exact cute 2D desktop pet character"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      384,
+      162,
+      869,
+      1132
+    ],
+    "crop_box": [
+      378,
+      156,
+      875,
+      1138
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.8123711340206186,
+    "offset": [
+      3.0494845360824456,
+      6.395876288659792
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 1831,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      0,
+      255,
+      0
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "generate",
+    "run": "../biscuit-front-gen",
+    "take": 1,
+    "source_name": "generated.png",
+    "source_sha256": "f8dce2b5c17b58119eaec7b8185480d2e6e13f1089d48dfb54ec8e57809207d5",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "f8dce2b5c17b58119eaec7b8185480d2e6e13f1089d48dfb54ec8e57809207d5",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": true
+    },
+    "media_cli_source": "sibling",
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        3.0,
+        248.0,
+        4.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.7641295859628773,
+      "distance_from_declared": 8.6
+    },
+    "quality": "soft",
+    "interior_despill": true,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.008708292430339054,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 370796
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}

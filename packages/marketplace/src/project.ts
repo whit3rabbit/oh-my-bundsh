@@ -10,17 +10,13 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { McpClientHost, type McpConnectionStatusHandle } from '@deepseek-ai/dsh-mcp-client'
 import type {} from '@deepseek-ai/dsh-tools'
+import { sayFor } from './language.ts'
 import { CONNECT_WAIT, hasKey, serverName, settingsOf } from './mcp.ts'
 import { describePrograms, plain, readProject, secretsOf, type Plugin } from './plugin.ts'
 import { ask, fenced } from './shared.ts'
 import type { ProjectChoice, Store } from './state.ts'
 
-const ALL = 'Allow'
-const SERVERS = 'Only the MCP servers'
-const HOOKS = 'Only the hooks'
-const NONE = 'Do not allow'
-const LATER = 'Ask me next time'
-const CHOICES: Record<string, ProjectChoice> = { [ALL]: 'all', [SERVERS]: 'servers', [HOOKS]: 'hooks', [NONE]: 'none' }
+const CHOICES = { all: 'projectAll', servers: 'projectOnlyServers', hooks: 'projectOnlyHooks', none: 'projectNone' } as const
 
 interface Loaded {
   digest: string
@@ -135,25 +131,27 @@ export class Projects {
     const servers = Object.keys(plugin.servers).length > 0
     const hooks = plugin.hooks.length > 0
     const keys = await this.keys(plugin)
-    const [answer = LATER] = await ask(this.ctx, agent, signal, {
-      question: 'This project wants to run programs. Allow them?',
+    const say = sayFor(this.ctx)
+    const [answer] = await ask(this.ctx, agent, signal, {
+      question: say('projectQuestion'),
       detail: [
-        `From the files of the project in:\n\n${fenced([plain(plugin.root)])}`,
-        fenced(describePrograms(plugin)),
-        ...servers ? ['MCP servers run **without a sandbox**, in the project\'s folder.'] : [],
-        ...hooks ? ['Hooks run with the permissions of the shell tool.'] : [],
-        ...keys.length > 0 ? [`The MCP servers get these keys of yours:\n\n${fenced(keys.map(({ name, set }) => set ? name : `${name} (not set)`))}`] : [],
-        'They can start other files of the project, which can change without a new question. If this list changes, bundsh asks again.',
-        ...plugin.leftOut.length > 0 ? [`Not supported:\n\n${fenced(plugin.leftOut.map(plain))}`] : [],
+        `${say('projectFolder')}\n\n${fenced([plain(plugin.root)])}`,
+        fenced(describePrograms(plugin, say)),
+        ...servers ? [say('projectServers')] : [],
+        ...hooks ? [say('projectHooks')] : [],
+        ...keys.length > 0 ? [`${say('projectKeys')}\n\n${fenced(keys.map(({ name, set }) => set ? name : say('projectKeyUnset', { name })))}`] : [],
+        say('projectFiles'),
+        ...plugin.leftOut.length > 0 ? [`${say('projectLeftOut')}\n\n${fenced(plugin.leftOut.map(plain))}`] : [],
       ].join('\n\n'),
       options: [
-        { label: ALL, description: 'Now and in later sessions in this folder' },
-        ...servers && hooks ? [{ label: SERVERS }, { label: HOOKS }] : [],
-        { label: NONE, description: 'bundsh remembers it. /marketplace project asks again' },
-        { label: LATER, description: 'Not in this session' },
+        { label: say('projectAll'), description: say('projectAllNote') },
+        ...servers && hooks ? [{ label: say('projectOnlyServers') }, { label: say('projectOnlyHooks') }] : [],
+        { label: say('projectNone'), description: say('projectNoneNote') },
+        { label: say('projectLater'), description: say('projectLaterNote') },
       ],
-    }, 'Project')
-    const choice = CHOICES[answer]
+    }, say('projectHeader'))
+    // Typed text and "ask me next time" match none. tests/locales.test.ts checks that no two labels are the same in a language.
+    const choice = (Object.keys(CHOICES) as ProjectChoice[]).find(name => say(CHOICES[name]) === answer)
     await this.store.update(({ projects }) => {
       if (choice === undefined) delete projects[plugin.root]
       else projects[plugin.root] = { digest, choice }

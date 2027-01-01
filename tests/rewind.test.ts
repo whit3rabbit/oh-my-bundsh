@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { onlyIgnoresMore, repeatOf } from '../packages/commands/src/rewind/rewind.ts'
-import { REWIND_ROUTE, type FilesView, type Outcome, type TurnView } from '../packages/commands/src/rewind/shared.ts'
+import { en } from '../packages/commands/src/client/locales.ts'
+import { describe as describeOutcome, REWIND_ROUTE, type FilesView, type Outcome, type TurnView } from '../packages/commands/src/rewind/shared.ts'
 import { buildClient } from '../scripts/build-commands.ts'
 import { freshEnv, open, packages, runAgents, scripted, temp, type Scenario, type Step } from './helpers.ts'
 
@@ -67,6 +68,17 @@ const say: Step = { say: 'Done' }
 /** The engine records only turns in which a tool ran. What the script writes after it stands for what a tool wrote. */
 const run = (command: string): Step => ({ call: ['bash', { command, description: 'Test' }] })
 const tool = run('git status')
+
+test('the panel and the commands say the same in English', () => {
+  const page = (key: keyof typeof en, params: Record<string, string | number> = {}): string => en[key].replace(/\{(\w+)\}/gu, (_, name: string) => String(params[name]))
+  for (const verb of ['undo', 'redo'] as const) {
+    for (const done of [[], ['a'], ['a', 'b']]) {
+      const outcome: Outcome = { done, failed: [{ path: 'c', reason: 'it changed' }], lostExecutable: ['d', 'e'] }
+      expect(describeOutcome(verb, outcome, page)).toBe(describeOutcome(verb, outcome))
+    }
+  }
+  expect(describeOutcome('undo', { done: ['a', 'b'], failed: [{ path: 'c', reason: 'it changed' }], lostExecutable: ['d'] })).toBe('Put back 2 files.\nLeft alone: c (it changed).\nNot executable any more: d.')
+})
 
 describe('where to repeat a turn', () => {
   const events = (...types: [string, object?][]) => types.map(([type, data], seq) => ({ type, seq, data: data ?? {} })) as never

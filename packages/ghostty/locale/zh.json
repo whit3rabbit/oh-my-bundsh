@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Ghostty 终端",
+    "description": "使用 Ghostty 终端绘制聊天旁的 shell 标签页，让程序呈现出与真实终端应用一致的效果。若它无法启动，则回退到普通终端。"
+  }
+}

@@ -345,8 +345,7 @@ export function TimelineReports({
               {firstAction !== undefined && (
                 <div className={css.flatAlertLine} data-tone="warn">
                   <span className={css.flatAlertLabel}>
-                    {t('timelineSpotlightAction')}
-                    ：
+                    {t('timelineLabel', { label: t('timelineSpotlightAction') })}
                   </span>
                   <span className={css.flatAlertText}>{firstAction}</span>
                 </div>
@@ -354,8 +353,7 @@ export function TimelineReports({
               {firstUncertainty !== undefined && firstAction === undefined && (
                 <div className={css.flatAlertLine} data-tone="info">
                   <span className={css.flatAlertLabel}>
-                    {t('timelineUncertainties')}
-                    ：
+                    {t('timelineLabel', { label: t('timelineUncertainties') })}
                   </span>
                   <span className={css.flatAlertText}>{firstUncertainty}</span>
                 </div>
@@ -546,8 +544,8 @@ export function TimelineReports({
             <div className={css.flatDiscussionText}>{stripMarkdownPreview(annotation.text)}</div>
             {annotation.reply !== null && (
               <div className={css.flatDiscussionReply}>
-                {t('timelineAnnotationAgent')}
-                ：
+                {t('timelineLabel', { label: t('timelineAnnotationAgent') })}
+                {' '}
                 {stripMarkdownPreview(annotation.reply.text)}
               </div>
             )}

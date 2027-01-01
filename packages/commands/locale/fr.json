@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Commandes slash",
+    "description": "Tapez /init pour que l’agent écrive AGENTS.md pour votre projet. Tapez /undo pour remettre les fichiers comme ils étaient avant un tour, et /redo pour retrouver les modifications."
+  }
+}

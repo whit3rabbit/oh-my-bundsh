@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "插件画廊",
+    "description": "显示这份列表：每个插件都有一张图片和一个开关。关闭它只是隐藏列表，插件本身不受影响。在终端运行 bundsh plugin enable gallery 即可找回。"
+  }
+}

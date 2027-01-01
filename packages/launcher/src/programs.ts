@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { accessSync, constants, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
+import { t } from './locale.ts'
 
 export interface Program { command: string; purpose: string; page: string }
 
@@ -67,10 +68,34 @@ export function findInstalledBrowser(
 /** Lines to print after the built-in browser was turned on. */
 export function browserProgramLines(found: string | null = findInstalledBrowser() ?? null): string[] {
   return [
-    'It uses a Chromium-based browser that you install yourself:',
+    t('It uses a Chromium-based browser that you install yourself:', {
+      zh: '它使用的 Chromium 内核浏览器需要你自己安装：',
+      ja: '自分でインストールする Chromium 系ブラウザーを使います：',
+      es: 'Usa un navegador basado en Chromium que tú mismo instalas:',
+      fr: 'Il utilise un navigateur à base de Chromium que vous installez vous-même :',
+      de: 'Es benutzt einen Chromium-basierten Browser, den du selbst installierst:',
+      ru: 'Он использует браузер на основе Chromium, который вы устанавливаете сами:',
+      pt: 'Ele usa um navegador baseado em Chromium que você mesmo instala:',
+    }),
     found !== null
-      ? `  browser  found (${found})`
-      : '  browser  not found. Install Chrome, Edge, Brave or Chromium, or set the path of one in Plugins > Browser > Settings',
+      ? t(`  browser  found (${found})`, {
+        zh: `  browser  已找到（${found}）`,
+        ja: `  browser  見つかりました（${found}）`,
+        es: `  browser  encontrado (${found})`,
+        fr: `  browser  trouvé (${found})`,
+        de: `  browser  gefunden (${found})`,
+        ru: `  browser  найден (${found})`,
+        pt: `  browser  encontrado (${found})`,
+      })
+      : t('  browser  not found. Install Chrome, Edge, Brave or Chromium, or set the path of one in Plugins > Browser > Settings', {
+        zh: '  browser  未找到。请安装 Chrome、Edge、Brave 或 Chromium，或在插件 > 浏览器 > 设置中填入它的路径',
+        ja: '  browser  見つかりません。Chrome、Edge、Brave、Chromium のいずれかをインストールするか、プラグイン > ブラウザ > 設定でパスを指定してください',
+        es: '  browser  no encontrado. Instala Chrome, Edge, Brave o Chromium, o pon la ruta de uno en Complementos > Navegador > Ajustes',
+        fr: '  browser  introuvable. Installez Chrome, Edge, Brave ou Chromium, ou indiquez le chemin de l’un d’eux dans Plugins > Navigateur > Paramètres',
+        de: '  browser  nicht gefunden. Installiere Chrome, Edge, Brave oder Chromium, oder setze den Pfad eines davon in Plugins > Browser > Einstellungen',
+        ru: '  browser  не найден. Установите Chrome, Edge, Brave или Chromium или укажите путь к одному из них в «Плагины > Браузер > Настройки»',
+        pt: '  browser  não encontrado. Instale Chrome, Edge, Brave ou Chromium, ou defina o caminho de um deles em Plug-ins > Navegador > Configurações',
+      }),
   ]
 }
 
@@ -78,6 +103,35 @@ export function browserProgramLines(found: string | null = findInstalledBrowser(
 export function programLines(programs: readonly Program[], has = installed): string[] {
   if (programs.length === 0) return []
   const width = Math.max(...programs.map(({ command }) => command.length))
-  return ['It uses programs that you install yourself:', ...programs.map(({ command, purpose, page }) =>
-    `  ${command.padEnd(width)}  ${purpose}: ${has(command) ? 'found' : `not found, see ${page}`}`)]
+  const [head, found, missing] = [
+    t('It uses programs that you install yourself:', {
+      zh: '它使用的程序需要你自己安装：',
+      ja: '自分でインストールするプログラムを使います：',
+      es: 'Usa programas que tú mismo instalas:',
+      fr: 'Il utilise des programmes que vous installez vous-même :',
+      de: 'Es benutzt Programme, die du selbst installierst:',
+      ru: 'Он использует программы, которые вы устанавливаете сами:',
+      pt: 'Ele usa programas que você mesmo instala:',
+    }),
+    t('found', {
+      zh: '已找到',
+      ja: '見つかりました',
+      es: 'encontrado',
+      fr: 'trouvé',
+      de: 'gefunden',
+      ru: 'найден',
+      pt: 'encontrado',
+    }),
+    t('not found, see', {
+      zh: '未找到，见',
+      ja: '見つかりません。次を参照：',
+      es: 'no encontrado, ver',
+      fr: 'introuvable, voir',
+      de: 'nicht gefunden, siehe',
+      ru: 'не найден, см.',
+      pt: 'não encontrado, ver',
+    }),
+  ]
+  return [head, ...programs.map(({ command, purpose, page }) =>
+    `  ${command.padEnd(width)}  ${purpose}: ${has(command) ? found : `${missing} ${page}`}`)]
 }

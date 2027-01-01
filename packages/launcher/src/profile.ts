@@ -2,6 +2,7 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { t } from './locale.ts'
 
 export const PROFILE = 'bundsh'
 export const BUNDLE = '@bundsh/bundle'
@@ -63,10 +64,39 @@ function readManifest(home: string): Manifest {
   try { manifest = JSON.parse(text) } catch { /* Reported below, with the file. */ }
   if (typeof manifest === 'object' && manifest !== null && !Array.isArray(manifest)) return manifest as Manifest
   // Not replaced here: the user may still repair it, and it is the only list of the plugins they added.
-  throw new Error(`${file} is damaged, so bundsh cannot start. Repair it, or:
+  throw new Error(t(`${file} is damaged, so bundsh cannot start. Repair it, or:
   1. Delete that one file. Keep the rest of the folder: cordis.patch.yml has your settings.
   2. Start bundsh, which writes the file again. Your sessions, settings and API keys are in other files and stay.
-  3. Add your own plugins again, if you had any: bundsh plugin add <package>. Browser and Computer Use may be back at their defaults.`)
+  3. Add your own plugins again, if you had any: bundsh plugin add <package>. Browser and Computer Use may be back at their defaults.`, {
+    zh: `${file} 已损坏，bundsh 无法启动。请修复它，或者：
+  1. 只删除这一个文件。文件夹的其余部分保留：你的设置在 cordis.patch.yml 里。
+  2. 重新启动 bundsh，它会把这个文件再写出来。你的会话、设置和 API 密钥都在其他文件里，不受影响。
+  3. 如果之前添加过自己的插件，请重新添加：bundsh plugin add <包名>。浏览器和自动电脑操作（Computer Use）可能会恢复默认设置。`,
+    ja: `${file} が壊れているため、bundsh を起動できません。修復するか、次の手順を行ってください：
+  1. このファイルだけを削除します。フォルダーの残りは残してください。設定は cordis.patch.yml にあります。
+  2. bundsh を起動し直すと、このファイルを書き直します。セッション、設定、API キーは他のファイルにあるので、そのまま残ります。
+  3. 自分のプラグインがあれば、再度追加します：bundsh plugin add <パッケージ>。「ブラウザ」と「コンピュータ操作」は既定に戻る場合があります。`,
+    es: `${file} está dañado, así que bundsh no puede arrancar. Repáralo, o:
+  1. Borra solo ese archivo. Conserva el resto de la carpeta: tus ajustes están en cordis.patch.yml.
+  2. Arranca bundsh, que vuelve a escribir el archivo. Tus sesiones, ajustes y claves de API están en otros archivos y se quedan.
+  3. Vuelve a añadir tus propios complementos, si tenías: bundsh plugin add <paquete>. Browser y Computer Use pueden volver a su valor predeterminado.`,
+    fr: `${file} est endommagé, donc bundsh ne peut pas démarrer. Réparez-le, ou :
+  1. Supprimez seulement ce fichier. Gardez le reste du dossier : vos paramètres sont dans cordis.patch.yml.
+  2. Démarrez bundsh, qui écrit le fichier à nouveau. Vos sessions, paramètres et clés API sont dans d’autres fichiers et restent.
+  3. Ajoutez à nouveau vos propres plugins, si vous en aviez : bundsh plugin add <paquet>. Browser et Computer Use peuvent revenir à leurs valeurs par défaut.`,
+    de: `${file} ist beschädigt, darum kann bundsh nicht starten. Repariere es, oder:
+  1. Lösche nur diese eine Datei. Lass den Rest des Ordners bestehen: deine Einstellungen sind in cordis.patch.yml.
+  2. Starte bundsh, das die Datei neu schreibt. Deine Sitzungen, Einstellungen und API-Schlüssel sind in anderen Dateien und bleiben.
+  3. Füge deine eigenen Plugins wieder hinzu, falls du welche hattest: bundsh plugin add <Paket>. Browser und Computer Use können auf ihre Vorgaben zurückgesetzt sein.`,
+    ru: `${file} повреждён, поэтому bundsh не может запуститься. Исправьте его, или:
+  1. Удалите только этот один файл. Остальное содержимое папки сохраните: ваши настройки в cordis.patch.yml.
+  2. Запустите bundsh снова, и он запишет файл заново. Ваши сессии, настройки и ключи API находятся в других файлах и останутся.
+  3. Добавьте свои плагины заново, если они были: bundsh plugin add <пакет>. Browser и Computer Use могут вернуться к значениям по умолчанию.`,
+    pt: `${file} está danificado, então o bundsh não consegue iniciar. Repare-o, ou:
+  1. Apague apenas esse arquivo. Mantenha o resto da pasta: suas configurações estão no cordis.patch.yml.
+  2. Inicie o bundsh, que grava o arquivo de novo. Suas sessões, configurações e chaves de API estão em outros arquivos e permanecem.
+  3. Adicione novamente seus próprios plugins, se você tinha: bundsh plugin add <pacote>. O Browser e o Computer Use podem voltar ao padrão.`,
+  }))
 }
 
 function saveManifest(home: string, manifest: Manifest): void {

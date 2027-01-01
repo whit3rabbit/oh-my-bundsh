@@ -541,7 +541,7 @@
   box-shadow: none;
 }
 
-/* All labels share one cell, so a label with two lines makes the scale higher. */
+/* The labels share one cell, so a label with two lines makes the scale higher. */
 .scale {
   display: grid;
   min-height: 20px;
@@ -610,6 +610,12 @@
 .scale:not([data-many]) .scaleLabel[data-edge] {
   width: min-content;
   white-space: normal;
+}
+
+/* Between many steps even one word of it may not fit, such as "Predeterminado". It gets a line of its own. */
+.scale:not([data-many]) .scaleLabel[data-below] {
+  grid-row: 2;
+  width: auto;
 }
 
 .scaleLabel[data-current] {

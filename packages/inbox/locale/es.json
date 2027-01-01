@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Bandeja de entrada",
+    "description": "Muestra comentarios, incidencias y solicitudes que nombran la cuenta que elegiste, en los repositorios elegidos. Solo lee con su página abierta, y un agente solo empieza si lo dices. Requiere GitHub, GitLab y Gitea en Configuración > Git."
+  }
+}

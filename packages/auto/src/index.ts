@@ -129,19 +129,23 @@ export function apply(ctx: Context, config: Live): void {
     runPages()
   }
 
+  // `client/host-text.ts` has each of these sentences in the language of the page.
   async function status(): Promise<Status> {
     const say = (text: string, ready = false): Status => ({ on, ready, text })
     const local = isLocal(choice)
     if (local && !model.installed()) {
-      const state = on ? 'is on but NOT protecting you: the local model is not downloaded' : 'is not set up'
-      return say(`Auto mode ${state}. /auto setup downloads the model (${megabytes} MB) from huggingface.co.`)
+      return say(on
+        ? `Auto mode is on but NOT protecting you: the local model is not downloaded. /auto setup downloads the model (${megabytes} MB) from huggingface.co.`
+        : `Auto mode is not set up. /auto setup downloads the model (${megabytes} MB) from huggingface.co.`)
     }
     if (!on) return say('Auto mode is off.')
     if (!local) {
       const problem = await hosted.problem(choice) ?? hosted.last?.error
       if (problem) return say(`Auto mode is on but NOT protecting you: ${nameOf(choice)} cannot judge calls, because ${problem}. Until then only commands that look destructive are asked about.`)
-      const what = choice.scope === 'all' ? 'Every call is' : 'Calls that look destructive are'
-      return say(`Auto mode is on. ${what} sent to ${destinationOf(choice)}, where ${nameOf(choice)} judges them.${hosted.last ? ` The last answer took ${hosted.last.ms} ms.` : ''}`, true)
+      const sent = choice.scope === 'all'
+        ? `Auto mode is on. Every call is sent to ${destinationOf(choice)}, where ${nameOf(choice)} judges it.`
+        : `Auto mode is on. Calls that look destructive are sent to ${destinationOf(choice)}, where ${nameOf(choice)} judges them.`
+      return say(hosted.last ? `${sent} The last answer took ${hosted.last.ms} ms.` : sent, true)
     }
     const page = broker.status()
     const problem = !page ? 'no browser page is connected. Keep the Web UI open in a browser with WebGPU'

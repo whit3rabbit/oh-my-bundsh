@@ -91,7 +91,6 @@ Both plugins work alone. With both on, they share what is installed and which sk
 
 - The page does not list skills that come with the engine or with another plugin, such as `talk-to-session` of [dispatch](../dispatch). `/skills` in a chat does, and can switch them off.
 - In a session on a remote host that is the only machine the agent can use, the skills of your other agents are not offered.
-- The page is in English only.
 
 ## Files
 

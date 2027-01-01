@@ -16,6 +16,8 @@ https://github.com/user-attachments/assets/69e36aea-6bf6-47e4-b047-23a6046643c6
 
 ![36 bundled plugins grouped by task. 31 start enabled. Inbox, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
 
+The interface follows your browser's language, or the one you choose in **Settings > General > Language**: English, Simplified Chinese, Japanese, Spanish, French, German, Russian or Portuguese. The launcher uses your system's language, or the one in `BUNDSH_LANG`, such as `BUNDSH_LANG=en`. A few messages are still in English, such as the replies of commands and some errors.
+
 ## Install
 
 Runs on macOS (Apple silicon and Intel), Windows x64, and Linux with glibc (x64 and ARM64). Windows on ARM and Alpine are not supported.
@@ -150,10 +152,12 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 
 ### Pets
 
-Ten animated pets come with the optional [pet](packages/pet/README.md) plugin. It is off by default: turn it on with `bundsh plugin enable pet`. You can also [make your own pet](docs/PETS.md). The last six shown here are still pixel art in the app.
+Twelve animated pets come with the optional [pet](packages/pet/README.md) plugin. It is off by default: turn it on with `bundsh plugin enable pet`. You can also [make your own pet](docs/PETS.md).
 
 <p align="center">
   <img src="assets/pets/whale.png" alt="Whale" title="Whale" width="64">
+  <img src="assets/pets/fire-goat.png" alt="Fire Goat" title="Fire Goat" width="64">
+  <img src="assets/pets/neko-princess.png" alt="Neko Princess" title="Neko Princess" width="64">
   <img src="assets/pets/biscuit.png" alt="Biscuit" title="Biscuit" width="64">
   <img src="assets/pets/chomp.png" alt="Chomp" title="Chomp" width="64">
   <img src="assets/pets/ember.png" alt="Ember" title="Ember" width="64">

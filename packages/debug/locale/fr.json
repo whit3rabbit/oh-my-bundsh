@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Débogueur",
+    "description": "Permet à l’agent d’exécuter votre programme pas à pas, de s’arrêter à n’importe quelle ligne et d’examiner les variables pour trouver un bug. Il faut un débogueur pour votre langage, comme debugpy pour Python."
+  }
+}

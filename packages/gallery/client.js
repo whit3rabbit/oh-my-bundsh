@@ -8,7 +8,194 @@ window.__ModuleLoader__.load({
     const SCOPE = '@bundsh/'
     const PRODUCT = 'Oh My BunDSH'
 
+    /** UI copy: zh first, then en, ja, es, fr, de, ru and pt with the same keys. Titles and descriptions of the plugins themselves are the engine's. */
+    const NS = 'bundsh-gallery'
+    const zh = {
+      toggleSwitchLabel: '打开或关闭 {name}',
+      didNotStart: '{name} 没有启动：{diagnostic}',
+      statusOn: '开',
+      statusOff: '关',
+      switching: '切换中…',
+      turnOn: '打开',
+      turnOff: '关闭',
+      turnAria: '{state} {name}',
+      stateOn: '打开',
+      stateOff: '关闭',
+      previewAlt: '{name} 能做什么',
+      details: '详情',
+      packageLabel: '包名',
+      inTerminal: '在终端里',
+      refused: '{name} 无法{state}。',
+      refusedDiagnostic: '{name} 无法{state}。{diagnostic}',
+      overridden: '{name} 由你自己的设置决定。请在 cordis.patch.yml 中查找它的条目。',
+      restartRequired: '已保存。重启 bundsh 以{state} {name}。',
+    }
+    const en = {
+      toggleSwitchLabel: 'Turn {name} on or off',
+      didNotStart: '{name} did not start: {diagnostic}',
+      statusOn: 'On',
+      statusOff: 'Off',
+      switching: 'Switching…',
+      turnOn: 'Turn on',
+      turnOff: 'Turn off',
+      turnAria: 'Turn {name} {state}',
+      stateOn: 'on',
+      stateOff: 'off',
+      previewAlt: 'What {name} does',
+      details: 'Details',
+      packageLabel: 'Package',
+      inTerminal: 'In a terminal',
+      refused: '{name} could not be turned {state}.',
+      refusedDiagnostic: '{name} could not be turned {state}.{diagnostic}',
+      overridden: 'Your own settings decide this for {name}. Look for its entry in cordis.patch.yml.',
+      restartRequired: 'Saved. Restart bundsh to turn {name} {state}.',
+    }
+    const ja = {
+      toggleSwitchLabel: '{name} をオンまたはオフにする',
+      didNotStart: '{name} が起動しませんでした：{diagnostic}',
+      statusOn: 'オン',
+      statusOff: 'オフ',
+      switching: '切り替え中…',
+      turnOn: 'オンにする',
+      turnOff: 'オフにする',
+      turnAria: '{name} を{state}にする',
+      stateOn: 'オン',
+      stateOff: 'オフ',
+      previewAlt: '{name} ができること',
+      details: '詳細',
+      packageLabel: 'パッケージ',
+      inTerminal: 'ターミナルで',
+      refused: '{name} を{state}にできませんでした。',
+      refusedDiagnostic: '{name} を{state}にできませんでした。{diagnostic}',
+      overridden: '{name} はあなた自身の設定で決まります。cordis.patch.yml の該当する項目を確認してください。',
+      restartRequired: '保存しました。bundsh を再起動すると {name} を{state}にできます。',
+    }
+    const es = {
+      toggleSwitchLabel: 'Activar o desactivar {name}',
+      didNotStart: '{name} no se inició: {diagnostic}',
+      statusOn: 'Activo',
+      statusOff: 'Inactivo',
+      switching: 'Cambiando…',
+      turnOn: 'Activar',
+      turnOff: 'Desactivar',
+      turnAria: '{state} {name}',
+      stateOn: 'activar',
+      stateOff: 'desactivar',
+      previewAlt: 'Qué hace {name}',
+      details: 'Detalles',
+      packageLabel: 'Paquete',
+      inTerminal: 'En un terminal',
+      refused: 'No se pudo {state} {name}.',
+      refusedDiagnostic: 'No se pudo {state} {name}.{diagnostic}',
+      overridden: 'Tus propios ajustes deciden esto para {name}. Busca su entrada en cordis.patch.yml.',
+      restartRequired: 'Guardado. Reinicia bundsh para {state} {name}.',
+    }
+    const fr = {
+      toggleSwitchLabel: 'Activer ou désactiver {name}',
+      didNotStart: '{name} n’a pas démarré : {diagnostic}',
+      statusOn: 'Actif',
+      statusOff: 'Inactif',
+      switching: 'Changement…',
+      turnOn: 'Activer',
+      turnOff: 'Désactiver',
+      turnAria: '{name} : {state}',
+      stateOn: 'activation',
+      stateOff: 'désactivation',
+      previewAlt: 'Ce que fait {name}',
+      details: 'Détails',
+      packageLabel: 'Paquet',
+      inTerminal: 'Dans un terminal',
+      refused: '{name} : {state} impossible.',
+      refusedDiagnostic: '{name} : {state} impossible.{diagnostic}',
+      overridden: 'Ce sont vos propres paramètres qui décident de cela pour {name}. Cherchez son entrée dans cordis.patch.yml.',
+      restartRequired: 'Enregistré. Redémarrez bundsh pour terminer ({name} : {state}).',
+    }
+    const de = {
+      toggleSwitchLabel: '{name} aktivieren oder deaktivieren',
+      didNotStart: '{name} ist nicht gestartet: {diagnostic}',
+      statusOn: 'Aktiv',
+      statusOff: 'Inaktiv',
+      switching: 'Wird umgeschaltet…',
+      turnOn: 'Aktivieren',
+      turnOff: 'Deaktivieren',
+      turnAria: '{name} {state}',
+      stateOn: 'aktivieren',
+      stateOff: 'deaktivieren',
+      previewAlt: 'Was {name} macht',
+      details: 'Details',
+      packageLabel: 'Paket',
+      inTerminal: 'Im Terminal',
+      refused: '{name} ließ sich nicht {state}.',
+      refusedDiagnostic: '{name} ließ sich nicht {state}.{diagnostic}',
+      overridden: 'Deine eigenen Einstellungen entscheiden das für {name}. Suche nach seinem Eintrag in cordis.patch.yml.',
+      restartRequired: 'Gespeichert. Starte bundsh neu, um {name} zu {state}.',
+    }
+    const ru = {
+      toggleSwitchLabel: 'Включить или выключить {name}',
+      didNotStart: '{name} не запустился: {diagnostic}',
+      statusOn: 'Включён',
+      statusOff: 'Выключен',
+      switching: 'Переключение…',
+      turnOn: 'Включить',
+      turnOff: 'Выключить',
+      turnAria: '{state} {name}',
+      stateOn: 'включить',
+      stateOff: 'выключить',
+      previewAlt: 'Что делает {name}',
+      details: 'Подробности',
+      packageLabel: 'Пакет',
+      inTerminal: 'В терминале',
+      refused: 'Не удалось {state} {name}.',
+      refusedDiagnostic: 'Не удалось {state} {name}.{diagnostic}',
+      overridden: 'Для {name} это решают ваши собственные настройки. Найдите его запись в cordis.patch.yml.',
+      restartRequired: 'Сохранено. Перезапустите bundsh, чтобы {state} {name}.',
+    }
+    const pt = {
+      toggleSwitchLabel: 'Ativar ou desativar {name}',
+      didNotStart: '{name} não foi iniciado: {diagnostic}',
+      statusOn: 'Ativado',
+      statusOff: 'Desativado',
+      switching: 'Alterando…',
+      turnOn: 'Ativar',
+      turnOff: 'Desativar',
+      turnAria: '{state} {name}',
+      stateOn: 'ativar',
+      stateOff: 'desativar',
+      previewAlt: 'O que {name} faz',
+      details: 'Detalhes',
+      packageLabel: 'Pacote',
+      inTerminal: 'Em um terminal',
+      refused: 'Não foi possível {state} {name}.',
+      refusedDiagnostic: 'Não foi possível {state} {name}.{diagnostic}',
+      overridden: 'Suas próprias configurações decidem isso para {name}. Procure a entrada dele em cordis.patch.yml.',
+      restartRequired: 'Salvo. Reinicie o bundsh para {state} {name}.',
+    }
+
+    /** The languages we ship, English last, so a lookup can fall back to it. */
+    const DICTS = { zh, ja, es, fr, de, ru, pt, en }
+
+    /** `{name}` placeholders, in one pass, so that a value which looks like one stays as it is. */
+    function fill(text, params = {}) {
+      return text.replace(/\{(\w+)\}/gu, (whole, name) => Object.hasOwn(params, name) ? String(params[name]) : whole)
+    }
+
+    /** English by default, or the browser's language when we ship it. Without the host's locale service. */
+    function browserT(key, params) {
+      const language = typeof navigator === 'undefined' ? undefined : navigator.language
+      const base = (language ?? 'en').toLowerCase().split('-')[0] ?? 'en'
+      return fill((DICTS[base] ?? en)[key] ?? key, params)
+    }
+
+    /** With the host's locale service, `t` follows the Language setting live, and the service fills the placeholders. */
+    function makeT(ctx) {
+      const service = ctx.locale
+      if (service === undefined || typeof service.register !== 'function') return browserT
+      ctx.effect(() => service.register(NS, DICTS), 'bundsh-gallery: locale')
+      return service.bind(NS)
+    }
+
     function apply(ctx) {
+      const t = makeT(ctx)
       const listeners = new Set()
       /** Ids of the plugins that are being switched. */
       const busy = new Set()
@@ -32,7 +219,7 @@ window.__ModuleLoader__.load({
             entries: entries.map(plugin => ({
               id: plugin.id, label: plugin.title, enabled: plugin.enabled, iconSrc: plugin.icon,
               toggle: {
-                checked: plugin.enabled, disabled: plugin.locked || busy.has(plugin.id), label: `Turn ${plugin.title} on or off`,
+                checked: plugin.enabled, disabled: plugin.locked || busy.has(plugin.id), label: t('toggleSwitchLabel', { name: plugin.title }),
                 onChange: enabled => { void set(plugin, enabled) },
               },
             })),
@@ -68,9 +255,9 @@ window.__ModuleLoader__.load({
         try {
           const answer = await ctx.remote.pluginManager.setPluginEnabled(plugin.entryId, enabled)
           await load()
-          message = refusal(answer, plugin.title, enabled)
+          message = refusal(answer, plugin.title, enabled, t)
         } catch {
-          message = refusal({ ok: false }, plugin.title, enabled)
+          message = refusal({ ok: false }, plugin.title, enabled, t)
         } finally {
           busy.delete(plugin.id)
         }
@@ -129,31 +316,32 @@ window.__ModuleLoader__.load({
         const plugin = useGallery(current => current).entries.find(({ id }) => id === entryId)
         if (!plugin) return null
         const { id, title, enabled, diagnostic } = plugin
-        const message = problem?.id === id ? problem.message : enabled && diagnostic ? `${title} did not start: ${diagnostic}` : undefined
+        const message = problem?.id === id ? problem.message : enabled && diagnostic ? t('didNotStart', { name: title, diagnostic }) : undefined
         return renderFactorySlot('plugins.detail.shell', {
-          title, iconSrc: plugin.icon, description: plugin.description, statusTag: enabled ? 'On' : 'Off',
+          title, iconSrc: plugin.icon, description: plugin.description, statusTag: enabled ? t('statusOn') : t('statusOff'),
           notice: message === undefined ? undefined : { message },
           primaryAction: plugin.locked ? undefined : {
-            label: busy.has(id) ? 'Switching…' : enabled ? 'Turn off' : 'Turn on', ariaLabel: `Turn ${title} ${enabled ? 'off' : 'on'}`,
+            label: busy.has(id) ? t('switching') : enabled ? t('turnOff') : t('turnOn'),
+            ariaLabel: t('turnAria', { name: title, state: enabled ? t('stateOff') : t('stateOn') }),
             onClick: () => { void set(plugin, !enabled) },
           },
-          preview: { src: `/bundsh-gallery/${id}.svg`, alt: `What ${title} does` },
-          facts: { title: 'Details', items: [
-            { label: 'Package', value: `${SCOPE}${id}`, mono: true, packageName: true },
-            { label: 'In a terminal', value: `bundsh plugin ${enabled ? 'disable' : 'enable'} ${id}`, mono: true },
+          preview: { src: `/bundsh-gallery/${id}.svg`, alt: t('previewAlt', { name: title }) },
+          facts: { title: t('details'), items: [
+            { label: t('packageLabel'), value: `${SCOPE}${id}`, mono: true, packageName: true },
+            { label: t('inTerminal'), value: `bundsh plugin ${enabled ? 'disable' : 'enable'} ${id}`, mono: true },
           ] },
         })
       }))
     }
 
     /** What to tell the user when the switch did not do what they asked. */
-    function refusal(answer, title, enabled) {
-      const wanted = enabled ? 'on' : 'off'
-      if (!answer.ok) return `${title} could not be turned ${wanted}.`
+    function refusal(answer, title, enabled, t) {
+      const state = enabled ? 'stateOn' : 'stateOff'
+      if (!answer.ok) return t('refused', { name: title, state: t(state) })
       const { application, error } = answer.value
-      if (application === 'failed') return `${title} could not be turned ${wanted}.${error?.diagnostic ? ` ${error.diagnostic}` : ''}`
-      if (application === 'overridden') return `Your own settings decide this for ${title}. Look for its entry in cordis.patch.yml.`
-      if (application === 'restart-required') return `Saved. Restart bundsh to turn ${title} ${wanted}.`
+      if (application === 'failed') return t('refusedDiagnostic', { name: title, state: t(state), diagnostic: error?.diagnostic ? ` ${error.diagnostic}` : '' })
+      if (application === 'overridden') return t('overridden', { name: title })
+      if (application === 'restart-required') return t('restartRequired', { name: title, state: t(state) })
       return undefined
     }
 

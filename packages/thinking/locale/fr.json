@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Raisonnement",
+    "description": "Ajoute un curseur à côté du nom du modèle qui règle le temps de réflexion avant la réponse. Moins est plus rapide, plus aide sur les problèmes difficiles. Ou tapez /effort. Masqué pour les modèles sans cette fonction."
+  }
+}

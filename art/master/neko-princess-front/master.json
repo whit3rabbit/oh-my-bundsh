@@ -1,0 +1,178 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "created": "2027-01-01T03:21:52.257Z",
+  "name": "neko-princess-front",
+  "subject": "a cute chibi kawaii anime princess with cat ears facing straight forward, full body",
+  "identity_recap": "cute chibi kawaii anime princess with cat ears facing straight forward, full body (the exact same cute compact chibi kawaii anime cat-ear princess mascot from the reference, turned straight forward standing upright looking warmly at the viewer: soft pastel sakura-pink anime hair with tidy front bangs and bouncy shoulder-length curls framing both sides of her face, clean dark plum-brown outlines and smooth cel shading, two fluffy pastel-pink cat ears with soft cream inner tufts and warm coral-pink lining perched symmetrically on top of her head, tiny golden princess tiara with a small sky-blue heart gem centered neatly between the cat ears, huge glossy sparkling rosy-violet anime eyes with bright white catchlights looking straight ahead, soft rosy blush cheeks, tiny cute nose, sweet cheerful smile, puffy layered pastel-pink and pearl-cream royal princess dress with tiny puffed sleeves, bold gold-trimmed bodice, and a cute crimson-rose ribbon bow centered at the collar, small cute hands resting neatly at her sides, tiny pastel-pink Mary-Jane princess slippers facing forward, and her fluffy pastel-pink cat tail curving playfully behind her left side)",
+  "facing": "front",
+  "view": "front view (facing straight toward the viewer)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      259,
+      138,
+      765,
+      926
+    ],
+    "anchor": [
+      521.5,
+      926.0
+    ],
+    "opaque_area_px": 282791,
+    "width_limited": false
+  },
+  "key": "#00FF00",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "9afa1ef4b7ada7b8247a499848dededdb3fccf564dda9049c6570f37a95ad226",
+      "bytes": 541939,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "54846e50082431f493744c38e3360e182f44c1af25066bff81b7902610a4fde6",
+      "bytes": 627607,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "c1eb2b3e3cf2035ceb44b70e0613b38acbd79ecd1834fb2c2f1b07ff07a4299f",
+      "bytes": 1603011,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "b59d51d0012389030997eb69a611db5d649d10737f1746c1a0d6d7b03cdb8ede",
+      "bytes": 4711
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "27cfe56856a09aa487e5be2b7f70ba071d8b5c1cfdeddade8a80ed3918232e1c",
+      "bytes": 4216
+    }
+  },
+  "references": [
+    {
+      "role": "identity",
+      "path": "../neko-princess/master.png",
+      "sha256": "16cefc5ab9d9df334526fc914a42b9468e50da746e3ab125c3f677a25fcf8475",
+      "bytes": 532563,
+      "what": "the approved side-view HD master still of this exact cute chibi kawaii anime cat-ear princess desktop pet"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      307,
+      167,
+      923,
+      1129
+    ],
+    "crop_box": [
+      301,
+      161,
+      929,
+      1135
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.8191268191268192,
+    "offset": [
+      8.237006237006199,
+      1.205821205821195
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 2344,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      0,
+      255,
+      0
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "generate",
+    "run": "../neko-princess-front-gen",
+    "take": 1,
+    "source_name": "generated.png",
+    "source_sha256": "c1eb2b3e3cf2035ceb44b70e0613b38acbd79ecd1834fb2c2f1b07ff07a4299f",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "c1eb2b3e3cf2035ceb44b70e0613b38acbd79ecd1834fb2c2f1b07ff07a4299f",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": true
+    },
+    "media_cli_source": "sibling",
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        4.0,
+        247.0,
+        3.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.7308389866939351,
+      "distance_from_declared": 9.43
+    },
+    "quality": "soft",
+    "interior_despill": true,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.010886726985657694,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 423084
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}

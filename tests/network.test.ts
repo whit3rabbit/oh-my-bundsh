@@ -569,11 +569,11 @@ describe('what the page shows', () => {
   })
 
   test('says how it went, how long it took and whose it is', () => {
-    expect([event({ state: 'open' }), event({ state: 'open', status: 200 }), event({ status: 200 }), event({ status: 404 }), event({ state: 'failed', error: 'ECONNREFUSED' }), event()].map(outcomeOf)).toEqual([
+    expect([event({ state: 'open' }), event({ state: 'open', status: 200 }), event({ status: 200 }), event({ status: 404 }), event({ state: 'failed', error: 'ECONNREFUSED' }), event()].map((each) => outcomeOf(each))).toEqual([
       { text: 'open', tone: 'open' }, { text: '200, open', tone: 'open' }, { text: '200', tone: 'done' }, { text: '404', tone: 'failed' }, { text: 'ECONNREFUSED', tone: 'failed' }, { text: 'closed', tone: 'done' },
     ])
-    expect([12, 1_500, 120_000, 3_720_000].map(duration)).toEqual(['12 ms', '1.5 s', '2 min', '1 h 2 min'])
-    expect([12, 1_536, 3_145_728].map(size)).toEqual(['12 bytes', '1.5 KB', '3.0 MB'])
+    expect([12, 1_500, 120_000, 3_720_000].map((each) => duration(each))).toEqual(['12 ms', '1.5 s', '2 min', '1 h 2 min'])
+    expect([12, 1_536, 3_145_728].map((each) => size(each))).toEqual(['12 bytes', '1.5 KB', '3.0 MB'])
     const title = (id: string): string | undefined => ({ boss: 'Fix the login' })[id]
     expect([event(), event({ session: 'boss' }), event({ session: 'x' }), event({ session: 'x', parents: ['y', 'boss'] })].map(one => ownerOf(one, title))).toEqual(['No session', 'Fix the login', 'x', 'Subagent of Fix the login'])
   })
