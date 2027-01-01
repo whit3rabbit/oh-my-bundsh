@@ -1,6 +1,6 @@
 /**
- * UI copy for `@bundsh/system-prompt`: zh first, then en typed to its keys, then
- * ja and es with the same keys. The client apply registers all four into the
+ * UI copy for `@bundsh/system-prompt`: every language we ship, with en typed to
+ * the key set the others share. The client apply registers them all into the
  * host's locale service (`ctx.locale`), so the Language setting switches the
  * page live. Without the service — the page tests, standalone compositions —
  * `t()` reads the browser language, English by default. A key a language lacks
@@ -84,6 +84,106 @@ export const es: Record<Key, string> = {
   notSaved: 'No se guardó: {reason}',
 }
 
+export const fr: Record<Key, string> = {
+  nav: 'Prompt système',
+  title: 'Prompt système',
+  introModes: 'Le prompt système commence par ce texte, dans tous les projets et pour les sous-agents aussi. Les outils, le mode plan, les serveurs MCP et le mode choisi ajoutent leurs propres instructions après. Les modes Chat et Minimal ne l\u2019utilisent pas, car chacun a son propre prompt complet.',
+  introNext: 'Un changement vaut à partir du message suivant. Une session ouverte garde encore l\u2019ancien texte, donc ouvrez-en une nouvelle pour tout l\u2019effet.',
+  readOnly: 'Ces réglages sont en lecture seule ici.',
+  openingLabel: 'Texte du début',
+  stateUnsaved: 'Non enregistré',
+  stateDefault: 'Par défaut',
+  stateCustomized: 'Personnalisé',
+  hintEmpty: 'Sans texte, le prompt système commence par les instructions des outils.',
+  save: 'Enregistrer',
+  insertDate: 'Insérer la date',
+  undoChanges: 'Annuler les changements',
+  keepIt: 'Conserver',
+  deleteMyText: 'Supprimer mon texte',
+  resetToDefault: 'Revenir au défaut',
+  hintDate1: ' devient la date du jour, et ',
+  hintDate2: ' le modèle en usage. Tous les modes sauf Minimal donnent déjà la date au modèle avec vos messages.',
+  showDefault: 'Afficher le défaut',
+  loadError: 'Impossible de charger le texte par défaut ({status})',
+  noSettings: 'Le moteur n\u2019a pas de réglages pour ce plugin',
+  notSaved: 'Non enregistré : {reason}',
+}
+
+export const de: Record<Key, string> = {
+  nav: 'Systemprompt',
+  title: 'Systemprompt',
+  introModes: 'Der Systemprompt beginnt mit diesem Text, in allen Projekten und auch für Subagenten. Werkzeuge, der Planmodus, MCP-Server und der gewählte Modus hängen danach ihre eigenen Anweisungen an. Die Modi Chat und Minimal nutzen ihn nicht, weil jeder einen vollständigen Prompt eigener hat.',
+  introNext: 'Eine Änderung gilt ab der nächsten Nachricht. Eine offene Sitzung behält den alten Text weiterhin, also starte eine neue für die volle Wirkung.',
+  readOnly: 'Diese Einstellungen sind hier schreibgeschützt.',
+  openingLabel: 'Starttext',
+  stateUnsaved: 'Nicht gespeichert',
+  stateDefault: 'Standard',
+  stateCustomized: 'Angepasst',
+  hintEmpty: 'Ohne Text beginnt der Systemprompt mit den Anweisungen der Werkzeuge.',
+  save: 'Speichern',
+  insertDate: 'Datum einfügen',
+  undoChanges: 'Änderungen rückgängig',
+  keepIt: 'Behalten',
+  deleteMyText: 'Meinen Text löschen',
+  resetToDefault: 'Auf Standard zurücksetzen',
+  hintDate1: ' wird zum heutigen Datum, und ',
+  hintDate2: ' zum Modell im Gebrauch. Jeder Modus außer Minimal nennt dem Modell das Datum bereits mit deinen Nachrichten.',
+  showDefault: 'Standard anzeigen',
+  loadError: 'Der Standardtext ließ sich nicht laden ({status})',
+  noSettings: 'Der Motor hat keine Einstellungen für dieses Plugin',
+  notSaved: 'Nicht gespeichert: {reason}',
+}
+
+export const ru: Record<Key, string> = {
+  nav: 'Системный промпт',
+  title: 'Системный промпт',
+  introModes: 'Системный промпт начинается с этого текста, во всех проектах и для подагентов тоже. Инструменты, режим плана, серверы MCP и выбранный режим добавляют свои инструкции после него. Режимы Chat и Minimal его не используют, потому что у каждого свой полный промпт.',
+  introNext: 'Изменение действует со следующего сообщения. Открытая сессия по-прежнему хранит старый текст, так что для полного эффекта начните новую.',
+  readOnly: 'Эти настройки здесь доступны только для чтения.',
+  openingLabel: 'Начальный текст',
+  stateUnsaved: 'Не сохранено',
+  stateDefault: 'По умолчанию',
+  stateCustomized: 'Своё',
+  hintEmpty: 'Без текста системный промпт начинается с инструкций инструментов.',
+  save: 'Сохранить',
+  insertDate: 'Вставить дату',
+  undoChanges: 'Отменить изменения',
+  keepIt: 'Оставить',
+  deleteMyText: 'Удалить мой текст',
+  resetToDefault: 'Вернуть стандарт',
+  hintDate1: ' становится сегодняшней датой, а ',
+  hintDate2: ' — текущей моделью. Все режимы, кроме Minimal, уже сообщают модели дату вместе с вашими сообщениями.',
+  showDefault: 'Показать стандарт',
+  loadError: 'Не удалось загрузить стандартный текст ({status})',
+  noSettings: 'У мотора нет настроек для этого плагина',
+  notSaved: 'Не сохранено: {reason}',
+}
+
+export const pt: Record<Key, string> = {
+  nav: 'Prompt do sistema',
+  title: 'Prompt do sistema',
+  introModes: 'O prompt do sistema começa com este texto, em todos os projetos e também para os subagentes. As ferramentas, o modo de plano, os servidores MCP e o modo escolhido adicionam as próprias instruções depois. Os modos Chat e Minimal não o usam, porque cada um tem um prompt completo próprio.',
+  introNext: 'Uma mudança vale a partir da próxima mensagem. Uma sessão aberta ainda guarda o texto antigo, então comece uma nova para o efeito completo.',
+  readOnly: 'Estes ajustes são somente leitura aqui.',
+  openingLabel: 'Texto inicial',
+  stateUnsaved: 'Não salvo',
+  stateDefault: 'Padrão',
+  stateCustomized: 'Personalizado',
+  hintEmpty: 'Sem texto, o prompt do sistema começa com as instruções das ferramentas.',
+  save: 'Salvar',
+  insertDate: 'Inserir data',
+  undoChanges: 'Desfazer mudanças',
+  keepIt: 'Manter',
+  deleteMyText: 'Apagar meu texto',
+  resetToDefault: 'Voltar ao padrão',
+  hintDate1: ' vira a data de hoje, e ',
+  hintDate2: ' o modelo em uso. Todos os modos, exceto Minimal, já dizem a data ao modelo com suas mensagens.',
+  showDefault: 'Mostrar o padrão',
+  loadError: 'Não foi possível carregar o texto padrão ({status})',
+  noSettings: 'O motor não tem ajustes para este plugin',
+  notSaved: 'Não salvou: {reason}',
+}
+
 export type Key = keyof typeof zh
 
 export const en: Record<Key, string> = {
@@ -130,10 +230,12 @@ function activeLanguage(): string {
   return (language ?? 'en').toLowerCase()
 }
 
+const DICTS: Record<string, Record<Key, string>> = { zh, ja, es, fr, de, ru, pt, en }
+
 function fallback(key: Key, params?: Record<string, string | number>): string {
   const id = activeLanguage()
-  const dict = id.startsWith('zh') ? zh : id.startsWith('ja') ? ja : id.startsWith('es') ? es : en
-  return fill(dict[key] ?? key, params)
+  const base = id.split('-')[0] ?? 'en'
+  return fill((DICTS[base] ?? en)[key] ?? key, params)
 }
 
 /**
@@ -147,7 +249,7 @@ export function localeOf(ctx: {
 }): (key: Key, params?: Record<string, string | number>) => string {
   const service = ctx.locale
   if (service === undefined) return fallback
-  ctx.effect?.(() => service.register(NS, { zh, en, ja, es }), `${NS}: locale`)
+  ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
   const host = service.bind(NS)
   return (key, params) => fill(host(key, params), params)
 }

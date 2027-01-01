@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Mode auto",
+    "description": "Un modèle d’IA vérifie les actions avant exécution et vous demande avant qu’une supprime ou écrase quelque chose. Expérimental. Choisissez le modèle sous Paramètres > Mode auto : un petit sur votre carte graphique (278 Mo) ou un hébergé."
+  }
+}

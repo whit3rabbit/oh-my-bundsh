@@ -19,6 +19,10 @@ async function composed(engine: string, home: string): Promise<string> {
     zh: `引擎无法读取配置（退出码 ${code}）`,
     ja: `エンジンがプロファイルを読み込めませんでした（終了コード ${code}）`,
     es: `el motor no pudo leer el perfil (código ${code})`,
+    fr: `le moteur n’a pas pu lire le profil (code ${code})`,
+    de: `die Engine konnte das Profil nicht lesen (Code ${code})`,
+    ru: `движок не смог прочитать профиль (код ${code})`,
+    pt: `o motor não conseguiu ler o perfil (código ${code})`,
   }))
   return out
 }
@@ -86,7 +90,8 @@ const manifestOf = (name: string): { description: string; bundsh?: { programs?: 
   if (lang === undefined) return manifest
   try {
     const page = JSON.parse(readFileSync(Bun.resolveSync(`${name}/locale/${lang}.json`, dir), 'utf8')) as { meta?: { title?: string; description?: string } }
-    if (page.meta?.description !== undefined) manifest.description = page.meta.title === undefined ? page.meta.description : lang === 'es' ? `${page.meta.title}: ${page.meta.description}` : `${page.meta.title}：${page.meta.description}`
+    // zh and ja join the two with their full-width colon; the other languages with the ASCII one.
+    if (page.meta?.description !== undefined) manifest.description = page.meta.title === undefined ? page.meta.description : lang === 'zh' || lang === 'ja' ? `${page.meta.title}：${page.meta.description}` : `${page.meta.title}: ${page.meta.description}`
   } catch {
     // A plugin without a page in this language keeps its npm description.
   }
@@ -110,16 +115,28 @@ export function pluginHint(): string {
       zh: `除 ${names[1]} 以外的插件都已开启。`,
       ja: `${names[1]} 以外のプラグインはすべてオンです。`,
       es: `Todos los plugins salvo ${names[1]} están activados.`,
+      fr: `Tous les plugins sauf ${names[1]} sont activés.`,
+      de: `Alle Plugins außer ${names[1]} sind eingeschaltet.`,
+      ru: `Все плагины, кроме ${names[1]}, включены.`,
+      pt: `Todos os plugins, exceto ${names[1]}, estão ativados.`,
     })
     : t('All plugins are on.', {
       zh: '所有插件都已开启。',
       ja: 'すべてのプラグインがオンです。',
       es: 'Todos los plugins están activados.',
+      fr: 'Tous les plugins sont activés.',
+      de: 'Alle Plugins sind eingeschaltet.',
+      ru: 'Все плагины включены.',
+      pt: 'Todos os plugins estão ativados.',
     })
   return `${which} ${t('To change that, open Plugins in the Web UI, or run: bundsh plugin list', {
     zh: '要改动，请在 Web UI 中打开插件页面，或运行：bundsh plugin list',
     ja: '変更するには、Web UI でプラグインページを開くか、次を実行します：bundsh plugin list',
     es: 'Para cambiarlo, abre Plugins en la interfaz web, o ejecuta: bundsh plugin list',
+    fr: 'Pour changer cela, ouvrez Plugins dans l’interface Web, ou exécutez : bundsh plugin list',
+    de: 'Ändere das über Plugins in der Web-UI, oder führe aus: bundsh plugin list',
+    ru: 'Чтобы изменить это, откройте страницу плагинов в веб-интерфейсе, или выполните: bundsh plugin list',
+    pt: 'Para mudar isso, abra Plugins na interface web, ou execute: bundsh plugin list',
   })}`
 }
 
@@ -133,6 +150,10 @@ export async function listPlugins(engine: string, home: string): Promise<Plugin[
     zh: '智能体打开并使用你已安装的 Chrome、Edge、Brave 或 Chromium 来浏览网页',
     ja: 'エージェントが、インストール済みの Chrome、Edge、Brave、Chromium でウェブページを開いて使います',
     es: 'El agente abre y usa páginas web en tu Chrome, Edge, Brave o Chromium instalados',
+    fr: 'L’agent ouvre et utilise des pages web dans votre Chrome, Edge, Brave ou Chromium installé',
+    de: 'Der Agent öffnet und benutzt Webseiten in deinem installierten Chrome, Edge, Brave oder Chromium',
+    ru: 'Агент открывает и использует веб-страницы в установленном у вас Chrome, Edge, Brave или Chromium',
+    pt: 'O agente abre e usa páginas web no seu Chrome, Edge, Brave ou Chromium instalado',
   }), onByDefault: true, on: isOn(config, BROWSER_ROW) }
   return [...plugins, browser].sort((a, b) => a.short < b.short ? -1 : 1)
 }
@@ -166,11 +187,19 @@ export async function setPlugin(engine: string, home: string, wanted: string, on
     zh: `${short} 现在是 ${into} 的一部分。要一并开启或关闭，请使用：bundsh plugin enable ${into}，或 bundsh plugin disable ${into}`,
     ja: `${short} は現在 ${into} の一部です。両方をまとめてオン/オフするには：bundsh plugin enable ${into}、または bundsh plugin disable ${into}`,
     es: `${short} ahora es parte de ${into}. Para activar o desactivar ambos: bundsh plugin enable ${into}, o bundsh plugin disable ${into}`,
+    fr: `${short} fait maintenant partie de ${into}. Pour activer ou désactiver les deux : bundsh plugin enable ${into}, ou bundsh plugin disable ${into}`,
+    de: `${short} ist jetzt Teil von ${into}. Um beide ein- oder auszuschalten: bundsh plugin enable ${into}, oder bundsh plugin disable ${into}`,
+    ru: `${short} теперь часть ${into}. Чтобы включить или выключить оба: bundsh plugin enable ${into}, или bundsh plugin disable ${into}`,
+    pt: `${short} agora faz parte de ${into}. Para ativar ou desativar ambos: bundsh plugin enable ${into}, ou bundsh plugin disable ${into}`,
   }))
   if (!plugin) throw new Error(t(`no plugin named "${wanted}" ships with bundsh. Choose from: ${plugins.map(({ short }) => short).join(', ')}`, {
     zh: `bundsh 没有名为“${wanted}”的插件。可选：${plugins.map(({ short }) => short).join('、')}`,
     ja: `bundsh に「${wanted}」というプラグインはありません。選べるもの：${plugins.map(({ short }) => short).join('、')}`,
     es: `ningún plugin llamado "${wanted}" viene con bundsh. Elige entre: ${plugins.map(({ short }) => short).join(', ')}`,
+    fr: `aucun plugin nommé « ${wanted} » n’est livré avec bundsh. Choisissez parmi : ${plugins.map(({ short }) => short).join(', ')}`,
+    de: `kein Plugin namens „${wanted}“ kommt mit bundsh. Wähle aus: ${plugins.map(({ short }) => short).join(', ')}`,
+    ru: `в bundsh нет плагина с именем «${wanted}». Выберите из: ${plugins.map(({ short }) => short).join(', ')}`,
+    pt: `nenhum plugin chamado "${wanted}" vem com o bundsh. Escolha entre: ${plugins.map(({ short }) => short).join(', ')}`,
   }))
   if (plugin.on === on) return false
   if (plugin.id === BROWSER_ROW) {
@@ -181,6 +210,10 @@ export async function setPlugin(engine: string, home: string, wanted: string, on
       zh: `browser 由你自己的设置决定。没有改动任何内容。请编辑 ${join(profileDir(home), 'cordis.patch.yml')}`,
       ja: `browser はあなた自身の設定が決めます。何も変更していません。${join(profileDir(home), 'cordis.patch.yml')} を編集してください`,
       es: `tus propios ajustes deciden esto para browser. No se ha cambiado nada. Edita ${join(profileDir(home), 'cordis.patch.yml')}`,
+      fr: `vos propres réglages décident cela pour browser. Rien n’a été changé. Modifiez ${join(profileDir(home), 'cordis.patch.yml')}`,
+      de: `deine eigenen Einstellungen entscheiden das für browser. Nichts wurde geändert. Bearbeite ${join(profileDir(home), 'cordis.patch.yml')}`,
+      ru: `для browser решают ваши собственные настройки. Ничего не изменено. Отредактируйте ${join(profileDir(home), 'cordis.patch.yml')}`,
+      pt: `suas próprias configurações decidem isso para o browser. Nada foi alterado. Edite ${join(profileDir(home), 'cordis.patch.yml')}`,
     }))
   }
   const file = join(profileDir(home), 'cordis.patch.yml')
@@ -194,6 +227,10 @@ export async function setPlugin(engine: string, home: string, wanted: string, on
       zh: `${plugin.short} 由你自己的设置决定。没有改动任何内容。请编辑 ${file}`,
       ja: `${plugin.short} はあなた自身の設定が決めます。何も変更していません。${file} を編集してください`,
       es: `tus propios ajustes deciden esto para ${plugin.short}. No se ha cambiado nada. Edita ${file}`,
+      fr: `vos propres réglages décident cela pour ${plugin.short}. Rien n’a été changé. Modifiez ${file}`,
+      de: `deine eigenen Einstellungen entscheiden das für ${plugin.short}. Nichts wurde geändert. Bearbeite ${file}`,
+      ru: `для ${plugin.short} решают ваши собственные настройки. Ничего не изменено. Отредактируйте ${file}`,
+      pt: `suas próprias configurações decidem isso para ${plugin.short}. Nada foi alterado. Edite ${file}`,
     }))
   }
   return true

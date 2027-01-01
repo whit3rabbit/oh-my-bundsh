@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Galeria de plugins",
+    "description": "Mostra esta lista, com uma imagem e um interruptor para cada plugin. Desligá-lo esconde a lista, não os plugins. Para trazê-la de volta, execute bundsh plugin enable gallery em um terminal."
+  }
+}

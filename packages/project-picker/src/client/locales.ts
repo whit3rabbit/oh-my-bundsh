@@ -1,10 +1,10 @@
 /**
  * UI copy for `@bundsh/project-picker`: zh first, then en typed to its keys,
- * then ja and es with the same keys. The client apply registers all four into
- * the host's locale service (`ctx.locale`), so the Language setting switches
- * the row live. Without the service — the tests, standalone compositions —
- * `t()` reads the browser language, English by default. A key a language lacks
- * falls back to English, like the host's own chain.
+ * then ja, es, fr, de, ru and pt with the same keys. The client apply registers
+ * all eight into the host's locale service (`ctx.locale`), so the Language
+ * setting switches the row live. Without the service — the tests, standalone
+ * compositions — `t()` reads the browser language, English by default. A key a
+ * language lacks falls back to English, like the host's own chain.
  */
 
 export const NS = 'bundsh-project-picker'
@@ -28,6 +28,34 @@ export const es: Record<Key, string> = {
   hintIdle: 'Trabaja sin proyecto, en una carpeta vacía.',
   hintActive: 'Esta sesión no pertenece a ningún proyecto. Sus archivos van a {path}.',
   failed: 'Sin carpeta donde trabajar: {reason}',
+}
+
+export const fr: Record<Key, string> = {
+  button: 'Aucun projet',
+  hintIdle: 'Travaillez sans projet, dans un dossier vide.',
+  hintActive: 'Cette session n\u2019appartient à aucun projet. Ses fichiers vont dans {path}.',
+  failed: 'Impossible de créer le dossier de travail : {reason}',
+}
+
+export const de: Record<Key, string> = {
+  button: 'Kein Projekt',
+  hintIdle: 'Arbeite ohne Projekt, in einem leeren Ordner.',
+  hintActive: 'Diese Sitzung gehört zu keinem Projekt. Ihre Dateien kommen nach {path}.',
+  failed: 'Kein Ordner zum Arbeiten: {reason}',
+}
+
+export const ru: Record<Key, string> = {
+  button: 'Без проекта',
+  hintIdle: 'Работайте без проекта, в пустой папке.',
+  hintActive: 'Эта сессия не принадлежит ни одному проекту. Её файлы идут в {path}.',
+  failed: 'Нет папки для работы: {reason}',
+}
+
+export const pt: Record<Key, string> = {
+  button: 'Sem projeto',
+  hintIdle: 'Trabalhe sem projeto, em uma pasta vazia.',
+  hintActive: 'Esta sessão não pertence a nenhum projeto. Os arquivos dela vão para {path}.',
+  failed: 'Sem pasta onde trabalhar: {reason}',
 }
 
 export type Key = keyof typeof zh
@@ -58,10 +86,12 @@ function activeLanguage(): string {
   return (language ?? 'en').toLowerCase()
 }
 
+const DICTS: Record<string, Record<Key, string>> = { zh, ja, es, fr, de, ru, pt, en }
+
 function fallback(key: Key, params?: Record<string, string | number>): string {
   const id = activeLanguage()
-  const dict = id.startsWith('zh') ? zh : id.startsWith('ja') ? ja : id.startsWith('es') ? es : en
-  return fill(dict[key] ?? key, params)
+  const base = id.split('-')[0] ?? 'en'
+  return fill((DICTS[base] ?? en)[key] ?? key, params)
 }
 
 /**
@@ -75,7 +105,7 @@ export function localeOf(ctx: {
 }): (key: Key, params?: Record<string, string | number>) => string {
   const service = ctx.locale
   if (service === undefined) return fallback
-  ctx.effect?.(() => service.register(NS, { zh, en, ja, es }), `${NS}: locale`)
+  ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
   const host = service.bind(NS)
   return (key, params) => fill(host(key, params), params)
 }

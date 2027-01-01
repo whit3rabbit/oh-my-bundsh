@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Hintergrundaufgaben",
+    "description": "Ermöglicht dem Agenten, Arbeit an Helfer zu übergeben, die im Hintergrund laufen, und Nachrichten zwischen Sitzungen zu senden; geben Sie /fork ein, um einen Helfer zu starten, oder /agents, um zu sehen, wer arbeitet."
+  }
+}

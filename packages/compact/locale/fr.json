@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Compactage",
+    "description": "Raccourcit une longue conversation en résumé pour que l’agent ne manque pas de place, avec /compact pour le faire tout de suite ou /autocompact pour choisir quand cela se produit tout seul."
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Réseau",
+    "description": "Audite ce que bundsh envoie et reçoit. Regardez dans chaque requête, avec les nouveaux hôtes et les requêtes DNS, pour toutes les sessions. Les informations de session montrent celles d’une seule. Vous pouvez aussi garder un journal."
+  }
+}

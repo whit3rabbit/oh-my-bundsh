@@ -1,10 +1,10 @@
 /**
- * UI copy for `@bundsh/router`: zh first, then en typed to its keys, then ja
- * and es with the same keys. The client apply registers all four into the
- * host's locale service (`ctx.locale`), so the Language setting switches the
- * page live. Without the service — the page tests, standalone compositions —
- * `t()` reads the browser language, English by default. A key a language lacks
- * falls back to English, like the host's own chain.
+ * UI copy for `@bundsh/router`: zh first, then en typed to its keys, then ja,
+ * es, fr, de, ru and pt with the same keys. The client apply registers all
+ * eight into the host's locale service (`ctx.locale`), so the Language setting
+ * switches the page live. Without the service — the page tests, standalone
+ * compositions — `t()` reads the browser language, English by default. A key a
+ * language lacks falls back to English, like the host's own chain.
  */
 
 export const NS = 'bundsh-router'
@@ -129,6 +129,166 @@ export const es: Record<Key, string> = {
   answeredBy: 'Respondió {name}. {why}',
 }
 
+export const fr: Record<Key, string> = {
+  nav: 'Routes intelligentes',
+  title: 'Routes intelligentes',
+  intro1: 'Une route est un groupe de modèles que vous choisissez comme un seul modèle. Elle choisit un niveau pour chaque message envoyé et utilise le premier modèle de ce niveau. Quand un modèle échoue, le suivant prend le relais. Un niveau sans modèles en utilise un plus difficile, puis un plus simple.',
+  intro2: 'Tout fournisseur d\u2019une route peut recevoir la conversation entière. Écartez ceux à qui vous ne la confieriez pas.',
+  readOnly: 'Ces réglages sont en lecture seule ici.',
+  noSettings: 'Le moteur n\u2019a pas de réglages pour ce plugin',
+  notSaved: 'Non enregistré : {reason}',
+  hintSimple: 'Questions courtes et petites modifications.',
+  hintNormal: 'Tout le reste, et chaque message difficile à juger.',
+  hintHard: 'Refactorisation, migrations, ou débogage d\u2019une trace de la pile.',
+  levelSimple: 'Simple',
+  levelNormal: 'Normal',
+  levelHard: 'Difficile',
+  addModelTo: 'Ajouter un modèle à « {level} »',
+  close: 'Fermer',
+  addModel: 'Ajouter un modèle',
+  findModelAria: 'Trouver un modèle',
+  findModelPlaceholder: 'Trouver un modèle ou un fournisseur',
+  noProvidersYet: 'Aucun fournisseur n\u2019a encore de modèle. Ajoutez-en un dans Paramètres > Fournisseurs.',
+  noOtherMatch: 'Aucun autre modèle ne correspond.',
+  notAvailable: 'Indisponible',
+  effortOf: 'Effort de raisonnement de {name}',
+  defaultEffort: 'Effort par défaut',
+  moveUp: 'Monter {name}',
+  moveDown: 'Descendre {name}',
+  removeNamed: 'Retirer {name}',
+  routeNameAria: 'Nom de la route',
+  removeForGood: 'Retirer pour toujours',
+  keep: 'Conserver',
+  remove: 'Retirer',
+  removeWarn: 'Les sessions qui utilisent cette route auront besoin d\u2019un autre modèle.',
+  emptyRouteHint: 'Ajoutez un modèle à n\u2019importe quel niveau. La route figure alors dans le menu des modèles.',
+  cacheHint: 'Les fournisseurs gardent la conversation en cache. Quand une route passe à un autre modèle, celui-ci relit toute la conversation au prix complet.',
+  newRouteNameAria: 'Nom de la nouvelle route',
+  newRoutePlaceholder: 'Nom, par exemple Everyday',
+  addRoute: 'Ajouter une route',
+  answeredBy: 'Répondu par {name}. {why}',
+}
+
+export const de: Record<Key, string> = {
+  nav: 'Intelligente Routen',
+  title: 'Intelligente Routen',
+  intro1: 'Eine Route ist eine Gruppe von Modellen, die du wie ein einziges Modell wählst. Sie sucht für jede gesendete Nachricht eine Stufe aus und nutzt das erste Modell dieser Stufe. Schlägt ein Modell fehl, übernimmt das nächste. Eine Stufe ohne Modelle nimmt erst ein schwierigeres, dann ein einfacheres.',
+  intro2: 'Jeder Anbieter in einer Route kann die ganze Unterhaltung erhalten. Lasse die weg, denen du sie nicht anvertrauen würdest.',
+  readOnly: 'Diese Einstellungen sind hier schreibgeschützt.',
+  noSettings: 'Der Motor hat keine Einstellungen für dieses Plugin',
+  notSaved: 'Nicht gespeichert: {reason}',
+  hintSimple: 'Kurze Fragen und kleine Änderungen.',
+  hintNormal: 'Alles andere, und jede Nachricht, die schwer einzuschätzen ist.',
+  hintHard: 'Refactoring, Migrationen oder das Debuggen eines Stack-Traces.',
+  levelSimple: 'Einfach',
+  levelNormal: 'Normal',
+  levelHard: 'Schwer',
+  addModelTo: 'Modell zu „{level}“ hinzufügen',
+  close: 'Schließen',
+  addModel: 'Modell hinzufügen',
+  findModelAria: 'Modell suchen',
+  findModelPlaceholder: 'Modell oder Anbieter suchen',
+  noProvidersYet: 'Noch kein Anbieter hat ein Modell. Füge einen unter Einstellungen > Anbieter hinzu.',
+  noOtherMatch: 'Kein anderes Modell passt.',
+  notAvailable: 'Nicht verfügbar',
+  effortOf: 'Denkaufwand von {name}',
+  defaultEffort: 'Standard-Denkaufwand',
+  moveUp: '{name} nach oben verschieben',
+  moveDown: '{name} nach unten verschieben',
+  removeNamed: '{name} entfernen',
+  routeNameAria: 'Name der Route',
+  removeForGood: 'Endgültig entfernen',
+  keep: 'Behalten',
+  remove: 'Entfernen',
+  removeWarn: 'Sitzungen, die diese Route nutzen, brauchen ein anderes Modell.',
+  emptyRouteHint: 'Füge einer Stufe ein Modell hinzu. Die Route erscheint dann im Modellmenü.',
+  cacheHint: 'Anbieter behalten die Unterhaltung im Cache. Wechselt eine Route zu einem anderen Modell, liest dieses die ganze Unterhaltung erneut zum vollen Preis.',
+  newRouteNameAria: 'Name der neuen Route',
+  newRoutePlaceholder: 'Name, zum Beispiel Everyday',
+  addRoute: 'Route hinzufügen',
+  answeredBy: 'Von {name} beantwortet. {why}',
+}
+
+export const ru: Record<Key, string> = {
+  nav: 'Умные маршруты',
+  title: 'Умные маршруты',
+  intro1: 'Маршрут — это группа моделей, которую вы выбираете как одну модель. Для каждого отправленного сообщения он выбирает уровень и использует первую модель этого уровня. Когда модель не справляется, её сменяет следующая. Уровень без моделей берёт сначала более сложную, затем более простую.',
+  intro2: 'Любой провайдер в маршруте может получить весь диалог целиком. Не добавляйте тех, кому не доверили бы его.',
+  readOnly: 'Эти настройки здесь доступны только для чтения.',
+  noSettings: 'У мотора нет настроек для этого плагина',
+  notSaved: 'Не сохранено: {reason}',
+  hintSimple: 'Короткие вопросы и небольшие изменения.',
+  hintNormal: 'Всё остальное и каждое сообщение, которое трудно оценить.',
+  hintHard: 'Рефакторинг, миграции или отладка трассировки стека.',
+  levelSimple: 'Простой',
+  levelNormal: 'Обычный',
+  levelHard: 'Сложный',
+  addModelTo: 'Добавить модель в «{level}»',
+  close: 'Закрыть',
+  addModel: 'Добавить модель',
+  findModelAria: 'Найти модель',
+  findModelPlaceholder: 'Найти модель или провайдера',
+  noProvidersYet: 'Пока ни у одного провайдера нет моделей. Добавьте их в «Настройки > Провайдеры».',
+  noOtherMatch: 'Других подходящих моделей нет.',
+  notAvailable: 'Недоступно',
+  effortOf: 'Усилие размышления для {name}',
+  defaultEffort: 'Усилие по умолчанию',
+  moveUp: 'Переместить {name} вверх',
+  moveDown: 'Переместить {name} вниз',
+  removeNamed: 'Убрать {name}',
+  routeNameAria: 'Название маршрута',
+  removeForGood: 'Убрать навсегда',
+  keep: 'Оставить',
+  remove: 'Убрать',
+  removeWarn: 'Сессии, которые используют этот маршрут, потребуют другую модель.',
+  emptyRouteHint: 'Добавьте модель на любой уровень. После этого маршрут появится в меню моделей.',
+  cacheHint: 'Провайдеры кэшируют диалог. Когда маршрут переключается на другую модель, та заново читает весь диалог по полной цене.',
+  newRouteNameAria: 'Название нового маршрута',
+  newRoutePlaceholder: 'Название, например Everyday',
+  addRoute: 'Добавить маршрут',
+  answeredBy: 'Ответил {name}. {why}',
+}
+
+export const pt: Record<Key, string> = {
+  nav: 'Rotas inteligentes',
+  title: 'Rotas inteligentes',
+  intro1: 'Uma rota é um grupo de modelos que você escolhe como se fosse um só. Ela escolhe um nível para cada mensagem enviada e usa o primeiro modelo desse nível. Quando um modelo falha, o próximo assume. Um nível sem modelos usa primeiro um mais difícil e depois um mais fácil.',
+  intro2: 'Qualquer provedor em uma rota pode receber a conversa inteira. Deixe de fora os que não merecem essa confiança.',
+  readOnly: 'Estes ajustes são somente leitura aqui.',
+  noSettings: 'O motor não tem ajustes para este plugin',
+  notSaved: 'Não salvou: {reason}',
+  hintSimple: 'Perguntas curtas e mudanças pequenas.',
+  hintNormal: 'Todo o resto, e cada mensagem difícil de avaliar.',
+  hintHard: 'Refatoração, migrações ou depuração de uma pilha de chamadas.',
+  levelSimple: 'Simples',
+  levelNormal: 'Normal',
+  levelHard: 'Difícil',
+  addModelTo: 'Adicionar um modelo a {level}',
+  close: 'Fechar',
+  addModel: 'Adicionar modelo',
+  findModelAria: 'Encontrar um modelo',
+  findModelPlaceholder: 'Encontrar um modelo ou provedor',
+  noProvidersYet: 'Nenhum provedor tem modelos ainda. Adicione um em Configurações > Provedores.',
+  noOtherMatch: 'Nenhum outro modelo corresponde.',
+  notAvailable: 'Indisponível',
+  effortOf: 'Esforço de raciocínio de {name}',
+  defaultEffort: 'Esforço padrão',
+  moveUp: 'Mover {name} para cima',
+  moveDown: 'Mover {name} para baixo',
+  removeNamed: 'Remover {name}',
+  routeNameAria: 'Nome da rota',
+  removeForGood: 'Remover para sempre',
+  keep: 'Manter',
+  remove: 'Remover',
+  removeWarn: 'As sessões que usam esta rota vão precisar de outro modelo.',
+  emptyRouteHint: 'Adicione um modelo a qualquer nível. A rota aparece então no menu de modelos.',
+  cacheHint: 'Os provedores guardam a conversa em cache. Quando uma rota muda para outro modelo, ele lê a conversa inteira de novo a preço cheio.',
+  newRouteNameAria: 'Nome da nova rota',
+  newRoutePlaceholder: 'Nome, por exemplo Everyday',
+  addRoute: 'Adicionar rota',
+  answeredBy: 'Respondido por {name}. {why}',
+}
+
 export type Key = keyof typeof zh
 
 export const en: Record<Key, string> = {
@@ -190,10 +350,12 @@ function activeLanguage(): string {
   return (language ?? 'en').toLowerCase()
 }
 
+const DICTS: Record<string, Record<Key, string>> = { zh, ja, es, fr, de, ru, pt, en }
+
 function fallback(key: Key, params?: Record<string, string | number>): string {
   const id = activeLanguage()
-  const dict = id.startsWith('zh') ? zh : id.startsWith('ja') ? ja : id.startsWith('es') ? es : en
-  return fill(dict[key] ?? key, params)
+  const base = id.split('-')[0] ?? 'en'
+  return fill((DICTS[base] ?? en)[key] ?? key, params)
 }
 
 /**
@@ -207,7 +369,7 @@ export function localeOf(ctx: {
 }): (key: Key, params?: Record<string, string | number>) => string {
   const service = ctx.locale
   if (service === undefined) return fallback
-  ctx.effect?.(() => service.register(NS, { zh, en, ja, es }), `${NS}: locale`)
+  ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
   const host = service.bind(NS)
   return (key, params) => fill(host(key, params), params)
 }

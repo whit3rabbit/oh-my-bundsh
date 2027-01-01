@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Ghostty-Terminal",
+    "description": "Zeichnet die Shell-Tabs neben dem Chat mit dem Ghostty-Terminal, damit Programme so aussehen wie in einer echten Terminal-App; wenn es nicht starten kann, übernimmt das übliche Terminal."
+  }
+}

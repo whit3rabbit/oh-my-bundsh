@@ -1,11 +1,11 @@
 /**
  * UI copy for `@bundsh/commands` (the button below an answer): zh first, then
- * en typed to its keys, then ja and es with the same keys. The client apply
- * registers all four into the host's locale service (`ctx.locale`), so the
- * Language setting switches the panel live. Without the service — the tests,
- * standalone compositions — `t()` reads the browser language, English by
- * default. A key a language lacks falls back to English, like the host's own
- * chain.
+ * en typed to its keys, then ja, es, fr, de, ru and pt with the same keys. The
+ * client apply registers all eight into the host's locale service
+ * (`ctx.locale`), so the Language setting switches the panel live. Without the
+ * service — the tests, standalone compositions — `t()` reads the browser
+ * language, English by default. A key a language lacks falls back to English,
+ * like the host's own chain.
  */
 
 export const NS = 'bundsh-rewind'
@@ -88,6 +88,110 @@ export const es: Record<Key, string> = {
   attachmentsNote: 'Los adjuntos del mensaje no se copian.',
 }
 
+export const fr: Record<Key, string> = {
+  buttonUndone: 'Changements annulés',
+  buttonUndo: 'Annuler les changements',
+  panelUndoAria: 'Annuler les changements de ce tour',
+  panelRedoAria: 'Refaire les changements de ce tour',
+  comparing: 'Comparaison des fichiers…',
+  undoRestore: 'remettre',
+  undoCreate: 'reprendre',
+  undoDelete: 'supprimer',
+  undoRename: 'renommer comme avant',
+  redoRestore: 'modifier de nouveau',
+  redoCreate: 'créer de nouveau',
+  redoDelete: 'supprimer de nouveau',
+  redoRename: 'renommer de nouveau',
+  staysWith: 'reste tel quel : {reason}',
+  omittedOne: 'Un fichier de plus a changé par rapport à ce que le moteur liste. Ils restent tels quels.',
+  omittedMany: '{count} fichiers de plus ont changé par rapport à ce que le moteur liste. Ils restent tels quels.',
+  undoOne: 'Annuler 1 fichier',
+  undoMany: 'Annuler {count} fichiers',
+  redoOne: 'Refaire 1 fichier',
+  redoMany: 'Refaire {count} fichiers',
+  againPlain: 'Modifier le message dans une nouvelle session',
+  againUndo: 'Annuler et modifier le message dans une nouvelle session',
+  attachmentsNote: 'Les pièces jointes du message ne sont pas copiées.',
+}
+
+export const de: Record<Key, string> = {
+  buttonUndone: 'Änderungen zurückgenommen',
+  buttonUndo: 'Änderungen rückgängig',
+  panelUndoAria: 'Die Änderungen dieses Zugs rückgängig machen',
+  panelRedoAria: 'Die Änderungen dieses Zugs wiederholen',
+  comparing: 'Dateien werden verglichen…',
+  undoRestore: 'zurückgeben',
+  undoCreate: 'zurückholen',
+  undoDelete: 'löschen',
+  undoRename: 'zurückbenennen',
+  redoRestore: 'erneut ändern',
+  redoCreate: 'erneut erstellen',
+  redoDelete: 'erneut löschen',
+  redoRename: 'erneut umbenennen',
+  staysWith: 'bleibt: {reason}',
+  omittedOne: '1 Datei mehr hat sich geändert, als der Motor auflistet. Sie bleiben, wie sie sind.',
+  omittedMany: '{count} Dateien mehr haben sich geändert, als der Motor auflistet. Sie bleiben, wie sie sind.',
+  undoOne: '1 Datei rückgängig machen',
+  undoMany: '{count} Dateien rückgängig machen',
+  redoOne: '1 Datei wiederholen',
+  redoMany: '{count} Dateien wiederholen',
+  againPlain: 'Nachricht in einer neuen Sitzung bearbeiten',
+  againUndo: 'Rückgängig machen und Nachricht in einer neuen Sitzung bearbeiten',
+  attachmentsNote: 'Anhänge der Nachricht werden nicht mitkopiert.',
+}
+
+export const ru: Record<Key, string> = {
+  buttonUndone: 'Изменения отменены',
+  buttonUndo: 'Отменить изменения',
+  panelUndoAria: 'Отменить изменения этого хода',
+  panelRedoAria: 'Повторить изменения этого хода',
+  comparing: 'Сравнение файлов…',
+  undoRestore: 'вернуть',
+  undoCreate: 'убрать',
+  undoDelete: 'удалить',
+  undoRename: 'вернуть имя',
+  redoRestore: 'изменить снова',
+  redoCreate: 'создать снова',
+  redoDelete: 'удалить снова',
+  redoRename: 'переименовать снова',
+  staysWith: 'остаётся: {reason}',
+  omittedOne: 'Изменился ещё 1 файл помимо перечисленных мотором. Он остаётся как есть.',
+  omittedMany: 'Изменилось ещё {count} файлов помимо перечисленных мотором. Они остаются как есть.',
+  undoOne: 'Отменить 1 файл',
+  undoMany: 'Отменить {count} файлов',
+  redoOne: 'Повторить 1 файл',
+  redoMany: 'Повторить {count} файлов',
+  againPlain: 'Изменить сообщение в новой сессии',
+  againUndo: 'Отменить и изменить сообщение в новой сессии',
+  attachmentsNote: 'Вложения сообщения не копируются.',
+}
+
+export const pt: Record<Key, string> = {
+  buttonUndone: 'Mudanças desfeitas',
+  buttonUndo: 'Desfazer mudanças',
+  panelUndoAria: 'Desfazer as mudanças deste turno',
+  panelRedoAria: 'Refazer as mudanças deste turno',
+  comparing: 'Comparando os arquivos…',
+  undoRestore: 'devolver',
+  undoCreate: 'recuperar',
+  undoDelete: 'apagar',
+  undoRename: 'restaurar o nome',
+  redoRestore: 'mudar de novo',
+  redoCreate: 'criar de novo',
+  redoDelete: 'apagar de novo',
+  redoRename: 'renomear de novo',
+  staysWith: 'permanece: {reason}',
+  omittedOne: '1 arquivo a mais mudou além do que o motor lista. Eles permanecem como estão.',
+  omittedMany: '{count} arquivos a mais mudaram além do que o motor lista. Eles permanecem como estão.',
+  undoOne: 'Desfazer 1 arquivo',
+  undoMany: 'Desfazer {count} arquivos',
+  redoOne: 'Refazer 1 arquivo',
+  redoMany: 'Refazer {count} arquivos',
+  againPlain: 'Editar a mensagem em uma nova sessão',
+  againUndo: 'Desfazer e editar a mensagem em uma nova sessão',
+  attachmentsNote: 'Os anexos da mensagem não são copiados.',
+}
+
 export type Key = keyof typeof zh
 
 export const en: Record<Key, string> = {
@@ -135,10 +239,12 @@ function activeLanguage(): string {
   return (language ?? 'en').toLowerCase()
 }
 
+const DICTS: Record<string, Record<Key, string>> = { zh, ja, es, fr, de, ru, pt, en }
+
 function fallback(key: Key, params?: Record<string, string | number>): string {
   const id = activeLanguage()
-  const dict = id.startsWith('zh') ? zh : id.startsWith('ja') ? ja : id.startsWith('es') ? es : en
-  return fill(dict[key] ?? key, params)
+  const base = id.split('-')[0] ?? 'en'
+  return fill((DICTS[base] ?? en)[key] ?? key, params)
 }
 
 /**
@@ -152,7 +258,7 @@ export function localeOf(ctx: {
 }): (key: Key, params?: Record<string, string | number>) => string {
   const service = ctx.locale
   if (service === undefined) return fallback
-  ctx.effect?.(() => service.register(NS, { zh, en, ja, es }), `${NS}: locale`)
+  ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
   const host = service.bind(NS)
   return (key, params) => fill(host(key, params), params)
 }

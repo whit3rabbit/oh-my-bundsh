@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Netzwerk",
+    "description": "Auditiert, was bundsh sendet und empfängt. Schau in jede Anfrage hinein, mit neuen Hosts und DNS-Abfragen, für alle Sitzungen. Die Sitzungsinformationen zeigen die einer einzelnen. Du kannst auch ein Protokoll auf diesem Rechner führen."
+  }
+}

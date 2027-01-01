@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Code-Review",
+    "description": "Geben Sie /review ein, damit ein zweiter Agent Ihre Änderungen liest und Probleme meldet; er darf Ihre Dateien nicht bearbeiten, und nichts wird behoben, bis Sie es verlangen."
+  }
+}

@@ -1,10 +1,10 @@
 /**
- * UI copy for `@bundsh/context`: zh first, then en typed to its keys, then ja
- * and es with the same keys. The client apply registers all four into the
- * host's locale service (`ctx.locale`), so the Language setting switches the
- * gauges live. Without the service — the tests, standalone compositions —
- * `t()` reads the browser language, English by default. A key a language lacks
- * falls back to English, like the host's own chain.
+ * UI copy for `@bundsh/context`: zh first, then en typed to its keys, then ja,
+ * es, fr, de, ru and pt with the same keys. The client apply registers all
+ * eight into the host's locale service (`ctx.locale`), so the Language setting
+ * switches the gauges live. Without the service — the tests, standalone
+ * compositions — `t()` reads the browser language, English by default. A key a
+ * language lacks falls back to English, like the host's own chain.
  */
 
 export const NS = 'bundsh-context'
@@ -93,6 +93,118 @@ export const es: Record<Key, string> = {
   rowTools: 'Herramientas',
 }
 
+export const fr: Record<Key, string> = {
+  tooltipUsed: '{used} du contexte utilisés',
+  contextAria: 'Contexte',
+  contextTitle: 'Contexte',
+  usedAmount: '{used} utilisés',
+  autoCompactLabel: 'Autocompacter à',
+  autoOption: 'Auto',
+  overflowOption: 'Au dépassement seulement',
+  offOption: 'Désactivé',
+  bufferLabel: 'Marge d\u2019autocompactage',
+  freeLabel: 'Espace libre',
+  mcpToolsDeferred: 'Outils MCP (différés)',
+  systemToolsDeferred: 'Outils du système (différés)',
+  listMcpTools: 'Outils MCP',
+  listMemoryFiles: 'Fichiers de mémoire',
+  listSkills: 'Compétences',
+  itemDeferred: 'différé',
+  notInContext: 'hors du contexte',
+  rowMessages: 'Messages',
+  rowMcpTools: 'Outils MCP',
+  rowSystemTools: 'Outils du système',
+  rowSystemPrompt: 'Prompt système',
+  rowMcpInstructions: 'Instructions des serveurs MCP',
+  rowSkills: 'Compétences',
+  rowMemory: 'Fichiers de mémoire',
+  rowTools: 'Outils',
+}
+
+export const de: Record<Key, string> = {
+  tooltipUsed: '{used} des Kontexts belegt',
+  contextAria: 'Kontext',
+  contextTitle: 'Kontext',
+  usedAmount: '{used} belegt',
+  autoCompactLabel: 'Autokompaktieren bei',
+  autoOption: 'Auto',
+  overflowOption: 'Nur bei Überlauf',
+  offOption: 'Aus',
+  bufferLabel: 'Autokompakt-Puffer',
+  freeLabel: 'Freier Platz',
+  mcpToolsDeferred: 'MCP-Werkzeuge (zurückgestellt)',
+  systemToolsDeferred: 'Systemwerkzeuge (zurückgestellt)',
+  listMcpTools: 'MCP-Werkzeuge',
+  listMemoryFiles: 'Memory-Dateien',
+  listSkills: 'Fähigkeiten',
+  itemDeferred: 'zurückgestellt',
+  notInContext: 'nicht im Kontext',
+  rowMessages: 'Nachrichten',
+  rowMcpTools: 'MCP-Werkzeuge',
+  rowSystemTools: 'Systemwerkzeuge',
+  rowSystemPrompt: 'Systemprompt',
+  rowMcpInstructions: 'Anweisungen der MCP-Server',
+  rowSkills: 'Fähigkeiten',
+  rowMemory: 'Memory-Dateien',
+  rowTools: 'Werkzeuge',
+}
+
+export const ru: Record<Key, string> = {
+  tooltipUsed: 'Использовано {used} контекста',
+  contextAria: 'Контекст',
+  contextTitle: 'Контекст',
+  usedAmount: 'Использовано {used}',
+  autoCompactLabel: 'Автосжатие при',
+  autoOption: 'Авто',
+  overflowOption: 'Только при переполнении',
+  offOption: 'Выкл.',
+  bufferLabel: 'Буфер автосжатия',
+  freeLabel: 'Свободное место',
+  mcpToolsDeferred: 'Инструменты MCP (отложены)',
+  systemToolsDeferred: 'Системные инструменты (отложены)',
+  listMcpTools: 'Инструменты MCP',
+  listMemoryFiles: 'Файлы памяти',
+  listSkills: 'Навыки',
+  itemDeferred: 'отложено',
+  notInContext: 'не в контексте',
+  rowMessages: 'Сообщения',
+  rowMcpTools: 'Инструменты MCP',
+  rowSystemTools: 'Системные инструменты',
+  rowSystemPrompt: 'Системный промпт',
+  rowMcpInstructions: 'Инструкции серверов MCP',
+  rowSkills: 'Навыки',
+  rowMemory: 'Файлы памяти',
+  rowTools: 'Инструменты',
+}
+
+export const pt: Record<Key, string> = {
+  tooltipUsed: '{used} do contexto em uso',
+  contextAria: 'Contexto',
+  contextTitle: 'Contexto',
+  usedAmount: '{used} em uso',
+  autoCompactLabel: 'Autocompactar em',
+  autoOption: 'Automático',
+  overflowOption: 'Somente ao transbordar',
+  offOption: 'Desativado',
+  bufferLabel: 'Margem de autocompactação',
+  freeLabel: 'Espaço livre',
+  mcpToolsDeferred: 'Ferramentas MCP (adiadas)',
+  systemToolsDeferred: 'Ferramentas do sistema (adiadas)',
+  listMcpTools: 'Ferramentas MCP',
+  listMemoryFiles: 'Arquivos de memória',
+  listSkills: 'Habilidades',
+  itemDeferred: 'adiada',
+  notInContext: 'fora do contexto',
+  rowMessages: 'Mensagens',
+  rowMcpTools: 'Ferramentas MCP',
+  rowSystemTools: 'Ferramentas do sistema',
+  rowSystemPrompt: 'Prompt do sistema',
+  rowMcpInstructions: 'Instruções dos servidores MCP',
+  rowSkills: 'Habilidades',
+  rowMemory: 'Arquivos de memória',
+  rowTools: 'Ferramentas',
+}
+
 export type Key = keyof typeof zh
 
 export const en: Record<Key, string> = {
@@ -142,10 +254,12 @@ function activeLanguage(): string {
   return (language ?? 'en').toLowerCase()
 }
 
+const DICTS: Record<string, Record<Key, string>> = { zh, ja, es, fr, de, ru, pt, en }
+
 function fallback(key: Key, params?: Record<string, string | number>): string {
   const id = activeLanguage()
-  const dict = id.startsWith('zh') ? zh : id.startsWith('ja') ? ja : id.startsWith('es') ? es : en
-  return fill(dict[key] ?? key, params)
+  const base = id.split('-')[0] ?? 'en'
+  return fill((DICTS[base] ?? en)[key] ?? key, params)
 }
 
 /**
@@ -159,7 +273,7 @@ export function localeOf(ctx: {
 }): (key: Key, params?: Record<string, string | number>) => string {
   const service = ctx.locale
   if (service === undefined) return fallback
-  ctx.effect?.(() => service.register(NS, { zh, en, ja, es }), `${NS}: locale`)
+  ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
   const host = service.bind(NS)
   return (key, params) => fill(host(key, params), params)
 }

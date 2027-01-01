@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Modèle par tâche",
+    "description": "Permet de choisir un modèle pour la conversation et d’autres pour la planification, les sous-agents et les petites tâches comme les titres. À régler dans les réglages. Si vous ne choisissez rien, rien ne change."
+  }
+}

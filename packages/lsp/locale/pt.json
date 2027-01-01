@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Navegação de código",
+    "description": "Permite que o agente vá para onde algo é definido, encontre cada uso, detecte erros e renomeie com segurança: TypeScript, JavaScript e Python funcionam de imediato, e Go, C, C++ e Rust precisam do servidor de linguagem instalado."
+  }
+}

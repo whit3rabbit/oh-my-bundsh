@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Contexte et vitesse",
+    "description": "Ajoute deux petits indicateurs à côté du nom du modèle. L’un montre le remplissage du contexte : cliquez pour voir ce qui le remplit et choisir quand résumer les anciens messages. L’autre montre les jetons par seconde écrits par le modèle."
+  }
+}

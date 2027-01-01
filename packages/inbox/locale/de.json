@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Eingang",
+    "description": "Zeigt Kommentare, Issues und Requests für ein gewähltes Konto, aus gewählten Repositories. Liest nur, während seine Seite offen ist, und ein Agent startet nur, wenn du es sagst. Braucht GitHub, GitLab und Gitea unter Einstellungen > Git."
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Git e forjas",
+    "description": "Adiciona Ajustes > Git para identidade, perfis de pasta, chaves SSH, tokens e worktrees do Git, e para acompanhar pull requests e merge requests de GitHub, GitLab e Gitea."
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Debugger",
+    "description": "Ermöglicht dem Agenten, Ihr Programm Schritt für Schritt auszuführen, an jeder Zeile anzuhalten und die Variablen anzusehen, um einen Fehler zu finden; Sie brauchen einen Debugger für Ihre Sprache, etwa debugpy für Python."
+  }
+}

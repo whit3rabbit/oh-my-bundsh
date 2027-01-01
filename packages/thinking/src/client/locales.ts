@@ -1,12 +1,12 @@
 /**
- * UI copy for `@bundsh/thinking`: zh first, en typed to its keys, then ja and
- * es with the same keys. The client apply registers all four into the host's
- * locale service (`ctx.locale`), so the Language setting switches the controls
- * live. Without the service — compositions, the test environment — `t()`
- * reads the browser language, English by default. A key a language lacks
- * falls back to English, like the host's own chain. The effort names
- * themselves (`Low`, `Provider default`) come from the model catalog, so they
- * are data here, not copy.
+ * UI copy for `@bundsh/thinking`: zh first, en typed to its keys, then ja, es,
+ * fr, de, ru and pt with the same keys. The client apply registers them all
+ * into the host's locale service (`ctx.locale`), so the Language setting
+ * switches the controls live. Without the service — compositions, the test
+ * environment — `t()` reads the browser language, English by default. A key a
+ * language lacks falls back to English, like the host's own chain. The effort
+ * names themselves (`Low`, `Provider default`) come from the model catalog,
+ * so they are data here, not copy.
  */
 
 export const NS = 'bundsh-thinking'
@@ -85,6 +85,78 @@ export const es: Record<Key, string> = {
   modelSwitching: 'Cambio de modelo en curso',
 }
 
+export const fr: Record<Key, string> = {
+  title: 'Niveau de raisonnement',
+  ariaLabel: 'Niveau de raisonnement : {label}',
+  tooltip: 'Niveau de raisonnement (Maj+clic pour faire défiler)',
+  tooltipKeys: 'Niveau de raisonnement (Maj+clic ou {keys} pour faire défiler)',
+  filterPlaceholder: 'Filtrer le niveau de raisonnement...',
+  emptyModel: 'Ce modèle n’a aucun niveau de raisonnement disponible',
+  noResults: 'Aucun niveau de raisonnement correspondant',
+  noModel: 'Aucun modèle n’est sélectionné pour cette session.',
+  choiceGone: 'Le niveau de raisonnement choisi n’est plus disponible.',
+  shortcutLabel: 'Faire défiler le niveau de raisonnement',
+  blockedNoSession: 'Aucune session active',
+  blockedNoModel: 'Aucun modèle n’est sélectionné pour cette session',
+  modelNoEffort: 'Le modèle actuel ne prend pas en charge le niveau de raisonnement',
+  modelOneEffort: 'Le modèle actuel n’a qu’un seul niveau de raisonnement',
+  modelSwitching: 'Changement de modèle en cours',
+}
+
+export const de: Record<Key, string> = {
+  title: 'Denklevel',
+  ariaLabel: 'Denklevel: {label}',
+  tooltip: 'Denklevel (Umschalt+Klick zum Weiterschalten)',
+  tooltipKeys: 'Denklevel (Umschalt+Klick oder {keys} zum Weiterschalten)',
+  filterPlaceholder: 'Denklevel filtern...',
+  emptyModel: 'Für dieses Modell gibt es keine Denklevel',
+  noResults: 'Kein passendes Denklevel',
+  noModel: 'Für diese Sitzung ist kein Modell ausgewählt.',
+  choiceGone: 'Das gewählte Denklevel ist nicht mehr verfügbar.',
+  shortcutLabel: 'Denklevel weiterschalten',
+  blockedNoSession: 'Keine aktive Sitzung',
+  blockedNoModel: 'Für diese Sitzung ist kein Modell ausgewählt',
+  modelNoEffort: 'Das aktuelle Modell unterstützt kein Denklevel',
+  modelOneEffort: 'Das aktuelle Modell hat nur ein Denklevel',
+  modelSwitching: 'Modellwechsel läuft',
+}
+
+export const ru: Record<Key, string> = {
+  title: 'Уровень рассуждений',
+  ariaLabel: 'Уровень рассуждений: {label}',
+  tooltip: 'Уровень рассуждений (Shift+щелчок — переключить)',
+  tooltipKeys: 'Уровень рассуждений (Shift+щелчок или {keys} — переключить)',
+  filterPlaceholder: 'Фильтровать уровень рассуждений...',
+  emptyModel: 'У этой модели нет доступных уровней рассуждений',
+  noResults: 'Нет подходящего уровня рассуждений',
+  noModel: 'Для этой сессии не выбрана модель.',
+  choiceGone: 'Выбранный уровень рассуждений больше недоступен.',
+  shortcutLabel: 'Переключить уровень рассуждений',
+  blockedNoSession: 'Нет активной сессии',
+  blockedNoModel: 'Для этой сессии не выбрана модель',
+  modelNoEffort: 'Текущая модель не поддерживает уровень рассуждений',
+  modelOneEffort: 'У текущей модели только один уровень рассуждений',
+  modelSwitching: 'Идёт смена модели',
+}
+
+export const pt: Record<Key, string> = {
+  title: 'Nível de raciocínio',
+  ariaLabel: 'Nível de raciocínio: {label}',
+  tooltip: 'Nível de raciocínio (Shift+clique para alternar)',
+  tooltipKeys: 'Nível de raciocínio (Shift+clique ou {keys} para alternar)',
+  filterPlaceholder: 'Filtrar nível de raciocínio...',
+  emptyModel: 'Este modelo não tem níveis de raciocínio disponíveis',
+  noResults: 'Nenhum nível de raciocínio corresponde',
+  noModel: 'Nenhum modelo está selecionado para esta sessão.',
+  choiceGone: 'O nível selecionado já não está disponível.',
+  shortcutLabel: 'Alternar nível de raciocínio',
+  blockedNoSession: 'Nenhuma sessão ativa',
+  blockedNoModel: 'Nenhum modelo está selecionado para esta sessão',
+  modelNoEffort: 'O modelo atual não suporta nível de raciocínio',
+  modelOneEffort: 'O modelo atual tem apenas um nível de raciocínio',
+  modelSwitching: 'Troca de modelo em andamento',
+}
+
 interface LocaleService {
   register(ns: string, dicts: Record<string, Record<string, string>>): () => void
   bind(ns: string): (key: string, params?: Record<string, string | number>) => string
@@ -104,10 +176,12 @@ function activeLanguage(): string {
   return (language ?? 'en').toLowerCase()
 }
 
+const DICTS: Record<string, Record<Key, string>> = { zh, ja, es, fr, de, ru, pt, en }
+
 function fallback(key: Key, params?: Record<string, string | number>): string {
   const id = activeLanguage()
-  const dict = id.startsWith('zh') ? zh : id.startsWith('ja') ? ja : id.startsWith('es') ? es : en
-  return fill(dict[key] ?? key, params)
+  const base = id.split('-')[0] ?? 'en'
+  return fill((DICTS[base] ?? en)[key] ?? key, params)
 }
 
 /**
@@ -122,7 +196,7 @@ export function localeOf(ctx: {
 }): (key: Key, params?: Record<string, string | number>) => string {
   const service = ctx.locale
   if (service === undefined) return fallback
-  ctx.effect?.(() => service.register(NS, { zh, en, ja, es }), `${NS}: locale`)
+  ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
   const host = service.bind(NS)
   return (key, params) => fill(host(key, params), params)
 }

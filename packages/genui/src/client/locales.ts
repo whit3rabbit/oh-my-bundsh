@@ -1,12 +1,12 @@
 /**
- * UI copy for `@bundsh/genui`: zh first, en typed to its keys, then ja and es
- * with the same keys. The client apply registers all four into the host's
- * locale service (`ctx.locale`), so the Language setting switches the card
- * chrome live. Without the service — the page tests, standalone compositions
- * — `t()` reads the browser language, English by default. A key a language
- * lacks falls back to English, like the host's own chain. What a card shows
- * inside its views — titles, labels, series names, cell values — was written
- * by the model, so it is data here, not copy.
+ * UI copy for `@bundsh/genui`: zh first, en typed to its keys, then ja, es,
+ * fr, de, ru and pt with the same keys. The client apply registers them all
+ * into the host's locale service (`ctx.locale`), so the Language setting
+ * switches the card chrome live. Without the service — the page tests,
+ * standalone compositions — `t()` reads the browser language, English by
+ * default. A key a language lacks falls back to English, like the host's own
+ * chain. What a card shows inside its views — titles, labels, series names,
+ * cell values — was written by the model, so it is data here, not copy.
  */
 
 export const NS = 'bundsh-genui'
@@ -113,6 +113,106 @@ export const es: Record<Key, string> = {
   otherSlices: 'Otros ({count})',
 }
 
+export const fr: Record<Key, string> = {
+  cardLabel: 'Carte créée par le modèle',
+  source: 'Source',
+  hideSource: 'Masquer la source',
+  drawing: 'Dessin d’une carte…',
+  notDrawn: 'Cette carte n’a pas pu être dessinée.',
+  partsMissing: 'Des parties de cette carte manquent.',
+  askRepair: 'Demander une réparation',
+  busyMessageBox: 'La boîte de message est occupée. Réessayez quand elle est libre.',
+  valueLabel: 'Valeur',
+  choose: 'Choisir…',
+  moreRows: '{count} lignes de plus ne sont pas affichées.',
+  chartEmpty: 'Ce graphique n’a pas de données.',
+  cutRows: '{count} lignes de plus ne sont pas affichées.',
+  cutSeries: '{count} séries de plus ne sont pas affichées.',
+  cutBoth: '{rows} lignes de plus et {series} séries de plus ne sont pas affichées.',
+  barChartAria: 'Graphique en barres de {series} par {x}',
+  scatterChartAria: 'Graphique de dispersion de {series} par {x}',
+  areaChartAria: 'Graphique d’aire de {series} par {x}',
+  lineChartAria: 'Graphique en courbes de {series} par {x}',
+  donutChartAria: 'Graphique en anneau de {series} par {x}',
+  pieChartAria: 'Graphique circulaire de {series} par {x}',
+  otherSlices: 'Autres ({count})',
+}
+
+export const de: Record<Key, string> = {
+  cardLabel: 'Karte vom Modell erstellt',
+  source: 'Quelle',
+  hideSource: 'Quelle ausblenden',
+  drawing: 'Karte wird gezeichnet…',
+  notDrawn: 'Diese Karte ließ sich nicht zeichnen.',
+  partsMissing: 'Teile dieser Karte fehlen.',
+  askRepair: 'Reparatur anfordern',
+  busyMessageBox: 'Das Nachrichtenfeld ist belegt. Versuche es erneut, wenn es frei ist.',
+  valueLabel: 'Wert',
+  choose: 'Auswählen…',
+  moreRows: '{count} weitere Zeilen werden nicht angezeigt.',
+  chartEmpty: 'Dieses Diagramm hat keine Daten.',
+  cutRows: '{count} weitere Zeilen werden nicht angezeigt.',
+  cutSeries: '{count} weitere Datenreihen werden nicht angezeigt.',
+  cutBoth: '{rows} weitere Zeilen und {series} weitere Datenreihen werden nicht angezeigt.',
+  barChartAria: 'Balkendiagramm von {series} nach {x}',
+  scatterChartAria: 'Streudiagramm von {series} nach {x}',
+  areaChartAria: 'Flächendiagramm von {series} nach {x}',
+  lineChartAria: 'Liniendiagramm von {series} nach {x}',
+  donutChartAria: 'Donutdiagramm von {series} nach {x}',
+  pieChartAria: 'Kreisdiagramm von {series} nach {x}',
+  otherSlices: 'Sonstige ({count})',
+}
+
+export const ru: Record<Key, string> = {
+  cardLabel: 'Карточка, созданная моделью',
+  source: 'Исходный код',
+  hideSource: 'Скрыть исходный код',
+  drawing: 'Рисуем карточку…',
+  notDrawn: 'Эту карточку не удалось нарисовать.',
+  partsMissing: 'Части этой карточки отсутствуют.',
+  askRepair: 'Попросить исправить',
+  busyMessageBox: 'Поле сообщений занято. Повторите попытку, когда оно освободится.',
+  valueLabel: 'Значение',
+  choose: 'Выберите…',
+  moreRows: 'Ещё {count} строк не показано.',
+  chartEmpty: 'У этого графика нет данных.',
+  cutRows: 'Ещё {count} строк не показано.',
+  cutSeries: 'Ещё {count} рядов данных не показано.',
+  cutBoth: 'Ещё {rows} строк и {series} рядов данных не показано.',
+  barChartAria: 'Столбчатый график: {series} по {x}',
+  scatterChartAria: 'Точечный график: {series} по {x}',
+  areaChartAria: 'График с областями: {series} по {x}',
+  lineChartAria: 'Линейный график: {series} по {x}',
+  donutChartAria: 'Кольцевой график: {series} по {x}',
+  pieChartAria: 'Круговой график: {series} по {x}',
+  otherSlices: 'Другие ({count})',
+}
+
+export const pt: Record<Key, string> = {
+  cardLabel: 'Cartão criado pelo modelo',
+  source: 'Fonte',
+  hideSource: 'Ocultar a fonte',
+  drawing: 'Desenhando um cartão…',
+  notDrawn: 'Não foi possível desenhar este cartão.',
+  partsMissing: 'Faltam partes deste cartão.',
+  askRepair: 'Pedir um reparo',
+  busyMessageBox: 'A caixa de mensagem está ocupada. Tente novamente quando estiver livre.',
+  valueLabel: 'Valor',
+  choose: 'Escolher…',
+  moreRows: '{count} linhas a mais não são mostradas.',
+  chartEmpty: 'Este gráfico não tem dados.',
+  cutRows: '{count} linhas a mais não são mostradas.',
+  cutSeries: '{count} séries a mais não são mostradas.',
+  cutBoth: '{rows} linhas a mais e {series} séries a mais não são mostradas.',
+  barChartAria: 'Gráfico de barras de {series} por {x}',
+  scatterChartAria: 'Gráfico de dispersão de {series} por {x}',
+  areaChartAria: 'Gráfico de área de {series} por {x}',
+  lineChartAria: 'Gráfico de linhas de {series} por {x}',
+  donutChartAria: 'Gráfico de rosca de {series} por {x}',
+  pieChartAria: 'Gráfico de pizza de {series} por {x}',
+  otherSlices: 'Outros ({count})',
+}
+
 interface LocaleService {
   register(ns: string, dicts: Record<string, Record<string, string>>): () => void
   bind(ns: string): (key: string, params?: Record<string, string | number>) => string
@@ -132,10 +232,12 @@ function activeLanguage(): string {
   return (language ?? 'en').toLowerCase()
 }
 
+const DICTS: Record<string, Record<Key, string>> = { zh, ja, es, fr, de, ru, pt, en }
+
 function fallback(key: Key, params?: Record<string, string | number>): string {
   const id = activeLanguage()
-  const dict = id.startsWith('zh') ? zh : id.startsWith('ja') ? ja : id.startsWith('es') ? es : en
-  return fill(dict[key] ?? key, params)
+  const base = id.split('-')[0] ?? 'en'
+  return fill((DICTS[base] ?? en)[key] ?? key, params)
 }
 
 /**
@@ -150,7 +252,7 @@ export function localeOf(ctx: {
 }): (key: Key, params?: Record<string, string | number>) => string {
   const service = ctx.locale
   if (service === undefined) return fallback
-  ctx.effect?.(() => service.register(NS, { zh, en, ja, es }), `${NS}: locale`)
+  ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
   const host = service.bind(NS)
   return (key, params) => fill(host(key, params), params)
 }

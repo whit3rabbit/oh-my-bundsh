@@ -51,7 +51,7 @@ describe.each(plugins)('%s', (name) => {
     expect(meta.description).toMatch(/^[A-Z][^\n]{40,240}\.$/u)
     // Each language we ship says the same with the same keys, so no page ever falls back.
     // A zero-width space or a byte order mark would hide in the words and break searches.
-    for (const [language, end] of [['zh', '。'], ['ja', '。'], ['es', '.']] as const) {
+    for (const [language, end] of [['zh', '。'], ['ja', '。'], ['es', '.'], ['fr', '.'], ['de', '.'], ['ru', '.'], ['pt', '.']] as const) {
       const other = JSON.parse(readFileSync(join(packages, name, `locale/${language}.json`), 'utf8')) as { meta: Record<string, string> }
       expect(Object.keys(other.meta).sort()).toEqual(['description', 'title'])
       const { title, description } = other.meta as { title: string; description: string }

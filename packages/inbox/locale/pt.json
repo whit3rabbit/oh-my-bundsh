@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Caixa de entrada",
+    "description": "Mostra comentários, issues e requests que nomeiam uma conta escolhida, de repositórios escolhidos. Lê só enquanto a sua página está aberta, e um agente só começa quando você diz. Precisa de GitHub, GitLab e Gitea em Configurações > Git."
+  }
+}

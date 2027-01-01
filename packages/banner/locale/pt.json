@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Banner de início",
+    "description": "Mostra a versão do plugin no terminal quando bundsh inicia e não faz mais nada, por isso é seguro desativá-lo."
+  }
+}

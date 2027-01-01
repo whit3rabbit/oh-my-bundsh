@@ -80,6 +80,22 @@ function readManifest(home: string): Manifest {
   1. Borra solo ese archivo. Conserva el resto de la carpeta: tus ajustes están en cordis.patch.yml.
   2. Arranca bundsh, que vuelve a escribir el archivo. Tus sesiones, ajustes y claves de API están en otros archivos y se quedan.
   3. Vuelve a añadir tus propios plugins, si tenías: bundsh plugin add <paquete>. Browser y Computer Use pueden volver a su valor predeterminado.`,
+    fr: `${file} est endommagé, donc bundsh ne peut pas démarrer. Réparez-le, ou :
+  1. Supprimez seulement ce fichier. Gardez le reste du dossier : vos paramètres sont dans cordis.patch.yml.
+  2. Démarrez bundsh, qui écrit le fichier à nouveau. Vos sessions, paramètres et clés d’API sont dans d’autres fichiers et restent.
+  3. Ajoutez à nouveau vos propres plugins, si vous en aviez : bundsh plugin add <paquet>. Browser et Computer Use peuvent revenir à leurs valeurs par défaut.`,
+    de: `${file} ist beschädigt, darum kann bundsh nicht starten. Repariere es, oder:
+  1. Lösche nur diese eine Datei. Lass den Rest des Ordners bestehen: deine Einstellungen sind in cordis.patch.yml.
+  2. Starte bundsh, das die Datei neu schreibt. Deine Sitzungen, Einstellungen und API-Schlüssel sind in anderen Dateien und bleiben.
+  3. Füge deine eigenen Plugins wieder hinzu, falls du welche hattest: bundsh plugin add <Paket>. Browser und Computer Use können auf ihre Vorgaben zurückgesetzt sein.`,
+    ru: `${file} повреждён, поэтому bundsh не может запуститься. Исправьте его, или:
+  1. Удалите только этот один файл. Остальное содержимое папки сохраните: ваши настройки в cordis.patch.yml.
+  2. Запустите bundsh снова, и он запишет файл заново. Ваши сессии, настройки и ключи API находятся в других файлах и останутся.
+  3. Добавьте свои плагины заново, если они были: bundsh plugin add <пакет>. Browser и Computer Use могут вернуться к значениям по умолчанию.`,
+    pt: `${file} está danificado, então o bundsh não consegue iniciar. Repare-o, ou:
+  1. Apague apenas esse arquivo. Mantenha o resto da pasta: suas configurações estão no cordis.patch.yml.
+  2. Inicie o bundsh, que grava o arquivo de novo. Suas sessões, configurações e chaves de API estão em outros arquivos e permanecem.
+  3. Adicione novamente seus próprios plugins, se você tinha: bundsh plugin add <pacote>. O Browser e o Computer Use podem voltar ao padrão.`,
   }))
 }
 

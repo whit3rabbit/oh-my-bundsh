@@ -44,6 +44,34 @@ describe('launcher locale', () => {
     expect(stdout).toContain('bundsh plugin list')
   }, 30_000)
 
+  test('LANG in French turns help French', async () => {
+    const { code, stdout } = await bundsh(freshEnv({ LANG: 'fr_FR.UTF-8' }), 'help')
+    expect(code).toBe(0)
+    expect(stdout).toContain('Utilisation')
+    expect(stdout).toContain('bundsh plugin list')
+  }, 30_000)
+
+  test('LANG in German turns help German', async () => {
+    const { code, stdout } = await bundsh(freshEnv({ LANG: 'de_DE.UTF-8' }), 'help')
+    expect(code).toBe(0)
+    expect(stdout).toContain('Verwendung')
+    expect(stdout).toContain('bundsh plugin list')
+  }, 30_000)
+
+  test('LANG in Russian turns help Russian', async () => {
+    const { code, stdout } = await bundsh(freshEnv({ LANG: 'ru_RU.UTF-8' }), 'help')
+    expect(code).toBe(0)
+    expect(stdout).toContain('Использование')
+    expect(stdout).toContain('bundsh plugin list')
+  }, 30_000)
+
+  test('LANG in Portuguese turns help Portuguese', async () => {
+    const { code, stdout } = await bundsh(freshEnv({ LANG: 'pt_BR.UTF-8' }), 'help')
+    expect(code).toBe(0)
+    expect(stdout).toContain('Uso:')
+    expect(stdout).toContain('bundsh plugin list')
+  }, 30_000)
+
   test('a Japanese plugin list shows the Japanese page text', async () => {
     const { code, stdout } = await bundsh(freshEnv({ LANG: 'ja_JP.UTF-8' }), 'plugin', 'list')
     expect(code).toBe(0)
@@ -56,6 +84,13 @@ describe('launcher locale', () => {
     expect(code).toBe(0)
     expect(stdout).toMatch(/^on +themes +Temas: /mu)
     expect(stdout).toContain('Cambia los colores')
+  }, 60_000)
+
+  test('a French plugin list shows the French page text', async () => {
+    const { code, stdout } = await bundsh(freshEnv({ LANG: 'fr_FR.UTF-8' }), 'plugin', 'list')
+    expect(code).toBe(0)
+    expect(stdout).toMatch(/^on +themes +Thèmes[: ]/mu)
+    expect(stdout).toContain('Change les couleurs')
   }, 60_000)
 
   test('an English plugin list still shows the npm description', async () => {

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Bandeau de départ",
+    "description": "Affiche la version du plugin dans le terminal au démarrage de bundsh, sans rien faire d’autre, si bien qu’on peut le désactiver sans risque."
+  }
+}

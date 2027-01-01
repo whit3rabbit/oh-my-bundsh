@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MCP",
+    "description": "Verbindet den Agenten mit MCP-Servern: entfernten oder Programmen auf diesem Computer. Füge sie hinzu, teste, schalte und entferne sie unter Skills. Ein lokales Programm startet erst, wenn du seinen ganzen Befehl gesehen hast."
+  }
+}

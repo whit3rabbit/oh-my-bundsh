@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Kanban",
+    "description": "Um quadro para cada workspace. Inicie uma sessão a partir de um cartão e veja-a ir para revisão, ou para bloqueada quando precisar de você. Os agentes podem adicionar cartões e comentários, mas só você os inicia e conclui."
+  }
+}

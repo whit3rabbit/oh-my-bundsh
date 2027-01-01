@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const SCOPE = '@bundsh/'
     const PRODUCT = 'Oh My BunDSH'
 
-    /** UI copy: zh first, then en, ja and es with the same keys. Titles and descriptions of the plugins themselves are the engine's. */
+    /** UI copy: zh first, then en, ja, es, fr, de, ru and pt with the same keys. Titles and descriptions of the plugins themselves are the engine's. */
     const NS = 'bundsh-gallery'
     const zh = {
       toggleSwitchLabel: '打开或关闭 {name}',
@@ -90,6 +90,89 @@ window.__ModuleLoader__.load({
       overridden: 'Tu propia configuración decide esto para {name}. Busca su entrada en cordis.patch.yml.',
       restartRequired: 'Guardado. Reinicia bundsh para {state} {name}.',
     }
+    const fr = {
+      toggleSwitchLabel: 'Activer ou désactiver {name}',
+      didNotStart: '{name} n’a pas démarré : {diagnostic}',
+      statusOn: 'Actif',
+      statusOff: 'Inactif',
+      switching: 'Changement…',
+      turnOn: 'Activer',
+      turnOff: 'Désactiver',
+      turnAria: '{state} de {name}',
+      stateOn: 'activation',
+      stateOff: 'désactivation',
+      previewAlt: 'Ce que fait {name}',
+      details: 'Détails',
+      packageLabel: 'Paquet',
+      inTerminal: 'Dans un terminal',
+      refused: '{name} : {state} impossible.',
+      refusedDiagnostic: '{name} : {state} impossible.{diagnostic}',
+      overridden: 'Ce sont vos propres réglages qui décident de cela pour {name}. Cherchez son entrée dans cordis.patch.yml.',
+      restartRequired: 'Enregistré. Redémarrez bundsh pour terminer la {state} de {name}.',
+    }
+    const de = {
+      toggleSwitchLabel: '{name} aktivieren oder deaktivieren',
+      didNotStart: '{name} ist nicht gestartet: {diagnostic}',
+      statusOn: 'Aktiv',
+      statusOff: 'Inaktiv',
+      switching: 'Wird umgeschaltet…',
+      turnOn: 'Aktivieren',
+      turnOff: 'Deaktivieren',
+      turnAria: '{name} {state}',
+      stateOn: 'aktivieren',
+      stateOff: 'deaktivieren',
+      previewAlt: 'Was {name} macht',
+      details: 'Details',
+      packageLabel: 'Paket',
+      inTerminal: 'Im Terminal',
+      refused: '{name} ließ sich nicht {state}.',
+      refusedDiagnostic: '{name} ließ sich nicht {state}.{diagnostic}',
+      overridden: 'Deine eigenen Einstellungen entscheiden das für {name}. Suche nach seinem Eintrag in cordis.patch.yml.',
+      restartRequired: 'Gespeichert. Starte bundsh neu, um {name} zu {state}.',
+    }
+    const ru = {
+      toggleSwitchLabel: 'Включить или выключить {name}',
+      didNotStart: '{name} не запустился: {diagnostic}',
+      statusOn: 'Включён',
+      statusOff: 'Выключен',
+      switching: 'Переключение…',
+      turnOn: 'Включить',
+      turnOff: 'Выключить',
+      turnAria: '{state} {name}',
+      stateOn: 'включить',
+      stateOff: 'выключить',
+      previewAlt: 'Что делает {name}',
+      details: 'Подробности',
+      packageLabel: 'Пакет',
+      inTerminal: 'В терминале',
+      refused: 'Не удалось {state} {name}.',
+      refusedDiagnostic: 'Не удалось {state} {name}.{diagnostic}',
+      overridden: 'Это для {name} решают ваши собственные настройки. Найдите его запись в cordis.patch.yml.',
+      restartRequired: 'Сохранено. Перезапустите bundsh, чтобы {state} {name}.',
+    }
+    const pt = {
+      toggleSwitchLabel: 'Ativar ou desativar {name}',
+      didNotStart: '{name} não foi iniciado: {diagnostic}',
+      statusOn: 'Ativo',
+      statusOff: 'Inativo',
+      switching: 'Alterando…',
+      turnOn: 'Ativar',
+      turnOff: 'Desativar',
+      turnAria: '{state} {name}',
+      stateOn: 'ativar',
+      stateOff: 'desativar',
+      previewAlt: 'O que {name} faz',
+      details: 'Detalhes',
+      packageLabel: 'Pacote',
+      inTerminal: 'Em um terminal',
+      refused: 'Não foi possível {state} {name}.',
+      refusedDiagnostic: 'Não foi possível {state} {name}.{diagnostic}',
+      overridden: 'Suas próprias configurações decidem isso para {name}. Procure a entrada dele em cordis.patch.yml.',
+      restartRequired: 'Salvo. Reinicie o bundsh para {state} {name}.',
+    }
+
+    /** The languages we ship, English last, so a lookup can fall back to it. */
+    const DICTS = { zh, ja, es, fr, de, ru, pt, en }
 
     /** `{name}` placeholders, without expanding `$&` and friends in a value. */
     function fill(text, params) {
@@ -102,9 +185,8 @@ window.__ModuleLoader__.load({
     /** English by default, or the browser's language when we ship it. Without the host's locale service. */
     function browserT(key, params) {
       const language = typeof navigator === 'undefined' ? undefined : navigator.language
-      const id = (language ?? 'en').toLowerCase()
-      const dicts = id.startsWith('zh') ? zh : id.startsWith('ja') ? ja : id.startsWith('es') ? es : en
-      return fill(dicts[key] ?? key, params)
+      const base = (language ?? 'en').toLowerCase().split('-')[0] ?? 'en'
+      return fill((DICTS[base] ?? en)[key] ?? key, params)
     }
 
     /** With the host's locale service, `t` follows the Language setting live. Registered once. */
@@ -113,7 +195,7 @@ window.__ModuleLoader__.load({
       const service = ctx.locale
       if (service === undefined || typeof service.register !== 'function') return browserT
       if (!registered) {
-        service.register(NS, { zh, en, ja, es })
+        service.register(NS, DICTS)
         registered = true
       }
       const host = service.bind(NS)

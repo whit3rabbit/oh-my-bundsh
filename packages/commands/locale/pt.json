@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Comandos slash",
+    "description": "Digite /init para o agente escrever um AGENTS.md para seu projeto. Digite /undo para devolver os arquivos como eram antes de um turno e /redo para trazer as mudanças de volta."
+  }
+}

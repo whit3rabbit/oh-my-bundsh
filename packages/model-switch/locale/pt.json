@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Modelo por tarefa",
+    "description": "Permite escolher um modelo para o chat e outros para o planejamento, os subagentes e tarefas pequenas como títulos. Configure nos ajustes. Se você não escolher nada, nada muda."
+  }
+}

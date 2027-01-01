@@ -48,17 +48,29 @@ export function purgeable(home: string): string[] {
     zh: `${home} 包含你的主目录。没有删除任何内容`,
     ja: `${home} はあなたのホームディレクトリを含んでいます。何も削除していません`,
     es: `${home} contiene tu directorio personal. No se ha borrado nada`,
+    fr: `${home} contient votre répertoire personnel. Rien n’a été supprimé`,
+    de: `${home} enthält dein Home-Verzeichnis. Nichts wurde gelöscht`,
+    ru: `${home} содержит ваш домашний каталог. Ничего не удалено`,
+    pt: `${home} contém seu diretório pessoal. Nada foi apagado`,
   }))
   if (!existsSync(join(profileDir(home), 'package.json'))) throw new Error(t(`${home} does not look like a bundsh directory. Nothing was deleted`, {
     zh: `${home} 看起来不是 bundsh 的目录。没有删除任何内容`,
     ja: `${home} は bundsh のディレクトリのようには見えません。何も削除していません`,
     es: `${home} no parece un directorio de bundsh. No se ha borrado nada`,
+    fr: `${home} ne ressemble pas à un répertoire de bundsh. Rien n’a été supprimé`,
+    de: `${home} sieht nicht nach einem bundsh-Verzeichnis aus. Nichts wurde gelöscht`,
+    ru: `${home} не похож на каталог bundsh. Ничего не удалено`,
+    pt: `${home} não parece um diretório do bundsh. Nada foi apagado`,
   }))
   const entries = readdirSync(home).sort()
   if (entries.includes('.git')) throw new Error(t(`${home} is a Git repository. Nothing was deleted. Delete it yourself if you want to`, {
     zh: `${home} 是一个 Git 仓库。没有删除任何内容。想删就自己动手`,
     ja: `${home} は Git リポジトリです。何も削除していません。削除したければ手動で行ってください`,
     es: `${home} es un repositorio Git. No se ha borrado nada. Bórralo tú si quieres`,
+    fr: `${home} est un dépôt Git. Rien n’a été supprimé. Supprimez-le vous-même si vous le voulez`,
+    de: `${home} ist ein Git-Repository. Nichts wurde gelöscht. Wenn du willst, lösche es selbst`,
+    ru: `${home} — это репозиторий Git. Ничего не удалено. Если хотите, удалите его сами`,
+    pt: `${home} é um repositório Git. Nada foi apagado. Apague-o você mesmo se quiser`,
   }))
   return entries
 }

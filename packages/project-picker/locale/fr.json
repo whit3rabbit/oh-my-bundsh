@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Sélecteur de projet",
+    "description": "Choisissez dans la ligne au-dessus de la zone de message où travaille une nouvelle session : un projet, l’une de ses branches, un worktree Git qui lui est propre, ou aucun projet."
+  }
+}

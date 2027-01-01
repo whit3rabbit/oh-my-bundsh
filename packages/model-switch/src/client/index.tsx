@@ -14,7 +14,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-ui-slots'
 import { MODEL_SWITCH_NS, type ModelSelectionConfig } from '../shared.ts'
 import { ConfigStore, type ConfigSettingsRemote } from './config-store.ts'
-import { en, zh, ja, es, type LocaleKey } from './locales.ts'
+import { en, zh, ja, es, fr, de, ru, pt, type LocaleKey } from './locales.ts'
 import type { ModelCatalogAccess, ModelCatalogLike } from './ModelPicker.tsx'
 import {
   PlanReviewComposer,
@@ -68,7 +68,7 @@ export const inject = [
 ]
 
 export function apply(ctx: Context): void {
-  ctx.effect(() => ctx.locale.register(MODEL_SWITCH_NS, { zh, en, ja, es }), 'bundsh-model-switch: dictionaries')
+  ctx.effect(() => ctx.locale.register(MODEL_SWITCH_NS, { zh, en, ja, es, fr, de, ru, pt }), 'bundsh-model-switch: dictionaries')
 
   const t = ctx.locale.bind(MODEL_SWITCH_NS) as (key: LocaleKey) => string
   const sessions = ctx.sessions as unknown as SessionsHost

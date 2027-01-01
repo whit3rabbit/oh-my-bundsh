@@ -72,17 +72,29 @@ export function browserProgramLines(found: string | null = findInstalledBrowser(
       zh: '它使用的 Chromium 内核浏览器需要你自己安装：',
       ja: '自分でインストールする Chromium 系ブラウザを使います：',
       es: 'Usa un navegador basado en Chromium que tú mismo instalas:',
+      fr: 'Il utilise un navigateur à base de Chromium que vous installez vous-même :',
+      de: 'Er benutzt einen Chromium-basierten Browser, den du selbst installierst:',
+      ru: 'Он использует браузер на основе Chromium, который вы устанавливаете сами:',
+      pt: 'Ele usa um navegador baseado em Chromium que você mesmo instala:',
     }),
     found !== null
       ? t(`  browser  found (${found})`, {
         zh: `  browser  已找到（${found}）`,
         ja: `  browser  見つかりました（${found}）`,
         es: `  browser  encontrado (${found})`,
+        fr: `  browser  trouvé (${found})`,
+        de: `  browser  gefunden (${found})`,
+        ru: `  browser  найден (${found})`,
+        pt: `  browser  encontrado (${found})`,
       })
       : t('  browser  not found. Install Chrome, Edge, Brave or Chromium, or set the path of one in Plugins > Browser > Settings', {
         zh: '  browser  未找到。请安装 Chrome、Edge、Brave 或 Chromium，或在插件 > Browser > 设置中填入它的路径',
         ja: '  browser  見つかりません。Chrome、Edge、Brave、Chromium のいずれかをインストールするか、プラグイン > Browser > 設定でパスを指定してください',
         es: '  browser  no encontrado. Instala Chrome, Edge, Brave o Chromium, o pon la ruta de uno en Plugins > Browser > Ajustes',
+        fr: '  browser  introuvable. Installez Chrome, Edge, Brave ou Chromium, ou indiquez le chemin de l’un dans Plugins > Browser > Réglages',
+        de: '  browser  nicht gefunden. Installiere Chrome, Edge, Brave oder Chromium, oder setze den Pfad eines davon in Plugins > Browser > Einstellungen',
+        ru: '  browser  не найден. Установите Chrome, Edge, Brave или Chromium или укажите путь к одному из них в Plugins > Browser > Настройки',
+        pt: '  browser  não encontrado. Instale Chrome, Edge, Brave ou Chromium, ou defina o caminho de um deles em Plugins > Browser > Configurações',
       }),
   ]
 }
@@ -96,16 +108,28 @@ export function programLines(programs: readonly Program[], has = installed): str
       zh: '它使用的程序需要你自己安装：',
       ja: '自分でインストールするプログラムを使います：',
       es: 'Usa programas que tú mismo instalas:',
+      fr: 'Il utilise des programmes que vous installez vous-même :',
+      de: 'Er benutzt Programme, die du selbst installierst:',
+      ru: 'Он использует программы, которые вы устанавливаете сами:',
+      pt: 'Ele usa programas que você mesmo instala:',
     }),
     t('found', {
       zh: '已找到',
       ja: '見つかりました',
       es: 'encontrado',
+      fr: 'trouvé',
+      de: 'gefunden',
+      ru: 'найден',
+      pt: 'encontrado',
     }),
     t('not found, see', {
       zh: '未找到，见',
       ja: '見つかりません。次を参照：',
       es: 'no encontrado, ver',
+      fr: 'introuvable, voir',
+      de: 'nicht gefunden, siehe',
+      ru: 'не найден, см.',
+      pt: 'não encontrado, ver',
     }),
   ]
   return [head, ...programs.map(({ command, purpose, page }) =>

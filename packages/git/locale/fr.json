@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Git et forges",
+    "description": "Ajoute Réglages > Git pour l'identité, les profils de dossiers, les clés SSH, les jetons et les worktrees Git, et pour suivre les pull requests et merge requests de GitHub, GitLab et Gitea."
+  }
+}

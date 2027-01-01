@@ -1,13 +1,14 @@
 /**
  * The launcher's own words: English by default, and Simplified Chinese,
- * Japanese or Spanish when the system says so, or when BUNDSH_LANG names one.
- * The engine's output has the Language setting of the Web UI; these are only
- * the lines around it, and the ones of the plugin commands. One message holds
- * all its wordings side by side at the place that prints it, so a reader of
- * the source sees them together.
+ * Japanese, Spanish, French, German, Russian or Portuguese when the system
+ * says so, or when BUNDSH_LANG names one. The engine's output has the
+ * Language setting of the Web UI; these are only the lines around it, and
+ * the ones of the plugin commands. One message holds all its wordings side
+ * by side at the place that prints it, so a reader of the source sees them
+ * together.
  */
 
-const OTHERS = ['zh', 'ja', 'es'] as const
+const OTHERS = ['zh', 'ja', 'es', 'fr', 'de', 'ru', 'pt'] as const
 
 type Other = (typeof OTHERS)[number]
 

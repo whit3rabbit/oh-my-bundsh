@@ -1,10 +1,10 @@
 /**
- * UI copy for `@bundsh/notify`: zh first, then en typed to its keys, then ja
- * and es with the same keys. The client apply registers all four into the
- * host's locale service (`ctx.locale`), so the Language setting switches the
- * rows live. Without the service — the tests, standalone compositions —
- * `t()` reads the browser language, English by default. A key a language lacks
- * falls back to English, like the host's own chain.
+ * UI copy for `@bundsh/notify`: zh first, then en typed to its keys, then ja,
+ * es, fr, de, ru and pt with the same keys. The client apply registers all
+ * eight into the host's locale service (`ctx.locale`), so the Language setting
+ * switches the rows live. Without the service — the tests, standalone
+ * compositions — `t()` reads the browser language, English by default. A key a
+ * language lacks falls back to English, like the host's own chain.
  */
 
 export const NS = 'bundsh-notify'
@@ -51,6 +51,62 @@ export const es: Record<Key, string> = {
   obstacleDenied: 'Bloqueadas para esta dirección. Permite las notificaciones en los ajustes de tu navegador y recarga.',
 }
 
+export const fr: Record<Key, string> = {
+  titleSwitch: 'Notifications système',
+  description: 'Prévient par le système quand une session se termine, échoue ou a besoin de vous pendant que vous regardez autre chose. Montre son titre. Pour ce navigateur, tant que cette page est ouverte.',
+  soundTitle: 'Son de notification',
+  notAllowed: 'Votre navigateur ne l\u2019a pas permis.',
+  proofTitle: 'Les notifications sont activées',
+  proofBody: 'Vous aurez des nouvelles de vos sessions ici.',
+  cannotShow: 'Ce navigateur ne peut pas les afficher depuis une page.',
+  bodyFallback: 'Une session',
+  obstacleInsecure: 'Votre navigateur ne le permet que sur localhost ou en HTTPS.',
+  obstacleUnsupported: 'Cette fenêtre ne peut pas afficher de notifications. Utilisez bundsh dans un navigateur pour en avoir.',
+  obstacleDenied: 'Bloquées pour cette adresse. Autorisez les notifications dans les réglages de votre navigateur, puis rechargez.',
+}
+
+export const de: Record<Key, string> = {
+  titleSwitch: 'Systembenachrichtigungen',
+  description: 'Wenn eine Sitzung endet, fehlschlägt oder dich braucht, während du etwas anderes ansiehst. Zeigt ihren Titel. Für diesen Browser, solange diese Seite offen ist.',
+  soundTitle: 'Benachrichtigungston',
+  notAllowed: 'Dein Browser hat es nicht erlaubt.',
+  proofTitle: 'Benachrichtigungen sind an',
+  proofBody: 'Hier melden sich deine Sitzungen.',
+  cannotShow: 'Dieser Browser kann sie nicht von einer Seite zeigen.',
+  bodyFallback: 'Eine Sitzung',
+  obstacleInsecure: 'Dein Browser erlaubt das nur auf localhost oder über HTTPS.',
+  obstacleUnsupported: 'Dieses Fenster kann keine Benachrichtigungen zeigen. Nutze bundsh dafür in einem Browser.',
+  obstacleDenied: 'Für diese Adresse blockiert. Erlaube Benachrichtigungen in den Einstellungen deines Browsers und lade neu.',
+}
+
+export const ru: Record<Key, string> = {
+  titleSwitch: 'Системные уведомления',
+  description: 'Сообщает через систему, когда сессия завершается, падает или нуждается в вас, пока вы смотрите на другое. Показывает её название. Только для этого браузера, пока эта страница открыта.',
+  soundTitle: 'Звук уведомлений',
+  notAllowed: 'Ваш браузер этого не разрешил.',
+  proofTitle: 'Уведомления включены',
+  proofBody: 'Здесь ваши сессии дадут о себе знать.',
+  cannotShow: 'Этот браузер не может показать их со страницы.',
+  bodyFallback: 'Сессия',
+  obstacleInsecure: 'Ваш браузер разрешает это только на localhost или через HTTPS.',
+  obstacleUnsupported: 'Это окно не может показывать уведомления. Для них используйте bundsh в браузере.',
+  obstacleDenied: 'Заблокировано для этого адреса. Разрешите уведомления в настройках браузера и перезагрузите страницу.',
+}
+
+export const pt: Record<Key, string> = {
+  titleSwitch: 'Notificações do sistema',
+  description: 'Avisa pelo sistema quando uma sessão termina, falha ou precisa de você enquanto você olha para outra coisa. Mostra o título dela. Para este navegador, enquanto esta página estiver aberta.',
+  soundTitle: 'Som de notificação',
+  notAllowed: 'Seu navegador não permitiu.',
+  proofTitle: 'As notificações estão ativadas',
+  proofBody: 'Você terá notícias das suas sessões aqui.',
+  cannotShow: 'Este navegador não pode mostrá-las a partir de uma página.',
+  bodyFallback: 'Uma sessão',
+  obstacleInsecure: 'Seu navegador só permite isso no localhost ou por HTTPS.',
+  obstacleUnsupported: 'Esta janela não pode mostrar notificações. Use o bundsh em um navegador para tê-las.',
+  obstacleDenied: 'Bloqueadas para este endereço. Permita as notificações nas configurações do seu navegador e recarregue.',
+}
+
 export type Key = keyof typeof zh
 
 export const en: Record<Key, string> = {
@@ -86,10 +142,12 @@ function activeLanguage(): string {
   return (language ?? 'en').toLowerCase()
 }
 
+const DICTS: Record<string, Record<Key, string>> = { zh, ja, es, fr, de, ru, pt, en }
+
 function fallback(key: Key, params?: Record<string, string | number>): string {
   const id = activeLanguage()
-  const dict = id.startsWith('zh') ? zh : id.startsWith('ja') ? ja : id.startsWith('es') ? es : en
-  return fill(dict[key] ?? key, params)
+  const base = id.split('-')[0] ?? 'en'
+  return fill((DICTS[base] ?? en)[key] ?? key, params)
 }
 
 /**
@@ -103,7 +161,7 @@ export function localeOf(ctx: {
 }): (key: Key, params?: Record<string, string | number>) => string {
   const service = ctx.locale
   if (service === undefined) return fallback
-  ctx.effect?.(() => service.register(NS, { zh, en, ja, es }), `${NS}: locale`)
+  ctx.effect?.(() => service.register(NS, DICTS), `${NS}: locale`)
   const host = service.bind(NS)
   return (key, params) => fill(host(key, params), params)
 }

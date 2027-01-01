@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tool-Kompatibilität",
+    "description": "Manche Modelle lehnen eine ganze Anfrage ab, weil ein Tool so beschrieben ist. Dies schreibt die Beschreibung um, damit Tools mit Kimi, Gemini, OpenAI und lokalen Modellen funktionieren."
+  }
+}

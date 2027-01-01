@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "SSL-Inspektion",
+    "description": "Ein Proxy auf diesem Rechner, der zeigt, was andere Programme über HTTPS senden, etwa MCP-Server, Befehle und Browser. Du kannst eine Anfrage pausieren, sie ändern oder sie verwerfen. Er öffnet nichts, bis du den Proxy einschaltest."
+  }
+}

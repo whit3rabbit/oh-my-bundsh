@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Lire avant d’éditer",
+    "description": "Empêche l’agent d’écraser un fichier qu’il n’a pas lu, ou que vous avez modifié depuis. L’agent lit le fichier et essaie à nouveau, vous n’avez donc rien à faire."
+  }
+}
