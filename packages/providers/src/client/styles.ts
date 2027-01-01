@@ -44,6 +44,8 @@ const CSS = `
 .bpv-refresh{padding-bottom:6px}
 .bpv-card-top{display:flex;align-items:center;gap:9px;min-width:0}
 .bpv-icon{width:28px;height:28px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-3,rgba(128,128,128,0.12))}
+body:not([data-ds-dark-theme]) .bpv-icon[data-tone=light]{background:#1f2937}
+body[data-ds-dark-theme] .bpv-icon[data-tone=dark]{background:#f3f4f6}
 .bpv-icon-img{width:19px;height:19px;object-fit:contain;display:block}
 .bpv-icon-fallback{font-size:11px;font-weight:700;letter-spacing:0.02em;line-height:1}
 .bpv-card-title-wrap{display:flex;flex-direction:column;min-width:0;flex:1}
