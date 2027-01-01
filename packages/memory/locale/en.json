@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Memory",
+    "description": "Lets the agent keep short notes between sessions, for one project or for all. You see each one below the answer that saved it, and can change or delete it. They are files in your own folder, never in the repository."
+  }
+}

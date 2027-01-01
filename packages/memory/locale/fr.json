@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Mémoire",
+    "description": "Permet à l’agent de garder de courtes notes entre les sessions, pour un projet ou pour tous. Chacune s’affiche sous la réponse qui l’a enregistrée, et peut être modifiée ou supprimée. Elles restent dans votre dossier, jamais dans le dépôt."
+  }
+}

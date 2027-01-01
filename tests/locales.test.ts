@@ -113,11 +113,13 @@ describe.each(tables)('%s', (name, { en, ...others }) => {
 test.each(['en', ...LANGUAGES] as const)('the answers of each question differ: %s', (language) => {
   const of = (name: string): Table => (tables.find(([entry]) => entry === name) as [string, Tables])[1][language]
   const market = of('marketplace/src/locales.ts')
+  const memory = of('memory/src/locales.ts')
   const rewind = of('commands/src/rewind/locales.ts')
   for (const [table, keys] of [
     [market, ['projectAll', 'projectOnlyServers', 'projectOnlyHooks', 'projectNone', 'projectLater']],
     [market, ['installAll', 'installText', 'installCancel']],
     [market, ['skillDeleteYes', 'skillDeleteNo']],
+    [memory, ['deleteOne', 'deleteMany', 'cancel']],
     [rewind, ['undoOne', 'undoMany', 'cancel']],
     [rewind, ['redoOne', 'redoMany', 'cancel']],
   ] as const) expect(new Set(keys.map(key => table[key])).size).toBe(keys.length)
@@ -139,7 +141,7 @@ test('the messages of the launcher hold the same values in every language', () =
 })
 
 /** The engine half writes these sentences in English, and the page finds their translation by that text. */
-test.each([['auto', /^host\./u], ['git', /^host\./u], ['mcp', /^host[A-Z]/u], ['router', /^host\./u]] as const)('%s: the page knows the sentences as the engine half writes them', (name, prefix) => {
+test.each([['auto', /^host\./u], ['git', /^host\./u], ['mcp', /^host[A-Z]/u], ['memory', /^host\./u], ['router', /^host\./u]] as const)('%s: the page knows the sentences as the engine half writes them', (name, prefix) => {
   const root = join(packages, name, 'src')
   const source = [...new Bun.Glob('**/*.ts').scanSync(root)].filter(file => !file.endsWith('locales.ts') && !file.endsWith('host-text.ts'))
     .map(file => readFileSync(join(root, file), 'utf8')).join('\n').replaceAll("\\'", "'").replaceAll('\\$', '$')

@@ -6,6 +6,7 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ### Added
 
+- **Memory**: the agent saves short notes by itself, and later sessions start with a list of them, for one project or for all. Each one shows below the answer that saved it, where you can change or delete it. After a session has been quiet for two minutes, a model looks once more for what was missed, which costs tokens. Notes are files in `~/.bundsh/memory`, never in your repository. See them under **Settings > Memory** or with `/memory`. It is on by default, and `/memory off` turns it off for a project. [How it works](packages/memory/README.md)
 - **Speech**: press the microphone beside **Send** and speak instead of typing. **Transcribe a file** in the **+** menu turns audio and video into text, and the agent can read such files in your workspace with its new tool `transcribe`. All of it runs on your computer. English, Russian, Ukrainian and Chinese are included, and others are a download under **Settings > Speech**. The download of bundsh grows by 71 MB for this, once: later versions bring the same files only when they change. [How it works, and its limits](packages/speech/README.md)
 - **Edit and send again** in **SSL inspection**: change a request that a program sent and send it yourself, as often as you like. Keys stay masked on the page and go out as the program sent them. [How it works](packages/ssl-inspection/README.md#send-a-request-again)
 - **Pause answers** in **SSL inspection**: change the status, headers or body of what a server answers before the program gets it, for example to try out an error. [How it works](packages/ssl-inspection/README.md#answers)
@@ -16,13 +17,18 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - **SSL inspection** starts with one click: **Turn on and copy** turns the proxy on and copies one line for your terminal. **Setup** has a whole command for Chrome, with an empty profile of its own. The page opens where a request waits for you, and what you typed there stays when you look at another tab
 - **Requests** in **SSL inspection** is a table with the path, type and size of each request, and the details beside it. Filter it by words, method and result, over all 1,000 requests instead of the latest 300, and copy a request as a curl command. **Pause** lists everything that waits, not only the oldest
 - The line for your terminal starts with a space, so that fish, and bash and zsh if you set them up for it, leave the proxy's password out of their history. [More about that](packages/ssl-inspection/README.md#use-it)
+- A summary of a long conversation keeps more: the agent's open tasks and the names of the skills it had loaded. The summary model is asked for commands that worked, approaches that failed, and your language. [What stays](packages/compact/README.md#what-stays)
+- Text in a file or on a web page can no longer pass as your words in such a summary, and the summary model is told not to follow it
+- **Session info** counts the tokens and cost of summaries. Its figures for earlier sessions can rise
 
 ### Fixed
 
 - The proxy of **SSL inspection** keeps its port when you turn it off and on, and after a restart if you saved the certificate. Until now it took another one each time, and programs that were set up could not reach it
 - Changing that port to one that another program uses no longer stops the proxy
 - A request that you dropped can be opened under **Requests**, and **Copy** says when the browser does not allow it
-
+- After a summary, the agent was never told how to read the original messages in Agent Mode, which is the default. A tool result that was cut did not name its original either
+- A short error of the provider, such as a rate limit, no longer makes a summary fail at once. Three such failures paused automatic summaries
+- A summary that the output limit cut off is asked for again, shorter, instead of failing
 
 ## [0.0.8] - 2027-01-01
 

@@ -1,0 +1,96 @@
+{
+  "name": "@bundsh/memory",
+  "version": "0.0.1",
+  "description": "Notes that the agent keeps between sessions, for a project or for all of them",
+  "icon": "./icon.svg",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/whit3rabbit/oh-my-bundsh.git",
+    "directory": "packages/memory"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "icon.svg",
+    "preview.svg",
+    "locale",
+    "src",
+    "lib"
+  ],
+  "engines": {
+    "bun": ">=1.5.0",
+    "dsh": "^0.4.1-alpha.1"
+  },
+  "dsh": {
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-client-ui-primitives",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ],
+      "platform": "web"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.3.1-alpha.1",
+    "@deepseek-ai/dsh-agent": "^0.4.1-alpha.1",
+    "@deepseek-ai/dsh-atomic-write": "^0.4.1-alpha.1",
+    "@deepseek-ai/dsh-auxiliary-model": "^0.4.1-alpha.1",
+    "@deepseek-ai/dsh-commands": "^0.4.1-alpha.1",
+    "@deepseek-ai/dsh-llm": "^0.4.1-alpha.1",
+    "@deepseek-ai/dsh-session": "^0.4.1-alpha.1",
+    "@deepseek-ai/dsh-tools": "^0.4.1-alpha.1",
+    "@deepseek-ai/dsh-user-questions": "^0.4.1-alpha.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-agent": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-atomic-write": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-auxiliary-model": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-commands": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-llm": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-session": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-user-questions": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.3.1-alpha.1",
+    "@deepseek-ai/dsh-agent": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-atomic-write": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-auxiliary-model": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-commands": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-llm": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-session": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-tools": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-user-questions": "0.4.1-alpha.1"
+  }
+}
