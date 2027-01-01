@@ -1,0 +1,14 @@
+Create a clean 2D game sprite animation sheet in wide 2:1 aspect ratio containing exactly 8 poses arranged in 2 rows x 4 columns, read left to right, top row first.
+
+Image 1 is the exact character identity and art reference: a cute chubby cream-white woolly flaming baby goat mascot facing RIGHT standing on all four hooves, with smooth plump cream-white wool coat, clean dark maroon-brown outline, smooth cel shading, two curved golden-amber striated horns, floppy coral-lined goat ears, big glossy dark warm-tinted eyes, rosy cheeks, cute pale snout with tiny dark nose and happy smile, tiny chin goatee, solid fully opaque cel-shaded crimson/orange/gold flame crest and sweeping flame mane, festive crimson-red ribbon collar with gold trim and round golden bell on its chest, perky flaming tail behind it on the left, and four dark-brown hooves with solid outlined flame cuffs. Keep the exact same character design, proportions, colours, outline weight, and smooth HD 2D illustrated game-art style in every single frame (no pixel art, no 3D render look).
+
+Image 2 is a scale-and-root template made from the same accepted character. Keep Image 2's 2 rows x 4 columns cell locations, camera distance, anatomical scale, root position, and generous empty green margins around every character. Change only the pose inside each cell. Never zoom or resize any pose to fill its cell.
+
+Action — 8-frame looping movement cycle in place, clearly FACING RIGHT in every frame: energetic four-legged flaming goat trot/prance cycle in place facing RIGHT — clearly alternating NEAR and FAR hooves (front and hind pairs swapping cleanly between halves 1-4 and 5-8), proud bouncy head motion, golden bell swaying, solid outlined cel-shaded flame mane and flame tail flickering rhythmically behind.
+Read phases left-to-right, top row (Cells 1-4) then bottom row (Cells 5-8), ensuring a smooth continuous loop back to Cell 1. Keep constant body size and feet/body on a shared baseline.
+
+Strict constraints:
+- Solid flat pure green #00FF00 background everywhere outside the 8 characters.
+- Nothing touching or crossing any cell edge; generous empty green space between every character.
+- NO grid lines, NO borders, NO dividing lines, NO frames, NO shadows, NO ground lines, NO laptop, NO computer, NO keyboard, NO desk, NO props, NO signs, NO paper, NO exclamation marks, NO question marks, NO red X icons, NO stars, NO sparkles, NO bubbles, NO extra floating fireballs, NO smoke wisps, NO translucent glow, NO soft aura, NO detached sparks, NO speed lines, NO motion trails, NO sweat drops, NO tears, NO speech bubbles, NO particles, NO text, NO numbers, NO labels, NO watermark.
+- Fully opaque solid pixels for the entire character in every frame.

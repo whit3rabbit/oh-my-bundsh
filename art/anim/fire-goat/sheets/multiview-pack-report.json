@@ -1,0 +1,28 @@
+{
+  "pet": "fire-goat",
+  "webp": "art/anim/fire-goat/sheets/fire-goat-hd-multiview-q85.webp",
+  "zip": "art/anim/fire-goat/sheets/fire-goat-hd-multiview.zip",
+  "bytes": 554536,
+  "kb": 541.5,
+  "zip_kb": 540.5,
+  "size": [
+    1536,
+    1872
+  ],
+  "min_sampled_filled": 649,
+  "empty_above": 0.2115,
+  "side_scale": 1.1095,
+  "front_scale": 1.1361,
+  "matched_height_px": 142.0,
+  "proc_qa": {
+    "front-idle": "ok",
+    "front-waving": "ok",
+    "front-waiting": "ok",
+    "front-review": "ok",
+    "running-right": "ok",
+    "jumping": "ok",
+    "failed": "ok",
+    "running": "ok"
+  },
+  "spill_warnings": {}
+}

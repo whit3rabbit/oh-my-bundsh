@@ -1,0 +1,184 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "created": "2026-12-31T17:27:52.821Z",
+  "name": "pinch",
+  "subject": "a cute chubby red crab pet, full body",
+  "identity_recap": "cute chubby red crab pet, full body (drawn as a cute compact 2D desktop pet mascot (about two heads tall, wide rounded crab body): bright crimson-red glossy crab shell with a clean dark red-brown outline, two upright dark eye stalks rising from the top of its head with bright little eyes, a wide cheerful cream-white mouth grin across its face, two cute chunky red pincer claws held ready at its sides and short stubby red crab legs underneath)",
+  "facing": "right",
+  "view": "side view (profile to three-quarter)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      134,
+      138,
+      890,
+      926
+    ],
+    "anchor": [
+      500.5,
+      926.0
+    ],
+    "opaque_area_px": 396565,
+    "width_limited": false
+  },
+  "key": "#00FF00",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "722e1f383dba093edcc49c3cb081eccf31f11cf8cd0db1414ed380f80c9bd7c8",
+      "bytes": 415384,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "24296d7432d5504927c0e042f8ed82b5a2fc62fcd2a8c6e3495fc25578d977ac",
+      "bytes": 474808,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "5c300957873cdae7af54398dd7ddf602fdfb18336b157e58ee502c3bf866dd8b",
+      "bytes": 1241907,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "47da0ce9ede3dc6cf6092233bd0159286a61a4d0aa74ea9c07b2f0e064002ea9",
+      "bytes": 2718
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "126021e2239a35e4cb6707a62ac575a089a0a784cb01b22d77caf2bcc603e013",
+      "bytes": 2230
+    }
+  },
+  "references": [
+    {
+      "role": "identity",
+      "path": "../../refs/pinch.png",
+      "sha256": "1cfdf6ef0689d0d719ce377f1b4edbf653699d7fc103bee7dd6cdd2bb26ff0de",
+      "bytes": 2311,
+      "what": "the original tiny pixel-art sprite of this exact cute 2D pet character (used strictly as a colour, species and character-design reference)"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      202,
+      169,
+      1053,
+      1056
+    ],
+    "crop_box": [
+      196,
+      163,
+      1059,
+      1062
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.8883878241262683,
+    "offset": [
+      -45.46335963923332,
+      -12.13754227733935
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 2381,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      0,
+      255,
+      0
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "edit",
+    "run": "../pinch-edit1",
+    "take": 1,
+    "source_name": "generated.png",
+    "source_sha256": "5c300957873cdae7af54398dd7ddf602fdfb18336b157e58ee502c3bf866dd8b",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "5c300957873cdae7af54398dd7ddf602fdfb18336b157e58ee502c3bf866dd8b",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": true
+    },
+    "media_cli_source": "sibling",
+    "edit": {
+      "from": {
+        "path": "../pinch-gen/takes/take-01/generated.png",
+        "sha256": "9ae0731aab5c78d85d419519a28601f4e4b33078014f3c751e3263ba874c63b7"
+      },
+      "change": "replace the two tall flat dark pillars and side-mounted rectangular eye blocks on top of its head with two cute, smooth, slightly tapered dark red-brown crab eye stalks topped with round glossy white eyeballs with large dark pupils and tiny white shine dots, clearly looking to the right"
+    }
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        4.0,
+        247.0,
+        5.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.6793959489124435,
+      "distance_from_declared": 10.25
+    },
+    "quality": "soft",
+    "interior_despill": true,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.008828681907550805,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 504039
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}

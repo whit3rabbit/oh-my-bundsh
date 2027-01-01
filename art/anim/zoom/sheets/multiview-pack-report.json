@@ -1,0 +1,28 @@
+{
+  "pet": "zoom",
+  "webp": "art/anim/zoom/sheets/zoom-hd-multiview-q85.webp",
+  "zip": "art/anim/zoom/sheets/zoom-hd-multiview.zip",
+  "bytes": 353230,
+  "kb": 345.0,
+  "zip_kb": 343.5,
+  "size": [
+    1536,
+    1872
+  ],
+  "min_sampled_filled": 417,
+  "empty_above": 0.2885,
+  "side_scale": 0.9441,
+  "front_scale": 1.0126,
+  "matched_height_px": 125.6,
+  "proc_qa": {
+    "front-idle": "ok",
+    "front-waving": "ok",
+    "front-waiting": "ok",
+    "front-review": "ok",
+    "running-right": "ok",
+    "jumping": "ok",
+    "failed": "ok",
+    "running": "ok"
+  },
+  "spill_warnings": {}
+}
