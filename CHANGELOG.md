@@ -4,6 +4,11 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 
 ## Unreleased
 
+### Fixed
+
+- **Settings > Providers**: the icons of Ollama, OpenAI, Anthropic, OpenRouter, Qwen and Kimi were white on white in light mode, and those of xAI, Cline and eight others black on dark gray in dark mode
+- Thinking effort: "Provider default" no longer covers the next step below the slider
+
 ## [0.0.8] - 2027-01-01
 
 Pull and merge requests of GitHub, GitLab and Gitea, an inbox for a bot of your team, a page for Git's own settings, much more in the Git tab, sign-ins with a subscription instead of an API key, more themes and backgrounds, a proxy that shows what other programs send, and the MCP servers of your other apps and projects. The engine is new, and sessions start in its Agent Mode.
