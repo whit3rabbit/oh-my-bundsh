@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Inspeção SSL",
-    "description": "Um proxy neste computador que mostra o que outros programas enviam por HTTPS, como servidores MCP, comandos e navegadores. Você pode pausar uma solicitação, mudá-la ou descartá-la. Ele não abre nada até que você ligue o proxy."
+    "description": "Um proxy neste computador que mostra o que outros programas enviam por HTTPS, como servidores MCP, comandos e navegadores. Você pode pausar uma solicitação, alterá-la ou descartá-la. Não inspeciona nada até que você ative o proxy."
   }
 }

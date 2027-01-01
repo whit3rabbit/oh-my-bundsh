@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Prompt système",
-    "description": "Affiche le texte avec lequel commence le prompt système, et permet de le changer dans les paramètres. Vous pouvez ajouter la date du jour et revenir au défaut à tout moment. Rien ne change tant que vous n'enregistrez pas de texte."
+    "title": "Invite système",
+    "description": "Affiche le texte par lequel commence l’invite système, et permet de le modifier dans les Paramètres. Vous pouvez ajouter la date du jour et revenir au texte par défaut à tout moment. Rien ne change tant que vous n’enregistrez pas de texte."
   }
 }

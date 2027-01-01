@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Info da sessão",
-    "description": "Mostra o que uma sessão fez e enviou: chamadas de modelo e ferramenta com seus tokens e erros, solicitações de bundsh, prompt do sistema e ferramentas em vigor, e os dados armazenados. Estatísticas dá os tokens e o tempo de cada resposta."
+    "description": "Mostra o que uma sessão fez e enviou: chamadas de modelo e ferramenta com tokens e erros, solicitações do bundsh, prompt do sistema, ferramentas em vigor e dados armazenados. A aba Estatísticas tem os tokens e o tempo de cada resposta."
   }
 }

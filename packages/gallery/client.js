@@ -84,10 +84,10 @@ window.__ModuleLoader__.load({
       previewAlt: 'Qué hace {name}',
       details: 'Detalles',
       packageLabel: 'Paquete',
-      inTerminal: 'En una terminal',
+      inTerminal: 'En un terminal',
       refused: 'No se pudo {state} {name}.',
       refusedDiagnostic: 'No se pudo {state} {name}.{diagnostic}',
-      overridden: 'Tu propia configuración decide esto para {name}. Busca su entrada en cordis.patch.yml.',
+      overridden: 'Tus propios ajustes deciden esto para {name}. Busca su entrada en cordis.patch.yml.',
       restartRequired: 'Guardado. Reinicia bundsh para {state} {name}.',
     }
     const fr = {
@@ -98,7 +98,7 @@ window.__ModuleLoader__.load({
       switching: 'Changement…',
       turnOn: 'Activer',
       turnOff: 'Désactiver',
-      turnAria: '{state} de {name}',
+      turnAria: '{name} : {state}',
       stateOn: 'activation',
       stateOff: 'désactivation',
       previewAlt: 'Ce que fait {name}',
@@ -107,8 +107,8 @@ window.__ModuleLoader__.load({
       inTerminal: 'Dans un terminal',
       refused: '{name} : {state} impossible.',
       refusedDiagnostic: '{name} : {state} impossible.{diagnostic}',
-      overridden: 'Ce sont vos propres réglages qui décident de cela pour {name}. Cherchez son entrée dans cordis.patch.yml.',
-      restartRequired: 'Enregistré. Redémarrez bundsh pour terminer la {state} de {name}.',
+      overridden: 'Ce sont vos propres paramètres qui décident de cela pour {name}. Cherchez son entrée dans cordis.patch.yml.',
+      restartRequired: 'Enregistré. Redémarrez bundsh pour terminer ({name} : {state}).',
     }
     const de = {
       toggleSwitchLabel: '{name} aktivieren oder deaktivieren',
@@ -147,14 +147,14 @@ window.__ModuleLoader__.load({
       inTerminal: 'В терминале',
       refused: 'Не удалось {state} {name}.',
       refusedDiagnostic: 'Не удалось {state} {name}.{diagnostic}',
-      overridden: 'Это для {name} решают ваши собственные настройки. Найдите его запись в cordis.patch.yml.',
+      overridden: 'Для {name} это решают ваши собственные настройки. Найдите его запись в cordis.patch.yml.',
       restartRequired: 'Сохранено. Перезапустите bundsh, чтобы {state} {name}.',
     }
     const pt = {
       toggleSwitchLabel: 'Ativar ou desativar {name}',
       didNotStart: '{name} não foi iniciado: {diagnostic}',
-      statusOn: 'Ativo',
-      statusOff: 'Inativo',
+      statusOn: 'Ativado',
+      statusOff: 'Desativado',
       switching: 'Alterando…',
       turnOn: 'Ativar',
       turnOff: 'Desativar',

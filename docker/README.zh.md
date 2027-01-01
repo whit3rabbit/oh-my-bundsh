@@ -19,7 +19,7 @@ bundsh 的每个版本也有自己的标签，例如 `0.0.8` 和 `0.0.8-browser`
 docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/dsh -v "$PWD:/workspace" followthewhit3rabbit/bundsh
 ```
 
-它会显示一个地址，形如 `http://localhost:3080/?token=...`。打开它，然后在**设置 > Providers** 中添加提供商。**任何拿到该地址的人都可以在容器中运行命令**，请不要告诉他人。令牌在每次启动时都会改变，用过令牌的浏览器会保持登录。
+它会显示一个地址，形如 `http://localhost:3080/?token=...`。打开它，然后在**设置 > 提供商**中添加提供商。**任何拿到该地址的人都可以在容器中运行命令**，请不要告诉他人。令牌在每次启动时都会改变，用过令牌的浏览器会保持登录。
 
 按 Ctrl+C 停止。你的数据会保留，再次运行同一条命令即可重新启动。如果要让它**在后台运行**，请把 `-it --rm` 换成 `-d --restart unless-stopped`。此时 Docker 只显示一个 ID，用 `docker logs bundsh` 查看地址。
 
@@ -78,7 +78,7 @@ docker exec bundsh bundsh plugin enable inbox
 
 ### GitHub、GitLab 和 Gitea
 
-镜像中包含 `gh`、`glab` 和 `gt`。在 bundsh 运行时登录你需要的那一个，然后在 [Git](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/packages/git/README.md) 插件的**设置 > Git** 中启用 **GitHub, GitLab & Gitea**：
+镜像中包含 `gh`、`glab` 和 `gt`。在 bundsh 运行时登录你需要的那一个，然后在 [Git](https://github.com/whit3rabbit/oh-my-bundsh/blob/main/packages/git/README.md) 插件的**设置 > Git** 中启用 **GitHub、GitLab 与 Gitea**：
 
 ```sh
 docker exec -it bundsh gh auth login
@@ -89,7 +89,7 @@ docker exec -it bundsh gt auth login
 开启后请刷新浏览器页面。如果要让 Git 本身也通过 HTTPS 使用该登录信息，还要运行 `docker exec bundsh gh auth setup-git`。
 
 - **登录信息是卷 `bundsh-home` 中的一个文件**，没有加密，因为容器中没有钥匙串。agent 可以读取它。请使用只能访问所需仓库的令牌，以限制 agent 能做的事。
-- **`GH_TOKEN`、`GITLAB_TOKEN` 或 `GITEA_TOKEN` 中的令牌在你允许之前不会被使用**，`gh`、`glab` 和 `gt` 也始终看不到这些变量。在**设置 > Git > Accounts & tokens** 中，**Import for** 会用它登录。对于 Gitea 以及 Inbox 中的读取，点击 **Allow env token** 就够了。`GITEA_TOKEN` 还需要 `GITEA_CLI_HOST`，即你的服务器名称。
+- **`GH_TOKEN`、`GITLAB_TOKEN` 或 `GITEA_TOKEN` 中的令牌在你允许之前不会被使用**，`gh`、`glab` 和 `gt` 也始终看不到这些变量。在**设置 > Git > 账号与令牌**中，**为 … 导入**按钮会用它登录。对于 Gitea 以及收件箱中的读取，点击**允许环境令牌**就够了。`GITEA_TOKEN` 还需要 `GITEA_CLI_HOST`，即你的服务器名称。
 
 ## 设置
 
@@ -146,9 +146,9 @@ USER dsh
 ## 限制
 
 - `bundsh desktop`、自动电脑操作和 Office 预览在这里不可用。
-- **新建 Git worktree 需要 Node.js**，而镜像中没有它。缺少它时，**New worktree**、agent 的 worktree 工具和 Inbox 中的 **Run…** 会失败，代码任务则改为直接处理你的文件。要使用它们，请[添加 `nodejs`](#add-your-own-tools)。
-- **No project** 会打开 `/workspace`，而不是空文件夹。
-- 容器外的程序无法通过 MCP 使用 Kanban 看板，也无法使用 SSL inspection 的代理。Openference 和 InfCode 的订阅登录不可用，因为提供商会把你的浏览器转到 `127.0.0.1`，而那不是容器。
+- **新建 Git worktree 需要 Node.js**，而镜像中没有它。缺少它时，**新建工作树**、agent 的 worktree 工具和收件箱中的 **运行…** 会失败，代码任务则改为直接处理你的文件。要使用它们，请[添加 `nodejs`](#add-your-own-tools)。
+- **无项目**会打开 `/workspace`，而不是空文件夹。
+- 容器外的程序无法通过 MCP 使用看板，也无法使用 SSL 检查的代理。Openference 和 InfCode 的订阅登录不可用，因为提供商会把你的浏览器转到 `127.0.0.1`，而那不是容器。
 - 镜像中的 Debian 软件包停留在构建时的版本，Git LFS、`gh`、`glab` 和 `gt` 也各只有一个版本。更新 bundsh 会带来更新的版本。
 
 ## 构建镜像

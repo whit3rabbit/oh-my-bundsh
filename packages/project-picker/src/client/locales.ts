@@ -34,12 +34,12 @@ export const fr: Record<Key, string> = {
   button: 'Aucun projet',
   hintIdle: 'Travaillez sans projet, dans un dossier vide.',
   hintActive: 'Cette session n\u2019appartient à aucun projet. Ses fichiers vont dans {path}.',
-  failed: 'Impossible de créer le dossier de travail : {reason}',
+  failed: 'Aucun dossier où travailler : {reason}',
 }
 
 export const de: Record<Key, string> = {
   button: 'Kein Projekt',
-  hintIdle: 'Arbeite ohne Projekt, in einem leeren Ordner.',
+  hintIdle: 'Ohne Projekt arbeiten, in einem leeren Ordner.',
   hintActive: 'Diese Sitzung gehört zu keinem Projekt. Ihre Dateien kommen nach {path}.',
   failed: 'Kein Ordner zum Arbeiten: {reason}',
 }
@@ -55,7 +55,7 @@ export const pt: Record<Key, string> = {
   button: 'Sem projeto',
   hintIdle: 'Trabalhe sem projeto, em uma pasta vazia.',
   hintActive: 'Esta sessão não pertence a nenhum projeto. Os arquivos dela vão para {path}.',
-  failed: 'Sem pasta onde trabalhar: {reason}',
+  failed: 'Não há pasta para trabalhar: {reason}',
 }
 
 export type Key = keyof typeof zh

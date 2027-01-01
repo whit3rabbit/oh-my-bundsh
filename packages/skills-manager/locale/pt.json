@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Habilidades",
-    "description": "Adiciona uma página onde você vê cada habilidade que o agente pode usar, liga ou desliga cada uma e cria ou importa as suas. Habilidades apagadas vão primeiro para uma lixeira."
+    "description": "Adiciona uma página onde você vê todas as habilidades que o agente pode usar, ativa ou desativa cada uma e cria ou importa as suas. Habilidades excluídas vão primeiro para uma lixeira."
   }
 }

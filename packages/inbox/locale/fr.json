@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Boîte de réception",
-    "description": "Montre les commentaires, incidents et demandes qui nomment un compte choisi, de dépôts choisis. Ne lit que pendant que sa page est ouverte, et un agent ne démarre que sur votre accord. Demande GitHub, GitLab et Gitea sous Paramètres > Git."
+    "description": "Montre les commentaires, tickets et demandes qui nomment un compte choisi, dans des dépôts choisis. Ne lit que lorsque sa page est ouverte ; un agent ne démarre que sur votre accord. Exige GitHub, GitLab et Gitea sous Paramètres > Git."
   }
 }

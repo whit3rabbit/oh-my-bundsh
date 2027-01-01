@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Lesen vor Schreiben",
-    "description": "Hindert den Agenten daran, eine Datei zu überschreiben, die er nicht gelesen hat oder die Sie seitdem geändert haben. Der Agent liest die Datei und versucht es erneut, Sie müssen also nichts tun."
+    "description": "Hindert den Agenten daran, eine Datei zu überschreiben, die er nicht gelesen hat oder die du seitdem geändert hast. Der Agent liest die Datei und versucht es erneut, du musst also nichts tun."
   }
 }

@@ -64,7 +64,7 @@ export function purgeable(home: string): string[] {
   }))
   const entries = readdirSync(home).sort()
   if (entries.includes('.git')) throw new Error(t(`${home} is a Git repository. Nothing was deleted. Delete it yourself if you want to`, {
-    zh: `${home} 是一个 Git 仓库。没有删除任何内容。想删就自己动手`,
+    zh: `${home} 是一个 Git 仓库。没有删除任何内容。如需删除，请自行操作`,
     ja: `${home} は Git リポジトリです。何も削除していません。削除したければ手動で行ってください`,
     es: `${home} es un repositorio Git. No se ha borrado nada. Bórralo tú si quieres`,
     fr: `${home} est un dépôt Git. Rien n’a été supprimé. Supprimez-le vous-même si vous le voulez`,

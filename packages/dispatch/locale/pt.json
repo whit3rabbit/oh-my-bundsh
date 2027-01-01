@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Tarefas de fundo",
+    "title": "Em segundo plano",
     "description": "Permite que o agente entregue trabalho a auxiliares que rodam em segundo plano e envie mensagens entre suas sessões: digite /fork para iniciar um auxiliar nesta sessão, ou /agents para ver quem está trabalhando."
   }
 }

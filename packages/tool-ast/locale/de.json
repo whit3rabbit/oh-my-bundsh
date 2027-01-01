@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Struktursuche",
-    "description": "Lässt den Agenten Code nach seiner Struktur finden und ändern statt nach einfachem Text, sodass eine einzige Änderung jeden passenden Aufruf aktualisieren kann. Er kann die Änderungen vor dem Schreiben ansehen."
+    "description": "Lässt den Agenten Code nach seiner Struktur statt nach reinem Text finden und ändern, sodass eine einzige Änderung jeden passenden Aufruf anpassen kann. Er kann sich vor dem Schreiben eine Vorschau der Änderungen ansehen."
   }
 }

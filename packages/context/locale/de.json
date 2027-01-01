@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Kontext und Speed",
-    "description": "Fügt neben dem Modellnamen zwei kleine Anzeigen hinzu. Eine zeigt, wie voll der Kontext ist: ein Klick zeigt, was ihn füllt, und wählt, wann alte Nachrichten zusammengefasst werden. Die andere zeigt die Token pro Sekunde des Modells."
+    "title": "Kontext und Tempo",
+    "description": "Fügt neben dem Modellnamen zwei kleine Anzeigen hinzu. Eine zeigt, wie voll der Kontext ist: Klicke darauf, um zu sehen, was ihn füllt, und zu wählen, wann Älteres zusammengefasst wird. Die andere zeigt die Token pro Sekunde."
   }
 }

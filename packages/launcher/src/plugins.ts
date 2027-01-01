@@ -114,7 +114,7 @@ export function pluginHint(): string {
     ? t(`All plugins except ${names[0]} are on.`, {
       zh: `除 ${names[1]} 以外的插件都已开启。`,
       ja: `${names[1]} 以外のプラグインはすべてオンです。`,
-      es: `Todos los plugins salvo ${names[1]} están activados.`,
+      es: `Todos los complementos salvo ${names[1]} están activados.`,
       fr: `Tous les plugins sauf ${names[1]} sont activés.`,
       de: `Alle Plugins außer ${names[1]} sind eingeschaltet.`,
       ru: `Все плагины, кроме ${names[1]}, включены.`,
@@ -123,7 +123,7 @@ export function pluginHint(): string {
     : t('All plugins are on.', {
       zh: '所有插件都已开启。',
       ja: 'すべてのプラグインがオンです。',
-      es: 'Todos los plugins están activados.',
+      es: 'Todos los complementos están activados.',
       fr: 'Tous les plugins sont activés.',
       de: 'Alle Plugins sind eingeschaltet.',
       ru: 'Все плагины включены.',
@@ -132,11 +132,11 @@ export function pluginHint(): string {
   return `${which} ${t('To change that, open Plugins in the Web UI, or run: bundsh plugin list', {
     zh: '要改动，请在 Web UI 中打开插件页面，或运行：bundsh plugin list',
     ja: '変更するには、Web UI でプラグインページを開くか、次を実行します：bundsh plugin list',
-    es: 'Para cambiarlo, abre Plugins en la interfaz web, o ejecuta: bundsh plugin list',
+    es: 'Para cambiarlo, abre Complementos en la interfaz web, o ejecuta: bundsh plugin list',
     fr: 'Pour changer cela, ouvrez Plugins dans l’interface Web, ou exécutez : bundsh plugin list',
     de: 'Ändere das über Plugins in der Web-UI, oder führe aus: bundsh plugin list',
-    ru: 'Чтобы изменить это, откройте страницу плагинов в веб-интерфейсе, или выполните: bundsh plugin list',
-    pt: 'Para mudar isso, abra Plugins na interface web, ou execute: bundsh plugin list',
+    ru: 'Чтобы изменить это, откройте раздел «Плагины» в веб-интерфейсе или выполните: bundsh plugin list',
+    pt: 'Para mudar isso, abra Plug-ins na interface web, ou execute: bundsh plugin list',
   })}`
 }
 
@@ -195,7 +195,7 @@ export async function setPlugin(engine: string, home: string, wanted: string, on
   if (!plugin) throw new Error(t(`no plugin named "${wanted}" ships with bundsh. Choose from: ${plugins.map(({ short }) => short).join(', ')}`, {
     zh: `bundsh 没有名为“${wanted}”的插件。可选：${plugins.map(({ short }) => short).join('、')}`,
     ja: `bundsh に「${wanted}」というプラグインはありません。選べるもの：${plugins.map(({ short }) => short).join('、')}`,
-    es: `ningún plugin llamado "${wanted}" viene con bundsh. Elige entre: ${plugins.map(({ short }) => short).join(', ')}`,
+    es: `ningún complemento llamado "${wanted}" viene con bundsh. Elige entre: ${plugins.map(({ short }) => short).join(', ')}`,
     fr: `aucun plugin nommé « ${wanted} » n’est livré avec bundsh. Choisissez parmi : ${plugins.map(({ short }) => short).join(', ')}`,
     de: `kein Plugin namens „${wanted}“ kommt mit bundsh. Wähle aus: ${plugins.map(({ short }) => short).join(', ')}`,
     ru: `в bundsh нет плагина с именем «${wanted}». Выберите из: ${plugins.map(({ short }) => short).join(', ')}`,
@@ -210,7 +210,7 @@ export async function setPlugin(engine: string, home: string, wanted: string, on
       zh: `browser 由你自己的设置决定。没有改动任何内容。请编辑 ${join(profileDir(home), 'cordis.patch.yml')}`,
       ja: `browser はあなた自身の設定が決めます。何も変更していません。${join(profileDir(home), 'cordis.patch.yml')} を編集してください`,
       es: `tus propios ajustes deciden esto para browser. No se ha cambiado nada. Edita ${join(profileDir(home), 'cordis.patch.yml')}`,
-      fr: `vos propres réglages décident cela pour browser. Rien n’a été changé. Modifiez ${join(profileDir(home), 'cordis.patch.yml')}`,
+      fr: `ce sont vos propres paramètres qui en décident pour browser. Rien n’a été changé. Modifiez ${join(profileDir(home), 'cordis.patch.yml')}`,
       de: `deine eigenen Einstellungen entscheiden das für browser. Nichts wurde geändert. Bearbeite ${join(profileDir(home), 'cordis.patch.yml')}`,
       ru: `для browser решают ваши собственные настройки. Ничего не изменено. Отредактируйте ${join(profileDir(home), 'cordis.patch.yml')}`,
       pt: `suas próprias configurações decidem isso para o browser. Nada foi alterado. Edite ${join(profileDir(home), 'cordis.patch.yml')}`,
@@ -227,7 +227,7 @@ export async function setPlugin(engine: string, home: string, wanted: string, on
       zh: `${plugin.short} 由你自己的设置决定。没有改动任何内容。请编辑 ${file}`,
       ja: `${plugin.short} はあなた自身の設定が決めます。何も変更していません。${file} を編集してください`,
       es: `tus propios ajustes deciden esto para ${plugin.short}. No se ha cambiado nada. Edita ${file}`,
-      fr: `vos propres réglages décident cela pour ${plugin.short}. Rien n’a été changé. Modifiez ${file}`,
+      fr: `ce sont vos propres paramètres qui en décident pour ${plugin.short}. Rien n’a été changé. Modifiez ${file}`,
       de: `deine eigenen Einstellungen entscheiden das für ${plugin.short}. Nichts wurde geändert. Bearbeite ${file}`,
       ru: `для ${plugin.short} решают ваши собственные настройки. Ничего не изменено. Отредактируйте ${file}`,
       pt: `suas próprias configurações decidem isso para ${plugin.short}. Nada foi alterado. Edite ${file}`,

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Git 与托管平台",
-    "description": "添加设置 → Git 页面：配置身份、目录配置档、SSH 密钥、令牌和 Git 工作树，以及 GitHub、GitLab 和 Gitea 的拉取请求与合并请求。"
+    "description": "添加设置 > Git 页面：配置身份、文件夹配置档、SSH 密钥、令牌和 Git 工作树，以及 GitHub、GitLab 和 Gitea 的拉取请求与合并请求。"
   }
 }

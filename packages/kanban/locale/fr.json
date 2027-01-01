@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Kanban",
-    "description": "Un tableau pour chaque espace de travail. Démarrez une session d'une carte et voyez-la passer en révision, ou en bloquée quand elle a besoin de vous. Les agents ajoutent des cartes et des commentaires, mais vous seul démarrez et terminez."
+    "description": "Un tableau pour chaque espace de travail. Démarrez une session depuis une carte et voyez-la passer en révision, ou bloquée si elle a besoin de vous. Les agents ajoutent cartes et commentaires, mais vous seul démarrez et terminez une carte."
   }
 }

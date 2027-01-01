@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Terminal Ghostty",
-    "description": "Dessine les onglets de shell à côté de la conversation avec le terminal Ghostty, pour que les programmes s’affichent comme dans une vraie application de terminal, et s’il ne peut pas démarrer, le terminal habituel prend le relais."
+    "description": "Dessine les onglets de shell à côté du chat avec le terminal Ghostty, pour que les programmes s’affichent comme dans une vraie application de terminal. S’il ne peut pas démarrer, le terminal habituel prend le relais."
   }
 }

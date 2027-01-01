@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Estado no Herdr",
-    "description": "Se você iniciar bundsh dentro do Herdr, o Herdr mostra se o agente está ocioso, trabalhando ou esperando por você, e você pode digitar mensagens para ele lá; em qualquer outro lugar isso não faz nada."
+    "title": "Status no Herdr",
+    "description": "Se você iniciar o bundsh dentro do Herdr, o Herdr mostra se o agente está ocioso, trabalhando ou esperando por você, e você pode digitar mensagens para ele lá. Em qualquer outro lugar, isso não faz nada."
   }
 }

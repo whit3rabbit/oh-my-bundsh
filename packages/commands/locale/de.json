@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Slash-Befehle",
-    "description": "Tippe /init, damit der Agent ein AGENTS.md für dein Projekt schreibt. Tippe /undo, um die Dateien wie vor einem Zug zurückzubringen, und /redo, um die Änderungen zurückzuholen."
+    "description": "Gib /init ein, damit der Agent eine AGENTS.md für dein Projekt schreibt. Mit /undo setzt du die Dateien auf den Stand vor einer Runde zurück, mit /redo holst du die Änderungen wieder."
   }
 }

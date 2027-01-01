@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Cartes",
-    "description": "Permet au modèle de répondre avec des graphiques, des tableaux comparatifs et des petites calculatrices utilisables dans le chat. Une carte ne peut que remplir la boîte de message, jamais envoyer."
+    "description": "Permet au modèle de répondre avec des graphiques, des tableaux comparatifs et de petites calculatrices utilisables dans le chat. Une carte ne peut que remplir la zone de saisie, jamais envoyer."
   }
 }

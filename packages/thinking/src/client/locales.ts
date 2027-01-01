@@ -12,22 +12,22 @@
 export const NS = 'bundsh-thinking'
 
 export const zh = {
-  title: '思考强度',
-  ariaLabel: '思考强度：{label}',
-  tooltip: '思考强度（Shift+点击以循环切换）',
-  tooltipKeys: '思考强度（Shift+点击或 {keys} 循环切换）',
-  filterPlaceholder: '筛选思考强度...',
-  emptyModel: '此模型没有可选的思考强度',
-  noResults: '没有匹配的思考强度',
+  title: '推理强度',
+  ariaLabel: '推理强度：{label}',
+  tooltip: '推理强度（Shift+点击以循环切换）',
+  tooltipKeys: '推理强度（Shift+点击或 {keys} 循环切换）',
+  filterPlaceholder: '筛选推理强度...',
+  emptyModel: '此模型没有可选的推理强度',
+  noResults: '没有匹配的推理强度',
   noModel: '此会话未选择模型。',
-  choiceGone: '所选的思考强度已不可用。',
-  shortcutLabel: '循环切换思考强度',
+  choiceGone: '所选的推理强度已不可用。',
+  shortcutLabel: '循环切换推理强度',
   blockedNoSession: '没有活动会话',
   blockedNoModel: '此会话未选择模型',
-  modelNoEffort: '当前模型不支持思考强度',
-  modelOneEffort: '当前模型只有一个思考强度档位',
+  modelNoEffort: '当前模型不支持推理强度',
+  modelOneEffort: '当前模型只有一个推理强度档位',
   modelSwitching: '正在切换模型',
-  providerDefault: 'Provider default',
+  providerDefault: '提供商默认',
 }
 
 export type Key = keyof typeof zh
@@ -52,22 +52,22 @@ export const en: Record<Key, string> = {
 }
 
 export const ja: Record<Key, string> = {
-  title: '思考レベル',
-  ariaLabel: '思考レベル：{label}',
-  tooltip: '思考レベル（Shift+クリックで切り替え）',
-  tooltipKeys: '思考レベル（Shift+クリックまたは {keys} で切り替え）',
-  filterPlaceholder: '思考レベルを絞り込み…',
-  emptyModel: 'このモデルに選択できる思考レベルはありません',
-  noResults: '一致する思考レベルがありません',
+  title: '推論強度',
+  ariaLabel: '推論強度：{label}',
+  tooltip: '推論強度（Shift+クリックで切り替え）',
+  tooltipKeys: '推論強度（Shift+クリックまたは {keys} で切り替え）',
+  filterPlaceholder: '推論強度を絞り込み…',
+  emptyModel: 'このモデルで選べる推論強度はありません',
+  noResults: '一致する推論強度がありません',
   noModel: 'このセッションではモデルが選択されていません。',
-  choiceGone: '選択した思考レベルは利用できなくなりました。',
-  shortcutLabel: '思考レベルを切り替え',
+  choiceGone: '選択した推論強度は利用できなくなりました。',
+  shortcutLabel: '推論強度を切り替え',
   blockedNoSession: 'アクティブなセッションがありません',
   blockedNoModel: 'このセッションではモデルが選択されていません',
-  modelNoEffort: '現在のモデルは思考レベルに対応していません',
-  modelOneEffort: '現在のモデルには思考レベルの選択肢が 1 つしかありません',
+  modelNoEffort: '現在のモデルは推論強度に対応していません',
+  modelOneEffort: '現在のモデルで選べる推論強度は 1 つだけです',
   modelSwitching: 'モデルを切り替えています',
-  providerDefault: 'Provider default',
+  providerDefault: 'プロバイダーの既定',
 }
 
 export const es: Record<Key, string> = {
@@ -86,7 +86,7 @@ export const es: Record<Key, string> = {
   modelNoEffort: 'El modelo actual no admite el nivel de razonamiento',
   modelOneEffort: 'El modelo actual solo tiene un nivel de razonamiento',
   modelSwitching: 'Cambio de modelo en curso',
-  providerDefault: 'Provider default',
+  providerDefault: 'Predeterminado del proveedor',
 }
 
 export const fr: Record<Key, string> = {
@@ -105,34 +105,34 @@ export const fr: Record<Key, string> = {
   modelNoEffort: 'Le modèle actuel ne prend pas en charge le niveau de raisonnement',
   modelOneEffort: 'Le modèle actuel n’a qu’un seul niveau de raisonnement',
   modelSwitching: 'Changement de modèle en cours',
-  providerDefault: 'Provider default',
+  providerDefault: 'Par défaut (fournisseur)',
 }
 
 export const de: Record<Key, string> = {
-  title: 'Denklevel',
-  ariaLabel: 'Denklevel: {label}',
-  tooltip: 'Denklevel (Umschalt+Klick zum Weiterschalten)',
-  tooltipKeys: 'Denklevel (Umschalt+Klick oder {keys} zum Weiterschalten)',
-  filterPlaceholder: 'Denklevel filtern...',
-  emptyModel: 'Für dieses Modell gibt es keine Denklevel',
-  noResults: 'Kein passendes Denklevel',
+  title: 'Denkaufwand',
+  ariaLabel: 'Denkaufwand: {label}',
+  tooltip: 'Denkaufwand (Umschalt+Klick zum Weiterschalten)',
+  tooltipKeys: 'Denkaufwand (Umschalt+Klick oder {keys} zum Weiterschalten)',
+  filterPlaceholder: 'Denkaufwand filtern...',
+  emptyModel: 'Bei diesem Modell lässt sich der Denkaufwand nicht einstellen',
+  noResults: 'Keine passende Stufe',
   noModel: 'Für diese Sitzung ist kein Modell ausgewählt.',
-  choiceGone: 'Das gewählte Denklevel ist nicht mehr verfügbar.',
-  shortcutLabel: 'Denklevel weiterschalten',
+  choiceGone: 'Die gewählte Stufe ist nicht mehr verfügbar.',
+  shortcutLabel: 'Denkaufwand weiterschalten',
   blockedNoSession: 'Keine aktive Sitzung',
   blockedNoModel: 'Für diese Sitzung ist kein Modell ausgewählt',
-  modelNoEffort: 'Das aktuelle Modell unterstützt kein Denklevel',
-  modelOneEffort: 'Das aktuelle Modell hat nur ein Denklevel',
+  modelNoEffort: 'Beim aktuellen Modell lässt sich der Denkaufwand nicht einstellen',
+  modelOneEffort: 'Das aktuelle Modell hat nur eine Stufe für den Denkaufwand',
   modelSwitching: 'Modellwechsel läuft',
-  providerDefault: 'Provider default',
+  providerDefault: 'Standard des Anbieters',
 }
 
 export const ru: Record<Key, string> = {
   title: 'Уровень рассуждений',
   ariaLabel: 'Уровень рассуждений: {label}',
-  tooltip: 'Уровень рассуждений (Shift+щелчок — переключить)',
-  tooltipKeys: 'Уровень рассуждений (Shift+щелчок или {keys} — переключить)',
-  filterPlaceholder: 'Фильтровать уровень рассуждений...',
+  tooltip: 'Уровень рассуждений (Shift+щелчок меняет его)',
+  tooltipKeys: 'Уровень рассуждений (Shift+щелчок или {keys} меняет его)',
+  filterPlaceholder: 'Поиск уровня рассуждений...',
   emptyModel: 'У этой модели нет доступных уровней рассуждений',
   noResults: 'Нет подходящего уровня рассуждений',
   noModel: 'Для этой сессии не выбрана модель.',
@@ -140,10 +140,10 @@ export const ru: Record<Key, string> = {
   shortcutLabel: 'Переключить уровень рассуждений',
   blockedNoSession: 'Нет активной сессии',
   blockedNoModel: 'Для этой сессии не выбрана модель',
-  modelNoEffort: 'Текущая модель не поддерживает уровень рассуждений',
+  modelNoEffort: 'У текущей модели нет уровней рассуждений',
   modelOneEffort: 'У текущей модели только один уровень рассуждений',
   modelSwitching: 'Идёт смена модели',
-  providerDefault: 'Provider default',
+  providerDefault: 'По умолчанию у провайдера',
 }
 
 export const pt: Record<Key, string> = {
@@ -155,14 +155,14 @@ export const pt: Record<Key, string> = {
   emptyModel: 'Este modelo não tem níveis de raciocínio disponíveis',
   noResults: 'Nenhum nível de raciocínio corresponde',
   noModel: 'Nenhum modelo está selecionado para esta sessão.',
-  choiceGone: 'O nível selecionado já não está disponível.',
+  choiceGone: 'O nível selecionado não está mais disponível.',
   shortcutLabel: 'Alternar nível de raciocínio',
   blockedNoSession: 'Nenhuma sessão ativa',
   blockedNoModel: 'Nenhum modelo está selecionado para esta sessão',
   modelNoEffort: 'O modelo atual não suporta nível de raciocínio',
   modelOneEffort: 'O modelo atual tem apenas um nível de raciocínio',
   modelSwitching: 'Troca de modelo em andamento',
-  providerDefault: 'Provider default',
+  providerDefault: 'Padrão do provedor',
 }
 
 interface LocaleService {

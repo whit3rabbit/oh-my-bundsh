@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Komprimierung",
-    "description": "Kürzt eine lange Unterhaltung zu einer Zusammenfassung, damit dem Agenten der Platz nicht ausgeht; geben Sie /compact ein, um es jetzt auszuführen, oder /autocompact, um zu wählen, wann es automatisch geschieht."
+    "description": "Kürzt eine lange Unterhaltung zu einer Zusammenfassung, damit dem Agenten der Platz nicht ausgeht. Gib /compact ein, um es jetzt zu tun, oder /autocompact, um zu wählen, wann es von selbst geschieht."
   }
 }

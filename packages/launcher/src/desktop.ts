@@ -33,7 +33,7 @@ export function findDesktop(from = import.meta.dir): string {
     es: `no hay ventana de escritorio para ${platform}. Compatibles: ${supported.join(', ') || '-'}. Inicia bundsh sin "desktop" para usarlo en el navegador`,
     fr: `il n’y a pas de fenêtre de bureau pour ${platform}. Pris en charge : ${supported.join(', ') || '-'}. Lancez bundsh sans « desktop » pour l’utiliser dans le navigateur`,
     de: `es gibt kein Desktop-Fenster für ${platform}. Unterstützt: ${supported.join(', ') || '-'}. Starte bundsh ohne „desktop“, um es im Browser zu benutzen`,
-    ru: `для ${platform} нет окна рабочего стола. Поддерживаются: ${supported.join(', ') || '-'}. Запустите bundsh без «desktop», чтобы работать в браузере`,
+    ru: `для ${platform} нет отдельного окна. Поддерживаются: ${supported.join(', ') || '-'}. Запустите bundsh без «desktop», чтобы работать в браузере`,
     pt: `não há janela de desktop para ${platform}. Compatíveis: ${supported.join(', ') || '-'}. Inicie o bundsh sem "desktop" para usá-lo no navegador`,
   }))
   const name = `@bundsh/desktop-${platform}`

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Kanban",
-    "description": "Ein Board für jeden Arbeitsbereich. Starte eine Sitzung von einer Karte und sieh sie ins Review gehen, oder blockiert, wenn sie dich braucht. Agenten können Karten und Kommentare hinzufügen, nur du startest und fertigstellst sie."
+    "description": "Ein Board für jeden Arbeitsbereich. Starte eine Sitzung aus einer Karte und sieh, wie sie ins Review geht oder blockiert, wenn sie dich braucht. Agenten können Karten und Kommentare hinzufügen, nur du startest Karten und schließt sie ab."
   }
 }

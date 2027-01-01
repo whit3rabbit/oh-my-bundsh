@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Projektauswahl",
-    "description": "Lege in der Zeile über dem Nachrichtenfeld fest, wo eine neue Sitzung arbeitet: ein Projekt, einer seiner Branches, ein eigener Git-Worktree oder gar kein Projekt."
+    "description": "Lege in der Zeile über dem Nachrichtenfeld fest, wo eine neue Sitzung arbeitet: in einem Projekt, einem seiner Branches, einem eigenen Git-Arbeitsbaum oder ganz ohne Projekt."
   }
 }
