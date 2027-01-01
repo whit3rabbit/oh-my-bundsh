@@ -7,7 +7,10 @@ const module = '../packages/sidebar/src/client/editor/editor-draft-backup.ts'
 const globals = globalThis as Record<string, any>
 const before = ['localStorage', 'indexedDB'].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const)
 const logged = spyOn(console, 'error').mockImplementation(() => {})
-afterAll(() => {
+afterAll(async () => {
+  // The next file in this process would go on with our database.
+  await Bun.sleep(30)
+  delete (globalThis as any)[SHARED]
   logged.mockRestore()
   for (const [name, descriptor] of before) {
     if (descriptor) Object.defineProperty(globalThis, name, descriptor)
