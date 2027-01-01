@@ -169,20 +169,18 @@ export function ModelPicker({
       ? t('effortDefault')
       : reasoning.efforts.find(level => level.id === effectiveEffort)?.name ?? effectiveEffort
 
-  const effortChoices = useMemo<readonly EffortChoice[]>(() => {
-    if (reasoning === undefined) return []
-    return [
-      ...(reasoning.defaultEffort === undefined
-        ? [{ key: 'provider-default', effort: undefined, label: t('effortDefault') }]
-        : []),
-      ...reasoning.efforts.map(effort => ({
-        key: `effort:${effort.id}`,
-        effort: effort.id,
-        label: effort.name,
-        ...(effort.description === undefined ? {} : { description: effort.description }),
-      })),
-    ]
-  }, [reasoning, t])
+  // Not memoized: `t` stays the same function when the language changes.
+  const effortChoices: readonly EffortChoice[] = reasoning === undefined ? [] : [
+    ...(reasoning.defaultEffort === undefined
+      ? [{ key: 'provider-default', effort: undefined, label: t('effortDefault') }]
+      : []),
+    ...reasoning.efforts.map(effort => ({
+      key: `effort:${effort.id}`,
+      effort: effort.id,
+      label: effort.name,
+      ...(effort.description === undefined ? {} : { description: effort.description }),
+    })),
+  ]
 
   const close = (restoreFocus = false): void => {
     setOpen(false)

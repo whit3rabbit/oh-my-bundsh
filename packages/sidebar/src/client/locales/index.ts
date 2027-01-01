@@ -1832,26 +1832,33 @@ export const en: Record<keyof typeof zh, string> = {
  */
 export const LOCALE_NS = 'betterSidebar'
 
-/** The DSH locale service attached by the client apply (absent → browser detection). */
-let localeService: {
-  getSnapshot: () => { active: string }
-  /**
-   * Bind one registered namespace to a translate function (DSH's
-   * `LocaleRuntime.bind`). Optional because a consumer may attach only the
-   * snapshot face. The untyped overload is what makes cross-package key reads
-   * possible: an UNREGISTERED namespace yields a function that returns the key
-   * itself, which is exactly how {@link chatT} detects "not available".
-   */
-  bind?: (ns: string) => (key: string, params?: Record<string, string | number>) => string
-} | undefined
+interface LocaleHolder {
+  /** The DSH locale service attached by the client apply (absent → browser detection). */
+  service?: {
+    getSnapshot: () => { active: string }
+    /**
+     * Bind one registered namespace to a translate function (DSH's
+     * `LocaleRuntime.bind`). Optional because a consumer may attach only the
+     * snapshot face. The untyped overload is what makes cross-package key reads
+     * possible: an UNREGISTERED namespace yields a function that returns the key
+     * itself, which is exactly how {@link chatT} detects "not available".
+     */
+    bind?: (ns: string) => (key: string, params?: Record<string, string | number>) => string
+  } | undefined
+  /** Lazily loaded non-zh/en dictionaries, keyed by host locale id. */
+  dicts: Readonly<Record<string, Readonly<Record<string, string>>>>
+}
 
-/** Lazily loaded non-zh/en dictionaries, keyed by host locale id. */
-let localeDicts: Readonly<Record<string, Readonly<Record<string, string>>>> = {}
+/**
+ * On `globalThis`, because the editor, mermaid and terminal chunks are builds of
+ * their own, each with its own copy of this module. Only the core attaches.
+ */
+const holder: LocaleHolder = (globalThis as { __bundshSidebarLocale__?: LocaleHolder }).__bundshSidebarLocale__ ??= { dicts: {} }
 
 /**
  * Attach (or detach, with undefined) the DSH locale service. The sidebar
  * mounts its own React root outside the slot system's locale seat, so the
- * service rides this module-level holder: components keep calling the plain
+ * service rides the shared holder: components keep calling the plain
  * `t()` function, and the Sidebar root's locale subscription re-renders the
  * whole tree on switches.
  */
@@ -1860,7 +1867,7 @@ export function attachLocale(service: {
   /** Optional namespace binding ({@link chatT} needs it; a bare snapshot face is still valid). */
   bind?: (ns: string) => (key: string, params?: Record<string, string | number>) => string
 } | undefined): void {
-  localeService = service
+  holder.service = service
 }
 
 /**
@@ -1896,7 +1903,7 @@ export function chatT(key: string, params?: Record<string, string | number>): st
  * @returns the translated text, or undefined when unavailable.
  */
 export function hostT(ns: string, key: string, params?: Record<string, string | number>): string | undefined {
-  const service = localeService
+  const service = holder.service
   if (service === undefined)
     return undefined
   try {
@@ -1921,7 +1928,7 @@ export function hostT(ns: string, key: string, params?: Record<string, string | 
 
 /** Install (or clear, with `{}`) the lazily loaded non-zh/en dictionaries. */
 export function attachLocaleDicts(dicts: Readonly<Record<string, Readonly<Record<string, string>>>>): void {
-  localeDicts = dicts
+  holder.dicts = dicts
 }
 
 /**
@@ -1929,7 +1936,7 @@ export function attachLocaleDicts(dicts: Readonly<Record<string, Readonly<Record
  * the browser language.
  */
 function activeLocale(): string {
-  return localeService?.getSnapshot().active
+  return holder.service?.getSnapshot().active
     ?? (typeof navigator !== 'undefined'
       ? navigator.language
       : '')
@@ -1941,14 +1948,9 @@ export type CopyKey = keyof typeof zh
 
 /** Translate a copy key; `{name}` placeholders interpolate from `params`. */
 export function t(key: CopyKey, params?: Record<string, string | number>): string {
-  let text: string = dictFor(activeLocale())[key] ?? en[key] ?? key
-  if (params !== undefined) {
-    for (const [name, value] of Object.entries(params)) {
-      // A function, because `replaceAll` expands `$$`, `$&` and others in a text.
-      text = text.replaceAll(`{${name}}`, () => String(value))
-    }
-  }
-  return text
+  const text = dictFor(activeLocale())[key] ?? en[key] ?? key
+  // In one pass, so that a value which looks like a placeholder stays as it is.
+  return params === undefined ? text : text.replace(/\{(\w+)\}/gu, (whole, name: string) => Object.hasOwn(params, name) ? String(params[name]) : whole)
 }
 
 /** The dictionary of one locale id: exact id, then its base language, else en. */
@@ -1956,7 +1958,7 @@ function dictFor(locale: string): Readonly<Record<string, string>> {
   const id = locale.toLowerCase()
   if (id.startsWith('zh'))
     return zh
-  return localeDicts[id] ?? localeDicts[id.split('-')[0]!] ?? en
+  return holder.dicts[id] ?? holder.dicts[id.split('-')[0]!] ?? en
 }
 
 /** Whether the active locale is Chinese (used for selectors). */
@@ -1970,7 +1972,7 @@ export function isZh(): boolean {
  * React state (CodeMirror's `phrases` facet) use it as an effect dependency.
  */
 export function localeSignature(): string {
-  return `${activeLocale()}:${Object.keys(localeDicts).length}`
+  return `${activeLocale()}:${Object.keys(holder.dicts).length}`
 }
 
 /** Format an ISO 8601 author date relative to now (刚刚 / N 分钟前 / N 小时前 / 昨天 / date). */

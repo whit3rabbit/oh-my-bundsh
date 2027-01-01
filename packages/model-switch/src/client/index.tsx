@@ -130,6 +130,7 @@ export function apply(ctx: Context): void {
     id: 'model-switch',
     order: 15,
     label: () => t('nav'),
+    locale: MODEL_SWITCH_NS,
     inject: settingsInject,
   }, SettingsSection))
 
