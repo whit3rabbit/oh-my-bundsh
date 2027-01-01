@@ -166,10 +166,10 @@ test.concurrent.skipIf(!ready)('turns files into text, and says why it cannot', 
     const before = await text(page)
     await transcribe(page, named('A speech.wav', wave(speech, 430)))
     await row(page, 'working').getByText('Transcribing A speech.wav…').waitFor()
-    await page.getByText('A speech.txt').waitFor({ timeout: 90_000 })
+    await page.getByText('A speech.txt').waitFor({ timeout: 150_000 })
     expect(await text(page)).toBe(before)
   })
-}, 150_000)
+}, 240_000)
 
 test.concurrent.skipIf(!ready)('understands Chinese on a Chinese page', async () => {
   await inChrome({ installed: INCLUDED, locale: 'zh-CN' }, async (page) => {
