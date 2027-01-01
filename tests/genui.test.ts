@@ -369,7 +369,7 @@ $price = 10`
       answer = real
       show(`root = Col([Button("Path", @OpenUrl("https://example.com/\u202Etxt.exe${tags('x')}")), Button("Host", @OpenUrl("https://exa\u200Bmple.com/")), Button("Bidi", @OpenUrl("https://ex\u202Eample.com/"))])`)
       const path = await button('Path')
-      const shown = [path.getAttribute('aria-description'), (await button('Host')).getAttribute('aria-description')]
+      const shown = [path, await button('Host')].map(element => element.getAttribute('aria-description') ?? '')
       expect(shown).toEqual(['https://example.com/%E2%80%AEtxt.exe%F3%A0%81%B8', 'https://example.com/'])
       expect((await button('Bidi')).getAttribute('aria-description')).toBeNull()
       for (const name of ['Path', 'Host', 'Bidi']) {
