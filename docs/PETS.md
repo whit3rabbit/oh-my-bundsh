@@ -127,6 +127,66 @@ Each has a `spritesheet.webp` or `spritesheet.png`, and may have a `pet.json`. A
 | The pet.json in this ZIP file is not valid JSON | Look for a missing comma or quote |
 | The pet stands in a black or white box | The sheet has lost its transparency. Export it again with an alpha channel |
 
+## Generating pets with an LLM
+
+All 12 bundled pets are generated and packed as multi-view HD `q85` WebP sheets (`1536 x 1872`). If another LLM or contributor adds a new pet or re-illustrates an existing one, use these skills and workflow.
+
+### Skills to use
+
+- **`generate2dsprite`**: master still specs, multi-take generation, targeted edits, chroma-keying, sheet slicing, spill QC, and approval (`master_still.py`, `sheet_qc.py`, `generate2dsprite.py`).
+- **`generate2dmedia`**: capability check (`forge_doctor.py`) and unified image routing (`route_media.py`), which tries configured API keys first and falls back to local CLIs (`Codex (local CLI)`, `Antigravity (local CLI)`, `Grok (local CLI)`).
+- **`video2dsprite`** *(optional)*: use only if animating a character from image-to-video clips instead of anchor-template sprite sheets.
+
+`art/anim/build_pet_sheets.py` looks for those skills under `$FORGE_SKILLS_DIR` if set, otherwise `~/.agents/skills`, `~/.claude/skills`, or `~/.codex/skills`.
+
+### Tracked artwork layout (`art/`)
+
+| Path | What is kept in Git |
+| --- | --- |
+| `art/specs/<id>.json`, `art/specs/<id>-front.json` | Side-view and front-view `generate2dsprite.master_spec.v1` specs |
+| `art/master/<id>/`, `art/master/<id>-front/` | Approved `1024 x 1024` masters (`master.png`, `master_rgba.png`, `master.json`, `spec.json`, `prompt.txt`) |
+| `art/refs/` | Original reference thumbnails for the re-illustrated pets |
+| `art/anim/build_pet_sheets.py` | Resume-safe multi-view generator, QC, processor, and `q85` WebP + ZIP packer |
+| `art/anim/<id>/prompts/` | Generated prompts for each of the 8 source action sheets |
+| `art/anim/<id>/sheets/` | Final `<id>-hd-multiview-q85.webp`, importable `<id>-hd-multiview.zip`, split light/dark preview PNG, and `multiview-pack-report.json` |
+
+Raw candidate runs (`*-gen/`, `*-edit*/`, `raw/`), intermediate slices (`proc/`), anchor templates (`templates/`), `.forge/`, and `art/bench/` are gitignored.
+
+### End-to-end workflow
+
+1. **Check the active image route** (once per session):
+   ```sh
+   python3 ~/.agents/skills/generate2dmedia/scripts/route_media.py resolve --kind image
+   ```
+2. **Generate and approve the side-view master (`facing: right`)**:
+   - Write `art/specs/<id>.json` (`finish: "hd"`, `class: "hero"`). For a brand-new pet, attach an approved peer master (such as `../master/zoom/master.png`) as `style_ref` to match cast proportions, outline weight, and eye style.
+   - Generate 3 takes with `master_still.py generate --spec art/specs/<id>.json --takes 3 --output-dir art/master/<id>-gen`.
+   - Fix near-misses with `master_still.py edit` rather than re-rolling from scratch.
+   - Approve with `master_still.py approve --run art/master/<id>-gen --take <N> --output-dir art/master/<id>` and verify `master.json` has `warnings: []`, `opaque_key_px: 0`, `outer_ring_spill_fraction: 0.0`, and `enclosed_key_pockets: 0`.
+3. **Generate and approve the front-view master (`facing: front`)**:
+   - Write `art/specs/<id>-front.json` referencing `../master/<id>/master.png` as `identity_ref` so both views share identical colors, markings, and shading.
+   - Generate 1 or 2 takes, visually verify identity lock, and approve into `art/master/<id>-front`.
+4. **Generate, QC, and pack all 9 animation rows**:
+   - Add `<id>` to `PET_META` in `art/anim/build_pet_sheets.py` (all 8 source sheets pack into 9 rows, with row 3 `running-left` mirrored horizontally from row 2 `running-right`).
+   - Run `python3 art/anim/build_pet_sheets.py --pets <id> --jobs 2`.
+   - Visually inspect `art/anim/<id>/sheets/<id>-hd-multiview-preview.png` on both light and dark checkerboards, and check `art/anim/<id>/sheets/multiview-pack-report.json` (`spill_warnings: {}`, `min_sampled_filled > 100`, matched front/side height).
+   - To re-roll a single defective row, delete only `art/anim/<id>/raw/<action>` and `art/anim/<id>/proc/<action>*`, then re-run `build_pet_sheets.py --pets <id> --jobs 1`.
+5. **Bundle and verify**:
+   - Copy `art/anim/<id>/sheets/<id>-hd-multiview-q85.webp` to `packages/pet/pets/<id>/spritesheet.webp` and add `pet.json`.
+   - Export `assets/pets/<id>.png` from `art/master/<id>-front/master_rgba.png`: crop to `alpha > 8`, resize with Lanczos to fit `144 px`, center horizontally, and bottom-align at `y = 152` on a `160 x 160` transparent PNG (`optimize=True`).
+   - Update `README.md` and `README.zh.md` together (exact structural parity enforced by `bun test tests/translations.test.ts`), `packages/pet/README.md`, `packages/pet/THIRD-PARTY-NOTICES.md` (MIT note for original pets, or source + SHA-256 row for third-party pets), `CHANGELOG.md`, and `tests/pet.test.ts` (MIT check if original, bundled sheet budget currently `5_000_000` bytes, `client.js < 43_000` bytes).
+   - Validate the ZIP with `readPet()` (`packages/pet/src/bundle.ts`), confirm `1536 x 1872` WebP and `> 100` sampled opaque pixels in every played frame, and confirm in headless Chrome that `packages/pet/client.js` selects `image-rendering: auto` with zero console errors.
+
+### Gotchas and pitfalls
+
+- **Pick the right chroma-key color:** use `#00FF00` green for red, pink, crimson, purple, or warm-flame pets (`biscuit`, `ember`, `pinch`, `squish`, `fire-goat`, `neko-princess`); use `#FF00FF` magenta for green, blue, or dark/neutral pets (`rex`, `chomp`, `otto`, `waddle`, `zoom`, `whale`). `make_anchor_layout.py` only supports `#FF00FF`, so `build_pet_sheets.py` generates key-aware anchor templates directly in Pillow.
+- **`style_ref` uses `do_not_copy`**, not `dont_copy` (`master_still.py` rejects unknown keys).
+- **Characters with built-in flames or FX:** `build_pet_sheets.py` includes `NO fire, NO flames` by default. Set `"allow_body_flames": True` in `PET_META` (as `fire-goat` does) and describe flames as crisp, solid, opaque cel-shaded shapes inside dark outlines, and ban translucent glow, smoke wisps, and detached sparks so keying stays clean.
+- **Un-anchored `jumping` row can draw larger:** `jumping` runs without an anchor template so it has vertical leap freedom. `build_pet_sheets.py` normalizes its scale from its own frame 0 height and clamps placed frames within `[4, 204]` px so ears, horns, and fins never clip. Use `--pack-only` to repack after tuning without regenerating raw art.
+- **Rate limits and resume safety:** keep `--jobs 2` with `Codex (local CLI)`. If a run hits `RATE_LIMIT`, leave `art/anim/<id>/raw/` in place. Rerunning skips existing raw and processed sheets automatically.
+- **No local paths or scratch dumps in Git:** never commit `.forge/`, `raw/`, `proc/`, `templates/`, or `*-gen/`, and check that tracked files contain no local absolute paths (`/Users/...`).
+- **Keep docs and tests in sync:** do not alter the 9-row table format above (`tests/pet.test.ts` parses it against `packages/pet/client.js`). Always update `README.md` and `README.zh.md` together. In a fresh worktree, `tests/pet.test.ts` needs `git submodule update --init --depth 1` and `bun run engine:build` before running end-to-end.
+
 ## Performance benchmarks
 
 Measured in headless **Chrome 159.0.8154.113** (macOS, `1280 x 800` at 2x DPR) using `@bundsh/pet`'s exact DOM, CSS, and `setTimeout` frame stepper. Each scenario ran in a fresh tab: cold fetch + `img.decode()`, cached decode, a 15-second active loop cycling all 9 rows with 200 rapid state switches, garbage collection, and a 4-second hidden phase (`hidden = true`, timer stopped).
@@ -152,4 +212,4 @@ What this shows:
 
 - State a `license` in `pet.json`, and draw your own character. Many pets on Petdex show characters of companies, which you may not pass on.
 - Send the ZIP file, or publish the pet at [Petdex](https://petdex.dev). Everyone with bundsh can then find it in **Settings > Pet**.
-- To propose one for bundsh itself, open a pull request that adds its folder to [`packages/pet/pets`](../packages/pet/pets). It needs a license from its author, a row in [`THIRD-PARTY-NOTICES.md`](../packages/pet/THIRD-PARTY-NOTICES.md), and a compact WebP sheet (HD `q85` WebP is about 300 to 400 KB per pet, keeping the full bundled set under 4.5 MB).
+- To propose one for bundsh itself, open a pull request that adds its folder to [`packages/pet/pets`](../packages/pet/pets). It needs a license from its author, a row in [`THIRD-PARTY-NOTICES.md`](../packages/pet/THIRD-PARTY-NOTICES.md), and a compact WebP sheet (HD `q85` WebP is about 300 to 400 KB per pet, keeping the full bundled set under 5 MB).

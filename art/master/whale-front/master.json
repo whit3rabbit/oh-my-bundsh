@@ -1,0 +1,178 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "created": "2026-12-31T18:03:59.602Z",
+  "name": "whale-front",
+  "subject": "a cute chubby blue whale pet facing straight forward, full body",
+  "identity_recap": "cute chubby blue whale pet facing straight forward, full body (the exact same cute compact azure-blue whale mascot from the reference, seen from the front looking directly at the viewer: plump rounded bright azure-blue body with clean dark navy outline and smooth cel shading, pale ice-blue ribbed belly across the lower front with soft vertical groove lines, two expressive dark eyes with tiny white shine dots looking straight ahead at the viewer, a sweet friendly smile centered between the eyes, two small stubby azure-blue flippers out to its left and right sides, a small turquoise water spout centered on top of its head, and its playful heart-shaped bright blue tail fin curving visibly up behind its left shoulder)",
+  "facing": "front",
+  "view": "front view (facing straight toward the viewer)",
+  "finish": "hd",
+  "class": "hero",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 788,
+    "top_margin_px": 138,
+    "lead_px": 0,
+    "preset": "hero",
+    "subject_bbox": [
+      47,
+      138,
+      977,
+      926
+    ],
+    "anchor": [
+      514.0,
+      926.0
+    ],
+    "opaque_area_px": 480006,
+    "width_limited": false
+  },
+  "key": "#FF00FF",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "07b5e188d36edbf4fd350341085671a2305e5edd2953e12af60f25b175ac7363",
+      "bytes": 522973,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "f2ef53baa797c28333e0b1276c5a34a9ed9dfa43d8a1f555d92366ac0f5fed5d",
+      "bytes": 597115,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.png",
+      "sha256": "ce0e00d7fa6f9310d63375315b32ba50a19595f0635e950fa6093670e9fa76d2",
+      "bytes": 1231678,
+      "size": [
+        1254,
+        1254
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "c636c4dac3eb93f0d3b7190a16e30a93d2abd5d694d1ea16a3c339efab814f80",
+      "bytes": 3382
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "bf4a4cc149fba9c9f8cb927498ad6d57f2f1163e38dcc3259df6852a454af844",
+      "bytes": 3368
+    }
+  },
+  "references": [
+    {
+      "role": "identity",
+      "path": "../whale/master.png",
+      "sha256": "9d514bbd5f8ebe3ed110585ac117735bcd155044529ea4140f38d2b5f5f62c00",
+      "bytes": 526107,
+      "what": "the approved side-view HD master still of this exact cute chubby azure-blue whale desktop pet"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1254,
+      1254
+    ],
+    "source_subject_bbox": [
+      75,
+      165,
+      1175,
+      1097
+    ],
+    "crop_box": [
+      69,
+      159,
+      1181,
+      1103
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.8454935622317596,
+    "offset": [
+      -16.433476394849777,
+      -1.506437768240346
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "lanczos",
+    "premultiplied": true,
+    "alpha_floor_px": 2679,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      255,
+      0,
+      255
+    ]
+  },
+  "route": "local:codex-cli",
+  "provenance": {
+    "command": "generate",
+    "run": "../whale-front-gen",
+    "take": 2,
+    "source_name": "generated.png",
+    "source_sha256": "ce0e00d7fa6f9310d63375315b32ba50a19595f0635e950fa6093670e9fa76d2",
+    "media": {
+      "status": "ok",
+      "route": "local:codex-cli",
+      "sha256": "ce0e00d7fa6f9310d63375315b32ba50a19595f0635e950fa6093670e9fa76d2",
+      "estimateUsd": 0.0,
+      "kind": "image",
+      "label": "Codex (local CLI)",
+      "model": "codex-image_gen",
+      "verifiedBefore": true
+    },
+    "media_cli_source": "sibling",
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        252.0,
+        3.0,
+        251.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.5715452179818838,
+      "distance_from_declared": 5.83
+    },
+    "quality": "soft",
+    "interior_despill": true,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.006978689515919346,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 0,
+      "visible_px": 673049
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 0.0,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}

@@ -1,0 +1,28 @@
+{
+  "pet": "neko-princess",
+  "webp": "art/anim/neko-princess/sheets/neko-princess-hd-multiview-q85.webp",
+  "zip": "art/anim/neko-princess/sheets/neko-princess-hd-multiview.zip",
+  "bytes": 469900,
+  "kb": 458.9,
+  "zip_kb": 458.0,
+  "size": [
+    1536,
+    1872
+  ],
+  "min_sampled_filled": 589,
+  "empty_above": 0.1731,
+  "side_scale": 1.1473,
+  "front_scale": 1.184,
+  "matched_height_px": 148.0,
+  "proc_qa": {
+    "front-idle": "ok",
+    "front-waving": "ok",
+    "front-waiting": "ok",
+    "front-review": "ok",
+    "running-right": "ok",
+    "jumping": "ok",
+    "failed": "ok",
+    "running": "ok"
+  },
+  "spill_warnings": {}
+}
