@@ -46,10 +46,13 @@ export function useRuns(visible: boolean): { view: RunsView | undefined; error: 
     let stopped = false
     let timer: ReturnType<typeof setTimeout> | undefined
     let errors = 0
+    let round = 0
     const look = async (): Promise<void> => {
+      const own = ++round
       if (stopped || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return
       const ok = await change({ action: 'view' })
-      if (stopped) return
+      // The page was hidden and shown meanwhile, which started a new round.
+      if (stopped || own !== round) return
       errors = ok ? 0 : Math.min(errors + 1, 5)
       const base = works ? LOOK_WHILE_ONE_WORKS_MS : LOOK_MS
       const delay = errors > 0 ? Math.min(base * 2 ** errors, 60_000) : base

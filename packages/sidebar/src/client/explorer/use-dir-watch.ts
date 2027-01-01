@@ -195,9 +195,14 @@ export function useDirectoryWatch(options: DirectoryWatchOptions): void {
         // watcher cap, unreadable directory) and must NOT re-list. A frame
         // carrying only `dir` is the stale notice.
         if (frame.ok === true) {
-          watching.add(frame.dir)
+          // A late answer for a folder that was collapsed since: its `unwatch` is already on the way.
+          if (requested.has(frame.dir))
+            watching.add(frame.dir)
           return
         }
+        // Asked for again with the next change, because a collapsed folder frees a place under the host's cap.
+        if (frame.ok === false)
+          requested.delete(frame.dir)
         if (frame.ok === undefined)
           staleRef.current([frame.dir])
       }

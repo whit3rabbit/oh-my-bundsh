@@ -25,7 +25,7 @@ import { once } from 'node:events'
 import { createWriteStream } from 'node:fs'
 import { access, chmod, link, lstat, mkdir, readdir, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
-import { MAX_EDITABLE_BYTES } from '../../shared/editor-limits.ts'
+import { WRITE_BODY_GUARD_BYTES } from '../../shared/editor-limits.ts'
 import { SidebarError } from '../wire.ts'
 import { invalidateDirectoryCache, requireAbsolute } from './fs-tree.ts'
 import { resolveTarget } from './path-security.ts'
@@ -41,6 +41,12 @@ function assertSingleSegmentName(name: string): void {
     throw new SidebarError('bad-request', 'name must be a single path segment', 400)
   }
 }
+
+/**
+ * The largest file a save reads to keep its format. A save can itself make one that is larger than the editor opens, so
+ * this is the largest that one can write: a full body of line breaks, as CRLF in UTF-16.
+ */
+const MAX_SAVED_BYTES = 4 * WRITE_BODY_GUARD_BYTES
 
 /** Inputs of one upload: the session scope plus the request body stream. */
 export interface WorkspaceUploadInput {
@@ -197,14 +203,10 @@ export async function writeWorkspaceUpload(input: WorkspaceUploadInput): Promise
         const code = (error as NodeJS.ErrnoException).code
         if (code === 'EEXIST')
           throw new SidebarError('fs-conflict', `"${relativePath}" already exists`, 409)
-        if (code === 'EXDEV' || code === 'ENOTSUP' || code === 'EPERM') {
-          if (await pathTaken(safeTarget))
-            throw new SidebarError('fs-conflict', `"${relativePath}" already exists`, 409)
-          await renameIntoPlace(tmp, safeTarget)
-        }
-        else {
-          throw error
-        }
+        // Without hard links, each file system says so in its own way (EPERM, ENOTSUP, ENOSYS, EACCES and more).
+        if (await pathTaken(safeTarget))
+          throw new SidebarError('fs-conflict', `"${relativePath}" already exists`, 409)
+        await renameIntoPlace(tmp, safeTarget)
       }
     }
     else {
@@ -339,7 +341,7 @@ export async function writeWorkspaceText(input: WorkspaceWriteInput): Promise<{ 
     // Detect the byte encoding AND the line ending BEFORE the temp write, so the
     // save round-trips what the file already used. After the check above, because
     // it reads the whole file, which may have been replaced by a huge one.
-    const { encoding, eol } = await fileFormatOf(absolute, MAX_EDITABLE_BYTES)
+    const { encoding, eol } = await fileFormatOf(absolute, MAX_SAVED_BYTES)
     const mode = await stat(target).then(info => info.mode & 0o777, () => undefined)
     // Per-request temp name (same pattern as writeWorkspaceUpload): a
     // pid-suffixed name is shared by every concurrent save to the same path,

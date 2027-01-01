@@ -403,9 +403,10 @@ export function SubagentView(props: {
   const live = useSubagentLive(rootId, active, hasLiveActivity)
   const runs = useWorkflowRuns(rootId, active, hasLiveActivity)
   useEffect(() => {
-    const anyLive = Object.values(live).some(entry => entry.running === true)
+    // A workflow can go on while none of the listed sessions runs.
+    const anyLive = Object.values(live).some(entry => entry.running === true) || runs.some(run => run.finishedAt === undefined)
     setChildRunning(prev => (prev === anyLive ? prev : anyLive))
-  }, [live])
+  }, [live, runs])
   // The root-led team, straight off the SAME snapshot the catalogs come from
   // (see team-projection.ts): undefined = no team here (no experimental layer,
   // or the root is not a Lead), which is exactly the "hide the strip" state.

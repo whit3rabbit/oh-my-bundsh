@@ -21247,7 +21247,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		const other = kept.get(key)?.draft;
 		return stored === void 0 || other !== void 0 && other.savedAt >= stored.savedAt ? other : stored;
 	}
-	const lastWritten = /* @__PURE__ */ new Map();
 	function writeStored(key, draft) {
 		const store = storage();
 		if (store === void 0 || draft.text.length > 2e5) return false;
@@ -21256,12 +21255,11 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			const other = store.key(index);
 			if (other === null || !other.startsWith(STORAGE_PREFIX) || other === STORAGE_PREFIX + key) continue;
 			count += 1;
-			chars += store.getItem(other)?.length ?? 0;
+			chars += readStored(other.slice(21))?.text.length ?? 0;
 		}
 		if (count > 8 || chars > 6e5) return false;
 		try {
 			store.setItem(STORAGE_PREFIX + key, JSON.stringify(draft));
-			lastWritten.set(key, draft);
 			return true;
 		} catch {
 			return false;
@@ -21337,14 +21335,13 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 			const name = [...kept].find(([, other]) => other === entry)?.[0];
 			if (name !== void 0) {
 				storage()?.removeItem(STORAGE_PREFIX + name);
-				lastWritten.delete(name);
 				removeKept(name);
 			}
 			notify();
 		});
 	}
 	function writeDraft(key, text, baseMtimeMs) {
-		const previous = lastWritten.get(key) ?? newest(key);
+		const previous = newest(key);
 		const entry = kept.get(key);
 		if (previous?.text === text && entry?.state !== "failed") return;
 		const draft = {
@@ -21429,7 +21426,6 @@ globalThis.__dshChunks__["editor"] = (require, collectStyle) => {
 		const key = keyOf(sessionId, path);
 		pending.delete(key);
 		storage()?.removeItem(STORAGE_PREFIX + key);
-		lastWritten.delete(key);
 		removeKept(key);
 		if (kept.delete(key)) notify();
 	}

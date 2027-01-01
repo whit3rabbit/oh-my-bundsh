@@ -27,13 +27,18 @@ let routes: unknown
 let revision: number
 let refuse: boolean
 let status: RouteStatus | null
+/** The engine does not answer. */
+let down = false
 const windows = { [keyOf({ provider: 'a', model: 'small' })]: 32_000, [keyOf({ provider: 'b', model: 'big' })]: 1_000_000 }
 
 beforeAll(() => {
   window = new JSDOM('', { pretendToBeVisual: true, url: 'http://127.0.0.1/' }).window
   Object.assign(globals, {
     window, document: window.document, HTMLElement: window.HTMLElement, Node: window.Node,
-    fetch: async (url: string) => Response.json(url.includes('/windows') ? windows : status),
+    fetch: async (url: string) => {
+      if (down) throw new TypeError('Failed to fetch')
+      return Response.json(url.includes('/windows') ? windows : status)
+    },
   })
   const React = requireReact('react')
   const primitives = {
@@ -93,6 +98,7 @@ beforeEach(() => {
   revision = 1
   refuse = false
   status = null
+  down = false
   const container = window.document.body.appendChild(window.document.createElement('div'))
   root = requireReact('react-dom/client').createRoot(container)
 })
@@ -222,6 +228,17 @@ test('warns once about a lost cache, and not about one from before', async () =>
   show('conversation.input.right', { ...label('bundsh-router', false, 'other'), key: 'other' })
   await until(() => all('[role=status]').length === 0 && text() === 'Big One')
 })
+
+test('the label goes on after the engine did not answer once', async () => {
+  status = routed()
+  show('conversation.input.right', label('bundsh-router', true))
+  await until(() => text() === 'Big One')
+  down = true
+  await Bun.sleep(2_200)
+  down = false
+  status = routed({ name: 'Small One', model: 'small' })
+  await until(() => text() === 'Small One')
+}, 10_000)
 
 test('writes numbers and reasons plainly', () => {
   expect([999, 32_000, 999_600, 1_050_000].map(formatTokens)).toEqual(['999', '32K', '1M', '1.1M'])

@@ -94,6 +94,8 @@ export function apply(ctx: Context): void {
   ctx.effect(() => forSessions.stop, 'bundsh-network: sessions')
   ctx.provide('bundshNetwork' as never, forSessions as never)
 
+  /** Moves with each clear, so that a request from before it, whose body is still being unpacked, does not come back. */
+  let cleared = 0
   let stopPolling: (() => void) | undefined
   const follow = (): void => {
     if (status.audit) stopPolling ??= poll?.want()
@@ -108,8 +110,9 @@ export function apply(ctx: Context): void {
       if (!status.audit) return
       audit.add(event)
       if (!status.content) return
+      const before = cleared
       const job = captures.detailAsync(event.id, event.at).then((detail) => {
-        if (detail && status.audit && status.content) contents.add({ ...event, detail })
+        if (detail && before === cleared && status.audit && status.content) contents.add({ ...event, detail })
       }).catch(() => {}).finally(() => { pending.delete(job) })
       pending.add(job)
     }
@@ -236,6 +239,7 @@ export function apply(ctx: Context): void {
       return reply(200, status)
     })
     post(CLEAR_ROUTE, async () => {
+      cleared++
       await Promise.all([audit.clear(), contents.clear()])
       settings.forget()
       forSessions.forget()

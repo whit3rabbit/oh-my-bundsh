@@ -208,15 +208,17 @@ export function GitPage({ remote, onChanged, subscribeTab, t }: Partial<PropsRun
 
   const mutate = async (ops: Op[], onSuccess?: (next: PluginSettings) => void): Promise<void> => {
     if (remote === undefined) return
-    const seq = ++settingsSeq.current
+    settingsSeq.current++
     setSettingsBusy(true)
     setSettingsError(null)
     try {
       const view = valueOf(await remote.settings.mutate(GIT_NS, ops, revision.current))
-      if (seq !== settingsSeq.current) return
-      revision.current = view.revision
       const next = pluginSettingsIn(view.value)
-      setPluginSettings(next)
+      // The change event of this write may have loaded the page already, or even something newer.
+      if (revision.current === undefined || view.revision >= revision.current) {
+        revision.current = view.revision
+        setPluginSettings(next)
+      }
       onSuccess?.(next)
     } catch (cause) {
       await loadSettings()

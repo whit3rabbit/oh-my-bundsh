@@ -58,12 +58,14 @@ export function RouteLabel({ sessionId, useProjection, useSession, t }: PropsRun
       stopTimer()
       const mySeq = ++seq
       const status = await ask(session)
-      if (!current || mySeq !== seq || status === undefined) return
+      if (!current || mySeq !== seq) return
+      if (running && !hidden) timer = setTimeout(() => { void load() }, ASK_MS)
+      // One that fails changes nothing, and the next one may work.
+      if (status === undefined) return
       setLoaded({ session, status })
       const id = status?.cacheLost?.id
       if (status !== null && seen.current?.session === session && id !== undefined && id !== seen.current.id) setWarning({ id, status })
       seen.current = { session, id }
-      if (current && running && !hidden) timer = setTimeout(() => { void load() }, ASK_MS)
     }
     const onVisibility = (): void => {
       hidden = document.visibilityState === 'hidden'

@@ -76,17 +76,20 @@ export function apply(ctx: Context): void {
   // `connection.fetch` lets only the signed-in owner in. A profile without a Web UI has none.
   ctx.inject(['connection' as never], (scope) => {
     const { connection } = scope as Context & { connection: ApiRouteHost }
-    const sessionCache = new Map<string, { seq: number; inherited: number; version: number; events: readonly Seen[]; index: Index; priceOf: PriceOf }>()
+    const sessionCache = new Map<string, { seq: number; inherited: number; version: number; addresses: string; events: readonly Seen[]; index: Index; priceOf: PriceOf }>()
     const SESSION_CACHE_MAX = 8
-    /** The session asked for, with its log read and indexed once per `(seq, priceVersion)`. */
+    /** The session asked for, with its log read and indexed once per `(seq, priceVersion)` and the addresses that the prices depend on. */
     const open = async (request: Request): Promise<{ session: Session; events: readonly Seen[]; index: Index; priceOf: PriceOf } | Response> => {
       const id = new URL(request.url).searchParams.get('session') ?? ''
       const session = ctx.sessions.get(id as SessionId)
       if (session === undefined) return reply(404, { error: 'This session is not open.' })
       const version = prices.version
       const inherited = session.inheritedEventCount
+      // Before the log is read: an event that comes meanwhile is not in it.
+      const { seq } = session
+      const addresses = JSON.stringify([...addressesOf(settings)])
       const cached = sessionCache.get(id)
-      if (cached !== undefined && cached.seq === session.seq && cached.inherited === inherited && cached.version === version) {
+      if (cached !== undefined && cached.seq === seq && cached.inherited === inherited && cached.version === version && cached.addresses === addresses) {
         sessionCache.delete(id)
         sessionCache.set(id, cached)
         return { session, events: cached.events, index: cached.index, priceOf: cached.priceOf }
@@ -95,7 +98,7 @@ export function apply(ctx: Context): void {
       const priceOf = pricer()
       const index = indexOf(events, priceOf, inherited)
       sessionCache.delete(id)
-      sessionCache.set(id, { seq: session.seq, inherited, version, events, index, priceOf })
+      sessionCache.set(id, { seq, inherited, version, addresses, events, index, priceOf })
       while (sessionCache.size > SESSION_CACHE_MAX) {
         const oldest = sessionCache.keys().next().value
         if (oldest === undefined) break

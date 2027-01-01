@@ -160,7 +160,7 @@ export class RunLog {
   /** Only one run works at a time, in all processes together, and none starts once a limit is reached. */
   begin(run: NewRun): number {
     const db = this.#open(true)!
-    this.#recover(db)
+    this.#recover(db, true)
     const lock = this.#lock ? undefined : this.#take()
     if (!lock) throw new InboxError('Another run works now. Wait for it, or stop it.')
     try {

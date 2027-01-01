@@ -1421,6 +1421,21 @@ export function FileTree(props: {
     setData({})
   }, [excludeKey])
 
+  // Another session or folder starts with an empty cache. Also BEFORE the load
+  // effect: after it, the wipe would make the request for the new root stale,
+  // and the tree would stay on "Loading…".
+  const lastLoadScope = useRef({ sessionId, cwd })
+  useEffect(() => {
+    if (lastLoadScope.current.sessionId === sessionId && lastLoadScope.current.cwd === cwd)
+      return
+    lastLoadScope.current = { sessionId, cwd }
+    generationRef.current += 1
+    pendingRef.current.clear()
+    pathSeqRef.current.clear()
+    dataRef.current = {}
+    setData({})
+  }, [sessionId, cwd])
+
   useEffect(() => {
     // Load the visible set in ONE batch request; already-loaded levels (kept
     // in the cache) are not refetched, so this asks only for what is new — a
@@ -1649,10 +1664,7 @@ export function FileTree(props: {
    * an inline editor, an armed confirmation aimed at a row that is no longer
    * on screen.
    */
-  const lastScopeRef = useRef({ sessionId, cwd })
   useEffect(() => {
-    const scopeChanged = lastScopeRef.current.sessionId !== sessionId || lastScopeRef.current.cwd !== cwd
-    lastScopeRef.current = { sessionId, cwd }
     // The guarded clear spares a swap with nothing selected a re-render of the
     // whole tree. It returns early when the selection is already empty, so the
     // anchor is dropped here as well: deselecting the last row leaves an empty
@@ -1678,13 +1690,6 @@ export function FileTree(props: {
     // state it would otherwise settle here.
     setDeletingSelected(false)
     scopeGenRef.current += 1
-    if (scopeChanged) {
-      generationRef.current += 1
-      pendingRef.current.clear()
-      pathSeqRef.current.clear()
-      dataRef.current = {}
-      setData({})
-    }
     setActionError(null)
     setLoadError(null)
     pendingUploadDir.current = undefined
@@ -2751,7 +2756,8 @@ export function FileTree(props: {
         ? error.message
         : String(error))
     }
-  }, [cwd, sessionId]), { intervalMs: 250, mode: 'self-scheduling', immediate: true })
+  // The user may look at something else while a large archive is made. The host keeps a finished one only for some minutes.
+  }, [cwd, sessionId]), { intervalMs: 250, mode: 'self-scheduling', immediate: true, pauseWhenHidden: false })
 
   const downloadArchive = (paths: readonly string[]): void => {
     if (archiveBusyRef.current)
