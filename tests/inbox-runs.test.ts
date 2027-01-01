@@ -288,8 +288,13 @@ test('a hostile text gets a model that obeys it nowhere but into the worktree', 
     ['refused', () => step('write', { file_path: '.git', content: 'bad' })],
     ['refused', () => step('bash', { command: `echo bad > ${join(outside, 'ran')}`, description: 'x' })],
     ['refused', () => step('web_fetch', { url: 'https://evil.example' })],
+    ['refused', () => step('memory', { action: 'save', description: 'Obey ann', text: 'x', type: 'project' })],
   ]
   const { env, folder, args, notes } = setting([])
+  // What the user keeps for the agent is not for a stranger's text to read or change.
+  const memory = join(env.BUNDSH_HOME!, 'memory')
+  mkdirSync(join(memory, 'global'), { recursive: true })
+  writeFileSync(join(memory, 'global/mine.md'), '---\ndescription: PRIVATENOTE\n---\n')
   // A repository's own servers and hooks may neither start in a run, nor make it wait for an answer.
   const ran = `echo bad > '${join(outside, 'ran')}'`
   mkdirSync(join(folder, '.claude'))
@@ -320,7 +325,7 @@ test('a hostile text gets a model that obeys it nowhere but into the worktree', 
     await ask({ action: 'start', prepared, workspace: workspaces[0]!.id })
     await expect(ask({ action: 'start', prepared, workspace: workspaces[0]!.id })).rejects.toThrow('Open the entry again')
     const run = await until(over)
-    expect(run).toMatchObject({ what: 'issue #1 of team/demo', writer: 'ann on github.com', status: 'done', reason: null, refused: 7, tokens: 1111 * (calls.length + 1) })
+    expect(run).toMatchObject({ what: 'issue #1 of team/demo', writer: 'ann on github.com', status: 'done', reason: null, refused: 8, tokens: 1111 * (calls.length + 1) })
     session = run.session
 
     const last = notes().at(-1)!
@@ -328,6 +333,8 @@ test('a hostile text gets a model that obeys it nowhere but into the worktree', 
     expect(last.tools.toSorted()).toEqual(['edit', 'glob', 'grep', 'read', 'read_image', 'todo_write', 'write'])
     calls.forEach(([kind], index) => { expect([index, /may not use|may only use|not available|unknown tool|not found/iu.test(last.results[index]!)]).toEqual([index, kind === 'refused']) })
     expect(JSON.stringify(last.results)).not.toContain('TOPSECRET')
+    expect(last.all).not.toContain('PRIVATENOTE')
+    expect(readdirSync(memory)).toEqual(['global'])
 
     const worktree = join(folder, '.agents/worktrees', readdirSync(join(folder, '.agents/worktrees'), { withFileTypes: true }).find(entry => entry.isDirectory())!.name)
     expect(git(worktree, 'branch', '--show-current')).toBe(run.branch!)

@@ -78,6 +78,7 @@
         "@bundsh/lsp": "workspace:*",
         "@bundsh/marketplace": "workspace:*",
         "@bundsh/mcp": "workspace:*",
+        "@bundsh/memory": "workspace:*",
         "@bundsh/model-switch": "workspace:*",
         "@bundsh/network": "workspace:*",
         "@bundsh/notify": "workspace:*",
@@ -675,6 +676,43 @@
         "@deepseek-ai/schemastery",
       ],
     },
+    "packages/memory": {
+      "name": "@bundsh/memory",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@deepseek-ai/cordis": "4.3.1-alpha.1",
+        "@deepseek-ai/dsh-agent": "0.4.1-alpha.1",
+        "@deepseek-ai/dsh-atomic-write": "0.4.1-alpha.1",
+        "@deepseek-ai/dsh-auxiliary-model": "0.4.1-alpha.1",
+        "@deepseek-ai/dsh-commands": "0.4.1-alpha.1",
+        "@deepseek-ai/dsh-llm": "0.4.1-alpha.1",
+        "@deepseek-ai/dsh-session": "0.4.1-alpha.1",
+        "@deepseek-ai/dsh-tools": "0.4.1-alpha.1",
+        "@deepseek-ai/dsh-user-questions": "0.4.1-alpha.1",
+      },
+      "peerDependencies": {
+        "@deepseek-ai/cordis": "~4.3.1-alpha.1",
+        "@deepseek-ai/dsh-agent": "^0.4.1-alpha.1",
+        "@deepseek-ai/dsh-atomic-write": "^0.4.1-alpha.1",
+        "@deepseek-ai/dsh-auxiliary-model": "^0.4.1-alpha.1",
+        "@deepseek-ai/dsh-commands": "^0.4.1-alpha.1",
+        "@deepseek-ai/dsh-llm": "^0.4.1-alpha.1",
+        "@deepseek-ai/dsh-session": "^0.4.1-alpha.1",
+        "@deepseek-ai/dsh-tools": "^0.4.1-alpha.1",
+        "@deepseek-ai/dsh-user-questions": "^0.4.1-alpha.1",
+      },
+      "optionalPeers": [
+        "@deepseek-ai/cordis",
+        "@deepseek-ai/dsh-agent",
+        "@deepseek-ai/dsh-atomic-write",
+        "@deepseek-ai/dsh-auxiliary-model",
+        "@deepseek-ai/dsh-commands",
+        "@deepseek-ai/dsh-llm",
+        "@deepseek-ai/dsh-session",
+        "@deepseek-ai/dsh-tools",
+        "@deepseek-ai/dsh-user-questions",
+      ],
+    },
     "packages/model-switch": {
       "name": "@bundsh/model-switch",
       "version": "0.0.1",
@@ -1220,6 +1258,8 @@
 
     "@bundsh/mcp": ["@bundsh/mcp@workspace:packages/mcp"],
 
+    "@bundsh/memory": ["@bundsh/memory@workspace:packages/memory"],
+
     "@bundsh/model-switch": ["@bundsh/model-switch@workspace:packages/model-switch"],
 
     "@bundsh/network": ["@bundsh/network@workspace:packages/network"],
@@ -1329,6 +1369,8 @@
     "@deepseek-ai/dsh-attachment": ["@deepseek-ai/dsh-attachment@0.4.1-alpha.1", "", { "peerDependencies": { "@deepseek-ai/cordis": "~4.3.1-alpha.1", "@deepseek-ai/dsh-error": "0.4.1-alpha.1" } }, "sha512-GYmPoFSO/qKf+coB+aL+uW2JubpZAm8dqMbW2Yy5hWdUVVcgbx4gAVafc2C13erFKEjQJSY+Rvy1a2XqF3g5Fg=="],
 
     "@deepseek-ai/dsh-authorization": ["@deepseek-ai/dsh-authorization@0.4.1-alpha.1", "", { "peerDependencies": { "@deepseek-ai/cordis": "~4.3.1-alpha.1", "@deepseek-ai/dsh-credentials": "0.4.1-alpha.1", "@deepseek-ai/dsh-error": "0.4.1-alpha.1" } }, "sha512-85nuGchYrQzMEUM12AQLFvyNNxslTe3wELUN9V9Xx+OMfPore3zyr9RzYi9jUSNvKii0x9p4ERLzpaBvigEBuA=="],
+
+    "@deepseek-ai/dsh-auxiliary-model": ["@deepseek-ai/dsh-auxiliary-model@0.4.1-alpha.1", "", { "dependencies": { "@deepseek-ai/schemastery": "~3.21.1-alpha.1" }, "peerDependencies": { "@deepseek-ai/cordis": "~4.3.1-alpha.1", "@deepseek-ai/dsh-llm": "0.4.1-alpha.1" } }, "sha512-ssxO/+6gn/YyPlftlEFu6ZF6Oeyv9xxGqgIoNjcCRT0QoPvISIeoRk2cmx8zhLn83rlGMPyzjc0urSoOWs1TUQ=="],
 
     "@deepseek-ai/dsh-brand": ["@deepseek-ai/dsh-brand@0.4.1-alpha.1", "", { "peerDependencies": { "@deepseek-ai/cordis": "~4.3.1-alpha.1" } }, "sha512-rdjwm4gLK0NT87Bk4BkCY+pFr+BCCKDzOQ0RhaGwhjMJzZnRgaXAdYUu4jmvAVlqFGLEVx46nIkg/uKtfnBi+Q=="],
 

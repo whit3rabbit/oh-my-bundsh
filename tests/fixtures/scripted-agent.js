@@ -63,6 +63,11 @@ class Script extends LlmAdapter {
       const { pending_call: call } = JSON.parse(textOf(options.messages.at(-1)))
       return yield* reply({ type: 'text', text: call.arguments.includes('chatty') ? 'Looks safe. 0' : String(100 * Number(/p=([\d.]+)/u.exec(call.arguments)?.[1] ?? 0)) }, 'stop')
     }
+    // The background pass of @bundsh/memory.
+    if (options.purpose === 'bundsh-memory' && options.sessionId === this.root?.id) {
+      this.root.outcome.learned.push(textOf(options.messages.at(-1)))
+      return yield* reply({ type: 'text', text: this.root.learns.shift() ?? '{"notes": []}' }, 'stop')
+    }
     if (options.purpose !== undefined) return yield* reply({ type: 'text', text: 'Title' }, 'stop')
     if (!this.root) return yield* this.obey(options.messages, options.sessionId, options.tools.map(tool => tool.name))
     const { steps, outcome } = options.sessionId === this.root.id ? this.root : this.child
@@ -70,6 +75,7 @@ class Script extends LlmAdapter {
     outcome.tools = options.tools.map(tool => tool.name)
     outcome.system = options.messages.filter(message => message.role === 'system').map(textOf).join('\n')
     outcome.efforts.push(options.reasoningEffort)
+    outcome.reminders = options.messages.filter(message => message.role === 'user' && textOf(message).startsWith('<system-reminder>')).map(textOf)
     const last = options.messages.at(-1)
     if (last?.role === 'tool' || options.messages.findLast(message => message.role !== 'user' && message.role !== 'system')?.role === 'tool') {
       outcome.results.push(textOf(options.messages.findLast(message => message.role === 'tool')))
@@ -122,10 +128,10 @@ export function apply(ctx, config) {
     await ctx.get('loader')?.await()
     const outcomes = {}
     for (const [id, scenario] of Object.entries(JSON.parse(readFileSync(config.scenarios, 'utf8')))) {
-      const blank = () => ({ tools: [], results: [], cards: [], heard: [], system: '', efforts: [] })
+      const blank = () => ({ tools: [], results: [], cards: [], heard: [], system: '', efforts: [], learned: [] })
       const outcome = outcomes[id] = { ...blank(), child: blank(), replies: [], asked: [], approvals: [] }
       script.reasoning = scenario.reasoning
-      script.root = { id: `scripted-${id}`, steps: scenario.steps ?? [], outcome }
+      script.root = { id: `scripted-${id}`, steps: scenario.steps ?? [], learns: [...scenario.learns ?? []], outcome }
       script.child = { steps: scenario.child ?? [], outcome: outcome.child }
       const { agent, dispose } = await ctx.agents.create({
         sessionId: `scripted-${id}`,
@@ -218,6 +224,7 @@ export function apply(ctx, config) {
       }
     }
     let heard = 0
+    let learned = 0
     for (const command of commands) {
       if (command.send !== undefined) {
         agent.followup(createUserMessage({ content: [{ type: 'text', text: command.send }], source: { kind: 'user' } }))
@@ -233,6 +240,17 @@ export function apply(ctx, config) {
       if (command.until === 'servers') {
         const servers = () => ctx.get('mcpManager').list()
         await wait(() => servers().length > 0 && servers().every(({ status }) => status?.state === 'connected'), 'The MCP servers did not connect')
+        continue
+      }
+      if (command.until === 'learned') {
+        await wait(() => outcome.learned.length > learned, 'Nobody looked at the session')
+        learned = outcome.learned.length
+        // It saves after the answer.
+        await new Promise((resolve) => { setTimeout(resolve, 200) })
+        continue
+      }
+      if (command.until === 'nothing') {
+        await new Promise((resolve) => { setTimeout(resolve, 600) })
         continue
       }
       if (command.until) {
