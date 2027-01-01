@@ -1,8 +1,9 @@
 /** The fields of a note, on the page and below an answer. */
 import { useId, useState, type FormEvent } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { LIMITS, TYPES, type Note, type NoteType } from '../shared.ts'
+import { LIMITS, spellOut, TYPES, type Note, type NoteType } from '../shared.ts'
 import { messageOf } from './api.ts'
+import { hostText } from './host-text.ts'
 import { typeKey, type Say } from './locales.ts'
 import css from './Memory.module.css'
 
@@ -15,15 +16,16 @@ export function NoteForm({ note, t, save, cancel }: { note?: Note | undefined; t
   const [error, setError] = useState('')
   const submit = (event: FormEvent): void => {
     event.preventDefault()
+    if (busy || !words.description.trim()) return
     setBusy(true)
     setError('')
     save(words).catch((cause: unknown) => {
-      setError(t('notSaved', { reason: messageOf(cause) }))
+      setError(t('notSaved', { reason: hostText(messageOf(cause), t) }))
       setBusy(false)
     })
   }
   return (
-    <form className={css.form} aria-label={note ? t('editNamed', { note: note.description }) : t('add')} onSubmit={submit}>
+    <form className={css.form} aria-label={note ? t('editNamed', { note: spellOut(note.description) }) : t('add')} onSubmit={submit}>
       <label className={css.label} htmlFor={`${id}-description`}>{t('description')}</label>
       <input id={`${id}-description`} className={css.input} autoFocus required maxLength={LIMITS.description} value={words.description} aria-describedby={`${id}-hint`}
         onChange={({ currentTarget: { value } }) => { setWords({ ...words, description: value }) }} />

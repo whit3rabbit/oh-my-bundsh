@@ -49,7 +49,7 @@ export function registerTool(ctx: Context, engine: Engine, store: MemoryStore, l
       // Asked again for each call, because the user can turn it off in between.
       const project = session.header.origin === 'subagent' ? undefined : projectOf(engine, session)
       if (!project || store.isOff(project.key)) throw new Error('Memory is off in this project.')
-      const need = (name: 'name' | 'description' | 'text' | 'type'): string => {
+      const need = (name: 'name' | 'description' | 'type'): string => {
         const value = args[name]
         if (value === undefined) throw new ToolArgsError([`${args.action} needs ${name}`])
         return value
@@ -64,7 +64,7 @@ export function registerTool(ctx: Context, engine: Engine, store: MemoryStore, l
       const actor = async (): Promise<Actor> => ({ kind: 'agent', session: session.id, turn: turnOf(session), said: await saidIn(session), quote: args.quote })
       switch (args.action) {
         case 'save': {
-          const draft = { name: args.name, description: need('description'), text: need('text'), type: need('type') as Note['type'] }
+          const draft = { name: args.name, description: need('description'), text: args.text ?? '', type: need('type') as Note['type'] }
           const by = await actor()
           const key = args.scope === 'global' ? GLOBAL : project.key
           const note = await list.change(session, () => store.save(by, key, draft, key === GLOBAL ? {} : { path: project.path }))
@@ -82,7 +82,10 @@ export function registerTool(ctx: Context, engine: Engine, store: MemoryStore, l
           return [...notes.slice(0, MAX_FOUND).map(line), ...notes.length > MAX_FOUND ? [`${notes.length - MAX_FOUND} more. Use more words.`] : []].join('\n')
         }
         case 'delete': {
-          const [note] = found(need('name')) as [Note]
+          const name = need('name')
+          const notes = found(name)
+          if (notes.length > 1) throw new Error(`There is a note named ${name} for this project and one for all projects. Pass scope "project" or "global".`)
+          const [note] = notes as [Note]
           const by = await actor()
           await list.change(session, () => store.remove(by, note.key, note.name))
           return `Deleted \`${note.name}\` of ${note.key === GLOBAL ? 'all projects' : 'this project'}.`

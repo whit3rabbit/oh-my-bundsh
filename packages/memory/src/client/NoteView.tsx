@@ -3,47 +3,53 @@ import { useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { spellOut, type Note } from '../shared.ts'
 import { messageOf, send } from './api.ts'
+import { hostText } from './host-text.ts'
 import { authorKey, typeKey, type Say } from './locales.ts'
 import { NoteForm } from './NoteForm.tsx'
 import css from './Memory.module.css'
 
-export function NoteView({ note, t, deleted }: { note: Note; t: Say; deleted?: () => void }) {
-  const [mode, setMode] = useState<'show' | 'edit' | 'delete'>('show')
+type Mode = { readonly kind: 'show' } | { readonly kind: 'edit' | 'delete'; readonly version: string }
+
+export function NoteView({ note, t, locale, deleted }: { note: Note; t: Say; locale?: () => string | undefined; deleted?: () => void }) {
+  const [mode, setMode] = useState<Mode>({ kind: 'show' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const { key, name, version, description } = note
+  const { key, name, description } = note
+  const shown = spellOut(description)
   const remove = async (): Promise<void> => {
+    if (mode.kind !== 'delete') return
     setBusy(true)
     setError('')
     try {
-      await send({ action: 'delete', key, name, version })
+      await send({ action: 'delete', key, name, version: mode.version })
       deleted?.()
     } catch (cause) {
-      setError(t('notDeleted', { reason: messageOf(cause) }))
+      setError(t('notDeleted', { reason: hostText(messageOf(cause), t) }))
       setBusy(false)
-      setMode('show')
+      setMode({ kind: 'show' })
     }
   }
-  if (mode === 'edit') {
-    return <NoteForm note={note} t={t} cancel={() => { setMode('show') }}
-      save={async (words) => { await send({ action: 'edit', key, name, version, ...words }); setMode('show') }} />
+  if (mode.kind === 'edit') {
+    const version = mode.version
+    return <NoteForm note={note} t={t} cancel={() => { setMode({ kind: 'show' }) }}
+      save={async (words) => { await send({ action: 'edit', key, name, version, ...words }); setMode({ kind: 'show' }) }} />
   }
   return (
     <div className={css.note}>
-      <p className={css.description}>{spellOut(description)}</p>
+      <p className={css.description}>{shown}</p>
       {note.text !== '' && <pre className={css.body}>{spellOut(note.text)}</pre>}
-      <p className={css.hint}>{[t(typeKey(note.type)), t(authorKey(note.by)), new Date(note.updated).toLocaleString(), name].join(' · ')}</p>
+      <p className={css.hint}>{[t(typeKey(note.type)), t(authorKey(note.by)), new Date(note.updated).toLocaleString(locale?.()), name].join(' · ')}</p>
       <div className={css.actions}>
-        {mode === 'delete'
+        {mode.kind === 'delete'
           ? <>
               <span className={css.question}>{t('deleteQuestion')}</span>
               {/* First, so that a double click deletes nothing. */}
-              <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setMode('show') }}>{t('keep')}</Button>
-              <Button variant="outline" size="sm" disabled={busy} aria-label={t('deleteNowNamed', { note: description })} onClick={() => { void remove() }}>{t('deleteNow')}</Button>
+              <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setMode({ kind: 'show' }) }}>{t('keep')}</Button>
+              <Button variant="outline" size="sm" disabled={busy} aria-label={t('deleteNowNamed', { note: shown })} onClick={() => { void remove() }}>{t('deleteNow')}</Button>
             </>
           : <>
-              <Button variant="ghost" size="sm" aria-label={t('editNamed', { note: description })} onClick={() => { setMode('edit') }}>{t('edit')}</Button>
-              <Button variant="ghost" size="sm" aria-label={t('deleteNamed', { note: description })} onClick={() => { setMode('delete') }}>{t('delete')}</Button>
+              <Button variant="ghost" size="sm" aria-label={t('editNamed', { note: shown })} onClick={() => { setMode({ kind: 'edit', version: note.version }) }}>{t('edit')}</Button>
+              <Button variant="ghost" size="sm" aria-label={t('deleteNamed', { note: shown })} onClick={() => { setMode({ kind: 'delete', version: note.version }) }}>{t('delete')}</Button>
             </>}
       </div>
       <p className={css.error} role="alert">{error}</p>

@@ -37,7 +37,10 @@ export function listOf(notes: readonly Note[]): List {
   const entries: Entry[] = []
   let size = 0
   // The newest first, so that the oldest are left out.
-  for (const { key, name, description, type, updated } of [...notes].sort((a, b) => a.updated < b.updated ? 1 : -1)) {
+  for (const { key, name, description, type, updated } of [...notes].sort((a, b) =>
+    a.updated !== b.updated ? (a.updated < b.updated ? 1 : -1)
+      : a.key !== b.key ? (a.key < b.key ? -1 : 1)
+        : a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) {
     const scope = key === GLOBAL ? 'global' : 'project'
     const line = `- \`${name}\` (${scope}, ${type}, ${updated.slice(0, 10)}): ${escaped(description)}`
     size += line.length + 1

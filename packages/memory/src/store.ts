@@ -30,6 +30,7 @@ const KEY = /^[a-z\d][a-z\d-]{0,63}$/u
 const MAX_BYTES = 64_000
 /** Shorter quotes are in almost every conversation. */
 const MIN_QUOTE = 12
+const MIN_EXACT_QUOTE = 6
 
 /** The folder of a project: its name, to find it by hand, and a hash of the whole path. */
 export function keyOf(path: string): string {
@@ -44,7 +45,8 @@ const weight = (text: string): number => [...text].reduce((sum, character) => su
 /** Whether the user typed this. It shows that the model did not make the reason up, not that the note says the same. */
 function isQuoted({ said, quote = '' }: { readonly said: readonly string[]; readonly quote?: string | undefined }): boolean {
   const wanted = words(quote)
-  return wanted !== '' && said.map(words).some(message => message === wanted || (weight(wanted) >= MIN_QUOTE && message.includes(wanted)))
+  return wanted !== '' && said.map(words).some(message =>
+    (weight(wanted) >= MIN_EXACT_QUOTE && message === wanted) || (weight(wanted) >= MIN_QUOTE && message.includes(wanted)))
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -97,14 +99,15 @@ export class MemoryStore {
 
   /** Also those whose folder is gone, so that their notes can be deleted. */
   projects(): Project[] {
-    return this.entries(join(this.root, 'projects')).filter(({ name, stat }) => stat.isDirectory() && KEY.test(name)).map(({ name: key }) => {
+    const { off, broken } = this.settings()
+    return this.projectKeys().map((key) => {
       let path = key
       try {
         const saved: unknown = JSON.parse(readFileSync(join(this.folder(key), 'project.json'), 'utf8'))
         if (isRecord(saved) && typeof saved.path === 'string') path = saved.path
       } catch { /* Its folder still says which one it was. */ }
-      return { key, path, notes: this.list(key).notes.length, off: this.isOff(key) }
-    }).sort((a, b) => a.path < b.path ? -1 : 1)
+      return { key, path, notes: this.list(key).notes.length, off: broken === true || off.includes(key) }
+    }).sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
   }
 
   /** The newest first. */
@@ -119,7 +122,7 @@ export class MemoryStore {
       else notes.push(note)
     }
     for (const { name: file } of files.slice(LIMITS.notes)) broken.push({ file: join(folder, file), problem: `Only ${LIMITS.notes} notes are read.` })
-    return { notes: notes.sort((a, b) => a.updated === b.updated ? (a.name < b.name ? -1 : 1) : a.updated < b.updated ? 1 : -1), broken }
+    return { notes: notes.sort((a, b) => a.updated !== b.updated ? (a.updated < b.updated ? 1 : -1) : a.name < b.name ? -1 : a.name > b.name ? 1 : 0), broken }
   }
 
   get(key: string, name: string): Note | undefined {
@@ -131,7 +134,7 @@ export class MemoryStore {
 
   /** What one session saved, in any project. */
   ofSession(session: string): Note[] {
-    return [GLOBAL, ...this.projects().map(({ key }) => key)].flatMap(key => this.list(key).notes).filter(note => note.session === session)
+    return [GLOBAL, ...this.projectKeys()].flatMap(key => this.list(key).notes).filter(note => note.session === session)
   }
 
   /**
@@ -149,7 +152,8 @@ export class MemoryStore {
     if (text.length > LIMITS.text) throw new MemoryError('invalid', `The text has ${text.length} characters. At most ${LIMITS.text} fit.`)
     if (!TYPES.includes(draft.type)) throw new MemoryError('invalid', `The type must be one of: ${TYPES.join(', ')}.`)
     if (draft.name !== undefined && !NAME.test(draft.name)) throw new MemoryError('invalid', `A name has 1 to ${LIMITS.name} lowercase letters, digits and hyphens.`)
-    const secret = secretIn(`${draft.name ?? ''}\n${draft.description}\n${draft.text}`)
+    const plain = (value: string): string => value.replaceAll('\uFE0F', '')
+    const secret = secretIn(`${draft.name ?? ''}\n${draft.description}\n${draft.text}`) ?? secretIn(`${plain(description)}\n${plain(text)}`)
     if (secret) throw new MemoryError('forbidden', `This contains ${secret}, and every later session would send it to its model. Save where it is kept instead.`)
     if (key !== GLOBAL && !KEY.test(key)) throw new MemoryError('not-found', 'There is no such project.')
     return this.locked(async () => {
@@ -184,7 +188,9 @@ export class MemoryStore {
       if (!note) throw new MemoryError('not-found', `There is no note named ${name}.`)
       if (version !== undefined && note.version !== version) throw new MemoryError('conflict', 'The note was changed in the meantime.')
       this.allow(actor, key, note)
-      rmSync(this.fileOf(key, name))
+      const file = this.fileOf(key, name)
+      rmSync(file)
+      this.seen.delete(file)
       return note
     })
   }
@@ -193,7 +199,11 @@ export class MemoryStore {
   async clear(key: string): Promise<number> {
     return this.locked(() => {
       const { notes } = this.list(key)
-      for (const { name } of notes) rmSync(this.fileOf(key, name))
+      for (const { name } of notes) {
+        const file = this.fileOf(key, name)
+        rmSync(file)
+        this.seen.delete(file)
+      }
       return notes.length
     })
   }
@@ -227,6 +237,10 @@ export class MemoryStore {
 
   private fileOf(key: string, name: string): string {
     return join(this.folder(key), name + SUFFIX)
+  }
+
+  private projectKeys(): string[] {
+    return this.entries(join(this.root, 'projects')).filter(({ name, stat }) => stat.isDirectory() && KEY.test(name)).map(({ name }) => name)
   }
 
   private known(key: string): void {

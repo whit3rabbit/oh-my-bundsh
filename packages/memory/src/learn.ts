@@ -44,7 +44,7 @@ Answer with JSON only: {"notes": [{"name": "...", "description": "...", "text": 
 
 export interface Times { /** How long a session must be quiet, in milliseconds. */ readonly quiet?: number; /** The least time between two looks at one session. */ readonly gap?: number }
 
-interface Watched { /** The first event that was not looked at. */ from: number; last: number; turn: number; timer?: ReturnType<typeof setTimeout>; due?: number }
+interface Watched { /** The first event that was not looked at. */ from: number; last: number; turn: number; dirty: boolean; timer?: ReturnType<typeof setTimeout>; due?: number }
 type Found = Draft & { readonly scope: 'project' | 'global'; readonly quote: string | undefined }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -85,19 +85,23 @@ export class Learner {
       if (session.header.origin === 'subagent' || event.type !== 'turn/start') return
       const watched = this.watched.get(session.id)
       // Turns from before bundsh started are not looked at.
-      if (watched) watched.turn = event.data.turn
-      else this.watched.set(session.id, { from: event.seq, last: 0, turn: event.data.turn })
+      if (watched) {
+        watched.turn = event.data.turn
+        watched.dirty = true
+      } else {
+        this.watched.set(session.id, { from: event.seq, last: 0, turn: event.data.turn, dirty: true })
+      }
     }, { global: true })
     ctx.on('agent/status', ({ agent, status }) => {
-      const watched = this.watched.get(agent.id)
+      const watched = this.watched.get(agent.session.id)
       if (!watched) return
       this.stop(watched)
-      if (status === 'idle' && this.wanted(agent)) this.plan(agent, watched)
+      if (status === 'idle' && watched.dirty && this.wanted(agent)) this.plan(agent, watched)
     }, { global: true })
     ctx.on('agent/disposed', ({ agent }) => {
-      const watched = this.watched.get(agent.id)
+      const watched = this.watched.get(agent.session.id)
       if (watched) this.stop(watched)
-      this.watched.delete(agent.id)
+      this.watched.delete(agent.session.id)
     }, { global: true })
     ctx.effect(() => () => {
       this.lifetime.abort()
@@ -107,8 +111,15 @@ export class Learner {
 
   /** In how many milliseconds a look at this session ends at the latest or begins. Undefined when none is planned. */
   due(session: string): number | undefined {
-    const due = this.watched.get(session)?.due
-    return due === undefined || !this.store.settings().background ? undefined : Math.max(0, due - Date.now())
+    if (!this.store.settings().background) return undefined
+    const watched = this.watched.get(session)
+    if (!watched) return undefined
+    if (watched.due !== undefined) return Math.max(0, watched.due - Date.now())
+    if (watched.dirty) {
+      const agent = this.engine.agents.get(session)
+      if (agent && this.wanted(agent)) return 0
+    }
+    return undefined
   }
 
   private wanted(agent: Agent): ProjectOf | undefined {
@@ -143,8 +154,9 @@ export class Learner {
     if (!project) return
     const { from, turn } = watched
     watched.from = session.seq
+    watched.dirty = false
     const parts: { who: 'user' | 'agent'; text: string }[] = []
-    for (const event of (await session.readEvents()).slice(from)) {
+    for (const event of await session.readEvents(from as Parameters<typeof session.readEvents>[0])) {
       const text = event.type === 'user/message' && event.data.source.kind === 'user' ? clip(typed(event.data.content).trim(), MAX_USER)
         : event.type === 'assistant/message' ? clip(textOf(event.data.message.content).trim(), MAX_ANSWER) : ''
       if (text) parts.push({ who: event.type === 'user/message' ? 'user' : 'agent', text })
@@ -161,8 +173,8 @@ export class Learner {
     if (found.length === 0 || this.lifetime.signal.aborted || !this.wanted(agent)) return
     const said = await saidIn(session)
     for (const { scope, quote, ...draft } of found) {
-      const save = (key: string): Promise<unknown> => this.list.change(session, () =>
-        this.store.save({ kind: 'background', session: session.id, turn, said, quote }, key, draft, key === GLOBAL ? {} : { path: project.path }))
+      const save = (key: string): Promise<unknown> =>
+        this.store.save({ kind: 'background', session: session.id, turn, said, quote }, key, draft, key === GLOBAL ? {} : { path: project.path })
       try {
         // Without words of the user, it may still be right for this project.
         await (scope === 'global' ? save(GLOBAL).catch((error: unknown) => {

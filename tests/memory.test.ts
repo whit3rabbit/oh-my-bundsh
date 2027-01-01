@@ -60,10 +60,10 @@ describe('the store', () => {
 
   test('an agent needs words of the user for a note in all projects, and to change one that the user wrote', async () => {
     const one = store()
-    const said = ['Hi', 'Please  always\nuse tabs, in every project.', '用中文回答']
+    const said = ['Hi', 'ok', 'Use tabs', 'Please  always\nuse tabs, in every project.', '用中文回答']
     const save = (quote?: string): Promise<string> => refusal(() => one.save(agent(said, quote), GLOBAL, draft))
-    for (const quote of [undefined, '', ' ', 'tabs', 'use', 'always use spaces in every project', 'Hi there, always use tabs']) expect(await save(quote)).toBe('forbidden')
-    for (const quote of ['Hi', 'always use tabs, in every', '用中文回答', '中文回答']) expect(await save(quote)).toBe('allowed')
+    for (const quote of [undefined, '', ' ', 'Hi', 'ok', 'tabs', 'use', 'always use spaces in every project', 'Hi there, always use tabs']) expect(await save(quote)).toBe('forbidden')
+    for (const quote of ['Use tabs', 'always use tabs, in every', '用中文回答', '中文回答']) expect(await save(quote)).toBe('allowed')
 
     await one.save(USER, KEY, { ...draft, name: 'mine' }, { path: PATH })
     for (const change of [() => one.save(agent(said), KEY, { ...draft, name: 'mine' }), () => one.remove(agent(said), KEY, 'mine')]) expect(await refusal(change)).toBe('forbidden')
@@ -82,12 +82,14 @@ describe('the store', () => {
   })
 
   test.each([
-    `sk-ant-${'a1'.repeat(12)}`, `ghp_${'a1B2'.repeat(6)}`, `AKIA${'A1B2'.repeat(4)}`, '-----BEGIN OPENSSH PRIVATE KEY-----\nabc', 'postgres://me:hunter2@db.example.com/x',
+    `sk-ant-${'a1'.repeat(12)}`, `sk-ant-\uFE0F${'a1'.repeat(12)}`, `ghp_${'a1B2'.repeat(6)}`, `ghp_\uFE0F${'a1B2'.repeat(6)}`, `AKIA${'A1B2'.repeat(4)}`, '-----BEGIN OPENSSH PRIVATE KEY-----\nabc', 'postgres://me:hunter2@db.example.com/x',
   ])('refuses a secret: %s', async (secret) => {
     const one = store()
+    expect(await refusal(() => one.save(agent(), KEY, { ...draft, text: `It is ${secret}.` }, { path: PATH }))).toBe('forbidden')
     expect(await refusal(() => one.save(USER, GLOBAL, { ...draft, text: `It is ${secret}.` }))).toBe('forbidden')
     expect(await refusal(() => one.save(USER, GLOBAL, { ...draft, description: secret }))).not.toBe('allowed')
     expect(one.list(GLOBAL).notes).toEqual([])
+    expect(one.list(KEY).notes).toEqual([])
   })
 
   test('takes an address, a commit and a name of a key', async () => {
@@ -193,7 +195,8 @@ describe('in the engine', () => {
     empty: { cwd: one, steps: [use({ action: 'search' }), { say: 'Nothing' }] },
     saves: { cwd: one, then: ['Always answer in Dutch, in every project.', 'And now'], steps: [
       save('Deploys go out on Friday', { name: 'deploys' }), save('Answer in Dutch', { scope: 'global' }), { say: 'Saved' },
-      save('Answer in Dutch', { scope: 'global', quote: 'Always answer in Dutch' }), save('Key', { text: `ghp_${'a1B2'.repeat(6)}` }), { say: 'Saved' }, { say: 'Ready' },
+      save('Answer in Dutch', { scope: 'global', quote: 'Always answer in Dutch' }), save('Key', { text: `ghp_${'a1B2'.repeat(6)}` }),
+      use({ action: 'save', description: 'Short note', type: 'reference' }), use({ action: 'delete', name: 'short-note' }), { say: 'Saved' }, { say: 'Ready' },
     ] },
     next: { cwd: one, then: ['More', 'Even more'], steps: [use({ action: 'read', name: 'deploys' }), use({ action: 'search', query: 'dutch ABOUT' }), use({ action: 'read', name: 'none' }), { say: 'Read' }, { say: 'Still' }, { say: 'Done' }] },
     elsewhere: { cwd: other, steps: [{ say: 'Hello' }] },
@@ -201,6 +204,12 @@ describe('in the engine', () => {
     parent: { cwd: one, steps: [save('Something'), { call: ['dispatch_task', { title: 'Look', name: 'looker', prompt: 'Look around' }] }, { call: ['read_transcript', { agent: 'looker', max_wait_seconds: 10 }] }, { say: 'Done' }], child: [{ say: 'Looked' }] },
     off: { cwd: one, commands: ['/memory off', { send: 'Go' }, '/memory', '/memory on', { send: 'Go' }], steps: [{ say: '1' }, { say: '2' }] },
     commands: { cwd: other, answers: ['Cancel', 'Delete 2 notes'], commands: ['/memory add Use  tabs', '/memory add global I am Ada\nand I like short answers', '/memory add Second', '/memory', '/memory clear project', '/memory clear project', '/memory clear project', '/memory clear', '/memory forget no', '/memory add', '/memory what'] },
+    ambiguous: { cwd: one, then: ['Always share this name in every project.'], commands: ['/memory add Shared', '/memory add global Shared'], steps: [
+      use({ action: 'delete', name: 'shared' }),
+      use({ action: 'delete', name: 'shared', scope: 'global', quote: 'Always share this name in every project.' }),
+      { say: 'Done' },
+    ] },
+    forgetGlobal: { cwd: one, commands: ['/memory add Dup', '/memory add global Dup', '/memory forget dup', '/memory forget global dup', '/memory forget dup'] },
     chat: { cwd: one, preset: 'chat', steps: [{ say: 'Hello' }] },
     compacts: { cwd: one, commands: [{ send: 'Go' }, { send: 'Two' }, { send: 'Three' }, '/compact', { send: 'After' }], steps: [{ say: 'x'.repeat(3_000) }, save('Own'), { say: 'y'.repeat(3_000) }, { say: 'z' }, { say: 'q' }] },
     agentMode: { cwd: one, preset: 'ptc', then: ['More'], steps: [{ call: ['run_code', { description: 'Save', code: "console.log(await tools.memory({ action: 'save', description: 'From a program', text: '', type: 'reference' }))" }] }, { say: 'Done' }, { say: 'Still' }] },
@@ -221,6 +230,8 @@ describe('in the engine', () => {
     expect(results[1]).toContain('needs `quote`')
     expect(results[2]).toContain('Saved `answer-in-dutch` for all projects.')
     expect(results[3]).toContain('a key or token')
+    expect(results[4]).toContain('Saved `short-note` for this project.')
+    expect(results[5]).toContain('Deleted `short-note` of this project.')
     // It knows what it saved itself.
     expect(lists(get('saves'))).toEqual([])
   })
@@ -271,6 +282,25 @@ describe('in the engine', () => {
     expect(overview).toContain('2 notes for it, 1 note for all projects.')
     expect(asked.map(({ question }) => question)).toEqual(Array(2).fill('Delete all 2 notes for this project? This cannot be undone.'))
     expect(new MemoryStore(join(home, 'memory')).get(GLOBAL, 'i-am-ada')).toMatchObject({ by: 'user', description: 'I am Ada', text: 'I am Ada\nand I like short answers' })
+    expect(new MemoryStore(join(home, 'memory')).get(keyOf(other), 'use-tabs')).toBeUndefined()
+  })
+
+  test('single-line /memory add with extra spaces does not duplicate into text', async () => {
+    const homeDir = temp()
+    const out = await runAgents({ single: { cwd: other, commands: ['/memory add Use  tabs', '/memory'] } }, { BUNDSH_HOME: homeDir })
+    expect(out.single?.replies[0]).toEqual({ kind: 'success', text: 'Saved use-tabs for this project.' })
+    expect(new MemoryStore(join(homeDir, 'memory')).get(keyOf(other), 'use-tabs')).toMatchObject({ description: 'Use tabs', text: '' })
+  })
+
+  test('delete and /memory forget refuse ambiguous names across scopes unless scope is given', () => {
+    const { results } = get('ambiguous')
+    expect(results[0]).toContain('Pass scope "project" or "global".')
+    expect(results[1]).toContain('Deleted `shared` of all projects.')
+    const { replies } = get('forgetGlobal')
+    expect(replies.map(({ kind }) => kind)).toEqual(['success', 'success', 'error', 'success', 'success'])
+    expect(replies[2]?.text).toContain('Use /memory forget project dup or /memory forget global dup.')
+    expect(replies[3]?.text).toBe('Deleted dup of all projects.')
+    expect(replies[4]?.text).toBe('Deleted dup of this project.')
   })
 
   test('Chat mode has no such tool, so it gets no list', () => {
@@ -325,7 +355,11 @@ describe('the background pass', () => {
     expect(store.list(GLOBAL).notes).toMatchObject([{ name: 'short-commits', by: 'background', session: 'scripted-learns', turn: 1 }])
     // Without words of the user, it is only for this project.
     expect(store.list(keyOf(one)).notes.map(({ name }) => name).sort()).toEqual(['made-up', 'mine'])
-    expect(lists(outcomes.learns as Outcome)).toEqual([])
+    // The session receives the updated catalog on the next turn so it knows what the background pass saved.
+    const found = lists(outcomes.learns as Outcome)
+    expect(found.length).toBeGreaterThanOrEqual(1)
+    expect(found.at(-1)).toContain('short-commits')
+    expect(found.at(-1)).toContain('made-up')
   })
 
   test('leaves what the user wrote', () => {

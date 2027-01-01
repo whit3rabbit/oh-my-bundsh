@@ -27,14 +27,16 @@ export function registerRoutes(ctx: Context & { connection: RouteHost }, engine:
     const saved = store.projects()
     const keys = new Set(saved.map(({ key }) => key))
     return [...saved, ...projectsOf(engine).filter(({ key }) => !keys.has(key)).map(({ key, path }) => ({ key, path, notes: 0, off: store.isOff(key) }))]
-      .sort((a, b) => a.path < b.path ? -1 : 1)
+      .sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
   }
 
   function notes(request: Request): Response {
-    const { notes, broken } = store.list(new URL(request.url).searchParams.get('key') ?? GLOBAL)
+    const key = new URL(request.url).searchParams.get('key') ?? GLOBAL
+    const { notes, broken } = store.list(key)
+    const global = key === GLOBAL ? notes.length : store.list(GLOBAL).notes.length
     const settings = store.settings()
     return reply(200, {
-      folder: store.root, background: settings.background, projects: projects(), global: store.list(GLOBAL).notes.length, notes,
+      folder: store.root, background: settings.background, projects: projects(), global, notes,
       broken: [...settings.broken ? [{ file: join(store.root, 'settings.json'), problem: 'It cannot be read, so memory is off everywhere until you change a switch on this page.' }] : [], ...broken],
     } satisfies Overview)
   }

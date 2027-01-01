@@ -65,6 +65,9 @@ export type Change =
 
 /** Characters that show nothing or reorder what is around them could hide part of a note from the person who reads it. */
 export function spellOut(text: string): string {
-  return text.replace(/[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, character =>
-    character === '\n' || character === '\t' ? character : `[U+${(character.codePointAt(0) as number).toString(16).toUpperCase().padStart(4, '0')}]`)
+  return text.replace(/[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (character, offset: number, whole: string) => {
+    if (character === '\n' || character === '\t') return character
+    if (character === '\uFE0F' && offset > 0 && /\p{Extended_Pictographic}$/u.test(whole.slice(0, offset))) return character
+    return `[U+${(character.codePointAt(0) as number).toString(16).toUpperCase().padStart(4, '0')}]`
+  })
 }

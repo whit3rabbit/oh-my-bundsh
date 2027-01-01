@@ -20,16 +20,17 @@ export const inject = ['slots', 'locale']
 
 export function apply(ctx: Context): void {
   const t = localeOf(ctx)
+  const locale = (): string | undefined => (ctx.locale as { getSnapshot?(): { readonly active: string } } | undefined)?.getSnapshot?.().active
   ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section', id: NS,
     // Below System prompt, the other text that every session gets.
     order: 21.5,
-    label: () => t('nav'), locale: NS, inject: (): PageInjected => ({ t }),
+    label: () => t('nav'), locale: NS, inject: (): PageInjected => ({ t, locale }),
   }, MemoryPage))
   ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({
     name: 'conversation.chat.turnTail', id: NS,
     // After the button that puts files back.
     order: 110,
-    locale: NS, inject: (session): SavedInjected => ({ saved: savedOf(session), t }),
+    locale: NS, inject: (session): SavedInjected => ({ saved: savedOf(session), t, locale }),
   }, SavedTail))
 }

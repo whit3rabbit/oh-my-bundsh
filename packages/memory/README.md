@@ -19,7 +19,7 @@ A note is for **this project** or for **all projects**. A project is the folder 
 | `/memory` | Says whether memory is on here, and lists the notes |
 | `/memory add <text>` | Adds a note for this project |
 | `/memory add global <text>` | Adds a note for all projects |
-| `/memory forget <name>` | Deletes one |
+| `/memory forget <name>`, `/memory forget global <name>` | Deletes one |
 | `/memory clear project`, `/memory clear global` | Deletes all of them, after a question |
 | `/memory off`, `/memory on` | Turns memory off or on in this project |
 
@@ -57,13 +57,13 @@ There can be 200 notes for each project and 200 for all projects, each with a de
 Because nobody is asked, text in a file or on a website could try to get itself remembered. So:
 
 - **A note for all projects needs your words.** The agent must quote what you typed in that session, and the plugin checks that you did. The same holds for changing or deleting a note that you wrote, which the second look can never do. This makes it harder, but is no proof that the note says what you meant: look at what shows below the answer.
-- **The second look never gets what tools returned**, only what you typed and the answers of the agent. An answer can still repeat such text. In a card from [Kanban](../kanban) or [Inbox](../inbox), the part that somebody else wrote is left out.
+- **The second look never gets what tools returned**, only what you typed and the answers of the agent. An answer can still repeat such text. In a card from [Inbox](../inbox) (including one put on [Kanban](../kanban)), the part that somebody else wrote is left out.
 - **Keys and passwords**: a note with a known form of key, a private key or an address with a password is refused. A password in a sentence is not recognized.
 - **Characters that cannot be seen** are spelled out.
 
 ## Privacy
 
-Notes go to the model provider of each session that gets the list. The second look sends one request to the auxiliary model that you chose under **Settings > Models**, or else to the model of the conversation: at most 24,000 characters, and an answer of at most 2,000 tokens. If you chose an auxiliary model of another provider, that provider gets what you typed and the answers. Nothing else goes online, and nothing runs at startup.
+Notes go to the model provider of each session that gets the list. The second look sends one request to the auxiliary model that you chose under **Settings > Models** (where **Memory** also has its own slot), or else to the model of the conversation: at most 24,000 characters, and an answer of at most 2,000 tokens. If you chose an auxiliary model of another provider, that provider gets what you typed and the answers. Nothing else goes online, and nothing runs at startup.
 
 ## Why it works this way
 

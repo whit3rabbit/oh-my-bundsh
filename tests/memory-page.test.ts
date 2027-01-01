@@ -3,7 +3,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:te
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { GLOBAL, NOTES_ROUTE, SESSION_ROUTE, type Change, type Note } from '../packages/memory/src/shared.ts'
+import { GLOBAL, NOTES_ROUTE, SESSION_ROUTE, type Change, type Note, type Project } from '../packages/memory/src/shared.ts'
+import { zh, type Key } from '../packages/memory/src/client/locales.ts'
 import { packages } from './helpers.ts'
 
 type Component = (props: Record<string, unknown>) => unknown
@@ -20,6 +21,7 @@ let window: Window & typeof globalThis
 let root: { render(node: unknown): void; unmount(): void }
 const parts: Record<string, Part> = {}
 let notes: Note[]
+let projects: Project[] | undefined
 let off: boolean
 let background: boolean
 let due: number | undefined
@@ -56,7 +58,7 @@ beforeAll(() => {
       const key = new URL(url, 'http://127.0.0.1/').searchParams.get('key')
       const of = (wanted: string | null): Note[] => notes.filter(one => one.key === wanted)
       return Response.json({
-        folder: '/home/me/.bundsh/memory', background, projects: [{ key: PROJECT, path: '/work/app', notes: of(PROJECT).length, off }], global: of(GLOBAL).length, notes: of(key),
+        folder: '/home/me/.bundsh/memory', background, projects: projects ?? [{ key: PROJECT, path: '/work/app', notes: of(PROJECT).length, off }], global: of(GLOBAL).length, notes: of(key),
         broken: key === GLOBAL ? [] : [{ file: '/x/bad.md', problem: 'It is too large.' }],
       })
     },
@@ -85,6 +87,7 @@ afterAll(() => {
 })
 beforeEach(() => {
   notes = []
+  projects = undefined
   off = false
   background = true
   due = undefined
@@ -118,9 +121,9 @@ function type(field: HTMLElement, next: string): void {
   field.dispatchEvent(new window.Event(field.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }))
 }
 const submit = (): void => { all('form')[0]!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })) }
-const show = (): void => {
+const show = (extra: Record<string, unknown> = {}): void => {
   const { component, inject } = parts['settings.section'] as Part
-  root.render(requireReact('react').createElement(component, inject('')))
+  root.render(requireReact('react').createElement(component, { ...inject(''), ...extra }))
 }
 /** One row for each turn of the session. */
 const chat = (...turns: { turn: number; end?: number }[]): void => {
@@ -179,8 +182,10 @@ test('deletes one or all only after a second click', async () => {
   await until(() => all('[role=status]')[0]!.textContent === 'Deleted from memory: About one')
   await press('Delete all')
   await until(() => text().includes('Delete the only note here?'))
+  expect(button('Delete note')).toBeDefined()
+  expect(button('Delete them')).toBeUndefined()
   expect(changes).toHaveLength(1)
-  await press('Delete them')
+  await press('Delete note')
   await until(() => text().includes('There are no notes here yet.'))
   expect(changes[1]).toEqual({ action: 'clear', key: GLOBAL })
   expect(notes).toHaveLength(1)
@@ -248,4 +253,52 @@ test('asks again only while a second look is due', async () => {
   const done = requests()
   await Bun.sleep(200)
   expect(requests()).toBe(done)
+})
+
+test('keeps emoji variation selectors after emojis, but still spells out stray ones', async () => {
+  notes = [note('emoji', { by: 'user', description: 'Heart ❤\uFE0F', text: 'a\uFE0Fb c\u202Ed' })]
+  show()
+  await until(() => text().includes('Heart ❤\uFE0F'))
+  expect(text()).not.toContain('❤[U+FE0F]')
+  expect(text()).toContain('a[U+FE0F]b')
+  expect(text()).toContain('c[U+202E]d')
+})
+
+test('submits the note version that was opened even if the note reloads while editing', async () => {
+  notes = [note('one', { version: 'v-one' })]
+  show()
+  await press('Edit: About one')
+  const field = await until(() => all<HTMLInputElement>('form input')[0])
+  notes = [note('one', { description: 'Remote change', version: 'v-two' })]
+  window.document.dispatchEvent(new window.Event('visibilitychange'))
+  await Bun.sleep(50)
+  type(field, 'Local edit')
+  submit()
+  await until(() => changes.length === 1)
+  expect(changes[0]).toEqual({ action: 'edit', key: GLOBAL, name: 'one', version: 'v-one', description: 'Local edit', type: 'feedback', text: '' })
+})
+
+test('disambiguates duplicate project basenames in the selector', async () => {
+  projects = [
+    { key: 'app-1', path: '/work/a/app', notes: 0, off: false },
+    { key: 'app-2', path: '/work/b/app', notes: 0, off: false },
+  ]
+  show()
+  await until(() => all('select option').length === 3)
+  expect(all('select option').slice(1).map(option => option.textContent)).toEqual(['a/app (0)', 'b/app (0)'])
+})
+
+test('translates server errors and unreadable file reasons', async () => {
+  const zhT = (key: Key, params: Record<string, string | number> = {}): string =>
+    zh[key].replace(/\{(\w+)\}/gu, (whole, name: string) => Object.hasOwn(params, name) ? String(params[name]) : whole)
+  notes = [note('two', { key: PROJECT })]
+  show({ t: zhT })
+  await until(() => all('select option').length === 2)
+  type(all('select')[0]!, PROJECT)
+  await until(() => text().includes('文件过大。'))
+  await press(zh.add)
+  type(await until(() => all<HTMLInputElement>('form input')[0]), 'New')
+  refusal = { status: 403, message: 'This contains a key or token, and every later session would send it to its model. Save where it is kept instead.' }
+  submit()
+  await until(() => text().includes('未保存：这里包含密钥或令牌'))
 })

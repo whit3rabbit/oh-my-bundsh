@@ -2,17 +2,18 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { CommandInvocation, CommandResult } from '@deepseek-ai/dsh-commands'
 import type {} from '@deepseek-ai/dsh-user-questions'
+import { sayFor } from './language.ts'
 import { projectOf, type Engine } from './project.ts'
 import { GLOBAL, LIMITS, type Note } from './shared.ts'
 import type { MemoryStore } from './store.ts'
 
-const USAGE = 'Usage: /memory [add <text> | add global <text> | forget <name> | clear project | clear global | off | on]'
+const USAGE = 'Usage: /memory [add <text> | add global <text> | forget [global] <name> | clear project | clear global | off | on]'
 const count = (number: number): string => number === 1 ? '1 note' : `${number} notes`
 
 /** One line for the list, and the whole text if it does not fit there. */
 function draftOf(text: string): { description: string; text: string } {
   const first = (text.split('\n')[0] as string).replace(/\s+/gu, ' ').trim()
-  if (first === text && first.length <= LIMITS.description) return { description: first, text: '' }
+  if (!text.includes('\n') && first.length <= LIMITS.description) return { description: first, text: '' }
   return { description: first.length <= LIMITS.description ? first : `${first.slice(0, LIMITS.description - 1).replace(/[\uD800-\uDBFF]$/u, '')}…`, text }
 }
 
@@ -26,10 +27,12 @@ export function registerCommands(ctx: Context, engine: Engine, store: MemoryStor
     switch (verb) {
       case '': {
         const [here, everywhere] = [project.key, GLOBAL].map(key => store.list(key)) as [ReturnType<MemoryStore['list']>, ReturnType<MemoryStore['list']>]
+        const total = here.notes.length + everywhere.notes.length
         const broken = here.broken.length + everywhere.broken.length
         return done([
           `Memory is ${store.isOff(project.key) ? 'off' : 'on'} in this project. ${count(here.notes.length)} for it, ${count(everywhere.notes.length)} for all projects.`,
-          ...here.notes.length + everywhere.notes.length > 0 ? ['', ...[...here.notes, ...everywhere.notes].slice(0, 20).map(({ key, name, description }: Note) => `- ${name}${key === GLOBAL ? ' (all projects)' : ''}: ${description}`)] : [],
+          ...total > 0 ? ['', ...[...here.notes, ...everywhere.notes].slice(0, 20).map(({ key, name, description }: Note) => `- ${name}${key === GLOBAL ? ' (all projects)' : ''}: ${description}`)] : [],
+          ...total > 20 ? [`... and ${total - 20} more.`] : [],
           '',
           `${broken > 0 ? `${broken === 1 ? '1 file' : `${broken} files`} could not be read. ` : ''}See, change and delete them in Settings > Memory. The files are in ${store.root}`,
         ].join('\n'))
@@ -42,8 +45,15 @@ export function registerCommands(ctx: Context, engine: Engine, store: MemoryStor
         return done(`Saved ${note.name} for ${everywhere ? 'all projects' : 'this project'}.`)
       }
       case 'forget': {
-        const note = store.get(project.key, rest) ?? store.get(GLOBAL, rest)
-        if (!note) return { kind: 'error', text: rest ? `There is no note named ${rest}.` : USAGE }
+        const explicit = /^(project|global)\s+([\s\S]+)$/u.exec(rest)
+        const scope = explicit?.[1] as 'project' | 'global' | undefined
+        const name = (explicit ? explicit[2] : rest)?.trim() ?? ''
+        if (!name) return { kind: 'error', text: USAGE }
+        const matches = (scope === 'global' ? [GLOBAL] : scope === 'project' ? [project.key] : [project.key, GLOBAL])
+          .flatMap(key => store.get(key, name) ?? [])
+        if (matches.length === 0) return { kind: 'error', text: `There is no note named ${name}.` }
+        if (matches.length > 1) return { kind: 'error', text: `There is a note named ${name} for this project and one for all projects. Use /memory forget project ${name} or /memory forget global ${name}.` }
+        const [note] = matches as [Note]
         await store.remove({ kind: 'user' }, note.key, note.name, note.version)
         return done(`Deleted ${note.name} of ${note.key === GLOBAL ? 'all projects' : 'this project'}.`)
       }
@@ -53,9 +63,15 @@ export function registerCommands(ctx: Context, engine: Engine, store: MemoryStor
         const { notes } = store.list(key)
         if (notes.length === 0) return done('There are no notes to delete.')
         const where = rest === 'global' ? 'all projects' : 'this project'
-        const yes = `Delete ${count(notes.length)}`
-        const question = `Delete ${notes.length === 1 ? 'the note' : `all ${notes.length} notes`} for ${where}? This cannot be undone.`
-        if (await ask(question, yes) !== yes) return done('No note was deleted.')
+        const say = sayFor(ctx)
+        const yes = say(notes.length === 1 ? 'deleteOne' : 'deleteMany', { count: notes.length })
+        const question = say(
+          rest === 'global'
+            ? (notes.length === 1 ? 'clearGlobalOne' : 'clearGlobalMany')
+            : (notes.length === 1 ? 'clearProjectOne' : 'clearProjectMany'),
+          { count: notes.length },
+        )
+        if (await ask(say('clearHeader'), question, yes, say('cancel')) !== yes) return done('No note was deleted.')
         return done(`Deleted ${count(await store.clear(key))} for ${where}.`)
       }
       case 'on':
@@ -66,9 +82,9 @@ export function registerCommands(ctx: Context, engine: Engine, store: MemoryStor
       default: return { kind: 'error', text: USAGE }
     }
 
-    async function ask(question: string, yes: string): Promise<string | undefined> {
+    async function ask(header: string, question: string, yes: string, cancel: string): Promise<string | undefined> {
       try {
-        const { answers } = await ctx.userQuestions.ask({ agent, signal, questions: [{ id: 'memory', header: 'Memory', question, options: [{ label: yes }, { label: 'Cancel' }] }] })
+        const { answers } = await ctx.userQuestions.ask({ agent, signal, questions: [{ id: 'memory', header, question, options: [{ label: yes }, { label: cancel }] }] })
         return answers[0]?.selected[0]
       } catch (error) {
         signal.throwIfAborted()

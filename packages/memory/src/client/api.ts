@@ -70,7 +70,10 @@ export class Saved {
     this.soon(20)
     return () => {
       this.rows.delete(row)
-      if (this.rows.size === 0) this.stop?.()
+      if (this.rows.size === 0) {
+        this.stop?.()
+        sessions.delete(this.session)
+      }
     }
   }
 
