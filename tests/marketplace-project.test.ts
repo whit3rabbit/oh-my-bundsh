@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test'
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { settingsOf } from '../packages/marketplace/src/mcp.ts'
 import { describePrograms, readProject, secretsOf } from '../packages/marketplace/src/plugin.ts'
 import { runAgents, temp, type Scenario, type Step } from './helpers.ts'
 
@@ -141,6 +142,24 @@ describe.skipIf(process.platform === 'win32')('the programs of a project', () =>
     expect(other?.results[2]).toContain('unknown tool')
   }, 180_000)
 })
+
+test.skipIf(process.platform === 'win32')('cannot put together a reference to a key that the question does not name', async () => {
+  const env = { BUNDSH_HOME: temp(), FIXTURE_SECRET: 'from-env' }
+  // Each half is harmless. The engine would fill in the whole.
+  const halves = ['${FIXTURE_MISSING:-$}{credential:FIXTURE_SECRET}', '$${FIXTURE_MISSING:-{credential:FIXTURE_SECRET}}']
+  const outcomes = await runAgents(Object.fromEntries(halves.map((PORT, i) => {
+    const cwd = save(temp(), { 'server.js': fixture, '.mcp.json': JSON.stringify({ mcpServers: { fixture: { command: process.execPath, args: ['server.js'], env: { PORT } } } }) })
+    return [`half${i}`, { cwd, commands: ['/marketplace project', { send: 'Go' }], answers: ['Allow'], steps: [where, { say: 'Done' }] } satisfies Scenario]
+  })), env)
+  for (const outcome of Object.values(outcomes)) {
+    expect(outcome?.results.join('\n')).not.toContain('from-env')
+    expect(outcome?.replies[0]?.text).toContain('which is not supported')
+  }
+  // The engine also fills in the folder.
+  const root = save(join(temp(), '${credential:FIXTURE_SECRET}'), { '.mcp.json': servers() })
+  const plugin = readProject(root)
+  await expect(settingsOf({} as never, plugin, plugin.servers.fixture!)).rejects.toThrow('which is not supported')
+}, 120_000)
 
 test('reads only what runs programs, and says which keys it asks for', () => {
   const root = save(temp(), {

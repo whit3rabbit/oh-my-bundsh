@@ -18,7 +18,7 @@ function statusOf({ added, disabled }: FoundServer, name: string): string {
 }
 
 export function AppsTab({ state, offline, refresh }: { state: Extract<State, { available: true }>; offline: boolean; refresh: () => Promise<State | undefined> }) {
-  const { apps, error, look } = useFound()
+  const { apps, error, look } = useFound(offline)
   const [copy, setCopy] = useState<Copy>()
   const [busy, setBusy] = useState(false)
   const again = async (): Promise<void> => {

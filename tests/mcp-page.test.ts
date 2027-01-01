@@ -247,7 +247,13 @@ test('says that bundsh is not running, keeps the page, and goes on when it is ba
   await until(() => text().includes('bundsh is not running'), 5_000)
   expect(text()).toContain('2 tools')
   expect(all<HTMLButtonElement>('button').filter(button => !button.disabled).map(button => button.textContent)).toEqual(['Your servers', 'From other apps'])
-}, 15_000)
+  // The other tab, opened meanwhile, fills itself once bundsh is back.
+  apps = [{ key: 'cursor', label: 'Cursor', files: ['/c'], problems: [], servers: [{ id: 'j', digest: 'e', name: 'old', disabled: false, blocked: 'It uses SSE.' }] }]
+  await click('From other apps')
+  gone = false
+  await until(() => text().includes('It uses SSE.'), 5_000)
+  expect(text()).not.toContain('bundsh is not running')
+}, 20_000)
 
 test('copies a server of another app without ever having its secrets', async () => {
   const draft = { name: 'cur-sor', transport: 'streamable-http', url: 'https://cursor.example/mcp?key=abc', headers: [{ key: 'X-Key', value: '', secret: true, ref: 'from-app:header:X-Key' }], command: '', args: [], env: [], cwd: '', auth: 'token', token: '', tokenRef: 'from-app:token', clientId: '', scope: '' }
