@@ -840,15 +840,16 @@ export function EditorHost(props: {
   // Save-then-refresh in preview mode (issue #167 part C): the edge into
   // 'saved' (never a lingering 'saved' state) triggers exactly one reload, so
   // a preview-mode Ctrl+S shows the fresh content immediately. Edit mode is
-  // left alone — reloading would remount the editor and drop the caret.
+  // left alone — reloading would remount the editor and drop the caret. So is
+  // a file without modes, which reports `preview` although it shows the editor.
   const prevSaveState = useRef<EditorToolbarState['saveState'] | undefined>(undefined)
   useEffect(() => {
     const current = toolbar?.saveState
-    if (prevSaveState.current !== 'saved' && current === 'saved' && toolbar?.mode === 'preview') {
+    if (prevSaveState.current !== 'saved' && current === 'saved' && toolbar?.modes === true && toolbar.mode === 'preview') {
       setReloadSeq(sequence => sequence + 1)
     }
     prevSaveState.current = current
-  }, [toolbar?.saveState, toolbar?.mode])
+  }, [toolbar?.saveState, toolbar?.modes, toolbar?.mode])
 
   // Model-write auto-refresh (issue #855): a `write` / `edit` tool call of THIS
   // session that settled without an error and named THIS file reloads the

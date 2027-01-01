@@ -200,6 +200,6 @@ button.repoDisclosure:hover {
 .repoMain:focus-visible,
 .repoBranch:focus-visible,
 .repoAction:focus-visible {
-  outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent);
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: -1px;
 }

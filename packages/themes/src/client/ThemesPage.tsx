@@ -180,8 +180,8 @@ function ImportDialog({ ui, stage, onDone, onClose }: { ui: DshPrimitives; stage
         </label>
         <div><ui.Button variant="secondary" size="sm" disabled={!pasted.trim() || busy} onClick={() => void inspect([{ name: 'Pasted theme', text: pasted }])}>Preview the text</ui.Button></div>
         {error && <div className="bth-error" role="alert">{error}</div>}
-        {found && (
-          <div className="bth-found" role="status">
+        <div role="status" style={{ display: 'contents' }}>{found && (
+          <div className="bth-found">
             <Picture swatches={found.card.swatches} />
             <div>
               <strong>{found.card.name}</strong>
@@ -192,7 +192,7 @@ function ImportDialog({ ui, stage, onDone, onClose }: { ui: DshPrimitives; stage
               </ul>
             </div>
           </div>
-        )}
+        )}</div>
       </div>
     </ui.Modal>
   )

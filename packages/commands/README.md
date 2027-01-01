@@ -7,6 +7,8 @@ Slash commands that need no plugin of their own. On by default, and turned on or
 | [`/init`](#init) | Has the agent write `AGENTS.md` for your project |
 | [`/undo`, `/redo`](#undo-and-redo) | Take back what a turn did to your files, and bring it back |
 
+It also keeps the keyboard in place on the pages of all bundsh plugins. Browsers drop the focus when a button is disabled while it works, or removed with its row. This puts it back on the button, on the next row or on the heading. It changes nothing on the pages of the engine and of other plugins.
+
 ## /init
 
 Has the agent read your project and write `AGENTS.md`, the instructions that every later session in it starts with. If the project has one, the agent improves it.

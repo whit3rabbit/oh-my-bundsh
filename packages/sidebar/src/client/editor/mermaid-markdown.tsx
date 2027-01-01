@@ -2,7 +2,7 @@ import type { MouseEvent as ReactMouseEvent } from 'react'
 import type { Root } from 'react-dom/client'
 import type { MermaidMarkdownProps } from './mermaid-blocks.ts'
 import type { MermaidTheme } from './mermaid-frame.ts'
-import { IconCopyOutlineRegular, MarkdownText, writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconCopyOutlineRegular, MarkdownText, useModalLayer, writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
 /**
  * Mermaid diagram renderer for the markdown preview, resident in the
  * `mermaid` lazy chunk (src/client/chunks/mermaid.tsx): the mermaid library
@@ -301,6 +301,8 @@ function MermaidZoomModal({ svg, onClose }: { svg: SVGSVGElement, onClose: () =>
   }, [])
 
   const close = useCallback((): void => { onClose() }, [onClose])
+  // Escape, the Tab key and the way back, as in the engine's own dialogs
+  useModalLayer(overlayRef, true, close)
 
   // Mount the caller-provided (sanitized) svg clone imperatively: React
   // types don't accept a raw DOM node as a child, and the modal owns the
@@ -335,7 +337,6 @@ function MermaidZoomModal({ svg, onClose }: { svg: SVGSVGElement, onClose: () =>
         : 1 / 1.1, event.clientX - rect.left, event.clientY - rect.top)
     }
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') { close(); return }
       if (event.key === '+' || event.key === '=')
         zoom(1.2)
       else if (event.key === '-')
@@ -385,7 +386,7 @@ function MermaidZoomModal({ svg, onClose }: { svg: SVGSVGElement, onClose: () =>
   }, [zoom, reset, close])
 
   return createPortal(
-    <div className={`${design.surface} ${css.mermaidModal}`} data-mermaid-modal role="dialog" aria-modal="true" aria-label={`Mermaid · ${t('preview')}`} ref={overlayRef}>
+    <div className={`${design.surface} ${css.mermaidModal}`} data-mermaid-modal role="dialog" aria-modal="true" aria-label={`Mermaid · ${t('preview')}`} ref={overlayRef} tabIndex={-1}>
       <div
         className={css.mermaidModalToolbar}
         data-mermaid-toolbar

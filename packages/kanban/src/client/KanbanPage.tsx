@@ -469,9 +469,9 @@ export function KanbanPage({ useSessions, openSession }: PropsRuntime<'main'> & 
           </>
         )}
       </header>
-      {!connected && <p className={css.error} role="status">Not connected to bundsh. Trying again.</p>}
+      <div role="status" style={{ display: 'contents' }}>{!connected && <p className={css.error}>Not connected to bundsh. Trying again.</p>}</div>
       <Problem text={error} />
-      {notice && <p className={css.note} role="status">{notice}</p>}
+      <div role="status" style={{ display: 'contents' }}>{notice && <p className={css.note}>{notice}</p>}</div>
       {snapshot && workspaces.length === 0 && <p className={css.empty}>Open a folder first. Each workspace can have a board.</p>}
       {workspace && !workspace.board && (
         <div className={css.empty}>

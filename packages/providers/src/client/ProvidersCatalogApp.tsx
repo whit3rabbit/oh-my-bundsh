@@ -253,6 +253,22 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
     return () => clearTimeout(timer)
   }, [toast])
 
+  const setupKey = activeTarget === undefined ? undefined : activeTarget.kind === 'entry'
+    ? `entry:${activeTarget.entry.provider}`
+    : activeTarget.kind === 'existing'
+      ? `existing:${activeTarget.existing.id}`
+      : 'custom'
+  // Back from a provider, the keyboard goes on from its card.
+  const cameFrom = useRef<string | undefined>(undefined)
+  const pageRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const card = cameFrom.current
+    cameFrom.current = setupKey
+    if (setupKey !== undefined || card === undefined) return
+    const { activeElement } = document
+    if (activeElement === null || activeElement === document.body) [...pageRef.current?.querySelectorAll<HTMLElement>('[data-card]') ?? []].find(({ dataset }) => dataset['card'] === card)?.focus()
+  }, [setupKey])
+
   // Press `/` on the catalog view to jump directly to the search box.
   useEffect(() => {
     if (activeTarget || refreshed) return
@@ -395,16 +411,11 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
         </div>
       )}
     >
-      {removal.error && <div className="bpv-banner bpv-banner-err">{removal.error}</div>}
+      {removal.error && <div className="bpv-banner bpv-banner-err" role="alert">{removal.error}</div>}
     </ui.Modal>
   ) : null
 
-  if (activeTarget) {
-    const setupKey = activeTarget.kind === 'entry'
-      ? `entry:${activeTarget.entry.provider}`
-      : activeTarget.kind === 'existing'
-        ? `existing:${activeTarget.existing.id}`
-        : 'custom'
+  if (activeTarget && setupKey) {
     return (
       <>
         <ProviderSetupView
@@ -460,7 +471,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
   const progressive = tab === 'all' && query.trim() === ''
 
   return (
-    <section className="bpv-root">
+    <section ref={pageRef} className="bpv-root">
       <header className="bpv-header">
         <div className="bpv-title-block">
           <h2 className="bpv-title">Providers</h2>
@@ -482,13 +493,13 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
               {asking.size > 0 ? `Refreshing, ${asking.size} left…` : listing ? 'Updating prices…' : `Refresh all (${refreshable.length})`}
             </ui.Button>
           )}
-          <ui.Button variant="outline" size="sm" disabled={!writable} onClick={() => setActiveTarget({ kind: 'custom' })}>
+          <ui.Button variant="outline" size="sm" data-card="custom" disabled={!writable} onClick={() => setActiveTarget({ kind: 'custom' })}>
             + Custom provider
           </ui.Button>
         </div>
       </header>
 
-      {toast && <div className="bpv-banner bpv-banner-ok" role="status">{toast}</div>}
+      <div role="status" style={{ display: 'contents' }}>{toast && <div className="bpv-banner bpv-banner-ok">{toast}</div>}</div>
       {loadError && (
         <div className="bpv-banner bpv-banner-err" role="alert">
           <span>{loadError}</span>{' '}
@@ -589,6 +600,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
                   <button
                     type="button"
                     className="bpv-card bpv-card-configured"
+                    data-card={`existing:${item.id}`}
                     onClick={() => setActiveTarget({ kind: 'existing', existing: item })}
                   >
                     <div className="bpv-card-top">
@@ -643,6 +655,7 @@ export function ProvidersCatalogApp({ ctx, ui, remote, configForms }: ProvidersC
                       <button
                         type="button"
                         className={saved ? 'bpv-card bpv-card-configured' : 'bpv-card'}
+                        data-card={`entry:${entry.provider}`}
                         onClick={() => setActiveTarget({ kind: 'entry', entry })}
                       >
                         <div className="bpv-card-top">

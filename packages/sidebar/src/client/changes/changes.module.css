@@ -47,7 +47,7 @@
 }
 .lensTab[aria-selected='true'] { color: var(--dsw-alias-state-business-primary); }
 .lensTab[aria-selected='true']::after { background: var(--dsw-alias-state-business-primary); }
-.lensTab:focus-visible { outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent); outline-offset: -2px; }
+.lensTab:focus-visible { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -2px; }
 .lensBody { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* Retained but not on screen: `display: flex` above would otherwise win over
    the `hidden` attribute and two lenses would share the column. */
@@ -223,7 +223,7 @@
   cursor: pointer;
   text-align: left;
 }
-.dirRow:focus-visible { outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent); outline-offset: -1px; }
+.dirRow:focus-visible { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -1px; }
 
 .chevron { flex: none; display: inline-flex; color: var(--dsw-alias-label-tertiary); transition: transform 140ms var(--ds-ease-in-out); }
 .chevron[data-open='true'] { transform: rotate(90deg); }
@@ -292,7 +292,7 @@
   cursor: pointer;
   text-align: left;
 }
-.rowMain:focus-visible { outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent); outline-offset: -1px; }
+.rowMain:focus-visible { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -1px; }
 
 /* The row's icons are content at the plugin's own scale, not chrome. */
 .rowIcon { flex: none; display: inline-flex; align-items: center; }
@@ -363,7 +363,7 @@
   border-radius: var(--dsw-radius-md);
   background: var(--dsw-alias-bg-layer-1);
 }
-.commitInputWrap:focus-within { border-color: var(--dsw-alias-state-business-primary); }
+.commitInputWrap:focus-within { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -1px; }
 
 /* The frame above IS the focus affordance. The kit's own `.input:focus-visible`
    ring sits on the textarea with higher specificity than `.commitInput`'s
@@ -619,7 +619,7 @@
 }
 .paneTab:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .paneTab[data-active='true'] { color: var(--dsw-alias-label-primary); border-bottom-color: var(--dsw-alias-brand-primary); }
-.paneTab:focus-visible { outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent); outline-offset: -2px; }
+.paneTab:focus-visible { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -2px; }
 
 /* The non-diff tab's body: the pane owns the frame, the content fills it and
    scrolls itself (CommitDetails' own section is the scroller). */
@@ -650,7 +650,7 @@
 .opRow:focus-visible,
 .branchButton:focus-visible, .syncButton:focus-visible, .suggestButton:focus-visible,
 .select:focus-visible, .dragHandle:focus-visible {
-  outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent);
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: -1px;
 }
 
@@ -668,7 +668,7 @@
 /* In the message box, so it is dressed as the controls beside it there. */
 .composerChip { display: inline-flex; align-items: center; gap: 5px; min-width: 0; height: 28px; padding: 0 6px; border: 0; border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxs-12); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
 .composerChip:hover { background: var(--dsw-alias-interactive-bg-hover); }
-.composerChip:focus-visible { outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent); outline-offset: -1px; }
+.composerChip:focus-visible { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -1px; }
 .composerChip svg { flex: none; }
 .composerChip [data-sign='add'] { color: var(--dsw-alias-state-success-primary); }
 .composerChip [data-sign='del'] { color: var(--dsw-alias-state-error-primary); }

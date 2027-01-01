@@ -147,25 +147,25 @@ export function ProfilesSection({ state, onChange }: { state: State; onChange: (
           <div className={css.pair}>
             <div className={css.field}>
               <label className={css.label} htmlFor="bundsh-git-profile-label">Profile label</label>
-              <input id="bundsh-git-profile-label" className={css.input} placeholder="Work" value={draft.label} disabled={busy} onChange={(event) => { setDraft({ ...draft, label: event.currentTarget.value }) }} />
+              <input id="bundsh-git-profile-label" className={css.input} aria-invalid={Boolean(idErr) || undefined} aria-describedby={idErr ? 'bundsh-git-profile-label-error' : undefined} placeholder="Work" value={draft.label} disabled={busy} onChange={(event) => { setDraft({ ...draft, label: event.currentTarget.value }) }} />
             </div>
             <div className={css.field}>
               <label className={css.label} htmlFor="bundsh-git-profile-dir">Applies to folder</label>
-              <input id="bundsh-git-profile-dir" className={css.input} placeholder="~/work/" spellCheck={false} autoComplete="off" value={draft.directory} disabled={busy} onChange={(event) => { setDraft({ ...draft, directory: event.currentTarget.value }) }} />
-              {dirErr && <p className={css.error}>{dirErr}</p>}
+              <input id="bundsh-git-profile-dir" className={css.input} aria-invalid={Boolean(dirErr) || undefined} aria-describedby={dirErr ? 'bundsh-git-profile-dir-error' : undefined} placeholder="~/work/" spellCheck={false} autoComplete="off" value={draft.directory} disabled={busy} onChange={(event) => { setDraft({ ...draft, directory: event.currentTarget.value }) }} />
+              {dirErr && <p id="bundsh-git-profile-dir-error" className={css.error}>{dirErr}</p>}
             </div>
           </div>
-          {!draft.existing && effectiveId !== '' && idErr && <p className={css.error}>{idErr}</p>}
+          {idErr && <p id="bundsh-git-profile-label-error" className={css.error}>{idErr}</p>}
           <div className={css.pair}>
             <div className={css.field}>
               <label className={css.label} htmlFor="bundsh-git-profile-name">Profile Git name</label>
-              <input id="bundsh-git-profile-name" className={css.input} placeholder="Ada Lovelace" autoComplete="off" value={draft.name} disabled={busy} onChange={(event) => { setDraft({ ...draft, name: event.currentTarget.value }) }} />
-              {nameErr && <p className={css.error}>{nameErr}</p>}
+              <input id="bundsh-git-profile-name" className={css.input} aria-invalid={Boolean(nameErr) || undefined} aria-describedby={nameErr ? 'bundsh-git-profile-name-error' : undefined} placeholder="Ada Lovelace" autoComplete="off" value={draft.name} disabled={busy} onChange={(event) => { setDraft({ ...draft, name: event.currentTarget.value }) }} />
+              {nameErr && <p id="bundsh-git-profile-name-error" className={css.error}>{nameErr}</p>}
             </div>
             <div className={css.field}>
               <label className={css.label} htmlFor="bundsh-git-profile-email">Profile Git email</label>
-              <input id="bundsh-git-profile-email" className={css.input} placeholder="ada@company.com" autoComplete="off" value={draft.email} disabled={busy} onChange={(event) => { setDraft({ ...draft, email: event.currentTarget.value }) }} />
-              {emailErr && <p className={css.error}>{emailErr}</p>}
+              <input id="bundsh-git-profile-email" className={css.input} aria-invalid={Boolean(emailErr) || undefined} aria-describedby={emailErr ? 'bundsh-git-profile-email-error' : undefined} placeholder="ada@company.com" autoComplete="off" value={draft.email} disabled={busy} onChange={(event) => { setDraft({ ...draft, email: event.currentTarget.value }) }} />
+              {emailErr && <p id="bundsh-git-profile-email-error" className={css.error}>{emailErr}</p>}
             </div>
           </div>
           <div className={css.field}>
@@ -180,7 +180,7 @@ export function ProfilesSection({ state, onChange }: { state: State; onChange: (
             </select>
           </div>
           {canSave && normDir && (
-            <div className={css.changes} role="status">
+            <div className={css.changes}>
               <p>Save adds this rule to <code>{state.userConfigFile || '~/.gitconfig'}</code>:</p>
               <pre>{profilePreview(normDir, `${state.profilesFolder ?? ''}/${effectiveId}.gitconfig`, valuesOf(draft))}</pre>
             </div>
@@ -197,7 +197,7 @@ export function ProfilesSection({ state, onChange }: { state: State; onChange: (
           <Button variant="outline" size="sm" disabled={busy} onClick={() => { setNote(null); setDraft(EMPTY) }}>Add profile</Button>
         </div>
       )}
-      {note !== null && <p className={note.bad ? css.error : css.hint} role="status">{note.text}</p>}
+      <div role="status" style={{ display: 'contents' }}>{note !== null && <p className={note.bad ? css.error : css.hint}>{note.text}</p>}</div>
     </section>
   )
 }

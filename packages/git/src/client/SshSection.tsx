@@ -145,13 +145,13 @@ export function SshSection({ state, onChange }: { state: State; onChange: (more:
         </div>
       ))}
       <div className={css.actions}>
-        <input className={css.input} aria-label="Name of a new key" placeholder="id_ed25519_github" value={name} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { setName(event.currentTarget.value.trim()) }} />
-        <input className={css.input} aria-label="Comment for the new key" placeholder={state.effective['user.email'] ?? 'bundsh'} value={comment} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { setComment(event.currentTarget.value) }} />
+        <input className={css.input} aria-label="Name of a new key" aria-invalid={keyNameInvalid || keyNameTaken || undefined} aria-describedby={keyNameInvalid || keyNameTaken ? 'bundsh-git-key-error' : undefined} placeholder="id_ed25519_github" value={name} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { setName(event.currentTarget.value.trim()) }} />
+        <input className={css.input} aria-label="Comment for the new key" aria-invalid={commentInvalid || undefined} aria-describedby={commentInvalid ? 'bundsh-git-comment-error' : undefined} placeholder={state.effective['user.email'] ?? 'bundsh'} value={comment} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { setComment(event.currentTarget.value) }} />
         <Button variant="outline" size="sm" disabled={busy || !isKeyName(name) || keyNameTaken || commentInvalid} onClick={() => { void create() }}>Create key</Button>
       </div>
-      {keyNameInvalid && <p className={css.error}>Use letters, digits, &quot;.&quot;, &quot;_&quot; and &quot;-&quot;. Avoid names like config, known_hosts, or *.pub.</p>}
-      {keyNameTaken && <p className={css.error}>{`A key named "${name}" already exists.`}</p>}
-      {commentInvalid && <p className={css.error}>Key comment must be one line (max 100 chars) and cannot start with &quot;-&quot;. Enter a custom comment above.</p>}
+      {keyNameInvalid && <p id="bundsh-git-key-error" className={css.error}>Use letters, digits, &quot;.&quot;, &quot;_&quot; and &quot;-&quot;. Avoid names like config, known_hosts, or *.pub.</p>}
+      {keyNameTaken && <p id="bundsh-git-key-error" className={css.error}>{`A key named "${name}" already exists.`}</p>}
+      {commentInvalid && <p id="bundsh-git-comment-error" className={css.error}>Key comment must be one line (max 100 chars) and cannot start with &quot;-&quot;. Enter a custom comment above.</p>}
       <p className={css.hint}>
         A key made here has no passphrase, so whoever can read your files can use it, the agent included. For one with a passphrase, run <code>ssh-keygen -t ed25519</code> in a terminal, and <code>ssh-add</code> before you use it here.
       </p>
@@ -167,7 +167,7 @@ export function SshSection({ state, onChange }: { state: State; onChange: (more:
         return (
           <div key={index} className={css.card}>
             <div className={css.row}>
-              <input className={css.input} aria-label="SSH host" placeholder="github.com" value={host} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { edit(index, { host: event.currentTarget.value }) }} />
+              <input className={css.input} aria-label="SSH host" aria-invalid={rowError !== undefined || undefined} aria-describedby={rowError === undefined ? undefined : `bundsh-git-host-${index}-error`} placeholder="github.com" value={host} spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { edit(index, { host: event.currentTarget.value }) }} />
               <select className={css.input} aria-label={`Key for ${host || 'the new host'}`} value={key} disabled={busy} onChange={(event) => { edit(index, { key: event.currentTarget.value }) }}>
                 <option value="" disabled>Choose a key</option>
                 {[...new Set([...fileKeys.map(item => item.name), ...key === '' ? [] : [key]])].map(item => <option key={item} value={item}>{item}</option>)}
@@ -186,12 +186,12 @@ export function SshSection({ state, onChange }: { state: State; onChange: (more:
                 <input className={`${css.input} ${css.inputSmall}`} aria-label="SSH port (optional)" placeholder="Port" inputMode="numeric" value={port === undefined ? '' : String(port)} disabled={busy} onChange={(event) => { const raw = event.currentTarget.value.trim(); edit(index, { port: raw === '' ? undefined : (/^\d+$/u.test(raw) ? Number(raw) : NaN) }) }} />
               </div>
             )}
-            {rowError && <p className={css.error}>{rowError}</p>}
+            {rowError && <p id={`bundsh-git-host-${index}-error`} className={css.error}>{rowError}</p>}
           </div>
         )
       })}
       {changed && valid && (
-        <div className={css.changes} role="status">
+        <div className={css.changes}>
           {clean.length === 0 ? <p>Save removes what bundsh wrote to <code>{sshFile}</code>.</p> : <><p>Save puts this at the top of <code>{sshFile}</code>, and keeps the rest:</p><pre>{sshBlock(clean)}</pre></>}
         </div>
       )}
@@ -223,7 +223,7 @@ export function SshSection({ state, onChange }: { state: State; onChange: (more:
         </div>
       )}
 
-      {note !== null && <p className={note.bad ? css.error : css.hint} role="status">{note.text}</p>}
+      <div role="status" style={{ display: 'contents' }}>{note !== null && <p className={note.bad ? css.error : css.hint}>{note.text}</p>}</div>
     </section>
   )
 }

@@ -161,7 +161,7 @@
 .select:focus-visible,
 .small:focus-visible,
 .choice:focus-visible {
-  box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
 }
 
 .list {

@@ -153,7 +153,7 @@ export function InspectionPage() {
             </div>
             <Switch checked={state?.running ?? false} disabled={busy || !state} label="Proxy" onChange={(running) => { void send(SETTINGS_ROUTE, { running }) }} />
           </div>
-          {lost !== undefined && <p className={css.error} role="status">Not connected to bundsh. Trying again.</p>}
+          <div role="status" style={{ display: 'contents' }}>{lost !== undefined && <p className={css.error}>Not connected to bundsh. Trying again.</p>}</div>
           {problem !== undefined && <p className={css.error} role="alert">{problem}</p>}
           {state && (
             <>

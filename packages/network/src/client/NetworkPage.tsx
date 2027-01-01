@@ -333,7 +333,7 @@ function NetworkPage({ title }: { title: Title }) {
         <Input value={text} onChange={(event) => { setText(event.target.value) }} placeholder="Filter by host or address" aria-label="Filter" />
         <label><input type="checkbox" checked={local} onChange={(event) => { setLocal(event.target.checked) }} /> This computer</label>
       </div>
-      {status && !live.connected && <p className={css.error} role="status">Not connected to bundsh. Trying again.</p>}
+      <div role="status" style={{ display: 'contents' }}>{status && !live.connected && <p className={css.error}>Not connected to bundsh. Trying again.</p>}</div>
       {status?.socketsError && <p className={css.error} role="alert">The system's list of connections cannot be read: {status.socketsError}.</p>}
       <div id={`${id}-${view}-panel`} role="tabpanel" aria-labelledby={`${id}-${view}`} className={css.panel}>
         {view === 'live' && <LiveView live={live} filter={filter} title={title} />}

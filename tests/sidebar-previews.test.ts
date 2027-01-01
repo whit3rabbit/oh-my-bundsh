@@ -256,6 +256,31 @@ describe('files that are open while they change', () => {
     expect(drafts()).toEqual({})
   })
 
+  test('a save keeps the editor and its cursor, and says so', async () => {
+    files['/w/a.txt'] = { content: 'ORIGINAL\n', mtimeMs: 100 }
+    const tab = await openTab('/w/a.txt')
+    const spoken = (): string => page.document.querySelector('.editorSpoken').textContent
+    const status = page.document.querySelector('.editorSpoken')
+    const editor = view()
+    editor.focus()
+    expect(page.document.activeElement.getAttribute('aria-label')).toBe('a.txt')
+    type('NEW ')
+    await until(() => tab.state()?.dirty)
+    expect(spoken()).toBe('')
+    tab.save()
+    await until(() => files['/w/a.txt']!.content === 'NEW ORIGINAL\n' && tab.state()?.saveState !== 'saving')
+    // Compared here, because a failure would print the whole page.
+    expect([view() === editor, page.document.activeElement === editor.contentDOM, page.document.querySelector('.editorSpoken') === status]).toEqual([true, true, true])
+    expect(spoken()).not.toBe('')
+
+    // The next save is based on what this one wrote.
+    type('AND ')
+    await until(() => tab.state()?.dirty)
+    tab.save()
+    await until(() => files['/w/a.txt']!.content === 'AND NEW ORIGINAL\n')
+    expect(tab.state()?.dirty).toBe(false)
+  })
+
   test('a rename of the folder keeps what was saved since the file was opened', async () => {
     files['/w/old/a.md'] = { content: 'ORIGINAL\n', mtimeMs: 100 }
     const tab = await openTab('/w/old/a.md', 'markdown')

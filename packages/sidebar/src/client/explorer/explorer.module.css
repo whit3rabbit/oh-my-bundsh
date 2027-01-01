@@ -143,8 +143,8 @@
 }
 
 .explorerRenameInput:focus {
-  outline: none;
-  border-color: var(--dsw-alias-state-business-primary);
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -1px;
 }
 
 .explorerActionError {
@@ -346,8 +346,8 @@
 }
 
 .editorSearchInput:focus {
-  outline: none;
-  border-color: var(--dsw-alias-border-l2);
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -1px;
 }
 
 .editorSearchHint {

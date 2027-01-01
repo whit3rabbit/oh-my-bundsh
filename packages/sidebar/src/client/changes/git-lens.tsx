@@ -35,6 +35,7 @@ import { builtinFileIcon, builtinFolderIcon } from '../explorer/file-icons.tsx'
 import { baseName, relativeTo, resolveSidebarPath } from '../explorer/paths.ts'
 import { isZh, t } from '../locales/index.ts'
 import { api, SidebarApiError } from '../shell/api.ts'
+import { menuByKey } from '../shell/own-focus.ts'
 import { usePolling } from '../shell/use-polling.ts'
 import {
   ActionButton,
@@ -341,6 +342,7 @@ const FileRow = memo((props: {
         title={node.path}
         onClick={() => { props.onPreview(node, staged) }}
         onContextMenu={(event) => { props.onContextMenu(event, node, staged) }}
+        onKeyDown={menuByKey}
       >
         <span className={css.rowIcon} aria-hidden="true">{props.glyph(node.path)}</span>
         <span className={css.rowName}>{node.name}</span>
@@ -2268,6 +2270,7 @@ export function GitLens(props: GitLensProps) {
         }}
         portal
         compact
+        autoFocus
         align="start"
         anchorPoint={fileMenu === null
           ? undefined
@@ -2352,6 +2355,7 @@ export function GitLens(props: GitLensProps) {
         }}
         portal
         compact
+        autoFocus
         align="start"
         anchorPoint={historyMenu === null
           ? undefined

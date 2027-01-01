@@ -9,7 +9,7 @@
 .row { position: relative; display: flex; align-items: center; width: 100%; min-width: 0; height: 28px; padding: 0 8px 0 4px; border: 0; text-align: start; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; cursor: pointer; }
 .row[aria-pressed="true"] { background: var(--dsw-alias-interactive-bg-active); }
 .row:hover { background: var(--dsw-alias-interactive-bg-hover); }
-.row:focus-visible { outline: 1px solid var(--dsw-alias-border-l2); outline-offset: -1px; }
+.row:focus-visible { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -1px; }
 /* `overflow: visible` matters: a join edge crosses over at the row boundary
    (y = row height), and an SVG root clips by default — the outer half of that
    1.5px stroke would be cut off, rendering the crossing as a hairline that
@@ -155,7 +155,7 @@
   cursor: pointer;
 }
 .detailFileRow:hover { background: var(--dsw-alias-interactive-bg-hover); }
-.detailFileRow:focus-visible { outline: 1px solid var(--dsw-alias-state-focus-ring, var(--dsw-alias-border-l2)); outline-offset: -1px; }
+.detailFileRow:focus-visible { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -1px; }
 .detailFileRow[aria-current="true"] { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .detailFilePath { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
 .detailFileTag { flex: none; color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xxxs-11); }

@@ -643,7 +643,7 @@ export function ProviderSetupView({
                 onChange={e => setModelFilter(e.target.value)}
               />
             )}
-            {listingError && <p className="bpv-error">{listingError}</p>}
+            {listingError && <p className="bpv-error" role="alert">{listingError}</p>}
             {listing === 'loaded' && listedModels.length === 0 && (
               <p className="bpv-hint">No models returned by the endpoint. Add model IDs manually above.</p>
             )}
@@ -817,7 +817,7 @@ export function ProviderSetupView({
           </div>
         )}
 
-        {error && <div className="bpv-banner bpv-banner-err">{error}</div>}
+        {error && <div className="bpv-banner bpv-banner-err" role="alert">{error}</div>}
 
         <div className="bpv-action-bar">
           <div>

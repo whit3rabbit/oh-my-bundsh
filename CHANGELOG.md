@@ -16,6 +16,11 @@ What changes for people who use `bundsh`. The newest version is first, and the d
 - The model picker of **Model switch** lost the keyboard after a change from one list to another
 - The thinking effort control went on moving at the highest level, and some parts of the sidebar did too, although the system asks for reduced motion
 - Forms of **Skills** and **Providers** had fields without a name for screen readers
+- On the pages of the plugins, each control that has the keyboard shows a clear outline. Many showed a faint one or none
+- The keyboard stays where it was when a button is busy, and goes to the next row when one is deleted. Before, it went back to the top of the page. This needs the plugin **Commands**, which is on by default
+- Sidebar: windows and cards take the keyboard when they open and give it back when they close. Shift+F10 opens the menu of a tab, a changed file and a commit, also on a Mac. Escape in the message box no longer cancels an upload
+- Files: saving a file without a preview, such as code, keeps the cursor and the undo history. Before, the editor was loaded again after each save
+- Screen readers hear that a file was saved, could not be saved or changed on disk, more results on the pages of the plugins, and which field an error belongs to
 
 ## [0.0.8] - 2027-01-01
 

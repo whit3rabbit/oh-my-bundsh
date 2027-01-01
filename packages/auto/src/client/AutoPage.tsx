@@ -1,5 +1,5 @@
 /** Settings > Auto mode: who judges tool calls. Every change is saved at once, like on the engine's own pages. */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { API, AUTO_NS, BERT_KEY, INSTRUCTIONS, MAX_CHARS, ROUTER_PROVIDER, SERVICES, WAIT_SECONDS, addressProblem, destinationOf, isLocal, keyOf, limitOf, readChoice, type Choice, type Kind, type Scope, type ServiceId, type Status, type TestResult, type Tuning } from '../shared.ts'
@@ -81,6 +81,7 @@ function Options<T extends string>({ legend, options, value, disabled, onPick }:
 /** Saves when it is left or on Enter, and only a value that `problem` accepts. */
 function Field({ label, value, placeholder, disabled, problem, onSave }: { label: string; value: string; placeholder?: string; disabled: boolean; problem?: (value: string) => string | undefined; onSave: (value: string) => void }) {
   const [wrong, setWrong] = useState<string | undefined>()
+  const id = useId()
   return (
     <label className={css.field}>
       <span>{label}</span>
@@ -89,6 +90,8 @@ function Field({ label, value, placeholder, disabled, problem, onSave }: { label
         key={value}
         className={css.input}
         aria-label={label}
+        aria-invalid={wrong !== undefined || undefined}
+        aria-describedby={wrong === undefined ? undefined : id}
         defaultValue={value}
         placeholder={placeholder}
         disabled={disabled}
@@ -101,7 +104,7 @@ function Field({ label, value, placeholder, disabled, problem, onSave }: { label
           if (why === undefined && next !== value) onSave(next)
         }}
       />
-      {wrong !== undefined && <span className={css.error} role="alert">{wrong}</span>}
+      {wrong !== undefined && <span id={id} className={css.error} role="alert">{wrong}</span>}
     </label>
   )
 }
@@ -384,7 +387,7 @@ export function AutoPage({ remote, onChanged }: PropsRuntime<'settings.section'>
         )}
       </div>
       <p className={css.intro}>A model checks what the agent is about to do, and you are asked before something risky runs. It can only ask. It never approves anything for you.</p>
-      {status !== null && <p className={status.on && !status.ready ? css.warning : css.intro} role="status">{status.text}</p>}
+      <div role="status" style={{ display: 'contents' }}>{status !== null && <p className={status.on && !status.ready ? css.warning : css.intro}>{status.text}</p>}</div>
       {error !== null && <p className={css.error} role="alert">{error}</p>}
       {!writable && <p className={css.hint}>These settings are read-only here.</p>}
 

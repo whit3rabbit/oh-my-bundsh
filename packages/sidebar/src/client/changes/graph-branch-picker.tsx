@@ -74,12 +74,11 @@ export function GraphBranchPicker(props: GraphBranchPickerProps): ReactNode {
         </ActionButton>
       </span>
       {open && (
-        <AnchoredPopover anchor={anchor} onClose={() => { setOpen(false) }} width={320}>
-          <div className={css.panel} role="dialog" aria-label={t('graphBranchFilter')}>
+        <AnchoredPopover anchor={anchor} onClose={() => { setOpen(false) }} width={320} label={t('graphBranchFilter')}>
+          <div className={css.panel}>
             <SearchField
               className={css.search}
               value={query}
-              autoFocus
               placeholder={t('graphBranchSearch')}
               aria-label={t('graphBranchSearch')}
               onChange={(event) => { setQuery(event.currentTarget.value) }}

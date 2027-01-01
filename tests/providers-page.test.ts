@@ -686,7 +686,8 @@ test('Escape closes the form only while nothing would be lost, and every field h
   card('Ollama')!.click()
   await until(() => all('.bpv-detail').length > 0)
   escape()
-  await until(() => card('Ollama'))
+  // The keyboard goes on from the card.
+  await until(() => card('Ollama') && window.document.activeElement === card('Ollama'))
 
   await openOllama()
   await choose('model-a')

@@ -30,6 +30,10 @@
 .sash:hover, .sash:focus-visible, .sash:active {
   background-color: var(--ds-sidebar-accent);
 }
+.sash:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
 @media (pointer: coarse) {
   .stackPane[data-expanded='true'] { flex-basis: 156px; min-height: 156px; }
   .sash { flex-basis: 14px; padding-block: 6px 7px; }

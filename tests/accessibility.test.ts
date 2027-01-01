@@ -9,41 +9,37 @@ import { join } from 'node:path'
 import { type Browser, chromium, type Page } from 'playwright-core'
 import { bundsh, freshEnv, launch, packages, temp } from './helpers.ts'
 
-/** Elements without a ring when the keyboard is on them. */
-const NO_RING = [
-  'auto/src/client/AutoPage.module.css .choice',
-  'auto/src/client/AutoPage.module.css .input',
-  'context/src/client/ContextControl.module.css .list summary',
+/** What shows the focus in another way, on purpose. */
+const OTHER_SIGN = [
+  // A popup that takes the focus itself when it opens. Its appearance is the sign.
   'context/src/client/ContextControl.module.css .menu',
-  'context/src/client/ContextControl.module.css .select',
-  'context/src/client/ContextControl.module.css .trigger',
-  'git/src/client/GitPage.module.css .input',
-  'git/src/client/GitPage.module.css .tab',
-  'git/src/client/GitPage.module.css .textarea',
   'git/src/client/RequestLabel.module.css .menu',
-  'git/src/client/RequestLabel.module.css .trigger',
-  'model-switch/src/client/ModelPicker.module.css .option',
-  'model-switch/src/client/ModelPicker.module.css .searchInput',
-  'model-switch/src/client/ModelPicker.module.css .trigger',
-  'model-switch/src/client/styles.module.css .mode',
-  'providers/src/client/styles.ts .bpv-input',
-  'providers/src/client/styles.ts .bpv-search',
-  'providers/src/client/styles.ts .bpv-select',
-  'router/src/client/RouteLabel.module.css .label',
-  'router/src/client/RoutesPage.module.css .choice',
-  'router/src/client/RoutesPage.module.css .input',
-  'router/src/client/RoutesPage.module.css .select',
-  'router/src/client/RoutesPage.module.css .small',
-  'sidebar/src/client/changes/changes.module.css .commitInput',
+  // The caret.
+  'sidebar/src/client/editor/editor.module.css .editorCm :global(.cm-content)',
   'sidebar/src/client/editor/editor.module.css .editorCm :global(.cm-editor.cm-focused)',
-  'sidebar/src/client/ui/workbench-stack.module.css .sash',
-  'skills-manager/src/client/styles.ts .bsm-input',
-  'skills-manager/src/client/styles.ts .bsm-select',
-  'skills-manager/src/client/styles.ts .bsm-textarea',
-  'system-prompt/src/client/PromptPage.module.css .text',
+  // The frame around the field has the ring, or the thumb of the slider.
+  'sidebar/src/client/changes/changes.module.css .commitInput',
+  'sidebar/src/client/changes/changes.module.css .commitInputWrap .commitInput',
+  'sidebar/src/client/ui/search-field.module.css .input',
   'thinking/src/client/EffortControl.module.css .range',
-  'thinking/src/client/EffortControl.module.css .scaleLabel',
-  'thinking/src/client/EffortControl.module.css .trigger',
+]
+/** Files with a status that comes with its text. Most only say that something loads. */
+const LATE = [
+  'genui/src/client/Card.tsx',
+  'ghostty/src/client/terminal.tsx',
+  'model-switch/src/client/ModelPicker.tsx',
+  'sidebar/src/client/builtins/media-preview.tsx',
+  'sidebar/src/client/changes/diff-pane.tsx',
+  'sidebar/src/client/changes/git-graph-section.tsx',
+  'sidebar/src/client/changes/git-lens.tsx',
+  'sidebar/src/client/editor/editor-host.tsx',
+  'sidebar/src/client/editor/large-file-view.tsx',
+  'sidebar/src/client/editor/text-editor.tsx',
+  'sidebar/src/client/explorer/file-tree.tsx',
+  'sidebar/src/client/native/guide.tsx',
+  'sidebar/src/client/shell/floating-window.tsx',
+  'sidebar/src/client/terminal/terminal-view.tsx',
+  'sidebar/src/client/ui/patterns.tsx',
 ]
 /** What goes on moving for a user who asked for less motion. */
 const MOVES: string[] = []
@@ -101,18 +97,29 @@ describe('sources', () => {
 
   test('whatever hides the focus ring of the browser shows one of its own, as an outline, which also survives forced colors', () => {
     const hidden = /(?:^|[;\s])outline:\s*(?:none|0)\b/u
-    const shown = /(?:^|[;\s])outline(?:-color|-width|-style)?:\s*(?!none|0\b)/u
+    const shown = /(?:^|[;\s])outline(?:-color|-width|-style)?:(?!\s*(?:none|0\b))/u
     /** The element itself, without its states. */
-    const bare = (selector: string): string => selector.replaceAll(/:(?:focus(?:-visible|-within)?|hover|active)\b/gu, '')
+    const bare = (selector: string): string => selector.replaceAll(/:(?:focus(?:-visible|-within)?|hover|active)\b|:not\([^)]*\)/gu, '')
     const wrong = sheets.flatMap(({ path, rules }) => {
       const own = new Set(rules.filter(({ body }) => shown.test(body)).flatMap(({ selectors }) => selectors.filter(selector => selector.includes(':focus')).map(bare)))
-      return rules.filter(({ body }) => hidden.test(body)).flatMap(({ selectors }) => selectors.filter(selector => !own.has(bare(selector))).map(selector => `${path} ${selector}`))
+      return rules.filter(({ body }) => hidden.test(body)).flatMap(({ selectors }) => selectors.filter(selector => !own.has(bare(selector))).map(selector => `${path} ${bare(selector)}`))
     })
-    expect(sorted(wrong)).toEqual(sorted(NO_RING))
+    expect(sorted(wrong)).toEqual(sorted(OTHER_SIGN))
+  })
+
+  test('a focus ring has a color that can be seen, not that of a background or a border', () => {
+    const faint = sheets.flatMap(({ path, rules }) => rules.filter(({ selectors, body }) => selectors.some(selector => selector.includes(':focus')) && /(?:^|[;\s])outline(?:-color)?:[^;]*--dsw-alias-(?:[a-z-]*bg|border)-/u.test(body))
+      .map(({ selectors }) => `${path} ${selectors.join(', ')}`))
+    expect(faint).toEqual([])
+  })
+
+  test('a status is there before its text, because screen readers ignore one that comes with it', () => {
+    const late = files('*/src/**/*.tsx').flatMap(({ path, text }) => [...text.matchAll(/(?:&&|\?|:)\s*\(?\s*<\w+[^<>]*role="status"/gu)].map(() => path))
+    expect(sorted(late)).toEqual(sorted(LATE))
   })
 
   test('whatever moves stands still for a user who asked for less motion', () => {
-    const moves = /(?:^|[;\s])animation(?:-name)?:\s*(?!none)/u
+    const moves = /(?:^|[;\s])animation(?:-name)?:(?!\s*none)/u
     const wrong = sheets.flatMap(({ path, rules }) => {
       const reduced = rules.filter(({ media }) => media.includes('prefers-reduced-motion: reduce'))
       const all = reduced.some(({ selectors, body }) => selectors.some(selector => /^(?:.* )?\*$/u.test(selector)) && /animation[^;]*!important/u.test(body))
@@ -182,6 +189,35 @@ describe.skipIf(process.platform === 'win32')('in Chrome', () => {
       found.add(`${name}: ${id}`)
     }
   }
+  /** Go through our part with the Tab key. Each stop must show where the keyboard is. */
+  const walk = async (page: Page, name: string, found: Set<string>): Promise<void> => {
+    await page.evaluate(() => {
+      const title = [...document.querySelectorAll<HTMLElement>('h1, h2')].find(title => title.getClientRects().length > 0 && title.closest('[data-plugin^="@bundsh/"]'))!
+      title.tabIndex = -1
+      title.focus()
+    })
+    for (let stops = 0; stops < 40; stops++) {
+      await page.keyboard.press('Tab')
+      const at = await page.evaluate(() => {
+        const element = document.activeElement
+        if (!element?.closest('[data-plugin^="@bundsh/"]')) return undefined
+        const ring = (of: Element | null, pseudo?: string): boolean => {
+          if (!of) return false
+          const { outlineStyle, outlineWidth, outlineColor } = getComputedStyle(of, pseudo)
+          return outlineStyle !== 'none' && Number.parseFloat(outlineWidth) >= 2 && !/, 0\)$|transparent/u.test(outlineColor)
+        }
+        // The engine's own field colors its border.
+        const engines = /(?:^| )(?!bundsh)[\w-]{6,8}_input(?: |$)/u.test(element.className)
+        // Or its frame, or what is drawn in place of a hidden checkbox
+        return engines || ring(element) || ring(element.parentElement) || ring(element.nextElementSibling) ? '' : element.outerHTML.slice(0, 160)
+      })
+      if (at === undefined) return
+      if (at !== '') {
+        console.error(`${name}: no focus ring: ${at}`)
+        found.add(`${name}: no focus ring`)
+      }
+    }
+  }
   const main = ['Skills', 'MCP', 'Kanban', 'Inbox', 'SSL inspection', 'Network']
   const settings = ['Themes', 'Providers', 'Smart routes', 'Model switch', 'Auto mode', 'System prompt', 'Prices', 'Git', 'Pet', 'Side card']
 
@@ -207,14 +243,28 @@ describe.skipIf(process.platform === 'win32')('in Chrome', () => {
         await page.getByRole('button', { name: new RegExp(`^${theme}`, 'u') }).first().click()
         await page.locator('.bth-card-on', { hasText: theme }).waitFor()
       }
-      for (const name of settings) {
+      // The walk may change the layout, so it comes after all of the looks.
+      for (const check of [look, walk]) for (const name of settings) {
         await open(name)
-        await look(page, name, found)
+        await check(page, name, found)
       }
+      // `keep-focus.ts` of `commands`, in the real app
+      await open('Git')
+      const kept = await page.evaluate(async () => {
+        const button = [...document.querySelectorAll<HTMLButtonElement>('[data-plugin="@bundsh/git"] button:not(:disabled)')].at(-1)!
+        button.focus()
+        for (const disabled of [true, false]) {
+          button.disabled = disabled
+          await new Promise(done => setTimeout(done, 200))
+          if (disabled && document.activeElement === button) return 'Chrome kept it'
+        }
+        return document.activeElement === button
+      })
+      expect(kept).toBe(true)
       await page.keyboard.press('Escape')
-      for (const name of main) {
+      for (const check of [look, walk]) for (const name of main) {
         await page.getByRole('button', { name, exact: true }).first().click()
-        await look(page, name, found)
+        await check(page, name, found)
       }
     } finally {
       await browser.close()

@@ -13,7 +13,7 @@ const CSS = `
 .bpv-search-wrap{position:relative;display:flex;align-items:center;width:100%}
 .bpv-search-icon{position:absolute;left:10px;width:14px;height:14px;color:var(--dsw-alias-label-tertiary);pointer-events:none}
 .bpv-search{width:100%;box-sizing:border-box;height:34px;padding:0 36px 0 32px;border-radius:var(--dsw-radius-sm,6px);border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;outline:none}
-.bpv-search:focus{border-color:var(--dsw-alias-state-business-primary,#3b82f6)}
+.bpv-search:focus{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px}
 .bpv-search-clear{position:absolute;right:6px;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:none;border-radius:4px;background:transparent;color:var(--dsw-alias-label-tertiary);font-size:14px;line-height:1;cursor:pointer}
 .bpv-search-clear:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-3,rgba(128,128,128,0.16))}
 .bpv-search-kbd{position:absolute;right:8px;padding:1px 6px;border-radius:4px;border:0.5px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-tertiary);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.3;pointer-events:none}
@@ -83,7 +83,7 @@ const CSS = `
 .bpv-hint{margin:0;font-size:11.5px;color:var(--dsw-alias-label-tertiary)}
 .bpv-error{margin:0;font-size:11.5px;color:var(--dsw-alias-state-error-primary,#ef4444)}
 .bpv-input,.bpv-select{box-sizing:border-box;width:100%;height:34px;padding:0 10px;border-radius:var(--dsw-radius-sm,6px);border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;outline:none}
-.bpv-input:focus,.bpv-select:focus{border-color:var(--dsw-alias-state-business-primary,#3b82f6)}
+.bpv-input:focus,.bpv-select:focus{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:-1px}
 .bpv-input-sm{height:28px;font-size:12px;padding:0 8px}
 .bpv-link{font-size:12px;color:var(--dsw-alias-state-business-primary,#60a5fa);text-decoration:none;flex-shrink:0}
 .bpv-link:hover{text-decoration:underline}

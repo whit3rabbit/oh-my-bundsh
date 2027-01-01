@@ -57,6 +57,9 @@ beforeAll(async () => {
         export { DiffRows } from './diff/diff-rows.tsx'
         export { TasksTree } from './tasks/tasks-tree.tsx'
         export { TimelineTree } from './timeline/timeline-tree.tsx'
+        export { AnchoredPopover } from './shell/anchored-popover.tsx'
+        export { FloatingWindow } from './shell/floating-window.tsx'
+        export { menuByKey } from './shell/own-focus.ts'
       ` }))
       build.onLoad({ filter: /\.css$/ }, () => ({ loader: 'js', contents: 'export default new Proxy({}, { get: (_, name) => String(name) })' }))
     } }],
@@ -395,5 +398,46 @@ describe('the trees of Tasks and Timeline', () => {
     // From the button, the arrow keys go on from its row.
     await press('ArrowDown')
     expect(active()).toBe(second)
+  })
+})
+
+describe('windows and menus', () => {
+  const open = (kind: string, more: object, closed = false): unknown => React.createElement('div', null,
+    React.createElement('button', { id: 'opener' }), React.createElement('input', { id: 'field' }),
+    closed ? null : React.createElement(client[kind], { onClose: () => {}, title: 'Log', anchor: page.document.body, ...more }, React.createElement('button', null, 'Inside')))
+  const start = async (kind: string, more: object, from: string): Promise<void> => {
+    root.render(open(kind, more, true))
+    await until(() => all('#opener')[0])
+    all(from)[0].focus()
+    root.render(open(kind, more))
+    await until(() => page.document.body.textContent.includes('Inside'))
+  }
+
+  test.each([['FloatingWindow', {}], ['AnchoredPopover', { label: 'Log' }]] as const)('%s takes the keyboard and gives it back', async (kind, more) => {
+    await start(kind, more, '#opener')
+    expect(active().getAttribute('role')).toBe('dialog')
+    expect(active().getAttribute('aria-label')).toBe('Log')
+    root.render(open(kind, more, true))
+    await until(() => active() === all('#opener')[0])
+  })
+
+  test('a window does not take the keyboard out of a field, and a card on hover takes it from nowhere', async () => {
+    await start('FloatingWindow', {}, '#field')
+    expect(active().id).toBe('field')
+    root.render(open('FloatingWindow', {}, true))
+    await start('AnchoredPopover', {}, '#opener')
+    expect(active().id).toBe('opener')
+    expect(all('[role=dialog]')).toEqual([])
+  })
+
+  test('Shift+F10 opens what a right click opens', async () => {
+    let opened = 0
+    root.render(React.createElement('button', { id: 'row', onKeyDown: client.menuByKey, onContextMenu: () => { opened++ } }))
+    await until(() => all('#row')[0])
+    all('#row')[0].focus()
+    await press('F10')
+    expect(opened).toBe(0)
+    await press('F10', { shiftKey: true })
+    expect(opened).toBe(1)
   })
 })

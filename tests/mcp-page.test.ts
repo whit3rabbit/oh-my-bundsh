@@ -128,6 +128,8 @@ test('adds a local program only after showing all of what it runs', async () => 
   await click('Local program')
   await click('Save')
   await until(() => text().includes('Enter a command.'))
+  const command = all<HTMLInputElement>('input[aria-invalid]').find(({ labels }) => labels?.[0]?.textContent === 'Command')!
+  expect(command.getAttribute('aria-describedby')!.split(' ').map(id => window.document.getElementById(id)!.textContent)).toContain('Enter a command.')
   await type('Name', ' notes ')
   await type('Command', 'npx')
   await type('Arguments', '-y\n\n@acme/notes server\n')

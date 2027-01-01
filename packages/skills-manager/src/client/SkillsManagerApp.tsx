@@ -310,9 +310,11 @@ export function SkillsManagerApp({
         </div>
       )}
 
+      {/* Always there, because screen readers ignore a status that comes with its text. */}
+      <span className="bsm-spoken" role="status">{notice?.ok === false ? '' : notice?.text}</span>
       {notice && (
         <div className={`bsm-banner ${notice.ok === undefined ? '' : notice.ok ? 'bsm-banner-ok' : 'bsm-banner-err'}`}>
-          <span>{notice.text}</span>
+          <span role={notice.ok === false ? 'alert' : undefined}>{notice.text}</span>
           <ui.Button variant="ghost" size="sm" onClick={() => setNotice(null)}>Dismiss</ui.Button>
         </div>
       )}

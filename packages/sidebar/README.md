@@ -11,6 +11,8 @@ Files, an editor, Git, tasks and terminals beside the chat, in the right sidebar
 
 In a terminal, Cmd+Shift+Period leaves it and Cmd+Shift+Comma turns on a screen reader mode (Ctrl instead of Cmd on Windows and Linux). [How they work](../ghostty/README.md#with-the-keyboard-or-a-screen-reader)
 
+Shift+F10 opens the menu of a tab, a file, a changed file or a commit, as a right click does.
+
 With the keyboard, the file tree is one stop for the Tab key:
 
 | Key | What it does |

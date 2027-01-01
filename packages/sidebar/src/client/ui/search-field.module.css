@@ -12,7 +12,7 @@
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-tertiary);
 }
-.root:focus-within { border-color: var(--dsw-alias-state-business-primary); }
+.root:focus-within { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -1px; }
 .icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; color: var(--dsw-alias-label-tertiary); }
 .input {
   flex: 1;

@@ -15,12 +15,12 @@ export interface Copy { readonly draft: ServerDraft; readonly origin: Origin; re
 
 const savedText = (ref: string | undefined): string | undefined => ref === undefined ? undefined : ref.startsWith(HELD) ? 'Copied when you save' : 'Saved'
 
-function Field({ label, hint, value, onChange, first, ...rest }: { label: string; hint?: string | undefined; value: string; onChange: (value: string) => void; first?: boolean; type?: string; placeholder?: string; disabled?: boolean }) {
+function Field({ label, hint, problem, value, onChange, first, ...rest }: { label: string; hint?: string | undefined; /** The id of what is wrong with it. */ problem?: string | undefined; value: string; onChange: (value: string) => void; first?: boolean; type?: string; placeholder?: string; disabled?: boolean }) {
   const id = useId()
   return (
     <div className={css.field}>
       <label htmlFor={id}>{label}</label>
-      <Input {...rest} id={id} value={value} autoComplete="off" spellCheck={false} aria-describedby={hint === undefined ? undefined : `${id}-hint`} data-modal-autofocus={first || undefined} onChange={(event) => { onChange(event.target.value) }} />
+      <Input {...rest} id={id} value={value} autoComplete="off" spellCheck={false} aria-invalid={problem !== undefined || undefined} aria-describedby={[hint !== undefined && `${id}-hint`, problem].filter(Boolean).join(' ') || undefined} data-modal-autofocus={first || undefined} onChange={(event) => { onChange(event.target.value) }} />
       {hint !== undefined && <small id={`${id}-hint`}>{hint}</small>}
     </div>
   )
@@ -64,6 +64,10 @@ export function ServerForm({ state, server, copy, refresh, onClose }: { state: R
   const set = (change: Partial<ServerDraft>): void => { setDraft(before => ({ ...before, ...change })) }
   const complete: ServerDraft = { ...draft, name: draft.name.trim(), args: fixed ? draft.args : args.split('\n').map(arg => arg.trim()).filter(arg => arg !== '') }
   const problems = validateDraft(complete, state.servers.filter(other => other.id !== server?.id).map(other => other.name), server?.raw)
+  const problemOf = (start: string): string | undefined => {
+    const found = shown ? problems.find(problem => problem.startsWith(start)) : undefined
+    return found && `${id}-${found}`
+  }
   const local = draft.transport === 'stdio'
   const take = (pasted: ServerDraft): void => {
     setDraft(pasted)
@@ -110,14 +114,14 @@ export function ServerForm({ state, server, copy, refresh, onClose }: { state: R
         {server === undefined && copy === undefined && (pasting
           ? <Paste onTake={take} onCancel={() => { setPasting(false) }} />
           : <Button size="sm" variant="outline" className={css.add} onClick={() => { setPasting(true) }}>Paste JSON</Button>)}
-        <Field first label="Name" value={draft.name} disabled={server !== undefined} hint={server === undefined ? 'Part of the name of each tool. It cannot change later.' : undefined} onChange={(name) => { set({ name }) }} />
+        <Field first label="Name" problem={problemOf('name-')} value={draft.name} disabled={server !== undefined} hint={server === undefined ? 'Part of the name of each tool. It cannot change later.' : undefined} onChange={(name) => { set({ name }) }} />
         <SegmentedControl<Transport> id={`${id}-transport`} label="Kind of server" value={draft.transport} onChange={(transport) => { set({ transport }) }}
           options={[{ value: 'streamable-http', label: 'Remote' }, { value: 'stdio', label: 'Local program' }]} />
         <div role="tabpanel" id={`${id}-transport-${draft.transport}-panel`} aria-labelledby={`${id}-transport-${draft.transport}`} className={css.form}>
           {local
             ? (
                 <>
-                  <Field label="Command" value={draft.command} placeholder="npx" hint="The name of a program, or its full path." onChange={(command) => { set({ command }) }} />
+                  <Field label="Command" problem={problemOf('command-')} value={draft.command} placeholder="npx" hint="The name of a program, or its full path." onChange={(command) => { set({ command }) }} />
                   <div className={css.field}>
                     <label htmlFor={`${id}-args`}>Arguments</label>
                     <textarea id={`${id}-args`} aria-describedby={`${id}-args-hint`} rows={3} spellCheck={false} value={args} disabled={fixed} onChange={(event) => { setArgs(event.target.value) }} />
@@ -129,11 +133,11 @@ export function ServerForm({ state, server, copy, refresh, onClose }: { state: R
               )
             : (
                 <>
-                  <Field label="Address" value={draft.url} placeholder="https://example.com/mcp" onChange={(url) => { set({ url }) }} />
+                  <Field label="Address" problem={problemOf('url-')} value={draft.url} placeholder="https://example.com/mcp" onChange={(url) => { set({ url }) }} />
                   <SegmentedControl<AuthKind> id={`${id}-auth`} label="Sign-in" value={draft.auth} onChange={(auth) => { set({ auth }) }}
                     options={[{ value: 'none', label: 'No sign-in' }, { value: 'token', label: 'Token' }, { value: 'oauth', label: 'OAuth' }]} />
                   <div role="tabpanel" id={`${id}-auth-${draft.auth}-panel`} aria-labelledby={`${id}-auth-${draft.auth}`} className={css.form}>
-                    {draft.auth === 'token' && <Field label="Token" type="password" value={draft.token} placeholder={savedText(draft.tokenRef) ?? ''} onChange={(token) => { set({ token }) }} />}
+                    {draft.auth === 'token' && <Field label="Token" problem={problemOf('token-')} type="password" value={draft.token} placeholder={savedText(draft.tokenRef) ?? ''} onChange={(token) => { set({ token }) }} />}
                     {draft.auth === 'oauth' && (
                       <>
                         <p className={css.note}>Save the server, then sign in on this page. Most servers need nothing here.</p>
@@ -146,7 +150,7 @@ export function ServerForm({ state, server, copy, refresh, onClose }: { state: R
                 </>
               )}
         </div>
-        {shown && problems.length > 0 && <ul className={css.error} role="alert">{problems.map(problem => <li key={problem}>{PROBLEMS[problem]}</li>)}</ul>}
+        {shown && problems.length > 0 && <ul className={css.error} role="alert">{problems.map(problem => <li key={problem} id={`${id}-${problem}`}>{PROBLEMS[problem]}</li>)}</ul>}
         {error !== undefined && <p className={css.error} role="alert">{error}</p>}
       </div>
     </Modal>

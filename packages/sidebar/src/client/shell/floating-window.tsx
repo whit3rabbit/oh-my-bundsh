@@ -68,6 +68,7 @@ import { useWindowLayer } from '../windows/layer.ts'
 import { isNarrowWidth } from './breakpoints.ts'
 import css from './floating-window.module.css'
 import { createFrameBatcher } from './frame-batcher.ts'
+import { useOwnFocus } from './own-focus.ts'
 import { useViewportInsetTop } from './viewport-inset.ts'
 
 /** Default share of the viewport a fresh (legacy, unchecked) window takes. */
@@ -381,6 +382,8 @@ export function FloatingWindow(props: FloatingWindowProps): ReactNode {
     close: () => { void requestCloseRef.current() },
   })
 
+  useOwnFocus(frameRef, !docked)
+
   const toggleMaximize = useCallback((): void => {
     const next = !maximizedRef.current
     if (maximizedControlledRef.current) {
@@ -536,6 +539,7 @@ export function FloatingWindow(props: FloatingWindowProps): ReactNode {
       ref={frameRef}
       role={docked ? 'region' : 'dialog'}
       aria-label={title}
+      tabIndex={-1}
       data-floating-window={docked ? undefined : ''}
       data-window-docked={docked ? 'true' : undefined}
       data-window-maximized={maximized ? 'true' : 'false'}

@@ -136,11 +136,11 @@ export function InboxPage({ openSession }: PageInjected): ReactNode {
         {done > 0 && <Button variant="outline" size="sm" aria-pressed={showDone} onClick={() => { setShowDone(!showDone) }}>{showDone ? 'Hide done' : `Show done (${done})`}</Button>}
       </div>
       {error && <p role="alert" className={css.error}>{error}</p>}
-      {notice && <p role="status" className={css.note}>{notice}</p>}
-      {snapshot && !snapshot.available && <p role="status" className={css.note}>The inbox reads through GitHub, GitLab &amp; Gitea, which is off. Turn it on under Settings &gt; Git.</p>}
+      <div role="status" style={{ display: 'contents' }}>{notice && <p className={css.note}>{notice}</p>}</div>
+      <div role="status" style={{ display: 'contents' }}>{snapshot && !snapshot.available && <p className={css.note}>The inbox reads through GitHub, GitLab &amp; Gitea, which is off. Turn it on under Settings &gt; Git.</p>}</div>
 
       {/* The reason is below the list, which can be long. */}
-      {failed.length > 0 && <p role="status" className={css.error}>Could not read {failed.map(nameOf).join(', ')}. The reason is below, under Repositories.</p>}
+      <div role="status" style={{ display: 'contents' }}>{failed.length > 0 && <p className={css.error}>Could not read {failed.map(nameOf).join(', ')}. The reason is below, under Repositories.</p>}</div>
       {!snapshot && !error && <p className={css.note}>Reading…</p>}
       {sources.length > 0 && shown.length === 0 && !reading && failed.length === 0 && <p className={css.note}>Nothing waits for you from the last {DAYS} days.</p>}
       <ul className={css.list}>

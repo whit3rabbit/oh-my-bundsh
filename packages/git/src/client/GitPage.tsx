@@ -274,6 +274,8 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
         <input
           id={`bundsh-git-${key}`}
           className={css.input}
+          aria-invalid={wrong[key] !== undefined || undefined}
+          aria-describedby={wrong[key] === undefined ? undefined : `bundsh-git-${key}-error`}
           value={value(key)}
           placeholder={own[key] === undefined && effective[key] !== undefined ? `${effective[key]} (from another file)` : example}
           autoComplete="off"
@@ -281,7 +283,7 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
           disabled={busy}
           onChange={(event) => { set({ [key]: event.currentTarget.value === '' ? null : event.currentTarget.value }) }}
         />
-        {wrong[key] !== undefined && <p className={css.error}>{wrong[key]}</p>}
+        {wrong[key] !== undefined && <p id={`bundsh-git-${key}-error`} className={css.error}>{wrong[key]}</p>}
       </div>
     )
     const menu = (id: string, label: string, chosen: string, choices: readonly Choice[], choose: (value: string) => void, unset = 'Not set here') => (
@@ -346,7 +348,7 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
 
         {beaten.length > 0 && <p className={css.notice}>{`Another file has other values for ${beaten.join(', ')}, and Git uses those.`}</p>}
         {changes.length > 0 && (
-          <div className={css.changes} role="status">
+          <div className={css.changes}>
             <p>Save writes this to <code>{file}</code>:</p>
             <ul>
               {changes.map(([key, wanted]) => (
@@ -389,7 +391,7 @@ export function GitPage({ remote, onChanged, subscribeTab }: Partial<PropsRuntim
             <span>{pluginSettings?.forge ? 'On' : 'Off'}</span>
           </label>
         </div>
-        {forgeNotice !== null && <p className={css.ok} role="status">{forgeNotice}</p>}
+        <div role="status" style={{ display: 'contents' }}>{forgeNotice !== null && <p className={css.ok}>{forgeNotice}</p>}</div>
       </div>
 
       <p className={css.hint}>

@@ -18,6 +18,7 @@ import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../locales/index.ts'
 import { IconButton, Menu } from '../ui/index.ts'
+import { menuByKey } from './own-focus.ts'
 import css from './workbench.module.css'
 
 /** One + menu option. */
@@ -330,6 +331,7 @@ export function TabBar(props: {
                 ? 0
                 : -1}
               onKeyDown={(event) => {
+                menuByKey(event)
                 if (![
                   'ArrowLeft',
                   'ArrowRight',
@@ -509,6 +511,7 @@ export function TabBar(props: {
           }}
           portal
           compact
+          autoFocus
           align="start"
           anchorPoint={tabMenu === null
             ? undefined

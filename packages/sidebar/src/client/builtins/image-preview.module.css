@@ -174,7 +174,8 @@
 
 .imageToolButton:focus-visible {
   background: var(--dsw-alias-button-floating-hover);
-  outline: none;
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
 }
 
 .imageZoomValue {

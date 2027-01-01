@@ -140,7 +140,7 @@ export function BackgroundSection({ ui, choice, theme, animations, onShow }: Bac
         <ui.Button variant="ghost" size="sm" disabled={busy} onClick={() => { setNote(''); change({ ...EMPTY, ...DEFAULT }) }}>Reset</ui.Button>
       </header>
       {problem && <div className="bth-error" role="alert">{problem}</div>}
-      {note && <p className="bth-subtitle" role="status">{note}</p>}
+      <div role="status" style={{ display: 'contents' }}>{note && <p className="bth-subtitle">{note}</p>}</div>
       <Options
         name="Page" value={choice.page} disabled={busy}
         options={[['theme', 'From the theme'], ['none', 'None'], ['effect', 'Effect'], ['animation', 'Animation'], ['picture', 'My picture']]}

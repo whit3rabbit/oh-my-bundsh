@@ -203,13 +203,13 @@ export function TokenSection({ state, onChange }: { state: State; onChange?: (mo
               </div>
               <div className={css.field}>
                 <label className={css.label} htmlFor="bundsh-git-host">Host</label>
-                <input id="bundsh-git-host" className={css.input} list="bundsh-git-host-list" value={host} placeholder="git.example.com" spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { setHost(event.currentTarget.value) }} />
+                <input id="bundsh-git-host" className={css.input} aria-invalid={Boolean(hostError) || undefined} aria-describedby={hostError ? 'bundsh-git-host-error' : undefined} list="bundsh-git-host-list" value={host} placeholder="git.example.com" spellCheck={false} autoComplete="off" disabled={busy} onChange={(event) => { setHost(event.currentTarget.value) }} />
                 {knownHosts.length > 0 && (
                   <datalist id="bundsh-git-host-list">
                     {[...new Set(knownHosts.map(item => item.host))].map(item => <option key={item} value={item} />)}
                   </datalist>
                 )}
-                {hostError && <p className={css.error}>{hostError}</p>}
+                {hostError && <p id="bundsh-git-host-error" className={css.error}>{hostError}</p>}
               </div>
             </div>
             {isForge && (
@@ -232,8 +232,8 @@ export function TokenSection({ state, onChange }: { state: State; onChange?: (mo
               )}
               <div className={css.field}>
                 <label className={css.label} htmlFor="bundsh-git-token">Token</label>
-                <input id="bundsh-git-token" className={css.input} type="password" value={token} spellCheck={false} autoComplete="off" disabled={busy || missing !== null} onChange={(event) => { setToken(event.currentTarget.value) }} />
-                {tokenError && <p className={css.error}>{tokenError}</p>}
+                <input id="bundsh-git-token" className={css.input} aria-invalid={Boolean(tokenError) || undefined} aria-describedby={tokenError ? 'bundsh-git-token-error' : undefined} type="password" value={token} spellCheck={false} autoComplete="off" disabled={busy || missing !== null} onChange={(event) => { setToken(event.currentTarget.value) }} />
+                {tokenError && <p id="bundsh-git-token-error" className={css.error}>{tokenError}</p>}
               </div>
             </div>
             {isForge && missing === null && (effectiveMode === 'cli' || (effectiveMode === 'both' && cliAvailable)) && program && (
@@ -307,7 +307,7 @@ export function TokenSection({ state, onChange }: { state: State; onChange?: (mo
         </div>
       )}
 
-      {note !== null && <p className={note.bad ? css.error : css.hint} role="status">{note.text}</p>}
+      <div role="status" style={{ display: 'contents' }}>{note !== null && <p className={note.bad ? css.error : css.hint}>{note.text}</p>}</div>
     </section>
   )
 }

@@ -170,7 +170,7 @@ export function CreateSkillModal({
         </div>
       )}
     >
-      {error && <div className="bsm-banner bsm-banner-err" style={{ marginBottom: 12 }}>{error}</div>}
+      {error && <div className="bsm-banner bsm-banner-err" role="alert" style={{ marginBottom: 12 }}>{error}</div>}
       <div className="bsm-field">
         <label className="bsm-label" htmlFor="bsm-create-root">Destination</label>
         <select
@@ -196,11 +196,13 @@ export function CreateSkillModal({
         <input
           id="bsm-create-name"
           className="bsm-input"
+          aria-invalid={!validName || undefined}
+          aria-describedby={validName ? undefined : 'bsm-create-name-error'}
           placeholder="my-new-skill"
           value={name}
           onChange={e => setName(e.target.value)}
         />
-        {!validName && <span className="bsm-skill-err">Use lowercase letters, digits, and single dashes.</span>}
+        {!validName && <span id="bsm-create-name-error" className="bsm-skill-err">Use lowercase letters, digits, and single dashes.</span>}
       </div>
       <div className="bsm-field">
         <label className="bsm-label" htmlFor="bsm-create-description">Description</label>
@@ -344,7 +346,7 @@ export function ImportSkillModal({
         </div>
       )}
     >
-      {error && <div className="bsm-banner bsm-banner-err" style={{ marginBottom: 12 }}>{error}</div>}
+      {error && <div className="bsm-banner bsm-banner-err" role="alert" style={{ marginBottom: 12 }}>{error}</div>}
       <div className="bsm-field">
         <label className="bsm-label" htmlFor="bsm-import-root">Destination</label>
         <select id="bsm-import-root" className="bsm-select" value={rootKey} onChange={e => setRootKey(e.target.value as 'dsh' | 'project-dsh')}>
@@ -555,7 +557,7 @@ export function AddNpxSkillsModal({ ui, workspace, onClose, onDone }: {
         </div>
       )}
     >
-      {error && <div className="bsm-banner bsm-banner-err" style={{ marginBottom: 12 }}>{error}</div>}
+      {error && <div className="bsm-banner bsm-banner-err" role="alert" style={{ marginBottom: 12 }}>{error}</div>}
       <div className="bsm-field">
         <label className="bsm-label" htmlFor="bsm-npx-source">Source (owner/repo, Git URL, or local folder)</label>
         <input
@@ -672,7 +674,7 @@ export function AddRepoSkillsModal({
         </div>
       )}
     >
-      {error && <div className="bsm-banner bsm-banner-err" style={{ marginBottom: 12 }}>{error}</div>}
+      {error && <div className="bsm-banner bsm-banner-err" role="alert" style={{ marginBottom: 12 }}>{error}</div>}
       <div className="bsm-field">
         <label className="bsm-label" htmlFor="bsm-repo-source">Source (owner/repo, Git URL, or local folder)</label>
         <input

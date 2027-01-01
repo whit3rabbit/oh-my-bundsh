@@ -68,7 +68,7 @@ function Row({ server, busy, note, account, onSwitch, onTest, onReconnect, onOpe
         {raw !== undefined && <Button size="sm" variant="outline" disabled={busy} onClick={() => { onOpen('edit') }}>Edit</Button>}
         {!inherited && <Button size="sm" variant="outline" disabled={busy} onClick={() => { onOpen('remove') }}>Remove</Button>}
       </div>
-      {note !== undefined && <p className={note.failed ? css.error : css.note} role="status">{note.text}</p>}
+      <div role="status" style={{ display: 'contents' }}>{note !== undefined && <p className={note.failed ? css.error : css.note}>{note.text}</p>}</div>
     </li>
   )
 }
