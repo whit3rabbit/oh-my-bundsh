@@ -64,6 +64,7 @@ With your first message in such a project, bundsh shows every command and addres
 | Answer | What happens |
 | --- | --- |
 | **Allow** | They run now, and whenever you open a session in this folder |
+| **MCP servers in a Linux VM** | The local MCP servers run in a [VM](../vm) that keeps them away from your files. Those on the internet connect as usual. Hooks stay off. Shown after `/vm setup yes` |
 | **Only the MCP servers**, **Only the hooks** | The same for that part. Shown when the project has both |
 | **Do not allow** | Nothing runs, and bundsh does not ask again |
 | **Ask me next time**, or **Skip** | Nothing runs in this session |
@@ -72,16 +73,16 @@ With your first message in such a project, bundsh shows every command and addres
 - To change your mind, type `/marketplace project`. It asks again, and says what runs and which keys are missing.
 - Right after you allow an MCP server, the agent can use its tools only from its second step on. bundsh tells it so. In later sessions they are there from the start.
 - **Programs can change without a question.** A command such as `node server.js` stays the same when `server.js` changes. Allow only projects that you trust.
-- **MCP servers** run without a sandbox, in the project's folder, and only for the session that started them. `${NAME}` gives a server one of your keys. The question lists those names. If you have an MCP server or plugin of the same name, the project's tools start with `project-`.
+- **MCP servers** run without a sandbox unless you chose the VM, in the project's folder, and only for the session that started them. `${NAME}` gives a server one of your keys. The question lists those names. If you have an MCP server or plugin of the same name, the project's tools start with `project-`.
 - **Hooks** run with the session's sandbox permission, as the shell tool does. They also apply to child agents, but those do not get the MCP servers.
 - Nothing of a project runs, and nothing is asked, in sessions without a shell tool, such as the runs of the [inbox](../inbox), in sessions on a remote host, and in your home folder.
 
 ## Safety
 
-- **You approve programs first**, also [those of a project](#mcp-servers-and-hooks-of-a-project). Before a plugin with MCP servers or hooks is installed, you see each command and address in full, and choose **Everything**, **Only skills and commands** or **Cancel**. The approval is for exactly those files. When an upgrade changes any of them, you are asked again. To allow programs that you left out, run `/marketplace install <plugin>` again.
+- **You approve programs first**, also [those of a project](#mcp-servers-and-hooks-of-a-project). Before a plugin with MCP servers or hooks is installed, you see each command and address in full, and choose **Everything**, **Only skills and commands** or **Cancel**. With the plugin [vm](../vm) set up, you can also choose **MCP servers in a Linux VM**. The approval is for exactly those files. When an upgrade changes any of them, you are asked again. To allow programs that you left out, run `/marketplace install <plugin>` again.
 - **Skills need no approval**, but they are instructions that your agent follows. Read those of an author you do not know.
 - **Hooks** run with the session's sandbox permission, as the shell tool does. They may also write to their own folder. A hook can refuse a tool call or ask you about it, but its "allow" does not replace your approval.
-- **MCP servers run without a sandbox**, start with bundsh, and may go online then. Allow only those you trust. Many use `npx` or `uvx`, which download the newest version at each start, so what runs can change without an upgrade.
+- **MCP servers run without a sandbox**, unless you chose the [Linux VM](../vm). They start with bundsh, and may go online then. Allow only those you trust. Many use `npx` or `uvx`, which download the newest version at each start, so what runs can change without an upgrade.
 - **Nothing runs during a download.** GitHub repositories are fetched as archives. Other servers and private repositories need your own `git`, which never checks out files here, so no hook, filter or submodule runs. Links are left out. A path that leaves the folder stops the install, and so do two names that differ only in upper and lower case, or a file and a folder with the same name. The size is limited to 64 MB compressed, 256 MB unpacked and 20,000 files.
 - **A pinned commit is checked** when the catalog names one.
 - Git and MCP servers are taken from your `PATH`, without the entries that a project can fill.

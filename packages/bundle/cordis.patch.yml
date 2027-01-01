@@ -86,3 +86,7 @@
     - id: bundsh-ssl-inspection
       name: '@bundsh/ssl-inspection'
       disabled: true
+    # Off, because it does nothing before its setup, which downloads 171 MB.
+    - id: bundsh-vm
+      name: '@bundsh/vm'
+      disabled: true

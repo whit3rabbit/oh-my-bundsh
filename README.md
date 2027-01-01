@@ -14,7 +14,7 @@ A tour of the plugins in 64 seconds, with music:
 
 https://github.com/user-attachments/assets/f5ca0a08-00b0-41ba-94e9-71a73b1aebde
 
-![36 bundled plugins grouped by task. 31 start enabled. Inbox, pet, genui, auto, and ssl-inspection are off by default.](assets/features.svg)
+![39 bundled plugins grouped by task. 33 start enabled. Inbox, pet, genui, auto, ssl-inspection, and vm are off by default.](assets/features.svg)
 
 The interface follows your browser's language, or the one you choose in **Settings > General > Language**: English, Simplified Chinese, Japanese, Spanish, French, German, Russian or Portuguese. The launcher uses your system's language, or the one in `BUNDSH_LANG`, such as `BUNDSH_LANG=en`. A few messages are still in English, such as the replies of commands and some errors.
 
@@ -148,6 +148,7 @@ Switch plugins under **Plugins > Oh My BunDSH**, or with `bundsh plugin`. The [c
 | [pet](packages/pet/README.md) | Keep a pet that shows your sessions and lets you answer their requests. |
 | [genui](packages/genui/README.md) | Get answers as charts, tables and calculators. |
 | [ssl-inspection](packages/ssl-inspection/README.md) | See, pause and change what other programs send over HTTPS, through a proxy on your computer. |
+| [vm](packages/vm/README.md) | Run the MCP servers of plugins and projects in a small Linux VM, away from your files. |
 | [auto](packages/auto/README.md) | **Experimental.** Have a model flag destructive tool calls for your review. It can miss risks. A hosted model [gets the call and your messages](packages/auto/README.md#choose-who-checks). |
 
 </details>
@@ -236,6 +237,7 @@ These go online when you use them:
 - `/auto setup`, Auto mode with a hosted model, and **Settings > Pet** after you connect to Petdex
 - **Settings > Prices** when you update the prices, and Session info once you turned on automatic updates there
 - **Settings > Speech**, when you download another language. Speech itself is recognized on your computer
+- `/vm setup yes`. After that, each MCP server in the Linux VM when it starts, to install itself and for its work
 - The proxy of SSL inspection, once you turn it on, for the programs that you send through it
 
 The engine's [privacy record](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md) has the details.

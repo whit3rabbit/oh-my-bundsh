@@ -22,6 +22,8 @@ import { ManagerStore, offSources, switchSource } from '../packages/skills-manag
 import type { MarketplaceBridge } from '../packages/skills-manager/src/types.ts'
 import { estimateTokens, truncateCatalogDescription } from '../packages/skills-manager/src/token-count.ts'
 import { readZip } from '../packages/skills-manager/src/zip.ts'
+import { Files } from '../packages/vm/src/files.ts'
+import { DISTRO, KERNEL, TEMPLATE } from '../packages/vm/src/pins.ts'
 import { buildClient } from '../scripts/build-skills-manager.ts'
 import { buildRunner } from '../scripts/build-skills-runner.ts'
 import { bundsh, freshEnv, launch, open, packages, runAgents, scripted, temp, type App } from './helpers.ts'
@@ -477,6 +479,57 @@ describe('in the real engine', () => {
       await app.stop()
     }
   }, 60_000)
+
+  test.concurrent('the Linux VM is offered only when it is there, and an answer for it never lets a program run here', async () => {
+    const [market, home] = [temp(), temp()]
+    saveFiles(market, {
+      '.claude-plugin/marketplace.json': JSON.stringify({ name: 'm', owner: { name: 't' }, plugins: [{ name: 'demo', source: './demo' }] }),
+      'demo/skills/calm/SKILL.md': skillDoc('calm'),
+      'demo/.mcp.json': JSON.stringify({ mcpServers: { fixture: { command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/server.js'] } } }),
+      'demo/hooks/hooks.json': JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo hook' }] }] } }),
+      'demo/server.js': readFileSync(join(import.meta.dir, 'fixtures/mcp-server.js'), 'utf8'),
+    })
+    const id = 'demo@m'
+    const withVm = async (on: boolean, work: (call: (path: string, body?: object) => Promise<any>) => Promise<void>): Promise<void> => {
+      const env = freshEnv({ BUNDSH_HOME: home, DSH_AGENTS_HOME: temp(), BUNDSH_SKILLS_USER_HOME: temp() })
+      const app = launch({ env, args: scripted(env, {}, [{ id: 'bundsh-vm', disabled: !on }]).args })
+      try {
+        const api = await signIn(app)
+        await work(async (path, body) => (await api(`/api/bundsh-skills-manager/marketplace${path}`, body)).json())
+      } finally { await app.stop() }
+    }
+    const installed = async (call: (path: string) => Promise<any>) => {
+      const { approved, vm, servers } = (await call('')).data.plugins[0]
+      return { approved, vm, running: servers[0].state === 'connected' }
+    }
+
+    await withVm(false, async (call) => {
+      await call('/catalog-add', { source: market })
+      const { digest, vmOffered } = (await call('/plugin-preview', { id })).data
+      expect(vmOffered).toBe(false)
+      expect((await call('/plugin-install', { id, mode: 'vm', expectedDigest: digest })).error).toContain('The Linux VM is not there')
+      expect((await call('')).data.plugins).toEqual([])
+    })
+
+    // Complete by its looks, so the page can offer it. Nothing can start from these files.
+    saveFiles(new Files(home).root, { [KERNEL]: 'x', [DISTRO]: 'x', [TEMPLATE]: 'x' })
+    await withVm(true, async (call) => {
+      const { digest, vmOffered, alreadyApproved } = (await call('/plugin-preview', { id })).data
+      expect({ vmOffered, alreadyApproved }).toEqual({ vmOffered: true, alreadyApproved: false })
+      expect((await call('/plugin-install', { id, mode: 'vm' })).error).toContain('changed since preview')
+      const { data } = await call('/plugin-install', { id, mode: 'vm', expectedDigest: digest })
+      expect(data.approved).toBe(true)
+      expect(data.programs).toEqual(['MCP server fixture runs: node ${CLAUDE_PLUGIN_ROOT}/server.js (in the Linux VM)'])
+      expect(await installed(call)).toEqual({ approved: true, vm: true, running: false })
+      expect((await call('/plugin-preview', { id })).data).toMatchObject({ alreadyApproved: true, inVm: true })
+      // The answer for the VM does not count for this computer.
+      expect((await call('/plugin-install', { id, mode: 'all', upgrade: true })).error).toContain('changed since preview')
+      expect(await installed(call)).toEqual({ approved: true, vm: true, running: false })
+    })
+    await withVm(false, async (call) => {
+      expect(await installed(call)).toEqual({ approved: true, vm: true, running: false })
+    })
+  }, 90_000)
 
   test.concurrent('supports authenticated CRUD routes and syncs with @bundsh/marketplace bridge', async () => {
     const userHome = temp()

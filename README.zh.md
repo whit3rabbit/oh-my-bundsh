@@ -14,7 +14,7 @@ Oh My BunDSH 是一个 coding agent（编程智能体），可以在浏览器或
 
 https://github.com/user-attachments/assets/940b898a-05f2-4a52-a201-3e295903ca30
 
-![36 个自带插件，按任务分组。其中 31 个默认开启，inbox、pet、genui、auto 和 ssl-inspection 默认关闭。](assets/features.svg)
+![39 个自带插件，按任务分组。其中 33 个默认开启，inbox、pet、genui、auto、ssl-inspection 和 vm 默认关闭。](assets/features.svg)
 
 界面会跟随浏览器的语言，也可以在 **设置 > 通用设置 > 语言** 中切换。有中文、英文、日文、西班牙文、法文、德文、俄文和葡萄牙文。启动器使用系统的语言，也可以用 `BUNDSH_LANG` 指定，例如 `BUNDSH_LANG=en`。少数消息仍是英文，例如命令的回复和部分错误信息。链接的文档大多也是英文。
 
@@ -156,6 +156,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 | [pet](packages/pet/README.md) | 养一只宠物，它显示你的会话状态，并让你回应会话的请求。 |
 | [genui](packages/genui/README.md) | 让模型用图表、表格和计算器回答。 |
 | [ssl-inspection](packages/ssl-inspection/README.md) | 通过你电脑上的代理，查看、暂停和修改其他程序通过 HTTPS 发送的内容。 |
+| [vm](packages/vm/README.md) | 在小型 Linux 虚拟机中运行插件和项目的 MCP 服务器，与你的文件隔开。 |
 | [auto](packages/auto/README.md) | **实验性功能。** 由一个模型标出有破坏性的工具调用，供你审查。它可能漏掉风险。托管模型会[收到该调用和你的消息](packages/auto/README.md#choose-who-checks)。 |
 
 </details>
@@ -248,6 +249,7 @@ docker run -it --rm --name bundsh -p 127.0.0.1:3080:3080 -v bundsh-home:/home/ds
 - `/auto setup`、使用托管模型的自动模式，以及连接 Petdex 后的**设置 > 宠物**
 - 更新价格时的**设置 > 价格**，以及在那里开启自动更新后的会话信息
 - 在**设置 > 语音输入**中下载其他语言时。语音识别本身在你的电脑上完成
+- `/vm setup yes`。之后，Linux 虚拟机中的每个 MCP 服务器在启动时也会联网，用于安装自身和完成它的工作
 - SSL 检查的代理：在你开启它之后，为你让其经过代理的程序联网
 
 详情见引擎的[隐私记录](https://github.com/whit3rabbit/dsh-bun/blob/privacy/PRIVACY.md)。
